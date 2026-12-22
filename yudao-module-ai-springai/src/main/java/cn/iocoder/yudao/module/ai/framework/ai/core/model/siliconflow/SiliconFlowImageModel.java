@@ -130,7 +130,7 @@ public class SiliconFlowImageModel implements ImageModel {
 										  SiliconFlowImageApi.SiliconflowImageRequest siliconflowImageRequest) {
 		SiliconFlowImageApi.SiliconFlowImageResponse imageApiResponse = imageResponseEntity.getBody();
 		if (imageApiResponse == null) {
-			logger.warn("[convertResponse][No image response returned for request: {}]", siliconflowImageRequest);
+			logger.warn("[convertResponse][No image response returned for request({})]", siliconflowImageRequest);
 			return new ImageResponse(Collections.emptyList());
 		}
 

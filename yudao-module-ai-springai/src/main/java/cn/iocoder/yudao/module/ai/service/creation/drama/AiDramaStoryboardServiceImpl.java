@@ -685,7 +685,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
         try {
             return new VideoSubmitter(video, videoService.buildVideoSubmitter(video, provider));
         } catch (ServiceException e) {
-            log.info("[buildReferenceVideoSubmitter][storyboard({}) 模型({}) 不支持参考图({} 张)、参考音频({} 个)、参考视频({} 个)：{}]",
+            log.info("[buildReferenceVideoSubmitter][storyboard({}) 模型({}) 不支持参考图数量({}) 参考音频数量({}) 参考视频数量({})，原因({})]",
                     storyboard.getId(), model.getModel(), inputs.getImages().size(), inputs.getAudios().size(),
                     inputs.getVideos().size(), e.getMessage());
             return null;

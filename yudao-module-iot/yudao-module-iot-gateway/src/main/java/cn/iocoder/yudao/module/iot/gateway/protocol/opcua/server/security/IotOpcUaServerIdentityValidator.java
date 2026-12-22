@@ -108,7 +108,7 @@ public class IotOpcUaServerIdentityValidator extends AbstractUsernameIdentityVal
         int maxSessions = serverConfig.getMaxSessions() != null && serverConfig.getMaxSessions() > 0
                 ? serverConfig.getMaxSessions() : 1;
         if (!tryAcquireSession(alias, session, maxSessions)) {
-            log.warn("[authenticateUsernamePassword][凭据别名 {} 的会话数已达上限 {}]", alias, maxSessions);
+            log.warn("[authenticateUsernamePassword][凭据别名({}) 的会话数已达上限({})]", alias, maxSessions);
             return null;
         }
         // 3. 会话身份：userData 记录凭据别名，用于租户隔离

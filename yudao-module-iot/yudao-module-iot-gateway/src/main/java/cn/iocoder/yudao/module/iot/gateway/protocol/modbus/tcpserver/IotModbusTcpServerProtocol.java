@@ -329,7 +329,7 @@ public class IotModbusTcpServerProtocol implements IotProtocol {
                 log.warn("[refreshConfig][刷新配置失败，跳过本次刷新]");
                 return;
             }
-            log.debug("[refreshConfig][刷新了 {} 个已连接设备的配置]", configs.size());
+            log.debug("[refreshConfig][刷新已连接设备的配置数量({})]", configs.size());
 
             // 2. 更新已连接设备的轮询任务
             for (IotModbusDeviceConfigRespDTO config : configs) {

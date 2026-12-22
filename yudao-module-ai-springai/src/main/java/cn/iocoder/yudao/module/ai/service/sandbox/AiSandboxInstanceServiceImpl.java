@@ -323,7 +323,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
         String reason = skillSnapshotManager.pruneOtherSessionList(skillsDirectory, runtime.getSessionId(),
                 runtime.getSkillSnapshot(), executingSessionIds);
         if (reason != null) {
-            log.warn("[syncSkillList][共享实例({}) 中会话({}) 本轮不可用：{}]", runtime.getInstanceId(), runtime.getSessionId(), reason);
+            log.warn("[syncSkillList][共享实例({}) 中会话({}) 本轮不可用，原因({})]", runtime.getInstanceId(), runtime.getSessionId(), reason);
             if (!skillSnapshotManager.clear(skillsDirectory, runtime.getSessionId())) {
                 log.warn("[syncSkillList][共享实例({}) 中会话({}) 的本轮快照移除失败]", runtime.getInstanceId(), runtime.getSessionId());
             }
@@ -654,7 +654,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
                 sandboxInstanceMapper.updateRecycledByIdAndStatusAndContainerIdAndLastActiveTime(instance.getId(),
                         AiSandboxInstanceStatusEnum.INITIALIZING.getStatus(), null, null);
             }
-            log.warn("[createContainer][沙箱实例({}) 容器启动失败，确认无残留：{}]", instance.getId(), e.isDefinite(), e);
+            log.warn("[createContainer][沙箱实例({}) 容器启动失败，确认无残留({})]", instance.getId(), e.isDefinite(), e);
             throw exception(SANDBOX_UNAVAILABLE, "沙箱容器启动失败：" + e.getMessage());
         } catch (IOException e) {
             // 1.2 目录授权失败：尚未创建容器，置为「已回收」

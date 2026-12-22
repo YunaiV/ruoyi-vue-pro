@@ -127,7 +127,7 @@ public class IotDevicePropertyQuestDBDAO implements IotDevicePropertyDAO {
             }
             // 2.2.3 物理类型变化的列：与 TDengine、IoTDB 保持一致，DROP + ADD，旧列的数据不会保留
             if (!StrUtil.equalsIgnoreCase(oldType, column.getType())) {
-                log.warn("[defineProductPropertyTable][productId({}) 列({}) 类型从 {} 变为 {}，删除后重建，历史数据不保留]",
+                log.warn("[defineProductPropertyTable][productId({}) 列({}) 类型从({}) 变为({})，删除后重建，历史数据不保留]",
                         productId, column.getName(), oldType, column.getType());
                 devicePropertyMapper.dropColumn(productId, column.getName());
                 devicePropertyMapper.addColumn(productId, column);

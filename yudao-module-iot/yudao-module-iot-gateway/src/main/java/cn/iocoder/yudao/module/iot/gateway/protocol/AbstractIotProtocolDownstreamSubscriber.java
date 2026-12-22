@@ -88,7 +88,7 @@ public abstract class AbstractIotProtocolDownstreamSubscriber implements IotMess
     @Override
     public void start() {
         messageBus.register(this);
-        log.info("[start][{} 下行消息订阅成功，Topic：{}]", protocol.getType().name(), getTopic());
+        log.info("[start][协议({}) 下行消息订阅成功，Topic({})]", protocol.getType().name(), getTopic());
     }
 
     @Override
@@ -98,7 +98,7 @@ public abstract class AbstractIotProtocolDownstreamSubscriber implements IotMess
         synchronized (deviceCommandQueues) {
             deviceCommandQueues.clear();
         }
-        log.info("[stop][{} 下行消息订阅已停止，Topic：{}]", protocol.getType().name(), getTopic());
+        log.info("[stop][协议({}) 下行消息订阅已停止，Topic({})]", protocol.getType().name(), getTopic());
     }
 
     @Override
@@ -163,7 +163,7 @@ public abstract class AbstractIotProtocolDownstreamSubscriber implements IotMess
             Deque<Runnable> pending = deviceCommandQueues.get(deviceId);
             if (pending != null) {
                 if (pending.size() >= maxPending) {
-                    log.error("[enqueueDeviceCommand][设备({}) 待处理的下行指令已达上限 {}，丢弃 messageId: {}, method: {}]",
+                    log.error("[enqueueDeviceCommand][设备({}) 待处理的下行指令已达上限({})，丢弃 messageId({}) method({})]",
                             deviceId, maxPending, message.getId(), message.getMethod());
                 } else {
                     pending.add(task);

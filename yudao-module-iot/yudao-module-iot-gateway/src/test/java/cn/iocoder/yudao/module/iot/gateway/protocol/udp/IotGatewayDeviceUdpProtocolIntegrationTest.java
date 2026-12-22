@@ -230,7 +230,7 @@ public class IotGatewayDeviceUdpProtocolIntegrationTest {
      */
     private IotDeviceMessage sendAndReceive(IotDeviceMessage request) throws Exception {
         byte[] payload = SERIALIZER.serialize(request);
-        log.info("[sendAndReceive][发送消息: {}，数据长度: {} 字节]", request.getMethod(), payload.length);
+        log.info("[sendAndReceive][发送消息 method({}) 数据长度({}) 字节]", request.getMethod(), payload.length);
 
         try (DatagramSocket socket = new DatagramSocket()) {
             socket.setSoTimeout(TIMEOUT_MS);

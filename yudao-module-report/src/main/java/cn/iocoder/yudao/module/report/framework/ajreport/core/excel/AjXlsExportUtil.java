@@ -478,7 +478,7 @@ public final class AjXlsExportUtil {
                     rows.add(new BorderRows(i, info, first, last));
                 }
             } catch (RuntimeException ex) { // 边框信息不合法，跳过
-                log.warn("[borderRows][边框信息({}) 不合法，已忽略：{}]", info, ex.getMessage());
+                log.warn("[borderRows][边框信息({}) 不合法，已忽略，原因({})]", info, ex.getMessage());
             }
         }
         rows.sort(Comparator.comparingInt(o -> o.firstRow));
@@ -535,7 +535,7 @@ public final class AjXlsExportUtil {
                             cell.setCellErrorValue(FORMULA_FAILED_ERROR.getCode());
                         }
                     } catch (RuntimeException ex) {
-                        log.warn("[evaluateFormulas][工作表({}) 单元格({}) 公式计算失败，显示为 {}：{}]",
+                        log.warn("[evaluateFormulas][工作表({}) 单元格({}) 公式计算失败，显示为({})，原因({})]",
                                 sheet.getSheetName(), cell.getAddress(), FORMULA_FAILED_ERROR.getString(), ex.getMessage());
                         cell.setCellErrorValue(FORMULA_FAILED_ERROR.getCode());
                     }
@@ -1000,7 +1000,7 @@ public final class AjXlsExportUtil {
                 cell.setCellFormula(formula.startsWith("=") ? formula.substring(1) : formula);
             } catch (RuntimeException ex) {
                 // POI 无法解析的公式：同无法计算的公式显示 FORMULA_FAILED_ERROR，不保留设计器存的旧结果（它是对着未展开的数据算的）
-                log.warn("[createCell][公式({}) 无法解析，显示为 {}：{}]", formula, FORMULA_FAILED_ERROR.getString(), ex.getMessage());
+                log.warn("[createCell][公式({}) 无法解析，显示为({})，原因({})]", formula, FORMULA_FAILED_ERROR.getString(), ex.getMessage());
                 cell.setCellErrorValue(FORMULA_FAILED_ERROR.getCode());
             }
         }
@@ -1023,7 +1023,7 @@ public final class AjXlsExportUtil {
         try {
             sheet.addMergedRegion(new CellRangeAddress(r, lastRow, c, lastCol));
         } catch (RuntimeException ex) { // 与已有合并区域重叠
-            log.warn("[addMergedRegion][合并区域({},{},{},{}) 无效，已忽略：{}]", r, c, rs, cs, ex.getMessage());
+            log.warn("[addMergedRegion][合并区域 r({}) c({}) rs({}) cs({}) 无效，已忽略，原因({})]", r, c, rs, cs, ex.getMessage());
         }
     }
 
@@ -1327,7 +1327,7 @@ public final class AjXlsExportUtil {
                 applyRangeBorder(sheet, info, slots, onlyRow);
             }
         } catch (RuntimeException ex) { // 边框信息不合法，跳过
-            log.warn("[applyBorder][边框信息({}) 不合法，已忽略：{}]", info, ex.getMessage());
+            log.warn("[applyBorder][边框信息({}) 不合法，已忽略，原因({})]", info, ex.getMessage());
         }
     }
 
@@ -1592,7 +1592,7 @@ public final class AjXlsExportUtil {
                 try {
                     writeImage(workbook, sheet, columns, rows, toJson(entry.getValue()), imageReader);
                 } catch (RuntimeException ex) {
-                    log.warn("[writeImages][工作表({}) 图片({}) 写入失败，已跳过：{}]", sheet.getSheetName(), entry.getKey(), ex.getMessage());
+                    log.warn("[writeImages][工作表({}) 图片({}) 写入失败，已跳过，原因({})]", sheet.getSheetName(), entry.getKey(), ex.getMessage());
                 }
             }
         }

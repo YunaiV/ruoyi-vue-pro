@@ -75,7 +75,7 @@ public class PayNotifyController {
                               @RequestParam(required = false) Map<String, String> params,
                               @RequestBody(required = false) String body,
                               @RequestHeader Map<String, String> headers) {
-        log.info("[notifyOrder][channelId({}) 回调数据({}/{})]", channelId, params, body);
+        log.info("[notifyOrder][channelId({}) 回调参数({}) 回调内容({})]", channelId, params, body);
         // 1. 校验支付渠道是否存在
         PayClient payClient = channelService.getPayClient(channelId);
         if (payClient == null) {
@@ -97,7 +97,7 @@ public class PayNotifyController {
                                @RequestParam(required = false) Map<String, String> params,
                                @RequestBody(required = false) String body,
                                @RequestHeader Map<String, String> headers) {
-        log.info("[notifyRefund][channelId({}) 回调数据({}/{})]", channelId, params, body);
+        log.info("[notifyRefund][channelId({}) 回调参数({}) 回调内容({})]", channelId, params, body);
         // 1. 校验支付渠道是否存在
         PayClient payClient = channelService.getPayClient(channelId);
         if (payClient == null) {
@@ -119,7 +119,7 @@ public class PayNotifyController {
                                  @RequestParam(required = false) Map<String, String> params,
                                  @RequestBody(required = false) String body,
                                  @RequestHeader Map<String, String> headers) {
-        log.info("[notifyTransfer][channelId({}) 回调数据({}/{})]", channelId, params, body);
+        log.info("[notifyTransfer][channelId({}) 回调参数({}) 回调内容({})]", channelId, params, body);
         // 1. 校验支付渠道是否存在
         PayClient payClient = channelService.getPayClient(channelId);
         if (payClient == null) {

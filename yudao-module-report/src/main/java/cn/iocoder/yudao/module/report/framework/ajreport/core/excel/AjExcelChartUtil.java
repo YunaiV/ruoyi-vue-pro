@@ -161,7 +161,7 @@ public final class AjExcelChartUtil {
                 try {
                     expandChart(sheet, (JSONObject) item, shifts, columns);
                 } catch (RuntimeException ex) { // 图表数据不完整：原样保留
-                    log.warn("[expandCharts][图表({}) 数据不完整，原样保留：{}]", ((JSONObject) item).get("chart_id"), ex.getMessage());
+                    log.warn("[expandCharts][图表({}) 数据不完整，原样保留，原因({})]", ((JSONObject) item).get("chart_id"), ex.getMessage());
                 }
             }
         }
@@ -659,7 +659,7 @@ public final class AjExcelChartUtil {
                 try {
                     refreshChart(sheet, (JSONObject) item, extent, cells);
                 } catch (RuntimeException ex) {
-                    log.warn("[refreshCharts][图表({}) 数据不完整，原样保留：{}]", ((JSONObject) item).get("chart_id"), ex.getMessage());
+                    log.warn("[refreshCharts][图表({}) 数据不完整，原样保留，原因({})]", ((JSONObject) item).get("chart_id"), ex.getMessage());
                 }
             }
         }
@@ -677,7 +677,7 @@ public final class AjExcelChartUtil {
                 refreshSeriesChart(options, SeriesRefs.of(options), cells);
             } catch (RuntimeException ex) {
                 blankChartData(options);
-                log.warn("[refreshChart][图表({}) 的系列引用失效，已清空数据：{}]", chart.get("chart_id"), ex.getMessage());
+                log.warn("[refreshChart][图表({}) 的系列引用失效，已清空数据，原因({})]", chart.get("chart_id"), ex.getMessage());
             }
             return;
         }
@@ -1451,7 +1451,7 @@ public final class AjExcelChartUtil {
                 try {
                     writeChart(sheet, sheetObj, (JSONObject) item, extent, formatter);
                 } catch (RuntimeException ex) {
-                    log.warn("[writeCharts][工作表({}) 图表({}) 写入失败，已跳过：{}]", sheet.getSheetName(),
+                    log.warn("[writeCharts][工作表({}) 图表({}) 写入失败，已跳过，原因({})]", sheet.getSheetName(),
                             ((JSONObject) item).get("chart_id"), ex.getMessage());
                 }
             }
@@ -2009,7 +2009,7 @@ public final class AjExcelChartUtil {
                 cursor.setAttributeText(new QName("val"), "100");
             }
         } catch (RuntimeException ex) {
-            log.warn("[setFullOverlap][堆叠图表的系列重叠写入失败，已忽略：{}]", ex.getMessage());
+            log.warn("[setFullOverlap][堆叠图表的系列重叠写入失败，已忽略，原因({})]", ex.getMessage());
         }
     }
 

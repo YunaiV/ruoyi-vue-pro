@@ -564,7 +564,7 @@ public final class AiSkillUtils {
         } catch (Exception e) {
             String reason = monitor != null && monitor.reason != null ? monitor.reason : buildGitFailReason(e);
             // 远端的报错可能带有地址里的信息，访问令牌再做一次替换后才写日志
-            log.warn("[fetchGit][仓库({}) 分支({}) 子目录({}) 拉取失败：{}]", AiMcpUtils.maskUrl(remote), branchName,
+            log.warn("[fetchGit][仓库({}) 分支({}) 子目录({}) 拉取失败，原因({})]", AiMcpUtils.maskUrl(remote), branchName,
                     skillDirectory, AiSanitizerUtils.redactSecrets(String.valueOf(e),
                             StrUtil.isBlank(token) ? Collections.emptyList() : Collections.singletonList(token.trim())));
             throw exception(SKILL_IMPORT_INVALID, reason);

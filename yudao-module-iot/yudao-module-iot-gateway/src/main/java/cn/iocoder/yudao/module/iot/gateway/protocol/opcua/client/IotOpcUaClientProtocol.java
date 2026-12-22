@@ -252,7 +252,7 @@ public class IotOpcUaClientProtocol implements IotProtocol {
                 log.warn("[refreshConfig][API 失败，跳过本轮刷新]");
                 return;
             }
-            log.debug("[refreshConfig][获取到 {} 个 OPC UA 设备配置]", configs.size());
+            log.debug("[refreshConfig][获取到 OPC UA 设备配置数量({})]", configs.size());
             // 2. 更新会话、轮询、订阅；清理已删除设备
             try {
                 Set<Long> removedDeviceIds = configCacheService.cleanupRemovedDevices(configs);

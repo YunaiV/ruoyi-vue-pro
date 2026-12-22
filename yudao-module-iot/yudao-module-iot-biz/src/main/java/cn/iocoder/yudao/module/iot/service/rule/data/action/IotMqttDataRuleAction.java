@@ -52,10 +52,10 @@ public class IotMqttDataRuleAction extends
             MqttMessage mqttMessage = new MqttMessage(JsonUtils.toJsonString(message).getBytes(StandardCharsets.UTF_8));
             mqttMessage.setQos(DEFAULT_QOS);
             mqttClient.publish(config.getTopic(), mqttMessage);
-            log.info("[execute][message({}) 发送成功，MQTT 服务器: {}，topic: {}]",
+            log.info("[execute][message({}) 发送成功，MQTT 服务器({}) topic({})]",
                     message.getId(), config.getUrl(), config.getTopic());
         } catch (Exception e) {
-            log.error("[execute][message({}) 发送失败，MQTT 服务器: {}]",
+            log.error("[execute][message({}) 发送失败，MQTT 服务器({})]",
                     message.getId(), config.getUrl(), e);
             throw e;
         }

@@ -487,7 +487,7 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
         if (isKeywordRequired(knowledge)) {
             knowledgeKeywordIndexer.rebuild(knowledgeId);
         }
-        log.info("[reindexKnowledgeChunkByKnowledgeId][知识库({}) 重新索引完成，共处理 {} 个分段]", knowledgeId, enabled.size());
+        log.info("[reindexKnowledgeChunkByKnowledgeId][知识库({}) 重新索引完成，共处理分段数({})]", knowledgeId, enabled.size());
     }
 
     @Override
@@ -672,7 +672,7 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
         try {
             text = AiKnowledgeBuiltinParser.readText(bytes);
         } catch (Exception ex) {
-            log.error("[parseByBuiltin][fileName({}) 读取失败: {}]", fileName, ex.getClass().getSimpleName());
+            log.error("[parseByBuiltin][fileName({}) 读取失败，异常类型({})]", fileName, ex.getClass().getSimpleName());
             throw exception(KNOWLEDGE_DOCUMENT_FILE_READ_FAIL);
         }
         if (StrUtil.isBlank(text)) {

@@ -130,7 +130,7 @@ public abstract class AbstractIotModbusPollScheduler {
             PollTimerInfo timerInfo = currentTimers.remove(taskKey);
             if (timerInfo != null) {
                 vertx.cancelTimer(timerInfo.getTimerId());
-                log.debug("[updatePolling][设备 {} 轮询任务 {} 定时器已删除]", deviceId, taskKey);
+                log.debug("[updatePolling][设备({}) 轮询任务({}) 定时器已删除]", deviceId, taskKey);
             }
         }
 
@@ -147,7 +147,7 @@ public abstract class AbstractIotModbusPollScheduler {
                 Long timerId = createPollTimer(deviceId, taskKey, newPollInterval);
                 if (timerId != null) {
                     currentTimers.put(taskKey, new PollTimerInfo(timerId, newPollInterval));
-                    log.debug("[updatePolling][设备 {} 轮询任务 {} 定时器已创建, interval={}ms]",
+                    log.debug("[updatePolling][设备({}) 轮询任务({}) 定时器已创建，interval({}) ms]",
                             deviceId, taskKey, newPollInterval);
                 }
             } else if (!Objects.equals(existingTimer.getPollInterval(), newPollInterval)) {
@@ -156,7 +156,7 @@ public abstract class AbstractIotModbusPollScheduler {
                 Long timerId = createPollTimer(deviceId, taskKey, newPollInterval);
                 if (timerId != null) {
                     currentTimers.put(taskKey, new PollTimerInfo(timerId, newPollInterval));
-                    log.debug("[updatePolling][设备 {} 轮询任务 {} 定时器已更新, interval={}ms -> {}ms]",
+                    log.debug("[updatePolling][设备({}) 轮询任务({}) 定时器已更新，旧 interval({}) ms 新 interval({}) ms]",
                             deviceId, taskKey, existingTimer.getPollInterval(), newPollInterval);
                 } else {
                     currentTimers.remove(taskKey);
@@ -319,7 +319,7 @@ public abstract class AbstractIotModbusPollScheduler {
         if (delayTimerId != null) {
             vertx.cancelTimer(delayTimerId);
         }
-        log.debug("[stopPolling][设备 {} 停止了 {} 个轮询定时器]", deviceId,
+        log.debug("[stopPolling][设备({}) 停止轮询定时器数量({})]", deviceId,
                 CollUtil.isEmpty(timers) ? 0 : timers.size());
     }
 

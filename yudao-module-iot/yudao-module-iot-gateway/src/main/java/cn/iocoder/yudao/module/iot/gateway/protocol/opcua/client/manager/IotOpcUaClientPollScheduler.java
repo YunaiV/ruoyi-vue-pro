@@ -95,7 +95,7 @@ public class IotOpcUaClientPollScheduler {
             DevicePoll target = poll;
             long timerId = vertx.setPeriodic(interval, id -> context.runOnContext(v -> poll(deviceId, target, interval)));
             poll.timerIds.put(interval, timerId);
-            log.debug("[updateDevice][设备 {} 轮询定时器已创建, interval={}ms]", deviceId, interval);
+            log.debug("[updateDevice][设备({}) 轮询定时器已创建，interval({}) ms]", deviceId, interval);
         }
     }
 
@@ -142,7 +142,7 @@ public class IotOpcUaClientPollScheduler {
         long generation = session.getGeneration();
         InFlight previous = poll.inFlight.get(interval);
         if (previous != null && previous.generation == generation) {
-            log.debug("[poll][设备 {} interval={}ms 上一次读取未完成，跳过]", deviceId, interval);
+            log.debug("[poll][设备({}) interval({}) ms 上一次读取未完成，跳过]", deviceId, interval);
             return;
         }
         // 1.3 收集本组点位
@@ -172,7 +172,7 @@ public class IotOpcUaClientPollScheduler {
             // 同步抛出（例如客户端已断开）：释放在途标记，下一次定时再读；已提交的批次结果不再使用
             poll.inFlight.remove(interval, inFlight);
             if (session.warnOnce("read:" + deviceId + ":" + interval)) {
-                log.warn("[poll][设备 {} interval={}ms 提交读取失败]", deviceId, interval, e);
+                log.warn("[poll][设备({}) interval({}) ms 提交读取失败]", deviceId, interval, e);
             }
             return;
         }
@@ -203,13 +203,13 @@ public class IotOpcUaClientPollScheduler {
         DeviceBinding binding = session.getDevices().get(deviceId);
         if (devicePolls.get(deviceId) != poll || binding == null || !session.isActive()
                 || session.getGeneration() != inFlight.generation || binding.getEpoch() != inFlight.epoch) {
-            log.debug("[handleReadResult][设备 {} interval={}ms 的读取结果已过期，丢弃]", deviceId, interval);
+            log.debug("[handleReadResult][设备({}) interval({}) ms 的读取结果已过期，丢弃]", deviceId, interval);
             return;
         }
         // 1.3 读取失败
         if (ex != null) {
             if (session.warnOnce("read:" + deviceId + ":" + interval)) {
-                log.warn("[handleReadResult][设备 {} interval={}ms 读取失败]", deviceId, interval, ex);
+                log.warn("[handleReadResult][设备({}) interval({}) ms 读取失败]", deviceId, interval, ex);
             }
             return;
         }
@@ -221,7 +221,7 @@ public class IotOpcUaClientPollScheduler {
             int expected = chunks.get(i).size();
             if (chunkValues == null || chunkValues.size() != expected) {
                 if (session.warnOnce("read-size:" + deviceId + ":" + interval)) {
-                    log.warn("[handleReadResult][设备 {} interval={}ms 第 {} 批读取结果数 {} 与请求数 {} 不一致，整轮丢弃]",
+                    log.warn("[handleReadResult][设备({}) interval({}) ms 第({}) 批读取结果数({}) 与请求数({}) 不一致，整轮丢弃]",
                             deviceId, interval, i + 1, chunkValues != null ? chunkValues.size() : null, expected);
                 }
                 return;

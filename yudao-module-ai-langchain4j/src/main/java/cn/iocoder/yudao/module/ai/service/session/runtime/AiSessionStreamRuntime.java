@@ -1131,7 +1131,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         String errorNotice = null;
         if (stopNotice != null) {
             // 3.1 停止：保留已生成的内容；人工停止为「已停止」，节点停机中断为「失败」并另写 error
-            log.info("[runTask][助手消息({}) 生成已停止：{}]", messageId, stopNotice);
+            log.info("[runTask][助手消息({}) 生成已停止，原因({})]", messageId, stopNotice);
             boolean terminated = TERMINATED_NOTICE.equals(stopNotice);
             status = terminated ? AiSessionMessageStatusEnum.STOPPED.getStatus() : AiSessionMessageStatusEnum.FAILED.getStatus();
             errorNotice = terminated ? null : stopNotice;
@@ -1432,7 +1432,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 if (ObjUtil.notEqual(SANDBOX_UNAVAILABLE.getCode(), e.getCode())) {
                     throw e;
                 }
-                log.warn("[generate][助手消息({}) Agent({}) {}]", messageId, agentId, e.getMessage());
+                log.warn("[generate][助手消息({}) Agent({}) 异常信息({})]", messageId, agentId, e.getMessage());
                 systemPrompt = systemPrompt + "\n\n" + String.format(SANDBOX_UNAVAILABLE_PROMPT, e.getMessage());
             }
         }

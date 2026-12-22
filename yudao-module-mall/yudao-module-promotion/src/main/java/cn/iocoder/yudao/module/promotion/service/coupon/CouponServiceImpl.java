@@ -255,7 +255,7 @@ public class CouponServiceImpl implements CouponService {
         }
         // 2.2 应发全失败时留一条 ERROR 标记，供监控告警
         if (CollUtil.isNotEmpty(takeableTemplates) && successCount == 0) {
-            log.error("[takeCouponByRegister][用户({}) 全部 {} 张新人券发放失败]", userId, takeableTemplates.size());
+            log.error("[takeCouponByRegister][用户({}) 全部新人券发放失败，数量({})]", userId, takeableTemplates.size());
         }
     }
 

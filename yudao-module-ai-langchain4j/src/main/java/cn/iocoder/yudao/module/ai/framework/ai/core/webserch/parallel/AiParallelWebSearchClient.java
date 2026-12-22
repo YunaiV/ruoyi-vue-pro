@@ -330,7 +330,7 @@ public class AiParallelWebSearchClient implements AiWebSearchClient {
     }
 
     private static IllegalStateException buildException(String tool, String error) {
-        log.error("[AiParallelWebSearchClient] 调用失败！工具: [{}]，错误: [{}]", tool, error);
+        log.error("[buildException][调用失败！工具({}) 错误({})]", tool, error);
         return new IllegalStateException(String.format("[AiParallelWebSearchClient] 调用失败！tool = %s, error = %s",
                 tool, error));
     }

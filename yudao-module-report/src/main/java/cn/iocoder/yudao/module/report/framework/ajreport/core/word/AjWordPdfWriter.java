@@ -1596,7 +1596,7 @@ public final class AjWordPdfWriter {
                 image = PDImageXObject.createFromByteArray(document, content, "image");
             }
         } catch (IOException | RuntimeException ex) {
-            log.warn("[image][图片无法读取或格式不支持，不画：{}]", ex.getMessage());
+            log.warn("[image][图片无法读取或格式不支持，不画，原因({})]", ex.getMessage());
         }
         images.put(source, image);
         return image;

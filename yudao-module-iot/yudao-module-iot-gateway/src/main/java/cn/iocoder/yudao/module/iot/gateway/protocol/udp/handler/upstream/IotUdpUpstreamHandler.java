@@ -141,7 +141,7 @@ public class IotUdpUpstreamHandler {
         InetSocketAddress senderAddress = new InetSocketAddress(packet.sender().host(), packet.sender().port());
         Buffer data = packet.data();
         String addressKey = sessionManager.buildAddressKey(senderAddress);
-        log.debug("[handle][收到 UDP 数据包，来源: {}，数据长度: {} 字节]", addressKey, data.length());
+        log.debug("[handle][收到 UDP 数据包，来源({}) 数据长度({}) 字节]", addressKey, data.length());
         processMessage(data, senderAddress, socket);
     }
 
@@ -426,7 +426,7 @@ public class IotUdpUpstreamHandler {
             // 2.3 decode 后发送
             return deviceMessageService.sendRawMessage(payload, device.getProductKey(),
                     device.getDeviceName(), serverId, IotProtocolTypeEnum.UDP, receivedNanos);
-        }).onFailure(e -> log.warn("[handleRawRequest][透传上报处理失败，来源: {}，数据长度: {} 字节，错误: {}]",
+        }).onFailure(e -> log.warn("[handleRawRequest][透传上报处理失败，来源({}) 数据长度({}) 字节，错误({})]",
                 addressKey, payload.length, e.getMessage()));
     }
 

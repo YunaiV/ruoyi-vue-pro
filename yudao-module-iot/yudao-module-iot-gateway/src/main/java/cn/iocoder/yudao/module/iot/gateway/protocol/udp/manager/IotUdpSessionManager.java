@@ -122,7 +122,7 @@ public class IotUdpSessionManager {
             CompletableFuture<Boolean> future = new CompletableFuture<>();
             socket.send(Buffer.buffer(data), address.getPort(), address.getHostString(), result -> {
                 if (result.succeeded()) {
-                    log.debug("[sendToDevice][发送消息成功，设备 ID: {}，地址: {}，数据长度: {} 字节]",
+                    log.debug("[sendToDevice][发送消息成功，设备编号({}) 地址({}) 数据长度({}) 字节]",
                             deviceId, buildAddressKey(address), data.length);
                     future.complete(true);
                 } else {

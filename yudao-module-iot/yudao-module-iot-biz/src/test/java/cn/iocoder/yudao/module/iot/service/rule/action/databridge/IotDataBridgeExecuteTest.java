@@ -154,10 +154,10 @@ public class IotDataBridgeExecuteTest extends BaseMockitoUnitTest {
      */
     private void executeAndVerifyCache(IotDataRuleAction action, IotAbstractDataSinkConfig config, String type)
             throws Exception {
-        log.info("[test{}DataBridge][第一次执行，应该会创建新的 producer]", type);
+        log.info("[executeAndVerifyCache][类型({}) 第一次执行，应该会创建新的 producer]", type);
         action.execute(message, new IotDataSinkDO().setType(action.getType()).setConfig(config));
 
-        log.info("[test{}DataBridge][第二次执行，应该会复用缓存的 producer]", type);
+        log.info("[executeAndVerifyCache][类型({}) 第二次执行，应该会复用缓存的 producer]", type);
         action.execute(message, new IotDataSinkDO().setType(action.getType()).setConfig(config));
     }
 

@@ -263,7 +263,7 @@ public class IotDataRuleServiceImpl implements IotDataRuleService {
                         deviceId, method, identifierForLog);
                 return;
             }
-            log.info("[executeDataRule][设备({}) 方法({}) 标识符({}) 匹配到 {} 条数据流转规则]",
+            log.info("[executeDataRule][设备({}) 方法({}) 标识符({}) 匹配到数据流转规则数量({})]",
                     deviceId, method, identifierForLog, matchedRules.size());
 
             // 2. 跨规则去重 sink，避免多条规则命中同一数据目的时重复推送

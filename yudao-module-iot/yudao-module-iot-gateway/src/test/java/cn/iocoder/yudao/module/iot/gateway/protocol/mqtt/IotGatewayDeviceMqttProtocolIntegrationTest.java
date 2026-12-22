@@ -369,7 +369,7 @@ public class IotGatewayDeviceMqttProtocolIntegrationTest {
     private void subscribe(MqttClient client, String topic) throws Exception {
         client.subscribe(topic, MqttQoS.AT_LEAST_ONCE.value())
                 .toCompletionStage().toCompletableFuture().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-        log.info("[subscribe][订阅主题成功: {}]", topic);
+        log.info("[subscribe][订阅主题成功 topic({})]", topic);
     }
 
     /**

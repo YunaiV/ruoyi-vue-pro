@@ -276,7 +276,7 @@ public class MiniMaxH3VideoApi {
         String code = matcher.find() ? matcher.group(1) : type;
         // 5xx、格式不正确的响应：创建任务是否成功未知
         boolean unknown = submit && (result.getStatus() >= 500 || root == null);
-        log.warn("[MiniMaxH3][{}失败，HTTP {}，type {}，code {}，requestId {}]", submit ? "提交" : "查询",
+        log.warn("[buildException][操作({}) 失败，HTTP({}) type({}) code({}) requestId({})]", submit ? "提交" : "查询",
                 result.getStatus(), type, code, requestId);
         return new AiVideoException(
                 StrUtil.format("MiniMax-H3 视频任务{}失败（HTTP {}，{}）：{}{}", submit ? "提交" : "查询", result.getStatus(),

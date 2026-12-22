@@ -518,7 +518,7 @@ public class IotOpcUaClientDownstreamHandler {
             results.replaceAll((identifier, result) -> result != null ? result
                     : IotDevicePropertySetResultDTO.failure(OPC_UA_WRITE_FAILED, "结果缺失"));
             long failed = results.values().stream().filter(result -> !result.succeeded()).count();
-            log.info("[reply][设备 {} 属性设置({}) 完成，{} 个属性，{} 个失败]", request.getDeviceId(),
+            log.info("[reply][设备({}) 属性设置({}) 完成，属性数量({}) 失败数量({})]", request.getDeviceId(),
                     request.getRequestId(), results.size(), failed);
         } else {
             log.warn("[reply][设备({}) 属性设置({}) 失败({})]", request.getDeviceId(), request.getRequestId(), error.getMsg());

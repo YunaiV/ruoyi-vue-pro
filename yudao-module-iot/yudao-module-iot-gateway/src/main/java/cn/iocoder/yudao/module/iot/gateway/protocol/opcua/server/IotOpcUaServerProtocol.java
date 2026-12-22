@@ -169,7 +169,7 @@ public class IotOpcUaServerProtocol implements IotProtocol {
                 this.subscriber = new PropertyPostSubscriber();
                 messageBus.register(subscriber);
             }
-            log.info("[start][IoT OPC UA Server 协议 {} 启动成功，端点: opc.tcp://{}:{}{}，serverId={}]", getId(),
+            log.info("[start][IoT OPC UA Server 协议({}) 启动成功，端点 hostname({}) port({}) path({}) serverId({})]", getId(),
                     serverConfig.getHostname(), properties.getPort(), normalizeBasePath(serverConfig.getPath()), serverId);
         } catch (Exception e) {
             log.error("[start][IoT OPC UA Server 协议({}) 启动失败]", getId(), e);
@@ -306,13 +306,13 @@ public class IotOpcUaServerProtocol implements IotProtocol {
         try {
             CommonResult<List<IotOpcUaServerConfigRespDTO>> result = deviceApi.getOpcUaServerConfigList();
             if (result == null || !result.isSuccess() || result.getData() == null) {
-                log.warn("[refreshConfig][获取 OPC UA Server 配置失败，保留当前配置: {}]", result != null ? result.getMsg() : null);
+                log.warn("[refreshConfig][获取 OPC UA Server 配置失败，保留当前配置，原因({})]", result != null ? result.getMsg() : null);
                 return;
             }
             List<IotOpcUaServerConfigRespDTO> configs = filterConfigs(result.getData());
             namespace.applyConfigs(configs);
             limits.update(configs);
-            log.debug("[refreshConfig][生效 OPC UA Server 配置 {} 个]", configs.size());
+            log.debug("[refreshConfig][生效 OPC UA Server 配置数量({})]", configs.size());
         } catch (Exception e) {
             log.error("[refreshConfig][刷新 OPC UA Server 配置失败]", e);
         }

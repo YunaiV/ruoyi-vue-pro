@@ -110,12 +110,12 @@ public class IotProtocolManager implements SmartLifecycle {
             aliveExecutor.scheduleWithFixedDelay(this::writeAlive, 0, ALIVE_INTERVAL_SECONDS, TimeUnit.SECONDS);
         } catch (Throwable e) {
             // 包括 Error：任何可传播的启动失败都要回滚，原样抛出
-            log.error("[start][协议管理器启动失败，回滚已启动的 {} 个协议实例]", protocols.size(), e);
+            log.error("[start][协议管理器启动失败，回滚已启动的协议实例数量({})]", protocols.size(), e);
             rollbackStart(e);
             throw e;
         }
         running = true;
-        log.info("[start][协议管理器启动完成，共启动 {} 个协议实例]", protocols.size());
+        log.info("[start][协议管理器启动完成，共启动协议实例数量({})]", protocols.size());
     }
 
     @Override

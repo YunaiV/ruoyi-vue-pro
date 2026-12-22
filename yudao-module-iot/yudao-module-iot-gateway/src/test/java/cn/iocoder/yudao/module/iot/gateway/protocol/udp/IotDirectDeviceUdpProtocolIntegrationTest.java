@@ -173,7 +173,7 @@ public class IotDirectDeviceUdpProtocolIntegrationTest {
     private IotDeviceMessage sendAndReceive(IotDeviceMessage request) throws Exception {
         // 1. 序列化请求
         byte[] payload = SERIALIZER.serialize(request);
-        log.info("[sendAndReceive][发送消息: {}，数据长度: {} 字节]", request.getMethod(), payload.length);
+        log.info("[sendAndReceive][发送消息 method({}) 数据长度({}) 字节]", request.getMethod(), payload.length);
 
         // 2. 发送请求
         try (DatagramSocket socket = new DatagramSocket()) {
@@ -189,7 +189,7 @@ public class IotDirectDeviceUdpProtocolIntegrationTest {
                 socket.receive(receivePacket);
                 byte[] responseBytes = new byte[receivePacket.getLength()];
                 System.arraycopy(receivePacket.getData(), 0, responseBytes, 0, receivePacket.getLength());
-                log.info("[sendAndReceive][收到响应，数据长度: {} 字节]", responseBytes.length);
+                log.info("[sendAndReceive][收到响应，数据长度({}) 字节]", responseBytes.length);
                 return SERIALIZER.deserialize(responseBytes);
             } catch (java.net.SocketTimeoutException e) {
                 log.warn("[sendAndReceive][接收响应超时]");

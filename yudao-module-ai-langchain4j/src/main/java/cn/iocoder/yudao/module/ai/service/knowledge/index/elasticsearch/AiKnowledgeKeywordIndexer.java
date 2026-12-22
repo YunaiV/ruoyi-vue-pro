@@ -278,7 +278,7 @@ public class AiKnowledgeKeywordIndexer {
         // 2. 写入；版本冲突只记录，不算失败
         int conflicts = client.bulk(lines, refresh);
         if (conflicts > 0) {
-            log.warn("[writeChunks][{} 条分段因版本过期被忽略]", conflicts);
+            log.warn("[writeChunks][分段数({}) 因版本过期被忽略]", conflicts);
         }
     }
 

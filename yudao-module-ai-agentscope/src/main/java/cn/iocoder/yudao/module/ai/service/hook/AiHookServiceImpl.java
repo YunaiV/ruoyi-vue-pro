@@ -263,7 +263,7 @@ public class AiHookServiceImpl implements AiHookService {
             try {
                 hooks.put(hook.getName(), loadHook(hook));
             } catch (RuntimeException e) {
-                log.warn("[buildAgentHookChain][Agent({}) 的 Hook({}) 加载失败，已跳过：{}]", agent.getId(), hook.getName(), e.getMessage());
+                log.warn("[buildAgentHookChain][Agent({}) 的 Hook({}) 加载失败，已跳过，原因({})]", agent.getId(), hook.getName(), e.getMessage());
             }
         }
         if (hooks.isEmpty()) {

@@ -66,7 +66,7 @@ public class HrmInsuranceStandardServiceImpl implements HrmInsuranceStandardServ
                 .timeout(HTTP_TIMEOUT_MILLIS)
                 .execute()) {
             if (!response.isOk()) {
-                log.warn("[getStandardTypeList][areaId({}) cityName({}) 查询失败，响应状态码为 {}]",
+                log.warn("[getStandardTypeList][areaId({}) cityName({}) 查询失败，响应状态码({})]",
                         areaId, cityName, response.getStatus());
                 return Collections.emptyList();
             }
@@ -102,7 +102,7 @@ public class HrmInsuranceStandardServiceImpl implements HrmInsuranceStandardServ
                 .timeout(HTTP_TIMEOUT_MILLIS)
                 .execute()) {
             if (!response.isOk()) {
-                log.warn("[getStandardProjectList][areaId({}) cityName({}) typeCode({}) 查询失败，响应状态码为 {}]",
+                log.warn("[getStandardProjectList][areaId({}) cityName({}) typeCode({}) 查询失败，响应状态码({})]",
                         areaId, cityName, typeCode, response.getStatus());
                 return Collections.emptyList();
             }

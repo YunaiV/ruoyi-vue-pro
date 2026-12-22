@@ -80,7 +80,7 @@ public class MpAccountServiceImpl implements MpAccountService {
                 }
                 log.error("[微信公众号 yudao-module-mp - 表结构未导入][参考 https://doc.iocoder.cn/mp/build/ 开启]");
             }
-            log.info("[initLocalCache][缓存公众号账号，数量为:{}]", accounts.size());
+            log.info("[initLocalCache][缓存公众号账号，数量({})]", accounts.size());
 
             // 第二步：构建缓存。重建全部账号的 WxMpService 与 WxMpMessageRouter
             mpServiceFactory.init(accounts);

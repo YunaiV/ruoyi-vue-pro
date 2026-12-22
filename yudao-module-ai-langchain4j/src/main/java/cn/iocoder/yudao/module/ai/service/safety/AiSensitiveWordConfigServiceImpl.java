@@ -196,7 +196,7 @@ public class AiSensitiveWordConfigServiceImpl implements AiSensitiveWordConfigSe
 
         // 2. 按动作处理
         AiSensitiveWordActionEnum action = AiSensitiveWordActionEnum.valueOf(config.getAction());
-        log.warn("[filterSensitiveWord][Agent({}) 的用户输入命中敏感词配置({}) 的词 {}，动作({})]",
+        log.warn("[filterSensitiveWord][Agent({}) 的用户输入命中敏感词配置({}) 命中词({}) 动作({})]",
                 agent.getId(), config.getId(), hitWords, action);
         if (action == AiSensitiveWordActionEnum.BLOCK) {
             throw exception(SENSITIVE_WORD_BLOCKED);

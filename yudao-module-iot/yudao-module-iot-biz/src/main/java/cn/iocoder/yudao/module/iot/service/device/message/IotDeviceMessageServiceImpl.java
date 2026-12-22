@@ -599,7 +599,7 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
             try {
                 IotDeviceDO subDevice = deviceService.getDeviceFromCache(identity.getProductKey(), identity.getDeviceName());
                 if (subDevice == null) {
-                    log.warn("[handlePackMessage][子设备({}/{}) 不存在]", identity.getProductKey(), identity.getDeviceName());
+                    log.warn("[handlePackMessage][子设备 productKey({}) deviceName({}) 不存在]", identity.getProductKey(), identity.getDeviceName());
                     continue;
                 }
                 // 特殊：子设备不需要指定 serverId，因为子设备实际可能连接在不同的 gateway-server 上，导致 serverId 不同
@@ -610,7 +610,7 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
                 if (IotDeviceMessageUtils.isSpooled(packMessage)) {
                     throw ex;
                 }
-                log.error("[handlePackMessage][子设备({}/{}) 数据处理失败]", identity.getProductKey(),
+                log.error("[handlePackMessage][子设备 productKey({}) deviceName({}) 数据处理失败]", identity.getProductKey(),
                         identity.getDeviceName(), ex);
             }
         }
@@ -678,7 +678,7 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
             try {
                 deviceMessageProducer.sendDeviceMessageConfirmed(message);
             } catch (IotMessageRejectedException ex) {
-                log.error("[sendPackSubMessage][补传的 pack({}) 拆出的消息({}) 被消息总线拒绝，重投也不会成功，跳过：{}]",
+                log.error("[sendPackSubMessage][补传的 pack({}) 拆出的消息({}) 被消息总线拒绝，重投也不会成功，跳过，原因({})]",
                         packMessage.getId(), message.getId(), ex.getMessage());
             }
             return;

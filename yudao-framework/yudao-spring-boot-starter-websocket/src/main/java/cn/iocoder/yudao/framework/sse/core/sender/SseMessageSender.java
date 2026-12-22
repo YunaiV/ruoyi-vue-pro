@@ -167,7 +167,7 @@ public abstract class SseMessageSender {
             return;
         }
         // 慢客户端：跳过本条，连续失败达到上限后断开
-        log.warn("[doSend][连接({}) 等待发送锁超时，跳过 eventId({})，连续失败 {} 次]",
+        log.warn("[doSend][连接({}) 等待发送锁超时，跳过 eventId({})，连续失败次数({})]",
                 connection.getConnectionId(), message.getEventId(), connection.getSendFailures());
         if (connection.getSendFailures() >= maxSendFailures) {
             sessionManager.abort(connection, null);

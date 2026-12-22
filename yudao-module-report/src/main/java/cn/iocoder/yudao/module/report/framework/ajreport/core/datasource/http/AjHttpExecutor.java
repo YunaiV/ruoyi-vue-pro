@@ -754,7 +754,7 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
             try {
                 token = BeanUtil.getProperty(response, StrUtil.trim(auth.getString(AUTH_KEY_TOKEN_PATH)));
             } catch (RuntimeException ex) { // 路径与响应结构不符，例如说下标越界
-                log.debug("[requestToken][按令牌路径读取失败：{}]", ex.getClass().getSimpleName());
+                log.debug("[requestToken][按令牌路径读取失败，异常类型({})]", ex.getClass().getSimpleName());
             }
         }
         if (!(token instanceof CharSequence || token instanceof Number) || StrUtil.isBlank(token.toString())) {
@@ -872,7 +872,7 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
             // 3.3 IO 异常（连接被拒、超时等）：只取异常本身的信息，RestTemplate 的信息带完整地址；携带凭据时只有异常类型
             Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
             if (credential) {
-                log.warn("[execute][携带鉴权凭据的请求失败：{}]", cause.getClass().getSimpleName());
+                log.warn("[execute][携带鉴权凭据的请求失败，异常类型({})]", cause.getClass().getSimpleName());
                 throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, "请求失败（" + cause.getClass().getSimpleName() + "），"
                         + CREDENTIAL_DETAIL_HIDDEN);
             }
@@ -927,7 +927,7 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
                 }
             } catch (IllegalArgumentException ex) { // InvalidMediaTypeException：Accept 不合法，同没有设置
                 if (logInvalid) {
-                    log.debug("[acceptsText][Accept({}) 不合法：{}]", entry.getValue(), ex.getMessage());
+                    log.debug("[acceptsText][Accept({}) 不合法，原因({})]", entry.getValue(), ex.getMessage());
                 }
             }
         }

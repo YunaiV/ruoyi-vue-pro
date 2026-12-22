@@ -195,7 +195,7 @@ public class IotModbusTcpClientProtocol implements IotProtocol {
                 log.warn("[refreshConfig][API 失败，跳过本轮刷新]");
                 return;
             }
-            log.debug("[refreshConfig][获取到 {} 个 Modbus 设备配置]", configs.size());
+            log.debug("[refreshConfig][获取到 Modbus 设备配置数量({})]", configs.size());
 
             // 2. 更新连接和轮询任务
             for (IotModbusDeviceConfigRespDTO config : configs) {

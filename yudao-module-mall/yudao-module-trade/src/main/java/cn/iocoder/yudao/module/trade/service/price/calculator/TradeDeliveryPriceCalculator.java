@@ -119,7 +119,7 @@ public class TradeDeliveryPriceCalculator implements TradePriceCalculator {
                 deliveryExpressTemplateService.getExpressTemplateMapByIdsAndArea(deliveryTemplateIds, address.getAreaId());
         // 2.2 计算配送费用
         if (CollUtil.isEmpty(expressTemplateMap)) {
-            log.error("[calculateExpress][找不到商品 templateIds {} areaId{} 对应的运费模板]", deliveryTemplateIds, address.getAreaId());
+            log.error("[calculateExpress][找不到商品 templateIds({}) areaId({}) 对应的运费模板]", deliveryTemplateIds, address.getAreaId());
             throw exception(PRICE_CALCULATE_DELIVERY_PRICE_TEMPLATE_NOT_FOUND);
         }
         calculateDeliveryPrice(selectedItem, expressTemplateMap, result);

@@ -242,13 +242,13 @@ public class IotGatewaySubDeviceTcpProtocolIntegrationTest {
         // 2.1 序列化 + 帧编码
         byte[] serializedData = SERIALIZER.serialize(request);
         Buffer frameData = FRAME_CODEC.encode(serializedData);
-        log.info("[sendAndReceive][发送消息: {}，数据长度: {} 字节]", request.getMethod(), frameData.length());
+        log.info("[sendAndReceive][发送消息 method({}) 数据长度({}) 字节]", request.getMethod(), frameData.length());
         // 2.2 发送请求
         socket.write(frameData);
 
         // 3. 等待响应
         IotDeviceMessage response = responseFuture.get(TIMEOUT_MS, TimeUnit.MILLISECONDS);
-        log.info("[sendAndReceive][收到响应，数据长度: {} 字节]",
+        log.info("[sendAndReceive][收到响应，数据长度({}) 字节]",
                 SERIALIZER.serialize(response).length);
         return response;
     }

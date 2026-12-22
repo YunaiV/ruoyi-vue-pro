@@ -23,7 +23,7 @@ public class AiMusicSyncJob implements JobHandler {
     @TenantJob
     public String execute(String param) {
         int count = musicService.syncMusic();
-        log.info("[execute][同步 AI 音乐 ({}) 个]", count);
+        log.info("[execute][同步 AI 音乐({}) 个]", count);
         return String.format("同步 AI 音乐 %s 个", count);
     }
 

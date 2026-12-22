@@ -287,7 +287,7 @@ public class IotModbusTcpClientUtils {
             // 3.1 核对真实响应的身份：不一致说明读到的不是这次请求的响应，在本有序任务内关闭连接
             ModbusResponse response = transaction.getResponse();
             if (!IotModbusRawRequest.isResponseOf(response, transactionId, unitId, functionCode)) {
-                log.warn("[executeRaw][响应与请求不一致, 关闭连接, 请求(tid={}, unit={}, fc={}), 响应(tid={}, unit={}, fc={})]",
+                log.warn("[executeRaw][响应与请求不一致，关闭连接，请求 tid({}) unit({}) fc({})，响应 tid({}) unit({}) fc({})]",
                         transactionId, unitId, functionCode,
                         response != null ? response.getTransactionID() : null,
                         response != null ? response.getUnitID() : null,

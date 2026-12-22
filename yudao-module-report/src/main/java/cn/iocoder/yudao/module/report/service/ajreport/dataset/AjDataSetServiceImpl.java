@@ -794,7 +794,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
                 return rows.getJSONObject(0).keySet();
             }
         } catch (RuntimeException ex) {
-            log.warn("[parseSampleResultFields][结果样例无法解析：{}]", ex.getMessage());
+            log.warn("[parseSampleResultFields][结果样例无法解析，原因({})]", ex.getMessage());
         }
         return null;
     }
@@ -1025,7 +1025,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
                     CACHE_KEY_MAPPER.writeValueAsString(context), String.valueOf(totalRequired));
             return DigestUtil.sha256Hex(text);
         } catch (JsonProcessingException | RuntimeException ex) { // 参数里有无法序列化的值：不走缓存
-            log.warn("[buildResultCacheKey][数据集({}) 无法计算结果缓存的键，不走缓存：{}]", dataSet.getCode(), ex.getMessage());
+            log.warn("[buildResultCacheKey][数据集({}) 无法计算结果缓存的键，不走缓存，原因({})]", dataSet.getCode(), ex.getMessage());
             return null;
         }
     }

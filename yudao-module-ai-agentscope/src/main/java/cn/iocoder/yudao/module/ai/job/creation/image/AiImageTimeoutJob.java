@@ -25,7 +25,7 @@ public class AiImageTimeoutJob implements JobHandler {
     @TenantJob
     public String execute(String param) {
         int count = imageService.timeoutImage();
-        log.info("[execute][超时 AI 绘画 ({}) 个]", count);
+        log.info("[execute][超时 AI 绘画({}) 个]", count);
         return String.format("超时 AI 绘画 %s 个", count);
     }
 

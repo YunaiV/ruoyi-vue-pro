@@ -307,7 +307,7 @@ public class IotWebSocketUpstreamHandler implements Handler<ServerWebSocket> {
                 socket.close();
                 return;
             }
-            log.warn("[processRawMessage][透传上报处理失败，地址: {}，数据长度: {} 字节，错误: {}]",
+            log.warn("[processRawMessage][透传上报处理失败，地址({}) 数据长度({}) 字节，错误({})]",
                     remoteAddress, payload.length, e.getMessage());
         });
     }

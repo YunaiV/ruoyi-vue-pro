@@ -141,7 +141,7 @@ public class IotMqttUpstreamHandler extends IotMqttAbstractHandler {
             if (isNotAcknowledged(e)) {
                 throw e;
             }
-            log.warn("[handleRawRequest][透传上报处理失败，productKey: {}，deviceName: {}，数据长度: {} 字节，错误: {}]",
+            log.warn("[handleRawRequest][透传上报处理失败，productKey({}) deviceName({}) 数据长度({}) 字节，错误({})]",
                     productKey, deviceName, payload.length, e.getMessage());
         }
     }

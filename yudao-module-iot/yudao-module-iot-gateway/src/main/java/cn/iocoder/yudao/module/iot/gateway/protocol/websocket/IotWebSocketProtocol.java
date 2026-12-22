@@ -131,7 +131,7 @@ public class IotWebSocketProtocol implements IotProtocol {
         httpServer.webSocketHandler(socket -> {
             // 验证路径
             if (ObjUtil.notEqual(wsConfig.getPath(), socket.path())) {
-                log.warn("[start][WebSocket 路径不匹配，拒绝连接，路径: {}，期望: {}]",
+                log.warn("[start][WebSocket 路径不匹配，拒绝连接，路径({}) 期望({})]",
                         socket.path(), wsConfig.getPath());
                 socket.reject();
                 return;

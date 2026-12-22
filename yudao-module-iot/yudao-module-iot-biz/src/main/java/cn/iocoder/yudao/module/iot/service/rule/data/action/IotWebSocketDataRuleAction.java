@@ -88,10 +88,10 @@ public class IotWebSocketDataRuleAction extends
             // 2.1 发送消息
             webSocketClient.sendMessage(message);
             // 2.2 记录发送成功日志
-            log.info("[execute][message({}) config({}) 发送成功，WebSocket 服务器: {}]",
+            log.info("[execute][message({}) config({}) 发送成功，WebSocket 服务器({})]",
                     message, config, config.getServerUrl());
         } catch (Exception e) {
-            log.error("[execute][message({}) config({}) 发送失败，WebSocket 服务器: {}]",
+            log.error("[execute][message({}) config({}) 发送失败，WebSocket 服务器({})]",
                     message, config, config.getServerUrl(), e);
             throw e;
         }

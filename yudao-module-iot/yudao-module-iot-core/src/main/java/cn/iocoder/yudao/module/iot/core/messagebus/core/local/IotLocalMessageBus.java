@@ -50,7 +50,7 @@ public class IotLocalMessageBus implements IotMessageBus {
         String topic = subscriber.getTopic();
         List<IotMessageSubscriber<?>> topicSubscribers = subscribers.computeIfAbsent(topic, k -> new CopyOnWriteArrayList<>());
         topicSubscribers.add(subscriber);
-        log.info("[register][topic({}/{}) 注册消费者({})成功]",
+        log.info("[register][topic({}) group({}) 注册消费者({}) 成功]",
                 topic, subscriber.getGroup(), subscriber.getClass().getName());
     }
 
@@ -66,7 +66,7 @@ public class IotLocalMessageBus implements IotMessageBus {
             try {
                 subscriber.onMessage(message.getMessage());
             } catch (Exception ex) {
-                log.error("[onMessage][topic({}/{}) message({}) 消费者({}) 处理异常]",
+                log.error("[onMessage][topic({}) group({}) message({}) 消费者({}) 处理异常]",
                         subscriber.getTopic(), subscriber.getGroup(), message.getMessage(), subscriber.getClass().getName(), ex);
             }
         }

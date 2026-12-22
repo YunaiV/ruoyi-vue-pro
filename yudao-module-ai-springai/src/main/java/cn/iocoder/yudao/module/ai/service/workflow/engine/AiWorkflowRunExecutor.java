@@ -263,7 +263,7 @@ public class AiWorkflowRunExecutor {
         // 等运行线程收尾（被中断的运行改为失败）后再继续关闭，避免数据源先关闭、运行停在运行中；超时后不再等待，由残留清理兜底
         try {
             if (!runExecutor.awaitTermination(SHUTDOWN_AWAIT_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)) {
-                log.warn("[destroy][等待工作流运行线程收尾超时（{} 秒）]", SHUTDOWN_AWAIT_TIMEOUT.getSeconds());
+                log.warn("[destroy][等待工作流运行线程收尾超时({}) 秒]", SHUTDOWN_AWAIT_TIMEOUT.getSeconds());
             }
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
@@ -666,7 +666,7 @@ public class AiWorkflowRunExecutor {
             return;
         }
         handle.suspended = true;
-        log.info("[suspend][运行({}) 在节点({}) 第 {} 轮等待确认]", handle.run.getId(), node.getId(), nodeRun.getIterationIndex());
+        log.info("[suspend][运行({}) 在节点({}) 第({}) 轮等待确认]", handle.run.getId(), node.getId(), nodeRun.getIterationIndex());
     }
 
     /**
@@ -1035,7 +1035,7 @@ public class AiWorkflowRunExecutor {
         executor.shutdown();
         try {
             if (!executor.awaitTermination(BRANCH_AWAIT_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)) {
-                log.warn("[awaitBranchExecutor][运行({}) 分支线程未在 {} 内退出，强制中断]", handle.run.getId(), BRANCH_AWAIT_TIMEOUT);
+                log.warn("[awaitBranchExecutor][运行({}) 分支线程未在({}) 内退出，强制中断]", handle.run.getId(), BRANCH_AWAIT_TIMEOUT);
                 executor.shutdownNow();
             }
         } catch (InterruptedException ex) {
@@ -1245,7 +1245,7 @@ public class AiWorkflowRunExecutor {
             if (attempt >= maxRetries) {
                 throw error;
             }
-            log.info("[executeNode][运行({}) 节点({}) 第 {} 次失败，重试：{}]", context.getRunId(), context.getNode().getId(),
+            log.info("[executeNode][运行({}) 节点({}) 第({}) 次失败，重试，原因({})]", context.getRunId(), context.getNode().getId(),
                     attempt + 1, buildErrorMessage(error));
         }
     }

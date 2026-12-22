@@ -90,7 +90,7 @@ public abstract class AiAbstractWebhookChannelSender implements AiChannelSender 
             return parseResult(json, config);
         } catch (Exception e) {
             String message = AiChannelUtils.buildMessage("请求失败：" + ExceptionUtil.getRootCauseMessage(e), config);
-            log.warn("[send][渠道类型({}) 推送失败：{}]", getType(), message);
+            log.warn("[send][渠道类型({}) 推送失败，原因({})]", getType(), message);
             return new AiChannelSendResult(false, message);
         }
     }

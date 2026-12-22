@@ -464,19 +464,19 @@ public class AfterSaleServiceImpl implements AfterSaleService {
         // 2.1 校验退款单无退款结果（成功、失败）
         if (!PayRefundStatusEnum.isSuccess(payRefund.getStatus())
             && !PayRefundStatusEnum.isFailure(payRefund.getStatus())) {
-            log.error("[validatePayRefund][afterSale({}) payRefund({}) 无退款结果，请进行处理！payRefund 数据是：{}]",
+            log.error("[validatePayRefund][afterSale({}) payRefund({}) 无退款结果，请进行处理！payRefund 数据({})]",
                     afterSale.getId(), payRefundId, toJsonString(payRefund));
             throw exception(AFTER_SALE_REFUND_FAIL_REFUND_NOT_SUCCESS_OR_FAILURE);
         }
         // 2.2 校验退款金额一致
         if (ObjectUtil.notEqual(payRefund.getRefundPrice(), afterSale.getRefundPrice())) {
-            log.error("[validatePayRefund][afterSale({}) payRefund({}) 退款金额不匹配，请进行处理！afterSale 数据是：{}，payRefund 数据是：{}]",
+            log.error("[validatePayRefund][afterSale({}) payRefund({}) 退款金额不匹配，请进行处理！afterSale 数据({}) payRefund 数据({})]",
                     afterSale.getId(), payRefundId, toJsonString(afterSale), toJsonString(payRefund));
             throw exception(AFTER_SALE_REFUND_FAIL_REFUND_PRICE_NOT_MATCH);
         }
         // 2.3 校验退款订单匹配（二次）
         if (ObjectUtil.notEqual(payRefund.getMerchantRefundId(), afterSale.getId().toString())) {
-            log.error("[validatePayRefund][afterSale({}) 退款单不匹配({})，请进行处理！payRefund 数据是：{}]",
+            log.error("[validatePayRefund][afterSale({}) 退款单不匹配({})，请进行处理！payRefund 数据({})]",
                     afterSale.getId(), payRefundId, toJsonString(payRefund));
             throw exception(AFTER_SALE_REFUND_FAIL_REFUND_ORDER_ID_ERROR);
         }

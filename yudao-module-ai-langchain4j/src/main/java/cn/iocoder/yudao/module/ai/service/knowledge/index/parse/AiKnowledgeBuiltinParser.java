@@ -144,7 +144,7 @@ public class AiKnowledgeBuiltinParser {
             }
         } catch (Exception ex) {
             // 提图失败不影响正文入库
-            log.warn("[extractImages][fileName({}) 提取图片失败: {}]", fileName, ex.getClass().getSimpleName());
+            log.warn("[extractImages][fileName({}) 提取图片失败，异常类型({})]", fileName, ex.getClass().getSimpleName());
         }
         // 2. 按出现顺序编号
         for (int i = 0; i < result.images.size(); i++) {

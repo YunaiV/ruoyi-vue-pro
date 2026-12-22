@@ -59,7 +59,7 @@ public class IotModbusTcpServerPollScheduler extends AbstractIotModbusPollSchedu
         // 1.2 查找点位
         IotModbusPointRespDTO point = IotModbusCommonUtils.findPointById(config, pointId);
         if (point == null) {
-            log.warn("[pollPoint][设备 {} 点位 {} 未找到]", deviceId, pointId);
+            log.warn("[pollPoint][设备({}) 点位({}) 未找到]", deviceId, pointId);
             return;
         }
 
@@ -91,11 +91,11 @@ public class IotModbusTcpServerPollScheduler extends AbstractIotModbusPollSchedu
         pendingRequestManager.addRequest(pendingRequest);
         // 3.3 发送读请求（与登记用同一条连接）
         channel.send(data).onSuccess(v ->
-                log.debug("[pollPoint][设备={}, 点位={}, FC={}, 地址={}, 数量={}]",
+                log.debug("[pollPoint][设备({}) 点位({}) FC({}) 地址({}) 数量({})]",
                         deviceId, point.getIdentifier(), point.getFunctionCode(),
                         point.getRegisterAddress(), point.getRegisterCount())
         ).onFailure(e ->
-                log.warn("[pollPoint][发送失败, 设备={}, 点位={}]", deviceId, point.getIdentifier(), e)
+                log.warn("[pollPoint][发送失败，设备({}) 点位({})]", deviceId, point.getIdentifier(), e)
         );
     }
 

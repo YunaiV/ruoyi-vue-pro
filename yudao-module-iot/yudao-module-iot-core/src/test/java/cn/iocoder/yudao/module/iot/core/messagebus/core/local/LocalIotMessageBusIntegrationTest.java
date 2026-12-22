@@ -108,7 +108,7 @@ public class LocalIotMessageBusIntegrationTest {
         assertTrue(completed, "消息处理超时");
         assertEquals(1, subscriber1Count.get(), "订阅者 1 应该收到 1 条消息");
         assertEquals(1, subscriber2Count.get(), "订阅者 2 应该收到 1 条消息");
-        log.info("[测试] 测试完成 - 订阅者 1 收到{}条消息，订阅者 2 收到{}条消息", subscriber1Count.get(), subscriber2Count.get());
+        log.info("[testSendMessageWithTwoSubscribers][测试完成，订阅者 1 收到消息数({}) 订阅者 2 收到消息数({})]", subscriber1Count.get(), subscriber2Count.get());
     }
 
     /**

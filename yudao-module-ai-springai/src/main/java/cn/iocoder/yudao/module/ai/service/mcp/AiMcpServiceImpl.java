@@ -585,7 +585,7 @@ public class AiMcpServiceImpl implements AiMcpService {
             return tools;
         } catch (Exception e) {
             // 异常信息可能带请求头、地址参数里的凭证：脱敏后再写日志，不直接输出异常对象
-            log.warn("[getMcpToolList][MCP({}/{}) tools/list 失败：{}]", mcp.getId(), mcp.getName(), describeMcpFailure(mcp, e));
+            log.warn("[getMcpToolList][MCP({}) 名称({}) tools/list 失败，原因({})]", mcp.getId(), mcp.getName(), describeMcpFailure(mcp, e));
             failureSkipUntil.put(mcp.getId(), System.currentTimeMillis()
                     + aiProperties.getMcp().getFailureSkipSeconds() * 1000L);
             return Collections.emptyList();
@@ -734,7 +734,7 @@ public class AiMcpServiceImpl implements AiMcpService {
                     .setElapsedMs(System.currentTimeMillis() - startTime);
         } catch (Exception e) {
             String message = describeMcpFailure(mcp, e);
-            log.warn("[testConnect][MCP({}/{}) 连通测试失败：{}]", mcp.getId(), mcp.getName(), message);
+            log.warn("[testConnect][MCP({}) 名称({}) 连通测试失败，原因({})]", mcp.getId(), mcp.getName(), message);
             return buildConnectFailResult(message, startTime);
         } finally {
             closeQuietly(client);
@@ -839,7 +839,7 @@ public class AiMcpServiceImpl implements AiMcpService {
         } catch (ServiceException ex) {
             throw ex;
         } catch (Exception e) {
-            log.warn("[buildTransport][MCP({}) 传输层构建失败：{}]", mcp.getId(), describeMcpFailure(mcp, e));
+            log.warn("[buildTransport][MCP({}) 传输层构建失败，原因({})]", mcp.getId(), describeMcpFailure(mcp, e));
             return null;
         }
     }

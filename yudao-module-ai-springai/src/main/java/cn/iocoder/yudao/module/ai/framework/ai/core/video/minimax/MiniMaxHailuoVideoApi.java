@@ -337,7 +337,7 @@ public class MiniMaxHailuoVideoApi {
         String codeText = code != null ? String.valueOf(code) : null;
         // 2xx 却解析不到 base_resp、5xx：创建任务是否成功未知
         boolean unknown = submit && (result.getStatus() >= 500 || code == null);
-        log.warn("[MiniMaxHailuo][{}失败，HTTP {}，status_code {}]", action, result.getStatus(), codeText);
+        log.warn("[checkBaseResp][操作({}) 失败，HTTP({}) status_code({})]", action, result.getStatus(), codeText);
         throw new AiVideoException(
                 StrUtil.format("{}失败（HTTP {}，status_code={}）：{}{}", action, result.getStatus(),
                         StrUtil.blankToDefault(codeText, "-"),

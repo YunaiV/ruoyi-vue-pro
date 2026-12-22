@@ -271,7 +271,7 @@ public class AiChannelServiceImpl implements AiChannelService {
         // 2. 推送
         AiChannelSendResult result = validateChannelSenderAndConfig(channel).send(channel.getConfig(), title, content);
         if (!result.isSuccess()) {
-            log.warn("[sendChannelMessage][渠道({}/{}) 推送失败：{}]", id, channel.getName(), result.getMessage());
+            log.warn("[sendChannelMessage][渠道({}) 名称({}) 推送失败，原因({})]", id, channel.getName(), result.getMessage());
             throw exception(CHANNEL_SEND_FAIL, channel.getName(), result.getMessage());
         }
     }

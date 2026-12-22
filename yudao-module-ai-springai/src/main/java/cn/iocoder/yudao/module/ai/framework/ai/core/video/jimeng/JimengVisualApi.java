@@ -532,7 +532,7 @@ public class JimengVisualApi {
         if (taskId == null) {
             throw new AiVideoException(action + "后未返回 task_id，任务是否已创建未知，请勿自动重新提交", true);
         }
-        log.info("[submit][{}成功，reqKey({}) taskId({})]", action, reqKey, taskId);
+        log.info("[submit][操作({}) 成功，reqKey({}) taskId({})]", action, reqKey, taskId);
         return new AiVideoTaskRef(PLATFORM, reqKey, taskId, queryAction, AiVideoUtils.text(root, "request_id"));
     }
 
@@ -607,7 +607,7 @@ public class JimengVisualApi {
             requestId = AiVideoUtils.text(metadata, "RequestId");
         }
         boolean unknown = submit && (result.getStatus() >= 500 || (code == null && codeText == null));
-        log.warn("[Jimeng][{}失败，HTTP {}，code {}，requestId {}]", action, result.getStatus(), codeText, requestId);
+        log.warn("[checkResponse][操作({}) 失败，HTTP({}) code({}) requestId({})]", action, result.getStatus(), codeText, requestId);
         throw new AiVideoException(
                 StrUtil.format("{}失败（HTTP {}，code={}）：{}{}", action, result.getStatus(), StrUtil.blankToDefault(codeText, "-"),
                         StrUtil.isBlank(message) ? "返回格式不正确" : AiVideoUtils.sanitize(message, secrets),

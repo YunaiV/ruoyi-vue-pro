@@ -1093,7 +1093,7 @@ public final class AjPdfWriter {
             try {
                 rendered = new PDFRenderer(base).renderImageWithDPI(sourcePageNumber - 1, dpi, ImageType.RGB);
             } catch (IOException | RuntimeException ex) {
-                log.warn("[rasterBasePage][底图第 {} 页渲染失败]", sourcePageNumber, ex);
+                log.warn("[rasterBasePage][底图第({}) 页渲染失败]", sourcePageNumber, ex);
                 throw exception(AJ_PDF_EXPORT_FAILED, "底图第 " + sourcePageNumber + " 页无法渲染");
             }
             image = JPEGFactory.createFromImage(document, rendered, PUBLIC_BASE_JPEG_QUALITY);
@@ -1160,7 +1160,7 @@ public final class AjPdfWriter {
                 }
             }
         } catch (IOException | RuntimeException ex) {
-            log.warn("[usedResourceNames][底图第 {} 页内容解析失败]", sourcePageNumber, ex);
+            log.warn("[usedResourceNames][底图第({}) 页内容解析失败]", sourcePageNumber, ex);
             throw exception(AJ_PDF_EXPORT_FAILED, "底图第 " + sourcePageNumber + " 页的内容无法解析");
         }
         return names;

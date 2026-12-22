@@ -92,7 +92,7 @@ public class RocketMQIotMessageBusTest {
         // 断言
         assertTrue(completed, "消息处理超时");
         assertEquals(1, subscriberCount.get(), "订阅者应该收到 1 条消息");
-        log.info("[测试] 测试完成 - 订阅者收到{}条消息", subscriberCount.get());
+        log.info("[testSendMessageWithOneSubscriber][测试完成，订阅者收到消息数({})]", subscriberCount.get());
         assertEquals(testMessage, subscriberMessageRef.get(), "接收到的消息内容不匹配");
     }
 
@@ -175,7 +175,7 @@ public class RocketMQIotMessageBusTest {
         assertTrue(completed, "消息处理超时");
         assertEquals(1, subscriber1Count.get(), "订阅者 1 应该收到 1 条消息");
         assertEquals(1, subscriber2Count.get(), "订阅者 2 应该收到 1 条消息");
-        log.info("[测试] 测试完成 - 订阅者 1 收到{}条消息，订阅者2收到{}条消息", subscriber1Count.get(), subscriber2Count.get());
+        log.info("[testSendMessageWithTwoSubscribers][测试完成，订阅者 1 收到消息数({}) 订阅者 2 收到消息数({})]", subscriber1Count.get(), subscriber2Count.get());
         assertEquals(testMessage, subscriber1MessageRef.get(), "接收到的消息内容不匹配");
         assertEquals(testMessage, subscriber2MessageRef.get(), "接收到的消息内容不匹配");
     }
@@ -197,9 +197,9 @@ public class RocketMQIotMessageBusTest {
         AtomicReference<String> subscriber2MessageRef = new AtomicReference<>();
 
         // 调用：先发送消息到不同主题以创建 RocketMQ 路由
-        log.info("[测试] 发送消息 - Topic1: {}, Message1: {}", topic1, message1);
+        log.info("[testMultipleTopics][发送消息 Topic1({}) Message1({})]", topic1, message1);
         messageBus.post(topic1, message1);
-        log.info("[测试] 发送消息 - Topic2: {}, Message2: {}", topic2, message2);
+        log.info("[testMultipleTopics][发送消息 Topic2({}) Message2({})]", topic2, message2);
         messageBus.post(topic2, message2);
 
         // 创建订阅者 1 - 只订阅设备状态
@@ -260,7 +260,7 @@ public class RocketMQIotMessageBusTest {
         assertEquals(message1, subscriber1MessageRef.get(), "状态订阅者接收到的消息内容不匹配");
         assertEquals(1, subscriber2Count.get(), "数据订阅者应该收到 1 条消息");
         assertEquals(message2, subscriber2MessageRef.get(), "数据订阅者接收到的消息内容不匹配");
-        log.info("[测试] 多主题测试完成 - 状态订阅者收到{}条消息，数据订阅者收到{}条消息", subscriber1Count.get(), subscriber2Count.get());
+        log.info("[testMultipleTopics][多主题测试完成，状态订阅者收到消息数({}) 数据订阅者收到消息数({})]", subscriber1Count.get(), subscriber2Count.get());
     }
 
 }

@@ -120,7 +120,7 @@ public class IotKafkaMessageBus implements IotMessageBus {
                 subscriber.onMessage(JsonUtils.parseObject(message.value(), type));
                 acknowledgment.acknowledge();
             } catch (Exception ex) {
-                log.error("[register][topic({}/{}) message({}) 消费者({}) 处理异常]",
+                log.error("[register][topic({}) group({}) message({}) 消费者({}) 处理异常]",
                         subscriber.getTopic(), subscriber.getGroup(), message, subscriber.getClass().getName(), ex);
                 throw ex;
             }

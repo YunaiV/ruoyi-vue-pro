@@ -193,7 +193,7 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
             }
             // 两路都失败则报错；单路失败返回另一路，并标记降级
             if (vectorError != null && keywordError != null) {
-                log.warn("[searchKnowledgeChunk][知识库({}) 混合检索两路均失败，向量：{}，全文：{}]", knowledge.getId(),
+                log.warn("[searchKnowledgeChunk][知识库({}) 混合检索两路均失败，向量检索原因({}) 全文检索原因({})]", knowledge.getId(),
                         vectorError.getMessage(), keywordError.getMessage());
                 throw exception(KNOWLEDGE_SEARCH_FAIL, "向量检索与全文检索均失败（向量：" + getErrorMessage(vectorError)
                         + "；全文：" + getErrorMessage(keywordError) + "）");

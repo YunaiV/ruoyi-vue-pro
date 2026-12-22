@@ -241,11 +241,11 @@ public class IotOpcUaClientSecurityFactory {
             }
             Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(file);
             if (!OWNER_ONLY_PERMISSIONS.containsAll(permissions)) {
-                log.warn("[warnIfPermissive][OPC UA 客户端 keystore {} 的权限为 {}，包含客户端私钥，建议改为 600]",
+                log.warn("[warnIfPermissive][OPC UA 客户端 keystore({}) 的权限({})，包含客户端私钥，建议改为 600]",
                         file, PosixFilePermissions.toString(permissions));
             }
         } catch (IOException e) {
-            log.debug("[warnIfPermissive][读取 keystore 权限失败: {}]", file, e);
+            log.debug("[warnIfPermissive][读取 keystore({}) 权限失败]", file, e);
         }
     }
 

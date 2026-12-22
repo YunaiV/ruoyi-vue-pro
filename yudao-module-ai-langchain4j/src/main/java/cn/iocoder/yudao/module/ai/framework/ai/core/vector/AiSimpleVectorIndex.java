@@ -157,7 +157,7 @@ public class AiSimpleVectorIndex {
         if (items != null) {
             items.forEach(item -> entries.put(item.getId(), item));
         }
-        log.info("[load][向量索引({}) 加载 {} 条]", file.getAbsolutePath(), entries.size());
+        log.info("[load][向量索引({}) 加载条数({})]", file.getAbsolutePath(), entries.size());
     }
 
     /**

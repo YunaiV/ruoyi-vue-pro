@@ -104,7 +104,7 @@ public abstract class AbstractAiExternalVectorIndex implements AiVectorIndex {
         }
         try {
             createCollection(size);
-            log.info("[ensureCollection][向量库({}) 创建完成，维度 {}]", name, size);
+            log.info("[ensureCollection][向量库({}) 创建完成，维度({})]", name, size);
             dimension = size;
             return size;
         } catch (RuntimeException ex) {

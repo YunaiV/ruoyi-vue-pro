@@ -212,7 +212,7 @@ public class OaScheduleServiceImpl implements OaScheduleService {
             try {
                 count += getSelf().sendScheduleReminder(schedule.getId(), remindTime) ? 1 : 0;
             } catch (Exception ex) {
-                log.error("[sendScheduleReminders][日程 ({}) 提醒失败]", schedule.getId(), ex);
+                log.error("[sendScheduleReminders][日程({}) 提醒失败]", schedule.getId(), ex);
             }
         }
         return count;

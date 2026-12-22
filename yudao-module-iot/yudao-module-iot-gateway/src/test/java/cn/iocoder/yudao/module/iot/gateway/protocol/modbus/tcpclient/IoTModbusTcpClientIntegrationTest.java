@@ -110,7 +110,7 @@ public class IoTModbusTcpClientIntegrationTest {
 
             // 更新保持寄存器的第一个值
             spi.getRegister(0).setValue(counter * 100);
-            log.info("[testStartSlaveSimulator][数据已更新, counter={}, 保持寄存器[0]={}, 输入寄存器[0]={}]",
+            log.info("[testStartSlaveSimulator][数据已更新，counter({}) 首个保持寄存器({}) 首个输入寄存器({})]",
                     counter, counter * 100, 1 + counter);
         }
     }

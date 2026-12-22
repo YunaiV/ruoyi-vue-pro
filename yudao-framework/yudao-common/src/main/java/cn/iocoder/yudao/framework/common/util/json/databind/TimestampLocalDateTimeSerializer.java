@@ -49,7 +49,7 @@ public class TimestampLocalDateTimeSerializer extends JsonSerializer<LocalDateTi
                         gen.writeString(formatter.format(value));
                         return;
                     } catch (Exception ex) {
-                        log.warn("[serialize][({}#{}) 使用 JsonFormat pattern 失败，尝试使用默认的 Long 时间戳]",
+                        log.warn("[serialize][类({}) 字段({}) 使用 JsonFormat pattern 失败，尝试使用默认的 Long 时间戳]",
                                 clazz.getName(), fieldName, ex);
                     }
                 }

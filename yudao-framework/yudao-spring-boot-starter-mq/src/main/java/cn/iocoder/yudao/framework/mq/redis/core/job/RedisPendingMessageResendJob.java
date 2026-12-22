@@ -61,14 +61,14 @@ public class RedisPendingMessageResendJob {
             try {
                 execute();
             } catch (Exception ex) {
-                log.error("[messageResend][执行异常][lockKey={}]", resendLockKey, ex);
+                log.error("[messageResend][执行异常 lockKey({})]", resendLockKey, ex);
             } finally {
                 if (lock.isHeldByCurrentThread()) {
                     lock.unlock();
                 }
             }
         } else {
-            log.debug("[messageResend][未获取到锁，跳过本轮][lockKey={}]", resendLockKey);
+            log.debug("[messageResend][未获取到锁，跳过本轮 lockKey({})]", resendLockKey);
         }
     }
 

@@ -35,7 +35,7 @@ public class IPUtils {
             long now = System.currentTimeMillis();
             byte[] bytes = ResourceUtil.readBytes("ip2region.xdb");
             SEARCHER = Searcher.newWithBuffer(bytes);
-            log.info("[init][启动加载 IPUtils 成功，耗时 ({}) 毫秒]", System.currentTimeMillis() - now);
+            log.info("[init][启动加载 IPUtils 成功，耗时({}) 毫秒]", System.currentTimeMillis() - now);
         } catch (Exception e) {
             throw new RuntimeException("IPUtils 初始化失败", e);
         }

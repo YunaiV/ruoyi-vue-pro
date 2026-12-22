@@ -365,7 +365,7 @@ public class DouBaoSeedanceVideoApi {
         String message = StrUtil.blankToDefault(AiVideoUtils.text(error, "message"), "返回格式不正确");
         boolean unknown = submit && (result.getStatus() >= 500 || error == null);
         String requestId = getRequestId(result);
-        log.warn("[DouBaoSeedance][{}失败，HTTP {}，code {}，requestId {}]", submit ? "提交" : "查询",
+        log.warn("[buildException][操作({}) 失败，HTTP({}) code({}) requestId({})]", submit ? "提交" : "查询",
                 result.getStatus(), code, requestId);
         return new AiVideoException(
                 StrUtil.format("豆包 Seedance 视频任务{}失败（HTTP {}，{}）：{}{}", submit ? "提交" : "查询", result.getStatus(),

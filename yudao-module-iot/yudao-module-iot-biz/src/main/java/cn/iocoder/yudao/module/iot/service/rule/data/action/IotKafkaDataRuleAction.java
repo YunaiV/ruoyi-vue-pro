@@ -47,7 +47,7 @@ public class IotKafkaDataRuleAction extends
                     .get(SEND_TIMEOUT.getSeconds(), TimeUnit.SECONDS);
             // 3. 处理发送结果
             if (sendResult != null && sendResult.getRecordMetadata() != null) {
-                log.info("[execute][message({}) config({}) 发送成功，结果: partition={}, offset={}, timestamp={}]",
+                log.info("[execute][message({}) config({}) 发送成功，partition({}) offset({}) timestamp({})]",
                         message, config,
                         sendResult.getRecordMetadata().partition(),
                         sendResult.getRecordMetadata().offset(),

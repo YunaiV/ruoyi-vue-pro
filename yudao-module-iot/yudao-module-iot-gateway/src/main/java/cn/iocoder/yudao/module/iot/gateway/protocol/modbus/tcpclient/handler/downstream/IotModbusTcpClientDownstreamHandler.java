@@ -65,7 +65,7 @@ public class IotModbusTcpClientDownstreamHandler {
         // 1.2 校验参数
         Object params = message.getParams();
         if (!(params instanceof Map) || MapUtil.isEmpty((Map<?, ?>) params)) {
-            log.warn("[handle][params 不是非空的 Map: {}]", params);
+            log.warn("[handle][params({}) 不是非空的 Map]", params);
             return Future.failedFuture(exception(PROPERTY_SET_PARAMS_INVALID, "params 需要是非空的属性 Map"));
         }
         Map<String, Object> propertyMap = (Map<String, Object>) params;
@@ -129,12 +129,12 @@ public class IotModbusTcpClientDownstreamHandler {
         // 1.1 查找对应的点位配置
         IotModbusPointRespDTO point = IotModbusCommonUtils.findPoint(config, identifier);
         if (point == null) {
-            log.warn("[writeProperty][设备 {} 没有点位配置: {}]", config.getDeviceId(), identifier);
+            log.warn("[writeProperty][设备({}) 没有点位配置 identifier({})]", config.getDeviceId(), identifier);
             throw new PropertySetException(IotDevicePropertySetResultDTO.failure(PROPERTY_SET_POINT_NOT_EXISTS));
         }
         // 1.2 检查是否支持写操作
         if (!IotModbusCommonUtils.isWritable(point.getFunctionCode())) {
-            log.warn("[writeProperty][点位 {} 不支持写操作, 功能码={}]", identifier, point.getFunctionCode());
+            log.warn("[writeProperty][点位({}) 不支持写操作，功能码({})]", identifier, point.getFunctionCode());
             throw new PropertySetException(IotDevicePropertySetResultDTO.failure(PROPERTY_SET_POINT_NOT_WRITABLE,
                     "功能码 " + point.getFunctionCode() + " 只读"));
         }
@@ -147,7 +147,7 @@ public class IotModbusTcpClientDownstreamHandler {
                     : IotModbusTcpClientUtils.write(connection, slaveId, point,
                     IotModbusCommonUtils.convertToRawValues(value, point), checkPoint);
         } catch (IllegalArgumentException e) {
-            log.warn("[writeProperty][设备 {} 属性 {} 的值 {} 不合法: {}]", config.getDeviceId(), identifier, value, e.getMessage());
+            log.warn("[writeProperty][设备({}) 属性({}) 的值({}) 不合法，原因({})]", config.getDeviceId(), identifier, value, e.getMessage());
             throw new PropertySetException(IotDevicePropertySetResultDTO.failure(PROPERTY_SET_VALUE_INVALID, e.getMessage()));
         }
     }

@@ -352,7 +352,7 @@ public class VertexVeoVideoApi {
             }
         }
         boolean unknown = submit && (result.getStatus() >= 500 || error == null);
-        log.warn("[VertexVeo][{}失败，HTTP {}，status {}，reason {}]", submit ? "提交" : "查询", result.getStatus(), status, reason);
+        log.warn("[buildException][操作({}) 失败，HTTP({}) status({}) reason({})]", submit ? "提交" : "查询", result.getStatus(), status, reason);
         return new AiVideoException(
                 StrUtil.format("Veo 视频任务{}失败（HTTP {}，{}）：{}{}", submit ? "提交" : "查询", result.getStatus(),
                         StrUtil.blankToDefault(StrUtil.blankToDefault(reason, status), "-"), AiVideoUtils.sanitize(message),

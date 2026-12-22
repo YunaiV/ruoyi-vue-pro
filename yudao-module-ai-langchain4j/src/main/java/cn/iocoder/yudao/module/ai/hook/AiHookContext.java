@@ -103,7 +103,7 @@ public class AiHookContext {
      * @param message 日志内容
      */
     public void log(String message) {
-        log.info("[log][Agent({}) 会话({}) 助手消息({}) {}]", agentId, sessionId, messageId, message);
+        log.info("[log][Agent({}) 会话({}) 助手消息({}) 内容({})]", agentId, sessionId, messageId, message);
     }
 
     AiHookContext initModel(String systemPrompt, String userText, String responseText) {

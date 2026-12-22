@@ -71,7 +71,7 @@ public class IotDatabaseDataRuleAction extends
                 }
             };
             jdbcTemplate.execute(statementCreator, statementCallback);
-            log.info("[execute][message({}) config({}) 写入数据库成功，table: {}]",
+            log.info("[execute][message({}) config({}) 写入数据库成功，table({})]",
                     message.getId(), config, config.getTableName());
         } catch (Exception e) {
             log.error("[execute][message({}) config({}) 写入数据库失败]", message, config, e);

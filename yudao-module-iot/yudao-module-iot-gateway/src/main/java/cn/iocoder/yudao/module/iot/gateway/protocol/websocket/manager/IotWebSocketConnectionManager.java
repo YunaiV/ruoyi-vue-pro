@@ -115,7 +115,7 @@ public class IotWebSocketConnectionManager {
 
         try {
             socket.writeTextMessage(message);
-            log.debug("[sendToDevice][发送消息成功，设备 ID: {}，数据长度: {} 字节]", deviceId, message.length());
+            log.debug("[sendToDevice][发送消息成功，设备编号({}) 数据长度({}) 字节]", deviceId, message.length());
             return true;
         } catch (Exception e) {
             log.error("[sendToDevice][发送消息失败，设备 ID({})]", deviceId, e);

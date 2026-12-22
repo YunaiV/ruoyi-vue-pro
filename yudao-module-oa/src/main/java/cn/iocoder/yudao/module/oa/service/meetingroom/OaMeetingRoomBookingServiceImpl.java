@@ -307,7 +307,7 @@ public class OaMeetingRoomBookingServiceImpl implements OaMeetingRoomBookingServ
             try {
                 count += getSelf().sendMeetingRoomBookingReminder(booking.getId(), remindTime) ? 1 : 0;
             } catch (Exception ex) {
-                log.error("[sendMeetingRoomBookingReminders][会议 ({}) 提醒失败]", booking.getId(), ex);
+                log.error("[sendMeetingRoomBookingReminders][会议({}) 提醒失败]", booking.getId(), ex);
             }
         }
         return count;

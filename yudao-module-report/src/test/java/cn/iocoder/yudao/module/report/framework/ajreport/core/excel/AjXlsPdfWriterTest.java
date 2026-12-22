@@ -52,7 +52,7 @@ public class AjXlsPdfWriterTest {
                 log.info("[requireSystemFont][测试使用系统字体({})]", font.getDescription());
                 return () -> Collections.singletonList(candidate);
             } catch (ServiceException | IOException ex) {
-                log.info("[requireSystemFont][候选字体({}) 不可用：{}]", candidate, ex.getMessage());
+                log.info("[requireSystemFont][候选字体({}) 不可用，原因({})]", candidate, ex.getMessage());
             }
         }
         log.warn("[requireSystemFont][本机找不到可用的中文字体（候选 {} 个），跳过 PDF 内容测试；"

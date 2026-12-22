@@ -46,7 +46,7 @@ public class PictureWordCaptchaServiceImpl extends AbstractCaptchaService {
 
     @Override
     public void destroy(Properties config) {
-        logger.info("[destroy][start-clear-history-data-{}]", captchaType());
+        logger.info("[destroy][开始清理历史数据 captchaType({})]", captchaType());
     }
 
     @Override

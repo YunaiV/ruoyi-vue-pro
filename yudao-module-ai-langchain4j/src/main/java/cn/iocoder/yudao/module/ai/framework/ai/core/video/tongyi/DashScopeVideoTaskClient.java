@@ -155,7 +155,7 @@ public class DashScopeVideoTaskClient {
         if (StrUtil.isBlank(taskId)) {
             throw new AiVideoException(action + "后未返回 task_id，任务是否已创建未知，请勿自动重新提交", true);
         }
-        log.info("[submit][{} 已提交，model({}) taskId({})]", platform, param.getModel(), taskId);
+        log.info("[submit][platform({}) 已提交，model({}) taskId({})]", platform, param.getModel(), taskId);
         return new AiVideoTaskRef(platform, param.getModel(), taskId, null, result.getRequestId());
     }
 
@@ -262,7 +262,7 @@ public class DashScopeVideoTaskClient {
             }
             String requestId = StrUtil.emptyToNull(status.getRequestId());
             boolean unknown = submit && (httpStatus >= 500 || code == null);
-            log.warn("[{}][{}失败，HTTP {}，code {}，requestId {}]", platform, action, httpStatus, code, requestId);
+            log.warn("[convertException][platform({}) 操作({}) 失败，HTTP({}) code({}) requestId({})]", platform, action, httpStatus, code, requestId);
             return new AiVideoException(
                     StrUtil.format("{}失败（HTTP {}，{}）：{}{}", action, httpStatus, StrUtil.blankToDefault(code, "-"),
                             AiVideoUtils.sanitize(StrUtil.blankToDefault(status.getMessage(), "返回格式不正确"), apiKey),

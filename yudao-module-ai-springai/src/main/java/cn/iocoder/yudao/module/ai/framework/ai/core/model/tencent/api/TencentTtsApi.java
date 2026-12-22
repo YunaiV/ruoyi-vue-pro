@@ -285,7 +285,7 @@ public class TencentTtsApi {
                     return result;
                 }
             } catch (IllegalStateException ex) {
-                log.warn("[waitTask][task({}) 查询失败，继续等待：{}]", taskId, ex.getMessage());
+                log.warn("[waitTask][task({}) 查询失败，继续等待，原因({})]", taskId, ex.getMessage());
             }
             // 2. 时限内，间隔后再查询
             long remainingMillis = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
@@ -304,7 +304,7 @@ public class TencentTtsApi {
     private IllegalStateException buildException(String action, TencentCloudSDKException ex, boolean billable) {
         String code = StrUtil.blankToDefault(ex.getErrorCode(), "-");
         String requestId = StrUtil.blankToDefault(ex.getRequestId(), "-");
-        log.warn("[TencentTts][{}失败，code {}，requestId {}]", action, code, requestId);
+        log.warn("[buildException][操作({}) 失败，code({}) requestId({})]", action, code, requestId);
         // 网络异常（含超时）：请求可能已到达服务端
         if (ex.getCause() instanceof IOException) {
             return new IllegalStateException(StrUtil.format("{}失败：网络异常（{}）{}", action,

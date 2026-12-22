@@ -509,7 +509,7 @@ public class SocialClientServiceImpl implements SocialClientService {
             } catch (WxErrorException ex) {
                 if (ex.getError().getErrorCode() == WX_ERR_CODE_PAY_ORDER_NOT_EXIST && attempt < maxAttempts) {
                     long delayMillis = UPLOAD_SHIPPING_INFO_RETRY_BACKOFF_MILLIS[attempt - 1];
-                    log.warn("[uploadWxaOrderShippingInfo][第 {} 次尝试失败，支付单不存在，{} ms 后重试：request({})]",
+                    log.warn("[uploadWxaOrderShippingInfo][第({}) 次尝试失败，支付单不存在，重试间隔({}) ms，request({})]",
                             attempt, delayMillis, request, ex);
                     ThreadUtil.sleep(delayMillis);
                     continue;

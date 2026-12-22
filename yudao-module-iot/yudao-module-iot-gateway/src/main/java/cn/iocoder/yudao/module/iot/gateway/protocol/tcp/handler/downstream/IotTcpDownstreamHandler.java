@@ -69,7 +69,7 @@ public class IotTcpDownstreamHandler {
             if (!success) {
                 throw new RuntimeException("下行消息发送失败");
             }
-            log.info("[handle][下行消息发送成功，设备 ID: {}，方法: {}，消息 ID: {}，数据长度: {} 字节]",
+            log.info("[handle][下行消息发送成功，设备编号({}) 方法({}) 消息编号({}) 数据长度({}) 字节]",
                     message.getDeviceId(), message.getMethod(), message.getId(), frameData.length());
         } catch (Exception e) {
             log.error("[handle][处理下行消息失败，设备 ID({})，方法({})，消息内容({})]",
@@ -106,7 +106,7 @@ public class IotTcpDownstreamHandler {
         try {
             frameData = codec.encode(bytes);
         } catch (Exception e) {
-            log.warn("[handleRawMessage][帧编码失败，设备 ID: {}，数据长度: {} 字节，错误: {}]",
+            log.warn("[handleRawMessage][帧编码失败，设备编号({}) 数据长度({}) 字节，错误({})]",
                     message.getDeviceId(), bytes.length, e.getMessage());
             return Future.failedFuture(exception(DEVICE_OFFLINE_OR_WRITE_FAILED));
         }

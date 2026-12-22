@@ -114,14 +114,14 @@ public class IotEmqxAuthEventHandler {
 
             // 2.2 情况二：执行认证
             boolean authResult = handleDeviceAuth(clientId, username, password);
-            log.info("[handleAuth][设备认证结果: {} -> {}]", username, authResult);
+            log.info("[handleAuth][设备认证结果 username({}) result({})]", username, authResult);
             if (authResult) {
                 sendAuthResponse(context, RESULT_ALLOW);
             } else {
                 sendAuthResponse(context, RESULT_DENY);
             }
         } catch (Exception e) {
-            log.error("[handleAuth][设备认证异常][body={}]", body, e);
+            log.error("[handleAuth][设备认证异常 body({})]", body, e);
             sendAuthResponse(context, RESULT_IGNORE);
         }
     }
@@ -236,7 +236,7 @@ public class IotEmqxAuthEventHandler {
                     : IotMqttTopicUtils.isTopicPublishAllowed(topic, deviceInfo.getProductKey(), deviceInfo.getDeviceName());
             sendAuthResponse(context, allowed ? RESULT_ALLOW : RESULT_DENY);
         } catch (Exception e) {
-            log.error("[handleAcl][ACL 处理失败][body={}]", body, e);
+            log.error("[handleAcl][ACL 处理失败 body({})]", body, e);
             sendAuthResponse(context, RESULT_IGNORE);
         }
     }
@@ -308,7 +308,7 @@ public class IotEmqxAuthEventHandler {
             }
             String event = body.getString("event");
             String username = body.getString("username");
-            log.debug("[handleEvent][收到事件: {} - {}]", event, username);
+            log.debug("[handleEvent][收到事件({}) username({})]", event, username);
 
             // 2. 根据事件类型进行分发处理
             switch (event) {
@@ -325,7 +325,7 @@ public class IotEmqxAuthEventHandler {
             // 3. EMQX Webhook 只需要 200 状态码，无需响应体
             context.response().setStatusCode(SUCCESS_STATUS_CODE).end();
         } catch (Exception e) {
-            log.error("[handleEvent][事件处理失败][body={}]", body, e);
+            log.error("[handleEvent][事件处理失败 body({})]", body, e);
             // 即使处理失败，也返回 200 避免 EMQX 重试
             context.response().setStatusCode(SUCCESS_STATUS_CODE).end();
         }
@@ -360,7 +360,7 @@ public class IotEmqxAuthEventHandler {
      */
     private void handleClientConnected(JsonObject body) {
         String username = body.getString("username");
-        log.info("[handleClientConnected][设备上线: {}]", username);
+        log.info("[handleClientConnected][设备上线 username({})]", username);
         handleDeviceStateChange(username, true);
     }
 
@@ -376,7 +376,7 @@ public class IotEmqxAuthEventHandler {
             log.info("[handleClientDisconnected][设备({}) 旧会话被新连接接管({})，忽略]", username, reason);
             return;
         }
-        log.info("[handleClientDisconnected][设备下线: {} ({})]", username, reason);
+        log.info("[handleClientDisconnected][设备下线 username({}) reason({})]", username, reason);
         handleDeviceStateChange(username, false);
     }
 
@@ -403,7 +403,7 @@ public class IotEmqxAuthEventHandler {
             deviceMessageService.sendDeviceMessage(message,
                     deviceInfo.getProductKey(), deviceInfo.getDeviceName(), serverId);
         } catch (Exception e) {
-            log.error("[handleDeviceStateChange][发送设备状态消息失败: {}]", username, e);
+            log.error("[handleDeviceStateChange][发送设备状态消息失败 username({})]", username, e);
         }
     }
 
@@ -421,7 +421,7 @@ public class IotEmqxAuthEventHandler {
             // 1. 解析设备信息
             IotDeviceIdentity deviceInfo = IotDeviceAuthUtils.parseUsername(username);
             if (deviceInfo == null) {
-                log.warn("[handleDeviceRegister][设备注册失败: 无法解析 username={}]", username);
+                log.warn("[handleDeviceRegister][设备注册失败，无法解析 username({})]", username);
                 sendAuthResponse(context, RESULT_DENY);
                 return;
             }
@@ -435,13 +435,13 @@ public class IotEmqxAuthEventHandler {
             result.checkError();
 
             // 3. 允许连接
-            log.info("[handleDeviceRegister][设备注册成功: {}]", username);
+            log.info("[handleDeviceRegister][设备注册成功 username({})]", username);
             sendAuthResponse(context, RESULT_ALLOW);
 
             // 4. 延迟 5 秒发送注册结果（等待设备连接成功并完成订阅）
             sendRegisterResultMessage(username, result.getData());
         } catch (Exception e) {
-            log.warn("[handleDeviceRegister][设备注册失败: {}, 错误: {}]", username, e.getMessage());
+            log.warn("[handleDeviceRegister][设备注册失败 username({}) 错误({})]", username, e.getMessage());
             sendAuthResponse(context, RESULT_DENY);
         }
     }
@@ -473,7 +473,7 @@ public class IotEmqxAuthEventHandler {
             protocol.publishDelayMessage(replyTopic, encodedData, 5000);
             log.info("[sendRegisterResultMessage][发送注册结果: topic({})]", replyTopic);
         } catch (Exception e) {
-            log.error("[sendRegisterResultMessage][发送注册结果失败: {}]", username, e);
+            log.error("[sendRegisterResultMessage][发送注册结果失败 username({})]", username, e);
         }
     }
 

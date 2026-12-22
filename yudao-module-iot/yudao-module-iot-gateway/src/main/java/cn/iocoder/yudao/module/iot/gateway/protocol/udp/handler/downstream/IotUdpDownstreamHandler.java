@@ -56,7 +56,7 @@ public class IotUdpDownstreamHandler {
             if (!success) {
                 throw new RuntimeException("下行消息发送失败");
             }
-            log.info("[handle][下行消息发送成功，设备 ID: {}，方法: {}，消息 ID: {}，数据长度: {} 字节]",
+            log.info("[handle][下行消息发送成功，设备编号({}) 方法({}) 消息编号({}) 数据长度({}) 字节]",
                     message.getDeviceId(), message.getMethod(), message.getId(), serializedData.length);
         } catch (Exception e) {
             log.error("[handle][处理下行消息失败，设备 ID({})，方法({})，消息内容({})]",

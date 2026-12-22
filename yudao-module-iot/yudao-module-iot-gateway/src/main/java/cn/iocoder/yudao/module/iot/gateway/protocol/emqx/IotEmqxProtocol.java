@@ -607,7 +607,7 @@ public class IotEmqxProtocol implements IotProtocol {
         try {
             client.subscribe(topics).toCompletionStage().toCompletableFuture()
                     .get(10, TimeUnit.SECONDS);
-            log.info("[subscribeMqttClientTopics][IoT EMQX 协议 {} 订阅成功, 共 {} 个主题]", getId(), topicList.size());
+            log.info("[subscribeMqttClientTopics][IoT EMQX 协议({}) 订阅成功，主题数量({})]", getId(), topicList.size());
         } catch (InterruptedException e) {
             // 交给 connectMqttClient 废弃本次 MQTT Client，再由其调用方恢复中断标记
             log.warn("[subscribeMqttClientTopics][IoT EMQX 协议({}) 订阅等待被中断]", getId());

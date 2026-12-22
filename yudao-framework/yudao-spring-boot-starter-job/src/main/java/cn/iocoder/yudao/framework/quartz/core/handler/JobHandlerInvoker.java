@@ -95,7 +95,7 @@ public class JobHandlerInvoker extends QuartzJobBean {
         try {
             jobLogFrameworkService.updateJobLogResultAsync(jobLogId, endTime, (int) LocalDateTimeUtil.between(startTime, endTime).toMillis(), success, data);
         } catch (Exception ex) {
-            log.error("[updateJobLogResultAsync][Job({}) logId({}) 记录执行日志失败({}/{})]",
+            log.error("[updateJobLogResultAsync][Job({}) logId({}) 记录执行日志失败 success({}) data({})]",
                     executionContext.getJobDetail().getKey(), jobLogId, success, data);
         }
     }

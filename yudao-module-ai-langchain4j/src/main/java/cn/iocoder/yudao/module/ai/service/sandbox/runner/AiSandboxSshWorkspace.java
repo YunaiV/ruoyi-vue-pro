@@ -222,7 +222,7 @@ public class AiSandboxSshWorkspace implements AutoCloseable {
             }
         });
         if (!problems.isEmpty()) {
-            log.warn("[syncBack][远程工作目录({}) 有 {} 项未按远端结果回写：{}]", directory, problems.size(), problems);
+            log.warn("[syncBack][远程工作目录({}) 未按远端结果回写数量({}) 明细({})]", directory, problems.size(), problems);
             throw exception(SESSION_WORKSPACE_FILE_OPERATE_FAIL, "命令已执行，以下文件未按远端结果回写："
                     + String.join("；", problems.subList(0, Math.min(problems.size(), MAX_PROBLEM_COUNT)))
                     + (problems.size() > MAX_PROBLEM_COUNT ? " 等 " + problems.size() + " 项" : ""));
@@ -566,7 +566,7 @@ public class AiSandboxSshWorkspace implements AutoCloseable {
         } catch (ServiceException e) {
             throw e;
         } catch (Exception e) {
-            log.warn("[runSftp][远程工作目录({}) {}失败]", root, action, e);
+            log.warn("[runSftp][远程工作目录({}) 操作({}) 失败]", root, action, e);
             throw exception(SANDBOX_UNAVAILABLE, "远程工作目录" + action + "失败");
         } finally {
             if (sftp != null) {

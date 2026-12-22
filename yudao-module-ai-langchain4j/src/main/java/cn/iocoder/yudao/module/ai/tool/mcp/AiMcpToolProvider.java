@@ -199,7 +199,7 @@ public class AiMcpToolProvider implements AiToolProvider {
         try {
             return mcpService.getMcpToolList(mcp);
         } catch (Exception e) {
-            log.warn("[listTools][Agent({}) 加载 MCP({}) 工具失败：{}]", agent.getId(), mcp.getName(),
+            log.warn("[listTools][Agent({}) 加载 MCP({}) 工具失败，原因({})]", agent.getId(), mcp.getName(),
                     mcpService.describeMcpFailure(mcp, e));
             return Collections.emptyList();
         }
@@ -245,11 +245,11 @@ public class AiMcpToolProvider implements AiToolProvider {
                     context.getAgent(), context.getUserId(), tool.mcp().getId(), toolName));
         } catch (ServiceException e) {
             // 复查不通过：作为工具错误返回给模型，不继续连接 MCP
-            log.warn("[callTool][MCP({}) 工具({}) 拒绝调用：{}]", tool.mcp().getName(), toolName, e.getMessage());
+            log.warn("[callTool][MCP({}) 工具({}) 拒绝调用，原因({})]", tool.mcp().getName(), toolName, e.getMessage());
             throw new AiToolExecutionException("MCP 工具调用失败：" + e.getMessage());
         } catch (Exception e) {
             String message = mcpService.describeMcpFailure(tool.mcp(), e);
-            log.warn("[callTool][MCP({}) 工具({}) 复查失败：{}]", tool.mcp().getName(), toolName, message);
+            log.warn("[callTool][MCP({}) 工具({}) 复查失败，原因({})]", tool.mcp().getName(), toolName, message);
             throw new AiToolExecutionException("MCP 工具调用失败：" + message);
         }
         // 2.1 装配时不需要确认、执行前改为需要确认：本次没有经过用户确认，不执行
@@ -270,7 +270,7 @@ public class AiMcpToolProvider implements AiToolProvider {
             return TenantUtils.execute(context.getTenantId(), () -> mcpService.callMcpTool(mcp, toolName, arguments));
         } catch (Exception e) {
             String message = mcpService.describeMcpFailure(mcp, e);
-            log.warn("[callTool][MCP({}) 工具({}) 调用失败：{}]", mcp.getName(), toolName, message);
+            log.warn("[callTool][MCP({}) 工具({}) 调用失败，原因({})]", mcp.getName(), toolName, message);
             throw new AiToolExecutionException("MCP 工具调用失败：" + message);
         }
     }

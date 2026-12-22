@@ -23,7 +23,7 @@ public class AiMidjourneySyncJob implements JobHandler {
     @TenantJob
     public String execute(String param) {
         Integer count = imageService.midjourneySync();
-        log.info("[execute][同步 Midjourney ({}) 个]", count);
+        log.info("[execute][同步 Midjourney({}) 个]", count);
         return String.format("同步 Midjourney %s 个", count);
     }
 

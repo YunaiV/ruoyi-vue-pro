@@ -122,7 +122,7 @@ public class AiAgentHookChain {
         for (Map.Entry<String, AiAgentHook> entry : hooks.entrySet()) {
             run(entry.getKey(), "beforeTool", () -> entry.getValue().beforeTool(context));
             if (context.isRejected()) {
-                log.info("[aroundTool][助手消息({}) 工具({}) 被 Hook({}) 拒绝：{}]", messageId, toolName, entry.getKey(),
+                log.info("[aroundTool][助手消息({}) 工具({}) 被 Hook({}) 拒绝，原因({})]", messageId, toolName, entry.getKey(),
                         context.getRejectReason());
                 return StrUtil.format(REJECT_MESSAGE, StrUtil.blankToDefault(context.getRejectReason(), "未说明原因"));
             }
@@ -156,7 +156,7 @@ public class AiAgentHookChain {
         try {
             invoker.accept(action);
         } catch (RuntimeException e) {
-            log.warn("[run][助手消息({}) Hook({}) 执行 {} 失败，已跳过]", messageId, name, stage, e);
+            log.warn("[run][助手消息({}) Hook({}) 执行阶段({}) 失败，已跳过]", messageId, name, stage, e);
         }
     }
 

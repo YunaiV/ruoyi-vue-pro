@@ -130,7 +130,7 @@ public class IotEmqxUpstreamHandler {
         long receivedNanos = System.nanoTime();
         rawQueue.submit(() -> deviceMessageService.sendRawMessage(payload, productKey, deviceName, serverId,
                 IotProtocolTypeEnum.EMQX, receivedNanos)).onFailure(e ->
-                log.warn("[handleRawRequest][topic({}) 透传上报处理失败，数据长度: {} 字节，错误: {}]",
+                log.warn("[handleRawRequest][topic({}) 透传上报处理失败，数据长度({}) 字节，错误({})]",
                         topic, payload.length, e.getMessage()));
     }
 

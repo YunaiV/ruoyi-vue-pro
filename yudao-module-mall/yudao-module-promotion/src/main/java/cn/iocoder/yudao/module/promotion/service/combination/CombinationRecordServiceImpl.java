@@ -343,7 +343,7 @@ public class CombinationRecordServiceImpl implements CombinationRecordService {
                     keyValue.setValue(keyValue.getValue() + 1);
                 }
             } catch (Exception e) { // 处理异常继续循环
-                log.error("[expireCombinationRecord][record({}) 处理异常，请进行处理！record 数据是：{}]",
+                log.error("[expireCombinationRecord][record({}) 处理异常，请进行处理！record 数据({})]",
                         record.getId(), JsonUtils.toJsonString(record), e);
             }
         }

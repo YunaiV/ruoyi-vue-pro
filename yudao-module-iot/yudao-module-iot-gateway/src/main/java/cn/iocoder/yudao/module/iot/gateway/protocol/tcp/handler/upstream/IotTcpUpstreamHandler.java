@@ -120,7 +120,7 @@ public class IotTcpUpstreamHandler implements Handler<NetSocket> {
         // 2.2 使用拆包器处理粘包/拆包
         RecordParser parser = codec.createDecodeParser(messageHandler);
         socket.handler(parser);
-        log.debug("[handle][启用 {} 拆包器，地址: {}]", codec.getType(), remoteAddress);
+        log.debug("[handle][启用拆包器({}) 地址({})]", codec.getType(), remoteAddress);
     }
 
     /**
@@ -325,7 +325,7 @@ public class IotTcpUpstreamHandler implements Handler<NetSocket> {
                 socket.close();
                 return;
             }
-            log.warn("[handleRawRequest][透传上报处理失败，地址: {}，数据长度: {} 字节，错误: {}]",
+            log.warn("[handleRawRequest][透传上报处理失败，地址({}) 数据长度({}) 字节，错误({})]",
                     socket.remoteAddress(), payload.length, e.getMessage());
         });
     }

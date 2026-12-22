@@ -151,7 +151,7 @@ public class IotModbusTcpServerUpstreamHandler {
                 handleAuth(socket, frame, frameFormat, message.getParams());
                 return;
             }
-            log.warn("[handleCustomFrame][未知 method: {}, frame: slaveId={}, FC={}, customData={}]",
+            log.warn("[handleCustomFrame][未知 method({}) slaveId({}) FC({}) customData({})]",
                     method, frame.getSlaveId(), frame.getFunctionCode(), frame.getCustomData());
         } catch (ServiceException e) {
             // 已知业务异常，返回对应的错误码和错误信息
