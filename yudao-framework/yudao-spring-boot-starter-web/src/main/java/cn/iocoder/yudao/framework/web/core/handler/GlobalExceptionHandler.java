@@ -180,9 +180,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BindException.class)
     public CommonResult<?> bindExceptionHandler(BindException ex) {
         log.warn("[bindExceptionHandler]", ex);
-        FieldError fieldError = ex.getFieldError();
-        assert fieldError != null; // 断言，避免告警
-        return CommonResult.error(BAD_REQUEST.getCode(), String.format("请求参数不正确:%s", fieldError.getDefaultMessage()));
+        // 优先取字段错误；组合校验没有字段错误，取全局错误
+        ObjectError error = ex.hasFieldErrors() ? ex.getFieldError() : ex.getGlobalError();
+        if (error == null || StrUtil.isEmpty(error.getDefaultMessage())) {
+            return CommonResult.error(BAD_REQUEST);
+        }
+        return CommonResult.error(BAD_REQUEST.getCode(), String.format("请求参数不正确:%s", error.getDefaultMessage()));
     }
 
     /**
