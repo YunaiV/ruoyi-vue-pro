@@ -34,4 +34,9 @@ public class FileApiImpl implements FileApi {
         return fileService.presignGetUrlList(urls, expirationSeconds);
     }
 
+    @Override
+    public byte[] getFileContentByUrl(String url, long maxBytes) {
+        return fileService.getFileContentByUrl(url, maxBytes);
+    }
+
 }
