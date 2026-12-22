@@ -3,10 +3,10 @@ package cn.iocoder.yudao.module.member.service.level;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelListReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelSaveReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.user.vo.MemberUserUpdateLevelReqVO;
-import cn.iocoder.yudao.module.member.convert.level.MemberLevelConvert;
 import cn.iocoder.yudao.module.member.convert.level.MemberLevelRecordConvert;
 import cn.iocoder.yudao.module.member.dal.dataobject.level.MemberLevelDO;
 import cn.iocoder.yudao.module.member.dal.dataobject.level.MemberLevelRecordDO;
@@ -56,7 +56,7 @@ public class MemberLevelServiceImpl implements MemberLevelService {
         validateConfigValid(null, createReqVO.getName(), createReqVO.getLevel(), createReqVO.getExperience());
 
         // 插入（创建时不接受指定编号）
-        MemberLevelDO level = MemberLevelConvert.INSTANCE.convert(createReqVO).setId(null);
+        MemberLevelDO level = BeanUtils.toBean(createReqVO, MemberLevelDO.class).setId(null);
         memberLevelMapper.insert(level);
         // 返回
         return level.getId();
@@ -73,7 +73,7 @@ public class MemberLevelServiceImpl implements MemberLevelService {
         validateConfigValid(updateReqVO.getId(), updateReqVO.getName(), updateReqVO.getLevel(), updateReqVO.getExperience());
 
         // 更新
-        MemberLevelDO updateObj = MemberLevelConvert.INSTANCE.convert(updateReqVO);
+        MemberLevelDO updateObj = BeanUtils.toBean(updateReqVO, MemberLevelDO.class);
         memberLevelMapper.updateById(updateObj);
     }
 

@@ -28,6 +28,7 @@ import cn.iocoder.yudao.module.system.api.social.SocialClientApi;
 import cn.iocoder.yudao.module.system.api.social.dto.SocialWxaOrderUploadShippingInfoReqDTO;
 import cn.iocoder.yudao.module.system.api.social.dto.SocialWxaSubscribeMessageSendReqDTO;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -296,7 +297,8 @@ public class PayWalletRechargeServiceImpl implements PayWalletRechargeService {
      * @param payRefundId 退款单编号
      * @return 退款单
      */
-    private PayRefundRespDTO validateWalletRechargeCanRefunded(PayWalletRechargeDO walletRecharge, Long payRefundId) {
+    @VisibleForTesting
+    PayRefundRespDTO validateWalletRechargeCanRefunded(PayWalletRechargeDO walletRecharge, Long payRefundId) {
         // 1. 校验退款订单
         PayRefundRespDTO payRefund = payRefundApi.getRefund(payRefundId);
         if (payRefund == null) {
@@ -324,7 +326,8 @@ public class PayWalletRechargeServiceImpl implements PayWalletRechargeService {
      * @param walletRecharge 钱包充值记录
      * @return 钱包
      */
-    private PayWalletDO validateWalletRechargeCanRefund(PayWalletRechargeDO walletRecharge) {
+    @VisibleForTesting
+    PayWalletDO validateWalletRechargeCanRefund(PayWalletRechargeDO walletRecharge) {
         // 校验充值订单是否支付
         if (!walletRecharge.getPayStatus()) {
             throw exception(WALLET_RECHARGE_REFUND_FAIL_NOT_PAID);
@@ -350,7 +353,8 @@ public class PayWalletRechargeServiceImpl implements PayWalletRechargeService {
      * @param payOrderId 支付订单编号
      * @return 支付订单
      */
-    private PayOrderDO validatePayOrderPaid(PayWalletRechargeDO recharge, Long payOrderId) {
+    @VisibleForTesting
+    PayOrderDO validatePayOrderPaid(PayWalletRechargeDO recharge, Long payOrderId) {
         // 1. 校验支付单是否存在
         PayOrderDO payOrder = payOrderService.getOrder(payOrderId);
         if (payOrder == null) {

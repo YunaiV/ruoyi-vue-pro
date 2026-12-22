@@ -19,6 +19,7 @@ import cn.iocoder.yudao.module.product.enums.spu.ProductSpuStatusEnum;
 import cn.iocoder.yudao.module.product.service.brand.ProductBrandService;
 import cn.iocoder.yudao.module.product.service.category.ProductCategoryService;
 import cn.iocoder.yudao.module.product.service.sku.ProductSkuService;
+import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.Maps;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
@@ -26,7 +27,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
@@ -182,7 +188,8 @@ public class ProductSpuServiceImpl implements ProductSpuService {
      * @param id SPU 编号
      * @return 商品 SPU
      */
-    private ProductSpuDO validateSpuExists(Long id) {
+    @VisibleForTesting
+    ProductSpuDO validateSpuExists(Long id) {
         ProductSpuDO spuDO = productSpuMapper.selectById(id);
         if (spuDO == null) {
             throw exception(SPU_NOT_EXISTS);

@@ -50,6 +50,7 @@ public class BpmProcessInstanceRespVO {
     /**
      * 发起流程的用户
      */
+    @Schema(description = "发起流程的用户")
     private UserSimpleRespVO startUser;
 
     @Schema(description = "流程定义的编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "2048")
@@ -57,11 +58,13 @@ public class BpmProcessInstanceRespVO {
     /**
      * 流程定义
      */
+    @Schema(description = "流程定义")
     private BpmProcessDefinitionRespVO processDefinition;
 
     /**
      * 当前审批中的任务
      */
+    @Schema(description = "当前审批中的任务")
     private List<Task> tasks; // 仅在流程实例分页才返回
 
     @Schema(description = "流程任务")

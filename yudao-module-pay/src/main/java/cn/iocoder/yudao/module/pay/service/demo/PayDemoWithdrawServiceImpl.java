@@ -20,6 +20,7 @@ import cn.iocoder.yudao.module.pay.enums.demo.PayDemoWithdrawTypeEnum;
 import cn.iocoder.yudao.module.pay.enums.transfer.PayTransferStatusEnum;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -100,7 +101,8 @@ public class PayDemoWithdrawServiceImpl implements PayDemoWithdrawService {
      * @param id 提现单编号
      * @return 示例提现单
      */
-    private PayDemoWithdrawDO validateDemoWithdrawCanTransfer(Long id) {
+    @VisibleForTesting
+    PayDemoWithdrawDO validateDemoWithdrawCanTransfer(Long id) {
         // 校验存在
         PayDemoWithdrawDO withdraw = demoTransferMapper.selectById(id);
         if (withdraw == null) {
@@ -183,7 +185,8 @@ public class PayDemoWithdrawServiceImpl implements PayDemoWithdrawService {
      * @param payTransferId 转账单编号
      * @return 转账单
      */
-    private PayTransferRespDTO validateDemoTransferStatusCanUpdate(PayDemoWithdrawDO withdraw, Long payTransferId) {
+    @VisibleForTesting
+    PayTransferRespDTO validateDemoTransferStatusCanUpdate(PayDemoWithdrawDO withdraw, Long payTransferId) {
         // 1. 校验转账单是否存在
         PayTransferRespDTO payTransfer = payTransferApi.getTransfer(payTransferId);
         if (payTransfer == null) {

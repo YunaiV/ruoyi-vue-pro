@@ -41,6 +41,7 @@ import cn.iocoder.yudao.module.trade.service.delivery.DeliveryExpressService;
 import cn.iocoder.yudao.module.trade.service.order.TradeOrderQueryService;
 import cn.iocoder.yudao.module.trade.service.order.TradeOrderUpdateService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -124,7 +125,8 @@ public class AfterSaleServiceImpl implements AfterSaleService {
      * @param createReqVO 售后创建信息
      * @return 交易订单项
      */
-    private TradeOrderItemDO validateOrderItemApplicable(Long userId, AppAfterSaleCreateReqVO createReqVO) {
+    @VisibleForTesting
+    TradeOrderItemDO validateOrderItemApplicable(Long userId, AppAfterSaleCreateReqVO createReqVO) {
         // 校验订单项存在
         TradeOrderItemDO orderItem = tradeOrderQueryService.getOrderItem(userId, createReqVO.getOrderItemId());
         if (orderItem == null) {
@@ -243,7 +245,8 @@ public class AfterSaleServiceImpl implements AfterSaleService {
      * @param id 售后编号
      * @return 售后单
      */
-    private AfterSaleDO validateAfterSaleAuditable(Long id) {
+    @VisibleForTesting
+    AfterSaleDO validateAfterSaleAuditable(Long id) {
         AfterSaleDO afterSale = tradeAfterSaleMapper.selectById(id);
         if (afterSale == null) {
             throw exception(AFTER_SALE_NOT_FOUND);
@@ -344,7 +347,8 @@ public class AfterSaleServiceImpl implements AfterSaleService {
      * @param id 售后编号
      * @return 售后单
      */
-    private AfterSaleDO validateAfterSaleReceivable(Long id) {
+    @VisibleForTesting
+    AfterSaleDO validateAfterSaleReceivable(Long id) {
         AfterSaleDO afterSale = tradeAfterSaleMapper.selectById(id);
         if (afterSale == null) {
             throw exception(AFTER_SALE_NOT_FOUND);
@@ -449,7 +453,8 @@ public class AfterSaleServiceImpl implements AfterSaleService {
      * @param payRefundId 退款单编号
      * @return 退款单
      */
-    private PayRefundRespDTO validatePayRefund(AfterSaleDO afterSale, Long payRefundId) {
+    @VisibleForTesting
+    PayRefundRespDTO validatePayRefund(AfterSaleDO afterSale, Long payRefundId) {
         // 1. 校验退款单是否存在
         PayRefundRespDTO payRefund = payRefundApi.getRefund(payRefundId);
         if (payRefund == null) {

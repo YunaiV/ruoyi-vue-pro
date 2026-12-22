@@ -52,6 +52,7 @@ public class BpmModelRespVO extends BpmModelMetaInfoVO {
     /**
      * 最新部署的流程定义
      */
+    @Schema(description = "最新部署的流程定义")
     private BpmProcessDefinitionRespVO processDefinition;
 
 }

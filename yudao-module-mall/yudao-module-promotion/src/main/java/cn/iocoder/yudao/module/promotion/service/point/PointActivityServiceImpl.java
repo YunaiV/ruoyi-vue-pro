@@ -17,6 +17,7 @@ import cn.iocoder.yudao.module.promotion.dal.dataobject.point.PointProductDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.point.PointActivityMapper;
 import cn.iocoder.yudao.module.promotion.dal.mysql.point.PointProductMapper;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -215,7 +216,8 @@ public class PointActivityServiceImpl implements PointActivityService {
      * @param id 积分商城活动编号
      * @return 积分商城活动
      */
-    private PointActivityDO validatePointActivityExists(Long id) {
+    @VisibleForTesting
+    PointActivityDO validatePointActivityExists(Long id) {
         PointActivityDO pointActivityDO = pointActivityMapper.selectById(id);
         if (pointActivityDO == null) {
             throw exception(POINT_ACTIVITY_NOT_EXISTS);
@@ -229,7 +231,8 @@ public class PointActivityServiceImpl implements PointActivityService {
      * @param spuId    商品 SPU 编号
      * @param products 积分商品
      */
-    private void validateProductExists(Long spuId, List<PointProductSaveReqVO> products) {
+    @VisibleForTesting
+    void validateProductExists(Long spuId, List<PointProductSaveReqVO> products) {
         // 1. 校验商品 spu 是否存在
         ProductSpuRespDTO spu = productSpuApi.getSpu(spuId);
         if (spu == null) {
@@ -253,7 +256,8 @@ public class PointActivityServiceImpl implements PointActivityService {
      * @param id       编号
      * @param products 商品列表
      */
-    private void validatePointActivityProductConflicts(Long id, List<PointProductSaveReqVO> products) {
+    @VisibleForTesting
+    void validatePointActivityProductConflicts(Long id, List<PointProductSaveReqVO> products) {
         // 1.1 查询所有开启的积分商城活动
         List<PointActivityDO> activityList = pointActivityMapper.selectList(PointActivityDO::getStatus,
                 CommonStatusEnum.ENABLE.getStatus());

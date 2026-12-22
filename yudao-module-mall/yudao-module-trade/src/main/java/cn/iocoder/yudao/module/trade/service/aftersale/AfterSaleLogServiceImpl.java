@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.trade.service.aftersale;
 
-import cn.iocoder.yudao.module.trade.convert.aftersale.AfterSaleLogConvert;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.trade.dal.dataobject.aftersale.AfterSaleLogDO;
 import cn.iocoder.yudao.module.trade.dal.mysql.aftersale.AfterSaleLogMapper;
 import cn.iocoder.yudao.module.trade.service.aftersale.bo.AfterSaleLogCreateReqBO;
@@ -24,7 +24,7 @@ public class AfterSaleLogServiceImpl implements AfterSaleLogService {
 
     @Override
     public void createAfterSaleLog(AfterSaleLogCreateReqBO createReqBO) {
-        AfterSaleLogDO afterSaleLog = AfterSaleLogConvert.INSTANCE.convert(createReqBO);
+        AfterSaleLogDO afterSaleLog = BeanUtils.toBean(createReqBO, AfterSaleLogDO.class);
         afterSaleLogMapper.insert(afterSaleLog);
     }
 

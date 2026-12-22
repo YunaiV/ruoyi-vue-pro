@@ -27,7 +27,7 @@ public class AppPayWalletRechargeRespVO {
     @Schema(description = "支付渠道名", example = "微信小程序支付")
     private String payChannelName;
 
-    @Schema(description = "支付订单编号", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "支付订单编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
     private Long payOrderId;
 
     @Schema(description = "支付成功的外部订单号", requiredMode = Schema.RequiredMode.REQUIRED)

@@ -29,6 +29,7 @@ public class AppProductSkuBaseRespVO {
     /**
      * 属性数组
      */
+    @Schema(description = "属性数组")
     private List<AppProductPropertyValueDetailRespVO> properties;
 
 }

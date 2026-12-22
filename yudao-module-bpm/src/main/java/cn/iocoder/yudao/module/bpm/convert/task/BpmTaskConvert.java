@@ -22,9 +22,6 @@ import org.flowable.engine.task.Attachment;
 import org.flowable.task.api.Task;
 import org.flowable.task.api.history.HistoricTaskInstance;
 import org.flowable.task.service.impl.persistence.entity.TaskEntityImpl;
-import org.mapstruct.Mapper;
-import org.mapstruct.ReportingPolicy;
-import org.mapstruct.factory.Mappers;
 
 import java.util.Date;
 import java.util.List;
@@ -38,10 +35,9 @@ import static cn.iocoder.yudao.framework.common.util.collection.MapUtils.findAnd
  *
  * @author 芋道源码
  */
-@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface BpmTaskConvert {
 
-    BpmTaskConvert INSTANCE = Mappers.getMapper(BpmTaskConvert.class);
+    BpmTaskConvert INSTANCE = new BpmTaskConvert() {};
 
     default PageResult<BpmTaskRespVO> buildTodoTaskPage(PageResult<Task> pageResult,
                                                         Map<String, ProcessInstance> processInstanceMap,

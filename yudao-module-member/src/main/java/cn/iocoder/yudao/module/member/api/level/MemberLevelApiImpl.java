@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.member.api.level;
 
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.member.api.level.dto.MemberLevelRespDTO;
-import cn.iocoder.yudao.module.member.convert.level.MemberLevelConvert;
 import cn.iocoder.yudao.module.member.enums.MemberExperienceBizTypeEnum;
 import cn.iocoder.yudao.module.member.service.level.MemberLevelService;
 import jakarta.annotation.Resource;
@@ -27,7 +27,7 @@ public class MemberLevelApiImpl implements MemberLevelApi {
 
     @Override
     public MemberLevelRespDTO getMemberLevel(Long id) {
-        return MemberLevelConvert.INSTANCE.convert02(memberLevelService.getLevel(id));
+        return BeanUtils.toBean(memberLevelService.getLevel(id), MemberLevelRespDTO.class);
     }
 
     @Override

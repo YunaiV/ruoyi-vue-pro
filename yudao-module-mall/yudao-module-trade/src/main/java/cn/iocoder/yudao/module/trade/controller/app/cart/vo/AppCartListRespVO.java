@@ -14,11 +14,13 @@ public class AppCartListRespVO {
     /**
      * 有效的购物项数组
      */
+    @Schema(description = "有效的购物项数组")
     private List<Cart> validList;
 
     /**
      * 无效的购物项数组
      */
+    @Schema(description = "无效的购物项数组")
     private List<Cart> invalidList;
 
     @Schema(description = "购物项")

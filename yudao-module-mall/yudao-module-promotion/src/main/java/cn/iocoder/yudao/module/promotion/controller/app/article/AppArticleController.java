@@ -5,7 +5,6 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.promotion.controller.app.article.vo.article.AppArticlePageReqVO;
 import cn.iocoder.yudao.module.promotion.controller.app.article.vo.article.AppArticleRespVO;
-import cn.iocoder.yudao.module.promotion.convert.article.ArticleConvert;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.article.ArticleDO;
 import cn.iocoder.yudao.module.promotion.service.article.ArticleService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -44,15 +43,15 @@ public class AppArticleController {
     public CommonResult<List<AppArticleRespVO>> getArticleList(
             @RequestParam(value = "recommendHot", required = false) Boolean recommendHot,
             @RequestParam(value = "recommendBanner", required = false) Boolean recommendBanner) {
-        return success(ArticleConvert.INSTANCE.convertList03(
-                articleService.getArticleListByRecommend(recommendHot, recommendBanner)));
+        return success(BeanUtils.toBean(
+                articleService.getArticleListByRecommend(recommendHot, recommendBanner), AppArticleRespVO.class));
     }
 
     @GetMapping("/page")
     @Operation(summary = "查询文章分页")
     @PermitAll
     public CommonResult<PageResult<AppArticleRespVO>> getArticlePage(AppArticlePageReqVO pageReqVO) {
-        return success(ArticleConvert.INSTANCE.convertPage02(articleService.getArticlePage(pageReqVO)));
+        return success(BeanUtils.toBean(articleService.getArticlePage(pageReqVO), AppArticleRespVO.class));
     }
 
     @GetMapping("/get")

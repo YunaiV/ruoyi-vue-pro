@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.pay.dal.mysql.demo.PayDemoOrderMapper;
 import cn.iocoder.yudao.module.pay.enums.order.PayOrderStatusEnum;
 import cn.iocoder.yudao.module.pay.enums.refund.PayRefundStatusEnum;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -156,7 +157,8 @@ public class PayDemoOrderServiceImpl implements PayDemoOrderService {
      * @param payOrderId 支付订单编号
      * @return 支付订单
      */
-    private PayOrderRespDTO validatePayOrderPaid(PayDemoOrderDO order, Long payOrderId) {
+    @VisibleForTesting
+    PayOrderRespDTO validatePayOrderPaid(PayDemoOrderDO order, Long payOrderId) {
         // 1. 校验支付单是否存在
         PayOrderRespDTO payOrder = payOrderApi.getOrder(payOrderId);
         if (payOrder == null) {
@@ -211,7 +213,8 @@ public class PayDemoOrderServiceImpl implements PayDemoOrderService {
      * @param id 示例订单编号
      * @return 示例订单
      */
-    private PayDemoOrderDO validateDemoOrderCanRefund(Long id) {
+    @VisibleForTesting
+    PayDemoOrderDO validateDemoOrderCanRefund(Long id) {
         // 校验订单是否存在
         PayDemoOrderDO order = payDemoOrderMapper.selectById(id);
         if (order == null) {
@@ -245,7 +248,8 @@ public class PayDemoOrderServiceImpl implements PayDemoOrderService {
      * @param payRefundId 退款单编号
      * @return 退款单
      */
-    private PayRefundRespDTO validateDemoOrderCanRefunded(Long id, String refundId, Long payRefundId) {
+    @VisibleForTesting
+    PayRefundRespDTO validateDemoOrderCanRefunded(Long id, String refundId, Long payRefundId) {
         // 1.1 校验示例订单
         // 一般来说，这里应该用 refundId 来查询退款单，然后再校验订单是否匹配
         //       这里我们是个简单的 demo，所以没有售后维权表，直接使用订单 id 来查询订单

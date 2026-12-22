@@ -19,6 +19,7 @@ import cn.iocoder.yudao.module.promotion.dal.mysql.kefu.KeFuMessageMapper;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -135,7 +136,8 @@ public class KeFuMessageServiceImpl implements KeFuMessageService {
      * @param receiverId   接收人编号
      * @param receiverType 接收人类型
      */
-    private void validateReceiverExist(Long receiverId, Integer receiverType) {
+    @VisibleForTesting
+    void validateReceiverExist(Long receiverId, Integer receiverType) {
         if (UserTypeEnum.ADMIN.getValue().equals(receiverType)) {
             adminUserApi.validateUser(receiverId);
         }

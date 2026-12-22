@@ -13,10 +13,15 @@ import cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants;
 import cn.iocoder.yudao.module.bpm.framework.flowable.core.util.FlowableUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 
@@ -60,7 +65,8 @@ public class BpmFormServiceImpl implements BpmFormService {
         formMapper.deleteById(id);
     }
 
-    private void validateFormExists(Long id) {
+    @VisibleForTesting
+    void validateFormExists(Long id) {
         if (formMapper.selectById(id) == null) {
             throw exception(ErrorCodeConstants.FORM_NOT_EXISTS);
         }
@@ -99,7 +105,8 @@ public class BpmFormServiceImpl implements BpmFormService {
      *
      * @param fields field 数组
      */
-    private void validateFields(List<String> fields) {
+    @VisibleForTesting
+    void validateFields(List<String> fields) {
         if (CollUtil.isEmpty(fields)) {
             return;
         }

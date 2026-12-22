@@ -146,6 +146,7 @@ public class AppTradeOrderDetailRespVO {
     /**
      * 订单项数组
      */
+    @Schema(description = "订单项数组")
     private List<AppTradeOrderItemRespVO> items;
 
 }

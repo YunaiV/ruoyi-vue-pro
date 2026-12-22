@@ -14,20 +14,24 @@ public class TradeOrderDetailRespVO extends TradeOrderRespVO {
     /**
      * 订单项列表
      */
+    @Schema(description = "订单项列表")
     private List<TradeOrderItemRespVO> items;
 
     /**
      * 下单用户信息
      */
+    @Schema(description = "下单用户信息")
     private MemberUserRespVO user;
     /**
      * 推广用户信息
      */
+    @Schema(description = "推广用户信息")
     private MemberUserRespVO brokerageUser;
 
     /**
      * 操作日志列表
      */
+    @Schema(description = "操作日志列表")
     private List<OrderLog> logs;
 
     @Schema(description = "收件人地区名字", requiredMode = Schema.RequiredMode.REQUIRED, example = "上海 上海市 普陀区")

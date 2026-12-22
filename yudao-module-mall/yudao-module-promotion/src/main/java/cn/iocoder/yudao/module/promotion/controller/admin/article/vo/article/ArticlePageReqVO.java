@@ -28,10 +28,10 @@ public class ArticlePageReqVO extends PageParam {
     @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "1")
     private Integer status;
 
-    @Schema(description = "是否热门(小程序)")
+    @Schema(description = "是否热门(小程序)", example = "true")
     private Boolean recommendHot;
 
-    @Schema(description = "是否轮播图(小程序)")
+    @Schema(description = "是否轮播图(小程序)", example = "true")
     private Boolean recommendBanner;
 
     @Schema(description = "创建时间")

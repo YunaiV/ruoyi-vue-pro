@@ -15,10 +15,16 @@ import cn.iocoder.yudao.module.promotion.dal.dataobject.reward.RewardActivityDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.reward.RewardActivityMapper;
 import cn.iocoder.yudao.module.promotion.enums.common.PromotionProductScopeEnum;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 import static cn.hutool.core.collection.CollUtil.intersectionDistinct;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -108,7 +114,8 @@ public class RewardActivityServiceImpl implements RewardActivityService {
      * @param id 满减送活动编号
      * @return 满减送活动
      */
-    private RewardActivityDO validateRewardActivityExists(Long id) {
+    @VisibleForTesting
+    RewardActivityDO validateRewardActivityExists(Long id) {
         RewardActivityDO activity = rewardActivityMapper.selectById(id);
         if (activity == null) {
             throw exception(REWARD_ACTIVITY_NOT_EXISTS);
@@ -122,7 +129,8 @@ public class RewardActivityServiceImpl implements RewardActivityService {
      * @param id             活动编号
      * @param rewardActivity 请求
      */
-    private void validateRewardActivitySpuConflicts(Long id, RewardActivitySaveReqVO rewardActivity) {
+    @VisibleForTesting
+    void validateRewardActivitySpuConflicts(Long id, RewardActivitySaveReqVO rewardActivity) {
         // 1. 获得开启的所有的活动
         List<RewardActivityDO> list = rewardActivityMapper.selectList(RewardActivityDO::getStatus, CommonStatusEnum.ENABLE.getStatus());
         if (id != null) { // 排除自己这个活动
@@ -188,7 +196,8 @@ public class RewardActivityServiceImpl implements RewardActivityService {
      * @param productScope       商品范围
      * @param productScopeValues 商品范围编号数组
      */
-    private void validateProductScope(Integer productScope, List<Long> productScopeValues) {
+    @VisibleForTesting
+    void validateProductScope(Integer productScope, List<Long> productScopeValues) {
         if (Objects.equals(PromotionProductScopeEnum.SPU.getScope(), productScope)) {
             productSpuApi.validateSpuList(productScopeValues);
         } else if (Objects.equals(PromotionProductScopeEnum.CATEGORY.getScope(), productScope)) {

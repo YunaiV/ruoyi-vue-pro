@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.member.api.config;
 
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.member.api.config.dto.MemberConfigRespDTO;
-import cn.iocoder.yudao.module.member.convert.config.MemberConfigConvert;
 import cn.iocoder.yudao.module.member.service.config.MemberConfigService;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -22,7 +22,7 @@ public class MemberConfigApiImpl implements MemberConfigApi {
 
     @Override
     public MemberConfigRespDTO getConfig() {
-        return MemberConfigConvert.INSTANCE.convert01(memberConfigService.getConfig());
+        return BeanUtils.toBean(memberConfigService.getConfig(), MemberConfigRespDTO.class);
     }
 
 }

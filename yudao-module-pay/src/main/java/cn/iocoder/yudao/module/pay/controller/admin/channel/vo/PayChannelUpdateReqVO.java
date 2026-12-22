@@ -12,7 +12,7 @@ import jakarta.validation.constraints.NotNull;
 @Data
 public class PayChannelUpdateReqVO {
 
-    @Schema(description = "渠道编号", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "渠道编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     @NotNull(message = "商户编号不能为空")
     private Long id;
 

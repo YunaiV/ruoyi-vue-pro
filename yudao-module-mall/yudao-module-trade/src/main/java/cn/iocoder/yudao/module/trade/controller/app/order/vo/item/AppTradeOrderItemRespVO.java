@@ -27,6 +27,7 @@ public class AppTradeOrderItemRespVO {
     /**
      * 属性数组
      */
+    @Schema(description = "属性数组")
     private List<AppProductPropertyValueDetailRespVO> properties;
 
     @Schema(description = "商品图片", requiredMode = Schema.RequiredMode.REQUIRED, example = "https://www.iocoder.cn/1.png")

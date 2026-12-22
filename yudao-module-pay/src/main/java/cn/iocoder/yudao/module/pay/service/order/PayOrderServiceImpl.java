@@ -382,7 +382,8 @@ public class PayOrderServiceImpl implements PayOrderService {
      * @param id 支付订单编号
      * @return 支付订单
      */
-    private PayOrderDO validateOrderCanSubmit(Long id) {
+    @VisibleForTesting
+    PayOrderDO validateOrderCanSubmit(Long id) {
         PayOrderDO order = orderMapper.selectById(id);
         if (order == null) { // 是否存在
             throw exception(PAY_ORDER_NOT_FOUND);
@@ -439,7 +440,8 @@ public class PayOrderServiceImpl implements PayOrderService {
      * @param channelCode 渠道编码
      * @return 支付渠道
      */
-    private PayChannelDO validateChannelCanSubmit(Long appId, String channelCode) {
+    @VisibleForTesting
+    PayChannelDO validateChannelCanSubmit(Long appId, String channelCode) {
         // 校验 App
         appService.validatePayApp(appId);
         // 校验支付渠道是否有效

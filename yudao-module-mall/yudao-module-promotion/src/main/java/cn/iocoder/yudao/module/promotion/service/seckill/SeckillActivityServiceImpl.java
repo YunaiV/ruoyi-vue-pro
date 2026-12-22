@@ -21,6 +21,7 @@ import cn.iocoder.yudao.module.promotion.dal.dataobject.seckill.SeckillProductDO
 import cn.iocoder.yudao.module.promotion.dal.mysql.seckill.seckillactivity.SeckillActivityMapper;
 import cn.iocoder.yudao.module.promotion.dal.mysql.seckill.seckillactivity.SeckillProductMapper;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -93,7 +94,8 @@ public class SeckillActivityServiceImpl implements SeckillActivityService {
      * @param spuId      商品 SPU 编号
      * @param activityId 秒杀活动编号
      */
-    private void validateProductConflict(List<Long> configIds, Long spuId, Long activityId) {
+    @VisibleForTesting
+    void validateProductConflict(List<Long> configIds, Long spuId, Long activityId) {
         // 1. 校验秒杀时段是否存在
         seckillConfigService.validateSeckillConfigExists(configIds);
 
@@ -115,7 +117,8 @@ public class SeckillActivityServiceImpl implements SeckillActivityService {
      * @param spuId    商品 SPU 编号
      * @param products 秒杀商品
      */
-    private void validateProductExists(Long spuId, List<SeckillProductSaveReqVO> products) {
+    @VisibleForTesting
+    void validateProductExists(Long spuId, List<SeckillProductSaveReqVO> products) {
         // 1. 校验商品 spu 是否存在
         ProductSpuRespDTO spu = productSpuApi.getSpu(spuId);
         if (spu == null) {
@@ -262,7 +265,8 @@ public class SeckillActivityServiceImpl implements SeckillActivityService {
      * @param id 秒杀活动编号
      * @return 秒杀活动
      */
-    private SeckillActivityDO validateSeckillActivityExists(Long id) {
+    @VisibleForTesting
+    SeckillActivityDO validateSeckillActivityExists(Long id) {
         SeckillActivityDO seckillActivity = seckillActivityMapper.selectById(id);
         if (seckillActivity == null) {
             throw exception(SECKILL_ACTIVITY_NOT_EXISTS);

@@ -16,20 +16,24 @@ public class AfterSaleDetailRespVO extends AfterSaleRespVO {
     /**
      * 订单基本信息
      */
+    @Schema(description = "订单基本信息")
     private TradeOrderRespVO order;
     /**
      * 订单项列表
      */
+    @Schema(description = "订单项列表")
     private TradeOrderItemRespVO orderItem;
 
     /**
      * 用户信息
      */
+    @Schema(description = "用户信息")
     private MemberUserRespVO user;
 
     /**
      * 售后日志
      */
+    @Schema(description = "售后日志")
     private List<AfterSaleLogRespVO> logs;
 
 }

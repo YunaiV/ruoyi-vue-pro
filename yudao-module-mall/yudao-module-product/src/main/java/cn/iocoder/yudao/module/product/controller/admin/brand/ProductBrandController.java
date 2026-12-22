@@ -3,8 +3,12 @@ package cn.iocoder.yudao.module.product.controller.admin.brand;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.product.controller.admin.brand.vo.*;
-import cn.iocoder.yudao.module.product.convert.brand.ProductBrandConvert;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.product.controller.admin.brand.vo.ProductBrandListReqVO;
+import cn.iocoder.yudao.module.product.controller.admin.brand.vo.ProductBrandPageReqVO;
+import cn.iocoder.yudao.module.product.controller.admin.brand.vo.ProductBrandRespVO;
+import cn.iocoder.yudao.module.product.controller.admin.brand.vo.ProductBrandSaveReqVO;
+import cn.iocoder.yudao.module.product.controller.admin.brand.vo.ProductBrandSimpleRespVO;
 import cn.iocoder.yudao.module.product.dal.dataobject.brand.ProductBrandDO;
 import cn.iocoder.yudao.module.product.service.brand.ProductBrandService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -12,7 +16,14 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
@@ -60,7 +71,7 @@ public class ProductBrandController {
     @PreAuthorize("@ss.hasPermission('product:brand:query')")
     public CommonResult<ProductBrandRespVO> getBrand(@RequestParam("id") Long id) {
         ProductBrandDO brand = brandService.getBrand(id);
-        return success(ProductBrandConvert.INSTANCE.convert(brand));
+        return success(BeanUtils.toBean(brand, ProductBrandRespVO.class));
     }
 
     @GetMapping("/list-all-simple")
@@ -68,7 +79,7 @@ public class ProductBrandController {
     public CommonResult<List<ProductBrandSimpleRespVO>> getSimpleBrandList() {
         // 查询品牌列表，只要开启状态的
         List<ProductBrandDO> list = brandService.getBrandListByStatus(CommonStatusEnum.ENABLE.getStatus());
-        return success(ProductBrandConvert.INSTANCE.convertList1(list));
+        return success(BeanUtils.toBean(list, ProductBrandSimpleRespVO.class));
     }
 
     @GetMapping("/page")
@@ -76,7 +87,7 @@ public class ProductBrandController {
     @PreAuthorize("@ss.hasPermission('product:brand:query')")
     public CommonResult<PageResult<ProductBrandRespVO>> getBrandPage(@Valid ProductBrandPageReqVO pageReqVO) {
         PageResult<ProductBrandDO> pageResult = brandService.getBrandPage(pageReqVO);
-        return success(ProductBrandConvert.INSTANCE.convertPage(pageResult));
+        return success(BeanUtils.toBean(pageResult, ProductBrandRespVO.class));
     }
 
     @GetMapping("/list")
@@ -85,7 +96,7 @@ public class ProductBrandController {
     public CommonResult<List<ProductBrandRespVO>> getBrandList(@Valid ProductBrandListReqVO listReqVO) {
         List<ProductBrandDO> list = brandService.getBrandList(listReqVO);
         list.sort(Comparator.comparing(ProductBrandDO::getSort));
-        return success(ProductBrandConvert.INSTANCE.convertList(list));
+        return success(BeanUtils.toBean(list, ProductBrandRespVO.class));
     }
 
 }

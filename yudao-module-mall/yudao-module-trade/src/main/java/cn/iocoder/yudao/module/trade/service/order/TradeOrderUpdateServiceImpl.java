@@ -49,7 +49,12 @@ import cn.iocoder.yudao.module.trade.dal.mysql.order.TradeOrderItemMapper;
 import cn.iocoder.yudao.module.trade.dal.mysql.order.TradeOrderMapper;
 import cn.iocoder.yudao.module.trade.dal.redis.no.TradeNoRedisDAO;
 import cn.iocoder.yudao.module.trade.enums.delivery.DeliveryTypeEnum;
-import cn.iocoder.yudao.module.trade.enums.order.*;
+import cn.iocoder.yudao.module.trade.enums.order.TradeOrderCancelTypeEnum;
+import cn.iocoder.yudao.module.trade.enums.order.TradeOrderItemAfterSaleStatusEnum;
+import cn.iocoder.yudao.module.trade.enums.order.TradeOrderOperateTypeEnum;
+import cn.iocoder.yudao.module.trade.enums.order.TradeOrderRefundStatusEnum;
+import cn.iocoder.yudao.module.trade.enums.order.TradeOrderStatusEnum;
+import cn.iocoder.yudao.module.trade.enums.order.TradeOrderTypeEnum;
 import cn.iocoder.yudao.module.trade.framework.order.config.TradeOrderProperties;
 import cn.iocoder.yudao.module.trade.framework.order.core.annotations.TradeOrderLog;
 import cn.iocoder.yudao.module.trade.framework.order.core.utils.TradeOrderLogUtils;
@@ -65,6 +70,7 @@ import cn.iocoder.yudao.module.trade.service.price.bo.TradePriceCalculateRespBO;
 import cn.iocoder.yudao.module.trade.service.price.calculator.TradePriceCalculatorHelper;
 import jakarta.annotation.Resource;
 import jakarta.validation.constraints.NotNull;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -372,7 +378,8 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
      * @param payOrderId 支付订单编号
      * @return 支付订单
      */
-    private PayOrderRespDTO validatePayOrderPaid(TradeOrderDO order, Long payOrderId) {
+    @VisibleForTesting
+    PayOrderRespDTO validatePayOrderPaid(TradeOrderDO order, Long payOrderId) {
         // 1. 校验支付单是否存在
         PayOrderRespDTO payOrder = payOrderApi.getOrder(payOrderId);
         if (payOrder == null) {
@@ -477,7 +484,8 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
      * @param id 交易订单编号
      * @return 交易订单
      */
-    private TradeOrderDO validateOrderDeliverable(Long id) {
+    @VisibleForTesting
+    TradeOrderDO validateOrderDeliverable(Long id) {
         TradeOrderDO order = validateOrderExists(id);
         // 1.1 校验订单状态：仅待发货、已发货（修改物流信息）可发货，见 https://github.com/YunaiV/ruoyi-vue-pro/issues/1310
         if (!TradeOrderStatusEnum.isUndelivered(order.getStatus())
@@ -586,7 +594,8 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
      * @param id     交易订单编号
      * @return 交易订单
      */
-    private TradeOrderDO validateOrderReceivable(Long userId, Long id) {
+    @VisibleForTesting
+    TradeOrderDO validateOrderReceivable(Long userId, Long id) {
         // 校验订单是否存在
         TradeOrderDO order = tradeOrderMapper.selectByIdAndUserId(id, userId);
         if (order == null) {

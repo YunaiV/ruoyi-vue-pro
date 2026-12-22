@@ -2,7 +2,22 @@ package cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.simple;
 
 import cn.iocoder.yudao.framework.common.core.KeyValue;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
-import cn.iocoder.yudao.module.bpm.enums.definition.*;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmChildProcessMultiInstanceSourceTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmChildProcessStartUserEmptyTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmChildProcessStartUserTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmDelayTimerTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmHttpRequestParamTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmOperationButtonTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmReturnApproveModeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmSimpleModeConditionTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmSimpleModelNodeTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmTriggerTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmUserTaskApproveMethodEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmUserTaskApproveTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmUserTaskAssignEmptyHandlerTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmUserTaskAssignStartUserHandlerTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmUserTaskRejectHandlerTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmUserTaskTimeoutHandlerTypeEnum;
 import cn.iocoder.yudao.module.bpm.framework.flowable.core.enums.BpmTaskCandidateStrategyEnum;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -78,6 +93,7 @@ public class BpmSimpleModelNodeVO {
     /**
      * 审批节点拒绝处理
      */
+    @Schema(description = "审批节点拒绝处理")
     private RejectHandler rejectHandler;
 
     @Schema(description = "退回后的审批方式，参见 BpmReturnApproveModeEnum 枚举", example = "1") // 用于审批节点
@@ -87,6 +103,7 @@ public class BpmSimpleModelNodeVO {
     /**
      * 审批节点超时处理
      */
+    @Schema(description = "审批节点超时处理")
     private TimeoutHandler timeoutHandler;
 
     @Schema(description = "审批节点的审批人与发起人相同时，对应的处理类型，参见 BpmUserTaskAssignStartUserHandlerTypeEnum 枚举", example = "1")
@@ -96,19 +113,23 @@ public class BpmSimpleModelNodeVO {
     /**
      * 空处理策略
      */
+    @Schema(description = "空处理策略")
     private AssignEmptyHandler assignEmptyHandler;
 
     /**
      * 创建任务监听器
      */
+    @Schema(description = "创建任务监听器")
     private ListenerHandler taskCreateListener;
     /**
      * 指派任务监听器
      */
+    @Schema(description = "指派任务监听器")
     private ListenerHandler taskAssignListener;
     /**
      * 完成任务监听器
      */
+    @Schema(description = "完成任务监听器")
     private ListenerHandler taskCompleteListener;
 
     @Schema(description = "延迟器设置", example = "{}")
@@ -120,6 +141,7 @@ public class BpmSimpleModelNodeVO {
     /**
      * 条件节点设置
      */
+    @Schema(description = "条件节点设置")
     private ConditionSetting conditionSetting; // 仅用于条件节点 BpmSimpleModelNodeTypeEnum.CONDITION_NODE
 
     @Schema(description = "路由分支组", example = "[]")
@@ -132,6 +154,7 @@ public class BpmSimpleModelNodeVO {
     /**
      * 触发器节点设置
      */
+    @Schema(description = "触发器节点设置")
     private TriggerSetting triggerSetting;
 
     @Schema(description = "附加节点 Id", example = "UserTask_xxx", hidden = true) // 由后端生成（不从前端传递），所以 hidden = true
@@ -141,6 +164,7 @@ public class BpmSimpleModelNodeVO {
     /**
      * 子流程设置
      */
+    @Schema(description = "子流程设置")
     private ChildProcessSetting childProcessSetting;
 
     @Schema(description = "任务监听器")

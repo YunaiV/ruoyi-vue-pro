@@ -13,11 +13,13 @@ public class AppCartDetailRespVO {
     /**
      * 商品分组数组
      */
+    @Schema(description = "商品分组数组")
     private List<ItemGroup> itemGroups;
 
     /**
      * 费用
      */
+    @Schema(description = "费用")
     private Order order;
 
     @Schema(description = "商品分组") // 多个商品，参加同一个活动，从而形成分组

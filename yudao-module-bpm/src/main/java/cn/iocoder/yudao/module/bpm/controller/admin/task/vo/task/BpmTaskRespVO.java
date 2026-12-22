@@ -47,6 +47,7 @@ public class BpmTaskRespVO {
     /**
      * 负责人的用户信息
      */
+    @Schema(description = "负责人的用户信息")
     private UserSimpleRespVO ownerUser;
 
     @Schema(description = "任务分配人编号", requiredMode = Schema.RequiredMode.NOT_REQUIRED, example = "2048")
@@ -55,6 +56,7 @@ public class BpmTaskRespVO {
     /**
      * 审核的用户信息
      */
+    @Schema(description = "审核的用户信息")
     private UserSimpleRespVO assigneeUser;
 
     @Schema(description = "任务定义的标识", requiredMode = Schema.RequiredMode.REQUIRED, example = "Activity_one")
@@ -65,6 +67,7 @@ public class BpmTaskRespVO {
     /**
      * 所属流程实例
      */
+    @Schema(description = "所属流程实例")
     private ProcessInstance processInstance;
 
     @Schema(description = "父任务编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")

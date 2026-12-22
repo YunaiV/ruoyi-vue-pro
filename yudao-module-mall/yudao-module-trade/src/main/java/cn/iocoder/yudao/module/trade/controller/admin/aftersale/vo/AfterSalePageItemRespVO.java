@@ -18,11 +18,13 @@ public class AfterSalePageItemRespVO extends AfterSaleRespVO {
     /**
      * 商品属性数组
      */
+    @Schema(description = "商品属性数组")
     private List<ProductPropertyValueDetailRespVO> properties;
 
     /**
      * 用户信息
      */
+    @Schema(description = "用户信息")
     private MemberUserRespVO user;
 
 }

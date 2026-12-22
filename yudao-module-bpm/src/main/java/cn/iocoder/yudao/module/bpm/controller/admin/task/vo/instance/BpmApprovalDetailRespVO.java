@@ -37,11 +37,13 @@ public class BpmApprovalDetailRespVO {
     /**
      * 所属流程定义信息
      */
+    @Schema(description = "所属流程定义信息")
     private BpmProcessDefinitionRespVO processDefinition;
 
     /**
      * 所属流程实例信息
      */
+    @Schema(description = "所属流程实例信息")
     private BpmProcessInstanceRespVO processInstance;
 
     @Schema(description = "活动节点信息")

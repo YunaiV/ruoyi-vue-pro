@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.promotion.dal.mysql.coupon.CouponTemplateMapper;
 import cn.iocoder.yudao.module.promotion.enums.common.PromotionProductScopeEnum;
 import cn.iocoder.yudao.module.promotion.enums.coupon.CouponTakeTypeEnum;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -112,7 +113,8 @@ public class CouponTemplateServiceImpl implements CouponTemplateService {
      * @param id 优惠券模板编号
      * @return 优惠券模板
      */
-    private CouponTemplateDO validateCouponTemplateExists(Long id) {
+    @VisibleForTesting
+    CouponTemplateDO validateCouponTemplateExists(Long id) {
         CouponTemplateDO couponTemplate = couponTemplateMapper.selectById(id);
         if (couponTemplate == null) {
             throw exception(COUPON_TEMPLATE_NOT_EXISTS);
@@ -127,7 +129,8 @@ public class CouponTemplateServiceImpl implements CouponTemplateService {
      * @param totalCount     发放数量
      * @param takeLimitCount 每人限领个数
      */
-    private void validateTotalCountNotLessThanTakeLimitCount(Integer takeType, Integer totalCount, Integer takeLimitCount) {
+    @VisibleForTesting
+    void validateTotalCountNotLessThanTakeLimitCount(Integer takeType, Integer totalCount, Integer takeLimitCount) {
         // 修复 https://gitee.com/yudaocode/yudao-mall-uniapp/issues/IJLP6Q 反馈
         if (CouponTakeTypeEnum.isUser(takeType)
                 && !isTakeLimitCountUnlimited(takeLimitCount)
@@ -143,7 +146,8 @@ public class CouponTemplateServiceImpl implements CouponTemplateService {
      * @param productScope       商品范围
      * @param productScopeValues 商品范围编号的数组
      */
-    private void validateProductScope(Integer productScope, List<Long> productScopeValues) {
+    @VisibleForTesting
+    void validateProductScope(Integer productScope, List<Long> productScopeValues) {
         if (Objects.equals(PromotionProductScopeEnum.SPU.getScope(), productScope)) {
             productSpuApi.validateSpuList(productScopeValues);
         } else if (Objects.equals(PromotionProductScopeEnum.CATEGORY.getScope(), productScope)) {

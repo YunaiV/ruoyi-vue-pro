@@ -21,10 +21,10 @@ public class PayWalletRespVO {
     @Schema(description = "余额，单位分", requiredMode = Schema.RequiredMode.REQUIRED)
     private Integer balance;
 
-    @Schema(description = "累计支出，单位分", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "累计支出，单位分", requiredMode = Schema.RequiredMode.REQUIRED, example = "1000")
     private Integer totalExpense;
 
-    @Schema(description = "累计充值，单位分", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "累计充值，单位分", requiredMode = Schema.RequiredMode.REQUIRED, example = "2000")
     private Integer totalRecharge;
 
     @Schema(description = "冻结金额，单位分", requiredMode = Schema.RequiredMode.REQUIRED, example = "20737")

@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.bpm.service.definition;
 
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.expression.BpmProcessExpressionPageReqVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.expression.BpmProcessExpressionSaveReqVO;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import jakarta.annotation.Resource;
 import org.springframework.validation.annotation.Validated;
@@ -53,7 +54,8 @@ public class BpmProcessExpressionServiceImpl implements BpmProcessExpressionServ
         processExpressionMapper.deleteById(id);
     }
 
-    private void validateProcessExpressionExists(Long id) {
+    @VisibleForTesting
+    void validateProcessExpressionExists(Long id) {
         if (processExpressionMapper.selectById(id) == null) {
             throw exception(PROCESS_EXPRESSION_NOT_EXISTS);
         }

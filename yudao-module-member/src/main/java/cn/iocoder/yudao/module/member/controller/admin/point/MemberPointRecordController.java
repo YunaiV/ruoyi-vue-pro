@@ -3,9 +3,9 @@ package cn.iocoder.yudao.module.member.controller.admin.point;
 import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.member.controller.admin.point.vo.recrod.MemberPointRecordPageReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.point.vo.recrod.MemberPointRecordRespVO;
-import cn.iocoder.yudao.module.member.convert.point.MemberPointRecordConvert;
 import cn.iocoder.yudao.module.member.dal.dataobject.point.MemberPointRecordDO;
 import cn.iocoder.yudao.module.member.dal.dataobject.user.MemberUserDO;
 import cn.iocoder.yudao.module.member.service.point.MemberPointRecordService;
@@ -21,9 +21,12 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
+import static cn.iocoder.yudao.framework.common.util.collection.MapUtils.findAndThen;
 
 @Tag(name = "管理后台 - 积分记录")
 @RestController
@@ -50,7 +53,9 @@ public class MemberPointRecordController {
         // 拼接结果返回
         List<MemberUserDO> users = memberUserService.getUserList(
                 convertSet(pageResult.getList(), MemberPointRecordDO::getUserId));
-        return success(MemberPointRecordConvert.INSTANCE.convertPage(pageResult, users));
+        Map<Long, MemberUserDO> userMap = convertMap(users, MemberUserDO::getId);
+        return success(BeanUtils.toBean(pageResult, MemberPointRecordRespVO.class, record ->
+                findAndThen(userMap, record.getUserId(), user -> record.setNickname(user.getNickname()))));
     }
 
 }

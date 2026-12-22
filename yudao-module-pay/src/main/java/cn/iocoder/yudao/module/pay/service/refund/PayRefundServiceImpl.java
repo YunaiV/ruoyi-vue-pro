@@ -31,6 +31,7 @@ import cn.iocoder.yudao.module.pay.service.channel.PayChannelService;
 import cn.iocoder.yudao.module.pay.service.notify.PayNotifyService;
 import cn.iocoder.yudao.module.pay.service.order.PayOrderService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -219,7 +220,8 @@ public class PayRefundServiceImpl implements PayRefundService {
      * @param id 退款单编号
      * @return 退款成功时，返回退款单编号；否则，抛出退款处理中的异常
      */
-    private Long validateRetryWaitingRefundConcurrent(Long id) {
+    @VisibleForTesting
+    Long validateRetryWaitingRefundConcurrent(Long id) {
         PayRefundDO latestRefund = refundMapper.selectLatestById(id);
         if (latestRefund != null && PayRefundStatusEnum.isSuccess(latestRefund.getStatus())) {
             return id;
@@ -416,7 +418,8 @@ public class PayRefundServiceImpl implements PayRefundService {
      * @param ex 通知退款结果时的业务异常
      * @return 最新的退款单
      */
-    private PayRefundDO validateRefundNotifyConcurrent(Long id, ServiceException ex) {
+    @VisibleForTesting
+    PayRefundDO validateRefundNotifyConcurrent(Long id, ServiceException ex) {
         // 1. 校验是否为状态竞争
         if (ObjectUtil.notEqual(ex.getCode(), REFUND_STATUS_IS_NOT_WAITING.getCode())) {
             throw ex;
@@ -437,7 +440,8 @@ public class PayRefundServiceImpl implements PayRefundService {
      * @param appId 应用编号
      * @return 支付订单
      */
-    private PayOrderDO validatePayOrderCanRefund(PayRefundCreateReqDTO reqDTO, Long appId) {
+    @VisibleForTesting
+    PayOrderDO validatePayOrderCanRefund(PayRefundCreateReqDTO reqDTO, Long appId) {
         PayOrderDO order = orderService.getOrderByAppIdAndMerchantOrderId(appId, reqDTO.getMerchantOrderId());
         if (order == null) {
             throw exception(PAY_ORDER_NOT_FOUND);
@@ -462,7 +466,8 @@ public class PayRefundServiceImpl implements PayRefundService {
      * @param order 支付订单
      * @return 退款失败、需要重新发起的退款单；为 null 时，表示需要新建退款单
      */
-    private PayRefundDO validateRefundCanCreate(PayRefundCreateReqDTO reqDTO, Long appId, PayOrderDO order) {
+    @VisibleForTesting
+    PayRefundDO validateRefundCanCreate(PayRefundCreateReqDTO reqDTO, Long appId, PayOrderDO order) {
         // 是否有退款中的订单。注意：需要在锁内校验，避免并发创建退款单
         if (refundMapper.selectCountByAppIdAndOrderIdAndStatus(appId, order.getId(),
                 PayRefundStatusEnum.WAITING.getStatus()) > 0) {
@@ -488,7 +493,8 @@ public class PayRefundServiceImpl implements PayRefundService {
      * @param reqDTO 退款申请信息
      * @param order 支付订单
      */
-    private void validateRefundConsistent(PayRefundDO refund, PayRefundCreateReqDTO reqDTO, PayOrderDO order) {
+    @VisibleForTesting
+    void validateRefundConsistent(PayRefundDO refund, PayRefundCreateReqDTO reqDTO, PayOrderDO order) {
         if (ObjectUtil.notEqual(refund.getOrderId(), order.getId())) {
             throw exception(REFUND_CREATE_FAIL_ORDER_NOT_MATCH);
         }

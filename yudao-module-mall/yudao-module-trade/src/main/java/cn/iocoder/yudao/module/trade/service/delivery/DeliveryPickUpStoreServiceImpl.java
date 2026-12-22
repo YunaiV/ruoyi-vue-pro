@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.trade.convert.delivery.DeliveryPickUpStoreConvert
 import cn.iocoder.yudao.module.trade.dal.dataobject.delivery.DeliveryPickUpStoreDO;
 import cn.iocoder.yudao.module.trade.dal.mysql.delivery.DeliveryPickUpStoreMapper;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -69,7 +70,8 @@ public class DeliveryPickUpStoreServiceImpl implements DeliveryPickUpStoreServic
      *
      * @param id 自提门店编号
      */
-    private void validateDeliveryPickUpStoreExists(Long id) {
+    @VisibleForTesting
+    void validateDeliveryPickUpStoreExists(Long id) {
         DeliveryPickUpStoreDO deliveryPickUpStore = deliveryPickUpStoreMapper.selectById(id);
         if (deliveryPickUpStore == null) {
             throw exception(PICK_UP_STORE_NOT_EXISTS);

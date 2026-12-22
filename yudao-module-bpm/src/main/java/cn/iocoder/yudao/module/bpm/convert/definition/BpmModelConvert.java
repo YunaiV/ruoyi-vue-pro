@@ -21,9 +21,6 @@ import org.flowable.common.engine.impl.db.SuspensionState;
 import org.flowable.engine.repository.Deployment;
 import org.flowable.engine.repository.Model;
 import org.flowable.engine.repository.ProcessDefinition;
-import org.mapstruct.Mapper;
-import org.mapstruct.ReportingPolicy;
-import org.mapstruct.factory.Mappers;
 
 import java.util.Collections;
 import java.util.Comparator;
@@ -37,10 +34,9 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
  *
  * @author yunlongn
  */
-@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface BpmModelConvert {
 
-    BpmModelConvert INSTANCE = Mappers.getMapper(BpmModelConvert.class);
+    BpmModelConvert INSTANCE = new BpmModelConvert() {};
 
     default List<BpmModelRespVO> buildModelList(List<Model> list,
                                                 Map<Long, BpmFormDO> formMap,
