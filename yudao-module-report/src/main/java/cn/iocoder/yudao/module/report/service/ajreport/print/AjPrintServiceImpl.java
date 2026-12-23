@@ -204,10 +204,10 @@ public class AjPrintServiceImpl implements AjPrintService {
     @Override
     public AjPrintRespVO getPrintByCode(String code) {
         AjReportDO print = StrUtil.isEmpty(code) ? null : reportMapper.selectWithContentByCode(code, AjReportTypeEnum.PRINT_TYPES);
-        if (print != null && CommonStatusEnum.isEnable(print.getStatus())) {
-            return toRespVO(print);
+        if (print == null || !CommonStatusEnum.isEnable(print.getStatus())) {
+            throw exception(AJ_PRINT_NOT_EXISTS);
         }
-        throw exception(AJ_PRINT_NOT_EXISTS);
+        return toRespVO(print);
     }
 
     @Override

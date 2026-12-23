@@ -263,11 +263,11 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
      */
     private AjReportDO getAvailableReport(AjShareDO share) {
         AjReportDO report = reportService.getReportByCode(share.getReportCode());
-        if (report != null && CommonStatusEnum.isEnable(report.getStatus())
-                && StrUtil.isNotEmpty(share.getReportType()) && ObjUtil.equals(report.getType(), share.getReportType())) {
-            return report;
+        if (report == null || !CommonStatusEnum.isEnable(report.getStatus())
+                || StrUtil.isEmpty(share.getReportType()) || ObjUtil.notEqual(report.getType(), share.getReportType())) {
+            throw exception(AJ_SHARE_LINK_INVALID);
         }
-        throw exception(AJ_SHARE_LINK_INVALID);
+        return report;
     }
 
     /**

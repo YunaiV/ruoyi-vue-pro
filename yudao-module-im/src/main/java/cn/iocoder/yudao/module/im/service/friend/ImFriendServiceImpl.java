@@ -70,15 +70,17 @@ public class ImFriendServiceImpl implements ImFriendService {
     public Integer getFriendState(Long userId, Long friendUserId) {
         // 1.1 我侧记录：我方删了，都算非好友
         ImFriendDO mine = friendMapper.selectByUserIdAndFriendUserId(userId, friendUserId);
-        if (mine != null && CommonStatusEnum.isEnable(mine.getStatus())) {
-            // 1.2 对方侧记录：对方删了 = 不是好友
-            ImFriendDO peer = friendMapper.selectByUserIdAndFriendUserId(friendUserId, userId);
-            // 2. 仅当双方都是 ENABLE 状态，才算好友关系；此时对方拉黑我，则是 BLOCKED
-            if (peer != null && CommonStatusEnum.isEnable(peer.getStatus())) {
-                return BooleanUtil.isTrue(peer.getBlocked()) ? ImFriendStateEnum.BLOCKED.getState() : ImFriendStateEnum.FRIEND.getState();
-            }
+        if (mine == null || !CommonStatusEnum.isEnable(mine.getStatus())) {
+            return ImFriendStateEnum.NONE.getState();
         }
-        return ImFriendStateEnum.NONE.getState();
+        // 1.2 对方侧记录：对方删了 = 不是好友
+        ImFriendDO peer = friendMapper.selectByUserIdAndFriendUserId(friendUserId, userId);
+        if (peer == null || !CommonStatusEnum.isEnable(peer.getStatus())) {
+            return ImFriendStateEnum.NONE.getState();
+        }
+
+        // 2. 仅当双方都是 ENABLE 状态，才算好友关系；此时对方拉黑我，则是 BLOCKED
+        return BooleanUtil.isTrue(peer.getBlocked()) ? ImFriendStateEnum.BLOCKED.getState() : ImFriendStateEnum.FRIEND.getState();
     }
 
     @Override
@@ -284,10 +286,10 @@ public class ImFriendServiceImpl implements ImFriendService {
     @VisibleForTesting
     ImFriendDO validateFriendEnabled(Long userId, Long friendUserId) {
         ImFriendDO friend = friendMapper.selectByUserIdAndFriendUserId(userId, friendUserId);
-        if (friend != null && CommonStatusEnum.isEnable(friend.getStatus())) {
-            return friend;
+        if (friend == null || !CommonStatusEnum.isEnable(friend.getStatus())) {
+            throw exception(FRIEND_NOT_FRIEND);
         }
-        throw exception(FRIEND_NOT_FRIEND);
+        return friend;
     }
 
     /**

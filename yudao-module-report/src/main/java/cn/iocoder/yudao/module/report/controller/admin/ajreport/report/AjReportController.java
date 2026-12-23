@@ -55,15 +55,15 @@ public class AjReportController {
         if (!design && !securityFrameworkService.hasPermission(screen ? AJ_DASHBOARD_QUERY : AJ_DOCUMENT_QUERY)) {
             throw exception(AJ_REPORT_NOT_EXISTS);
         }
-        if (design || CommonStatusEnum.isEnable(report.getStatus())) {
-            // 1.2 可见范围：列表已经让同功能域的人知道这张报表存在，所以不在范围内时提示没有访问权限
-            reportService.validateReportReadable(report);
-
-            // 2. 只返回看表页选查看器用的字段：可见范围名单、版本号等不返回
-            return success(new AjReportRespVO().setId(report.getId()).setCode(report.getCode())
-                    .setName(report.getName()).setType(report.getType()).setStatus(report.getStatus()));
+        if (!design && !CommonStatusEnum.isEnable(report.getStatus())) {
+            throw exception(AJ_REPORT_NOT_EXISTS);
         }
-        throw exception(AJ_REPORT_NOT_EXISTS);
+        // 1.2 可见范围：列表已经让同功能域的人知道这张报表存在，所以不在范围内时提示没有访问权限
+        reportService.validateReportReadable(report);
+
+        // 2. 只返回看表页选查看器用的字段：可见范围名单、版本号等不返回
+        return success(new AjReportRespVO().setId(report.getId()).setCode(report.getCode())
+                .setName(report.getName()).setType(report.getType()).setStatus(report.getStatus()));
     }
 
 }
