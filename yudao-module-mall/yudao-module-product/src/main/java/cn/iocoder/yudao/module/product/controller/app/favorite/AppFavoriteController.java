@@ -74,7 +74,7 @@ public class AppFavoriteController {
 
     @GetMapping(value = "/exits")
     @Operation(summary = "检查是否收藏过商品")
-    public CommonResult<Boolean> isFavoriteExists(AppFavoriteReqVO reqVO) {
+    public CommonResult<Boolean> isFavoriteExists(@Valid AppFavoriteReqVO reqVO) {
         ProductFavoriteDO favorite = productFavoriteService.getFavorite(getLoginUserId(), reqVO.getSpuId());
         return success(favorite != null);
     }

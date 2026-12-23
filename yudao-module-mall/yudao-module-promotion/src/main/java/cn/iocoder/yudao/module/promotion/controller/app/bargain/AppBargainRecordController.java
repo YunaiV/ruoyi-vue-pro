@@ -161,7 +161,7 @@ public class AppBargainRecordController {
 
     @PostMapping("/create")
     @Operation(summary = "新增砍价记录", description = "参与砍价活动")
-    public CommonResult<Long> createBargainRecord(@RequestBody AppBargainRecordCreateReqVO reqVO) {
+    public CommonResult<Long> createBargainRecord(@Valid @RequestBody AppBargainRecordCreateReqVO reqVO) {
         Long recordId = bargainRecordService.createBargainRecord(getLoginUserId(), reqVO);
         return success(recordId);
     }
