@@ -82,6 +82,9 @@ public class CrmReceivablePlanController {
     @Operation(summary = "更新回款计划")
     @PreAuthorize("@ss.hasPermission('crm:receivable-plan:update')")
     public CommonResult<Boolean> updateReceivablePlan(@Valid @RequestBody CrmReceivablePlanSaveReqVO updateReqVO) {
+        if (updateReqVO.getId() == null) {
+            throw invalidParamException("回款计划编号不能为空");
+        }
         receivablePlanService.updateReceivablePlan(updateReqVO);
         return success(true);
     }

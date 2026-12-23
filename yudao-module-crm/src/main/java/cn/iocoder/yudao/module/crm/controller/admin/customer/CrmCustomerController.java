@@ -232,6 +232,9 @@ public class CrmCustomerController {
     @Operation(summary = "锁定/解锁客户")
     @PreAuthorize("@ss.hasPermission('crm:customer:update')")
     public CommonResult<Boolean> lockCustomer(@Valid @RequestBody CrmCustomerLockReqVO lockReqVO) {
+        if (lockReqVO.getId() == null) {
+            throw invalidParamException("客户编号不能为空");
+        }
         customerService.lockCustomer(lockReqVO, getLoginUserId());
         return success(true);
     }
