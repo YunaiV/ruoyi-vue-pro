@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.ArrayUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.product.api.sku.ProductSkuApi;
 import cn.iocoder.yudao.module.product.api.sku.dto.ProductSkuRespDTO;
 import cn.iocoder.yudao.module.product.api.spu.ProductSpuApi;
@@ -15,9 +16,13 @@ import cn.iocoder.yudao.module.promotion.dal.dataobject.seckill.SeckillActivityD
 import cn.iocoder.yudao.module.promotion.dal.dataobject.seckill.SeckillProductDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.seckill.seckillactivity.SeckillActivityMapper;
 import cn.iocoder.yudao.module.promotion.dal.mysql.seckill.seckillactivity.SeckillProductMapper;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
 import org.springframework.boot.autoconfigure.validation.ValidationAutoConfiguration;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.NestedTestConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import jakarta.annotation.Resource;
@@ -40,7 +45,10 @@ import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.SECKILL_ACTIVITY_NOT_EXISTS;
 import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -341,6 +349,56 @@ public class SeckillActivityServiceImplTest extends BaseDbUnitTest {
             skus.add(new ProductSkuRespDTO().setId(skuId).setSpuId(spuId));
         }
         when(productSkuApi.getSkuListBySpuId(eq(singletonList(spuId)))).thenReturn(skus);
+    }
+
+    @Nested
+    @NestedTestConfiguration(NestedTestConfiguration.EnclosingConfiguration.OVERRIDE)
+    class StockTest extends BaseMockitoUnitTest {
+
+        @InjectMocks
+        private SeckillActivityServiceImpl seckillActivityService;
+
+        @Mock
+        private SeckillActivityMapper seckillActivityMapper;
+        @Mock
+        private SeckillProductMapper seckillProductMapper;
+
+        @Test
+        public void testUpdateSeckillStockIncr_success() {
+            // 准备参数
+            Long id = randomLongId();
+            Long skuId = randomLongId();
+            Integer count = 2;
+            // mock 方法
+            SeckillProductDO product = randomPojo(SeckillProductDO.class, o -> {
+                o.setActivityId(id);
+                o.setSkuId(skuId);
+            });
+            when(seckillProductMapper.selectByActivityIdAndSkuId(eq(id), eq(skuId))).thenReturn(product);
+
+            // 调用
+            seckillActivityService.updateSeckillStockIncr(id, skuId, count);
+            // 断言
+            verify(seckillProductMapper).updateStockIncr(eq(product.getId()), eq(count));
+            verify(seckillActivityMapper).updateStockIncr(eq(id), eq(count));
+        }
+
+        @Test
+        public void testUpdateSeckillStockIncr_notExists() {
+            // 准备参数
+            Long id = randomLongId();
+            Long skuId = randomLongId();
+            Integer count = 2;
+            // mock 方法（活动已删除，或 SKU 已从活动移除）
+            when(seckillProductMapper.selectByActivityIdAndSkuId(eq(id), eq(skuId))).thenReturn(null);
+
+            // 调用
+            assertDoesNotThrow(() -> seckillActivityService.updateSeckillStockIncr(id, skuId, count));
+            // 断言
+            verify(seckillProductMapper, never()).updateStockIncr(anyLong(), anyInt());
+            verify(seckillActivityMapper, never()).updateStockIncr(anyLong(), anyInt());
+        }
+
     }
 
 }
