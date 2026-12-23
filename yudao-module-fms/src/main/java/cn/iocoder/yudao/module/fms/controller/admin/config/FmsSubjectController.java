@@ -186,7 +186,7 @@ public class FmsSubjectController {
             FmsSubjectRespVO subjectVO = BeanUtils.toBean(subject, FmsSubjectRespVO.class)
                     .setCategoryDictValue(subject.getType() + "-" + subject.getCategory());
             subjectVO.setAuxiliaryTypeNames(convertList(subject.getAuxiliaryTypeIds(),
-                    auxiliaryTypeId -> auxiliaryTypeMap.get(auxiliaryTypeId).getName()));
+                    auxiliaryTypeId -> auxiliaryTypeMap.get(auxiliaryTypeId).getName(), auxiliaryTypeMap::containsKey));
             if (Boolean.FALSE.equals(subject.getQuantityAccounting())) {
                 subjectVO.setQuantityUnit("");
             }

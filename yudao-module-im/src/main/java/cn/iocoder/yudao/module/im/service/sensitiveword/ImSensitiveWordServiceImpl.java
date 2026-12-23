@@ -20,10 +20,10 @@ import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
+import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import lombok.AllArgsConstructor;
 import lombok.Data;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -53,8 +53,10 @@ public class ImSensitiveWordServiceImpl implements ImSensitiveWordService {
      */
     private static final Long SINGLE_TENANT_CACHE_KEY = 0L;
 
-    @Value("${yudao.tenant.enable:true}")
-    private boolean tenantEnable = true;
+    /**
+     * 是否开启多租户，由 {@link #init()} 初始化，业务线程和缓存的异步刷新线程共用
+     */
+    private boolean tenantEnable;
 
     @Resource
     private ImSensitiveWordMapper sensitiveWordMapper;
@@ -108,6 +110,11 @@ public class ImSensitiveWordServiceImpl implements ImSensitiveWordService {
                 }
 
             });
+
+    @PostConstruct
+    public void init() {
+        tenantEnable = TenantUtils.isTenantEnable();
+    }
 
     @Override
     public void validateText(String text) {
