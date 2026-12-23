@@ -62,6 +62,7 @@ import me.zhyd.oauth.model.AuthUser;
 import me.zhyd.oauth.request.AuthAlipayRequest;
 import me.zhyd.oauth.request.AuthRequest;
 import me.zhyd.oauth.utils.AuthStateUtils;
+import me.zhyd.oauth.utils.GlobalAuthUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.Cacheable;
@@ -322,9 +323,14 @@ public class SocialClientServiceImpl implements SocialClientService {
         if (!isAuthConfigComplete(socialTypeEnum, authConfig, client)) {
             throw exception(SOCIAL_USER_AUTH_FAILURE, "社交平台未配置");
         }
-        // 2. 设置本次授权的回调地址
+        // 2.1 设置本次授权的回调地址
         if (redirectUri != null) {
             authConfig.setRedirectUri(redirectUri);
+        }
+        // 2.2 按平台编码回调地址，授权和换取令牌使用同一个值；已编码的不重复处理，为空或不是 HTTP 地址时保持原样，由 SDK 校验
+        if (socialTypeEnum.isEncodeRedirectUri()
+                && StrUtil.startWithAny(authConfig.getRedirectUri(), "http://", "https://")) {
+            authConfig.setRedirectUri(GlobalAuthUtils.urlEncode(authConfig.getRedirectUri()));
         }
         // 3. 构造 AuthRequest：构造时校验凭据和回调地址，例如回调地址为空或不是 HTTP 地址，按授权失败返回
         try {

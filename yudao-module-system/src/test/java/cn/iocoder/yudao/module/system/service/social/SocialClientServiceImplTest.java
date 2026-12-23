@@ -36,6 +36,7 @@ import me.zhyd.oauth.model.AuthUser;
 import me.zhyd.oauth.request.AuthRequest;
 import me.zhyd.oauth.request.AuthWechatMiniProgramRequest;
 import me.zhyd.oauth.utils.AuthStateUtils;
+import me.zhyd.oauth.utils.GlobalAuthUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -124,21 +125,45 @@ public class SocialClientServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testGetAuthorizeUrl_sameRedirectUriForAccessToken() {
         // 使用真实的 SDK Request 在本地构造授权地址和换取令牌地址，不请求社交平台，不代表真实平台授权通过
-        for (SocialTypeEnum socialType : Arrays.asList(SocialTypeEnum.QQ, SocialTypeEnum.WEIBO)) {
-            // 准备参数：没有全局配置，只有启用的会员社交应用
+        for (SocialTypeEnum socialType : Arrays.asList(SocialTypeEnum.GITEE, SocialTypeEnum.QQ, SocialTypeEnum.WEIBO)) {
+            // 准备参数：没有全局配置，只有启用的会员社交应用；回调地址带有多个参数和 hash 路由
             Integer userType = UserTypeEnum.MEMBER.getValue();
+            String redirectUri = REDIRECT_URI + "?type=20&redirect=/index#/home";
             insertClient(socialType.getType(), userType, CommonStatusEnum.ENABLE.getStatus());
 
             // 调用
-            String authorizeUrl = socialClientService.getAuthorizeUrl(socialType.getType(), userType, REDIRECT_URI);
-            AuthRequest authRequest = socialClientService.buildAuthRequest(socialType.getType(), userType, REDIRECT_URI);
+            String authorizeUrl = socialClientService.getAuthorizeUrl(socialType.getType(), userType, redirectUri);
+            AuthRequest authRequest = socialClientService.buildAuthRequest(socialType.getType(), userType, redirectUri);
             String accessTokenUrl = (String) ReflectUtil.invoke(authRequest, "accessTokenUrl", "C1");
 
             // 断言：授权地址和换取令牌地址的 redirect_uri 都是本次回调地址，凭据来自社交应用
-            assertEquals(REDIRECT_URI, getQueryParam(authorizeUrl, "redirect_uri"), socialType.name());
-            assertEquals(REDIRECT_URI, getQueryParam(accessTokenUrl, "redirect_uri"), socialType.name());
+            assertEquals(redirectUri, getQueryParam(authorizeUrl, "redirect_uri"), socialType.name());
+            assertEquals(redirectUri, getQueryParam(accessTokenUrl, "redirect_uri"), socialType.name());
             assertEquals("db-id", getQueryParam(authorizeUrl, "client_id"), socialType.name());
             assertNotNull(getQueryParam(authorizeUrl, "state"), socialType.name());
+        }
+    }
+
+    @Test
+    public void testGetAuthorizeUrl_redirectUriEncodedOnce() {
+        // 使用真实的 SDK Request 在本地构造授权地址，不请求社交平台。微信公众号由 SDK 编码，其它平台由 Service 编码
+        for (SocialTypeEnum socialType : Arrays.asList(SocialTypeEnum.GITEE, SocialTypeEnum.DINGTALK,
+                SocialTypeEnum.WECHAT_ENTERPRISE, SocialTypeEnum.WECHAT_MP, SocialTypeEnum.WECHAT_OPEN,
+                SocialTypeEnum.QQ, SocialTypeEnum.WEIBO)) {
+            // 准备参数
+            Integer userType = UserTypeEnum.ADMIN.getValue();
+            insertClient(socialType.getType(), userType, CommonStatusEnum.ENABLE.getStatus());
+
+            // 回调地址依次为：参数已整体编码、带多个参数、带 hash 路由
+            for (String redirectUri : Arrays.asList(REDIRECT_URI + "?type%3D20%26redirect%3D%252F",
+                    REDIRECT_URI + "?type=20&redirect=/index",
+                    "https://cms.test:8443/?type%3D20#/social-login")) {
+                // 调用
+                String authorizeUrl = socialClientService.getAuthorizeUrl(socialType.getType(), userType, redirectUri);
+                // 断言：只编码一次，解码一次后和传入的回调地址一致，且 state 没有被截断
+                assertEquals(redirectUri, getQueryParam(authorizeUrl, "redirect_uri"), socialType.name());
+                assertNotNull(getQueryParam(authorizeUrl, "state"), socialType.name());
+            }
         }
     }
 
@@ -219,11 +244,11 @@ public class SocialClientServiceImplTest extends BaseDbUnitTest {
         try (MockedConstruction<AuthRequestFactory> ignored = mockAuthRequest(authRequest)) {
             // 调用
             AuthUser result = socialClientService.getAuthUser(socialType, userType, "C1", "S1", REDIRECT_URI);
-            // 断言：按本次合并后的配置构造，回调地址为传入的值
+            // 断言：按本次合并后的配置构造，回调地址为传入的值编码一次
             assertSame(authUser, result);
             AuthConfig config = constructedProperties.get(0).getType().get("WEIBO");
             assertEquals("db-id", config.getClientId());
-            assertEquals(REDIRECT_URI, config.getRedirectUri());
+            assertEquals(GlobalAuthUtils.urlEncode(REDIRECT_URI), config.getRedirectUri());
         }
     }
 
@@ -244,6 +269,26 @@ public class SocialClientServiceImplTest extends BaseDbUnitTest {
         assertEquals("https://global.test/callback", defaultConfig.getRedirectUri());
         assertSame(defaultConfig, justAuthProperties.getType().get("QQ"));
         assertEquals(1, justAuthProperties.getType().size());
+    }
+
+    @Test
+    public void testBuildAuthRequest_globalRedirectUriEncodedOnce() {
+        // 准备参数
+        Integer socialType = SocialTypeEnum.DINGTALK.getType();
+        Integer userType = UserTypeEnum.ADMIN.getValue();
+        String redirectUri = "https://global.test/callback?type=20&redirect=/index#/home";
+
+        // 全局回调地址依次为：未编码、已编码
+        for (String globalRedirectUri : Arrays.asList(redirectUri, GlobalAuthUtils.urlEncode(redirectUri))) {
+            AuthConfig defaultConfig = putDefaultConfig("DINGTALK_V2");
+            defaultConfig.setRedirectUri(globalRedirectUri);
+            // 调用
+            String url = socialClientService.buildAuthRequest(socialType, userType, null).authorize("S1");
+            // 断言：只编码一次，且不修改共享的全局配置
+            assertEquals(redirectUri, getQueryParam(url, "redirect_uri"));
+            assertEquals("S1", getQueryParam(url, "state"));
+            assertEquals(globalRedirectUri, defaultConfig.getRedirectUri());
+        }
     }
 
     @Test
