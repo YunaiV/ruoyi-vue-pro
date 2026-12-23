@@ -477,8 +477,11 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
             String errorMessage = AiVideoException.buildSubmitErrorMessage(e);
             updateVideoFail(storyboard.getId(), whereStatus, requestId, errorMessage);
             if (!(e instanceof AiVideoException && ((AiVideoException) e).isSubmitOutcomeUnknown())) {
-                videoSubmissionMapper.updateByIdAndStatus(submission.getId(), whereStatus, new AiDramaVideoSubmissionDO()
+                int updated = videoSubmissionMapper.updateByIdAndStatus(submission.getId(), whereStatus, new AiDramaVideoSubmissionDO()
                         .setStatus(AiDramaStatusEnum.FAIL.getStatus()).setErrorMessage(errorMessage));
+                if (updated == 0) {
+                    log.info("[submitStoryboardVideo][submission({}) 已不是待处理，忽略失败结果]", submission.getId());
+                }
             }
         }
     }
@@ -1257,6 +1260,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void confirmVideoSubmissionFailMy(Long userId, Long id) {
         // 1. 校验提交结果未知
         AiDramaVideoSubmissionDO submission = validateVideoSubmissionUnknown(id, userId);
@@ -1264,12 +1268,16 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
         // 2.1 分镜仍在提交本次请求（例如进程中断）时，一并置为已失败
         String errorMessage = "已确认服务商未创建任务";
         AiDramaStoryboardDO storyboard = validateSubmissionStoryboard(submission);
-        if (isSubmitting(storyboard, submission)) {
-            updateVideoFail(storyboard.getId(), storyboard.getVideoStatus(), storyboard.getTaskId(), errorMessage);
+        if (isSubmitting(storyboard, submission)
+                && updateVideoFail(storyboard.getId(), storyboard.getVideoStatus(), storyboard.getTaskId(), errorMessage) == 0) {
+            throw exception(DRAMA_VIDEO_SUBMISSION_NOT_UNKNOWN);
         }
         // 2.2 提交记录置为已失败
-        videoSubmissionMapper.updateByIdAndStatus(id, AiDramaStatusEnum.PENDING.getStatus(), new AiDramaVideoSubmissionDO()
+        int updated = videoSubmissionMapper.updateByIdAndStatus(id, AiDramaStatusEnum.PENDING.getStatus(), new AiDramaVideoSubmissionDO()
                 .setStatus(AiDramaStatusEnum.FAIL.getStatus()).setErrorMessage(errorMessage));
+        if (updated == 0) {
+            throw exception(DRAMA_VIDEO_SUBMISSION_NOT_UNKNOWN);
+        }
     }
 
     @Override

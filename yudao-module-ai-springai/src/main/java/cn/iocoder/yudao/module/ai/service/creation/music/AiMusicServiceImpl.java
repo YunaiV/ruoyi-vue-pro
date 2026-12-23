@@ -753,9 +753,12 @@ public class AiMusicServiceImpl implements AiMusicService {
      * @param errorMessage 失败原因
      */
     private void updateMusicFail(Long id, Integer whereStatus, String errorMessage) {
-        musicMapper.updateByIdAndStatus(id, whereStatus, new AiMusicDO()
+        int updated = musicMapper.updateByIdAndStatus(id, whereStatus, new AiMusicDO()
                 .setStatus(AiMusicStatusEnum.FAIL.getStatus()).setFinishTime(LocalDateTime.now())
                 .setErrorMessage(StrUtil.sub(errorMessage, 0, 1024)));
+        if (updated == 0) {
+            log.info("[updateMusicFail][music({}) 状态已不是({})，忽略失败结果]", id, whereStatus);
+        }
     }
 
     /**

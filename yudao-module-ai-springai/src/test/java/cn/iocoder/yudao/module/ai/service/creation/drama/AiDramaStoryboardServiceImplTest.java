@@ -1142,6 +1142,9 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         // 分镜仍在提交本次请求（进程中断）
         when(storyboardMapper.selectById(STORYBOARD_ID)).thenReturn(storyboard()
                 .setVideoStatus(AiDramaStatusEnum.PENDING.getStatus()).setTaskId("req-00000001"));
+        when(storyboardMapper.updateByIdAndVideoStatusAndTaskId(eq(STORYBOARD_ID), eq(AiDramaStatusEnum.PENDING.getStatus()),
+                eq("req-00000001"), any())).thenReturn(1);
+        when(videoSubmissionMapper.updateByIdAndStatus(eq(1L), eq(AiDramaStatusEnum.PENDING.getStatus()), any())).thenReturn(1);
 
         // 调用
         storyboardService.confirmVideoSubmissionFailMy(USER_ID, 1L);
@@ -1150,6 +1153,37 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                 eq("req-00000001"), argThat(updateObj -> AiDramaStatusEnum.FAIL.getStatus().equals(updateObj.getVideoStatus())));
         verify(videoSubmissionMapper).updateByIdAndStatus(eq(1L), eq(AiDramaStatusEnum.PENDING.getStatus()),
                 argThat(updateObj -> AiDramaStatusEnum.FAIL.getStatus().equals(updateObj.getStatus())));
+    }
+
+    @Test
+    public void testConfirmVideoSubmissionFailMy_storyboardConcurrentUpdated() {
+        // mock 方法：读取时分镜仍在提交本次请求，更新前已被处理
+        when(videoSubmissionMapper.selectById(1L)).thenReturn(unknownSubmission());
+        when(storyboardMapper.selectById(STORYBOARD_ID)).thenReturn(storyboard()
+                .setVideoStatus(AiDramaStatusEnum.PENDING.getStatus()).setTaskId("req-00000001"));
+        when(storyboardMapper.updateByIdAndVideoStatusAndTaskId(eq(STORYBOARD_ID), eq(AiDramaStatusEnum.PENDING.getStatus()),
+                eq("req-00000001"), any())).thenReturn(0);
+
+        // 调用，并断言异常
+        assertServiceException(() -> storyboardService.confirmVideoSubmissionFailMy(USER_ID, 1L),
+                DRAMA_VIDEO_SUBMISSION_NOT_UNKNOWN);
+        // 断言：不再更新提交记录
+        verify(videoSubmissionMapper, never()).updateByIdAndStatus(any(), any(), any());
+    }
+
+    @Test
+    public void testConfirmVideoSubmissionFailMy_submissionConcurrentUpdated() {
+        // mock 方法：分镜已失败，提交记录在更新前已被处理
+        when(videoSubmissionMapper.selectById(1L)).thenReturn(unknownSubmission());
+        when(storyboardMapper.selectById(STORYBOARD_ID)).thenReturn(storyboard()
+                .setVideoStatus(AiDramaStatusEnum.FAIL.getStatus()).setTaskId("req-00000001"));
+        when(videoSubmissionMapper.updateByIdAndStatus(eq(1L), eq(AiDramaStatusEnum.PENDING.getStatus()), any())).thenReturn(0);
+
+        // 调用，并断言异常
+        assertServiceException(() -> storyboardService.confirmVideoSubmissionFailMy(USER_ID, 1L),
+                DRAMA_VIDEO_SUBMISSION_NOT_UNKNOWN);
+        // 断言：不更新分镜
+        verify(storyboardMapper, never()).updateByIdAndVideoStatusAndTaskId(any(), any(), any(), any());
     }
 
     @Test

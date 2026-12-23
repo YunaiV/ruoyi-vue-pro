@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.task.AiDram
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaAudioDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaCharacterAppearanceDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaCharacterDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaLocationDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaProjectDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaScriptDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaVisualAssetDO;
@@ -418,6 +419,8 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
     public void testUpdateAppearanceFail_success() {
         when(appearanceMapper.selectById(APPEARANCE_ID)).thenReturn(appearance()
                 .setStatus(AiDramaStatusEnum.IN_PROGRESS.getStatus()).setTaskId("task-1"));
+        when(appearanceMapper.updateByIdAndStatusAndTaskId(eq(APPEARANCE_ID), eq(AiDramaStatusEnum.IN_PROGRESS.getStatus()),
+                eq("task-1"), any())).thenReturn(1);
 
         // 调用
         assetService.updateAppearanceFail(APPEARANCE_ID, "管理员标记失败");
@@ -427,6 +430,42 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
                 eq("task-1"), captor.capture());
         assertEquals(AiDramaStatusEnum.FAIL.getStatus(), captor.getValue().getStatus());
         assertEquals("管理员标记失败", captor.getValue().getErrorMessage());
+    }
+
+    @Test
+    public void testUpdateAppearanceFail_concurrentUpdated() {
+        // mock 方法：读取时仍在生成中，更新前已结束或已重新提交
+        when(appearanceMapper.selectById(APPEARANCE_ID)).thenReturn(appearance()
+                .setStatus(AiDramaStatusEnum.IN_PROGRESS.getStatus()).setTaskId("task-1"));
+        when(appearanceMapper.updateByIdAndStatusAndTaskId(eq(APPEARANCE_ID), eq(AiDramaStatusEnum.IN_PROGRESS.getStatus()),
+                eq("task-1"), any())).thenReturn(0);
+
+        // 调用，并断言异常
+        assertServiceException(() -> assetService.updateAppearanceFail(APPEARANCE_ID, "管理员标记失败"), DRAMA_TASK_NOT_RUNNING);
+    }
+
+    @Test
+    public void testUpdateLocationFail_concurrentUpdated() {
+        // mock 方法：读取时仍在生成中，更新前已结束或已重新提交
+        when(locationMapper.selectById(400L)).thenReturn(new AiDramaLocationDO().setId(400L)
+                .setStatus(AiDramaStatusEnum.IN_PROGRESS.getStatus()).setTaskId("task-1"));
+        when(locationMapper.updateByIdAndStatusAndTaskId(eq(400L), eq(AiDramaStatusEnum.IN_PROGRESS.getStatus()),
+                eq("task-1"), any())).thenReturn(0);
+
+        // 调用，并断言异常
+        assertServiceException(() -> assetService.updateLocationFail(400L, "管理员标记失败"), DRAMA_TASK_NOT_RUNNING);
+    }
+
+    @Test
+    public void testUpdateVisualAssetFail_concurrentUpdated() {
+        // mock 方法：读取时仍在生成中，更新前已结束或已重新提交
+        when(visualAssetMapper.selectById(500L)).thenReturn(new AiDramaVisualAssetDO().setId(500L)
+                .setStatus(AiDramaStatusEnum.IN_PROGRESS.getStatus()).setTaskId("task-1"));
+        when(visualAssetMapper.updateByIdAndStatusAndTaskId(eq(500L), eq(AiDramaStatusEnum.IN_PROGRESS.getStatus()),
+                eq("task-1"), any())).thenReturn(0);
+
+        // 调用，并断言异常
+        assertServiceException(() -> assetService.updateVisualAssetFail(500L, "管理员标记失败"), DRAMA_TASK_NOT_RUNNING);
     }
 
     @Test
