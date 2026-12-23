@@ -77,9 +77,9 @@ public class HrmSalaryChangeRecordController {
         if (changeRecord == null) {
             return null;
         }
-        HrmSalaryChangeRecordRespVO respVO = BeanUtils.toBean(changeRecord, HrmSalaryChangeRecordRespVO.class);
-        respVO.setRecordType(changeRecord.getType());
-        respVO.setChangeReason(changeRecord.getReason());
+        HrmSalaryChangeRecordRespVO respVO = BeanUtils.toBean(changeRecord, HrmSalaryChangeRecordRespVO.class)
+                .setRecordType(changeRecord.getType())
+                .setChangeReason(changeRecord.getReason());
         HrmSalaryChangeRecordTypeEnum recordType =
                 HrmSalaryChangeRecordTypeEnum.valueOf(changeRecord.getType());
         respVO.setRecordTypeName(recordType == null ? null : recordType.getName());

@@ -264,9 +264,9 @@ public class MesDvMachineryServiceImpl implements MesDvMachineryService {
             MesDvMachineryDO existMachinery = machineryMapper.selectByCode(importItem.getCode());
             if (existMachinery == null) {
                 // 3.4.1 创建
-                MesDvMachineryDO machinery = BeanUtils.toBean(importItem, MesDvMachineryDO.class);
-                machinery.setMachineryTypeId(machineryType.getId());
-                machinery.setWorkshopId(workshop.getId());
+                MesDvMachineryDO machinery = BeanUtils.toBean(importItem, MesDvMachineryDO.class)
+                        .setMachineryTypeId(machineryType.getId())
+                        .setWorkshopId(workshop.getId());
                 machineryMapper.insert(machinery);
                 // 自动生成条码
                 barcodeService.autoGenerateBarcode(BarcodeBizTypeEnum.MACHINERY.getValue(),
@@ -274,10 +274,10 @@ public class MesDvMachineryServiceImpl implements MesDvMachineryService {
                 respVO.getCreateCodes().add(importItem.getCode());
             } else if (updateSupport) {
                 // 3.4.2 更新
-                MesDvMachineryDO updateObj = BeanUtils.toBean(importItem, MesDvMachineryDO.class);
-                updateObj.setId(existMachinery.getId());
-                updateObj.setMachineryTypeId(machineryType.getId());
-                updateObj.setWorkshopId(workshop.getId());
+                MesDvMachineryDO updateObj = BeanUtils.toBean(importItem, MesDvMachineryDO.class)
+                        .setId(existMachinery.getId())
+                        .setMachineryTypeId(machineryType.getId())
+                        .setWorkshopId(workshop.getId());
                 machineryMapper.updateById(updateObj);
                 respVO.getUpdateCodes().add(importItem.getCode());
             } else {

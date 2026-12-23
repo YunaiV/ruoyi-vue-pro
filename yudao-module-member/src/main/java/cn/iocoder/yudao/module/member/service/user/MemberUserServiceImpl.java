@@ -111,12 +111,12 @@ public class MemberUserServiceImpl implements MemberUserService {
         // 生成密码
         String password = IdUtil.fastSimpleUUID();
         // 插入用户
-        MemberUserDO user = new MemberUserDO();
-        user.setMobile(mobile);
-        user.setStatus(CommonStatusEnum.ENABLE.getStatus()); // 默认开启
-        user.setPassword(encodePassword(password)); // 加密密码
-        user.setRegisterIp(registerIp).setRegisterTerminal(terminal);
-        user.setNickname(nickname).setAvatar(avtar); // 基础信息
+        MemberUserDO user = new MemberUserDO()
+                .setMobile(mobile)
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()) // 默认开启
+                .setPassword(encodePassword(password)) // 加密密码
+                .setRegisterIp(registerIp).setRegisterTerminal(terminal)
+                .setNickname(nickname).setAvatar(avtar); // 基础信息
         if (StrUtil.isEmpty(nickname)) {
             // 昵称为空时，随机一个名字，避免一些依赖 nickname 的逻辑报错，或者有点丑。例如说，短信发送有昵称时~
             user.setNickname("用户" + RandomUtil.randomNumbers(6));
@@ -134,12 +134,12 @@ public class MemberUserServiceImpl implements MemberUserService {
                                               String registerIp, Integer terminal) {
         validateMobileUnique(null, mobile);
 
-        MemberUserDO user = new MemberUserDO();
-        user.setMobile(mobile);
-        user.setStatus(CommonStatusEnum.ENABLE.getStatus());
-        user.setPassword(encodePassword(password));
-        user.setRegisterIp(registerIp).setRegisterTerminal(terminal);
-        user.setNickname(nickname);
+        MemberUserDO user = new MemberUserDO()
+                .setMobile(mobile)
+                .setStatus(CommonStatusEnum.ENABLE.getStatus())
+                .setPassword(encodePassword(password))
+                .setRegisterIp(registerIp).setRegisterTerminal(terminal)
+                .setNickname(nickname);
         if (StrUtil.isEmpty(nickname)) {
             user.setNickname("用户" + RandomUtil.randomNumbers(6));
         }

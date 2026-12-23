@@ -386,6 +386,16 @@ public class HrmInsuranceMonthEmployeeRecordServiceImpl implements HrmInsuranceM
         return project;
     }
 
+    /**
+     * 根据更新请求构建员工月度参保项目，并重新计算请求涉及的项目金额
+     * <p>
+     * 未切换方案且已有月度快照时沿用快照，否则加载所选方案的项目；请求项目不能重复，且必须属于快照或所选方案
+     *
+     * @param employeeRecord 员工月度记录
+     * @param scheme 本次选择的参保方案
+     * @param projectUpdates 项目更新请求列表
+     * @return 参保项目列表，包含请求未涉及的项目
+     */
     private List<Project> buildProjectsFromUpdateReqVO(
             HrmInsuranceMonthEmployeeRecordDO employeeRecord, HrmInsuranceSchemeDO scheme,
             List<HrmInsuranceMonthEmployeeProjectUpdateReqVO> projectUpdates) {

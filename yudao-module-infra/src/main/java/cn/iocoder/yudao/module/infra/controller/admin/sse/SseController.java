@@ -59,13 +59,13 @@ public class SseController {
     @GetMapping("/get-config")
     @Operation(summary = "查询 SSE 配置", description = "SSE 页面建立连接使用；通知推送弹窗也通过 websocketEnabled、sseEnabled 判断可选的推送方式")
     public CommonResult<SseConfigRespVO> getSseConfig() {
-        SseConfigRespVO respVO = new SseConfigRespVO();
-        respVO.setWebsocketEnabled(webSocketProperties != null);
-        respVO.setSseEnabled(sseMessageSender != null);
+        SseConfigRespVO respVO = new SseConfigRespVO()
+                .setWebsocketEnabled(webSocketProperties != null)
+                .setSseEnabled(sseMessageSender != null);
         if (sseProperties != null) {
-            respVO.setSsePath(sseProperties.getPath());
-            respVO.setSseHeartbeatInterval(sseProperties.getHeartbeatInterval().toMillis());
-            respVO.setSseRetryInterval(sseProperties.getRetryInterval().toMillis());
+            respVO.setSsePath(sseProperties.getPath())
+                    .setSseHeartbeatInterval(sseProperties.getHeartbeatInterval().toMillis())
+                    .setSseRetryInterval(sseProperties.getRetryInterval().toMillis());
         }
         return success(respVO);
     }

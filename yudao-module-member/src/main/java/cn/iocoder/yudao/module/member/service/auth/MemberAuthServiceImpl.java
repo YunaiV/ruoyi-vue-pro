@@ -244,15 +244,14 @@ public class MemberAuthServiceImpl implements MemberAuthService {
      */
     private void createLoginLog(Long userId, String mobile, LoginLogTypeEnum logType, LoginResultEnum loginResult) {
         // 插入登录日志
-        LoginLogCreateReqDTO reqDTO = new LoginLogCreateReqDTO();
-        reqDTO.setLogType(logType.getType());
-        reqDTO.setTraceId(TracerUtils.getTraceId());
-        reqDTO.setUserId(userId);
-        reqDTO.setUserType(getUserType().getValue());
-        reqDTO.setUsername(mobile);
-        reqDTO.setUserAgent(ServletUtils.getUserAgent());
-        reqDTO.setUserIp(getClientIP());
-        reqDTO.setResult(loginResult.getResult());
+        LoginLogCreateReqDTO reqDTO = new LoginLogCreateReqDTO()
+                .setLogType(logType.getType())
+                .setTraceId(TracerUtils.getTraceId())
+                .setUserId(userId).setUserType(getUserType().getValue())
+                .setUsername(mobile)
+                .setUserAgent(ServletUtils.getUserAgent())
+                .setUserIp(getClientIP())
+                .setResult(loginResult.getResult());
         loginLogApi.createLoginLog(reqDTO);
         // 更新最后登录时间
         if (userId != null && ObjUtil.equals(LoginResultEnum.SUCCESS.getResult(), loginResult.getResult())) {
@@ -321,15 +320,14 @@ public class MemberAuthServiceImpl implements MemberAuthService {
      * 记录主动登出的日志
      */
     private void createLogoutLog(Long userId) {
-        LoginLogCreateReqDTO reqDTO = new LoginLogCreateReqDTO();
-        reqDTO.setLogType(LoginLogTypeEnum.LOGOUT_SELF.getType());
-        reqDTO.setTraceId(TracerUtils.getTraceId());
-        reqDTO.setUserId(userId);
-        reqDTO.setUserType(getUserType().getValue());
-        reqDTO.setUsername(getMobile(userId));
-        reqDTO.setUserAgent(ServletUtils.getUserAgent());
-        reqDTO.setUserIp(getClientIP());
-        reqDTO.setResult(LoginResultEnum.SUCCESS.getResult());
+        LoginLogCreateReqDTO reqDTO = new LoginLogCreateReqDTO()
+                .setLogType(LoginLogTypeEnum.LOGOUT_SELF.getType())
+                .setTraceId(TracerUtils.getTraceId())
+                .setUserId(userId).setUserType(getUserType().getValue())
+                .setUsername(getMobile(userId))
+                .setUserAgent(ServletUtils.getUserAgent())
+                .setUserIp(getClientIP())
+                .setResult(LoginResultEnum.SUCCESS.getResult());
         loginLogApi.createLoginLog(reqDTO);
     }
 

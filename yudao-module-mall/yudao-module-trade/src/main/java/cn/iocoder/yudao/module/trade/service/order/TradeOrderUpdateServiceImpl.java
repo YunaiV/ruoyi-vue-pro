@@ -224,20 +224,20 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
      */
     private TradeOrderDO buildTradeOrder(Long userId, AppTradeOrderCreateReqVO createReqVO,
                                          TradePriceCalculateRespBO calculateRespBO) {
-        TradeOrderDO order = TradeOrderConvert.INSTANCE.convert(userId, createReqVO, calculateRespBO);
-        order.setType(calculateRespBO.getType());
-        order.setNo(tradeNoRedisDAO.generate(TradeNoRedisDAO.TRADE_ORDER_NO_PREFIX));
-        order.setStatus(TradeOrderStatusEnum.UNPAID.getStatus());
-        order.setRefundStatus(TradeOrderRefundStatusEnum.NONE.getStatus());
-        order.setProductCount(getSumValue(calculateRespBO.getItems(), TradePriceCalculateRespBO.OrderItem::getCount, Integer::sum));
-        order.setUserIp(getClientIP()).setTerminal(getTerminal());
-        // 使用 + 赠送优惠券
-        order.setGiveCouponTemplateCounts(calculateRespBO.getGiveCouponTemplateCounts());
-        // 支付 + 退款信息
-        order.setAdjustPrice(0).setPayStatus(false);
-        order.setRefundStatus(TradeOrderRefundStatusEnum.NONE.getStatus()).setRefundPrice(0);
-        // 物流信息
-        order.setDeliveryType(createReqVO.getDeliveryType());
+        TradeOrderDO order = TradeOrderConvert.INSTANCE.convert(userId, createReqVO, calculateRespBO)
+                .setType(calculateRespBO.getType())
+                .setNo(tradeNoRedisDAO.generate(TradeNoRedisDAO.TRADE_ORDER_NO_PREFIX))
+                .setStatus(TradeOrderStatusEnum.UNPAID.getStatus())
+                .setRefundStatus(TradeOrderRefundStatusEnum.NONE.getStatus())
+                .setProductCount(getSumValue(calculateRespBO.getItems(), TradePriceCalculateRespBO.OrderItem::getCount, Integer::sum))
+                .setUserIp(getClientIP()).setTerminal(getTerminal())
+                // 使用 + 赠送优惠券
+                .setGiveCouponTemplateCounts(calculateRespBO.getGiveCouponTemplateCounts())
+                // 支付 + 退款信息
+                .setAdjustPrice(0).setPayStatus(false)
+                .setRefundStatus(TradeOrderRefundStatusEnum.NONE.getStatus()).setRefundPrice(0)
+                // 物流信息
+                .setDeliveryType(createReqVO.getDeliveryType());
         if (Objects.equals(createReqVO.getDeliveryType(), DeliveryTypeEnum.EXPRESS.getType())) {
             MemberAddressRespDTO address = addressApi.getAddress(createReqVO.getAddressId(), userId);
             Assert.notNull(address, "地址({}) 不能为空", createReqVO.getAddressId()); // 价格计算时，已经计算

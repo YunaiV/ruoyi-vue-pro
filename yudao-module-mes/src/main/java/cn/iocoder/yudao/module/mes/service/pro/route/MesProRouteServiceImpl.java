@@ -58,6 +58,7 @@ public class MesProRouteServiceImpl implements MesProRouteService {
     public Long createRoute(MesProRouteSaveReqVO createReqVO) {
         // 1. 校验编码唯一性
         validateRouteCodeUnique(null, createReqVO.getCode());
+
         // 2. 插入
         MesProRouteDO route = BeanUtils.toBean(createReqVO, MesProRouteDO.class);
         route.setStatus(CommonStatusEnum.DISABLE.getStatus());

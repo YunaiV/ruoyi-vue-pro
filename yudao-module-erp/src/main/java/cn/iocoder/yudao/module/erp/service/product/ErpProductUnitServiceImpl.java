@@ -48,6 +48,7 @@ public class ErpProductUnitServiceImpl implements ErpProductUnitService {
     public Long createProductUnit(ErpProductUnitSaveReqVO createReqVO) {
         // 1. 校验名字唯一
         validateProductUnitNameUnique(null, createReqVO.getName());
+
         // 2. 插入
         ErpProductUnitDO unit = BeanUtils.toBean(createReqVO, ErpProductUnitDO.class);
         productUnitMapper.insert(unit);

@@ -82,9 +82,9 @@ public class MesDvMaintenRecordServiceImpl implements MesDvMaintenRecordService 
 
         // 2. 状态改为已提交
         MesDvMaintenRecordDO record = maintenRecordMapper.selectById(id);
-        MesDvMaintenRecordDO updateObj = new MesDvMaintenRecordDO();
-        updateObj.setId(id);
-        updateObj.setStatus(MesDvMaintenRecordStatusEnum.SUBMITTED.getStatus());
+        MesDvMaintenRecordDO updateObj = new MesDvMaintenRecordDO()
+                .setId(id)
+                .setStatus(MesDvMaintenRecordStatusEnum.SUBMITTED.getStatus());
         maintenRecordMapper.updateById(updateObj);
 
         // 3. 回写设备台账的【最近保养时间】

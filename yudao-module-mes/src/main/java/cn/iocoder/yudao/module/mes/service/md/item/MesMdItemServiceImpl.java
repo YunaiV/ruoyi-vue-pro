@@ -359,9 +359,9 @@ public class MesMdItemServiceImpl implements MesMdItemService {
                     respVO.getFailureCodes().put(key, ex.getMessage());
                     return;
                 }
-                MesMdItemDO item = BeanUtils.toBean(importItem, MesMdItemDO.class);
-                item.setUnitMeasureId(unitMeasure.getId());
-                item.setStatus(CommonStatusEnum.DISABLE.getStatus()); // 默认禁用。信息完成后，再启用
+                MesMdItemDO item = BeanUtils.toBean(importItem, MesMdItemDO.class)
+                        .setUnitMeasureId(unitMeasure.getId())
+                        .setStatus(CommonStatusEnum.DISABLE.getStatus()); // 默认禁用。信息完成后，再启用
                 clearStockIfNotSafe(item);
                 itemMapper.insert(item);
                 // 自动生成条码
@@ -376,9 +376,9 @@ public class MesMdItemServiceImpl implements MesMdItemService {
                     respVO.getFailureCodes().put(key, ex.getMessage());
                     return;
                 }
-                MesMdItemDO updateObj = BeanUtils.toBean(importItem, MesMdItemDO.class);
-                updateObj.setId(existItem.getId());
-                updateObj.setUnitMeasureId(unitMeasure.getId());
+                MesMdItemDO updateObj = BeanUtils.toBean(importItem, MesMdItemDO.class)
+                        .setId(existItem.getId())
+                        .setUnitMeasureId(unitMeasure.getId());
                 clearStockIfNotSafe(updateObj);
                 itemMapper.updateById(updateObj);
                 respVO.getUpdateCodes().add(importItem.getCode());

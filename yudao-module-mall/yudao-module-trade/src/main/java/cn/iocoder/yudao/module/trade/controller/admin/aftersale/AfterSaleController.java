@@ -149,7 +149,7 @@ public class AfterSaleController {
     @Operation(summary = "更新售后订单为已退款") // 由 pay-module 支付服务，进行回调，可见 PayNotifyJob
     @PermitAll // 无需登录，安全由 AfterSaleService 内部校验实现
     public CommonResult<Boolean> updateAfterSaleRefunded(@Valid @RequestBody PayRefundNotifyReqDTO notifyReqDTO) {
-        log.info("[updateAfterSaleRefunded][notifyReqDTO({})]", notifyReqDTO);
+        log.info("[updateAfterSaleRefunded][收到退款回调 notifyReqDTO({})]", notifyReqDTO);
         if (StrUtil.startWithAny(notifyReqDTO.getMerchantRefundId(), "order-")) {
             Long orderId = Long.parseLong(StrUtil.subAfter(notifyReqDTO.getMerchantRefundId(), "order-", true));
             tradeOrderUpdateService.updatePaidOrderRefunded(orderId, notifyReqDTO.getPayRefundId());

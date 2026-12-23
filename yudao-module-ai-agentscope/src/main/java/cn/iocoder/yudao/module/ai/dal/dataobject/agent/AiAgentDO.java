@@ -277,7 +277,7 @@ public class AiAgentDO extends TenantBaseDO {
      */
     private Boolean askQuestionEnabled;
     /**
-     * 是否启用上下文压缩：关闭后不再生成新的摘要，已有的摘要照常使用
+     * 是否启用上下文压缩
      */
     private Boolean compactionEnabled;
     /**

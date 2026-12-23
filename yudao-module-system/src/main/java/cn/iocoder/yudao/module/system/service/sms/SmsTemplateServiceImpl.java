@@ -63,8 +63,8 @@ public class SmsTemplateServiceImpl implements SmsTemplateService {
 
         // 2. 插入
         SmsTemplateDO template = BeanUtils.toBean(createReqVO, SmsTemplateDO.class);
-        template.setParams(parseTemplateContentParams(template.getContent()));
-        template.setChannelCode(channelDO.getCode());
+        template.setParams(parseTemplateContentParams(template.getContent()))
+                .setChannelCode(channelDO.getCode());
         smsTemplateMapper.insert(template);
         // 3. 返回
         return template.getId();
@@ -85,8 +85,8 @@ public class SmsTemplateServiceImpl implements SmsTemplateService {
 
         // 2. 更新
         SmsTemplateDO updateObj = BeanUtils.toBean(updateReqVO, SmsTemplateDO.class);
-        updateObj.setParams(parseTemplateContentParams(updateObj.getContent()));
-        updateObj.setChannelCode(channelDO.getCode());
+        updateObj.setParams(parseTemplateContentParams(updateObj.getContent()))
+                .setChannelCode(channelDO.getCode());
         smsTemplateMapper.updateById(updateObj);
     }
 

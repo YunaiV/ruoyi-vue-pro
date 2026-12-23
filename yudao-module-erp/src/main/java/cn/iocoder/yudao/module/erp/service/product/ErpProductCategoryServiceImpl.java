@@ -229,10 +229,10 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
                 if (item.getStatus() == null) {
                     item.setStatus(CommonStatusEnum.ENABLE.getStatus());
                 }
-                ErpProductCategorySaveReqVO saveReqVO = BeanUtils.toBean(item, ErpProductCategorySaveReqVO.class);
-                saveReqVO.setName(name);
-                saveReqVO.setCode(code);
-                saveReqVO.setParentId(parentId);
+                ErpProductCategorySaveReqVO saveReqVO = BeanUtils.toBean(item, ErpProductCategorySaveReqVO.class)
+                        .setName(name)
+                        .setCode(code)
+                        .setParentId(parentId);
                 // 3.3 按分类编码判断创建 or 更新，并校验同一父分类下名称唯一
                 ErpProductCategoryDO existCategory = erpProductCategoryMapper.selectByCode(code);
                 ErpProductCategoryDO sameNameCategory = erpProductCategoryMapper.selectByParentIdAndName(parentId, name);

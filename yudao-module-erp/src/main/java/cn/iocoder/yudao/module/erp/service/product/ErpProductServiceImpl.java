@@ -303,11 +303,11 @@ public class ErpProductServiceImpl implements ErpProductService {
                 if (item.getStatus() == null) {
                     item.setStatus(CommonStatusEnum.ENABLE.getStatus());
                 }
-                ProductSaveReqVO saveReqVO = BeanUtils.toBean(item, ProductSaveReqVO.class);
-                saveReqVO.setName(name);
-                saveReqVO.setBarCode(barCode);
-                saveReqVO.setCategoryId(category.getId());
-                saveReqVO.setUnitId(unit.getId());
+                ProductSaveReqVO saveReqVO = BeanUtils.toBean(item, ProductSaveReqVO.class)
+                        .setName(name)
+                        .setBarCode(barCode)
+                        .setCategoryId(category.getId())
+                        .setUnitId(unit.getId());
                 // 3.3 按产品条码判断创建 or 更新
                 ErpProductDO existProduct = productMapper.selectByBarCode(barCode);
                 if (existProduct != null) {
