@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.system.controller.admin.oauth2;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
@@ -47,11 +48,13 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception0;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.OAUTH2_GRANT_CLIENT_ID_MISMATCH;
 
 /**
  * 提供给外部应用调用为主
@@ -156,6 +159,10 @@ public class OAuth2OpenController {
                 .setTokenType(SecurityFrameworkUtils.AUTHORIZATION_BEARER.toLowerCase())
                 .setExpiresIn(OAuth2Utils.getExpiresIn(accessTokenDO.getExpiresTime()))
                 .setScope(OAuth2Utils.buildScopeStr(accessTokenDO.getScopes()));
+        // 客户端模式没有刷新令牌，过期后重新申请
+        if (grantTypeEnum == OAuth2GrantTypeEnum.CLIENT_CREDENTIALS) {
+            respVO.setRefreshToken(null);
+        }
         return success(respVO);
     }
 
@@ -183,18 +190,26 @@ public class OAuth2OpenController {
     @Parameter(name = "token", required = true, description = "访问令牌", example = "biu")
     public CommonResult<OAuth2OpenCheckTokenRespVO> checkToken(HttpServletRequest request,
                                                                @RequestParam("token") String token) {
-        // 校验客户端
+        // 1. 校验客户端
         String[] clientIdAndSecret = obtainBasicAuthorization(request);
-        oauth2ClientService.validateOAuth2ClientFromCache(clientIdAndSecret[0], clientIdAndSecret[1],
+        OAuth2ClientDO client = oauth2ClientService.validateOAuth2ClientFromCache(clientIdAndSecret[0], clientIdAndSecret[1],
                 null, null, null);
 
-        // 校验令牌
+        // 2.1 校验令牌
         OAuth2AccessTokenDO accessTokenDO = oauth2TokenService.checkAccessToken(token);
         Assert.notNull(accessTokenDO, "访问令牌不能为空"); // 防御性检查
-        // 拼接返回：exp 是过期时间的秒级时间戳，用户类型固定为管理员
+        // 2.2 校验令牌属于该客户端，避免读取到其它客户端的用户信息
+        if (ObjUtil.notEqual(client.getClientId(), accessTokenDO.getClientId())) {
+            throw exception(OAUTH2_GRANT_CLIENT_ID_MISMATCH);
+        }
+
+        // 3. 拼接返回：exp 是过期时间的秒级时间戳
         OAuth2OpenCheckTokenRespVO respVO = BeanUtils.toBean(accessTokenDO, OAuth2OpenCheckTokenRespVO.class)
-                .setExp(LocalDateTimeUtil.toEpochMilli(accessTokenDO.getExpiresTime()) / 1000L)
-                .setUserType(UserTypeEnum.ADMIN.getValue());
+                .setExp(LocalDateTimeUtil.toEpochMilli(accessTokenDO.getExpiresTime()) / 1000L);
+        // 客户端模式的令牌不代表用户，不返回用户信息
+        if (!OAuth2Utils.hasUser(accessTokenDO.getUserId())) {
+            respVO.setUserId(null).setUserType(null);
+        }
         return success(respVO);
     }
 

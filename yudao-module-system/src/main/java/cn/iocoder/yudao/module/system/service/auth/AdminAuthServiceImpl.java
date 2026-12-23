@@ -37,6 +37,7 @@ import cn.iocoder.yudao.module.system.service.member.MemberService;
 import cn.iocoder.yudao.module.system.service.oauth2.OAuth2TokenService;
 import cn.iocoder.yudao.module.system.service.social.SocialUserService;
 import cn.iocoder.yudao.module.system.service.user.AdminUserService;
+import cn.iocoder.yudao.module.system.util.oauth2.OAuth2Utils;
 import com.anji.captcha.model.common.ResponseModel;
 import com.anji.captcha.model.vo.CaptchaVO;
 import com.anji.captcha.service.CaptchaService;
@@ -310,6 +311,10 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         // 删除访问令牌
         OAuth2AccessTokenDO accessTokenDO = oauth2TokenService.removeAccessToken(token);
         if (accessTokenDO == null) {
+            return;
+        }
+        // 客户端模式的令牌不代表用户，无需记录登出日志
+        if (!OAuth2Utils.hasUser(accessTokenDO.getUserId())) {
             return;
         }
         // 删除成功，则记录登出日志

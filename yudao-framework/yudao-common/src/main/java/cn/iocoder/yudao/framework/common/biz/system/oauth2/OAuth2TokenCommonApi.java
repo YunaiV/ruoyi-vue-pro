@@ -25,7 +25,7 @@ public interface OAuth2TokenCommonApi {
      * 校验访问令牌
      *
      * @param accessToken 访问令牌
-     * @return 访问令牌的信息
+     * @return 访问令牌的信息。如果是客户端模式的令牌，不代表用户，返回 null
      */
     OAuth2AccessTokenCheckRespDTO checkAccessToken(String accessToken);
 
@@ -33,7 +33,7 @@ public interface OAuth2TokenCommonApi {
      * 移除访问令牌
      *
      * @param accessToken 访问令牌
-     * @return 访问令牌的信息
+     * @return 访问令牌的信息。如果令牌不存在，或者是客户端模式的令牌，返回 null
      */
     OAuth2AccessTokenRespDTO removeAccessToken(String accessToken);
 

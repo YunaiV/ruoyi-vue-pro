@@ -44,6 +44,7 @@ import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEq
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomString;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.OAUTH2_GRANT_CLIENT_ID_MISMATCH;
 import static java.util.Arrays.asList;
 import static org.hamcrest.CoreMatchers.anyOf;
 import static org.hamcrest.CoreMatchers.is;
@@ -152,6 +153,30 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testPostAccessToken_clientCredentials() {
+        // 准备参数
+        String granType = OAuth2GrantTypeEnum.CLIENT_CREDENTIALS.getGrantType();
+        HttpServletRequest request = mockRequest("test_client_id", "test_client_secret");
+        // mock 方法（client）
+        OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId("test_client_id");
+        when(oauth2ClientService.validateOAuth2ClientFromCache(eq("test_client_id"), eq("test_client_secret"),
+                eq(granType), eq(Lists.newArrayList("read")), isNull())).thenReturn(client);
+        // mock 方法（访问令牌）
+        OAuth2AccessTokenDO accessTokenDO = randomPojo(OAuth2AccessTokenDO.class)
+                .setExpiresTime(LocalDateTimeUtil.offset(LocalDateTime.now(), 30000L, ChronoUnit.MILLIS));
+        when(oauth2GrantService.grantClientCredentials(eq("test_client_id"), eq(Lists.newArrayList("read"))))
+                .thenReturn(accessTokenDO);
+
+        // 调用
+        CommonResult<OAuth2OpenAccessTokenRespVO> result = oauth2OpenController.postAccessToken(request, granType,
+                null, null, null, null, null, "read", null);
+        // 断言：返回访问令牌，不返回刷新令牌
+        assertEquals(0, result.getCode());
+        assertEquals(accessTokenDO.getAccessToken(), result.getData().getAccessToken());
+        assertNull(result.getData().getRefreshToken());
+    }
+
+    @Test
     public void testPostAccessToken_implicit() {
         // 调用，并断言异常
         assertServiceException(() -> oauth2OpenController.postAccessToken(null,
@@ -184,8 +209,13 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         // 准备参数
         HttpServletRequest request = mockRequest("demo_client_id", "demo_client_secret");
         String token = randomString();
-        // mock 方法
-        OAuth2AccessTokenDO accessTokenDO = randomPojo(OAuth2AccessTokenDO.class).setUserType(UserTypeEnum.ADMIN.getValue()).setExpiresTime(LocalDateTimeUtil.of(1653485731195L));
+        // mock 方法（client）
+        OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId("demo_client_id");
+        when(oauth2ClientService.validateOAuth2ClientFromCache(eq("demo_client_id"),
+                eq("demo_client_secret"), isNull(), isNull(), isNull())).thenReturn(client);
+        // mock 方法（访问令牌）
+        OAuth2AccessTokenDO accessTokenDO = randomPojo(OAuth2AccessTokenDO.class).setClientId("demo_client_id")
+                .setUserId(1L).setUserType(UserTypeEnum.ADMIN.getValue()).setExpiresTime(LocalDateTimeUtil.of(1653485731195L));
         when(oauth2TokenService.checkAccessToken(eq(token))).thenReturn(accessTokenDO);
 
         // 调用
@@ -194,6 +224,47 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         assertEquals(0, result.getCode());
         assertPojoEquals(accessTokenDO, result.getData());
         assertEquals(1653485731L, result.getData().getExp()); // 毫秒时间戳除以 1000，向下取整
+    }
+
+    @Test
+    public void testCheckToken_clientToken() {
+        // 准备参数
+        HttpServletRequest request = mockRequest("demo_client_id", "demo_client_secret");
+        String token = randomString();
+        // mock 方法（client）
+        OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId("demo_client_id");
+        when(oauth2ClientService.validateOAuth2ClientFromCache(eq("demo_client_id"),
+                eq("demo_client_secret"), isNull(), isNull(), isNull())).thenReturn(client);
+        // mock 方法（访问令牌：历史上按管理员类型签发的客户端令牌）
+        OAuth2AccessTokenDO accessTokenDO = randomPojo(OAuth2AccessTokenDO.class).setClientId("demo_client_id")
+                .setUserId(0L).setUserType(UserTypeEnum.ADMIN.getValue());
+        when(oauth2TokenService.checkAccessToken(eq(token))).thenReturn(accessTokenDO);
+
+        // 调用
+        CommonResult<OAuth2OpenCheckTokenRespVO> result = oauth2OpenController.checkToken(request, token);
+        // 断言：令牌有效，但是不返回用户信息
+        assertEquals(0, result.getCode());
+        assertEquals("demo_client_id", result.getData().getClientId());
+        assertEquals(accessTokenDO.getScopes(), result.getData().getScopes());
+        assertNull(result.getData().getUserId());
+        assertNull(result.getData().getUserType());
+    }
+
+    @Test
+    public void testCheckToken_clientIdMismatch() {
+        // 准备参数
+        HttpServletRequest request = mockRequest("demo_client_id", "demo_client_secret");
+        String token = randomString();
+        // mock 方法（client）
+        OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId("demo_client_id");
+        when(oauth2ClientService.validateOAuth2ClientFromCache(eq("demo_client_id"),
+                eq("demo_client_secret"), isNull(), isNull(), isNull())).thenReturn(client);
+        // mock 方法（访问令牌：属于其它客户端）
+        OAuth2AccessTokenDO accessTokenDO = randomPojo(OAuth2AccessTokenDO.class).setClientId("other_client_id");
+        when(oauth2TokenService.checkAccessToken(eq(token))).thenReturn(accessTokenDO);
+
+        // 调用，并断言异常
+        assertServiceException(() -> oauth2OpenController.checkToken(request, token), OAUTH2_GRANT_CLIENT_ID_MISMATCH);
     }
 
     @Test

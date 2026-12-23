@@ -89,7 +89,8 @@ public class OAuth2GrantServiceImpl implements OAuth2GrantService {
     @Override
     public OAuth2AccessTokenDO grantClientCredentials(String clientId, List<String> scopes) {
         // 特殊：https://yuanbao.tencent.com/bot/app/share/chat/wFj642xSZHHx
-        return oauth2TokenService.createAccessToken(0L, UserTypeEnum.ADMIN.getValue(), clientId, scopes);
+        // 注意：令牌只代表客户端，不能使用管理员类型，否则会被当作已登录的管理员
+        return oauth2TokenService.createClientAccessToken(clientId, scopes);
     }
 
     @Override
