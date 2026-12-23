@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.system.dal.dataobject.oauth2;
 
 import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
+import cn.iocoder.yudao.module.system.enums.oauth2.OAuth2ClientConstants;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -37,16 +38,20 @@ public class OAuth2AccessTokenDO extends TenantBaseDO {
     private String accessToken;
     /**
      * 刷新令牌
+     *
+     * 客户端模式的令牌没有刷新令牌，该字段只是满足数据库非空的占位值
      */
     private String refreshToken;
     /**
      * 用户编号
+     *
+     * 客户端模式的令牌为 {@link OAuth2ClientConstants#CLIENT_TOKEN_USER_ID}
      */
     private Long userId;
     /**
      * 用户类型
      *
-     * 枚举 {@link UserTypeEnum}
+     * 枚举 {@link UserTypeEnum}，客户端模式的令牌为 {@link OAuth2ClientConstants#CLIENT_TOKEN_USER_TYPE}
      */
     private Integer userType;
     /**

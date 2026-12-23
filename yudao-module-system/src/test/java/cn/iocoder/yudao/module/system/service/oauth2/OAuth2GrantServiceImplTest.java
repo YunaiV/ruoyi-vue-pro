@@ -17,7 +17,10 @@ import static cn.hutool.core.util.RandomUtil.randomEle;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -132,6 +135,22 @@ public class OAuth2GrantServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言
         assertPojoEquals(accessTokenDO, oauth2GrantService.grantRefreshToken(
                 refreshToken, clientId));
+    }
+
+    @Test
+    public void testGrantClientCredentials() {
+        // 准备参数
+        String clientId = randomString();
+        List<String> scopes = Lists.newArrayList("read", "write");
+        // mock 方法
+        OAuth2AccessTokenDO accessTokenDO = randomPojo(OAuth2AccessTokenDO.class);
+        when(oauth2TokenService.createClientAccessToken(eq(clientId), eq(scopes))).thenReturn(accessTokenDO);
+
+        // 调用
+        OAuth2AccessTokenDO result = oauth2GrantService.grantClientCredentials(clientId, scopes);
+        // 断言：不按用户签发令牌
+        assertPojoEquals(accessTokenDO, result);
+        verify(oauth2TokenService, never()).createAccessToken(any(), any(), any(), any());
     }
 
     @Test

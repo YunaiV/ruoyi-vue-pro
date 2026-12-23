@@ -16,7 +16,7 @@ public class OAuth2OpenAccessTokenRespVO {
     @JsonProperty("access_token")
     private String accessToken;
 
-    @Schema(description = "刷新令牌", requiredMode = Schema.RequiredMode.REQUIRED, example = "nice")
+    @Schema(description = "刷新令牌，客户端模式为空", example = "nice")
     @JsonProperty("refresh_token")
     private String refreshToken;
 
