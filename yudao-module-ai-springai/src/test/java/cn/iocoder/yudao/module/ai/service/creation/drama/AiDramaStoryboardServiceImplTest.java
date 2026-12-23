@@ -1018,6 +1018,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
     public void testUpdateStoryboardVideoFail_success() {
         when(storyboardMapper.selectById(STORYBOARD_ID)).thenReturn(storyboard()
                 .setVideoStatus(AiDramaStatusEnum.PENDING.getStatus()).setTaskId("submit-1"));
+        when(storyboardMapper.updateByIdAndVideoStatusAndTaskId(eq(STORYBOARD_ID), eq(AiDramaStatusEnum.PENDING.getStatus()),
+                eq("submit-1"), any())).thenReturn(1);
 
         // 调用
         storyboardService.updateStoryboardVideoFail(STORYBOARD_ID, "管理员标记失败");
@@ -1027,6 +1029,21 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                 eq("submit-1"), captor.capture());
         assertEquals(AiDramaStatusEnum.FAIL.getStatus(), captor.getValue().getVideoStatus());
         assertEquals("管理员标记失败", captor.getValue().getErrorMessage());
+    }
+
+    @Test
+    public void testUpdateStoryboardVideoFail_concurrentUpdated() {
+        // mock 方法：读取时仍在生成中，更新前已被处理
+        when(storyboardMapper.selectById(STORYBOARD_ID)).thenReturn(storyboard()
+                .setVideoStatus(AiDramaStatusEnum.IN_PROGRESS.getStatus()).setTaskId("task-1"));
+        when(storyboardMapper.updateByIdAndVideoStatusAndTaskId(eq(STORYBOARD_ID), eq(AiDramaStatusEnum.IN_PROGRESS.getStatus()),
+                eq("task-1"), any())).thenReturn(0);
+
+        // 调用，并断言异常
+        assertServiceException(() -> storyboardService.updateStoryboardVideoFail(STORYBOARD_ID, "管理员标记失败"),
+                DRAMA_TASK_NOT_RUNNING);
+        // 断言：不更新提交记录
+        verify(videoSubmissionMapper, never()).updateByStoryboardIdAndTaskId(any(), any(), any());
     }
 
     @Test
@@ -1055,6 +1072,7 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                 .setVideoStatus(AiDramaStatusEnum.FAIL.getStatus()).setTaskId("req-00000001"));
         when(storyboardMapper.updateByIdAndVideoStatusAndTaskId(eq(STORYBOARD_ID), eq(AiDramaStatusEnum.FAIL.getStatus()),
                 eq("req-00000001"), any())).thenReturn(1);
+        when(videoSubmissionMapper.updateByIdAndStatus(eq(1L), eq(AiDramaStatusEnum.PENDING.getStatus()), any())).thenReturn(1);
         AiDramaVideoSubmissionResolveReqVO reqVO = new AiDramaVideoSubmissionResolveReqVO();
         reqVO.setId(1L);
         reqVO.setTaskId(" cgt-1 ");
@@ -1070,6 +1088,23 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(VIDEO_MODEL_ID, captor.getValue().getVideoModelId());
         verify(videoSubmissionMapper).updateByIdAndStatus(eq(1L), eq(AiDramaStatusEnum.PENDING.getStatus()),
                 argThat(updateObj -> "cgt-1".equals(updateObj.getTaskId())));
+    }
+
+    @Test
+    public void testResolveVideoSubmissionMy_submissionConcurrentUpdated() {
+        // mock 方法：分镜更新成功，提交记录在更新前已被处理
+        when(videoSubmissionMapper.selectById(1L)).thenReturn(unknownSubmission());
+        when(storyboardMapper.selectById(STORYBOARD_ID)).thenReturn(storyboard()
+                .setVideoStatus(AiDramaStatusEnum.FAIL.getStatus()).setTaskId("req-00000001"));
+        when(storyboardMapper.updateByIdAndVideoStatusAndTaskId(eq(STORYBOARD_ID), eq(AiDramaStatusEnum.FAIL.getStatus()),
+                eq("req-00000001"), any())).thenReturn(1);
+        when(videoSubmissionMapper.updateByIdAndStatus(eq(1L), eq(AiDramaStatusEnum.PENDING.getStatus()), any())).thenReturn(0);
+        AiDramaVideoSubmissionResolveReqVO reqVO = new AiDramaVideoSubmissionResolveReqVO();
+        reqVO.setId(1L);
+        reqVO.setTaskId("cgt-1");
+
+        // 调用，并断言异常
+        assertServiceException(() -> storyboardService.resolveVideoSubmissionMy(USER_ID, reqVO), DRAMA_VIDEO_SUBMISSION_NOT_UNKNOWN);
     }
 
     @Test

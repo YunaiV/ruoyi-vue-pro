@@ -710,9 +710,12 @@ public class AiMusicServiceImpl implements AiMusicService {
             }
         }
         // 3. 更新为已完成：仍为转存中时才更新，已被其它执行者处理时影响 0 行
-        musicMapper.updateForSave(music.getId(), AiMusicStatusEnum.SAVING.getStatus(), new AiMusicDO()
+        int updated = musicMapper.updateForSave(music.getId(), AiMusicStatusEnum.SAVING.getStatus(), new AiMusicDO()
                 .setCoverUrl(coverUrl).setAudioUrl(audioUrl)
                 .setStatus(AiMusicStatusEnum.SUCCESS.getStatus()).setFinishTime(LocalDateTime.now()));
+        if (updated == 0) {
+            log.info("[transferMusic][music({}) 已不是转存中，忽略成功结果]", music.getId());
+        }
     }
 
     /**
