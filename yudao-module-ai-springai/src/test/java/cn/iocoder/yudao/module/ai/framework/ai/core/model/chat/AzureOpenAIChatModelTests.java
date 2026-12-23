@@ -35,7 +35,7 @@ public class AzureOpenAIChatModelTests {
             .build();
 
     @Test
-    @Disabled
+    @Disabled("需要可用的 Azure OpenAI 资源地址、密钥与模型部署，手动执行")
     public void testCall() {
         // 准备参数
         List<Message> messages = new ArrayList<>();
@@ -50,7 +50,7 @@ public class AzureOpenAIChatModelTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要可用的 Azure OpenAI 资源地址、密钥与模型部署，手动执行")
     public void testStream() {
         // 准备参数
         List<Message> messages = new ArrayList<>();
