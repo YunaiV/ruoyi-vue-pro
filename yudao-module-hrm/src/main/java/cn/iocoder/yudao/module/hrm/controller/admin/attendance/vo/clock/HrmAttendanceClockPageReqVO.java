@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.hrm.enums.attendance.record.HrmAttendanceClockSou
 import cn.iocoder.yudao.module.hrm.enums.attendance.record.HrmAttendanceClockStatusEnum;
 import cn.iocoder.yudao.module.hrm.enums.attendance.record.HrmAttendanceClockTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
 
@@ -48,10 +49,12 @@ public class HrmAttendanceClockPageReqVO extends PageParam {
 
     @Schema(description = "上班日期范围")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
+    @Size(min = 2, max = 2, message = "上班日期范围格式不正确")
     private LocalDateTime[] attendanceTime;
 
     @Schema(description = "实际打卡时间范围")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
+    @Size(min = 2, max = 2, message = "实际打卡时间范围格式不正确")
     private LocalDateTime[] clockTime;
 
 }

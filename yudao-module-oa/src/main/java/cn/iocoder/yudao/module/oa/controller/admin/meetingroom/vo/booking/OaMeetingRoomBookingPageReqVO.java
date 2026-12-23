@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.oa.controller.admin.meetingroom.vo.booking;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
 
@@ -36,10 +37,12 @@ public class OaMeetingRoomBookingPageReqVO extends PageParam {
 
     @Schema(description = "会议开始时间", example = "[\"2026-09-14 00:00:00\",\"2026-09-14 23:59:59\"]")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
+    @Size(min = 2, max = 2, message = "会议开始时间范围格式不正确")
     private LocalDateTime[] startTime;
 
     @Schema(description = "会议结束时间")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
+    @Size(min = 2, max = 2, message = "会议结束时间范围格式不正确")
     private LocalDateTime[] endTime;
 
     @Schema(description = "创建人编号", example = "1")
@@ -47,6 +50,7 @@ public class OaMeetingRoomBookingPageReqVO extends PageParam {
 
     @Schema(description = "创建时间", example = "[\"2026-09-14 00:00:00\",\"2026-09-14 23:59:59\"]")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
+    @Size(min = 2, max = 2, message = "创建时间范围格式不正确")
     private LocalDateTime[] createTime;
 
 }

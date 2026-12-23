@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.erp.controller.admin.finance.vo.payment;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
 
@@ -18,6 +19,7 @@ public class ErpFinancePaymentPageReqVO extends PageParam {
 
     @Schema(description = "付款时间")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
+    @Size(min = 2, max = 2, message = "付款时间范围格式不正确")
     private LocalDateTime[] paymentTime;
 
     @Schema(description = "供应商编号", example = "1724")

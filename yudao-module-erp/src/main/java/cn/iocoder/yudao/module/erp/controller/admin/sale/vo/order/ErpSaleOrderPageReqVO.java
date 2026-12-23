@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.erp.controller.admin.sale.vo.order;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
 
@@ -47,6 +48,7 @@ public class ErpSaleOrderPageReqVO extends PageParam {
 
     @Schema(description = "下单时间")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
+    @Size(min = 2, max = 2, message = "下单时间范围格式不正确")
     private LocalDateTime[] orderTime;
 
     @Schema(description = "备注", example = "你猜")

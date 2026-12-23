@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.oa.controller.admin.vehicle.vo;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.oa.enums.vehicle.OaVehicleStatusEnum;
@@ -39,14 +40,17 @@ public class OaVehiclePageReqVO extends PageParam {
 
     @Schema(description = "交强险到期时间", example = "[\"2026-09-14 00:00:00\", \"2026-09-14 23:59:59\"]")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
+    @Size(min = 2, max = 2, message = "交强险到期时间范围格式不正确")
     private LocalDateTime[] compulsoryInsuranceExpireTime;
 
     @Schema(description = "商业险到期时间", example = "[\"2026-09-14 00:00:00\", \"2026-09-14 23:59:59\"]")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
+    @Size(min = 2, max = 2, message = "商业险到期时间范围格式不正确")
     private LocalDateTime[] commercialInsuranceExpireTime;
 
     @Schema(description = "年检到期时间", example = "[\"2026-09-14 00:00:00\", \"2026-09-14 23:59:59\"]")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
+    @Size(min = 2, max = 2, message = "年检到期时间范围格式不正确")
     private LocalDateTime[] inspectionExpireTime;
 
 }

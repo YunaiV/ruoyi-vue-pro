@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -29,6 +30,7 @@ public class AjDashboardGetDataReqVO implements Serializable {
 
     @Schema(description = "时间轴的时间区间：[起点, 终点]；contextData 同时带 startTime、endTime 时以 contextData 为准",
             example = "[1704067200000, 1706630400000]")
+    @Size(min = 2, max = 2, message = "时间轴的时间区间格式不正确")
     private LocalDateTime[] times;
 
 }
