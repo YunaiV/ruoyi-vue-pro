@@ -68,20 +68,4 @@ public class MpAutoReplyRespVO {
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime createTime;
 
-    // ==================== 兼容输出 ====================
-    // 下面三个只读属性没有业务含义。响应类原来继承请求基类，基类里三个 @AssertTrue 校验方法被序列化成了恒为 true 的字段。
-    // 拆成独立的响应类后原样保留这三个输出，避免改变已有的响应字段；确认各端不依赖之后可以直接删除
-
-    public boolean isRequestKeywordValid() {
-        return true;
-    }
-
-    public boolean isRequestMatchValid() {
-        return true;
-    }
-
-    public boolean isRequestMessageTypeValid() {
-        return true;
-    }
-
 }
