@@ -84,6 +84,8 @@
         <okio.version>3.18.1</okio.version>
         <californium.version>3.14.0</californium.version>
         <j2mod.version>3.4.0</j2mod.version>
+        <httpclient5.version>5.6.5</httpclient5.version>
+        <httpcore5.version>5.4.4</httpcore5.version>
         <rhino.version>1.9.2</rhino.version>
         <nashorn.version>15.6</nashorn.version>
         <!-- 三方云服务相关 -->
@@ -734,6 +736,23 @@
                 <groupId>com.ghgande</groupId>
                 <artifactId>j2mod</artifactId>
                 <version>${j2mod.version}</version>
+            </dependency>
+
+            <!-- 修复 HttpClient 5 和 HttpCore 5 的安全问题，待 Spring Boot 管理的版本升级后移除 -->
+            <dependency>
+                <groupId>org.apache.httpcomponents.client5</groupId>
+                <artifactId>httpclient5</artifactId>
+                <version>${httpclient5.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.httpcomponents.core5</groupId>
+                <artifactId>httpcore5</artifactId>
+                <version>${httpcore5.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.httpcomponents.core5</groupId>
+                <artifactId>httpcore5-h2</artifactId>
+                <version>${httpcore5.version}</version>
             </dependency>
 
             <!-- JS 脚本引擎 -->
