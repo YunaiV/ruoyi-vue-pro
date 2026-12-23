@@ -144,7 +144,7 @@ public class UserController {
         return success(buildUserList(list, deptMap));
     }
 
-    @GetMapping({"/list-all-simple", "/simple-list"})
+    @GetMapping("/simple-list")
     @Operation(summary = "查询用户精简列表", description = "只包含被开启的用户，主要用于前端的下拉选项")
     public CommonResult<List<UserSimpleRespVO>> getSimpleUserList(
             @RequestParam(value = "deptId", required = false) Long deptId) {

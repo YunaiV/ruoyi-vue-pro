@@ -94,7 +94,7 @@ public class MailTemplateController {
         return success(BeanUtils.toBean(pageResult, MailTemplateRespVO.class));
     }
 
-    @GetMapping({"/list-all-simple", "/simple-list"})
+    @GetMapping("/simple-list")
     @Operation(summary = "查询邮件模版精简列表", description = "只包含被开启的邮件模版，主要用于前端的下拉选项")
     public CommonResult<List<MailTemplateSimpleRespVO>> getSimpleMailTemplateList() {
         List<MailTemplateDO> list = mailTemplateService.getMailTemplateListByStatus(

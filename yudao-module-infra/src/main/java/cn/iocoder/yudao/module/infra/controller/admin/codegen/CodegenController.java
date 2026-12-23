@@ -86,7 +86,7 @@ public class CodegenController {
         return success(BeanUtils.toBean(pageResult, CodegenTableRespVO.class));
     }
 
-    @GetMapping({"/detail", "/get-detail"})
+    @GetMapping("/get-detail")
     @Operation(summary = "查询表和字段定义详情")
     @Parameter(name = "tableId", description = "表编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('infra:codegen:query')")

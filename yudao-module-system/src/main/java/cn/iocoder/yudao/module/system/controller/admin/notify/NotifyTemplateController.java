@@ -95,7 +95,7 @@ public class NotifyTemplateController {
         return success(BeanUtils.toBean(pageResult, NotifyTemplateRespVO.class));
     }
 
-    @GetMapping({"/list-all-simple", "/simple-list"})
+    @GetMapping("/simple-list")
     @Operation(summary = "查询站内信模版精简列表", description = "只包含被开启的站内信模版，主要用于前端的下拉选项")
     public CommonResult<List<NotifyTemplateSimpleRespVO>> getSimpleNotifyTemplateList() {
         List<NotifyTemplateDO> list = notifyTemplateService.getNotifyTemplateListByStatus(

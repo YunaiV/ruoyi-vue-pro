@@ -99,7 +99,7 @@ public class SmsTemplateController {
         return success(BeanUtils.toBean(pageResult, SmsTemplateRespVO.class));
     }
 
-    @GetMapping({"/list-all-simple", "/simple-list"})
+    @GetMapping("/simple-list")
     @Operation(summary = "查询短信模板精简列表", description = "只包含被开启的短信模板，主要用于前端的下拉选项")
     public CommonResult<List<SmsTemplateSimpleRespVO>> getSimpleSmsTemplateList() {
         List<SmsTemplateDO> list = smsTemplateService.getSmsTemplateListByStatus(

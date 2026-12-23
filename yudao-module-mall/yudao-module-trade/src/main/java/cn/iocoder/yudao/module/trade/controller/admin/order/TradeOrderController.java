@@ -83,7 +83,7 @@ public class TradeOrderController {
         return success(TradeOrderConvert.INSTANCE.convertPage(pageResult, orderItems, userMap));
     }
 
-    @GetMapping({"/summary", "/get-summary"})
+    @GetMapping("/get-summary")
     @Operation(summary = "查询交易订单统计")
     @PreAuthorize("@ss.hasPermission('trade:order:query')")
     public CommonResult<TradeOrderSummaryRespVO> getOrderSummary(@Valid TradeOrderPageReqVO reqVO) {
