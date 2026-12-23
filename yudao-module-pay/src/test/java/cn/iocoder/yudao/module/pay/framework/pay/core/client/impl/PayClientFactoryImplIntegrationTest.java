@@ -22,7 +22,7 @@ import java.io.FileNotFoundException;
  *
  * @author 芋道源码
  */
-@Disabled
+@Disabled("需要真实的支付渠道商户参数与证书，手动执行")
 public class PayClientFactoryImplIntegrationTest {
 
     private static final String SERVER_URL_SANDBOX = "https://openapi.alipaydev.com/gateway.do";

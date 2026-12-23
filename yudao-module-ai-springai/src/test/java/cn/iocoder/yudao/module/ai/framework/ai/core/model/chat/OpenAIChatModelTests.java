@@ -32,7 +32,7 @@ public class OpenAIChatModelTests {
             .build();
 
     @Test
-    @Disabled
+    @Disabled("需要可用的 OpenAI 模型地址与密钥，手动执行")
     public void testCall() {
         // 准备参数
         List<Message> messages = new ArrayList<>();
@@ -47,7 +47,7 @@ public class OpenAIChatModelTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要可用的 OpenAI 模型地址与密钥，手动执行")
     public void testStream() {
         // 准备参数
         List<Message> messages = new ArrayList<>();
