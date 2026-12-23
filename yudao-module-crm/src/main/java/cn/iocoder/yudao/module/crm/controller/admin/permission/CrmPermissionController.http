@@ -24,8 +24,8 @@ tenant-id: {{adminTenantId}}
   "level": 3
 }
 
-### 删除团队成员
-DELETE {{baseUrl}}/crm/permission/delete?ids=1
+### 批量删除团队成员
+DELETE {{baseUrl}}/crm/permission/delete-list?ids=1
 Authorization: Bearer {{token}}
 tenant-id: {{adminTenantId}}
 

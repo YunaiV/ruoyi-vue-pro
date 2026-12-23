@@ -126,19 +126,19 @@ public class CodegenController {
 
     @DeleteMapping("/delete")
     @Operation(summary = "删除数据库的表和字段定义")
-    @Parameter(name = "tableId", description = "表编号", required = true, example = "1024")
+    @Parameter(name = "id", description = "表编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('infra:codegen:delete')")
-    public CommonResult<Boolean> deleteCodegen(@RequestParam("tableId") Long tableId) {
-        codegenService.deleteCodegen(tableId);
+    public CommonResult<Boolean> deleteCodegen(@RequestParam("id") Long id) {
+        codegenService.deleteCodegen(id);
         return success(true);
     }
 
     @DeleteMapping("/delete-list")
     @Operation(summary = "批量删除数据库的表和字段定义")
-    @Parameter(name = "tableIds", description = "表编号列表", required = true)
+    @Parameter(name = "ids", description = "表编号列表", required = true)
     @PreAuthorize("@ss.hasPermission('infra:codegen:delete')")
-    public CommonResult<Boolean> deleteCodegenList(@RequestParam("tableIds") List<Long> tableIds) {
-        codegenService.deleteCodegenList(tableIds);
+    public CommonResult<Boolean> deleteCodegenList(@RequestParam("ids") List<Long> ids) {
+        codegenService.deleteCodegenList(ids);
         return success(true);
     }
 
