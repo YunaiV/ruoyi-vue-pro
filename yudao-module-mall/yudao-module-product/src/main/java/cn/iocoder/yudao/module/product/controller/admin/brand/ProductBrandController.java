@@ -74,7 +74,7 @@ public class ProductBrandController {
         return success(BeanUtils.toBean(brand, ProductBrandRespVO.class));
     }
 
-    @GetMapping("/list-all-simple")
+    @GetMapping("/simple-list")
     @Operation(summary = "查询品牌精简列表", description = "主要用于前端的下拉选项")
     public CommonResult<List<ProductBrandSimpleRespVO>> getSimpleBrandList() {
         // 查询品牌列表，只要开启状态的

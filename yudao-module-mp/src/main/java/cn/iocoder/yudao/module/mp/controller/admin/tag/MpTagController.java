@@ -80,7 +80,7 @@ public class MpTagController {
         return success(BeanUtils.toBean(pageResult, MpTagRespVO.class));
     }
 
-    @GetMapping("/list-all-simple")
+    @GetMapping("/simple-list")
     @Operation(summary = "查询公众号标签精简列表")
     @Parameter(name = "accountId", description = "公众号账号的编号", required = true, example = "2048")
     @PreAuthorize("@ss.hasPermission('mp:account:query')")

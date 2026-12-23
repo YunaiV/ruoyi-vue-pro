@@ -72,7 +72,7 @@ public class MemberGroupController {
         return success(BeanUtils.toBean(group, MemberGroupRespVO.class));
     }
 
-    @GetMapping("/list-all-simple")
+    @GetMapping("/simple-list")
     @Operation(summary = "查询用户分组精简列表", description = "只包含被开启的用户分组，主要用于前端的下拉选项")
     public CommonResult<List<MemberGroupSimpleRespVO>> getSimpleGroupList() {
         // 获得用户分组列表，只要开启状态的

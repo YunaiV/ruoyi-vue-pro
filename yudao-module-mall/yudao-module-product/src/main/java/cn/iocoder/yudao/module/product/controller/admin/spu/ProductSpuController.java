@@ -103,7 +103,7 @@ public class ProductSpuController {
         return success(buildSpuDetail(spu, skus));
     }
 
-    @GetMapping("/list-all-simple")
+    @GetMapping("/simple-list")
     @Operation(summary = "查询商品 SPU 精简列表")
     @PreAuthorize("@ss.hasPermission('product:spu:query')")
     public CommonResult<List<ProductSpuSimpleRespVO>> getSimpleSpuList() {

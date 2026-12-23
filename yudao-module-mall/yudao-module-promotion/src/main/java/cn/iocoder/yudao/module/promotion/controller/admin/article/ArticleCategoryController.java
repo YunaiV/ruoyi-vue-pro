@@ -73,7 +73,7 @@ public class ArticleCategoryController {
         return success(BeanUtils.toBean(category, ArticleCategoryRespVO.class));
     }
 
-    @GetMapping("/list-all-simple")
+    @GetMapping("/simple-list")
     @Operation(summary = "查询文章分类精简列表", description = "只包含被开启的文章分类，主要用于前端的下拉选项")
     public CommonResult<List<ArticleCategorySimpleRespVO>> getSimpleDeptList() {
         // 获得分类列表，只要开启状态的

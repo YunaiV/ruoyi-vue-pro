@@ -79,7 +79,7 @@ public class DeliveryExpressController {
         return success(BeanUtils.toBean(deliveryExpress, DeliveryExpressRespVO.class));
     }
 
-    @GetMapping("/list-all-simple")
+    @GetMapping("/simple-list")
     @Operation(summary = "查询快递公司精简列表", description = "主要用于前端的下拉选项")
     public CommonResult<List<DeliveryExpressSimpleRespVO>> getSimpleDeliveryExpressList() {
         List<DeliveryExpressDO> list = deliveryExpressService.getDeliveryExpressListByStatus(CommonStatusEnum.ENABLE.getStatus());

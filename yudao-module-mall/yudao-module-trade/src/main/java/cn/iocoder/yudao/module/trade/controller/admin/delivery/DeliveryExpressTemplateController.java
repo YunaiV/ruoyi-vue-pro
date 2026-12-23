@@ -81,7 +81,7 @@ public class DeliveryExpressTemplateController {
         return success(DeliveryExpressTemplateConvert.INSTANCE.convertList(list));
     }
 
-    @GetMapping("/list-all-simple")
+    @GetMapping("/simple-list")
     @Operation(summary = "查询快递运费模板精简列表", description = "主要用于前端的下拉选项")
     public CommonResult<List<DeliveryExpressTemplateSimpleRespVO>> getSimpleDeliveryExpressTemplateList() {
         List<DeliveryExpressTemplateDO> list = deliveryExpressTemplateService.getDeliveryExpressTemplateList();
