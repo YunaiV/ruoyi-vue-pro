@@ -35,7 +35,7 @@ public class SiliconFlowImageModelTests {
                 .build();
         ImagePrompt prompt = new ImagePrompt("万里长城", imageOptions);
 
-        // 方法调用
+        // 调用
         ImageResponse response = imageModel.call(prompt);
         // 打印结果
         System.out.println(response);

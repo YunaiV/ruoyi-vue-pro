@@ -27,7 +27,7 @@ public class MidjourneyApiTests {
                 "生成一个小猫，可爱的", null,
                 MidjourneyApi.ImagineRequest.buildState(512, 512, "6.0", MidjourneyApi.ModelEnum.MIDJOURNEY.getModel()));
 
-        // 方法调用
+        // 调用
         MidjourneyApi.SubmitResponse response = midjourneyApi.imagine(request);
         // 打印结果
         System.out.println(response);
@@ -40,7 +40,7 @@ public class MidjourneyApiTests {
         MidjourneyApi.ActionRequest request = new MidjourneyApi.ActionRequest("1720277033455953",
                 "MJ::JOB::upsample::1::ee267661-ee52-4ced-a530-0343ba95af3b", null);
 
-        // 方法调用
+        // 调用
         MidjourneyApi.SubmitResponse response = midjourneyApi.action(request);
         // 打印结果
         System.out.println(response);
@@ -53,7 +53,7 @@ public class MidjourneyApiTests {
 //        String taskId = "1720277033455953";
         String taskId = "1720277214045971";
 
-        // 方法调用
+        // 调用
         List<MidjourneyApi.Notify> taskList = midjourneyApi.getTaskList(Collections.singletonList(taskId));
         // 打印结果
         System.out.println(taskList);
