@@ -539,7 +539,8 @@ public interface ErrorCodeConstants {
     ErrorCode WM_TRANSFER_DETAIL_QUANTITY_EXCEED = new ErrorCode(1_040_710_201, "调拨明细总数量不能超过调拨单行数量");
     ErrorCode WM_TRANSFER_DETAIL_MIXED_GOODS = new ErrorCode(1_040_710_202, "同一目标仓位下已存在其他物料的明细，不允许混货");
 
-    // ========== MES 仓库管理-生产退料单（1-040-711-000） ==========
+    // ========== MES 仓库管理-生产退料单（历史编号 1-040-710-000，与转移调拨重复） ==========
+    // 已发布编号保留不变；后续新增另选未占用的号段，不使用转移调拨的 710 段、供应商退货单的 711 段
     ErrorCode WM_RETURN_ISSUE_NOT_EXISTS = new ErrorCode(1_040_710_000, "生产退料单不存在");
     ErrorCode WM_RETURN_ISSUE_NOT_PREPARE = new ErrorCode(1_040_710_002, "只有草稿状态的退料单才可操作");
     ErrorCode WM_RETURN_ISSUE_NOT_APPROVING = new ErrorCode(1_040_710_004, "只有待上架状态的退料单才可入库上架");
@@ -591,7 +592,8 @@ public interface ErrorCodeConstants {
     ErrorCode WM_OUTSOURCE_RECEIPT_LINE_NOT_EXISTS = new ErrorCode(1_040_713_100, "外协入库单行不存在");
     ErrorCode WM_OUTSOURCE_RECEIPT_DETAIL_NOT_EXISTS = new ErrorCode(1_040_713_200, "外协入库明细不存在");
 
-    // ========== MES 仓库管理-销售退货单（1-040-713-000） ==========
+    // ========== MES 仓库管理-销售退货单（历史编号 1-040-713-000，与外协入库单重复） ==========
+    // 已发布编号保留不变；后续新增另选未占用的号段，不使用外协入库单的 713 段
     ErrorCode WM_RETURN_SALES_NOT_EXISTS = new ErrorCode(1_040_713_000, "销售退货单不存在");
     ErrorCode WM_RETURN_SALES_CODE_DUPLICATE = new ErrorCode(1_040_713_001, "销售退货单编码已存在");
     ErrorCode WM_RETURN_SALES_STATUS_NOT_PREPARE = new ErrorCode(1_040_713_002, "只有草稿状态才允许此操作");

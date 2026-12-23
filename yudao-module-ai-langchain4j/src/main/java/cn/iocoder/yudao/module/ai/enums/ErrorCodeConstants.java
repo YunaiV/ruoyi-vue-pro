@@ -88,10 +88,13 @@ public interface ErrorCodeConstants {
     ErrorCode KNOWLEDGE_SEARCH_CONFIG_INVALID = new ErrorCode(1_040_009_005, "检索配置不合法：{}");
     ErrorCode KNOWLEDGE_PARSE_CONFIG_INVALID = new ErrorCode(1_040_009_006, "解析配置不合法：{}");
     ErrorCode KNOWLEDGE_PUBLIC_NEED_COMPLETED_DOCUMENT = new ErrorCode(1_040_009_007, "公开前知识库必须已启用，且至少有一份处理完成的文档!");
+
+    // ========== API 知识库（历史编号 1-040-023-000，仅保留已有编号；新增接在 1-040-009-000 段末尾） ==========
     // TODO DONE @AI：应该归类到对应的 SKILL/KNOWLEDGE 里；（原「AI 资源公开」段的四条分到技能、知识库段，常量名、数值、消息不变）
     ErrorCode KNOWLEDGE_NOT_OWNER = new ErrorCode(1_040_023_002, "只能操作自己创建的知识库");
     ErrorCode KNOWLEDGE_USED_BY_AGENT = new ErrorCode(1_040_023_005, "知识库已被 Agent 使用，禁止删除");
 
+    // ========== API 知识库（续） 1-040-009-000 ==========
     ErrorCode KNOWLEDGE_DOCUMENT_NOT_EXISTS = new ErrorCode(1_040_009_101, "文档不存在!");
     ErrorCode KNOWLEDGE_DOCUMENT_FILE_EMPTY = new ErrorCode(1_040_009_102, "文档内容为空!");
     ErrorCode KNOWLEDGE_DOCUMENT_FILE_DOWNLOAD_FAIL = new ErrorCode(1_040_009_103, "文件下载失败!");
@@ -189,6 +192,8 @@ public interface ErrorCodeConstants {
     ErrorCode SKILL_FILE_SKILL_MD_INVALID = new ErrorCode(1_040_015_112, "SKILL.md 头信息不正确：{}");
     ErrorCode SKILL_IMPORT_INVALID = new ErrorCode(1_040_015_113, "技能导入失败：{}");
     ErrorCode SKILL_DRAFT_FAIL = new ErrorCode(1_040_015_114, "AI 生成 SKILL.md 失败，请稍后重试");
+
+    // ========== AI 技能（历史编号 1-040-023-000，仅保留已有编号；新增接在 1-040-015-000 段末尾） ==========
     ErrorCode SKILL_NOT_OWNER = new ErrorCode(1_040_023_001, "只能操作自己创建的技能");
     ErrorCode SKILL_USED_BY_AGENT = new ErrorCode(1_040_023_004, "技能已被 Agent 使用，禁止删除");
 
