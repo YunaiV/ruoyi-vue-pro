@@ -11,14 +11,24 @@ import java.math.BigDecimal;
 #end
 #end
 ## 处理 LocalDateTime 字段的引入
+#set ($hasLocalDateTime = false)
+#set ($hasTimeRange = false)
 #foreach ($column in $columns)
-#if (${column.listOperationCondition} && ${column.javaType} == "LocalDateTime")
+#if (${column.listOperation} && ${column.javaType} == "LocalDateTime")
+#set ($hasLocalDateTime = true)
+#if (${column.listOperationCondition} == "BETWEEN")
+#set ($hasTimeRange = true)
+#end
+#end
+#end
+#if ($hasTimeRange)
+import ${jakartaPackage}.validation.constraints.Size;
 import org.springframework.format.annotation.DateTimeFormat;
 import java.time.LocalDateTime;
 
 import static ${DateUtilsClassName}.FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND;
-#break
-#end
+#elseif ($hasLocalDateTime)
+import java.time.LocalDateTime;
 #end
 ## 字段模板
 #macro(columnTpl $prefix $prefixStr)
@@ -34,7 +44,10 @@ public class ${sceneEnum.prefixClass}${table.className}PageReqVO extends PagePar
 #if (${column.listOperation})##查询操作
 #if (${column.listOperationCondition} == "BETWEEN")## 情况一，Between 的时候
     @Schema(description = "${column.columnComment}"#if ("$!column.example" != ""), example = "${column.example}"#end)
+#if (${column.javaType} == "LocalDateTime")
+    @Size(min = 2, max = 2, message = "${column.columnComment}范围格式不正确")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
+#end
     private ${column.javaType}[] ${column.javaField};
 #else##情况二，非 Between 的时间
     #columnTpl('', '')
