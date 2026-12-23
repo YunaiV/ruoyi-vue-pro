@@ -9,6 +9,7 @@ import cn.hutool.extra.ftp.FtpConfig;
 import cn.hutool.extra.ftp.FtpException;
 import cn.hutool.extra.ftp.FtpMode;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.AbstractFileClient;
+import cn.iocoder.yudao.module.infra.framework.file.core.utils.FilePathUtils;
 import org.apache.commons.net.ftp.FTPClient;
 import org.apache.commons.net.ftp.FTPReply;
 
@@ -155,8 +156,15 @@ public class FtpFileClient extends AbstractFileClient<FtpFileClientConfig> {
         }
     }
 
+    /**
+     * 获得文件在 FTP 服务器上的完整路径
+     *
+     * 路径会拼接到 FTP 命令中，所以发送前统一校验，包括后台配置的 basePath
+     */
     private String getFilePath(String path) {
-        return config.getBasePath() + StrUtil.SLASH + path;
+        String filePath = config.getBasePath() + StrUtil.SLASH + path;
+        FilePathUtils.validateNoControlChar(filePath);
+        return filePath;
     }
 
     private synchronized void reconnectIfTimeout() {
