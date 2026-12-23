@@ -254,7 +254,6 @@ public class OaAttendanceServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(adminUserApi.getUserListBySubordinate(10L))
                 .thenReturn(Collections.singletonList(new AdminUserRespDTO().setId(1L)));
-
         // mock 数据
         OaAttendanceDO attendance = randomAttendanceDO(1L, OaAttendanceTypeEnum.CLOCK_IN,
                 OaAttendanceStatusEnum.NORMAL, LocalDateTime.of(2026, 9, 1, 8, 0));
@@ -272,7 +271,6 @@ public class OaAttendanceServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(adminUserApi.getUserListBySubordinate(10L))
                 .thenReturn(Collections.singletonList(new AdminUserRespDTO().setId(1L)));
-
         // mock 数据
         OaAttendanceDO attendance = randomAttendanceDO(1L, OaAttendanceTypeEnum.CLOCK_IN,
                 OaAttendanceStatusEnum.LATE, LocalDateTime.of(2026, 9, 1, 8, 10)).setRemark("旧备注");
@@ -294,7 +292,6 @@ public class OaAttendanceServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(adminUserApi.getUserListBySubordinate(10L))
                 .thenReturn(Collections.singletonList(new AdminUserRespDTO().setId(1L)));
-
         // mock 数据
         Long userId = 1L;
         attendanceMapper.insert(randomAttendanceDO(userId, OaAttendanceTypeEnum.CLOCK_IN,

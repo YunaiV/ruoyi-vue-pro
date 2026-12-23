@@ -30,7 +30,9 @@ import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -118,6 +120,10 @@ public class FmsAuxiliaryItemServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> auxiliaryItemService.deleteAuxiliaryItemList(
                 1L, Collections.singletonList(auxiliaryItem.getId()), 10L),
                 AUXILIARY_ITEM_VOUCHER_TEMPLATE_IN_USE, 1L);
+        // 断言：辅助核算项目仍在，也没有清理辅助核算组合
+        assertNotNull(auxiliaryItemMapper.selectById(auxiliaryItem.getId()));
+        verify(auxiliaryCombinationService, never()).deleteAuxiliaryCombinationListByAuxiliaryItemIds(
+                anyLong(), anyCollection());
     }
 
     @Test

@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai.tool.ask;
 
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
@@ -8,10 +9,8 @@ import cn.iocoder.yudao.module.ai.tool.AiToolContext;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Spy;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.tool.ToolCallback;
 
@@ -24,8 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
  *
  * @author 芋道源码
  */
-@ExtendWith(MockitoExtension.class)
-public class AiAskQuestionToolProviderTest {
+public class AiAskQuestionToolProviderTest extends BaseMockitoUnitTest {
 
     private static final String ARGUMENTS = "{\"questions\":[{\"question\":\"选哪个方案？\",\"header\":\"方案\","
             + "\"options\":[{\"label\":\"A（推荐）\",\"description\":\"快\"},{\"label\":\"B\",\"description\":\"稳\"}],"

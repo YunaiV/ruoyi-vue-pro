@@ -117,6 +117,9 @@ public class WmsShipmentOrderDetailServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateShipmentOrderDetailList_detailNotExists() {
+        // mock 数据（同一张出库单已有的明细）
+        WmsShipmentOrderDetailDO oldDetail = createShipmentOrderDetail(10L, 1002L, "2.00");
+        shipmentOrderDetailMapper.insert(oldDetail);
         // 准备参数
         WmsShipmentOrderSaveReqVO reqVO = createShipmentOrderReqVO(
                 createShipmentOrderDetailReqVO(999L, 1001L, "1.00"));
@@ -124,6 +127,11 @@ public class WmsShipmentOrderDetailServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> shipmentOrderDetailService.updateShipmentOrderDetailList(10L, reqVO),
                 SHIPMENT_ORDER_DETAIL_NOT_EXISTS);
+        // 断言：原明细未被删除，也没有新增明细
+        List<WmsShipmentOrderDetailDO> details = shipmentOrderDetailMapper.selectListByOrderId(10L);
+        assertEquals(1, details.size());
+        assertEquals(oldDetail.getId(), details.get(0).getId());
+        assertEquals(1002L, details.get(0).getSkuId());
     }
 
     @Test

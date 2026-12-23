@@ -268,7 +268,6 @@ public class FmsClosingTemplateServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(accountSetService.validateAccountSetWritePermission(1L, 10L))
                 .thenReturn(new FmsAccountSetDO().setId(1L));
-
         // 准备参数
         FmsClosingTemplateSaveReqVO reqVO = buildClosingTemplateSaveReqVO();
         reqVO.setId(999L);

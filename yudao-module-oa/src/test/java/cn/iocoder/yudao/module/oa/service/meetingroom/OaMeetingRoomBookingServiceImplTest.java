@@ -343,18 +343,17 @@ public class OaMeetingRoomBookingServiceImplTest extends BaseDbAndRedisUnitTest 
         OaMeetingRoomBookingDO booking = randomMeetingRoomBookingDO().setStatus(2)
                 .setStartTime(LocalDateTime.now().minusMinutes(5)).setEndTime(LocalDateTime.now().plusHours(1));
         meetingRoomBookingMapper.insert(booking);
-
         // mock 方法
         when(meetingRoomService.validateMeetingRoomExists(booking.getRoomId())).thenReturn(randomMeetingRoomDO());
 
-        // 调用
+        // 调用：开始使用会议室
         meetingRoomBookingService.startMeetingRoomBooking(booking.getId(), 1L);
-        // 断言
+        // 断言：预定变为使用中
         assertEquals(1, meetingRoomBookingMapper.selectById(booking.getId()).getUseStatus());
 
-        // 调用
+        // 调用：结束使用会议室
         meetingRoomBookingService.finishMeetingRoomBooking(booking.getId(), 1L);
-        // 断言
+        // 断言：预定变为已完成，会议室没有未结束的预定
         assertEquals(2, meetingRoomBookingMapper.selectById(booking.getId()).getUseStatus());
         assertFalse(meetingRoomBookingService.hasActiveMeetingRoomBooking(booking.getRoomId()));
     }

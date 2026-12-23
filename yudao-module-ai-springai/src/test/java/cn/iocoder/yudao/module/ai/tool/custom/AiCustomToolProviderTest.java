@@ -2,16 +2,15 @@ package cn.iocoder.yudao.module.ai.tool.custom;
 
 import cn.iocoder.yudao.framework.common.exception.ErrorCode;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.tool.AiToolDO;
 import cn.iocoder.yudao.module.ai.service.tool.AiToolService;
 import cn.iocoder.yudao.module.ai.tool.AiToolContext;
 import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.execution.ToolExecutionException;
 
@@ -27,8 +26,7 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@ExtendWith(MockitoExtension.class)
-public class AiCustomToolProviderTest {
+public class AiCustomToolProviderTest extends BaseMockitoUnitTest {
 
     private static final Long TENANT_ID = 1L;
     private static final Long USER_ID = 100L;
