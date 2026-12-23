@@ -446,8 +446,11 @@ public class PmsWorkItemServiceImpl implements PmsWorkItemService {
         validateActiveProject(project);
 
         // 2.1 归档工作项
-        workItemMapper.updateLifecycleStatusById(id, PmsWorkItemLifecycleStatusEnum.ARCHIVED.getStatus(),
-                LocalDateTime.now(), null);
+        int updateCount = workItemMapper.updateLifecycleStatusByIdAndLifecycleStatus(id, workItem.getLifecycleStatus(),
+                PmsWorkItemLifecycleStatusEnum.ARCHIVED.getStatus(), LocalDateTime.now(), null);
+        if (updateCount == 0) {
+            throw exception(WORK_ITEM_LIFECYCLE_STATUS_INVALID);
+        }
         // 2.2 记录工作项归档动态
         workItemActivityService.createWorkItemActivity(
                 project.getId(), workItem.getId(), userId, PmsWorkItemActivityContentEnum.WORK_ITEM_ARCHIVED);
@@ -468,8 +471,11 @@ public class PmsWorkItemServiceImpl implements PmsWorkItemService {
         validateActiveProject(project);
 
         // 2.1 将工作项移入回收站
-        workItemMapper.updateLifecycleStatusById(id, PmsWorkItemLifecycleStatusEnum.RECYCLED.getStatus(),
-                workItem.getArchiveTime(), LocalDateTime.now());
+        int updateCount = workItemMapper.updateLifecycleStatusByIdAndLifecycleStatus(id, workItem.getLifecycleStatus(),
+                PmsWorkItemLifecycleStatusEnum.RECYCLED.getStatus(), workItem.getArchiveTime(), LocalDateTime.now());
+        if (updateCount == 0) {
+            throw exception(WORK_ITEM_LIFECYCLE_STATUS_INVALID);
+        }
         // 2.2 记录工作项回收动态
         workItemActivityService.createWorkItemActivity(
                 project.getId(), workItem.getId(), userId, PmsWorkItemActivityContentEnum.WORK_ITEM_RECYCLED);
@@ -490,8 +496,11 @@ public class PmsWorkItemServiceImpl implements PmsWorkItemService {
         validateActiveProject(project);
 
         // 2.1 恢复工作项
-        workItemMapper.updateLifecycleStatusById(
-                id, PmsWorkItemLifecycleStatusEnum.ACTIVE.getStatus(), null, null);
+        int updateCount = workItemMapper.updateLifecycleStatusByIdAndLifecycleStatus(id, workItem.getLifecycleStatus(),
+                PmsWorkItemLifecycleStatusEnum.ACTIVE.getStatus(), null, null);
+        if (updateCount == 0) {
+            throw exception(WORK_ITEM_LIFECYCLE_STATUS_INVALID);
+        }
         // 2.2 记录工作项恢复动态
         workItemActivityService.createWorkItemActivity(
                 project.getId(), workItem.getId(), userId, PmsWorkItemActivityContentEnum.WORK_ITEM_RESTORED);
@@ -499,7 +508,7 @@ public class PmsWorkItemServiceImpl implements PmsWorkItemService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteWorkItem(Long id, Long userId) {
+    public void deleteWorkItemPermanently(Long id, Long userId) {
         // 1.1 校验工作项存在
         PmsWorkItemDO workItem = validateWorkItemExists(id);
         // 1.2 校验工作项位于回收站

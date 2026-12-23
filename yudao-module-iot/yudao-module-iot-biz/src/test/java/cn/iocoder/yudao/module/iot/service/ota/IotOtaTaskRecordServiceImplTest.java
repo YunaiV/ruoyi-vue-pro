@@ -16,7 +16,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -128,6 +130,18 @@ public class IotOtaTaskRecordServiceImplTest extends BaseDbUnitTest {
         // 断言：仍在进行中的记录被取消
         assertRecord(record.getId(), IotOtaTaskRecordStatusEnum.CANCELED,
                 IotOtaTaskRecordDO.DESCRIPTION_CANCEL_BY_TASK);
+    }
+
+    @Test
+    public void testGetOtaTaskRecordListByDeviceIdsAndStatuses_emptyDeviceIds() {
+        // mock 数据（其它设备进行中的记录，不应被查出）
+        insertRecord(100L, 1L, 1L, IotOtaTaskRecordStatusEnum.PENDING);
+
+        // 调用
+        List<IotOtaTaskRecordDO> records = otaTaskRecordService.getOtaTaskRecordListByDeviceIdsAndStatuses(
+                Collections.emptySet(), IotOtaTaskRecordStatusEnum.IN_PROCESS_STATUSES);
+        // 断言
+        assertEquals(0, records.size());
     }
 
     @Test

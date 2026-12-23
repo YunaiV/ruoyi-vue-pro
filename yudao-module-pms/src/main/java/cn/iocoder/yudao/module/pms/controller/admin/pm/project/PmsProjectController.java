@@ -147,7 +147,7 @@ public class PmsProjectController {
     @Parameter(name = "id", description = "项目编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:pm:project:delete')")
     public CommonResult<Boolean> deleteProject(@RequestParam("id") Long id) {
-        projectService.deleteProject(id, getLoginUserId());
+        projectService.deleteProjectPermanently(id, getLoginUserId());
         return success(true);
     }
 

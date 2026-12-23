@@ -139,9 +139,10 @@ public interface BrokerageUserMapper extends BaseMapperX<BrokerageUserDO> {
     }
 
     default void updateEnabledFalseAndBrokerageTimeToNull(Long id) {
-        update(null, new LambdaUpdateWrapper<BrokerageUserDO>()
+        BrokerageUserDO updateObj = new BrokerageUserDO().setBrokerageEnabled(false);
+        update(updateObj, new LambdaUpdateWrapper<BrokerageUserDO>()
                 .eq(BrokerageUserDO::getId, id)
-                .set(BrokerageUserDO::getBrokerageEnabled, false).set(BrokerageUserDO::getBrokerageTime, null));
+                .set(BrokerageUserDO::getBrokerageTime, null));
     }
 
     @Select("SELECT bind_user_id AS id, COUNT(1) AS brokerageUserCount FROM trade_brokerage_user " +

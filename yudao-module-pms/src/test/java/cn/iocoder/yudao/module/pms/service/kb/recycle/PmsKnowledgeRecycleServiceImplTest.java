@@ -183,7 +183,7 @@ public class PmsKnowledgeRecycleServiceImplTest extends BaseDbUnitTest {
                 PmsKnowledgeObjectTypeEnum.DOCUMENT.getType(), parent.getId());
 
         // 调用
-        recycleService.deleteContentRecycle(record.getId(), userId);
+        recycleService.deleteContentRecyclePermanently(record.getId(), userId);
         // 断言
         assertNull(documentMapper.selectById(parent.getId()));
         assertNull(documentMapper.selectById(child.getId()));
@@ -307,7 +307,7 @@ public class PmsKnowledgeRecycleServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testDeleteContentRecycle_unknownType() {
+    public void testDeleteContentRecyclePermanently_unknownType() {
         // mock 数据
         PmsKnowledgeRecycleRecordDO record = randomPojo(PmsKnowledgeRecycleRecordDO.class,
                 item -> item.setId(null).setLibraryId(randomLongId()).setType(999)
@@ -315,7 +315,7 @@ public class PmsKnowledgeRecycleServiceImplTest extends BaseDbUnitTest {
         recycleRecordMapper.insert(record);
 
         // 调用，并断言异常：统一业务异常
-        assertServiceException(() -> recycleService.deleteContentRecycle(record.getId(), randomLongId()),
+        assertServiceException(() -> recycleService.deleteContentRecyclePermanently(record.getId(), randomLongId()),
                 KNOWLEDGE_RECYCLE_TYPE_INVALID);
     }
 
