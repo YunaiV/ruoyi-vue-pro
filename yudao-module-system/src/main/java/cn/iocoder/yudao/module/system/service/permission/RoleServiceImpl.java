@@ -255,7 +255,7 @@ public class RoleServiceImpl implements RoleService {
             if (role == null) {
                 throw exception(ROLE_NOT_EXISTS);
             }
-            if (!CommonStatusEnum.isEnable(role.getStatus())) {
+            if (CommonStatusEnum.isDisable(role.getStatus())) {
                 throw exception(ROLE_IS_DISABLE, role.getName());
             }
         });

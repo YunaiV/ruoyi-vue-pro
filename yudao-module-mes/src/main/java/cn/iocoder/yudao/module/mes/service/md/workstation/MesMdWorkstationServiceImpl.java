@@ -135,7 +135,7 @@ public class MesMdWorkstationServiceImpl implements MesMdWorkstationService {
     @Override
     public MesMdWorkstationDO validateWorkstationExistsAndEnable(Long id) {
         MesMdWorkstationDO workstation = validateWorkstationExists(id);
-        if (!CommonStatusEnum.isEnable(workstation.getStatus())) {
+        if (CommonStatusEnum.isDisable(workstation.getStatus())) {
             throw exception(MD_WORKSTATION_IS_DISABLE);
         }
         return workstation;

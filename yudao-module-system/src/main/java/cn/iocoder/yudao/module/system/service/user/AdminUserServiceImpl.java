@@ -427,7 +427,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         if (user == null) {
             throw exception(USER_NOT_EXISTS);
         }
-        if (!CommonStatusEnum.isEnable(user.getStatus())) {
+        if (CommonStatusEnum.isDisable(user.getStatus())) {
             throw exception(USER_IS_DISABLE, user.getNickname());
         }
         return user;
@@ -447,7 +447,7 @@ public class AdminUserServiceImpl implements AdminUserService {
             if (user == null) {
                 throw exception(USER_NOT_EXISTS);
             }
-            if (!CommonStatusEnum.isEnable(user.getStatus())) {
+            if (CommonStatusEnum.isDisable(user.getStatus())) {
                 throw exception(USER_IS_DISABLE, user.getNickname());
             }
         });

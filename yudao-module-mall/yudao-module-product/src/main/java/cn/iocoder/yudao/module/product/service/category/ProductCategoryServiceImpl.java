@@ -138,7 +138,7 @@ public class ProductCategoryServiceImpl implements ProductCategoryService {
                 throw exception(CATEGORY_NOT_EXISTS);
             }
             // 校验分类是否启用
-            if (!CommonStatusEnum.isEnable(category.getStatus())) {
+            if (CommonStatusEnum.isDisable(category.getStatus())) {
                 throw exception(CATEGORY_DISABLED, category.getName());
             }
             // 商品分类层级校验，必须使用第二级的商品分类

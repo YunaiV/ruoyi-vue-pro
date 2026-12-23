@@ -115,7 +115,7 @@ public class HrmRecruitChannelServiceImpl implements HrmRecruitChannelService {
         }
         // 1.2 校验承接招聘渠道
         HrmRecruitChannelDO transferRecruitChannel = validateRecruitChannelExists(deleteReqVO.getTransferChannelId());
-        if (!CommonStatusEnum.isEnable(transferRecruitChannel.getStatus())) {
+        if (CommonStatusEnum.isDisable(transferRecruitChannel.getStatus())) {
             throw exception(RECRUIT_CHANNEL_TRANSFER_DISABLED);
         }
 

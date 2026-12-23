@@ -305,7 +305,7 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
         AiKnowledgeDO knowledge = validateKnowledgeExists(id);
         // 上架前提：知识库启用，且至少有一份处理完成的文档；下架不受限
         if (Boolean.TRUE.equals(publicStatus)
-                && (!CommonStatusEnum.isEnable(knowledge.getStatus()) || knowledgeDocumentService.getKnowledgeDocumentCountByCompleted(id) <= 0)) {
+                && (CommonStatusEnum.isDisable(knowledge.getStatus()) || knowledgeDocumentService.getKnowledgeDocumentCountByCompleted(id) <= 0)) {
             throw exception(KNOWLEDGE_PUBLIC_NEED_COMPLETED_DOCUMENT);
         }
         knowledgeMapper.updateById(new AiKnowledgeDO().setId(id).setPublicStatus(publicStatus));

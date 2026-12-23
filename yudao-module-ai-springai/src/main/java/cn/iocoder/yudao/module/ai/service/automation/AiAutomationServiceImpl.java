@@ -341,7 +341,7 @@ public class AiAutomationServiceImpl implements AiAutomationService {
             return null;
         }
         // 1.2 按当前配置复核：仍启用且已到点
-        if (!CommonStatusEnum.isEnable(automation.getStatus()) || !isAutomationDue(automation, now)) {
+        if (CommonStatusEnum.isDisable(automation.getStatus()) || !isAutomationDue(automation, now)) {
             return null;
         }
         // 1.3 上一次还在执行时跳过本次：超时仍没有回写的先收尾

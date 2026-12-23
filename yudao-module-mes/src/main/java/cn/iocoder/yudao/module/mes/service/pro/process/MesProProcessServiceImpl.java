@@ -94,7 +94,7 @@ public class MesProProcessServiceImpl implements MesProProcessService {
         if (process == null) {
             throw exception(PRO_PROCESS_NOT_EXISTS);
         }
-        if (!CommonStatusEnum.isEnable(process.getStatus())) {
+        if (CommonStatusEnum.isDisable(process.getStatus())) {
             throw exception(PRO_PROCESS_IS_DISABLE);
         }
     }

@@ -318,11 +318,11 @@ public class AjReportServiceImpl implements AjReportService {
         // 登录看表、取数前调用：没有设计权限的人，调用方取数只限报表登记过的数据集、数据集声明过的参数
         boolean design = securityFrameworkService.hasPermission(AjReportTypeEnum.SCREEN_TYPES.contains(report.getType())
                 ? AJ_DASHBOARD_DESIGN : AJ_DOCUMENT_DESIGN);
-        if (!design && !CommonStatusEnum.isEnable(report.getStatus())) { // 关闭的报表只有能设计的人还能看
-            throw exception(AJ_REPORT_NOT_EXISTS);
+        if (design || CommonStatusEnum.isEnable(report.getStatus())) { // 关闭的报表只有能设计的人还能看
+            validateReportReadable(report);
+            return design;
         }
-        validateReportReadable(report);
-        return design;
+        throw exception(AJ_REPORT_NOT_EXISTS);
     }
 
     /**

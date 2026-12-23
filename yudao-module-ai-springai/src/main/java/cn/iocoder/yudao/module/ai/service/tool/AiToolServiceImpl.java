@@ -156,7 +156,7 @@ public class AiToolServiceImpl implements AiToolService {
         // 1.1 校验存在
         AiToolDO tool = validateToolExists(id);
         // 1.2 校验上架条件：启用；下架不校验
-        if (Boolean.TRUE.equals(publicStatus) && !CommonStatusEnum.isEnable(tool.getStatus())) {
+        if (Boolean.TRUE.equals(publicStatus) && CommonStatusEnum.isDisable(tool.getStatus())) {
             throw exception(TOOL_PUBLIC_CONDITION_NOT_MET);
         }
 

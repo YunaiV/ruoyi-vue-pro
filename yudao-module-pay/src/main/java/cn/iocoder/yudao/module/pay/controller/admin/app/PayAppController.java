@@ -34,6 +34,7 @@ import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 
 @Tag(name = "管理后台 - 支付应用")
 @RestController
@@ -100,7 +101,7 @@ public class PayAppController {
         // 2. 查询应用的全部渠道，并移除未启用的渠道
         List<PayChannelDO> channels = channelService.getChannelListByAppIds(
                 convertList(pageResult.getList(), PayAppDO::getId));
-        channels.removeIf(channel -> !CommonStatusEnum.isEnable(channel.getStatus()));
+        channels = filterList(channels, channel -> CommonStatusEnum.isEnable(channel.getStatus()));
 
         // 3. 拼接返回
         return success(PayAppConvert.INSTANCE.convertPage(pageResult, channels));

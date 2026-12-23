@@ -168,7 +168,7 @@ public class MesMdItemServiceImpl implements MesMdItemService {
     @Override
     public MesMdItemDO validateItemExistsAndEnable(Long id) {
         MesMdItemDO item = validateItemExists(id);
-        if (!CommonStatusEnum.isEnable(item.getStatus())) {
+        if (CommonStatusEnum.isDisable(item.getStatus())) {
             throw exception(MD_ITEM_IS_DISABLE);
         }
         return item;
