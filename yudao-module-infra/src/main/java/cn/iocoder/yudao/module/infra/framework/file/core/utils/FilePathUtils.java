@@ -68,7 +68,30 @@ public class FilePathUtils {
     }
 
     /**
-     * 校验路径是否为安全的相对路径，禁止绝对路径、Windows 盘符、反斜杠、空路径段和目录穿越。
+     * 校验路径不包含控制字符，包含时抛出业务异常。
+     *
+     * FTP 等文本协议使用换行分隔命令，路径包含换行时，会被服务端当作多条命令
+     *
+     * @param path 路径，允许为绝对路径
+     */
+    public static void validateNoControlChar(String path) {
+        if (hasControlChar(path)) {
+            throw exception(FILE_PATH_INVALID);
+        }
+    }
+
+    /**
+     * 判断路径是否包含控制字符，例如空字符、回车、换行。中文、空格等正常字符不受影响
+     *
+     * @param path 路径
+     * @return 是否包含
+     */
+    private static boolean hasControlChar(String path) {
+        return path != null && path.chars().anyMatch(Character::isISOControl);
+    }
+
+    /**
+     * 校验路径是否为安全的相对路径，禁止绝对路径、Windows 盘符、反斜杠、控制字符、空路径段和目录穿越。
      *
      * @param path 路径
      * @return 是否合法
@@ -78,8 +101,8 @@ public class FilePathUtils {
         if (StrUtil.startWithAny(path, StrUtil.SLASH, "\\")) {
             return false;
         }
-        // 不能包含反斜杠或空字符，避免绕过不同系统的路径解析
-        if (StrUtil.contains(path, "\\") || path.indexOf('\0') >= 0) {
+        // 不能包含反斜杠或控制字符，避免绕过不同系统的路径解析，或者改变 FTP 等协议的命令
+        if (StrUtil.contains(path, "\\") || hasControlChar(path)) {
             return false;
         }
         // 不能是 Windows 盘符路径，例如 C:/test.jpg

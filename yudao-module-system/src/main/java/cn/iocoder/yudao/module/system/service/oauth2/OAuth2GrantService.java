@@ -93,6 +93,8 @@ public interface OAuth2GrantService {
      *
      * 对应 Spring Security OAuth2 的 ClientCredentialsTokenGranter 功能
      *
+     * 令牌只代表客户端，不能用于登录管理后台或用户 App，也没有刷新令牌
+     *
      * @param clientId 客户端编号
      * @param scopes 授权范围
      * @return 访问令牌
