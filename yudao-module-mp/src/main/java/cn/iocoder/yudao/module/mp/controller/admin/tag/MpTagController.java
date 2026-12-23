@@ -75,7 +75,7 @@ public class MpTagController {
     @GetMapping("/page")
     @Operation(summary = "查询公众号标签分页")
     @PreAuthorize("@ss.hasPermission('mp:tag:query')")
-    public CommonResult<PageResult<MpTagRespVO>> getTagPage(MpTagPageReqVO pageReqVO) {
+    public CommonResult<PageResult<MpTagRespVO>> getTagPage(@Valid MpTagPageReqVO pageReqVO) {
         PageResult<MpTagDO> pageResult = mpTagService.getTagPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, MpTagRespVO.class));
     }

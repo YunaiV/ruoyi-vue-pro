@@ -65,7 +65,7 @@ public class TradeOrderController {
     @GetMapping("/page")
     @Operation(summary = "查询交易订单分页")
     @PreAuthorize("@ss.hasPermission('trade:order:query')")
-    public CommonResult<PageResult<TradeOrderPageItemRespVO>> getOrderPage(TradeOrderPageReqVO pageReqVO) {
+    public CommonResult<PageResult<TradeOrderPageItemRespVO>> getOrderPage(@Valid TradeOrderPageReqVO pageReqVO) {
         // 查询订单
         PageResult<TradeOrderDO> pageResult = tradeOrderQueryService.getOrderPage(pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
@@ -86,7 +86,7 @@ public class TradeOrderController {
     @GetMapping({"/summary", "/get-summary"})
     @Operation(summary = "查询交易订单统计")
     @PreAuthorize("@ss.hasPermission('trade:order:query')")
-    public CommonResult<TradeOrderSummaryRespVO> getOrderSummary(TradeOrderPageReqVO reqVO) {
+    public CommonResult<TradeOrderSummaryRespVO> getOrderSummary(@Valid TradeOrderPageReqVO reqVO) {
         return success(tradeOrderQueryService.getOrderSummary(reqVO));
     }
 

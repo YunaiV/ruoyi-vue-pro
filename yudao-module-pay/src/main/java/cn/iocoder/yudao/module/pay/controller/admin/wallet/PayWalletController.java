@@ -41,7 +41,7 @@ public class PayWalletController {
     @GetMapping("/get")
     @Operation(summary = "查询用户钱包")
     @PreAuthorize("@ss.hasPermission('pay:wallet:query')")
-    public CommonResult<PayWalletRespVO> getWallet(PayWalletUserReqVO reqVO) {
+    public CommonResult<PayWalletRespVO> getWallet(@Valid PayWalletUserReqVO reqVO) {
         PayWalletDO wallet = payWalletService.getOrCreateWallet(reqVO.getUserId(), MEMBER.getValue());
         return success(BeanUtils.toBean(wallet, PayWalletRespVO.class));
     }

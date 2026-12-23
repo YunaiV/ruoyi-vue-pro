@@ -16,10 +16,12 @@ import cn.iocoder.yudao.module.promotion.dal.dataobject.seckill.SeckillProductDO
 import cn.iocoder.yudao.module.promotion.dal.mysql.seckill.seckillactivity.SeckillActivityMapper;
 import cn.iocoder.yudao.module.promotion.dal.mysql.seckill.seckillactivity.SeckillProductMapper;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.validation.ValidationAutoConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import jakarta.annotation.Resource;
+import jakarta.validation.ConstraintViolationException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -47,7 +49,7 @@ import static org.mockito.Mockito.when;
 *
 * @author 芋道源码
 */
-@Import(SeckillActivityServiceImpl.class)
+@Import({SeckillActivityServiceImpl.class, ValidationAutoConfiguration.class})
 public class SeckillActivityServiceImplTest extends BaseDbUnitTest {
 
     @Resource
@@ -96,6 +98,42 @@ public class SeckillActivityServiceImplTest extends BaseDbUnitTest {
         });
         // 断言：校验了秒杀时段
         verify(seckillConfigService).validateSeckillConfigExists(eq(reqVO.getConfigIds()));
+    }
+
+    @Test
+    public void testCreateSeckillActivity_productsEmpty() {
+        // 准备参数：一个没有传商品，一个传了空列表
+        SeckillActivitySaveReqVO nullReqVO = randomPojo(SeckillActivitySaveReqVO.class, o -> o.setProducts(null));
+        SeckillActivitySaveReqVO emptyReqVO = randomPojo(SeckillActivitySaveReqVO.class, o -> o.setProducts(new ArrayList<>()));
+
+        // 调用，并断言异常
+        assertCreateViolation(nullReqVO, "products");
+        assertCreateViolation(emptyReqVO, "products");
+        // 断言：没有新增活动
+        assertEquals(0, seckillActivityMapper.selectCount());
+    }
+
+    @Test
+    public void testCreateSeckillActivity_productNull() {
+        // 准备参数：商品列表里有空元素
+        SeckillActivitySaveReqVO reqVO = randomPojo(SeckillActivitySaveReqVO.class, o -> o.setProducts(singletonList(null)));
+
+        // 调用，并断言异常
+        assertCreateViolation(reqVO, "products[0].<list element>");
+        // 断言：没有新增活动
+        assertEquals(0, seckillActivityMapper.selectCount());
+    }
+
+    @Test
+    public void testCreateSeckillActivity_productStockNull() {
+        // 准备参数：第二个商品没有库存
+        SeckillActivitySaveReqVO reqVO = randomPojo(SeckillActivitySaveReqVO.class,
+                o -> o.setProducts(Arrays.asList(buildProductReqVO(11L, 3), buildProductReqVO(12L, null))));
+
+        // 调用，并断言异常
+        assertCreateViolation(reqVO, "products[1].stock");
+        // 断言：没有新增活动
+        assertEquals(0, seckillActivityMapper.selectCount());
     }
 
     @Test
@@ -229,6 +267,20 @@ public class SeckillActivityServiceImplTest extends BaseDbUnitTest {
         assertEquals(2, list.size());
         assertPojoEquals(dbSeckillActivity01, findFirst(list, activity -> activity.getId().equals(dbSeckillActivity01.getId())));
         assertPojoEquals(dbSeckillActivity02, findFirst(list, activity -> activity.getId().equals(dbSeckillActivity02.getId())));
+    }
+
+    /**
+     * 断言新增秒杀活动时，只有指定字段校验不通过
+     *
+     * @param reqVO 新增请求
+     * @param field 字段路径，不含方法名、参数名前缀
+     */
+    private void assertCreateViolation(SeckillActivitySaveReqVO reqVO, String field) {
+        ConstraintViolationException exception = assertThrows(ConstraintViolationException.class,
+                () -> seckillActivityService.createSeckillActivity(reqVO));
+        assertEquals(1, exception.getConstraintViolations().size());
+        String path = exception.getConstraintViolations().iterator().next().getPropertyPath().toString();
+        assertTrue(path.endsWith("." + field), path);
     }
 
     /**
