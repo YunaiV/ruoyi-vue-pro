@@ -543,6 +543,22 @@ public class AdminAuthServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testLogout_clientToken() {
+        // 准备参数
+        String token = randomString();
+        // mock 方法（客户端模式的令牌，不代表用户）
+        OAuth2AccessTokenDO accessTokenDO = randomPojo(OAuth2AccessTokenDO.class, o -> o.setUserId(0L)
+                .setUserType(0));
+        when(oauth2TokenService.removeAccessToken(eq(token))).thenReturn(accessTokenDO);
+
+        // 调用
+        authService.logout(token, LoginLogTypeEnum.LOGOUT_DELETE.getType());
+        // 断言：令牌已移除，不记录登出日志
+        verify(oauth2TokenService).removeAccessToken(eq(token));
+        verify(loginLogService, never()).createLoginLog(any());
+    }
+
+    @Test
     public void testLogout_fail() {
         // 准备参数
         String token = randomString();

@@ -31,7 +31,18 @@ public interface OAuth2TokenService {
     OAuth2AccessTokenDO createAccessToken(Long userId, Integer userType, String clientId, List<String> scopes);
 
     /**
+     * 创建客户端的访问令牌，用于客户端模式
+     * 注意：该令牌只代表客户端，不代表任何用户；不会创建刷新令牌，过期后由客户端重新申请
+     *
+     * @param clientId 客户端编号
+     * @param scopes 授权范围
+     * @return 访问令牌的信息
+     */
+    OAuth2AccessTokenDO createClientAccessToken(String clientId, List<String> scopes);
+
+    /**
      * 刷新访问令牌
+     * 注意：历史上为客户端模式签发的刷新令牌不代表用户，不允许刷新
      *
      * 参考 DefaultTokenServices 的 refreshAccessToken 方法
      *
