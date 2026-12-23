@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.crm.controller.admin.contact;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.lang.Assert;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
@@ -48,6 +47,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.invalidParamException;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.pojo.PageParam.PAGE_SIZE_NONE;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
@@ -138,7 +138,9 @@ public class CrmContactController {
     @GetMapping("/page-by-customer")
     @Operation(summary = "查询指定客户的联系人分页")
     public CommonResult<PageResult<CrmContactRespVO>> getContactPageByCustomer(@Valid CrmContactPageReqVO pageReqVO) {
-        Assert.notNull(pageReqVO.getCustomerId(), "客户编号不能为空");
+        if (pageReqVO.getCustomerId() == null) {
+            throw invalidParamException("客户编号不能为空");
+        }
         PageResult<CrmContactDO> pageResult = contactService.getContactPageByCustomerId(pageReqVO);
         return success(new PageResult<>(buildContactDetailList(pageResult.getList()), pageResult.getTotal()));
     }
@@ -146,7 +148,9 @@ public class CrmContactController {
     @GetMapping("/page-by-business")
     @Operation(summary = "查询指定商机的联系人分页")
     public CommonResult<PageResult<CrmContactRespVO>> getContactPageByBusiness(@Valid CrmContactPageReqVO pageReqVO) {
-        Assert.notNull(pageReqVO.getBusinessId(), "商机编号不能为空");
+        if (pageReqVO.getBusinessId() == null) {
+            throw invalidParamException("商机编号不能为空");
+        }
         PageResult<CrmContactDO> pageResult = contactService.getContactPageByBusinessId(pageReqVO);
         return success(new PageResult<>(buildContactDetailList(pageResult.getList()), pageResult.getTotal()));
     }

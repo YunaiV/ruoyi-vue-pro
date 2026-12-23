@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.crm.dal.mysql.customer;
 
 import cn.iocoder.yudao.framework.common.biz.system.permission.PermissionCommonApi;
+import cn.iocoder.yudao.framework.common.exception.ErrorCode;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.security.core.LoginUser;
 import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
@@ -34,7 +35,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
+import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.when;
 
@@ -197,6 +200,50 @@ public class CrmCustomerMapperTest extends BaseDbUnitTest {
         // 断言：只返回公海客户，不受数据权限影响
         assertEquals(1, pageResult.getTotal());
         assertEquals(poolCustomer.getId(), pageResult.getList().get(0).getId());
+    }
+
+    @Test
+    public void testSelectPage_contactStatusNotPool() {
+        // mock 数据：我负责的已逾期、未逾期客户；别人负责的、公海的已逾期客户
+        LocalDateTime now = LocalDateTime.now();
+        CrmCustomerDO expiredCustomer = insertCustomer(LOGIN_USER_ID, customer -> customer.setContactNextTime(now.minusDays(2)));
+        insertCustomer(LOGIN_USER_ID, customer -> customer.setContactNextTime(now.plusDays(2)));
+        insertCustomer(OTHER_USER_ID, customer -> customer.setContactNextTime(now.minusDays(2)));
+        insertCustomer(null, customer -> customer.setContactNextTime(now.minusDays(2)));
+
+        // pool 未传和 false 的结果一致，都受数据权限限制
+        for (Boolean pool : new Boolean[]{null, false}) {
+            // 准备参数
+            CrmCustomerPageReqVO reqVO = new CrmCustomerPageReqVO().setPool(pool)
+                    .setSceneType(CrmSceneTypeEnum.OWNER.getType()).setContactStatus(CrmCustomerPageReqVO.CONTACT_EXPIRED);
+
+            // 调用
+            PageResult<CrmCustomerDO> pageResult = customerMapper.selectPage(reqVO, LOGIN_USER_ID);
+            // 断言：只返回我负责的已逾期客户
+            assertEquals(1, pageResult.getTotal());
+            assertEquals(expiredCustomer.getId(), pageResult.getList().get(0).getId());
+        }
+    }
+
+    @Test
+    public void testSelectPage_contactStatusWithPool() {
+        // 准备参数
+        CrmCustomerPageReqVO reqVO = new CrmCustomerPageReqVO().setPool(true)
+                .setContactStatus(CrmCustomerPageReqVO.CONTACT_TODAY);
+
+        // 调用，并断言异常
+        assertServiceException(() -> customerMapper.selectPage(reqVO, LOGIN_USER_ID),
+                new ErrorCode(BAD_REQUEST.getCode(), "公海客户不支持按联系状态查询"));
+    }
+
+    @Test
+    public void testSelectPage_contactStatusUnknown() {
+        // 准备参数
+        CrmCustomerPageReqVO reqVO = new CrmCustomerPageReqVO().setContactStatus(99);
+
+        // 调用，并断言异常
+        assertServiceException(() -> customerMapper.selectPage(reqVO, LOGIN_USER_ID),
+                new ErrorCode(BAD_REQUEST.getCode(), "未知联系状态：99"));
     }
 
     @Test
