@@ -40,7 +40,7 @@ public class AppAfterSaleController {
 
     @GetMapping(value = "/page")
     @Operation(summary = "查询售后分页")
-    public CommonResult<PageResult<AppAfterSaleRespVO>> getAfterSalePage(AppAfterSalePageReqVO pageReqVO) {
+    public CommonResult<PageResult<AppAfterSaleRespVO>> getAfterSalePage(@Valid AppAfterSalePageReqVO pageReqVO) {
         PageResult<AfterSaleDO> pageResult = afterSaleService.getAfterSalePage(getLoginUserId(), pageReqVO);
         return success(BeanUtils.toBean(pageResult, AppAfterSaleRespVO.class));
     }
