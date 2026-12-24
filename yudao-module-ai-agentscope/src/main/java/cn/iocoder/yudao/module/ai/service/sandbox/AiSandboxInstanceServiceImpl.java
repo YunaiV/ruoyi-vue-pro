@@ -34,6 +34,7 @@ import org.redisson.api.RedissonClient;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
 
 import java.io.IOException;
 import java.nio.file.FileVisitResult;
@@ -83,6 +84,7 @@ import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.SANDBOX_UNAVAI
  * @author 芋道源码
  */
 @Service
+@Validated
 @Slf4j
 public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
 
