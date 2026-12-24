@@ -256,14 +256,21 @@ public class OaAttendanceServiceImplTest extends BaseDbUnitTest {
                 .thenReturn(Collections.singletonList(new AdminUserRespDTO().setId(1L)));
         // mock 数据
         OaAttendanceDO attendance = randomAttendanceDO(1L, OaAttendanceTypeEnum.CLOCK_IN,
-                OaAttendanceStatusEnum.NORMAL, LocalDateTime.of(2026, 9, 1, 8, 0));
+                OaAttendanceStatusEnum.NORMAL, LocalDateTime.of(2026, 9, 1, 8, 0)).setRemark("旧备注");
         attendanceMapper.insert(attendance);
         // 准备参数
         OaAttendanceUpdateReqVO reqVO = new OaAttendanceUpdateReqVO().setId(attendance.getId())
-                .setStatus(OaAttendanceStatusEnum.EARLY.getStatus());
+                .setStatus(OaAttendanceStatusEnum.EARLY.getStatus()).setRemark("新备注");
 
         // 调用，并断言异常
         assertServiceException(() -> attendanceService.updateAttendance(reqVO, 10L), ATTENDANCE_STATUS_INVALID);
+        // 断言：考勤记录未被修改
+        OaAttendanceDO dbAttendance = attendanceMapper.selectById(attendance.getId());
+        assertEquals(OaAttendanceStatusEnum.NORMAL.getStatus(), dbAttendance.getStatus());
+        assertEquals("旧备注", dbAttendance.getRemark());
+        assertEquals(attendance.getUserId(), dbAttendance.getUserId());
+        assertEquals(attendance.getType(), dbAttendance.getType());
+        assertEquals(attendance.getAttendanceTime(), dbAttendance.getAttendanceTime());
     }
 
     @Test
