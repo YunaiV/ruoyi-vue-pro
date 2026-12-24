@@ -65,7 +65,7 @@ public class ErpAccountController {
     @Operation(summary = "更新结算账户默认状态")
     @Parameters({
             @Parameter(name = "id", description = "编号", required = true),
-            @Parameter(name = "status", description = "状态", required = true)
+            @Parameter(name = "defaultStatus", description = "是否默认", required = true)
     })
     public CommonResult<Boolean> updateAccountDefaultStatus(@RequestParam("id") Long id,
                                                               @RequestParam("defaultStatus") Boolean defaultStatus) {
