@@ -207,7 +207,7 @@ public class AiModelFactoryImplChatModelTest {
         StreamingChatModel azure = modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, fakeApiKey(),
                 "https://demo.openai.azure.com/openai/v1", null, null);
         // 断言：请求没有型号时使用平台默认型号；Azure 的部署名必须由请求指定，不设默认型号
-        assertEquals("gpt-5-mini", openAi.defaultRequestParameters().modelName());
+        assertEquals("gpt-6-luna", openAi.defaultRequestParameters().modelName());
         assertEquals("qwen-plus", alibaba.defaultRequestParameters().modelName());
         assertEquals("deepseek-v4-flash", deepSeek.defaultRequestParameters().modelName());
         assertEquals("claude-haiku-4-5", anthropic.defaultRequestParameters().modelName());
