@@ -371,6 +371,37 @@ public class SmsTemplateServiceImplTest extends BaseDbUnitTest {
                 SMS_TEMPLATE_CODE_DUPLICATE, code);
     }
 
+    @Test
+    public void testValidateSmsTemplateEnabled_success() {
+        // mock 数据
+        SmsTemplateDO dbSmsTemplate = randomSmsTemplateDO(o -> o.setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        smsTemplateMapper.insert(dbSmsTemplate);
+
+        // 调用，并断言
+        assertDoesNotThrow(() -> smsTemplateService.validateSmsTemplateEnabled(dbSmsTemplate.getCode()));
+    }
+
+    @Test
+    public void testValidateSmsTemplateEnabled_notExists() {
+        // 准备参数
+        String code = randomString();
+
+        // 调用，并断言异常
+        assertServiceException(() -> smsTemplateService.validateSmsTemplateEnabled(code),
+                SMS_TEMPLATE_NOT_EXISTS);
+    }
+
+    @Test
+    public void testValidateSmsTemplateEnabled_disable() {
+        // mock 数据
+        SmsTemplateDO dbSmsTemplate = randomSmsTemplateDO(o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        smsTemplateMapper.insert(dbSmsTemplate);
+
+        // 调用，并断言异常
+        assertServiceException(() -> smsTemplateService.validateSmsTemplateEnabled(dbSmsTemplate.getCode()),
+                SMS_TEMPLATE_DISABLE, dbSmsTemplate.getName());
+    }
+
     @SafeVarargs
     private static SmsTemplateDO randomSmsTemplateDO(Consumer<SmsTemplateDO>... consumers) {
         Consumer<SmsTemplateDO> consumer = (o) -> {

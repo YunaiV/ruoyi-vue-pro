@@ -63,6 +63,13 @@ public interface SmsTemplateService {
     SmsTemplateDO getSmsTemplateByCodeFromCache(String code);
 
     /**
+     * 校验短信模板存在且启用
+     *
+     * @param code 模板编码
+     */
+    void validateSmsTemplateEnabled(String code);
+
+    /**
      * 查询短信模板分页
      *
      * @param pageReqVO 分页查询

@@ -62,6 +62,13 @@ public interface NotifyTemplateService {
     NotifyTemplateDO getNotifyTemplateByCodeFromCache(String code);
 
     /**
+     * 校验站内信模版存在且启用
+     *
+     * @param code 模版编码
+     */
+    void validateNotifyTemplateEnabled(String code);
+
+    /**
      * 查询站内信模版分页
      *
      * @param pageReqVO 分页查询

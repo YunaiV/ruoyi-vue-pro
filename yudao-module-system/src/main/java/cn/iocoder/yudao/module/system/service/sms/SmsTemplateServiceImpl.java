@@ -136,6 +136,17 @@ public class SmsTemplateServiceImpl implements SmsTemplateService {
     }
 
     @Override
+    public void validateSmsTemplateEnabled(String code) {
+        SmsTemplateDO template = smsTemplateMapper.selectByCode(code);
+        if (template == null) {
+            throw exception(SMS_TEMPLATE_NOT_EXISTS);
+        }
+        if (CommonStatusEnum.isDisable(template.getStatus())) {
+            throw exception(SMS_TEMPLATE_DISABLE, template.getName());
+        }
+    }
+
+    @Override
     public PageResult<SmsTemplateDO> getSmsTemplatePage(SmsTemplatePageReqVO pageReqVO) {
         return smsTemplateMapper.selectPage(pageReqVO);
     }

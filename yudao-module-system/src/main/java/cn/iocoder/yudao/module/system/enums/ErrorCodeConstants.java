@@ -94,6 +94,7 @@ public interface ErrorCodeConstants {
     ErrorCode SMS_TEMPLATE_API_AUDIT_CHECKING = new ErrorCode(1_002_012_003, "短信 API 模版无法使用，原因：审批中");
     ErrorCode SMS_TEMPLATE_API_AUDIT_FAIL = new ErrorCode(1_002_012_004, "短信 API 模版无法使用，原因：审批不通过，{}");
     ErrorCode SMS_TEMPLATE_API_NOT_FOUND = new ErrorCode(1_002_012_005, "短信 API 模版无法使用，原因：模版不存在");
+    ErrorCode SMS_TEMPLATE_DISABLE = new ErrorCode(1_002_012_006, "短信模板【{}】已停用");
 
     // ========== 短信发送 1-002-013-000 ==========
     ErrorCode SMS_SEND_MOBILE_NOT_EXISTS = new ErrorCode(1_002_013_000, "手机号不存在");
@@ -162,6 +163,7 @@ public interface ErrorCodeConstants {
     // ========== 邮件模版 1-002-024-000 ==========
     ErrorCode MAIL_TEMPLATE_NOT_EXISTS = new ErrorCode(1_002_024_000, "邮件模版不存在");
     ErrorCode MAIL_TEMPLATE_CODE_EXISTS = new ErrorCode(1_002_024_001, "邮件模版 code({}) 已存在");
+    ErrorCode MAIL_TEMPLATE_DISABLE = new ErrorCode(1_002_024_002, "邮件模版【{}】已停用");
 
     // ========== 邮件发送 1-002-025-000 ==========
     ErrorCode MAIL_SEND_TEMPLATE_PARAM_MISS = new ErrorCode(1_002_025_000, "模板参数({})缺失");
@@ -170,6 +172,7 @@ public interface ErrorCodeConstants {
     // ========== 站内信模版 1-002-026-000 ==========
     ErrorCode NOTIFY_TEMPLATE_NOT_EXISTS = new ErrorCode(1_002_026_000, "站内信模版不存在");
     ErrorCode NOTIFY_TEMPLATE_CODE_DUPLICATE = new ErrorCode(1_002_026_001, "已经存在编码为【{}】的站内信模板");
+    ErrorCode NOTIFY_TEMPLATE_DISABLE = new ErrorCode(1_002_026_002, "站内信模版【{}】已停用");
 
     // ========== 站内信模版 1-002-027-000 ==========
 

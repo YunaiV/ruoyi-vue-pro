@@ -27,4 +27,11 @@ public interface NotifyMessageSendApi {
      */
     Long sendSingleMessageToMember(@Valid NotifySendSingleToUserReqDTO reqDTO);
 
+    /**
+     * 校验站内信模版存在且启用
+     *
+     * @param code 模版编码
+     */
+    void validateNotifyTemplateEnabled(String code);
+
 }

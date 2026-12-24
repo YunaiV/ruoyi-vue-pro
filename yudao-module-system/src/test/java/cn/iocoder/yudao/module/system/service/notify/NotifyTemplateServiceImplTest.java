@@ -21,6 +21,7 @@ import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.cloneIgn
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.*;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.NOTIFY_TEMPLATE_DISABLE;
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.NOTIFY_TEMPLATE_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -180,6 +181,39 @@ public class NotifyTemplateServiceImplTest extends BaseDbUnitTest {
         NotifyTemplateDO notifyTemplate = notifyTemplateService.getNotifyTemplateByCodeFromCache(code);
         // 断言
         assertPojoEquals(dbNotifyTemplate, notifyTemplate);
+    }
+
+    @Test
+    public void testValidateNotifyTemplateEnabled_success() {
+        // mock 数据
+        NotifyTemplateDO dbNotifyTemplate = randomPojo(NotifyTemplateDO.class,
+                o -> o.setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        notifyTemplateMapper.insert(dbNotifyTemplate);
+
+        // 调用，并断言
+        assertDoesNotThrow(() -> notifyTemplateService.validateNotifyTemplateEnabled(dbNotifyTemplate.getCode()));
+    }
+
+    @Test
+    public void testValidateNotifyTemplateEnabled_notExists() {
+        // 准备参数
+        String code = randomString();
+
+        // 调用，并断言异常
+        assertServiceException(() -> notifyTemplateService.validateNotifyTemplateEnabled(code),
+                NOTIFY_TEMPLATE_NOT_EXISTS);
+    }
+
+    @Test
+    public void testValidateNotifyTemplateEnabled_disable() {
+        // mock 数据
+        NotifyTemplateDO dbNotifyTemplate = randomPojo(NotifyTemplateDO.class,
+                o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        notifyTemplateMapper.insert(dbNotifyTemplate);
+
+        // 调用，并断言异常
+        assertServiceException(() -> notifyTemplateService.validateNotifyTemplateEnabled(dbNotifyTemplate.getCode()),
+                NOTIFY_TEMPLATE_DISABLE, dbNotifyTemplate.getName());
     }
 
     @Test
