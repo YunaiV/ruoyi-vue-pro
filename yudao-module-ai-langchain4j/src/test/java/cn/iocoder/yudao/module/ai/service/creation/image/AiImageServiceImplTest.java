@@ -35,7 +35,6 @@ import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai.util.AiImageUtils;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.google.common.collect.ImmutableSet;
 import com.sun.net.httpserver.HttpServer;
 import com.volcengine.ark.runtime.model.images.generation.GenerateImagesRequest;
@@ -69,6 +68,7 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
@@ -270,15 +270,15 @@ public class AiImageServiceImplTest extends BaseMockitoUnitTest {
         // 断言：实际请求
         assertEquals("POST", apiRequestMethod.get());
         assertEquals("/v1/images/generations", apiRequestPath.get());
-        JsonNode body = JsonUtils.parseTree(apiRequestBody.get());
-        assertEquals("一只猫", body.path("prompt").asText());
-        assertEquals("Kwai-Kolors/Kolors", body.path("model").asText());
-        assertEquals("1024x768", body.path("image_size").asText());
-        assertEquals("文字", body.path("negative_prompt").asText());
-        assertEquals(42L, body.path("seed").asLong());
-        assertEquals(30, body.path("num_inference_steps").asInt());
-        assertEquals(7.5, body.path("guidance_scale").asDouble());
-        assertEquals("https://file/ref.png", body.path("image").asText());
+        Map<String, Object> body = JsonUtils.parseMap(apiRequestBody.get());
+        assertEquals("一只猫", body.get("prompt"));
+        assertEquals("Kwai-Kolors/Kolors", body.get("model"));
+        assertEquals("1024x768", body.get("image_size"));
+        assertEquals("文字", body.get("negative_prompt"));
+        assertEquals(42L, ((Number) body.get("seed")).longValue());
+        assertEquals(30, ((Number) body.get("num_inference_steps")).intValue());
+        assertEquals(7.5, ((Number) body.get("guidance_scale")).doubleValue());
+        assertEquals("https://file/ref.png", body.get("image"));
         // 断言：只更新进行中的记录
         verify(imageMapper).updateByIdAndStatus(eq(IMAGE_ID), eq(IN_PROGRESS), argThat((AiImageDO update) ->
                 Objects.equals(update.getStatus(), AiImageStatusEnum.SUCCESS.getStatus())
@@ -321,13 +321,13 @@ public class AiImageServiceImplTest extends BaseMockitoUnitTest {
                 .setWidth(1024).setHeight(1792).setOptions(new AiImageDO.Options().setQuality("hd"));
         String baseUrl = startApiServer("{\"data\":[{\"b64_json\":\"aGVsbG8=\"}]}");
 
-        JsonNode body = callAndGetRequestBody(new OpenAiCompatibleImageModel("sk-test", baseUrl + "/v1",
+        Map<String, Object> body = callAndGetRequestBody(new OpenAiCompatibleImageModel("sk-test", baseUrl + "/v1",
                 AiImageUtils.buildImageOptions(image)));
         assertEquals("/v1/images/generations", apiRequestPath.get());
-        assertEquals("custom-image", body.path("model").asText());
-        assertEquals("hd", body.path("quality").asText());
-        assertEquals("b64_json", body.path("response_format").asText());
-        assertEquals("1024x1792", body.path("size").asText());
+        assertEquals("custom-image", body.get("model"));
+        assertEquals("hd", body.get("quality"));
+        assertEquals("b64_json", body.get("response_format"));
+        assertEquals("1024x1792", body.get("size"));
     }
 
     @Test
@@ -336,14 +336,14 @@ public class AiImageServiceImplTest extends BaseMockitoUnitTest {
                 .setModel("stable-diffusion-xl-1024-v1-0").setWidth(1024).setHeight(1024);
         String baseUrl = startApiServer("{\"artifacts\":[{\"base64\":\"aGVsbG8=\"}]}");
 
-        JsonNode body = callAndGetRequestBody(new StabilityAiImageModel("sk-test", baseUrl + "/v1",
+        Map<String, Object> body = callAndGetRequestBody(new StabilityAiImageModel("sk-test", baseUrl + "/v1",
                 AiImageUtils.buildImageOptions(image)));
         assertEquals("/v1/generation/stable-diffusion-xl-1024-v1-0/text-to-image", apiRequestPath.get());
-        assertEquals(0L, body.path("seed").asLong());
-        assertEquals(30, body.path("steps").asInt());
-        assertEquals(7F, body.path("cfg_scale").floatValue());
-        assertEquals("K_DPMPP_2M", body.path("sampler").asText());
-        assertEquals("NONE", body.path("clip_guidance_preset").asText());
+        assertEquals(0L, ((Number) body.get("seed")).longValue());
+        assertEquals(30, ((Number) body.get("steps")).intValue());
+        assertEquals(7F, ((Number) body.get("cfg_scale")).floatValue());
+        assertEquals("K_DPMPP_2M", body.get("sampler"));
+        assertEquals("NONE", body.get("clip_guidance_preset"));
     }
 
     @Test
@@ -354,23 +354,23 @@ public class AiImageServiceImplTest extends BaseMockitoUnitTest {
                         .setSampler("DDIM").setStylePreset("anime").setClipGuidancePreset("FAST_BLUE"));
         String baseUrl = startApiServer("{\"artifacts\":[{\"base64\":\"aGVsbG8=\"}]}");
 
-        JsonNode body = callAndGetRequestBody(new StabilityAiImageModel("sk-test", baseUrl + "/v1",
+        Map<String, Object> body = callAndGetRequestBody(new StabilityAiImageModel("sk-test", baseUrl + "/v1",
                 AiImageUtils.buildImageOptions(image)));
-        assertEquals(7L, body.path("seed").asLong());
-        assertEquals(40, body.path("steps").asInt());
-        assertEquals(12F, body.path("cfg_scale").floatValue());
-        assertEquals("DDIM", body.path("sampler").asText());
-        assertEquals("anime", body.path("style_preset").asText());
-        assertEquals("FAST_BLUE", body.path("clip_guidance_preset").asText());
+        assertEquals(7L, ((Number) body.get("seed")).longValue());
+        assertEquals(40, ((Number) body.get("steps")).intValue());
+        assertEquals(12F, ((Number) body.get("cfg_scale")).floatValue());
+        assertEquals("DDIM", body.get("sampler"));
+        assertEquals("anime", body.get("style_preset"));
+        assertEquals("FAST_BLUE", body.get("clip_guidance_preset"));
     }
 
     /**
      * 调用已绑定绘图参数的模型（请求本地绘图平台），返回实际的请求体
      */
-    private JsonNode callAndGetRequestBody(ImageModel imageModel) {
+    private Map<String, Object> callAndGetRequestBody(ImageModel imageModel) {
         imageModel.generate("一只猫");
         assertEquals("POST", apiRequestMethod.get());
-        return JsonUtils.parseTree(apiRequestBody.get());
+        return JsonUtils.parseMap(apiRequestBody.get());
     }
 
     @Test
