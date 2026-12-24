@@ -28,6 +28,7 @@ import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -47,6 +48,7 @@ import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.*;
  * @author 芋道源码
  */
 @Service
+@Validated
 public class CodegenServiceImpl implements CodegenService {
 
     @Resource

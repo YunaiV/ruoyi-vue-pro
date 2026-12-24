@@ -33,6 +33,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -69,6 +70,7 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
  * @author 芋道源码
  */
 @Service
+@Validated
 public class AjShareAccessServiceImpl implements AjShareAccessService {
 
     /**

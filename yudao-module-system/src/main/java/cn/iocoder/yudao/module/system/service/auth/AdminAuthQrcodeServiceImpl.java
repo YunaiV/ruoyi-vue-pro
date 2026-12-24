@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.system.dal.redis.auth.AdminAuthQrcodeRedisDAO;
 import cn.iocoder.yudao.module.system.enums.auth.AuthQrcodeStatusEnum;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 /**
  * 管理后台扫码登录二维码 Service 实现类
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
  * @author 芋道源码
  */
 @Service
+@Validated
 public class AdminAuthQrcodeServiceImpl implements AdminAuthQrcodeService {
 
     /**

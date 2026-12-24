@@ -27,6 +27,7 @@ import cn.iocoder.yudao.module.trade.service.delivery.DeliveryExpressService;
 import jakarta.annotation.Resource;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -46,6 +47,7 @@ import static cn.iocoder.yudao.module.trade.enums.ErrorCodeConstants.ORDER_NOT_F
  * @author 芋道源码
  */
 @Service
+@Validated
 public class TradeOrderQueryServiceImpl implements TradeOrderQueryService {
 
     @Resource

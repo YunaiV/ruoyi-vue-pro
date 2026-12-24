@@ -5,6 +5,7 @@ import cn.iocoder.yudao.module.oa.dal.dataobject.mail.OaMailFolderDO;
 import cn.iocoder.yudao.module.oa.dal.mysql.mail.OaMailFolderMapper;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.List;
 
@@ -17,6 +18,7 @@ import static cn.iocoder.yudao.module.oa.enums.ErrorCodeConstants.MAIL_FOLDER_NO
  * @author 芋道源码
  */
 @Service
+@Validated
 public class OaMailFolderServiceImpl implements OaMailFolderService {
 
     @Resource

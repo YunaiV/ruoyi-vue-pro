@@ -41,6 +41,7 @@ import org.flowable.task.api.history.HistoricTaskInstance;
 import org.flowable.task.api.history.HistoricTaskInstanceQuery;
 import org.flowable.task.service.impl.persistence.entity.TaskEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -64,6 +65,7 @@ import static cn.iocoder.yudao.module.bpm.framework.flowable.core.util.BpmnModel
  */
 @Slf4j
 @Service
+@Validated
 public class BpmTaskQueryServiceImpl implements BpmTaskQueryService {
 
     @Resource

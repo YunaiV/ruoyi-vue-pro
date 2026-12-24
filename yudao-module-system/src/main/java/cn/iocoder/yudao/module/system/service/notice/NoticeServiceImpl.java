@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.system.dal.mysql.notice.NoticeMapper;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.List;
 
@@ -21,6 +22,7 @@ import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.NOTICE_NOT
  * @author 芋道源码
  */
 @Service
+@Validated
 public class NoticeServiceImpl implements NoticeService {
 
     @Resource
