@@ -175,7 +175,7 @@ public class TradeOrderController {
     @Parameter(name = "pickUpVerifyCode", description = "自提核销码")
     @PreAuthorize("@ss.hasPermission('trade:order:query')")
     public CommonResult<TradeOrderDetailRespVO> getByPickUpVerifyCode(@RequestParam("pickUpVerifyCode") String pickUpVerifyCode) {
-        TradeOrderDO tradeOrder = tradeOrderUpdateService.getOrderByPickUpVerifyCode(pickUpVerifyCode);
+        TradeOrderDO tradeOrder = tradeOrderQueryService.getOrderByPickUpVerifyCode(pickUpVerifyCode);
         return success(TradeOrderConvert.INSTANCE.convert2(tradeOrder, null));
     }
 

@@ -87,6 +87,11 @@ public class TradeOrderQueryServiceImpl implements TradeOrderQueryService {
     }
 
     @Override
+    public TradeOrderDO getOrderByPickUpVerifyCode(String pickUpVerifyCode) {
+        return tradeOrderMapper.selectByPickUpVerifyCode(pickUpVerifyCode);
+    }
+
+    @Override
     public List<TradeOrderDO> getOrderList(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptyList();
