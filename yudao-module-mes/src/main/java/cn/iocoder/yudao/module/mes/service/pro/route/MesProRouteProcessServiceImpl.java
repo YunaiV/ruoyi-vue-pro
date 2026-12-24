@@ -143,9 +143,7 @@ public class MesProRouteProcessServiceImpl implements MesProRouteProcessService 
     @VisibleForTesting
     void validateRouteAndProcessExists(Long routeId, Long processId) {
         routeService.validateRouteExists(routeId);
-        if (processService.getProcess(processId) == null) {
-            throw exception(PRO_ROUTE_PROCESS_NOT_EXISTS);
-        }
+        processService.validateProcessExists(processId);
     }
 
     /**
