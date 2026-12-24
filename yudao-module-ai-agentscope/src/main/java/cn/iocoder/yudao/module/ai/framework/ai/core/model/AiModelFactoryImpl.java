@@ -156,7 +156,7 @@ public class AiModelFactoryImpl implements AiModelFactory {
     /**
      * 各平台的默认型号：请求没有型号时（供应商连通测试）使用，与 Spring AI 制品各客户端的默认型号一致
      */
-    private static final String OPENAI_MODEL_DEFAULT = "gpt-5-mini";
+    private static final String OPENAI_MODEL_DEFAULT = "gpt-6-luna";
     private static final String DEEPSEEK_MODEL_DEFAULT = "deepseek-v4-flash";
     private static final String DASHSCOPE_MODEL_DEFAULT = "qwen-plus";
     private static final String ANTHROPIC_MODEL_DEFAULT = "claude-haiku-4-5";

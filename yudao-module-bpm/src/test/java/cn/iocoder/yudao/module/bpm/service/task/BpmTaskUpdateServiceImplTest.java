@@ -34,6 +34,7 @@ import cn.iocoder.yudao.module.bpm.service.definition.BpmProcessDefinitionServic
 import cn.iocoder.yudao.module.bpm.service.message.BpmMessageService;
 import cn.iocoder.yudao.module.bpm.service.message.dto.BpmMessageSendWhenTaskCreatedReqDTO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import org.flowable.bpmn.model.BpmnModel;
@@ -672,6 +673,31 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
         // 断言
         verifyNoInteractions(selfService);
         verify(messageService).sendMessageWhenTaskAssigned(any(BpmMessageSendWhenTaskCreatedReqDTO.class));
+    }
+
+    @Test
+    public void testProcessTaskAssigned_startUserTransferDeptLeader() {
+        // 准备参数：审批人是发起人，配置转交部门负责人
+        mockProcessTaskAssigned("task2", "1", null);
+        when(processInstance.getStartUserId()).thenReturn("1");
+        when(processInstance.getProcessInstanceId()).thenReturn("process-instance-1");
+        when(modelService.getBpmnModelByDefinitionId("definition-1")).thenReturn(buildBpmnModel("task2",
+                Map.of(BpmnModelConstants.USER_TASK_ASSIGN_START_USER_HANDLER_TYPE,
+                        BpmUserTaskAssignStartUserHandlerTypeEnum.TRANSFER_DEPT_LEADER.getType())));
+        when(adminUserApi.getUser(1L)).thenReturn(new AdminUserRespDTO().setId(1L).setDeptId(10L));
+        when(deptApi.getDept(10L)).thenReturn(new DeptRespDTO().setId(10L).setLeaderUserId(2L));
+
+        // 调用
+        executeWithSynchronization(() -> taskService.processTaskAssigned(task),
+                TransactionSynchronization.STATUS_COMMITTED);
+        // 断言：事务完成回调中通过新事务转办，不加入已提交的外层事务
+        ArgumentCaptor<BpmTaskTransferReqVO> reqVOCaptor = ArgumentCaptor.forClass(BpmTaskTransferReqVO.class);
+        verify(selfService).transferTaskInternal(eq(1L), reqVOCaptor.capture());
+        assertEquals("task-1", reqVOCaptor.getValue().getId());
+        assertEquals(2L, reqVOCaptor.getValue().getAssigneeUserId());
+        assertEquals(BpmReasonEnum.ASSIGN_START_USER_TRANSFER_DEPT_LEADER.getReason(), reqVOCaptor.getValue().getReason());
+        verify(selfService, never()).transferTask(any(), any());
+        verifyNoInteractions(messageService);
     }
 
     @Test

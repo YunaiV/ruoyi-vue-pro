@@ -1168,6 +1168,17 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
         // 补充说明：委托不单独设置状态。如果需要，可通过 Task 的 DelegationState 字段，判断是否为 DelegationState.PENDING 委托中
     }
 
+    /**
+     * 自动转办，供事务完成后的回调调用
+     *
+     * 事务完成回调执行时，外层事务已提交但连接尚未释放，REQUIRED 会加入该事务：失败时无法回滚，并在连接释放时被隐式提交，所以需要开启新事务
+     */
+    @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRES_NEW)
+    @DataPermission(enable = false)
+    public void transferTaskInternal(Long userId, BpmTaskTransferReqVO reqVO) {
+        transferTask(userId, reqVO);
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     @DataPermission(enable = false) // 关闭数据权限，避免查询不到用户数据。相关案例：https://gitee.com/zhijiantianya/yudao-cloud/issues/ID1UYA
@@ -1816,7 +1827,7 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
                                 }
                                 // 找得到部门负责人的情况下，修改负责人
                                 if (ObjectUtil.notEqual(dept.getLeaderUserId(), startUser.getId())) {
-                                    getSelf().transferTask(Long.valueOf(task.getAssignee()), new BpmTaskTransferReqVO()
+                                    getSelf().transferTaskInternal(Long.valueOf(task.getAssignee()), new BpmTaskTransferReqVO()
                                             .setId(task.getId()).setAssigneeUserId(dept.getLeaderUserId())
                                             .setReason(BpmReasonEnum.ASSIGN_START_USER_TRANSFER_DEPT_LEADER.getReason()));
                                     return;

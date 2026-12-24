@@ -150,7 +150,7 @@ public class AiModelFactoryImpl implements AiModelFactory {
      *
      * Azure（部署名）、Ollama（本机已拉取的型号）没有可用的默认型号，必须由请求指定
      */
-    private static final String OPENAI_MODEL_DEFAULT = "gpt-5-mini";
+    private static final String OPENAI_MODEL_DEFAULT = "gpt-6-luna";
     private static final String ALIBABA_MODEL_DEFAULT = "qwen-plus";
     private static final String DEEPSEEK_MODEL_DEFAULT = "deepseek-v4-flash";
     private static final String ANTHROPIC_MODEL_DEFAULT = "claude-haiku-4-5";
