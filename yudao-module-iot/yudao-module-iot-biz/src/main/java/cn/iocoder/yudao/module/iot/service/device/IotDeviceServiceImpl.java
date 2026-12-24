@@ -573,7 +573,7 @@ public class IotDeviceServiceImpl implements IotDeviceService {
         // 1. 校验设备是否存在
         IotDeviceIdentity deviceInfo = IotDeviceAuthUtils.parseUsername(authReqDTO.getUsername());
         if (deviceInfo == null) {
-            log.error("[authDevice][认证失败，username({}) 格式不正确]", authReqDTO.getUsername());
+            log.warn("[authDevice][认证失败，username({}) 格式不正确]", authReqDTO.getUsername());
             return false;
         }
         String deviceName = deviceInfo.getDeviceName();
@@ -587,7 +587,7 @@ public class IotDeviceServiceImpl implements IotDeviceService {
         // 2. 校验密码
         IotDeviceAuthReqDTO authInfo = IotDeviceAuthUtils.getAuthInfo(productKey, deviceName, device.getDeviceSecret());
         if (ObjUtil.notEqual(authInfo.getPassword(), authReqDTO.getPassword())) {
-            log.error("[authDevice][设备 productKey({}) deviceName({}) 密码不正确]", productKey, deviceName);
+            log.warn("[authDevice][设备 productKey({}) deviceName({}) 密码不正确]", productKey, deviceName);
             return false;
         }
         return true;
