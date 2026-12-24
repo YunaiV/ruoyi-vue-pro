@@ -144,8 +144,8 @@ public class HrmRecruitPostServiceImpl implements HrmRecruitPostService {
 
     @VisibleForTesting
     void validateRecruitPost(HrmRecruitPostSaveReqVO reqVO) {
-        // 1. 校验职位类型和用人部门存在
-        recruitPostTypeService.validateRecruitPostTypeExists(reqVO.getPostTypeId());
+        // 1. 校验职位类型和用人部门存在且启用
+        recruitPostTypeService.validateRecruitPostTypeExistsAndEnable(reqVO.getPostTypeId());
         if (reqVO.getDeptId() != null) {
             deptApi.validateDeptList(Collections.singleton(reqVO.getDeptId()));
         }

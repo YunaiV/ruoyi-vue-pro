@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.fms.controller.admin.config;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.module.fms.controller.admin.config.vo.initialbalance.FmsInitialBalanceRespVO;
 import cn.iocoder.yudao.module.fms.enums.common.FmsDebitCreditDirectionEnum;
 import cn.iocoder.yudao.module.fms.enums.config.FmsSubjectTypeEnum;
@@ -55,7 +56,8 @@ public final class FmsInitialBalanceExcelHelper {
     /**
      * 展开初始余额平铺列表为 Excel 行
      *
-     * 父级科目仅在 includeParent 时输出行；启用辅助核算且存在明细的科目按明细逐行输出
+     * includeParent 为 true 时用于导出，保留父级科目和停用科目；为 false 时用于导入模板，跳过父级科目和停用科目。
+     * 启用辅助核算且存在明细的科目按明细逐行输出
      */
     public static List<FmsInitialBalanceExcelVO> toRows(List<FmsInitialBalanceRespVO> results,
             boolean includeParent) {
@@ -66,6 +68,10 @@ public final class FmsInitialBalanceExcelHelper {
                 if (includeParent) {
                     rows.add(buildRow(result, null));
                 }
+                return;
+            }
+            // 停用科目不允许导入，模板不输出
+            if (!includeParent && CommonStatusEnum.isDisable(result.getSubjectStatus())) {
                 return;
             }
             if (Boolean.FALSE.equals(result.getAuxiliaryAccounting())

@@ -22,6 +22,9 @@ public class FmsInitialBalanceRespVO {
     @Schema(description = "科目名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "库存现金")
     private String subjectName;
 
+    @Schema(description = "科目状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    private Integer subjectStatus;
+
     @Schema(description = "上级科目编号", example = "1024")
     private Long parentId;
 
