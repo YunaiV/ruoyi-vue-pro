@@ -16,7 +16,7 @@ import java.util.Map;
  * IoT 设备【消息】日志的存储 DAO 接口
  *
  * 由 yudao.iot.storage.type 选择 TDengine、IoTDB、QuestDB 其中一个实现。各实现的消息身份不同：
- * 1. TDengine：(deviceId, ts, id)，按 ts DESC, id DESC 排序。同一设备、同一毫秒、不同 id 的消息都会保留
+ * 1. TDengine：(deviceId, ts, id)，按 ts DESC, report_time DESC, id DESC 排序。同一设备、同一毫秒、不同 id 的消息都会保留
  * 2. IoTDB：(deviceId, ts)，id 为普通字段，按 ts DESC 排序。同一设备、同一毫秒再次写入时，后写的整行替换先写的，即使 id 不同。
  *    原因：id 作为 TAG 时，每个设备下每出现一个新的消息 id，就产生一个 IoTDB 元数据设备，元数据随消息量无限增长
  * 3. QuestDB：(deviceId, ts, id)，与 TDengine 一致，由 DEDUP UPSERT KEYS 保证；按 ts DESC, id DESC 排序

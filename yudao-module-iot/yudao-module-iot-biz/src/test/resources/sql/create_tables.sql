@@ -433,3 +433,23 @@ CREATE TABLE IF NOT EXISTS "iot_data_sink" (
     "tenant_id" bigint NOT NULL DEFAULT 0,
     PRIMARY KEY ("id")
 ) COMMENT 'IoT 数据流转目的';
+
+-- TDengine 设备消息子表（设备编号为 1）的 H2 替身：时间列使用毫秒数值，与 DO 的 Long 对应
+CREATE TABLE IF NOT EXISTS "device_message_1" (
+    "ts" bigint NOT NULL,
+    "id" varchar(50) NOT NULL,
+    "report_time" bigint,
+    "tenant_id" bigint,
+    "server_id" varchar(50),
+    "upstream" bit,
+    "reply" bit,
+    "identifier" varchar(100),
+    "request_id" varchar(50),
+    "method" varchar(100),
+    "params" varchar(8192),
+    "data" varchar(8192),
+    "code" int,
+    "msg" varchar(256),
+    "raw" varchar(8192),
+    PRIMARY KEY ("ts", "id")
+) COMMENT 'IoT 设备消息';
