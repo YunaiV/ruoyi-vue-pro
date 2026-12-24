@@ -44,7 +44,7 @@ public class CrmCustomerPageReqVO extends PageParam {
     @InEnum(CrmSceneTypeEnum.class)
     private Integer sceneType;
 
-    @Schema(description = "是否为公海数据。为 null 则表示不是公海数据", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+    @Schema(description = "是否为公海数据。为 null 则表示不是公海数据", example = "false")
     private Boolean pool;
 
     @Schema(description = "联系状态（backlog 查询条件）：1 - 今日需联系；2 - 已逾期；3 - 已联系", example = "1")
