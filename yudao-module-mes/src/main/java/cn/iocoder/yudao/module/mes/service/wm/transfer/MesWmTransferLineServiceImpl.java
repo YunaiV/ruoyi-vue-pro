@@ -59,8 +59,9 @@ public class MesWmTransferLineServiceImpl implements MesWmTransferLineService {
     @Override
     public void updateTransferLine(MesWmTransferLineSaveReqVO updateReqVO) {
         // 校验存在
-        validateTransferLineExists(updateReqVO.getId());
+        MesWmTransferLineDO line = validateTransferLineExists(updateReqVO.getId());
         // 校验
+        updateReqVO.setTransferId(line.getTransferId()); // 不允许更换转移单
         validateLineSaveData(updateReqVO);
 
         // 更新

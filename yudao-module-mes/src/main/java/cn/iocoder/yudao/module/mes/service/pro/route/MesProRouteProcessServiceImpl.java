@@ -69,13 +69,14 @@ public class MesProRouteProcessServiceImpl implements MesProRouteProcessService 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateRouteProcess(MesProRouteProcessSaveReqVO updateReqVO) {
-        // 1.0 已启用的工艺路线，不允许操作
-        routeService.validateRouteNotEnable(updateReqVO.getRouteId());
         // 1.1 校验存在
-        validateRouteProcessExists(updateReqVO.getId());
-        // 1.2 校验工艺路线、工序存在
+        MesProRouteProcessDO routeProcess = validateRouteProcessExists(updateReqVO.getId());
+        // 1.2 已启用的工艺路线，不允许操作
+        updateReqVO.setRouteId(routeProcess.getRouteId()); // 不允许更换工艺路线
+        routeService.validateRouteNotEnable(updateReqVO.getRouteId());
+        // 1.3 校验工艺路线、工序存在
         validateRouteAndProcessExists(updateReqVO.getRouteId(), updateReqVO.getProcessId());
-        // 1.3 校验唯一性
+        // 1.4 校验唯一性
         validateSortUnique(updateReqVO.getId(), updateReqVO.getRouteId(), updateReqVO.getSort());
         validateProcessUnique(updateReqVO.getId(), updateReqVO.getRouteId(), updateReqVO.getProcessId());
         validateKeyProcessUnique(updateReqVO.getId(), updateReqVO.getRouteId(), updateReqVO.getKeyFlag());
@@ -141,9 +142,7 @@ public class MesProRouteProcessServiceImpl implements MesProRouteProcessService 
      */
     @VisibleForTesting
     void validateRouteAndProcessExists(Long routeId, Long processId) {
-        if (routeService.getRoute(routeId) == null) {
-            throw exception(PRO_ROUTE_NOT_EXISTS);
-        }
+        routeService.validateRouteExists(routeId);
         if (processService.getProcess(processId) == null) {
             throw exception(PRO_ROUTE_PROCESS_NOT_EXISTS);
         }
