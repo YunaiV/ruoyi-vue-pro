@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.product.vo.product.ErpProductImportExcelVO;
 import cn.iocoder.yudao.module.erp.controller.admin.product.vo.product.ErpProductRespVO;
+import cn.iocoder.yudao.module.erp.controller.admin.product.vo.product.ProductSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductCategoryDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductUnitDO;
@@ -116,6 +117,141 @@ public class ErpProductServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testCreateProduct_success() {
+        // 准备参数
+        ProductSaveReqVO reqVO = new ProductSaveReqVO().setName("商品").setCategoryId(10L).setUnitId(20L);
+        // mock 方法（分类、单位都启用）
+        when(productCategoryService.getProductCategory(10L)).thenReturn(
+                new ErpProductCategoryDO().setId(10L).setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        when(productUnitService.getProductUnit(20L)).thenReturn(
+                new ErpProductUnitDO().setId(20L).setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        when(productMapper.insert(any(ErpProductDO.class))).thenAnswer(invocation -> {
+            ErpProductDO product = invocation.getArgument(0);
+            product.setId(1L);
+            return 1;
+        });
+
+        // 调用
+        Long id = productService.createProduct(reqVO);
+        // 断言
+        assertEquals(1L, id);
+        ArgumentCaptor<ErpProductDO> insertCaptor = ArgumentCaptor.forClass(ErpProductDO.class);
+        verify(productMapper).insert(insertCaptor.capture());
+        assertEquals("商品", insertCaptor.getValue().getName());
+        assertEquals(10L, insertCaptor.getValue().getCategoryId());
+        assertEquals(20L, insertCaptor.getValue().getUnitId());
+    }
+
+    @Test
+    public void testCreateProduct_categoryNotExists() {
+        // 准备参数
+        ProductSaveReqVO reqVO = new ProductSaveReqVO().setCategoryId(10L).setUnitId(20L);
+
+        // 调用，并断言异常
+        assertServiceException(() -> productService.createProduct(reqVO), PRODUCT_CATEGORY_NOT_EXISTS);
+        // 断言：产品未新增
+        verify(productMapper, never()).insert(any(ErpProductDO.class));
+    }
+
+    @Test
+    public void testCreateProduct_categoryNotEnable() {
+        // 准备参数
+        ProductSaveReqVO reqVO = new ProductSaveReqVO().setCategoryId(10L).setUnitId(20L);
+        // mock 方法（分类已停用）
+        when(productCategoryService.getProductCategory(10L)).thenReturn(
+                new ErpProductCategoryDO().setId(10L).setName("分类").setStatus(CommonStatusEnum.DISABLE.getStatus()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> productService.createProduct(reqVO), PRODUCT_CATEGORY_NOT_ENABLE, "分类");
+        // 断言：产品未新增
+        verify(productMapper, never()).insert(any(ErpProductDO.class));
+    }
+
+    @Test
+    public void testCreateProduct_unitNotExists() {
+        // 准备参数
+        ProductSaveReqVO reqVO = new ProductSaveReqVO().setCategoryId(10L).setUnitId(20L);
+        // mock 方法（分类启用，单位不存在）
+        when(productCategoryService.getProductCategory(10L)).thenReturn(
+                new ErpProductCategoryDO().setId(10L).setStatus(CommonStatusEnum.ENABLE.getStatus()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> productService.createProduct(reqVO), PRODUCT_UNIT_NOT_EXISTS);
+        // 断言：产品未新增
+        verify(productMapper, never()).insert(any(ErpProductDO.class));
+    }
+
+    @Test
+    public void testCreateProduct_unitNotEnable() {
+        // 准备参数
+        ProductSaveReqVO reqVO = new ProductSaveReqVO().setCategoryId(10L).setUnitId(20L);
+        // mock 方法（分类启用，单位已停用）
+        when(productCategoryService.getProductCategory(10L)).thenReturn(
+                new ErpProductCategoryDO().setId(10L).setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        when(productUnitService.getProductUnit(20L)).thenReturn(
+                new ErpProductUnitDO().setId(20L).setName("个").setStatus(CommonStatusEnum.DISABLE.getStatus()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> productService.createProduct(reqVO), PRODUCT_UNIT_NOT_ENABLE, "个");
+        // 断言：产品未新增
+        verify(productMapper, never()).insert(any(ErpProductDO.class));
+    }
+
+    @Test
+    public void testUpdateProduct_success() {
+        // 准备参数
+        ProductSaveReqVO reqVO = new ProductSaveReqVO().setId(1L).setName("商品").setCategoryId(10L).setUnitId(20L);
+        // mock 方法（产品存在，分类、单位都启用）
+        when(productMapper.selectById(1L)).thenReturn(new ErpProductDO().setId(1L));
+        when(productCategoryService.getProductCategory(10L)).thenReturn(
+                new ErpProductCategoryDO().setId(10L).setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        when(productUnitService.getProductUnit(20L)).thenReturn(
+                new ErpProductUnitDO().setId(20L).setStatus(CommonStatusEnum.ENABLE.getStatus()));
+
+        // 调用
+        productService.updateProduct(reqVO);
+        // 断言
+        ArgumentCaptor<ErpProductDO> updateCaptor = ArgumentCaptor.forClass(ErpProductDO.class);
+        verify(productMapper).updateById(updateCaptor.capture());
+        assertEquals(1L, updateCaptor.getValue().getId());
+        assertEquals("商品", updateCaptor.getValue().getName());
+        assertEquals(10L, updateCaptor.getValue().getCategoryId());
+        assertEquals(20L, updateCaptor.getValue().getUnitId());
+    }
+
+    @Test
+    public void testUpdateProduct_categoryNotEnable() {
+        // 准备参数
+        ProductSaveReqVO reqVO = new ProductSaveReqVO().setId(1L).setCategoryId(10L).setUnitId(20L);
+        // mock 方法（分类没有修改，但已停用）
+        when(productMapper.selectById(1L)).thenReturn(new ErpProductDO().setId(1L).setCategoryId(10L).setUnitId(20L));
+        when(productCategoryService.getProductCategory(10L)).thenReturn(
+                new ErpProductCategoryDO().setId(10L).setName("分类").setStatus(CommonStatusEnum.DISABLE.getStatus()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> productService.updateProduct(reqVO), PRODUCT_CATEGORY_NOT_ENABLE, "分类");
+        // 断言：产品未更新
+        verify(productMapper, never()).updateById(any(ErpProductDO.class));
+    }
+
+    @Test
+    public void testUpdateProduct_unitNotEnable() {
+        // 准备参数
+        ProductSaveReqVO reqVO = new ProductSaveReqVO().setId(1L).setCategoryId(10L).setUnitId(20L);
+        // mock 方法（单位没有修改，但已停用）
+        when(productMapper.selectById(1L)).thenReturn(new ErpProductDO().setId(1L).setCategoryId(10L).setUnitId(20L));
+        when(productCategoryService.getProductCategory(10L)).thenReturn(
+                new ErpProductCategoryDO().setId(10L).setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        when(productUnitService.getProductUnit(20L)).thenReturn(
+                new ErpProductUnitDO().setId(20L).setName("个").setStatus(CommonStatusEnum.DISABLE.getStatus()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> productService.updateProduct(reqVO), PRODUCT_UNIT_NOT_ENABLE, "个");
+        // 断言：产品未更新
+        verify(productMapper, never()).updateById(any(ErpProductDO.class));
+    }
+
+    @Test
     public void testDeleteProduct_success() {
         // mock 方法（产品存在，没有被任何单据引用）
         when(productMapper.selectById(1L)).thenReturn(new ErpProductDO().setId(1L));
@@ -200,7 +336,6 @@ public class ErpProductServiceImplTest extends BaseMockitoUnitTest {
         // mock 方法（条码 A1 不存在，条码 B1 已存在）
         when(productMapper.selectByBarCode("A1")).thenReturn(null);
         when(productMapper.selectByBarCode("B1")).thenReturn(new ErpProductDO().setId(2L));
-        when(productMapper.selectById(2L)).thenReturn(new ErpProductDO().setId(2L));
 
         // 调用
         ErpImportRespVO respVO = productService.importProductList(importList, true);
@@ -224,6 +359,48 @@ public class ErpProductServiceImplTest extends BaseMockitoUnitTest {
         verify(productMapper).updateById(updateCaptor.capture());
         assertEquals(2L, updateCaptor.getValue().getId());
         assertEquals(CommonStatusEnum.DISABLE.getStatus(), updateCaptor.getValue().getStatus());
+    }
+
+    @Test
+    public void testImportProductList_notEnable() {
+        // 准备参数：分类停用、单位停用、新产品、已存在的产品
+        List<ErpProductImportExcelVO> importList = Arrays.asList(
+                ErpProductImportExcelVO.builder().name("产品A").barCode("A1").categoryCode("FL002").unitName("个").build(),
+                ErpProductImportExcelVO.builder().name("产品B").barCode("B1").categoryCode("FL001").unitName("箱").build(),
+                ErpProductImportExcelVO.builder().name("产品C").barCode("C1").categoryCode("FL001").unitName("个").build(),
+                ErpProductImportExcelVO.builder().name("产品D").barCode("D1").categoryCode("FL001").unitName("个").build());
+        // mock 方法（产品分类、产品单位各有一个启用、一个停用）
+        when(productCategoryService.getProductCategoryByCode("FL001")).thenReturn(
+                new ErpProductCategoryDO().setId(10L).setName("分类").setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        when(productCategoryService.getProductCategoryByCode("FL002")).thenReturn(
+                new ErpProductCategoryDO().setId(11L).setName("停用分类").setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        when(productUnitService.getProductUnitByName("个")).thenReturn(
+                new ErpProductUnitDO().setId(20L).setName("个").setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        when(productUnitService.getProductUnitByName("箱")).thenReturn(
+                new ErpProductUnitDO().setId(21L).setName("箱").setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        // mock 方法（条码 C1 不存在，条码 D1 已存在）
+        when(productMapper.selectByBarCode("C1")).thenReturn(null);
+        when(productMapper.selectByBarCode("D1")).thenReturn(new ErpProductDO().setId(4L));
+
+        // 调用
+        ErpImportRespVO respVO = productService.importProductList(importList, true);
+        // 断言：停用的行记为失败，后续行正常新增、更新
+        assertEquals(Collections.singletonList("产品C"), respVO.getCreateNames());
+        assertEquals(Collections.singletonList("产品D"), respVO.getUpdateNames());
+        Map<String, String> failureNames = new HashMap<>();
+        failureNames.put("产品A", "产品分类(停用分类)未启用");
+        failureNames.put("产品B", "产品单位(箱)未启用");
+        assertEquals(failureNames, respVO.getFailureNames());
+        // 断言：只写入正常行
+        ArgumentCaptor<ErpProductDO> insertCaptor = ArgumentCaptor.forClass(ErpProductDO.class);
+        verify(productMapper).insert(insertCaptor.capture());
+        assertEquals("C1", insertCaptor.getValue().getBarCode());
+        ArgumentCaptor<ErpProductDO> updateCaptor = ArgumentCaptor.forClass(ErpProductDO.class);
+        verify(productMapper).updateById(updateCaptor.capture());
+        assertEquals(4L, updateCaptor.getValue().getId());
+        // 断言：不再按编号重复查询分类、单位
+        verify(productCategoryService, never()).getProductCategory(any());
+        verify(productUnitService, never()).getProductUnit(any());
     }
 
     @Test

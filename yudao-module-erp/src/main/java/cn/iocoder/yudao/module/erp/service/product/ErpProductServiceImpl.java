@@ -89,6 +89,9 @@ public class ErpProductServiceImpl implements ErpProductService {
 
     @Override
     public Long createProduct(ProductSaveReqVO createReqVO) {
+        // 校验分类、单位存在且启用
+        validateProductCategoryAndUnit(productCategoryService.getProductCategory(createReqVO.getCategoryId()),
+                productUnitService.getProductUnit(createReqVO.getUnitId()));
         // 插入
         ErpProductDO product = BeanUtils.toBean(createReqVO, ErpProductDO.class);
         productMapper.insert(product);
@@ -100,6 +103,9 @@ public class ErpProductServiceImpl implements ErpProductService {
     public void updateProduct(ProductSaveReqVO updateReqVO) {
         // 校验存在
         validateProductExists(updateReqVO.getId());
+        // 校验分类、单位存在且启用
+        validateProductCategoryAndUnit(productCategoryService.getProductCategory(updateReqVO.getCategoryId()),
+                productUnitService.getProductUnit(updateReqVO.getUnitId()));
         // 更新
         ErpProductDO updateObj = BeanUtils.toBean(updateReqVO, ErpProductDO.class);
         productMapper.updateById(updateObj);
@@ -169,6 +175,28 @@ public class ErpProductServiceImpl implements ErpProductService {
     void validateProductExists(Long id) {
         if (productMapper.selectById(id) == null) {
             throw exception(PRODUCT_NOT_EXISTS);
+        }
+    }
+
+    /**
+     * 校验产品分类、产品单位存在且启用
+     *
+     * @param category 产品分类
+     * @param unit 产品单位
+     */
+    @VisibleForTesting
+    void validateProductCategoryAndUnit(ErpProductCategoryDO category, ErpProductUnitDO unit) {
+        if (category == null) {
+            throw exception(PRODUCT_CATEGORY_NOT_EXISTS);
+        }
+        if (CommonStatusEnum.isDisable(category.getStatus())) {
+            throw exception(PRODUCT_CATEGORY_NOT_ENABLE, category.getName());
+        }
+        if (unit == null) {
+            throw exception(PRODUCT_UNIT_NOT_EXISTS);
+        }
+        if (CommonStatusEnum.isDisable(unit.getStatus())) {
+            throw exception(PRODUCT_UNIT_NOT_ENABLE, unit.getName());
         }
     }
 
@@ -299,6 +327,7 @@ public class ErpProductServiceImpl implements ErpProductService {
                     respVO.getFailureNames().put(key, "产品单位名称[" + unitName + "]不存在");
                     continue;
                 }
+                validateProductCategoryAndUnit(category, unit);
                 // 3.2 状态为空时默认启用
                 if (item.getStatus() == null) {
                     item.setStatus(CommonStatusEnum.ENABLE.getStatus());
@@ -308,7 +337,7 @@ public class ErpProductServiceImpl implements ErpProductService {
                         .setBarCode(barCode)
                         .setCategoryId(category.getId())
                         .setUnitId(unit.getId());
-                // 3.3 按产品条码判断创建 or 更新
+                // 3.3 按产品条码判断创建 or 更新；分类、单位已校验，直接写入，避免重复查询
                 ErpProductDO existProduct = productMapper.selectByBarCode(barCode);
                 if (existProduct != null) {
                     if (!updateSupport) {
@@ -316,10 +345,10 @@ public class ErpProductServiceImpl implements ErpProductService {
                         continue;
                     }
                     saveReqVO.setId(existProduct.getId());
-                    updateProduct(saveReqVO);
+                    productMapper.updateById(BeanUtils.toBean(saveReqVO, ErpProductDO.class));
                     respVO.getUpdateNames().add(name);
                 } else {
-                    createProduct(saveReqVO);
+                    productMapper.insert(BeanUtils.toBean(saveReqVO, ErpProductDO.class));
                     respVO.getCreateNames().add(name);
                 }
             } catch (ServiceException ex) {
