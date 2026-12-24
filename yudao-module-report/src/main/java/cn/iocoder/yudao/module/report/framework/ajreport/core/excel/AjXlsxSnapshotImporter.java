@@ -129,7 +129,7 @@ public final class AjXlsxSnapshotImporter {
         snapshot.put("id", unitId);
         snapshot.put("name", "");
         snapshot.put("appVersion", APP_VERSION);
-        snapshot.put("locale", "zhCN");
+        snapshot.put("locale", "zh-CN");
         // 2. 逐个工作表：单元格样式登记进共用的样式表，图片按工作表收进 drawings
         Styles styles = new Styles();
         JSONArray sheetOrder = new JSONArray();
