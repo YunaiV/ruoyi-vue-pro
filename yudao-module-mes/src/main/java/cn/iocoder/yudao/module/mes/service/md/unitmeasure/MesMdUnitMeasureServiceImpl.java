@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.mes.service.md.unitmeasure;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.mes.controller.admin.md.unitmeasure.vo.MesMdUnitMeasurePageReqVO;
@@ -119,6 +120,17 @@ public class MesMdUnitMeasureServiceImpl implements MesMdUnitMeasureService {
         }
     }
 
+    @Override
+    public void validateUnitMeasureExistsAndEnable(Long id) {
+        MesMdUnitMeasureDO unitMeasure = unitMeasureMapper.selectById(id);
+        if (unitMeasure == null) {
+            throw exception(MD_UNIT_MEASURE_NOT_EXISTS);
+        }
+        if (CommonStatusEnum.isDisable(unitMeasure.getStatus())) {
+            throw exception(MD_UNIT_MEASURE_IS_DISABLE);
+        }
+    }
+
     /**
      * 校验计量单位编码唯一
      */
@@ -145,7 +157,7 @@ public class MesMdUnitMeasureServiceImpl implements MesMdUnitMeasureService {
 
     @Override
     public List<MesMdUnitMeasureDO> getUnitMeasureListByStatus(Integer status) {
-        return unitMeasureMapper.selectListByStatus(status);
+        return status == null ? unitMeasureMapper.selectList() : unitMeasureMapper.selectListByStatus(status);
     }
 
     @Override

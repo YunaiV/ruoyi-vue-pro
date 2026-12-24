@@ -48,6 +48,13 @@ public interface MesMdItemTypeService {
     void validateItemTypeExists(Long id);
 
     /**
+     * 校验物料产品分类存在且启用
+     *
+     * @param id 编号
+     */
+    void validateItemTypeExistsAndEnable(Long id);
+
+    /**
      * 查询物料产品分类
      *
      * @param id 编号

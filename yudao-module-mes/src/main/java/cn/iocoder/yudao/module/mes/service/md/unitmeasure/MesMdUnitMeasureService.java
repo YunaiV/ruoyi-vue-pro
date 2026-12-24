@@ -49,6 +49,13 @@ public interface MesMdUnitMeasureService {
     void validateUnitMeasureExists(Long id);
 
     /**
+     * 校验计量单位存在且启用
+     *
+     * @param id 编号
+     */
+    void validateUnitMeasureExistsAndEnable(Long id);
+
+    /**
      * 查询计量单位
      *
      * @param id 编号
@@ -67,7 +74,7 @@ public interface MesMdUnitMeasureService {
     /**
      * 查询指定状态的计量单位列表
      *
-     * @param status 状态
+     * @param status 状态，为空时查询全部
      * @return 计量单位列表
      */
     List<MesMdUnitMeasureDO> getUnitMeasureListByStatus(Integer status);

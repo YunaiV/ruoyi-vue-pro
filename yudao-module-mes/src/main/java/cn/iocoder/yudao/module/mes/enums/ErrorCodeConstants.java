@@ -19,6 +19,7 @@ public interface ErrorCodeConstants {
     ErrorCode MD_ITEM_TYPE_PARENT_IS_CHILD = new ErrorCode(1_041_100_006, "不能设置自己的子分类为父分类");
     ErrorCode MD_ITEM_TYPE_EXITS_ITEM = new ErrorCode(1_041_100_007, "该分类下存在物料，无法删除");
     ErrorCode MD_ITEM_TYPE_NOT_LEAF = new ErrorCode(1_041_100_008, "只能将物料挂载到叶子分类（该分类下存在子分类）");
+    ErrorCode MD_ITEM_TYPE_IS_DISABLE = new ErrorCode(1_041_100_009, "物料分类已禁用");
 
     // ========== MES 基础数据-计量单位（1-041-101-000） ==========
     ErrorCode MD_UNIT_MEASURE_NOT_EXISTS = new ErrorCode(1_041_101_000, "计量单位不存在");
@@ -28,6 +29,7 @@ public interface ErrorCodeConstants {
     ErrorCode MD_UNIT_MEASURE_HAS_TASK_ISSUE = new ErrorCode(1_041_101_004, "该计量单位已被生产投料引用，无法删除");
     ErrorCode MD_UNIT_MEASURE_HAS_QC_TEMPLATE_INDICATOR = new ErrorCode(1_041_101_005, "该计量单位已被质检方案指标项引用，无法删除");
     ErrorCode MD_UNIT_MEASURE_HAS_QC_LINE = new ErrorCode(1_041_101_006, "该计量单位已被质检单据行引用，无法删除");
+    ErrorCode MD_UNIT_MEASURE_IS_DISABLE = new ErrorCode(1_041_101_007, "计量单位已禁用");
 
     // ========== MES 基础数据-物料（1-041-102-000） ==========
     ErrorCode MD_ITEM_NOT_EXISTS = new ErrorCode(1_041_102_000, "物料不存在");

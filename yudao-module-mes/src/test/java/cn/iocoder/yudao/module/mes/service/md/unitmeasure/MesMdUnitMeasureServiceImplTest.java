@@ -18,6 +18,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
+import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.MD_UNIT_MEASURE_IS_DISABLE;
 import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.MD_UNIT_MEASURE_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
@@ -53,9 +54,7 @@ public class MesMdUnitMeasureServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testValidateUnitMeasureExists_disable() {
         // mock 数据（已停用的计量单位）
-        MesMdUnitMeasureDO unitMeasure = new MesMdUnitMeasureDO().setCode("KG").setName("千克")
-                .setPrimaryFlag(true).setStatus(CommonStatusEnum.DISABLE.getStatus());
-        unitMeasureMapper.insert(unitMeasure);
+        MesMdUnitMeasureDO unitMeasure = insertUnitMeasure(CommonStatusEnum.DISABLE);
 
         // 调用，并断言：只校验存在，不限制状态
         assertDoesNotThrow(() -> unitMeasureService.validateUnitMeasureExists(unitMeasure.getId()));
@@ -68,6 +67,42 @@ public class MesMdUnitMeasureServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> unitMeasureService.validateUnitMeasureExists(id), MD_UNIT_MEASURE_NOT_EXISTS);
+    }
+
+    @Test
+    public void testValidateUnitMeasureExistsAndEnable_success() {
+        // mock 数据
+        MesMdUnitMeasureDO unitMeasure = insertUnitMeasure(CommonStatusEnum.ENABLE);
+
+        // 调用，并断言
+        assertDoesNotThrow(() -> unitMeasureService.validateUnitMeasureExistsAndEnable(unitMeasure.getId()));
+    }
+
+    @Test
+    public void testValidateUnitMeasureExistsAndEnable_disable() {
+        // mock 数据
+        MesMdUnitMeasureDO unitMeasure = insertUnitMeasure(CommonStatusEnum.DISABLE);
+
+        // 调用，并断言异常
+        assertServiceException(() -> unitMeasureService.validateUnitMeasureExistsAndEnable(unitMeasure.getId()),
+                MD_UNIT_MEASURE_IS_DISABLE);
+    }
+
+    @Test
+    public void testValidateUnitMeasureExistsAndEnable_notExists() {
+        // 准备参数
+        Long id = randomLongId();
+
+        // 调用，并断言异常
+        assertServiceException(() -> unitMeasureService.validateUnitMeasureExistsAndEnable(id),
+                MD_UNIT_MEASURE_NOT_EXISTS);
+    }
+
+    private MesMdUnitMeasureDO insertUnitMeasure(CommonStatusEnum status) {
+        MesMdUnitMeasureDO unitMeasure = new MesMdUnitMeasureDO().setCode("KG").setName("千克")
+                .setPrimaryFlag(true).setStatus(status.getStatus());
+        unitMeasureMapper.insert(unitMeasure);
+        return unitMeasure;
     }
 
 }
