@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpWarehouseService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -53,6 +55,8 @@ public class ErpSaleReturnServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private ErpProductService productService;
     @Mock
+    private ErpWarehouseService warehouseService;
+    @Mock
     private ErpSaleOrderService saleOrderService;
     @Mock
     private ErpAccountService accountService;
@@ -63,6 +67,20 @@ public class ErpSaleReturnServiceImplTest extends BaseMockitoUnitTest {
 
     @Captor
     private ArgumentCaptor<List<ErpSaleReturnItemDO>> itemsCaptor;
+
+    @Test
+    public void testValidateSaleReturnItems_warehouseNotEnable() {
+        // 准备参数
+        List<ErpSaleReturnSaveReqVO.Item> items = Collections.singletonList(
+                new ErpSaleReturnSaveReqVO.Item().setWarehouseId(2L).setProductId(1000L));
+        // mock 方法（仓库已停用）
+        when(warehouseService.validateWarehouseList(Collections.singleton(2L)))
+                .thenThrow(exception(WAREHOUSE_NOT_ENABLE, "停用仓库"));
+
+        // 调用，并断言异常
+        assertServiceException(() -> saleReturnService.validateSaleReturnItems(items),
+                WAREHOUSE_NOT_ENABLE, "停用仓库");
+    }
 
     @Test
     public void testCreateSaleReturn_success() {

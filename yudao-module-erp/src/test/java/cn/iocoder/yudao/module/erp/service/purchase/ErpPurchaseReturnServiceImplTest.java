@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpWarehouseService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -26,6 +27,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -56,10 +58,26 @@ public class ErpPurchaseReturnServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private ErpAccountService accountService;
     @Mock
+    private ErpWarehouseService warehouseService;
+    @Mock
     private ErpStockRecordService stockRecordService;
 
     @Captor
     private ArgumentCaptor<List<ErpPurchaseReturnItemDO>> itemsCaptor;
+
+    @Test
+    public void testValidatePurchaseReturnItems_warehouseNotEnable() {
+        // 准备参数
+        List<ErpPurchaseReturnSaveReqVO.Item> items = Collections.singletonList(
+                new ErpPurchaseReturnSaveReqVO.Item().setProductId(1000L).setWarehouseId(2L));
+        // mock 方法（仓库已停用）
+        when(warehouseService.validateWarehouseList(Collections.singleton(2L)))
+                .thenThrow(exception(WAREHOUSE_NOT_ENABLE, "原料仓"));
+
+        // 调用，并断言异常
+        assertServiceException(() -> purchaseReturnService.validatePurchaseReturnItems(items),
+                WAREHOUSE_NOT_ENABLE, "原料仓");
+    }
 
     @Test
     public void testCreatePurchaseReturn_success() {
