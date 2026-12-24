@@ -38,6 +38,7 @@ import java.util.Collection;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.RULE_SCENE_NOT_EXISTS;
 
@@ -158,7 +159,7 @@ public class IotSceneRuleServiceImpl implements IotSceneRuleService {
         }
         // 批量查询存在的规则场景
         List<IotSceneRuleDO> existingScenes = sceneRuleMapper.selectByIds(ids);
-        if (existingScenes.size() != ids.size()) {
+        if (!convertSet(existingScenes, IotSceneRuleDO::getId).containsAll(ids)) {
             throw exception(RULE_SCENE_NOT_EXISTS);
         }
     }

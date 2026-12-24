@@ -52,6 +52,7 @@ import java.util.concurrent.TimeUnit;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.invalidParamException;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.*;
 
 /**
@@ -269,7 +270,7 @@ public class IotProductServiceImpl implements IotProductService {
             return;
         }
         List<IotProductDO> products = productMapper.selectByIds(ids);
-        if (products.size() != ids.size()) {
+        if (!convertSet(products, IotProductDO::getId).containsAll(ids)) {
             throw exception(PRODUCT_NOT_EXISTS);
         }
     }

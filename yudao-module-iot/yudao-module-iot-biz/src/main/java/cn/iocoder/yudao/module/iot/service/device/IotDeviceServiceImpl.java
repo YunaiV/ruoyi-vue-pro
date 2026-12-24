@@ -72,6 +72,7 @@ import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.*;
 import static java.util.Collections.singletonList;
 
@@ -595,7 +596,7 @@ public class IotDeviceServiceImpl implements IotDeviceService {
     @Override
     public List<IotDeviceDO> validateDeviceList(Collection<Long> ids) {
         List<IotDeviceDO> devices = getDeviceList(ids);
-        if (devices.size() != ids.size()) {
+        if (!convertSet(devices, IotDeviceDO::getId).containsAll(ids)) {
             throw exception(DEVICE_NOT_EXISTS);
         }
         return devices;
@@ -937,6 +938,9 @@ public class IotDeviceServiceImpl implements IotDeviceService {
     public List<IotSubDeviceRegisterRespDTO> registerSubDevices(IotSubDeviceRegisterFullReqDTO reqDTO) {
         // 1. 校验网关设备
         IotDeviceDO gatewayDevice = getSelf().getDeviceFromCache(reqDTO.getGatewayProductKey(), reqDTO.getGatewayDeviceName());
+        if (gatewayDevice == null) {
+            throw exception(DEVICE_NOT_EXISTS);
+        }
 
         // 2. 遍历注册每个子设备
         return TenantUtils.execute(gatewayDevice.getTenantId(), () ->

@@ -219,7 +219,7 @@ public class IotDataSinkServiceImpl implements IotDataSinkService {
             return;
         }
         List<IotDataSinkDO> sinks = dataSinkMapper.selectByIds(ids);
-        if (sinks.size() != ids.size()) {
+        if (!convertSet(sinks, IotDataSinkDO::getId).containsAll(ids)) {
             throw exception(DATA_SINK_NOT_EXISTS);
         }
     }

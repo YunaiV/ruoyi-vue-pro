@@ -48,8 +48,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
+import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.RULE_SCENE_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -171,6 +173,28 @@ public class IotSceneRuleServiceImplTest extends BaseMockitoUnitTest {
         // 断言
         assertEquals(expectedSceneRule, result);
         verify(sceneRuleMapper, times(1)).selectById(id);
+    }
+
+    @Test
+    public void testValidateSceneRuleList_duplicateIds() {
+        // 准备参数
+        List<Long> ids = Arrays.asList(1L, 1L);
+        // mock 方法：重复编号只查出一条
+        when(sceneRuleMapper.selectByIds(ids)).thenReturn(Collections.singletonList(new IotSceneRuleDO().setId(1L)));
+
+        // 调用，并断言
+        assertDoesNotThrow(() -> sceneRuleService.validateSceneRuleList(ids));
+    }
+
+    @Test
+    public void testValidateSceneRuleList_notExists() {
+        // 准备参数
+        List<Long> ids = Arrays.asList(1L, 2L);
+        // mock 方法：编号 2 不存在
+        when(sceneRuleMapper.selectByIds(ids)).thenReturn(Collections.singletonList(new IotSceneRuleDO().setId(1L)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> sceneRuleService.validateSceneRuleList(ids), RULE_SCENE_NOT_EXISTS);
     }
 
     @Test

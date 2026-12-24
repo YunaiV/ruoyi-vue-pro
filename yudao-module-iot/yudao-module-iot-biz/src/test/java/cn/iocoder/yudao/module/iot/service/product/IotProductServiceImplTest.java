@@ -20,12 +20,15 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
 import java.io.Serializable;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -192,6 +195,28 @@ public class IotProductServiceImplTest extends BaseMockitoUnitTest {
         assertEquals("温湿度", updateObj.getName());
         assertNull(updateObj.getScriptContent());
         assertNull(updateObj.getScriptEnabled());
+    }
+
+    @Test
+    public void testValidateProductList_duplicateIds() {
+        // 准备参数
+        List<Long> ids = Arrays.asList(1L, 1L);
+        // mock 方法：重复编号只查出一条
+        when(productMapper.selectByIds(ids)).thenReturn(Collections.singletonList(buildProduct(1L, null)));
+
+        // 调用，并断言
+        assertDoesNotThrow(() -> productService.validateProductList(ids));
+    }
+
+    @Test
+    public void testValidateProductList_notExists() {
+        // 准备参数
+        List<Long> ids = Arrays.asList(1L, 2L);
+        // mock 方法：编号 2 不存在
+        when(productMapper.selectByIds(ids)).thenReturn(Collections.singletonList(buildProduct(1L, null)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> productService.validateProductList(ids), PRODUCT_NOT_EXISTS);
     }
 
     @Test

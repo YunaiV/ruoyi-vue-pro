@@ -8,11 +8,13 @@ import cn.iocoder.yudao.framework.tenant.core.db.TenantDatabaseInterceptor;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.iot.controller.admin.device.vo.device.IotDeviceUpdateGroupReqVO;
+import cn.iocoder.yudao.module.iot.core.biz.dto.IotSubDeviceRegisterFullReqDTO;
 import cn.iocoder.yudao.module.iot.core.enums.IotDeviceMessageMethodEnum;
 import cn.iocoder.yudao.module.iot.core.enums.device.IotDeviceStateEnum;
 import cn.iocoder.yudao.module.iot.core.mq.message.IotDeviceMessage;
 import cn.iocoder.yudao.module.iot.core.mq.producer.IotDeviceMessageProducer;
 import cn.iocoder.yudao.module.iot.core.topic.IotDeviceIdentity;
+import cn.iocoder.yudao.module.iot.core.topic.auth.IotSubDeviceRegisterReqDTO;
 import cn.iocoder.yudao.module.iot.core.util.IotDeviceMessageUtils;
 import cn.iocoder.yudao.module.iot.dal.dataobject.device.IotDeviceDO;
 import cn.iocoder.yudao.module.iot.dal.dataobject.rule.IotSceneRuleDO;
@@ -63,6 +65,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DEVICE_NOT_EXISTS;
 import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -764,6 +768,48 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
                         && IotDeviceMessageMethodEnum.STATE_UPDATE.getMethod().equals(subMessage.getMethod())
                         && String.valueOf(IotDeviceStateEnum.OFFLINE.getState()).equals(IotDeviceMessageUtils.getIdentifier(subMessage))
                         && subMessage.getReportTime() != null));
+    }
+
+    @Test
+    public void testRegisterSubDevices_gatewayNotExists() {
+        // 准备参数
+        IotSubDeviceRegisterReqDTO subDevice = new IotSubDeviceRegisterReqDTO();
+        subDevice.setProductKey("testSubProduct");
+        subDevice.setDeviceName("testSubDevice");
+        IotSubDeviceRegisterFullReqDTO reqDTO = new IotSubDeviceRegisterFullReqDTO();
+        reqDTO.setGatewayProductKey("testGatewayProduct");
+        reqDTO.setGatewayDeviceName("notExistsGateway");
+        reqDTO.setSubDevices(singletonList(subDevice));
+
+        // 调用，并断言异常
+        assertServiceException(() -> deviceService.registerSubDevices(reqDTO), DEVICE_NOT_EXISTS);
+    }
+
+    @Test
+    public void testValidateDeviceList_duplicateIds() {
+        // mock 数据
+        IotDeviceDO device = buildDevice();
+        deviceMapper.insert(device);
+        // 准备参数
+        List<Long> ids = Arrays.asList(device.getId(), device.getId());
+
+        // 调用
+        List<IotDeviceDO> result = deviceService.validateDeviceList(ids);
+        // 断言：重复编号只返回一台设备
+        assertEquals(1, result.size());
+        assertEquals(device.getId(), result.get(0).getId());
+    }
+
+    @Test
+    public void testValidateDeviceList_notExists() {
+        // mock 数据
+        IotDeviceDO device = buildDevice();
+        deviceMapper.insert(device);
+        // 准备参数
+        List<Long> ids = Arrays.asList(device.getId(), device.getId() + 1);
+
+        // 调用，并断言异常
+        assertServiceException(() -> deviceService.validateDeviceList(ids), DEVICE_NOT_EXISTS);
     }
 
     /**
