@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 @Data
 public class MesMdWorkshopSaveReqVO {
 
-    @Schema(description = "车间编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @Schema(description = "车间编号", example = "1024")
     private Long id;
 
     @Schema(description = "车间编码", requiredMode = Schema.RequiredMode.REQUIRED, example = "WS001")

@@ -13,7 +13,7 @@ import lombok.Data;
 @Data
 public class MesMdClientSaveReqVO {
 
-    @Schema(description = "客户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @Schema(description = "客户编号", example = "1024")
     private Long id;
 
     @Schema(description = "客户编码", requiredMode = Schema.RequiredMode.REQUIRED, example = "C00184")
