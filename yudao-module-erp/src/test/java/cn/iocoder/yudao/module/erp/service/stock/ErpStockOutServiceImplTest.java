@@ -141,6 +141,30 @@ public class ErpStockOutServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testUpdateStockOut_clearProductPrice() {
+        // 准备参数（编辑已有出库项，清空单价）
+        ErpStockOutSaveReqVO reqVO = new ErpStockOutSaveReqVO().setId(1L).setItems(Collections.singletonList(
+                new ErpStockOutSaveReqVO.Item().setId(11L).setWarehouseId(2L).setProductId(1000L)
+                        .setCount(new BigDecimal("3"))));
+        // mock 方法（有合计金额的未审核出库单、产品、有单价的原出库项）
+        when(stockOutMapper.selectById(1L)).thenReturn(new ErpStockOutDO().setId(1L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()).setTotalPrice(new BigDecimal("30.00")));
+        when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(1000L).setUnitId(7L)));
+        when(stockOutItemMapper.selectListByOutId(1L)).thenReturn(Collections.singletonList(
+                new ErpStockOutItemDO().setId(11L).setOutId(1L).setProductPrice(new BigDecimal("10.00"))
+                        .setCount(new BigDecimal("3")).setTotalPrice(new BigDecimal("30.00"))));
+
+        // 调用
+        stockOutService.updateStockOut(reqVO);
+        // 断言：合计数量不变，合计金额清零
+        ArgumentCaptor<ErpStockOutDO> stockOutCaptor = ArgumentCaptor.forClass(ErpStockOutDO.class);
+        verify(stockOutMapper).updateForSave(stockOutCaptor.capture());
+        assertEquals(new BigDecimal("3"), stockOutCaptor.getValue().getTotalCount());
+        assertEquals(BigDecimal.ZERO, stockOutCaptor.getValue().getTotalPrice());
+    }
+
+    @Test
     public void testUpdateStockOutStatus_approve() {
         // mock 方法（未审核的出库单、出库项）
         when(stockOutMapper.selectById(1L)).thenReturn(new ErpStockOutDO().setId(1L).setNo("QCKD001")

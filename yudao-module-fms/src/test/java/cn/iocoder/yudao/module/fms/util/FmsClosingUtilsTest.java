@@ -99,13 +99,34 @@ public class FmsClosingUtilsTest {
         FmsLedgerSubjectBalanceRespVO node2 = node(2L, duplicate11);
 
         Map<Long, FmsLedgerSubjectBalanceRespVO> result = FmsClosingUtils.flattenBalances(Arrays.asList(node1, node2));
-        // 先序遍历的顺序；重复的科目编号保留首次出现的位置，值被后遍历到的覆盖
+        // 先序遍历的顺序；重复的科目编号保留首次出现的位置和余额
         assertInstanceOf(LinkedHashMap.class, result);
         assertEquals(Arrays.asList(1L, 11L, 111L, 12L, 2L), new ArrayList<>(result.keySet()));
-        assertSame(duplicate11, result.get(11L));
+        assertSame(node11, result.get(11L));
         assertSame(node111, result.get(111L));
         // 空列表得到空 Map
         assertTrue(FmsClosingUtils.flattenBalances(Collections.emptyList()).isEmpty());
+    }
+
+    @Test
+    public void testFlattenBalances_auxiliaryCombinations() {
+        // 科目合计借 300、贷 100；两个辅助核算组合分别为借 200，借 100、贷 100，科目编号与科目相同
+        FmsLedgerSubjectBalanceRespVO combination1 = node(SUBJECT_ID)
+                .setNodeType(FmsLedgerSubjectBalanceRespVO.NODE_TYPE_AUXILIARY_COMBINATION).setAssistCombinationId(1L)
+                .setPeriodDebitAmount(new BigDecimal("200")).setPeriodCreditAmount(BigDecimal.ZERO);
+        FmsLedgerSubjectBalanceRespVO combination2 = node(SUBJECT_ID)
+                .setNodeType(FmsLedgerSubjectBalanceRespVO.NODE_TYPE_AUXILIARY_COMBINATION).setAssistCombinationId(2L)
+                .setPeriodDebitAmount(new BigDecimal("100")).setPeriodCreditAmount(new BigDecimal("100"));
+        FmsLedgerSubjectBalanceRespVO subject = node(SUBJECT_ID, combination1, combination2)
+                .setNodeType(FmsLedgerSubjectBalanceRespVO.NODE_TYPE_SUBJECT)
+                .setPeriodDebitAmount(new BigDecimal("300")).setPeriodCreditAmount(new BigDecimal("100"));
+
+        Map<Long, FmsLedgerSubjectBalanceRespVO> result = FmsClosingUtils.flattenBalances(Collections.singletonList(subject));
+        // 只保留科目合计，不被任何一个辅助核算组合覆盖
+        assertEquals(1, result.size());
+        assertSame(subject, result.get(SUBJECT_ID));
+        // 按科目合计取数：300 - 100，而不是最后一个组合的 0
+        assertDecimal("200", calculate(FmsClosingTimeTypeEnum.PERIOD_END, FmsFormulaRuleEnum.PROFIT_LOSS_AMOUNT, result));
     }
 
     private static BigDecimal calculate(FmsClosingTimeTypeEnum timeType, FmsFormulaRuleEnum formulaRule,
