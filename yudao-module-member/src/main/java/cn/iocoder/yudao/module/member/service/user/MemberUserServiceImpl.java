@@ -13,6 +13,7 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
 import cn.iocoder.yudao.module.member.controller.admin.user.vo.MemberUserPageReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.user.vo.MemberUserUpdateReqVO;
 import cn.iocoder.yudao.module.member.controller.app.user.vo.AppMemberUserResetPasswordReqVO;
@@ -37,9 +38,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.validation.annotation.Validated;
 
 import jakarta.annotation.Resource;
-import jakarta.validation.Valid;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -54,9 +55,14 @@ import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.*;
  * @author 芋道源码
  */
 @Service
-@Valid
+@Validated
 @Slf4j
 public class MemberUserServiceImpl implements MemberUserService {
+
+    /**
+     * 微信返回的中国大陆手机号区号
+     */
+    private static final String MAINLAND_COUNTRY_CODE = "86";
 
     @Resource
     private MemberUserMapper memberUserMapper;
@@ -220,15 +226,30 @@ public class MemberUserServiceImpl implements MemberUserService {
 
     @Override
     public void updateUserMobileByWeixin(Long userId, AppMemberUserUpdateMobileByWeixinReqVO reqVO) {
-        // 1.1 获得对应的手机号信息
-        SocialWxPhoneNumberInfoRespDTO phoneNumberInfo = socialClientApi.getWxMaPhoneNumberInfo(
-                UserTypeEnum.MEMBER.getValue(), reqVO.getCode());
-        Assert.notNull(phoneNumberInfo, "获得手机信息失败，结果为空");
+        // 1.1 获得对应的手机号
+        String mobile = getMobileByWeixinPhoneCode(reqVO.getCode());
         // 1.2 校验新手机是否已经被绑定
-        validateMobileUnique(userId, phoneNumberInfo.getPhoneNumber());
+        validateMobileUnique(userId, mobile);
 
         // 2. 更新用户手机
-        memberUserMapper.updateById(new MemberUserDO().setId(userId).setMobile(phoneNumberInfo.getPhoneNumber()));
+        memberUserMapper.updateById(new MemberUserDO().setId(userId).setMobile(mobile));
+    }
+
+    @Override
+    public String getMobileByWeixinPhoneCode(String phoneCode) {
+        // 1. 获得对应的手机号信息
+        SocialWxPhoneNumberInfoRespDTO phoneNumberInfo = socialClientApi.getWxMaPhoneNumberInfo(
+                UserTypeEnum.MEMBER.getValue(), phoneCode);
+        Assert.notNull(phoneNumberInfo, "获得手机信息失败，结果为空");
+
+        // 2. 校验是中国大陆手机号。区号也要校验，避免其它国家或地区的手机号去掉区号后，恰好符合大陆号段
+        // 另外限定 11 位纯数字，因为 isMobile 允许 +86、0086 前缀，以及部分号段的第三位为逗号
+        String mobile = phoneNumberInfo.getPurePhoneNumber();
+        if (ObjUtil.notEqual(phoneNumberInfo.getCountryCode(), MAINLAND_COUNTRY_CODE)
+                || !ValidationUtils.isMobile(mobile) || !mobile.matches("\\d{11}")) {
+            throw exception(USER_MOBILE_NOT_MAINLAND);
+        }
+        return mobile;
     }
 
     @Override

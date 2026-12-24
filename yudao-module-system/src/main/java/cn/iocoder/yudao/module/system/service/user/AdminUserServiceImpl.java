@@ -46,6 +46,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -71,6 +72,7 @@ import static cn.iocoder.yudao.module.system.enums.LogRecordConstants.*;
  * @author 芋道源码
  */
 @Service("adminUserService")
+@Validated
 @Slf4j
 public class AdminUserServiceImpl implements AdminUserService {
 

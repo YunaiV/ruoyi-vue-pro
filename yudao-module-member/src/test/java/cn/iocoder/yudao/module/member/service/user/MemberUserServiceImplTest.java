@@ -10,6 +10,7 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.member.controller.admin.user.vo.MemberUserPageReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.user.vo.MemberUserUpdateReqVO;
 import cn.iocoder.yudao.module.member.controller.app.user.vo.AppMemberUserResetPasswordReqVO;
+import cn.iocoder.yudao.module.member.controller.app.user.vo.AppMemberUserUpdateMobileByWeixinReqVO;
 import cn.iocoder.yudao.module.member.controller.app.user.vo.AppMemberUserUpdateMobileReqVO;
 import cn.iocoder.yudao.module.member.controller.app.user.vo.AppMemberUserUpdatePasswordReqVO;
 import cn.iocoder.yudao.module.member.controller.app.user.vo.AppMemberUserUpdateReqVO;
@@ -20,6 +21,7 @@ import cn.iocoder.yudao.module.member.mq.producer.user.MemberUserProducer;
 import cn.iocoder.yudao.module.system.api.sms.SmsCodeApi;
 import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeUseReqDTO;
 import cn.iocoder.yudao.module.system.api.social.SocialClientApi;
+import cn.iocoder.yudao.module.system.api.social.dto.SocialWxPhoneNumberInfoRespDTO;
 import cn.iocoder.yudao.module.system.enums.sms.SmsSceneEnum;
 import jakarta.annotation.Resource;
 import jakarta.validation.Validation;
@@ -27,6 +29,7 @@ import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.Import;
@@ -46,6 +49,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.USER_EMAIL_USED;
 import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.USER_MOBILE_NOT_EXISTS;
+import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.USER_MOBILE_NOT_MAINLAND;
 import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.USER_MOBILE_USED;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -312,6 +316,49 @@ public class MemberUserServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testUpdateUserMobileByWeixin_success() {
+        // mock 数据
+        MemberUserDO dbUser = insertUser(MOBILE, "芋道");
+        // 准备参数
+        AppMemberUserUpdateMobileByWeixinReqVO reqVO = new AppMemberUserUpdateMobileByWeixinReqVO();
+        reqVO.setCode("phone-code");
+        // mock 方法
+        mockWeixinPhoneNumber("phone-code", "86", OTHER_MOBILE);
+
+        // 调用
+        memberUserService.updateUserMobileByWeixin(dbUser.getId(), reqVO);
+        // 断言：手机号已更新，其它字段不变
+        MemberUserDO user = memberUserMapper.selectById(dbUser.getId());
+        assertEquals(OTHER_MOBILE, user.getMobile());
+        assertEquals("芋道", user.getNickname());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "852, 51234567", // 香港手机号
+            "1, 15601691301", // 区号不是大陆，去掉区号后恰好符合大陆号段
+            "86, 12345678901", // 区号是大陆，但号段不合法
+            "86, +8615601691301", // 手机号带区号前缀
+            "86, '14,12345678'", // 手机号第三位是逗号
+            ", 15601691301" // 没有返回区号
+    })
+    public void testUpdateUserMobileByWeixin_notMainland(String countryCode, String purePhoneNumber) {
+        // mock 数据
+        MemberUserDO dbUser = insertUser(MOBILE, "芋道");
+        // 准备参数
+        AppMemberUserUpdateMobileByWeixinReqVO reqVO = new AppMemberUserUpdateMobileByWeixinReqVO();
+        reqVO.setCode("phone-code");
+        // mock 方法
+        mockWeixinPhoneNumber("phone-code", countryCode, purePhoneNumber);
+
+        // 调用，并断言异常
+        assertServiceException(() -> memberUserService.updateUserMobileByWeixin(dbUser.getId(), reqVO),
+                USER_MOBILE_NOT_MAINLAND);
+        // 断言：手机号没有被修改
+        assertEquals(MOBILE, memberUserMapper.selectById(dbUser.getId()).getMobile());
+    }
+
+    @Test
     public void testUpdateUserPassword_success() {
         // mock 数据
         MemberUserDO dbUser = insertUser(MOBILE, "芋道");
@@ -545,6 +592,14 @@ public class MemberUserServiceImplTest extends BaseDbUnitTest {
         List<MemberUserDO> users = memberUserService.getUserList(Collections.<Long>emptyList());
         // 断言：编号为空时直接返回空列表
         assertTrue(users.isEmpty());
+    }
+
+    private void mockWeixinPhoneNumber(String phoneCode, String countryCode, String purePhoneNumber) {
+        SocialWxPhoneNumberInfoRespDTO phoneNumberInfo = new SocialWxPhoneNumberInfoRespDTO();
+        phoneNumberInfo.setCountryCode(countryCode);
+        phoneNumberInfo.setPurePhoneNumber(purePhoneNumber);
+        when(socialClientApi.getWxMaPhoneNumberInfo(eq(UserTypeEnum.MEMBER.getValue()), eq(phoneCode)))
+                .thenReturn(phoneNumberInfo);
     }
 
     private MemberUserDO insertUser(String mobile, String nickname) {
