@@ -132,7 +132,7 @@ public class ProductBrandServiceImpl implements ProductBrandService {
 
     @Override
     public List<ProductBrandDO> getBrandListByStatus(Integer status) {
-        return brandMapper.selectListByStatus(status);
+        return status == null ? brandMapper.selectList() : brandMapper.selectListByStatus(status);
     }
 
 }

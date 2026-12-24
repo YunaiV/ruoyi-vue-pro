@@ -75,6 +75,13 @@ public interface ImChannelService {
     ImChannelDO getChannel(Long id);
 
     /**
+     * 查询全部频道列表，包含启用和停用，按 sort 升序
+     *
+     * @return 频道列表
+     */
+    List<ImChannelDO> getChannelList();
+
+    /**
      * 新增频道
      *
      * @param reqVO 新增请求

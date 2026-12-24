@@ -88,7 +88,7 @@ public class IotDeviceGroupServiceImpl implements IotDeviceGroupService {
 
     @Override
     public List<IotDeviceGroupDO> getDeviceGroupListByStatus(Integer status) {
-        return deviceGroupMapper.selectListByStatus(status);
+        return status == null ? deviceGroupMapper.selectList() : deviceGroupMapper.selectListByStatus(status);
     }
 
 }

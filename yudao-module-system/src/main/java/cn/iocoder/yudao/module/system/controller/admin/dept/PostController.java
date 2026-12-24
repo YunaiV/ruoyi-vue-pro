@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.system.controller.admin.dept;
 
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
-import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
@@ -31,7 +30,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
@@ -89,10 +87,9 @@ public class PostController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "查询岗位精简列表", description = "只包含被开启的岗位，主要用于前端的下拉选项")
+    @Operation(summary = "查询岗位精简列表", description = "包含启用和停用的岗位，主要用于前端的下拉选项")
     public CommonResult<List<PostSimpleRespVO>> getSimplePostList() {
-        // 获得岗位列表，只要开启状态的
-        List<PostDO> list = postService.getPostList(null, Collections.singleton(CommonStatusEnum.ENABLE.getStatus()));
+        List<PostDO> list = postService.getPostList(null, null);
         // 排序后，返回给前端
         list.sort(Comparator.comparing(PostDO::getSort));
         return success(BeanUtils.toBean(list, PostSimpleRespVO.class));

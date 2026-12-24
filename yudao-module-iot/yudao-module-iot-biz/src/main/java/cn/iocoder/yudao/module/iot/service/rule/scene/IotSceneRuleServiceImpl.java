@@ -166,7 +166,7 @@ public class IotSceneRuleServiceImpl implements IotSceneRuleService {
 
     @Override
     public List<IotSceneRuleDO> getSceneRuleListByStatus(Integer status) {
-        return sceneRuleMapper.selectListByStatus(status);
+        return status == null ? sceneRuleMapper.selectList() : sceneRuleMapper.selectListByStatus(status);
     }
 
     @Override

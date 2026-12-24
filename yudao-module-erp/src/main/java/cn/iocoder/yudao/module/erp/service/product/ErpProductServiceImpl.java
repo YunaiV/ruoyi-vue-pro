@@ -179,7 +179,7 @@ public class ErpProductServiceImpl implements ErpProductService {
 
     @Override
     public List<ErpProductRespVO> getProductVOListByStatus(Integer status) {
-        List<ErpProductDO> list = productMapper.selectListByStatus(status);
+        List<ErpProductDO> list = status == null ? productMapper.selectList() : productMapper.selectListByStatus(status);
         return buildProductVOList(list);
     }
 

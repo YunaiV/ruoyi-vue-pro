@@ -27,6 +27,11 @@ public interface ImChannelMapper extends BaseMapperX<ImChannelDO> {
                 .orderByAsc(ImChannelDO::getSort));
     }
 
+    default List<ImChannelDO> selectListOrderBySort() {
+        return selectList(new LambdaQueryWrapperX<ImChannelDO>()
+                .orderByAsc(ImChannelDO::getSort));
+    }
+
     default PageResult<ImChannelDO> selectPage(ImChannelPageReqVO reqVO) {
         return selectPage(reqVO, new LambdaQueryWrapperX<ImChannelDO>()
                 .likeIfPresent(ImChannelDO::getCode, reqVO.getCode())

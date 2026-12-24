@@ -18,4 +18,7 @@ public class PostSimpleRespVO {
     @ExcelProperty("岗位名称")
     private String name;
 
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    private Integer status;
+
 }

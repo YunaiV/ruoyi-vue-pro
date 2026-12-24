@@ -94,7 +94,7 @@ public class ArticleCategoryServiceImpl implements ArticleCategoryService {
 
     @Override
     public List<ArticleCategoryDO> getArticleCategoryListByStatus(Integer status) {
-        return articleCategoryMapper.selectListByStatus(status);
+        return status == null ? articleCategoryMapper.selectList() : articleCategoryMapper.selectListByStatus(status);
     }
 
 }

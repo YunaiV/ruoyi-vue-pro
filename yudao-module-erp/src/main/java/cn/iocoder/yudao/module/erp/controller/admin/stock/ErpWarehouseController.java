@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.warehouse.ErpWarehouseImportExcelVO;
 import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.warehouse.ErpWarehousePageReqVO;
@@ -71,6 +72,7 @@ public class ErpWarehouseController {
             @Parameter(name = "id", description = "编号", required = true),
             @Parameter(name = "defaultStatus", description = "是否默认", required = true)
     })
+    @PreAuthorize("@ss.hasPermission('erp:warehouse:update')")
     public CommonResult<Boolean> updateWarehouseDefaultStatus(@RequestParam("id") Long id,
                                                               @RequestParam("defaultStatus") Boolean defaultStatus) {
         warehouseService.updateWarehouseDefaultStatus(id, defaultStatus);
@@ -104,11 +106,14 @@ public class ErpWarehouseController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "查询仓库精简列表", description = "只包含被开启的仓库，主要用于前端的下拉选项")
-    public CommonResult<List<ErpWarehouseRespVO>> getSimpleWarehouseList() {
-        List<ErpWarehouseDO> list = warehouseService.getWarehouseListByStatus(CommonStatusEnum.ENABLE.getStatus());
+    @Operation(summary = "查询仓库精简列表", description = "默认包含启用和停用的仓库，可按状态筛选，主要用于前端的下拉选项")
+    @Parameter(name = "status", description = "状态，参见 CommonStatusEnum 枚举，不传时返回全部", example = "0")
+    public CommonResult<List<ErpWarehouseRespVO>> getSimpleWarehouseList(
+            @RequestParam(value = "status", required = false) @InEnum(CommonStatusEnum.class) Integer status) {
+        List<ErpWarehouseDO> list = warehouseService.getWarehouseListByStatus(status);
         return success(convertList(list, warehouse -> new ErpWarehouseRespVO().setId(warehouse.getId())
-                .setName(warehouse.getName()).setDefaultStatus(warehouse.getDefaultStatus())));
+                .setName(warehouse.getName()).setDefaultStatus(warehouse.getDefaultStatus())
+                .setStatus(warehouse.getStatus())));
     }
 
     @GetMapping("/export-excel")

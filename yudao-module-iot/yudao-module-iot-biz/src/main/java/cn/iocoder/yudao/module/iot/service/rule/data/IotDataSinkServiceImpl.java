@@ -210,7 +210,7 @@ public class IotDataSinkServiceImpl implements IotDataSinkService {
 
     @Override
     public List<IotDataSinkDO> getDataSinkListByStatus(Integer status) {
-        return dataSinkMapper.selectListByStatus(status);
+        return status == null ? dataSinkMapper.selectList() : dataSinkMapper.selectListByStatus(status);
     }
 
     @Override

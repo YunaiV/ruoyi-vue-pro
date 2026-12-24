@@ -122,7 +122,7 @@ public class BpmCategoryServiceImpl implements BpmCategoryService {
 
     @Override
     public List<BpmCategoryDO> getCategoryListByStatus(Integer status) {
-        return bpmCategoryMapper.selectListByStatus(status);
+        return status == null ? bpmCategoryMapper.selectList() : bpmCategoryMapper.selectListByStatus(status);
     }
 
     @Override

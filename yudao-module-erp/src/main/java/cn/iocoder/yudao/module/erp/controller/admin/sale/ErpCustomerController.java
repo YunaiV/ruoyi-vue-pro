@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.customer.ErpCustomerImportExcelVO;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.customer.ErpCustomerPageReqVO;
@@ -92,10 +93,13 @@ public class ErpCustomerController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "查询客户精简列表", description = "只包含被开启的客户，主要用于前端的下拉选项")
-    public CommonResult<List<ErpCustomerRespVO>> getSimpleCustomerList() {
-        List<ErpCustomerDO> list = customerService.getCustomerListByStatus(CommonStatusEnum.ENABLE.getStatus());
-        return success(convertList(list, customer -> new ErpCustomerRespVO().setId(customer.getId()).setName(customer.getName())));
+    @Operation(summary = "查询客户精简列表", description = "默认包含启用和停用的客户，可按状态筛选，主要用于前端的下拉选项")
+    @Parameter(name = "status", description = "状态，参见 CommonStatusEnum 枚举，不传时返回全部", example = "0")
+    public CommonResult<List<ErpCustomerRespVO>> getSimpleCustomerList(
+            @RequestParam(value = "status", required = false) @InEnum(CommonStatusEnum.class) Integer status) {
+        List<ErpCustomerDO> list = customerService.getCustomerListByStatus(status);
+        return success(convertList(list, customer -> new ErpCustomerRespVO().setId(customer.getId())
+                .setName(customer.getName()).setStatus(customer.getStatus())));
     }
 
     @GetMapping("/export-excel")

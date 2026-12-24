@@ -1,8 +1,10 @@
 package cn.iocoder.yudao.module.member.controller.admin.group;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.member.controller.admin.group.vo.MemberGroupPageReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.group.vo.MemberGroupRespVO;
 import cn.iocoder.yudao.module.member.controller.admin.group.vo.MemberGroupSaveReqVO;
@@ -73,10 +75,11 @@ public class MemberGroupController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "查询用户分组精简列表", description = "只包含被开启的用户分组，主要用于前端的下拉选项")
-    public CommonResult<List<MemberGroupSimpleRespVO>> getSimpleGroupList() {
-        // 获得用户分组列表，只要开启状态的
-        List<MemberGroupDO> list = groupService.getEnableGroupList();
+    @Operation(summary = "查询用户分组精简列表", description = "默认包含启用和停用的用户分组，可按状态筛选，主要用于前端的下拉选项")
+    @Parameter(name = "status", description = "状态，参见 CommonStatusEnum 枚举，不传时返回全部", example = "0")
+    public CommonResult<List<MemberGroupSimpleRespVO>> getSimpleGroupList(
+            @RequestParam(value = "status", required = false) @InEnum(CommonStatusEnum.class) Integer status) {
+        List<MemberGroupDO> list = groupService.getGroupListByStatus(status);
         return success(BeanUtils.toBean(list, MemberGroupSimpleRespVO.class));
     }
 

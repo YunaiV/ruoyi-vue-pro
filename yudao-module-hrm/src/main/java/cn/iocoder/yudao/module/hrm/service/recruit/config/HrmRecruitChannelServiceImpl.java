@@ -159,7 +159,7 @@ public class HrmRecruitChannelServiceImpl implements HrmRecruitChannelService {
 
     @Override
     public List<HrmRecruitChannelDO> getRecruitChannelSimpleList() {
-        return recruitChannelMapper.selectListByStatus(CommonStatusEnum.ENABLE.getStatus());
+        return recruitChannelMapper.selectListByStatus(null);
     }
 
 }
