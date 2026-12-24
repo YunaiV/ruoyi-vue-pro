@@ -110,10 +110,10 @@ public class MesMdItemServiceImpl implements MesMdItemService {
         validateItemCodeUnique(reqVO.getId(), reqVO.getCode());
         // 校验物料名称的唯一性
         validateItemNameUnique(reqVO.getId(), reqVO.getName());
-        // 校验物料分类存在
-        validateItemTypeExists(reqVO.getItemTypeId());
+        // 校验物料分类存在，且是叶子分类
+        validateItemTypeLeaf(reqVO.getItemTypeId());
         // 校验计量单位存在
-        validateUnitMeasureExists(reqVO.getUnitMeasureId());
+        unitMeasureService.validateUnitMeasureExists(reqVO.getUnitMeasureId());
     }
 
     @Override
@@ -206,24 +206,13 @@ public class MesMdItemServiceImpl implements MesMdItemService {
      * 校验物料分类存在，且是叶子分类（没有子分类）
      */
     @VisibleForTesting
-    void validateItemTypeExists(Long itemTypeId) {
-        if (itemTypeService.getItemType(itemTypeId) == null) {
-            throw exception(MD_ITEM_TYPE_NOT_EXISTS);
-        }
+    void validateItemTypeLeaf(Long itemTypeId) {
+        // 校验分类存在
+        itemTypeService.validateItemTypeExists(itemTypeId);
         // 校验必须是叶子分类（没有子分类）
         List<MesMdItemTypeDO> children = itemTypeService.getChildItemTypeList(itemTypeId);
         if (CollUtil.isNotEmpty(children)) {
             throw exception(MD_ITEM_TYPE_NOT_LEAF);
-        }
-    }
-
-    /**
-     * 校验计量单位存在
-     */
-    @VisibleForTesting
-    void validateUnitMeasureExists(Long unitMeasureId) {
-        if (unitMeasureService.getUnitMeasure(unitMeasureId) == null) {
-            throw exception(MD_UNIT_MEASURE_NOT_EXISTS);
         }
     }
 
@@ -341,9 +330,9 @@ public class MesMdItemServiceImpl implements MesMdItemService {
                 respVO.getFailureCodes().put(key, "物料分类编号不能为空");
                 return;
             }
-            // 2.2 校验分类是否存在
+            // 2.2 校验分类存在，且是叶子分类
             try {
-                validateItemTypeExists(importItem.getItemTypeId());
+                validateItemTypeLeaf(importItem.getItemTypeId());
             } catch (ServiceException ex) {
                 respVO.getFailureCodes().put(key, ex.getMessage());
                 return;

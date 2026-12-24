@@ -91,11 +91,8 @@ public class MesMdItemTypeServiceImpl implements MesMdItemTypeService {
         itemTypeMapper.deleteById(id);
     }
 
-    /**
-     * 校验物料产品分类存在
-     */
-    @VisibleForTesting
-    void validateItemTypeExists(Long id) {
+    @Override
+    public void validateItemTypeExists(Long id) {
         if (itemTypeMapper.selectById(id) == null) {
             throw exception(MD_ITEM_TYPE_NOT_EXISTS);
         }

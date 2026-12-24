@@ -112,11 +112,8 @@ public class MesMdUnitMeasureServiceImpl implements MesMdUnitMeasureService {
         unitMeasureMapper.deleteById(id);
     }
 
-    /**
-     * 校验计量单位存在
-     */
-    @VisibleForTesting
-    void validateUnitMeasureExists(Long id) {
+    @Override
+    public void validateUnitMeasureExists(Long id) {
         if (unitMeasureMapper.selectById(id) == null) {
             throw exception(MD_UNIT_MEASURE_NOT_EXISTS);
         }

@@ -42,6 +42,13 @@ public interface MesMdUnitMeasureService {
     void deleteUnitMeasure(Long id);
 
     /**
+     * 校验计量单位存在
+     *
+     * @param id 编号
+     */
+    void validateUnitMeasureExists(Long id);
+
+    /**
      * 查询计量单位
      *
      * @param id 编号
