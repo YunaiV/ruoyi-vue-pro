@@ -8,9 +8,9 @@ import com.anji.captcha.model.vo.CaptchaVO;
 import com.anji.captcha.service.CaptchaService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.annotation.Resource;
 import jakarta.annotation.security.PermitAll;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 public class CaptchaController {
 
-    @Resource
+    @Autowired(required = false) // 由于 yudao.captcha.enable 配置项，可以关闭验证码的功能，所以这里只能不强制注入
     private CaptchaService captchaService;
 
     @PostMapping({"/get"})
@@ -31,6 +31,9 @@ public class CaptchaController {
     @PermitAll
     @TenantIgnore
     public ResponseModel get(@RequestBody CaptchaVO data, HttpServletRequest request) {
+        if (captchaService == null) {
+            return ResponseModel.errorMsg("验证码功能未开启");
+        }
         data.setBrowserInfo(getRemoteId(request));
         return captchaService.get(data);
     }
@@ -40,6 +43,9 @@ public class CaptchaController {
     @PermitAll
     @TenantIgnore
     public ResponseModel check(@RequestBody CaptchaVO data, HttpServletRequest request) {
+        if (captchaService == null) {
+            return ResponseModel.errorMsg("验证码功能未开启");
+        }
         data.setBrowserInfo(getRemoteId(request));
         return captchaService.check(data);
     }
