@@ -80,8 +80,8 @@ public class ImChannelMaterialServiceImpl implements ImChannelMaterialService {
 
     @Override
     public Long createMaterial(ImChannelMaterialSaveReqVO reqVO) {
-        // 1. 校验所属频道存在
-        channelService.validateChannelExists(reqVO.getChannelId());
+        // 1. 校验所属频道存在且启用
+        channelService.validateChannelExistsAndEnable(reqVO.getChannelId());
 
         // 2. 插入素材
         ImChannelMaterialDO material = BeanUtils.toBean(reqVO, ImChannelMaterialDO.class);
@@ -93,8 +93,8 @@ public class ImChannelMaterialServiceImpl implements ImChannelMaterialService {
     public void updateMaterial(ImChannelMaterialSaveReqVO reqVO) {
         // 1.1 校验存在
         validateMaterialExists(reqVO.getId());
-        // 1.2 校验所属频道存在
-        channelService.validateChannelExists(reqVO.getChannelId());
+        // 1.2 校验所属频道存在且启用
+        channelService.validateChannelExistsAndEnable(reqVO.getChannelId());
 
         // 2. 更新素材
         ImChannelMaterialDO updateObj = BeanUtils.toBean(reqVO, ImChannelMaterialDO.class);

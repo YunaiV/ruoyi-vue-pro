@@ -19,6 +19,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.im.enums.ErrorCodeConstants.IM_CHANNEL_CODE_DUPLICATED;
 import static cn.iocoder.yudao.module.im.enums.ErrorCodeConstants.IM_CHANNEL_HAS_MATERIAL;
+import static cn.iocoder.yudao.module.im.enums.ErrorCodeConstants.IM_CHANNEL_IS_DISABLE;
 import static cn.iocoder.yudao.module.im.enums.ErrorCodeConstants.IM_CHANNEL_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -141,6 +142,30 @@ public class ImChannelServiceImplTest extends BaseDbUnitTest {
         List<ImChannelDO> channels = channelService.getChannelListByStatus(ENABLE);
         // 断言：只返回启用的频道，按排序值升序
         assertEquals(Arrays.asList(channel1.getId(), channel2.getId()), convertList(channels, ImChannelDO::getId));
+    }
+
+    @Test
+    public void testValidateChannelExistsAndEnable_success() {
+        // mock 数据
+        ImChannelDO channel = insertChannel("notice", 1, ENABLE);
+
+        // 调用，并断言
+        assertDoesNotThrow(() -> channelService.validateChannelExistsAndEnable(channel.getId()));
+    }
+
+    @Test
+    public void testValidateChannelExistsAndEnable_notExists() {
+        // 调用，并断言异常
+        assertServiceException(() -> channelService.validateChannelExistsAndEnable(1024L), IM_CHANNEL_NOT_EXISTS);
+    }
+
+    @Test
+    public void testValidateChannelExistsAndEnable_disabled() {
+        // mock 数据
+        ImChannelDO channel = insertChannel("notice", 1, DISABLE);
+
+        // 调用，并断言异常
+        assertServiceException(() -> channelService.validateChannelExistsAndEnable(channel.getId()), IM_CHANNEL_IS_DISABLE);
     }
 
     private static ImChannelSaveReqVO buildSaveReqVO(Long id, String code, String name) {

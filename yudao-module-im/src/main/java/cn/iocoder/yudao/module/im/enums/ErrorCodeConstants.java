@@ -90,6 +90,7 @@ public interface ErrorCodeConstants {
     ErrorCode IM_CHANNEL_MATERIAL_NOT_EXISTS = new ErrorCode(1_040_810_010, "素材不存在");
     ErrorCode IM_CHANNEL_MATERIAL_USED = new ErrorCode(1_040_810_011, "素材已被推送过，无法删除");
     ErrorCode IM_CHANNEL_MESSAGE_NOT_EXISTS = new ErrorCode(1_040_810_020, "频道消息不存在");
+    ErrorCode IM_CHANNEL_IS_DISABLE = new ErrorCode(1_040_810_021, "频道已停用");
 
     // ========== 实时通话 (1-040-900-000) ==========
     ErrorCode RTC_NOT_ENABLED = new ErrorCode(1_040_900_000, "通话功能未开启");

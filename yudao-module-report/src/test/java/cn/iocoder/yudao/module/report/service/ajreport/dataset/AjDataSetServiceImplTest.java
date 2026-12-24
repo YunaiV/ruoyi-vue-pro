@@ -230,6 +230,9 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             AjDataSourceQueryTestUtils.stubExecutor(executor);
         }
         AjDataSourceQueryTestUtils.routeQuery(dataSourceService, jdbcManager, httpExecutor, mongoExecutor, redisExecutor);
+        // mock 方法：引用的数据源默认存在且开启
+        when(dataSourceService.getRequiredDataSourceByCode(any())).thenReturn(
+                new AjDataSourceDO().setStatus(CommonStatusEnum.ENABLE.getStatus()));
     }
 
     private void grantScriptPermission(boolean granted) {
@@ -549,6 +552,49 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         dataSetService.createDataSet(httpReq("ref2", "{\"apiUrl\":\"http://h/x\",\"method\":\"GET\"}"));
         // 断言
         verifyNoInteractions(dataSourceService);
+    }
+
+    @Test
+    public void testCreateAndUpdateDataSet_dataSourceDisabled() {
+        // mock 数据：数据源 ds1 开启时创建的数据集
+        Long id = dataSetService.createDataSet(sqlReq("ref_dis1", "select 1"));
+        // 准备参数：新增、修改都引用 ds1，修改时没有更换数据源
+        AjDataSetSaveReqVO createReqVO = sqlReq("ref_dis2", "select 1");
+        AjDataSetSaveReqVO updateReqVO = sqlReq("ref_dis1", "select 2");
+        updateReqVO.setId(id).setVersion(0);
+        // mock 方法：数据源 ds1 已关闭
+        when(dataSourceService.getRequiredDataSourceByCode("ds1")).thenReturn(new AjDataSourceDO().setCode("ds1")
+                .setName("业务库").setStatus(CommonStatusEnum.DISABLE.getStatus()));
+
+        // 调用，并断言异常：新增、修改都拒绝，原值没换也不豁免
+        assertServiceException(() -> dataSetService.createDataSet(createReqVO), AJ_DATA_SOURCE_DISABLED, "业务库");
+        assertServiceException(() -> dataSetService.updateDataSet(updateReqVO), AJ_DATA_SOURCE_DISABLED, "业务库");
+        // 断言：没有新增，已有数据集没被改动
+        assertEquals(1, dataSetMapper.selectCount());
+        assertEquals("select 1", dataSetMapper.selectById(id).getQuery());
+        assertEquals(0, dataSetMapper.selectById(id).getVersion());
+    }
+
+    @Test
+    public void testImportDataSetDefinitions_dataSourceDisabled() {
+        // mock 数据：已有 im_dis1
+        dataSetService.createDataSet(sqlReq("im_dis1", "select old"));
+        // mock 方法：数据源 ds_disabled 已关闭
+        when(dataSourceService.getRequiredDataSourceByCode("ds_disabled")).thenReturn(new AjDataSourceDO().setCode("ds_disabled")
+                .setName("停用库").setStatus(CommonStatusEnum.DISABLE.getStatus()));
+
+        // 调用：已存在同编码的跳过，不校验它的数据源
+        dataSetService.importDataSetDefinitionList(Collections.singletonList(
+                sqlDefinition("im_dis1").setSourceCode("ds_disabled").setQuery("select new")));
+        // 断言
+        assertEquals("select old", dataSetMapper.selectByCode("im_dis1").getQuery());
+
+        // 调用，并断言异常：新建的 im_dis3 引用已关闭的数据源，整批拒绝
+        assertServiceException(() -> dataSetService.importDataSetDefinitionList(Arrays.asList(
+                sqlDefinition("im_dis2").setSourceCode("ds1").setQuery("select 2"),
+                sqlDefinition("im_dis3").setSourceCode("ds_disabled").setQuery("select 3"))), AJ_DATA_SOURCE_DISABLED, "停用库");
+        // 断言：同批合法的 im_dis2 也不导入
+        assertEquals(1, dataSetMapper.selectCount());
     }
 
     @Test
@@ -4256,6 +4302,9 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
                 AjDataSourceQueryTestUtils.stubExecutor(executor);
             }
             AjDataSourceQueryTestUtils.routeQuery(dataSourceService, jdbcManager, httpExecutor, mongoExecutor, redisExecutor);
+            // mock 方法：引用的数据源默认存在且开启
+            when(dataSourceService.getRequiredDataSourceByCode(any())).thenReturn(
+                    new AjDataSourceDO().setStatus(CommonStatusEnum.ENABLE.getStatus()));
         }
 
         @AfterEach

@@ -104,8 +104,8 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
  * 4. 编码唯一由应用层校验、删除为逻辑删除、保存时参数和转换按编号比对（diffList）分别新增、修改、删除
  *    （源是 set_code 唯一索引、物理删除、先删后插）
  *    为什么不对齐？同宿主约定
- * 5. 新增、修改 SQL 数据集时校验引用的数据源存在（源保存时不校验，取数时才报错）；导入、复制同源不校验
- *    为什么不对齐？保存时就提示数据源不存在，不用等到取数才发现
+ * 5. 新增、修改、导入 SQL 数据集时校验引用的数据源存在且开启（源保存时不校验，取数时才报错）；复制同源不校验
+ *    为什么不对齐？保存时就提示数据源不存在，不用等到取数才发现；关闭的数据源不能再被选用，已保存的数据集照常取数
  * 6. SQL 数据集的 ${参数} 改为 PreparedStatement 绑定值，参数值不再拼进语句（源是文本替换），规则见 {@link AjSqlTemplate}；
  *    旧模板的写法（引号里的参数、数字、in 列表）照常可用；校验脚本返回的条件片段需要把参数类型声明为 sql
  *    （沿用已有的开放类型字段，不改表）。带校验规则的参数改为或改离 sql 需要脚本权限，它决定脚本返回值会不会成为 SQL 结构，
@@ -198,7 +198,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     @LogRecord(type = AJ_DATA_SET_TYPE, subType = AJ_DATA_SET_CREATE_SUB_TYPE, bizNo = "{{#dataSet.id}}",
             success = AJ_DATA_SET_CREATE_SUCCESS)
     public Long createDataSet(AjDataSetSaveReqVO createReqVO) {
-        // 1. 校验引用的数据源存在
+        // 1. 校验引用的数据源存在且开启
         validateDataSourceReference(createReqVO.getType(), createReqVO.getSourceCode());
 
         // 2. 插入数据集及其参数、转换
@@ -250,7 +250,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         if (ObjUtil.notEqual(oldDataSet.getCode(), updateReqVO.getCode())) {
             throw exception(AJ_DATA_SET_IMMUTABLE);
         }
-        // 1.2 校验内容、引用的数据源存在
+        // 1.2 校验内容、引用的数据源存在且开启
         validateContent(updateReqVO.getType(), updateReqVO.getQuery());
         validateTransformStages(updateReqVO.getTransforms());
         validateDataSourceReference(updateReqVO.getType(), updateReqVO.getSourceCode());
@@ -380,12 +380,16 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     }
 
     /**
-     * SQL 数据集引用的数据源必须存在（未删除；关闭的数据源同取数一样允许）；HTTP 数据集不需要数据源
+     * SQL 数据集引用的数据源必须存在且开启，修改时没有更换数据源也校验；HTTP 数据集不需要数据源。
+     * 只限制保存，已保存的数据集取数时仍允许数据源关闭
      */
     @VisibleForTesting
     void validateDataSourceReference(String setType, String sourceCode) {
         if (AjDataSetTypeEnum.SQL.getType().equals(setType)) {
-            dataSourceService.getRequiredDataSourceByCode(sourceCode);
+            AjDataSourceDO dataSource = dataSourceService.getRequiredDataSourceByCode(sourceCode);
+            if (CommonStatusEnum.isDisable(dataSource.getStatus())) {
+                throw exception(AJ_DATA_SOURCE_DISABLED, dataSource.getName());
+            }
         }
     }
 
@@ -1334,7 +1338,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
             requireScriptPermission();
         }
 
-        // 2. 导入：已存在同编码的跳过（同 AJ-Report）；任一定义不合法、引用的数据源不存在时整批回滚
+        // 2. 导入：已存在同编码的跳过（同 AJ-Report）；任一定义不合法、引用的数据源不存在或已关闭时整批回滚
         List<String> createCodes = importDataSetDefinitionList0(definitions);
         List<String> existCodes = new ArrayList<>(new LinkedHashSet<>(convertList(definitions, AjDataSetDefinitionBO::getCode)));
         existCodes.removeAll(createCodes);
@@ -1376,7 +1380,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         List<AjDataSetSaveReqVO> createReqVOs = convertList(reqVOs, Function.identity(),
                 reqVO -> existsCodes.add(reqVO.getCode())); // 按原顺序，add 成功（不存在、批内首次出现）的才新建
 
-        // 3. 校验要新建的 SQL 数据集引用的数据源存在：同页面新增，只查当前租户的数据源；跳过的数据集不校验
+        // 3. 校验要新建的 SQL 数据集引用的数据源存在且开启：同页面新增，只查当前租户的数据源；跳过的数据集不校验
         createReqVOs.forEach(reqVO -> validateDataSourceReference(reqVO.getType(), reqVO.getSourceCode()));
 
         // 4. 新增数据集

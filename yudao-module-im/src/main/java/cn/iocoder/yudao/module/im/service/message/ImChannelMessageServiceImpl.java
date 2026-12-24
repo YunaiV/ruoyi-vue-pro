@@ -15,11 +15,13 @@ import cn.iocoder.yudao.module.im.dal.mysql.message.ImChannelMessageMapper;
 import cn.iocoder.yudao.module.im.enums.ImConversationTypeEnum;
 import cn.iocoder.yudao.module.im.enums.ImContentTypeEnum;
 import cn.iocoder.yudao.module.im.service.channel.ImChannelMaterialService;
+import cn.iocoder.yudao.module.im.service.channel.ImChannelService;
 import cn.iocoder.yudao.module.im.service.conversation.ImConversationReadService;
 import cn.iocoder.yudao.module.im.service.websocket.ImWebSocketService;
 import cn.iocoder.yudao.module.im.service.websocket.notification.message.ImChannelMessageNotification;
 import cn.iocoder.yudao.module.im.service.websocket.notification.message.ImMessageReadNotification;
 import cn.iocoder.yudao.module.im.dal.dataobject.message.content.MaterialMessage;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -49,9 +51,14 @@ public class ImChannelMessageServiceImpl implements ImChannelMessageService {
     @Resource
     private ImChannelMaterialService channelMaterialService;
     @Resource
+    private ImChannelService channelService;
+    @Resource
     private ImWebSocketService webSocketService;
     @Resource
     private ImConversationReadService conversationReadService;
+
+    @Resource
+    private AdminUserApi adminUserApi;
 
     // ==================== 用户端 ====================
 
@@ -112,8 +119,14 @@ public class ImChannelMessageServiceImpl implements ImChannelMessageService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long sendMessage(ImChannelMessageSendReqVO reqVO) {
-        // 1. 校验素材存在
+        // 1.1 校验素材存在
         ImChannelMaterialDO material = channelMaterialService.validateMaterialExists(reqVO.getMaterialId());
+        // 1.2 校验素材所属频道存在且启用
+        channelService.validateChannelExistsAndEnable(material.getChannelId());
+        // 1.3 定向推送时，校验接收人存在且启用
+        if (CollUtil.isNotEmpty(reqVO.getReceiverUserIds())) {
+            adminUserApi.validateUserList(reqVO.getReceiverUserIds());
+        }
 
         // 2.1 组装 payload（不带富文本正文）；字段同名直接 BeanUtils 拷贝，materialId 单独 set 以兼容转发场景
         MaterialMessage payload = BeanUtils.toBean(material, MaterialMessage.class).setMaterialId(material.getId());

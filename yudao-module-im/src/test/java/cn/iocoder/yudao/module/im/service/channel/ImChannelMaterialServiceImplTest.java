@@ -18,6 +18,7 @@ import org.springframework.context.annotation.Import;
 import java.time.LocalDateTime;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.im.enums.ErrorCodeConstants.IM_CHANNEL_IS_DISABLE;
 import static cn.iocoder.yudao.module.im.enums.ErrorCodeConstants.IM_CHANNEL_MATERIAL_NOT_EXISTS;
 import static cn.iocoder.yudao.module.im.enums.ErrorCodeConstants.IM_CHANNEL_MATERIAL_USED;
 import static cn.iocoder.yudao.module.im.enums.ErrorCodeConstants.IM_CHANNEL_NOT_EXISTS;
@@ -69,6 +70,19 @@ public class ImChannelMaterialServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateMaterial_channelDisabled() {
+        // mock 数据：频道已停用
+        ImChannelDO channel = insertChannel("notice", CommonStatusEnum.DISABLE.getStatus());
+        // 准备参数
+        ImChannelMaterialSaveReqVO reqVO = buildSaveReqVO(null, channel.getId(), "版本更新");
+
+        // 调用，并断言异常
+        assertServiceException(() -> channelMaterialService.createMaterial(reqVO), IM_CHANNEL_IS_DISABLE);
+        // 断言：没有新增素材
+        assertEquals(0, channelMaterialMapper.selectCount());
+    }
+
+    @Test
     public void testUpdateMaterial_notExists() {
         // mock 数据
         ImChannelDO channel = insertChannel("notice");
@@ -77,6 +91,20 @@ public class ImChannelMaterialServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> channelMaterialService.updateMaterial(reqVO), IM_CHANNEL_MATERIAL_NOT_EXISTS);
+    }
+
+    @Test
+    public void testUpdateMaterial_channelDisabled() {
+        // mock 数据：素材所属频道已停用
+        ImChannelDO channel = insertChannel("notice", CommonStatusEnum.DISABLE.getStatus());
+        ImChannelMaterialDO material = insertMaterial(channel.getId());
+        // 准备参数：频道未改变
+        ImChannelMaterialSaveReqVO reqVO = buildSaveReqVO(material.getId(), channel.getId(), "版本更新");
+
+        // 调用，并断言异常
+        assertServiceException(() -> channelMaterialService.updateMaterial(reqVO), IM_CHANNEL_IS_DISABLE);
+        // 断言：素材未被更新
+        assertEquals("素材", channelMaterialMapper.selectById(material.getId()).getTitle());
     }
 
     @Test
@@ -132,8 +160,12 @@ public class ImChannelMaterialServiceImplTest extends BaseDbUnitTest {
     }
 
     private ImChannelDO insertChannel(String code) {
+        return insertChannel(code, CommonStatusEnum.ENABLE.getStatus());
+    }
+
+    private ImChannelDO insertChannel(String code, Integer status) {
         ImChannelDO channel = new ImChannelDO().setCode(code).setName(code).setSort(1)
-                .setStatus(CommonStatusEnum.ENABLE.getStatus());
+                .setStatus(status);
         channelMapper.insert(channel);
         return channel;
     }

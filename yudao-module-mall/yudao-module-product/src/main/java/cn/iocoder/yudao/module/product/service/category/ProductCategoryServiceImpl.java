@@ -88,7 +88,7 @@ public class ProductCategoryServiceImpl implements ProductCategoryService {
     }
 
     /**
-     * 校验父分类：根分类直接通过，否则必须存在且是一级分类
+     * 校验父分类：根分类直接通过，否则必须存在、是一级分类且未停用
      *
      * @param id 父分类编号
      */
@@ -106,6 +106,10 @@ public class ProductCategoryServiceImpl implements ProductCategoryService {
         // 父分类不能是二级分类
         if (ObjUtil.notEqual(category.getParentId(), PARENT_ID_NULL)) {
             throw exception(CATEGORY_PARENT_NOT_FIRST_LEVEL);
+        }
+        // 父分类不能是停用状态
+        if (CommonStatusEnum.isDisable(category.getStatus())) {
+            throw exception(CATEGORY_DISABLED, category.getName());
         }
     }
 
