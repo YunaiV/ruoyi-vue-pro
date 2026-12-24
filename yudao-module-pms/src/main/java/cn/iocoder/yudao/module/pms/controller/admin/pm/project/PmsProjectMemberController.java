@@ -96,7 +96,8 @@ public class PmsProjectMemberController {
         // 2. 拼接用户信息
         for (PmsProjectMemberRespVO memberVO : members) {
             MapUtils.findAndThen(userMap, memberVO.getUserId(),
-                    user -> memberVO.setNickname(user.getNickname()).setAvatar(user.getAvatar()));
+                    user -> memberVO.setNickname(user.getNickname()).setAvatar(user.getAvatar())
+                            .setStatus(user.getStatus()));
         }
         return members;
     }

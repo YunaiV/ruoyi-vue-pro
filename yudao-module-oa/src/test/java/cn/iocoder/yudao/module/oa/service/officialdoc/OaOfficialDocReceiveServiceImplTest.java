@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.oa.dal.dataobject.officialdoc.OaOfficialDocReceiv
 import cn.iocoder.yudao.module.oa.dal.dataobject.officialdoc.OaOfficialDocSendDO;
 import cn.iocoder.yudao.module.oa.dal.mysql.officialdoc.OaOfficialDocReceiveMapper;
 import cn.iocoder.yudao.module.oa.dal.redis.no.OaNoRedisDAO;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
@@ -30,11 +31,14 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.object.BeanUtils.toBean;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.oa.enums.ErrorCodeConstants.*;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.DEPT_NOT_ENABLE;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.USER_IS_DISABLE;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -57,6 +61,8 @@ public class OaOfficialDocReceiveServiceImplTest extends BaseDbAndRedisUnitTest 
 
     @MockitoBean
     private AdminUserApi adminUserApi;
+    @MockitoBean
+    private DeptApi deptApi;
     @MockitoBean
     private BpmProcessInstanceApi processInstanceApi;
 
@@ -112,6 +118,7 @@ public class OaOfficialDocReceiveServiceImplTest extends BaseDbAndRedisUnitTest 
         assertTrue(receives.stream().allMatch(o -> o.getHandlerUserId() == null));
         assertTrue(receives.stream().allMatch(o -> "".equals(o.getCreator())));
         verify(noRedisDAO, times(4)).generate("SW");
+        verifyNoInteractions(deptApi, adminUserApi);
     }
 
     @Test
@@ -251,9 +258,77 @@ public class OaOfficialDocReceiveServiceImplTest extends BaseDbAndRedisUnitTest 
         verify(noRedisDAO).generate(OaNoRedisDAO.OFFICIAL_DOC_RECEIVE_NO_PREFIX);
         assertEquals(reqVO.getTitle(), receive.getTitle());
         assertEquals(reqVO.getReceiveTime(), receive.getReceiveTime());
+        verify(deptApi).validateDeptList(Collections.singleton(reqVO.getReceiveDeptId()));
+        verify(adminUserApi, never()).validateUser(any());
         assertEquals(0, receive.getReceiveType());
         assertEquals(-1, receive.getStatus());
         verifyNoInteractions(processInstanceApi);
+    }
+
+    @Test
+    public void testCreateOfficialDocReceive_disabledDept() {
+        // 准备参数
+        OaOfficialDocReceiveSaveReqVO reqVO = toBean(randomOfficialDocReceiveDO(), OaOfficialDocReceiveSaveReqVO.class);
+        // mock 方法
+        doThrow(exception(DEPT_NOT_ENABLE, "停用部门")).when(deptApi)
+                .validateDeptList(Collections.singleton(reqVO.getReceiveDeptId()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> officialDocReceiveService.createOfficialDocReceive(reqVO),
+                DEPT_NOT_ENABLE, "停用部门");
+        // 断言
+        assertEquals(0L, officialDocReceiveMapper.selectCount());
+        verifyNoInteractions(noRedisDAO);
+    }
+
+    @Test
+    public void testCreateOfficialDocReceive_disabledHandler() {
+        // 准备参数
+        OaOfficialDocReceiveSaveReqVO reqVO = toBean(randomOfficialDocReceiveDO(), OaOfficialDocReceiveSaveReqVO.class);
+        // mock 方法
+        when(adminUserApi.validateUser(reqVO.getHandlerUserId())).thenThrow(exception(USER_IS_DISABLE, "停用用户"));
+
+        // 调用，并断言异常
+        assertServiceException(() -> officialDocReceiveService.createOfficialDocReceive(reqVO),
+                USER_IS_DISABLE, "停用用户");
+        // 断言
+        assertEquals(0L, officialDocReceiveMapper.selectCount());
+        verifyNoInteractions(noRedisDAO);
+    }
+
+    @Test
+    public void testUpdateOfficialDocReceive_disabledDeptUnchanged() {
+        // mock 数据
+        OaOfficialDocReceiveDO receive = randomOfficialDocReceiveDO().setSendId(null);
+        officialDocReceiveMapper.insert(receive);
+        // 准备参数：收文部门保持原值
+        OaOfficialDocReceiveSaveReqVO reqVO = toBean(receive, OaOfficialDocReceiveSaveReqVO.class).setTitle("修改标题");
+        // mock 方法
+        doThrow(exception(DEPT_NOT_ENABLE, "停用部门")).when(deptApi)
+                .validateDeptList(Collections.singleton(receive.getReceiveDeptId()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> officialDocReceiveService.updateOfficialDocReceive(reqVO, 1L),
+                DEPT_NOT_ENABLE, "停用部门");
+        // 断言
+        assertEquals(receive.getTitle(), officialDocReceiveMapper.selectById(receive.getId()).getTitle());
+    }
+
+    @Test
+    public void testUpdateOfficialDocReceive_disabledHandlerUnchanged() {
+        // mock 数据
+        OaOfficialDocReceiveDO receive = randomOfficialDocReceiveDO().setSendId(null);
+        officialDocReceiveMapper.insert(receive);
+        // 准备参数：主办人保持原值
+        OaOfficialDocReceiveSaveReqVO reqVO = toBean(receive, OaOfficialDocReceiveSaveReqVO.class).setTitle("修改标题");
+        // mock 方法
+        when(adminUserApi.validateUser(receive.getHandlerUserId())).thenThrow(exception(USER_IS_DISABLE, "停用用户"));
+
+        // 调用，并断言异常
+        assertServiceException(() -> officialDocReceiveService.updateOfficialDocReceive(reqVO, 1L),
+                USER_IS_DISABLE, "停用用户");
+        // 断言
+        assertEquals(receive.getTitle(), officialDocReceiveMapper.selectById(receive.getId()).getTitle());
     }
 
     @Test

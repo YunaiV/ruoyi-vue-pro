@@ -65,6 +65,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
@@ -81,6 +82,7 @@ import static cn.iocoder.yudao.module.pms.enums.ErrorCodeConstants.WORK_ITEM_TYP
 import static cn.iocoder.yudao.module.pms.enums.MessageTemplateConstants.WORK_ITEM_ASSIGNED;
 import static cn.iocoder.yudao.module.pms.enums.pm.workitem.PmsWorkItemActivityContentEnum.WORK_ITEM_CREATED;
 import static cn.iocoder.yudao.module.pms.enums.pm.workitem.PmsWorkItemActivityContentEnum.WORK_ITEM_NAME_UPDATED;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.USER_IS_DISABLE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -1277,6 +1279,93 @@ public class PmsWorkItemServiceImplTest extends BaseDbUnitTest {
                 WORK_ITEM_ITERATION_INVALID);
         // 断言：工作项没有被规划进迭代
         assertNull(workItemMapper.selectById(workItem.getId()).getIterationId());
+    }
+
+    @Test
+    public void testCreateWorkItem_assigneeDisabled() {
+        // 准备参数
+        Long userId = randomLongId();
+        Long projectId = randomLongId();
+        Long assigneeUserId = randomLongId();
+        PmsWorkItemSaveReqVO reqVO = randomSaveReqVO(projectId, PmsWorkItemTypeEnum.TASK.getType())
+                .setAssigneeUserId(assigneeUserId);
+        // mock 方法（负责人已停用）
+        when(projectMemberService.validateProjectWritable(projectId, userId))
+                .thenReturn(randomProjectDO(projectId, PmsProjectTypeEnum.AGILE.getType()));
+        doThrow(exception(USER_IS_DISABLE, "芋艿")).when(adminUserApi)
+                .validateUserList(CollUtil.newHashSet(assigneeUserId, userId));
+
+        // 调用，并断言异常
+        assertServiceException(() -> workItemService.createWorkItem(reqVO, userId), USER_IS_DISABLE, "芋艿");
+        // 断言：没有创建工作项
+        assertEquals(0, workItemMapper.selectCount());
+    }
+
+    @Test
+    public void testUpdateWorkItem_assigneeDisabled() {
+        // 准备参数
+        Long userId = randomLongId();
+        Long projectId = randomLongId();
+        Long assigneeUserId = randomLongId();
+        // mock 数据
+        PmsWorkItemStatusDO status = randomStatusDO(projectId, PmsWorkItemTypeEnum.TASK.getType(),
+                PmsWorkItemStatusTypeEnum.PENDING.getType(), true, 1);
+        workItemStatusMapper.insert(status);
+        PmsWorkItemDO workItem = randomWorkItemDO(projectId, PmsWorkItemTypeEnum.TASK.getType(), status, 1)
+                .setAssigneeUserId(assigneeUserId);
+        workItemMapper.insert(workItem);
+        // 准备参数（负责人保持不变）
+        PmsWorkItemSaveReqVO reqVO = randomSaveReqVO(workItem).setName("新的名称")
+                .setAssigneeUserId(assigneeUserId);
+        // mock 方法（负责人已停用）
+        when(projectMemberService.validateProjectWritable(projectId, userId))
+                .thenReturn(randomProjectDO(projectId, PmsProjectTypeEnum.AGILE.getType()));
+        doThrow(exception(USER_IS_DISABLE, "芋艿")).when(adminUserApi)
+                .validateUserList(CollUtil.newHashSet(assigneeUserId, userId));
+
+        // 调用，并断言异常
+        assertServiceException(() -> workItemService.updateWorkItem(reqVO, userId), USER_IS_DISABLE, "芋艿");
+        // 断言：名称没有被修改
+        assertEquals("工作项1", workItemMapper.selectById(workItem.getId()).getName());
+    }
+
+    @Test
+    public void testUpdateWorkItem_memberDisabled() {
+        // 准备参数
+        Long userId = randomLongId();
+        Long projectId = randomLongId();
+        Long disabledUserId = randomLongId();
+        Long enabledUserId = randomLongId();
+        // mock 数据
+        PmsWorkItemStatusDO status = randomStatusDO(projectId, PmsWorkItemTypeEnum.TASK.getType(),
+                PmsWorkItemStatusTypeEnum.PENDING.getType(), true, 1);
+        workItemStatusMapper.insert(status);
+        PmsWorkItemDO workItem = randomWorkItemDO(projectId, PmsWorkItemTypeEnum.TASK.getType(), status, 1);
+        workItemMapper.insert(workItem);
+        workItemMemberMapper.insert(new PmsWorkItemMemberDO().setProjectId(projectId)
+                .setWorkItemId(workItem.getId()).setUserId(disabledUserId));
+        // 准备参数
+        PmsWorkItemSaveReqVO keepReqVO = randomSaveReqVO(workItem)
+                .setMemberUserIds(Collections.singletonList(disabledUserId));
+        PmsWorkItemSaveReqVO removeReqVO = randomSaveReqVO(workItem)
+                .setMemberUserIds(Collections.singletonList(enabledUserId));
+        // mock 方法（原参与人已停用）
+        when(projectMemberService.validateProjectWritable(projectId, userId))
+                .thenReturn(randomProjectDO(projectId, PmsProjectTypeEnum.AGILE.getType()));
+        doThrow(exception(USER_IS_DISABLE, "芋艿")).when(adminUserApi)
+                .validateUserList(Collections.singleton(disabledUserId));
+
+        // 调用，并断言异常
+        assertServiceException(() -> workItemService.updateWorkItem(keepReqVO, userId), USER_IS_DISABLE, "芋艿");
+        // 断言：参与人没有变化
+        assertEquals(Collections.singletonList(disabledUserId), convertList(workItemMemberMapper
+                .selectListByWorkItemIds(Collections.singleton(workItem.getId())), PmsWorkItemMemberDO::getUserId));
+
+        // 调用：移除停用的参与人
+        workItemService.updateWorkItem(removeReqVO, userId);
+        // 断言：只保留启用的参与人
+        assertEquals(Collections.singletonList(enabledUserId), convertList(workItemMemberMapper
+                .selectListByWorkItemIds(Collections.singleton(workItem.getId())), PmsWorkItemMemberDO::getUserId));
     }
 
     private PmsWorkItemDO insertWorkItem(PmsWorkItemLifecycleStatusEnum lifecycleStatus, LocalDateTime archiveTime) {

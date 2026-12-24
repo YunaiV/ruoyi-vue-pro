@@ -16,6 +16,9 @@ public class PmsProjectMemberRespVO {
     @Schema(description = "用户头像", example = "https://www.iocoder.cn/xx.png")
     private String avatar;
 
+    @Schema(description = "用户状态，参见 CommonStatusEnum 枚举", example = "0")
+    private Integer status;
+
     @Schema(description = "成员权限级别，参见 PmsProjectMemberLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     private Integer level;
 

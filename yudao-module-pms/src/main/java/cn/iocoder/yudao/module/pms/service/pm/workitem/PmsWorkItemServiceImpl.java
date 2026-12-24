@@ -941,7 +941,7 @@ public class PmsWorkItemServiceImpl implements PmsWorkItemService {
     }
 
     /**
-     * 校验负责人和参与人都是项目成员
+     * 校验负责人和参与人都是项目成员，且账号未停用
      *
      * @param projectId 项目编号
      * @param reqVO 工作项信息
@@ -955,6 +955,7 @@ public class PmsWorkItemServiceImpl implements PmsWorkItemService {
         }
         userIds.addAll(getMemberUserIds(reqVO, userId));
         projectMemberService.validateProjectMemberList(projectId, userIds);
+        adminUserApi.validateUserList(userIds);
     }
 
     /**

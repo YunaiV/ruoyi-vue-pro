@@ -28,9 +28,11 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.crm.enums.ErrorCodeConstants.CLUE_NOT_EXISTS;
 import static cn.iocoder.yudao.module.crm.enums.ErrorCodeConstants.CLUE_TRANSFORM_FAIL_ALREADY;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.USER_IS_DISABLE;
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.USER_NOT_EXISTS;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -107,6 +109,54 @@ public class CrmClueServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> clueService.createClue(reqVO), USER_NOT_EXISTS);
         // 断言：未新增线索和数据权限
         verify(clueMapper, never()).insert(any(CrmClueDO.class));
+        verifyNoInteractions(crmPermissionService);
+    }
+
+    @Test
+    public void testCreateClue_ownerDisabled() {
+        // 准备参数
+        CrmClueSaveReqVO reqVO = new CrmClueSaveReqVO().setName("线索001").setOwnerUserId(OWNER_USER_ID);
+        // mock 方法（负责人存在，但已停用）
+        when(adminUserApi.getUser(OWNER_USER_ID)).thenReturn(new AdminUserRespDTO().setId(OWNER_USER_ID));
+        when(adminUserApi.validateUser(OWNER_USER_ID)).thenThrow(exception(USER_IS_DISABLE, "芋道"));
+
+        // 调用，并断言异常
+        assertServiceException(() -> clueService.createClue(reqVO), USER_IS_DISABLE, "芋道");
+        // 断言：未新增线索和数据权限
+        verify(clueMapper, never()).insert(any(CrmClueDO.class));
+        verifyNoInteractions(crmPermissionService);
+    }
+
+    @Test
+    public void testUpdateClue_success() {
+        // 准备参数：带回原负责人
+        CrmClueSaveReqVO reqVO = new CrmClueSaveReqVO().setId(CLUE_ID).setName("线索002").setOwnerUserId(OWNER_USER_ID);
+        // mock 方法（线索记录）
+        when(clueMapper.selectById(CLUE_ID)).thenReturn(buildClue(false));
+
+        // 调用
+        clueService.updateClue(reqVO);
+        // 断言：更新线索，不写入负责人
+        verify(clueMapper).updateById(argThat((CrmClueDO clue) ->
+                Objects.equals(clue.getId(), CLUE_ID)
+                        && Objects.equals(clue.getName(), "线索002")
+                        && clue.getOwnerUserId() == null));
+        // 断言：不校验原负责人，停用后仍可编辑
+        verifyNoInteractions(adminUserApi);
+    }
+
+    @Test
+    public void testUpdateClue_ignoreOwnerUserId() {
+        // 准备参数：传入其他负责人
+        CrmClueSaveReqVO reqVO = new CrmClueSaveReqVO().setId(CLUE_ID).setName("线索002").setOwnerUserId(NEW_OWNER_USER_ID);
+        // mock 方法（线索记录）
+        when(clueMapper.selectById(CLUE_ID)).thenReturn(buildClue(false));
+
+        // 调用
+        clueService.updateClue(reqVO);
+        // 断言：负责人和数据权限都不变
+        verify(clueMapper).updateById(argThat((CrmClueDO clue) ->
+                Objects.equals(clue.getId(), CLUE_ID) && clue.getOwnerUserId() == null));
         verifyNoInteractions(crmPermissionService);
     }
 
