@@ -259,6 +259,49 @@ public class AiPptServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testGeneratePpt_slidesFail_sanitize() {
+        // mock 方法：异常信息带有密钥
+        mockChatModel(SLIDES_JSON);
+        mockImageModel();
+        when(modelService.getChatModel(eq(CHAT_MODEL_ID)))
+                .thenThrow(new IllegalStateException("请求失败 api_key=sk-1234567890abcdef"));
+        // 准备参数
+        AiPptGenerateReqVO reqVO = buildGenerateReqVO().setContent("大纲");
+
+        // 调用
+        Long id = pptService.generatePpt(USER_ID, reqVO);
+        // 断言
+        AiPptDO ppt = pptMapper.selectById(id);
+        assertEquals(AiPptStatusEnum.FAIL.getStatus(), ppt.getStatus());
+        assertEquals("分镜生成失败：请求失败 api_key=***", ppt.getErrorMessage());
+    }
+
+    @Test
+    public void testGeneratePpt_slideImageFail_sanitize() {
+        // mock 方法：第 1 页成功，第 2 页失败，异常信息带有密钥、认证头，且超长
+        mockChatModel(SLIDES_JSON);
+        ImageModel imageModel = mockImageModel();
+        when(imageModel.generate(anyString())).thenReturn(buildImageResponse())
+                .thenThrow(new IllegalStateException("请求失败 api_key=sk-1234567890abcdef Authorization: Bearer test-token "
+                        + String.join("", Collections.nCopies(2000, "x"))));
+        when(fileApi.createFile(any(byte[].class))).thenReturn("https://file/1.png");
+        // 准备参数
+        AiPptGenerateReqVO reqVO = buildGenerateReqVO().setContent("大纲");
+
+        // 调用
+        Long id = pptService.generatePpt(USER_ID, reqVO);
+        // 断言：任务的失败原因已脱敏、截断，保留页码
+        AiPptDO ppt = pptMapper.selectById(id);
+        assertEquals(AiPptStatusEnum.FAIL.getStatus(), ppt.getStatus());
+        assertTrue(ppt.getErrorMessage().startsWith("第 2 页：请求失败 api_key=*** Authorization: *** x"), ppt.getErrorMessage());
+        assertEquals(1024, ppt.getErrorMessage().length());
+        // 断言：第 2 页的失败原因已脱敏、截断
+        String slideErrorMessage = ppt.getSlides().get(1).getErrorMessage();
+        assertTrue(slideErrorMessage.startsWith("请求失败 api_key=*** Authorization: *** x"), slideErrorMessage);
+        assertEquals(1024, slideErrorMessage.length());
+    }
+
+    @Test
     public void testResumePptMy_success() {
         // mock 数据：第 1 页有图，第 2 页失败
         AiPptDO dbPpt = buildPpt(AiPptStatusEnum.FAIL.getStatus(), Arrays.asList(
@@ -383,6 +426,27 @@ public class AiPptServiceImplTest extends BaseDbUnitTest {
         assertEquals(AiPptStatusEnum.FAIL.getStatus(), slide.getStatus());
         assertEquals("内容审核未通过", slide.getErrorMessage());
         assertEquals(1, slide.getImages().size());
+    }
+
+    @Test
+    public void testRedrawSlideMy_fail_sanitize() {
+        // mock 数据
+        AiPptDO dbPpt = buildPpt(AiPptStatusEnum.SUCCESS.getStatus(),
+                singletonList(buildSlide(1, "https://file/1.png", AiPptStatusEnum.SUCCESS.getStatus())));
+        pptMapper.insert(dbPpt);
+        // mock 方法：异常信息带有密钥
+        ImageModel imageModel = mockImageModel();
+        when(imageModel.generate(anyString()))
+                .thenThrow(new IllegalStateException("请求失败 api_key=sk-1234567890abcdef"));
+        // 准备参数
+        AiPptRedrawReqVO reqVO = new AiPptRedrawReqVO().setId(dbPpt.getId()).setSlideIndex(1).setPrompt("新提示词");
+
+        // 调用
+        pptService.redrawSlideMy(reqVO, USER_ID);
+        // 断言
+        AiPptDO.Slide slide = pptMapper.selectById(dbPpt.getId()).getSlides().get(0);
+        assertEquals(AiPptStatusEnum.FAIL.getStatus(), slide.getStatus());
+        assertEquals("请求失败 api_key=***", slide.getErrorMessage());
     }
 
     @Test
@@ -571,6 +635,20 @@ public class AiPptServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> pptService.exportPpt(ppt, "docx"), PPT_EXPORT_FORMAT_INVALID);
+    }
+
+    @Test
+    public void testExportPpt_fail_sanitize() {
+        // 准备参数
+        AiPptDO ppt = buildPpt(AiPptStatusEnum.SUCCESS.getStatus(), new ArrayList<>());
+
+        // mock 方法：异常信息带有密钥
+        try (MockedStatic<AiDocumentUtils> documentUtilsMock = mockStatic(AiDocumentUtils.class)) {
+            documentUtilsMock.when(() -> AiDocumentUtils.buildPptx(anyList()))
+                    .thenThrow(new IllegalStateException("写入失败 api_key=sk-1234567890abcdef"));
+            // 调用，并断言异常
+            assertServiceException(() -> pptService.exportPpt(ppt, "pptx"), PPT_EXPORT_FAIL, "写入失败 api_key=***");
+        }
     }
 
     @Test
