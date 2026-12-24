@@ -208,9 +208,9 @@ public class AiModelFactoryImplChatModelTest {
                 "https://demo.openai.azure.com/openai/v1", null, null);
         // 断言：请求没有型号时使用平台默认型号；Azure 的部署名必须由请求指定，不设默认型号
         assertEquals("gpt-6-luna", openAi.defaultRequestParameters().modelName());
-        assertEquals("qwen-plus", alibaba.defaultRequestParameters().modelName());
-        assertEquals("deepseek-v4-flash", deepSeek.defaultRequestParameters().modelName());
-        assertEquals("claude-haiku-4-5", anthropic.defaultRequestParameters().modelName());
+        assertEquals("qwen3.8-flash", alibaba.defaultRequestParameters().modelName());
+        assertEquals("deepseek-flash", deepSeek.defaultRequestParameters().modelName());
+        assertEquals("claude-haiku-5-5", anthropic.defaultRequestParameters().modelName());
         assertNull(azure.defaultRequestParameters().modelName());
         // 断言：OpenAI 官方端点、Azure v1 接口地址走 Responses，包装委托供应商标识
         assertInstanceOf(OpenAiResponsesDelegateStreamingChatModel.class, openAi);
