@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.crm.dal.mysql.permission.CrmPermissionMapper;
 import cn.iocoder.yudao.module.crm.enums.common.CrmBizTypeEnum;
 import cn.iocoder.yudao.module.crm.enums.common.CrmSceneTypeEnum;
 import cn.iocoder.yudao.module.crm.enums.permission.CrmPermissionLevelEnum;
+import cn.iocoder.yudao.module.crm.service.permission.CrmPermissionServiceImpl;
 import cn.iocoder.yudao.module.crm.util.CrmPermissionUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
@@ -23,6 +24,7 @@ import jakarta.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -38,16 +40,21 @@ import java.util.function.Consumer;
 import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.crm.enums.ErrorCodeConstants.CRM_PERMISSION_DELETE_SELF_PERMISSION_FAIL_EXIST_OWNER;
+import static cn.iocoder.yudao.module.crm.enums.ErrorCodeConstants.CRM_PERMISSION_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.when;
 
 /**
  * {@link CrmCustomerMapper} 的单元测试类
  *
- * 重点覆盖数据权限和公海查询条件
+ * 重点覆盖数据权限和公海查询条件，以及 {@link CrmPermissionServiceImpl} 退出团队时的落库结果
  *
  * @author 芋道源码
  */
+@Import(CrmPermissionServiceImpl.class)
 public class CrmCustomerMapperTest extends BaseDbUnitTest {
 
     private static final Long LOGIN_USER_ID = 100L;
@@ -57,6 +64,8 @@ public class CrmCustomerMapperTest extends BaseDbUnitTest {
     private CrmCustomerMapper customerMapper;
     @Resource
     private CrmPermissionMapper permissionMapper;
+    @Resource
+    private CrmPermissionServiceImpl permissionService;
 
     @MockitoBean
     private PermissionCommonApi permissionCommonApi;
@@ -301,6 +310,45 @@ public class CrmCustomerMapperTest extends BaseDbUnitTest {
         assertEquals(remindCustomer.getId(), pageResult.getList().get(0).getId());
     }
 
+    @Test
+    public void testDeleteSelfPermission_success() {
+        // mock 数据：同一客户下，我和别人的读写权限
+        CrmPermissionDO selfPermission = insertPermission(1L, LOGIN_USER_ID, CrmPermissionLevelEnum.WRITE);
+        CrmPermissionDO otherPermission = insertPermission(1L, OTHER_USER_ID, CrmPermissionLevelEnum.WRITE);
+
+        // 调用
+        permissionService.deleteSelfPermission(selfPermission.getId(), LOGIN_USER_ID);
+        // 断言：只删除自己的
+        assertNull(permissionMapper.selectById(selfPermission.getId()));
+        assertNotNull(permissionMapper.selectById(otherPermission.getId()));
+    }
+
+    @Test
+    public void testDeleteSelfPermission_notSelf() {
+        // mock 数据：同一客户下，我和别人的读写权限；别人不是负责人，避免命中负责人不能退出的校验
+        CrmPermissionDO selfPermission = insertPermission(1L, LOGIN_USER_ID, CrmPermissionLevelEnum.WRITE);
+        CrmPermissionDO otherPermission = insertPermission(1L, OTHER_USER_ID, CrmPermissionLevelEnum.WRITE);
+
+        // 调用，并断言异常
+        assertServiceException(() -> permissionService.deleteSelfPermission(otherPermission.getId(), LOGIN_USER_ID),
+                CRM_PERMISSION_NOT_EXISTS);
+        // 断言：都未删除
+        assertNotNull(permissionMapper.selectById(otherPermission.getId()));
+        assertNotNull(permissionMapper.selectById(selfPermission.getId()));
+    }
+
+    @Test
+    public void testDeleteSelfPermission_owner() {
+        // mock 数据：我是负责人
+        CrmPermissionDO ownerPermission = insertPermission(1L, LOGIN_USER_ID, CrmPermissionLevelEnum.OWNER);
+
+        // 调用，并断言异常
+        assertServiceException(() -> permissionService.deleteSelfPermission(ownerPermission.getId(), LOGIN_USER_ID),
+                CRM_PERMISSION_DELETE_SELF_PERMISSION_FAIL_EXIST_OWNER);
+        // 断言：未删除
+        assertNotNull(permissionMapper.selectById(ownerPermission.getId()));
+    }
+
     private CrmCustomerDO insertCustomer(Long ownerUserId) {
         return insertCustomer(ownerUserId, customer -> {});
     }
@@ -313,9 +361,11 @@ public class CrmCustomerMapperTest extends BaseDbUnitTest {
         return customer;
     }
 
-    private void insertPermission(Long bizId, Long userId, CrmPermissionLevelEnum level) {
-        permissionMapper.insert(new CrmPermissionDO().setBizType(CrmBizTypeEnum.CRM_CUSTOMER.getType())
-                .setBizId(bizId).setUserId(userId).setLevel(level.getLevel()));
+    private CrmPermissionDO insertPermission(Long bizId, Long userId, CrmPermissionLevelEnum level) {
+        CrmPermissionDO permission = new CrmPermissionDO().setBizType(CrmBizTypeEnum.CRM_CUSTOMER.getType())
+                .setBizId(bizId).setUserId(userId).setLevel(level.getLevel());
+        permissionMapper.insert(permission);
+        return permission;
     }
 
 }
