@@ -93,6 +93,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -126,6 +127,7 @@ import static cn.iocoder.yudao.module.bpm.service.task.BpmTaskQueryServiceImpl.i
  */
 @Slf4j
 @Service
+@Validated
 public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
 
     @Resource
@@ -1168,17 +1170,6 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
         // 补充说明：委托不单独设置状态。如果需要，可通过 Task 的 DelegationState 字段，判断是否为 DelegationState.PENDING 委托中
     }
 
-    /**
-     * 自动转办，供事务完成后的回调调用
-     *
-     * 事务完成回调执行时，外层事务已提交但连接尚未释放，REQUIRED 会加入该事务：失败时无法回滚，并在连接释放时被隐式提交，所以需要开启新事务
-     */
-    @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRES_NEW)
-    @DataPermission(enable = false)
-    public void transferTaskInternal(Long userId, BpmTaskTransferReqVO reqVO) {
-        transferTask(userId, reqVO);
-    }
-
     @Override
     @Transactional(rollbackFor = Exception.class)
     @DataPermission(enable = false) // 关闭数据权限，避免查询不到用户数据。相关案例：https://gitee.com/zhijiantianya/yudao-cloud/issues/ID1UYA
@@ -1208,6 +1199,17 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
         // 3.2 执行转派（审批人），将任务转派给 assigneeUser
         // 委托（ delegate）和转派（transfer）的差别，就在这块的调用！！！！
         taskService.setAssignee(taskId, reqVO.getAssigneeUserId().toString());
+    }
+
+    /**
+     * 自动转办，供事务完成后的回调调用
+     *
+     * 事务完成回调执行时，外层事务已提交但连接尚未释放，REQUIRED 会加入该事务：失败时无法回滚，并在连接释放时被隐式提交，所以需要开启新事务
+     */
+    @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRES_NEW)
+    @DataPermission(enable = false)
+    public void transferTaskInternal(Long userId, BpmTaskTransferReqVO reqVO) {
+        transferTask(userId, reqVO);
     }
 
     @Override

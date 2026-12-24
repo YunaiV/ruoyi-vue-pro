@@ -11,6 +11,7 @@ import org.flowable.task.api.Task;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.List;
 
@@ -20,6 +21,7 @@ import java.util.List;
  * @author 芋道源码
  */
 @Service
+@Validated
 public class BpmCommentServiceImpl implements BpmCommentService {
 
     @Resource

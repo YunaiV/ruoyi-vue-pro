@@ -19,10 +19,13 @@ import cn.iocoder.yudao.module.iot.enums.thingmodel.IotThingModelTypeEnum;
 import cn.iocoder.yudao.module.iot.service.device.IotDeviceService;
 import cn.iocoder.yudao.module.iot.service.product.IotProductService;
 import cn.iocoder.yudao.module.iot.service.thingmodel.IotThingModelService;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.springframework.validation.beanvalidation.MethodValidationPostProcessor;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -299,6 +302,23 @@ public class IotDevicePropertyServiceImplTest extends BaseMockitoUnitTest {
         // 断言：按设备的产品编号查询时序库；使用按租户、逻辑删除过滤的 getDevice，而不是忽略租户的缓存查询
         assertEquals(singletonList(respVO), list);
         verify(deviceService, never()).getDeviceFromCache(anyLong());
+    }
+
+    @Test
+    public void testGetHistoryDevicePropertyList_validateFail() {
+        // 准备参数：属性标识符为空
+        LocalDateTime now = LocalDateTime.now();
+        IotDevicePropertyHistoryListReqVO reqVO = buildHistoryReqVO("", now, now);
+        // mock 方法：参数校验由 Spring 代理触发
+        MethodValidationPostProcessor processor = new MethodValidationPostProcessor();
+        processor.setValidator(Validation.buildDefaultValidatorFactory().getValidator());
+        processor.afterPropertiesSet();
+        IotDevicePropertyService proxyService = (IotDevicePropertyService) processor.postProcessAfterInitialization(
+                service, "service");
+
+        // 调用，并断言异常
+        assertThrows(ConstraintViolationException.class, () -> proxyService.getHistoryDevicePropertyList(reqVO));
+        verifyNoInteractions(deviceService, devicePropertyDAO);
     }
 
     @Test
