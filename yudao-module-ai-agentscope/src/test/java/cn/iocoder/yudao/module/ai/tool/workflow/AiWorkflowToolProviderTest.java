@@ -216,7 +216,7 @@ public class AiWorkflowToolProviderTest extends BaseMockitoUnitTest {
         session.getTool().setWorkflowTimeoutSeconds(0);
         when(workflowRunService.executeWorkflow(eq(1L), anyMap(), eq(USER_ID))).thenReturn(91L);
         when(workflowRunService.getWorkflowRunStatus(91L)).thenReturn(AiWorkflowRunStatusEnum.RUNNING.getStatus());
-        doThrow(new ServiceException(1_040_011_102, "运行已结束")).when(workflowRunService).stopWorkflowRun(91L);
+        doThrow(new ServiceException(1_042_011_102, "运行已结束")).when(workflowRunService).stopWorkflowRun(91L);
 
         // 调用，并断言异常：没有停止成功时不说已停止
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.execute(context, tool(), ImmutableMap.of()));
@@ -268,7 +268,7 @@ public class AiWorkflowToolProviderTest extends BaseMockitoUnitTest {
     public void testExecute_executeFail() {
         // 发起运行失败（例如说图不合法）：业务错误原样返回给模型
         when(workflowRunService.executeWorkflow(eq(1L), anyMap(), eq(USER_ID)))
-                .thenThrow(new ServiceException(1_040_011_003, "工作流图不合法：缺少结束节点"));
+                .thenThrow(new ServiceException(1_042_011_003, "工作流图不合法：缺少结束节点"));
 
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.execute(context, tool(), ImmutableMap.of()));
 
