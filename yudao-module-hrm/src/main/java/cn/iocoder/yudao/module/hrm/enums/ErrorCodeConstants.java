@@ -147,7 +147,7 @@ public interface ErrorCodeConstants {
     ErrorCode SALARY_OPTION_CODE_OCCUPIED = new ErrorCode(1_050_400_029,
             "薪资项编码 {} 已被历史或自定义数据占用，请先完成数据迁移");
     ErrorCode SALARY_OPTION_STANDARD_CANNOT_MODIFY =
-            new ErrorCode(1_050_400_029, "标准薪资项不允许修改或删除");
+            new ErrorCode(1_050_400_032, "标准薪资项不允许修改或删除");
 
     // ========== 薪资计税规则 1-050-400-005 ==========
     ErrorCode SALARY_TAX_RULE_NOT_EXISTS = new ErrorCode(1_050_400_005, "计税规则不存在");
@@ -180,7 +180,7 @@ public interface ErrorCodeConstants {
     ErrorCode SALARY_SLIP_TEMPLATE_NOT_EXISTS = new ErrorCode(1_050_400_011, "工资条模板不存在");
     ErrorCode SALARY_SLIP_RECORD_NOT_EXISTS = new ErrorCode(1_050_400_012, "工资条发放记录不存在");
     ErrorCode SALARY_SLIP_NOT_EXISTS = new ErrorCode(1_050_400_013, "工资条不存在");
-    ErrorCode SALARY_SLIP_ALREADY_SENT = new ErrorCode(1_050_400_030, "员工工资条已经发放，请勿重复操作");
+    ErrorCode SALARY_SLIP_ALREADY_SENT = new ErrorCode(1_050_400_033, "员工工资条已经发放，请勿重复操作");
     ErrorCode SALARY_SLIP_EMPLOYEE_ACCOUNT_NOT_EXISTS = new ErrorCode(1_050_400_031,
             "所选员工未绑定后台账号，无法发放工资条");
 
