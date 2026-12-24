@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.mes.service.wm.transfer;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.mes.controller.admin.wm.transfer.vo.line.MesWmTransferLineSaveReqVO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.transfer.MesWmTransferLineDO;
@@ -15,6 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -46,6 +49,7 @@ public class MesWmTransferLineServiceImpl implements MesWmTransferLineService {
     private MesWmMaterialStockService materialStockService;
 
     @Override
+    @Transactional(rollbackFor = Exception.class) // 校验时会锁定转移单，避免提交期间行被变更
     public Long createTransferLine(MesWmTransferLineSaveReqVO createReqVO) {
         // 校验
         validateLineSaveData(createReqVO);
@@ -57,6 +61,7 @@ public class MesWmTransferLineServiceImpl implements MesWmTransferLineService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class) // 校验时会锁定转移单，避免提交期间行被变更
     public void updateTransferLine(MesWmTransferLineSaveReqVO updateReqVO) {
         // 校验存在
         MesWmTransferLineDO line = validateTransferLineExists(updateReqVO.getId());
@@ -91,6 +96,14 @@ public class MesWmTransferLineServiceImpl implements MesWmTransferLineService {
     @Override
     public List<MesWmTransferLineDO> getTransferLineListByTransferId(Long transferId) {
         return transferLineMapper.selectListByTransferId(transferId);
+    }
+
+    @Override
+    public List<MesWmTransferLineDO> getTransferLineListByMaterialStockIds(Collection<Long> materialStockIds) {
+        if (CollUtil.isEmpty(materialStockIds)) {
+            return Collections.emptyList();
+        }
+        return transferLineMapper.selectListByMaterialStockIds(materialStockIds);
     }
 
     @Override

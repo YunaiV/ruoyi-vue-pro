@@ -446,6 +446,8 @@ public interface ErrorCodeConstants {
     ErrorCode WM_TRANSACTION_BATCH_NOT_EXISTS = new ErrorCode(1_041_703_012, "批次记录不存在");
     ErrorCode WM_MATERIAL_STOCK_REQUIRED = new ErrorCode(1_041_703_013, "库存记录不能为空");
     ErrorCode WM_MATERIAL_STOCK_SELECTION_MISMATCH = new ErrorCode(1_041_703_014, "库存记录与提交的物料、批次或库位信息不一致");
+    ErrorCode WM_MATERIAL_STOCK_FROZEN = new ErrorCode(1_041_703_015, "库存已被冻结，请先解除原有冻结");
+    ErrorCode WM_MATERIAL_STOCK_TRANSFER_FROZEN = new ErrorCode(1_041_703_016, "库存已被配送转移单冻结，请先完成或取消对应的转移单");
 
     // ========== MES 仓库管理-到货通知单（1-041-704-000） ==========
     ErrorCode WM_ARRIVAL_NOTICE_NOT_EXISTS = new ErrorCode(1_041_704_000, "到货通知单不存在");
@@ -538,6 +540,8 @@ public interface ErrorCodeConstants {
     ErrorCode WM_TRANSFER_DETAIL_NOT_EXISTS = new ErrorCode(1_041_710_200, "调拨明细不存在");
     ErrorCode WM_TRANSFER_DETAIL_QUANTITY_EXCEED = new ErrorCode(1_041_710_201, "调拨明细总数量不能超过调拨单行数量");
     ErrorCode WM_TRANSFER_DETAIL_MIXED_GOODS = new ErrorCode(1_041_710_202, "同一目标仓位下已存在其他物料的明细，不允许混货");
+    ErrorCode WM_TRANSFER_STOCK_FROZEN_CONFLICT = new ErrorCode(1_041_710_010, "来源库存同时被其它配送转移单或盘点任务冻结，请先处理对应单据");
+    ErrorCode WM_TRANSFER_STOCK_NOT_FROZEN = new ErrorCode(1_041_710_011, "来源库存的冻结已丢失，无法完成转移，请取消后重新创建转移单");
 
     // ========== MES 仓库管理-供应商退货单（1-041-711-000） ==========
     ErrorCode WM_RETURN_VENDOR_NOT_EXISTS = new ErrorCode(1_041_711_000, "供应商退货单不存在");
