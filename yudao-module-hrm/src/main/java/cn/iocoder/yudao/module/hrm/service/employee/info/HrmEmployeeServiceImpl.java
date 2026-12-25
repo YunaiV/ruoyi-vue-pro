@@ -1157,7 +1157,7 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
         validateDeptAndLeader(id, reqVO.getDeptId(), reqVO.getLeaderEmployeeId());
         // 5. 校验招聘渠道和候选人
         if (reqVO.getChannelId() != null) {
-            recruitChannelService.validateRecruitChannelExists(reqVO.getChannelId());
+            recruitChannelService.validateRecruitChannelExistsAndEnable(reqVO.getChannelId());
         }
         if (reqVO.getCandidateId() != null) {
             recruitCandidateService.validateRecruitCandidateExists(reqVO.getCandidateId());

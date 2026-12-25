@@ -101,6 +101,7 @@ public interface ErrorCodeConstants {
     ErrorCode RECRUIT_CHANNEL_TRANSFER_SELF =
             new ErrorCode(1_055_200_007, "承接招聘渠道不能是待删除渠道");
     ErrorCode RECRUIT_CHANNEL_TRANSFER_DISABLED = new ErrorCode(1_055_200_008, "承接招聘渠道已停用");
+    ErrorCode RECRUIT_CHANNEL_DISABLED = new ErrorCode(1_055_200_019, "招聘渠道已停用");
 
     // ========== 招聘职位类型 1-055-200-004 ==========
     ErrorCode RECRUIT_POST_TYPE_NOT_EXISTS = new ErrorCode(1_055_200_004, "招聘职位类型不存在");
