@@ -23,9 +23,11 @@ import cn.iocoder.yudao.module.member.controller.app.user.vo.AppMemberUserUpdate
 import cn.iocoder.yudao.module.member.controller.app.user.vo.AppMemberUserUpdateReqVO;
 import cn.iocoder.yudao.module.member.convert.auth.AuthConvert;
 import cn.iocoder.yudao.module.member.convert.user.MemberUserConvert;
+import cn.iocoder.yudao.module.member.dal.dataobject.group.MemberGroupDO;
 import cn.iocoder.yudao.module.member.dal.dataobject.user.MemberUserDO;
 import cn.iocoder.yudao.module.member.dal.mysql.user.MemberUserMapper;
 import cn.iocoder.yudao.module.member.mq.producer.user.MemberUserProducer;
+import cn.iocoder.yudao.module.member.service.group.MemberGroupService;
 import cn.iocoder.yudao.module.system.api.sms.SmsCodeApi;
 import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeUseReqDTO;
 import cn.iocoder.yudao.module.system.api.social.SocialClientApi;
@@ -33,6 +35,7 @@ import cn.iocoder.yudao.module.system.api.social.dto.SocialWxPhoneNumberInfoResp
 import cn.iocoder.yudao.module.system.enums.sms.SmsSceneEnum;
 import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,6 +69,10 @@ public class MemberUserServiceImpl implements MemberUserService {
 
     @Resource
     private MemberUserMapper memberUserMapper;
+
+    @Resource
+    @Lazy // 延迟加载，避免循环依赖
+    private MemberGroupService memberGroupService;
 
     @Resource
     private SmsCodeApi smsCodeApi;
@@ -315,6 +322,8 @@ public class MemberUserServiceImpl implements MemberUserService {
         validateMobileUnique(updateReqVO.getId(), updateReqVO.getMobile());
         // 校验邮箱唯一
         validateEmailUnique(updateReqVO.getId(), updateReqVO.getEmail());
+        // 校验分组启用
+        validateGroupEnable(updateReqVO.getGroupId());
 
         // 更新
         MemberUserDO updateObj = MemberUserConvert.INSTANCE.convert(updateReqVO);
@@ -365,6 +374,21 @@ public class MemberUserServiceImpl implements MemberUserService {
         // id 为空表示不排除任何用户；id 非空时，邮箱属于其它用户才算被使用
         if (ObjUtil.notEqual(user.getId(), id)) {
             throw exception(USER_EMAIL_USED, email);
+        }
+    }
+
+    @VisibleForTesting
+    void validateGroupEnable(Long groupId) {
+        // 空和 0 都表示没有分组
+        if (groupId == null || groupId == 0) {
+            return;
+        }
+        MemberGroupDO group = memberGroupService.getGroup(groupId);
+        if (group == null) {
+            throw exception(GROUP_NOT_EXISTS);
+        }
+        if (CommonStatusEnum.isDisable(group.getStatus())) {
+            throw exception(GROUP_IS_DISABLE, group.getName());
         }
     }
 

@@ -15,9 +15,11 @@ import cn.iocoder.yudao.module.member.controller.app.user.vo.AppMemberUserUpdate
 import cn.iocoder.yudao.module.member.controller.app.user.vo.AppMemberUserUpdatePasswordReqVO;
 import cn.iocoder.yudao.module.member.controller.app.user.vo.AppMemberUserUpdateReqVO;
 import cn.iocoder.yudao.module.member.convert.user.MemberUserConvert;
+import cn.iocoder.yudao.module.member.dal.dataobject.group.MemberGroupDO;
 import cn.iocoder.yudao.module.member.dal.dataobject.user.MemberUserDO;
 import cn.iocoder.yudao.module.member.dal.mysql.user.MemberUserMapper;
 import cn.iocoder.yudao.module.member.mq.producer.user.MemberUserProducer;
+import cn.iocoder.yudao.module.member.service.group.MemberGroupService;
 import cn.iocoder.yudao.module.system.api.sms.SmsCodeApi;
 import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeUseReqDTO;
 import cn.iocoder.yudao.module.system.api.social.SocialClientApi;
@@ -31,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -47,6 +50,8 @@ import java.util.function.Consumer;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.GROUP_IS_DISABLE;
+import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.GROUP_NOT_EXISTS;
 import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.USER_EMAIL_USED;
 import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.USER_MOBILE_NOT_EXISTS;
 import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.USER_MOBILE_NOT_MAINLAND;
@@ -91,6 +96,8 @@ public class MemberUserServiceImplTest extends BaseDbUnitTest {
     private PasswordEncoder passwordEncoder;
     @MockitoBean
     private MemberUserProducer memberUserProducer;
+    @MockitoBean
+    private MemberGroupService memberGroupService;
 
     @Test
     public void testCreateUserIfAbsent_exists() {
@@ -424,6 +431,98 @@ public class MemberUserServiceImplTest extends BaseDbUnitTest {
         // 断言：用户没有被修改，也没有撤销令牌
         assertEquals(MOBILE, memberUserMapper.selectById(dbUser.getId()).getMobile());
         verifyNoInteractions(oauth2TokenApi);
+    }
+
+    @Test
+    public void testUpdateUser_admin_success() {
+        // mock 数据
+        MemberUserDO dbUser = insertUser(MOBILE, "芋道");
+        // mock 方法（分组已启用）
+        when(memberGroupService.getGroup(eq(2L))).thenReturn(new MemberGroupDO().setId(2L).setName("活跃用户")
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        // 准备参数
+        MemberUserUpdateReqVO reqVO = new MemberUserUpdateReqVO().setId(dbUser.getId())
+                .setNickname("芋道源码").setGroupId(2L);
+
+        // 调用
+        memberUserService.updateUser(reqVO);
+        // 断言
+        MemberUserDO user = memberUserMapper.selectById(dbUser.getId());
+        assertEquals("芋道源码", user.getNickname());
+        assertEquals(2L, user.getGroupId());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(longs = {0L})
+    public void testUpdateUser_admin_withoutGroup(Long emptyId) {
+        // mock 数据
+        MemberUserDO dbUser = insertUser(MOBILE, "芋道", o -> o.setGroupId(2L));
+        // 准备参数（空和 0 都表示没有分组）
+        MemberUserUpdateReqVO reqVO = new MemberUserUpdateReqVO().setId(dbUser.getId())
+                .setNickname("芋道源码").setGroupId(emptyId);
+
+        // 调用
+        memberUserService.updateUser(reqVO);
+        // 断言：不校验分组
+        verifyNoInteractions(memberGroupService);
+        // 断言：0 会落库，null 不参与更新，保留原值
+        MemberUserDO user = memberUserMapper.selectById(dbUser.getId());
+        assertEquals("芋道源码", user.getNickname());
+        assertEquals(emptyId != null ? 0L : 2L, user.getGroupId());
+    }
+
+    @Test
+    public void testUpdateUser_admin_groupNotExists() {
+        // mock 数据
+        MemberUserDO dbUser = insertUser(MOBILE, "芋道");
+        // 准备参数（分组不存在）
+        MemberUserUpdateReqVO reqVO = new MemberUserUpdateReqVO().setId(dbUser.getId())
+                .setNickname("芋道源码").setGroupId(2L);
+
+        // 调用，并断言异常
+        assertServiceException(() -> memberUserService.updateUser(reqVO), GROUP_NOT_EXISTS);
+        // 断言：用户没有被修改
+        assertEquals("芋道", memberUserMapper.selectById(dbUser.getId()).getNickname());
+    }
+
+    @Test
+    public void testUpdateUser_admin_groupDisabled() {
+        // mock 数据（用户已经在这个分组）
+        MemberUserDO dbUser = insertUser(MOBILE, "芋道", o -> o.setGroupId(2L));
+        // mock 方法（分组已停用）
+        when(memberGroupService.getGroup(eq(2L))).thenReturn(new MemberGroupDO().setId(2L).setName("活跃用户")
+                .setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        // 准备参数（分组没有变化）
+        MemberUserUpdateReqVO reqVO = new MemberUserUpdateReqVO().setId(dbUser.getId())
+                .setNickname("芋道源码").setGroupId(2L);
+
+        // 调用，并断言异常
+        assertServiceException(() -> memberUserService.updateUser(reqVO), GROUP_IS_DISABLE, "活跃用户");
+        // 断言：用户没有被修改
+        assertEquals("芋道", memberUserMapper.selectById(dbUser.getId()).getNickname());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(longs = {0L, 1L, 3L})
+    public void testUpdateUser_admin_ignoreLevel(Long levelId) {
+        // mock 数据
+        MemberUserDO dbUser = insertUser(MOBILE, "芋道", o -> o.setLevelId(1L).setExperience(200));
+        // 准备参数（等级编号分别是：空、0、原等级、其它等级）
+        MemberUserUpdateReqVO reqVO = new MemberUserUpdateReqVO().setId(dbUser.getId())
+                .setNickname("芋道源码").setLevelId(levelId);
+
+        // 调用
+        memberUserService.updateUser(reqVO);
+        // 断言：更新时不带等级和经验
+        verify(memberUserMapper).updateById(argThat((MemberUserDO user) -> user.getId().equals(dbUser.getId())
+                && user.getLevelId() == null && user.getExperience() == null));
+        // 断言：昵称已更新，等级和经验保持不变
+        MemberUserDO user = memberUserMapper.selectById(dbUser.getId());
+        assertEquals("芋道源码", user.getNickname());
+        assertEquals(1L, user.getLevelId());
+        assertEquals(200, user.getExperience());
     }
 
     @Test

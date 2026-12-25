@@ -50,11 +50,14 @@ public interface ErrorCodeConstants {
     ErrorCode LEVEL_EXPERIENCE_MIN = new ErrorCode(1_004_011_003, "升级经验必须大于上一个等级[{}]设置的升级经验[{}]");
     ErrorCode LEVEL_EXPERIENCE_MAX = new ErrorCode(1_004_011_004, "升级经验必须小于下一个等级[{}]设置的升级经验[{}]");
     ErrorCode LEVEL_HAS_USER = new ErrorCode(1_004_011_005, "用户等级下存在用户，无法删除");
+    ErrorCode LEVEL_IS_DISABLE = new ErrorCode(1_004_011_006, "用户等级[{}]已停用");
 
+    //========== 用户经验 1-004-011-200 ==========
     ErrorCode EXPERIENCE_BIZ_NOT_SUPPORT = new ErrorCode(1_004_011_201, "用户经验业务类型不支持");
 
     //========== 用户分组 1-004-012-000 ==========
     ErrorCode GROUP_NOT_EXISTS = new ErrorCode(1_004_012_000, "用户分组不存在");
     ErrorCode GROUP_HAS_USER = new ErrorCode(1_004_012_001, "用户分组下存在用户，无法删除");
+    ErrorCode GROUP_IS_DISABLE = new ErrorCode(1_004_012_002, "用户分组[{}]已停用");
 
 }
