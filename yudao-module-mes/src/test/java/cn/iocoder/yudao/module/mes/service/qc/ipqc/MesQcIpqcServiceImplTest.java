@@ -260,7 +260,7 @@ public class MesQcIpqcServiceImplTest extends BaseDbUnitTest {
         MesMdWorkstationDO workstation = new MesMdWorkstationDO();
         workstation.setId(workstationId);
         workstation.setProcessId(processId);
-        when(workstationService.validateWorkstationExists(workstationId)).thenReturn(workstation);
+        when(workstationService.validateWorkstationExistsAndEnable(workstationId)).thenReturn(workstation);
         // mock 方法（工单）
         MesProWorkOrderDO workOrder = new MesProWorkOrderDO();
         workOrder.setId(workOrderId);
@@ -307,7 +307,7 @@ public class MesQcIpqcServiceImplTest extends BaseDbUnitTest {
         MesMdWorkstationDO workstation = new MesMdWorkstationDO();
         workstation.setId(workstationId);
         workstation.setProcessId(null); // 无工序
-        when(workstationService.validateWorkstationExists(workstationId)).thenReturn(workstation);
+        when(workstationService.validateWorkstationExistsAndEnable(workstationId)).thenReturn(workstation);
         // mock 方法（工单）
         MesProWorkOrderDO workOrder = new MesProWorkOrderDO();
         workOrder.setId(workOrderId);
@@ -357,7 +357,7 @@ public class MesQcIpqcServiceImplTest extends BaseDbUnitTest {
         MesMdWorkstationDO workstation = new MesMdWorkstationDO();
         workstation.setId(workstationId);
         workstation.setProcessId(processId);
-        when(workstationService.validateWorkstationExists(workstationId)).thenReturn(workstation);
+        when(workstationService.validateWorkstationExistsAndEnable(workstationId)).thenReturn(workstation);
         // mock 方法（工单）
         MesProWorkOrderDO workOrder = new MesProWorkOrderDO();
         workOrder.setId(workOrderId);
@@ -569,6 +569,109 @@ public class MesQcIpqcServiceImplTest extends BaseDbUnitTest {
         assertEquals(feedbackId, ipqc.getSourceDocId());
         assertEquals(sourceLineId, ipqc.getSourceLineId());
         assertEquals("FB-001", ipqc.getSourceDocCode());
+        // 断言：来源报工带入的工作站只校验存在
+        verify(workstationService, never()).validateWorkstationExistsAndEnable(any());
+    }
+
+    @Test
+    public void testCreateIpqc_workstationDisabled() {
+        // 准备参数
+        MesQcIpqcSaveReqVO reqVO = new MesQcIpqcSaveReqVO();
+        reqVO.setCode("IPQC-WS-001");
+        reqVO.setWorkstationId(randomLongId());
+        // mock 方法（工作站已停用）
+        ServiceException disabledException = new ServiceException(1, "工作站已停用");
+        when(workstationService.validateWorkstationExistsAndEnable(reqVO.getWorkstationId())).thenThrow(disabledException);
+
+        // 调用，并断言异常
+        assertSame(disabledException, assertThrows(ServiceException.class, () -> ipqcService.createIpqc(reqVO)));
+        // 断言：未保存
+        assertNull(ipqcMapper.selectByCode(reqVO.getCode()));
+    }
+
+    @Test
+    public void testUpdateIpqc_workstationDisabledNotChanged() {
+        // mock 数据（没有来源单据）
+        MesQcIpqcDO dbIpqc = randomPojo(MesQcIpqcDO.class, o -> {
+            o.setStatus(MesQcStatusEnum.DRAFT.getStatus());
+            o.setSourceDocType(null);
+            o.setSourceDocId(null);
+            o.setSourceLineId(null);
+        });
+        ipqcMapper.insert(dbIpqc);
+        // 准备参数（工作站不变，请求里的来源单据不生效）
+        MesQcIpqcSaveReqVO reqVO = new MesQcIpqcSaveReqVO();
+        reqVO.setId(dbIpqc.getId());
+        reqVO.setCode("IPQC-WS-002");
+        reqVO.setWorkstationId(dbIpqc.getWorkstationId());
+        reqVO.setSourceDocType(MesBizTypeConstants.PRO_FEEDBACK);
+        reqVO.setSourceDocId(randomLongId());
+        // mock 方法（工作站已停用）
+        ServiceException disabledException = new ServiceException(1, "工作站已停用");
+        when(workstationService.validateWorkstationExistsAndEnable(reqVO.getWorkstationId())).thenThrow(disabledException);
+
+        // 调用，并断言异常
+        assertSame(disabledException, assertThrows(ServiceException.class, () -> ipqcService.updateIpqc(reqVO)));
+        // 断言：未更新
+        assertEquals(dbIpqc.getCode(), ipqcMapper.selectById(dbIpqc.getId()).getCode());
+    }
+
+    @Test
+    public void testUpdateIpqc_fromSource() {
+        // mock 数据（来源为报工单）
+        MesQcIpqcDO dbIpqc = randomPojo(MesQcIpqcDO.class, o -> {
+            o.setStatus(MesQcStatusEnum.DRAFT.getStatus());
+            o.setSourceDocType(MesBizTypeConstants.PRO_FEEDBACK);
+            o.setSourceDocId(randomLongId());
+        });
+        ipqcMapper.insert(dbIpqc);
+        // 准备参数
+        MesQcIpqcSaveReqVO reqVO = new MesQcIpqcSaveReqVO();
+        reqVO.setId(dbIpqc.getId());
+        reqVO.setCode("IPQC-WS-003");
+        reqVO.setWorkstationId(dbIpqc.getWorkstationId());
+        reqVO.setWorkOrderId(dbIpqc.getWorkOrderId());
+        // mock 方法（工作站）
+        MesMdWorkstationDO workstation = new MesMdWorkstationDO();
+        workstation.setId(reqVO.getWorkstationId());
+        when(workstationService.validateWorkstationExists(reqVO.getWorkstationId())).thenReturn(workstation);
+        // mock 方法（工单）
+        MesProWorkOrderDO workOrder = new MesProWorkOrderDO();
+        workOrder.setId(reqVO.getWorkOrderId());
+        workOrder.setProductId(dbIpqc.getItemId());
+        when(workOrderService.validateWorkOrderConfirmed(reqVO.getWorkOrderId())).thenReturn(workOrder);
+
+        // 调用
+        ipqcService.updateIpqc(reqVO);
+        // 断言：更新成功
+        assertEquals(reqVO.getCode(), ipqcMapper.selectById(dbIpqc.getId()).getCode());
+        // 断言：来源报工带入的工作站只校验存在
+        verify(workstationService, never()).validateWorkstationExistsAndEnable(any());
+    }
+
+    @Test
+    public void testUpdateIpqc_fromSource_changeToDisabledWorkstation() {
+        // mock 数据（来源为报工单）
+        MesQcIpqcDO dbIpqc = randomPojo(MesQcIpqcDO.class, o -> {
+            o.setStatus(MesQcStatusEnum.DRAFT.getStatus());
+            o.setSourceDocType(MesBizTypeConstants.PRO_FEEDBACK);
+            o.setSourceDocId(randomLongId());
+            o.setWorkstationId(1L);
+        });
+        ipqcMapper.insert(dbIpqc);
+        // 准备参数（改选工作站）
+        MesQcIpqcSaveReqVO reqVO = new MesQcIpqcSaveReqVO();
+        reqVO.setId(dbIpqc.getId());
+        reqVO.setCode("IPQC-WS-004");
+        reqVO.setWorkstationId(2L);
+        // mock 方法（工作站已停用）
+        ServiceException disabledException = new ServiceException(1, "工作站已停用");
+        when(workstationService.validateWorkstationExistsAndEnable(reqVO.getWorkstationId())).thenThrow(disabledException);
+
+        // 调用，并断言异常
+        assertSame(disabledException, assertThrows(ServiceException.class, () -> ipqcService.updateIpqc(reqVO)));
+        // 断言：未更新
+        assertEquals(dbIpqc.getWorkstationId(), ipqcMapper.selectById(dbIpqc.getId()).getWorkstationId());
     }
 
     @Test

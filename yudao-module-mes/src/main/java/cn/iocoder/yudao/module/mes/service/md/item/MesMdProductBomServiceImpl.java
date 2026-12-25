@@ -67,14 +67,14 @@ public class MesMdProductBomServiceImpl implements MesMdProductBomService {
     }
 
     /**
-     * 校验产品 BOM 的保存数据：产品、BOM 物料都存在，且不是同一个物料
+     * 校验产品 BOM 的保存数据：产品存在，BOM 物料存在且启用，且不是同一个物料
      */
     @VisibleForTesting
     void validateProductBomSaveData(MesMdProductBomSaveReqVO reqVO) {
-        // 校验物料产品存在
+        // 校验物料产品存在（产品需先配置 BOM 才能启用，所以不校验启用）
         itemService.validateItemExists(reqVO.getItemId());
-        // 校验BOM物料存在
-        itemService.validateItemExists(reqVO.getBomItemId());
+        // 校验 BOM 物料存在且启用
+        itemService.validateItemExistsAndEnable(reqVO.getBomItemId());
         // 校验不能自引用
         if (reqVO.getItemId().equals(reqVO.getBomItemId())) {
             throw exception(MD_PRODUCT_BOM_SELF_REFERENCE);

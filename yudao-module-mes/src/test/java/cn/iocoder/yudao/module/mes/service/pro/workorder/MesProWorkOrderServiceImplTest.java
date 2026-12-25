@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.mes.service.pro.workorder;
 
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.mes.controller.admin.pro.workorder.vo.MesProWorkOrderSaveReqVO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.pro.task.MesProTaskDO;
@@ -37,7 +38,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.when;
 
 /**
  * {@link MesProWorkOrderServiceImpl} 的单元测试类
@@ -119,6 +122,38 @@ public class MesProWorkOrderServiceImplTest extends BaseDbUnitTest {
         assertThrows(ConstraintViolationException.class, () -> workOrderService.createWorkOrder(reqVO));
         // 断言：没有新增
         assertEquals(0, workOrderMapper.selectCount());
+    }
+
+    @Test
+    public void testCreateWorkOrder_productDisable() {
+        // 准备参数
+        MesProWorkOrderSaveReqVO reqVO = buildWorkOrderSaveReqVO("WO-001", "1");
+        // mock 方法（产品已停用）
+        ServiceException disableException = new ServiceException(1, "产品已停用");
+        when(itemService.validateItemExistsAndEnable(reqVO.getProductId())).thenThrow(disableException);
+
+        // 调用，并断言异常
+        assertSame(disableException,
+                assertThrows(ServiceException.class, () -> workOrderService.createWorkOrder(reqVO)));
+        // 断言：没有新增
+        assertEquals(0, workOrderMapper.selectCount());
+    }
+
+    @Test
+    public void testUpdateWorkOrder_productDisable() {
+        // mock 数据（草稿工单，创建时产品可用）
+        Long id = workOrderService.createWorkOrder(buildWorkOrderSaveReqVO("WO-001", "1"));
+        // 准备参数：产品不变，只改数量
+        MesProWorkOrderSaveReqVO reqVO = buildWorkOrderSaveReqVO("WO-001", "2").setId(id);
+        // mock 方法（产品已停用）
+        ServiceException disableException = new ServiceException(1, "产品已停用");
+        when(itemService.validateItemExistsAndEnable(reqVO.getProductId())).thenThrow(disableException);
+
+        // 调用，并断言异常
+        assertSame(disableException,
+                assertThrows(ServiceException.class, () -> workOrderService.updateWorkOrder(reqVO)));
+        // 断言：数量没有被修改
+        assertEquals(0, new BigDecimal("1").compareTo(workOrderMapper.selectById(id).getQuantity()));
     }
 
     @Test

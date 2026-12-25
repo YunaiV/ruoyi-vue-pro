@@ -214,7 +214,7 @@ public class MesProWorkOrderServiceImpl implements MesProWorkOrderService {
     // ==================== 校验方法 ====================
 
     /**
-     * 校验工单的保存数据（新增、更新共用）：编码唯一、产品存在；产品的批次配置要求客户时，客户必填
+     * 校验工单的保存数据（新增、更新共用）：编码唯一、产品存在且启用；产品的批次配置要求客户时，客户必填
      *
      * @param id    工单编号，新增时为 null
      * @param reqVO 保存请求
@@ -223,8 +223,8 @@ public class MesProWorkOrderServiceImpl implements MesProWorkOrderService {
     void validateWorkOrderSaveData(Long id, MesProWorkOrderSaveReqVO reqVO) {
         // 1. 校验编码唯一
         validateWorkOrderCodeUnique(id, reqVO.getCode());
-        // 2. 校验产品存在
-        itemService.validateItemExists(reqVO.getProductId());
+        // 2. 校验产品存在且启用
+        itemService.validateItemExistsAndEnable(reqVO.getProductId());
         // 3. 校验批次配置（如果产品有 clientFlag=true，则 clientId 必填）
         MesMdItemBatchConfigDO batchConfig = itemBatchConfigService.getItemBatchConfigByItemId(reqVO.getProductId());
         if (batchConfig != null && Boolean.TRUE.equals(batchConfig.getClientFlag()) && reqVO.getClientId() == null) {

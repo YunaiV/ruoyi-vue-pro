@@ -48,6 +48,14 @@ public interface MesWmWarehouseAreaService {
     MesWmWarehouseAreaDO validateWarehouseAreaExists(Long id);
 
     /**
+     * 校验库位存在且启用
+     *
+     * @param id 编号
+     * @return 库位
+     */
+    MesWmWarehouseAreaDO validateWarehouseAreaExistsAndEnable(Long id);
+
+    /**
      * 查询库位
      *
      * @param id 编号
@@ -98,7 +106,7 @@ public interface MesWmWarehouseAreaService {
     Long getWarehouseAreaCountByLocationId(Long locationId);
 
     /**
-     * 校验仓库、库区、库位的父子关系
+     * 校验所选库位存在且启用，以及仓库、库区、库位的父子关系（库位为空时不校验）
      *
      * @param warehouseId 仓库编号
      * @param locationId 库区编号

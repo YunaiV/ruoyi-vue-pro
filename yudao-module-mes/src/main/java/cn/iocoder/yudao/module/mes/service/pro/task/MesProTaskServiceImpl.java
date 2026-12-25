@@ -67,7 +67,7 @@ public class MesProTaskServiceImpl implements MesProTaskService {
     public Long createTask(MesProTaskSaveReqVO createReqVO) {
         // 1. 校验关联数据存在
         MesProWorkOrderDO workOrder = workOrderService.validateWorkOrderExists(createReqVO.getWorkOrderId());
-        workstationService.validateWorkstationExists(createReqVO.getWorkstationId());
+        workstationService.validateWorkstationExistsAndEnable(createReqVO.getWorkstationId());
         routeService.validateRouteExists(createReqVO.getRouteId());
         processService.validateProcessExistsAndEnable(createReqVO.getProcessId());
         MesMdItemDO item = itemService.validateItemExists(createReqVO.getItemId());
@@ -94,7 +94,7 @@ public class MesProTaskServiceImpl implements MesProTaskService {
             workOrderService.validateWorkOrderExists(updateReqVO.getWorkOrderId());
         }
         if (updateReqVO.getWorkstationId() != null) {
-            workstationService.validateWorkstationExists(updateReqVO.getWorkstationId());
+            workstationService.validateWorkstationExistsAndEnable(updateReqVO.getWorkstationId());
         }
         if (updateReqVO.getRouteId() != null) {
             routeService.validateRouteExists(updateReqVO.getRouteId());

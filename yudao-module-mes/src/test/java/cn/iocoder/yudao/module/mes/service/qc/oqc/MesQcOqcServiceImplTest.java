@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.mes.service.qc.oqc;
 
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.mes.controller.admin.qc.oqc.vo.MesQcOqcSaveReqVO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.qc.oqc.MesQcOqcDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.qc.oqc.MesQcOqcMapper;
 import cn.iocoder.yudao.module.mes.enums.MesBizTypeConstants;
@@ -198,6 +200,140 @@ public class MesQcOqcServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> oqcService.deleteOqc(oqc.getId()), QC_OQC_NOT_PREPARE);
+    }
+
+    @Test
+    public void testCreateOqc_clientDisabled() {
+        // 准备参数
+        MesQcOqcSaveReqVO reqVO = new MesQcOqcSaveReqVO();
+        reqVO.setCode("OQC-TEST-001");
+        reqVO.setClientId(randomLongId());
+        reqVO.setItemId(randomLongId());
+        // mock 方法（客户已停用）
+        ServiceException disabledException = new ServiceException(1, "客户已停用");
+        doThrow(disabledException).when(clientService).validateClientExistsAndEnable(reqVO.getClientId());
+
+        // 调用，并断言异常
+        assertSame(disabledException, assertThrows(ServiceException.class, () -> oqcService.createOqc(reqVO)));
+        // 断言：未保存
+        assertNull(oqcMapper.selectByCode(reqVO.getCode()));
+    }
+
+    @Test
+    public void testCreateOqc_itemDisabled() {
+        // 准备参数
+        MesQcOqcSaveReqVO reqVO = new MesQcOqcSaveReqVO();
+        reqVO.setCode("OQC-TEST-002");
+        reqVO.setClientId(randomLongId());
+        reqVO.setItemId(randomLongId());
+        // mock 方法（物料已停用）
+        ServiceException disabledException = new ServiceException(1, "物料已停用");
+        when(itemService.validateItemExistsAndEnable(reqVO.getItemId())).thenThrow(disabledException);
+
+        // 调用，并断言异常
+        assertSame(disabledException, assertThrows(ServiceException.class, () -> oqcService.createOqc(reqVO)));
+        // 断言：未保存
+        assertNull(oqcMapper.selectByCode(reqVO.getCode()));
+    }
+
+    @Test
+    public void testUpdateOqc_clientDisabledNotChanged() {
+        // mock 数据（没有来源单据）
+        MesQcOqcDO dbOqc = randomPojo(MesQcOqcDO.class, o -> {
+            o.setStatus(MesQcStatusEnum.DRAFT.getStatus());
+            o.setSourceDocType(null);
+            o.setSourceDocId(null);
+            o.setSourceLineId(null);
+        });
+        oqcMapper.insert(dbOqc);
+        // 准备参数（客户不变，请求里的来源单据不生效）
+        MesQcOqcSaveReqVO reqVO = new MesQcOqcSaveReqVO();
+        reqVO.setId(dbOqc.getId());
+        reqVO.setCode("OQC-TEST-003");
+        reqVO.setClientId(dbOqc.getClientId());
+        reqVO.setItemId(dbOqc.getItemId());
+        reqVO.setSourceDocType(MesBizTypeConstants.WM_PRODUCT_SALES);
+        reqVO.setSourceLineId(randomLongId());
+        // mock 方法（客户已停用）
+        ServiceException disabledException = new ServiceException(1, "客户已停用");
+        doThrow(disabledException).when(clientService).validateClientExistsAndEnable(reqVO.getClientId());
+
+        // 调用，并断言异常
+        assertSame(disabledException, assertThrows(ServiceException.class, () -> oqcService.updateOqc(reqVO)));
+        // 断言：未更新
+        assertEquals(dbOqc.getCode(), oqcMapper.selectById(dbOqc.getId()).getCode());
+    }
+
+    @Test
+    public void testValidateOqcSaveData_createFromSource() {
+        // 准备参数
+        MesQcOqcSaveReqVO reqVO = new MesQcOqcSaveReqVO();
+        reqVO.setCode("OQC-TEST-004");
+        reqVO.setClientId(randomLongId());
+        reqVO.setItemId(randomLongId());
+        reqVO.setSourceDocType(MesBizTypeConstants.WM_PRODUCT_SALES);
+        reqVO.setSourceLineId(randomLongId());
+
+        // 调用
+        oqcService.validateOqcSaveData(reqVO, null);
+        // 断言：来源单据带入的客户、物料只校验存在
+        verify(clientService).validateClientExists(reqVO.getClientId());
+        verify(clientService, never()).validateClientExistsAndEnable(any());
+        verify(itemService).validateItemExists(reqVO.getItemId());
+        verify(itemService, never()).validateItemExistsAndEnable(any());
+    }
+
+    @Test
+    public void testUpdateOqc_fromSource() {
+        // mock 数据（来源为销售出库单）
+        MesQcOqcDO dbOqc = randomPojo(MesQcOqcDO.class, o -> {
+            o.setStatus(MesQcStatusEnum.DRAFT.getStatus());
+            o.setSourceDocType(MesBizTypeConstants.WM_PRODUCT_SALES);
+            o.setSourceLineId(randomLongId());
+        });
+        oqcMapper.insert(dbOqc);
+        // 准备参数
+        MesQcOqcSaveReqVO reqVO = new MesQcOqcSaveReqVO();
+        reqVO.setId(dbOqc.getId());
+        reqVO.setCode("OQC-TEST-005");
+        reqVO.setClientId(dbOqc.getClientId());
+        reqVO.setItemId(dbOqc.getItemId());
+
+        // 调用
+        oqcService.updateOqc(reqVO);
+        // 断言：更新成功
+        assertEquals(reqVO.getCode(), oqcMapper.selectById(dbOqc.getId()).getCode());
+        // 断言：来源单据带入的客户、物料只校验存在
+        verify(clientService).validateClientExists(reqVO.getClientId());
+        verify(clientService, never()).validateClientExistsAndEnable(any());
+        verify(itemService).validateItemExists(reqVO.getItemId());
+        verify(itemService, never()).validateItemExistsAndEnable(any());
+    }
+
+    @Test
+    public void testUpdateOqc_fromSource_changeToDisabledClient() {
+        // mock 数据（来源为销售出库单）
+        MesQcOqcDO dbOqc = randomPojo(MesQcOqcDO.class, o -> {
+            o.setStatus(MesQcStatusEnum.DRAFT.getStatus());
+            o.setSourceDocType(MesBizTypeConstants.WM_PRODUCT_SALES);
+            o.setSourceLineId(randomLongId());
+            o.setClientId(1L);
+        });
+        oqcMapper.insert(dbOqc);
+        // 准备参数（改选客户）
+        MesQcOqcSaveReqVO reqVO = new MesQcOqcSaveReqVO();
+        reqVO.setId(dbOqc.getId());
+        reqVO.setCode("OQC-TEST-006");
+        reqVO.setClientId(2L);
+        reqVO.setItemId(dbOqc.getItemId());
+        // mock 方法（客户已停用）
+        ServiceException disabledException = new ServiceException(1, "客户已停用");
+        doThrow(disabledException).when(clientService).validateClientExistsAndEnable(reqVO.getClientId());
+
+        // 调用，并断言异常
+        assertSame(disabledException, assertThrows(ServiceException.class, () -> oqcService.updateOqc(reqVO)));
+        // 断言：未更新
+        assertEquals(dbOqc.getClientId(), oqcMapper.selectById(dbOqc.getId()).getClientId());
     }
 
     @Test

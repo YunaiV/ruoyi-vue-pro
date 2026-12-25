@@ -46,7 +46,7 @@ public class MesProAndonRecordServiceImpl implements MesProAndonRecordService {
     public Long createAndonRecord(MesProAndonRecordCreateReqVO createReqVO) {
         // 1. 校验关联数据存在
         MesProAndonConfigDO config = andonConfigService.validateAndonConfigExists(createReqVO.getConfigId());
-        workstationService.validateWorkstationExists(createReqVO.getWorkstationId());
+        workstationService.validateWorkstationExistsAndEnable(createReqVO.getWorkstationId());
         if (createReqVO.getWorkOrderId() != null) {
             workOrderService.validateWorkOrderConfirmed(createReqVO.getWorkOrderId());
         }
