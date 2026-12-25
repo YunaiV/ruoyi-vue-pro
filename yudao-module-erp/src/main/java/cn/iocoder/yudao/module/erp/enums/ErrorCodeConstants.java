@@ -25,6 +25,9 @@ public interface ErrorCodeConstants {
     ErrorCode PURCHASE_ORDER_PROCESS_FAIL_EXISTS_IN = new ErrorCode(1_030_101_008, "反审核失败，已存在对应的采购入库单");
     ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_009, "采购订单项({})超过最大允许退货数量({})");
     ErrorCode PURCHASE_ORDER_PROCESS_FAIL_EXISTS_RETURN = new ErrorCode(1_030_101_010, "反审核失败，已存在对应的采购退货单");
+    ErrorCode PURCHASE_ORDER_ITEM_ID_EMPTY = new ErrorCode(1_030_101_011, "操作失败，存在未关联采购订单项的明细，请重新选择");
+    ErrorCode PURCHASE_ORDER_ITEM_NOT_BELONG = new ErrorCode(1_030_101_012, "操作失败，采购订单项({})不存在或不属于所选采购订单，请重新选择");
+    ErrorCode PURCHASE_ORDER_ITEM_PRODUCT_NOT_MATCH = new ErrorCode(1_030_101_013, "操作失败，明细的产品与采购订单项({})的产品不一致，请重新选择");
 
     // ========== ERP 采购入库（1-030-102-000） ==========
     ErrorCode PURCHASE_IN_NOT_EXISTS = new ErrorCode(1_030_102_000, "采购入库单不存在");
@@ -64,6 +67,9 @@ public interface ErrorCodeConstants {
     ErrorCode SALE_ORDER_PROCESS_FAIL_EXISTS_OUT = new ErrorCode(1_030_201_008, "反审核失败，已存在对应的销售出库单");
     ErrorCode SALE_ORDER_ITEM_RETURN_FAIL_OUT_EXCEED = new ErrorCode(1_030_201_009, "销售订单项({})超过最大允许退货数量({})");
     ErrorCode SALE_ORDER_PROCESS_FAIL_EXISTS_RETURN = new ErrorCode(1_030_201_010, "反审核失败，已存在对应的销售退货单");
+    ErrorCode SALE_ORDER_ITEM_ID_EMPTY = new ErrorCode(1_030_201_011, "销售订单项编号不能为空");
+    ErrorCode SALE_ORDER_ITEM_NOT_BELONG = new ErrorCode(1_030_201_012, "销售订单项({})不存在或不属于所选销售订单");
+    ErrorCode SALE_ORDER_ITEM_PRODUCT_NOT_MATCH = new ErrorCode(1_030_201_013, "单据明细的产品与销售订单项({})的产品不一致");
 
     // ========== ERP 销售出库（1-030-202-000） ==========
     ErrorCode SALE_OUT_NOT_EXISTS = new ErrorCode(1_030_202_000, "销售出库单不存在");
@@ -139,6 +145,8 @@ public interface ErrorCodeConstants {
     ErrorCode PRODUCT_DELETE_FAIL_STOCK_IN_EXISTS = new ErrorCode(1_030_500_008, "产品已被其它入库单引用，无法删除");
     ErrorCode PRODUCT_DELETE_FAIL_STOCK_OUT_EXISTS = new ErrorCode(1_030_500_009, "产品已被其它出库单引用，无法删除");
     ErrorCode PRODUCT_DELETE_FAIL_STOCK_CHECK_EXISTS = new ErrorCode(1_030_500_010, "产品已被盘点单引用，无法删除");
+    ErrorCode PRODUCT_BAR_CODE_EMPTY = new ErrorCode(1_030_500_011, "产品条码不能为空");
+    ErrorCode PRODUCT_BAR_CODE_DUPLICATE = new ErrorCode(1_030_500_012, "产品条码({})已被其它产品使用");
 
     // ========== ERP 产品分类 1-030-501-000 ==========
     ErrorCode PRODUCT_CATEGORY_NOT_EXISTS = new ErrorCode(1_030_501_000, "产品分类不存在");

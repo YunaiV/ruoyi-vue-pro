@@ -54,16 +54,16 @@ public class ErpProductItemImportServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testImportProductItemList_purchaseOrder() {
-        // 准备参数：第 1 行可解析（条码带空格、未填单价），第 2 行缺条码，第 3 行条码不存在
-        ErpPurchaseOrderItemImportExcelVO item = ErpPurchaseOrderItemImportExcelVO.builder().productBarCode(" A001 ")
+        // 准备参数：第 1 行可解析（未填单价），第 2 行缺条码，第 3 行条码不存在
+        ErpPurchaseOrderItemImportExcelVO item = ErpPurchaseOrderItemImportExcelVO.builder().productBarCode("A001")
                 .count(new BigDecimal("3")).taxPercent(new BigDecimal("13")).remark("备注").build();
         ErpPurchaseOrderItemImportExcelVO blankBarCodeItem = ErpPurchaseOrderItemImportExcelVO.builder()
                 .count(new BigDecimal("1")).build();
         ErpPurchaseOrderItemImportExcelVO unknownBarCodeItem = ErpPurchaseOrderItemImportExcelVO.builder()
                 .productBarCode("X001").count(new BigDecimal("1")).build();
         // mock 方法（产品、产品的总库存）
-        when(productService.getProductVOMapByBarCodes(new HashSet<>(Arrays.asList("A001", "X001"))))
-                .thenReturn(Collections.singletonMap("A001", buildProduct()));
+        when(productService.getProductVOListByBarCodes(new HashSet<>(Arrays.asList("A001", "X001"))))
+                .thenReturn(Collections.singletonList(buildProduct()));
         when(stockService.getStockCount(1000L)).thenReturn(new BigDecimal("8"));
 
         // 调用
@@ -101,8 +101,8 @@ public class ErpProductItemImportServiceImplTest extends BaseMockitoUnitTest {
         ErpStockCheckItemImportExcelVO unknownWarehouseItem = ErpStockCheckItemImportExcelVO.builder()
                 .warehouseName("不存在").productBarCode("A001").actualCount(new BigDecimal("1")).build();
         // mock 方法（产品、仓库、产品在该仓库的账面库存）
-        when(productService.getProductVOMapByBarCodes(Collections.singleton("A001")))
-                .thenReturn(Collections.singletonMap("A001", buildProduct()));
+        when(productService.getProductVOListByBarCodes(Collections.singleton("A001")))
+                .thenReturn(Collections.singletonList(buildProduct()));
         when(warehouseService.getWarehouseMapByNames(new HashSet<>(Arrays.asList("一号仓", "不存在"))))
                 .thenReturn(Collections.singletonMap("一号仓", new ErpWarehouseDO().setId(2L).setName("一号仓")));
         when(stockService.getStock(1000L, 2L)).thenReturn(new ErpStockDO().setCount(new BigDecimal("8")));
@@ -133,8 +133,8 @@ public class ErpProductItemImportServiceImplTest extends BaseMockitoUnitTest {
                 .fromWarehouseName("一号仓").toWarehouseName("不存在").productBarCode("A001")
                 .count(new BigDecimal("1")).build();
         // mock 方法（产品、仓库；调出仓库没有该产品的库存记录）
-        when(productService.getProductVOMapByBarCodes(Collections.singleton("A001")))
-                .thenReturn(Collections.singletonMap("A001", buildProduct()));
+        when(productService.getProductVOListByBarCodes(Collections.singleton("A001")))
+                .thenReturn(Collections.singletonList(buildProduct()));
         Map<String, ErpWarehouseDO> warehouseMap = new HashMap<>();
         warehouseMap.put("一号仓", new ErpWarehouseDO().setId(2L).setName("一号仓"));
         warehouseMap.put("二号仓", new ErpWarehouseDO().setId(3L).setName("二号仓"));
@@ -154,6 +154,70 @@ public class ErpProductItemImportServiceImplTest extends BaseMockitoUnitTest {
         assertNull(row.getWarehouseId());
         assertDecimalEquals("0", row.getStockCount());
         assertDecimalEquals("4", row.getCount());
+    }
+
+    @Test
+    public void testImportProductItemList_barCodeDuplicate() {
+        // 准备参数：前三行的条码匹配多个产品，第 4 行只匹配一个
+        ErpPurchaseOrderItemImportExcelVO item1 = ErpPurchaseOrderItemImportExcelVO.builder()
+                .productBarCode("A001").count(new BigDecimal("1")).build();
+        ErpPurchaseOrderItemImportExcelVO item2 = ErpPurchaseOrderItemImportExcelVO.builder()
+                .productBarCode("A001").count(new BigDecimal("2")).build();
+        ErpPurchaseOrderItemImportExcelVO item3 = ErpPurchaseOrderItemImportExcelVO.builder()
+                .productBarCode("A001").count(new BigDecimal("3")).build();
+        ErpPurchaseOrderItemImportExcelVO item4 = ErpPurchaseOrderItemImportExcelVO.builder()
+                .productBarCode("B001").count(new BigDecimal("4")).build();
+        // mock 方法（条码 A001 匹配两个产品，条码 B001 只匹配一个产品）
+        when(productService.getProductVOListByBarCodes(new HashSet<>(Arrays.asList("A001", "B001"))))
+                .thenReturn(Arrays.asList(buildProduct(), buildProduct().setId(1001L),
+                        buildProduct().setId(1002L).setBarCode("B001")));
+        when(stockService.getStockCount(1002L)).thenReturn(new BigDecimal("8"));
+
+        // 调用
+        ErpImportRespVO respVO = productItemImportService.importProductItemList(
+                Arrays.asList(item1, item2, item3, item4));
+        // 断言：多个匹配的行都失败，且失败信息不互相覆盖
+        Map<String, String> failureNames = new HashMap<>();
+        failureNames.put("A001", "产品条码[A001]存在多个产品，请先处理重复条码");
+        failureNames.put("A001（第2行）", "产品条码[A001]存在多个产品，请先处理重复条码");
+        failureNames.put("A001（第3行）", "产品条码[A001]存在多个产品，请先处理重复条码");
+        assertEquals(failureNames, respVO.getFailureNames());
+        // 断言：唯一匹配的行正常解析
+        assertEquals(Collections.singletonList("B001"), respVO.getCreateNames());
+        assertEquals(1, respVO.getRows().size());
+        assertEquals(1002L, respVO.getRows().get(0).getProductId());
+    }
+
+    @Test
+    public void testImportProductItemList_sameBarCodeRows() {
+        // 准备参数：前两行是同一产品的条码，第 3 行多一个前导零，第 4 行的条码原值不同
+        ErpPurchaseOrderItemImportExcelVO item1 = ErpPurchaseOrderItemImportExcelVO.builder()
+                .productBarCode("AB01").count(new BigDecimal("1")).build();
+        ErpPurchaseOrderItemImportExcelVO item2 = ErpPurchaseOrderItemImportExcelVO.builder()
+                .productBarCode("AB01").count(new BigDecimal("2")).build();
+        ErpPurchaseOrderItemImportExcelVO item3 = ErpPurchaseOrderItemImportExcelVO.builder()
+                .productBarCode("0AB01").count(new BigDecimal("3")).build();
+        ErpPurchaseOrderItemImportExcelVO item4 = ErpPurchaseOrderItemImportExcelVO.builder()
+                .productBarCode(" ab01 ").count(new BigDecimal("4")).build();
+        // mock 方法（只有一个匹配的产品）
+        when(productService.getProductVOListByBarCodes(new HashSet<>(Arrays.asList("AB01", "0AB01", " ab01 "))))
+                .thenReturn(Collections.singletonList(buildProduct().setBarCode("AB01")));
+        when(stockService.getStockCount(1000L)).thenReturn(new BigDecimal("8"));
+
+        // 调用
+        ErpImportRespVO respVO = productItemImportService.importProductItemList(
+                Arrays.asList(item1, item2, item3, item4));
+        // 断言：同条码的多行都保留，原值不同视为不同条码
+        assertEquals(Arrays.asList("AB01", "AB01"), respVO.getCreateNames());
+        Map<String, String> failureNames = new HashMap<>();
+        failureNames.put("0AB01", "产品条码[0AB01]不存在");
+        failureNames.put(" ab01 ", "产品条码[ ab01 ]不存在");
+        assertEquals(failureNames, respVO.getFailureNames());
+        assertEquals(2, respVO.getRows().size());
+        assertEquals(1000L, respVO.getRows().get(0).getProductId());
+        assertDecimalEquals("1", respVO.getRows().get(0).getCount());
+        assertEquals(1000L, respVO.getRows().get(1).getProductId());
+        assertDecimalEquals("2", respVO.getRows().get(1).getCount());
     }
 
     private static ErpProductRespVO buildProduct() {

@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -119,7 +120,8 @@ public class ErpProductServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testCreateProduct_success() {
         // 准备参数
-        ProductSaveReqVO reqVO = new ProductSaveReqVO().setName("商品").setCategoryId(10L).setUnitId(20L);
+        ProductSaveReqVO reqVO = new ProductSaveReqVO().setName("商品").setBarCode(" 001A ")
+                .setCategoryId(10L).setUnitId(20L);
         // mock 方法（分类、单位都启用）
         when(productCategoryService.getProductCategory(10L)).thenReturn(
                 new ErpProductCategoryDO().setId(10L).setStatus(CommonStatusEnum.ENABLE.getStatus()));
@@ -138,6 +140,8 @@ public class ErpProductServiceImplTest extends BaseMockitoUnitTest {
         ArgumentCaptor<ErpProductDO> insertCaptor = ArgumentCaptor.forClass(ErpProductDO.class);
         verify(productMapper).insert(insertCaptor.capture());
         assertEquals("商品", insertCaptor.getValue().getName());
+        // 断言：条码按原值保存，保留前导零
+        assertEquals(" 001A ", insertCaptor.getValue().getBarCode());
         assertEquals(10L, insertCaptor.getValue().getCategoryId());
         assertEquals(20L, insertCaptor.getValue().getUnitId());
     }
@@ -198,9 +202,56 @@ public class ErpProductServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testCreateProduct_barCodeBlank() {
+        // 准备参数
+        ProductSaveReqVO reqVO = new ProductSaveReqVO().setBarCode("   ").setCategoryId(10L).setUnitId(20L);
+        // mock 方法（分类、单位都启用）
+        when(productCategoryService.getProductCategory(10L)).thenReturn(
+                new ErpProductCategoryDO().setId(10L).setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        when(productUnitService.getProductUnit(20L)).thenReturn(
+                new ErpProductUnitDO().setId(20L).setStatus(CommonStatusEnum.ENABLE.getStatus()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> productService.createProduct(reqVO), PRODUCT_BAR_CODE_EMPTY);
+        // 断言：产品未新增
+        verify(productMapper, never()).insert(any(ErpProductDO.class));
+    }
+
+    @Test
+    public void testCreateProduct_barCodeDuplicate() {
+        // 准备参数
+        ProductSaveReqVO reqVO = new ProductSaveReqVO().setBarCode(" a1 ").setCategoryId(10L).setUnitId(20L);
+        // mock 方法（分类、单位都启用）
+        when(productCategoryService.getProductCategory(10L)).thenReturn(
+                new ErpProductCategoryDO().setId(10L).setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        when(productUnitService.getProductUnit(20L)).thenReturn(
+                new ErpProductUnitDO().setId(20L).setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        // mock 方法（条码被停用的产品占用）
+        when(productMapper.selectByBarCode(" a1 ")).thenReturn(
+                new ErpProductDO().setId(2L).setBarCode(" a1 ").setStatus(CommonStatusEnum.DISABLE.getStatus()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> productService.createProduct(reqVO), PRODUCT_BAR_CODE_DUPLICATE, " a1 ");
+        // 断言：产品未新增
+        verify(productMapper, never()).insert(any(ErpProductDO.class));
+    }
+
+    @Test
+    public void testValidateProductBarCode_empty() {
+        // 调用，并断言异常
+        assertServiceException(() -> productService.validateProductBarCode(null, null), PRODUCT_BAR_CODE_EMPTY);
+        assertServiceException(() -> productService.validateProductBarCode(1L, ""), PRODUCT_BAR_CODE_EMPTY);
+        // 断言：空条码不查询
+        verify(productMapper, never()).selectByBarCode(any());
+    }
+
+    @Test
     public void testUpdateProduct_success() {
         // 准备参数
-        ProductSaveReqVO reqVO = new ProductSaveReqVO().setId(1L).setName("商品").setCategoryId(10L).setUnitId(20L);
+        ProductSaveReqVO reqVO = new ProductSaveReqVO().setId(1L).setName("商品").setBarCode(" A1 ")
+                .setCategoryId(10L).setUnitId(20L);
+        // mock 方法（条码被自己占用）
+        when(productMapper.selectByBarCode(" A1 ")).thenReturn(new ErpProductDO().setId(1L).setBarCode(" A1 "));
         // mock 方法（产品存在，分类、单位都启用）
         when(productMapper.selectById(1L)).thenReturn(new ErpProductDO().setId(1L));
         when(productCategoryService.getProductCategory(10L)).thenReturn(
@@ -215,6 +266,7 @@ public class ErpProductServiceImplTest extends BaseMockitoUnitTest {
         verify(productMapper).updateById(updateCaptor.capture());
         assertEquals(1L, updateCaptor.getValue().getId());
         assertEquals("商品", updateCaptor.getValue().getName());
+        assertEquals(" A1 ", updateCaptor.getValue().getBarCode());
         assertEquals(10L, updateCaptor.getValue().getCategoryId());
         assertEquals(20L, updateCaptor.getValue().getUnitId());
     }
@@ -247,6 +299,25 @@ public class ErpProductServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> productService.updateProduct(reqVO), PRODUCT_UNIT_NOT_ENABLE, "个");
+        // 断言：产品未更新
+        verify(productMapper, never()).updateById(any(ErpProductDO.class));
+    }
+
+    @Test
+    public void testUpdateProduct_barCodeDuplicate() {
+        // 准备参数
+        ProductSaveReqVO reqVO = new ProductSaveReqVO().setId(1L).setBarCode("A1").setCategoryId(10L).setUnitId(20L);
+        // mock 方法（产品存在，分类、单位都启用）
+        when(productMapper.selectById(1L)).thenReturn(new ErpProductDO().setId(1L).setBarCode("A1"));
+        when(productCategoryService.getProductCategory(10L)).thenReturn(
+                new ErpProductCategoryDO().setId(10L).setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        when(productUnitService.getProductUnit(20L)).thenReturn(
+                new ErpProductUnitDO().setId(20L).setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        // mock 方法（条码被其它产品占用）
+        when(productMapper.selectByBarCode("A1")).thenReturn(new ErpProductDO().setId(2L).setBarCode("A1"));
+
+        // 调用，并断言异常
+        assertServiceException(() -> productService.updateProduct(reqVO), PRODUCT_BAR_CODE_DUPLICATE, "A1");
         // 断言：产品未更新
         verify(productMapper, never()).updateById(any(ErpProductDO.class));
     }
@@ -312,6 +383,28 @@ public class ErpProductServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testGetProductVOListByBarCodes_duplicate() {
+        // mock 方法（存量重复的两个产品）
+        when(productMapper.selectListByBarCodes(Collections.singleton("A1"))).thenReturn(Arrays.asList(
+                new ErpProductDO().setId(1L).setBarCode("A1").setCategoryId(10L).setUnitId(20L),
+                new ErpProductDO().setId(2L).setBarCode("A1").setCategoryId(10L).setUnitId(20L)));
+
+        // 调用
+        List<ErpProductRespVO> list = productService.getProductVOListByBarCodes(Collections.singleton("A1"));
+        // 断言：同条码的产品都返回
+        assertEquals(Arrays.asList(1L, 2L), convertList(list, ErpProductRespVO::getId));
+    }
+
+    @Test
+    public void testGetProductVOListByBarCodes_empty() {
+        // 调用
+        List<ErpProductRespVO> list = productService.getProductVOListByBarCodes(Collections.emptySet());
+        // 断言：空条码不查询
+        assertTrue(list.isEmpty());
+        verify(productMapper, never()).selectListByBarCodes(any());
+    }
+
+    @Test
     public void testImportProductList_empty() {
         // 调用，并断言异常
         assertServiceException(() -> productService.importProductList(Collections.emptyList(), true),
@@ -334,8 +427,9 @@ public class ErpProductServiceImplTest extends BaseMockitoUnitTest {
         when(productCategoryService.getProductCategoryListByName("分类")).thenReturn(Collections.singletonList(category));
         when(productUnitService.getProductUnitByName("个")).thenReturn(new ErpProductUnitDO().setId(20L));
         // mock 方法（条码 A1 不存在，条码 B1 已存在）
-        when(productMapper.selectByBarCode("A1")).thenReturn(null);
-        when(productMapper.selectByBarCode("B1")).thenReturn(new ErpProductDO().setId(2L));
+        when(productMapper.selectListByBarCodes(Collections.singleton("A1"))).thenReturn(Collections.emptyList());
+        when(productMapper.selectListByBarCodes(Collections.singleton("B1"))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(2L)));
 
         // 调用
         ErpImportRespVO respVO = productService.importProductList(importList, true);
@@ -379,8 +473,9 @@ public class ErpProductServiceImplTest extends BaseMockitoUnitTest {
         when(productUnitService.getProductUnitByName("箱")).thenReturn(
                 new ErpProductUnitDO().setId(21L).setName("箱").setStatus(CommonStatusEnum.DISABLE.getStatus()));
         // mock 方法（条码 C1 不存在，条码 D1 已存在）
-        when(productMapper.selectByBarCode("C1")).thenReturn(null);
-        when(productMapper.selectByBarCode("D1")).thenReturn(new ErpProductDO().setId(4L));
+        when(productMapper.selectListByBarCodes(Collections.singleton("C1"))).thenReturn(Collections.emptyList());
+        when(productMapper.selectListByBarCodes(Collections.singleton("D1"))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(4L)));
 
         // 调用
         ErpImportRespVO respVO = productService.importProductList(importList, true);
@@ -404,6 +499,84 @@ public class ErpProductServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testImportProductList_fileBarCodeDuplicate() {
+        // 准备参数：前三行条码重复且同名，第 4、5 行只差前导零，第 6 行与首行的条码原值不同
+        List<ErpProductImportExcelVO> importList = Arrays.asList(
+                ErpProductImportExcelVO.builder().name("产品A").barCode("A1").categoryCode("FL001").unitName("个").build(),
+                ErpProductImportExcelVO.builder().name("产品A").barCode("A1").categoryCode("FL001").unitName("个").build(),
+                ErpProductImportExcelVO.builder().name("产品A").barCode("A1").categoryCode("FL001").unitName("个").build(),
+                ErpProductImportExcelVO.builder().name("产品B").barCode("0012").categoryCode("FL001").unitName("个").build(),
+                ErpProductImportExcelVO.builder().name("产品C").barCode("12").categoryCode("FL001").unitName("个").build(),
+                ErpProductImportExcelVO.builder().name("产品D").barCode(" a1 ").categoryCode("FL001").unitName("个").build());
+        // mock 方法（分类、单位存在，条码都不存在）
+        when(productCategoryService.getProductCategoryByCode("FL001")).thenReturn(new ErpProductCategoryDO().setId(10L));
+        when(productUnitService.getProductUnitByName("个")).thenReturn(new ErpProductUnitDO().setId(20L));
+
+        // 调用
+        ErpImportRespVO respVO = productService.importProductList(importList, true);
+        // 断言：首行优先，后续重复行失败，同名的失败信息都保留
+        assertEquals(Arrays.asList("产品A", "产品B", "产品C", "产品D"), respVO.getCreateNames());
+        assertTrue(respVO.getUpdateNames().isEmpty());
+        Map<String, String> failureNames = new HashMap<>();
+        failureNames.put("产品A", "产品条码[A1]与第1行重复");
+        failureNames.put("产品A（第3行）", "产品条码[A1]与第1行重复");
+        assertEquals(failureNames, respVO.getFailureNames());
+        // 断言：条码按原值保存，保留前导零，重复行不写入
+        ArgumentCaptor<ErpProductDO> insertCaptor = ArgumentCaptor.forClass(ErpProductDO.class);
+        verify(productMapper, times(4)).insert(insertCaptor.capture());
+        assertEquals(Arrays.asList("A1", "0012", "12", " a1 "),
+                convertList(insertCaptor.getAllValues(), ErpProductDO::getBarCode));
+        verify(productMapper, never()).updateById(any(ErpProductDO.class));
+    }
+
+    @Test
+    public void testImportProductList_fileBarCodeDuplicate_firstRowFail() {
+        // 准备参数：首行分类不存在，第 2 行与首行同名、同条码
+        List<ErpProductImportExcelVO> importList = Arrays.asList(
+                ErpProductImportExcelVO.builder().name("产品A").barCode("A1").categoryCode("NONE").unitName("个").build(),
+                ErpProductImportExcelVO.builder().name("产品A").barCode("A1").categoryCode("FL001").unitName("个").build());
+
+        // 调用
+        ErpImportRespVO respVO = productService.importProductList(importList, true);
+        // 断言：首行失败也占用条码，两行的失败信息都保留
+        Map<String, String> failureNames = new HashMap<>();
+        failureNames.put("产品A", "产品分类编码[NONE]不存在");
+        failureNames.put("产品A（第2行）", "产品条码[A1]与第1行重复");
+        assertEquals(failureNames, respVO.getFailureNames());
+        verify(productMapper, never()).insert(any(ErpProductDO.class));
+        verify(productMapper, never()).updateById(any(ErpProductDO.class));
+    }
+
+    @Test
+    public void testImportProductList_existBarCodeDuplicate() {
+        // 准备参数
+        List<ErpProductImportExcelVO> importList = Arrays.asList(
+                ErpProductImportExcelVO.builder().name("产品A").barCode("A1").categoryCode("FL001").unitName("个").build(),
+                ErpProductImportExcelVO.builder().name("产品B").barCode("B1").categoryCode("FL001").unitName("个").build());
+        // mock 方法（分类、单位存在）
+        when(productCategoryService.getProductCategoryByCode("FL001")).thenReturn(new ErpProductCategoryDO().setId(10L));
+        when(productUnitService.getProductUnitByName("个")).thenReturn(new ErpProductUnitDO().setId(20L));
+        // mock 方法（条码 A1 匹配两个产品，条码 B1 只匹配一个产品）
+        when(productMapper.selectListByBarCodes(Collections.singleton("A1"))).thenReturn(Arrays.asList(
+                new ErpProductDO().setId(1L).setBarCode("A1"), new ErpProductDO().setId(2L).setBarCode("A1")));
+        when(productMapper.selectListByBarCodes(Collections.singleton("B1"))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(3L).setBarCode("B1")));
+
+        // 调用
+        ErpImportRespVO respVO = productService.importProductList(importList, true);
+        // 断言：多个匹配的行失败，不影响后续行
+        assertEquals(Collections.singletonMap("产品A", "产品条码[A1]存在多个产品，请先处理重复条码"),
+                respVO.getFailureNames());
+        assertEquals(Collections.singletonList("产品B"), respVO.getUpdateNames());
+        // 断言：只更新唯一匹配的产品
+        ArgumentCaptor<ErpProductDO> updateCaptor = ArgumentCaptor.forClass(ErpProductDO.class);
+        verify(productMapper).updateById(updateCaptor.capture());
+        assertEquals(3L, updateCaptor.getValue().getId());
+        assertEquals("B1", updateCaptor.getValue().getBarCode());
+        verify(productMapper, never()).insert(any(ErpProductDO.class));
+    }
+
+    @Test
     public void testImportProductList_notUpdateSupport() {
         // 准备参数
         List<ErpProductImportExcelVO> importList = Collections.singletonList(
@@ -411,7 +584,8 @@ public class ErpProductServiceImplTest extends BaseMockitoUnitTest {
         // mock 方法（分类、单位存在，条码已存在）
         when(productCategoryService.getProductCategoryByCode("FL001")).thenReturn(new ErpProductCategoryDO().setId(10L));
         when(productUnitService.getProductUnitByName("个")).thenReturn(new ErpProductUnitDO().setId(20L));
-        when(productMapper.selectByBarCode("B1")).thenReturn(new ErpProductDO().setId(2L));
+        when(productMapper.selectListByBarCodes(Collections.singleton("B1"))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(2L)));
 
         // 调用
         ErpImportRespVO respVO = productService.importProductList(importList, false);

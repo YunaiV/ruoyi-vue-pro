@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.erp.service.product;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
@@ -35,6 +36,7 @@ import org.springframework.validation.annotation.Validated;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -92,6 +94,8 @@ public class ErpProductServiceImpl implements ErpProductService {
         // 校验分类、单位存在且启用
         validateProductCategoryAndUnit(productCategoryService.getProductCategory(createReqVO.getCategoryId()),
                 productUnitService.getProductUnit(createReqVO.getUnitId()));
+        // 校验条码非空且唯一
+        validateProductBarCode(null, createReqVO.getBarCode());
         // 插入
         ErpProductDO product = BeanUtils.toBean(createReqVO, ErpProductDO.class);
         productMapper.insert(product);
@@ -106,6 +110,8 @@ public class ErpProductServiceImpl implements ErpProductService {
         // 校验分类、单位存在且启用
         validateProductCategoryAndUnit(productCategoryService.getProductCategory(updateReqVO.getCategoryId()),
                 productUnitService.getProductUnit(updateReqVO.getUnitId()));
+        // 校验条码非空且唯一
+        validateProductBarCode(updateReqVO.getId(), updateReqVO.getBarCode());
         // 更新
         ErpProductDO updateObj = BeanUtils.toBean(updateReqVO, ErpProductDO.class);
         productMapper.updateById(updateObj);
@@ -200,6 +206,26 @@ public class ErpProductServiceImpl implements ErpProductService {
         }
     }
 
+    /**
+     * 校验产品条码非空且唯一，停用的产品也占用条码
+     *
+     * @param id 产品编号，新增时为空
+     * @param barCode 产品条码
+     */
+    @VisibleForTesting
+    void validateProductBarCode(Long id, String barCode) {
+        if (StrUtil.isBlank(barCode)) {
+            throw exception(PRODUCT_BAR_CODE_EMPTY);
+        }
+        ErpProductDO product = productMapper.selectByBarCode(barCode);
+        if (product == null) {
+            return;
+        }
+        if (ObjUtil.notEqual(product.getId(), id)) {
+            throw exception(PRODUCT_BAR_CODE_DUPLICATE, barCode);
+        }
+    }
+
     @Override
     public ErpProductDO getProduct(Long id) {
         return productMapper.selectById(id);
@@ -276,11 +302,18 @@ public class ErpProductServiceImpl implements ErpProductService {
         ErpImportRespVO respVO = ErpImportRespVO.builder()
                 .createNames(new ArrayList<>()).updateNames(new ArrayList<>())
                 .failureNames(new LinkedHashMap<>()).build();
+        Map<String, Integer> barCodeRows = new HashMap<>(); // key：产品条码；value：首次出现的行号
         for (int i = 0; i < importProducts.size(); i++) {
             ErpProductImportExcelVO item = importProducts.get(i);
             String name = StrUtil.trimToEmpty(item.getName());
-            String barCode = StrUtil.trimToEmpty(item.getBarCode());
+            String barCode = item.getBarCode();
             String key = StrUtil.isNotBlank(name) ? name : (StrUtil.isNotBlank(barCode) ? barCode : "第" + (i + 1) + "行");
+            // 同名行追加行号，避免覆盖前面的失败信息
+            if (respVO.getFailureNames().containsKey(key)) {
+                key += "（第" + (i + 1) + "行）";
+            }
+            // 记录条码首次出现的行，该行导入失败时也占用条码
+            Integer firstRow = StrUtil.isBlank(barCode) ? null : barCodeRows.putIfAbsent(barCode, i + 1);
             try {
                 // 3.1 校验必填字段与关联数据
                 if (StrUtil.isBlank(name)) {
@@ -289,6 +322,10 @@ public class ErpProductServiceImpl implements ErpProductService {
                 }
                 if (StrUtil.isBlank(barCode)) {
                     respVO.getFailureNames().put(key, "产品条码不能为空");
+                    continue;
+                }
+                if (firstRow != null) {
+                    respVO.getFailureNames().put(key, "产品条码[" + barCode + "]与第" + firstRow + "行重复");
                     continue;
                 }
                 // 分类：编码优先（编码可唯一定位）；只有名称时可能匹配多条，需提示用户改填编码
@@ -334,17 +371,20 @@ public class ErpProductServiceImpl implements ErpProductService {
                 }
                 ProductSaveReqVO saveReqVO = BeanUtils.toBean(item, ProductSaveReqVO.class)
                         .setName(name)
-                        .setBarCode(barCode)
                         .setCategoryId(category.getId())
                         .setUnitId(unit.getId());
                 // 3.3 按产品条码判断创建 or 更新；分类、单位已校验，直接写入，避免重复查询
-                ErpProductDO existProduct = productMapper.selectByBarCode(barCode);
-                if (existProduct != null) {
+                List<ErpProductDO> existProducts = productMapper.selectListByBarCodes(Collections.singleton(barCode));
+                if (existProducts.size() > 1) {
+                    respVO.getFailureNames().put(key, "产品条码[" + barCode + "]存在多个产品，请先处理重复条码");
+                    continue;
+                }
+                if (CollUtil.isNotEmpty(existProducts)) {
                     if (!updateSupport) {
                         respVO.getFailureNames().put(key, "产品条码已存在");
                         continue;
                     }
-                    saveReqVO.setId(existProduct.getId());
+                    saveReqVO.setId(existProducts.get(0).getId());
                     productMapper.updateById(BeanUtils.toBean(saveReqVO, ErpProductDO.class));
                     respVO.getUpdateNames().add(name);
                 } else {

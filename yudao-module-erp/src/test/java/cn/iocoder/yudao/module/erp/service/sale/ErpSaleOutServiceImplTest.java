@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.out.ErpSaleOutSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderItemDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutItemDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutItemMapper;
@@ -114,6 +115,10 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(1L, id);
         verify(accountService).validateAccount(20L);
         verify(adminUserApi).validateUser(30L);
+        // 断言：校验出库项与订单项匹配
+        verify(saleOrderService).validateSaleOrderItemList(10L, Arrays.asList(
+                new ErpSaleOrderItemDO().setId(101L).setProductId(1000L),
+                new ErpSaleOrderItemDO().setId(102L).setProductId(1001L)));
         // 断言：出库单的单号、状态、来源订单与金额
         ArgumentCaptor<ErpSaleOutDO> saleOutCaptor = ArgumentCaptor.forClass(ErpSaleOutDO.class);
         verify(saleOutMapper).insert(saleOutCaptor.capture());
@@ -169,7 +174,7 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
     public void testCreateSaleOut_noExists() {
         // 准备参数
         ErpSaleOutSaveReqVO reqVO = new ErpSaleOutSaveReqVO().setOrderId(10L).setAccountId(20L)
-                .setItems(Collections.singletonList(new ErpSaleOutSaveReqVO.Item().setProductId(1000L)
+                .setItems(Collections.singletonList(new ErpSaleOutSaveReqVO.Item().setOrderItemId(101L).setProductId(1000L)
                         .setCount(new BigDecimal("3"))));
         // mock 方法（销售订单、产品）
         when(saleOrderService.validateSaleOrder(10L)).thenReturn(new ErpSaleOrderDO().setId(10L));
@@ -186,13 +191,90 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testCreateSaleOut_splitOrderItem() {
+        // 准备参数（同一订单项分两个仓库出库）
+        ErpSaleOutSaveReqVO reqVO = new ErpSaleOutSaveReqVO().setOrderId(10L).setAccountId(20L)
+                .setItems(Arrays.asList(
+                        new ErpSaleOutSaveReqVO.Item().setOrderItemId(101L).setWarehouseId(1L).setProductId(1000L)
+                                .setProductPrice(new BigDecimal("10.00")).setCount(new BigDecimal("2")),
+                        new ErpSaleOutSaveReqVO.Item().setOrderItemId(101L).setWarehouseId(2L).setProductId(1000L)
+                                .setProductPrice(new BigDecimal("10.00")).setCount(new BigDecimal("3"))));
+        // mock 方法（销售订单、产品、单号）
+        when(saleOrderService.validateSaleOrder(10L)).thenReturn(new ErpSaleOrderDO().setId(10L));
+        when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(1000L).setUnitId(7L)));
+        when(noRedisDAO.generate(ErpNoRedisDAO.SALE_OUT_NO_PREFIX)).thenReturn("XSCK001");
+
+        // 调用
+        saleOutService.createSaleOut(reqVO);
+        // 断言：两条明细都参与校验
+        verify(saleOrderService).validateSaleOrderItemList(10L, Arrays.asList(
+                new ErpSaleOrderItemDO().setId(101L).setProductId(1000L),
+                new ErpSaleOrderItemDO().setId(101L).setProductId(1000L)));
+        // 断言：两条明细都保留
+        verify(saleOutItemMapper).insertBatch(itemsCaptor.capture());
+        List<ErpSaleOutItemDO> items = itemsCaptor.getValue();
+        assertEquals(2, items.size());
+        assertEquals(1L, items.get(0).getWarehouseId());
+        assertEquals(new BigDecimal("2"), items.get(0).getCount());
+        assertEquals(2L, items.get(1).getWarehouseId());
+        assertEquals(new BigDecimal("3"), items.get(1).getCount());
+    }
+
+    @Test
+    public void testCreateSaleOut_orderItemNotBelong() {
+        // 准备参数
+        ErpSaleOutSaveReqVO reqVO = new ErpSaleOutSaveReqVO().setOrderId(10L).setAccountId(20L)
+                .setItems(Collections.singletonList(new ErpSaleOutSaveReqVO.Item().setOrderItemId(201L)
+                        .setWarehouseId(1L).setProductId(1000L).setCount(new BigDecimal("3"))));
+        // mock 方法（销售订单、产品）
+        when(saleOrderService.validateSaleOrder(10L)).thenReturn(new ErpSaleOrderDO().setId(10L));
+        when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(1000L).setUnitId(7L)));
+        // mock 方法（订单项不属于所选订单）
+        doThrow(exception(SALE_ORDER_ITEM_NOT_BELONG, 201L)).when(saleOrderService)
+                .validateSaleOrderItemList(10L, Collections.singletonList(
+                        new ErpSaleOrderItemDO().setId(201L).setProductId(1000L)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> saleOutService.createSaleOut(reqVO), SALE_ORDER_ITEM_NOT_BELONG, 201L);
+        // 断言：没有插入出库单、出库项
+        verify(saleOutMapper, never()).insert(any(ErpSaleOutDO.class));
+        verify(saleOutItemMapper, never()).insertBatch(anyCollection());
+    }
+
+    @Test
+    public void testUpdateSaleOut_orderItemProductNotMatch() {
+        // 准备参数
+        ErpSaleOutSaveReqVO reqVO = new ErpSaleOutSaveReqVO().setId(1L).setOrderId(10L).setAccountId(20L)
+                .setItems(Collections.singletonList(new ErpSaleOutSaveReqVO.Item().setId(11L).setOrderItemId(101L)
+                        .setWarehouseId(1L).setProductId(1001L).setCount(new BigDecimal("3"))));
+        // mock 方法（未审核的出库单、销售订单、产品）
+        when(saleOutMapper.selectById(1L)).thenReturn(new ErpSaleOutDO().setId(1L).setOrderId(10L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()));
+        when(saleOrderService.validateSaleOrder(10L)).thenReturn(new ErpSaleOrderDO().setId(10L));
+        when(productService.validateProductList(Collections.singleton(1001L))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(1001L).setUnitId(8L)));
+        // mock 方法（产品与订单项不一致）
+        doThrow(exception(SALE_ORDER_ITEM_PRODUCT_NOT_MATCH, 101L)).when(saleOrderService)
+                .validateSaleOrderItemList(10L, Collections.singletonList(
+                        new ErpSaleOrderItemDO().setId(101L).setProductId(1001L)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> saleOutService.updateSaleOut(reqVO), SALE_ORDER_ITEM_PRODUCT_NOT_MATCH, 101L);
+        // 断言：出库单、出库项都不更新
+        verify(saleOutMapper, never()).updateById(any(ErpSaleOutDO.class));
+        verify(saleOutItemMapper, never()).updateForSave(any());
+    }
+
+    @Test
     public void testUpdateSaleOutStatus_approve() {
         // mock 方法（未审核的出库单、出库项）
-        when(saleOutMapper.selectById(1L)).thenReturn(new ErpSaleOutDO().setId(1L).setNo("XSCK001")
+        when(saleOutMapper.selectById(1L)).thenReturn(new ErpSaleOutDO().setId(1L).setNo("XSCK001").setOrderId(10L)
                 .setStatus(ErpAuditStatus.PROCESS.getStatus()).setReceiptPrice(BigDecimal.ZERO));
         when(saleOutMapper.updateByIdAndStatus(eq(1L), eq(ErpAuditStatus.PROCESS.getStatus()), any())).thenReturn(1);
         when(saleOutItemMapper.selectListByOutId(1L)).thenReturn(Collections.singletonList(new ErpSaleOutItemDO()
-                .setId(11L).setOutId(1L).setProductId(1000L).setWarehouseId(2L).setCount(new BigDecimal("3"))));
+                .setId(11L).setOutId(1L).setOrderItemId(101L).setProductId(1000L).setWarehouseId(2L).setCount(new BigDecimal("3"))));
 
         // 调用
         saleOutService.updateSaleOutStatus(1L, ErpAuditStatus.APPROVE.getStatus());
@@ -200,6 +282,10 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
         ArgumentCaptor<ErpSaleOutDO> updateCaptor = ArgumentCaptor.forClass(ErpSaleOutDO.class);
         verify(saleOutMapper).updateByIdAndStatus(eq(1L), eq(ErpAuditStatus.PROCESS.getStatus()), updateCaptor.capture());
         assertEquals(ErpAuditStatus.APPROVE.getStatus(), updateCaptor.getValue().getStatus());
+        // 断言：校验销售订单已审核，且已保存的出库项与订单项匹配
+        verify(saleOrderService).validateSaleOrder(10L);
+        verify(saleOrderService).validateSaleOrderItemList(10L, Collections.singletonList(
+                new ErpSaleOrderItemDO().setId(101L).setProductId(1000L)));
         // 断言：审核时扣减库存
         verify(stockRecordService).createStockRecord(new ErpStockRecordCreateReqBO(1000L, 2L, new BigDecimal("-3"),
                 ErpStockRecordBizTypeEnum.SALE_OUT.getType(), 1L, 11L, "XSCK001"));
@@ -216,9 +302,47 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         saleOutService.updateSaleOutStatus(1L, ErpAuditStatus.PROCESS.getStatus());
+        // 断言：反审核不校验销售订单和订单项
+        verify(saleOrderService, never()).validateSaleOrder(any());
+        verify(saleOrderService, never()).validateSaleOrderItemList(any(), any());
         // 断言：反审核时加回库存
         verify(stockRecordService).createStockRecord(new ErpStockRecordCreateReqBO(1000L, 2L, new BigDecimal("3"),
                 ErpStockRecordBizTypeEnum.SALE_OUT_CANCEL.getType(), 1L, 11L, "XSCK001"));
+    }
+
+    @Test
+    public void testUpdateSaleOutStatus_approveOrderNotApprove() {
+        // mock 方法（未审核的出库单，销售订单已反审核）
+        when(saleOutMapper.selectById(1L)).thenReturn(new ErpSaleOutDO().setId(1L).setOrderId(10L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()).setReceiptPrice(BigDecimal.ZERO));
+        when(saleOrderService.validateSaleOrder(10L)).thenThrow(exception(SALE_ORDER_NOT_APPROVE));
+
+        // 调用，并断言异常
+        assertServiceException(() -> saleOutService.updateSaleOutStatus(1L, ErpAuditStatus.APPROVE.getStatus()),
+                SALE_ORDER_NOT_APPROVE);
+        // 断言：状态、库存都不变
+        verify(saleOutMapper, never()).updateByIdAndStatus(any(), any(), any());
+        verify(stockRecordService, never()).createStockRecord(any());
+    }
+
+    @Test
+    public void testUpdateSaleOutStatus_approveOrderItemNotBelong() {
+        // mock 方法（未审核的出库单、出库项，订单项已失效）
+        when(saleOutMapper.selectById(1L)).thenReturn(new ErpSaleOutDO().setId(1L).setOrderId(10L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()).setReceiptPrice(BigDecimal.ZERO));
+        when(saleOutItemMapper.selectListByOutId(1L)).thenReturn(Collections.singletonList(new ErpSaleOutItemDO()
+                .setId(11L).setOutId(1L).setOrderItemId(101L).setProductId(1000L).setWarehouseId(2L)
+                .setCount(new BigDecimal("3"))));
+        doThrow(exception(SALE_ORDER_ITEM_NOT_BELONG, 101L)).when(saleOrderService)
+                .validateSaleOrderItemList(10L, Collections.singletonList(
+                        new ErpSaleOrderItemDO().setId(101L).setProductId(1000L)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> saleOutService.updateSaleOutStatus(1L, ErpAuditStatus.APPROVE.getStatus()),
+                SALE_ORDER_ITEM_NOT_BELONG, 101L);
+        // 断言：状态、库存都不变
+        verify(saleOutMapper, never()).updateByIdAndStatus(any(), any(), any());
+        verify(stockRecordService, never()).createStockRecord(any());
     }
 
     @Test
@@ -259,7 +383,7 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testUpdateSaleOutStatus_statusChanged() {
         // mock 方法（未审核的出库单，更新时状态已被其它请求修改）
-        when(saleOutMapper.selectById(1L)).thenReturn(new ErpSaleOutDO().setId(1L)
+        when(saleOutMapper.selectById(1L)).thenReturn(new ErpSaleOutDO().setId(1L).setOrderId(10L)
                 .setStatus(ErpAuditStatus.PROCESS.getStatus()).setReceiptPrice(BigDecimal.ZERO));
         when(saleOutMapper.updateByIdAndStatus(eq(1L), eq(ErpAuditStatus.PROCESS.getStatus()), any())).thenReturn(0);
 
