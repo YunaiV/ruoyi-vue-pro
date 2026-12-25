@@ -1,8 +1,8 @@
 package cn.iocoder.yudao.module.crm.controller.admin.statistics.vo.rank;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
 
@@ -29,7 +29,8 @@ public class CrmStatisticsRankReqVO {
 
     @Schema(description = "时间范围", requiredMode = Schema.RequiredMode.REQUIRED)
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
-    @NotEmpty(message = "时间范围不能为空")
+    @NotNull(message = "时间范围不能为空")
+    @Size(min = 2, max = 2, message = "时间范围格式不正确")
     private LocalDateTime[] times;
 
 }

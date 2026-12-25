@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.transfer.MesWmTransferLineDO;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -17,6 +18,10 @@ public interface MesWmTransferLineMapper extends BaseMapperX<MesWmTransferLineDO
         return selectList(new LambdaQueryWrapperX<MesWmTransferLineDO>()
                 .eq(MesWmTransferLineDO::getTransferId, transferId)
                 .orderByAsc(MesWmTransferLineDO::getId));
+    }
+
+    default List<MesWmTransferLineDO> selectListByMaterialStockIds(Collection<Long> materialStockIds) {
+        return selectList(MesWmTransferLineDO::getMaterialStockId, materialStockIds);
     }
 
     default void deleteByTransferId(Long transferId) {

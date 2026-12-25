@@ -34,7 +34,6 @@ public class HrmConfigServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         hrmConfigMapper.insert(randomPojo(HrmConfigDO.class, config -> config.setId(null)
                 .setType(HrmConfigTypeEnum.RECRUIT_ELIMINATE.getType()).setValue("旧配置").setSort(1)));
-
         // 准备参数
         List<String> newValues = Arrays.asList("第二项", "第一项");
 

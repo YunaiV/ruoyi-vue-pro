@@ -127,7 +127,7 @@ public class IotAlertConfigServiceImpl implements IotAlertConfigService {
 
     @Override
     public List<IotAlertConfigDO> getAlertConfigListByStatus(Integer status) {
-        return alertConfigMapper.selectListByStatus(status);
+        return status == null ? alertConfigMapper.selectList() : alertConfigMapper.selectListByStatus(status);
     }
 
     @Override

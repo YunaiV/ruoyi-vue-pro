@@ -62,9 +62,9 @@ public class HrmSalarySlipController {
             @Validated HrmSalarySlipPageReqVO reqVO) {
         // 1. 根据员工展示条件获得员工编号
         if (StrUtil.isNotBlank(reqVO.getSearch()) || reqVO.getDeptId() != null) {
-            HrmEmployeeListReqVO employeeReqVO = new HrmEmployeeListReqVO();
-            employeeReqVO.setSearch(reqVO.getSearch());
-            employeeReqVO.setDeptId(reqVO.getDeptId());
+            HrmEmployeeListReqVO employeeReqVO = new HrmEmployeeListReqVO()
+                    .setSearch(reqVO.getSearch())
+                    .setDeptId(reqVO.getDeptId());
             Set<Long> employeeIds = convertSet(
                     employeeService.getEmployeeList(employeeReqVO), HrmEmployeeDO::getId);
             if (CollUtil.isNotEmpty(reqVO.getEmployeeIds())) {

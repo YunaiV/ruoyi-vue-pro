@@ -72,7 +72,7 @@ public interface NotifyTemplateService {
     /**
      * 查询指定状态的站内信模版列表
      *
-     * @param status 状态
+     * @param status 状态，允许为空，为空时查询全部状态
      * @return 站内信模版列表
      */
     List<NotifyTemplateDO> getNotifyTemplateListByStatus(Integer status);

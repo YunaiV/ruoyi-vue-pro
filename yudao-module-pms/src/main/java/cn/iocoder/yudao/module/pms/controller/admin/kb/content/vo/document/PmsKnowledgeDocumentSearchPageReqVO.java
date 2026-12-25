@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.pms.controller.admin.kb.content.vo.document;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
 
@@ -24,6 +25,7 @@ public class PmsKnowledgeDocumentSearchPageReqVO extends PageParam {
 
     @Schema(description = "更新时间范围")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
+    @Size(min = 2, max = 2, message = "更新时间范围格式不正确")
     private LocalDateTime[] updateTime;
 
 }

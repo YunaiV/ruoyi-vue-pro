@@ -27,6 +27,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
+import jakarta.validation.Valid;
 import jakarta.annotation.security.PermitAll;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -142,7 +143,7 @@ public class AppBargainRecordController {
 
     @GetMapping("/page")
     @Operation(summary = "查询我的砍价记录分页")
-    public CommonResult<PageResult<AppBargainRecordRespVO>> getBargainRecordPage(PageParam pageParam) {
+    public CommonResult<PageResult<AppBargainRecordRespVO>> getBargainRecordPage(@Valid PageParam pageParam) {
         PageResult<BargainRecordDO> pageResult = bargainRecordService.getBargainRecordPage(getLoginUserId(), pageParam);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty(pageResult.getTotal()));
@@ -160,7 +161,7 @@ public class AppBargainRecordController {
 
     @PostMapping("/create")
     @Operation(summary = "新增砍价记录", description = "参与砍价活动")
-    public CommonResult<Long> createBargainRecord(@RequestBody AppBargainRecordCreateReqVO reqVO) {
+    public CommonResult<Long> createBargainRecord(@Valid @RequestBody AppBargainRecordCreateReqVO reqVO) {
         Long recordId = bargainRecordService.createBargainRecord(getLoginUserId(), reqVO);
         return success(recordId);
     }

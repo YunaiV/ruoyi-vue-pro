@@ -34,8 +34,11 @@ import cn.iocoder.yudao.module.bpm.service.definition.BpmProcessDefinitionServic
 import cn.iocoder.yudao.module.bpm.service.message.BpmMessageService;
 import cn.iocoder.yudao.module.bpm.service.message.dto.BpmMessageSendWhenTaskCreatedReqDTO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validation;
 import org.flowable.bpmn.model.BpmnModel;
 import org.flowable.bpmn.model.FlowElement;
 import org.flowable.bpmn.model.Process;
@@ -60,6 +63,7 @@ import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.validation.beanvalidation.MethodValidationPostProcessor;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -132,6 +136,23 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
     @AfterEach
     public void tearDown() {
         springUtilMockedStatic.close();
+    }
+
+    @Test
+    public void testApproveTask_validateFail() {
+        // 准备参数：任务编号为空
+        BpmTaskApproveReqVO reqVO = new BpmTaskApproveReqVO();
+        // mock 方法：参数校验由 Spring 代理触发
+        MethodValidationPostProcessor processor = new MethodValidationPostProcessor();
+        processor.setValidator(Validation.buildDefaultValidatorFactory().getValidator());
+        processor.afterPropertiesSet();
+        BpmTaskUpdateService proxyService = (BpmTaskUpdateService) processor.postProcessAfterInitialization(
+                taskService, "taskService");
+
+        // 调用，并断言异常
+        assertThrows(ConstraintViolationException.class, () -> proxyService.approveTask(1L, reqVO));
+        // 断言：没有查询、完成任务
+        verifyNoInteractions(taskQueryService, flowableTaskService);
     }
 
     @Test
@@ -672,6 +693,31 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
         // 断言
         verifyNoInteractions(selfService);
         verify(messageService).sendMessageWhenTaskAssigned(any(BpmMessageSendWhenTaskCreatedReqDTO.class));
+    }
+
+    @Test
+    public void testProcessTaskAssigned_startUserTransferDeptLeader() {
+        // 准备参数：审批人是发起人，配置转交部门负责人
+        mockProcessTaskAssigned("task2", "1", null);
+        when(processInstance.getStartUserId()).thenReturn("1");
+        when(processInstance.getProcessInstanceId()).thenReturn("process-instance-1");
+        when(modelService.getBpmnModelByDefinitionId("definition-1")).thenReturn(buildBpmnModel("task2",
+                Map.of(BpmnModelConstants.USER_TASK_ASSIGN_START_USER_HANDLER_TYPE,
+                        BpmUserTaskAssignStartUserHandlerTypeEnum.TRANSFER_DEPT_LEADER.getType())));
+        when(adminUserApi.getUser(1L)).thenReturn(new AdminUserRespDTO().setId(1L).setDeptId(10L));
+        when(deptApi.getDept(10L)).thenReturn(new DeptRespDTO().setId(10L).setLeaderUserId(2L));
+
+        // 调用
+        executeWithSynchronization(() -> taskService.processTaskAssigned(task),
+                TransactionSynchronization.STATUS_COMMITTED);
+        // 断言：事务完成回调中通过新事务转办，不加入已提交的外层事务
+        ArgumentCaptor<BpmTaskTransferReqVO> reqVOCaptor = ArgumentCaptor.forClass(BpmTaskTransferReqVO.class);
+        verify(selfService).transferTaskInternal(eq(1L), reqVOCaptor.capture());
+        assertEquals("task-1", reqVOCaptor.getValue().getId());
+        assertEquals(2L, reqVOCaptor.getValue().getAssigneeUserId());
+        assertEquals(BpmReasonEnum.ASSIGN_START_USER_TRANSFER_DEPT_LEADER.getReason(), reqVOCaptor.getValue().getReason());
+        verify(selfService, never()).transferTask(any(), any());
+        verifyNoInteractions(messageService);
     }
 
     @Test

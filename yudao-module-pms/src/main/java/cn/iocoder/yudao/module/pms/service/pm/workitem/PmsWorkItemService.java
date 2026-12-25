@@ -140,7 +140,7 @@ public interface PmsWorkItemService {
      * @param id 工作项编号
      * @param userId 用户编号
      */
-    void deleteWorkItem(Long id, Long userId);
+    void deleteWorkItemPermanently(Long id, Long userId);
 
     /**
      * 删除项目的全部工作项、参与人及状态

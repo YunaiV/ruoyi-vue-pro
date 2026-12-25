@@ -127,20 +127,22 @@ public class FmsAuxiliaryItemController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "查询辅助核算项目精简列表", description = "只包含启用的项目，主要用于前端下拉选项")
+    @Operation(summary = "查询辅助核算项目精简列表", description = "默认包含启用和停用的项目，可按状态筛选，主要用于前端的下拉选项")
     @Parameters({
             @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024"),
             @Parameter(name = "auxiliaryTypeId", description = "辅助核算类别编号", required = true,
-                    example = "1024")
+                    example = "1024"),
+            @Parameter(name = "status", description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     })
     public CommonResult<List<FmsAuxiliaryItemRespVO>> getSimpleAuxiliaryItemList(
             @RequestParam("accountSetId") @NotNull Long accountSetId,
-            @RequestParam("auxiliaryTypeId") @NotNull Long auxiliaryTypeId) {
+            @RequestParam("auxiliaryTypeId") @NotNull Long auxiliaryTypeId,
+            @RequestParam(value = "status", required = false) @InEnum(CommonStatusEnum.class) Integer status) {
         List<FmsAuxiliaryItemDO> list = auxiliaryItemService
                 .getAuxiliaryItemListByAccountSetIdAndAuxiliaryTypeIdAndStatus(
-                        accountSetId, auxiliaryTypeId, CommonStatusEnum.ENABLE.getStatus(), getLoginUserId());
+                        accountSetId, auxiliaryTypeId, status, getLoginUserId());
         return success(convertList(list, item -> new FmsAuxiliaryItemRespVO()
-                .setId(item.getId()).setCode(item.getCode()).setName(item.getName())));
+                .setId(item.getId()).setCode(item.getCode()).setName(item.getName()).setStatus(item.getStatus())));
     }
 
     @GetMapping("/export-excel")

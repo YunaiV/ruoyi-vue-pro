@@ -82,6 +82,16 @@ public interface ErpSaleOrderService {
     ErpSaleOrderDO validateSaleOrder(Long id);
 
     /**
+     * 校验单据明细引用的销售订单项：必须属于指定销售订单，且产品一致
+     *
+     * 允许多条明细引用同一订单项，用于分仓、分批出库或退货
+     *
+     * @param orderId 销售订单编号
+     * @param items 明细引用的订单项，只使用订单项编号、产品编号
+     */
+    void validateSaleOrderItemList(Long orderId, List<ErpSaleOrderItemDO> items);
+
+    /**
      * 查询销售订单分页
      *
      * @param pageReqVO 分页查询

@@ -94,7 +94,7 @@ public class ErpStockMoveServiceImpl implements ErpStockMoveService {
         // 2.1 更新调拨单
         ErpStockMoveDO updateObj = BeanUtils.toBean(updateReqVO, ErpStockMoveDO.class, in -> in
                 .setTotalCount(getSumValue(stockMoveItems, ErpStockMoveItemDO::getCount, BigDecimal::add))
-                .setTotalPrice(getSumValue(stockMoveItems, ErpStockMoveItemDO::getTotalPrice, BigDecimal::add)));
+                .setTotalPrice(getSumValue(stockMoveItems, ErpStockMoveItemDO::getTotalPrice, BigDecimal::add, BigDecimal.ZERO)));
         stockMoveMapper.updateById(updateObj);
         // 2.2 更新调拨单项
         updateStockMoveItemList(updateReqVO.getId(), stockMoveItems);

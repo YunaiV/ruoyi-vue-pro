@@ -329,7 +329,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteContentRecycle(Long recordId, Long userId) {
+    public void deleteContentRecyclePermanently(Long recordId, Long userId) {
         // 1. 校验回收站记录存在
         PmsKnowledgeRecycleRecordDO record = validateRecycleRecordExists(recordId);
         validateRecycleType(record.getType());

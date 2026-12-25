@@ -70,8 +70,7 @@ public class HrmPerformanceResultTemplateServiceImpl implements HrmPerformanceRe
         HrmPerformanceResultTemplateDO template = BeanUtils.toBean(
                 updateReqVO, HrmPerformanceResultTemplateDO.class)
                 .setId(null).setStatus(CommonStatusEnum.ENABLE.getStatus());
-        template.setCreator(oldTemplate.getCreator());
-        template.setCreateTime(oldTemplate.getCreateTime());
+        template.setCreator(oldTemplate.getCreator()).setCreateTime(oldTemplate.getCreateTime());
         resultTemplateMapper.insert(template);
     }
 

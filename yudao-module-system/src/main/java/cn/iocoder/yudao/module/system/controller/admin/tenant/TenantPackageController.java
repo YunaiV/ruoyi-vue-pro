@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.system.controller.admin.tenant;
 
-import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -89,10 +88,10 @@ public class TenantPackageController {
         return success(BeanUtils.toBean(pageResult, TenantPackageRespVO.class));
     }
 
-    @GetMapping({"/get-simple-list", "simple-list"})
-    @Operation(summary = "查询租户套餐精简列表", description = "只包含被开启的租户套餐，主要用于前端的下拉选项")
+    @GetMapping("/simple-list")
+    @Operation(summary = "查询租户套餐精简列表", description = "包含启用和停用的租户套餐，主要用于前端的下拉选项")
     public CommonResult<List<TenantPackageSimpleRespVO>> getSimpleTenantPackageList() {
-        List<TenantPackageDO> list = tenantPackageService.getTenantPackageListByStatus(CommonStatusEnum.ENABLE.getStatus());
+        List<TenantPackageDO> list = tenantPackageService.getTenantPackageListByStatus(null);
         return success(BeanUtils.toBean(list, TenantPackageSimpleRespVO.class));
     }
 

@@ -20,6 +20,7 @@ import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpWarehouseService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
@@ -64,6 +65,8 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
     @Resource
     private ErpAccountService accountService;
     @Resource
+    private ErpWarehouseService warehouseService;
+    @Resource
     private ErpStockRecordService stockRecordService;
 
     @Resource
@@ -74,8 +77,9 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
     public Long createPurchaseIn(ErpPurchaseInSaveReqVO createReqVO) {
         // 1.1 校验采购订单已审核
         ErpPurchaseOrderDO purchaseOrder = purchaseOrderService.validatePurchaseOrder(createReqVO.getOrderId());
-        // 1.2 校验入库项的有效性
+        // 1.2 校验入库项的有效性，且与订单项匹配
         List<ErpPurchaseInItemDO> purchaseInItems = validatePurchaseInItems(createReqVO.getItems());
+        validatePurchaseInOrderItems(createReqVO.getOrderId(), purchaseInItems);
         // 1.3 校验结算账户
         accountService.validateAccount(createReqVO.getAccountId());
         // 1.4 生成入库单号，并校验唯一性
@@ -111,8 +115,9 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
         ErpPurchaseOrderDO purchaseOrder = purchaseOrderService.validatePurchaseOrder(updateReqVO.getOrderId());
         // 1.3 校验结算账户
         accountService.validateAccount(updateReqVO.getAccountId());
-        // 1.4 校验入库项的有效性
+        // 1.4 校验入库项的有效性，且与订单项匹配
         List<ErpPurchaseInItemDO> purchaseInItems = validatePurchaseInItems(updateReqVO.getItems());
+        validatePurchaseInOrderItems(updateReqVO.getOrderId(), purchaseInItems);
 
         // 2.1 更新入库
         ErpPurchaseInDO updateObj = BeanUtils.toBean(updateReqVO, ErpPurchaseInDO.class)
@@ -195,6 +200,12 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
         if (!approve && purchaseIn.getPaymentPrice().compareTo(BigDecimal.ZERO) > 0) {
             throw exception(PURCHASE_IN_PROCESS_FAIL_EXISTS_PAYMENT);
         }
+        // 1.4 审核时，校验采购订单仍已审核，且入库项与订单项匹配
+        List<ErpPurchaseInItemDO> purchaseInItems = purchaseInItemMapper.selectListByInId(id);
+        if (approve) {
+            purchaseOrderService.validatePurchaseOrder(purchaseIn.getOrderId());
+            validatePurchaseInOrderItems(purchaseIn.getOrderId(), purchaseInItems);
+        }
 
         // 2. 更新状态
         int updateCount = purchaseInMapper.updateByIdAndStatus(id, purchaseIn.getStatus(),
@@ -204,7 +215,6 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
         }
 
         // 3. 变更库存
-        List<ErpPurchaseInItemDO> purchaseInItems = purchaseInItemMapper.selectListByInId(id);
         Integer bizType = approve ? ErpStockRecordBizTypeEnum.PURCHASE_IN.getType()
                 : ErpStockRecordBizTypeEnum.PURCHASE_IN_CANCEL.getType();
         purchaseInItems.forEach(purchaseInItem -> {
@@ -231,16 +241,19 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
     }
 
     /**
-     * 校验入库项的产品存在且已启用，并转换为入库项列表
+     * 校验入库项的产品、仓库存在且已启用，并转换为入库项列表
      *
      * 产品单位取产品当前的单位，产品金额、税额由后端按单价、数量、税率计算
      */
     @VisibleForTesting
     List<ErpPurchaseInItemDO> validatePurchaseInItems(List<ErpPurchaseInSaveReqVO.Item> list) {
-        // 1. 校验产品存在
+        // 1.1 校验产品存在
         List<ErpProductDO> productList = productService.validateProductList(
                 convertSet(list, ErpPurchaseInSaveReqVO.Item::getProductId));
         Map<Long, ErpProductDO> productMap = convertMap(productList, ErpProductDO::getId);
+        // 1.2 校验仓库存在
+        warehouseService.validateWarehouseList(convertSet(
+                list, ErpPurchaseInSaveReqVO.Item::getWarehouseId));
         // 2. 转化为 ErpPurchaseInItemDO 列表
         return convertList(list, o -> BeanUtils.toBean(o, ErpPurchaseInItemDO.class, item -> {
             item.setProductUnitId(productMap.get(item.getProductId()).getUnitId());
@@ -252,6 +265,15 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
                 item.setTaxPrice(MoneyUtils.priceMultiplyPercent(item.getTotalPrice(), item.getTaxPercent()));
             }
         }));
+    }
+
+    /**
+     * 校验入库项引用的订单项属于指定采购订单，且产品一致
+     */
+    @VisibleForTesting
+    void validatePurchaseInOrderItems(Long orderId, List<ErpPurchaseInItemDO> purchaseInItems) {
+        purchaseOrderService.validatePurchaseOrderItemList(orderId, convertList(purchaseInItems, item ->
+                new ErpPurchaseOrderItemDO().setId(item.getOrderItemId()).setProductId(item.getProductId())));
     }
 
     /**

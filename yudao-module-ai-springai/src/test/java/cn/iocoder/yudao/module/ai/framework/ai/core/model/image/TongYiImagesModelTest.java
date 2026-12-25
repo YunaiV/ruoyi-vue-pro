@@ -25,7 +25,7 @@ public class TongYiImagesModelTest {
 
     // TODO @芋艿：
     @Test
-    @Disabled
+    @Disabled("需要可用的 DashScope API 密钥并访问外网，会真实生成图片，手动执行")
     public void testCall() {
         // 准备参数
         ImageOptions options = DashScopeImageOptions.builder()

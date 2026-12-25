@@ -8,17 +8,6 @@ import lombok.Data;
 @Data
 public class PointProductSaveReqVO {
 
-    @Schema(description = "积分商城商品编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "31718")
-    private Long id;
-
-    @Schema(description = "积分商城活动编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "29388")
-    @NotNull(message = "积分商城活动 id不能为空")
-    private Long activityId;
-
-    @Schema(description = "商品 SPU 编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "8112")
-    @NotNull(message = "商品 SPU 编号不能为空")
-    private Long spuId;
-
     @Schema(description = "商品 SKU 编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "2736")
     @NotNull(message = "商品 SKU 编号不能为空")
     private Long skuId;
@@ -36,11 +25,7 @@ public class PointProductSaveReqVO {
     private Integer price;
 
     @Schema(description = "积分商城商品库存", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
-    @NotNull(message = "积分商城商品不能为空")
+    @NotNull(message = "积分商城商品库存不能为空")
     private Integer stock;
-
-    @Schema(description = "积分商城商品状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
-    @NotNull(message = "积分商城商品状态不能为空")
-    private Integer activityStatus;
 
 }

@@ -149,7 +149,6 @@ public class OaNoteServiceImplTest extends BaseDbUnitTest {
         noteReceiverMapper.insert(new OaNoteReceiverDO().setNoteId(note.getId())
                 .setUserId(Long.valueOf(note.getCreator())));
         noteReceiverMapper.insert(new OaNoteReceiverDO().setNoteId(note.getId()).setUserId(receiverUserId));
-        // 准备参数
 
         // 调用
         noteService.updateNoteShare(note.getId(), Collections.singletonList(receiverUserId), creatorUserId);

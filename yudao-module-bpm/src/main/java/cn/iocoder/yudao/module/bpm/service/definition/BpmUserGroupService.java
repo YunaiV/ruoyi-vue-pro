@@ -57,7 +57,7 @@ public interface BpmUserGroupService {
     /**
      * 查询指定状态的用户组列表
      *
-     * @param status 状态
+     * @param status 状态，允许为空，为空时查询全部状态
      * @return 用户组列表
      */
     List<BpmUserGroupDO> getUserGroupListByStatus(Integer status);

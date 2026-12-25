@@ -24,6 +24,8 @@ import com.binarywang.spring.starter.wxjava.miniapp.properties.WxMaProperties;
 import com.binarywang.spring.starter.wxjava.mp.properties.WxMpProperties;
 import com.xkcoding.justauth.autoconfigure.JustAuthProperties;
 import jakarta.annotation.Resource;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validation;
 import me.chanjar.weixin.common.bean.WxJsapiSignature;
 import me.chanjar.weixin.common.error.WxError;
 import me.chanjar.weixin.common.error.WxErrorException;
@@ -47,6 +49,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.validation.beanvalidation.MethodValidationPostProcessor;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -602,6 +605,23 @@ public class SocialClientServiceImplTest extends BaseDbUnitTest {
         // 校验记录的属性是否正确
         SocialClientDO socialClient = socialClientMapper.selectById(socialClientId);
         assertPojoEquals(reqVO, socialClient, "id");
+    }
+
+    @Test
+    public void testCreateSocialClient_validateFail() {
+        // 准备参数：必填字段为空
+        SocialClientSaveReqVO reqVO = new SocialClientSaveReqVO();
+        // mock 方法：参数校验由 Spring 代理触发
+        MethodValidationPostProcessor processor = new MethodValidationPostProcessor();
+        processor.setValidator(Validation.buildDefaultValidatorFactory().getValidator());
+        processor.afterPropertiesSet();
+        SocialClientService proxyService = (SocialClientService) processor.postProcessAfterInitialization(
+                new SocialClientServiceImpl(), "socialClientService");
+
+        // 调用，并断言异常
+        assertThrows(ConstraintViolationException.class, () -> proxyService.createSocialClient(reqVO));
+        // 断言：没有新增
+        assertEquals(0, socialClientMapper.selectCount());
     }
 
     @Test

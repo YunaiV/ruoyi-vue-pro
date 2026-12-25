@@ -69,6 +69,11 @@ public interface BpmnModelConstants {
     String USER_TASK_RETURN_APPROVE_MODE = "returnApproveMode";
 
     /**
+     * BPMN ExtensionElement 的扩展属性，用于标记用户任务的自动去重类型。未设置时，跟随流程的自动去重类型
+     */
+    String USER_TASK_AUTO_APPROVAL_TYPE = "autoApprovalType";
+
+    /**
      * BPMN UserTask 的扩展属性，用于标记用户任务的审批类型
      */
     String USER_TASK_APPROVE_TYPE = "approveType";

@@ -77,10 +77,10 @@ public class CrmPermissionController {
         return success(true);
     }
 
-    @DeleteMapping("/delete")
+    @DeleteMapping("/delete-list")
     @Operation(summary = "批量删除数据权限")
     @Parameter(name = "ids", description = "数据权限编号数组", required = true, example = "1024,2048")
-    public CommonResult<Boolean> deletePermission(@RequestParam("ids") Collection<Long> ids) {
+    public CommonResult<Boolean> deletePermissionList(@RequestParam("ids") Collection<Long> ids) {
         permissionService.deletePermissionList(ids, getLoginUserId());
         return success(true);
     }

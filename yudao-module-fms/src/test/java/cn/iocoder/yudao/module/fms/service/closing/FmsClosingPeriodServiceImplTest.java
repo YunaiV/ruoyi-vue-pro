@@ -176,7 +176,6 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
                 new FmsAccountSetDO().setId(1L).setInitialized(true).setStartTime(startTime));
         // mock 数据
         closingPeriodMapper.insert(buildClosingPeriod(1L, YearMonth.of(2026, 8)));
-
         // 准备参数
         FmsClosingQueryReqVO reqVO = new FmsClosingQueryReqVO();
         reqVO.setAccountSetId(1L);
@@ -191,7 +190,6 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
     public void testClosePeriod() {
         // mock 数据
         mockClosePeriodChecks();
-
         // 准备参数
         FmsClosingQueryReqVO reqVO = buildClosingQueryReqVO();
 

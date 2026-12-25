@@ -20,3 +20,5 @@ DELETE FROM "iot_device_group";
 DELETE FROM "iot_device_modbus_config";
 DELETE FROM "iot_product_category";
 DELETE FROM "iot_data_sink";
+DELETE FROM "device_message_1";
+DELETE FROM "device_message";

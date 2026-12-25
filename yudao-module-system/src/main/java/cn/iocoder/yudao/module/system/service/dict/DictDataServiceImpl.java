@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.system.dal.mysql.dict.DictDataMapper;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.Collection;
 import java.util.Comparator;
@@ -29,6 +30,7 @@ import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.*;
  * @author ruoyi
  */
 @Service
+@Validated
 public class DictDataServiceImpl implements DictDataService {
 
     /**

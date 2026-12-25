@@ -294,6 +294,26 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
     }
 
     @Override
+    public void validatePurchaseOrderItemList(Long orderId, List<ErpPurchaseOrderItemDO> items) {
+        // 1. 查询订单的全部订单项
+        Map<Long, ErpPurchaseOrderItemDO> orderItemMap = convertMap(
+                purchaseOrderItemMapper.selectListByOrderId(orderId), ErpPurchaseOrderItemDO::getId);
+        // 2. 逐条校验归属和产品
+        items.forEach(item -> {
+            if (item.getId() == null) {
+                throw exception(PURCHASE_ORDER_ITEM_ID_EMPTY);
+            }
+            ErpPurchaseOrderItemDO orderItem = orderItemMap.get(item.getId());
+            if (orderItem == null) {
+                throw exception(PURCHASE_ORDER_ITEM_NOT_BELONG, item.getId());
+            }
+            if (ObjUtil.notEqual(orderItem.getProductId(), item.getProductId())) {
+                throw exception(PURCHASE_ORDER_ITEM_PRODUCT_NOT_MATCH, item.getId());
+            }
+        });
+    }
+
+    @Override
     public PageResult<ErpPurchaseOrderDO> getPurchaseOrderPage(ErpPurchaseOrderPageReqVO pageReqVO) {
         return purchaseOrderMapper.selectPage(pageReqVO);
     }

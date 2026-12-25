@@ -8,6 +8,7 @@ import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -19,6 +20,7 @@ import java.util.List;
  * @author 芋道源码
  */
 @Service
+@Validated
 public class OaFileFavoriteServiceImpl implements OaFileFavoriteService {
 
     @Resource

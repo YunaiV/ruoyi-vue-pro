@@ -220,7 +220,8 @@ public class ImGroupMessageServiceImpl implements ImGroupMessageService {
 
         // 3. 补齐本人发送的回执消息的已读人数
         appendMessageReceipt(userId, messages);
-        log.info("[pullGroupMessageList][userId({}) minId({}) size({}) result({})]", userId, minId, size, messages.size());
+        log.info("[pullGroupMessageList][拉取群聊消息完成 userId({}) minId({}) size({}) result({})]",
+                userId, minId, size, messages.size());
         return messages;
     }
 

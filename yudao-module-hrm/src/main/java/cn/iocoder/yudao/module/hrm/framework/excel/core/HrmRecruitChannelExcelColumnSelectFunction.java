@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.hrm.framework.excel.core;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.excel.core.function.ExcelColumnSelectFunction;
 import cn.iocoder.yudao.module.hrm.dal.dataobject.recruit.config.HrmRecruitChannelDO;
 import cn.iocoder.yudao.module.hrm.service.recruit.config.HrmRecruitChannelService;
@@ -31,7 +32,7 @@ public class HrmRecruitChannelExcelColumnSelectFunction implements ExcelColumnSe
 
     @Override
     public List<String> getOptions() {
-        return convertList(recruitChannelService.getRecruitChannelSimpleList(),
+        return convertList(recruitChannelService.getRecruitChannelListByStatus(CommonStatusEnum.ENABLE.getStatus()),
                 HrmRecruitChannelExcelColumnSelectFunction::formatOption);
     }
 

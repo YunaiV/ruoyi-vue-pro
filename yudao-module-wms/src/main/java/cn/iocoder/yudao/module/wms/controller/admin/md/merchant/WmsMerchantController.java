@@ -34,6 +34,7 @@ import java.util.List;
 
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 
 @Tag(name = "管理后台 - WMS 往来企业")
 @RestController
@@ -90,7 +91,8 @@ public class WmsMerchantController {
     @PreAuthorize("@ss.hasPermission('wms:merchant:query')")
     public CommonResult<List<WmsMerchantRespVO>> getSimpleMerchantList(@Valid WmsMerchantListReqVO listReqVO) {
         List<WmsMerchantDO> list = merchantService.getMerchantList(listReqVO);
-        return success(BeanUtils.toBean(list, WmsMerchantRespVO.class));
+        return success(convertList(list, merchant -> new WmsMerchantRespVO()
+                .setId(merchant.getId()).setName(merchant.getName())));
     }
 
     @GetMapping("/export-excel")

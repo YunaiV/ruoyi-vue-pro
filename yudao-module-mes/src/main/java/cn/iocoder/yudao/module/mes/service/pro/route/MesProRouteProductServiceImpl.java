@@ -51,11 +51,13 @@ public class MesProRouteProductServiceImpl implements MesProRouteProductService 
 
     @Override
     public void updateRouteProduct(MesProRouteProductSaveReqVO updateReqVO) {
-        // 1.0 已启用的工艺路线，不允许操作
-        routeService.validateRouteNotEnable(updateReqVO.getRouteId());
         // 1.1 校验存在
-        validateRouteProductExists(updateReqVO.getId());
-        // 1.2 校验产品唯一性
+        MesProRouteProductDO routeProduct = routeProductMapper.selectById(updateReqVO.getId());
+        validateRouteProductExists(routeProduct);
+        // 1.2 已启用的工艺路线，不允许操作
+        updateReqVO.setRouteId(routeProduct.getRouteId()); // 不允许更换工艺路线
+        routeService.validateRouteNotEnable(updateReqVO.getRouteId());
+        // 1.3 校验产品唯一性
         validateItemUnique(updateReqVO.getId(), updateReqVO.getItemId());
 
         // 2. 更新
@@ -76,16 +78,6 @@ public class MesProRouteProductServiceImpl implements MesProRouteProductService 
         routeProductBomService.deleteRouteProductBomByRouteIdAndProductId(routeProduct.getRouteId(), routeProduct.getItemId());
         // 2.2 删除产品关联
         routeProductMapper.deleteById(id);
-    }
-
-    /**
-     * 校验工艺路线产品存在
-     */
-    @VisibleForTesting
-    void validateRouteProductExists(Long id) {
-        if (routeProductMapper.selectById(id) == null) {
-            throw exception(PRO_ROUTE_PRODUCT_NOT_EXISTS);
-        }
     }
 
     /**

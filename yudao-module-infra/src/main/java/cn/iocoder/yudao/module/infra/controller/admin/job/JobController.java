@@ -145,7 +145,7 @@ public class JobController {
                 BeanUtils.toBean(list, JobRespVO.class));
     }
 
-    @GetMapping("/get_next_times")
+    @GetMapping("/get-next-times")
     @Operation(summary = "查询定时任务的下 n 次执行时间")
     @Parameters({
             @Parameter(name = "id", description = "编号", required = true, example = "1024"),

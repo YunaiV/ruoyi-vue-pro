@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.wm.stocktaking.task.MesWmStock
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.stocktaking.task.MesWmStockTakingTaskLineDO;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -70,6 +71,14 @@ public interface MesWmStockTakingTaskLineService {
      * @return 盘点任务行列表
      */
     List<MesWmStockTakingTaskLineDO> getStockTakingTaskLineListByTaskId(Long taskId);
+
+    /**
+     * 按库存台账编号查询盘点任务行列表
+     *
+     * @param materialStockIds 库存台账编号集合
+     * @return 盘点任务行列表
+     */
+    List<MesWmStockTakingTaskLineDO> getStockTakingTaskLineListByMaterialStockIds(Collection<Long> materialStockIds);
 
     /**
      * 按任务编号删除盘点任务行

@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.iot.service.rule.data;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.iot.controller.admin.rule.vo.data.sink.IotDataSinkPageReqVO;
@@ -38,6 +39,7 @@ import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DATA_SINK_DEL
 import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DATA_SINK_DEVICE_GATEWAY_SUB_NOT_SUPPORTED;
 import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DATA_SINK_DEVICE_PRODUCT_NOT_MATCH;
 import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DATA_SINK_DEVICE_PROTOCOL_NOT_SUPPORTED;
+import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DATA_SINK_IS_DISABLE;
 import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DATA_SINK_NAME_EXISTS;
 import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DATA_SINK_NOT_EXISTS;
 
@@ -210,7 +212,7 @@ public class IotDataSinkServiceImpl implements IotDataSinkService {
 
     @Override
     public List<IotDataSinkDO> getDataSinkListByStatus(Integer status) {
-        return dataSinkMapper.selectListByStatus(status);
+        return status == null ? dataSinkMapper.selectList() : dataSinkMapper.selectListByStatus(status);
     }
 
     @Override
@@ -219,8 +221,14 @@ public class IotDataSinkServiceImpl implements IotDataSinkService {
             return;
         }
         List<IotDataSinkDO> sinks = dataSinkMapper.selectByIds(ids);
-        if (sinks.size() != ids.size()) {
+        if (!convertSet(sinks, IotDataSinkDO::getId).containsAll(ids)) {
             throw exception(DATA_SINK_NOT_EXISTS);
+        }
+        // 校验未停用
+        for (IotDataSinkDO sink : sinks) {
+            if (CommonStatusEnum.isDisable(sink.getStatus())) {
+                throw exception(DATA_SINK_IS_DISABLE, sink.getName());
+            }
         }
     }
 

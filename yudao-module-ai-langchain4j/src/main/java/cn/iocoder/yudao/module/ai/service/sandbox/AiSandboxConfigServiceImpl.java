@@ -207,7 +207,7 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
         if (config == null) {
             return "沙箱配置不存在";
         }
-        if (!CommonStatusEnum.isEnable(config.getStatus())) {
+        if (CommonStatusEnum.isDisable(config.getStatus())) {
             return "沙箱配置已停用";
         }
         if (AiSandboxBackendTypeEnum.valueOf(config.getBackendType()) == null) {

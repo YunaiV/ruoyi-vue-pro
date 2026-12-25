@@ -23,6 +23,7 @@ import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -39,6 +40,7 @@ import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
  * @author xiaoxin
  */
 @Service
+@Validated
 public class AiKnowledgeChunkServiceImpl implements AiKnowledgeChunkService {
 
     @Resource

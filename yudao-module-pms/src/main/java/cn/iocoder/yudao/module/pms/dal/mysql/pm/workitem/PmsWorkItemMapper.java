@@ -436,18 +436,24 @@ public interface PmsWorkItemMapper extends BaseMapperX<PmsWorkItemDO> {
     /**
      * 更新工作项的生命周期状态，同时写入归档时间和回收时间；传 null 的时间会被清空
      *
+     * 只有当前生命周期状态等于来源状态时才更新，由调用方根据影响行数判断是否并发冲突
+     *
      * @param id 工作项编号
-     * @param lifecycleStatus 生命周期状态
+     * @param sourceLifecycleStatus 来源生命周期状态（WHERE 守卫）
+     * @param lifecycleStatus 目标生命周期状态
      * @param archiveTime 归档时间
      * @param recycleTime 移入回收站时间
+     * @return 影响行数
      */
-    default void updateLifecycleStatusById(Long id, Integer lifecycleStatus, LocalDateTime archiveTime,
-                                           LocalDateTime recycleTime) {
-        update(null, new LambdaUpdateWrapper<PmsWorkItemDO>()
-                .set(PmsWorkItemDO::getLifecycleStatus, lifecycleStatus)
-                .set(PmsWorkItemDO::getArchiveTime, archiveTime)
-                .set(PmsWorkItemDO::getRecycleTime, recycleTime)
-                .eq(PmsWorkItemDO::getId, id));
+    default int updateLifecycleStatusByIdAndLifecycleStatus(Long id, Integer sourceLifecycleStatus,
+                                                            Integer lifecycleStatus, LocalDateTime archiveTime,
+                                                            LocalDateTime recycleTime) {
+        PmsWorkItemDO updateObj = new PmsWorkItemDO().setLifecycleStatus(lifecycleStatus);
+        return update(updateObj, new LambdaUpdateWrapper<PmsWorkItemDO>()
+                .set(PmsWorkItemDO::getArchiveTime, archiveTime) // 可能为 null，需要显式更新
+                .set(PmsWorkItemDO::getRecycleTime, recycleTime) // 可能为 null，需要显式更新
+                .eq(PmsWorkItemDO::getId, id)
+                .eq(PmsWorkItemDO::getLifecycleStatus, sourceLifecycleStatus));
     }
 
 }

@@ -22,6 +22,7 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.MimeType;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -39,6 +40,7 @@ import java.util.Locale;
  * @author 芋道源码
  */
 @Service
+@Validated
 @Slf4j
 public class AiKnowledgeDocumentImageServiceImpl implements AiKnowledgeDocumentImageService {
 

@@ -840,8 +840,10 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
                 || executeTime == null || ObjUtil.notEqual(ask.getExecuteTime(), executeTime) || ask.getResult() != null) {
             return false;
         }
+
         // 2. 校验执行权：失去执行权的旧执行方不写入，按「结果未知」回放
         executionChecker.run();
+
         // 3. 写入结果：续接与之后的历史回放都按它还原，不重复执行
         ask.setResult(result);
         return sessionMessageMapper.updateByIdAndStatus(message.getId(), AiSessionMessageStatusEnum.SUCCESS.getStatus(),

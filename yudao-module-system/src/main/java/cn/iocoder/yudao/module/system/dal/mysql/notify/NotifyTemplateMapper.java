@@ -31,7 +31,8 @@ public interface NotifyTemplateMapper extends BaseMapperX<NotifyTemplateDO> {
     }
 
     default List<NotifyTemplateDO> selectListByStatus(Integer status) {
-        return selectList(NotifyTemplateDO::getStatus, status);
+        return selectList(new LambdaQueryWrapperX<NotifyTemplateDO>()
+                .eqIfPresent(NotifyTemplateDO::getStatus, status));
     }
 
 }

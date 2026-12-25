@@ -88,7 +88,7 @@ public class MesDvSubjectServiceImpl implements MesDvSubjectService {
         if (subject == null) {
             throw exception(DV_SUBJECT_NOT_EXISTS);
         }
-        if (!CommonStatusEnum.isEnable(subject.getStatus())) {
+        if (CommonStatusEnum.isDisable(subject.getStatus())) {
             throw exception(DV_SUBJECT_IS_DISABLE);
         }
     }

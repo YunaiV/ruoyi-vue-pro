@@ -158,7 +158,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
                 .setYearCreditQuantity(BigDecimal.ZERO).setYearOpeningAmount(new BigDecimal("100.00"))
                 .setYearOpeningQuantity(BigDecimal.ZERO).setProfitLossAmount(BigDecimal.ZERO)
                 .setAuxiliaryAccounting(false));
-
         // 准备参数
         FmsLedgerListReqVO reqVO = buildListReqVO();
         reqVO.setStartMonth("2026-01");
@@ -670,7 +669,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
                                 .yearCreditAmount(BigDecimal.ZERO).yearCreditQuantity(BigDecimal.ZERO)
                                 .yearOpeningAmount(BigDecimal.ZERO).yearOpeningQuantity(BigDecimal.ZERO)
                                 .profitLossAmount(BigDecimal.ZERO).profitLossQuantity(BigDecimal.ZERO).build())));
-
         // 准备参数
         FmsLedgerAuxiliaryListReqVO reqVO = buildAuxiliaryListReqVO();
 

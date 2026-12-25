@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.infra.service.logger;
 
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.biz.infra.logger.dto.ApiAccessLogCreateReqDTO;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -15,6 +16,8 @@ import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
 
+import static cn.iocoder.yudao.module.infra.dal.dataobject.logger.ApiAccessLogDO.OPERATE_MODULE_MAX_LENGTH;
+import static cn.iocoder.yudao.module.infra.dal.dataobject.logger.ApiAccessLogDO.OPERATE_NAME_MAX_LENGTH;
 import static cn.iocoder.yudao.module.infra.dal.dataobject.logger.ApiAccessLogDO.REQUEST_PARAMS_MAX_LENGTH;
 import static cn.iocoder.yudao.module.infra.dal.dataobject.logger.ApiAccessLogDO.RESULT_MSG_MAX_LENGTH;
 
@@ -34,7 +37,9 @@ public class ApiAccessLogServiceImpl implements ApiAccessLogService {
     public void createApiAccessLog(ApiAccessLogCreateReqDTO createReqDTO) {
         ApiAccessLogDO apiAccessLog = BeanUtils.toBean(createReqDTO, ApiAccessLogDO.class);
         apiAccessLog.setRequestParams(StrUtils.maxLength(apiAccessLog.getRequestParams(), REQUEST_PARAMS_MAX_LENGTH))
-                .setResultMsg(StrUtils.maxLength(apiAccessLog.getResultMsg(), RESULT_MSG_MAX_LENGTH));
+                .setResultMsg(StrUtils.maxLength(apiAccessLog.getResultMsg(), RESULT_MSG_MAX_LENGTH))
+                .setOperateModule(StrUtil.subByCodePoint(apiAccessLog.getOperateModule(), 0, OPERATE_MODULE_MAX_LENGTH))
+                .setOperateName(StrUtil.subByCodePoint(apiAccessLog.getOperateName(), 0, OPERATE_NAME_MAX_LENGTH));
         if (TenantContextHolder.getTenantId() != null) {
             apiAccessLogMapper.insert(apiAccessLog);
         } else {

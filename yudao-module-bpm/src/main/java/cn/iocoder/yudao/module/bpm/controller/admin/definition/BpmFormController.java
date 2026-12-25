@@ -71,12 +71,12 @@ public class BpmFormController {
         return success(BeanUtils.toBean(form, BpmFormRespVO.class));
     }
 
-    @GetMapping({"/list-all-simple", "/simple-list"})
-    @Operation(summary = "查询动态表单精简列表", description = "用于表单下拉框")
-    public CommonResult<List<BpmFormRespVO>> getFormSimpleList() {
+    @GetMapping("/simple-list")
+    @Operation(summary = "查询动态表单精简列表", description = "包含启用和停用的动态表单，主要用于前端的下拉选项")
+    public CommonResult<List<BpmFormRespVO>> getSimpleFormList() {
         List<BpmFormDO> list = formService.getFormList();
-        return success(convertList(list, form -> // 只返回 id、name 字段
-                new BpmFormRespVO().setId(form.getId()).setName(form.getName())));
+        return success(convertList(list, form -> // 只返回 id、name、status 字段
+                new BpmFormRespVO().setId(form.getId()).setName(form.getName()).setStatus(form.getStatus())));
     }
 
     @GetMapping("/page")

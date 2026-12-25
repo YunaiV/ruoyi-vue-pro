@@ -68,6 +68,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
 import java.time.ZonedDateTime;
@@ -90,6 +91,7 @@ import static java.util.Collections.singletonList;
  * @author 芋道源码
  */
 @Service
+@Validated
 @Slf4j
 public class SocialClientServiceImpl implements SocialClientService {
 

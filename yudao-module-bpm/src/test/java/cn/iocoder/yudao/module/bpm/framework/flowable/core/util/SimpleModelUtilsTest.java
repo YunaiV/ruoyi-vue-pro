@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.bpm.framework.flowable.core.util;
 
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.simple.BpmSimpleModelNodeVO;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmAutoApproveTypeEnum;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmChildProcessStartUserEmptyTypeEnum;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmChildProcessStartUserTypeEnum;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmBoundaryEventTypeEnum;
@@ -37,6 +38,7 @@ import java.util.Map;
 
 import static cn.iocoder.yudao.module.bpm.framework.flowable.core.enums.BpmnModelConstants.BOUNDARY_EVENT_TYPE;
 import static cn.iocoder.yudao.module.bpm.framework.flowable.core.enums.BpmnModelConstants.START_EVENT_NODE_ID;
+import static cn.iocoder.yudao.module.bpm.framework.flowable.core.enums.BpmnModelConstants.USER_TASK_AUTO_APPROVAL_TYPE;
 import static cn.iocoder.yudao.module.bpm.framework.flowable.core.enums.BpmnModelConstants.USER_TASK_TIMEOUT_HANDLER_TYPE;
 import static cn.iocoder.yudao.module.bpm.framework.flowable.core.enums.BpmnModelConstants.USER_TASK_TIMEOUT_JUMP_NODE_ID;
 import static org.junit.jupiter.api.Assertions.*;
@@ -98,6 +100,52 @@ public class SimpleModelUtilsTest extends BaseFlowableUnitTest {
         TimerEventDefinition timer = (TimerEventDefinition) boundaryEvent.getEventDefinitions().get(0);
         assertEquals("PT1H", timer.getTimeDuration());
         assertEquals("R3/PT1H", timer.getTimeCycle());
+    }
+
+    @Test
+    public void testBuildBpmnModel_autoApprovalType() {
+        // 未配置、不自动通过、仅审批一次、仅连续审批
+        for (Integer autoApprovalType : Arrays.asList(null, BpmAutoApproveTypeEnum.NONE.getType(),
+                BpmAutoApproveTypeEnum.APPROVE_ALL.getType(), BpmAutoApproveTypeEnum.APPROVE_SEQUENT.getType())) {
+            // 准备参数
+            BpmSimpleModelNodeVO approveNode = userApproveNode("approve")
+                    .setApproveMethod(BpmUserTaskApproveMethodEnum.RANDOM.getMethod())
+                    .setCandidateStrategy(BpmTaskCandidateStrategyEnum.USER.getStrategy()).setCandidateParam("1")
+                    .setAutoApprovalType(autoApprovalType)
+                    .setChildNode(node("end", BpmSimpleModelNodeTypeEnum.END_NODE));
+
+            // 调用
+            BpmnModel bpmnModel = SimpleModelUtils.buildBpmnModel("process", "测试流程", approveNode);
+            // 断言：转成 XML 后，读回的配置一致；未配置时不生成扩展元素
+            FlowElement userTask = BpmnModelUtils.getBpmnModel(
+                    BpmnModelUtils.getBpmnXml(bpmnModel).getBytes(StandardCharsets.UTF_8)).getFlowElement("approve");
+            assertEquals(autoApprovalType, BpmnModelUtils.parseAutoApprovalType(userTask));
+            assertEquals(autoApprovalType != null, userTask.getExtensionElements().containsKey(USER_TASK_AUTO_APPROVAL_TYPE));
+        }
+    }
+
+    @Test
+    public void testBuildBpmnModel_autoApprovalType_notUserApproveNode() {
+        // 准备参数：办理 -> 自动通过 -> 自动拒绝 -> 结束，都设置自动去重类型
+        BpmSimpleModelNodeVO reject = node("reject", BpmSimpleModelNodeTypeEnum.APPROVE_NODE)
+                .setApproveType(BpmUserTaskApproveTypeEnum.AUTO_REJECT.getType())
+                .setAutoApprovalType(BpmAutoApproveTypeEnum.APPROVE_ALL.getType())
+                .setChildNode(node("end", BpmSimpleModelNodeTypeEnum.END_NODE));
+        BpmSimpleModelNodeVO approve = node("approve", BpmSimpleModelNodeTypeEnum.APPROVE_NODE)
+                .setApproveType(BpmUserTaskApproveTypeEnum.AUTO_APPROVE.getType())
+                .setAutoApprovalType(BpmAutoApproveTypeEnum.APPROVE_ALL.getType()).setChildNode(reject);
+        BpmSimpleModelNodeVO transactor = node("transactor", BpmSimpleModelNodeTypeEnum.TRANSACTOR_NODE)
+                .setApproveType(BpmUserTaskApproveTypeEnum.USER.getType())
+                .setApproveMethod(BpmUserTaskApproveMethodEnum.RANDOM.getMethod())
+                .setCandidateStrategy(BpmTaskCandidateStrategyEnum.USER.getStrategy()).setCandidateParam("1")
+                .setAutoApprovalType(BpmAutoApproveTypeEnum.APPROVE_ALL.getType()).setChildNode(approve);
+
+        // 调用
+        Process process = SimpleModelUtils.buildBpmnModel("process", "测试流程", transactor).getMainProcess();
+        // 断言：只有人工审批节点支持，其它节点都不生成扩展元素
+        for (String id : Arrays.asList("transactor", "approve", "reject")) {
+            assertFalse(process.getFlowElement(id).getExtensionElements().containsKey(USER_TASK_AUTO_APPROVAL_TYPE));
+        }
     }
 
     @Test

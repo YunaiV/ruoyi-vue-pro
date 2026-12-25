@@ -124,6 +124,11 @@ public class PmsProjectMemberServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> projectMemberService.updateProjectMemberList(reqVO, operatorUserId),
                 PROJECT_MEMBER_OWNER_LEVEL_CANNOT_ASSIGN);
+        // 断言：只保留原管理员，没有新增成员
+        List<PmsProjectMemberDO> members = projectMemberMapper.selectListByProjectId(projectId);
+        assertEquals(1, members.size());
+        assertEquals(operatorUserId, members.get(0).getUserId());
+        assertEquals(PmsProjectMemberLevelEnum.ADMIN.getLevel(), members.get(0).getLevel());
     }
 
     @Test

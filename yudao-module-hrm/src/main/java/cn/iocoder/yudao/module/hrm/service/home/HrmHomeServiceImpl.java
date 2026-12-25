@@ -154,9 +154,9 @@ public class HrmHomeServiceImpl implements HrmHomeService {
                 employee -> HrmEmployeeEntryStatusEnum.ACTIVE_STATUSES.contains(employee.getEntryStatus()));
 
         // 2. 统计本月团队人数变动
-        HrmTeamHomeStatisticsRespVO summary = new HrmTeamHomeStatisticsRespVO();
-        summary.setLeaderEmployeeId(loginEmployee == null ? null : loginEmployee.getId());
-        summary.setTeamOverview(buildTeamOverview(teamEmployees, activeTeamEmployees));
+        HrmTeamHomeStatisticsRespVO summary = new HrmTeamHomeStatisticsRespVO()
+                .setLeaderEmployeeId(loginEmployee == null ? null : loginEmployee.getId())
+                .setTeamOverview(buildTeamOverview(teamEmployees, activeTeamEmployees));
 
         // 3. 统计当前在职团队的人员结构
         summary.setTeamSurvey(buildTeamSurvey(activeTeamEmployees));

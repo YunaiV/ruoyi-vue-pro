@@ -172,7 +172,7 @@ public class PmsWorkItemController {
     @Parameter(name = "id", description = "工作项编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:delete')")
     public CommonResult<Boolean> deleteWorkItem(@RequestParam("id") Long id) {
-        workItemService.deleteWorkItem(id, getLoginUserId());
+        workItemService.deleteWorkItemPermanently(id, getLoginUserId());
         return success(true);
     }
 

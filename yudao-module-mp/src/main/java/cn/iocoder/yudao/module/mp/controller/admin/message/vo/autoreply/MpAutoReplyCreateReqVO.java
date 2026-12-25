@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.mp.controller.admin.message.vo.autoreply;
 
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.mp.dal.dataobject.message.MpMessageDO;
 import cn.iocoder.yudao.module.mp.enums.message.MpAutoReplyMatchEnum;
@@ -97,27 +98,26 @@ public class MpAutoReplyCreateReqVO {
     private Long accountId;
 
     // ==================== 组合校验 ====================
-    // 兼容：isRequestKeywordValid 不加 @JsonIgnore，它已作为 requestKeywordValid 属性出现在已发布的 OpenAPI 模型里，
-    // 加上会改变 schema。type 与枚举常量的比较恒不相等、校验恒通过，是待确认的存量问题，这里不改
 
     @AssertTrue(message = "请求的关键字不能为空")
+    @JsonIgnore
     public boolean isRequestKeywordValid() {
-        return ObjectUtil.notEqual(type, MpAutoReplyTypeEnum.KEYWORD)
-                || requestKeyword != null;
+        return ObjectUtil.notEqual(type, MpAutoReplyTypeEnum.KEYWORD.getType())
+                || StrUtil.isNotBlank(requestKeyword);
     }
 
     @AssertTrue(message = "请求的关键字的匹配不能为空")
     @JsonIgnore
     public boolean isRequestMatchValid() {
-        return ObjectUtil.notEqual(type, MpAutoReplyTypeEnum.KEYWORD)
+        return ObjectUtil.notEqual(type, MpAutoReplyTypeEnum.KEYWORD.getType())
                 || requestMatch != null;
     }
 
     @AssertTrue(message = "请求的消息类型不能为空")
     @JsonIgnore
     public boolean isRequestMessageTypeValid() {
-        return ObjectUtil.notEqual(type, MpAutoReplyTypeEnum.MESSAGE)
-                || requestMessageType != null;
+        return ObjectUtil.notEqual(type, MpAutoReplyTypeEnum.MESSAGE.getType())
+                || StrUtil.isNotBlank(requestMessageType);
     }
 
 }

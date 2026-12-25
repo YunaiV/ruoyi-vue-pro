@@ -1,270 +1,699 @@
 package cn.iocoder.yudao.module.mes.service.wm.transfer;
 
-import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.mes.controller.admin.wm.materialstock.vo.MesWmMaterialStockFreezeReqVO;
+import cn.iocoder.yudao.module.mes.dal.dataobject.md.item.MesMdItemDO;
+import cn.iocoder.yudao.module.mes.dal.dataobject.wm.batch.MesWmBatchDO;
+import cn.iocoder.yudao.module.mes.dal.dataobject.wm.materialstock.MesWmMaterialStockDO;
+import cn.iocoder.yudao.module.mes.dal.dataobject.wm.stocktaking.task.MesWmStockTakingTaskDO;
+import cn.iocoder.yudao.module.mes.dal.dataobject.wm.stocktaking.task.MesWmStockTakingTaskLineDO;
+import cn.iocoder.yudao.module.mes.dal.dataobject.wm.transaction.MesWmTransactionDO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.transfer.MesWmTransferDO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.transfer.MesWmTransferDetailDO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.transfer.MesWmTransferLineDO;
+import cn.iocoder.yudao.module.mes.dal.dataobject.wm.warehouse.MesWmWarehouseAreaDO;
+import cn.iocoder.yudao.module.mes.dal.dataobject.wm.warehouse.MesWmWarehouseDO;
+import cn.iocoder.yudao.module.mes.dal.dataobject.wm.warehouse.MesWmWarehouseLocationDO;
+import cn.iocoder.yudao.module.mes.dal.mysql.wm.materialstock.MesWmMaterialStockMapper;
+import cn.iocoder.yudao.module.mes.dal.mysql.wm.stocktaking.task.MesWmStockTakingTaskLineMapper;
+import cn.iocoder.yudao.module.mes.dal.mysql.wm.stocktaking.task.MesWmStockTakingTaskMapper;
+import cn.iocoder.yudao.module.mes.dal.mysql.wm.transaction.MesWmTransactionMapper;
+import cn.iocoder.yudao.module.mes.dal.mysql.wm.transfer.MesWmTransferDetailMapper;
+import cn.iocoder.yudao.module.mes.dal.mysql.wm.transfer.MesWmTransferLineMapper;
 import cn.iocoder.yudao.module.mes.dal.mysql.wm.transfer.MesWmTransferMapper;
 import cn.iocoder.yudao.module.mes.enums.MesBizTypeConstants;
+import cn.iocoder.yudao.module.mes.enums.wm.MesWmStockTakingTaskLineStatusEnum;
+import cn.iocoder.yudao.module.mes.enums.wm.MesWmStockTakingTaskStatusEnum;
 import cn.iocoder.yudao.module.mes.enums.wm.MesWmTransactionTypeEnum;
 import cn.iocoder.yudao.module.mes.enums.wm.MesWmTransferStatusEnum;
-import cn.iocoder.yudao.module.mes.service.wm.materialstock.MesWmMaterialStockService;
-import cn.iocoder.yudao.module.mes.service.wm.transaction.MesWmTransactionService;
-import cn.iocoder.yudao.module.mes.service.wm.transaction.bo.MesWmTransactionSaveReqBO;
+import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemService;
+import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemTypeService;
+import cn.iocoder.yudao.module.mes.service.wm.batch.MesWmBatchService;
+import cn.iocoder.yudao.module.mes.service.wm.materialstock.MesWmMaterialStockServiceImpl;
+import cn.iocoder.yudao.module.mes.service.wm.stocktaking.plan.MesWmStockTakingPlanParamService;
+import cn.iocoder.yudao.module.mes.service.wm.stocktaking.plan.MesWmStockTakingPlanService;
+import cn.iocoder.yudao.module.mes.service.wm.stocktaking.task.MesWmStockTakingTaskLineServiceImpl;
+import cn.iocoder.yudao.module.mes.service.wm.stocktaking.task.MesWmStockTakingTaskResultService;
+import cn.iocoder.yudao.module.mes.service.wm.stocktaking.task.MesWmStockTakingTaskServiceImpl;
+import cn.iocoder.yudao.module.mes.service.wm.transaction.MesWmTransactionServiceImpl;
+import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseAreaService;
+import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseLocationService;
+import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseService;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import jakarta.annotation.Resource;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
-import java.util.Arrays;
-import java.util.Collections;
+import java.time.LocalDateTime;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicLong;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.findFirst;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
-import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.WM_TRANSFER_ALREADY_FINISHED;
-import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.WM_TRANSFER_DETAIL_QUANTITY_MISMATCH;
-import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.WM_TRANSFER_NOT_APPROVED;
-import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.WM_TRANSFER_NOT_APPROVING;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyCollection;
+import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
  * {@link MesWmTransferServiceImpl} 的单元测试类
  *
+ * 冻结归属由转移单、盘点任务和库存台账共同决定，所以它们和库存流水都用真实实现，落库后回查
+ *
  * @author 芋道源码
  */
-public class MesWmTransferServiceImplTest extends BaseMockitoUnitTest {
+@Import({MesWmTransferServiceImpl.class, MesWmTransferLineServiceImpl.class, MesWmTransferDetailServiceImpl.class,
+        MesWmMaterialStockServiceImpl.class, MesWmTransactionServiceImpl.class,
+        MesWmStockTakingTaskServiceImpl.class, MesWmStockTakingTaskLineServiceImpl.class})
+public class MesWmTransferServiceImplTest extends BaseDbUnitTest {
 
-    @InjectMocks
+    private static final Long ITEM_ID = 101L;
+    private static final Long BATCH_ID = 31L;
+    private static final Long FROM_WAREHOUSE_ID = 41L;
+    private static final Long FROM_LOCATION_ID = 51L;
+    private static final Long TO_WAREHOUSE_ID = 42L;
+    private static final Long TO_LOCATION_ID = 52L;
+
+    @Resource
     private MesWmTransferServiceImpl transferService;
+    @Resource
+    private MesWmTransferLineServiceImpl transferLineService;
+    @Resource
+    private MesWmMaterialStockServiceImpl materialStockService;
+    @Resource
+    private MesWmStockTakingTaskServiceImpl stockTakingTaskService;
 
-    @Mock
+    @Resource
     private MesWmTransferMapper transferMapper;
-    @Mock
-    private MesWmTransferLineService transferLineService;
-    @Mock
-    private MesWmTransferDetailService transferDetailService;
-    @Mock
-    private MesWmMaterialStockService materialStockService;
-    @Mock
-    private MesWmTransactionService wmTransactionService;
+    @Resource
+    private MesWmTransferLineMapper transferLineMapper;
+    @Resource
+    private MesWmTransferDetailMapper transferDetailMapper;
+    @Resource
+    private MesWmMaterialStockMapper materialStockMapper;
+    @Resource
+    private MesWmTransactionMapper transactionMapper;
+    @Resource
+    private MesWmStockTakingTaskMapper stockTakingTaskMapper;
+    @Resource
+    private MesWmStockTakingTaskLineMapper stockTakingTaskLineMapper;
+
+    @MockitoBean
+    private MesMdItemService itemService;
+    @MockitoBean
+    private MesMdItemTypeService itemTypeService;
+    @MockitoBean
+    private MesWmBatchService batchService;
+    @MockitoBean
+    private MesWmWarehouseService warehouseService;
+    @MockitoBean
+    private MesWmWarehouseLocationService locationService;
+    @MockitoBean
+    private MesWmWarehouseAreaService areaService;
+    @MockitoBean
+    private MesWmStockTakingPlanService stockTakingPlanService;
+    @MockitoBean
+    private MesWmStockTakingPlanParamService stockTakingPlanParamService;
+    @MockitoBean
+    private MesWmStockTakingTaskResultService stockTakingTaskResultService;
+    @MockitoBean
+    private AdminUserApi adminUserApi;
+
+    /**
+     * mock 主数据：物料、批次存在，仓库、库区、库位都未冻结且不限制混放
+     */
+    @BeforeEach
+    public void setUp() {
+        when(itemService.validateItemExists(anyLong())).thenAnswer(invocation ->
+                new MesMdItemDO().setId(invocation.getArgument(0)).setItemTypeId(7L).setBatchFlag(false));
+        when(batchService.getBatch(BATCH_ID)).thenReturn(new MesWmBatchDO().setId(BATCH_ID).setCode("B031"));
+        when(warehouseService.validateWarehouseExists(anyLong())).thenAnswer(invocation ->
+                new MesWmWarehouseDO().setId(invocation.getArgument(0)).setName("仓库").setFrozen(false));
+        when(locationService.validateWarehouseLocationExists(anyLong())).thenAnswer(invocation ->
+                new MesWmWarehouseLocationDO().setId(invocation.getArgument(0)).setName("库区").setFrozen(false));
+        when(areaService.validateWarehouseAreaExists(anyLong())).thenAnswer(invocation ->
+                new MesWmWarehouseAreaDO().setId(invocation.getArgument(0)).setName("库位").setFrozen(false));
+    }
 
     @Test
-    public void testSubmitTransfer_deliveryUnconfirmed() {
-        // 准备参数
-        Long id = 1L;
-        // mock 方法（配送模式、未确认的草稿转移单）
-        when(transferMapper.selectById(eq(id))).thenReturn(MesWmTransferDO.builder().id(id).code("TR001")
-                .deliveryFlag(true).confirmFlag(false).status(MesWmTransferStatusEnum.PREPARE.getStatus()).build());
-        // mock 方法（行 11 关联库存台账 71，行 12 未关联台账）
-        when(transferLineService.getTransferLineListByTransferId(eq(id))).thenReturn(Arrays.asList(
-                MesWmTransferLineDO.builder().id(11L).transferId(id).materialStockId(71L).build(),
-                MesWmTransferLineDO.builder().id(12L).transferId(id).build()));
+    public void testSubmitTransfer_delivery() {
+        // mock 数据（两行来自同一条库存；另一条库存不属于本单）
+        MesWmMaterialStockDO stock = insertStock(BATCH_ID, 61L, "10", false);
+        MesWmMaterialStockDO otherStock = insertStock(BATCH_ID, 62L, "10", false);
+        MesWmTransferDO transfer = insertTransfer("TR001", true, MesWmTransferStatusEnum.PREPARE);
+        insertLine(transfer, stock, "4");
+        insertLine(transfer, stock, "6");
 
         // 调用
-        transferService.submitTransfer(id);
-        // 断言：只冻结已关联的来源库存台账
-        verify(materialStockService).updateMaterialStockListFrozen(eq(Collections.singletonList(71L)), eq(true));
-        // 断言：进入待确认状态
-        ArgumentCaptor<MesWmTransferDO> updateCaptor = ArgumentCaptor.forClass(MesWmTransferDO.class);
-        verify(transferMapper).updateById(updateCaptor.capture());
-        assertEquals(id, updateCaptor.getValue().getId());
-        assertEquals(MesWmTransferStatusEnum.UNCONFIRMED.getStatus(), updateCaptor.getValue().getStatus());
-        assertFalse(updateCaptor.getValue().getConfirmFlag());
+        transferService.submitTransfer(transfer.getId());
+        // 断言：进入待确认状态，只冻结本单的来源库存
+        assertTransferStatus(MesWmTransferStatusEnum.UNCONFIRMED, transfer);
+        assertFalse(transferMapper.selectById(transfer.getId()).getConfirmFlag());
+        assertStock("10", true, stock);
+        assertStock("10", false, otherStock);
+    }
+
+    @Test
+    public void testSubmitTransfer_notDelivery() {
+        // mock 数据
+        MesWmMaterialStockDO stock = insertStock(BATCH_ID, 61L, "10", false);
+        MesWmTransferDO transfer = insertTransfer("TR001", false, MesWmTransferStatusEnum.PREPARE);
+        insertLine(transfer, stock, "10");
+
+        // 调用
+        transferService.submitTransfer(transfer.getId());
+        // 断言：直接进入待上架状态，不冻结库存
+        assertTransferStatus(MesWmTransferStatusEnum.APPROVING, transfer);
+        assertStock("10", false, stock);
+    }
+
+    @Test
+    public void testSubmitTransfer_stockFrozen() {
+        // mock 数据（第二行的库存已被手工冻结）
+        MesWmMaterialStockDO stock = insertStock(BATCH_ID, 61L, "10", false);
+        MesWmMaterialStockDO frozenStock = insertStock(BATCH_ID, 62L, "10", true);
+        MesWmTransferDO transfer = insertTransfer("TR001", true, MesWmTransferStatusEnum.PREPARE);
+        insertLine(transfer, stock, "10");
+        insertLine(transfer, frozenStock, "10");
+
+        // 调用，并断言异常
+        assertServiceException(() -> transferService.submitTransfer(transfer.getId()), WM_MATERIAL_STOCK_FROZEN);
+        // 断言：保持草稿，第一行的库存也没有被冻结，手工冻结不变
+        assertTransferStatus(MesWmTransferStatusEnum.PREPARE, transfer);
+        assertStock("10", false, stock);
+        assertStock("10", true, frozenStock);
+    }
+
+    @Test
+    public void testSubmitTransfer_stockMismatch() {
+        // mock 数据（行上的批次和库存记录不一致）
+        MesWmMaterialStockDO stock = insertStock(BATCH_ID, 61L, "10", false);
+        MesWmTransferDO transfer = insertTransfer("TR001", true, MesWmTransferStatusEnum.PREPARE);
+        MesWmTransferLineDO line = insertLine(transfer, stock, "10");
+        transferLineMapper.updateById(new MesWmTransferLineDO().setId(line.getId()).setBatchId(32L));
+
+        // 调用，并断言异常
+        assertServiceException(() -> transferService.submitTransfer(transfer.getId()), WM_MATERIAL_STOCK_SELECTION_MISMATCH);
+        // 断言：冻结已回滚，保持草稿
+        assertTransferStatus(MesWmTransferStatusEnum.PREPARE, transfer);
+        assertStock("10", false, stock);
+    }
+
+    @Test
+    public void testSubmitTransfer_stockRequired() {
+        // mock 数据（第二行没有关联库存记录）
+        MesWmMaterialStockDO stock = insertStock(BATCH_ID, 61L, "10", false);
+        MesWmTransferDO transfer = insertTransfer("TR001", true, MesWmTransferStatusEnum.PREPARE);
+        insertLine(transfer, stock, "5");
+        transferLineMapper.insert(createLine(transfer, stock, "5").setMaterialStockId(null));
+
+        // 调用，并断言异常
+        assertServiceException(() -> transferService.submitTransfer(transfer.getId()), WM_MATERIAL_STOCK_REQUIRED);
+        // 断言：冻结已回滚，保持草稿
+        assertTransferStatus(MesWmTransferStatusEnum.PREPARE, transfer);
+        assertStock("10", false, stock);
+    }
+
+    @Test
+    public void testDeleteTransferLine_submitted() {
+        // mock 数据
+        MesWmMaterialStockDO stock = insertStock(BATCH_ID, 61L, "10", false);
+        MesWmTransferDO transfer = insertTransfer("TR001", true, MesWmTransferStatusEnum.PREPARE);
+        MesWmTransferLineDO line = insertLine(transfer, stock, "10");
+        transferService.submitTransfer(transfer.getId());
+
+        // 调用，并断言异常
+        assertServiceException(() -> transferLineService.deleteTransferLine(line.getId()), WM_TRANSFER_NOT_EDITABLE);
+        // 断言：行仍在，冻结归属不丢失
+        assertNotNull(transferLineMapper.selectById(line.getId()));
+        assertStock("10", true, stock);
     }
 
     @Test
     public void testStockTransfer_statusNotApproving() {
-        // 准备参数
-        Long id = 1L;
-        // mock 方法（已上架完成、处于待执行的转移单）
-        when(transferMapper.selectById(eq(id))).thenReturn(MesWmTransferDO.builder()
-                .id(id).code("TR001").status(MesWmTransferStatusEnum.APPROVED.getStatus()).build());
+        // mock 数据（已上架完成、处于待执行的转移单）
+        MesWmTransferDO transfer = insertTransfer("TR001", false, MesWmTransferStatusEnum.APPROVED);
 
         // 调用，并断言异常
-        assertServiceException(() -> transferService.stockTransfer(id), WM_TRANSFER_NOT_APPROVING);
-        // 断言：不核对明细、不改状态
-        verify(transferLineService, never()).getTransferLineListByTransferId(anyLong());
-        verify(transferDetailService, never()).getTransferDetailListByLineId(anyLong());
-        verify(transferMapper, never()).updateById(any(MesWmTransferDO.class));
+        assertServiceException(() -> transferService.stockTransfer(transfer.getId()), WM_TRANSFER_NOT_APPROVING);
+        // 断言：状态不变
+        assertTransferStatus(MesWmTransferStatusEnum.APPROVED, transfer);
     }
 
     @Test
     public void testStockTransfer_detailQuantityMismatch() {
-        // 准备参数
-        Long id = 1L;
-        // mock 方法（待上架的转移单）
-        when(transferMapper.selectById(eq(id))).thenReturn(MesWmTransferDO.builder()
-                .id(id).code("TR001").status(MesWmTransferStatusEnum.APPROVING.getStatus()).build());
-        // mock 方法（行 11 拆两个库位足量上架，行 12 还差 0.01）
-        when(transferLineService.getTransferLineListByTransferId(eq(id))).thenReturn(Arrays.asList(
-                MesWmTransferLineDO.builder().id(11L).transferId(id).quantity(new BigDecimal("10")).build(),
-                MesWmTransferLineDO.builder().id(12L).transferId(id).quantity(new BigDecimal("5.50")).build()));
-        when(transferDetailService.getTransferDetailListByLineId(eq(11L))).thenReturn(Arrays.asList(
-                MesWmTransferDetailDO.builder().id(21L).lineId(11L).quantity(new BigDecimal("4")).build(),
-                MesWmTransferDetailDO.builder().id(22L).lineId(11L).quantity(new BigDecimal("6")).build()));
-        when(transferDetailService.getTransferDetailListByLineId(eq(12L))).thenReturn(Collections.singletonList(
-                MesWmTransferDetailDO.builder().id(23L).lineId(12L).quantity(new BigDecimal("5.49")).build()));
+        // mock 数据（第一行拆两个库位足量上架，第二行还差 0.01）
+        MesWmMaterialStockDO stock = insertStock(BATCH_ID, 61L, "20", false);
+        MesWmTransferDO transfer = insertTransfer("TR001", false, MesWmTransferStatusEnum.APPROVING);
+        MesWmTransferLineDO line = insertLine(transfer, stock, "10");
+        insertDetail(line, 71L, "4");
+        insertDetail(line, 72L, "6");
+        insertDetail(insertLine(transfer, stock, "5.50"), 73L, "5.49");
 
         // 调用，并断言异常
-        assertServiceException(() -> transferService.stockTransfer(id), WM_TRANSFER_DETAIL_QUANTITY_MISMATCH);
+        assertServiceException(() -> transferService.stockTransfer(transfer.getId()), WM_TRANSFER_DETAIL_QUANTITY_MISMATCH);
         // 断言：保持待上架，不写库存流水
-        verify(transferMapper, never()).updateById(any(MesWmTransferDO.class));
-        verify(wmTransactionService, never()).createTransaction(any());
+        assertTransferStatus(MesWmTransferStatusEnum.APPROVING, transfer);
+        assertEquals(0, transactionMapper.selectCount());
     }
 
     @Test
     public void testStockTransfer_success() {
-        // 准备参数
-        Long id = 1L;
-        // mock 方法（待上架的转移单）
-        when(transferMapper.selectById(eq(id))).thenReturn(MesWmTransferDO.builder()
-                .id(id).code("TR001").status(MesWmTransferStatusEnum.APPROVING.getStatus()).build());
-        // mock 方法（明细合计与行数量的小数位不同但数值相等）
-        when(transferLineService.getTransferLineListByTransferId(eq(id))).thenReturn(Collections.singletonList(
-                MesWmTransferLineDO.builder().id(11L).transferId(id).quantity(new BigDecimal("3")).build()));
-        when(transferDetailService.getTransferDetailListByLineId(eq(11L))).thenReturn(Arrays.asList(
-                MesWmTransferDetailDO.builder().id(21L).lineId(11L).quantity(new BigDecimal("1.250")).build(),
-                MesWmTransferDetailDO.builder().id(22L).lineId(11L).quantity(new BigDecimal("1.75")).build()));
+        // mock 数据
+        MesWmMaterialStockDO stock = insertStock(BATCH_ID, 61L, "10", false);
+        MesWmTransferDO transfer = insertTransfer("TR001", false, MesWmTransferStatusEnum.APPROVING);
+        MesWmTransferLineDO line = insertLine(transfer, stock, "3");
+        insertDetail(line, 71L, "1.25");
+        insertDetail(line, 72L, "1.75");
 
         // 调用
-        transferService.stockTransfer(id);
+        transferService.stockTransfer(transfer.getId());
         // 断言：进入待执行状态，上架阶段不写库存流水
-        ArgumentCaptor<MesWmTransferDO> updateCaptor = ArgumentCaptor.forClass(MesWmTransferDO.class);
-        verify(transferMapper).updateById(updateCaptor.capture());
-        assertEquals(id, updateCaptor.getValue().getId());
-        assertEquals(MesWmTransferStatusEnum.APPROVED.getStatus(), updateCaptor.getValue().getStatus());
-        verify(wmTransactionService, never()).createTransaction(any());
+        assertTransferStatus(MesWmTransferStatusEnum.APPROVED, transfer);
+        assertEquals(0, transactionMapper.selectCount());
     }
 
     @Test
     public void testFinishTransfer_statusNotApproved() {
-        // 准备参数
-        Long id = 1L;
-        // mock 方法（仍在待上架的配送转移单）
-        when(transferMapper.selectById(eq(id))).thenReturn(MesWmTransferDO.builder().id(id).code("TR001")
-                .deliveryFlag(true).status(MesWmTransferStatusEnum.APPROVING.getStatus()).build());
+        // mock 数据（仍在待上架的配送转移单）
+        MesWmMaterialStockDO stock = insertStock(BATCH_ID, 61L, "10", true);
+        MesWmTransferDO transfer = insertTransfer("TR001", true, MesWmTransferStatusEnum.APPROVING);
+        insertDetail(insertLine(transfer, stock, "10"), 71L, "10");
 
         // 调用，并断言异常
-        assertServiceException(() -> transferService.finishTransfer(id), WM_TRANSFER_NOT_APPROVED);
+        assertServiceException(() -> transferService.finishTransfer(transfer.getId()), WM_TRANSFER_NOT_APPROVED);
         // 断言：不写库存流水、不解冻、不改状态
-        verify(transferLineService, never()).getTransferLineListByTransferId(anyLong());
-        verify(wmTransactionService, never()).createTransaction(any());
-        verify(materialStockService, never()).updateMaterialStockListFrozen(anyCollection(), anyBoolean());
-        verify(transferMapper, never()).updateById(any(MesWmTransferDO.class));
+        assertTransferStatus(MesWmTransferStatusEnum.APPROVING, transfer);
+        assertStock("10", true, stock);
+        assertEquals(0, transactionMapper.selectCount());
     }
 
     @Test
-    public void testFinishTransfer_success() {
-        // 准备参数
-        Long id = 1L;
-        // mock 方法（待执行的配送转移单）
-        when(transferMapper.selectById(eq(id))).thenReturn(MesWmTransferDO.builder().id(id).code("TR001")
-                .deliveryFlag(true).confirmFlag(true).status(MesWmTransferStatusEnum.APPROVED.getStatus()).build());
-        // mock 方法（行 11 带批次和库存台账，行 12 无批次、未关联台账）
-        MesWmTransferLineDO line11 = MesWmTransferLineDO.builder().id(11L).transferId(id).materialStockId(71L)
-                .itemId(101L).quantity(new BigDecimal("10")).batchId(31L)
-                .fromWarehouseId(41L).fromLocationId(51L).fromAreaId(61L).build();
-        MesWmTransferLineDO line12 = MesWmTransferLineDO.builder().id(12L).transferId(id)
-                .itemId(102L).quantity(new BigDecimal("3"))
-                .fromWarehouseId(42L).fromLocationId(52L).fromAreaId(62L).build();
-        when(transferLineService.getTransferLineListByTransferId(eq(id))).thenReturn(Arrays.asList(line11, line12));
-        // mock 方法（明细乱序返回：行 11 拆到两个目标库位，行 12 一个目标库位）
-        MesWmTransferDetailDO detail21 = MesWmTransferDetailDO.builder().id(21L).transferId(id).lineId(11L)
-                .itemId(101L).quantity(new BigDecimal("4")).toWarehouseId(81L).toLocationId(91L).toAreaId(111L).build();
-        MesWmTransferDetailDO detail22 = MesWmTransferDetailDO.builder().id(22L).transferId(id).lineId(11L)
-                .itemId(101L).quantity(new BigDecimal("6")).toWarehouseId(82L).toLocationId(92L).toAreaId(112L).build();
-        MesWmTransferDetailDO detail23 = MesWmTransferDetailDO.builder().id(23L).transferId(id).lineId(12L)
-                .itemId(102L).quantity(new BigDecimal("3")).toWarehouseId(83L).toLocationId(93L).toAreaId(113L).build();
-        when(transferDetailService.getTransferDetailListByTransferId(eq(id)))
-                .thenReturn(Arrays.asList(detail21, detail23, detail22));
-        // mock 方法（库存流水依次分配编号 1000、1001……）
-        AtomicLong transactionIdSeq = new AtomicLong(1000L);
-        when(wmTransactionService.createTransaction(any(MesWmTransactionSaveReqBO.class)))
-                .thenAnswer(invocation -> transactionIdSeq.getAndIncrement());
+    public void testFinishTransfer_delivery() {
+        // mock 数据（第一行带批次，拆到两个目标库位；第二行无批次；另有手工冻结、其它配送单冻结的库存）
+        MesWmMaterialStockDO stock1 = insertStock(BATCH_ID, 61L, "15", false);
+        MesWmMaterialStockDO stock2 = insertStock(null, 62L, "3", false);
+        MesWmMaterialStockDO manualStock = insertStock(BATCH_ID, 63L, "10", true);
+        MesWmMaterialStockDO otherStock = insertStock(BATCH_ID, 64L, "10", false);
+        MesWmTransferDO transfer = insertTransfer("TR001", true, MesWmTransferStatusEnum.PREPARE);
+        MesWmTransferLineDO line1 = insertLine(transfer, stock1, "10");
+        MesWmTransferLineDO line2 = insertLine(transfer, stock2, "3");
+        insertDetail(line1, 71L, "4");
+        insertDetail(line2, 73L, "3");
+        insertDetail(line1, 72L, "6");
+        MesWmTransferDO otherTransfer = insertTransfer("TR002", true, MesWmTransferStatusEnum.PREPARE);
+        insertLine(otherTransfer, otherStock, "10");
+        // mock 数据（两张单都已提交，本单走到待执行）
+        transferService.submitTransfer(otherTransfer.getId());
+        transferService.submitTransfer(transfer.getId());
+        transferService.confirmTransfer(transfer.getId());
+        transferService.stockTransfer(transfer.getId());
+        assertStock("15", true, stock1);
+        assertStock("3", true, stock2);
 
         // 调用
-        transferService.finishTransfer(id);
-        // 断言：按行分组，每条明细先移出、再移入，移入关联本条明细的移出流水
-        ArgumentCaptor<MesWmTransactionSaveReqBO> transactionCaptor = ArgumentCaptor.forClass(MesWmTransactionSaveReqBO.class);
-        verify(wmTransactionService, times(6)).createTransaction(transactionCaptor.capture());
-        List<MesWmTransactionSaveReqBO> transactions = transactionCaptor.getAllValues();
-        assertTransferPair(transactions.get(0), transactions.get(1), line11, detail21, 1000L);
-        assertTransferPair(transactions.get(2), transactions.get(3), line11, detail22, 1002L);
-        assertTransferPair(transactions.get(4), transactions.get(5), line12, detail23, 1004L);
-        // 断言：转移单变为已完成
-        ArgumentCaptor<MesWmTransferDO> updateCaptor = ArgumentCaptor.forClass(MesWmTransferDO.class);
-        verify(transferMapper).updateById(updateCaptor.capture());
-        assertEquals(id, updateCaptor.getValue().getId());
-        assertEquals(MesWmTransferStatusEnum.FINISHED.getStatus(), updateCaptor.getValue().getStatus());
-        // 断言：配送模式下解冻已关联的来源库存台账
-        verify(materialStockService).updateMaterialStockListFrozen(eq(Collections.singletonList(71L)), eq(false));
+        transferService.finishTransfer(transfer.getId());
+        // 断言：转移单已完成，来源库存扣减并解冻
+        assertTransferStatus(MesWmTransferStatusEnum.FINISHED, transfer);
+        assertStock("5", false, stock1);
+        assertStock("0", false, stock2);
+        // 断言：每条明细一笔移出、一笔移入
+        assertEquals(6, transactionMapper.selectCount());
+        assertTransferPair(line1, 71L, "4");
+        assertTransferPair(line1, 72L, "6");
+        assertTransferPair(line2, 73L, "3");
+        // 断言：手工冻结、其它配送单的冻结都不受影响
+        assertStock("10", true, manualStock);
+        assertStock("10", true, otherStock);
+        assertTransferStatus(MesWmTransferStatusEnum.UNCONFIRMED, otherTransfer);
+    }
+
+    @Test
+    public void testFinishTransfer_notDeliveryStockFrozen() {
+        // mock 数据（非配送转移单的来源库存被手工冻结）
+        MesWmMaterialStockDO stock = insertStock(BATCH_ID, 61L, "10", true);
+        MesWmTransferDO transfer = insertTransfer("TR001", false, MesWmTransferStatusEnum.APPROVED);
+        insertDetail(insertLine(transfer, stock, "10"), 71L, "10");
+
+        // 调用，并断言异常
+        assertServiceException(() -> transferService.finishTransfer(transfer.getId()),
+                WM_TRANSACTION_STOCK_FROZEN, "仓库", "库区", "库位");
+        // 断言：手工冻结不变，不出库
+        assertTransferStatus(MesWmTransferStatusEnum.APPROVED, transfer);
+        assertStock("10", true, stock);
+        assertEquals(0, transactionMapper.selectCount());
+    }
+
+    @Test
+    public void testFinishTransfer_rollback() {
+        // mock 数据（目标库位的库存被手工冻结，移出成功后移入会失败）
+        MesWmMaterialStockDO stock = insertStock(BATCH_ID, 61L, "10", false);
+        MesWmMaterialStockDO toStock = createStock(BATCH_ID, 71L, "2", true)
+                .setWarehouseId(TO_WAREHOUSE_ID).setLocationId(TO_LOCATION_ID);
+        materialStockMapper.insert(toStock);
+        MesWmTransferDO transfer = insertTransfer("TR001", true, MesWmTransferStatusEnum.PREPARE);
+        insertDetail(insertLine(transfer, stock, "10"), 71L, "10");
+        transferService.submitTransfer(transfer.getId());
+        transferService.confirmTransfer(transfer.getId());
+        transferService.stockTransfer(transfer.getId());
+
+        // 调用，并断言异常
+        assertServiceException(() -> transferService.finishTransfer(transfer.getId()),
+                WM_TRANSACTION_STOCK_FROZEN, "仓库", "库区", "库位");
+        // 断言：解冻、移出、流水、状态整体回滚
+        assertTransferStatus(MesWmTransferStatusEnum.APPROVED, transfer);
+        assertStock("10", true, stock);
+        assertStock("2", true, toStock);
+        assertEquals(0, transactionMapper.selectCount());
+    }
+
+    @Test
+    public void testFinishTransfer_stockNotFrozen() {
+        // mock 数据（配送转移单走到待执行）
+        MesWmMaterialStockDO stock = insertStock(BATCH_ID, 61L, "10", false);
+        MesWmTransferDO transfer = insertTransfer("TR001", true, MesWmTransferStatusEnum.PREPARE);
+        insertDetail(insertLine(transfer, stock, "10"), 71L, "10");
+        transferService.submitTransfer(transfer.getId());
+        transferService.confirmTransfer(transfer.getId());
+        transferService.stockTransfer(transfer.getId());
+        assertStock("10", true, stock);
+
+        // mock 数据（来源库存的冻结异常丢失）
+        materialStockMapper.updateById(new MesWmMaterialStockDO().setId(stock.getId()).setFrozen(false));
+
+        // 调用，并断言异常
+        assertServiceException(() -> transferService.finishTransfer(transfer.getId()), WM_TRANSFER_STOCK_NOT_FROZEN);
+        // 断言：保持待执行，库存不变，不写库存流水
+        assertTransferStatus(MesWmTransferStatusEnum.APPROVED, transfer);
+        assertStock("10", false, stock);
+        assertEquals(0, transactionMapper.selectCount());
+    }
+
+    @Test
+    public void testFinishTransfer_deliveryDetailMismatch() {
+        // mock 数据（上架完成后，明细数量又被改小）
+        MesWmMaterialStockDO stock = insertStock(BATCH_ID, 61L, "10", true);
+        MesWmTransferDO transfer = insertTransfer("TR001", true, MesWmTransferStatusEnum.APPROVED);
+        MesWmTransferDetailDO detail = insertDetail(insertLine(transfer, stock, "10"), 71L, "9");
+
+        // 调用，并断言异常：数量不足
+        assertServiceException(() -> transferService.finishTransfer(transfer.getId()), WM_TRANSFER_DETAIL_QUANTITY_MISMATCH);
+        // 断言：仍然冻结，不出库
+        assertStock("10", true, stock);
+
+        // mock 数据：数量相等，但批次和实际出库的行不一致
+        transferDetailMapper.updateById(new MesWmTransferDetailDO().setId(detail.getId())
+                .setQuantity(new BigDecimal("10")).setBatchId(32L));
+
+        // 调用，并断言异常：批次不一致
+        assertServiceException(() -> transferService.finishTransfer(transfer.getId()), WM_MATERIAL_STOCK_SELECTION_MISMATCH);
+        // 断言：仍然冻结，不出库
+        assertTransferStatus(MesWmTransferStatusEnum.APPROVED, transfer);
+        assertStock("10", true, stock);
+        assertEquals(0, transactionMapper.selectCount());
+    }
+
+    @Test
+    public void testFinishTransfer_stockTakingConflict() {
+        // mock 数据（历史数据：同一条库存同时被配送转移单、盘点中的任务冻结）
+        MesWmMaterialStockDO stock = insertStock(BATCH_ID, 61L, "10", true);
+        MesWmTransferDO transfer = insertTransfer("TR001", true, MesWmTransferStatusEnum.APPROVED);
+        insertDetail(insertLine(transfer, stock, "10"), 71L, "10");
+        insertStockTakingTask(stock, MesWmStockTakingTaskStatusEnum.APPROVING);
+
+        // 调用，并断言异常
+        assertServiceException(() -> transferService.finishTransfer(transfer.getId()), WM_TRANSFER_STOCK_FROZEN_CONFLICT);
+        // 断言：盘点的冻结不变，不出库
+        assertTransferStatus(MesWmTransferStatusEnum.APPROVED, transfer);
+        assertStock("10", true, stock);
+        assertEquals(0, transactionMapper.selectCount());
+
+        // 调用：取消转移单
+        transferService.cancelTransfer(transfer.getId());
+        // 断言：可以取消，但盘点的冻结仍保留
+        assertTransferStatus(MesWmTransferStatusEnum.CANCELED, transfer);
+        assertStock("10", true, stock);
+    }
+
+    @Test
+    public void testCancelTransfer_delivery() {
+        // mock 数据（本单、另一张配送单各冻结一条库存，还有一条手工冻结的库存）
+        MesWmMaterialStockDO stock = insertStock(BATCH_ID, 61L, "10", false);
+        MesWmMaterialStockDO otherStock = insertStock(BATCH_ID, 62L, "10", false);
+        MesWmMaterialStockDO manualStock = insertStock(BATCH_ID, 63L, "10", true);
+        MesWmTransferDO transfer = insertTransfer("TR001", true, MesWmTransferStatusEnum.PREPARE);
+        insertLine(transfer, stock, "10");
+        MesWmTransferDO otherTransfer = insertTransfer("TR002", true, MesWmTransferStatusEnum.PREPARE);
+        insertLine(otherTransfer, otherStock, "10");
+        transferService.submitTransfer(transfer.getId());
+        transferService.submitTransfer(otherTransfer.getId());
+
+        // 调用
+        transferService.cancelTransfer(transfer.getId());
+        // 断言：只解冻本单的库存
+        assertTransferStatus(MesWmTransferStatusEnum.CANCELED, transfer);
+        assertStock("10", false, stock);
+        assertStock("10", true, otherStock);
+        assertStock("10", true, manualStock);
+    }
+
+    @Test
+    public void testCancelTransfer_draft() {
+        // mock 数据（两张配送单选了同一条库存，第一张已提交）
+        MesWmMaterialStockDO stock = insertStock(BATCH_ID, 61L, "10", false);
+        MesWmTransferDO transfer = insertTransfer("TR001", true, MesWmTransferStatusEnum.PREPARE);
+        insertLine(transfer, stock, "10");
+        MesWmTransferDO draftTransfer = insertTransfer("TR002", true, MesWmTransferStatusEnum.PREPARE);
+        insertLine(draftTransfer, stock, "10");
+        transferService.submitTransfer(transfer.getId());
+
+        // 调用，并断言异常：第二张不能重复冻结
+        assertServiceException(() -> transferService.submitTransfer(draftTransfer.getId()), WM_MATERIAL_STOCK_FROZEN);
+        // 断言：第二张保持草稿
+        assertTransferStatus(MesWmTransferStatusEnum.PREPARE, draftTransfer);
+
+        // 调用：取消第二张草稿
+        transferService.cancelTransfer(draftTransfer.getId());
+        // 断言：第一张的冻结不变
+        assertTransferStatus(MesWmTransferStatusEnum.CANCELED, draftTransfer);
+        assertStock("10", true, stock);
+    }
+
+    @Test
+    public void testCancelTransfer_stockMismatch() {
+        // mock 数据（历史数据：行关联的库存记录，和行上的库位不是同一条）
+        MesWmMaterialStockDO stock = insertStock(BATCH_ID, 61L, "10", true);
+        MesWmTransferDO transfer = insertTransfer("TR001", true, MesWmTransferStatusEnum.UNCONFIRMED);
+        transferLineMapper.insert(createLine(transfer, stock, "10").setFromAreaId(62L));
+
+        // 调用
+        transferService.cancelTransfer(transfer.getId());
+        // 断言：可以取消，但不解冻归属不明的库存
+        assertTransferStatus(MesWmTransferStatusEnum.CANCELED, transfer);
+        assertStock("10", true, stock);
+    }
+
+    @Test
+    public void testCancelTransfer_alreadyFinished() {
+        // mock 数据（已完成的配送转移单；完成后库存又被手工冻结）
+        MesWmMaterialStockDO stock = insertStock(BATCH_ID, 61L, "10", true);
+        MesWmTransferDO transfer = insertTransfer("TR001", true, MesWmTransferStatusEnum.FINISHED);
+        insertLine(transfer, stock, "10");
+
+        // 调用，并断言异常
+        assertServiceException(() -> transferService.cancelTransfer(transfer.getId()), WM_TRANSFER_ALREADY_FINISHED);
+        // 断言：不解冻、不改状态
+        assertTransferStatus(MesWmTransferStatusEnum.FINISHED, transfer);
+        assertStock("10", true, stock);
+    }
+
+    @Test
+    public void testUpdateMaterialStockFrozen_transferFrozen() {
+        // mock 数据（库存被已提交的配送转移单冻结）
+        MesWmMaterialStockDO stock = insertStock(BATCH_ID, 61L, "10", false);
+        MesWmTransferDO transfer = insertTransfer("TR001", true, MesWmTransferStatusEnum.PREPARE);
+        insertLine(transfer, stock, "10");
+        transferService.submitTransfer(transfer.getId());
+        // 准备参数
+        MesWmMaterialStockFreezeReqVO freezeReqVO = createFreezeReqVO(stock, true);
+        MesWmMaterialStockFreezeReqVO unfreezeReqVO = createFreezeReqVO(stock, false);
+
+        // 调用，并断言异常：不能手工冻结、解冻
+        assertServiceException(() -> materialStockService.updateMaterialStockFrozen(freezeReqVO), WM_MATERIAL_STOCK_TRANSFER_FROZEN);
+        assertServiceException(() -> materialStockService.updateMaterialStockFrozen(unfreezeReqVO), WM_MATERIAL_STOCK_TRANSFER_FROZEN);
+        // 断言：仍由转移单冻结
+        assertStock("10", true, stock);
+
+        // 调用：转移单取消后，再手工冻结
+        transferService.cancelTransfer(transfer.getId());
+        materialStockService.updateMaterialStockFrozen(freezeReqVO);
+        // 断言：手工冻结成功
+        assertStock("10", true, stock);
+
+        // 调用：手工解冻
+        materialStockService.updateMaterialStockFrozen(unfreezeReqVO);
+        // 断言：手工解冻成功
+        assertStock("10", false, stock);
+    }
+
+    @Test
+    public void testSubmitStockTakingTask_transferFrozen() {
+        // mock 数据（盘点任务和已提交的配送转移单，选了同一条库存）
+        MesWmMaterialStockDO stock = insertStock(BATCH_ID, 61L, "10", false);
+        MesWmTransferDO transfer = insertTransfer("TR001", true, MesWmTransferStatusEnum.PREPARE);
+        insertLine(transfer, stock, "10");
+        transferService.submitTransfer(transfer.getId());
+        MesWmStockTakingTaskDO task = insertStockTakingTask(stock, MesWmStockTakingTaskStatusEnum.PREPARE);
+
+        // 调用，并断言异常：盘点不能重复冻结
+        assertServiceException(() -> stockTakingTaskService.submitStockTakingTask(task.getId()), WM_MATERIAL_STOCK_TRANSFER_FROZEN);
+        // 断言：盘点任务保持草稿
+        assertEquals(MesWmStockTakingTaskStatusEnum.PREPARE.getStatus(),
+                stockTakingTaskMapper.selectById(task.getId()).getStatus());
+
+        // 调用：取消盘点任务
+        stockTakingTaskService.cancelStockTakingTask(task.getId());
+        // 断言：转移单的冻结不变
+        assertStock("10", true, stock);
+    }
+
+    @Test
+    public void testSubmitTransfer_stockTakingFrozen() {
+        // mock 数据（库存被盘点中的任务冻结）
+        MesWmMaterialStockDO stock = insertStock(BATCH_ID, 61L, "10", false);
+        MesWmStockTakingTaskDO task = insertStockTakingTask(stock, MesWmStockTakingTaskStatusEnum.PREPARE);
+        stockTakingTaskService.submitStockTakingTask(task.getId());
+        MesWmTransferDO transfer = insertTransfer("TR001", true, MesWmTransferStatusEnum.PREPARE);
+        insertLine(transfer, stock, "10");
+
+        // 调用，并断言异常
+        assertServiceException(() -> transferService.submitTransfer(transfer.getId()), WM_MATERIAL_STOCK_FROZEN);
+        // 断言：盘点的冻结不变
+        assertTransferStatus(MesWmTransferStatusEnum.PREPARE, transfer);
+        assertStock("10", true, stock);
+
+        // 调用：盘点完成后，再提交转移单
+        stockTakingTaskService.finishStockTakingTask(task.getId());
+        assertStock("10", false, stock);
+        transferService.submitTransfer(transfer.getId());
+        // 断言：由转移单冻结
+        assertTransferStatus(MesWmTransferStatusEnum.UNCONFIRMED, transfer);
+        assertStock("10", true, stock);
     }
 
     /**
-     * 断言一条明细生成的移出、移入流水，并关联到转移单 TR001
+     * 断言一条明细生成的移出、移入流水，并关联到转移单行
      *
-     * @param outTransaction 移出流水
-     * @param inTransaction 移入流水
      * @param line 明细所属的转移单行
-     * @param detail 转移单明细
-     * @param outTransactionId 移出流水创建后返回的编号
+     * @param toAreaId 明细的目标库位，在用例内唯一
+     * @param quantity 明细数量
      */
-    private static void assertTransferPair(MesWmTransactionSaveReqBO outTransaction, MesWmTransactionSaveReqBO inTransaction,
-                                           MesWmTransferLineDO line, MesWmTransferDetailDO detail, Long outTransactionId) {
-        // 移出：从行的来源库位扣减明细数量
+    private void assertTransferPair(MesWmTransferLineDO line, Long toAreaId, String quantity) {
+        List<MesWmTransactionDO> transactions = transactionMapper.selectList();
+        // 移入：向明细的目标库位增加相同数量
+        MesWmTransactionDO inTransaction = findFirst(transactions, o -> toAreaId.equals(o.getAreaId()));
+        assertNotNull(inTransaction);
+        assertEquals(MesWmTransactionTypeEnum.MOVE_IN.getType(), inTransaction.getType());
+        assertEquals(0, new BigDecimal(quantity).compareTo(inTransaction.getQuantity()));
+        assertEquals(line.getItemId(), inTransaction.getItemId());
+        assertEquals(line.getBatchId(), inTransaction.getBatchId());
+        assertEquals(TO_WAREHOUSE_ID, inTransaction.getWarehouseId());
+        assertEquals(TO_LOCATION_ID, inTransaction.getLocationId());
+        assertEquals(MesBizTypeConstants.WM_TRANSFER_IN, inTransaction.getBizType());
+        assertEquals(line.getTransferId(), inTransaction.getBizId());
+        assertEquals("TR001", inTransaction.getBizCode());
+        assertEquals(line.getId(), inTransaction.getBizLineId());
+        MesWmMaterialStockDO toStock = materialStockMapper.selectById(inTransaction.getMaterialStockId());
+        assertEquals(0, new BigDecimal(quantity).compareTo(toStock.getQuantity()));
+        assertFalse(toStock.getFrozen());
+        // 移出：从行关联的那条库存扣减明细数量
+        MesWmTransactionDO outTransaction = transactionMapper.selectById(inTransaction.getRelatedTransactionId());
         assertEquals(MesWmTransactionTypeEnum.MOVE_OUT.getType(), outTransaction.getType());
-        assertEquals(line.getItemId(), outTransaction.getItemId());
-        assertEquals(0, detail.getQuantity().negate().compareTo(outTransaction.getQuantity()));
-        assertEquals(line.getBatchId(), outTransaction.getBatchId());
-        assertEquals(line.getFromWarehouseId(), outTransaction.getWarehouseId());
-        assertEquals(line.getFromLocationId(), outTransaction.getLocationId());
-        assertEquals(line.getFromAreaId(), outTransaction.getAreaId());
+        assertEquals(0, new BigDecimal(quantity).negate().compareTo(outTransaction.getQuantity()));
+        assertEquals(line.getMaterialStockId(), outTransaction.getMaterialStockId());
         assertEquals(MesBizTypeConstants.WM_TRANSFER_OUT, outTransaction.getBizType());
         assertEquals(line.getTransferId(), outTransaction.getBizId());
         assertEquals("TR001", outTransaction.getBizCode());
         assertEquals(line.getId(), outTransaction.getBizLineId());
         assertNull(outTransaction.getRelatedTransactionId());
-        // 移入：向明细的目标库位增加相同数量
-        assertEquals(MesWmTransactionTypeEnum.MOVE_IN.getType(), inTransaction.getType());
-        assertEquals(line.getItemId(), inTransaction.getItemId());
-        assertEquals(0, detail.getQuantity().compareTo(inTransaction.getQuantity()));
-        assertEquals(line.getBatchId(), inTransaction.getBatchId());
-        assertEquals(detail.getToWarehouseId(), inTransaction.getWarehouseId());
-        assertEquals(detail.getToLocationId(), inTransaction.getLocationId());
-        assertEquals(detail.getToAreaId(), inTransaction.getAreaId());
-        assertEquals(MesBizTypeConstants.WM_TRANSFER_IN, inTransaction.getBizType());
-        assertEquals(line.getTransferId(), inTransaction.getBizId());
-        assertEquals("TR001", inTransaction.getBizCode());
-        assertEquals(line.getId(), inTransaction.getBizLineId());
-        assertEquals(outTransactionId, inTransaction.getRelatedTransactionId());
     }
 
-    @Test
-    public void testCancelTransfer_alreadyFinished() {
-        // 准备参数
-        Long id = 1L;
-        // mock 方法（已完成的配送转移单，库存已在完成时解冻）
-        when(transferMapper.selectById(eq(id))).thenReturn(MesWmTransferDO.builder().id(id).code("TR001")
-                .deliveryFlag(true).status(MesWmTransferStatusEnum.FINISHED.getStatus()).build());
+    private void assertTransferStatus(MesWmTransferStatusEnum expected, MesWmTransferDO transfer) {
+        assertEquals(expected.getStatus(), transferMapper.selectById(transfer.getId()).getStatus());
+    }
 
-        // 调用，并断言异常
-        assertServiceException(() -> transferService.cancelTransfer(id), WM_TRANSFER_ALREADY_FINISHED);
-        // 断言：不再解冻、不改状态
-        verify(materialStockService, never()).updateMaterialStockListFrozen(anyCollection(), anyBoolean());
-        verify(transferMapper, never()).updateById(any(MesWmTransferDO.class));
+    private void assertStock(String expectedQuantity, boolean expectedFrozen, MesWmMaterialStockDO stock) {
+        MesWmMaterialStockDO dbStock = materialStockMapper.selectById(stock.getId());
+        assertEquals(0, new BigDecimal(expectedQuantity).compareTo(dbStock.getQuantity()));
+        assertEquals(expectedFrozen, dbStock.getFrozen());
+    }
+
+    /**
+     * 创建来源仓库、库区下的库存，批次和库位由调用方指定
+     */
+    private static MesWmMaterialStockDO createStock(Long batchId, Long areaId, String quantity, boolean frozen) {
+        return new MesWmMaterialStockDO().setItemId(ITEM_ID).setItemTypeId(7L)
+                .setBatchId(batchId).setBatchCode(batchId != null ? "B031" : null)
+                .setWarehouseId(FROM_WAREHOUSE_ID).setLocationId(FROM_LOCATION_ID).setAreaId(areaId)
+                .setQuantity(new BigDecimal(quantity)).setFrozen(frozen)
+                .setReceiptTime(LocalDateTime.of(2026, 1, 1, 0, 0));
+    }
+
+    private MesWmMaterialStockDO insertStock(Long batchId, Long areaId, String quantity, boolean frozen) {
+        MesWmMaterialStockDO stock = createStock(batchId, areaId, quantity, frozen);
+        materialStockMapper.insert(stock);
+        return stock;
+    }
+
+    private MesWmTransferDO insertTransfer(String code, boolean deliveryFlag, MesWmTransferStatusEnum status) {
+        MesWmTransferDO transfer = new MesWmTransferDO().setCode(code).setName("转移单").setType(1)
+                .setDeliveryFlag(deliveryFlag).setConfirmFlag(false).setStatus(status.getStatus());
+        transferMapper.insert(transfer);
+        return transfer;
+    }
+
+    /**
+     * 创建和库存完全一致的转移单行
+     */
+    private static MesWmTransferLineDO createLine(MesWmTransferDO transfer, MesWmMaterialStockDO stock, String quantity) {
+        return new MesWmTransferLineDO().setTransferId(transfer.getId()).setMaterialStockId(stock.getId())
+                .setItemId(stock.getItemId()).setBatchId(stock.getBatchId()).setQuantity(new BigDecimal(quantity))
+                .setFromWarehouseId(stock.getWarehouseId()).setFromLocationId(stock.getLocationId())
+                .setFromAreaId(stock.getAreaId());
+    }
+
+    private MesWmTransferLineDO insertLine(MesWmTransferDO transfer, MesWmMaterialStockDO stock, String quantity) {
+        MesWmTransferLineDO line = createLine(transfer, stock, quantity);
+        transferLineMapper.insert(line);
+        return line;
+    }
+
+    private MesWmTransferDetailDO insertDetail(MesWmTransferLineDO line, Long toAreaId, String quantity) {
+        MesWmTransferDetailDO detail = new MesWmTransferDetailDO().setTransferId(line.getTransferId()).setLineId(line.getId())
+                .setItemId(line.getItemId()).setQuantity(new BigDecimal(quantity))
+                .setToWarehouseId(TO_WAREHOUSE_ID).setToLocationId(TO_LOCATION_ID).setToAreaId(toAreaId);
+        transferDetailMapper.insert(detail);
+        return detail;
+    }
+
+    /**
+     * 插入开启冻结的盘点任务，盘点指定的库存
+     */
+    private MesWmStockTakingTaskDO insertStockTakingTask(MesWmMaterialStockDO stock, MesWmStockTakingTaskStatusEnum status) {
+        MesWmStockTakingTaskDO task = new MesWmStockTakingTaskDO().setCode("ST001").setName("盘点任务").setType(1)
+                .setTakingDate(LocalDateTime.of(2026, 1, 1, 0, 0)).setPlanId(1L).setBlindFlag(false)
+                .setFrozen(true).setStatus(status.getStatus());
+        stockTakingTaskMapper.insert(task);
+        stockTakingTaskLineMapper.insert(new MesWmStockTakingTaskLineDO().setTaskId(task.getId())
+                .setMaterialStockId(stock.getId()).setItemId(stock.getItemId()).setQuantity(stock.getQuantity())
+                .setWarehouseId(stock.getWarehouseId()).setStatus(MesWmStockTakingTaskLineStatusEnum.LOSS.getStatus()));
+        return task;
+    }
+
+    private static MesWmMaterialStockFreezeReqVO createFreezeReqVO(MesWmMaterialStockDO stock, boolean frozen) {
+        return new MesWmMaterialStockFreezeReqVO().setId(stock.getId()).setFrozen(frozen);
     }
 
 }

@@ -52,6 +52,7 @@ import org.springframework.ai.image.ImagePrompt;
 import org.springframework.ai.image.ImageResponse;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -73,6 +74,7 @@ import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
  * @author fansili
  */
 @Service
+@Validated
 @Slf4j
 public class AiImageServiceImpl implements AiImageService {
 
@@ -216,9 +218,12 @@ public class AiImageServiceImpl implements AiImageService {
             String filePath = fileApi.createFile(fileContent);
 
             // 3. 更新数据库：只更新进行中的记录（超时后不再覆盖）
-            imageMapper.updateByIdAndStatus(image.getId(), AiImageStatusEnum.IN_PROGRESS.getStatus(), new AiImageDO()
+            int updated = imageMapper.updateByIdAndStatus(image.getId(), AiImageStatusEnum.IN_PROGRESS.getStatus(), new AiImageDO()
                     .setStatus(AiImageStatusEnum.SUCCESS.getStatus()).setProgress(100)
                     .setPicUrl(filePath).setFinishTime(LocalDateTime.now()));
+            if (updated == 0) {
+                log.info("[executeDrawImage][image({}) 已不是进行中，忽略成功结果]", image.getId());
+            }
         } catch (Exception ex) {
             log.error("[executeDrawImage][image({}) 生成异常]", image, ex);
             updateImageFail(image.getId(), ex.getMessage(), null);
@@ -271,7 +276,10 @@ public class AiImageServiceImpl implements AiImageService {
             if (sizes.size() == 2 && NumberUtil.isInteger(sizes.get(0)) && NumberUtil.isInteger(sizes.get(1))) {
                 updateObj.setWidth(Integer.valueOf(sizes.get(0))).setHeight(Integer.valueOf(sizes.get(1)));
             }
-            imageMapper.updateByIdAndStatus(image.getId(), AiImageStatusEnum.IN_PROGRESS.getStatus(), updateObj);
+            int updated = imageMapper.updateByIdAndStatus(image.getId(), AiImageStatusEnum.IN_PROGRESS.getStatus(), updateObj);
+            if (updated == 0) {
+                log.info("[executeSeedream][image({}) 已不是进行中，忽略成功结果]", image.getId());
+            }
         } catch (Exception ex) {
             log.error("[executeSeedream][image({}) 生成异常]", image, ex);
             updateImageFail(image.getId(), ex.getMessage(), options);
@@ -282,9 +290,12 @@ public class AiImageServiceImpl implements AiImageService {
      * 把进行中的绘图更新为失败；已结束的记录不覆盖
      */
     private void updateImageFail(Long id, String errorMessage, AiImageDO.SeedreamOptions seedreamOptions) {
-        imageMapper.updateByIdAndStatus(id, AiImageStatusEnum.IN_PROGRESS.getStatus(), new AiImageDO()
+        int updated = imageMapper.updateByIdAndStatus(id, AiImageStatusEnum.IN_PROGRESS.getStatus(), new AiImageDO()
                 .setStatus(AiImageStatusEnum.FAIL.getStatus()).setErrorMessage(errorMessage)
                 .setSeedreamOptions(seedreamOptions).setFinishTime(LocalDateTime.now()));
+        if (updated == 0) {
+            log.info("[updateImageFail][image({}) 已不是进行中，忽略失败结果]", id);
+        }
     }
 
     /**

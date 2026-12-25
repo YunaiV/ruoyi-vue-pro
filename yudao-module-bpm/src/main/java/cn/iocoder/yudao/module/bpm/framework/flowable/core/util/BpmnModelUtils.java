@@ -13,6 +13,7 @@ import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.framework.common.util.string.StrUtils;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.simple.BpmSimpleModelNodeVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskRespVO;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmAutoApproveTypeEnum;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmBoundaryEventTypeEnum;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmChildProcessMultiInstanceSourceTypeEnum;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmReturnApproveModeEnum;
@@ -261,6 +262,31 @@ public class BpmnModelUtils {
     public static BpmReturnApproveModeEnum parseReturnApproveMode(FlowElement userTask) {
         Integer mode = NumberUtils.parseInt(parseExtensionElement(userTask, USER_TASK_RETURN_APPROVE_MODE));
         return Optional.ofNullable(BpmReturnApproveModeEnum.typeOf(mode)).orElse(BpmReturnApproveModeEnum.RESTART);
+    }
+
+    /**
+     * 给用户任务添加自动去重类型
+     *
+     * @param autoApprovalType 自动去重类型，参见 {@link BpmAutoApproveTypeEnum}；为空时不添加，跟随流程
+     * @param userTask         用户任务
+     */
+    public static void addAutoApprovalType(Integer autoApprovalType, UserTask userTask) {
+        addExtensionElement(userTask, USER_TASK_AUTO_APPROVAL_TYPE, autoApprovalType);
+    }
+
+    /**
+     * 解析用户任务的自动去重类型
+     *
+     * @param userTask 用户任务
+     * @return 自动去重类型；未配置、空白时返回 null，表示跟随流程；配置非法时（例如说，手写的 BPMN），返回不自动通过
+     */
+    public static Integer parseAutoApprovalType(FlowElement userTask) {
+        String autoApprovalType = StrUtil.trim(parseExtensionElement(userTask, USER_TASK_AUTO_APPROVAL_TYPE));
+        if (StrUtil.isEmpty(autoApprovalType)) {
+            return null;
+        }
+        Integer type = ArrayUtil.firstMatch(item -> item.toString().equals(autoApprovalType), BpmAutoApproveTypeEnum.ARRAYS);
+        return ObjUtil.defaultIfNull(type, BpmAutoApproveTypeEnum.NONE.getType());
     }
 
     /**

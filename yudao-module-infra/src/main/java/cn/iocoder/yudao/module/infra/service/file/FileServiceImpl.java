@@ -26,6 +26,7 @@ import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.tika.mime.MimeTypes;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import java.io.BufferedInputStream;
 import java.io.File;
@@ -47,6 +48,7 @@ import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.*;
  * @author 芋道源码
  */
 @Service
+@Validated
 @Slf4j
 public class FileServiceImpl implements FileService {
 

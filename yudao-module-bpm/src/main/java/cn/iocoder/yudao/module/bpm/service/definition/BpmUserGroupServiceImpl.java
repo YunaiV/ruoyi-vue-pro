@@ -100,7 +100,7 @@ public class BpmUserGroupServiceImpl implements BpmUserGroupService {
             if (userGroup == null) {
                 throw exception(USER_GROUP_NOT_EXISTS);
             }
-            if (!CommonStatusEnum.isEnable(userGroup.getStatus())) {
+            if (CommonStatusEnum.isDisable(userGroup.getStatus())) {
                 throw exception(USER_GROUP_IS_DISABLE, userGroup.getName());
             }
         });

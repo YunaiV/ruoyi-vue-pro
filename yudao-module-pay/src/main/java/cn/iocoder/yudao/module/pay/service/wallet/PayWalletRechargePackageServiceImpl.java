@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.pay.dal.dataobject.wallet.PayWalletRechargePackag
 import cn.iocoder.yudao.module.pay.dal.mysql.wallet.PayWalletRechargePackageMapper;
 import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import jakarta.annotation.Resource;
 
@@ -26,6 +27,7 @@ import static cn.iocoder.yudao.module.pay.enums.ErrorCodeConstants.*;
  * @author jason
  */
 @Service
+@Validated
 public class PayWalletRechargePackageServiceImpl implements PayWalletRechargePackageService {
 
     @Resource

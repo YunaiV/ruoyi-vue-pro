@@ -76,8 +76,7 @@ public class HrmPerformanceAssessmentTemplateServiceImpl implements HrmPerforman
         HrmPerformanceAssessmentTemplateDO template = BeanUtils.toBean(
                 updateReqVO, HrmPerformanceAssessmentTemplateDO.class)
                 .setId(null).setStatus(CommonStatusEnum.ENABLE.getStatus());
-        template.setCreator(oldTemplate.getCreator());
-        template.setCreateTime(oldTemplate.getCreateTime());
+        template.setCreator(oldTemplate.getCreator()).setCreateTime(oldTemplate.getCreateTime());
         normalizeAssessmentTemplate(template);
         assessmentTemplateMapper.insert(template);
     }

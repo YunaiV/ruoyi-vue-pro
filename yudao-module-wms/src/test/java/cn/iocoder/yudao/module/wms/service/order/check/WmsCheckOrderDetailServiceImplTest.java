@@ -117,6 +117,9 @@ public class WmsCheckOrderDetailServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateCheckOrderDetailList_detailNotExists() {
+        // mock 数据（同一张盘库单已有的明细）
+        WmsCheckOrderDetailDO oldDetail = createCheckOrderDetail(10L, 1002L, "20.00", "21.00");
+        checkOrderDetailMapper.insert(oldDetail);
         // 准备参数
         WmsCheckOrderSaveReqVO reqVO = createCheckOrderReqVO(
                 createCheckOrderDetailReqVO(999L, 1001L, "10.00", "9.00"));
@@ -124,6 +127,11 @@ public class WmsCheckOrderDetailServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> checkOrderDetailService.updateCheckOrderDetailList(10L, reqVO),
                 CHECK_ORDER_DETAIL_NOT_EXISTS);
+        // 断言：原明细未被删除，也没有新增明细
+        List<WmsCheckOrderDetailDO> details = checkOrderDetailMapper.selectListByOrderId(10L);
+        assertEquals(1, details.size());
+        assertEquals(oldDetail.getId(), details.get(0).getId());
+        assertEquals(1002L, details.get(0).getSkuId());
     }
 
     @Test

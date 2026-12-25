@@ -94,7 +94,7 @@ public class MesProProcessServiceImpl implements MesProProcessService {
         if (process == null) {
             throw exception(PRO_PROCESS_NOT_EXISTS);
         }
-        if (!CommonStatusEnum.isEnable(process.getStatus())) {
+        if (CommonStatusEnum.isDisable(process.getStatus())) {
             throw exception(PRO_PROCESS_IS_DISABLE);
         }
     }
@@ -158,7 +158,7 @@ public class MesProProcessServiceImpl implements MesProProcessService {
 
     @Override
     public List<MesProProcessDO> getProcessListByStatus(Integer status) {
-        return processMapper.selectListByStatus(status);
+        return status == null ? processMapper.selectList() : processMapper.selectListByStatus(status);
     }
 
 }

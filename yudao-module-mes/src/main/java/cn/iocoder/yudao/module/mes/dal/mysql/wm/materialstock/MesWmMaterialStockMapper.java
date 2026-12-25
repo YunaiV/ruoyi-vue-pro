@@ -58,6 +58,14 @@ public interface MesWmMaterialStockMapper extends BaseMapperX<MesWmMaterialStock
         return selectCount(MesWmMaterialStockDO::getAreaId, areaId);
     }
 
+    default MesWmMaterialStockDO selectByIdForUpdate(Long id) {
+        return selectOneForUpdate(MesWmMaterialStockDO::getId, id);
+    }
+
+    default List<MesWmMaterialStockDO> selectListByIdsForUpdate(Collection<Long> ids) {
+        return selectListForUpdate(MesWmMaterialStockDO::getId, ids);
+    }
+
     default void updateByIds(Collection<Long> ids, MesWmMaterialStockDO updateObj) {
         update(updateObj, new LambdaUpdateWrapper<MesWmMaterialStockDO>()
                 .in(MesWmMaterialStockDO::getId, ids));

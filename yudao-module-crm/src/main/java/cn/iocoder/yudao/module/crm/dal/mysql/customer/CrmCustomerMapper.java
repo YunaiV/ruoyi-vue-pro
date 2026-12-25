@@ -14,12 +14,13 @@ import cn.iocoder.yudao.module.crm.enums.common.CrmSceneTypeEnum;
 import cn.iocoder.yudao.module.crm.util.CrmPermissionUtils;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import jakarta.annotation.Nullable;
 import org.apache.ibatis.annotations.Mapper;
-import org.jspecify.annotations.Nullable;
-import org.springframework.util.Assert;
 
 import java.time.LocalDateTime;
 import java.util.List;
+
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.invalidParamException;
 
 /**
  * 客户 Mapper
@@ -74,7 +75,9 @@ public interface CrmCustomerMapper extends BaseMapperX<CrmCustomerDO> {
 
         // backlog 查询
         if (ObjUtil.isNotNull(pageReqVO.getContactStatus())) {
-            Assert.isNull(pageReqVO.getPool(), "pool 必须是 null");
+            if (Boolean.TRUE.equals(pageReqVO.getPool())) {
+                throw invalidParamException("公海客户不支持按联系状态查询");
+            }
             LocalDateTime beginOfToday = LocalDateTimeUtil.beginOfDay(LocalDateTime.now());
             LocalDateTime endOfToday = LocalDateTimeUtil.endOfDay(LocalDateTime.now());
             if (pageReqVO.getContactStatus().equals(CrmCustomerPageReqVO.CONTACT_TODAY)) { // 今天需联系
@@ -84,7 +87,7 @@ public interface CrmCustomerMapper extends BaseMapperX<CrmCustomerDO> {
             } else if (pageReqVO.getContactStatus().equals(CrmCustomerPageReqVO.CONTACT_ALREADY)) { // 已联系
                 query.between(CrmCustomerDO::getContactLastTime, beginOfToday, endOfToday);
             } else {
-                throw new IllegalArgumentException("未知联系状态：" + pageReqVO.getContactStatus());
+                throw invalidParamException("未知联系状态：{}", pageReqVO.getContactStatus());
             }
         }
         return selectJoinPage(pageReqVO, CrmCustomerDO.class, query);

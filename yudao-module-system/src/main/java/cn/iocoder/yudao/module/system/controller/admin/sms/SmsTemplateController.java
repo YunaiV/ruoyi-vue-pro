@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.system.controller.admin.sms;
 
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
-import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
@@ -99,11 +98,10 @@ public class SmsTemplateController {
         return success(BeanUtils.toBean(pageResult, SmsTemplateRespVO.class));
     }
 
-    @GetMapping({"/list-all-simple", "/simple-list"})
-    @Operation(summary = "查询短信模板精简列表", description = "只包含被开启的短信模板，主要用于前端的下拉选项")
+    @GetMapping("/simple-list")
+    @Operation(summary = "查询短信模板精简列表", description = "包含启用和停用的短信模板，主要用于前端的下拉选项")
     public CommonResult<List<SmsTemplateSimpleRespVO>> getSimpleSmsTemplateList() {
-        List<SmsTemplateDO> list = smsTemplateService.getSmsTemplateListByStatus(
-                CommonStatusEnum.ENABLE.getStatus());
+        List<SmsTemplateDO> list = smsTemplateService.getSmsTemplateListByStatus(null);
         return success(BeanUtils.toBean(list, SmsTemplateSimpleRespVO.class));
     }
 

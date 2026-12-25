@@ -436,6 +436,24 @@ public class MemberLevelServiceImplTest extends BaseDbUnitTest {
         verify(memberUserService, never()).updateUserLevel(any(), any(), any());
     }
 
+    @Test
+    public void testUpdateUserLevel_levelDisabled() {
+        // mock 数据（等级已停用）
+        MemberLevelDO level = insertLevel(2, 200, CommonStatusEnum.DISABLE.getStatus());
+        // mock 方法（用户：90 经验，还没有等级）
+        MemberUserDO user = new MemberUserDO().setId(randomLongId()).setExperience(90);
+        when(memberUserService.getUser(eq(user.getId()))).thenReturn(user);
+        // 准备参数
+        MemberUserUpdateLevelReqVO reqVO = new MemberUserUpdateLevelReqVO().setId(user.getId())
+                .setLevelId(level.getId()).setReason("推广需要");
+
+        // 调用，并断言异常
+        assertServiceException(() -> levelService.updateUserLevel(reqVO), LEVEL_IS_DISABLE, level.getName());
+        // 断言：不产生记录，也不改用户
+        verifyNoInteractions(memberLevelRecordService, memberExperienceRecordService);
+        verify(memberUserService, never()).updateUserLevel(any(), any(), any());
+    }
+
     private MemberLevelDO insertLevel(Integer level, Integer experience, Integer status) {
         MemberLevelDO levelDO = randomLevelDO(o -> o.setLevel(level).setExperience(experience).setStatus(status));
         memberlevelMapper.insert(levelDO);

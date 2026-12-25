@@ -299,7 +299,7 @@ public class AiMcpServiceImpl implements AiMcpService {
         // 1.1 校验存在
         AiMcpDO mcp = validateMcpExists(id);
         // 1.2 校验上架条件：启用，且所有者已勾选允许的工具（工具快照只在测试连接成功时写入）；下架不校验
-        if (Boolean.TRUE.equals(publicStatus) && (!CommonStatusEnum.isEnable(mcp.getStatus())
+        if (Boolean.TRUE.equals(publicStatus) && (CommonStatusEnum.isDisable(mcp.getStatus())
                 || CollUtil.isEmpty(mcp.getAllowedTools()))) {
             throw exception(MCP_PUBLIC_CONDITION_NOT_MET);
         }

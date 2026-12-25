@@ -30,10 +30,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.AnnotatedGenericBeanDefinition;
 import org.springframework.beans.factory.support.SimpleBeanDefinitionRegistry;
 import org.springframework.context.annotation.AnnotationBeanNameGenerator;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static cn.iocoder.yudao.module.bpm.framework.flowable.core.enums.BpmnModelConstants.START_USER_NODE_ID;
 import static org.junit.jupiter.api.Assertions.*;
@@ -162,6 +164,26 @@ public class BpmProcessLifecycleFlowableTest extends BaseFlowableUnitTest {
         verify(messageService).sendMessageWhenTaskAssigned(argThat(reqDTO ->
                 task.getId().equals(reqDTO.getTaskId()) && reqDTO.getAssigneeUserId().equals(2L)));
         verify(messageService, times(1)).sendMessageWhenTaskAssigned(any());
+    }
+
+    @Test
+    public void testProcessTaskAssigned_startUserTransferDeptLeaderInNewTransaction() {
+        // 准备参数：审批人与发起人相同时转交部门负责人；发起人 1 的部门负责人为 2
+        deploy("bpmn/lifecycle/start-user-transfer-dept-leader.bpmn20.xml");
+        when(adminUserApi.getUser(1L)).thenReturn(new AdminUserRespDTO().setId(1L).setNickname("用户1").setDeptId(10L));
+        when(deptApi.getDept(10L)).thenReturn(new DeptRespDTO().setId(10L).setLeaderUserId(2L));
+        // mock 方法：转交时会校验目标用户 2，借此记录转交所在的事务是否为新开启的事务
+        AtomicReference<Boolean> transferInNewTransaction = new AtomicReference<>();
+        when(adminUserApi.getUser(2L)).thenAnswer(invocation -> {
+            transferInNewTransaction.set(TransactionAspectSupport.currentTransactionStatus().isNewTransaction());
+            return new AdminUserRespDTO().setId(2L).setNickname("用户2");
+        });
+
+        // 调用
+        String processInstanceId = startProcessInstance("startUserTransferDeptLeader", 1L);
+        // 断言：外层事务提交后，转交在独立的新事务中执行，不加入已提交的外层事务
+        assertEquals(Boolean.TRUE, transferInNewTransaction.get());
+        assertEquals("2", getRunningTask(processInstanceId).getAssignee());
     }
 
     @Test

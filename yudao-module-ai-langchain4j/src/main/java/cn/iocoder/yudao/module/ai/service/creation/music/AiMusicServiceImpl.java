@@ -45,6 +45,7 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -74,6 +75,7 @@ import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
  * @author xiaoxin
  */
 @Service
+@Validated
 @Slf4j
 public class AiMusicServiceImpl implements AiMusicService {
 
@@ -710,9 +712,12 @@ public class AiMusicServiceImpl implements AiMusicService {
             }
         }
         // 3. 更新为已完成：仍为转存中时才更新，已被其它执行者处理时影响 0 行
-        musicMapper.updateForSave(music.getId(), AiMusicStatusEnum.SAVING.getStatus(), new AiMusicDO()
+        int updated = musicMapper.updateForSave(music.getId(), AiMusicStatusEnum.SAVING.getStatus(), new AiMusicDO()
                 .setCoverUrl(coverUrl).setAudioUrl(audioUrl)
                 .setStatus(AiMusicStatusEnum.SUCCESS.getStatus()).setFinishTime(LocalDateTime.now()));
+        if (updated == 0) {
+            log.info("[transferMusic][music({}) 已不是转存中，忽略成功结果]", music.getId());
+        }
     }
 
     /**
@@ -750,9 +755,12 @@ public class AiMusicServiceImpl implements AiMusicService {
      * @param errorMessage 失败原因
      */
     private void updateMusicFail(Long id, Integer whereStatus, String errorMessage) {
-        musicMapper.updateByIdAndStatus(id, whereStatus, new AiMusicDO()
+        int updated = musicMapper.updateByIdAndStatus(id, whereStatus, new AiMusicDO()
                 .setStatus(AiMusicStatusEnum.FAIL.getStatus()).setFinishTime(LocalDateTime.now())
                 .setErrorMessage(StrUtil.sub(errorMessage, 0, 1024)));
+        if (updated == 0) {
+            log.info("[updateMusicFail][music({}) 状态已不是({})，忽略失败结果]", id, whereStatus);
+        }
     }
 
     @VisibleForTesting

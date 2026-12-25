@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.mp.controller.admin.statistics.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
 
@@ -20,6 +21,7 @@ public class MpStatisticsGetReqVO {
     @Schema(description = "查询时间范围", requiredMode = Schema.RequiredMode.REQUIRED, example = "[2022-07-01 00:00:00, 2022-07-01 23:59:59]")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     @NotNull(message = "查询时间范围不能为空")
+    @Size(min = 2, max = 2, message = "查询时间范围必须包含开始时间和结束时间")
     private LocalDateTime[] date;
 
 }

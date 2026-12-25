@@ -84,10 +84,12 @@ public class IotOtaTaskServiceImpl implements IotOtaTaskService {
             throw exception(OTA_TASK_CANCEL_FAIL_STATUS_END);
         }
 
-        // 2. 更新升级任务状态为已取消
-        otaTaskMapper.updateById(IotOtaTaskDO.builder()
-                .id(id).status(IotOtaTaskStatusEnum.CANCELED.getStatus())
-                .build());
+        // 2. 更新升级任务状态为已取消，只有仍在进行中的任务才更新，避免覆盖并发写入的结束状态
+        int updateCount = otaTaskMapper.updateByIdAndStatus(id, IotOtaTaskStatusEnum.IN_PROGRESS.getStatus(),
+                new IotOtaTaskDO().setStatus(IotOtaTaskStatusEnum.CANCELED.getStatus()));
+        if (updateCount == 0) {
+            throw exception(OTA_TASK_CANCEL_FAIL_STATUS_END);
+        }
 
         // 3. 更新升级记录状态为已取消
         otaTaskRecordService.updateOtaTaskRecordListCanceledByTaskId(id);

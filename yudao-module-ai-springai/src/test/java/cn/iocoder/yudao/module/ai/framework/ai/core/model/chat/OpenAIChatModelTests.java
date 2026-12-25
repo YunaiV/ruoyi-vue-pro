@@ -32,7 +32,7 @@ public class OpenAIChatModelTests {
             .build();
 
     @Test
-    @Disabled
+    @Disabled("需要可用的 OpenAI 模型地址与密钥，手动执行")
     public void testCall() {
         // 准备参数
         List<Message> messages = new ArrayList<>();
@@ -47,7 +47,7 @@ public class OpenAIChatModelTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要可用的 OpenAI 模型地址与密钥，手动执行")
     public void testStream() {
         // 准备参数
         List<Message> messages = new ArrayList<>();
@@ -65,7 +65,7 @@ public class OpenAIChatModelTests {
 
     // TODO @芋艿：无法触发思考的字段返回，需要 response api：https://github.com/spring-projects/spring-ai/issues/2962
     @Test
-    @Disabled
+    @Disabled("需要可用的 OpenAI 模型地址与密钥，手动执行")
     public void testStream_thinking() {
         // 准备参数
         List<Message> messages = new ArrayList<>();

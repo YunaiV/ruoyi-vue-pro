@@ -49,12 +49,12 @@ public interface PmsWorkItemStatusMapper extends BaseMapperX<PmsWorkItemStatusDO
      */
     default void updateListDefaultStatusByProjectIdAndWorkItemType(Long projectId, Integer workItemType,
                                                                    Long defaultStatusId) {
-        update(null, new LambdaUpdateWrapper<PmsWorkItemStatusDO>()
-                .set(PmsWorkItemStatusDO::getDefaultStatus, false)
+        PmsWorkItemStatusDO nonDefaultUpdateObj = new PmsWorkItemStatusDO().setDefaultStatus(false);
+        update(nonDefaultUpdateObj, new LambdaUpdateWrapper<PmsWorkItemStatusDO>()
                 .eq(PmsWorkItemStatusDO::getProjectId, projectId)
                 .eq(PmsWorkItemStatusDO::getWorkItemType, workItemType));
-        update(null, new LambdaUpdateWrapper<PmsWorkItemStatusDO>()
-                .set(PmsWorkItemStatusDO::getDefaultStatus, true)
+        PmsWorkItemStatusDO defaultUpdateObj = new PmsWorkItemStatusDO().setDefaultStatus(true);
+        update(defaultUpdateObj, new LambdaUpdateWrapper<PmsWorkItemStatusDO>()
                 .eq(PmsWorkItemStatusDO::getId, defaultStatusId)
                 .eq(PmsWorkItemStatusDO::getProjectId, projectId)
                 .eq(PmsWorkItemStatusDO::getWorkItemType, workItemType));

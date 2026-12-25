@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.simple;
 
 import cn.iocoder.yudao.framework.common.core.KeyValue;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmAutoApproveTypeEnum;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmChildProcessMultiInstanceSourceTypeEnum;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmChildProcessStartUserEmptyTypeEnum;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmChildProcessStartUserTypeEnum;
@@ -99,6 +100,10 @@ public class BpmSimpleModelNodeVO {
     @Schema(description = "退回后的审批方式，参见 BpmReturnApproveModeEnum 枚举", example = "1") // 用于审批节点
     @InEnum(BpmReturnApproveModeEnum.class)
     private Integer returnApproveMode;
+
+    @Schema(description = "自动去重类型，为空时跟随流程，参见 BpmAutoApproveTypeEnum 枚举", example = "1") // 用于审批节点
+    @InEnum(BpmAutoApproveTypeEnum.class)
+    private Integer autoApprovalType;
 
     /**
      * 审批节点超时处理

@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.bpm.framework.flowable;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.io.resource.ResourceUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ErrorCode;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.module.bpm.api.task.dto.BpmProcessInstanceCreateReqDTO;
@@ -17,6 +18,8 @@ import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskApproveR
 import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskReturnReqVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskSignCreateReqVO;
 import cn.iocoder.yudao.module.bpm.convert.task.BpmProcessInstanceConvert;
+import cn.iocoder.yudao.module.bpm.dal.dataobject.definition.BpmCategoryDO;
+import cn.iocoder.yudao.module.bpm.dal.dataobject.definition.BpmFormDO;
 import cn.iocoder.yudao.module.bpm.dal.dataobject.definition.BpmProcessDefinitionInfoDO;
 import cn.iocoder.yudao.module.bpm.dal.mysql.definition.BpmProcessDefinitionInfoMapper;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmBoundaryEventTypeEnum;
@@ -36,6 +39,7 @@ import cn.iocoder.yudao.module.bpm.framework.flowable.core.enums.BpmnVariableCon
 import cn.iocoder.yudao.module.bpm.framework.flowable.core.util.BpmnModelUtils;
 import cn.iocoder.yudao.module.bpm.framework.flowable.core.util.FlowableUtils;
 import cn.iocoder.yudao.module.bpm.framework.flowable.core.util.SimpleModelUtils;
+import cn.iocoder.yudao.module.bpm.service.definition.BpmCategoryService;
 import cn.iocoder.yudao.module.bpm.service.definition.BpmModelServiceImpl;
 import cn.iocoder.yudao.module.bpm.service.definition.BpmProcessDefinitionServiceImpl;
 import cn.iocoder.yudao.module.bpm.service.task.BpmProcessInstanceQueryServiceImpl;
@@ -85,6 +89,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.CATEGORY_IS_DISABLE;
+import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.FORM_IS_DISABLE;
 import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.MODEL_DEPLOY_FAIL_TIMEOUT_JUMP_NOT_MATCH;
 import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.MODEL_DEPLOY_FAIL_TIMEOUT_JUMP_NOT_SIMPLE;
 import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.MODEL_SAVE_FAIL_TIMEOUT_JUMP_NODE_INVALID;
@@ -100,6 +106,7 @@ import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -142,6 +149,7 @@ public class BpmModelDeployFlowableTest extends BaseFlowableUnitTest {
 
     private final BpmProcessDefinitionServiceImpl processDefinitionServiceImpl = new BpmProcessDefinitionServiceImpl();
     private final BpmModelServiceImpl modelServiceImpl = new BpmModelServiceImpl();
+    private final BpmCategoryService categoryService = mock(BpmCategoryService.class);
     /**
      * 校验器工厂：测试切片未加载 ValidationAutoConfiguration（避免对其它 Service 开启方法级校验），所以自行创建，测试后关闭
      */
@@ -160,6 +168,9 @@ public class BpmModelDeployFlowableTest extends BaseFlowableUnitTest {
         ReflectionTestUtils.setField(modelServiceImpl, "taskService", flowableTaskService);
         ReflectionTestUtils.setField(modelServiceImpl, "processDefinitionService", processDefinitionServiceImpl);
         ReflectionTestUtils.setField(modelServiceImpl, "bpmFormService", formService);
+        ReflectionTestUtils.setField(modelServiceImpl, "categoryService", categoryService);
+        when(categoryService.getCategoryListByCodes(any())).thenReturn(List.of(
+                new BpmCategoryDO().setCode("OA").setName("办公").setStatus(CommonStatusEnum.ENABLE.getStatus())));
         ReflectionTestUtils.setField(modelServiceImpl, "taskCandidateInvoker", taskCandidateInvoker);
         ReflectionTestUtils.setField(modelServiceImpl, "processInstanceCopyService", processInstanceCopyService);
         ReflectionTestUtils.setField(modelServiceImpl, "validator", validatorFactory.getValidator());
@@ -238,6 +249,37 @@ public class BpmModelDeployFlowableTest extends BaseFlowableUnitTest {
 
         // 调用，并断言异常：非模型管理员不允许部署
         assertServiceException(() -> modelServiceImpl.deployModel(2L, modelId), MODEL_UPDATE_FAIL_NOT_MANAGER, "模型部署");
+        // 断言
+        assertEquals(0, repositoryService.createProcessDefinitionQuery().processDefinitionKey(MODEL_KEY).count());
+    }
+
+    @Test
+    public void testDeployModel_categoryDisable() {
+        // 准备参数：模型保存后，流程分类被停用
+        String modelId = createModel();
+        when(categoryService.getCategoryListByCodes(any())).thenReturn(List.of(
+                new BpmCategoryDO().setCode("OA").setName("办公").setStatus(CommonStatusEnum.DISABLE.getStatus())));
+
+        // 调用，并断言异常
+        assertServiceException(() -> modelServiceImpl.deployModel(1L, modelId), CATEGORY_IS_DISABLE, "办公");
+        // 断言
+        assertEquals(0, repositoryService.createProcessDefinitionQuery().processDefinitionKey(MODEL_KEY).count());
+    }
+
+    @Test
+    public void testDeployModel_formDisable() {
+        // 准备参数：模型保存后，流程表单被停用
+        when(formService.getForm(1L)).thenReturn(
+                new BpmFormDO().setId(1L).setName("请假表单").setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        BpmModelSaveReqVO reqVO = buildModelSaveReqVO(approveNode("approve", "审批").setChildNode(endNode()));
+        reqVO.setFormType(BpmModelFormTypeEnum.NORMAL.getType());
+        reqVO.setFormId(1L);
+        String modelId = modelServiceImpl.createModel(reqVO);
+        when(formService.getForm(1L)).thenReturn(
+                new BpmFormDO().setId(1L).setName("请假表单").setStatus(CommonStatusEnum.DISABLE.getStatus()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> modelServiceImpl.deployModel(1L, modelId), FORM_IS_DISABLE, "请假表单");
         // 断言
         assertEquals(0, repositoryService.createProcessDefinitionQuery().processDefinitionKey(MODEL_KEY).count());
     }

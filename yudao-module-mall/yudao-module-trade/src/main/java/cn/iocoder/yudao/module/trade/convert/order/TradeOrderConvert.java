@@ -87,11 +87,11 @@ public interface TradeOrderConvert {
 
     default List<TradeOrderItemDO> convertList(TradeOrderDO tradeOrderDO, TradePriceCalculateRespBO calculateRespBO) {
         return CollectionUtils.convertList(calculateRespBO.getItems(), item -> {
-            TradeOrderItemDO orderItem = convert(item);
-            orderItem.setOrderId(tradeOrderDO.getId());
-            orderItem.setUserId(tradeOrderDO.getUserId());
-            orderItem.setAfterSaleStatus(TradeOrderItemAfterSaleStatusEnum.NONE.getStatus());
-            orderItem.setCommentStatus(false);
+            TradeOrderItemDO orderItem = convert(item)
+                    .setOrderId(tradeOrderDO.getId())
+                    .setUserId(tradeOrderDO.getUserId())
+                    .setAfterSaleStatus(TradeOrderItemAfterSaleStatusEnum.NONE.getStatus())
+                    .setCommentStatus(false);
             return orderItem;
         });
     }

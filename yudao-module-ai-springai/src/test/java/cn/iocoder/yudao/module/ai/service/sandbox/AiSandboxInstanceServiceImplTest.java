@@ -390,7 +390,7 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
     public void testEnsure_stoppedContainerRemoveFailed() {
         AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID));
         AiSessionDO session = insertSession(null);
-        sandboxInstanceService.ensureSandboxInitialized(session, buildAgent(config));
+        AiSandboxRuntimeBO runtime = sandboxInstanceService.ensureSandboxInitialized(session, buildAgent(config));
         when(dockerClient.isContainerRunning("cid-1")).thenReturn(false);
         when(dockerClient.removeContainer("cid-1")).thenReturn(false);
 
@@ -399,7 +399,7 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
                 () -> sandboxInstanceService.ensureSandboxInitialized(sessionMapper.selectById(session.getId()), buildAgent(config)));
         // 断言
         verify(dockerClient, times(1)).createContainer(any());
-        assertEquals(AiSandboxInstanceStatusEnum.INITIALIZING.getStatus(), sandboxInstanceMapper.selectList().get(0).getStatus());
+        assertEquals(AiSandboxInstanceStatusEnum.INITIALIZING.getStatus(), sandboxInstanceMapper.selectById(runtime.getInstanceId()).getStatus());
     }
 
     @Test

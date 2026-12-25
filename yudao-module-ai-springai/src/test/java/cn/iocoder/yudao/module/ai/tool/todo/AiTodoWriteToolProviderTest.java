@@ -1,14 +1,13 @@
 package cn.iocoder.yudao.module.ai.tool.todo;
 
+import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai.tool.AiToolContext;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Spy;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.tool.ToolCallback;
 
 import java.util.List;
@@ -20,8 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
  *
  * @author 芋道源码
  */
-@ExtendWith(MockitoExtension.class)
-public class AiTodoWriteToolProviderTest {
+public class AiTodoWriteToolProviderTest extends BaseMockitoUnitTest {
 
     @InjectMocks
     private AiTodoWriteToolProvider provider;

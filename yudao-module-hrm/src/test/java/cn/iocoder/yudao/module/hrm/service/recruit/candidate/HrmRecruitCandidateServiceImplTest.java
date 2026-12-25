@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.hrm.service.recruit.candidate;
 
 import cn.iocoder.yudao.module.hrm.service.recruit.config.HrmRecruitChannelService;
 import cn.iocoder.yudao.module.hrm.service.recruit.post.HrmRecruitPostService;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.ArrayUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
@@ -38,6 +39,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.cloneIgnoreId;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -49,6 +51,7 @@ import static cn.iocoder.yudao.module.hrm.enums.ErrorCodeConstants.RECRUIT_CANDI
 import static cn.iocoder.yudao.module.hrm.enums.ErrorCodeConstants.RECRUIT_CANDIDATE_ELIMINATE_STATUS_INVALID;
 import static cn.iocoder.yudao.module.hrm.enums.ErrorCodeConstants.RECRUIT_CANDIDATE_HAS_EMPLOYEE;
 import static cn.iocoder.yudao.module.hrm.enums.ErrorCodeConstants.RECRUIT_CANDIDATE_STATUS_TRANSITION_INVALID;
+import static cn.iocoder.yudao.module.hrm.enums.ErrorCodeConstants.RECRUIT_CHANNEL_DISABLED;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
@@ -90,8 +93,9 @@ public class HrmRecruitCandidateServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(recruitPostService.validateRecruitPostExists(eq(reqVO.getPostId())))
                 .thenReturn(randomRecruitPostDO(o -> o.setId(reqVO.getPostId())));
-        when(recruitChannelService.validateRecruitChannelExists(eq(reqVO.getChannelId())))
-                .thenReturn(randomPojo(HrmRecruitChannelDO.class, o -> o.setId(reqVO.getChannelId())));
+        when(recruitChannelService.validateRecruitChannelExistsAndEnable(eq(reqVO.getChannelId())))
+                .thenReturn(randomPojo(HrmRecruitChannelDO.class, o -> o
+                        .setId(reqVO.getChannelId()).setStatus(CommonStatusEnum.ENABLE.getStatus())));
 
         // 调用
         Long candidateId = recruitCandidateService.createRecruitCandidate(reqVO);
@@ -105,6 +109,21 @@ public class HrmRecruitCandidateServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateRecruitCandidate_channelDisabled() {
+        // 准备参数
+        HrmRecruitCandidateSaveReqVO reqVO = randomRecruitCandidateSaveReqVO();
+        // mock 方法
+        when(recruitChannelService.validateRecruitChannelExistsAndEnable(eq(reqVO.getChannelId())))
+                .thenThrow(exception(RECRUIT_CHANNEL_DISABLED));
+
+        // 调用，并断言异常
+        assertServiceException(() -> recruitCandidateService.createRecruitCandidate(reqVO),
+                RECRUIT_CHANNEL_DISABLED);
+        // 断言
+        assertEquals(0L, recruitCandidateMapper.selectCount());
+    }
+
+    @Test
     public void testUpdateRecruitCandidate_success() {
         // mock 数据
         HrmRecruitCandidateDO dbCandidate = randomRecruitCandidateDO();
@@ -114,14 +133,34 @@ public class HrmRecruitCandidateServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(recruitPostService.validateRecruitPostExists(eq(reqVO.getPostId())))
                 .thenReturn(randomRecruitPostDO(o -> o.setId(reqVO.getPostId())));
-        when(recruitChannelService.validateRecruitChannelExists(eq(reqVO.getChannelId())))
-                .thenReturn(randomPojo(HrmRecruitChannelDO.class, o -> o.setId(reqVO.getChannelId())));
+        when(recruitChannelService.validateRecruitChannelExistsAndEnable(eq(reqVO.getChannelId())))
+                .thenReturn(randomPojo(HrmRecruitChannelDO.class, o -> o
+                        .setId(reqVO.getChannelId()).setStatus(CommonStatusEnum.ENABLE.getStatus())));
 
         // 调用
         recruitCandidateService.updateRecruitCandidate(reqVO);
         // 断言
         HrmRecruitCandidateDO candidate = recruitCandidateMapper.selectById(dbCandidate.getId());
         assertPojoEquals(reqVO, candidate);
+    }
+
+    @Test
+    public void testUpdateRecruitCandidate_unchangedChannelDisabled() {
+        // mock 数据
+        HrmRecruitCandidateDO dbCandidate = randomRecruitCandidateDO(o -> o.setChannelId(10L));
+        recruitCandidateMapper.insert(dbCandidate);
+        // 准备参数
+        HrmRecruitCandidateSaveReqVO reqVO = randomRecruitCandidateSaveReqVO(o -> o
+                .setId(dbCandidate.getId()).setChannelId(dbCandidate.getChannelId()));
+        // mock 方法
+        when(recruitChannelService.validateRecruitChannelExistsAndEnable(eq(reqVO.getChannelId())))
+                .thenThrow(exception(RECRUIT_CHANNEL_DISABLED));
+
+        // 调用，并断言异常
+        assertServiceException(() -> recruitCandidateService.updateRecruitCandidate(reqVO),
+                RECRUIT_CHANNEL_DISABLED);
+        // 断言
+        assertPojoEquals(dbCandidate, recruitCandidateMapper.selectById(dbCandidate.getId()));
     }
 
     @Test
@@ -431,17 +470,38 @@ public class HrmRecruitCandidateServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         HrmRecruitCandidateDO dbCandidate = randomRecruitCandidateDO();
         recruitCandidateMapper.insert(dbCandidate);
-        HrmRecruitChannelDO recruitChannel = randomPojo(HrmRecruitChannelDO.class);
+        HrmRecruitChannelDO recruitChannel = randomPojo(HrmRecruitChannelDO.class,
+                o -> o.setStatus(CommonStatusEnum.ENABLE.getStatus()));
         // 准备参数
         HrmRecruitCandidateUpdateChannelReqVO reqVO = randomPojo(HrmRecruitCandidateUpdateChannelReqVO.class, o -> o
                 .setId(dbCandidate.getId()).setChannelId(recruitChannel.getId()));
         // mock 方法
-        when(recruitChannelService.validateRecruitChannelExists(eq(reqVO.getChannelId()))).thenReturn(recruitChannel);
+        when(recruitChannelService.validateRecruitChannelExistsAndEnable(eq(reqVO.getChannelId())))
+                .thenReturn(recruitChannel);
 
         // 调用
         recruitCandidateService.updateRecruitCandidateChannel(reqVO);
         // 断言
         assertEquals(reqVO.getChannelId(), recruitCandidateMapper.selectById(dbCandidate.getId()).getChannelId());
+    }
+
+    @Test
+    public void testUpdateRecruitCandidateChannel_channelDisabled() {
+        // mock 数据
+        HrmRecruitCandidateDO dbCandidate = randomRecruitCandidateDO(o -> o.setChannelId(10L));
+        recruitCandidateMapper.insert(dbCandidate);
+        // 准备参数
+        HrmRecruitCandidateUpdateChannelReqVO reqVO = randomPojo(HrmRecruitCandidateUpdateChannelReqVO.class, o -> o
+                .setId(dbCandidate.getId()).setChannelId(20L));
+        // mock 方法
+        when(recruitChannelService.validateRecruitChannelExistsAndEnable(eq(reqVO.getChannelId())))
+                .thenThrow(exception(RECRUIT_CHANNEL_DISABLED));
+
+        // 调用，并断言异常
+        assertServiceException(() -> recruitCandidateService.updateRecruitCandidateChannel(reqVO),
+                RECRUIT_CHANNEL_DISABLED);
+        // 断言
+        assertEquals(10L, recruitCandidateMapper.selectById(dbCandidate.getId()).getChannelId());
     }
 
     @Test

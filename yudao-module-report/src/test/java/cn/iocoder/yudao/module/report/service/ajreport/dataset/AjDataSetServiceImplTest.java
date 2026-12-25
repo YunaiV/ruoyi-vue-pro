@@ -554,6 +554,28 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateDataSet_sourceCodeMaxLength() {
+        // 准备参数：数据源编码最长 100，数据集要能引用
+        String sourceCode = StrUtil.repeat('s', 100);
+        AjDataSetSaveReqVO reqVO = sqlReq("long_source", "select 1").setSourceCode(sourceCode);
+
+        // 调用：保存、测试预览的校验都通过
+        ValidationUtils.validate(reqVO);
+        ValidationUtils.validate(testReq("select 1").setSourceCode(sourceCode));
+        Long id = dataSetService.createDataSet(reqVO);
+        // 断言：完整落库
+        assertEquals(sourceCode, dataSetMapper.selectById(id).getSourceCode());
+
+        // 准备参数：超过数据源编码的最大长度
+        AjDataSetSaveReqVO tooLongSaveReqVO = sqlReq("too_long_source", "select 1").setSourceCode(sourceCode + "s");
+        AjDataSetTestReqVO tooLongTestReqVO = testReq("select 1").setSourceCode(sourceCode + "s");
+
+        // 调用，并断言异常
+        assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(tooLongSaveReqVO));
+        assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(tooLongTestReqVO));
+    }
+
+    @Test
     public void testCreateDataSet_invalidContent() {
         // 调用，并断言异常：HTTP 请求信息不合法；数据集类型、转换类型由 VO 的 @InEnum 校验，见 testSaveReqVO_validation
         assertServiceExceptionCode(() -> dataSetService.createDataSet(httpReq("bad4", "not json")), AJ_DATA_SET_HTTP_CONFIG_INVALID);

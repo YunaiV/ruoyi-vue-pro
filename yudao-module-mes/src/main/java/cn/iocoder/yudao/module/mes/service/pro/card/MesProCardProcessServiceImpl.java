@@ -48,8 +48,9 @@ public class MesProCardProcessServiceImpl implements MesProCardProcessService {
     @Override
     public void updateCardProcess(MesProCardProcessSaveReqVO updateReqVO) {
         // 1.1 校验存在
-        validateCardProcessExists(updateReqVO.getId());
+        MesProCardProcessDO cardProcess = validateCardProcessExists(updateReqVO.getId());
         // 1.2 校验关联数据（含流转卡草稿状态校验）
+        updateReqVO.setCardId(cardProcess.getCardId()); // 不允许更换流转卡
         validateCardProcessSaveData(updateReqVO);
 
         // 2. 更新
@@ -60,10 +61,7 @@ public class MesProCardProcessServiceImpl implements MesProCardProcessService {
     @Override
     public void deleteCardProcess(Long id) {
         // 1. 校验存在
-        MesProCardProcessDO cardProcess = cardProcessMapper.selectById(id);
-        if (cardProcess == null) {
-            throw exception(PRO_CARD_PROCESS_NOT_EXISTS);
-        }
+        MesProCardProcessDO cardProcess = validateCardProcessExists(id);
         // 2. 校验流转卡为草稿状态
         cardService.validateCardExistsAndPrepare(cardProcess.getCardId());
 
@@ -87,10 +85,12 @@ public class MesProCardProcessServiceImpl implements MesProCardProcessService {
      * 校验流转卡工序记录存在
      */
     @VisibleForTesting
-    void validateCardProcessExists(Long id) {
-        if (cardProcessMapper.selectById(id) == null) {
+    MesProCardProcessDO validateCardProcessExists(Long id) {
+        MesProCardProcessDO cardProcess = cardProcessMapper.selectById(id);
+        if (cardProcess == null) {
             throw exception(PRO_CARD_PROCESS_NOT_EXISTS);
         }
+        return cardProcess;
     }
 
     /**

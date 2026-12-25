@@ -33,7 +33,7 @@ public class PmsKnowledgeDocumentShareControllerTest {
         FileApi fileApi = mock(FileApi.class);
         // mock 方法（并注入 Controller）
         when(shareService.getDocumentByShareToken(token)).thenReturn(document);
-        when(fileApi.presignGetUrl(rawUrl, null)).thenReturn(previewUrl);
+        when(fileApi.presignGetUrlQuietly(rawUrl, null)).thenReturn(previewUrl);
         PmsKnowledgeDocumentShareController controller = new PmsKnowledgeDocumentShareController();
         ReflectionTestUtils.setField(controller, "documentShareService", shareService);
         ReflectionTestUtils.setField(controller, "fileApi", fileApi);
@@ -43,7 +43,32 @@ public class PmsKnowledgeDocumentShareControllerTest {
         // 断言
         assertNull(result.getContent());
         assertEquals(previewUrl, result.getPreviewUrl());
-        verify(fileApi).presignGetUrl(rawUrl, null);
+        verify(fileApi).presignGetUrlQuietly(rawUrl, null);
+    }
+
+    @Test
+    public void testGetDocumentByToken_nonS3Fallback() {
+        // mock 数据
+        String token = "share-token-local";
+        String rawUrl = "http://127.0.0.1:48080/admin-api/infra/file/4/get/demo.pdf";
+        PmsKnowledgeDocumentDO document = new PmsKnowledgeDocumentDO().setId(2L).setTitle("本地文件")
+                .setType(PmsKnowledgeDocumentTypeEnum.FILE.getType()).setContent(rawUrl).setFileType("pdf");
+        PmsKnowledgeDocumentShareService shareService = mock(PmsKnowledgeDocumentShareService.class);
+        FileApi fileApi = mock(FileApi.class);
+        // mock 方法（并注入 Controller）
+        when(shareService.getDocumentByShareToken(token)).thenReturn(document);
+        when(fileApi.presignGetUrlQuietly(rawUrl, null)).thenCallRealMethod();
+        when(fileApi.presignGetUrl(rawUrl, null)).thenThrow(new UnsupportedOperationException("不支持的操作"));
+        PmsKnowledgeDocumentShareController controller = new PmsKnowledgeDocumentShareController();
+        ReflectionTestUtils.setField(controller, "documentShareService", shareService);
+        ReflectionTestUtils.setField(controller, "fileApi", fileApi);
+
+        // 调用
+        PmsKnowledgeDocumentSharePublicRespVO result = controller.getDocumentByToken(token).getData();
+        // 断言
+        assertNull(result.getContent());
+        assertEquals(rawUrl, result.getPreviewUrl());
+        verify(fileApi).presignGetUrlQuietly(rawUrl, null);
     }
 
 }

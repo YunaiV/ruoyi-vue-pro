@@ -89,8 +89,8 @@ public class SmsChannelController {
         return success(BeanUtils.toBean(pageResult, SmsChannelRespVO.class));
     }
 
-    @GetMapping({"/list-all-simple", "/simple-list"})
-    @Operation(summary = "查询短信渠道精简列表", description = "包含被禁用的短信渠道")
+    @GetMapping("/simple-list")
+    @Operation(summary = "查询短信渠道精简列表", description = "包含启用和停用的短信渠道，主要用于前端的下拉选项")
     public CommonResult<List<SmsChannelSimpleRespVO>> getSimpleSmsChannelList() {
         List<SmsChannelDO> list = smsChannelService.getSmsChannelList();
         list.sort(Comparator.comparing(SmsChannelDO::getId));

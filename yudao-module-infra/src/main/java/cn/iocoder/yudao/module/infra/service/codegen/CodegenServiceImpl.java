@@ -28,6 +28,7 @@ import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -47,6 +48,7 @@ import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.*;
  * @author 芋道源码
  */
 @Service
+@Validated
 public class CodegenServiceImpl implements CodegenService {
 
     @Resource
@@ -110,11 +112,11 @@ public class CodegenServiceImpl implements CodegenService {
         }
 
         // 构建 CodegenTableDO 对象，插入到 DB 中
-        CodegenTableDO table = codegenBuilder.buildTable(tableInfo);
-        table.setDataSourceConfigId(dataSourceConfigId);
-        table.setScene(CodegenSceneEnum.ADMIN.getScene()); // 默认配置下，使用管理后台的模板
-        table.setFrontType(codegenProperties.getFrontType());
-        table.setAuthor(author);
+        CodegenTableDO table = codegenBuilder.buildTable(tableInfo)
+                .setDataSourceConfigId(dataSourceConfigId)
+                .setScene(CodegenSceneEnum.ADMIN.getScene()) // 默认配置下，使用管理后台的模板
+                .setFrontType(codegenProperties.getFrontType())
+                .setAuthor(author);
         codegenTableMapper.insert(table);
 
         // 构建 CodegenColumnDO 数组，插入到 DB 中

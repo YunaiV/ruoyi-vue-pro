@@ -36,7 +36,7 @@ public class OpenAiImageModelTests {
                 .build();
         ImagePrompt prompt = new ImagePrompt("中国长城!", options);
 
-        // 方法调用
+        // 调用
         ImageResponse response = imageModel.call(prompt);
         // 打印结果
         System.out.println(response);

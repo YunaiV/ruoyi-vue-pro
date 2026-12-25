@@ -62,7 +62,7 @@ public class AppCouponController {
 
     @GetMapping("/page")
     @Operation(summary = "查询我的优惠券分页")
-    public CommonResult<PageResult<AppCouponRespVO>> getCouponPage(AppCouponPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AppCouponRespVO>> getCouponPage(@Valid AppCouponPageReqVO pageReqVO) {
         PageResult<CouponDO> pageResult = couponService.getCouponPage(
                 CouponConvert.INSTANCE.convert(pageReqVO, Collections.singleton(getLoginUserId())));
         return success(BeanUtils.toBean(pageResult, AppCouponRespVO.class));

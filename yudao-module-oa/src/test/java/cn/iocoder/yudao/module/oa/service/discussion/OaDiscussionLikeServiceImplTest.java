@@ -101,7 +101,6 @@ public class OaDiscussionLikeServiceImplTest extends BaseDbUnitTest {
     public void testCreateDiscussionLike_childReply() {
         // 准备参数
         Long replyId = randomLongId();
-
         // mock 方法
         when(discussionReplyService.validateDiscussionReplyExists(replyId))
                 .thenReturn(new OaDiscussionReplyDO().setId(replyId).setParentId(randomLongId()));
