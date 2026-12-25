@@ -79,10 +79,10 @@ public class MesDvMachineryServiceImpl implements MesDvMachineryService {
 
     @Override
     public Long createMachinery(MesDvMachinerySaveReqVO createReqVO) {
-        // 校验设备类型存在
-        machineryTypeService.getMachineryType(createReqVO.getMachineryTypeId());
-        // 校验车间存在
-        workshopService.getWorkshop(createReqVO.getWorkshopId());
+        // 校验设备类型存在且启用
+        validateMachineryTypeExistsAndEnable(createReqVO.getMachineryTypeId());
+        // 校验车间存在且启用
+        validateWorkshopExistsAndEnable(createReqVO.getWorkshopId());
         // 校验编码唯一
         validateMachineryCodeUnique(null, createReqVO.getCode());
 
@@ -100,10 +100,10 @@ public class MesDvMachineryServiceImpl implements MesDvMachineryService {
     public void updateMachinery(MesDvMachinerySaveReqVO updateReqVO) {
         // 校验存在
         validateMachineryExists(updateReqVO.getId());
-        // 校验设备类型存在
-        machineryTypeService.getMachineryType(updateReqVO.getMachineryTypeId());
-        // 校验车间存在
-        workshopService.getWorkshop(updateReqVO.getWorkshopId());
+        // 校验设备类型存在且启用
+        validateMachineryTypeExistsAndEnable(updateReqVO.getMachineryTypeId());
+        // 校验车间存在且启用
+        validateWorkshopExistsAndEnable(updateReqVO.getWorkshopId());
         // 校验编码唯一
         validateMachineryCodeUnique(updateReqVO.getId(), updateReqVO.getCode());
 
@@ -138,6 +138,34 @@ public class MesDvMachineryServiceImpl implements MesDvMachineryService {
     public void validateMachineryExists(Long id) {
         if (machineryMapper.selectById(id) == null) {
             throw exception(DV_MACHINERY_NOT_EXISTS);
+        }
+    }
+
+    /**
+     * 校验设备类型存在且启用
+     */
+    @VisibleForTesting
+    void validateMachineryTypeExistsAndEnable(Long machineryTypeId) {
+        MesDvMachineryTypeDO machineryType = machineryTypeService.getMachineryType(machineryTypeId);
+        if (machineryType == null) {
+            throw exception(DV_MACHINERY_TYPE_NOT_EXISTS);
+        }
+        if (CommonStatusEnum.isDisable(machineryType.getStatus())) {
+            throw exception(DV_MACHINERY_TYPE_IS_DISABLE);
+        }
+    }
+
+    /**
+     * 校验车间存在且启用
+     */
+    @VisibleForTesting
+    void validateWorkshopExistsAndEnable(Long workshopId) {
+        MesMdWorkshopDO workshop = workshopService.getWorkshop(workshopId);
+        if (workshop == null) {
+            throw exception(MD_WORKSHOP_NOT_EXISTS);
+        }
+        if (CommonStatusEnum.isDisable(workshop.getStatus())) {
+            throw exception(MD_WORKSHOP_IS_DISABLE);
         }
     }
 
@@ -247,6 +275,10 @@ public class MesDvMachineryServiceImpl implements MesDvMachineryService {
             MesDvMachineryTypeDO machineryType = typeCodeMap.get(importItem.getMachineryTypeCode());
             if (machineryType == null) {
                 respVO.getFailureCodes().put(key, "设备类型编码[" + importItem.getMachineryTypeCode() + "]不存在");
+                return;
+            }
+            if (CommonStatusEnum.isDisable(machineryType.getStatus())) {
+                respVO.getFailureCodes().put(key, "设备类型编码[" + importItem.getMachineryTypeCode() + "]已停用");
                 return;
             }
             // 3.3 校验车间编码

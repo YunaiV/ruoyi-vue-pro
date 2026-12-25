@@ -86,6 +86,7 @@ public interface ErrorCodeConstants {
     ErrorCode MD_WORKSHOP_CODE_DUPLICATE = new ErrorCode(1_041_105_001, "车间编码已存在");
     ErrorCode MD_WORKSHOP_NAME_DUPLICATE = new ErrorCode(1_041_105_002, "车间名称已存在");
     ErrorCode MD_WORKSHOP_HAS_WORKSTATION = new ErrorCode(1_041_105_003, "车间下存在工作站，无法删除");
+    ErrorCode MD_WORKSHOP_IS_DISABLE = new ErrorCode(1_041_105_004, "车间已停用");
 
     // ========== MES 基础数据-工作站（1-041-106-000） ==========
     ErrorCode MD_WORKSTATION_NOT_EXISTS = new ErrorCode(1_041_106_000, "工作站不存在");
@@ -169,6 +170,7 @@ public interface ErrorCodeConstants {
     ErrorCode DV_MACHINERY_TYPE_CODE_DUPLICATE = new ErrorCode(1_041_300_005, "设备类型编码已存在");
     ErrorCode DV_MACHINERY_TYPE_PARENT_IS_CHILD = new ErrorCode(1_041_300_006, "不能设置自己的子类型为父类型");
     ErrorCode DV_MACHINERY_TYPE_HAS_MACHINERY = new ErrorCode(1_041_300_007, "该类型下存在设备，无法删除");
+    ErrorCode DV_MACHINERY_TYPE_IS_DISABLE = new ErrorCode(1_041_300_008, "设备类型已停用");
 
     // ========== MES 设备管理-设备台账（1-041-301-000） ==========
     ErrorCode DV_MACHINERY_NOT_EXISTS = new ErrorCode(1_041_301_000, "设备不存在");
