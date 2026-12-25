@@ -92,6 +92,7 @@ import java.net.Proxy;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -129,7 +130,7 @@ public class AuthRequestFactory {
             extendList = extend.getConfig()
                     .keySet()
                     .stream()
-                    .filter(x -> names.contains(x.toUpperCase()))
+                    .filter(x -> names.contains(x.toUpperCase(Locale.ROOT)))
                     .collect(Collectors.toList());
         }
 
@@ -172,7 +173,7 @@ public class AuthRequestFactory {
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     private AuthRequest getExtendRequest(Class clazz, String source) {
-        String upperSource = source.toUpperCase();
+        String upperSource = source.toUpperCase(Locale.ROOT);
         try {
             EnumUtil.fromString(clazz, upperSource);
         } catch (IllegalArgumentException e) {
