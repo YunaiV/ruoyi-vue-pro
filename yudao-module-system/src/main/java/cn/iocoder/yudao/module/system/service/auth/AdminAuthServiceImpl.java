@@ -51,6 +51,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 
+import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.servlet.ServletUtils.getClientIP;
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.*;
@@ -150,7 +151,9 @@ public class AdminAuthServiceImpl implements AdminAuthService {
 
     @Override
     public void sendSmsCode(AuthSmsSendReqVO reqVO) {
-        // 1. 如果是重置密码场景，需要校验图形验证码是否正确
+        // 1.1 校验发送场景
+        validateSmsScene(reqVO.getScene());
+        // 1.2 如果是重置密码场景，需要校验图形验证码是否正确
         if (ObjUtil.equals(SmsSceneEnum.ADMIN_MEMBER_RESET_PASSWORD.getScene(), reqVO.getScene())) {
             ResponseModel response = doValidateCaptcha(reqVO);
             if (!response.isSuccess()) {
@@ -169,6 +172,17 @@ public class AdminAuthServiceImpl implements AdminAuthService {
                 .setScene(reqVO.getScene())
                 .setCreateIp(getClientIP())
         );
+    }
+
+    /**
+     * 校验短信场景属于后台认证，避免未登录时借此发送其它业务的验证码
+     */
+    @VisibleForTesting
+    void validateSmsScene(Integer scene) {
+        SmsSceneEnum sceneEnum = SmsSceneEnum.getCodeByScene(scene);
+        if (sceneEnum == null || sceneEnum.getAuthUserType() != UserTypeEnum.ADMIN) {
+            throw exception(BAD_REQUEST);
+        }
     }
 
     @Override

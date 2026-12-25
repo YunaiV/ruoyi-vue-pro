@@ -40,6 +40,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.servlet.ServletUtils.getClientIP;
 import static cn.iocoder.yudao.framework.web.core.util.WebFrameworkUtils.getTerminal;
@@ -272,6 +273,8 @@ public class MemberAuthServiceImpl implements MemberAuthService {
 
     @Override
     public void sendSmsCode(Long userId, AppAuthSmsSendReqVO reqVO) {
+        // 校验发送场景
+        validateSmsScene(reqVO.getScene());
         // 情况 1：注册时，校验手机号未注册
         if (ObjUtil.equals(reqVO.getScene(), SmsSceneEnum.MEMBER_REGISTER.getScene())) {
             MemberUserDO user = userService.getUserByMobile(reqVO.getMobile());
@@ -306,7 +309,22 @@ public class MemberAuthServiceImpl implements MemberAuthService {
 
     @Override
     public void validateSmsCode(Long userId, AppAuthSmsValidateReqVO reqVO) {
+        // 校验验证场景
+        validateSmsScene(reqVO.getScene());
+
+        // 校验验证码
         smsCodeApi.validateSmsCode(AuthConvert.INSTANCE.convert(reqVO));
+    }
+
+    /**
+     * 校验短信场景属于会员认证，避免未登录时借此发送或校验其它业务的验证码
+     */
+    @VisibleForTesting
+    void validateSmsScene(Integer scene) {
+        SmsSceneEnum sceneEnum = SmsSceneEnum.getCodeByScene(scene);
+        if (sceneEnum == null || sceneEnum.getAuthUserType() != UserTypeEnum.MEMBER) {
+            throw exception(BAD_REQUEST);
+        }
     }
 
     @Override

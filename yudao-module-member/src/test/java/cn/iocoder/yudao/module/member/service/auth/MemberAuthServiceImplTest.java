@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthLoginReqVO;
 import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthLoginRespVO;
 import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthRegisterReqVO;
 import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthSmsSendReqVO;
+import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthSmsValidateReqVO;
 import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthSocialLoginReqVO;
 import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthWeixinMiniAppLoginReqVO;
 import cn.iocoder.yudao.module.member.dal.dataobject.user.MemberUserDO;
@@ -19,6 +20,7 @@ import cn.iocoder.yudao.module.system.api.logger.dto.LoginLogCreateReqDTO;
 import cn.iocoder.yudao.module.system.api.sms.SmsCodeApi;
 import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeSendReqDTO;
 import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeUseReqDTO;
+import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeValidateReqDTO;
 import cn.iocoder.yudao.module.system.api.social.SocialClientApi;
 import cn.iocoder.yudao.module.system.api.social.SocialUserApi;
 import cn.iocoder.yudao.module.system.api.social.dto.SocialUserRespDTO;
@@ -29,6 +31,8 @@ import cn.iocoder.yudao.module.system.enums.oauth2.OAuth2ClientConstants;
 import cn.iocoder.yudao.module.system.enums.sms.SmsSceneEnum;
 import cn.iocoder.yudao.module.system.enums.social.SocialTypeEnum;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -37,6 +41,7 @@ import java.time.LocalDateTime;
 import java.util.function.Consumer;
 
 import static cn.hutool.core.util.RandomUtil.randomEle;
+import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomString;
@@ -306,6 +311,46 @@ public class MemberAuthServiceImplTest extends BaseMockitoUnitTest {
         // 断言：发到当前用户自己的手机号
         verify(smsCodeApi).sendSmsCode(argThat((SmsCodeSendReqDTO o) -> MOBILE.equals(o.getMobile())
                 && SmsSceneEnum.MEMBER_UPDATE_PASSWORD.getScene().equals(o.getScene())));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {21, 24, 999}) // 后台登录、问卷填写、未知场景
+    public void testSendSmsCode_sceneNotAllowed(Integer scene) {
+        // 准备参数
+        AppAuthSmsSendReqVO reqVO = new AppAuthSmsSendReqVO().setMobile(MOBILE)
+                .setScene(scene);
+
+        // 调用，并断言异常
+        assertServiceException(() -> authService.sendSmsCode(null, reqVO), BAD_REQUEST);
+        // 断言：不查询用户，不发送验证码
+        verifyNoInteractions(userService, smsCodeApi);
+    }
+
+    @Test
+    public void testValidateSmsCode_success() {
+        // 准备参数
+        AppAuthSmsValidateReqVO reqVO = new AppAuthSmsValidateReqVO().setMobile(MOBILE).setCode("9999")
+                .setScene(SmsSceneEnum.MEMBER_UPDATE_MOBILE.getScene());
+
+        // 调用
+        authService.validateSmsCode(null, reqVO);
+        // 断言
+        verify(smsCodeApi).validateSmsCode(argThat((SmsCodeValidateReqDTO o) -> MOBILE.equals(o.getMobile())
+                && "9999".equals(o.getCode())
+                && SmsSceneEnum.MEMBER_UPDATE_MOBILE.getScene().equals(o.getScene())));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {21, 24, 999}) // 后台登录、问卷填写、未知场景
+    public void testValidateSmsCode_sceneNotAllowed(Integer scene) {
+        // 准备参数
+        AppAuthSmsValidateReqVO reqVO = new AppAuthSmsValidateReqVO().setMobile(MOBILE).setCode("9999")
+                .setScene(scene);
+
+        // 调用，并断言异常
+        assertServiceException(() -> authService.validateSmsCode(null, reqVO), BAD_REQUEST);
+        // 断言：不校验验证码
+        verifyNoInteractions(smsCodeApi);
     }
 
     private void assertLoginLog(Long userId, LoginResultEnum result) {

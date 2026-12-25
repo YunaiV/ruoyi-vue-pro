@@ -38,10 +38,13 @@ import jakarta.validation.Validator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import static cn.hutool.core.util.RandomUtil.randomEle;
+import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
@@ -217,6 +220,18 @@ public class AdminAuthServiceImplTest extends BaseDbUnitTest {
             assertEquals(scene, sendReqDTO.getScene());
             return true;
         }));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 24, 999}) // 会员登录、问卷填写、未知场景
+    public void testSendSmsCode_sceneNotAllowed(Integer scene) {
+        // 准备参数
+        AuthSmsSendReqVO reqVO = new AuthSmsSendReqVO(randomString(), scene);
+
+        // 调用，并断言异常
+        assertServiceException(() -> authService.sendSmsCode(reqVO), BAD_REQUEST);
+        // 断言：不查询用户，不发送验证码
+        verifyNoInteractions(userService, smsCodeApi);
     }
 
     @Test
