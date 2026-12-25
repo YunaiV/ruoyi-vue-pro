@@ -40,6 +40,7 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
+import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.RULE_SCENE_IS_DISABLE;
 import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.RULE_SCENE_NOT_EXISTS;
 
 /**
@@ -161,6 +162,12 @@ public class IotSceneRuleServiceImpl implements IotSceneRuleService {
         List<IotSceneRuleDO> existingScenes = sceneRuleMapper.selectByIds(ids);
         if (!convertSet(existingScenes, IotSceneRuleDO::getId).containsAll(ids)) {
             throw exception(RULE_SCENE_NOT_EXISTS);
+        }
+        // 校验未停用
+        for (IotSceneRuleDO scene : existingScenes) {
+            if (CommonStatusEnum.isDisable(scene.getStatus())) {
+                throw exception(RULE_SCENE_IS_DISABLE, scene.getName());
+            }
         }
     }
 

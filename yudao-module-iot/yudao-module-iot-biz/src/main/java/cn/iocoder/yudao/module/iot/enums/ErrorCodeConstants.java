@@ -65,6 +65,7 @@ public interface ErrorCodeConstants {
     // ========== 设备分组 1-050-005-000 ==========
     ErrorCode DEVICE_GROUP_NOT_EXISTS = new ErrorCode(1_050_005_000, "设备分组不存在");
     ErrorCode DEVICE_GROUP_DELETE_FAIL_DEVICE_EXISTS = new ErrorCode(1_050_005_001, "设备分组下存在设备，不允许删除");
+    ErrorCode DEVICE_GROUP_IS_DISABLE = new ErrorCode(1_050_005_002, "设备分组({})已停用");
 
     // ========== 设备 Modbus 配置 1-050-006-000 ==========
     ErrorCode DEVICE_MODBUS_CONFIG_NOT_EXISTS = new ErrorCode(1_050_006_000, "设备 Modbus 连接配置不存在");
@@ -122,9 +123,11 @@ public interface ErrorCodeConstants {
     ErrorCode DATA_SINK_DEVICE_PROTOCOL_NOT_SUPPORTED = new ErrorCode(1_050_011_003, "目标产品的接入协议({})不支持转发到设备");
     ErrorCode DATA_SINK_DEVICE_GATEWAY_SUB_NOT_SUPPORTED = new ErrorCode(1_050_011_004, "目标产品是网关子设备类型，不支持转发到设备");
     ErrorCode DATA_SINK_DEVICE_PRODUCT_NOT_MATCH = new ErrorCode(1_050_011_005, "目标设备不属于所选的产品");
+    ErrorCode DATA_SINK_IS_DISABLE = new ErrorCode(1_050_011_006, "数据流转目的({})已停用");
 
     // ========== IoT 场景联动 1-050-012-000 ==========
     ErrorCode RULE_SCENE_NOT_EXISTS = new ErrorCode(1_050_012_000, "场景联动不存在");
+    ErrorCode RULE_SCENE_IS_DISABLE = new ErrorCode(1_050_012_001, "场景联动({})已停用");
 
     // ========== IoT 告警配置 1-050-013-000 ==========
     ErrorCode ALERT_CONFIG_NOT_EXISTS = new ErrorCode(1_050_013_000, "IoT 告警配置不存在");

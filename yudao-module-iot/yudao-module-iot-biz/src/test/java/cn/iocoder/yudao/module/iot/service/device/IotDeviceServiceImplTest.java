@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.iot.service.device;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
 import cn.iocoder.yudao.framework.mybatis.core.util.MyBatisUtils;
 import cn.iocoder.yudao.framework.tenant.config.TenantProperties;
@@ -7,6 +9,8 @@ import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantDatabaseInterceptor;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.iot.controller.admin.device.vo.device.IotDeviceImportExcelVO;
+import cn.iocoder.yudao.module.iot.controller.admin.device.vo.device.IotDeviceImportRespVO;
 import cn.iocoder.yudao.module.iot.controller.admin.device.vo.device.IotDeviceUpdateGroupReqVO;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotSubDeviceRegisterFullReqDTO;
 import cn.iocoder.yudao.module.iot.core.enums.IotDeviceMessageMethodEnum;
@@ -17,6 +21,8 @@ import cn.iocoder.yudao.module.iot.core.topic.IotDeviceIdentity;
 import cn.iocoder.yudao.module.iot.core.topic.auth.IotSubDeviceRegisterReqDTO;
 import cn.iocoder.yudao.module.iot.core.util.IotDeviceMessageUtils;
 import cn.iocoder.yudao.module.iot.dal.dataobject.device.IotDeviceDO;
+import cn.iocoder.yudao.module.iot.dal.dataobject.device.IotDeviceGroupDO;
+import cn.iocoder.yudao.module.iot.dal.dataobject.product.IotProductDO;
 import cn.iocoder.yudao.module.iot.dal.dataobject.rule.IotSceneRuleDO;
 import cn.iocoder.yudao.module.iot.dal.mysql.device.IotDeviceMapper;
 import cn.iocoder.yudao.module.iot.dal.redis.RedisKeyConstants;
@@ -65,7 +71,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DEVICE_GROUP_IS_DISABLE;
 import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DEVICE_NOT_EXISTS;
 import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.*;
@@ -225,6 +233,51 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         assertEquals(SetUtils.asSet(9L), deviceMapper.selectById(otherDevice.getId()).getGroupIds());
         // 断言：校验了分组存在
         verify(deviceGroupService).validateDeviceGroupList(reqVO.getGroupIds());
+    }
+
+    @Test
+    public void testUpdateDeviceListGroup_groupDisabled() {
+        // mock 数据：设备原来就在已停用的分组 1
+        IotDeviceDO device = buildDevice().setGroupIds(SetUtils.asSet(1L));
+        deviceMapper.insert(device);
+        // 准备参数：保留分组 1，新增分组 2
+        IotDeviceUpdateGroupReqVO reqVO = new IotDeviceUpdateGroupReqVO();
+        reqVO.setIds(SetUtils.asSet(device.getId()));
+        reqVO.setGroupIds(SetUtils.asSet(1L, 2L));
+        // mock 方法：分组 1 已停用
+        doThrow(exception(DEVICE_GROUP_IS_DISABLE, "停用分组")).when(deviceGroupService)
+                .validateDeviceGroupList(reqVO.getGroupIds());
+
+        // 调用，并断言异常
+        assertServiceException(() -> deviceService.updateDeviceListGroup(reqVO), DEVICE_GROUP_IS_DISABLE, "停用分组");
+        // 断言：设备分组不变
+        assertEquals(SetUtils.asSet(1L), deviceMapper.selectById(device.getId()).getGroupIds());
+    }
+
+    @Test
+    public void testImportDeviceList_groupDisabled() {
+        // 准备参数
+        IotDeviceImportExcelVO importDevice = new IotDeviceImportExcelVO();
+        importDevice.setDeviceName("importDevice");
+        importDevice.setProductKey("testProduct");
+        importDevice.setGroupNames("停用分组");
+        // mock 方法：产品存在
+        IotProductDO product = IotProductDO.builder().id(10L).productKey("testProduct")
+                .deviceType(IotProductDeviceTypeEnum.DIRECT.getType()).build();
+        when(productService.validateProductExists("testProduct")).thenReturn(product);
+        when(productService.getProduct(10L)).thenReturn(product);
+        // mock 方法：分组已停用
+        when(deviceGroupService.getDeviceGroupByName("停用分组")).thenReturn(IotDeviceGroupDO.builder()
+                .id(1L).name("停用分组").status(CommonStatusEnum.DISABLE.getStatus()).build());
+        ServiceException failure = exception(DEVICE_GROUP_IS_DISABLE, "停用分组");
+        doThrow(failure).when(deviceGroupService).validateDeviceGroupList(SetUtils.asSet(1L));
+
+        // 调用
+        IotDeviceImportRespVO respVO = deviceService.importDeviceList(singletonList(importDevice), false);
+        // 断言：该行导入失败，没有创建设备
+        assertTrue(respVO.getCreateDeviceNames().isEmpty());
+        assertEquals(failure.getMessage(), respVO.getFailureDeviceNames().get("importDevice"));
+        assertNull(deviceMapper.selectByDeviceName("importDevice"));
     }
 
     @Test

@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.fms.service.config;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.fms.controller.admin.config.vo.initialbalance.FmsInitialBalanceExcelVO;
 import cn.iocoder.yudao.module.fms.controller.admin.config.vo.initialbalance.FmsInitialBalanceRespVO;
@@ -35,14 +36,17 @@ import java.util.List;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
+import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.AUXILIARY_ITEM_DISABLED;
 import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.INITIAL_BALANCE_PERIOD_CLOSED;
 import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.INITIAL_BALANCE_SUBJECT_NOT_LEAF;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -156,6 +160,54 @@ public class FmsInitialBalanceServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testSaveInitialBalance_auxiliaryItemDisabled() {
+        // mock 数据
+        Long accountSetId = 1L;
+        Long auxiliaryTypeId = 21L;
+        FmsSubjectDO subject = buildSubject(11L, null, FmsDebitCreditDirectionEnum.DEBIT.getType())
+                .setAuxiliaryTypeIds(Collections.singletonList(auxiliaryTypeId));
+        mockAccountSetAndSubjects(accountSetId, Collections.singletonList(subject));
+        when(closingPeriodService.getCurrentMonth(eq(accountSetId), any(LocalDateTime.class)))
+                .thenReturn(YearMonth.of(2026, 3));
+        FmsAuxiliaryTypeDO type = new FmsAuxiliaryTypeDO().setId(auxiliaryTypeId)
+                .setName("客户").setAccountSetId(accountSetId)
+                .setType(FmsAuxiliaryTypeEnum.CUSTOMER.getType());
+        FmsAuxiliaryItemDO item = new FmsAuxiliaryItemDO().setId(31L).setCode("C001")
+                .setName("停用客户").setAuxiliaryTypeId(auxiliaryTypeId)
+                .setStatus(CommonStatusEnum.DISABLE.getStatus()).setAccountSetId(accountSetId);
+        when(auxiliaryTypeService.validateAuxiliaryTypeList(eq(accountSetId), anyCollection()))
+                .thenReturn(Collections.singletonList(type));
+        when(auxiliaryItemService.validateAuxiliaryItemList(eq(accountSetId), anyList()))
+                .thenReturn(Collections.singletonList(item));
+        // mock 数据：已有余额引用同一个项目，本次不更换
+        initialBalanceMapper.insert(buildBalance(accountSetId, subject.getId(), "100.00")
+                .setAuxiliaryAccounting(true)
+                .setAssistBalances(Collections.singletonList(FmsInitialBalanceDO.AssistBalance.builder()
+                        .assistCombinationId(41L)
+                        .auxiliaries(Collections.singletonList(FmsInitialBalanceDO.AuxiliaryItem.builder()
+                                .typeId(auxiliaryTypeId).itemId(item.getId()).name(item.getName()).build()))
+                        .build())));
+        // 准备参数
+        FmsInitialBalanceSaveReqVO.AssistBalance assistBalance = new FmsInitialBalanceSaveReqVO.AssistBalance()
+                .setAuxiliaryItemIds(Collections.singletonList(item.getId()));
+        assistBalance.setOpeningAmount(new BigDecimal("200.00"));
+        FmsInitialBalanceSaveReqVO reqVO = new FmsInitialBalanceSaveReqVO();
+        reqVO.setAccountSetId(accountSetId).setBalances(Collections.singletonList(
+                buildSaveBalance(subject.getId(), "200.00", "0", "0", "0")
+                        .setAssistBalances(Collections.singletonList(assistBalance))));
+
+        // 调用，并断言异常
+        assertServiceException(() -> initialBalanceService.saveInitialBalance(reqVO, 10L),
+                AUXILIARY_ITEM_DISABLED, item.getName());
+        // 断言：未保存辅助核算组合，已有余额不变
+        verify(auxiliaryCombinationService, never()).saveAuxiliaryCombination(
+                eq(accountSetId), eq(subject.getId()), anyList());
+        FmsInitialBalanceDO balance = initialBalanceMapper.selectByAccountSetIdAndSubjectId(
+                accountSetId, subject.getId());
+        assertEquals(0, new BigDecimal("100.00").compareTo(balance.getOpeningAmount()));
+    }
+
+    @Test
     public void testGetTrialBalance_balanced() {
         // mock 数据
         Long accountSetId = 1L;
@@ -223,6 +275,7 @@ public class FmsInitialBalanceServiceImplTest extends BaseDbUnitTest {
                 .setType(FmsAuxiliaryTypeEnum.CUSTOMER.getType());
         FmsAuxiliaryItemDO item = new FmsAuxiliaryItemDO().setId(31L).setCode("C001")
                 .setName("北京客户").setAuxiliaryTypeId(auxiliaryTypeId)
+                .setStatus(CommonStatusEnum.ENABLE.getStatus())
                 .setAccountSetId(accountSetId);
         when(auxiliaryTypeService.getAuxiliaryTypeList(accountSetId, 10L))
                 .thenReturn(Collections.singletonList(type));
@@ -253,6 +306,44 @@ public class FmsInitialBalanceServiceImplTest extends BaseDbUnitTest {
         assertEquals("北京客户", balance.getAssistBalances().get(0)
                 .getAuxiliaries().get(0).getName());
         assertEquals(new BigDecimal("500.00"), balance.getOpeningAmount());
+    }
+
+    @Test
+    public void testImportInitialBalanceList_auxiliaryItemDisabled() {
+        // mock 数据
+        Long accountSetId = 1L;
+        Long auxiliaryTypeId = 21L;
+        FmsSubjectDO subject = buildSubject(11L, null, FmsDebitCreditDirectionEnum.DEBIT.getType())
+                .setAuxiliaryTypeIds(Collections.singletonList(auxiliaryTypeId));
+        mockAccountSetAndSubjects(accountSetId, Collections.singletonList(subject));
+        when(closingPeriodService.getCurrentMonth(eq(accountSetId), any(LocalDateTime.class)))
+                .thenReturn(YearMonth.of(2026, 3));
+        FmsAuxiliaryTypeDO type = new FmsAuxiliaryTypeDO().setId(auxiliaryTypeId)
+                .setName("客户").setAccountSetId(accountSetId)
+                .setType(FmsAuxiliaryTypeEnum.CUSTOMER.getType());
+        FmsAuxiliaryItemDO item = new FmsAuxiliaryItemDO().setId(31L).setCode("C001")
+                .setName("停用客户").setAuxiliaryTypeId(auxiliaryTypeId)
+                .setStatus(CommonStatusEnum.DISABLE.getStatus()).setAccountSetId(accountSetId);
+        when(auxiliaryTypeService.getAuxiliaryTypeList(accountSetId, 10L))
+                .thenReturn(Collections.singletonList(type));
+        when(auxiliaryTypeService.validateAuxiliaryTypeList(eq(accountSetId), anyCollection()))
+                .thenReturn(Collections.singletonList(type));
+        when(auxiliaryItemService.getAuxiliaryItemListByAccountSetId(accountSetId, 10L))
+                .thenReturn(Collections.singletonList(item));
+        when(auxiliaryItemService.validateAuxiliaryItemList(eq(accountSetId), anyList()))
+                .thenReturn(Collections.singletonList(item));
+        // 准备参数
+        FmsInitialBalanceExcelVO row = new FmsInitialBalanceExcelVO().setRowNumber(3)
+                .setSubjectCode(subject.getCode()).setDirectionName("借")
+                .setAuxiliaryItems("客户:停用客户").setOpeningAmount(new BigDecimal("500.00"));
+
+        // 调用，并断言异常
+        assertServiceException(() -> initialBalanceService.importInitialBalanceList(
+                accountSetId, Collections.singletonList(row), 10L), AUXILIARY_ITEM_DISABLED, item.getName());
+        // 断言：未保存辅助核算组合和初始余额
+        verify(auxiliaryCombinationService, never()).saveAuxiliaryCombination(
+                eq(accountSetId), eq(subject.getId()), anyList());
+        assertNull(initialBalanceMapper.selectByAccountSetIdAndSubjectId(accountSetId, subject.getId()));
     }
 
     @Test

@@ -193,6 +193,22 @@ public class IotDataSinkServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> dataSinkService.validateDataSinkList(ids), DATA_SINK_NOT_EXISTS);
     }
 
+    @Test
+    public void testValidateDataSinkList_disabled() {
+        // mock 数据：一个启用，一个停用
+        IotDataSinkDO enableSink = IotDataSinkDO.builder().name("启用目的").status(CommonStatusEnum.ENABLE.getStatus())
+                .type(IotDataSinkTypeEnum.HTTP.getType()).build();
+        dataSinkMapper.insert(enableSink);
+        IotDataSinkDO disableSink = IotDataSinkDO.builder().name("停用目的").status(CommonStatusEnum.DISABLE.getStatus())
+                .type(IotDataSinkTypeEnum.HTTP.getType()).build();
+        dataSinkMapper.insert(disableSink);
+        // 准备参数
+        List<Long> ids = Arrays.asList(enableSink.getId(), disableSink.getId());
+
+        // 调用，并断言异常
+        assertServiceException(() -> dataSinkService.validateDataSinkList(ids), DATA_SINK_IS_DISABLE, "停用目的");
+    }
+
     private void mockProduct(String productKey, String protocolType, Integer deviceType) {
         IotProductDO product = IotProductDO.builder().id(PRODUCT_ID).productKey(productKey)
                 .protocolType(protocolType).deviceType(deviceType).build();

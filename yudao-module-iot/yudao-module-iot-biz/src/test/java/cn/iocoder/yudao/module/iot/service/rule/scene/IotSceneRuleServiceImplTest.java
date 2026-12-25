@@ -51,6 +51,7 @@ import java.util.Map;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
+import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.RULE_SCENE_IS_DISABLE;
 import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.RULE_SCENE_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -180,7 +181,8 @@ public class IotSceneRuleServiceImplTest extends BaseMockitoUnitTest {
         // 准备参数
         List<Long> ids = Arrays.asList(1L, 1L);
         // mock 方法：重复编号只查出一条
-        when(sceneRuleMapper.selectByIds(ids)).thenReturn(Collections.singletonList(new IotSceneRuleDO().setId(1L)));
+        when(sceneRuleMapper.selectByIds(ids)).thenReturn(Collections.singletonList(
+                new IotSceneRuleDO().setId(1L).setStatus(CommonStatusEnum.ENABLE.getStatus())));
 
         // 调用，并断言
         assertDoesNotThrow(() -> sceneRuleService.validateSceneRuleList(ids));
@@ -195,6 +197,19 @@ public class IotSceneRuleServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> sceneRuleService.validateSceneRuleList(ids), RULE_SCENE_NOT_EXISTS);
+    }
+
+    @Test
+    public void testValidateSceneRuleList_disabled() {
+        // 准备参数
+        List<Long> ids = Arrays.asList(1L, 2L);
+        // mock 方法：编号 2 已停用
+        when(sceneRuleMapper.selectByIds(ids)).thenReturn(Arrays.asList(
+                new IotSceneRuleDO().setId(1L).setName("启用规则").setStatus(CommonStatusEnum.ENABLE.getStatus()),
+                new IotSceneRuleDO().setId(2L).setName("停用规则").setStatus(CommonStatusEnum.DISABLE.getStatus())));
+
+        // 调用，并断言异常
+        assertServiceException(() -> sceneRuleService.validateSceneRuleList(ids), RULE_SCENE_IS_DISABLE, "停用规则");
     }
 
     @Test
