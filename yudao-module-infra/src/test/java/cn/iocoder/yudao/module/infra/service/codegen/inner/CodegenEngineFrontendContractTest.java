@@ -406,7 +406,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         // 断言：没有主表时，子表清空旧数据；schema 的分页查询仍返回分页结构
         String list = findFile(result, "/student-contact-list.vue");
         if (frontType.name().endsWith("SCHEMA")) {
-            assertTrue(list.contains("return { list: [], total: 0 };"));
+            assertTrue(Pattern.compile("return \\{\\s+list: \\[],\\s+total: 0,\\s+};").matcher(list).find(), list);
         } else {
             assertTrue(list.contains("list.value = [];\n      total.value = 0;"));
             // 断言：general 的 ERP 子表单不在实例为空时跳过校验，ele 按 validate 回调入口的结果拦截
