@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.hrm.enums.employee.info.HrmEmployeeSurveyTypeEnum
 import cn.iocoder.yudao.module.hrm.enums.employee.info.HrmEmployeeTypeEnum;
 import cn.iocoder.yudao.module.hrm.enums.employee.info.HrmEmployeeTodoTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
+import javax.validation.constraints.Size;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
 
@@ -53,6 +54,7 @@ public class HrmEmployeePageReqVO extends SortablePageParam {
 
     @Schema(description = "入职时间范围")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
+    @Size(min = 2, max = 2, message = "入职时间范围格式不正确")
     private LocalDateTime[] entryTime;
 
     @Schema(description = "职位名称，模糊匹配", example = "Java")
@@ -60,6 +62,7 @@ public class HrmEmployeePageReqVO extends SortablePageParam {
 
     @Schema(description = "转正时间范围")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
+    @Size(min = 2, max = 2, message = "转正时间范围格式不正确")
     private LocalDateTime[] regularTime;
 
     @Schema(description = "工作地点，模糊匹配", example = "西湖区")

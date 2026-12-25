@@ -1,7 +1,9 @@
 package cn.iocoder.yudao.module.member.controller.admin.level;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelListReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelRespVO;
 import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelSaveReqVO;
@@ -70,12 +72,12 @@ public class MemberLevelController {
         return success(BeanUtils.toBean(level, MemberLevelRespVO.class));
     }
 
-    @GetMapping("/list-all-simple")
-    @Operation(summary = "查询会员等级精简列表", description = "只包含被开启的会员等级，主要用于前端的下拉选项")
-    public CommonResult<List<MemberLevelSimpleRespVO>> getSimpleLevelList() {
-        // 获得会员等级列表，只要开启状态的
-        List<MemberLevelDO> list = levelService.getEnableLevelList();
-        // 排序后，返回给前端
+    @GetMapping("/simple-list")
+    @Operation(summary = "查询会员等级精简列表", description = "默认包含启用和停用的会员等级，可按状态筛选，主要用于前端的下拉选项")
+    @Parameter(name = "status", description = "状态，参见 CommonStatusEnum 枚举", example = "0")
+    public CommonResult<List<MemberLevelSimpleRespVO>> getSimpleLevelList(
+            @RequestParam(value = "status", required = false) @InEnum(CommonStatusEnum.class) Integer status) {
+        List<MemberLevelDO> list = levelService.getLevelList(new MemberLevelListReqVO().setStatus(status));
         return success(BeanUtils.toBean(list, MemberLevelSimpleRespVO.class));
     }
 

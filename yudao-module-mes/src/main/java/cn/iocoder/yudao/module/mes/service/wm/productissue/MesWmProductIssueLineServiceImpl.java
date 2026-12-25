@@ -57,7 +57,9 @@ public class MesWmProductIssueLineServiceImpl implements MesWmProductIssueLineSe
     @Override
     public void updateProductIssueLine(MesWmProductIssueLineSaveReqVO updateReqVO) {
         // 校验存在
-        validateProductIssueLineExists(updateReqVO.getId());
+        MesWmProductIssueLineDO line = validateProductIssueLineExists(updateReqVO.getId());
+        // 校验数据
+        updateReqVO.setIssueId(line.getIssueId()); // 不允许更换领料单
         validateProductIssueLineSaveData(updateReqVO);
 
         // 更新

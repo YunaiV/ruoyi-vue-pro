@@ -1,5 +1,8 @@
 package cn.iocoder.yudao.module.iot.service.device;
 
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.collection.ListUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.iot.controller.admin.device.vo.group.IotDeviceGroupPageReqVO;
@@ -10,10 +13,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
+import java.util.Collection;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DEVICE_GROUP_DELETE_FAIL_DEVICE_EXISTS;
+import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DEVICE_GROUP_IS_DISABLE;
 import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DEVICE_GROUP_NOT_EXISTS;
 
 /**
@@ -63,6 +69,25 @@ public class IotDeviceGroupServiceImpl implements IotDeviceGroupService {
     }
 
     @Override
+    public List<IotDeviceGroupDO> validateDeviceGroupList(Collection<Long> ids) {
+        if (CollUtil.isEmpty(ids)) {
+            return ListUtil.empty();
+        }
+        // 校验存在
+        List<IotDeviceGroupDO> groups = deviceGroupMapper.selectByIds(ids);
+        if (!convertSet(groups, IotDeviceGroupDO::getId).containsAll(ids)) {
+            throw exception(DEVICE_GROUP_NOT_EXISTS);
+        }
+        // 校验未停用
+        for (IotDeviceGroupDO group : groups) {
+            if (CommonStatusEnum.isDisable(group.getStatus())) {
+                throw exception(DEVICE_GROUP_IS_DISABLE, group.getName());
+            }
+        }
+        return groups;
+    }
+
+    @Override
     public IotDeviceGroupDO validateDeviceGroupExists(Long id) {
         IotDeviceGroupDO group = deviceGroupMapper.selectById(id);
         if (group == null) {
@@ -88,7 +113,7 @@ public class IotDeviceGroupServiceImpl implements IotDeviceGroupService {
 
     @Override
     public List<IotDeviceGroupDO> getDeviceGroupListByStatus(Integer status) {
-        return deviceGroupMapper.selectListByStatus(status);
+        return status == null ? deviceGroupMapper.selectList() : deviceGroupMapper.selectListByStatus(status);
     }
 
 }

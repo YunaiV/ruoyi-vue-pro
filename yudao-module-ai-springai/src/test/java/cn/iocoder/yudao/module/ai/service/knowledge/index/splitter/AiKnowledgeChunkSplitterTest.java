@@ -10,14 +10,13 @@ import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeChunkSpl
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.framework.common.exception.ErrorCode;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -40,9 +39,8 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
-public class AiKnowledgeChunkSplitterTest {
+public class AiKnowledgeChunkSplitterTest extends BaseMockitoUnitTest {
 
     private static final Long MODEL_ID = 9L;
     private static final String CONTENT = "第一行\n第二行\n第三行\n第四行\n第五行";

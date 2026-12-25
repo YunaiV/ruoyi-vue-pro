@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.system.controller.admin.tenant.vo.tenant;
 import cn.hutool.core.util.ObjectUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.framework.common.validation.Mobile;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -31,6 +32,8 @@ public class TenantSaveReqVO {
     private String contactName;
 
     @Schema(description = "联系手机", example = "15601691300")
+    @Mobile(message = "联系手机格式不正确")
+    @Pattern(regexp = "^(\\d{11})?$", message = "联系手机必须是 11 位数字") // 同时作为租户管理员的手机号，不支持 +86 等前缀
     private String contactMobile;
 
     @Schema(description = "租户状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

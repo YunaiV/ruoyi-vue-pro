@@ -12,7 +12,7 @@ import javax.validation.constraints.NotNull;
 @Data
 public class BpmCategorySaveReqVO {
 
-    @Schema(description = "分类编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "3167")
+    @Schema(description = "分类编号", example = "3167")
     private Long id;
 
     @Schema(description = "分类名", requiredMode = Schema.RequiredMode.REQUIRED, example = "王五")

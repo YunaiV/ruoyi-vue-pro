@@ -82,7 +82,7 @@ public class ImGroupRequestServiceImpl implements ImGroupRequestService {
         ImGroupDO group = groupService.validateGroupExists(groupId);
         // 1.2 校验未在群中
         ImGroupMemberDO member = groupMemberService.getGroupMember(groupId, userId);
-        if (member != null && !CommonStatusEnum.isDisable(member.getStatus())) {
+        if (member != null && CommonStatusEnum.isEnable(member.getStatus())) {
             throw exception(GROUP_REQUEST_ALREADY_MEMBER);
         }
 

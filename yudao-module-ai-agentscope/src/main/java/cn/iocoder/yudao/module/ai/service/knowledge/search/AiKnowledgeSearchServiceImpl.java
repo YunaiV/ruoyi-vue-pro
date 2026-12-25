@@ -39,6 +39,7 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiVectorSearchRequest
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiVectorStore;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -84,6 +85,7 @@ import static cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeInde
  * @author 芋道源码
  */
 @Service
+@Validated
 @Slf4j
 public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
 

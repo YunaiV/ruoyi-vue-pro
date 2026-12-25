@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.mes.service.md.autocode;
 
 import cn.hutool.core.util.ReflectUtil;
+import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.mes.dal.dataobject.md.autocode.MesMdAutoCodePartDO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.md.autocode.MesMdAutoCodeRecordDO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.md.autocode.MesMdAutoCodeRuleDO;
@@ -10,11 +11,9 @@ import cn.iocoder.yudao.module.mes.service.md.autocode.strategy.MesMdAutoCodeCon
 import cn.iocoder.yudao.module.mes.service.md.autocode.strategy.MesMdAutoCodePartStrategy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Arrays;
 import java.util.List;
@@ -28,8 +27,7 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@ExtendWith(MockitoExtension.class)
-public class MesMdAutoCodeRecordServiceImplTest {
+public class MesMdAutoCodeRecordServiceImplTest extends BaseMockitoUnitTest {
 
     @InjectMocks
     private MesMdAutoCodeRecordServiceImpl recordService;

@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.annotation.Resource;
 import javax.annotation.security.PermitAll;
+import javax.validation.Valid;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
@@ -83,7 +84,7 @@ public class AppBargainActivityController {
     @GetMapping("/page")
     @Operation(summary = "查询砍价活动分页")
     @PermitAll
-    public CommonResult<PageResult<AppBargainActivityRespVO>> getBargainActivityPage(PageParam pageReqVO) {
+    public CommonResult<PageResult<AppBargainActivityRespVO>> getBargainActivityPage(@Valid PageParam pageReqVO) {
         PageResult<BargainActivityDO> result = bargainActivityService.getBargainActivityPage(pageReqVO);
         if (CollUtil.isEmpty(result.getList())) {
             return success(PageResult.empty(result.getTotal()));

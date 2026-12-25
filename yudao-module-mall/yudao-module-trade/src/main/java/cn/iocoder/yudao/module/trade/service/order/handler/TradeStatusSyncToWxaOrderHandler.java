@@ -54,14 +54,19 @@ public class TradeStatusSyncToWxaOrderHandler implements TradeOrderHandler {
         if (ObjUtil.notEqual(order.getPayChannelCode(), PayChannelEnum.WX_LITE.getCode())) {
             return;
         }
-        PayOrderRespDTO payOrder = payOrderApi.getOrder(order.getPayOrderId());
-        SocialWxaOrderNotifyConfirmReceiveReqDTO reqDTO = new SocialWxaOrderNotifyConfirmReceiveReqDTO()
-                .setTransactionId(payOrder.getChannelOrderNo())
-                .setReceivedTime(order.getReceiveTime());
-        try {
-            socialClientApi.notifyWxaOrderConfirmReceive(UserTypeEnum.MEMBER.getValue(), reqDTO);
-        } catch (Exception ex) {
-            log.error("[afterReceiveOrder][订单({}) 通知订单收货到微信小程序失败]", order, ex);
+
+        // 只有以物流快递发货的订单，才需要通知订单收货到微信小程序
+        // 原因是，其它物流模式调用会报错：10060032 只有物流快递发货时允许提醒用户确认收货
+        if (isExpressLogistics(order)) {
+            PayOrderRespDTO payOrder = payOrderApi.getOrder(order.getPayOrderId());
+            SocialWxaOrderNotifyConfirmReceiveReqDTO reqDTO = new SocialWxaOrderNotifyConfirmReceiveReqDTO()
+                    .setTransactionId(payOrder.getChannelOrderNo())
+                    .setReceivedTime(order.getReceiveTime());
+            try {
+                socialClientApi.notifyWxaOrderConfirmReceive(UserTypeEnum.MEMBER.getValue(), reqDTO);
+            } catch (Exception ex) {
+                log.error("[afterReceiveOrder][订单({}) 通知订单收货到微信小程序失败]", order, ex);
+            }
         }
 
         // 如果是门店自提订单，上传订单物流信息到微信小程序
@@ -83,7 +88,7 @@ public class TradeStatusSyncToWxaOrderHandler implements TradeOrderHandler {
                 .setOpenid(payOrder.getChannelUserId())
                 .setItemDesc(payOrder.getSubject())
                 .setReceiverContact(order.getReceiverMobile());
-        if (DeliveryTypeEnum.EXPRESS.getType().equals(order.getDeliveryType()) && StrUtil.isNotEmpty(order.getLogisticsNo())) {
+        if (isExpressLogistics(order)) {
             reqDTO.setLogisticsType(SocialWxaOrderUploadShippingInfoReqDTO.LOGISTICS_TYPE_EXPRESS)
                     .setExpressCompany(expressService.getDeliveryExpress(order.getLogisticsId()).getCode())
                     .setLogisticsNo(order.getLogisticsNo());
@@ -97,6 +102,17 @@ public class TradeStatusSyncToWxaOrderHandler implements TradeOrderHandler {
         } catch (Exception ex) {
             log.error("[uploadWxaOrderShippingInfo][订单({}) 上传订单物流信息到微信小程序失败]", order, ex);
         }
+    }
+
+    /**
+     * 判断订单是否以物流快递发货。快递订单选择“无需发货”时没有物流单号，不算物流快递
+     *
+     * @param order 订单
+     * @return 是否以物流快递发货
+     */
+    private boolean isExpressLogistics(TradeOrderDO order) {
+        return DeliveryTypeEnum.EXPRESS.getType().equals(order.getDeliveryType())
+                && StrUtil.isNotBlank(order.getLogisticsNo());
     }
 
     // TODO @芋艿：【设置路径】 https://developers.weixin.qq.com/miniprogram/dev/platform-capabilities/business-capabilities/order-shipping/order-shipping.html#%E5%85%AD%E3%80%81%E6%B6%88%E6%81%AF%E8%B7%B3%E8%BD%AC%E8%B7%AF%E5%BE%84%E8%AE%BE%E7%BD%AE%E6%8E%A5%E5%8F%A3

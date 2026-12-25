@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai.tool.knowledge;
 
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.chunk.AiKnowledgeChunkSearchRespVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDO;
@@ -13,11 +14,9 @@ import cn.iocoder.yudao.module.ai.tool.AiToolContext;
 import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.ai.tool.ToolCallback;
@@ -38,9 +37,8 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
-public class AiKnowledgeSearchToolProviderTest {
+public class AiKnowledgeSearchToolProviderTest extends BaseMockitoUnitTest {
 
     private static final Long USER_ID = 100L;
 

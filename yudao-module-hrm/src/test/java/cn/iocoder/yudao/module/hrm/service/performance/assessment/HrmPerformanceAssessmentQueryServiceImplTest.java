@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.hrm.service.performance.assessment;
 
+import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.hrm.service.performance.plan.HrmPerformancePlanService;
 import cn.iocoder.yudao.module.hrm.controller.admin.performance.vo.assessment.HrmPerformanceAssessmentRespVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.performance.vo.assessment.HrmPerformanceProcessRecordRespVO;
@@ -21,10 +22,8 @@ import cn.iocoder.yudao.module.hrm.service.employee.info.HrmEmployeeService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -46,8 +45,7 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-@ExtendWith(MockitoExtension.class)
-public class HrmPerformanceAssessmentQueryServiceImplTest {
+public class HrmPerformanceAssessmentQueryServiceImplTest extends BaseMockitoUnitTest {
 
     private static final Long ASSESSMENT_ID = 1L;
     private static final Long PLAN_ID = 2L;
@@ -108,6 +106,7 @@ public class HrmPerformanceAssessmentQueryServiceImplTest {
                 new HrmPerformanceAssessmentAppealRecordDO().setAssessmentId(ASSESSMENT_ID)
                         .setStageId(99L)
                         .setStatus(HrmPerformanceAppealRecordStatusEnum.NOT_PROCESSED.getStatus());
+        // mock 方法
         when(assessmentService.getPerformanceAssessmentAppealRecordList(any(), any()))
                 .thenReturn(Collections.singletonList(appealRecord));
         when(employeeService.getEmployeeByUserId(HANDLER_USER_ID)).thenReturn(
@@ -133,6 +132,7 @@ public class HrmPerformanceAssessmentQueryServiceImplTest {
                 HrmPerformanceStageTypeEnum.SELF_SCORE.getType(),
                 HrmPerformanceReviewVisibleContentEnum.SELF.getContent());
         mockRelatedData(stage);
+        // mock 方法
         when(employeeService.getEmployeeByUserId(HANDLER_USER_ID)).thenReturn(
                 HrmEmployeeDO.builder().id(HANDLER_EMPLOYEE_ID).userId(HANDLER_USER_ID).build());
 
@@ -162,6 +162,7 @@ public class HrmPerformanceAssessmentQueryServiceImplTest {
                 HrmPerformanceReviewVisibleContentEnum.SELF.getContent())
                 .setStatus(HrmPerformanceAssessmentStageStatusEnum.PROCESSED.getStatus());
         mockRelatedData(stage);
+        // mock 方法
         when(employeeService.getEmployeeByUserId(HANDLER_USER_ID)).thenReturn(
                 HrmEmployeeDO.builder().id(HANDLER_EMPLOYEE_ID).userId(HANDLER_USER_ID).build());
 
@@ -199,6 +200,7 @@ public class HrmPerformanceAssessmentQueryServiceImplTest {
         HrmPerformanceAssessmentActionRecordDO terminateAction = buildActionRecord(
                 HrmPerformanceAssessmentActionTypeEnum.TERMINATE, null,
                 "终止绩效考核", "终止了绩效考核", beginTime.plusDays(5));
+        // mock 方法
         when(assessmentActionRecordService.getPerformanceAssessmentActionRecordList(ASSESSMENT_ID))
                 .thenReturn(Arrays.asList(terminateAction, scoreAction, quotaAction, appealAction, targetAction));
         when(employeeService.getEmployeeMap(any())).thenReturn(
@@ -228,6 +230,7 @@ public class HrmPerformanceAssessmentQueryServiceImplTest {
         HrmPerformanceAssessmentActionRecordDO rejectAction = buildActionRecord(
                 HrmPerformanceAssessmentActionTypeEnum.REJECT_SCORE, HANDLER_EMPLOYEE_ID,
                 "驳回绩效评分", "驳回到【直属上级评分】，原因：评分依据不完整", createTime);
+        // mock 方法
         when(assessmentActionRecordService.getPerformanceAssessmentActionRecordList(ASSESSMENT_ID))
                 .thenReturn(Collections.singletonList(rejectAction));
         when(employeeService.getEmployeeMap(any())).thenReturn(
@@ -267,6 +270,7 @@ public class HrmPerformanceAssessmentQueryServiceImplTest {
                         .setFileUrls(Collections.singletonList("https://example.com/evidence.pdf"))
                         .setStatus(HrmPerformanceAssessmentStageStatusEnum.REJECTED.getStatus());
         rejectAction.setCreateTime(createTime.plusDays(2));
+        // mock 方法
         when(assessmentActionRecordService.getPerformanceAssessmentActionRecordList(ASSESSMENT_ID))
                 .thenReturn(Arrays.asList(scoreAction, rejectAction));
         when(employeeService.getEmployeeMap(any())).thenReturn(
@@ -301,6 +305,7 @@ public class HrmPerformanceAssessmentQueryServiceImplTest {
         HrmPerformanceAssessmentActionRecordDO otherScoreAction = buildActionRecord(
                 HrmPerformanceAssessmentActionTypeEnum.SCORE, 99L,
                 "提交绩效评分", "阶段得分：96，评语：表现优秀", LocalDateTime.now());
+        // mock 方法
         when(assessmentActionRecordService.getPerformanceAssessmentActionRecordList(ASSESSMENT_ID))
                 .thenReturn(Arrays.asList(ownScoreAction, otherScoreAction));
         when(employeeService.getEmployeeByUserId(HANDLER_USER_ID)).thenReturn(

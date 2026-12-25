@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.ArrayUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.product.api.sku.ProductSkuApi;
 import cn.iocoder.yudao.module.product.api.sku.dto.ProductSkuRespDTO;
 import cn.iocoder.yudao.module.product.api.spu.ProductSpuApi;
@@ -15,11 +16,17 @@ import cn.iocoder.yudao.module.promotion.dal.dataobject.seckill.SeckillActivityD
 import cn.iocoder.yudao.module.promotion.dal.dataobject.seckill.SeckillProductDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.seckill.seckillactivity.SeckillActivityMapper;
 import cn.iocoder.yudao.module.promotion.dal.mysql.seckill.seckillactivity.SeckillProductMapper;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.springframework.boot.autoconfigure.validation.ValidationAutoConfiguration;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.NestedTestConfiguration;
 import org.springframework.boot.test.mock.mockito.MockBean;
 
 import javax.annotation.Resource;
+import javax.validation.ConstraintViolationException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -38,7 +45,10 @@ import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.SECKILL_ACTIVITY_NOT_EXISTS;
 import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -47,7 +57,7 @@ import static org.mockito.Mockito.when;
 *
 * @author 芋道源码
 */
-@Import(SeckillActivityServiceImpl.class)
+@Import({SeckillActivityServiceImpl.class, ValidationAutoConfiguration.class})
 public class SeckillActivityServiceImplTest extends BaseDbUnitTest {
 
     @Resource
@@ -96,6 +106,42 @@ public class SeckillActivityServiceImplTest extends BaseDbUnitTest {
         });
         // 断言：校验了秒杀时段
         verify(seckillConfigService).validateSeckillConfigExists(eq(reqVO.getConfigIds()));
+    }
+
+    @Test
+    public void testCreateSeckillActivity_productsEmpty() {
+        // 准备参数：一个没有传商品，一个传了空列表
+        SeckillActivitySaveReqVO nullReqVO = randomPojo(SeckillActivitySaveReqVO.class, o -> o.setProducts(null));
+        SeckillActivitySaveReqVO emptyReqVO = randomPojo(SeckillActivitySaveReqVO.class, o -> o.setProducts(new ArrayList<>()));
+
+        // 调用，并断言异常
+        assertCreateViolation(nullReqVO, "products");
+        assertCreateViolation(emptyReqVO, "products");
+        // 断言：没有新增活动
+        assertEquals(0, seckillActivityMapper.selectCount());
+    }
+
+    @Test
+    public void testCreateSeckillActivity_productNull() {
+        // 准备参数：商品列表里有空元素
+        SeckillActivitySaveReqVO reqVO = randomPojo(SeckillActivitySaveReqVO.class, o -> o.setProducts(singletonList(null)));
+
+        // 调用，并断言异常
+        assertCreateViolation(reqVO, "products[0].<list element>");
+        // 断言：没有新增活动
+        assertEquals(0, seckillActivityMapper.selectCount());
+    }
+
+    @Test
+    public void testCreateSeckillActivity_productStockNull() {
+        // 准备参数：第二个商品没有库存
+        SeckillActivitySaveReqVO reqVO = randomPojo(SeckillActivitySaveReqVO.class,
+                o -> o.setProducts(Arrays.asList(buildProductReqVO(11L, 3), buildProductReqVO(12L, null))));
+
+        // 调用，并断言异常
+        assertCreateViolation(reqVO, "products[1].stock");
+        // 断言：没有新增活动
+        assertEquals(0, seckillActivityMapper.selectCount());
     }
 
     @Test
@@ -232,6 +278,20 @@ public class SeckillActivityServiceImplTest extends BaseDbUnitTest {
     }
 
     /**
+     * 断言新增秒杀活动时，只有指定字段校验不通过
+     *
+     * @param reqVO 新增请求
+     * @param field 字段路径，不含方法名、参数名前缀
+     */
+    private void assertCreateViolation(SeckillActivitySaveReqVO reqVO, String field) {
+        ConstraintViolationException exception = assertThrows(ConstraintViolationException.class,
+                () -> seckillActivityService.createSeckillActivity(reqVO));
+        assertEquals(1, exception.getConstraintViolations().size());
+        String path = exception.getConstraintViolations().iterator().next().getPropertyPath().toString();
+        assertTrue(path.endsWith("." + field), path);
+    }
+
+    /**
      * 构建秒杀活动：编号置空，插入时生成；默认开启，参与时段 1、2，库存 10
      *
      * @param consumers 额外的字段设置
@@ -289,6 +349,56 @@ public class SeckillActivityServiceImplTest extends BaseDbUnitTest {
             skus.add(new ProductSkuRespDTO().setId(skuId).setSpuId(spuId));
         }
         when(productSkuApi.getSkuListBySpuId(eq(singletonList(spuId)))).thenReturn(skus);
+    }
+
+    @Nested
+    @NestedTestConfiguration(NestedTestConfiguration.EnclosingConfiguration.OVERRIDE)
+    class StockTest extends BaseMockitoUnitTest {
+
+        @InjectMocks
+        private SeckillActivityServiceImpl seckillActivityService;
+
+        @Mock
+        private SeckillActivityMapper seckillActivityMapper;
+        @Mock
+        private SeckillProductMapper seckillProductMapper;
+
+        @Test
+        public void testUpdateSeckillStockIncr_success() {
+            // 准备参数
+            Long id = randomLongId();
+            Long skuId = randomLongId();
+            Integer count = 2;
+            // mock 方法
+            SeckillProductDO product = randomPojo(SeckillProductDO.class, o -> {
+                o.setActivityId(id);
+                o.setSkuId(skuId);
+            });
+            when(seckillProductMapper.selectByActivityIdAndSkuId(eq(id), eq(skuId))).thenReturn(product);
+
+            // 调用
+            seckillActivityService.updateSeckillStockIncr(id, skuId, count);
+            // 断言
+            verify(seckillProductMapper).updateStockIncr(eq(product.getId()), eq(count));
+            verify(seckillActivityMapper).updateStockIncr(eq(id), eq(count));
+        }
+
+        @Test
+        public void testUpdateSeckillStockIncr_notExists() {
+            // 准备参数
+            Long id = randomLongId();
+            Long skuId = randomLongId();
+            Integer count = 2;
+            // mock 方法（活动已删除，或 SKU 已从活动移除）
+            when(seckillProductMapper.selectByActivityIdAndSkuId(eq(id), eq(skuId))).thenReturn(null);
+
+            // 调用
+            assertDoesNotThrow(() -> seckillActivityService.updateSeckillStockIncr(id, skuId, count));
+            // 断言
+            verify(seckillProductMapper, never()).updateStockIncr(anyLong(), anyInt());
+            verify(seckillActivityMapper, never()).updateStockIncr(anyLong(), anyInt());
+        }
+
     }
 
 }

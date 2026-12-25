@@ -123,7 +123,7 @@ public class MesMdVendorServiceImpl implements MesMdVendorService {
     @Override
     public MesMdVendorDO validateVendorExistsAndEnable(Long id) {
         MesMdVendorDO vendor = validateVendorExists(id);
-        if (!CommonStatusEnum.isEnable(vendor.getStatus())) {
+        if (CommonStatusEnum.isDisable(vendor.getStatus())) {
             throw exception(MD_VENDOR_IS_DISABLE);
         }
         return vendor;

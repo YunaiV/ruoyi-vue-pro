@@ -109,7 +109,7 @@ public class ErpSupplierServiceImpl implements ErpSupplierService {
 
     @Override
     public List<ErpSupplierDO> getSupplierListByStatus(Integer status) {
-        return supplierMapper.selectListByStatus(status);
+        return status == null ? supplierMapper.selectList() : supplierMapper.selectListByStatus(status);
     }
 
     @Override

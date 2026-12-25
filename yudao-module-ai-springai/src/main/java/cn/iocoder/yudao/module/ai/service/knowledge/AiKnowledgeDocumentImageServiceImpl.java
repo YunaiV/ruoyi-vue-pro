@@ -23,6 +23,7 @@ import org.springframework.ai.content.Media;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.stereotype.Service;
 import org.springframework.util.MimeType;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -41,6 +42,7 @@ import java.util.Map;
  * @author 芋道源码
  */
 @Service
+@Validated
 @Slf4j
 public class AiKnowledgeDocumentImageServiceImpl implements AiKnowledgeDocumentImageService {
 

@@ -58,8 +58,7 @@ public class HrmOperateLogController {
             @Valid HrmOperateLogPageReqVO pageReqVO) {
         OperateLogPageReqDTO reqDTO = new OperateLogPageReqDTO();
         reqDTO.setPageSize(PAGE_SIZE_NONE);
-        reqDTO.setType(BIZ_TYPE_MAP.get(pageReqVO.getBizType()));
-        reqDTO.setBizId(pageReqVO.getBizId());
+        reqDTO.setType(BIZ_TYPE_MAP.get(pageReqVO.getBizType())).setBizId(pageReqVO.getBizId());
         PageResult<OperateLogRespDTO> pageResult = operateLogApi.getOperateLogPage(reqDTO);
         return success(BeanUtils.toBean(pageResult, HrmOperateLogRespVO.class));
     }

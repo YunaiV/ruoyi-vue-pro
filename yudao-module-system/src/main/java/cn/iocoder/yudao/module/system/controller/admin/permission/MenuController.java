@@ -82,7 +82,7 @@ public class MenuController {
         return success(BeanUtils.toBean(list, MenuRespVO.class));
     }
 
-    @GetMapping({"/list-all-simple", "simple-list"})
+    @GetMapping("/simple-list")
     @Operation(summary = "查询菜单精简列表",
             description = "只包含被开启的菜单，用于【角色分配菜单】等功能的选项。超级管理员的查询范围不受租户套餐限制")
     public CommonResult<List<MenuSimpleRespVO>> getSimpleMenuList() {

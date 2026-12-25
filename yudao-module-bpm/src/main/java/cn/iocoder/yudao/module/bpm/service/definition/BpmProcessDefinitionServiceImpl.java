@@ -15,6 +15,8 @@ import cn.iocoder.yudao.module.bpm.framework.flowable.core.enums.BpmnModelConsta
 import cn.iocoder.yudao.module.bpm.framework.flowable.core.util.FlowableUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.google.common.annotations.VisibleForTesting;
+import javax.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.flowable.bpmn.model.BpmnModel;
 import org.flowable.common.engine.impl.db.SuspensionState;
@@ -26,7 +28,6 @@ import org.flowable.engine.repository.ProcessDefinitionQuery;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import javax.annotation.Resource;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -159,12 +160,7 @@ public class BpmProcessDefinitionServiceImpl implements BpmProcessDefinitionServ
         // 注意 1，ProcessDefinition 的 key 和 name 是通过 BPMN 中的 <bpmn2:process /> 的 id 和 name 决定
         // 注意 2，目前该项目的设计上，需要保证 Model、Deployment、ProcessDefinition 使用相同的 key，保证关联性。
         //          否则，会导致 ProcessDefinition 的分页无法查询到。
-        if (ObjUtil.notEqual(definition.getKey(), model.getKey())) {
-            throw exception(PROCESS_DEFINITION_KEY_NOT_MATCH, model.getKey(), definition.getKey());
-        }
-        if (ObjUtil.notEqual(definition.getName(), model.getName())) {
-            throw exception(PROCESS_DEFINITION_NAME_NOT_MATCH, model.getName(), definition.getName());
-        }
+        validateProcessDefinitionMatchModel(definition, model);
 
         // 插入拓展表
         BpmProcessDefinitionInfoDO definitionDO = BeanUtils.toBean(modelMetaInfo, BpmProcessDefinitionInfoDO.class)
@@ -175,6 +171,16 @@ public class BpmProcessDefinitionServiceImpl implements BpmProcessDefinitionServ
         }
         processDefinitionMapper.insert(definitionDO);
         return definition.getId();
+    }
+
+    @VisibleForTesting
+    void validateProcessDefinitionMatchModel(ProcessDefinition definition, Model model) {
+        if (ObjUtil.notEqual(definition.getKey(), model.getKey())) {
+            throw exception(PROCESS_DEFINITION_KEY_NOT_MATCH, model.getKey(), definition.getKey());
+        }
+        if (ObjUtil.notEqual(definition.getName(), model.getName())) {
+            throw exception(PROCESS_DEFINITION_NAME_NOT_MATCH, model.getName(), definition.getName());
+        }
     }
 
     @Override

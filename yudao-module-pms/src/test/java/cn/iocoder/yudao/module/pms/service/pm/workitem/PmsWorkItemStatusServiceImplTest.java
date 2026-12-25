@@ -320,7 +320,6 @@ public class PmsWorkItemStatusServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(projectMemberService.validateProjectWritable(projectId, userId))
                 .thenReturn(randomProjectDO(projectId));
-
         // mock 数据
         workItemStatusService.initProjectWorkItemStatuses(projectId, PmsProjectTypeEnum.GENERAL.getType());
 

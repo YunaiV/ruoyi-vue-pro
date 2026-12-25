@@ -25,7 +25,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.springframework.context.annotation.Import;
 import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.context.annotation.Import;
 
 import javax.annotation.Resource;
 import java.time.LocalDateTime;
@@ -183,6 +182,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         TenantSaveReqVO reqVO = randomPojo(TenantSaveReqVO.class, o -> {
             o.setId(dbTenant.getId()); // 设置更新的 ID
+            o.setContactMobile("15601691300");
             o.setStatus(randomCommonStatus());
             o.setWebsites(singletonList(randomString()));
         });

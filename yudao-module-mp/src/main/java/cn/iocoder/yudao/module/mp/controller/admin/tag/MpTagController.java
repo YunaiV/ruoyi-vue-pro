@@ -75,12 +75,12 @@ public class MpTagController {
     @GetMapping("/page")
     @Operation(summary = "查询公众号标签分页")
     @PreAuthorize("@ss.hasPermission('mp:tag:query')")
-    public CommonResult<PageResult<MpTagRespVO>> getTagPage(MpTagPageReqVO pageReqVO) {
+    public CommonResult<PageResult<MpTagRespVO>> getTagPage(@Valid MpTagPageReqVO pageReqVO) {
         PageResult<MpTagDO> pageResult = mpTagService.getTagPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, MpTagRespVO.class));
     }
 
-    @GetMapping("/list-all-simple")
+    @GetMapping("/simple-list")
     @Operation(summary = "查询公众号标签精简列表")
     @Parameter(name = "accountId", description = "公众号账号的编号", required = true, example = "2048")
     @PreAuthorize("@ss.hasPermission('mp:account:query')")

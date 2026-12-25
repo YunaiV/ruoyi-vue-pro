@@ -117,6 +117,9 @@ public class WmsReceiptOrderDetailServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateReceiptOrderDetailList_detailNotExists() {
+        // mock 数据（同一张入库单已有的明细）
+        WmsReceiptOrderDetailDO oldDetail = createReceiptOrderDetail(10L, 1002L, "2.00");
+        receiptOrderDetailMapper.insert(oldDetail);
         // 准备参数
         WmsReceiptOrderSaveReqVO reqVO = createReceiptOrderReqVO(
                 createReceiptOrderDetailReqVO(999L, 1001L, "1.00"));
@@ -124,6 +127,11 @@ public class WmsReceiptOrderDetailServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> receiptOrderDetailService.updateReceiptOrderDetailList(10L, reqVO),
                 RECEIPT_ORDER_DETAIL_NOT_EXISTS);
+        // 断言：原明细未被删除，也没有新增明细
+        List<WmsReceiptOrderDetailDO> details = receiptOrderDetailMapper.selectListByOrderId(10L);
+        assertEquals(1, details.size());
+        assertEquals(oldDetail.getId(), details.get(0).getId());
+        assertEquals(1002L, details.get(0).getSkuId());
     }
 
     @Test

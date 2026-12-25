@@ -552,10 +552,16 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         FmsVoucherDO voucher = buildVoucher(1L, FmsVoucherStatusEnum.APPROVED.getStatus());
         voucherMapper.insert(voucher);
+        FmsVoucherEntryDO entry = buildVoucherEntry(voucher.getId(), cashSubject,
+                new BigDecimal("100.00"), BigDecimal.ZERO);
+        voucherEntryMapper.insert(entry);
 
         // 调用，并断言异常
         assertServiceException(() -> voucherService.deleteVoucherList(
                 1L, Collections.singletonList(voucher.getId()), 10L), VOUCHER_APPROVED_NOT_EDITABLE);
+        // 断言：凭证和它的分录都未被删除
+        assertNotNull(voucherMapper.selectById(voucher.getId()));
+        assertNotNull(voucherEntryMapper.selectById(entry.getId()));
     }
 
     @Test
@@ -735,6 +741,9 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         FmsVoucherDO voucher = buildVoucher(1L, FmsVoucherStatusEnum.PENDING_REVIEW.getStatus());
         voucherMapper.insert(voucher);
+        FmsVoucherEntryDO entry = buildVoucherEntry(voucher.getId(), cashSubject,
+                new BigDecimal("100.00"), BigDecimal.ZERO);
+        voucherEntryMapper.insert(entry);
         when(closingVoucherService.getClosingVoucherIdSet(
                 1L, Collections.singletonList(voucher.getId())))
                 .thenReturn(Collections.singleton(voucher.getId()));
@@ -743,6 +752,9 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> voucherService.deleteVoucherList(
                 1L, Collections.singletonList(voucher.getId()), 10L),
                 VOUCHER_CLOSING_GENERATED_NOT_EDITABLE);
+        // 断言：凭证和它的分录都未被删除
+        assertNotNull(voucherMapper.selectById(voucher.getId()));
+        assertNotNull(voucherEntryMapper.selectById(entry.getId()));
     }
 
     @Test

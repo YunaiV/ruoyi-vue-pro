@@ -14,7 +14,7 @@ import javax.validation.constraints.NotNull;
 @Data
 public class BpmProcessListenerSaveReqVO {
 
-    @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "13089")
+    @Schema(description = "编号", example = "13089")
     private Long id;
 
     @Schema(description = "监听器名字", requiredMode = Schema.RequiredMode.REQUIRED, example = "赵六")

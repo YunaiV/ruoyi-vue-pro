@@ -123,7 +123,6 @@ public class PmsKnowledgeDocumentCommentServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(documentService.getDocument(documentId, userId)).thenReturn(new PmsKnowledgeDocumentDO()
                 .setId(documentId).setType(PmsKnowledgeDocumentTypeEnum.FILE.getType()));
-
         // 准备参数
         PmsKnowledgeDocumentCommentSaveReqVO reqVO = new PmsKnowledgeDocumentCommentSaveReqVO()
                 .setDocumentId(documentId).setContent("文件评论");

@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.promotion.service.bargain;
 
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.promotion.api.bargain.dto.BargainValidateJoinRespDTO;
 import cn.iocoder.yudao.module.promotion.controller.app.bargain.vo.record.AppBargainRecordCreateReqVO;
@@ -7,10 +8,15 @@ import cn.iocoder.yudao.module.promotion.dal.dataobject.bargain.BargainActivityD
 import cn.iocoder.yudao.module.promotion.dal.dataobject.bargain.BargainRecordDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.bargain.BargainRecordMapper;
 import cn.iocoder.yudao.module.promotion.enums.bargain.BargainRecordStatusEnum;
+import javax.annotation.Resource;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.NestedTestConfiguration;
+import org.springframework.boot.test.mock.mockito.MockBean;
 
 import java.util.Collections;
 
@@ -270,6 +276,47 @@ public class BargainRecordServiceImplTest extends BaseMockitoUnitTest {
     private static BargainRecordDO buildSuccessRecord() {
         return new BargainRecordDO().setId(100L).setUserId(1L).setActivityId(10L).setSkuId(21L)
                 .setBargainPrice(300).setStatus(BargainRecordStatusEnum.SUCCESS.getStatus());
+    }
+
+    /**
+     * 真实读写 H2，验证手写统计 SQL 的条件
+     */
+    @Nested
+    @NestedTestConfiguration(NestedTestConfiguration.EnclosingConfiguration.OVERRIDE)
+    @Import(BargainRecordServiceImpl.class)
+    class UserCountTest extends BaseDbUnitTest {
+
+        @Resource
+        private BargainRecordServiceImpl bargainRecordService;
+        @Resource
+        private BargainRecordMapper bargainRecordMapper;
+
+        @MockBean
+        private BargainActivityService bargainActivityService;
+
+        @Test
+        public void testGetBargainRecordUserCount_excludeDeleted() {
+            // mock 数据：用户 1、3 有效，用户 2 的记录已逻辑删除，用户 4 状态不匹配
+            Integer status = BargainRecordStatusEnum.SUCCESS.getStatus();
+            insertRecord(1L, 10L, status);
+            BargainRecordDO deletedRecord = insertRecord(2L, 10L, status);
+            bargainRecordMapper.deleteById(deletedRecord.getId());
+            insertRecord(3L, 20L, status);
+            insertRecord(4L, 10L, BargainRecordStatusEnum.IN_PROGRESS.getStatus());
+
+            // 调用，并断言：按状态统计
+            assertEquals(2, bargainRecordService.getBargainRecordUserCount(status));
+            // 调用，并断言：按活动、状态统计
+            assertEquals(1, bargainRecordService.getBargainRecordUserCount(10L, status));
+        }
+
+        private BargainRecordDO insertRecord(Long userId, Long activityId, Integer status) {
+            BargainRecordDO record = new BargainRecordDO().setUserId(userId).setActivityId(activityId)
+                    .setSpuId(20L).setSkuId(21L).setBargainFirstPrice(1000).setBargainPrice(300).setStatus(status);
+            bargainRecordMapper.insert(record);
+            return record;
+        }
+
     }
 
 }

@@ -140,7 +140,7 @@ public class MesWmStockTakingPlanServiceImpl implements MesWmStockTakingPlanServ
     @Override
     public MesWmStockTakingPlanDO validateStockTakingPlanEnabled(Long id) {
         MesWmStockTakingPlanDO plan = validateStockTakingPlanExists(id);
-        if (!CommonStatusEnum.isEnable(plan.getStatus())) {
+        if (CommonStatusEnum.isDisable(plan.getStatus())) {
             throw exception(WM_STOCK_TAKING_PLAN_NOT_ENABLED);
         }
         return plan;
@@ -152,7 +152,7 @@ public class MesWmStockTakingPlanServiceImpl implements MesWmStockTakingPlanServ
     @VisibleForTesting
     MesWmStockTakingPlanDO validatePlanEditable(Long id) {
         MesWmStockTakingPlanDO plan = validateStockTakingPlanExists(id);
-        if (!CommonStatusEnum.isDisable(plan.getStatus())) {
+        if (CommonStatusEnum.isEnable(plan.getStatus())) {
             throw exception(WM_STOCK_TAKING_PLAN_NOT_DISABLED);
         }
         return plan;

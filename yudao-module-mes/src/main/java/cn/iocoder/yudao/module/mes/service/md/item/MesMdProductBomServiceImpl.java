@@ -72,9 +72,9 @@ public class MesMdProductBomServiceImpl implements MesMdProductBomService {
     @VisibleForTesting
     void validateProductBomSaveData(MesMdProductBomSaveReqVO reqVO) {
         // 校验物料产品存在
-        validateItemExists(reqVO.getItemId());
+        itemService.validateItemExists(reqVO.getItemId());
         // 校验BOM物料存在
-        validateItemExists(reqVO.getBomItemId());
+        itemService.validateItemExists(reqVO.getBomItemId());
         // 校验不能自引用
         if (reqVO.getItemId().equals(reqVO.getBomItemId())) {
             throw exception(MD_PRODUCT_BOM_SELF_REFERENCE);
@@ -96,16 +96,6 @@ public class MesMdProductBomServiceImpl implements MesMdProductBomService {
     void validateProductBomExists(Long id) {
         if (productBomMapper.selectById(id) == null) {
             throw exception(MD_PRODUCT_BOM_NOT_EXISTS);
-        }
-    }
-
-    /**
-     * 校验物料存在
-     */
-    @VisibleForTesting
-    void validateItemExists(Long itemId) {
-        if (itemService.getItem(itemId) == null) {
-            throw exception(MD_ITEM_NOT_EXISTS);
         }
     }
 

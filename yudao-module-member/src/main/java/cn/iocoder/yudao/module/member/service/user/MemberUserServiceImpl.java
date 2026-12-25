@@ -13,6 +13,7 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
 import cn.iocoder.yudao.module.member.controller.admin.user.vo.MemberUserPageReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.user.vo.MemberUserUpdateReqVO;
 import cn.iocoder.yudao.module.member.controller.app.user.vo.AppMemberUserResetPasswordReqVO;
@@ -22,9 +23,11 @@ import cn.iocoder.yudao.module.member.controller.app.user.vo.AppMemberUserUpdate
 import cn.iocoder.yudao.module.member.controller.app.user.vo.AppMemberUserUpdateReqVO;
 import cn.iocoder.yudao.module.member.convert.auth.AuthConvert;
 import cn.iocoder.yudao.module.member.convert.user.MemberUserConvert;
+import cn.iocoder.yudao.module.member.dal.dataobject.group.MemberGroupDO;
 import cn.iocoder.yudao.module.member.dal.dataobject.user.MemberUserDO;
 import cn.iocoder.yudao.module.member.dal.mysql.user.MemberUserMapper;
 import cn.iocoder.yudao.module.member.mq.producer.user.MemberUserProducer;
+import cn.iocoder.yudao.module.member.service.group.MemberGroupService;
 import cn.iocoder.yudao.module.system.api.sms.SmsCodeApi;
 import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeUseReqDTO;
 import cn.iocoder.yudao.module.system.api.social.SocialClientApi;
@@ -32,14 +35,15 @@ import cn.iocoder.yudao.module.system.api.social.dto.SocialWxPhoneNumberInfoResp
 import cn.iocoder.yudao.module.system.enums.sms.SmsSceneEnum;
 import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
-import javax.validation.Valid;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -54,12 +58,21 @@ import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.*;
  * @author 芋道源码
  */
 @Service
-@Valid
+@Validated
 @Slf4j
 public class MemberUserServiceImpl implements MemberUserService {
 
+    /**
+     * 微信返回的中国大陆手机号区号
+     */
+    private static final String MAINLAND_COUNTRY_CODE = "86";
+
     @Resource
     private MemberUserMapper memberUserMapper;
+
+    @Resource
+    @Lazy // 延迟加载，避免循环依赖
+    private MemberGroupService memberGroupService;
 
     @Resource
     private SmsCodeApi smsCodeApi;
@@ -111,12 +124,12 @@ public class MemberUserServiceImpl implements MemberUserService {
         // 生成密码
         String password = IdUtil.fastSimpleUUID();
         // 插入用户
-        MemberUserDO user = new MemberUserDO();
-        user.setMobile(mobile);
-        user.setStatus(CommonStatusEnum.ENABLE.getStatus()); // 默认开启
-        user.setPassword(encodePassword(password)); // 加密密码
-        user.setRegisterIp(registerIp).setRegisterTerminal(terminal);
-        user.setNickname(nickname).setAvatar(avtar); // 基础信息
+        MemberUserDO user = new MemberUserDO()
+                .setMobile(mobile)
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()) // 默认开启
+                .setPassword(encodePassword(password)) // 加密密码
+                .setRegisterIp(registerIp).setRegisterTerminal(terminal)
+                .setNickname(nickname).setAvatar(avtar); // 基础信息
         if (StrUtil.isEmpty(nickname)) {
             // 昵称为空时，随机一个名字，避免一些依赖 nickname 的逻辑报错，或者有点丑。例如说，短信发送有昵称时~
             user.setNickname("用户" + RandomUtil.randomNumbers(6));
@@ -134,12 +147,12 @@ public class MemberUserServiceImpl implements MemberUserService {
                                               String registerIp, Integer terminal) {
         validateMobileUnique(null, mobile);
 
-        MemberUserDO user = new MemberUserDO();
-        user.setMobile(mobile);
-        user.setStatus(CommonStatusEnum.ENABLE.getStatus());
-        user.setPassword(encodePassword(password));
-        user.setRegisterIp(registerIp).setRegisterTerminal(terminal);
-        user.setNickname(nickname);
+        MemberUserDO user = new MemberUserDO()
+                .setMobile(mobile)
+                .setStatus(CommonStatusEnum.ENABLE.getStatus())
+                .setPassword(encodePassword(password))
+                .setRegisterIp(registerIp).setRegisterTerminal(terminal)
+                .setNickname(nickname);
         if (StrUtil.isEmpty(nickname)) {
             user.setNickname("用户" + RandomUtil.randomNumbers(6));
         }
@@ -220,15 +233,30 @@ public class MemberUserServiceImpl implements MemberUserService {
 
     @Override
     public void updateUserMobileByWeixin(Long userId, AppMemberUserUpdateMobileByWeixinReqVO reqVO) {
-        // 1.1 获得对应的手机号信息
-        SocialWxPhoneNumberInfoRespDTO phoneNumberInfo = socialClientApi.getWxMaPhoneNumberInfo(
-                UserTypeEnum.MEMBER.getValue(), reqVO.getCode());
-        Assert.notNull(phoneNumberInfo, "获得手机信息失败，结果为空");
+        // 1.1 获得对应的手机号
+        String mobile = getMobileByWeixinPhoneCode(reqVO.getCode());
         // 1.2 校验新手机是否已经被绑定
-        validateMobileUnique(userId, phoneNumberInfo.getPhoneNumber());
+        validateMobileUnique(userId, mobile);
 
         // 2. 更新用户手机
-        memberUserMapper.updateById(new MemberUserDO().setId(userId).setMobile(phoneNumberInfo.getPhoneNumber()));
+        memberUserMapper.updateById(new MemberUserDO().setId(userId).setMobile(mobile));
+    }
+
+    @Override
+    public String getMobileByWeixinPhoneCode(String phoneCode) {
+        // 1. 获得对应的手机号信息
+        SocialWxPhoneNumberInfoRespDTO phoneNumberInfo = socialClientApi.getWxMaPhoneNumberInfo(
+                UserTypeEnum.MEMBER.getValue(), phoneCode);
+        Assert.notNull(phoneNumberInfo, "获得手机信息失败，结果为空");
+
+        // 2. 校验是中国大陆手机号。区号也要校验，避免其它国家或地区的手机号去掉区号后，恰好符合大陆号段
+        // 另外限定 11 位纯数字，因为 isMobile 允许 +86、0086 前缀，以及部分号段的第三位为逗号
+        String mobile = phoneNumberInfo.getPurePhoneNumber();
+        if (ObjUtil.notEqual(phoneNumberInfo.getCountryCode(), MAINLAND_COUNTRY_CODE)
+                || !ValidationUtils.isMobile(mobile) || !mobile.matches("\\d{11}")) {
+            throw exception(USER_MOBILE_NOT_MAINLAND);
+        }
+        return mobile;
     }
 
     @Override
@@ -294,6 +322,8 @@ public class MemberUserServiceImpl implements MemberUserService {
         validateMobileUnique(updateReqVO.getId(), updateReqVO.getMobile());
         // 校验邮箱唯一
         validateEmailUnique(updateReqVO.getId(), updateReqVO.getEmail());
+        // 校验分组启用
+        validateGroupEnable(updateReqVO.getGroupId());
 
         // 更新
         MemberUserDO updateObj = MemberUserConvert.INSTANCE.convert(updateReqVO);
@@ -344,6 +374,21 @@ public class MemberUserServiceImpl implements MemberUserService {
         // id 为空表示不排除任何用户；id 非空时，邮箱属于其它用户才算被使用
         if (ObjUtil.notEqual(user.getId(), id)) {
             throw exception(USER_EMAIL_USED, email);
+        }
+    }
+
+    @VisibleForTesting
+    void validateGroupEnable(Long groupId) {
+        // 空和 0 都表示没有分组
+        if (groupId == null || groupId == 0) {
+            return;
+        }
+        MemberGroupDO group = memberGroupService.getGroup(groupId);
+        if (group == null) {
+            throw exception(GROUP_NOT_EXISTS);
+        }
+        if (CommonStatusEnum.isDisable(group.getStatus())) {
+            throw exception(GROUP_IS_DISABLE, group.getName());
         }
     }
 

@@ -26,6 +26,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
 import java.math.BigDecimal;
@@ -46,6 +47,7 @@ import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DEVICE_PROPER
  * @author 芋道源码
  */
 @Service
+@Validated
 @Slf4j
 public class IotDevicePropertyServiceImpl implements IotDevicePropertyService {
 

@@ -94,6 +94,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -587,7 +588,7 @@ public class PmsWorkItemServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testDeleteWorkItem_requirementCleanup() {
+    public void testDeleteWorkItemPermanently_requirementCleanup() {
         // mock 数据
         Long userId = randomLongId();
         Long projectId = randomLongId();
@@ -613,7 +614,7 @@ public class PmsWorkItemServiceImplTest extends BaseDbUnitTest {
                 .thenReturn(randomProjectDO(projectId, PmsProjectTypeEnum.AGILE.getType()));
 
         // 调用
-        workItemService.deleteWorkItem(requirement.getId(), userId);
+        workItemService.deleteWorkItemPermanently(requirement.getId(), userId);
         // 断言
         assertNull(workItemMapper.selectById(requirement.getId()));
         assertNull(workItemMapper.selectById(defect.getId()).getRelatedRequirementId());
@@ -652,7 +653,7 @@ public class PmsWorkItemServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testRecycleAndDeleteWorkItem_success() {
+    public void testRecycleAndDeleteWorkItemPermanently_success() {
         // mock 数据
         Long userId = randomLongId();
         Long projectId = randomLongId();
@@ -673,12 +674,60 @@ public class PmsWorkItemServiceImplTest extends BaseDbUnitTest {
         assertNotNull(recycledWorkItem.getRecycleTime());
 
         // 调用：彻底删除，并断言
-        workItemService.deleteWorkItem(workItem.getId(), userId);
+        workItemService.deleteWorkItemPermanently(workItem.getId(), userId);
         assertNull(workItemMapper.selectById(workItem.getId()));
     }
 
     @Test
-    public void testDeleteWorkItem_activeStatusInvalid() {
+    public void testArchiveWorkItem_lifecycleStatusChanged() {
+        // mock 数据
+        Long userId = randomLongId();
+        PmsWorkItemDO workItem = insertWorkItem(PmsWorkItemLifecycleStatusEnum.ACTIVE, null);
+        // mock 方法（校验之后、更新之前，工作项被移入回收站）
+        mockLifecycleStatusChanged(workItem, userId, PmsWorkItemLifecycleStatusEnum.RECYCLED);
+
+        // 调用，并断言异常
+        assertServiceException(() -> workItemService.archiveWorkItem(workItem.getId(), userId),
+                WORK_ITEM_LIFECYCLE_STATUS_INVALID);
+        // 断言：没有写入归档时间，也没有记录动态
+        assertNull(workItemMapper.selectById(workItem.getId()).getArchiveTime());
+        verifyNoInteractions(workItemActivityService);
+    }
+
+    @Test
+    public void testRecycleWorkItem_lifecycleStatusChanged() {
+        // mock 数据
+        Long userId = randomLongId();
+        PmsWorkItemDO workItem = insertWorkItem(PmsWorkItemLifecycleStatusEnum.ACTIVE, null);
+        // mock 方法（校验之后、更新之前，工作项被归档）
+        mockLifecycleStatusChanged(workItem, userId, PmsWorkItemLifecycleStatusEnum.ARCHIVED);
+
+        // 调用，并断言异常
+        assertServiceException(() -> workItemService.recycleWorkItem(workItem.getId(), userId),
+                WORK_ITEM_LIFECYCLE_STATUS_INVALID);
+        // 断言：没有写入回收时间，也没有记录动态
+        assertNull(workItemMapper.selectById(workItem.getId()).getRecycleTime());
+        verifyNoInteractions(workItemActivityService);
+    }
+
+    @Test
+    public void testRestoreWorkItem_lifecycleStatusChanged() {
+        // mock 数据
+        Long userId = randomLongId();
+        PmsWorkItemDO workItem = insertWorkItem(PmsWorkItemLifecycleStatusEnum.ARCHIVED, LocalDateTime.now());
+        // mock 方法（校验之后、更新之前，工作项被移入回收站）
+        mockLifecycleStatusChanged(workItem, userId, PmsWorkItemLifecycleStatusEnum.RECYCLED);
+
+        // 调用，并断言异常
+        assertServiceException(() -> workItemService.restoreWorkItem(workItem.getId(), userId),
+                WORK_ITEM_LIFECYCLE_STATUS_INVALID);
+        // 断言：没有清空归档时间，也没有记录动态
+        assertNotNull(workItemMapper.selectById(workItem.getId()).getArchiveTime());
+        verifyNoInteractions(workItemActivityService);
+    }
+
+    @Test
+    public void testDeleteWorkItemPermanently_activeStatusInvalid() {
         // mock 数据
         Long userId = randomLongId();
         Long projectId = randomLongId();
@@ -689,7 +738,7 @@ public class PmsWorkItemServiceImplTest extends BaseDbUnitTest {
         workItemMapper.insert(workItem);
 
         // 调用，并断言异常
-        assertServiceException(() -> workItemService.deleteWorkItem(workItem.getId(), userId),
+        assertServiceException(() -> workItemService.deleteWorkItemPermanently(workItem.getId(), userId),
                 WORK_ITEM_DELETE_STATUS_INVALID);
     }
 
@@ -1228,6 +1277,29 @@ public class PmsWorkItemServiceImplTest extends BaseDbUnitTest {
                 WORK_ITEM_ITERATION_INVALID);
         // 断言：工作项没有被规划进迭代
         assertNull(workItemMapper.selectById(workItem.getId()).getIterationId());
+    }
+
+    private PmsWorkItemDO insertWorkItem(PmsWorkItemLifecycleStatusEnum lifecycleStatus, LocalDateTime archiveTime) {
+        Long projectId = randomLongId();
+        PmsWorkItemStatusDO status = randomStatusDO(projectId, PmsWorkItemTypeEnum.TASK.getType(),
+                PmsWorkItemStatusTypeEnum.PENDING.getType(), true, 1);
+        workItemStatusMapper.insert(status);
+        PmsWorkItemDO workItem = randomWorkItemDO(projectId, PmsWorkItemTypeEnum.TASK.getType(), status, 1)
+                .setLifecycleStatus(lifecycleStatus.getStatus()).setArchiveTime(archiveTime);
+        workItemMapper.insert(workItem);
+        return workItem;
+    }
+
+    /**
+     * 在校验项目可编辑时修改工作项的生命周期状态，模拟「查询」和「更新」之间的并发变化
+     */
+    private void mockLifecycleStatusChanged(PmsWorkItemDO workItem, Long userId,
+                                            PmsWorkItemLifecycleStatusEnum lifecycleStatus) {
+        when(projectMemberService.validateProjectWritable(workItem.getProjectId(), userId)).thenAnswer(invocation -> {
+            workItemMapper.updateById(new PmsWorkItemDO().setId(workItem.getId())
+                    .setLifecycleStatus(lifecycleStatus.getStatus()));
+            return randomProjectDO(workItem.getProjectId(), PmsProjectTypeEnum.AGILE.getType());
+        });
     }
 
     private static PmsWorkItemSaveReqVO randomSaveReqVO(Long projectId, Integer type) {

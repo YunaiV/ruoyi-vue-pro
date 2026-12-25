@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.iot.controller.admin.alert.vo.config.IotAlertConfigPageReqVO;
 import cn.iocoder.yudao.module.iot.controller.admin.alert.vo.config.IotAlertConfigRespVO;
 import cn.iocoder.yudao.module.iot.controller.admin.alert.vo.config.IotAlertConfigSaveReqVO;
@@ -100,12 +101,14 @@ public class IotAlertConfigController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "查询告警配置精简列表", description = "只包含被开启的告警配置，主要用于前端的下拉选项")
+    @Operation(summary = "查询告警配置精简列表", description = "默认包含启用和停用的告警配置，可按状态筛选，主要用于前端的下拉选项")
+    @Parameter(name = "status", description = "状态，参见 CommonStatusEnum 枚举，不传时返回全部", example = "0")
     @PreAuthorize("@ss.hasPermission('iot:alert-config:query')")
-    public CommonResult<List<IotAlertConfigRespVO>> getSimpleAlertConfigList() {
-        List<IotAlertConfigDO> list = alertConfigService.getAlertConfigListByStatus(CommonStatusEnum.ENABLE.getStatus());
-        return success(convertList(list, config -> // 只返回 id、name 字段
-                new IotAlertConfigRespVO().setId(config.getId()).setName(config.getName())));
+    public CommonResult<List<IotAlertConfigRespVO>> getSimpleAlertConfigList(
+            @RequestParam(value = "status", required = false) @InEnum(CommonStatusEnum.class) Integer status) {
+        List<IotAlertConfigDO> list = alertConfigService.getAlertConfigListByStatus(status);
+        return success(convertList(list, config -> // 只返回 id、name、status 字段
+                new IotAlertConfigRespVO().setId(config.getId()).setName(config.getName()).setStatus(config.getStatus())));
     }
 
 }

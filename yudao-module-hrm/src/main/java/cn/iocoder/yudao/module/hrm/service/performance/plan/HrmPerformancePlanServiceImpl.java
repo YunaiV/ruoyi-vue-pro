@@ -283,9 +283,10 @@ public class HrmPerformancePlanServiceImpl implements HrmPerformancePlanService 
         // 3. 更新计划状态
         performancePlanMapper.updateById(new HrmPerformancePlanDO().setId(id)
                 .setStatus(HrmPerformancePlanStatusEnum.RUNNING.getStatus()));
-        performancePlanMapper.updateStageTypeAndOperationTypeById(id, initialStage,
-                Objects.equals(initialStage, HrmPerformanceStageTypeEnum.EXECUTING.getType())
-                        ? HrmPerformancePlanOperationTypeEnum.START_SCORING.getType() : null);
+        performancePlanMapper.updateStageTypeAndOperationTypeById(id, new HrmPerformancePlanDO()
+                .setStageType(initialStage)
+                .setOperationType(Objects.equals(initialStage, HrmPerformanceStageTypeEnum.EXECUTING.getType())
+                        ? HrmPerformancePlanOperationTypeEnum.START_SCORING.getType() : null));
 
         // 4. 记录操作日志上下文
         LogRecordContext.putVariable("performancePlan", plan);
@@ -301,7 +302,8 @@ public class HrmPerformancePlanServiceImpl implements HrmPerformancePlanService 
         Integer stageType = performanceAssessmentService.openPerformanceAssessmentScoring(plan);
 
         // 2. 更新计划阶段
-        performancePlanMapper.updateStageTypeAndOperationTypeById(id, stageType, null);
+        performancePlanMapper.updateStageTypeAndOperationTypeById(id, new HrmPerformancePlanDO()
+                .setStageType(stageType).setOperationType(null));
 
         // 3. 记录操作日志上下文
         LogRecordContext.putVariable("performancePlan", plan);
@@ -317,9 +319,10 @@ public class HrmPerformancePlanServiceImpl implements HrmPerformancePlanService 
         Integer nextStage = performanceAssessmentService.startPerformanceAssessmentInterview(plan);
 
         // 2. 更新计划阶段
-        performancePlanMapper.updateStageTypeAndOperationTypeById(id, nextStage,
-                Boolean.TRUE.equals(plan.getResultConfirmation())
-                        ? null : HrmPerformancePlanOperationTypeEnum.ARCHIVE.getType());
+        performancePlanMapper.updateStageTypeAndOperationTypeById(id, new HrmPerformancePlanDO()
+                .setStageType(nextStage)
+                .setOperationType(Boolean.TRUE.equals(plan.getResultConfirmation())
+                        ? null : HrmPerformancePlanOperationTypeEnum.ARCHIVE.getType()));
 
         // 3. 记录操作日志上下文
         LogRecordContext.putVariable("performancePlan", plan);
@@ -338,8 +341,8 @@ public class HrmPerformancePlanServiceImpl implements HrmPerformancePlanService 
         performancePlanMapper.updateById(new HrmPerformancePlanDO().setId(id)
                 .setStatus(HrmPerformancePlanStatusEnum.ARCHIVED.getStatus())
                 .setStageType(HrmPerformanceStageTypeEnum.ARCHIVED.getType()));
-        performancePlanMapper.updateStageTypeAndOperationTypeById(
-                id, HrmPerformanceStageTypeEnum.ARCHIVED.getType(), null);
+        performancePlanMapper.updateStageTypeAndOperationTypeById(id, new HrmPerformancePlanDO()
+                .setStageType(HrmPerformanceStageTypeEnum.ARCHIVED.getType()).setOperationType(null));
 
         // 3. 记录操作日志上下文
         LogRecordContext.putVariable("performancePlan", plan);
@@ -361,7 +364,8 @@ public class HrmPerformancePlanServiceImpl implements HrmPerformancePlanService 
         HrmEmployeeDO operator = employeeService.getEmployeeByUserId(userId);
         performanceAssessmentService.terminatePerformanceAssessmentListByPlanId(
                 id, operator == null ? null : operator.getId());
-        performancePlanMapper.updateTerminatedById(id, LocalDateTime.now());
+        performancePlanMapper.updateTerminatedById(id, new HrmPerformancePlanDO()
+                .setStatus(HrmPerformancePlanStatusEnum.TERMINATED.getStatus()).setTerminateTime(LocalDateTime.now()));
 
         // 3. 记录操作日志上下文
         LogRecordContext.putVariable("performancePlan", plan);
@@ -401,7 +405,8 @@ public class HrmPerformancePlanServiceImpl implements HrmPerformancePlanService 
     @Override
     public void updatePerformancePlanStageTypeAndOperationType(
             Long id, Integer stageType, Integer operationType) {
-        performancePlanMapper.updateStageTypeAndOperationTypeById(id, stageType, operationType);
+        performancePlanMapper.updateStageTypeAndOperationTypeById(id, new HrmPerformancePlanDO()
+                .setStageType(stageType).setOperationType(operationType));
     }
 
     /**

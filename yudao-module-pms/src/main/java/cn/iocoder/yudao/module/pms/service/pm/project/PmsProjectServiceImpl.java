@@ -312,7 +312,7 @@ public class PmsProjectServiceImpl implements PmsProjectService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteProject(Long id, Long userId) {
+    public void deleteProjectPermanently(Long id, Long userId) {
         // 1.1 锁定项目并校验存在，与个人排序保持一致的加锁顺序（https://t.zsxq.com/V48Hl）
         PmsProjectDO project = getProjectForUpdate(id);
         if (project == null) {

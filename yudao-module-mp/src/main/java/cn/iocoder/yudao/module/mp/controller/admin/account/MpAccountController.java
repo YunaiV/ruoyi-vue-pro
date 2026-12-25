@@ -80,7 +80,7 @@ public class MpAccountController {
         return success(BeanUtils.toBean(pageResult, MpAccountRespVO.class));
     }
 
-    @GetMapping("/list-all-simple")
+    @GetMapping("/simple-list")
     @Operation(summary = "查询公众号账号精简列表")
     @PreAuthorize("@ss.hasPermission('mp:account:query')")
     public CommonResult<List<MpAccountSimpleRespVO>> getSimpleAccounts() {

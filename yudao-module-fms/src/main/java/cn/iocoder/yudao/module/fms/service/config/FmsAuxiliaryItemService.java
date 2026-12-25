@@ -104,7 +104,7 @@ public interface FmsAuxiliaryItemService {
      *
      * @param accountSetId 账套编号
      * @param auxiliaryTypeId 辅助核算类别编号
-     * @param status 状态
+     * @param status 状态，允许为空，为空时查询全部状态
      * @param userId 当前用户编号
      * @return 辅助核算项目列表
      */

@@ -38,7 +38,7 @@ public class StabilityAiImageModelTests {
                 .build();
         ImagePrompt prompt = new ImagePrompt("great wall", options);
 
-        // 方法调用
+        // 调用
         ImageResponse response = imageModel.call(prompt);
         // 打印结果
         String b64Json = response.getResult().getOutput().getB64Json();

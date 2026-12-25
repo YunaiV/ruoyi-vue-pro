@@ -188,7 +188,7 @@ public class IotDeviceController {
                 result.getData().getList());
     }
 
-    @GetMapping({"/count", "/get-count"})
+    @GetMapping("/get-count")
     @Operation(summary = "查询设备数量")
     @Parameter(name = "productId", description = "产品编号", example = "1")
     @PreAuthorize("@ss.hasPermission('iot:device:query')")

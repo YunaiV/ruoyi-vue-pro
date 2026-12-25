@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.member.service.level;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelListReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelSaveReqVO;
@@ -95,6 +96,15 @@ public class MemberLevelServiceImpl implements MemberLevelService {
             throw exception(LEVEL_NOT_EXISTS);
         }
         return levelDO;
+    }
+
+    @VisibleForTesting
+    MemberLevelDO validateLevelEnable(Long id) {
+        MemberLevelDO level = validateLevelExists(id);
+        if (CommonStatusEnum.isDisable(level.getStatus())) {
+            throw exception(LEVEL_IS_DISABLE, level.getName());
+        }
+        return level;
     }
 
     @VisibleForTesting
@@ -205,8 +215,8 @@ public class MemberLevelServiceImpl implements MemberLevelService {
             levelRecord.setUserExperience(0);
             levelRecord.setDescription("管理员取消了等级");
         } else {
-            // 复制等级配置
-            memberLevel = validateLevelExists(updateReqVO.getLevelId());
+            // 校验等级启用，并复制等级配置
+            memberLevel = validateLevelEnable(updateReqVO.getLevelId());
             MemberLevelRecordConvert.INSTANCE.copyTo(memberLevel, levelRecord);
             // 变动经验值 = 等级的升级经验 - 会员当前的经验；正数为增加经验，负数为扣减经验
             levelRecord.setExperience(memberLevel.getExperience() - user.getExperience());

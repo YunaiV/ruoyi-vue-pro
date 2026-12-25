@@ -73,7 +73,7 @@ public interface SmsTemplateService {
     /**
      * 查询指定状态的短信模板列表
      *
-     * @param status 状态
+     * @param status 状态，允许为空，为空时查询全部状态
      * @return 短信模板列表
      */
     List<SmsTemplateDO> getSmsTemplateListByStatus(Integer status);

@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.returns.ErpPurchaseReturnSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseOrderDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseOrderItemDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseReturnDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseReturnItemDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseReturnItemMapper;
@@ -14,6 +15,7 @@ import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpWarehouseService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -22,10 +24,13 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -56,10 +61,26 @@ public class ErpPurchaseReturnServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private ErpAccountService accountService;
     @Mock
+    private ErpWarehouseService warehouseService;
+    @Mock
     private ErpStockRecordService stockRecordService;
 
     @Captor
     private ArgumentCaptor<List<ErpPurchaseReturnItemDO>> itemsCaptor;
+
+    @Test
+    public void testValidatePurchaseReturnItems_warehouseNotEnable() {
+        // 准备参数
+        List<ErpPurchaseReturnSaveReqVO.Item> items = Collections.singletonList(
+                new ErpPurchaseReturnSaveReqVO.Item().setProductId(1000L).setWarehouseId(2L));
+        // mock 方法（仓库已停用）
+        when(warehouseService.validateWarehouseList(Collections.singleton(2L)))
+                .thenThrow(exception(WAREHOUSE_NOT_ENABLE, "原料仓"));
+
+        // 调用，并断言异常
+        assertServiceException(() -> purchaseReturnService.validatePurchaseReturnItems(items),
+                WAREHOUSE_NOT_ENABLE, "原料仓");
+    }
 
     @Test
     public void testCreatePurchaseReturn_success() {
@@ -86,6 +107,9 @@ public class ErpPurchaseReturnServiceImplTest extends BaseMockitoUnitTest {
         // 断言：校验结算账户
         assertEquals(1L, id);
         verify(accountService).validateAccount(20L);
+        // 断言：校验退货项与订单项匹配
+        verify(purchaseOrderService).validatePurchaseOrderItemList(10L, Collections.singletonList(
+                new ErpPurchaseOrderItemDO().setId(101L).setProductId(1000L)));
         // 断言：退货单的单号、状态、来源订单与金额（20.00 + 2.00 税额 + 1 其它费用）
         ArgumentCaptor<ErpPurchaseReturnDO> purchaseReturnCaptor = ArgumentCaptor.forClass(ErpPurchaseReturnDO.class);
         verify(purchaseReturnMapper).insert(purchaseReturnCaptor.capture());
@@ -132,15 +156,89 @@ public class ErpPurchaseReturnServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testCreatePurchaseReturn_splitOrderItem() {
+        // 准备参数：同一订单项从两个仓库退货
+        ErpPurchaseReturnSaveReqVO reqVO = new ErpPurchaseReturnSaveReqVO().setOrderId(10L).setAccountId(20L)
+                .setItems(Arrays.asList(
+                        new ErpPurchaseReturnSaveReqVO.Item().setOrderItemId(101L).setWarehouseId(2L)
+                                .setProductId(1000L).setCount(new BigDecimal("1")),
+                        new ErpPurchaseReturnSaveReqVO.Item().setOrderItemId(101L).setWarehouseId(3L)
+                                .setProductId(1000L).setCount(new BigDecimal("2"))));
+        // mock 方法（采购订单、产品、单号）
+        when(purchaseOrderService.validatePurchaseOrder(10L)).thenReturn(new ErpPurchaseOrderDO().setId(10L));
+        when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(1000L).setUnitId(7L)));
+        when(noRedisDAO.generate(ErpNoRedisDAO.PURCHASE_RETURN_NO_PREFIX)).thenReturn("CGTH001");
+
+        // 调用
+        purchaseReturnService.createPurchaseReturn(reqVO);
+        // 断言：两条退货项都参与校验
+        verify(purchaseOrderService).validatePurchaseOrderItemList(10L, Arrays.asList(
+                new ErpPurchaseOrderItemDO().setId(101L).setProductId(1000L),
+                new ErpPurchaseOrderItemDO().setId(101L).setProductId(1000L)));
+        // 断言：两条退货项都保留
+        verify(purchaseReturnItemMapper).insertBatch(itemsCaptor.capture());
+        List<ErpPurchaseReturnItemDO> items = itemsCaptor.getValue();
+        assertEquals(Arrays.asList(101L, 101L), convertList(items, ErpPurchaseReturnItemDO::getOrderItemId));
+        assertEquals(Arrays.asList(2L, 3L), convertList(items, ErpPurchaseReturnItemDO::getWarehouseId));
+    }
+
+    @Test
+    public void testCreatePurchaseReturn_orderItemNotBelong() {
+        // 准备参数：订单项 201 不属于采购订单 10
+        ErpPurchaseReturnSaveReqVO reqVO = new ErpPurchaseReturnSaveReqVO().setOrderId(10L).setAccountId(20L)
+                .setItems(Collections.singletonList(new ErpPurchaseReturnSaveReqVO.Item().setOrderItemId(201L)
+                        .setWarehouseId(2L).setProductId(1000L).setCount(new BigDecimal("1"))));
+        // mock 方法（采购订单、产品）
+        when(purchaseOrderService.validatePurchaseOrder(10L)).thenReturn(new ErpPurchaseOrderDO().setId(10L));
+        when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(1000L).setUnitId(7L)));
+        // mock 方法（订单项不属于所选订单）
+        doThrow(exception(PURCHASE_ORDER_ITEM_NOT_BELONG, 201L)).when(purchaseOrderService)
+                .validatePurchaseOrderItemList(10L, Collections.singletonList(
+                        new ErpPurchaseOrderItemDO().setId(201L).setProductId(1000L)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> purchaseReturnService.createPurchaseReturn(reqVO),
+                PURCHASE_ORDER_ITEM_NOT_BELONG, 201L);
+        // 断言：没有插入退货单
+        verify(purchaseReturnMapper, never()).insert(any(ErpPurchaseReturnDO.class));
+    }
+
+    @Test
+    public void testUpdatePurchaseReturn_orderItemProductNotMatch() {
+        // 准备参数：产品 1001 与订单项 101 的产品不一致
+        ErpPurchaseReturnSaveReqVO reqVO = new ErpPurchaseReturnSaveReqVO().setId(1L).setOrderId(10L).setAccountId(20L)
+                .setItems(Collections.singletonList(new ErpPurchaseReturnSaveReqVO.Item().setId(100L)
+                        .setOrderItemId(101L).setWarehouseId(2L).setProductId(1001L).setCount(new BigDecimal("1"))));
+        // mock 方法（未审核的退货单、采购订单、产品）
+        when(purchaseReturnMapper.selectById(1L)).thenReturn(new ErpPurchaseReturnDO().setId(1L).setOrderId(10L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()));
+        when(purchaseOrderService.validatePurchaseOrder(10L)).thenReturn(new ErpPurchaseOrderDO().setId(10L));
+        when(productService.validateProductList(Collections.singleton(1001L))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(1001L).setUnitId(7L)));
+        // mock 方法（产品与订单项不一致）
+        doThrow(exception(PURCHASE_ORDER_ITEM_PRODUCT_NOT_MATCH, 101L)).when(purchaseOrderService)
+                .validatePurchaseOrderItemList(10L, Collections.singletonList(
+                        new ErpPurchaseOrderItemDO().setId(101L).setProductId(1001L)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> purchaseReturnService.updatePurchaseReturn(reqVO),
+                PURCHASE_ORDER_ITEM_PRODUCT_NOT_MATCH, 101L);
+        // 断言：退货单不更新
+        verify(purchaseReturnMapper, never()).updateById(any(ErpPurchaseReturnDO.class));
+    }
+
+    @Test
     public void testUpdatePurchaseReturnStatus_approve() {
         // mock 方法（未审核的退货单、退货项）
         when(purchaseReturnMapper.selectById(1L)).thenReturn(new ErpPurchaseReturnDO().setId(1L).setNo("CGTH001")
-                .setStatus(ErpAuditStatus.PROCESS.getStatus()).setRefundPrice(BigDecimal.ZERO));
+                .setOrderId(10L).setStatus(ErpAuditStatus.PROCESS.getStatus()).setRefundPrice(BigDecimal.ZERO));
         when(purchaseReturnMapper.updateByIdAndStatus(eq(1L), eq(ErpAuditStatus.PROCESS.getStatus()), any()))
                 .thenReturn(1);
         when(purchaseReturnItemMapper.selectListByReturnId(1L)).thenReturn(Collections.singletonList(
-                new ErpPurchaseReturnItemDO().setId(11L).setReturnId(1L).setProductId(1000L).setWarehouseId(2L)
-                        .setCount(new BigDecimal("3"))));
+                new ErpPurchaseReturnItemDO().setId(11L).setReturnId(1L).setOrderItemId(101L).setProductId(1000L)
+                        .setWarehouseId(2L).setCount(new BigDecimal("3"))));
 
         // 调用
         purchaseReturnService.updatePurchaseReturnStatus(1L, ErpAuditStatus.APPROVE.getStatus());
@@ -149,9 +247,66 @@ public class ErpPurchaseReturnServiceImplTest extends BaseMockitoUnitTest {
         verify(purchaseReturnMapper).updateByIdAndStatus(eq(1L), eq(ErpAuditStatus.PROCESS.getStatus()),
                 updateCaptor.capture());
         assertEquals(ErpAuditStatus.APPROVE.getStatus(), updateCaptor.getValue().getStatus());
+        // 断言：审核时重新校验采购订单已审核，且已保存的退货项与订单项匹配
+        verify(purchaseOrderService).validatePurchaseOrder(10L);
+        verify(purchaseOrderService).validatePurchaseOrderItemList(10L, Collections.singletonList(
+                new ErpPurchaseOrderItemDO().setId(101L).setProductId(1000L)));
         // 断言：审核时退货出库，扣减库存
         verify(stockRecordService).createStockRecord(new ErpStockRecordCreateReqBO(1000L, 2L, new BigDecimal("-3"),
                 ErpStockRecordBizTypeEnum.PURCHASE_RETURN.getType(), 1L, 11L, "CGTH001"));
+    }
+
+    @Test
+    public void testUpdatePurchaseReturnStatus_approveOrderNotApprove() {
+        // mock 方法（未审核的退货单，采购订单已被反审核）
+        when(purchaseReturnMapper.selectById(1L)).thenReturn(new ErpPurchaseReturnDO().setId(1L).setOrderId(10L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()));
+        when(purchaseOrderService.validatePurchaseOrder(10L)).thenThrow(exception(PURCHASE_ORDER_NOT_APPROVE));
+
+        // 调用，并断言异常
+        assertServiceException(() -> purchaseReturnService.updatePurchaseReturnStatus(1L,
+                ErpAuditStatus.APPROVE.getStatus()), PURCHASE_ORDER_NOT_APPROVE);
+        // 断言：状态、库存都不变
+        verify(purchaseReturnMapper, never()).updateByIdAndStatus(any(), any(), any());
+        verify(stockRecordService, never()).createStockRecord(any());
+    }
+
+    @Test
+    public void testUpdatePurchaseReturnStatus_approveOrderItemDeleted() {
+        // mock 方法（未审核的退货单，退货项关联的订单项 101 已被删除）
+        when(purchaseReturnMapper.selectById(1L)).thenReturn(new ErpPurchaseReturnDO().setId(1L).setOrderId(10L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()));
+        when(purchaseReturnItemMapper.selectListByReturnId(1L)).thenReturn(Collections.singletonList(
+                new ErpPurchaseReturnItemDO().setId(11L).setReturnId(1L).setOrderItemId(101L).setProductId(1000L)));
+        doThrow(exception(PURCHASE_ORDER_ITEM_NOT_BELONG, 101L)).when(purchaseOrderService)
+                .validatePurchaseOrderItemList(10L, Collections.singletonList(
+                        new ErpPurchaseOrderItemDO().setId(101L).setProductId(1000L)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> purchaseReturnService.updatePurchaseReturnStatus(1L,
+                ErpAuditStatus.APPROVE.getStatus()), PURCHASE_ORDER_ITEM_NOT_BELONG, 101L);
+        // 断言：状态、库存都不变
+        verify(purchaseReturnMapper, never()).updateByIdAndStatus(any(), any(), any());
+        verify(stockRecordService, never()).createStockRecord(any());
+    }
+
+    @Test
+    public void testUpdatePurchaseReturnStatus_approveProductNotMatch() {
+        // mock 方法（未审核的退货单，订单项 101 的产品已改为 1001）
+        when(purchaseReturnMapper.selectById(1L)).thenReturn(new ErpPurchaseReturnDO().setId(1L).setOrderId(10L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()));
+        when(purchaseReturnItemMapper.selectListByReturnId(1L)).thenReturn(Collections.singletonList(
+                new ErpPurchaseReturnItemDO().setId(11L).setReturnId(1L).setOrderItemId(101L).setProductId(1000L)));
+        doThrow(exception(PURCHASE_ORDER_ITEM_PRODUCT_NOT_MATCH, 101L)).when(purchaseOrderService)
+                .validatePurchaseOrderItemList(10L, Collections.singletonList(
+                        new ErpPurchaseOrderItemDO().setId(101L).setProductId(1000L)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> purchaseReturnService.updatePurchaseReturnStatus(1L,
+                ErpAuditStatus.APPROVE.getStatus()), PURCHASE_ORDER_ITEM_PRODUCT_NOT_MATCH, 101L);
+        // 断言：状态、库存都不变
+        verify(purchaseReturnMapper, never()).updateByIdAndStatus(any(), any(), any());
+        verify(stockRecordService, never()).createStockRecord(any());
     }
 
     @Test
@@ -167,6 +322,9 @@ public class ErpPurchaseReturnServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         purchaseReturnService.updatePurchaseReturnStatus(1L, ErpAuditStatus.PROCESS.getStatus());
+        // 断言：反审核不校验采购订单和订单项，退货项没有关联订单项的历史单据也能冲回
+        verify(purchaseOrderService, never()).validatePurchaseOrder(any());
+        verify(purchaseOrderService, never()).validatePurchaseOrderItemList(any(), any());
         // 断言：反审核时加回库存
         verify(stockRecordService).createStockRecord(new ErpStockRecordCreateReqBO(1000L, 2L, new BigDecimal("3"),
                 ErpStockRecordBizTypeEnum.PURCHASE_RETURN_CANCEL.getType(), 1L, 11L, "CGTH001"));

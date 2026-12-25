@@ -12,11 +12,14 @@ import cn.iocoder.yudao.module.system.framework.sms.core.client.SmsClient;
 import cn.iocoder.yudao.module.system.framework.sms.core.client.SmsClientFactory;
 import cn.iocoder.yudao.module.system.framework.sms.core.enums.SmsChannelEnum;
 import cn.iocoder.yudao.module.system.framework.sms.core.property.SmsChannelProperties;
+import javax.annotation.Resource;
+import javax.validation.ConstraintViolationException;
+import javax.validation.Validation;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
+import org.springframework.validation.beanvalidation.MethodValidationPostProcessor;
 
-import javax.annotation.Resource;
 import java.util.List;
 import java.util.Map;
 
@@ -63,6 +66,23 @@ public class SmsChannelServiceTest extends BaseDbUnitTest {
         // 断言：记录的属性是否正确
         SmsChannelDO smsChannel = smsChannelMapper.selectById(smsChannelId);
         assertPojoEquals(reqVO, smsChannel, "id");
+    }
+
+    @Test
+    public void testCreateSmsChannel_validateFail() {
+        // 准备参数：必填字段为空
+        SmsChannelSaveReqVO reqVO = new SmsChannelSaveReqVO();
+        // mock 方法：参数校验由 Spring 代理触发
+        MethodValidationPostProcessor processor = new MethodValidationPostProcessor();
+        processor.setValidator(Validation.buildDefaultValidatorFactory().getValidator());
+        processor.afterPropertiesSet();
+        SmsChannelService proxyService = (SmsChannelService) processor.postProcessAfterInitialization(
+                new SmsChannelServiceImpl(), "smsChannelService");
+
+        // 调用，并断言异常
+        assertThrows(ConstraintViolationException.class, () -> proxyService.createSmsChannel(reqVO));
+        // 断言：没有新增
+        assertEquals(0, smsChannelMapper.selectCount());
     }
 
     @Test

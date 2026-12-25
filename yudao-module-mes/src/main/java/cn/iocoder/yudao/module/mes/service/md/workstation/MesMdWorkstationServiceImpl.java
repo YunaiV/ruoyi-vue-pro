@@ -93,7 +93,7 @@ public class MesMdWorkstationServiceImpl implements MesMdWorkstationService {
     }
 
     /**
-     * 校验工作站的保存数据：编码、名称唯一，车间存在，工序存在且启用；并处理仓库层级（未指定仓库时补成虚拟线边库）
+     * 校验工作站的保存数据：编码、名称唯一，车间、工序存在且启用；并处理仓库层级（未指定仓库时补成虚拟线边库）
      */
     @VisibleForTesting
     void validateWorkstationSaveData(Long id, MesMdWorkstationSaveReqVO reqVO) {
@@ -101,8 +101,8 @@ public class MesMdWorkstationServiceImpl implements MesMdWorkstationService {
         validateWorkstationCodeUnique(id, reqVO.getCode());
         // 校验名称唯一
         validateWorkstationNameUnique(id, reqVO.getName());
-        // 校验车间存在
-        validateWorkshopExists(reqVO.getWorkshopId());
+        // 校验车间存在且启用
+        validateWorkshopExistsAndEnable(reqVO.getWorkshopId());
         // 校验工序存在
         processService.validateProcessExistsAndEnable(reqVO.getProcessId());
         // 处理仓库层级（未指定仓库时自动设置虚拟线边库）
@@ -135,20 +135,23 @@ public class MesMdWorkstationServiceImpl implements MesMdWorkstationService {
     @Override
     public MesMdWorkstationDO validateWorkstationExistsAndEnable(Long id) {
         MesMdWorkstationDO workstation = validateWorkstationExists(id);
-        if (!CommonStatusEnum.isEnable(workstation.getStatus())) {
+        if (CommonStatusEnum.isDisable(workstation.getStatus())) {
             throw exception(MD_WORKSTATION_IS_DISABLE);
         }
         return workstation;
     }
 
     /**
-     * 校验车间存在
+     * 校验车间存在且启用
      */
     @VisibleForTesting
-    void validateWorkshopExists(Long workshopId) {
+    void validateWorkshopExistsAndEnable(Long workshopId) {
         MesMdWorkshopDO workshop = workshopService.getWorkshop(workshopId);
         if (workshop == null) {
             throw exception(MD_WORKSHOP_NOT_EXISTS);
+        }
+        if (CommonStatusEnum.isDisable(workshop.getStatus())) {
+            throw exception(MD_WORKSHOP_IS_DISABLE);
         }
     }
 

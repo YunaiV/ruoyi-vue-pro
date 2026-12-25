@@ -24,6 +24,9 @@ public class CrmAuditStatusUtilsTest {
         // 审批不通过
         assertEquals(CrmAuditStatusEnum.REJECT.getStatus(),
                 CrmAuditStatusUtils.convertBpmResultToAuditStatus(BpmProcessInstanceStatusEnum.REJECT.getStatus()));
+        // 已取消：返回 CRM 的 40，而不是 BPM 的 4
+        assertEquals(CrmAuditStatusEnum.CANCEL.getStatus(),
+                CrmAuditStatusUtils.convertBpmResultToAuditStatus(BpmProcessInstanceStatusEnum.CANCEL.getStatus()));
     }
 
     @Test

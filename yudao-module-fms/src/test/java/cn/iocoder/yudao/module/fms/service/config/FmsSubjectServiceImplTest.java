@@ -588,13 +588,17 @@ public class FmsSubjectServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         FmsSubjectDO parent = buildSubjectDO(accountSetId, "1001", FmsSubjectDO.PARENT_ID_ROOT, 1);
         subjectMapper.insert(parent);
-        subjectMapper.insert(buildSubjectDO(accountSetId, "100101", parent.getId(), 2));
+        FmsSubjectDO child = buildSubjectDO(accountSetId, "100101", parent.getId(), 2);
+        subjectMapper.insert(child);
         // 准备参数
         FmsSubjectDeleteReqVO deleteReqVO = new FmsSubjectDeleteReqVO()
                 .setAccountSetId(accountSetId).setIds(Collections.singletonList(parent.getId()));
 
         // 调用，并断言异常
         assertServiceException(() -> subjectService.deleteSubjectList(deleteReqVO, 10L), SUBJECT_HAS_CHILDREN);
+        // 断言：父子科目都未被删除
+        assertNotNull(subjectMapper.selectById(parent.getId()));
+        assertNotNull(subjectMapper.selectById(child.getId()));
     }
 
     @Test

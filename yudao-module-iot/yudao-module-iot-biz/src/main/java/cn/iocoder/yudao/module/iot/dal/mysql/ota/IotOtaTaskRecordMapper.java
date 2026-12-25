@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.iot.dal.mysql.ota;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
@@ -9,6 +10,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
@@ -86,8 +88,11 @@ public interface IotOtaTaskRecordMapper extends BaseMapperX<IotOtaTaskRecordDO> 
     }
 
     default List<IotOtaTaskRecordDO> selectListByDeviceIdsAndStatuses(Set<Long> deviceIds, Set<Integer> statuses) {
+        if (CollUtil.isEmpty(deviceIds)) {
+            return Collections.emptyList();
+        }
         return selectList(new LambdaQueryWrapperX<IotOtaTaskRecordDO>()
-                .inIfPresent(IotOtaTaskRecordDO::getDeviceId, deviceIds)
+                .in(IotOtaTaskRecordDO::getDeviceId, deviceIds)
                 .inIfPresent(IotOtaTaskRecordDO::getStatus, statuses));
     }
 

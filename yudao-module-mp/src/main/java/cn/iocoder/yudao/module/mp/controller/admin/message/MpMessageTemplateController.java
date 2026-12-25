@@ -57,7 +57,7 @@ public class MpMessageTemplateController {
     @Operation(summary = "查询模版消息列表")
     @Parameter(name = "accountId", description = "公众号账号的编号", required = true, example = "2048")
     @PreAuthorize("@ss.hasPermission('mp:message-template:query')")
-    public CommonResult<List<MpMessageTemplateRespVO>> getMessageTemplateList(MpMessageTemplateListReqVO listReqVO) {
+    public CommonResult<List<MpMessageTemplateRespVO>> getMessageTemplateList(@Valid MpMessageTemplateListReqVO listReqVO) {
         List<MpMessageTemplateDO> list = mpMessageTemplateService.getMessageTemplateList(listReqVO);
         return success(BeanUtils.toBean(list, MpMessageTemplateRespVO.class));
     }

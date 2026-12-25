@@ -12,7 +12,7 @@ import javax.validation.constraints.NotNull;
 @Data
 public class MesDvMachineryTypeSaveReqVO {
 
-    @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @Schema(description = "编号", example = "1024")
     private Long id;
 
     @Schema(description = "类型编码", requiredMode = Schema.RequiredMode.REQUIRED, example = "MT-001")

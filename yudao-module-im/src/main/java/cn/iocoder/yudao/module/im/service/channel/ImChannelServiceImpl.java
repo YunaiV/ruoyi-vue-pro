@@ -74,6 +74,11 @@ public class ImChannelServiceImpl implements ImChannelService {
     }
 
     @Override
+    public List<ImChannelDO> getChannelList() {
+        return channelMapper.selectListOrderBySort();
+    }
+
+    @Override
     public Long createChannel(ImChannelSaveReqVO reqVO) {
         // 1. 校验 code 唯一
         validateCodeUnique(null, reqVO.getCode());

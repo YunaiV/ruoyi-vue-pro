@@ -153,10 +153,10 @@ public class MemberUserController {
     }
 
     private MemberUserRespVO buildUserSelectRespVO(MemberUserDO user) {
-        MemberUserRespVO userVO = new MemberUserRespVO();
-        userVO.setId(user.getId());
-        userVO.setNickname(user.getNickname());
-        userVO.setAvatar(user.getAvatar());
+        MemberUserRespVO userVO = new MemberUserRespVO()
+                .setId(user.getId())
+                .setNickname(user.getNickname())
+                .setAvatar(user.getAvatar());
         return userVO;
     }
 

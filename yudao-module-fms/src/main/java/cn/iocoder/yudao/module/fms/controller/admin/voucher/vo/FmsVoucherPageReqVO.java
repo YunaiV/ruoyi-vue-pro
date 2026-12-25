@@ -29,6 +29,7 @@ public class FmsVoucherPageReqVO extends PageParam {
 
     @Schema(description = "凭证日期范围")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
+    @Size(min = 2, max = 2, message = "凭证日期范围格式不正确")
     private LocalDateTime[] voucherTime;
 
     @Schema(description = "凭证字编号", example = "11")

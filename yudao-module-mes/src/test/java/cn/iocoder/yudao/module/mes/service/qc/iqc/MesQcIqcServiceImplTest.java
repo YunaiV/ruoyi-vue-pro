@@ -20,11 +20,14 @@ import org.springframework.context.annotation.Import;
 import javax.annotation.Resource;
 import java.math.BigDecimal;
 
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.AdditionalMatchers.cmpEq;
 import static org.mockito.Mockito.*;
 
@@ -187,7 +190,7 @@ public class MesQcIqcServiceImplTest extends BaseDbUnitTest {
         iqcMapper.insert(iqc);
 
         // 调用，并断言异常（检测结论必填）
-        assertThrows(Exception.class, () -> iqcService.finishIqc(iqc.getId()));
+        assertServiceException(() -> iqcService.finishIqc(iqc.getId()), QC_IQC_CHECK_RESULT_EMPTY);
     }
 
     @Test
@@ -200,7 +203,7 @@ public class MesQcIqcServiceImplTest extends BaseDbUnitTest {
         iqcMapper.insert(iqc);
 
         // 调用，并断言异常（不是草稿状态）
-        assertThrows(Exception.class, () -> iqcService.finishIqc(iqc.getId()));
+        assertServiceException(() -> iqcService.finishIqc(iqc.getId()), QC_IQC_NOT_PREPARE);
     }
 
     @Test

@@ -12,7 +12,7 @@ import javax.validation.constraints.NotNull;
 @Data
 public class MesQcIndicatorSaveReqVO {
 
-    @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @Schema(description = "编号", example = "1024")
     private Long id;
 
     @Schema(description = "检测项编码", requiredMode = Schema.RequiredMode.REQUIRED, example = "QI001")

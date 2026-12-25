@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 @Data
 public class MesTmToolSaveReqVO {
 
-    @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @Schema(description = "编号", example = "1024")
     private Long id;
 
     @Schema(description = "工具编码", requiredMode = Schema.RequiredMode.REQUIRED, example = "T-001")

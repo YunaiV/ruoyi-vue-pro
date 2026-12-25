@@ -87,7 +87,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
  *
  * @author 芋道源码
  */
-public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
+public class AiImageServiceImplTest extends BaseMockitoUnitTest {
 
     private static final Long USER_ID = 1L;
     private static final Long IMAGE_ID = 10L;

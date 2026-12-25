@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai.tool.workflow;
 
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.workflow.AiWorkflowDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.workflow.AiWorkflowRunDO;
@@ -15,11 +16,9 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
@@ -40,9 +39,8 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
-public class AiWorkflowToolProviderTest {
+public class AiWorkflowToolProviderTest extends BaseMockitoUnitTest {
 
     private static final Long USER_ID = 100L;
     private static final Long OTHER_USER_ID = 200L;
@@ -218,7 +216,7 @@ public class AiWorkflowToolProviderTest {
         session.getTool().setWorkflowTimeoutSeconds(0);
         when(workflowRunService.executeWorkflow(eq(1L), anyMap(), eq(USER_ID))).thenReturn(91L);
         when(workflowRunService.getWorkflowRunStatus(91L)).thenReturn(AiWorkflowRunStatusEnum.RUNNING.getStatus());
-        doThrow(new ServiceException(1_040_011_102, "运行已结束")).when(workflowRunService).stopWorkflowRun(91L);
+        doThrow(new ServiceException(1_042_011_102, "运行已结束")).when(workflowRunService).stopWorkflowRun(91L);
 
         // 调用，并断言异常：没有停止成功时不说已停止
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.execute(context, tool(), ImmutableMap.of()));
@@ -272,7 +270,7 @@ public class AiWorkflowToolProviderTest {
     public void testExecute_executeFail() {
         // 发起运行失败（例如说图不合法）：业务错误原样返回给模型
         when(workflowRunService.executeWorkflow(eq(1L), anyMap(), eq(USER_ID)))
-                .thenThrow(new ServiceException(1_040_011_003, "工作流图不合法：缺少结束节点"));
+                .thenThrow(new ServiceException(1_042_011_003, "工作流图不合法：缺少结束节点"));
 
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.execute(context, tool(), ImmutableMap.of()));
 

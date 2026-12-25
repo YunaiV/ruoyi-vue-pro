@@ -60,8 +60,9 @@ public class MesWmReturnIssueLineServiceImpl implements MesWmReturnIssueLineServ
     @Override
     public void updateReturnIssueLine(MesWmReturnIssueLineSaveReqVO updateReqVO) {
         // 校验存在
-        validateReturnIssueLineExists(updateReqVO.getId());
+        MesWmReturnIssueLineDO line = validateReturnIssueLineExists(updateReqVO.getId());
         // 校验数据
+        updateReqVO.setIssueId(line.getIssueId()); // 不允许更换退料单
         MesWmReturnIssueDO issue = validateReturnIssueLineSaveData(updateReqVO);
 
         // 更新

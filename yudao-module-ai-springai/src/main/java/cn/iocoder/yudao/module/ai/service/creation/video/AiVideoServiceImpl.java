@@ -51,6 +51,7 @@ import com.google.common.annotations.VisibleForTesting;
 import javax.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
 import java.util.Objects;
@@ -87,6 +88,7 @@ import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
  * @author 芋道源码
  */
 @Service
+@Validated
 @Slf4j
 public class AiVideoServiceImpl implements AiVideoService {
 
@@ -644,9 +646,12 @@ public class AiVideoServiceImpl implements AiVideoService {
         // 3. 更新为已完成：仍为转存中时才更新；未指定时长的，取服务商返回值
         Integer duration = video.getDuration() == null && output.getDurationSeconds() != null
                 ? (int) Math.round(output.getDurationSeconds()) : null;
-        videoMapper.updateByIdAndStatus(video.getId(), AiVideoStatusEnum.SAVING.getStatus(), new AiVideoDO()
+        int updated = videoMapper.updateByIdAndStatus(video.getId(), AiVideoStatusEnum.SAVING.getStatus(), new AiVideoDO()
                 .setVideoUrl(videoUrl).setDuration(duration).setProgress(100)
                 .setStatus(AiVideoStatusEnum.SUCCESS.getStatus()).setFinishTime(LocalDateTime.now()));
+        if (updated == 0) {
+            log.info("[transferVideo][video({}) 已不是转存中，忽略成功结果]", video.getId());
+        }
     }
 
     /**
@@ -668,9 +673,12 @@ public class AiVideoServiceImpl implements AiVideoService {
      * 更新为已失败：仍为 whereStatus 时才更新，避免覆盖其它执行者的结果
      */
     private void updateVideoFail(Long id, Integer whereStatus, String errorMessage) {
-        videoMapper.updateByIdAndStatus(id, whereStatus, new AiVideoDO()
+        int updated = videoMapper.updateByIdAndStatus(id, whereStatus, new AiVideoDO()
                 .setStatus(AiVideoStatusEnum.FAIL.getStatus()).setFinishTime(LocalDateTime.now())
                 .setErrorMessage(errorMessage));
+        if (updated == 0) {
+            log.info("[updateVideoFail][video({}) 状态已不是({})，忽略失败结果]", id, whereStatus);
+        }
     }
 
 }

@@ -22,16 +22,18 @@ import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeUseReqDTO;
 import cn.iocoder.yudao.module.system.api.social.SocialClientApi;
 import cn.iocoder.yudao.module.system.api.social.SocialUserApi;
 import cn.iocoder.yudao.module.system.api.social.dto.SocialUserRespDTO;
-import cn.iocoder.yudao.module.system.api.social.dto.SocialWxPhoneNumberInfoRespDTO;
 import cn.iocoder.yudao.module.system.enums.logger.LoginLogTypeEnum;
 import cn.iocoder.yudao.module.system.enums.logger.LoginResultEnum;
 import cn.iocoder.yudao.module.system.enums.oauth2.OAuth2ClientConstants;
 import cn.iocoder.yudao.module.system.enums.sms.SmsSceneEnum;
 import cn.iocoder.yudao.module.system.enums.social.SocialTypeEnum;
+import javax.validation.ConstraintViolationException;
+import javax.validation.Validation;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.springframework.validation.beanvalidation.MethodValidationPostProcessor;
 
 import java.time.LocalDateTime;
 import java.util.function.Consumer;
@@ -46,6 +48,7 @@ import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.AUTH_MOBIL
 import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.USER_MOBILE_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
 // TODO @芋艿：单测的 review，等逻辑都达成一致后
@@ -74,6 +77,23 @@ public class MemberAuthServiceImplTest extends BaseMockitoUnitTest {
     private SocialUserApi socialUserApi;
     @Mock
     private SocialClientApi socialClientApi;
+
+    @Test
+    public void testLogin_validateFail() {
+        // 准备参数：密码为空
+        AppAuthLoginReqVO reqVO = AppAuthLoginReqVO.builder().mobile(MOBILE).build();
+        // mock 方法：参数校验由 Spring 代理触发
+        MethodValidationPostProcessor processor = new MethodValidationPostProcessor();
+        processor.setValidator(Validation.buildDefaultValidatorFactory().getValidator());
+        processor.afterPropertiesSet();
+        MemberAuthService proxyService = (MemberAuthService) processor.postProcessAfterInitialization(
+                authService, "authService");
+
+        // 调用，并断言异常
+        assertThrows(ConstraintViolationException.class, () -> proxyService.login(reqVO));
+        // 断言：不查询用户，不记录登录日志，不签发令牌
+        verifyNoInteractions(userService, loginLogApi, oauth2TokenApi);
+    }
 
     @Test
     public void testLogin_userNotExists() {
@@ -183,14 +203,10 @@ public class MemberAuthServiceImplTest extends BaseMockitoUnitTest {
         AppAuthWeixinMiniAppLoginReqVO reqVO = AppAuthWeixinMiniAppLoginReqVO.builder()
                 .phoneCode("phone-code").loginCode("login-code").state("state").build();
         // mock 方法（微信返回的手机号对应的会员已被禁用）
-        SocialWxPhoneNumberInfoRespDTO phoneNumberInfo = new SocialWxPhoneNumberInfoRespDTO();
-        phoneNumberInfo.setPurePhoneNumber("15601691300");
-        when(socialClientApi.getWxMaPhoneNumberInfo(UserTypeEnum.MEMBER.getValue(), reqVO.getPhoneCode()))
-                .thenReturn(phoneNumberInfo);
-        MemberUserDO user = MemberUserDO.builder().id(1L).mobile(phoneNumberInfo.getPurePhoneNumber())
+        when(userService.getMobileByWeixinPhoneCode(eq(reqVO.getPhoneCode()))).thenReturn(MOBILE);
+        MemberUserDO user = MemberUserDO.builder().id(1L).mobile(MOBILE)
                 .status(CommonStatusEnum.DISABLE.getStatus()).build();
-        when(userService.createUserIfAbsent(eq(phoneNumberInfo.getPurePhoneNumber()), isNull(), anyInt()))
-                .thenReturn(user);
+        when(userService.createUserIfAbsent(eq(MOBILE), isNull(), anyInt())).thenReturn(user);
 
         // 调用，并断言异常
         assertServiceException(() -> authService.weixinMiniAppLogin(reqVO), AUTH_LOGIN_USER_DISABLED);

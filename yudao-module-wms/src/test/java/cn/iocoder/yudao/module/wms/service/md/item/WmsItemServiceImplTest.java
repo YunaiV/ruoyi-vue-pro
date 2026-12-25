@@ -1,11 +1,13 @@
 package cn.iocoder.yudao.module.wms.service.md.item;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.wms.controller.admin.md.item.vo.item.WmsItemListReqVO;
 import cn.iocoder.yudao.module.wms.controller.admin.md.item.vo.item.WmsItemPageReqVO;
 import cn.iocoder.yudao.module.wms.controller.admin.md.item.vo.item.WmsItemSaveReqVO;
 import cn.iocoder.yudao.module.wms.controller.admin.md.item.vo.sku.WmsItemSkuSaveReqVO;
+import cn.iocoder.yudao.module.wms.dal.dataobject.md.item.WmsItemCategoryDO;
 import cn.iocoder.yudao.module.wms.dal.dataobject.md.item.WmsItemDO;
 import cn.iocoder.yudao.module.wms.dal.mysql.md.item.WmsItemMapper;
 import javax.annotation.Resource;
@@ -20,6 +22,7 @@ import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.wms.enums.ErrorCodeConstants.ITEM_CATEGORY_IS_DISABLE;
 import static cn.iocoder.yudao.module.wms.enums.ErrorCodeConstants.ITEM_CATEGORY_NOT_EXISTS;
 import static cn.iocoder.yudao.module.wms.enums.ErrorCodeConstants.ITEM_CODE_DUPLICATE;
 import static cn.iocoder.yudao.module.wms.enums.ErrorCodeConstants.ITEM_NAME_DUPLICATE;
@@ -59,6 +62,8 @@ public class WmsItemServiceImplTest extends BaseDbUnitTest {
     public void testCreateItem_success() {
         // 准备参数
         WmsItemSaveReqVO reqVO = buildSaveReqVO(null, "ITEM-001", "红富士苹果", 10L, 20L);
+        // mock 方法（商品分类启用）
+        mockCategory(10L, CommonStatusEnum.ENABLE.getStatus());
 
         // 调用
         Long itemId = itemService.createItem(reqVO);
@@ -79,6 +84,8 @@ public class WmsItemServiceImplTest extends BaseDbUnitTest {
     public void testCreateItem_withoutBrand() {
         // 准备参数
         WmsItemSaveReqVO reqVO = buildSaveReqVO(null, "ITEM-001", "红富士苹果", 10L, null);
+        // mock 方法（商品分类启用）
+        mockCategory(10L, CommonStatusEnum.ENABLE.getStatus());
 
         // 调用
         Long itemId = itemService.createItem(reqVO);
@@ -125,11 +132,27 @@ public class WmsItemServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateItem_categoryDisable() {
+        // 准备参数
+        WmsItemSaveReqVO reqVO = buildSaveReqVO(null, "ITEM-001", "红富士苹果", 10L, null);
+        // mock 方法（商品分类停用）
+        mockCategory(10L, CommonStatusEnum.DISABLE.getStatus());
+
+        // 调用，并断言异常
+        assertServiceException(() -> itemService.createItem(reqVO), ITEM_CATEGORY_IS_DISABLE);
+        // 断言：没有创建商品和 SKU
+        assertEquals(0L, itemMapper.selectCount());
+        verify(itemSkuService, never()).createItemSkuList(any(), any());
+    }
+
+    @Test
     public void testUpdateItem_success() {
         // mock 数据
         WmsItemDO item = createItem("ITEM-001", "红富士苹果", 10L);
         // 准备参数：编号、名称不变，调整分类
         WmsItemSaveReqVO reqVO = buildSaveReqVO(item.getId(), "ITEM-001", "红富士苹果", 11L, null);
+        // mock 方法（商品分类启用）
+        mockCategory(11L, CommonStatusEnum.ENABLE.getStatus());
 
         // 调用
         itemService.updateItem(reqVO);
@@ -137,6 +160,22 @@ public class WmsItemServiceImplTest extends BaseDbUnitTest {
         assertEquals(11L, itemMapper.selectById(item.getId()).getCategoryId());
         // 断言：同步更新 SKU
         verify(itemSkuService).updateItemSkuList(item.getId(), reqVO.getSkus());
+    }
+
+    @Test
+    public void testUpdateItem_categoryDisable() {
+        // mock 数据
+        WmsItemDO item = createItem("ITEM-001", "红富士苹果", 10L);
+        // 准备参数：分类不变，调整名称
+        WmsItemSaveReqVO reqVO = buildSaveReqVO(item.getId(), "ITEM-001", "黄元帅苹果", 10L, null);
+        // mock 方法（商品分类停用）
+        mockCategory(10L, CommonStatusEnum.DISABLE.getStatus());
+
+        // 调用，并断言异常
+        assertServiceException(() -> itemService.updateItem(reqVO), ITEM_CATEGORY_IS_DISABLE);
+        // 断言：没有更新商品和 SKU
+        assertEquals("红富士苹果", itemMapper.selectById(item.getId()).getName());
+        verify(itemSkuService, never()).updateItemSkuList(any(), any());
     }
 
     @Test
@@ -216,6 +255,11 @@ public class WmsItemServiceImplTest extends BaseDbUnitTest {
         // 断言
         assertEquals(1, list.size());
         assertEquals(item.getId(), list.get(0).getId());
+    }
+
+    private void mockCategory(Long id, Integer status) {
+        WmsItemCategoryDO category = WmsItemCategoryDO.builder().id(id).status(status).build();
+        when(categoryService.validateItemCategoryExists(id)).thenReturn(category);
     }
 
     private WmsItemDO createItem(String code, String name, Long categoryId) {

@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.ERP_IMPORT_LIST_IS_EMPTY;
 
 /**
@@ -61,7 +62,7 @@ public class ErpProductItemImportServiceImpl implements ErpProductItemImportServ
         Set<String> warehouseNames = new HashSet<>();
         items.forEach(item -> {
             if (StrUtil.isNotBlank(item.getProductBarCode())) {
-                productBarCodes.add(item.getProductBarCode().trim());
+                productBarCodes.add(item.getProductBarCode());
             }
             if (StrUtil.isNotBlank(item.getWarehouseName())) {
                 warehouseNames.add(item.getWarehouseName().trim());
@@ -73,7 +74,9 @@ public class ErpProductItemImportServiceImpl implements ErpProductItemImportServ
                 warehouseNames.add(item.getToWarehouseName().trim());
             }
         });
-        Map<String, ErpProductRespVO> productByBarCode = productService.getProductVOMapByBarCodes(productBarCodes);
+        // 按条码分组，保留同条码的全部产品，用于识别重复
+        Map<String, List<ErpProductRespVO>> productsByBarCode = convertMultiMap(
+                productService.getProductVOListByBarCodes(productBarCodes), ErpProductRespVO::getBarCode);
         Map<String, ErpWarehouseDO> warehouseByName = warehouseService.getWarehouseMapByNames(warehouseNames);
 
         // 3. 逐行解析
@@ -91,18 +94,27 @@ public class ErpProductItemImportServiceImpl implements ErpProductItemImportServ
                     || item instanceof ErpStockOutItemImportExcelVO || checkMode;
             boolean hasWarehouse = singleWarehouse || moveMode;
 
-            String barCode = StrUtil.trimToEmpty(item.getProductBarCode());
+            String barCode = item.getProductBarCode();
             String key = StrUtil.isNotBlank(barCode) ? barCode : "第" + (i + 1) + "行";
+            // 同条码行追加行号，避免覆盖前面的失败信息
+            if (respVO.getFailureNames().containsKey(key)) {
+                key += "（第" + (i + 1) + "行）";
+            }
             // 3.2 校验必填条码并解析产品
             if (StrUtil.isBlank(barCode)) {
                 respVO.getFailureNames().put(key, "产品条码不能为空");
                 continue;
             }
-            ErpProductRespVO product = productByBarCode.get(barCode);
-            if (product == null) {
+            List<ErpProductRespVO> products = productsByBarCode.get(barCode);
+            if (CollUtil.isEmpty(products)) {
                 respVO.getFailureNames().put(key, "产品条码[" + barCode + "]不存在");
                 continue;
             }
+            if (products.size() > 1) {
+                respVO.getFailureNames().put(key, "产品条码[" + barCode + "]存在多个产品，请先处理重复条码");
+                continue;
+            }
+            ErpProductRespVO product = products.get(0);
             // 3.3 解析仓库
             Long warehouseId = null;
             Long fromWarehouseId = null;
@@ -183,7 +195,7 @@ public class ErpProductItemImportServiceImpl implements ErpProductItemImportServ
                             ? totalProductPrice.add(taxPrice == null ? BigDecimal.ZERO : taxPrice) : null)
                     .build();
             respVO.getRows().add(row);
-            respVO.getCreateNames().add(key);
+            respVO.getCreateNames().add(barCode);
         }
         return respVO;
     }

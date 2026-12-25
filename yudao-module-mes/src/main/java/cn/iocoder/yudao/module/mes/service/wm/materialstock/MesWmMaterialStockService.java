@@ -42,19 +42,35 @@ public interface MesWmMaterialStockService {
     PageResult<MesWmMaterialStockDO> getMaterialStockPage(MesWmMaterialStockPageReqVO pageReqVO);
 
     /**
-     * 更新库存冻结状态
+     * 更新库存冻结状态。库存正被配送转移单冻结时，不允许手工冻结或解冻
      *
      * @param updateReqVO 更新信息
      */
     void updateMaterialStockFrozen(@Valid MesWmMaterialStockFreezeReqVO updateReqVO);
 
     /**
-     * 批量更新库存冻结状态
+     * 批量更新库存冻结状态，用于盘点
+     *
+     * 冻结时，存在被配送转移单冻结的库存则整体拒绝；解冻时，跳过被配送转移单冻结的库存
      *
      * @param ids 库存记录编号列表
      * @param frozen 是否冻结
      */
     void updateMaterialStockListFrozen(Collection<Long> ids, boolean frozen);
+
+    /**
+     * 批量独占冻结库存，用于配送转移单。任一库存不存在或已被冻结时整体拒绝，不覆盖既有冻结
+     *
+     * @param ids 库存记录编号列表
+     */
+    void freezeMaterialStockList(Collection<Long> ids);
+
+    /**
+     * 批量解除独占冻结，用于配送转移单。由调用方保证库存是由它冻结的
+     *
+     * @param ids 库存记录编号列表
+     */
+    void unfreezeMaterialStockList(Collection<Long> ids);
 
     /**
      * 查询仓库下库存记录数量

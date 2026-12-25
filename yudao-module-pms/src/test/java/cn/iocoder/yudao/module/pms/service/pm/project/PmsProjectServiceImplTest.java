@@ -239,7 +239,7 @@ public class PmsProjectServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testDeleteProject_success() {
+    public void testDeleteProjectPermanently_success() {
         // mock 数据
         Long userId = randomLongId();
         PmsProjectDO project = randomProjectDO(PmsProjectStatusEnum.RECYCLED.getStatus());
@@ -248,7 +248,7 @@ public class PmsProjectServiceImplTest extends BaseDbUnitTest {
         when(projectMemberService.hasProjectOwnerPermission(project.getId(), userId)).thenReturn(true);
 
         // 调用
-        projectService.deleteProject(project.getId(), userId);
+        projectService.deleteProjectPermanently(project.getId(), userId);
         // 断言
         assertNull(projectMapper.selectById(project.getId()));
         verify(workItemWorkLogService).deleteWorkItemWorkLogListByProjectId(project.getId());
@@ -258,17 +258,17 @@ public class PmsProjectServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testDeleteProject_projectNotExists() {
+    public void testDeleteProjectPermanently_projectNotExists() {
         // 准备参数
         Long projectId = randomLongId();
         Long userId = randomLongId();
 
         // 调用，并断言异常
-        assertServiceException(() -> projectService.deleteProject(projectId, userId), PROJECT_NOT_EXISTS);
+        assertServiceException(() -> projectService.deleteProjectPermanently(projectId, userId), PROJECT_NOT_EXISTS);
     }
 
     @Test
-    public void testDeleteProject_statusInvalid() {
+    public void testDeleteProjectPermanently_statusInvalid() {
         // mock 数据
         Long userId = randomLongId();
         PmsProjectDO project = randomProjectDO(PmsProjectStatusEnum.ACTIVE.getStatus());
@@ -277,11 +277,11 @@ public class PmsProjectServiceImplTest extends BaseDbUnitTest {
         when(projectMemberService.hasProjectOwnerPermission(project.getId(), userId)).thenReturn(true);
 
         // 调用，并断言异常
-        assertServiceException(() -> projectService.deleteProject(project.getId(), userId), PROJECT_STATUS_INVALID);
+        assertServiceException(() -> projectService.deleteProjectPermanently(project.getId(), userId), PROJECT_STATUS_INVALID);
     }
 
     @Test
-    public void testDeleteProject_ownerRequired() {
+    public void testDeleteProjectPermanently_ownerRequired() {
         // mock 数据
         Long userId = randomLongId();
         PmsProjectDO project = randomProjectDO(PmsProjectStatusEnum.RECYCLED.getStatus());
@@ -290,7 +290,7 @@ public class PmsProjectServiceImplTest extends BaseDbUnitTest {
         when(projectMemberService.hasProjectOwnerPermission(project.getId(), userId)).thenReturn(false);
 
         // 调用，并断言异常
-        assertServiceException(() -> projectService.deleteProject(project.getId(), userId), PROJECT_OWNER_REQUIRED);
+        assertServiceException(() -> projectService.deleteProjectPermanently(project.getId(), userId), PROJECT_OWNER_REQUIRED);
     }
 
     @Test

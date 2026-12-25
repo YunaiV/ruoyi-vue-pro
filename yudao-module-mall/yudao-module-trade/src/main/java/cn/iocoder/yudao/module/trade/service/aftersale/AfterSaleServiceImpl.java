@@ -181,14 +181,14 @@ public class AfterSaleServiceImpl implements AfterSaleService {
     private AfterSaleDO createAfterSale(AppAfterSaleCreateReqVO createReqVO,
                                         TradeOrderItemDO orderItem) {
         // 创建售后单
-        AfterSaleDO afterSale = AfterSaleConvert.INSTANCE.convert(createReqVO, orderItem);
-        afterSale.setNo(tradeNoRedisDAO.generate(TradeNoRedisDAO.AFTER_SALE_NO_PREFIX));
-        afterSale.setStatus(AfterSaleStatusEnum.APPLY.getStatus());
+        AfterSaleDO afterSale = AfterSaleConvert.INSTANCE.convert(createReqVO, orderItem)
+                .setNo(tradeNoRedisDAO.generate(TradeNoRedisDAO.AFTER_SALE_NO_PREFIX))
+                .setStatus(AfterSaleStatusEnum.APPLY.getStatus());
         // 标记是售中还是售后
         TradeOrderDO order = tradeOrderQueryService.getOrder(orderItem.getUserId(), orderItem.getOrderId());
-        afterSale.setOrderNo(order.getNo()); // 记录 orderNo 订单流水，方便后续检索
-        afterSale.setType(TradeOrderStatusEnum.isCompleted(order.getStatus())
-                ? AfterSaleTypeEnum.AFTER_SALE.getType() : AfterSaleTypeEnum.IN_SALE.getType());
+        afterSale.setOrderNo(order.getNo()) // 记录 orderNo 订单流水，方便后续检索
+                .setType(TradeOrderStatusEnum.isCompleted(order.getStatus())
+                        ? AfterSaleTypeEnum.AFTER_SALE.getType() : AfterSaleTypeEnum.IN_SALE.getType());
         tradeAfterSaleMapper.insert(afterSale);
 
         // 更新交易订单项的售后状态

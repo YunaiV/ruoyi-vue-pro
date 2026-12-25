@@ -124,6 +124,16 @@ public interface MemberUserService {
     void updateUserMobileByWeixin(Long userId, AppMemberUserUpdateMobileByWeixinReqVO reqVO);
 
     /**
+     * 查询微信小程序授权的手机号
+     *
+     * 仅支持中国大陆手机号，其它国家或地区的手机号会抛出业务异常
+     *
+     * @param phoneCode 手机 code，小程序通过 wx.getPhoneNumber 方法获得
+     * @return 不带区号的手机号
+     */
+    String getMobileByWeixinPhoneCode(String phoneCode);
+
+    /**
      * 【会员】更新密码
      *
      * @param userId 用户编号

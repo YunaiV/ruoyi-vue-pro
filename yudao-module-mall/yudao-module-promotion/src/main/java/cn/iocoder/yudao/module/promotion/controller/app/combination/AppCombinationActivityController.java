@@ -16,14 +16,15 @@ import cn.iocoder.yudao.module.promotion.service.combination.CombinationActivity
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import javax.annotation.Resource;
+import javax.validation.Valid;
+import javax.annotation.security.PermitAll;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import javax.annotation.Resource;
-import javax.annotation.security.PermitAll;
 import java.util.Collections;
 import java.util.List;
 
@@ -45,7 +46,7 @@ public class AppCombinationActivityController {
     @GetMapping("/page")
     @Operation(summary = "查询拼团活动分页")
     @PermitAll
-    public CommonResult<PageResult<AppCombinationActivityRespVO>> getCombinationActivityPage(PageParam pageParam) {
+    public CommonResult<PageResult<AppCombinationActivityRespVO>> getCombinationActivityPage(@Valid PageParam pageParam) {
         PageResult<CombinationActivityDO> pageResult = activityService.getCombinationActivityPage(pageParam);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty(pageResult.getTotal()));

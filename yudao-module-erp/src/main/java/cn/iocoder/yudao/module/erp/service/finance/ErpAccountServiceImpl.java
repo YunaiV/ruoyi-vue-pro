@@ -104,7 +104,7 @@ public class ErpAccountServiceImpl implements ErpAccountService {
 
     @Override
     public List<ErpAccountDO> getAccountListByStatus(Integer status) {
-        return accountMapper.selectListByStatus(status);
+        return status == null ? accountMapper.selectList() : accountMapper.selectListByStatus(status);
     }
 
     @Override

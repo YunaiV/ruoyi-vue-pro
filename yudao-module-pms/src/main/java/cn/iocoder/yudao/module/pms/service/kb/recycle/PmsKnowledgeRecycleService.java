@@ -94,7 +94,7 @@ public interface PmsKnowledgeRecycleService {
      * @param recordId 回收站记录编号
      * @param userId 用户编号
      */
-    void deleteContentRecycle(Long recordId, Long userId);
+    void deleteContentRecyclePermanently(Long recordId, Long userId);
 
     /**
      * 彻底清理指定时间前的回收站记录，不校验用户权限

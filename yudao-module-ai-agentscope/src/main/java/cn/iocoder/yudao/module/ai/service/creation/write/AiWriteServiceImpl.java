@@ -33,6 +33,7 @@ import io.agentscope.core.model.Model;
 import javax.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 import reactor.core.publisher.Flux;
 
 import java.util.ArrayList;
@@ -50,6 +51,7 @@ import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
  * @author xiaoxin
  */
 @Service
+@Validated
 @Slf4j
 public class AiWriteServiceImpl implements AiWriteService {
 

@@ -4,6 +4,7 @@ import cn.iocoder.yudao.module.mes.controller.admin.wm.transfer.vo.line.MesWmTra
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.transfer.MesWmTransferLineDO;
 
 import javax.validation.Valid;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -48,6 +49,14 @@ public interface MesWmTransferLineService {
      * @return 转移单行列表
      */
     List<MesWmTransferLineDO> getTransferLineListByTransferId(Long transferId);
+
+    /**
+     * 按库存台账编号查询转移单行列表
+     *
+     * @param materialStockIds 库存台账编号集合
+     * @return 转移单行列表
+     */
+    List<MesWmTransferLineDO> getTransferLineListByMaterialStockIds(Collection<Long> materialStockIds);
 
     /**
      * 按转移单编号删除转移单行

@@ -1,16 +1,15 @@
 package cn.iocoder.yudao.module.iot.service.rule.scene.timer;
 
 import cn.hutool.core.collection.ListUtil;
+import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.iot.dal.dataobject.rule.IotSceneRuleDO;
 import cn.iocoder.yudao.module.iot.enums.rule.IotSceneRuleTriggerTypeEnum;
 import cn.iocoder.yudao.module.iot.framework.job.core.IotSchedulerManager;
 import cn.iocoder.yudao.module.iot.job.rule.IotSceneRuleJob;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.quartz.SchedulerException;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -22,8 +21,7 @@ import static org.mockito.Mockito.*;
  *
  * @author HUIHUI
  */
-@ExtendWith(MockitoExtension.class)
-public class IotSceneRuleTimerHandlerTest {
+public class IotSceneRuleTimerHandlerTest extends BaseMockitoUnitTest {
 
     @Mock
     private IotSchedulerManager schedulerManager;

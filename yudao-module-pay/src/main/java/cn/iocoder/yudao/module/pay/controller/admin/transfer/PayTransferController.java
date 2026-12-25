@@ -81,7 +81,7 @@ public class PayTransferController {
     @Operation(summary = "导出转账单 Excel")
     @PreAuthorize("@ss.hasPermission('pay:transfer:export')")
     @ApiAccessLog(operateType = EXPORT)
-    public void exportTransferExcel(PayTransferPageReqVO pageReqVO,
+    public void exportTransferExcel(@Valid PayTransferPageReqVO pageReqVO,
                                HttpServletResponse response) throws IOException {
         pageReqVO.setPageSize(PAGE_SIZE_NONE);
         PageResult<PayTransferRespVO> pageResult = getTransferPage(pageReqVO).getData();

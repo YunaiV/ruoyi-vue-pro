@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS "report_aj_data_set" (
     "name" varchar(100) NOT NULL,
     "description" varchar(255) DEFAULT '',
     "type" varchar(10) NOT NULL,
-    "source_code" varchar(50) DEFAULT '',
+    "source_code" varchar(100) DEFAULT '',
     "query" varchar DEFAULT '',
     "sample_result" varchar,
     "status" tinyint NOT NULL DEFAULT 0,

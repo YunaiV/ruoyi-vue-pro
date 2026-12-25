@@ -21,6 +21,7 @@ import cn.iocoder.yudao.module.im.service.websocket.notification.friend.FriendBl
 import cn.iocoder.yudao.module.im.service.websocket.notification.friend.FriendDeleteNotification;
 import cn.iocoder.yudao.module.im.service.websocket.notification.friend.FriendUnblockNotification;
 import cn.iocoder.yudao.module.im.service.websocket.notification.friend.FriendUpdateNotification;
+import com.google.common.annotations.VisibleForTesting;
 import javax.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
@@ -77,6 +78,7 @@ public class ImFriendServiceImpl implements ImFriendService {
         if (peer == null || !CommonStatusEnum.isEnable(peer.getStatus())) {
             return ImFriendStateEnum.NONE.getState();
         }
+
         // 2. 仅当双方都是 ENABLE 状态，才算好友关系；此时对方拉黑我，则是 BLOCKED
         return BooleanUtil.isTrue(peer.getBlocked()) ? ImFriendStateEnum.BLOCKED.getState() : ImFriendStateEnum.FRIEND.getState();
     }
@@ -154,10 +156,7 @@ public class ImFriendServiceImpl implements ImFriendService {
             return;
         }
         // 1.2 校验好友关系启用
-        ImFriendDO friend = friendMapper.selectByUserIdAndFriendUserId(userId, reqVO.getFriendUserId());
-        if (friend == null || !CommonStatusEnum.isEnable(friend.getStatus())) {
-            throw exception(FRIEND_NOT_FRIEND);
-        }
+        ImFriendDO friend = validateFriendEnabled(userId, reqVO.getFriendUserId());
 
         // 2. 更新好友属性（备注 / 免打扰 / 联系人置顶）
         friendMapper.updateById(new ImFriendDO().setId(friend.getId())
@@ -242,10 +241,7 @@ public class ImFriendServiceImpl implements ImFriendService {
     })
     public void blockFriend(Long userId, Long friendUserId) {
         // 1.1 校验是好友
-        ImFriendDO friend = friendMapper.selectByUserIdAndFriendUserId(userId, friendUserId);
-        if (friend == null || !CommonStatusEnum.isEnable(friend.getStatus())) {
-            throw exception(FRIEND_NOT_FRIEND);
-        }
+        ImFriendDO friend = validateFriendEnabled(userId, friendUserId);
         // 1.2 已拉黑直接返回，幂等
         if (BooleanUtil.isTrue(friend.getBlocked())) {
             return;
@@ -268,10 +264,7 @@ public class ImFriendServiceImpl implements ImFriendService {
     })
     public void unblockFriend(Long userId, Long friendUserId) {
         // 1.1 校验是好友
-        ImFriendDO friend = friendMapper.selectByUserIdAndFriendUserId(userId, friendUserId);
-        if (friend == null || !CommonStatusEnum.isEnable(friend.getStatus())) {
-            throw exception(FRIEND_NOT_FRIEND);
-        }
+        ImFriendDO friend = validateFriendEnabled(userId, friendUserId);
         // 1.2 未拉黑则报错
         if (!BooleanUtil.isTrue(friend.getBlocked())) {
             throw exception(FRIEND_NOT_BLOCKED);
@@ -285,6 +278,18 @@ public class ImFriendServiceImpl implements ImFriendService {
                 .setOperatorUserId(userId).setFriendUserId(friendUserId);
         websocketService.sendNotificationAsync(userId, ImConversationTypeEnum.NONE.getType(),
                 ImContentTypeEnum.FRIEND_UNBLOCK.getType(), payload);
+    }
+
+    /**
+     * 校验我侧好友关系存在且启用；只看我侧记录，不校验对方是否删除或拉黑我
+     */
+    @VisibleForTesting
+    ImFriendDO validateFriendEnabled(Long userId, Long friendUserId) {
+        ImFriendDO friend = friendMapper.selectByUserIdAndFriendUserId(userId, friendUserId);
+        if (friend == null || !CommonStatusEnum.isEnable(friend.getStatus())) {
+            throw exception(FRIEND_NOT_FRIEND);
+        }
+        return friend;
     }
 
     /**

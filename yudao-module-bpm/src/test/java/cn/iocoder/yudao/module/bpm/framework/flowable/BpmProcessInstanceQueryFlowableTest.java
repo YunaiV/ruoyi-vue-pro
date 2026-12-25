@@ -470,7 +470,7 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         String id4 = startProcessInstance(1L, parseVariables("{\"amount\": 3000000000, \"day\": 5, \"applyDate\": \"2026-02-01 00:00:00\", \"reason\": \"差旅\"}"));
         String id5 = startProcessInstance(1L, parseVariables("{\"amount\": 100.0, \"day\": 5, \"applyDate\": \"2025-12-31 23:59:59\", \"reason\": \"其它\"}"));
         String id6 = startProcessInstance(1L, parseVariables("{\"day\": 5}"));
-        // 断言：Flowable 存储的变量类型
+        // mock 数据：确认 amount 变量在 Flowable 中覆盖 integer、double、long 三种存储类型
         assertEquals(ListUtil.of("integer", "integer", "double", "long", "double"), convertList(ListUtil.of(id1, id2, id3, id4, id5),
                 id -> historyService.createHistoricVariableInstanceQuery().processInstanceId(id).variableName("amount")
                         .singleResult().getVariableTypeName()));

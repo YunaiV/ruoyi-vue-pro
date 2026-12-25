@@ -35,7 +35,7 @@ public class AiRedisBlockingReadIntegrationTest {
         // 准备参数
         Config config = new Config();
         config.useSingleServer().setAddress(System.getProperty("ai.integration.redis.address", "redis://127.0.0.1:6379"));
-        // 断言：默认命令超时
+        // 准备参数：确认命令超时为默认的 3000 毫秒
         assertEquals(3000, config.useSingleServer().getTimeout());
         RedissonClient client = Redisson.create(config);
         RStream<String, String> tasks = client.getStream("ai:p3-test:tasks:" + UUID.randomUUID(), StringCodec.INSTANCE);

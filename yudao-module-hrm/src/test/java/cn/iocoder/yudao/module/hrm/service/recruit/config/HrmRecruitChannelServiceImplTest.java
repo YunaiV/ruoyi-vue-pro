@@ -196,6 +196,41 @@ public class HrmRecruitChannelServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testValidateRecruitChannelExistsAndEnable_success() {
+        // mock 数据
+        HrmRecruitChannelDO dbChannel = randomRecruitChannelDO(o -> o
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        recruitChannelMapper.insert(dbChannel);
+
+        // 调用
+        HrmRecruitChannelDO channel = recruitChannelService.validateRecruitChannelExistsAndEnable(dbChannel.getId());
+        // 断言
+        assertPojoEquals(dbChannel, channel);
+    }
+
+    @Test
+    public void testValidateRecruitChannelExistsAndEnable_disabled() {
+        // mock 数据
+        HrmRecruitChannelDO dbChannel = randomRecruitChannelDO(o -> o
+                .setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        recruitChannelMapper.insert(dbChannel);
+
+        // 调用，并断言异常
+        assertServiceException(() -> recruitChannelService.validateRecruitChannelExistsAndEnable(dbChannel.getId()),
+                RECRUIT_CHANNEL_DISABLED);
+    }
+
+    @Test
+    public void testValidateRecruitChannelExistsAndEnable_notExists() {
+        // 准备参数
+        Long id = randomLongId();
+
+        // 调用，并断言异常
+        assertServiceException(() -> recruitChannelService.validateRecruitChannelExistsAndEnable(id),
+                RECRUIT_CHANNEL_NOT_EXISTS);
+    }
+
+    @Test
     public void testGetRecruitChannel() {
         // mock 数据
         HrmRecruitChannelDO dbChannel = randomRecruitChannelDO();
@@ -267,12 +302,33 @@ public class HrmRecruitChannelServiceImplTest extends BaseDbUnitTest {
         HrmRecruitChannelDO firstChannel = randomRecruitChannelDO(o -> o
                 .setSort(10).setStatus(CommonStatusEnum.ENABLE.getStatus()));
         recruitChannelMapper.insert(firstChannel);
+        HrmRecruitChannelDO disabledChannel = randomRecruitChannelDO(o -> o
+                .setSort(1).setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        recruitChannelMapper.insert(disabledChannel);
+
+        // 调用
+        List<HrmRecruitChannelDO> channels = recruitChannelService.getRecruitChannelSimpleList();
+        // 断言
+        assertEquals(asList(disabledChannel.getId(), firstChannel.getId(), secondChannel.getId()),
+                convertList(channels, HrmRecruitChannelDO::getId));
+    }
+
+    @Test
+    public void testGetRecruitChannelListByStatus() {
+        // mock 数据
+        HrmRecruitChannelDO secondChannel = randomRecruitChannelDO(o -> o
+                .setSort(20).setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        recruitChannelMapper.insert(secondChannel);
+        HrmRecruitChannelDO firstChannel = randomRecruitChannelDO(o -> o
+                .setSort(10).setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        recruitChannelMapper.insert(firstChannel);
         // 测试 status 不匹配
         recruitChannelMapper.insert(randomRecruitChannelDO(o -> o
                 .setSort(1).setStatus(CommonStatusEnum.DISABLE.getStatus())));
 
         // 调用
-        List<HrmRecruitChannelDO> channels = recruitChannelService.getRecruitChannelSimpleList();
+        List<HrmRecruitChannelDO> channels = recruitChannelService.getRecruitChannelListByStatus(
+                CommonStatusEnum.ENABLE.getStatus());
         // 断言
         assertEquals(asList(firstChannel.getId(), secondChannel.getId()),
                 convertList(channels, HrmRecruitChannelDO::getId));

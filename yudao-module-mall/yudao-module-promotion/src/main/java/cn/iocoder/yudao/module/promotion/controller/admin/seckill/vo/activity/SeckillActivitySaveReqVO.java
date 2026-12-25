@@ -2,6 +2,8 @@ package cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.activity;
 
 import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.product.SeckillProductSaveReqVO;
 import io.swagger.v3.oas.annotations.media.Schema;
+import javax.validation.Valid;
+import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.NotNull;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -54,6 +56,8 @@ public class SeckillActivitySaveReqVO {
     private Integer singleLimitCount;
 
     @Schema(description = "秒杀商品", requiredMode = Schema.RequiredMode.REQUIRED)
-    private List<SeckillProductSaveReqVO> products;
+    @NotEmpty(message = "秒杀商品不能为空")
+    @Valid
+    private List<@NotNull(message = "秒杀商品不能为空") SeckillProductSaveReqVO> products;
 
 }

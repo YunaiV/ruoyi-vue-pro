@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.crm.controller.admin.contract;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.lang.Assert;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
@@ -54,6 +53,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.invalidParamException;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
 import static cn.iocoder.yudao.framework.common.util.collection.MapUtils.findAndThen;
@@ -95,6 +95,9 @@ public class CrmContractController {
     @Operation(summary = "更新合同")
     @PreAuthorize("@ss.hasPermission('crm:contract:update')")
     public CommonResult<Boolean> updateContract(@Valid @RequestBody CrmContractSaveReqVO updateReqVO) {
+        if (updateReqVO.getId() == null) {
+            throw invalidParamException("合同编号不能为空");
+        }
         contractService.updateContract(updateReqVO);
         return success(true);
     }
@@ -128,7 +131,9 @@ public class CrmContractController {
     @GetMapping("/page-by-customer")
     @Operation(summary = "查询指定客户的合同分页")
     public CommonResult<PageResult<CrmContractRespVO>> getContractPageByCustomer(@Valid CrmContractPageReqVO pageReqVO) {
-        Assert.notNull(pageReqVO.getCustomerId(), "客户编号不能为空");
+        if (pageReqVO.getCustomerId() == null) {
+            throw invalidParamException("客户编号不能为空");
+        }
         PageResult<CrmContractDO> pageResult = contractService.getContractPageByCustomerId(pageReqVO);
         return success(new PageResult<>(buildContractDetailList(pageResult.getList()), pageResult.getTotal()));
     }
@@ -136,7 +141,9 @@ public class CrmContractController {
     @GetMapping("/page-by-business")
     @Operation(summary = "查询指定商机的合同分页")
     public CommonResult<PageResult<CrmContractRespVO>> getContractPageByBusiness(@Valid CrmContractPageReqVO pageReqVO) {
-        Assert.notNull(pageReqVO.getBusinessId(), "商机编号不能为空");
+        if (pageReqVO.getBusinessId() == null) {
+            throw invalidParamException("商机编号不能为空");
+        }
         PageResult<CrmContractDO> pageResult = contractService.getContractPageByBusinessId(pageReqVO);
         return success(new PageResult<>(buildContractDetailList(pageResult.getList()), pageResult.getTotal()));
     }

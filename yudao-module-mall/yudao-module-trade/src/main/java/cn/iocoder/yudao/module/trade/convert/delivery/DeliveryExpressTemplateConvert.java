@@ -47,9 +47,9 @@ public interface DeliveryExpressTemplateConvert {
     default DeliveryExpressTemplateDetailRespVO convert(DeliveryExpressTemplateDO bean,
                                                         List<DeliveryExpressTemplateChargeDO> chargeList,
                                                         List<DeliveryExpressTemplateFreeDO> freeList) {
-        DeliveryExpressTemplateDetailRespVO respVO = convert2(bean);
-        respVO.setCharges(convertTemplateChargeList(chargeList));
-        respVO.setFrees(convertTemplateFreeList(freeList));
+        DeliveryExpressTemplateDetailRespVO respVO = convert2(bean)
+                .setCharges(convertTemplateChargeList(chargeList))
+                .setFrees(convertTemplateFreeList(freeList));
         return respVO;
     }
 

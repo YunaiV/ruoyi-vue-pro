@@ -23,6 +23,7 @@ import static cn.iocoder.yudao.module.hrm.enums.ErrorCodeConstants.EMPLOYEE_RESO
 import static cn.iocoder.yudao.module.hrm.enums.ErrorCodeConstants.EMPLOYEE_SALARY_CARD_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -140,14 +141,20 @@ public class HrmEmployeeSalaryCardServiceImplTest extends BaseDbUnitTest {
         Long employeeId = randomLongId();
         HrmEmployeeSalaryCardDO salaryCard = randomSalaryCardDO(employeeId);
         salaryCardMapper.insert(salaryCard);
+        // mock 数据：其他员工的工资卡，不应被删除
+        HrmEmployeeSalaryCardDO otherSalaryCard = randomSalaryCardDO(randomLongId());
+        salaryCardMapper.insert(otherSalaryCard);
         // mock 方法
         when(employeeService.validateEmployeeExists(employeeId))
                 .thenReturn(randomPojo(HrmEmployeeDO.class, o -> o.setId(employeeId)));
 
         // 调用
         salaryCardService.deleteSalaryCardByEmployeeId(employeeId);
-        // 断言
-        assertEquals(0L, salaryCardMapper.selectCount());
+        // 断言：只删除目标员工的工资卡
+        assertNull(salaryCardMapper.selectById(salaryCard.getId()));
+        HrmEmployeeSalaryCardDO dbOtherSalaryCard = salaryCardMapper.selectById(otherSalaryCard.getId());
+        assertNotNull(dbOtherSalaryCard);
+        assertPojoEquals(otherSalaryCard, dbOtherSalaryCard);
         verify(employeeService).validateEmployeeExists(employeeId);
     }
 

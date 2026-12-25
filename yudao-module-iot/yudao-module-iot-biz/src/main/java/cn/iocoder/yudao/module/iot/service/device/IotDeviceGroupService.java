@@ -1,7 +1,5 @@
 package cn.iocoder.yudao.module.iot.service.device;
 
-import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.collection.ListUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.iot.controller.admin.device.vo.group.IotDeviceGroupPageReqVO;
 import cn.iocoder.yudao.module.iot.controller.admin.device.vo.group.IotDeviceGroupSaveReqVO;
@@ -10,8 +8,6 @@ import cn.iocoder.yudao.module.iot.dal.dataobject.device.IotDeviceGroupDO;
 import javax.validation.Valid;
 import java.util.Collection;
 import java.util.List;
-
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 
 /**
  * IoT 设备分组 Service 接口
@@ -43,17 +39,12 @@ public interface IotDeviceGroupService {
     void deleteDeviceGroup(Long id);
 
     /**
-     * 批量校验设备分组是否存在
+     * 批量校验设备分组是否存在，且未停用
      *
      * @param ids 设备分组 ID 数组
      * @return 设备分组列表
      */
-    default List<IotDeviceGroupDO> validateDeviceGroupList(Collection<Long> ids) {
-        if (CollUtil.isEmpty(ids)) {
-            return ListUtil.empty();
-        }
-        return convertList(ids, this::validateDeviceGroupExists);
-    }
+    List<IotDeviceGroupDO> validateDeviceGroupList(Collection<Long> ids);
 
     /**
      * 校验设备分组是否存在

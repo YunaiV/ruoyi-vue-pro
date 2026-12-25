@@ -107,7 +107,7 @@ public class MesMdClientServiceImpl implements MesMdClientService {
         if (client == null) {
             throw exception(MD_CLIENT_NOT_EXISTS);
         }
-        if (!CommonStatusEnum.isEnable(client.getStatus())) {
+        if (CommonStatusEnum.isDisable(client.getStatus())) {
             throw exception(MD_CLIENT_IS_DISABLE);
         }
     }

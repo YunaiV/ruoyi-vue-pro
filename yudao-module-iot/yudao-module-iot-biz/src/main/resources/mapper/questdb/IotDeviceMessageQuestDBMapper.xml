@@ -112,7 +112,8 @@
     <select id="selectList" resultMap="messageResultMap">
         <include refid="selectColumns" />
         <include refid="pageWhere" />
-        ORDER BY ts DESC, id DESC
+        <!-- 同一毫秒写入的消息，按 report_time 区分先后；id 为随机编号，只用于保证顺序稳定 -->
+        ORDER BY ts DESC, report_time DESC, id DESC
         <if test="lo != null">
             LIMIT #{lo,jdbcType=BIGINT}, #{hi,jdbcType=BIGINT}
         </if>
@@ -126,7 +127,8 @@
         <foreach collection="requestIds" item="requestId" open="(" close=")" separator=",">
             #{requestId,jdbcType=VARCHAR}
         </foreach>
-        ORDER BY ts DESC, id DESC
+        <!-- 同一毫秒写入的消息，按 report_time 区分先后；id 为随机编号，只用于保证顺序稳定 -->
+        ORDER BY ts DESC, report_time DESC, id DESC
     </select>
 
     <select id="selectCountByCreateTime" resultType="Long">

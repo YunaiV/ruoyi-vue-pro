@@ -6,8 +6,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.hibernate.validator.constraints.Range;
 
-import javax.validation.constraints.NotNull;
-
 @Schema(description = "用户 App - 下级分销统计分页 Request VO")
 @Data
 public class AppBrokerageUserChildSummaryPageReqVO extends PageParam {
@@ -22,8 +20,7 @@ public class AppBrokerageUserChildSummaryPageReqVO extends PageParam {
     @Schema(description = "排序字段", example = "userCount")
     private SortingField sortingField;
 
-    @Schema(description = "下级的级别：1 - 直接下级；2 - 间接下级", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
-    @NotNull(message = "下级的级别不能为空")
+    @Schema(description = "下级的级别：1 - 直接下级；2 - 间接下级；不传则查询两级", example = "1")
     @Range(min = 1, max = 2, message = "下级的级别只能是 {min} 或者 {max}")
     private Integer level;
 

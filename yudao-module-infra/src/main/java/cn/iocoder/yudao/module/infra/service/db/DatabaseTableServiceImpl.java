@@ -16,6 +16,7 @@ import com.baomidou.mybatisplus.generator.config.rules.DbColumnType;
 import com.baomidou.mybatisplus.generator.query.SQLQuery;
 import com.baomidou.mybatisplus.generator.type.ITypeConvertHandler;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
 import java.util.Comparator;
@@ -28,6 +29,7 @@ import java.util.stream.Collectors;
  * @author 芋道源码
  */
 @Service
+@Validated
 public class DatabaseTableServiceImpl implements DatabaseTableService {
 
     /**

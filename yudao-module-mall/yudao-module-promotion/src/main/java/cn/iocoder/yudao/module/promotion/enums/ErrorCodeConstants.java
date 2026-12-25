@@ -119,6 +119,7 @@ public interface ErrorCodeConstants {
     // ========== 文章分类 1-013-015-000 ==========
     ErrorCode ARTICLE_CATEGORY_NOT_EXISTS = new ErrorCode(1_013_015_000, "文章分类不存在");
     ErrorCode ARTICLE_CATEGORY_DELETE_FAIL_HAVE_ARTICLES = new ErrorCode(1_013_015_001, "文章分类删除失败，存在关联文章");
+    ErrorCode ARTICLE_CATEGORY_IS_DISABLE = new ErrorCode(1_013_015_002, "文章分类已停用");
 
     // ========== 文章管理 1-013-016-000 ==========
     ErrorCode ARTICLE_NOT_EXISTS = new ErrorCode(1_013_016_000, "文章不存在");

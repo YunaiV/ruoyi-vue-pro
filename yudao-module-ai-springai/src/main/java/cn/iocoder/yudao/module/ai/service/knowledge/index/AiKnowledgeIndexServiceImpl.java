@@ -58,6 +58,7 @@ import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -68,7 +69,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -94,6 +94,7 @@ import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
  * @author 芋道源码
  */
 @Service
+@Validated
 @Slf4j
 public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
 
@@ -315,7 +316,7 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
                 : knowledgeDocumentImageService.buildKnowledgeDocumentImageChunkList(knowledge, images);
         if (CollUtil.isNotEmpty(imageChunks)) {
             List<AiKnowledgeChunkDO> created = knowledgeChunkService.createKnowledgeChunkList(document,
-                    imageChunks.stream().map(AiKnowledgeImageChunkRespBO::getContent).collect(Collectors.toList()),
+                    convertList(imageChunks, AiKnowledgeImageChunkRespBO::getContent),
                     AiKnowledgeChunkSourceEnum.IMAGE.getValue());
             // createChunks 会跳过空白内容，按内容顺序对齐：空白的已被 buildImageChunks 过滤，这里按下标绑定
             for (int i = 0; i < created.size() && i < imageChunks.size(); i++) {

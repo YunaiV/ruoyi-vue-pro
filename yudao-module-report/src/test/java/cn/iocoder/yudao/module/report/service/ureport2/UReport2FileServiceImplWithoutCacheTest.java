@@ -75,7 +75,7 @@ public class UReport2FileServiceImplWithoutCacheTest extends BaseDbAndRedisUnitT
 
     @Test
     public void testDeleteFile_withoutReportDefinitionCache() {
-        // 断言：没有模板缓存 Bean
+        // 准备参数：确认容器中没有模板缓存 Bean
         assertNull(applicationContext.getBeanProvider(UReport2ReportDefinitionCache.class).getIfAvailable());
 
         // mock 数据

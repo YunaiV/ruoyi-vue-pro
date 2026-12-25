@@ -24,7 +24,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -87,7 +86,6 @@ public class MesWmStockTakingTaskResultController {
     @PostMapping("/create")
     @Operation(summary = "新增盘点结果")
     @PreAuthorize("@ss.hasPermission('mes:wm-stock-taking-task:update')")
-    @Transactional(rollbackFor = Exception.class)
     public CommonResult<Long> createStockTakingTaskResult(@Valid @RequestBody MesWmStockTakingTaskResultSaveReqVO createReqVO) {
         return success(stockTakingTaskResultService.createStockTakingTaskResult(createReqVO));
     }
@@ -95,7 +93,6 @@ public class MesWmStockTakingTaskResultController {
     @PutMapping("/update")
     @Operation(summary = "更新盘点结果")
     @PreAuthorize("@ss.hasPermission('mes:wm-stock-taking-task:update')")
-    @Transactional(rollbackFor = Exception.class)
     public CommonResult<Boolean> updateStockTakingTaskResult(@Valid @RequestBody MesWmStockTakingTaskResultSaveReqVO updateReqVO) {
         stockTakingTaskResultService.updateStockTakingTaskResult(updateReqVO);
         return success(true);
@@ -105,7 +102,6 @@ public class MesWmStockTakingTaskResultController {
     @Operation(summary = "删除盘点结果")
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('mes:wm-stock-taking-task:update')")
-    @Transactional(rollbackFor = Exception.class)
     public CommonResult<Boolean> deleteStockTakingTaskResult(@RequestParam("id") Long id) {
         stockTakingTaskResultService.deleteStockTakingTaskResult(id);
         return success(true);

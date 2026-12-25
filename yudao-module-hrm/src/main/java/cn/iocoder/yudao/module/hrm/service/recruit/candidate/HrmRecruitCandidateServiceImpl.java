@@ -78,9 +78,9 @@ public class HrmRecruitCandidateServiceImpl implements HrmRecruitCandidateServic
     public Long createRecruitCandidate(HrmRecruitCandidateSaveReqVO createReqVO) {
         // 1.1 校验招聘职位是否存在
         recruitPostService.validateRecruitPostExists(createReqVO.getPostId());
-        // 1.2 校验招聘渠道是否存在
+        // 1.2 校验招聘渠道存在且启用
         if (createReqVO.getChannelId() != null) {
-            recruitChannelService.validateRecruitChannelExists(createReqVO.getChannelId());
+            recruitChannelService.validateRecruitChannelExistsAndEnable(createReqVO.getChannelId());
         }
 
         // 2. 创建候选人，初始状态由后端统一设置
@@ -102,9 +102,9 @@ public class HrmRecruitCandidateServiceImpl implements HrmRecruitCandidateServic
         HrmRecruitCandidateDO recruitCandidate = validateRecruitCandidateExists(updateReqVO.getId());
         // 1.2 校验招聘职位是否存在
         recruitPostService.validateRecruitPostExists(updateReqVO.getPostId());
-        // 1.3 校验招聘渠道是否存在
+        // 1.3 校验招聘渠道存在且启用，渠道未变化时也需要校验
         if (updateReqVO.getChannelId() != null) {
-            recruitChannelService.validateRecruitChannelExists(updateReqVO.getChannelId());
+            recruitChannelService.validateRecruitChannelExistsAndEnable(updateReqVO.getChannelId());
         }
 
         // 2. 更新候选人
@@ -295,8 +295,9 @@ public class HrmRecruitCandidateServiceImpl implements HrmRecruitCandidateServic
     public void updateRecruitCandidateChannel(HrmRecruitCandidateUpdateChannelReqVO reqVO) {
         // 1.1 校验候选人是否存在
         HrmRecruitCandidateDO recruitCandidate = validateRecruitCandidateExists(reqVO.getId());
-        // 1.2 校验招聘渠道是否存在
-        HrmRecruitChannelDO recruitChannel = recruitChannelService.validateRecruitChannelExists(reqVO.getChannelId());
+        // 1.2 校验招聘渠道存在且启用
+        HrmRecruitChannelDO recruitChannel = recruitChannelService
+                .validateRecruitChannelExistsAndEnable(reqVO.getChannelId());
 
         // 2. 更新候选人的招聘渠道
         recruitCandidateMapper.updateById(new HrmRecruitCandidateDO()

@@ -26,6 +26,7 @@ import cn.iocoder.yudao.module.trade.framework.delivery.core.client.dto.ExpressT
 import cn.iocoder.yudao.module.trade.service.delivery.DeliveryExpressService;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
 import java.util.Collection;
@@ -46,6 +47,7 @@ import static cn.iocoder.yudao.module.trade.enums.ErrorCodeConstants.ORDER_NOT_F
  * @author 芋道源码
  */
 @Service
+@Validated
 public class TradeOrderQueryServiceImpl implements TradeOrderQueryService {
 
     @Resource
@@ -82,6 +84,11 @@ public class TradeOrderQueryServiceImpl implements TradeOrderQueryService {
     @Override
     public TradeOrderDO getOrderByUserIdAndCombinationActivityIdAndStatus(Long userId, Long combinationActivityId, Integer status) {
         return tradeOrderMapper.selectByUserIdAndCombinationActivityIdAndStatus(userId, combinationActivityId, status);
+    }
+
+    @Override
+    public TradeOrderDO getOrderByPickUpVerifyCode(String pickUpVerifyCode) {
+        return tradeOrderMapper.selectByPickUpVerifyCode(pickUpVerifyCode);
     }
 
     @Override
@@ -132,15 +139,16 @@ public class TradeOrderQueryServiceImpl implements TradeOrderQueryService {
 
     @Override
     public TradeOrderSummaryRespVO getOrderSummary(TradeOrderPageReqVO reqVO) {
+        TradeOrderSummaryRespVO vo = new TradeOrderSummaryRespVO().setOrderCount(0L).setOrderPayPrice(0L)
+                .setAfterSaleCount(0L).setAfterSalePrice(0L);
         // 根据用户查询条件构建用户编号列表
         Set<Long> userIds = buildQueryConditionUserIds(reqVO);
         if (userIds == null) { // 没查询到用户，说明肯定也没他的订单
-            return new TradeOrderSummaryRespVO();
+            return vo;
         }
-        // 查询每个退款状态对应的数量、金额
-        List<Map<String, Object>> list = tradeOrderMapper.selectOrderSummaryGroupByRefundStatus(reqVO, userIds);
 
-        TradeOrderSummaryRespVO vo = new TradeOrderSummaryRespVO().setAfterSaleCount(0L).setAfterSalePrice(0L);
+        // 查询已支付订单中，每个退款状态对应的数量、金额
+        List<Map<String, Object>> list = tradeOrderMapper.selectOrderSummaryGroupByRefundStatus(reqVO, userIds);
         for (Map<String, Object> map : list) {
             Long count = MapUtil.getLong(map, "count", 0L);
             Long price = MapUtil.getLong(map, "price", 0L);

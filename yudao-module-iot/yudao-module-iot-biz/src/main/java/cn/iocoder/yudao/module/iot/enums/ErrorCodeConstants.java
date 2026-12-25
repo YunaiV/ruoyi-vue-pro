@@ -21,7 +21,7 @@ public interface ErrorCodeConstants {
     ErrorCode THING_MODEL_EXISTS_BY_PRODUCT_KEY = new ErrorCode(1_050_002_001, "ProductKey 对应的产品物模型已存在");
     ErrorCode THING_MODEL_IDENTIFIER_EXISTS = new ErrorCode(1_050_002_002, "存在重复的功能标识符。");
     ErrorCode THING_MODEL_NAME_EXISTS = new ErrorCode(1_050_002_003, "存在重复的功能名称。");
-    ErrorCode THING_MODEL_IDENTIFIER_INVALID = new ErrorCode(1_050_002_003, "产品物模型标识无效");
+    ErrorCode THING_MODEL_IDENTIFIER_INVALID = new ErrorCode(1_050_002_004, "产品物模型标识无效");
 
     // ========== 设备 1-050-003-000 ============
     ErrorCode DEVICE_NOT_EXISTS = new ErrorCode(1_050_003_000, "设备不存在");
@@ -60,10 +60,12 @@ public interface ErrorCodeConstants {
 
     // ========== 产品分类 1-050-004-000 ==========
     ErrorCode PRODUCT_CATEGORY_NOT_EXISTS = new ErrorCode(1_050_004_000, "产品分类不存在");
+    ErrorCode PRODUCT_CATEGORY_IS_DISABLE = new ErrorCode(1_050_004_001, "产品分类已停用");
 
     // ========== 设备分组 1-050-005-000 ==========
     ErrorCode DEVICE_GROUP_NOT_EXISTS = new ErrorCode(1_050_005_000, "设备分组不存在");
     ErrorCode DEVICE_GROUP_DELETE_FAIL_DEVICE_EXISTS = new ErrorCode(1_050_005_001, "设备分组下存在设备，不允许删除");
+    ErrorCode DEVICE_GROUP_IS_DISABLE = new ErrorCode(1_050_005_002, "设备分组({})已停用");
 
     // ========== 设备 Modbus 配置 1-050-006-000 ==========
     ErrorCode DEVICE_MODBUS_CONFIG_NOT_EXISTS = new ErrorCode(1_050_006_000, "设备 Modbus 连接配置不存在");
@@ -99,7 +101,7 @@ public interface ErrorCodeConstants {
     ErrorCode OTA_TASK_CREATE_FAIL_NAME_DUPLICATE = new ErrorCode(1_050_008_101, "创建 OTA 任务失败，原因：任务名称重复");
     ErrorCode OTA_TASK_CREATE_FAIL_DEVICE_FIRMWARE_EXISTS = new ErrorCode(1_050_008_102,
             "创建 OTA 任务失败，原因：设备({})已经是该固件版本");
-    ErrorCode OTA_TASK_CREATE_FAIL_DEVICE_OTA_IN_PROCESS = new ErrorCode(1_050_008_102,
+    ErrorCode OTA_TASK_CREATE_FAIL_DEVICE_OTA_IN_PROCESS = new ErrorCode(1_050_008_105,
             "创建 OTA 任务失败，原因：设备({})已经在升级中...");
     ErrorCode OTA_TASK_CREATE_FAIL_DEVICE_EMPTY = new ErrorCode(1_050_008_103, "创建 OTA 任务失败，原因：没有可升级的设备");
     ErrorCode OTA_TASK_CANCEL_FAIL_STATUS_END = new ErrorCode(1_050_008_104, "取消 OTA 任务失败，原因：任务状态不是进行中");
@@ -127,9 +129,11 @@ public interface ErrorCodeConstants {
     ErrorCode DATA_SINK_DEVICE_PROTOCOL_NOT_SUPPORTED = new ErrorCode(1_050_011_003, "目标产品的接入协议({})不支持转发到设备");
     ErrorCode DATA_SINK_DEVICE_GATEWAY_SUB_NOT_SUPPORTED = new ErrorCode(1_050_011_004, "目标产品是网关子设备类型，不支持转发到设备");
     ErrorCode DATA_SINK_DEVICE_PRODUCT_NOT_MATCH = new ErrorCode(1_050_011_005, "目标设备不属于所选的产品");
+    ErrorCode DATA_SINK_IS_DISABLE = new ErrorCode(1_050_011_006, "数据流转目的({})已停用");
 
     // ========== IoT 场景联动 1-050-012-000 ==========
     ErrorCode RULE_SCENE_NOT_EXISTS = new ErrorCode(1_050_012_000, "场景联动不存在");
+    ErrorCode RULE_SCENE_IS_DISABLE = new ErrorCode(1_050_012_001, "场景联动({})已停用");
 
     // ========== IoT 告警配置 1-050-013-000 ==========
     ErrorCode ALERT_CONFIG_NOT_EXISTS = new ErrorCode(1_050_013_000, "IoT 告警配置不存在");

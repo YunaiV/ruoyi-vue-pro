@@ -46,6 +46,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -589,30 +590,33 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
         PayClient<?> client = mockPayClient();
         when(client.unifiedRefund(any(PayRefundUnifiedReqDTO.class))).thenAnswer(invocation -> PayRefundRespDTO.waitingOf(
                 "CHANNEL_R001", ((PayRefundUnifiedReqDTO) invocation.getArgument(0)).getOutRefundNo(), "processing"));
-        // mock 方法（mapper）：查询后等待一段时间，放大 select 后 insert 的时间窗口
+        // mock 方法（mapper）：两个请求都完成锁外的查询后，再一起竞争创建锁
+        CyclicBarrier barrier = new CyclicBarrier(2);
         PayRefundMapper refundMapperSpy = mock(PayRefundMapper.class, delegatesTo(refundMapper));
         doAnswer(invocation -> {
-            Long count = refundMapper.selectCountByAppIdAndOrderIdAndStatus(invocation.getArgument(0),
-                    invocation.getArgument(1), invocation.getArgument(2));
-            Thread.sleep(300);
-            return count;
-        }).when(refundMapperSpy).selectCountByAppIdAndOrderIdAndStatus(any(), any(), any());
+            PayRefundDO refund = refundMapper.selectByAppIdAndMerchantRefundId(invocation.getArgument(0),
+                    invocation.getArgument(1));
+            barrier.await(10, TimeUnit.SECONDS);
+            return refund;
+        }).when(refundMapperSpy).selectByAppIdAndMerchantRefundId(any(), any());
         Object target = AopTestUtils.getTargetObject(refundService);
         ReflectionTestUtils.setField(target, "refundMapper", refundMapperSpy);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
         List<Throwable> exceptions = new ArrayList<>();
         try {
             // 调用：两个请求并发发起退款
-            List<CompletableFuture<Long>> futures = Arrays.asList(
-                    CompletableFuture.supplyAsync(() -> refundService.createRefund(buildRefundCreateReqDTO())),
-                    CompletableFuture.supplyAsync(() -> refundService.createRefund(buildRefundCreateReqDTO())));
-            for (CompletableFuture<Long> future : futures) {
+            List<Future<Long>> futures = Arrays.asList(
+                    executor.submit(() -> refundService.createRefund(buildRefundCreateReqDTO())),
+                    executor.submit(() -> refundService.createRefund(buildRefundCreateReqDTO())));
+            for (Future<Long> future : futures) {
                 try {
-                    future.get();
-                } catch (Exception ex) {
+                    future.get(10, TimeUnit.SECONDS);
+                } catch (ExecutionException ex) {
                     exceptions.add(ex.getCause());
                 }
             }
         } finally {
+            executor.shutdownNow();
             ReflectionTestUtils.setField(target, "refundMapper", refundMapper);
         }
         // 断言：只有一个请求创建退款单，另一个请求提示存在退款中的退款单

@@ -218,7 +218,7 @@ public class OaWorkReportServiceImpl implements OaWorkReportService {
         // 2.2 保留启用且属于所选部门的员工，按用户编号稳定排序
         Set<Long> finalDeptIds = deptIds;
         List<AdminUserRespDTO> users = filterList(subordinateUsers, user ->
-                CommonStatusEnum.ENABLE.getStatus().equals(user.getStatus())
+                CommonStatusEnum.isEnable(user.getStatus())
                         && (finalDeptIds == null || finalDeptIds.contains(user.getDeptId())));
         users.sort(Comparator.comparing(AdminUserRespDTO::getId));
         return users;

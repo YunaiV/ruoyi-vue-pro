@@ -8,11 +8,9 @@ import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.QueryWrapperX;
 import cn.iocoder.yudao.module.hrm.controller.admin.performance.vo.plan.HrmPerformancePlanPageReqVO;
 import cn.iocoder.yudao.module.hrm.dal.dataobject.performance.plan.HrmPerformancePlanDO;
-import cn.iocoder.yudao.module.hrm.enums.performance.plan.HrmPerformancePlanStatusEnum;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -49,17 +47,14 @@ public interface HrmPerformancePlanMapper extends BaseMapperX<HrmPerformancePlan
     }
 
     @SuppressWarnings("UnusedReturnValue")
-    default int updateStageTypeAndOperationTypeById(Long id, Integer stageType, Integer operationType) {
-        HrmPerformancePlanDO updateObj = new HrmPerformancePlanDO().setStageType(stageType);
+    default int updateStageTypeAndOperationTypeById(Long id, HrmPerformancePlanDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<HrmPerformancePlanDO>()
-                .set(HrmPerformancePlanDO::getOperationType, operationType) // 可能为 null，需要显式更新
+                .set(updateObj.getOperationType() == null, HrmPerformancePlanDO::getOperationType, null) // 为 null 时，需要显式更新
                 .eq(HrmPerformancePlanDO::getId, id));
     }
 
     @SuppressWarnings("UnusedReturnValue")
-    default int updateTerminatedById(Long id, LocalDateTime terminateTime) {
-        HrmPerformancePlanDO updateObj = new HrmPerformancePlanDO()
-                .setStatus(HrmPerformancePlanStatusEnum.TERMINATED.getStatus()).setTerminateTime(terminateTime);
+    default int updateTerminatedById(Long id, HrmPerformancePlanDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<HrmPerformancePlanDO>()
                 .set(HrmPerformancePlanDO::getOperationType, null)
                 .eq(HrmPerformancePlanDO::getId, id));

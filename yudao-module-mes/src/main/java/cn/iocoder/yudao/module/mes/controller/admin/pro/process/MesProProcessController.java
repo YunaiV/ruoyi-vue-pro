@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.mes.controller.admin.pro.process;
 
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
-import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
@@ -87,12 +86,12 @@ public class MesProProcessController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "查询生产工序精简列表", description = "只包含被开启的工序，主要用于前端的下拉选项")
+    @Operation(summary = "查询生产工序精简列表", description = "包含启用和停用的工序，主要用于前端的下拉选项")
     public CommonResult<List<MesProProcessRespVO>> getSimpleProcessList() {
-        List<MesProProcessDO> list = processService.getProcessListByStatus(CommonStatusEnum.ENABLE.getStatus());
+        List<MesProProcessDO> list = processService.getProcessListByStatus(null);
         return success(convertList(list, process -> new MesProProcessRespVO()
                 .setId(process.getId()).setName(process.getName()).setCode(process.getCode())
-                .setAttention(process.getAttention()).setRemark(process.getRemark())));
+                .setAttention(process.getAttention()).setRemark(process.getRemark()).setStatus(process.getStatus())));
     }
 
     @GetMapping("/export-excel")

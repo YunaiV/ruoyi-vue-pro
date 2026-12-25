@@ -117,7 +117,7 @@ public class PmsWorkbenchController {
     @GetMapping("/count")
     @Operation(summary = "查询我的未完成事项数量")
     @PreAuthorize("@ss.hasAnyPermissions('pms:pm:work-item:query', 'pms:pm:iteration:query')")
-    public CommonResult<PmsWorkbenchCountRespVO> getWorkbenchCount(PmsWorkbenchPageReqVO pageReqVO) {
+    public CommonResult<PmsWorkbenchCountRespVO> getWorkbenchCount(@Valid PmsWorkbenchPageReqVO pageReqVO) {
         return success(workbenchService.getWorkbenchCount(pageReqVO, getLoginUserId()));
     }
 

@@ -20,7 +20,8 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
+
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
 /**
  * IoT 设备 Mapper
@@ -103,10 +104,9 @@ public interface IotDeviceMapper extends BaseMapperX<IotDeviceDO> {
         List<Map<String, Object>> result = selectMaps(new QueryWrapper<IotDeviceDO>()
                 .select("product_id AS productId", "COUNT(1) AS deviceCount")
                 .groupBy("product_id"));
-        return result.stream().collect(Collectors.toMap(
-            map -> Long.valueOf(map.get("productId").toString()),
-            map -> Integer.valueOf(map.get("deviceCount").toString())
-        ));
+        return convertMap(result,
+                map -> Long.valueOf(map.get("productId").toString()),
+                map -> Integer.valueOf(map.get("deviceCount").toString()));
     }
 
     /**
@@ -144,10 +144,9 @@ public interface IotDeviceMapper extends BaseMapperX<IotDeviceDO> {
         List<Map<String, Object>> result = selectMaps(new QueryWrapper<IotDeviceDO>()
                 .select("state", "COUNT(1) AS deviceCount")
                 .groupBy("state"));
-        return result.stream().collect(Collectors.toMap(
-            map -> Integer.valueOf(map.get("state").toString()),
-            map -> Long.valueOf(map.get("deviceCount").toString())
-        ));
+        return convertMap(result,
+                map -> Integer.valueOf(map.get("state").toString()),
+                map -> Long.valueOf(map.get("deviceCount").toString()));
     }
 
     /**

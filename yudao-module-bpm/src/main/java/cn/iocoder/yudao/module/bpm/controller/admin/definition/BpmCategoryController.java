@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.category.BpmCategoryPageReqVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.category.BpmCategoryRespVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.category.BpmCategorySaveReqVO;
@@ -91,12 +92,14 @@ public class BpmCategoryController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "查询流程分类精简列表", description = "只包含被开启的分类，主要用于前端的下拉选项")
-    public CommonResult<List<BpmCategoryRespVO>> getSimpleCategoryList() {
-        List<BpmCategoryDO> list = categoryService.getCategoryListByStatus(CommonStatusEnum.ENABLE.getStatus());
+    @Operation(summary = "查询流程分类精简列表", description = "默认包含启用和停用的分类，可按状态筛选，主要用于前端的下拉选项")
+    @Parameter(name = "status", description = "状态，参见 CommonStatusEnum 枚举，不传时返回全部", example = "0")
+    public CommonResult<List<BpmCategoryRespVO>> getSimpleCategoryList(
+            @RequestParam(value = "status", required = false) @InEnum(CommonStatusEnum.class) Integer status) {
+        List<BpmCategoryDO> list = categoryService.getCategoryListByStatus(status);
         list.sort(Comparator.comparingInt(BpmCategoryDO::getSort));
         return success(convertList(list, category -> new BpmCategoryRespVO().setId(category.getId())
-                .setName(category.getName()).setCode(category.getCode())));
+                .setName(category.getName()).setCode(category.getCode()).setStatus(category.getStatus())));
     }
 
 }

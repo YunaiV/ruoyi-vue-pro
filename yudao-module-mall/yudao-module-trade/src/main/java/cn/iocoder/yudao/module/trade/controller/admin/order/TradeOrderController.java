@@ -65,7 +65,7 @@ public class TradeOrderController {
     @GetMapping("/page")
     @Operation(summary = "查询交易订单分页")
     @PreAuthorize("@ss.hasPermission('trade:order:query')")
-    public CommonResult<PageResult<TradeOrderPageItemRespVO>> getOrderPage(TradeOrderPageReqVO pageReqVO) {
+    public CommonResult<PageResult<TradeOrderPageItemRespVO>> getOrderPage(@Valid TradeOrderPageReqVO pageReqVO) {
         // 查询订单
         PageResult<TradeOrderDO> pageResult = tradeOrderQueryService.getOrderPage(pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
@@ -83,10 +83,10 @@ public class TradeOrderController {
         return success(TradeOrderConvert.INSTANCE.convertPage(pageResult, orderItems, userMap));
     }
 
-    @GetMapping({"/summary", "/get-summary"})
+    @GetMapping("/get-summary")
     @Operation(summary = "查询交易订单统计")
     @PreAuthorize("@ss.hasPermission('trade:order:query')")
-    public CommonResult<TradeOrderSummaryRespVO> getOrderSummary(TradeOrderPageReqVO reqVO) {
+    public CommonResult<TradeOrderSummaryRespVO> getOrderSummary(@Valid TradeOrderPageReqVO reqVO) {
         return success(tradeOrderQueryService.getOrderSummary(reqVO));
     }
 
@@ -175,7 +175,7 @@ public class TradeOrderController {
     @Parameter(name = "pickUpVerifyCode", description = "自提核销码")
     @PreAuthorize("@ss.hasPermission('trade:order:query')")
     public CommonResult<TradeOrderDetailRespVO> getByPickUpVerifyCode(@RequestParam("pickUpVerifyCode") String pickUpVerifyCode) {
-        TradeOrderDO tradeOrder = tradeOrderUpdateService.getOrderByPickUpVerifyCode(pickUpVerifyCode);
+        TradeOrderDO tradeOrder = tradeOrderQueryService.getOrderByPickUpVerifyCode(pickUpVerifyCode);
         return success(TradeOrderConvert.INSTANCE.convert2(tradeOrder, null));
     }
 

@@ -121,6 +121,9 @@ public class WmsMovementOrderDetailServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateMovementOrderDetailList_detailNotExists() {
+        // mock 数据（同一张移库单已有的明细）
+        WmsMovementOrderDetailDO oldDetail = createMovementOrderDetail(10L, 1002L, "2.00");
+        movementOrderDetailMapper.insert(oldDetail);
         // 准备参数
         WmsMovementOrderSaveReqVO reqVO = createMovementOrderReqVO(
                 createMovementOrderDetailReqVO(999L, 1001L, "1.00"));
@@ -128,6 +131,11 @@ public class WmsMovementOrderDetailServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> movementOrderDetailService.updateMovementOrderDetailList(10L, reqVO),
                 MOVEMENT_ORDER_DETAIL_NOT_EXISTS);
+        // 断言：原明细未被删除，也没有新增明细
+        List<WmsMovementOrderDetailDO> details = movementOrderDetailMapper.selectListByOrderId(10L);
+        assertEquals(1, details.size());
+        assertEquals(oldDetail.getId(), details.get(0).getId());
+        assertEquals(1002L, details.get(0).getSkuId());
     }
 
     @Test

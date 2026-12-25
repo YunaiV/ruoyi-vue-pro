@@ -41,6 +41,7 @@ public class MesProTaskIssueServiceImpl implements MesProTaskIssueService {
         if (createReqVO.getItemId() != null) {
             itemService.validateItemExists(createReqVO.getItemId());
         }
+
         // 2. 插入
         MesProTaskIssueDO taskIssue = BeanUtils.toBean(createReqVO, MesProTaskIssueDO.class);
         taskIssueMapper.insert(taskIssue);

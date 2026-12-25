@@ -177,8 +177,8 @@ public class AiUsageServiceImpl implements AiUsageService {
         Map<Object, AiUsageDetailRespVO> detailMap = new LinkedHashMap<>();
         for (Map<String, Object> row : ignoreCaseList(usageMessageMapper.selectUsageGroupMapList(reqVO, dimension))) {
             AiUsageDetailRespVO detail = getDetail(detailMap, dimension, row);
-            detail.setMessageCount(MapUtil.getLong(row, "message_count", 0L));
-            detail.setLastUsedTime(max(detail.getLastUsedTime(), getLastTime(row)));
+            detail.setMessageCount(MapUtil.getLong(row, "message_count", 0L))
+                    .setLastUsedTime(max(detail.getLastUsedTime(), getLastTime(row)));
         }
         // 请求侧：有请求但用量全部未知时 Token 合计为空；只有消息、没有请求的分组保持 0
         for (Map<String, Object> row : ignoreCaseList(usageMapper.selectGroupMapList(reqVO, dimension))) {

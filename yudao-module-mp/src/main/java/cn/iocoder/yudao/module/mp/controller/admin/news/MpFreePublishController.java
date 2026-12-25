@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.annotation.Resource;
+import javax.validation.Valid;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -52,7 +53,7 @@ public class MpFreePublishController {
     @GetMapping("/page")
     @Operation(summary = "查询已发布的图文分页")
     @PreAuthorize("@ss.hasPermission('mp:free-publish:query')")
-    public CommonResult<PageResult<WxMpFreePublishItem>> getFreePublishPage(MpFreePublishPageReqVO pageReqVO) {
+    public CommonResult<PageResult<WxMpFreePublishItem>> getFreePublishPage(@Valid MpFreePublishPageReqVO pageReqVO) {
         // 从公众号查询已发布的图文列表
         WxMpService mpService = mpServiceFactory.getRequiredMpService(pageReqVO.getAccountId());
         WxMpFreePublishList publicationRecords;

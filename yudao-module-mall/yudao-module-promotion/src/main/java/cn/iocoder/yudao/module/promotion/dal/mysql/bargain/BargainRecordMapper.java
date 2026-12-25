@@ -80,12 +80,14 @@ public interface BargainRecordMapper extends BaseMapperX<BargainRecordDO> {
     }
 
     @Select("SELECT COUNT(DISTINCT(user_id)) FROM promotion_bargain_record " +
-            "WHERE status = #{status}")
+            "WHERE status = #{status} " +
+            "AND deleted = 0")
     Integer selectUserCountByStatus(@Param("status") Integer status);
 
     @Select("SELECT COUNT(DISTINCT(user_id)) FROM promotion_bargain_record " +
             "WHERE activity_id = #{activityId} " +
-            "AND status = #{status}")
+            "AND status = #{status} " +
+            "AND deleted = 0")
     Integer selectUserCountByActivityIdAndStatus(@Param("activityId") Long activityId,
                                                  @Param("status") Integer status);
 

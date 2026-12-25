@@ -373,8 +373,11 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
         validateStatusRunning(appearance.getStatus());
 
         // 2. 以读取到的状态、任务编号为条件更新：期间已结束或已重新提交时，不结束新的一轮
-        appearanceMapper.updateByIdAndStatusAndTaskId(id, appearance.getStatus(), appearance.getTaskId(),
+        int updated = appearanceMapper.updateByIdAndStatusAndTaskId(id, appearance.getStatus(), appearance.getTaskId(),
                 new AiDramaCharacterAppearanceDO().setStatus(AiDramaStatusEnum.FAIL.getStatus()).setErrorMessage(errorMessage));
+        if (updated == 0) {
+            throw exception(DRAMA_TASK_NOT_RUNNING);
+        }
     }
 
     /**
@@ -531,8 +534,11 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
         validateStatusRunning(location.getStatus());
 
         // 2. 以读取到的状态、任务编号为条件更新：期间已结束或已重新提交时，不结束新的一轮
-        locationMapper.updateByIdAndStatusAndTaskId(id, location.getStatus(), location.getTaskId(),
+        int updated = locationMapper.updateByIdAndStatusAndTaskId(id, location.getStatus(), location.getTaskId(),
                 new AiDramaLocationDO().setStatus(AiDramaStatusEnum.FAIL.getStatus()).setErrorMessage(errorMessage));
+        if (updated == 0) {
+            throw exception(DRAMA_TASK_NOT_RUNNING);
+        }
     }
 
     /**
@@ -753,8 +759,11 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
         validateStatusRunning(visualAsset.getStatus());
 
         // 2. 以读取到的状态、任务编号为条件更新：期间已结束或已重新提交时，不结束新的一轮
-        visualAssetMapper.updateByIdAndStatusAndTaskId(id, visualAsset.getStatus(), visualAsset.getTaskId(),
+        int updated = visualAssetMapper.updateByIdAndStatusAndTaskId(id, visualAsset.getStatus(), visualAsset.getTaskId(),
                 new AiDramaVisualAssetDO().setStatus(AiDramaStatusEnum.FAIL.getStatus()).setErrorMessage(errorMessage));
+        if (updated == 0) {
+            throw exception(DRAMA_TASK_NOT_RUNNING);
+        }
     }
 
     /**
@@ -926,6 +935,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
         // 2. 回写结果
         Integer status = imageUrl != null ? AiDramaStatusEnum.SUCCESS.getStatus() : AiDramaStatusEnum.FAIL.getStatus();
         Integer whereStatus = AiDramaStatusEnum.IN_PROGRESS.getStatus();
+        int updated;
         switch (type) {
             case APPEARANCE: {
                 // 成功时追加候选图，原来的候选图记为上一版，用于撤销；被重新提交时任务编号已变，下面的条件更新不会写入
@@ -942,7 +952,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
                             .setImageDescriptions(append(appearance.getImageDescriptions(), prompt))
                             .setSelectedIndex(appearance.getSelectedIndex() == null ? imageUrls.size() : null);
                 }
-                appearanceMapper.updateByIdAndStatusAndTaskId(id, whereStatus, taskId, updateObj);
+                updated = appearanceMapper.updateByIdAndStatusAndTaskId(id, whereStatus, taskId, updateObj);
                 break;
             }
             case LOCATION: {
@@ -959,17 +969,20 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
                             .setImageDescriptions(append(location.getImageDescriptions(), prompt))
                             .setSelectedIndex(location.getSelectedIndex() == null ? imageUrls.size() : null);
                 }
-                locationMapper.updateByIdAndStatusAndTaskId(id, whereStatus, taskId, updateObj);
+                updated = locationMapper.updateByIdAndStatusAndTaskId(id, whereStatus, taskId, updateObj);
                 break;
             }
             case VISUAL_ASSET: {
                 // 原来的图片已在提交时归档为历史版本
-                visualAssetMapper.updateByIdAndStatusAndTaskId(id, whereStatus, taskId, new AiDramaVisualAssetDO()
+                updated = visualAssetMapper.updateByIdAndStatusAndTaskId(id, whereStatus, taskId, new AiDramaVisualAssetDO()
                         .setImageUrl(imageUrl).setStatus(status).setErrorMessage(errorMessage));
                 break;
             }
             default:
-                break;
+                return;
+        }
+        if (updated == 0) {
+            log.info("[executeImage][type({}) id({}) task({}) 已结束或已重新提交，忽略本次结果]", type.getType(), id, taskId);
         }
     }
 

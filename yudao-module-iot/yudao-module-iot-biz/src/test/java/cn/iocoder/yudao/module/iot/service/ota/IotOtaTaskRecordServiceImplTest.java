@@ -12,21 +12,27 @@ import cn.iocoder.yudao.module.iot.service.device.IotDeviceService;
 import cn.iocoder.yudao.module.iot.service.device.message.IotDeviceMessageService;
 import javax.annotation.Resource;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.context.annotation.Import;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.test.mock.mockito.SpyBean;
 
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.OTA_TASK_RECORD_CANCEL_FAIL_STATUS_ERROR;
 import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.OTA_TASK_RECORD_UPDATE_PROGRESS_FAIL_NO_EXISTS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -131,6 +137,18 @@ public class IotOtaTaskRecordServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testGetOtaTaskRecordListByDeviceIdsAndStatuses_emptyDeviceIds() {
+        // mock 数据（其它设备进行中的记录，不应被查出）
+        insertRecord(100L, 1L, 1L, IotOtaTaskRecordStatusEnum.PENDING);
+
+        // 调用
+        List<IotOtaTaskRecordDO> records = otaTaskRecordService.getOtaTaskRecordListByDeviceIdsAndStatuses(
+                Collections.emptySet(), IotOtaTaskRecordStatusEnum.IN_PROCESS_STATUSES);
+        // 断言
+        assertEquals(0, records.size());
+    }
+
+    @Test
     public void testCancelOtaTaskRecord_otherRecordInProcess() {
         // mock 数据（任务 1：已推送的记录，以及另一条升级中的记录）
         IotOtaTaskRecordDO record = insertRecord(100L, 1L, 1L, IotOtaTaskRecordStatusEnum.PUSHED);
@@ -174,6 +192,70 @@ public class IotOtaTaskRecordServiceImplTest extends BaseDbUnitTest {
         // 断言：记录不变，任务不结束
         assertRecord(record.getId(), IotOtaTaskRecordStatusEnum.SUCCESS, null);
         verify(otaTaskService, never()).updateOtaTaskEnded(any());
+    }
+
+    @Test
+    public void testPushOtaTaskRecord_success() {
+        // mock 数据（设备 1 待推送；设备 2 的待推送记录，不应被更新）
+        IotOtaTaskRecordDO record = insertRecord(100L, 1L, 1L, IotOtaTaskRecordStatusEnum.PENDING);
+        IotOtaTaskRecordDO otherRecord = insertRecord(100L, 1L, 2L, IotOtaTaskRecordStatusEnum.PENDING);
+        // 准备参数
+        IotOtaFirmwareDO firmware = IotOtaFirmwareDO.builder().id(100L).version("1.0.1").build();
+        IotDeviceDO device = new IotDeviceDO().setId(1L).setProductId(10L);
+
+        // 调用
+        boolean result = otaTaskRecordService.pushOtaTaskRecord(record, firmware, device);
+        // 断言：向设备发送升级消息
+        assertTrue(result);
+        ArgumentCaptor<IotDeviceMessage> messageCaptor = ArgumentCaptor.forClass(IotDeviceMessage.class);
+        verify(deviceMessageService).sendDeviceMessage(messageCaptor.capture(), eq(device));
+        IotDeviceMessage message = messageCaptor.getValue();
+        assertEquals(IotDeviceMessageMethodEnum.OTA_UPGRADE.getMethod(), message.getMethod());
+        // 断言：只有该记录变为已推送
+        assertRecord(record.getId(), IotOtaTaskRecordStatusEnum.PUSHED,
+                "已推送，设备消息编号(" + message.getId() + ")");
+        assertRecord(otherRecord.getId(), IotOtaTaskRecordStatusEnum.PENDING, null);
+    }
+
+    @Test
+    public void testPushOtaTaskRecord_sendFail() {
+        // mock 数据（设备 1 待推送；设备 2 的待推送记录，不应被更新）
+        IotOtaTaskRecordDO record = insertRecord(100L, 1L, 1L, IotOtaTaskRecordStatusEnum.PENDING);
+        IotOtaTaskRecordDO otherRecord = insertRecord(100L, 1L, 2L, IotOtaTaskRecordStatusEnum.PENDING);
+        // 准备参数
+        IotOtaFirmwareDO firmware = IotOtaFirmwareDO.builder().id(100L).version("1.0.1").build();
+        IotDeviceDO device = new IotDeviceDO().setId(1L).setProductId(10L);
+        // mock 方法（消息发送失败）
+        doThrow(new IllegalStateException("设备未连接网关"))
+                .when(deviceMessageService).sendDeviceMessage(any(IotDeviceMessage.class), eq(device));
+
+        // 调用
+        boolean result = otaTaskRecordService.pushOtaTaskRecord(record, firmware, device);
+        // 断言：记录仍待推送，只写入失败描述
+        assertFalse(result);
+        assertRecord(record.getId(), IotOtaTaskRecordStatusEnum.PENDING, "推送失败，错误信息(设备未连接网关)");
+        assertRecord(otherRecord.getId(), IotOtaTaskRecordStatusEnum.PENDING, null);
+    }
+
+    @Test
+    public void testPushOtaTaskRecord_canceledWhileSending() {
+        // mock 数据
+        IotOtaTaskRecordDO record = insertRecord(100L, 1L, 1L, IotOtaTaskRecordStatusEnum.PENDING);
+        // 准备参数
+        IotOtaFirmwareDO firmware = IotOtaFirmwareDO.builder().id(100L).version("1.0.1").build();
+        IotDeviceDO device = new IotDeviceDO().setId(1L).setProductId(10L);
+        // mock 方法（消息发送期间，记录被取消）
+        doAnswer(invocation -> {
+            otaTaskRecordService.cancelOtaTaskRecord(record.getId());
+            return invocation.getArgument(0);
+        }).when(deviceMessageService).sendDeviceMessage(any(IotDeviceMessage.class), eq(device));
+
+        // 调用
+        boolean result = otaTaskRecordService.pushOtaTaskRecord(record, firmware, device);
+        // 断言：推送失败，保留已取消的状态和描述
+        assertFalse(result);
+        assertRecord(record.getId(), IotOtaTaskRecordStatusEnum.CANCELED,
+                IotOtaTaskRecordDO.DESCRIPTION_CANCEL_BY_RECORD);
     }
 
     @Test

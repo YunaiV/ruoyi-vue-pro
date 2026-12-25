@@ -103,7 +103,7 @@ public class MemberGroupServiceImpl implements MemberGroupService {
 
     @Override
     public List<MemberGroupDO> getGroupListByStatus(Integer status) {
-        return memberGroupMapper.selectListByStatus(status);
+        return status == null ? memberGroupMapper.selectList() : memberGroupMapper.selectListByStatus(status);
     }
 
 }

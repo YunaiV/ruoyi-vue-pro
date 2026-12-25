@@ -82,7 +82,7 @@ public class AiSandboxConfigDO extends TenantBaseDO {
      */
     private Integer status;
     /**
-     * 是否提供命令执行工具（Bash、BashOutput、KillShell）；关闭后技能说明里不再引导用 Bash 运行脚本
+     * 是否提供命令执行工具（Bash、BashOutput、KillShell）
      */
     private Boolean shellEnabled;
     /**

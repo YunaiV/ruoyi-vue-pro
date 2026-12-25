@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.iot.controller.admin.rule;
 
-import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -90,11 +89,11 @@ public class IotSceneRuleController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "查询场景联动精简列表", description = "主要用于前端的下拉选项")
+    @Operation(summary = "查询场景联动精简列表", description = "包含启用和停用的场景联动，主要用于前端的下拉选项")
     public CommonResult<List<IotSceneRuleRespVO>> getSimpleSceneRuleList() {
-        List<IotSceneRuleDO> list = sceneRuleService.getSceneRuleListByStatus(CommonStatusEnum.ENABLE.getStatus());
-        return success(convertList(list, scene -> // 只返回 id、name 字段
-                new IotSceneRuleRespVO().setId(scene.getId()).setName(scene.getName())));
+        List<IotSceneRuleDO> list = sceneRuleService.getSceneRuleListByStatus(null);
+        return success(convertList(list, scene -> // 只返回 id、name、status 字段
+                new IotSceneRuleRespVO().setId(scene.getId()).setName(scene.getName()).setStatus(scene.getStatus())));
     }
 
 }

@@ -58,7 +58,7 @@ public class OaMailAccountSaveReqVO {
     @AssertTrue(message = "默认邮箱账号必须启用")
     @JsonIgnore
     public boolean isDefaultStatusValid() {
-        return !Boolean.TRUE.equals(defaultStatus) || CommonStatusEnum.ENABLE.getStatus().equals(status);
+        return !Boolean.TRUE.equals(defaultStatus) || CommonStatusEnum.isEnable(status);
     }
 
 }

@@ -93,8 +93,8 @@ public class BrokerageWithdrawController {
     @PostMapping("/update-transferred")
     @Operation(summary = "更新佣金提现的转账结果") // 由 pay-module 支付服务，进行回调，可见 PayNotifyJob
     @PermitAll // 无需登录，安全由 BrokerageWithdrawService 内部校验实现
-    public CommonResult<Boolean> updateBrokerageWithdrawTransferred(@RequestBody PayTransferNotifyReqDTO notifyReqDTO) {
-        log.info("[updateBrokerageWithdrawTransferred][notifyReqDTO({})]", notifyReqDTO);
+    public CommonResult<Boolean> updateBrokerageWithdrawTransferred(@Valid @RequestBody PayTransferNotifyReqDTO notifyReqDTO) {
+        log.info("[updateBrokerageWithdrawTransferred][收到佣金提现转账回调 notifyReqDTO({})]", notifyReqDTO);
         brokerageWithdrawService.updateBrokerageWithdrawTransferred(
                 Long.parseLong(notifyReqDTO.getMerchantTransferId()), notifyReqDTO.getPayTransferId());
         return success(true);

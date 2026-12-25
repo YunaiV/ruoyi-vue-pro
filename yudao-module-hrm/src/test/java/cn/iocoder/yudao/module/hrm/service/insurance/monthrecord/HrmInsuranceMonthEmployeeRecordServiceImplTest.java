@@ -45,6 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -300,6 +301,9 @@ public class HrmInsuranceMonthEmployeeRecordServiceImplTest extends BaseDbUnitTe
         // 调用，并断言异常
         assertServiceException(() -> monthEmployeeRecordService.createMonthEmployeeRecordList(reqVO),
                 INSURANCE_EMPLOYEE_SCHEME_NOT_CONFIGURED);
+        // 断言：没有新增员工月记录，也没有更新月表汇总
+        assertTrue(monthEmployeeRecordMapper.selectListByMonthRecordId(monthRecord.getId()).isEmpty());
+        verify(monthRecordService, never()).updateMonthRecordSummary(any());
     }
 
     @Test
@@ -333,6 +337,9 @@ public class HrmInsuranceMonthEmployeeRecordServiceImplTest extends BaseDbUnitTe
         // 调用，并断言异常
         assertServiceException(() -> monthEmployeeRecordService.createMonthEmployeeRecordList(reqVO),
                 INSURANCE_MONTH_EMPLOYEE_NOT_ELIGIBLE);
+        // 断言：没有新增员工月记录，也没有更新月表汇总
+        assertTrue(monthEmployeeRecordMapper.selectListByMonthRecordId(monthRecord.getId()).isEmpty());
+        verify(monthRecordService, never()).updateMonthRecordSummary(any());
     }
 
     @Test

@@ -1,12 +1,15 @@
 package cn.iocoder.yudao.module.mes.service.pro.workorder;
 
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.mes.controller.admin.pro.workorder.vo.MesProWorkOrderSaveReqVO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.pro.task.MesProTaskDO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.pro.workorder.MesProWorkOrderDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.pro.task.MesProTaskMapper;
 import cn.iocoder.yudao.module.mes.dal.mysql.pro.workorder.MesProWorkOrderMapper;
 import cn.iocoder.yudao.module.mes.enums.pro.MesProTaskStatusEnum;
+import cn.iocoder.yudao.module.mes.enums.pro.MesProWorkOrderSourceTypeEnum;
 import cn.iocoder.yudao.module.mes.enums.pro.MesProWorkOrderStatusEnum;
+import cn.iocoder.yudao.module.mes.enums.pro.MesProWorkOrderTypeEnum;
 import cn.iocoder.yudao.module.mes.service.md.autocode.MesMdAutoCodeRecordService;
 import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemBatchConfigService;
 import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemService;
@@ -17,10 +20,13 @@ import cn.iocoder.yudao.module.mes.service.pro.route.MesProRouteService;
 import cn.iocoder.yudao.module.mes.service.pro.task.MesProTaskServiceImpl;
 import cn.iocoder.yudao.module.mes.service.wm.barcode.MesWmBarcodeService;
 import javax.annotation.Resource;
+import javax.validation.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.validation.ValidationAutoConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.boot.test.mock.mockito.MockBean;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 
@@ -31,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * {@link MesProWorkOrderServiceImpl} 的单元测试类
@@ -39,7 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  *
  * @author 芋道源码
  */
-@Import({MesProWorkOrderServiceImpl.class, MesProTaskServiceImpl.class})
+@Import({MesProWorkOrderServiceImpl.class, MesProTaskServiceImpl.class, ValidationAutoConfiguration.class})
 public class MesProWorkOrderServiceImplTest extends BaseDbUnitTest {
 
     /**
@@ -73,6 +80,46 @@ public class MesProWorkOrderServiceImplTest extends BaseDbUnitTest {
     private MesProRouteService routeService;
     @MockBean
     private MesMdAutoCodeRecordService autoCodeRecordService;
+
+    @Test
+    public void testCreateWorkOrder_decimalQuantity() {
+        // 调用：主工单取最小数量 0.01
+        Long parentId = workOrderService.createWorkOrder(buildWorkOrderSaveReqVO("WO-001", "0.01"));
+        // 断言：按 0.01 落库，没有父工单
+        MesProWorkOrderDO dbParent = workOrderMapper.selectById(parentId);
+        assertEquals(0, new BigDecimal("0.01").compareTo(dbParent.getQuantity()));
+        assertEquals(MesProWorkOrderDO.PARENT_ID_NULL, dbParent.getParentId());
+
+        // 调用：子工单取小于 1 的数量 0.5
+        Long childId = workOrderService.createWorkOrder(
+                buildWorkOrderSaveReqVO("WO-001-1", "0.5").setParentId(parentId));
+        // 断言：按 0.5 落库，挂在父工单下
+        MesProWorkOrderDO dbChild = workOrderMapper.selectById(childId);
+        assertEquals(0, new BigDecimal("0.5").compareTo(dbChild.getQuantity()));
+        assertEquals(parentId, dbChild.getParentId());
+    }
+
+    @Test
+    public void testCreateWorkOrder_quantityTooSmall() {
+        // 准备参数
+        MesProWorkOrderSaveReqVO reqVO = buildWorkOrderSaveReqVO("WO-001", "0.00");
+
+        // 调用，并断言异常
+        assertThrows(ConstraintViolationException.class, () -> workOrderService.createWorkOrder(reqVO));
+        // 断言：没有新增
+        assertEquals(0, workOrderMapper.selectCount());
+    }
+
+    @Test
+    public void testCreateWorkOrder_quantityScaleExceeded() {
+        // 准备参数：3 位小数
+        MesProWorkOrderSaveReqVO reqVO = buildWorkOrderSaveReqVO("WO-001", "0.015");
+
+        // 调用，并断言异常
+        assertThrows(ConstraintViolationException.class, () -> workOrderService.createWorkOrder(reqVO));
+        // 断言：没有新增
+        assertEquals(0, workOrderMapper.selectCount());
+    }
 
     @Test
     public void testConfirmWorkOrder_success() {
@@ -223,6 +270,16 @@ public class MesProWorkOrderServiceImplTest extends BaseDbUnitTest {
         assertTaskUnchanged(prepareWorkOrderTask);
         assertTaskUnchanged(finishedWorkOrderTask);
         assertTaskUnchanged(canceledWorkOrderTask);
+    }
+
+    /**
+     * 构建工单保存请求，除数量外都是合法值
+     */
+    private static MesProWorkOrderSaveReqVO buildWorkOrderSaveReqVO(String code, String quantity) {
+        return new MesProWorkOrderSaveReqVO().setCode(code).setName("生产工单")
+                .setType(MesProWorkOrderTypeEnum.SELF.getType())
+                .setOrderSourceType(MesProWorkOrderSourceTypeEnum.STORE.getType())
+                .setProductId(100L).setQuantity(new BigDecimal(quantity)).setRequestDate(OLD_DATE);
     }
 
     /**

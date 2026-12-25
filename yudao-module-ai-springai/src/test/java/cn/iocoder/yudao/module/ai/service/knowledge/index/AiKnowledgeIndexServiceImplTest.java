@@ -316,7 +316,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testProcessKnowledgeDocument_smartChunkFailureMarksFailedWithoutFallback() {
         AiKnowledgeDocumentDO document = insertDocument("正文", AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
-        doThrow(new ServiceException(1_040_009_204, "智能分段失败：模型返回的序号 9 超出范围，可改用自动分段后重试"))
+        doThrow(new ServiceException(1_042_009_204, "智能分段失败：模型返回的序号 9 超出范围，可改用自动分段后重试"))
                 .when(chunkSplitter).split(any(), any());
 
         indexService.processKnowledgeDocument(document.getId(), false);

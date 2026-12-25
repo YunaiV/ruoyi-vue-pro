@@ -34,7 +34,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -140,6 +142,11 @@ public class HrmSalarySlipServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> salarySlipService.createSalarySlipList(
                 4001L, Collections.singletonList(employeeRecord), template),
                 SALARY_SLIP_ALREADY_SENT);
+        // 断言：只有原工资条，也没有发送通知
+        List<HrmSalarySlipDO> salarySlips = salarySlipMapper.selectListByEmployeeId(sentSlip.getEmployeeId());
+        assertEquals(1, salarySlips.size());
+        assertEquals(sentSlip.getId(), salarySlips.get(0).getId());
+        verify(notifyMessageSendApi, never()).sendSingleMessageToAdmin(any());
     }
 
     @Test

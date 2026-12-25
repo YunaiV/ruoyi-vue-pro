@@ -12,7 +12,7 @@ import javax.validation.constraints.NotNull;
 @Data
 public class MesMdWorkstationSaveReqVO {
 
-    @Schema(description = "工作站编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @Schema(description = "工作站编号", example = "1024")
     private Long id;
 
     @Schema(description = "工作站编码", requiredMode = Schema.RequiredMode.REQUIRED, example = "WK001")

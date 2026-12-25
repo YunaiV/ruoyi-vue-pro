@@ -93,6 +93,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -126,6 +127,7 @@ import static cn.iocoder.yudao.module.bpm.service.task.BpmTaskQueryServiceImpl.i
  */
 @Slf4j
 @Service
+@Validated
 public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
 
     @Resource
@@ -1199,6 +1201,17 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
         taskService.setAssignee(taskId, reqVO.getAssigneeUserId().toString());
     }
 
+    /**
+     * 自动转办，供事务完成后的回调调用
+     *
+     * 事务完成回调执行时，外层事务已提交但连接尚未释放，REQUIRED 会加入该事务：失败时无法回滚，并在连接释放时被隐式提交，所以需要开启新事务
+     */
+    @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRES_NEW)
+    @DataPermission(enable = false)
+    public void transferTaskInternal(Long userId, BpmTaskTransferReqVO reqVO) {
+        transferTask(userId, reqVO);
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     @DataPermission(enable = false) // 关闭数据权限，避免查询不到用户数据。相关案例：https://gitee.com/zhijiantianya/yudao-cloud/issues/ID1UYA
@@ -1724,32 +1737,45 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
 
                 // 需要基于 instance 设置租户编号，避免 Flowable 内部异步执行时【例如：超时自动通过】 丢失租户编号
                 FlowableUtils.execute(processInstance.getTenantId(), () -> {
-                    // 自动去重，通过自动审批的方式
                     BpmProcessDefinitionInfoDO processDefinitionInfo = bpmProcessDefinitionService.getProcessDefinitionInfo(task.getProcessDefinitionId());
                     if (processDefinitionInfo == null) {
                         log.error("[processTaskAssigned][taskId({}) 没有找到流程定义({})]", task.getId(), task.getProcessDefinitionId());
                         return;
                     }
-                    if (processDefinitionInfo.getAutoApprovalType() != null) {
+                    BpmnModel bpmnModel = modelService.getBpmnModelByDefinitionId(processInstance.getProcessDefinitionId());
+                    if (bpmnModel == null) {
+                        log.error("[processTaskAssigned][taskId({}) 没有找到流程模型({})]", task.getId(), task.getProcessDefinitionId());
+                        return;
+                    }
+                    FlowElement userTaskElement = BpmnModelUtils.getFlowElementById(bpmnModel, task.getTaskDefinitionKey());
+
+                    // 自动去重，通过自动审批的方式。优先使用节点的配置，未配置时跟随流程
+                    Integer nodeAutoApprovalType = BpmnModelUtils.parseAutoApprovalType(userTaskElement);
+                    Integer autoApprovalType = ObjUtil.defaultIfNull(nodeAutoApprovalType, processDefinitionInfo.getAutoApprovalType());
+                    // 特殊：节点单独配置时，需要签名的任务必须人工审批，不自动去重
+                    if (nodeAutoApprovalType != null && parseSignEnable(bpmnModel, task.getTaskDefinitionKey())) {
+                        autoApprovalType = BpmAutoApproveTypeEnum.NONE.getType();
+                    }
+                    if (ObjectUtils.equalsAny(autoApprovalType, BpmAutoApproveTypeEnum.APPROVE_ALL.getType(),
+                            BpmAutoApproveTypeEnum.APPROVE_SEQUENT.getType())) {
                         HistoricTaskInstanceQuery approvedTaskQuery = historyService.createHistoricTaskInstanceQuery()
                                 .processInstanceId(task.getProcessInstanceId())
                                 .taskVariableValueEquals(BpmnVariableConstants.TASK_VARIABLE_STATUS, BpmTaskStatusEnum.APPROVE.getStatus())
                                 .finished();
-                        if (BpmAutoApproveTypeEnum.APPROVE_ALL.getType().equals(processDefinitionInfo.getAutoApprovalType())
+                        // 特殊：节点单独配置时，只认最近一次退回、撤回之后的审批，避免需要重新审批的任务被自动通过
+                        Date lastReturnTime = nodeAutoApprovalType != null ? getLastReturnTime(task.getProcessInstanceId()) : null;
+                        if (lastReturnTime != null) {
+                            approvedTaskQuery.taskCompletedAfter(lastReturnTime);
+                        }
+                        if (BpmAutoApproveTypeEnum.APPROVE_ALL.getType().equals(autoApprovalType)
                                 && approvedTaskQuery.taskAssignee(task.getAssignee()).count() > 0) {
                             getSelf().approveTaskInternal(Long.valueOf(task.getAssignee()), new BpmTaskApproveReqVO().setId(task.getId())
                                     .setReason(BpmAutoApproveTypeEnum.APPROVE_ALL.getName()));
                             return;
                         }
                         // 连续审批的节点自动通过
-                        if (BpmAutoApproveTypeEnum.APPROVE_SEQUENT.getType().equals(processDefinitionInfo.getAutoApprovalType())) {
-                            BpmnModel bpmnModel = modelService.getBpmnModelByDefinitionId(processInstance.getProcessDefinitionId());
-                            if (bpmnModel == null) {
-                                log.error("[processTaskAssigned][taskId({}) 没有找到流程模型({})]", task.getId(), task.getProcessDefinitionId());
-                                return;
-                            }
-                            List<String> sourceTaskIds = convertList(BpmnModelUtils.getElementIncomingUserTaskFlows( // 获取所有的上一个 UserTask 节点连线
-                                            BpmnModelUtils.getFlowElementById(bpmnModel, task.getTaskDefinitionKey())),
+                        if (BpmAutoApproveTypeEnum.APPROVE_SEQUENT.getType().equals(autoApprovalType)) {
+                            List<String> sourceTaskIds = convertList(BpmnModelUtils.getElementIncomingUserTaskFlows(userTaskElement), // 获取所有的上一个 UserTask 节点连线
                                     SequenceFlow::getSourceRef);
                             approvedTaskQuery.taskDefinitionKeys(sourceTaskIds).orderByTaskCreateTime().desc(); // 设置 taskIds, 并按创建时间倒序排序
                             HistoricTaskInstance firstHisTask = CollUtil.getFirst(approvedTaskQuery.list());
@@ -1761,13 +1787,6 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
                         }
                     }
 
-                    // 获取发起人节点
-                    BpmnModel bpmnModel = modelService.getBpmnModelByDefinitionId(processInstance.getProcessDefinitionId());
-                    if (bpmnModel == null) {
-                        log.error("[processTaskAssigned][taskId({}) 没有找到流程模型]", task.getId());
-                        return;
-                    }
-                    FlowElement userTaskElement = BpmnModelUtils.getFlowElementById(bpmnModel, task.getTaskDefinitionKey());
                     // 判断是否为退回或者驳回：如果是退回或者驳回不走这个策略
                     Boolean returnTaskFlag = runtimeService.getVariable(processInstance.getProcessInstanceId(),
                             String.format(BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_RETURN_FLAG, task.getTaskDefinitionKey()), Boolean.class);
@@ -1810,7 +1829,7 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
                                 }
                                 // 找得到部门负责人的情况下，修改负责人
                                 if (ObjectUtil.notEqual(dept.getLeaderUserId(), startUser.getId())) {
-                                    getSelf().transferTask(Long.valueOf(task.getAssignee()), new BpmTaskTransferReqVO()
+                                    getSelf().transferTaskInternal(Long.valueOf(task.getAssignee()), new BpmTaskTransferReqVO()
                                             .setId(task.getId()).setAssigneeUserId(dept.getLeaderUserId())
                                             .setReason(BpmReasonEnum.ASSIGN_START_USER_TRANSFER_DEPT_LEADER.getReason()));
                                     return;
@@ -1827,6 +1846,28 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
             }
 
         });
+    }
+
+    /**
+     * 获得流程实例最近一次退回、撤回的时间，在此之前的审批不作为节点自动去重的依据
+     * <p>
+     * 为什么包含不通过的任务？流程仍在进行中，说明不通过时按配置驳回到了指定节点，也属于退回
+     *
+     * @param processInstanceId 流程实例编号
+     * @return 退回、撤回的时间；没有退回、撤回过时，返回 null
+     */
+    private Date getLastReturnTime(String processInstanceId) {
+        // 排除审批通过的任务，减少读取的历史任务
+        List<HistoricTaskInstance> tasks = historyService.createHistoricTaskInstanceQuery()
+                .finished()
+                .includeTaskLocalVariables()
+                .processInstanceId(processInstanceId)
+                .taskVariableValueNotEquals(BpmnVariableConstants.TASK_VARIABLE_STATUS, BpmTaskStatusEnum.APPROVE.getStatus())
+                .list();
+        List<HistoricTaskInstance> returnTasks = filterList(tasks, task -> ObjectUtils.equalsAny(FlowableUtils.getTaskStatus(task),
+                        BpmTaskStatusEnum.RETURN.getStatus(), BpmTaskStatusEnum.REJECT.getStatus())
+                || BpmReasonEnum.CANCEL_BY_WITHDRAW.getReason().equals(FlowableUtils.getTaskReason(task)));
+        return getMaxValue(returnTasks, HistoricTaskInstance::getEndTime);
     }
 
     @Override

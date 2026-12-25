@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.system.dal.dataobject.oauth2.OAuth2CodeDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
 import cn.iocoder.yudao.module.system.service.auth.AdminAuthService;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
 import java.util.List;
@@ -24,6 +25,7 @@ import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.OAUTH2_GRA
  * @author 芋道源码
  */
 @Service
+@Validated
 public class OAuth2GrantServiceImpl implements OAuth2GrantService {
 
     @Resource

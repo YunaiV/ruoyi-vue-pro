@@ -27,6 +27,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.module.hrm.enums.ErrorCodeConstants.RECRUIT_CHANNEL_DISABLED;
 import static cn.iocoder.yudao.module.hrm.enums.ErrorCodeConstants.RECRUIT_CHANNEL_SYSTEM_NAME_UPDATE_FORBIDDEN;
 import static cn.iocoder.yudao.module.hrm.enums.ErrorCodeConstants.RECRUIT_CHANNEL_SYSTEM_DELETE_FORBIDDEN;
 import static cn.iocoder.yudao.module.hrm.enums.ErrorCodeConstants.RECRUIT_CHANNEL_NOT_EXISTS;
@@ -115,7 +116,7 @@ public class HrmRecruitChannelServiceImpl implements HrmRecruitChannelService {
         }
         // 1.2 校验承接招聘渠道
         HrmRecruitChannelDO transferRecruitChannel = validateRecruitChannelExists(deleteReqVO.getTransferChannelId());
-        if (!CommonStatusEnum.isEnable(transferRecruitChannel.getStatus())) {
+        if (CommonStatusEnum.isDisable(transferRecruitChannel.getStatus())) {
             throw exception(RECRUIT_CHANNEL_TRANSFER_DISABLED);
         }
 
@@ -145,6 +146,15 @@ public class HrmRecruitChannelServiceImpl implements HrmRecruitChannelService {
     }
 
     @Override
+    public HrmRecruitChannelDO validateRecruitChannelExistsAndEnable(Long id) {
+        HrmRecruitChannelDO recruitChannel = validateRecruitChannelExists(id);
+        if (CommonStatusEnum.isDisable(recruitChannel.getStatus())) {
+            throw exception(RECRUIT_CHANNEL_DISABLED);
+        }
+        return recruitChannel;
+    }
+
+    @Override
     public List<HrmRecruitChannelDO> getRecruitChannelList(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptyList();
@@ -159,7 +169,12 @@ public class HrmRecruitChannelServiceImpl implements HrmRecruitChannelService {
 
     @Override
     public List<HrmRecruitChannelDO> getRecruitChannelSimpleList() {
-        return recruitChannelMapper.selectListByStatus(CommonStatusEnum.ENABLE.getStatus());
+        return recruitChannelMapper.selectListByStatus(null);
+    }
+
+    @Override
+    public List<HrmRecruitChannelDO> getRecruitChannelListByStatus(Integer status) {
+        return recruitChannelMapper.selectListByStatus(status);
     }
 
 }

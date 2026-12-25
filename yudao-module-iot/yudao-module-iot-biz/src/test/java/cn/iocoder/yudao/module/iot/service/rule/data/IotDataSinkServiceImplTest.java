@@ -22,6 +22,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.boot.test.mock.mockito.MockBean;
 
 import java.util.Arrays;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -164,6 +165,48 @@ public class IotDataSinkServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> dataSinkService.validateDataSinkConfig(buildDeviceConfig()), PRODUCT_NOT_EXISTS);
         assertServiceException(() -> dataSinkService.validateDataSinkConfig(buildTopicConfig()), PRODUCT_NOT_EXISTS);
+    }
+
+    @Test
+    public void testValidateDataSinkList_duplicateIds() {
+        // mock 数据
+        IotDataSinkDO dataSink = IotDataSinkDO.builder().name("数据目的").status(CommonStatusEnum.ENABLE.getStatus())
+                .type(IotDataSinkTypeEnum.HTTP.getType()).build();
+        dataSinkMapper.insert(dataSink);
+        // 准备参数
+        List<Long> ids = Arrays.asList(dataSink.getId(), dataSink.getId());
+
+        // 调用，并断言
+        assertDoesNotThrow(() -> dataSinkService.validateDataSinkList(ids));
+    }
+
+    @Test
+    public void testValidateDataSinkList_notExists() {
+        // mock 数据
+        IotDataSinkDO dataSink = IotDataSinkDO.builder().name("数据目的").status(CommonStatusEnum.ENABLE.getStatus())
+                .type(IotDataSinkTypeEnum.HTTP.getType()).build();
+        dataSinkMapper.insert(dataSink);
+        // 准备参数
+        List<Long> ids = Arrays.asList(dataSink.getId(), dataSink.getId() + 1);
+
+        // 调用，并断言异常
+        assertServiceException(() -> dataSinkService.validateDataSinkList(ids), DATA_SINK_NOT_EXISTS);
+    }
+
+    @Test
+    public void testValidateDataSinkList_disabled() {
+        // mock 数据：一个启用，一个停用
+        IotDataSinkDO enableSink = IotDataSinkDO.builder().name("启用目的").status(CommonStatusEnum.ENABLE.getStatus())
+                .type(IotDataSinkTypeEnum.HTTP.getType()).build();
+        dataSinkMapper.insert(enableSink);
+        IotDataSinkDO disableSink = IotDataSinkDO.builder().name("停用目的").status(CommonStatusEnum.DISABLE.getStatus())
+                .type(IotDataSinkTypeEnum.HTTP.getType()).build();
+        dataSinkMapper.insert(disableSink);
+        // 准备参数
+        List<Long> ids = Arrays.asList(enableSink.getId(), disableSink.getId());
+
+        // 调用，并断言异常
+        assertServiceException(() -> dataSinkService.validateDataSinkList(ids), DATA_SINK_IS_DISABLE, "停用目的");
     }
 
     private void mockProduct(String productKey, String protocolType, Integer deviceType) {

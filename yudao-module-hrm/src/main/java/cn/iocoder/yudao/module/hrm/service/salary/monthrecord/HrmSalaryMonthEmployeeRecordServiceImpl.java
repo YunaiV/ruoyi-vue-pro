@@ -211,8 +211,8 @@ public class HrmSalaryMonthEmployeeRecordServiceImpl implements HrmSalaryMonthEm
         Map<Long, HrmSalaryTaxRuleDO> employeeTaxRuleMap = getEmployeeTaxRuleMap(
                 convertSet(employeeRecords, HrmSalaryMonthEmployeeRecordDO::getEmployeeId));
         // 2.2 重新计算并批量更新员工月度工资
-        Map<Long, HrmSalaryMonthEmployeeRecordDO> employeeRecordMap = employeeRecords.stream()
-                .collect(Collectors.toMap(HrmSalaryMonthEmployeeRecordDO::getId, Function.identity()));
+        Map<Long, HrmSalaryMonthEmployeeRecordDO> employeeRecordMap = convertMap(
+                employeeRecords, HrmSalaryMonthEmployeeRecordDO::getId);
         for (HrmSalaryMonthEmployeeRecordUpdateReqVO reqVO : reqVOs) {
             HrmSalaryMonthEmployeeRecordDO employeeRecord = employeeRecordMap.get(reqVO.getId());
             monthEmployeeRecordMapper.updateById(calculateMonthEmployeeRecord(employeeRecord,

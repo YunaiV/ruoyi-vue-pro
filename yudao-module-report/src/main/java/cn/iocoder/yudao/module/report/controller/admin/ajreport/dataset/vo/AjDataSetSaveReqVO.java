@@ -61,7 +61,7 @@ public class AjDataSetSaveReqVO {
     private String type;
 
     @Schema(description = "数据源编码；http 类型不需要", example = "mysql_ajreport")
-    @Size(max = 50, message = "数据源编码长度不能超过 50")
+    @Size(max = 100, message = "数据源编码长度不能超过 100")
     private String sourceCode;
 
     @Schema(description = "查询内容：sql 类型为查询 SQL；http 类型为请求信息 JSON（apiUrl、method、header、body）", example = "select id, nickname from system_users")

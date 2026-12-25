@@ -36,9 +36,9 @@ public class AiDramaCanvasController {
     @Parameter(name = "projectId", required = true, description = "项目编号", example = "1024")
     public CommonResult<AiDramaCanvasRespVO> getCanvas(@RequestParam("projectId") Long projectId) {
         AiDramaCanvasDO canvas = canvasService.getCanvasMy(getLoginUserId(), projectId);
-        AiDramaCanvasRespVO respVO = new AiDramaCanvasRespVO();
-        respVO.setRevision(canvas != null ? canvas.getRevision() : 0L);
-        respVO.setDocument(canvas != null ? canvas.getDocument() : null);
+        AiDramaCanvasRespVO respVO = new AiDramaCanvasRespVO()
+                .setRevision(canvas != null ? canvas.getRevision() : 0L)
+                .setDocument(canvas != null ? canvas.getDocument() : null);
         return success(respVO);
     }
 
@@ -55,9 +55,9 @@ public class AiDramaCanvasController {
     public CommonResult<AiDramaDirectorRespVO> getDirector(@RequestParam("projectId") Long projectId,
                                                          @RequestParam("nodeId") String nodeId) {
         AiDramaDirectorDO director = canvasService.getDirectorMy(getLoginUserId(), projectId, nodeId);
-        AiDramaDirectorRespVO respVO = new AiDramaDirectorRespVO();
-        respVO.setRevision(director != null ? director.getRevision() : 0L);
-        respVO.setDocument(director != null ? director.getDocument() : null);
+        AiDramaDirectorRespVO respVO = new AiDramaDirectorRespVO()
+                .setRevision(director != null ? director.getRevision() : 0L)
+                .setDocument(director != null ? director.getDocument() : null);
         return success(respVO);
     }
 

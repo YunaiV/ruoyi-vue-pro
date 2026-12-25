@@ -32,6 +32,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.annotation.Resource;
+import javax.validation.Valid;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -57,7 +58,7 @@ public class MpDraftController {
     @GetMapping("/page")
     @Operation(summary = "查询草稿分页")
     @PreAuthorize("@ss.hasPermission('mp:draft:query')")
-    public CommonResult<PageResult<WxMpDraftItem>> getDraftPage(MpDraftPageReqVO pageReqVO) {
+    public CommonResult<PageResult<WxMpDraftItem>> getDraftPage(@Valid MpDraftPageReqVO pageReqVO) {
         // 从公众号查询草稿箱
         WxMpService mpService = mpServiceFactory.getRequiredMpService(pageReqVO.getAccountId());
         WxMpDraftList draftList;

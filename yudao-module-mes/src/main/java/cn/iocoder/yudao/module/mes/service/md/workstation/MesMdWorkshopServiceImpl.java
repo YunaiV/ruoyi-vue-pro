@@ -144,7 +144,7 @@ public class MesMdWorkshopServiceImpl implements MesMdWorkshopService {
 
     @Override
     public List<MesMdWorkshopDO> getWorkshopListByStatus(Integer status) {
-        return workshopMapper.selectListByStatus(status);
+        return status == null ? workshopMapper.selectList() : workshopMapper.selectListByStatus(status);
     }
 
 }

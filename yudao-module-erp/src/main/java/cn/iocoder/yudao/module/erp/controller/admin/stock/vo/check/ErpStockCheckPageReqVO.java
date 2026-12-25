@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
+import javax.validation.constraints.Size;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
 
@@ -23,6 +24,7 @@ public class ErpStockCheckPageReqVO extends PageParam {
 
     @Schema(description = "盘点时间")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
+    @Size(min = 2, max = 2, message = "盘点时间范围格式不正确")
     private LocalDateTime[] checkTime;
 
     @Schema(description = "状态，参见 ErpAuditStatus 枚举", example = "10")

@@ -41,9 +41,9 @@ public class AiSandboxShellToolCallbackTest {
 
     @Test
     public void testBuild() {
-        // 断言：按 Bash、BashOutput、KillShell 的顺序构建
+        // 按 Bash、BashOutput、KillShell 的顺序构建
         assertEquals("[Bash, BashOutput, KillShell]", tools.keySet().toString());
-        // 断言：参数结构是合法 JSON，Bash 的必填参数是 command
+        // 参数结构是合法 JSON，Bash 的必填参数是 command
         Map<String, Object> schema = JsonUtils.parseMap(tools.get("Bash").getToolDefinition().inputSchema());
         assertEquals("[command]", String.valueOf(schema.get("required")));
         assertNotNull(JsonUtils.parseMap(tools.get("BashOutput").getToolDefinition().inputSchema()));

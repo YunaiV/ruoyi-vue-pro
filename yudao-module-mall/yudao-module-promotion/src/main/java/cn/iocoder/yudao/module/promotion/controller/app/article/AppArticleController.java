@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.annotation.Resource;
 import javax.annotation.security.PermitAll;
+import javax.validation.Valid;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
@@ -50,7 +51,7 @@ public class AppArticleController {
     @GetMapping("/page")
     @Operation(summary = "查询文章分页")
     @PermitAll
-    public CommonResult<PageResult<AppArticleRespVO>> getArticlePage(AppArticlePageReqVO pageReqVO) {
+    public CommonResult<PageResult<AppArticleRespVO>> getArticlePage(@Valid AppArticlePageReqVO pageReqVO) {
         PageResult<ArticleDO> pageResult = articleService.getArticlePage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, AppArticleRespVO.class));
     }

@@ -324,6 +324,67 @@ public class ErpSaleOrderServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testValidateSaleOrderItemList_splitSuccess() {
+        // 准备参数（订单项 10 拆成两条明细）
+        List<ErpSaleOrderItemDO> items = Arrays.asList(
+                new ErpSaleOrderItemDO().setId(10L).setProductId(1000L),
+                new ErpSaleOrderItemDO().setId(10L).setProductId(1000L),
+                new ErpSaleOrderItemDO().setId(11L).setProductId(1001L));
+        // mock 方法（订单项）
+        when(saleOrderItemMapper.selectListByOrderId(1L)).thenReturn(Arrays.asList(
+                new ErpSaleOrderItemDO().setId(10L).setOrderId(1L).setProductId(1000L),
+                new ErpSaleOrderItemDO().setId(11L).setOrderId(1L).setProductId(1001L)));
+
+        // 调用
+        saleOrderService.validateSaleOrderItemList(1L, items);
+        // 断言：校验通过，且只按订单查询一次
+        verify(saleOrderItemMapper).selectListByOrderId(1L);
+    }
+
+    @Test
+    public void testValidateSaleOrderItemList_idEmpty() {
+        // 准备参数（订单项编号为空）
+        List<ErpSaleOrderItemDO> items = Collections.singletonList(new ErpSaleOrderItemDO().setProductId(1000L));
+        // mock 方法（订单项）
+        when(saleOrderItemMapper.selectListByOrderId(1L)).thenReturn(Collections.singletonList(
+                new ErpSaleOrderItemDO().setId(10L).setOrderId(1L).setProductId(1000L)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> saleOrderService.validateSaleOrderItemList(1L, items),
+                SALE_ORDER_ITEM_ID_EMPTY);
+    }
+
+    @Test
+    public void testValidateSaleOrderItemList_notBelong() {
+        // 准备参数（第二条明细的订单项不在当前订单下）
+        List<ErpSaleOrderItemDO> items = Arrays.asList(
+                new ErpSaleOrderItemDO().setId(10L).setProductId(1000L),
+                new ErpSaleOrderItemDO().setId(20L).setProductId(1000L));
+        // mock 方法（订单项）
+        when(saleOrderItemMapper.selectListByOrderId(1L)).thenReturn(Collections.singletonList(
+                new ErpSaleOrderItemDO().setId(10L).setOrderId(1L).setProductId(1000L)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> saleOrderService.validateSaleOrderItemList(1L, items),
+                SALE_ORDER_ITEM_NOT_BELONG, 20L);
+    }
+
+    @Test
+    public void testValidateSaleOrderItemList_productNotMatch() {
+        // 准备参数（同一订单项的第二条明细产品不一致）
+        List<ErpSaleOrderItemDO> items = Arrays.asList(
+                new ErpSaleOrderItemDO().setId(10L).setProductId(1000L),
+                new ErpSaleOrderItemDO().setId(10L).setProductId(1001L));
+        // mock 方法（订单项）
+        when(saleOrderItemMapper.selectListByOrderId(1L)).thenReturn(Collections.singletonList(
+                new ErpSaleOrderItemDO().setId(10L).setOrderId(1L).setProductId(1000L)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> saleOrderService.validateSaleOrderItemList(1L, items),
+                SALE_ORDER_ITEM_PRODUCT_NOT_MATCH, 10L);
+    }
+
+    @Test
     public void testValidateSaleOrder_notApprove() {
         // mock 方法（未审核的订单）
         when(saleOrderMapper.selectById(1L)).thenReturn(new ErpSaleOrderDO().setId(1L)

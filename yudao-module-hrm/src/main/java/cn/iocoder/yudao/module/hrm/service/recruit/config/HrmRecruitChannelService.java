@@ -66,6 +66,14 @@ public interface HrmRecruitChannelService {
     HrmRecruitChannelDO validateRecruitChannelExists(Long id);
 
     /**
+     * 校验招聘渠道存在且启用
+     *
+     * @param id 招聘渠道编号
+     * @return 招聘渠道
+     */
+    HrmRecruitChannelDO validateRecruitChannelExistsAndEnable(Long id);
+
+    /**
      * 获得招聘渠道列表
      *
      * @param ids 招聘渠道编号集合
@@ -97,5 +105,13 @@ public interface HrmRecruitChannelService {
      * @return 招聘渠道精简列表
      */
     List<HrmRecruitChannelDO> getRecruitChannelSimpleList();
+
+    /**
+     * 获得指定状态的招聘渠道列表
+     *
+     * @param status 状态；为空时不筛选
+     * @return 招聘渠道列表
+     */
+    List<HrmRecruitChannelDO> getRecruitChannelListByStatus(Integer status);
 
 }

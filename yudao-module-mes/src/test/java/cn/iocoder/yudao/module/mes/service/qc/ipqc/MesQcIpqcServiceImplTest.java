@@ -35,6 +35,7 @@ import org.springframework.context.annotation.Import;
 import javax.annotation.Resource;
 import java.math.BigDecimal;
 
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.*;
@@ -222,7 +223,7 @@ public class MesQcIpqcServiceImplTest extends BaseDbUnitTest {
         ipqcMapper.insert(ipqc);
 
         // 调用，并断言异常（检测结论必填）
-        assertThrows(Exception.class, () -> ipqcService.finishIpqc(ipqc.getId()));
+        assertServiceException(() -> ipqcService.finishIpqc(ipqc.getId()), QC_IPQC_CHECK_RESULT_EMPTY);
     }
 
     @Test
@@ -235,7 +236,7 @@ public class MesQcIpqcServiceImplTest extends BaseDbUnitTest {
         ipqcMapper.insert(ipqc);
 
         // 调用，并断言异常（不是草稿状态）
-        assertThrows(Exception.class, () -> ipqcService.finishIpqc(ipqc.getId()));
+        assertServiceException(() -> ipqcService.finishIpqc(ipqc.getId()), QC_IPQC_NOT_PREPARE);
     }
 
     /**

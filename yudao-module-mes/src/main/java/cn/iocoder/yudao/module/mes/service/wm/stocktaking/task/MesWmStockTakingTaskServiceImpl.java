@@ -20,10 +20,14 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.*;
 
 /**
@@ -200,6 +204,21 @@ public class MesWmStockTakingTaskServiceImpl implements MesWmStockTakingTaskServ
     @Override
     public PageResult<MesWmStockTakingTaskDO> getStockTakingTaskPage(MesWmStockTakingTaskPageReqVO pageReqVO) {
         return stockTakingTaskMapper.selectPage(pageReqVO);
+    }
+
+    @Override
+    public Set<Long> getFrozenMaterialStockIds(Collection<Long> materialStockIds) {
+        List<MesWmStockTakingTaskLineDO> lines = stockTakingTaskLineService
+                .getStockTakingTaskLineListByMaterialStockIds(materialStockIds);
+        if (CollUtil.isEmpty(lines)) {
+            return Collections.emptySet();
+        }
+        List<MesWmStockTakingTaskDO> tasks = stockTakingTaskMapper.selectListByIdsAndFrozenAndStatus(
+                convertSet(lines, MesWmStockTakingTaskLineDO::getTaskId), true,
+                MesWmStockTakingTaskStatusEnum.APPROVING.getStatus());
+        Set<Long> taskIds = convertSet(tasks, MesWmStockTakingTaskDO::getId);
+        return convertSet(lines, MesWmStockTakingTaskLineDO::getMaterialStockId,
+                line -> taskIds.contains(line.getTaskId()));
     }
 
     /**

@@ -14,6 +14,7 @@ import com.alibaba.fastjson2.JSONObject;
 import dev.tinyflow.core.Tinyflow;
 import javax.annotation.Resource;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.Map;
 
@@ -28,6 +29,7 @@ import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.WORKFLOW_NOT_E
  * @author lesan
  */
 @Service
+@Validated
 public class AiWorkflowServiceImpl implements AiWorkflowService {
 
     @Resource

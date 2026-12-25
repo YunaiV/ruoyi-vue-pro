@@ -21,7 +21,9 @@ import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
 import java.util.List;
@@ -38,6 +40,7 @@ import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.*;
  * @since 2021/1/25 9:25
  */
 @Service
+@Validated
 @Slf4j
 public class SmsTemplateServiceImpl implements SmsTemplateService {
 
@@ -50,6 +53,7 @@ public class SmsTemplateServiceImpl implements SmsTemplateService {
     private SmsTemplateMapper smsTemplateMapper;
 
     @Resource
+    @Lazy // 延迟，避免循环依赖报错
     private SmsChannelService smsChannelService;
 
     @Override
@@ -63,8 +67,8 @@ public class SmsTemplateServiceImpl implements SmsTemplateService {
 
         // 2. 插入
         SmsTemplateDO template = BeanUtils.toBean(createReqVO, SmsTemplateDO.class);
-        template.setParams(parseTemplateContentParams(template.getContent()));
-        template.setChannelCode(channelDO.getCode());
+        template.setParams(parseTemplateContentParams(template.getContent()))
+                .setChannelCode(channelDO.getCode());
         smsTemplateMapper.insert(template);
         // 3. 返回
         return template.getId();
@@ -85,8 +89,8 @@ public class SmsTemplateServiceImpl implements SmsTemplateService {
 
         // 2. 更新
         SmsTemplateDO updateObj = BeanUtils.toBean(updateReqVO, SmsTemplateDO.class);
-        updateObj.setParams(parseTemplateContentParams(updateObj.getContent()));
-        updateObj.setChannelCode(channelDO.getCode());
+        updateObj.setParams(parseTemplateContentParams(updateObj.getContent()))
+                .setChannelCode(channelDO.getCode());
         smsTemplateMapper.updateById(updateObj);
     }
 

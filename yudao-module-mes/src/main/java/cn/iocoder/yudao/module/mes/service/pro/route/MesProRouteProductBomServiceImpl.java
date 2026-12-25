@@ -52,8 +52,10 @@ public class MesProRouteProductBomServiceImpl implements MesProRouteProductBomSe
 
     @Override
     public void updateRouteProductBom(MesProRouteProductBomSaveReqVO updateReqVO) {
-        // 1. 校验存在 + 校验数据
-        validateRouteProductBomExists(updateReqVO.getId());
+        // 1.1 校验存在
+        MesProRouteProductBomDO routeProductBom = validateRouteProductBomExists(updateReqVO.getId());
+        // 1.2 校验数据
+        updateReqVO.setRouteId(routeProductBom.getRouteId()); // 不允许更换工艺路线
         validateRouteProductBomSaveData(updateReqVO.getId(), updateReqVO);
 
         // 2. 更新
@@ -78,10 +80,12 @@ public class MesProRouteProductBomServiceImpl implements MesProRouteProductBomSe
      * 校验工艺路线产品 BOM 存在
      */
     @VisibleForTesting
-    void validateRouteProductBomExists(Long id) {
-        if (routeProductBomMapper.selectById(id) == null) {
+    MesProRouteProductBomDO validateRouteProductBomExists(Long id) {
+        MesProRouteProductBomDO routeProductBom = routeProductBomMapper.selectById(id);
+        if (routeProductBom == null) {
             throw exception(PRO_ROUTE_PRODUCT_BOM_NOT_EXISTS);
         }
+        return routeProductBom;
     }
 
     /**

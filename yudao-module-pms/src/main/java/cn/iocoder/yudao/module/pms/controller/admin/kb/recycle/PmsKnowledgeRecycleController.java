@@ -102,7 +102,7 @@ public class PmsKnowledgeRecycleController {
     @Parameter(name = "id", description = "回收站记录编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:delete')")
     public CommonResult<Boolean> deleteContentRecycle(@RequestParam("id") Long id) {
-        recycleService.deleteContentRecycle(id, getLoginUserId());
+        recycleService.deleteContentRecyclePermanently(id, getLoginUserId());
         return success(true);
     }
 

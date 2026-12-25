@@ -2,9 +2,11 @@ package cn.iocoder.yudao.module.promotion.controller.admin.point.vo.activity;
 
 import cn.iocoder.yudao.module.promotion.controller.admin.point.vo.product.PointProductSaveReqVO;
 import io.swagger.v3.oas.annotations.media.Schema;
+import javax.validation.Valid;
+import javax.validation.constraints.NotEmpty;
+import javax.validation.constraints.NotNull;
 import lombok.Data;
 
-import javax.validation.constraints.NotNull;
 import java.util.List;
 
 @Schema(description = "管理后台 - 积分商城活动新增/修改 Request VO")
@@ -26,6 +28,8 @@ public class PointActivitySaveReqVO {
     private Integer sort;
 
     @Schema(description = "积分商城商品", requiredMode = Schema.RequiredMode.REQUIRED)
-    private List<PointProductSaveReqVO> products;
+    @NotEmpty(message = "积分商城商品不能为空")
+    @Valid
+    private List<@NotNull(message = "积分商城商品不能为空") PointProductSaveReqVO> products;
 
 }

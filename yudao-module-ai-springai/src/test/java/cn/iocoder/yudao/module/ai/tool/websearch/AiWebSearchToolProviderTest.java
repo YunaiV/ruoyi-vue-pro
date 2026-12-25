@@ -1,16 +1,15 @@
 package cn.iocoder.yudao.module.ai.tool.websearch;
 
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.framework.ai.core.webserch.AiWebFetchResponse;
 import cn.iocoder.yudao.module.ai.framework.ai.core.webserch.AiWebSearchClient;
 import cn.iocoder.yudao.module.ai.framework.ai.core.webserch.AiWebSearchResponse;
 import cn.iocoder.yudao.module.ai.tool.AiToolContext;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.tool.ToolCallback;
 
 import java.util.ArrayList;
@@ -31,8 +30,7 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-@ExtendWith(MockitoExtension.class)
-public class AiWebSearchToolProviderTest {
+public class AiWebSearchToolProviderTest extends BaseMockitoUnitTest {
 
     @InjectMocks
     private AiWebSearchToolProvider provider;

@@ -170,6 +170,45 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
     }
 
     @Test
+    public void testExecute_backend_pageTimeRange() {
+        // 准备参数：样例含单日期（birthday）、时间范围（createTime），再补充一个时间范围、一个数值范围
+        CodegenTableDO table = getTable("student").setFrontType(CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS.getType())
+                .setTemplateType(CodegenTemplateTypeEnum.ONE.getType());
+        List<CodegenColumnDO> columns = new ArrayList<>(getColumnList("student"));
+        columns.add(buildScalarColumn("audit_time", "auditTime", "LocalDateTime", "datetime", "审核时间")
+                .setListOperation(true).setListOperationCondition("BETWEEN"));
+        columns.add(buildScalarColumn("score", "score", "Integer", "input", "分数")
+                .setListOperation(true).setListOperationCondition("BETWEEN"));
+
+        // 调用：包含两个时间范围
+        Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, columns, null, null);
+        // 断言：仅时间范围校验起止两项，可选范围允许不传，校验注解只导入一次
+        String pageReqVO = findFile(result, "/InfraStudentPageReqVO.java");
+        assertTrue(pageReqVO.contains("private LocalDateTime[] createTime;"), pageReqVO);
+        assertTrue(pageReqVO.contains("private LocalDateTime[] auditTime;"), pageReqVO);
+        assertTrue(pageReqVO.contains("@Size(min = 2, max = 2, message = \"创建时间范围格式不正确\")"), pageReqVO);
+        assertTrue(pageReqVO.contains("@Size(min = 2, max = 2, message = \"审核时间范围格式不正确\")"), pageReqVO);
+        assertEquals(2, StrUtil.count(pageReqVO, "@Size("), pageReqVO);
+        assertEquals(2, StrUtil.count(pageReqVO, "@DateTimeFormat("), pageReqVO);
+        assertEquals(1, StrUtil.count(pageReqVO, "import jakarta.validation.constraints."), pageReqVO);
+        assertFalse(pageReqVO.contains("@NotNull"), pageReqVO);
+
+        // 调用：时间范围不参与查询，只剩单日期、数值范围
+        columns.stream().filter(column -> StrUtil.equalsAny(column.getJavaField(), "createTime", "auditTime"))
+                .forEach(column -> column.setListOperation(false));
+        result = codegenEngine.execute(DbType.MYSQL, table, columns, null, null);
+        // 断言：单日期、数值范围正常生成，不带时间范围的注解和导入
+        pageReqVO = findFile(result, "/InfraStudentPageReqVO.java");
+        assertTrue(pageReqVO.contains("import java.time.LocalDateTime;"), pageReqVO);
+        assertTrue(pageReqVO.contains("private LocalDateTime birthday;"), pageReqVO);
+        assertTrue(pageReqVO.contains("private Integer[] score;"), pageReqVO);
+        assertFalse(pageReqVO.contains("LocalDateTime[]"), pageReqVO);
+        assertFalse(pageReqVO.contains("@Size"), pageReqVO);
+        assertFalse(pageReqVO.contains("import jakarta.validation.constraints."), pageReqVO);
+        assertFalse(pageReqVO.contains("DateTimeFormat"), pageReqVO);
+    }
+
+    @Test
     public void testExecute_backend_do() {
         // 准备参数：DO 模式
         codegenProperties.setVoType(CodegenVOTypeEnum.DO.getType());

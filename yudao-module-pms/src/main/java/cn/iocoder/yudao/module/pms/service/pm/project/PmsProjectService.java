@@ -137,6 +137,6 @@ public interface PmsProjectService {
      * @param id 项目编号
      * @param userId 操作人编号
      */
-    void deleteProject(Long id, Long userId);
+    void deleteProjectPermanently(Long id, Long userId);
 
 }

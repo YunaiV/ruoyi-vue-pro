@@ -440,10 +440,14 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
         // 准备参数
         HrmPortalPerformanceQuotaSaveReqVO reqVO = new HrmPortalPerformanceQuotaSaveReqVO();
         reqVO.setId(firstQuota.getId());
+        reqVO.setSort(5);
 
         // 调用，并断言异常
         assertServiceException(() -> reviewService.updateAssessmentQuotaList(
                 QUOTA_ASSESSMENT_ID, Collections.singletonList(reqVO)), PERFORMANCE_DATA_ILLEGAL);
+        // 断言：两条指标仍在，已传入的指标没有被更新
+        assertEquals(2, assessmentQuotaMapper.selectListByAssessmentId(QUOTA_ASSESSMENT_ID).size());
+        assertEquals(0, assessmentQuotaMapper.selectById(firstQuota.getId()).getSort());
     }
 
     @Test

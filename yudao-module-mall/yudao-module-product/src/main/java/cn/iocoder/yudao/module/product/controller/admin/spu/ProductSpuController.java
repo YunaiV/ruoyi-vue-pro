@@ -103,7 +103,7 @@ public class ProductSpuController {
         return success(buildSpuDetail(spu, skus));
     }
 
-    @GetMapping("/list-all-simple")
+    @GetMapping("/simple-list")
     @Operation(summary = "查询商品 SPU 精简列表")
     @PreAuthorize("@ss.hasPermission('product:spu:query')")
     public CommonResult<List<ProductSpuSimpleRespVO>> getSimpleSpuList() {
@@ -131,9 +131,9 @@ public class ProductSpuController {
     }
 
     @GetMapping("/get-count")
-    @Operation(summary = "查询商品 SPU 各 Tab 数量（支持按 name/categoryId/createTime 筛选）")
+    @Operation(summary = "查询商品 SPU 各 Tab 数量", description = "支持按 name/categoryId/createTime 筛选")
     @PreAuthorize("@ss.hasPermission('product:spu:query')")
-    public CommonResult<Map<Integer, Long>> getSpuCount(ProductSpuPageReqVO reqVO) {
+    public CommonResult<Map<Integer, Long>> getSpuCount(@Valid ProductSpuPageReqVO reqVO) {
         return success(productSpuService.getTabsCount(reqVO));
     }
 

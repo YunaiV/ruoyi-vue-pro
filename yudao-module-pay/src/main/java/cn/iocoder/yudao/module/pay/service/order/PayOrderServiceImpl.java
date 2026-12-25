@@ -655,6 +655,22 @@ public class PayOrderServiceImpl implements PayOrderService {
 
     @Override
     public void updatePayOrderPrice(Long id, Integer payPrice) {
+        PayOrderDO order = validateOrderWaiting(id);
+        if (ObjectUtil.equal(order.getPrice(), payPrice)) {
+            return;
+        }
+
+        orderMapper.updateById(new PayOrderDO().setId(order.getId()).setPrice(payPrice));
+    }
+
+    /**
+     * 校验支付订单存在，且处于待支付
+     *
+     * @param id 支付订单编号
+     * @return 支付订单
+     */
+    @VisibleForTesting
+    PayOrderDO validateOrderWaiting(Long id) {
         PayOrderDO order = orderMapper.selectById(id);
         if (order == null) {
             throw exception(PAY_ORDER_NOT_FOUND);
@@ -662,11 +678,7 @@ public class PayOrderServiceImpl implements PayOrderService {
         if (!PayOrderStatusEnum.isWaiting(order.getStatus())) {
             throw exception(PAY_ORDER_STATUS_IS_NOT_WAITING);
         }
-        if (ObjectUtil.equal(order.getPrice(), payPrice)) {
-            return;
-        }
-
-        orderMapper.updateById(new PayOrderDO().setId(order.getId()).setPrice(payPrice));
+        return order;
     }
 
     @Override

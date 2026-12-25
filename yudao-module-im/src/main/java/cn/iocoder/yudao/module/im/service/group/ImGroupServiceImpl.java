@@ -101,19 +101,9 @@ public class ImGroupServiceImpl implements ImGroupService {
                 ? new HashSet<>() : new HashSet<>(createReqVO.getMemberUserIds());
         initialMemberUserIds.remove(userId);
         // 1.2 校验初始成员都是创建者的好友
-        if (CollUtil.isNotEmpty(initialMemberUserIds)) {
-            List<ImFriendDO> friends = friendService.getActiveFriendList(userId, initialMemberUserIds);
-            Set<Long> friendUserIds = convertSet(friends, ImFriendDO::getFriendUserId);
-            Collection<Long> notFriendUserIds = CollUtil.subtract(initialMemberUserIds, friendUserIds);
-            if (CollUtil.isNotEmpty(notFriendUserIds)) {
-                throw exception(GROUP_INVITE_NOT_FRIEND, getUserNicknames(notFriendUserIds));
-            }
-        }
-        // 1.3 校验群人数上限（创建者 + 初始成员 ≤ 群成员上限）
-        int maxMember = imProperties.getGroup().getMaxMember();
-        if (initialMemberUserIds.size() + 1 > maxMember) {
-            throw exception(GROUP_MEMBER_EXCEED, maxMember);
-        }
+        validateInitialMemberFriends(userId, initialMemberUserIds);
+        // 1.3 校验群人数上限
+        validateInitialMemberCount(initialMemberUserIds);
 
         // 2.1 插入群记录
         ImGroupDO group = BeanUtils.toBean(createReqVO, ImGroupDO.class)
@@ -132,6 +122,35 @@ public class ImGroupServiceImpl implements ImGroupService {
         groupMessageService.sendGroupMessage(userId, allMemberUserIds,
                 ImGroupMessageSendDTO.ofGroupCreate(group.getId(), userId, allMemberUserIds));
         return group;
+    }
+
+    /**
+     * 校验初始成员都是创建者的好友；没有初始成员时直接通过
+     */
+    @VisibleForTesting
+    void validateInitialMemberFriends(Long userId, Set<Long> initialMemberUserIds) {
+        if (CollUtil.isEmpty(initialMemberUserIds)) {
+            return;
+        }
+        List<ImFriendDO> friends = friendService.getActiveFriendList(userId, initialMemberUserIds);
+        Set<Long> friendUserIds = convertSet(friends, ImFriendDO::getFriendUserId);
+        Collection<Long> notFriendUserIds = CollUtil.subtract(initialMemberUserIds, friendUserIds);
+        if (CollUtil.isNotEmpty(notFriendUserIds)) {
+            throw exception(GROUP_INVITE_NOT_FRIEND, getUserNicknames(notFriendUserIds));
+        }
+    }
+
+    /**
+     * 校验建群人数上限：创建者 + 初始成员 ≤ 群成员上限
+     *
+     * @param initialMemberUserIds 初始成员用户编号，不含创建者
+     */
+    @VisibleForTesting
+    void validateInitialMemberCount(Set<Long> initialMemberUserIds) {
+        int maxMember = imProperties.getGroup().getMaxMember();
+        if (initialMemberUserIds.size() + 1 > maxMember) {
+            throw exception(GROUP_MEMBER_EXCEED, maxMember);
+        }
     }
 
     @Override
@@ -638,6 +657,7 @@ public class ImGroupServiceImpl implements ImGroupService {
 
     @Override
     @CacheEvict(cacheNames = GROUP, key = "#banReqVO.id")
+    @Transactional(rollbackFor = Exception.class)
     public void banGroup(Long operatorUserId, ImGroupManagerBanReqVO banReqVO) {
         // 1. 校验群存在且未解散
         ImGroupDO group = getSelf().getGroup(banReqVO.getId());
@@ -663,6 +683,7 @@ public class ImGroupServiceImpl implements ImGroupService {
 
     @Override
     @CacheEvict(cacheNames = GROUP, key = "#id")
+    @Transactional(rollbackFor = Exception.class)
     public void unbanGroup(Long operatorUserId, Long id) {
         // 1. 校验群存在
         if (getSelf().getGroup(id) == null) {

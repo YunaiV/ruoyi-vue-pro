@@ -234,7 +234,7 @@ public class ImPrivateMessageServiceImpl implements ImPrivateMessageService {
 
         // 2.2 根据 minId 和 minSendTime 拉取消息，避免 minId 恰好被发出后才拉取，导致漏消息
         List<ImPrivateMessageDO> messages = privateMessageMapper.selectListByMinId(userId, minId, minSendTime, size);
-        log.info("[pullPrivateMessageList][userId({}) minId({}) size({}) result({})]",
+        log.info("[pullPrivateMessageList][拉取私聊消息完成 userId({}) minId({}) size({}) result({})]",
                 userId, minId, size, messages.size());
         return messages;
     }

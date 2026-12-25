@@ -20,6 +20,7 @@ import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -37,6 +38,7 @@ import static cn.iocoder.yudao.module.hrm.dal.redis.RedisKeyConstants.INSURANCE_
  * @author 芋道源码
  */
 @Service
+@Validated
 @Slf4j
 public class HrmInsuranceStandardServiceImpl implements HrmInsuranceStandardService {
 

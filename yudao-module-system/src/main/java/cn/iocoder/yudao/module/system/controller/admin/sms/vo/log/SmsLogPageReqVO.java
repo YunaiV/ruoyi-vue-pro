@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.system.enums.sms.SmsReceiveStatusEnum;
 import cn.iocoder.yudao.module.system.enums.sms.SmsSendStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
+import javax.validation.constraints.Size;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
 
@@ -31,6 +32,7 @@ public class SmsLogPageReqVO extends PageParam {
 
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     @Schema(description = "发送时间")
+    @Size(min = 2, max = 2, message = "发送时间范围格式不正确")
     private LocalDateTime[] sendTime;
 
     @Schema(description = "接收状态，参见 SmsReceiveStatusEnum 枚举类", example = "0")
@@ -39,6 +41,7 @@ public class SmsLogPageReqVO extends PageParam {
 
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     @Schema(description = "接收时间")
+    @Size(min = 2, max = 2, message = "接收时间范围格式不正确")
     private LocalDateTime[] receiveTime;
 
 }

@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.system.controller.admin.auth.vo.AuthQrcodePollReq
 import cn.iocoder.yudao.module.system.dal.redis.auth.AdminAuthQrcodeRedisDAO;
 import cn.iocoder.yudao.module.system.enums.auth.AuthQrcodeStatusEnum;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
 
@@ -17,6 +18,7 @@ import javax.annotation.Resource;
  * @author 芋道源码
  */
 @Service
+@Validated
 public class AdminAuthQrcodeServiceImpl implements AdminAuthQrcodeService {
 
     /**

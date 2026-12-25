@@ -104,9 +104,9 @@ public class MesCalPlanServiceImpl implements MesCalPlanService {
         validateTeamCountForConfirm(id, plan.getShiftType());
 
         // 2. 更新状态为已确认
-        MesCalPlanDO updateObj = new MesCalPlanDO();
-        updateObj.setId(id);
-        updateObj.setStatus(MesCalPlanStatusEnum.CONFIRMED.getStatus());
+        MesCalPlanDO updateObj = new MesCalPlanDO()
+                .setId(id)
+                .setStatus(MesCalPlanStatusEnum.CONFIRMED.getStatus());
         planMapper.updateById(updateObj);
 
         // 3. 生成班组排班记录
