@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.survey.enums.response;
+package cn.iocoder.yudao.module.survey.enums.answer;
 
 import cn.hutool.core.util.ArrayUtil;
 import cn.iocoder.yudao.framework.common.core.ArrayValuable;
@@ -19,7 +19,6 @@ public enum SurveySystemKeyEnum implements ArrayValuable<String> {
     CHANNEL("$channel", "渠道"),
     DEVICE("$device", "设备"),
     DEPT("$dept", "部门"),
-    QUALITY("$quality", "质量标记"),
     DURATION("$duration", "作答时长"),
     TOTAL("$total", "测评总分"),
     DIM("$dim", "测评维度"),

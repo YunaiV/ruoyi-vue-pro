@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.survey.enums.project;
+package cn.iocoder.yudao.module.survey.enums.survey;
 
 import cn.hutool.core.util.ArrayUtil;
 import cn.iocoder.yudao.framework.common.core.ArrayValuable;

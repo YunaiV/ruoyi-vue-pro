@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.survey.framework.engine.core.schema;
 
-import cn.iocoder.yudao.module.survey.enums.project.SurveyQuestionTypeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import lombok.Data;
 
 import java.util.List;

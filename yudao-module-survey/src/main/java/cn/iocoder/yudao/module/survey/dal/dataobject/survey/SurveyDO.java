@@ -1,0 +1,334 @@
+package cn.iocoder.yudao.module.survey.dal.dataobject.survey;
+
+import cn.iocoder.yudao.framework.mybatis.core.type.StringListTypeHandler;
+import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.group.SurveyGroupDO;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyIpLimitPeriodEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyPublicQueryFieldPermissionEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetScopeEnum;
+import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookEventEnum;
+import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookPresetEnum;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
+import com.baomidou.mybatisplus.annotation.KeySequence;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
+import lombok.*;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 问卷主档 DO
+ *
+ * @author 芋道源码
+ */
+@TableName(value = "survey_survey", autoResultMap = true)
+@KeySequence("survey_survey_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class SurveyDO extends TenantBaseDO {
+
+    /**
+     * 问卷编号
+     */
+    @TableId
+    private Long id;
+    /**
+     * 公开短码
+     *
+     * 8~10 位安全随机码，全局永不复用
+     */
+    private String code;
+    /**
+     * 问卷标题
+     */
+    private String title;
+    /**
+     * 问卷简介
+     */
+    private String description;
+    /**
+     * 个人分组编号
+     *
+     * 关联 {@link SurveyGroupDO#getId()}
+     */
+    private Long groupId;
+    /**
+     * 当前负责人用户编号
+     *
+     * 关联 AdminUserDO 的 id 字段
+     */
+    private Long ownerId;
+    /**
+     * 状态
+     *
+     * 枚举 {@link SurveyStatusEnum}
+     */
+    private Integer status;
+    /**
+     * 访问模式
+     *
+     * 枚举 {@link SurveyAccessModeEnum}
+     */
+    private Integer accessMode;
+    /**
+     * 内部投放范围
+     *
+     * 枚举 {@link SurveyTargetScopeEnum}，NULL 表示不适用
+     */
+    private Integer targetScope;
+    /**
+     * 每人限填次数
+     *
+     * NULL 表示不限次
+     */
+    private Integer perTargetLimit;
+    /**
+     * 收集开始时间
+     *
+     * NULL 表示立即开始
+     */
+    private LocalDateTime startTime;
+    /**
+     * 收集截止时间
+     *
+     * NULL 表示长期有效
+     */
+    private LocalDateTime endTime;
+    /**
+     * 最大有效回收总数
+     *
+     * NULL 表示不限
+     */
+    private Integer maxAnswerCount;
+    /**
+     * 是否匿名展示
+     *
+     * 草稿态生效，发布时固化进版本；存在任意答卷含作废/已删（绕过逻辑删除）后永久不可逆
+     */
+    private Boolean anonymous;
+    /**
+     * 草稿定义
+     *
+     * 题目、逻辑、Piping、外观、测评；发布时写入 {@link SurveyVersionDO#getContent()}
+     */
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private SurveySchema content;
+    /**
+     * 收集设置
+     *
+     * 只放整读整写的收集、结果、通知配置；参与 SQL 过滤或原子更新的投放配置放在顶层列
+     */
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private Collect collect;
+    /**
+     * 投放渠道列表
+     */
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<Channel> channels;
+    /**
+     * Webhook 订阅列表
+     */
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<Webhook> webhooks;
+    /**
+     * 公开查询列表
+     */
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<PublicQuery> publicQueries;
+    /**
+     * 线上版本号
+     *
+     * 从 1 开始，NULL 表示尚未发布；关联 {@link SurveyVersionDO#getVersion()}
+     */
+    private Integer version;
+    /**
+     * 标签
+     */
+    @TableField(typeHandler = StringListTypeHandler.class)
+    private List<String> tags;
+    /**
+     * 正式有效答卷数
+     *
+     * 仅统计 {@link SurveyAnswerStatusEnum#VALID} 的答卷
+     */
+    private Integer answerCount;
+    /**
+     * 累计浏览数
+     */
+    private Integer viewCount;
+
+    /**
+     * 问卷收集设置
+     *
+     * @author 芋道源码
+     */
+    @Data
+    public static class Collect {
+
+        /**
+         * 访问密码
+         */
+        private String password;
+        /**
+         * IP 限次周期
+         *
+         * 枚举 {@link SurveyIpLimitPeriodEnum}
+         */
+        private Integer ipLimitPeriod;
+        /**
+         * IP 限次次数
+         *
+         * NULL 表示不限次
+         */
+        private Integer ipLimitCount;
+        /**
+         * 是否开启滑块验证
+         */
+        private Boolean captchaEnabled;
+        /**
+         * 停止收集提示
+         */
+        private String closedMessage;
+        /**
+         * 结果页类型
+         *
+         * 枚举 {@link SurveyResultTypeEnum}
+         */
+        private Integer resultType;
+        /**
+         * 感谢语
+         */
+        private String resultMessage;
+        /**
+         * 跳转地址
+         */
+        private String redirectUrl;
+        /**
+         * 是否邮件通知负责人
+         */
+        private Boolean ownerMailEnabled;
+
+    }
+
+    /**
+     * 问卷投放渠道
+     *
+     * @author 芋道源码
+     */
+    @Data
+    public static class Channel {
+
+        /**
+         * 渠道码，用户自定义渠道的唯一标识（非固定枚举）
+         */
+        private String code;
+        /**
+         * 渠道名
+         */
+        private String name;
+
+    }
+
+    /**
+     * Webhook 订阅
+     *
+     * @author 芋道源码
+     */
+    @Data
+    public static class Webhook {
+
+        /**
+         * 订阅编号
+         */
+        private String id;
+        /**
+         * 名称
+         */
+        private String name;
+        /**
+         * 渠道预设
+         *
+         * 枚举 {@link SurveyWebhookPresetEnum}
+         */
+        private Integer preset;
+        /**
+         * 是否启用
+         */
+        private Boolean enabled;
+        /**
+         * 订阅事件
+         *
+         * 枚举 {@link SurveyWebhookEventEnum}
+         */
+        private List<Integer> events;
+        /**
+         * 推送地址
+         */
+        private String url;
+        /**
+         * 签名密钥
+         */
+        private String secret;
+
+    }
+
+    /**
+     * 公开查询
+     *
+     * @author 芋道源码
+     */
+    @Data
+    public static class PublicQuery {
+
+        /**
+         * 查询码
+         */
+        private String queryCode;
+        /**
+         * 名称
+         */
+        private String name;
+        /**
+         * 是否启用
+         */
+        private Boolean enabled;
+        /**
+         * 查询密码
+         */
+        private String password;
+        /**
+         * 开始时间
+         */
+        private LocalDateTime startTime;
+        /**
+         * 结束时间
+         */
+        private LocalDateTime endTime;
+        /**
+         * 查询条件题，1 至 3 道
+         */
+        private List<String> conditionKeys;
+        /**
+         * 字段权限
+         *
+         * KEY：题目 Key，VALUE：枚举 {@link SurveyPublicQueryFieldPermissionEnum}
+         */
+        private Map<String, Integer> fields;
+        /**
+         * 是否允许自助修改
+         */
+        private Boolean allowUpdate;
+
+    }
+
+}
