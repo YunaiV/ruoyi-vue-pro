@@ -57,7 +57,7 @@ public class SurveyDO extends TenantBaseDO {
      */
     private String description;
     /**
-     * 个人分组编号
+     * 个人分组编号；NULL 表示未分组
      *
      * 关联 {@link SurveyGroupDO#getId()}
      */
@@ -81,33 +81,25 @@ public class SurveyDO extends TenantBaseDO {
      */
     private Integer accessMode;
     /**
-     * 内部投放范围
+     * 内部投放范围；NULL 表示不适用
      *
-     * 枚举 {@link SurveyTargetScopeEnum}，NULL 表示不适用
+     * 枚举 {@link SurveyTargetScopeEnum}
      */
     private Integer targetScope;
     /**
-     * 每人限填次数
-     *
-     * NULL 表示不限次
+     * 每人限填次数；NULL 表示不限次
      */
     private Integer perTargetLimit;
     /**
-     * 收集开始时间
-     *
-     * NULL 表示立即开始
+     * 收集开始时间；NULL 表示立即开始
      */
     private LocalDateTime startTime;
     /**
-     * 收集截止时间
-     *
-     * NULL 表示长期有效
+     * 收集截止时间；NULL 表示长期有效
      */
     private LocalDateTime endTime;
     /**
-     * 最大有效回收总数
-     *
-     * NULL 表示不限
+     * 最大有效回收总数；NULL 表示不限
      */
     private Integer maxAnswerCount;
     /**
@@ -146,9 +138,9 @@ public class SurveyDO extends TenantBaseDO {
     @TableField(typeHandler = JacksonTypeHandler.class)
     private List<PublicQuery> publicQueries;
     /**
-     * 线上版本号
+     * 线上版本号；从 1 开始，NULL 表示尚未发布
      *
-     * 从 1 开始，NULL 表示尚未发布；关联 {@link SurveyVersionDO#getVersion()}
+     * 关联 {@link SurveyVersionDO#getVersion()}
      */
     private Integer version;
     /**

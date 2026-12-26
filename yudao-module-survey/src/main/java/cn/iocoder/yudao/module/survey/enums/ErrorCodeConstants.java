@@ -26,7 +26,6 @@ public interface ErrorCodeConstants {
     ErrorCode SURVEY_NOT_PUBLISHED = new ErrorCode(1_061_002_004, "问卷尚未发布");
     ErrorCode SURVEY_ANONYMOUS_LOCKED = new ErrorCode(1_061_002_005, "已有答卷，匿名设置不能再修改");
     ErrorCode SURVEY_PUBLISH_CHECK_FAIL = new ErrorCode(1_061_002_007, "发布检查未通过：{}");
-    ErrorCode SURVEY_PUBLISH_NEED_CONFIRM = new ErrorCode(1_061_002_008, "发布检查存在提醒，请确认后再发布");
     ErrorCode SURVEY_PURGE_TITLE_NOT_MATCH = new ErrorCode(1_061_002_009, "输入的问卷标题不一致");
     ErrorCode SURVEY_CONTENT_INVALID = new ErrorCode(1_061_002_010, "问卷内容不合法：{}");
     ErrorCode SURVEY_CONTENT_TOO_LARGE = new ErrorCode(1_061_002_011, "问卷内容超出上限：{}");
@@ -42,19 +41,18 @@ public interface ErrorCodeConstants {
     ErrorCode VERSION_NOT_EXISTS = new ErrorCode(1_061_003_000, "问卷版本不存在");
 
     // ========== 协作者 1-061-004-000 ==========
-    ErrorCode COLLABORATOR_NOT_EXISTS = new ErrorCode(1_061_004_000, "协作者不存在");
-    ErrorCode COLLABORATOR_USER_IS_OWNER = new ErrorCode(1_061_004_001, "负责人无需添加为协作者");
-    ErrorCode COLLABORATOR_EXISTS = new ErrorCode(1_061_004_002, "{}已是协作者");
-    ErrorCode COLLABORATOR_PERMISSION_EMPTY = new ErrorCode(1_061_004_003, "编辑权限与数据权限至少选择一项");
+    ErrorCode PERMISSION_NOT_EXISTS = new ErrorCode(1_061_004_000, "协作者不存在");
+    ErrorCode PERMISSION_USER_IS_OWNER = new ErrorCode(1_061_004_001, "负责人无需添加为协作者");
+    ErrorCode PERMISSION_EXISTS = new ErrorCode(1_061_004_002, "{}已是协作者");
 
     // ========== 投放设置 1-061-005-000 ==========
     ErrorCode SETTING_INVALID = new ErrorCode(1_061_005_001, "投放设置不合法：{}");
     ErrorCode SETTING_PASSWORD_REQUIRED = new ErrorCode(1_061_005_002, "密码访问需要设置访问密码");
     ErrorCode SETTING_LIMIT_REQUIRED = new ErrorCode(1_061_005_003, "当前访问模式需要设置每人限填次数");
     ErrorCode SETTING_ANONYMOUS_NOT_ALLOWED = new ErrorCode(1_061_005_004, "匿名问卷不支持{}");
-    ErrorCode SETTING_MAX_RECORD_COUNT_TOO_SMALL = new ErrorCode(1_061_005_005, "回收上限不能小于已回收数量（{}）");
+    ErrorCode SETTING_MAX_ANSWER_COUNT_TOO_SMALL = new ErrorCode(1_061_005_005, "回收上限不能小于已回收数量（{}）");
     ErrorCode EVALUATION_INVALID = new ErrorCode(1_061_005_006, "测评设置不合法：{}");
-    ErrorCode SETTING_MAX_RECORD_COUNT_LESS_THAN_COLLECTED = new ErrorCode(1_061_005_007, "回收上限不能小于已回收数量");
+    ErrorCode SETTING_MAX_ANSWER_COUNT_LESS_THAN_COLLECTED = new ErrorCode(1_061_005_007, "回收上限不能小于已回收数量");
 
     // ========== 名额 1-061-006-000 ==========
     ErrorCode QUOTA_NOT_EXISTS = new ErrorCode(1_061_006_000, "名额不存在");
@@ -80,7 +78,6 @@ public interface ErrorCodeConstants {
     ErrorCode TARGET_REMIND_FREQUENT = new ErrorCode(1_061_007_007, "十分钟内已催填过，请稍后再试");
     ErrorCode TARGET_RESTORE_LIMIT_EXCEEDED = new ErrorCode(1_061_007_008, "填报对象已达到每人限填次数，不能恢复");
     ErrorCode TARGET_TOO_MANY = new ErrorCode(1_061_007_009, "单次最多处理 {} 个填报对象");
-    ErrorCode TARGET_INITIAL_VALUES_INVALID = new ErrorCode(1_061_007_010, "专属预填值不合法：{}");
     ErrorCode TARGET_EMAIL_INVALID = new ErrorCode(1_061_007_011, "邮箱格式不正确：{}");
 
     // ========== Webhook 1-061-008-000 ==========
@@ -90,18 +87,16 @@ public interface ErrorCodeConstants {
     ErrorCode WEBHOOK_LOG_NOT_EXISTS = new ErrorCode(1_061_008_003, "投递记录不存在");
     ErrorCode WEBHOOK_LOG_SENDING = new ErrorCode(1_061_008_004, "投递正在进行中");
     ErrorCode WEBHOOK_EXCEEDED = new ErrorCode(1_061_008_005, "最多配置 {} 个 Webhook");
-    ErrorCode WEBHOOK_LOG_RECORD_DELETED = new ErrorCode(1_061_008_006, "答卷已删除，不能重新推送");
+    ErrorCode WEBHOOK_LOG_ANSWER_DELETED = new ErrorCode(1_061_008_006, "答卷已删除，不能重新推送");
     ErrorCode WEBHOOK_LOG_SUCCESS = new ErrorCode(1_061_008_007, "投递已成功，不能重新推送");
     ErrorCode WEBHOOK_LOG_PRESET_CHANGED = new ErrorCode(1_061_008_008, "订阅的渠道预设已变更，不能重新推送");
 
     // ========== 答卷 1-061-009-000 ==========
-    ErrorCode RECORD_NOT_EXISTS = new ErrorCode(1_061_009_000, "答卷不存在");
-    ErrorCode RECORD_REVISION_CONFLICT = new ErrorCode(1_061_009_001, "答卷已被修改，请刷新后重试");
-    ErrorCode RECORD_SCREENED_CANNOT_RESTORE = new ErrorCode(1_061_009_002, "甄别淘汰的答卷不能恢复");
-    ErrorCode RECORD_RESTORE_TOTAL_FULL = new ErrorCode(1_061_009_003, "已达到回收上限，不能恢复");
-    ErrorCode RECORD_FILTER_INVALID = new ErrorCode(1_061_009_004, "筛选条件不合法：{}");
-    ErrorCode RECORD_ANONYMOUS_FORBIDDEN = new ErrorCode(1_061_009_005, "匿名问卷不支持按答卷查看文本");
-    ErrorCode MOCK_NOT_PUBLISHED = new ErrorCode(1_061_009_006, "请先发布问卷，再生成模拟答卷");
+    ErrorCode ANSWER_NOT_EXISTS = new ErrorCode(1_061_009_000, "答卷不存在");
+    ErrorCode ANSWER_SCREENED_CANNOT_RESTORE = new ErrorCode(1_061_009_002, "甄别淘汰的答卷不能恢复");
+    ErrorCode ANSWER_RESTORE_TOTAL_FULL = new ErrorCode(1_061_009_003, "已达到回收上限，不能恢复");
+    ErrorCode ANSWER_FILTER_INVALID = new ErrorCode(1_061_009_004, "筛选条件不合法：{}");
+    ErrorCode ANSWER_ANONYMOUS_FORBIDDEN = new ErrorCode(1_061_009_005, "匿名问卷不支持按答卷查看文本");
 
     // ========== 统计 1-061-010-000 ==========
     ErrorCode STATISTICS_QUESTION_INVALID = new ErrorCode(1_061_010_000, "题目不支持统计：{}");
@@ -113,13 +108,9 @@ public interface ErrorCodeConstants {
 
     // ========== 模板 1-061-011-000 ==========
     ErrorCode TEMPLATE_NOT_EXISTS = new ErrorCode(1_061_011_000, "模板不存在");
-    ErrorCode TEMPLATE_PRESET_READONLY = new ErrorCode(1_061_011_001, "平台预置模板不能修改");
     ErrorCode TEMPLATE_DISABLED = new ErrorCode(1_061_011_002, "模板已停用");
     ErrorCode TEMPLATE_CONTENT_INVALID = new ErrorCode(1_061_011_003, "模板内容不合法：{}");
     ErrorCode TEMPLATE_NO_PERMISSION = new ErrorCode(1_061_011_004, "您没有该模板的操作权限");
-
-    // ========== 全局设置 1-061-012-000 ==========
-    ErrorCode CONFIG_INVALID = new ErrorCode(1_061_012_000, "全局设置不合法：{}");
 
     // ========== 公开填报 1-061-013-000 ==========
     ErrorCode PUBLIC_CODE_INVALID = new ErrorCode(1_061_013_000, "链接无效或已失效");
@@ -131,9 +122,8 @@ public interface ErrorCodeConstants {
     ErrorCode PUBLIC_LIMIT_EXCEEDED = new ErrorCode(1_061_013_006, "您已提交过，不能重复填写");
     ErrorCode PUBLIC_IP_LIMIT_EXCEEDED = new ErrorCode(1_061_013_007, "提交过于频繁，请稍后再试");
     ErrorCode PUBLIC_CAPTCHA_ERROR = new ErrorCode(1_061_013_008, "滑块验证失败，请重试");
-    ErrorCode PUBLIC_SMS_LIMIT_EXCEEDED = new ErrorCode(1_061_013_009, "验证码发送过于频繁，请稍后再试");
     ErrorCode ANSWER_INVALID = new ErrorCode(1_061_013_010, "{}");
-    ErrorCode RECORD_TOTAL_FULL = new ErrorCode(1_061_013_011, "问卷已达到回收上限");
+    ErrorCode ANSWER_TOTAL_FULL = new ErrorCode(1_061_013_011, "问卷已达到回收上限");
     ErrorCode PUBLIC_UPLOAD_INVALID = new ErrorCode(1_061_013_012, "文件不符合要求：{}");
     ErrorCode PUBLIC_UPLOAD_EXCEEDED = new ErrorCode(1_061_013_013, "该问卷今日上传容量已用完");
     ErrorCode INTERNAL_NOT_TARGET = new ErrorCode(1_061_013_014, "您不在该问卷的填报范围内");
@@ -143,9 +133,7 @@ public interface ErrorCodeConstants {
     ErrorCode PUBLIC_QUERY_INVALID = new ErrorCode(1_061_014_000, "查询链接无效或已关闭");
     ErrorCode PUBLIC_QUERY_PASSWORD_ERROR = new ErrorCode(1_061_014_001, "查询密码不正确");
     ErrorCode PUBLIC_QUERY_CONDITION_REQUIRED = new ErrorCode(1_061_014_002, "请填写全部查询条件");
-    ErrorCode PUBLIC_QUERY_RECEIPT_INVALID = new ErrorCode(1_061_014_003, "回执码或查询密码不正确");
     ErrorCode PUBLIC_QUERY_UPDATE_FORBIDDEN = new ErrorCode(1_061_014_004, "该查询不支持修改答卷");
-    ErrorCode PUBLIC_QUERY_REVISION_CONFLICT = new ErrorCode(1_061_014_005, "答卷已被修改，请重新查询后再试");
     ErrorCode PUBLIC_QUERY_FIELD_FORBIDDEN = new ErrorCode(1_061_014_006, "包含不允许修改的题目");
     ErrorCode PUBLIC_QUERY_VERSION_CHANGED = new ErrorCode(1_061_014_007, "所改题目影响了问卷逻辑，请联系问卷负责人处理");
 

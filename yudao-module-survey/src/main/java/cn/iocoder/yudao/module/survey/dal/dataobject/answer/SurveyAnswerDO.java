@@ -121,7 +121,7 @@ public class SurveyAnswerDO extends TenantBaseDO {
      */
     private String userAgent;
     /**
-     * 外部透传 ext 参数
+     * URL 透传外部参数（?ext=...）
      */
     private String extValue;
     /**

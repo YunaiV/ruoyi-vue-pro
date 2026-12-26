@@ -81,9 +81,5 @@ public class SurveyTemplateDO extends TenantBaseDO {
      * 排序号
      */
     private Integer sort;
-    /**
-     * 被选用次数
-     */
-    private Integer useCount;
 
 }

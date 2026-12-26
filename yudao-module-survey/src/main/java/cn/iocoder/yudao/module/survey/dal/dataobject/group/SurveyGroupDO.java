@@ -23,10 +23,6 @@ public class SurveyGroupDO extends TenantBaseDO {
      * 父分组编号 - 顶级
      */
     public static final Long PARENT_ID_ROOT = 0L;
-    /**
-     * 分组编号 - 未分组
-     */
-    public static final Long ID_UNGROUPED = 0L;
 
     /**
      * 分组编号

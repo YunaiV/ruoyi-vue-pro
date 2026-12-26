@@ -23,13 +23,13 @@ public enum SurveyPermissionLevelEnum implements ArrayValuable<Integer> {
      */
     ADMIN(1, "全部权限"),
     /**
-     * 设计、发布、基础投放
-     */
-    WRITE(2, "编辑"),
-    /**
      * 查看、统计、导出答卷
      */
-    READ(3, "查看数据");
+    READ(2, "查看数据"),
+    /**
+     * 设计、发布、基础投放
+     */
+    WRITE(3, "编辑");
 
     public static final Integer[] ARRAYS = Arrays.stream(values())
             .map(SurveyPermissionLevelEnum::getLevel).toArray(Integer[]::new);

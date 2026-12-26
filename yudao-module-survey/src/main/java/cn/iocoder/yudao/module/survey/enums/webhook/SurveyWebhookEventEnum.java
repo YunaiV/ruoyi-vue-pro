@@ -15,8 +15,8 @@ import java.util.Arrays;
 @AllArgsConstructor
 public enum SurveyWebhookEventEnum implements ArrayValuable<Integer> {
 
-    RECORD_SUBMIT(0, "答卷提交"),
-    RECORD_STATUS_CHANGE(1, "答卷状态变更");
+    ANSWER_SUBMIT(0, "答卷提交"),
+    ANSWER_STATUS_CHANGE(1, "答卷状态变更");
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(SurveyWebhookEventEnum::getType).toArray(Integer[]::new);
 

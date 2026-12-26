@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.survey.dal.dataobject.survey;
 
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
-import cn.iocoder.yudao.module.survey.enums.survey.SurveyExtKeyTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetTypeEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
@@ -54,12 +53,6 @@ public class SurveyTargetDO extends TenantBaseDO {
      */
     private Long userId;
     /**
-     * 外部凭证类型
-     *
-     * 枚举 {@link SurveyExtKeyTypeEnum}
-     */
-    private Integer extKeyType;
-    /**
      * 外部凭证原文
      *
      * 归一化去首尾空格
@@ -77,8 +70,6 @@ public class SurveyTargetDO extends TenantBaseDO {
     private String extEmail;
     /**
      * 已提交次数
-     *
-     * 含甄别淘汰按配置计次
      */
     private Integer submitCount;
     /**
