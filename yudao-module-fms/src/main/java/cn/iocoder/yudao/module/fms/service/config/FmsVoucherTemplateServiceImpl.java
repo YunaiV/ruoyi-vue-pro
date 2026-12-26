@@ -297,7 +297,7 @@ public class FmsVoucherTemplateServiceImpl implements FmsVoucherTemplateService 
         boolean saveAmount = false;
         for (FmsVoucherTemplateEntryVO entry : entries) {
             FmsSubjectDO subject = subjectMap.get(entry.getSubjectId());
-            if (ObjUtil.notEqual(subject.getStatus(), CommonStatusEnum.ENABLE.getStatus())) {
+            if (CommonStatusEnum.isDisable(subject.getStatus())) {
                 throw exception(VOUCHER_SUBJECT_DISABLED);
             }
             if (parentSubjectIds.contains(subject.getId())) {
