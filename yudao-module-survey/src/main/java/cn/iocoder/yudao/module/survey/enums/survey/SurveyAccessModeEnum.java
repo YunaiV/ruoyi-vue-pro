@@ -16,7 +16,6 @@ import java.util.Arrays;
 public enum SurveyAccessModeEnum implements ArrayValuable<Integer> {
 
     PUBLIC(0, "公开"),
-    // TODO DONE @AI：改成 private 更好点；已改为 PRIVATE
     PRIVATE(1, "内部员工"),
     PASSWORD(2, "密码访问"),
     WHITELIST(3, "外部白名单");

@@ -6,7 +6,6 @@ import lombok.Getter;
 
 import java.util.Arrays;
 
-// TODO DONE @AI：为什么会有不适用噢。；已删除 NONE，不适用时存 NULL
 /**
  * 问卷内部投放范围枚举
  *
