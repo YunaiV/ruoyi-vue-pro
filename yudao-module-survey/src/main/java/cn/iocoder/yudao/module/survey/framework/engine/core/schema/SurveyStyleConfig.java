@@ -1,0 +1,78 @@
+package cn.iocoder.yudao.module.survey.framework.engine.core.schema;
+
+import lombok.Data;
+
+/**
+ * 问卷外观配置
+ *
+ * @author 芋道源码
+ */
+@Data
+public class SurveyStyleConfig {
+
+    /**
+     * 主题 Key
+     */
+    private String theme;
+    /**
+     * 主色
+     */
+    private String primaryColor;
+    /**
+     * 进度条颜色
+     */
+    private String progressColor;
+    /**
+     * 背景色
+     */
+    private String backgroundColor;
+    /**
+     * 背景图
+     */
+    private String backgroundImage;
+    /**
+     * 背景图模式：cover、repeat、fixed
+     */
+    private String backgroundMode;
+    /**
+     * 头图
+     */
+    private String headerImage;
+    /**
+     * 头图高度，80 至 400
+     */
+    private Integer headerHeight;
+    /**
+     * Logo 地址
+     */
+    private String logoUrl;
+    /**
+     * Logo 位置
+     */
+    private String logoPosition;
+    /**
+     * 页脚文案
+     */
+    private String footerText;
+    /**
+     * 是否显示题号
+     */
+    private Boolean showNumber;
+    /**
+     * 是否显示进度
+     */
+    private Boolean showProgress;
+    /**
+     * 是否显示题型标签
+     */
+    private Boolean showTypeLabel;
+    /**
+     * 是否显示问卷说明
+     */
+    private Boolean showDescription;
+    /**
+     * 分页模式：single 单页、page 按分页符、one_by_one 一题一页
+     */
+    private String paginationMode;
+
+}

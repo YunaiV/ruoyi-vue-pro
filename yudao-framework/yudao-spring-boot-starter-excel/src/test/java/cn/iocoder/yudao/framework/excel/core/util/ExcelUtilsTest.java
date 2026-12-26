@@ -35,12 +35,16 @@ import org.springframework.mock.web.MockMultipartFile;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
@@ -228,6 +232,132 @@ public class ExcelUtilsTest extends BaseMockitoUnitTest {
     @Test
     public void testRead_trimmedDictSheetName_xls() throws Exception {
         assertReadBusinessSheetsOnly(new HSSFWorkbook(), "用户.xls");
+    }
+
+    @Test
+    public void testToSafeText_formula() {
+        // 调用，并断言：七种危险首字符都加单引号
+        for (String prefix : new String[]{"=", "+", "-", "@", "\t", "\r", "\n"}) {
+            assertEquals("'" + prefix + "1", ExcelUtils.toSafeText(prefix + "1"));
+        }
+
+        assertEquals("'\n=1+1", ExcelUtils.toSafeText("\n=1+1"));
+
+        // 调用，并断言：普通文本不变
+        assertEquals("a=1", ExcelUtils.toSafeText("a=1"));
+        assertEquals("", ExcelUtils.toSafeText(null));
+    }
+
+    @Test
+    public void testToSafeText_truncate() {
+        // 准备参数：表情符号占两个字符
+        String emoji = String.join("", Collections.nCopies(20000, "😀"));
+
+        // 调用
+        String result = ExcelUtils.toSafeText(emoji);
+        // 断言：不超过单元格上限，也不会留下半个代理对
+        assertTrue(result.length() <= 32767);
+        assertTrue(result.endsWith("…（内容过长，已截断）"));
+        assertFalse(Character.isHighSurrogate(result.charAt(result.indexOf('…') - 1)));
+
+        // 调用，并断言：刚好到上限时不截断
+        String text = String.join("", Collections.nCopies(32767, "a"));
+        assertEquals(text, ExcelUtils.toSafeText(text));
+    }
+
+    @Test
+    public void testToSafeCell_number() {
+        // 调用，并断言：精度允许时保持数值，超过 15 位有效数字时改为文本
+        assertEquals(new BigDecimal("-31.5"), ExcelUtils.toSafeCell(new BigDecimal("-31.5")));
+        assertEquals("1234567890123456", ExcelUtils.toSafeCell(new BigDecimal("1234567890123456")));
+        assertEquals("'-1234567890123456", ExcelUtils.toSafeCell(new BigDecimal("-1234567890123456")));
+        assertEquals("", ExcelUtils.toSafeCell(null));
+    }
+
+    @Test
+    public void testToSafeCell_numberTypes() {
+        // 调用，并断言：各种数值类型都保持数值，负数不会被加上单引号
+        assertEquals(new BigDecimal("-5"), ExcelUtils.toSafeCell(-5));
+        assertEquals(new BigDecimal("7"), ExcelUtils.toSafeCell(7L));
+        assertEquals(new BigDecimal("-7"), ExcelUtils.toSafeCell(-7L));
+        assertEquals(new BigDecimal("-3"), ExcelUtils.toSafeCell((short) -3));
+        assertEquals(new BigDecimal("-1"), ExcelUtils.toSafeCell((byte) -1));
+        assertEquals(new BigDecimal("1.25"), ExcelUtils.toSafeCell(1.25D));
+        assertEquals(new BigDecimal("-1.25"), ExcelUtils.toSafeCell(-1.25D));
+        assertEquals(new BigDecimal("-0.1"), ExcelUtils.toSafeCell(-0.1F));
+        assertEquals(new BigDecimal("-12"), ExcelUtils.toSafeCell(new BigInteger("-12")));
+        assertEquals(new BigDecimal("-6"), ExcelUtils.toSafeCell(new AtomicInteger(-6)));
+
+        // 调用，并断言：超过 15 位有效数字时改为文本
+        assertEquals("9223372036854775807", ExcelUtils.toSafeCell(Long.MAX_VALUE));
+        assertEquals("'-9223372036854775808", ExcelUtils.toSafeCell(Long.MIN_VALUE));
+        assertEquals("1234567890123456", ExcelUtils.toSafeCell(new BigInteger("1234567890123456")));
+    }
+
+    @Test
+    public void testToSafeCell_notFinite() {
+        // 调用，并断言：非有限数值转为文本，负无穷防公式注入
+        assertEquals("NaN", ExcelUtils.toSafeCell(Double.NaN));
+        assertEquals("Infinity", ExcelUtils.toSafeCell(Double.POSITIVE_INFINITY));
+        assertEquals("'-Infinity", ExcelUtils.toSafeCell(Double.NEGATIVE_INFINITY));
+        assertEquals("NaN", ExcelUtils.toSafeCell(Float.NaN));
+        assertEquals("'-Infinity", ExcelUtils.toSafeCell(Float.NEGATIVE_INFINITY));
+    }
+
+    @Test
+    public void testToSafeCell_zero() {
+        // 调用，并断言：任意写法的零都归一为数值 0
+        for (Object zero : new Object[]{0, 0L, -0.0D, new BigDecimal("0E+20"), new BigDecimal("0E-400"),
+                new BigDecimal("0E+100000000")}) {
+            assertEquals(BigDecimal.ZERO, ExcelUtils.toSafeCell(zero));
+        }
+    }
+
+    @Test
+    public void testToSafeCell_precisionBoundary() {
+        // 调用，并断言：15 位以内保持数值，尾零不占有效位数
+        assertEquals(new BigDecimal("-123456789012345"), ExcelUtils.toSafeCell(new BigDecimal("-123456789012345")));
+        assertEquals(new BigDecimal("1E+14"), ExcelUtils.toSafeCell(new BigDecimal("1E+14")));
+        assertEquals(new BigDecimal("5.000000000000000000"),
+                ExcelUtils.toSafeCell(new BigDecimal("5.000000000000000000")));
+
+        // 调用，并断言：16 位改为文本
+        assertEquals("1000000000000000", ExcelUtils.toSafeCell(new BigDecimal("1E+15")));
+    }
+
+    @Test
+    public void testToSafeCell_underflow() {
+        // 调用，并断言：小于 double 最小正规数时改为文本，不会变成 0
+        assertEquals("0." + "0".repeat(324) + "1", ExcelUtils.toSafeCell(new BigDecimal("1e-325")));
+        assertEquals("'-0." + "0".repeat(324) + "1", ExcelUtils.toSafeCell(new BigDecimal("-1e-325")));
+        assertTrue(ExcelUtils.toSafeCell(Double.MIN_VALUE) instanceof String);
+
+        // 调用，并断言：正规数范围内保持数值
+        assertEquals(new BigDecimal("1e-307"), ExcelUtils.toSafeCell(new BigDecimal("1e-307")));
+    }
+
+    @Test
+    public void testToSafeCell_extremeExponent() {
+        // 调用，并断言：展开后超过单元格上限时使用科学计数法，不会耗尽内存
+        assertEquals("1E+40000", ExcelUtils.toSafeCell(new BigDecimal("1E+40000")));
+        assertEquals("'-1E+40000", ExcelUtils.toSafeCell(new BigDecimal("-1E+40000")));
+        assertEquals("1E+100000000", ExcelUtils.toSafeCell(new BigDecimal("1E+100000000")));
+        assertEquals("1E-100000000", ExcelUtils.toSafeCell(new BigDecimal("1E-100000000")));
+        assertEquals("1E+2147483647", ExcelUtils.toSafeCell(new BigDecimal(BigInteger.ONE, -Integer.MAX_VALUE)));
+        assertEquals("1E+2147483648", ExcelUtils.toSafeCell(new BigDecimal(BigInteger.ONE, Integer.MIN_VALUE)));
+
+        // 调用，并断言：有效数字本身超过单元格上限时截断
+        String result = (String) ExcelUtils.toSafeCell(new BigDecimal("-" + "1".repeat(40000)));
+        assertEquals(32767, result.length());
+        assertTrue(result.startsWith("'-111"));
+        assertTrue(result.endsWith("…（内容过长，已截断）"));
+    }
+
+    @Test
+    public void testToSafeRow() {
+        // 调用，并断言：逐个处理单元格，空值转为空串
+        assertEquals(Arrays.asList("'=1", new BigDecimal("1"), "", "true"),
+                ExcelUtils.toSafeRow(Arrays.asList("=1", new BigDecimal("1"), null, true)));
     }
 
     /**

@@ -1,0 +1,40 @@
+package cn.iocoder.yudao.module.survey.framework.engine.core.schema;
+
+import lombok.Data;
+
+import java.util.List;
+
+/**
+ * 问卷选项
+ *
+ * @author 芋道源码
+ */
+@Data
+public class SurveyOption {
+
+    /**
+     * 选项 Key
+     */
+    private String key;
+    /**
+     * 选项文案
+     */
+    private String label;
+    /**
+     * 选项图片地址
+     */
+    private String image;
+    /**
+     * 是否为「其他」补充项
+     */
+    private Boolean other;
+    /**
+     * 是否与其他选项互斥
+     */
+    private Boolean exclusive;
+    /**
+     * 级联下级选项
+     */
+    private List<SurveyOption> children;
+
+}
