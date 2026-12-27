@@ -26,7 +26,6 @@ public interface ErrorCodeConstants {
     ErrorCode BANK_HAS_QUESTION = new ErrorCode(1_075_001_002, "题库下存在 {} 道试题，无法删除");
     ErrorCode BANK_USED_BY_PAPER = new ErrorCode(1_075_001_003, "题库已被 {} 条试卷抽题规则使用，无法删除");
     ErrorCode BANK_DISABLED = new ErrorCode(1_075_001_004, "题库【{}】已停用");
-    ErrorCode BANK_PRACTICE_DEPT_REQUIRED = new ErrorCode(1_075_001_005, "请选择开放刷题的部门，或选择全员开放");
 
     // ========== 试题 1-075-002-000 ==========
     ErrorCode QUESTION_NOT_EXISTS = new ErrorCode(1_075_002_000, "试题不存在");
