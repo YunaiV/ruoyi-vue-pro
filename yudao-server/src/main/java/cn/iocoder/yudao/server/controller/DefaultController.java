@@ -64,6 +64,12 @@ public class DefaultController {
                 "[WMS 仓库管理系统 yudao-module-wms - 已禁用][参考 https://doc.iocoder.cn/wms/build/ 开启]");
     }
 
+    @RequestMapping(value = { "/admin-api/tms/**"})
+    public CommonResult<Boolean> tms404() {
+        return CommonResult.error(NOT_IMPLEMENTED.getCode(),
+                "[TMS 运输管理系统 yudao-module-tms - 已禁用][参考 https://doc.iocoder.cn/tms/build/ 开启]");
+    }
+
     @RequestMapping("/admin-api/crm/**")
     public CommonResult<Boolean> crm404() {
         return CommonResult.error(NOT_IMPLEMENTED.getCode(),
