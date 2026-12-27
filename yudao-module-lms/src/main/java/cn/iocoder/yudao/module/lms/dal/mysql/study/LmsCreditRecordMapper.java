@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.lms.dal.mysql.study;
 
-import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
@@ -31,6 +30,10 @@ public interface LmsCreditRecordMapper extends BaseMapperX<LmsCreditRecordDO> {
                 .orderByDesc(LmsCreditRecordDO::getId));
     }
 
+    default LmsCreditRecordDO selectByIdForUpdate(Long id) {
+        return selectOneForUpdate(LmsCreditRecordDO::getId, id);
+    }
+
     default LmsCreditRecordDO selectByUserIdAndBizKey(Long userId, String bizKey) {
         return selectOne(LmsCreditRecordDO::getUserId, userId, LmsCreditRecordDO::getBizKey, bizKey);
     }
@@ -50,16 +53,16 @@ public interface LmsCreditRecordMapper extends BaseMapperX<LmsCreditRecordDO> {
      * 按部门、用户汇总年度学分
      *
      * @param creditYear 归属年度
-     * @param userIds    用户编号，为空表示全部
-     * @param deptIds    部门编号，为空表示全部
+     * @param userIds    用户编号；null 表示全部，不允许为空集合
+     * @param deptIds    部门编号；null 表示全部，不允许为空集合
      * @return 汇总结果
      */
     default List<Map<String, Object>> selectSumGroupByDeptIdAndUserId(Integer creditYear, Collection<Long> userIds, Collection<Long> deptIds) {
         return selectMaps(new QueryWrapper<LmsCreditRecordDO>()
                 .select("dept_id", "user_id", "SUM(credit) AS total")
                 .eq("credit_year", creditYear)
-                .in(CollUtil.isNotEmpty(userIds), "user_id", userIds)
-                .in(CollUtil.isNotEmpty(deptIds), "dept_id", deptIds)
+                .in(userIds != null, "user_id", userIds)
+                .in(deptIds != null, "dept_id", deptIds)
                 .groupBy("dept_id", "user_id")
                 .orderByAsc("dept_id", "user_id"));
     }

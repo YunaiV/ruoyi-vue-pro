@@ -1,15 +1,10 @@
 package cn.iocoder.yudao.module.lms.dal.redis.plan;
 
-import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import jakarta.annotation.Resource;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.time.Duration;
-import java.time.LocalDateTime;
 
 import static cn.iocoder.yudao.module.lms.dal.redis.RedisKeyConstants.SIGN_ERROR;
 import static cn.iocoder.yudao.module.lms.dal.redis.RedisKeyConstants.SIGN_TOKEN;
@@ -42,22 +37,20 @@ public class LmsSignTokenRedisDAO {
      * 写入签到令牌，旧令牌立即失效
      *
      * @param scheduleId 排课编号
-     * @param signToken  签到令牌
+     * @param code       6 位数字口令
      */
-    public void set(Long scheduleId, SignToken signToken) {
-        stringRedisTemplate.opsForValue().set(String.format(SIGN_TOKEN, scheduleId),
-                JsonUtils.toJsonString(signToken), TOKEN_TIMEOUT);
+    public void set(Long scheduleId, String code) {
+        stringRedisTemplate.opsForValue().set(String.format(SIGN_TOKEN, scheduleId), code, TOKEN_TIMEOUT);
     }
 
     /**
      * 查询签到令牌
      *
      * @param scheduleId 排课编号
-     * @return 签到令牌；未生成或已过期时返回 null
+     * @return 6 位数字口令；未生成或已过期时返回 null
      */
-    public SignToken get(Long scheduleId) {
-        String value = stringRedisTemplate.opsForValue().get(String.format(SIGN_TOKEN, scheduleId));
-        return JsonUtils.parseObject(value, SignToken.class);
+    public String get(Long scheduleId) {
+        return stringRedisTemplate.opsForValue().get(String.format(SIGN_TOKEN, scheduleId));
     }
 
     /**
@@ -98,26 +91,6 @@ public class LmsSignTokenRedisDAO {
      */
     public void clearAttempt(Long scheduleId, Long userId) {
         stringRedisTemplate.delete(String.format(SIGN_ERROR, scheduleId, userId));
-    }
-
-    // TODO @AI：签到令牌，为什么不使用 redis key 的 exmpireTime 噢？
-    /**
-     * 签到令牌
-     */
-    @Data
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class SignToken {
-
-        /**
-         * 6 位数字口令
-         */
-        private String code;
-        /**
-         * 过期时间
-         */
-        private LocalDateTime expireTime;
-
     }
 
 }

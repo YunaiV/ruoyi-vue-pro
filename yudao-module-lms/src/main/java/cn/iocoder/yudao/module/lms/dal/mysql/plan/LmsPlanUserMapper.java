@@ -6,9 +6,11 @@ import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.user.LmsPlanUserPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.plan.LmsPortalPlanPageReqVO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanAttendanceDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanUserDO;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserStatusEnum;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.github.yulichang.wrapper.MPJLambdaWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.time.LocalDateTime;
@@ -51,17 +53,23 @@ public interface LmsPlanUserMapper extends BaseMapperX<LmsPlanUserDO> {
      * @param statuses         学员状态
      * @return 计划学员分页
      */
-    // TODO @AI：可以 mybatis plus join 么？
     default PageResult<LmsPlanUserDO> selectAttendancePage(PageParam pageParam, Long planId, Long scheduleId,
                                                            Integer attendanceStatus, Collection<Integer> statuses) {
         boolean notSigned = Integer.valueOf(0).equals(attendanceStatus);
-        String attendanceSql = "SELECT 1 FROM lms_plan_attendance a WHERE a.user_id = lms_plan_user.user_id AND a.schedule_id = {0}";
-        return selectPage(pageParam, new LambdaQueryWrapperX<LmsPlanUserDO>()
+        return selectJoinPage(pageParam, LmsPlanUserDO.class, new MPJLambdaWrapper<LmsPlanUserDO>()
+                .selectAll(LmsPlanUserDO.class)
+                .leftJoin(LmsPlanAttendanceDO.class, on -> on
+                        .eq(LmsPlanAttendanceDO::getUserId, LmsPlanUserDO::getUserId)
+                        .eq(LmsPlanAttendanceDO::getScheduleId, scheduleId))
                 .eq(LmsPlanUserDO::getPlanId, planId)
                 .in(LmsPlanUserDO::getStatus, statuses)
-                .notExists(notSigned, attendanceSql, scheduleId)
-                .exists(attendanceStatus != null && !notSigned, attendanceSql + " AND a.status = {1}", scheduleId, attendanceStatus)
+                .isNull(notSigned, LmsPlanAttendanceDO::getId)
+                .eq(attendanceStatus != null && !notSigned, LmsPlanAttendanceDO::getStatus, attendanceStatus)
                 .orderByAsc(LmsPlanUserDO::getId));
+    }
+
+    default LmsPlanUserDO selectByIdForUpdate(Long id) {
+        return selectOneForUpdate(LmsPlanUserDO::getId, id);
     }
 
     default LmsPlanUserDO selectByPlanIdAndUserId(Long planId, Long userId) {

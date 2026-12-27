@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.lms.dal.mysql.teaching;
 
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
@@ -21,17 +22,9 @@ import java.util.List;
 @Mapper
 public interface LmsCourseQaMapper extends BaseMapperX<LmsCourseQaDO> {
 
-    /**
-     * 查询学员答疑分页，只包含顶层提问
-     *
-     * @param reqVO     分页查询
-     * @param courseIds 课程编号，为空表示全部
-     * @return 提问分页
-     */
-    // TODO @AI：selectPageByXX？注释不用写？为什么“只包含顶层提问”，怎么体现出来了；
-    default PageResult<LmsCourseQaDO> selectPage(LmsTeachingQaPageReqVO reqVO, Collection<Long> courseIds) {
+    default PageResult<LmsCourseQaDO> selectPageByParentId(LmsTeachingQaPageReqVO reqVO, Long parentId, Collection<Long> courseIds) {
         return selectPage(reqVO, new LambdaQueryWrapperX<LmsCourseQaDO>()
-                .eq(LmsCourseQaDO::getParentId, LmsCourseQaDO.PARENT_ID_ROOT)
+                .eq(LmsCourseQaDO::getParentId, parentId)
                 .eqIfPresent(LmsCourseQaDO::getCourseId, reqVO.getCourseId())
                 .inIfPresent(LmsCourseQaDO::getCourseId, courseIds)
                 .likeIfPresent(LmsCourseQaDO::getContent, reqVO.getContent())
@@ -42,8 +35,7 @@ public interface LmsCourseQaMapper extends BaseMapperX<LmsCourseQaDO> {
                 .orderByDesc(LmsCourseQaDO::getId));
     }
 
-    // TODO @AI：selectPageBy？agents md 强调下；
-    default PageResult<LmsCourseQaDO> selectPortalPage(LmsPortalQaPageReqVO reqVO, Long courseId) {
+    default PageResult<LmsCourseQaDO> selectPageByCourseId(LmsPortalQaPageReqVO reqVO, Long courseId) {
         return selectPage(reqVO, new LambdaQueryWrapperX<LmsCourseQaDO>()
                 .eq(LmsCourseQaDO::getCourseId, courseId)
                 .eq(LmsCourseQaDO::getParentId, LmsCourseQaDO.PARENT_ID_ROOT)
@@ -74,23 +66,23 @@ public interface LmsCourseQaMapper extends BaseMapperX<LmsCourseQaDO> {
      *
      * @param id         编号
      * @param hidden     是否隐藏
-     * @param hideReason 隐藏原因
+     * @param hideReason 隐藏原因，恢复时为空
      * @param hideUserId 隐藏操作人，恢复时为空
      * @param hideTime   隐藏时间，恢复时为空
      */
     default void updateHiddenById(Long id, Boolean hidden, String hideReason, Long hideUserId, LocalDateTime hideTime) {
-        update(new LmsCourseQaDO().setHidden(hidden).setHideReason(hideReason).setTop(false), new LambdaUpdateWrapper<LmsCourseQaDO>()
+        update(new LmsCourseQaDO().setHidden(hidden).setTop(false), new LambdaUpdateWrapper<LmsCourseQaDO>()
                 .eq(LmsCourseQaDO::getId, id)
+                .set(LmsCourseQaDO::getHideReason, StrUtil.nullToEmpty(hideReason))
                 .set(LmsCourseQaDO::getHideUserId, hideUserId)
                 .set(LmsCourseQaDO::getHideTime, hideTime));
     }
 
-    // TODO @AI：ByPending？agents md 。。。
-    default Long selectCountPending() {
+    default Long selectCountByParentIdAndReplied(Long parentId, Boolean replied, Boolean hidden) {
         return selectCount(new LambdaQueryWrapperX<LmsCourseQaDO>()
-                .eq(LmsCourseQaDO::getParentId, LmsCourseQaDO.PARENT_ID_ROOT)
-                .eq(LmsCourseQaDO::getReplied, false)
-                .eq(LmsCourseQaDO::getHidden, false));
+                .eq(LmsCourseQaDO::getParentId, parentId)
+                .eq(LmsCourseQaDO::getReplied, replied)
+                .eq(LmsCourseQaDO::getHidden, hidden));
     }
 
 }

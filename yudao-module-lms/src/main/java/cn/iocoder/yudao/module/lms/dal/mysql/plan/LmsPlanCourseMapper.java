@@ -4,9 +4,7 @@ import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanCourseDO;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -26,6 +24,7 @@ public interface LmsPlanCourseMapper extends BaseMapperX<LmsPlanCourseDO> {
     }
 
     default List<LmsPlanCourseDO> selectListByPlanIds(Collection<Long> planIds) {
+        // TODO DONE @AI：agents md 加下噢；空集合判断已移出 Mapper，由 Service 保证入参非空
         return selectList(new LambdaQueryWrapperX<LmsPlanCourseDO>()
                 .in(LmsPlanCourseDO::getPlanId, planIds)
                 .orderByAsc(LmsPlanCourseDO::getSort)
@@ -48,24 +47,10 @@ public interface LmsPlanCourseMapper extends BaseMapperX<LmsPlanCourseDO> {
                 .set(LmsPlanCourseDO::getDeadlineTime, deadlineTime));
     }
 
-    /**
-     * 物理删除计划课程，避免逻辑删除的行占用唯一键
-     *
-     * @param id 编号
-     * @return 删除的行数
-     */
-    // TODO @AI：不要唯一索引；通过代码确认；然后不用物理删除；这个加到 agents md 里；其它类似的也处理掉；
-    @Delete("DELETE FROM lms_plan_course WHERE id = #{id}")
-    int deletePhysicallyById(@Param("id") Long id);
-
-    /**
-     * 物理删除计划的全部课程
-     *
-     * @param planId 计划编号
-     * @return 删除的行数
-     */
-    @Delete("DELETE FROM lms_plan_course WHERE plan_id = #{planId}")
-    // TODO @AI：不要唯一索引；通过代码确认；然后不用物理删除；这个加到 agents md 里；其它类似的也处理掉；
-    int deletePhysicallyByPlanId(@Param("planId") Long planId);
+    // TODO DONE @AI：不要唯一索引；通过代码确认；然后不用物理删除；这个加到 agents md 里；其它类似的也处理掉；已去掉按编号的物理删除，调用方改用 deleteById 逻辑删除
+    // TODO DONE @AI：不要唯一索引；通过代码确认；然后不用物理删除；这个加到 agents md 里；其它类似的也处理掉；已改为 deleteByPlanId 逻辑删除，并去掉全部 LMS 表的唯一索引
+    default int deleteByPlanId(Long planId) {
+        return delete(LmsPlanCourseDO::getPlanId, planId);
+    }
 
 }

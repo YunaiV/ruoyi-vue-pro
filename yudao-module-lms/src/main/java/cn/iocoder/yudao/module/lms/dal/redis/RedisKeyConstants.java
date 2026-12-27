@@ -11,7 +11,7 @@ public interface RedisKeyConstants {
      * 排课的签到令牌
      *
      * KEY 格式：lms:sign:token:{scheduleId}
-     * VALUE 数据类型：String，JSON 格式的口令与过期时间
+     * VALUE 数据类型：String，6 位数字口令
      */
     String SIGN_TOKEN = "lms:sign:token:%d";
 

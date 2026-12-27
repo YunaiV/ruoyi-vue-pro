@@ -8,12 +8,18 @@ import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -32,7 +38,7 @@ public class LmsAttachmentUtilsTest extends BaseMockitoUnitTest {
     @Test
     public void testBuildAttachmentList_success() {
         // 调用
-        List<LmsCourseDO.Attachment> result = LmsAttachmentUtils.buildAttachmentList(List.of(buildReqVO(URL, "讲义.docx")));
+        List<LmsCourseDO.Attachment> result = LmsAttachmentUtils.buildAttachmentList(Collections.singletonList(buildReqVO(URL, "讲义.docx")));
         // 断言：全部取提交值，扩展名取自文件名
         assertEquals(1, result.size());
         LmsCourseDO.Attachment attachment = result.get(0);
@@ -50,7 +56,7 @@ public class LmsAttachmentUtilsTest extends BaseMockitoUnitTest {
 
         // 调用
         List<LmsCourseDO.Attachment> result = LmsAttachmentUtils.buildAttachmentList(
-                List.of(buildReqVO(encodedUrl, ""), buildReqVO(percentUrl, null)));
+                Arrays.asList(buildReqVO(encodedUrl, ""), buildReqVO(percentUrl, null)));
         // 断言：文件名从访问地址中解析，访问地址保持原值
         assertEquals("讲义.pdf", result.get(0).getName());
         assertEquals("pdf", result.get(0).getExtension());
@@ -61,7 +67,7 @@ public class LmsAttachmentUtilsTest extends BaseMockitoUnitTest {
     @Test
     public void testBuildAttachmentList_nameWithoutExtension() {
         // 调用
-        List<LmsCourseDO.Attachment> result = LmsAttachmentUtils.buildAttachmentList(List.of(buildReqVO(URL + "?sign=1", "讲义")));
+        List<LmsCourseDO.Attachment> result = LmsAttachmentUtils.buildAttachmentList(Collections.singletonList(buildReqVO(URL + "?sign=1", "讲义")));
         // 断言：文件名取提交值，扩展名从访问地址中解析
         assertEquals("讲义", result.get(0).getName());
         assertEquals("pdf", result.get(0).getExtension());
@@ -71,7 +77,7 @@ public class LmsAttachmentUtilsTest extends BaseMockitoUnitTest {
     public void testBuildAttachmentList_empty() {
         // 调用，并断言
         assertTrue(LmsAttachmentUtils.buildAttachmentList(null).isEmpty());
-        assertTrue(LmsAttachmentUtils.buildAttachmentList(List.of()).isEmpty());
+        assertTrue(LmsAttachmentUtils.buildAttachmentList(Collections.emptyList()).isEmpty());
     }
 
     @Test
@@ -85,7 +91,7 @@ public class LmsAttachmentUtilsTest extends BaseMockitoUnitTest {
     @Test
     public void testBuildPresignedAttachmentList() {
         // 准备参数
-        List<LmsCourseDO.Attachment> attachments = LmsAttachmentUtils.buildAttachmentList(List.of(buildReqVO(URL, null)));
+        List<LmsCourseDO.Attachment> attachments = LmsAttachmentUtils.buildAttachmentList(Collections.singletonList(buildReqVO(URL, null)));
         // mock 方法
         when(fileApi.presignGetUrlQuietly(eq(URL), eq(7200))).thenReturn(URL + "?sign=1");
 
@@ -96,6 +102,36 @@ public class LmsAttachmentUtilsTest extends BaseMockitoUnitTest {
         assertEquals("a.pdf", result.get(0).getName());
         assertEquals(URL + "?sign=1", result.get(0).getUrl());
         assertEquals(URL, attachments.get(0).getUrl());
+    }
+
+    @Test
+    public void testGetFileContent_blank() {
+        // 调用，并断言：没有地址时，不读取
+        assertNull(LmsAttachmentUtils.getFileContent(fileApi, null));
+        assertNull(LmsAttachmentUtils.getFileContent(fileApi, ""));
+        verifyNoInteractions(fileApi);
+    }
+
+    @Test
+    public void testGetFileContent_hit() {
+        // mock 方法
+        String url = URL + "?sign=1";
+        when(fileApi.getFileContentByUrl(eq(url), anyLong())).thenReturn(new byte[]{1});
+
+        // 调用，并断言：原地址命中时，不再重复读取
+        assertArrayEquals(new byte[]{1}, LmsAttachmentUtils.getFileContent(fileApi, url));
+        verify(fileApi, never()).getFileContentByUrl(eq(URL), anyLong());
+    }
+
+    @Test
+    public void testGetFileContent_fallback() {
+        // mock 方法：只有去掉查询参数的地址可以读取
+        String url = URL + "?sign=1";
+        when(fileApi.getFileContentByUrl(eq(url), anyLong())).thenReturn(null);
+        when(fileApi.getFileContentByUrl(eq(URL), anyLong())).thenReturn(new byte[]{1});
+
+        // 调用，并断言
+        assertArrayEquals(new byte[]{1}, LmsAttachmentUtils.getFileContent(fileApi, url));
     }
 
     private static LmsFileSaveReqVO buildReqVO(String url, String name) {

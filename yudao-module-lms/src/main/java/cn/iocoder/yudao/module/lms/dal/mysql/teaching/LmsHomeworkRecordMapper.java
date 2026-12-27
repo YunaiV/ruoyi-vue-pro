@@ -20,14 +20,6 @@ import java.util.List;
 @Mapper
 public interface LmsHomeworkRecordMapper extends BaseMapperX<LmsHomeworkRecordDO> {
 
-    /**
-     * 查询作业批改分页
-     *
-     * @param reqVO     分页查询
-     * @param courseIds 课程编号，为空表示全部
-     * @return 作业分页
-     */
-    // TODO@AI：是不是不用写注释“查询作业批改分页”
     default PageResult<LmsHomeworkRecordDO> selectPage(LmsTeachingHomeworkPageReqVO reqVO, Collection<Long> courseIds) {
         return selectPage(reqVO, new LambdaQueryWrapperX<LmsHomeworkRecordDO>()
                 .eqIfPresent(LmsHomeworkRecordDO::getCourseId, reqVO.getCourseId())
@@ -68,9 +60,8 @@ public interface LmsHomeworkRecordMapper extends BaseMapperX<LmsHomeworkRecordDO
                 .eq(LmsHomeworkRecordDO::getStatus, LmsHomeworkStatusEnum.PENDING.getStatus()));
     }
 
-    // TODO @AI：看看“selectCountPending”命名；
-    default Long selectCountPending() {
-        return selectCount(LmsHomeworkRecordDO::getStatus, LmsHomeworkStatusEnum.PENDING.getStatus());
+    default Long selectCountByStatus(Integer status) {
+        return selectCount(LmsHomeworkRecordDO::getStatus, status);
     }
 
 }

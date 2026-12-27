@@ -9,11 +9,8 @@ import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-// TODO @AI：还是不用这个特性，逻辑里查询，不要这么搞。对齐别的模块噢；
 /**
- * lms 模块的数据权限 Configuration
- *
- * 部门数据权限只用于管理端的分页和导出，LMS 的 Service 默认关闭，由分页方法单独开启
+ * LMS 模块的数据权限 Configuration
  *
  * @author 芋道源码
  */

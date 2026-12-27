@@ -23,13 +23,7 @@ public interface LmsCertTemplateMapper extends BaseMapperX<LmsCertTemplateDO> {
                 .orderByDesc(LmsCertTemplateDO::getId));
     }
 
-    /**
-     * 更新证书模板；图片和签发人单独设置，支持清空
-     *
-     * @param updateObj 更新对象
-     */
-    // TODO @AI：我们一般叫 updateForSave；是不是 agents md 要继续噢；
-    default void updateTemplateById(LmsCertTemplateDO updateObj) {
+    default void updateForSave(LmsCertTemplateDO updateObj) {
         update(new LmsCertTemplateDO().setName(updateObj.getName()).setTitle(updateObj.getTitle())
                 .setContent(updateObj.getContent()).setIssuerName(updateObj.getIssuerName()), new LambdaUpdateWrapper<LmsCertTemplateDO>()
                 .eq(LmsCertTemplateDO::getId, updateObj.getId())

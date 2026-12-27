@@ -32,16 +32,7 @@ public interface LmsPlanMapper extends BaseMapperX<LmsPlanDO> {
                 .orderByDesc(LmsPlanDO::getId));
     }
 
-    /**
-     * 查询开放报名的培训计划分页
-     *
-     * @param reqVO   分页查询
-     * @param planIds 报名范围内的计划编号
-     * @param now     当前时间
-     * @return 培训计划分页
-     */
-    // TODO @AI：“selctPageBy” 是不是更合理，agents md 强调下；
-    default PageResult<LmsPlanDO> selectCatalogPage(LmsPortalPlanCatalogPageReqVO reqVO, Collection<Long> planIds, LocalDateTime now) {
+    default PageResult<LmsPlanDO> selectPageByCatalog(LmsPortalPlanCatalogPageReqVO reqVO, Collection<Long> planIds, LocalDateTime now) {
         return selectPage(reqVO, new LambdaQueryWrapperX<LmsPlanDO>()
                 .likeIfPresent(LmsPlanDO::getName, reqVO.getName())
                 .in(LmsPlanDO::getId, planIds)

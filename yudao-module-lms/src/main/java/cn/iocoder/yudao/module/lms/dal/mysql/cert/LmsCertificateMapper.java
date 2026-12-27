@@ -21,16 +21,6 @@ import java.util.Collection;
 @Mapper
 public interface LmsCertificateMapper extends BaseMapperX<LmsCertificateDO> {
 
-    // TODO @AI：这个是不是不用注释噢？agents md；
-    /**
-     * 查询证书分页
-     *
-     * @param reqVO        分页查询
-     * @param userIds      持证用户编号数组；为空表示不过滤
-     * @param now          当前时间
-     * @param expiringTime 临期的截止时间
-     * @return 证书分页
-     */
     default PageResult<LmsCertificateDO> selectPage(LmsCertificatePageReqVO reqVO, Collection<Long> userIds,
                                                     LocalDateTime now, LocalDateTime expiringTime) {
         LambdaQueryWrapperX<LmsCertificateDO> query = new LambdaQueryWrapperX<LmsCertificateDO>()
@@ -40,15 +30,21 @@ public interface LmsCertificateMapper extends BaseMapperX<LmsCertificateDO> {
                 .betweenIfPresent(LmsCertificateDO::getIssueTime, reqVO.getIssueTime());
         // 状态由撤销标记和到期时间推导
         LmsCertificateStatusEnum status = LmsCertificateStatusEnum.valueOfStatus(reqVO.getStatus());
-        // TODO @AI：jdk8 兼容性，agents md 记录下；不要使用超过 jdk8 的语法；
         if (status != null) {
             query.eq(LmsCertificateDO::getRevoked, status == LmsCertificateStatusEnum.REVOKED);
             switch (status) {
-                case VALID -> query.and(wrapper -> wrapper.isNull(LmsCertificateDO::getExpireTime)
-                        .or().gt(LmsCertificateDO::getExpireTime, expiringTime));
-                case EXPIRING -> query.gt(LmsCertificateDO::getExpireTime, now).le(LmsCertificateDO::getExpireTime, expiringTime);
-                case EXPIRED -> query.le(LmsCertificateDO::getExpireTime, now);
-                default -> { }
+                case VALID:
+                    query.and(wrapper -> wrapper.isNull(LmsCertificateDO::getExpireTime)
+                            .or().gt(LmsCertificateDO::getExpireTime, expiringTime));
+                    break;
+                case EXPIRING:
+                    query.gt(LmsCertificateDO::getExpireTime, now).le(LmsCertificateDO::getExpireTime, expiringTime);
+                    break;
+                case EXPIRED:
+                    query.le(LmsCertificateDO::getExpireTime, now);
+                    break;
+                default:
+                    break;
             }
         }
         return selectPage(reqVO, query.orderByDesc(LmsCertificateDO::getId));

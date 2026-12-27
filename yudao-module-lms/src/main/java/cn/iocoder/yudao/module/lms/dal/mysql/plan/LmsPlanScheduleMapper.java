@@ -22,18 +22,7 @@ import java.util.List;
 @Mapper
 public interface LmsPlanScheduleMapper extends BaseMapperX<LmsPlanScheduleDO> {
 
-    /**
-     * 查询授课安排分页
-     *
-     * @param reqVO       分页查询
-     * @param lecturerIds 讲师编号数组；null 表示不限制，空集合返回空结果
-     * @return 排课分页
-     */
-    // TODO @AI：是不是不用注释噢？
     default PageResult<LmsPlanScheduleDO> selectPage(LmsTeachingSchedulePageReqVO reqVO, Collection<Long> lecturerIds) {
-        if (lecturerIds != null && lecturerIds.isEmpty()) {
-            return PageResult.empty();
-        }
         return selectPage(reqVO, new LambdaQueryWrapperX<LmsPlanScheduleDO>()
                 .likeIfPresent(LmsPlanScheduleDO::getTitle, reqVO.getTitle())
                 .eqIfPresent(LmsPlanScheduleDO::getType, reqVO.getType())
@@ -49,9 +38,6 @@ public interface LmsPlanScheduleMapper extends BaseMapperX<LmsPlanScheduleDO> {
     }
 
     default List<LmsPlanScheduleDO> selectListByPlanIds(Collection<Long> planIds) {
-        if (CollUtil.isEmpty(planIds)) {
-            return Collections.emptyList();
-        }
         return selectList(new LambdaQueryWrapperX<LmsPlanScheduleDO>()
                 .in(LmsPlanScheduleDO::getPlanId, planIds)
                 .orderByAsc(LmsPlanScheduleDO::getStartTime)

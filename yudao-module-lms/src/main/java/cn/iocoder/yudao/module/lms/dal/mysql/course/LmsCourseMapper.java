@@ -1,10 +1,8 @@
 package cn.iocoder.yudao.module.lms.dal.mysql.course;
 
-import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
-import cn.iocoder.yudao.framework.mybatis.core.util.MyBatisUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
@@ -14,7 +12,6 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -32,8 +29,7 @@ public interface LmsCourseMapper extends BaseMapperX<LmsCourseDO> {
                 .eqIfPresent(LmsCourseDO::getStatus, reqVO.getStatus())
                 .eqIfPresent(LmsCourseDO::getDisableSelfLearning, reqVO.getDisableSelfLearning())
                 .betweenIfPresent(LmsCourseDO::getCreateTime, reqVO.getCreateTime())
-                // TODO @AI：是不是搞个 findInSet 的方法到 LambdaQueryWrapperX 里。然后后续 agents md 里可以加下用法；
-                .apply(lecturerId != null, "(" + MyBatisUtils.findInSet("lecturer_ids") + ")", lecturerId)
+                .findInSetIfPresent(LmsCourseDO::getLecturerIds, lecturerId)
                 .orderByAsc(LmsCourseDO::getSort)
                 .orderByDesc(LmsCourseDO::getId));
     }
@@ -75,15 +71,12 @@ public interface LmsCourseMapper extends BaseMapperX<LmsCourseDO> {
 
     default Long selectCountByLecturerId(Long lecturerId) {
         return selectCount(new LambdaQueryWrapperX<LmsCourseDO>()
-                .apply("(" + MyBatisUtils.findInSet("lecturer_ids") + ")", lecturerId));
+                .findInSet(LmsCourseDO::getLecturerIds, lecturerId));
     }
 
     default List<LmsCourseDO> selectListByLecturerIds(Collection<Long> lecturerIds) {
-        if (CollUtil.isEmpty(lecturerIds)) {
-            return Collections.emptyList();
-        }
         return selectList(new LambdaQueryWrapperX<LmsCourseDO>()
-                .apply("(" + MyBatisUtils.findInSet("lecturer_ids", lecturerIds) + ")", lecturerIds.toArray()));
+                .findInSet(LmsCourseDO::getLecturerIds, lecturerIds));
     }
 
     default List<LmsCourseDO> selectListByNameLike(String name) {

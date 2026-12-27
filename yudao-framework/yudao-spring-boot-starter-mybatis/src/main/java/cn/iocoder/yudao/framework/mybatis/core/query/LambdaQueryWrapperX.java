@@ -1,8 +1,10 @@
 package cn.iocoder.yudao.framework.mybatis.core.query;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.iocoder.yudao.framework.common.util.collection.ArrayUtils;
+import cn.iocoder.yudao.framework.mybatis.core.util.MyBatisUtils;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import org.springframework.util.StringUtils;
@@ -125,6 +127,58 @@ public class LambdaQueryWrapperX<T> extends LambdaQueryWrapper<T> {
             SFunction<T, ?> beginColumn, SFunction<T, ?> endColumn, LocalDateTime[] times) {
         return leIfPresent(beginColumn, ArrayUtils.get(times, 1))
                 .geIfPresent(endColumn, ArrayUtils.get(times, 0));
+    }
+
+    /**
+     * 拼接跨数据库的 find_in_set 条件，匹配逗号分隔的字段包含指定值的记录
+     *
+     * @param column 逗号分隔的字段
+     * @param val 匹配值
+     * @return 查询条件
+     */
+    public LambdaQueryWrapperX<T> findInSet(SFunction<T, ?> column, Object val) {
+        super.apply("(" + MyBatisUtils.findInSet(getUnquotedColumn(column)) + ")", val);
+        return this;
+    }
+
+    public LambdaQueryWrapperX<T> findInSetIfPresent(SFunction<T, ?> column, Object val) {
+        if (ObjectUtil.isNotEmpty(val)) {
+            return findInSet(column, val);
+        }
+        return this;
+    }
+
+    /**
+     * 拼接跨数据库的 find_in_set 条件，匹配逗号分隔的字段包含任一指定值的记录
+     *
+     * <p>多个值使用 OR 连接，并整体加括号，避免影响前后的其它条件。</p>
+     *
+     * @param column 逗号分隔的字段
+     * @param values 匹配值集合；不允许为空，可能为空时使用 {@link #findInSetIfPresent(SFunction, Collection)}
+     * @return 查询条件
+     */
+    public LambdaQueryWrapperX<T> findInSet(SFunction<T, ?> column, Collection<?> values) {
+        super.apply("(" + MyBatisUtils.findInSet(getUnquotedColumn(column), values) + ")", values.toArray());
+        return this;
+    }
+
+    public LambdaQueryWrapperX<T> findInSetIfPresent(SFunction<T, ?> column, Collection<?> values) {
+        if (CollUtil.isNotEmpty(values)) {
+            return findInSet(column, values);
+        }
+        return this;
+    }
+
+    /**
+     * 获得去除反引号的列名
+     *
+     * <p>{@code @TableField("`xxx`")} 声明的列名会原样带上反引号，无法通过 {@link MyBatisUtils} 的列名安全校验。</p>
+     *
+     * @param column 字段
+     * @return 列名
+     */
+    private String getUnquotedColumn(SFunction<T, ?> column) {
+        return columnToString(column).replace("`", "");
     }
 
     // ========== 重写父类方法，方便链式调用 ==========

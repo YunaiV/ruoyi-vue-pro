@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.lms.dal.mysql.study;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.framework.mybatis.core.util.SqlDialectUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.course.LmsPortalMyCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentPageReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
@@ -91,8 +92,7 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
         return update(new LmsEnrollmentDO().setStatus(LmsEnrollmentStatusEnum.WITHDRAWN.getStatus()).setWithdrawTime(withdrawTime),
                 new LambdaUpdateWrapper<LmsEnrollmentDO>()
                         .eq(LmsEnrollmentDO::getId, id)
-                        // TODO @AI：“LmsEnrollmentStatusEnum.NOT_STARTED.getStatus(), LmsEnrollmentStatusEnum.LEARNING.getStatus())” 枚举下？这样更舒服点？
-                        .in(LmsEnrollmentDO::getStatus, LmsEnrollmentStatusEnum.NOT_STARTED.getStatus(), LmsEnrollmentStatusEnum.LEARNING.getStatus()));
+                        .in(LmsEnrollmentDO::getStatus, LmsEnrollmentStatusEnum.UNFINISHED_STATUSES));
     }
 
     /**
@@ -113,33 +113,35 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
     }
 
     /**
-     * 更新计划课程的选课截止时间
+     * 更新计划课程的未完成选课的截止时间；单独设置，支持置空
      *
      * @param planId   计划编号
      * @param courseId 课程编号
-     * @param deadline 截止时间
+     * @param deadline 截止时间，允许为空
      */
     default void updateDeadlineByPlanIdAndCourseId(Long planId, Long courseId, LocalDateTime deadline) {
-        update(new LmsEnrollmentDO().setDeadline(deadline), new LambdaUpdateWrapper<LmsEnrollmentDO>()
+        update(new LmsEnrollmentDO(), new LambdaUpdateWrapper<LmsEnrollmentDO>()
                 .eq(LmsEnrollmentDO::getPlanId, planId)
                 .eq(LmsEnrollmentDO::getCourseId, courseId)
-                .in(LmsEnrollmentDO::getStatus, LmsEnrollmentStatusEnum.NOT_STARTED.getStatus(),
-                        LmsEnrollmentStatusEnum.LEARNING.getStatus()));
+                .in(LmsEnrollmentDO::getStatus, LmsEnrollmentStatusEnum.UNFINISHED_STATUSES)
+                .set(LmsEnrollmentDO::getDeadline, deadline));
     }
 
     default List<Map<String, Object>> selectFinishCountGroupByDate(LocalDateTime beginTime) {
+        String dateColumn = SqlDialectUtils.date("finish_time");
         return selectMaps(new QueryWrapper<LmsEnrollmentDO>()
-                .select("DATE(finish_time) AS stat_date", "COUNT(*) AS total")
+                .select(dateColumn + " AS stat_date", "COUNT(*) AS total")
                 .eq("status", LmsEnrollmentStatusEnum.FINISHED.getStatus())
                 .ge("finish_time", beginTime)
-                .groupBy("DATE(finish_time)"));
+                .groupBy(dateColumn));
     }
 
     default List<Map<String, Object>> selectCreateCountGroupByDate(LocalDateTime beginTime) {
+        String dateColumn = SqlDialectUtils.date("create_time");
         return selectMaps(new QueryWrapper<LmsEnrollmentDO>()
-                .select("DATE(create_time) AS stat_date", "COUNT(*) AS total")
+                .select(dateColumn + " AS stat_date", "COUNT(*) AS total")
                 .ge("create_time", beginTime)
-                .groupBy("DATE(create_time)"));
+                .groupBy(dateColumn));
     }
 
     /**
@@ -148,7 +150,7 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
      * @param column 分组列
      * @return 统计结果
      */
-    private List<Map<String, Object>> selectCountGroupBy(String column) {
+    default List<Map<String, Object>> selectCountGroupBy(String column) {
         return selectMaps(new QueryWrapper<LmsEnrollmentDO>()
                 .select(column + " AS group_id", "COUNT(*) AS total",
                         "SUM(CASE WHEN status = " + LmsEnrollmentStatusEnum.FINISHED.getStatus() + " THEN 1 ELSE 0 END) AS finish_total")
