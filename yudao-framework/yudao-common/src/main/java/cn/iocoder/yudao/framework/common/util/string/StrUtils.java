@@ -3,6 +3,7 @@ package cn.iocoder.yudao.framework.common.util.string;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.text.StrPool;
 import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.pinyin.PinyinUtil;
 import org.aspectj.lang.JoinPoint;
@@ -10,6 +11,7 @@ import org.aspectj.lang.JoinPoint;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -19,6 +21,11 @@ import java.util.stream.Collectors;
  * @author 芋道源码
  */
 public class StrUtils {
+
+    /**
+     * 易读字符集：大写字母与数字，去掉易混淆的 0、O、1、I、L、U
+     */
+    private static final String READABLE_CHARS = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
 
     public static String maxLength(CharSequence str, int maxLength) {
         return StrUtil.maxLength(str, maxLength - 3); // -3 的原因，是该方法会补充 ... 恰好
@@ -78,6 +85,23 @@ public class StrUtils {
         return Arrays.stream(content.split("\n"))
                 .filter(line -> !line.contains(sequence))
                 .collect(Collectors.joining("\n"));
+    }
+
+    /**
+     * 生成易读的随机字符串：只包含大写字母与数字，去掉易混淆字符，适合需要人工辨认或输入的凭证、兑换码等
+     *
+     * 使用安全随机数生成，不可预测
+     *
+     * @param length 长度
+     * @return 随机字符串
+     */
+    public static String randomReadableString(int length) {
+        Random random = RandomUtil.getSecureRandom();
+        StringBuilder str = new StringBuilder(length);
+        for (int i = 0; i < length; i++) {
+            str.append(READABLE_CHARS.charAt(random.nextInt(READABLE_CHARS.length())));
+        }
+        return str.toString();
     }
 
     /**

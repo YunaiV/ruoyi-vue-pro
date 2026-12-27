@@ -82,7 +82,6 @@ public interface ErrorCodeConstants {
     // ========== Webhook 1-061-008-000 ==========
     ErrorCode WEBHOOK_NOT_EXISTS = new ErrorCode(1_061_008_000, "Webhook 不存在");
     ErrorCode WEBHOOK_URL_INVALID = new ErrorCode(1_061_008_001, "推送地址不合法：{}");
-    ErrorCode WEBHOOK_URL_FORBIDDEN = new ErrorCode(1_061_008_002, "不允许访问内网或保留地址");
     ErrorCode WEBHOOK_LOG_NOT_EXISTS = new ErrorCode(1_061_008_003, "投递记录不存在");
     ErrorCode WEBHOOK_LOG_SENDING = new ErrorCode(1_061_008_004, "投递正在进行中");
     ErrorCode WEBHOOK_EXCEEDED = new ErrorCode(1_061_008_005, "最多配置 {} 个 Webhook");

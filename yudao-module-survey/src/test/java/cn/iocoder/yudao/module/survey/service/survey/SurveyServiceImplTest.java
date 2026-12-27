@@ -534,8 +534,8 @@ public class SurveyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         surveyService.deleteSurveyPermanently(OWNER_ID, id, "满意度调查");
-        // 断言：自己的数据全部物理清除，其他问卷不受影响
-        assertPhysicallyDeleted(id);
+        // 断言：主档物理清除，关联数据逻辑删除，其他问卷不受影响
+        assertPermanentlyDeleted(id);
         assertNotNull(surveyMapper.selectById(otherId));
         assertRelationCount(otherId, 1);
     }
@@ -549,8 +549,8 @@ public class SurveyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         surveyService.deleteSurveyPermanently(OWNER_ID, id, "满意度调查");
-        // 断言：逻辑删除的答卷也被物理清除
-        assertPhysicallyDeleted(id);
+        // 断言：此前已删除的答卷不影响清除
+        assertPermanentlyDeleted(id);
 
         // 调用，并断言异常：不能恢复，也不能重复清除
         assertServiceException(() -> surveyService.restoreSurvey(OWNER_ID, id), SURVEY_NOT_IN_RECYCLE);
@@ -765,17 +765,18 @@ public class SurveyServiceImplTest extends BaseDbUnitTest {
     }
 
     /**
-     * 断言问卷数据已物理删除；Mapper 查询会过滤逻辑删除的记录，因此直接统计表内行数
+     * 断言问卷已彻底删除：主档物理删除，关联数据逻辑删除；Mapper 查询会过滤逻辑删除的记录，因此直接统计表内行数
      */
-    private void assertPhysicallyDeleted(Long surveyId) {
+    private void assertPermanentlyDeleted(Long surveyId) {
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
         assertEquals(0L, jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM survey_survey WHERE id = ?", Long.class, surveyId));
         for (String table : Arrays.asList("survey_target", "survey_answer", "survey_webhook_log",
                 "survey_option_quota", "survey_permission", "survey_version")) {
-            assertEquals(0L, jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM " + table + " WHERE survey_id = ?", Long.class, surveyId), table);
+            assertEquals(1L, jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM " + table + " WHERE survey_id = ? AND deleted = 1", Long.class, surveyId), table);
         }
+        assertRelationCount(surveyId, 0);
     }
 
     private List<Long> getRecycleIds(Long userId) {

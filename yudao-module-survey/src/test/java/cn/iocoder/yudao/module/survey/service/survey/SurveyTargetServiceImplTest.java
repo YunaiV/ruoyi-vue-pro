@@ -1,10 +1,10 @@
 package cn.iocoder.yudao.module.survey.service.survey;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
-import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.target.SurveyTargetCreateUserListReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.target.SurveyTargetExternalSaveReqVO;
@@ -28,7 +28,6 @@ import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
 import org.apache.fesod.sheet.FesodSheet;
 import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.exceptions.PersistenceException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,7 +50,6 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.survey.service.answer.SurveySubmitTestData.*;
-import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.OTHER_TENANT_ID;
 import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.OWNER_ID;
 import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.TENANT_ID;
 import static org.junit.jupiter.api.Assertions.*;
@@ -150,28 +148,27 @@ public class SurveyTargetServiceImplTest extends BaseDbUnitTest {
             setLoginUser(OWNER_ID);
             count.addAndGet(targetService.createUserTargetList(OWNER_ID, reqVO));
         });
-        // 断言：冲突的重新比对后正常返回，每人只登记、计数一次
+        // 断言：每人只登记、计数一次
         assertTrue(errors.isEmpty(), () -> errors.get(0).toString());
         assertEquals(3, count.get());
         assertEquals(3, targetMapper.selectCount());
     }
 
     @Test
-    public void testCreateUserTargetList_rollback() {
-        // mock 数据：唯一键不含租户，用其它租户的记录模拟重新比对后仍然冲突
-        TenantUtils.execute(OTHER_TENANT_ID, () -> {
-            createTarget(11L, SurveyTargetSourceEnum.AUTO, 0);
-        });
+    public void testCreateUserTargetList_removedRepeatedly() {
         // mock 方法
-        when(adminUserApi.getUserList(anyCollection())).thenReturn(Arrays.asList(buildUser(10L, true),
-                buildUser(11L, true), buildUser(12L, true)));
+        when(adminUserApi.getUserList(anyCollection())).thenReturn(Collections.singletonList(buildUser(10L, true)));
+        // 准备参数
+        SurveyTargetCreateUserListReqVO reqVO = new SurveyTargetCreateUserListReqVO()
+                .setSurveyId(survey.getId()).setUserIds(SetUtils.asSet(10L));
 
-        // 调用，并断言异常
-        assertThrows(PersistenceException.class, () -> targetService.createUserTargetList(OWNER_ID,
-                new SurveyTargetCreateUserListReqVO().setSurveyId(survey.getId())
-                        .setUserIds(SetUtils.asSet(10L, 11L, 12L))));
-        // 断言：不冲突的员工也没有写入
-        assertEquals(0, targetMapper.selectCount());
+        // 调用，并断言：未提交过的员工移出名单后，可以反复重新加入
+        for (int i = 0; i < 3; i++) {
+            assertEquals(1, targetService.createUserTargetList(OWNER_ID, reqVO));
+            SurveyTargetDO target = targetMapper.selectBySurveyIdAndUserId(survey.getId(), 10L);
+            targetService.deleteTargetList(OWNER_ID, survey.getId(), Collections.singletonList(target.getId()));
+            assertNull(targetMapper.selectBySurveyIdAndUserId(survey.getId(), 10L));
+        }
     }
 
     @Test
@@ -246,6 +243,7 @@ public class SurveyTargetServiceImplTest extends BaseDbUnitTest {
         SurveyTargetDO target = targetMapper.selectById(filled.getId());
         assertEquals(SurveyTargetSourceEnum.AUTO.getSource(), target.getSource());
         assertEquals(1, target.getSubmitCount());
+        assertEquals(String.valueOf(OWNER_ID), target.getUpdater());
         assertNull(targetMapper.selectById(unfilled.getId()));
     }
 
@@ -319,6 +317,51 @@ public class SurveyTargetServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：已在名单中的才算重复
         assertServiceException(() -> targetService.createExternalTarget(OWNER_ID, reqVO), TARGET_KEY_DUPLICATE,
                 "13800000000");
+    }
+
+    @Test
+    public void testCreateExternalTarget_removedRepeatedly() {
+        // 调用，并断言：未提交过的对象移出名单后，可以用相同凭证反复重新加入
+        for (int i = 0; i < 3; i++) {
+            Long id = targetService.createExternalTarget(OWNER_ID, buildUpdateReqVO(null, "13800000000"));
+            assertEquals(id, targetMapper.selectBySurveyIdAndExtKey(survey.getId(), "13800000000").getId());
+            targetService.deleteTargetList(OWNER_ID, survey.getId(), Collections.singletonList(id));
+            assertNull(targetMapper.selectById(id));
+        }
+    }
+
+    @Test
+    public void testCreateExternalTarget_concurrently() throws Exception {
+        // 调用
+        List<Throwable> errors = runConcurrently(8, index -> {
+            setLoginUser(OWNER_ID);
+            targetService.createExternalTarget(OWNER_ID, buildUpdateReqVO(null, "13800000000"));
+        });
+        // 断言：只有一个成功，其余提示凭证重复
+        assertEquals(7, errors.size());
+        errors.forEach(error -> assertEquals(TARGET_KEY_DUPLICATE.getCode(),
+                assertInstanceOf(ServiceException.class, error).getCode()));
+        assertEquals(1, targetMapper.selectCount());
+    }
+
+    @Test
+    public void testUpdateExternalTarget_concurrently() throws Exception {
+        // mock 数据
+        SurveyTargetDO target = createExternalTarget("13800000000", SurveyTargetSourceEnum.ASSIGNED, 0);
+        SurveyTargetDO otherTarget = createExternalTarget("13800000001", SurveyTargetSourceEnum.ASSIGNED, 0);
+
+        // 调用：两个对象同时改为相同的凭证
+        List<Throwable> errors = runConcurrently(2, index -> {
+            setLoginUser(OWNER_ID);
+            targetService.updateExternalTarget(OWNER_ID, buildUpdateReqVO(
+                    index == 0 ? target.getId() : otherTarget.getId(), "13800000002"));
+        });
+        // 断言：只有一个成功
+        assertEquals(1, errors.size());
+        assertEquals(TARGET_KEY_DUPLICATE.getCode(),
+                assertInstanceOf(ServiceException.class, errors.get(0)).getCode());
+        assertEquals(1, targetMapper.selectListBySurveyIdAndExtKeys(survey.getId(),
+                Collections.singleton("13800000002")).size());
     }
 
     @Test

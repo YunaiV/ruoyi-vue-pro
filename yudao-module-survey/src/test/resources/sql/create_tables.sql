@@ -115,9 +115,7 @@ CREATE TABLE IF NOT EXISTS "survey_target" (
     "update_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "deleted" bit NOT NULL DEFAULT FALSE,
     "tenant_id" bigint NOT NULL DEFAULT 0,
-    PRIMARY KEY ("id"),
-    CONSTRAINT "survey_target_uk_survey_user" UNIQUE ("survey_id", "user_id"),
-    CONSTRAINT "survey_target_uk_survey_ext" UNIQUE ("survey_id", "ext_key")
+    PRIMARY KEY ("id")
 ) COMMENT '问卷填报对象';
 
 CREATE TABLE IF NOT EXISTS "survey_answer" (

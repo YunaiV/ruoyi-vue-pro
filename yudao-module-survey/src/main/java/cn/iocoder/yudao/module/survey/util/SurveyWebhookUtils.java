@@ -1,0 +1,314 @@
+package cn.iocoder.yudao.module.survey.util;
+
+import cn.hutool.core.codec.Base64;
+import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.exceptions.UtilException;
+import cn.hutool.core.map.MapUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.hutool.core.util.URLUtil;
+import cn.hutool.crypto.digest.DigestUtil;
+import cn.hutool.crypto.digest.HmacAlgorithm;
+import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
+import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookEventEnum;
+import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookPresetEnum;
+import cn.iocoder.yudao.module.survey.service.webhook.bo.SurveyWebhookRequestBuildRespBO;
+import lombok.experimental.UtilityClass;
+
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+
+import static cn.hutool.core.date.DatePattern.NORM_DATETIME_PATTERN;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.WEBHOOK_URL_INVALID;
+
+/**
+ * Webhook 工具类：校验与打码推送地址，组装载荷与签名
+ *
+ * @author 芋道源码
+ */
+@UtilityClass
+public class SurveyWebhookUtils {
+
+    /**
+     * 推送动作：收到新答卷
+     */
+    public static final String ACTION_CREATE = "create";
+    /**
+     * 推送动作：填写者修改了答卷
+     */
+    public static final String ACTION_UPDATE = "update";
+    /**
+     * 推送动作：答卷被作废
+     */
+    public static final String ACTION_INVALID = "invalid";
+    /**
+     * 推送动作：作废的答卷被恢复
+     */
+    public static final String ACTION_RESTORE = "restore";
+
+    /**
+     * 测试推送的事件类型
+     */
+    public static final String EVENT_TEST = "TEST";
+
+    /**
+     * 答卷删除后的空载荷，不能再发送
+     */
+    public static final String EMPTY_PAYLOAD = "{}";
+    /**
+     * 答卷删除后，终止投递的错误信息
+     */
+    public static final String ANSWER_DELETED_MESSAGE = "答卷已删除";
+
+    /**
+     * 地址的最大长度，对应 survey_webhook_log.request_url
+     */
+    private static final int URL_MAX_LENGTH = 500;
+    /**
+     * 打码后的内容
+     */
+    private static final String MASK = "******";
+
+    private static final Map<String, String> ACTION_NAMES = MapUtil.<String, String>builder()
+            .put(ACTION_CREATE, "收到新答卷").put(ACTION_UPDATE, "答卷已修改")
+            .put(ACTION_INVALID, "答卷已作废").put(ACTION_RESTORE, "答卷已恢复").build();
+
+    // ========== 地址 ==========
+
+    /**
+     * 校验地址为合法的 http 或 https 地址
+     *
+     * @param url 地址
+     */
+    public static void validateUrl(String url) {
+        if (StrUtil.isBlank(url)) {
+            throw exception(WEBHOOK_URL_INVALID, "不能为空");
+        }
+        if (url.length() > URL_MAX_LENGTH) {
+            throw exception(WEBHOOK_URL_INVALID, "长度不能超过 " + URL_MAX_LENGTH);
+        }
+        URL httpUrl = parseHttpUrl(url);
+        if (httpUrl == null) {
+            throw exception(WEBHOOK_URL_INVALID, "仅支持 http 或 https 地址");
+        }
+        if (StrUtil.isNotEmpty(httpUrl.getUserInfo())) {
+            throw exception(WEBHOOK_URL_INVALID, "不能包含账号密码");
+        }
+    }
+
+    /**
+     * 地址打码：只保留协议、主机与端口，令牌可能在路径的任意一段或参数里
+     *
+     * @param url 地址
+     * @return 打码后的地址；无法解析时整体隐藏
+     */
+    public static String maskUrl(String url) {
+        if (StrUtil.isBlank(url)) {
+            return url;
+        }
+        URL httpUrl = parseHttpUrl(url);
+        if (httpUrl == null) {
+            return MASK;
+        }
+        boolean defaultPort = httpUrl.getPort() < 0 || httpUrl.getPort() == httpUrl.getDefaultPort();
+        return httpUrl.getProtocol() + "://" + httpUrl.getHost() + (defaultPort ? "" : ":" + httpUrl.getPort())
+                + "/" + MASK;
+    }
+
+    /**
+     * 解析 http(s) 地址；与 Hutool 发送请求时使用同一个解析方法，避免校验的主机与实际访问的主机不一致
+     *
+     * @return 解析结果，不合法时返回 null
+     */
+    private static URL parseHttpUrl(String url) {
+        if (!HttpUtils.isHttpUrl(url)) {
+            return null;
+        }
+        try {
+            URL httpUrl = URLUtil.toUrlForHttp(url);
+            return StrUtil.isNotEmpty(httpUrl.getHost()) ? httpUrl : null;
+        } catch (UtilException e) {
+            return null;
+        }
+    }
+
+    // ========== 载荷 ==========
+
+    /**
+     * 组装载荷。通用推送带答案明细，由接收方系统处理；群机器人的消息对全群可见，只带概要，不带答案
+     *
+     * @param answer 答卷；匿名答卷须先隐藏身份，参见 {@link SurveyPrivacyUtils#hideIdentity(SurveyAnswerDO)}
+     */
+    public static String buildPayload(Integer preset, SurveyDO survey,
+                                      SurveyAnswerDO answer, SurveyWebhookEventEnum event, String action) {
+        if (!isRobot(preset)) {
+            return JsonUtils.toJsonString(buildGenericPayload(survey, answer, event, action));
+        }
+        List<String> lines = new ArrayList<>();
+        lines.add("答卷编号：" + answer.getId());
+        lines.add("提交时间：" + LocalDateTimeUtil.format(answer.getEndTime(), NORM_DATETIME_PATTERN));
+        if (answer.getTotalScore() != null) {
+            lines.add("总分：" + answer.getTotalScore().stripTrailingZeros().toPlainString());
+        }
+        return buildRobotPayload(preset, survey.getTitle(), ACTION_NAMES.get(action), lines);
+    }
+
+    /**
+     * 构建通用格式的推送内容
+     */
+    private static Map<String, Object> buildGenericPayload(SurveyDO survey,
+                                                           SurveyAnswerDO answer, SurveyWebhookEventEnum event,
+                                                           String action) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("event", event.getType());
+        payload.put("action", action);
+        payload.put("surveyId", survey.getId());
+        payload.put("surveyCode", survey.getCode());
+        payload.put("surveyTitle", survey.getTitle());
+        payload.put("version", answer.getVersion());
+        payload.put("answerId", answer.getId());
+        payload.put("status", answer.getStatus());
+        payload.put("channelCode", answer.getChannelCode());
+        payload.put("endTime", LocalDateTimeUtil.format(answer.getEndTime(), NORM_DATETIME_PATTERN));
+        payload.put("duration", answer.getDuration());
+        payload.put("totalScore", answer.getTotalScore());
+        payload.put("anonymous", answer.getAnonymous());
+        payload.put("userId", answer.getUserId());
+        payload.put("ext", answer.getExtValue());
+        payload.put("answers", answer.getAnswers());
+        return payload;
+    }
+
+    /**
+     * 构建测试推送的内容
+     */
+    public static String buildTestPayload(Integer preset, SurveyDO survey) {
+        if (!isRobot(preset)) {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("event", EVENT_TEST);
+            payload.put("surveyId", survey.getId());
+            payload.put("surveyCode", survey.getCode());
+            payload.put("surveyTitle", survey.getTitle());
+            return JsonUtils.toJsonString(payload);
+        }
+        return buildRobotPayload(preset, survey.getTitle(), "测试消息",
+                Collections.singletonList("收到这条消息，说明群机器人配置正确"));
+    }
+
+    /**
+     * 构建群机器人格式的推送内容
+     */
+    private static String buildRobotPayload(Integer preset, String title, String subject, List<String> lines) {
+        String safeTitle = escapeMarkdown(title);
+        StringBuilder text = new StringBuilder();
+        lines.forEach(line -> text.append("\n\n").append(escapeMarkdown(line)));
+        Map<String, Object> payload = new LinkedHashMap<>();
+        if (SurveyWebhookPresetEnum.WECOM.getPreset().equals(preset)) {
+            payload.put("msgtype", "markdown");
+            payload.put("markdown", Collections.singletonMap("content",
+                    "**" + subject + "**\n\n问卷：" + safeTitle + text));
+        } else if (SurveyWebhookPresetEnum.DINGTALK.getPreset().equals(preset)) {
+            Map<String, Object> markdown = new LinkedHashMap<>();
+            markdown.put("title", subject);
+            markdown.put("text", "#### " + subject + "\n\n问卷：" + safeTitle + text);
+            payload.put("msgtype", "markdown");
+            payload.put("markdown", markdown);
+        } else {
+            Map<String, Object> header = Collections.singletonMap("title",
+                    MapUtil.<String, Object>builder("tag", "plain_text").put("content", subject).build());
+            Map<String, Object> element = MapUtil.<String, Object>builder("tag", "markdown")
+                    .put("content", "问卷：" + safeTitle + text).build();
+            Map<String, Object> card = new LinkedHashMap<>();
+            card.put("header", header);
+            card.put("elements", Collections.singletonList(element));
+            payload.put("msg_type", "interactive");
+            payload.put("card", card);
+        }
+        return JsonUtils.toJsonString(payload);
+    }
+
+    /**
+     * 去掉问卷标题中的 Markdown 与 @ 语法，避免借标题在群里 @所有人 或伪造链接
+     */
+    static String escapeMarkdown(String text) {
+        return StrUtil.nullToEmpty(text).replaceAll("[\\r\\n]+", " ").replace("@", "＠")
+                .replaceAll("[\\\\`*_\\[\\]()<>#|~]", " ").trim();
+    }
+
+    // ========== 请求 ==========
+
+    /**
+     * 组装带签名的请求；签名带时间戳，必须在每次发送时生成
+     *
+     * @param preset 渠道预设
+     * @param url 地址
+     * @param secret 签名密钥，可为空
+     * @param deliveryId 投递编号，供接收方去重
+     * @param event 事件类型
+     * @param payload 载荷
+     * @param timestamp 毫秒时间戳
+     * @return 请求
+     */
+    public static SurveyWebhookRequestBuildRespBO buildRequest(Integer preset, String url, String secret, String deliveryId,
+                                                               String event, String payload, long timestamp) {
+        Map<String, String> headers = new LinkedHashMap<>();
+        if (!isRobot(preset)) {
+            headers.put("X-Survey-Delivery", deliveryId);
+            headers.put("X-Survey-Event", event);
+            headers.put("X-Survey-Timestamp", String.valueOf(timestamp));
+            if (StrUtil.isNotEmpty(secret)) {
+                headers.put("X-Survey-Signature", "sha256=" + DigestUtil.hmac(HmacAlgorithm.HmacSHA256,
+                        secret.getBytes(StandardCharsets.UTF_8)).digestHex(timestamp + "." + payload));
+            }
+            return new SurveyWebhookRequestBuildRespBO(url, headers, payload);
+        }
+        if (StrUtil.isEmpty(secret)) {
+            return new SurveyWebhookRequestBuildRespBO(url, headers, payload);
+        }
+        if (SurveyWebhookPresetEnum.DINGTALK.getPreset().equals(preset)) {
+            String sign = Base64.encode(DigestUtil.hmac(HmacAlgorithm.HmacSHA256,
+                    secret.getBytes(StandardCharsets.UTF_8)).digest(timestamp + "\n" + secret));
+            return new SurveyWebhookRequestBuildRespBO(url + (url.contains("?") ? "&" : "?") + "timestamp=" + timestamp
+                    + "&sign=" + HttpUtils.encodeUtf8(sign), headers, payload);
+        }
+        if (SurveyWebhookPresetEnum.FEISHU.getPreset().equals(preset)) {
+            // 飞书以「时间戳 + 换行 + 密钥」为 HMAC 的密钥，对空串签名，时间戳单位为秒
+            long seconds = timestamp / 1000;
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("timestamp", String.valueOf(seconds));
+            body.put("sign", Base64.encode(DigestUtil.hmac(HmacAlgorithm.HmacSHA256,
+                    (seconds + "\n" + secret).getBytes(StandardCharsets.UTF_8)).digest(new byte[0])));
+            body.putAll(JsonUtils.parseMap(payload));
+            return new SurveyWebhookRequestBuildRespBO(url, headers, JsonUtils.toJsonString(body));
+        }
+        return new SurveyWebhookRequestBuildRespBO(url, headers, payload);
+    }
+
+    /**
+     * 获得群机器人的平台返回码；这些平台出错时 HTTP 状态码仍为 200
+     *
+     * @param preset 渠道预设
+     * @param body 响应体
+     * @return 返回码，无法识别时返回 null
+     */
+    public static String getPlatformCode(Integer preset, String body) {
+        if (!JsonUtils.isJsonObject(body)) {
+            return null;
+        }
+        Object code = JsonUtils.parseMap(body)
+                .get(SurveyWebhookPresetEnum.FEISHU.getPreset().equals(preset) ? "code" : "errcode");
+        return code != null ? String.valueOf(code) : null;
+    }
+
+    /**
+     * 判断是否为群机器人预设
+     */
+    public static boolean isRobot(Integer preset) {
+        return !SurveyWebhookPresetEnum.GENERIC.getPreset().equals(preset);
+    }
+
+}

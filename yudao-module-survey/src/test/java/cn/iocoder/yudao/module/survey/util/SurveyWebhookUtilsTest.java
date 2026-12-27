@@ -6,9 +6,7 @@ import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookPresetEnum;
 import cn.iocoder.yudao.module.survey.service.webhook.bo.SurveyWebhookRequestBuildRespBO;
 import org.junit.jupiter.api.Test;
 
-import java.net.InetAddress;
 import java.net.URLDecoder;
-import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
@@ -16,7 +14,6 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
-import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.WEBHOOK_URL_FORBIDDEN;
 import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.WEBHOOK_URL_INVALID;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -66,10 +63,11 @@ public class SurveyWebhookUtilsTest {
 
     @Test
     public void testValidateUrl() {
-        // 调用，并断言：公网地址、暂时无法解析的域名不抛异常
+        // 调用，并断言：IP、域名与内网地址不抛异常
         SurveyWebhookUtils.validateUrl("https://1.1.1.1/hook");
         SurveyWebhookUtils.validateUrl("https://[2606:4700:4700::1111]/hook");
         SurveyWebhookUtils.validateUrl("https://survey.invalid/hook");
+        SurveyWebhookUtils.validateUrl("http://127.0.0.1:48080/hook");
 
         // 调用，并断言异常
         assertServiceException(() -> SurveyWebhookUtils.validateUrl(" "), WEBHOOK_URL_INVALID, "不能为空");
@@ -79,31 +77,6 @@ public class SurveyWebhookUtilsTest {
                 WEBHOOK_URL_INVALID, "仅支持 http 或 https 地址");
         assertServiceException(() -> SurveyWebhookUtils.validateUrl("https://user:pwd@www.iocoder.cn"),
                 WEBHOOK_URL_INVALID, "不能包含账号密码");
-    }
-
-    @Test
-    public void testValidateUrl_forbidden() {
-        String[] hosts = {
-                "127.0.0.1", "127.1.2.3", "localhost", "2130706433", // 回环，含整数写法
-                "10.0.0.1", "172.16.0.1", "172.31.255.255", "192.168.1.1", // 私网
-                "169.254.169.254", "100.64.0.1", "100.100.100.200", "100.127.255.255", // 链路本地、CGNAT 与云元数据
-                "0.0.0.0", "224.0.0.1", "255.255.255.255", // 未指定、组播、广播
-                "[::1]", "[::]", "[fe80::1]", "[fc00::1]", "[fd00:ec2::254]", "[ff02::1]", // IPv6
-                "[::ffff:127.0.0.1]", "[::ffff:169.254.169.254]"}; // IPv4 映射的 IPv6
-        for (String host : hosts) {
-            // 调用，并断言异常
-            assertServiceException(() -> SurveyWebhookUtils.validateUrl("http://" + host + ":8080/hook"),
-                    WEBHOOK_URL_FORBIDDEN);
-        }
-    }
-
-    @Test
-    public void testIsForbiddenAddress_boundary() throws UnknownHostException {
-        // 调用，并断言：紧邻保留网段的公网地址允许访问
-        for (String host : new String[]{"9.255.255.255", "11.0.0.1", "172.15.255.255", "172.32.0.1", "192.167.1.1",
-                "100.63.255.255", "100.128.0.1", "169.253.1.1", "223.255.255.255", "2001:4860:4860::8888"}) {
-            assertFalse(SurveyWebhookUtils.isForbiddenAddress(InetAddress.getByName(host)), host);
-        }
     }
 
     @Test

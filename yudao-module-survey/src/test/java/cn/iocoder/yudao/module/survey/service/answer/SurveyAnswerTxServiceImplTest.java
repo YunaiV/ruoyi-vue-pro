@@ -30,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -106,6 +107,26 @@ public class SurveyAnswerTxServiceImplTest extends BaseDbUnitTest {
     @AfterEach
     public void tearDown() {
         TenantContextHolder.clear();
+    }
+
+    @Test
+    public void testSubmitAnswer_targetUpdateTimeUnchanged() {
+        // mock 数据：未提交过的填报对象
+        LocalDateTime updateTime = LocalDateTime.of(2026, 1, 1, 0, 0);
+        SurveyTargetDO updateObj = new SurveyTargetDO().setId(target.getId()).setSubmitCount(0);
+        updateObj.setUpdateTime(updateTime);
+        targetMapper.updateById(updateObj);
+        // 准备参数
+        SurveyAnswerSubmitBO submitBO = buildAnswerSubmitBO("b", SLOT_B);
+        submitBO.getAnswer().setTargetId(target.getId());
+
+        // 调用
+        answerTxService.submitAnswer(submitBO);
+        // 断言：次数与最后提交时间已登记，更新时间不变，不会暴露匿名问卷的提交时间
+        SurveyTargetDO dbTarget = targetMapper.selectById(target.getId());
+        assertEquals(1, dbTarget.getSubmitCount());
+        assertNotNull(dbTarget.getLastSubmitTime());
+        assertEquals(updateTime, dbTarget.getUpdateTime());
     }
 
     @Test

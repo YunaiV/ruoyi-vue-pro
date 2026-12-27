@@ -64,6 +64,12 @@ public interface BaseMapperX<T> extends MPJBaseMapper<T> {
      * 原因：同 {@link #JDBC_TYPE_INTEGER}
      */
     String JDBC_TYPE_DOUBLE = "jdbcType=DOUBLE";
+    /**
+     * Wrapper 的 set(column, null, mapping) 使用：显式声明 TIMESTAMP 类型，用于日期时间字段
+     *
+     * 原因：同 {@link #JDBC_TYPE_INTEGER}
+     */
+    String JDBC_TYPE_TIMESTAMP = "jdbcType=TIMESTAMP";
 
     default PageResult<T> selectPage(SortablePageParam pageParam, @Param("ew") Wrapper<T> queryWrapper) {
         return selectPage(pageParam, pageParam.getSortingFields(), queryWrapper);

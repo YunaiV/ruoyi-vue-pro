@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.survey.controller.admin.home.vo.SurveyHomeSummaryRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.home.vo.SurveyHomeTrendRespVO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyPermissionDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
@@ -79,6 +80,29 @@ public class SurveyHomeServiceImplTest extends BaseDbUnitTest {
         assertEquals(LocalDate.now().minusDays(6).toString(), trend.get(0).getDate());
         assertEquals(0, trend.get(0).getCount());
         assertEquals(2, trend.get(6).getCount());
+    }
+
+    @Test
+    public void testGetTrend_excluded() {
+        // mock 数据：负责人同时有协作权限，只统计一次
+        Long ownedId = createSurvey(OWNER_ID, SurveyPermissionLevelEnum.ADMIN, SurveyStatusEnum.COLLECTING);
+        // mock 数据：同一问卷的其他协作者、作废与已删除的答卷，都不影响数量
+        permissionMapper.insert(new SurveyPermissionDO().setSurveyId(ownedId).setUserId(OTHER_USER_ID)
+                .setLevel(SurveyPermissionLevelEnum.READ.getLevel()));
+        answerMapper.insert(buildAnswer(ownedId, SurveyAnswerStatusEnum.INVALID));
+        SurveyAnswerDO deletedAnswer = buildAnswer(ownedId, SurveyAnswerStatusEnum.VALID);
+        answerMapper.insert(deletedAnswer);
+        answerMapper.deleteById(deletedAnswer.getId());
+        // mock 数据：问卷在回收站、协作权限已删除的，不统计
+        surveyMapper.deleteById(createSurvey(OWNER_ID, null, SurveyStatusEnum.PAUSED));
+        Long removedId = createSurvey(OTHER_USER_ID, SurveyPermissionLevelEnum.READ, SurveyStatusEnum.COLLECTING);
+        permissionMapper.deleteListBySurveyId(removedId);
+
+        // 调用
+        List<SurveyHomeTrendRespVO> trend = homeService.getTrend(OWNER_ID, 1);
+        // 断言
+        assertEquals(1, trend.size());
+        assertEquals(1, trend.get(0).getCount());
     }
 
     private Long createSurvey(Long ownerId, SurveyPermissionLevelEnum level, SurveyStatusEnum status) {

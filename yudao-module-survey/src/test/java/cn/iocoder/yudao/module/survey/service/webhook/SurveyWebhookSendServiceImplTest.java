@@ -20,8 +20,6 @@ import jakarta.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
-import org.mockito.Mockito;
 import org.springframework.context.annotation.Import;
 
 import java.io.IOException;
@@ -36,7 +34,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.TENANT_ID;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
 
 /**
  * {@link SurveyWebhookSendServiceImpl} 的单元测试类
@@ -55,7 +52,6 @@ public class SurveyWebhookSendServiceImplTest extends BaseDbUnitTest {
     private SurveyMapper surveyMapper;
 
     private HttpServer server;
-    private MockedStatic<SurveyWebhookUtils> webhookUtilsMock;
     /**
      * 桩收到的签名
      */
@@ -82,9 +78,6 @@ public class SurveyWebhookSendServiceImplTest extends BaseDbUnitTest {
     @BeforeEach
     public void setUp() throws IOException {
         TenantContextHolder.setTenantId(TENANT_ID);
-        // 桩监听在回环地址，放开内网限制
-        webhookUtilsMock = Mockito.mockStatic(SurveyWebhookUtils.class, Mockito.CALLS_REAL_METHODS);
-        webhookUtilsMock.when(() -> SurveyWebhookUtils.isForbiddenAddress(any())).thenReturn(false);
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/", exchange -> {
             String signature = exchange.getRequestHeaders().getFirst("X-Survey-Signature");
@@ -105,7 +98,6 @@ public class SurveyWebhookSendServiceImplTest extends BaseDbUnitTest {
     @AfterEach
     public void tearDown() {
         server.stop(0);
-        webhookUtilsMock.close();
         TenantContextHolder.clear();
     }
 
@@ -168,16 +160,17 @@ public class SurveyWebhookSendServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testSendWebhook_forbidden() {
-        // mock 方法：恢复内网限制
-        webhookUtilsMock.when(() -> SurveyWebhookUtils.isForbiddenAddress(any())).thenCallRealMethod();
-        // mock 数据
+    public void testSendWebhook_urlInvalid() {
+        // mock 数据：地址中带有账号密码
         SurveyWebhookLogDO webhookLog = createLog(SurveyWebhookPresetEnum.GENERIC, SurveyWebhookLogStatusEnum.PENDING, 0);
+        SurveyDO.Webhook webhook = buildWebhook(SurveyWebhookPresetEnum.GENERIC);
+        updateWebhooks(webhookLog, Collections.singletonList(
+                webhook.setUrl(webhook.getUrl().replace("http://", "http://user:pwd@"))));
 
         // 调用
         webhookSendService.sendWebhook(webhookLog.getId());
         // 断言：没有请求对方，并记录原因
-        assertEquals("不允许访问内网或保留地址", webhookLogMapper.selectById(webhookLog.getId()).getErrorMessage());
+        assertEquals("推送地址不合法：不能包含账号密码", webhookLogMapper.selectById(webhookLog.getId()).getErrorMessage());
         assertTrue(requestBodies.isEmpty());
     }
 
