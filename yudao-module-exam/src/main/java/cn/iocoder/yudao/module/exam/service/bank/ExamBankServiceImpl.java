@@ -38,8 +38,6 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
 
-// TODO DONE @AI：“/** 题库 Mapper */
-//    @Resource”这种就不用注释吧，agents md 检查下；已删除 @Resource 注入字段的 Javadoc（保留 @Lazy 行尾原因），并已在 AGENTS.md 修正 Java 注释规范
 /**
  * 考试题库 Service 实现类
  *
@@ -72,10 +70,8 @@ public class ExamBankServiceImpl implements ExamBankService {
         validateBankSaveData(createReqVO);
 
         // 插入
-        // TODO DONE @AI：id不用去设置呀。；已去掉 setId(null)，主键交由数据库自增
-        ExamBankDO bank = BeanUtils.toBean(createReqVO, ExamBankDO.class);
-        bank.setCategoryId(ObjUtil.defaultIfNull(createReqVO.getCategoryId(), 0L))
-                .setPracticeEnabled(Boolean.TRUE.equals(createReqVO.getPracticeEnabled()))
+        // TODO DONE @AI：应该 0 是不是 也是一个 categoryId 选择，这样就必须传递就 ok 拉？；ExamBankSaveReqVO.categoryId 已改为 @NotNull 必传（0 表示未分类），去掉 defaultIfNull 兜底
+        ExamBankDO bank = BeanUtils.toBean(createReqVO, ExamBankDO.class)
                 .setPracticeDeptIds(buildPracticeDeptIds(createReqVO));
         bankMapper.insert(bank);
         return bank.getId();
@@ -89,9 +85,9 @@ public class ExamBankServiceImpl implements ExamBankService {
         validateBankSaveData(updateReqVO);
 
         // 更新（显式允许清空归属部门）
-        ExamBankDO updateObj = BeanUtils.toBean(updateReqVO, ExamBankDO.class);
-        updateObj.setCategoryId(ObjUtil.defaultIfNull(updateReqVO.getCategoryId(), 0L))
-                .setPracticeEnabled(Boolean.TRUE.equals(updateReqVO.getPracticeEnabled()))
+        // TODO DONE @AI：应该 0 是不是 也是一个 categoryId 选择，这样就必须传递就 ok 拉？；ExamBankSaveReqVO.categoryId 已改为 @NotNull 必传（0 表示未分类），去掉 defaultIfNull 兜底
+        // TODO DONE @AI：Boolean.TRUE.equals(updateReqVO.getPracticeEnabled()) 是不是必须传递就 ok 拉；practiceEnabled 已 @NotNull 必传，由 BeanUtils.toBean 直接拷贝，buildPracticeDeptIds 同步去掉 Boolean.TRUE.equals
+        ExamBankDO updateObj = BeanUtils.toBean(updateReqVO, ExamBankDO.class)
                 .setPracticeDeptIds(buildPracticeDeptIds(updateReqVO));
         bankMapper.updateForSave(updateObj);
     }
@@ -103,7 +99,7 @@ public class ExamBankServiceImpl implements ExamBankService {
      * @return 部门编号列表；为空表示全员
      */
     private List<Long> buildPracticeDeptIds(ExamBankSaveReqVO reqVO) {
-        return Boolean.TRUE.equals(reqVO.getPracticeEnabled()) && reqVO.getPracticeDeptIds() != null
+        return reqVO.getPracticeEnabled() && reqVO.getPracticeDeptIds() != null
                 ? reqVO.getPracticeDeptIds() : new ArrayList<>();
     }
 
@@ -128,7 +124,6 @@ public class ExamBankServiceImpl implements ExamBankService {
      */
     @VisibleForTesting
     void validateBankNameUnique(Long id, String name) {
-        // TODO DONE @AI：“同名的题库” 是不是不用写这个注释呀；已删除自解释局部变量的行尾翻译注释
         ExamBankDO bank = bankMapper.selectByName(name);
         if (bank != null && ObjUtil.notEqual(bank.getId(), id)) {
             throw exception(BANK_NAME_DUPLICATE, name);

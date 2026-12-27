@@ -92,11 +92,8 @@ public class ExamBankController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('exam:bank:query')")
     public CommonResult<ExamBankRespVO> getBank(@RequestParam("id") Long id) {
-        ExamBankDO bank = bankService.getBank(id);
-        if (bank == null) {
-            return success(null);
-        }
-        return success(buildBankList(Collections.singletonList(bank)).get(0));
+        // TODO DONE @AI：按照规范里，agents md 是不是buildBankList(Collections.singletonList(bank)).get(0) 要抽个方法。规范没加么？；backend.md §4.4 BE-RESP-006/007/008 已有规定，已抽出 buildBank 并补 VO 拼装横幅
+        return success(buildBank(bankService.getBank(id)));
     }
 
     @GetMapping("/page")
@@ -129,6 +126,21 @@ public class ExamBankController {
         pageReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<ExamBankDO> list = bankService.getBankPage(pageReqVO).getList();
         ExcelUtils.write(response, "题库.xls", "数据", ExamBankRespVO.class, buildBankList(list));
+    }
+
+    // ========== VO 拼装 ==========
+
+    /**
+     * 拼接单个题库的分类名称、归属部门名称与启用试题数
+     *
+     * @param bank 题库
+     * @return 题库响应；题库为空时返回 null
+     */
+    private ExamBankRespVO buildBank(ExamBankDO bank) {
+        if (bank == null) {
+            return null;
+        }
+        return buildBankList(Collections.singletonList(bank)).get(0);
     }
 
     /**

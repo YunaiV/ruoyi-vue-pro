@@ -34,12 +34,9 @@ public interface ExamBankMapper extends BaseMapperX<ExamBankDO> {
                 .orderByDesc(ExamBankDO::getId));
     }
 
-    // TODO DONE @AI：非必要不要 selectFirstOne 噢；agents md 记录下；已改为 selectOne，并已记入 AGENTS.md
     default ExamBankDO selectByName(String name) {
         return selectOne(ExamBankDO::getName, name);
     }
-
-    // TODO DONE @AI：非必不要加锁；agents md 记录下；已删除 selectByIdForUpdate，普通题库校验与删除不再加悲观锁，并已记入 AGENTS.md
 
     default List<ExamBankDO> selectListByStatus(Integer status) {
         return selectList(new LambdaQueryWrapperX<ExamBankDO>()
@@ -58,7 +55,6 @@ public interface ExamBankMapper extends BaseMapperX<ExamBankDO> {
         LambdaUpdateWrapper<ExamBankDO> wrapper = new LambdaUpdateWrapper<ExamBankDO>()
                 .eq(ExamBankDO::getId, updateObj.getId());
         if (updateObj.getDeptId() == null) {
-            // TODO DONE @AI：“"jdbcType=BIGINT"”看看是不是父类枚举下，复用下；agents md 也记录下这些噢；已在 BaseMapperX 补充 JDBC_TYPE_BIGINT 并复用，并已记入 AGENTS.md
             wrapper.set(ExamBankDO::getDeptId, null, JDBC_TYPE_BIGINT);
         }
         return update(updateObj, wrapper);

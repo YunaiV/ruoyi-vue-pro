@@ -22,7 +22,8 @@ public class ExamBankSaveReqVO {
     @Size(max = 100, message = "题库名称长度不能超过 100 个字符")
     private String name;
 
-    @Schema(description = "分类编号，0 表示未分类", example = "1024")
+    @Schema(description = "分类编号，0 表示未分类", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @NotNull(message = "分类编号不能为空")
     private Long categoryId;
 
     @Schema(description = "归属部门编号，仅用于归属与筛选", example = "100")
