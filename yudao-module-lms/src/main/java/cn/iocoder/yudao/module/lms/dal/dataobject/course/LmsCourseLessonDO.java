@@ -1,0 +1,78 @@
+package cn.iocoder.yudao.module.lms.dal.dataobject.course;
+
+import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
+import cn.iocoder.yudao.module.lms.enums.course.LmsLessonTypeEnum;
+import com.baomidou.mybatisplus.annotation.KeySequence;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+/**
+ * LMS 课程课时 DO
+ *
+ * @author 芋道源码
+ */
+@TableName("lms_course_lesson")
+@KeySequence("lms_course_lesson_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class LmsCourseLessonDO extends TenantBaseDO {
+
+    /**
+     * 课时编号
+     */
+    @TableId
+    private Long id;
+    /**
+     * 课程编号
+     *
+     * 关联 {@link LmsCourseDO#getId()}
+     */
+    private Long courseId;
+    /**
+     * 章节编号
+     *
+     * 关联 {@link LmsCourseChapterDO#getId()}
+     */
+    private Long chapterId;
+    /**
+     * 课时名称
+     */
+    private String name;
+    /**
+     * 类型
+     *
+     * 枚举 {@link LmsLessonTypeEnum}
+     */
+    private Integer type;
+    /**
+     * 文件或外链地址；视频、音频、PDF 或外链课时使用
+     */
+    private String url;
+    /**
+     * 字幕地址（WebVTT 格式）；仅视频课时使用，可空
+     */
+    private String subtitleUrl;
+    /**
+     * 图文正文或作业要求（HTML 格式）；图文或作业课时使用
+     */
+    private String content;
+    /**
+     * 音视频时长，单位：秒
+     */
+    private Integer duration;
+    /**
+     * 讲师备注
+     */
+    private String instructorNotes;
+    /**
+     * 章内显示顺序
+     */
+    private Integer sort;
+
+}

@@ -1,0 +1,40 @@
+package cn.iocoder.yudao.module.lms.enums.plan;
+
+import cn.iocoder.yudao.framework.common.core.ArrayValuable;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+
+import java.util.Arrays;
+
+/**
+ * LMS 培训计划学员状态枚举
+ *
+ * @author 芋道源码
+ */
+@Getter
+@AllArgsConstructor
+public enum LmsPlanUserStatusEnum implements ArrayValuable<Integer> {
+
+    PENDING(0, "待激活"),
+    TRAINING(1, "在训"),
+    PASSED(2, "已结业"),
+    FAILED(3, "未结业"),
+    QUIT(4, "已退班");
+
+    public static final Integer[] ARRAYS = Arrays.stream(values()).map(LmsPlanUserStatusEnum::getStatus).toArray(Integer[]::new);
+
+    /**
+     * 状态
+     */
+    private final Integer status;
+    /**
+     * 名称
+     */
+    private final String name;
+
+    @Override
+    public Integer[] array() {
+        return ARRAYS;
+    }
+
+}
