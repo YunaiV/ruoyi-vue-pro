@@ -4,7 +4,6 @@ import cn.iocoder.yudao.framework.mybatis.core.type.StringListTypeHandler;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.dispatch.trip.TmsTripDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.order.TmsOrderDO;
-import cn.iocoder.yudao.module.tms.enums.transit.TmsReceiptPaperStatusEnum;
 import cn.iocoder.yudao.module.tms.enums.transit.TmsReceiptStatusEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableField;
@@ -79,28 +78,6 @@ public class TmsReceiptDO extends TenantBaseDO {
      * 允许损耗率，单位：‰
      */
     private BigDecimal lossTolerance;
-    /**
-     * 纸质状态
-     *
-     * 枚举 {@link TmsReceiptPaperStatusEnum}
-     */
-    private Integer paperStatus;
-    /**
-     * 快递公司
-     */
-    private String paperExpressCompany;
-    /**
-     * 快递单号
-     */
-    private String paperExpressNo;
-    /**
-     * 寄出时间
-     */
-    private LocalDateTime paperSendTime;
-    /**
-     * 纸质签收时间
-     */
-    private LocalDateTime paperReceiveTime;
     /**
      * 审核人
      *

@@ -58,10 +58,6 @@ public class TmsOrderItemDO extends TenantBaseDO {
      */
     private BigDecimal volume;
     /**
-     * 参考单价，单位：分
-     */
-    private Long unitPrice;
-    /**
      * 行金额，单位：分
      */
     private Long amount;

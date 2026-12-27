@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.tms.dal.dataobject.md.customer;
 
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
-import cn.iocoder.yudao.module.tms.enums.md.TmsCustomerAddressTypeEnum;
+import cn.iocoder.yudao.module.tms.enums.DictTypeConstants;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -33,7 +33,7 @@ public class TmsCustomerAddressDO extends TenantBaseDO {
     /**
      * 类型
      *
-     * 枚举 {@link TmsCustomerAddressTypeEnum}
+     * 字典 {@link DictTypeConstants#CUSTOMER_ADDRESS_TYPE}
      */
     private Integer addressType;
     /**

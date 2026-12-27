@@ -2,7 +2,8 @@ package cn.iocoder.yudao.module.tms.dal.dataobject.md.partyuser;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
-import cn.iocoder.yudao.module.tms.enums.md.TmsPartyRoleEnum;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.customer.TmsCustomerDO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.driver.TmsDriverDO;
 import cn.iocoder.yudao.module.tms.enums.md.TmsPartyTypeEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -33,7 +34,8 @@ public class TmsPartyUserDO extends TenantBaseDO {
     /**
      * 协同方编号
      *
-     * 按协同方类型，关联货主、承运商或司机的编号
+     * 1. {@link TmsPartyTypeEnum#CUSTOMER} 时，关联 {@link TmsCustomerDO#getId()}
+     * 2. {@link TmsPartyTypeEnum#DRIVER} 时，关联 {@link TmsDriverDO#getId()}
      */
     private Long partyId;
     /**
@@ -42,13 +44,6 @@ public class TmsPartyUserDO extends TenantBaseDO {
      * 关联 AdminUserDO 的 id 字段
      */
     private Long userId;
-    // TODO @AI：角色也手动分配，不用自动噢，简化一点；
-    /**
-     * 账号角色
-     *
-     * 枚举 {@link TmsPartyRoleEnum}
-     */
-    private Integer partyRole;
     /**
      * 状态
      *

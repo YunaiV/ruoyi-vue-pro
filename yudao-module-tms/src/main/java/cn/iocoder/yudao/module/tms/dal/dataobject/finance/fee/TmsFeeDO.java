@@ -4,9 +4,13 @@ import cn.iocoder.yudao.framework.mybatis.core.type.StringListTypeHandler;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.dispatch.trip.TmsTripDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.finance.statement.TmsStatementDO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.carrier.TmsCarrierDO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.customer.TmsCustomerDO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.driver.TmsDriverDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.order.TmsOrderDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.order.agreement.TmsPriceAgreementItemDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.transit.exception.TmsExceptionDO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.transit.receipt.TmsReceiptDO;
 import cn.iocoder.yudao.module.tms.enums.finance.TmsFeeDirectionEnum;
 import cn.iocoder.yudao.module.tms.enums.finance.TmsFeeSourceTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.finance.TmsFeeTypeEnum;
@@ -59,18 +63,20 @@ public class TmsFeeDO extends TenantBaseDO {
      * 枚举 {@link TmsPartyTypeEnum}
      */
     private Integer partyType;
-    // TODO @AI：是不是写下，分情况写冗余噢？或者关联；写到agents md；其它也看看噢；
     /**
      * 往来方编号
      *
-     * 按往来方类型，关联货主、承运商或司机的编号
+     * 1. {@link TmsPartyTypeEnum#CUSTOMER} 时，关联 {@link TmsCustomerDO#getId()}
+     * 2. {@link TmsPartyTypeEnum#CARRIER} 时，关联 {@link TmsCarrierDO#getId()}
+     * 3. {@link TmsPartyTypeEnum#DRIVER} 时，关联 {@link TmsDriverDO#getId()}
      */
     private Long partyId;
-    // TODO @AI：是不是写下，分情况写冗余噢？或者关联；写到agents md；其它也看看噢；
     /**
      * 往来方名称；保留原因：财务留档，不随档案改名变化
      *
-     * 按往来方类型，冗余货主、承运商或司机的名称
+     * 1. {@link TmsPartyTypeEnum#CUSTOMER} 时，冗余 {@link TmsCustomerDO#getName()}
+     * 2. {@link TmsPartyTypeEnum#CARRIER} 时，冗余 {@link TmsCarrierDO#getName()}
+     * 3. {@link TmsPartyTypeEnum#DRIVER} 时，冗余 {@link TmsDriverDO#getName()}
      */
     private String partyName;
     /**
@@ -88,7 +94,10 @@ public class TmsFeeDO extends TenantBaseDO {
     /**
      * 来源单编号
      *
-     * 异常来源时，关联 {@link TmsExceptionDO#getId()}
+     * 1. {@link TmsFeeSourceTypeEnum#ORDER} 时，关联 {@link TmsOrderDO#getId()}
+     * 2. {@link TmsFeeSourceTypeEnum#TRIP} 时，关联 {@link TmsTripDO#getId()}
+     * 3. {@link TmsFeeSourceTypeEnum#EXCEPTION} 时，关联 {@link TmsExceptionDO#getId()}
+     * 4. {@link TmsFeeSourceTypeEnum#RECEIPT} 时，关联 {@link TmsReceiptDO#getId()}
      */
     private Long sourceId;
     /**

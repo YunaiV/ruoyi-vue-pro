@@ -19,8 +19,7 @@ public enum TmsExceptionTypeEnum implements ArrayValuable<Integer> {
     DAMAGE(20, "货损"),
     SHORTAGE(30, "短少"),
     DELAY(40, "晚点"),
-    TOTAL_LOSS(50, "全损"),
-    REVERSE(90, "冲正");
+    TOTAL_LOSS(50, "全损");
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(TmsExceptionTypeEnum::getType)
             .toArray(Integer[]::new);

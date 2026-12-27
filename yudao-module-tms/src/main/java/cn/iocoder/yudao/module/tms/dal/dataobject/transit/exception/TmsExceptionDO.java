@@ -3,6 +3,9 @@ package cn.iocoder.yudao.module.tms.dal.dataobject.transit.exception;
 import cn.iocoder.yudao.framework.mybatis.core.type.StringListTypeHandler;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.dispatch.trip.TmsTripDO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.carrier.TmsCarrierDO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.customer.TmsCustomerDO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.driver.TmsDriverDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.order.TmsOrderDO;
 import cn.iocoder.yudao.module.tms.enums.transit.TmsExceptionLiableTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.transit.TmsExceptionReportSourceEnum;
@@ -88,7 +91,9 @@ public class TmsExceptionDO extends TenantBaseDO {
     /**
      * 责任方编号
      *
-     * 按责任方类型，关联货主、承运商或司机的编号
+     * 1. {@link TmsExceptionLiableTypeEnum#CUSTOMER} 时，关联 {@link TmsCustomerDO#getId()}
+     * 2. {@link TmsExceptionLiableTypeEnum#CARRIER} 时，关联 {@link TmsCarrierDO#getId()}
+     * 3. {@link TmsExceptionLiableTypeEnum#DRIVER} 时，关联 {@link TmsDriverDO#getId()}
      */
     private Long liableId;
     /**
@@ -105,11 +110,5 @@ public class TmsExceptionDO extends TenantBaseDO {
      * 审核意见
      */
     private String auditRemark;
-    /**
-     * 被冲正异常编号
-     *
-     * 关联 {@link TmsExceptionDO#getId()}
-     */
-    private Long reverseId;
 
 }

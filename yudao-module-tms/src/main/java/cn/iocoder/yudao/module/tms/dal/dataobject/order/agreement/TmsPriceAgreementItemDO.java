@@ -2,7 +2,6 @@ package cn.iocoder.yudao.module.tms.dal.dataobject.order.agreement;
 
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
 import cn.iocoder.yudao.module.tms.enums.DictTypeConstants;
-import cn.iocoder.yudao.module.tms.enums.md.TmsVehicleTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.order.TmsPriceTypeEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -53,7 +52,7 @@ public class TmsPriceAgreementItemDO extends TenantBaseDO {
     /**
      * 车型
      *
-     * 枚举 {@link TmsVehicleTypeEnum}
+     * 字典 {@link DictTypeConstants#VEHICLE_TYPE}
      */
     private Integer vehicleType;
     /**

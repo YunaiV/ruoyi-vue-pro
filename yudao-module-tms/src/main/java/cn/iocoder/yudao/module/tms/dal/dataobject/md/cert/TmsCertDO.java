@@ -2,6 +2,9 @@ package cn.iocoder.yudao.module.tms.dal.dataobject.md.cert;
 
 import cn.iocoder.yudao.framework.mybatis.core.type.StringListTypeHandler;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.carrier.TmsCarrierDO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.driver.TmsDriverDO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.vehicle.TmsVehicleDO;
 import cn.iocoder.yudao.module.tms.enums.md.TmsCertOwnerTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsCertTypeEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
@@ -37,7 +40,9 @@ public class TmsCertDO extends TenantBaseDO {
     /**
      * 归属对象编号
      *
-     * 按归属类型，关联承运商、车辆或司机的编号
+     * 1. {@link TmsCertOwnerTypeEnum#CARRIER} 时，关联 {@link TmsCarrierDO#getId()}
+     * 2. {@link TmsCertOwnerTypeEnum#VEHICLE} 时，关联 {@link TmsVehicleDO#getId()}
+     * 3. {@link TmsCertOwnerTypeEnum#DRIVER} 时，关联 {@link TmsDriverDO#getId()}
      */
     private Long ownerId;
     /**
@@ -59,13 +64,9 @@ public class TmsCertDO extends TenantBaseDO {
      */
     private LocalDate startDate;
     /**
-     * 到期日期
+     * 到期日期，为空表示长期有效
      */
     private LocalDate expireDate;
-    /**
-     * 是否长期有效
-     */
-    private Boolean longTermStatus;
     /**
      * 附件地址
      */

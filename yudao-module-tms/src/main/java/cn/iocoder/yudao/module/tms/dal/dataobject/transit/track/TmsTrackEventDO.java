@@ -4,7 +4,7 @@ import cn.iocoder.yudao.framework.mybatis.core.type.StringListTypeHandler;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.dispatch.trip.TmsTripDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.order.TmsOrderDO;
-import cn.iocoder.yudao.module.tms.enums.transit.TmsOperatorSourceEnum;
+import cn.iocoder.yudao.module.tms.enums.transit.TmsExceptionReportSourceEnum;
 import cn.iocoder.yudao.module.tms.enums.transit.TmsTrackEventTypeEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableField;
@@ -56,7 +56,7 @@ public class TmsTrackEventDO extends TenantBaseDO {
     /**
      * 操作来源
      *
-     * 枚举 {@link TmsOperatorSourceEnum}
+     * 枚举 {@link TmsExceptionReportSourceEnum}
      */
     private Integer operatorSource;
     /**
@@ -80,9 +80,5 @@ public class TmsTrackEventDO extends TenantBaseDO {
      * 备注
      */
     private String remark;
-    /**
-     * 幂等号
-     */
-    private String requestNo;
 
 }

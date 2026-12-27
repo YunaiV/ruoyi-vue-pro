@@ -52,8 +52,6 @@ public interface LogRecordConstants {
     String TMS_RECEIPT_TYPE = "TMS 回单";
     String TMS_RECEIPT_CANCEL_CONFIRM_SUB_TYPE = "反核收";
     String TMS_RECEIPT_CANCEL_CONFIRM_SUCCESS = "反核收了回单【{{#receipt.id}}】，原因：{{#reqVO.reason}}";
-    String TMS_RECEIPT_EXEMPT_SUB_TYPE = "豁免放行";
-    String TMS_RECEIPT_EXEMPT_SUCCESS = "豁免放行了回单【{{#receipt.id}}】，原因：{{#reqVO.auditRemark}}";
 
     // ======================= TMS_EXCEPTION 异常理赔 =======================
 
@@ -66,8 +64,5 @@ public interface LogRecordConstants {
     String TMS_STATEMENT_TYPE = "TMS 对账单";
     String TMS_STATEMENT_UNCONFIRM_SUB_TYPE = "反确认";
     String TMS_STATEMENT_UNCONFIRM_SUCCESS = "反确认了对账单【{{#statement.no}}】";
-    String TMS_STATEMENT_PROXY_CONFIRM_SUB_TYPE = "财务代确认";
-    String TMS_STATEMENT_PROXY_CONFIRM_SUCCESS = "代货主确认了对账单【{{#statement.no}}】，说明：{{#reqVO.remark}}，"
-            + "凭证：{{#voucherUrls}}";
 
 }

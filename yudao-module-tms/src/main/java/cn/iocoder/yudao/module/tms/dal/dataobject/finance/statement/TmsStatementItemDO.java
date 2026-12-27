@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.tms.dal.dataobject.finance.statement;
 
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.finance.fee.TmsFeeDO;
-import cn.iocoder.yudao.module.tms.enums.finance.TmsStatementAdjustReasonEnum;
+import cn.iocoder.yudao.module.tms.enums.DictTypeConstants;
 import cn.iocoder.yudao.module.tms.enums.finance.TmsStatementItemTypeEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -49,7 +49,7 @@ public class TmsStatementItemDO extends TenantBaseDO {
     /**
      * 调差原因
      *
-     * 枚举 {@link TmsStatementAdjustReasonEnum}
+     * 字典 {@link DictTypeConstants#STATEMENT_ADJUST_REASON}
      */
     private Integer adjustReason;
     /**

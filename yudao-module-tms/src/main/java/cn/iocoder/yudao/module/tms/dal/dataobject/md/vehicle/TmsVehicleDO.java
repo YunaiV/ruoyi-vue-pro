@@ -3,10 +3,9 @@ package cn.iocoder.yudao.module.tms.dal.dataobject.md.vehicle;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.carrier.TmsCarrierDO;
+import cn.iocoder.yudao.module.tms.enums.DictTypeConstants;
 import cn.iocoder.yudao.module.tms.enums.md.TmsOwnershipTypeEnum;
-import cn.iocoder.yudao.module.tms.enums.md.TmsPlateColorEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsVehicleCategoryEnum;
-import cn.iocoder.yudao.module.tms.enums.md.TmsVehicleTypeEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -36,7 +35,7 @@ public class TmsVehicleDO extends TenantBaseDO {
     /**
      * 颜色
      *
-     * 枚举 {@link TmsPlateColorEnum}
+     * 字典 {@link DictTypeConstants#PLATE_COLOR}
      */
     private Integer plateColor;
     /**
@@ -60,7 +59,7 @@ public class TmsVehicleDO extends TenantBaseDO {
     /**
      * 车型
      *
-     * 枚举 {@link TmsVehicleTypeEnum}
+     * 字典 {@link DictTypeConstants#VEHICLE_TYPE}
      */
     private Integer vehicleType;
     /**

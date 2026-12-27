@@ -17,8 +17,7 @@ public enum TmsOrderSourceTypeEnum implements ArrayValuable<Integer> {
 
     MANUAL(1, "手工"),
     IMPORT(2, "导入"),
-    SHIPPER(3, "货主端"),
-    EXTERNAL(4, "外部系统");
+    SHIPPER(3, "货主端");
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(TmsOrderSourceTypeEnum::getType)
             .toArray(Integer[]::new);

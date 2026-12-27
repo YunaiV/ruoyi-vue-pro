@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.tms.dal.dataobject.md.carrier;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
-import cn.iocoder.yudao.module.tms.enums.md.TmsCarrierTypeEnum;
+import cn.iocoder.yudao.module.tms.enums.DictTypeConstants;
 import cn.iocoder.yudao.module.tms.enums.md.TmsSettlementMethodEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -35,7 +35,7 @@ public class TmsCarrierDO extends TenantBaseDO {
     /**
      * 类型
      *
-     * 枚举 {@link TmsCarrierTypeEnum}
+     * 字典 {@link DictTypeConstants#CARRIER_TYPE}
      */
     private Integer carrierType;
     /**

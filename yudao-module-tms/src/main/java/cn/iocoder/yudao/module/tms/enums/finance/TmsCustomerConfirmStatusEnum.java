@@ -18,8 +18,7 @@ public enum TmsCustomerConfirmStatusEnum implements ArrayValuable<Integer> {
     NOT_SENT(0, "未推送"),
     PENDING(10, "待确认"),
     CONFIRMED(20, "已确认"),
-    DISPUTED(30, "有异议"),
-    PROXY_CONFIRMED(40, "财务代确认");
+    DISPUTED(30, "有异议");
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(TmsCustomerConfirmStatusEnum::getStatus)
             .toArray(Integer[]::new);

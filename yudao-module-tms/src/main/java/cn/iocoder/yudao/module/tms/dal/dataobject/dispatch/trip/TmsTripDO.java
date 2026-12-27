@@ -102,10 +102,6 @@ public class TmsTripDO extends TenantBaseDO {
      */
     private LocalDateTime departTime;
     /**
-     * 是否调度代操作发车
-     */
-    private Boolean departProxyStatus;
-    /**
      * 完成时间
      */
     private LocalDateTime finishTime;

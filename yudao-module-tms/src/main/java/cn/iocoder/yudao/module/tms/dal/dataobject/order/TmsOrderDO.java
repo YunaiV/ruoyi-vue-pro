@@ -6,7 +6,6 @@ import cn.iocoder.yudao.module.tms.dal.dataobject.order.agreement.TmsPriceAgreem
 import cn.iocoder.yudao.module.tms.enums.DictTypeConstants;
 import cn.iocoder.yudao.module.tms.enums.finance.TmsSettlementStatusEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsSettlementMethodEnum;
-import cn.iocoder.yudao.module.tms.enums.md.TmsVehicleTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.order.TmsMeasureTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.order.TmsOrderSourceTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.order.TmsOrderStatusEnum;
@@ -83,7 +82,7 @@ public class TmsOrderDO extends TenantBaseDO {
     /**
      * 要求车型
      *
-     * 枚举 {@link TmsVehicleTypeEnum}
+     * 字典 {@link DictTypeConstants#VEHICLE_TYPE}
      */
     private Integer requireVehicleType;
     /**
@@ -111,12 +110,6 @@ public class TmsOrderDO extends TenantBaseDO {
      */
     private Integer senderAreaId;
     /**
-     * 发货省市区名称
-     *
-     * 冗余 Area 的 name 字段
-     */
-    private String senderAreaName;
-    /**
      * 发货详细地址
      */
     private String senderAddress;
@@ -136,12 +129,6 @@ public class TmsOrderDO extends TenantBaseDO {
      * 收货省市区编号
      */
     private Integer receiverAreaId;
-    /**
-     * 收货省市区名称
-     *
-     * 冗余 Area 的 name 字段
-     */
-    private String receiverAreaName;
     /**
      * 收货详细地址
      */

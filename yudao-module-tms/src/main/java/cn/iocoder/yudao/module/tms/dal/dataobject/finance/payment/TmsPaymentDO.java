@@ -2,8 +2,11 @@ package cn.iocoder.yudao.module.tms.dal.dataobject.finance.payment;
 
 import cn.iocoder.yudao.framework.mybatis.core.type.StringListTypeHandler;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.carrier.TmsCarrierDO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.customer.TmsCustomerDO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.driver.TmsDriverDO;
+import cn.iocoder.yudao.module.tms.enums.DictTypeConstants;
 import cn.iocoder.yudao.module.tms.enums.finance.TmsFeeDirectionEnum;
-import cn.iocoder.yudao.module.tms.enums.finance.TmsPaymentMethodEnum;
 import cn.iocoder.yudao.module.tms.enums.finance.TmsPaymentStatusEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsPartyTypeEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
@@ -49,13 +52,17 @@ public class TmsPaymentDO extends TenantBaseDO {
     /**
      * 往来方编号
      *
-     * 按往来方类型，关联货主、承运商或司机的编号
+     * 1. {@link TmsPartyTypeEnum#CUSTOMER} 时，关联 {@link TmsCustomerDO#getId()}
+     * 2. {@link TmsPartyTypeEnum#CARRIER} 时，关联 {@link TmsCarrierDO#getId()}
+     * 3. {@link TmsPartyTypeEnum#DRIVER} 时，关联 {@link TmsDriverDO#getId()}
      */
     private Long partyId;
     /**
      * 往来方名称；保留原因：财务留档，不随档案改名变化
      *
-     * 按往来方类型，冗余货主、承运商或司机的名称
+     * 1. {@link TmsPartyTypeEnum#CUSTOMER} 时，冗余 {@link TmsCustomerDO#getName()}
+     * 2. {@link TmsPartyTypeEnum#CARRIER} 时，冗余 {@link TmsCarrierDO#getName()}
+     * 3. {@link TmsPartyTypeEnum#DRIVER} 时，冗余 {@link TmsDriverDO#getName()}
      */
     private String partyName;
     /**
@@ -65,7 +72,7 @@ public class TmsPaymentDO extends TenantBaseDO {
     /**
      * 收付方式
      *
-     * 枚举 {@link TmsPaymentMethodEnum}
+     * 字典 {@link DictTypeConstants#PAYMENT_METHOD}
      */
     private Integer paymentMethod;
     /**

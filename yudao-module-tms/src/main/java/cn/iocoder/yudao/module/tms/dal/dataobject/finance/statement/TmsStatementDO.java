@@ -1,6 +1,9 @@
 package cn.iocoder.yudao.module.tms.dal.dataobject.finance.statement;
 
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.carrier.TmsCarrierDO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.customer.TmsCustomerDO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.driver.TmsDriverDO;
 import cn.iocoder.yudao.module.tms.enums.finance.TmsCustomerConfirmStatusEnum;
 import cn.iocoder.yudao.module.tms.enums.finance.TmsFeeDirectionEnum;
 import cn.iocoder.yudao.module.tms.enums.finance.TmsSettlementStatusEnum;
@@ -48,13 +51,17 @@ public class TmsStatementDO extends TenantBaseDO {
     /**
      * 往来方编号
      *
-     * 按往来方类型，关联货主、承运商或司机的编号
+     * 1. {@link TmsPartyTypeEnum#CUSTOMER} 时，关联 {@link TmsCustomerDO#getId()}
+     * 2. {@link TmsPartyTypeEnum#CARRIER} 时，关联 {@link TmsCarrierDO#getId()}
+     * 3. {@link TmsPartyTypeEnum#DRIVER} 时，关联 {@link TmsDriverDO#getId()}
      */
     private Long partyId;
     /**
      * 往来方名称；保留原因：财务留档，不随档案改名变化
      *
-     * 按往来方类型，冗余货主、承运商或司机的名称
+     * 1. {@link TmsPartyTypeEnum#CUSTOMER} 时，冗余 {@link TmsCustomerDO#getName()}
+     * 2. {@link TmsPartyTypeEnum#CARRIER} 时，冗余 {@link TmsCarrierDO#getName()}
+     * 3. {@link TmsPartyTypeEnum#DRIVER} 时，冗余 {@link TmsDriverDO#getName()}
      */
     private String partyName;
     /**
@@ -73,10 +80,6 @@ public class TmsStatementDO extends TenantBaseDO {
      * 费用合计，单位：分
      */
     private Long feeAmount;
-    /**
-     * 调差合计，单位：分
-     */
-    private Long adjustAmount;
     /**
      * 净额，单位：分
      */
@@ -108,21 +111,13 @@ public class TmsStatementDO extends TenantBaseDO {
      */
     private LocalDateTime confirmTime;
     /**
-     * 版本号
-     */
-    private Integer version;
-    /**
      * 货主确认状态
      *
      * 枚举 {@link TmsCustomerConfirmStatusEnum}
      */
     private Integer customerConfirmStatus;
     /**
-     * 最近推送给货主的时间
-     */
-    private LocalDateTime sentTime;
-    /**
-     * 货主确认或财务代确认时间
+     * 货主确认时间
      */
     private LocalDateTime customerConfirmTime;
     /**
@@ -133,10 +128,6 @@ public class TmsStatementDO extends TenantBaseDO {
      * 货主提异议时间
      */
     private LocalDateTime disputeTime;
-    /**
-     * 财务凭证号
-     */
-    private String fmsVoucherNo;
     /**
      * 备注
      */

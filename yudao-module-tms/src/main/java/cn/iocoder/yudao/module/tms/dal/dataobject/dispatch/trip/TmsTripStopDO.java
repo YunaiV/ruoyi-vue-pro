@@ -10,7 +10,6 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -76,25 +75,9 @@ public class TmsTripStopDO extends TenantBaseDO {
      */
     private LocalDateTime arriveTime;
     /**
-     * 是否调度代操作到达
-     */
-    private Boolean arriveProxyStatus;
-    /**
-     * 到达打卡经度
-     */
-    private BigDecimal arriveLongitude;
-    /**
-     * 到达打卡纬度
-     */
-    private BigDecimal arriveLatitude;
-    /**
      * 装卸完成时间
      */
     private LocalDateTime finishTime;
-    /**
-     * 是否调度代操作完成
-     */
-    private Boolean finishProxyStatus;
     /**
      * 装卸凭证地址
      */

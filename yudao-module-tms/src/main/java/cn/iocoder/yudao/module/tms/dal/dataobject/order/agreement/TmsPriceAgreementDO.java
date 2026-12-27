@@ -12,7 +12,6 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 
 /**
  * TMS 价格协议 DO
@@ -34,10 +33,6 @@ public class TmsPriceAgreementDO extends TenantBaseDO {
      */
     private String no;
     /**
-     * 版本号
-     */
-    private Integer version;
-    /**
      * 协议名称
      */
     private String name;
@@ -50,7 +45,8 @@ public class TmsPriceAgreementDO extends TenantBaseDO {
     /**
      * 往来对象编号
      *
-     * 应收协议关联 {@link TmsCustomerDO#getId()}，应付协议关联 {@link TmsCarrierDO#getId()}
+     * 1. {@link TmsFeeDirectionEnum#RECEIVABLE} 时，关联 {@link TmsCustomerDO#getId()}
+     * 2. {@link TmsFeeDirectionEnum#PAYABLE} 时，关联 {@link TmsCarrierDO#getId()}
      */
     private Long partnerId;
     /**
@@ -67,10 +63,6 @@ public class TmsPriceAgreementDO extends TenantBaseDO {
      * 枚举 {@link CommonStatusEnum}
      */
     private Integer status;
-    /**
-     * 首次启用时间
-     */
-    private LocalDateTime enableTime;
     /**
      * 默认大宗允耗率，单位：‰
      */
