@@ -15,7 +15,6 @@ public interface ErrorCodeConstants {
     ErrorCode CATEGORY_NOT_EXISTS = new ErrorCode(1_075_000_000, "分类不存在");
     ErrorCode CATEGORY_PARENT_NOT_EXISTS = new ErrorCode(1_075_000_001, "父级分类不存在，或与当前分类的类型不同");
     ErrorCode CATEGORY_PARENT_ERROR = new ErrorCode(1_075_000_002, "不能设置自己或自己的下级为父级分类");
-    ErrorCode CATEGORY_LEVEL_EXCEED = new ErrorCode(1_075_000_003, "分类最多支持 {} 级");
     ErrorCode CATEGORY_NAME_DUPLICATE = new ErrorCode(1_075_000_004, "同级下已存在名称为【{}】的分类");
     ErrorCode CATEGORY_HAS_CHILDREN = new ErrorCode(1_075_000_006, "存在下级分类，无法删除");
     ErrorCode CATEGORY_USED = new ErrorCode(1_075_000_007, "分类已被 {} 条数据使用，无法删除");
@@ -114,7 +113,6 @@ public interface ErrorCodeConstants {
     ErrorCode CERTIFICATE_NOT_PASSED = new ErrorCode(1_075_008_007, "考生没有已公布的及格成绩");
     ErrorCode CERTIFICATE_EXAM_NO_TEMPLATE = new ErrorCode(1_075_008_008, "考试没有关联证书模板");
     ErrorCode CERTIFICATE_ZIP_EMPTY = new ErrorCode(1_075_008_009, "没有可以下载的证书");
-    ErrorCode CERTIFICATE_ZIP_EXCEED = new ErrorCode(1_075_008_010, "共 {} 张证书，超过单次上限 {} 张，请按部门分批下载");
     ErrorCode CERTIFICATE_ZIP_BUSY = new ErrorCode(1_075_008_011, "正在打包的任务较多，请稍后再试");
     ErrorCode CERTIFICATE_PDF_FONT_INVALID = new ErrorCode(1_075_008_012, "证书字体不可用：{}");
     ErrorCode CERTIFICATE_PDF_FONT_NOT_FOUND = new ErrorCode(1_075_008_013,

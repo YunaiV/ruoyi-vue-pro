@@ -7,7 +7,9 @@ import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.exam.controller.admin.category.vo.ExamCategoryListReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.category.vo.ExamCategoryRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.category.vo.ExamCategorySaveReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.category.vo.ExamCategoryUpdateStatusReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.category.ExamCategoryDO;
+import cn.iocoder.yudao.module.exam.enums.category.ExamCategoryTypeEnum;
 import cn.iocoder.yudao.module.exam.service.category.ExamCategoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -57,12 +59,9 @@ public class ExamCategoryController {
 
     @PutMapping("/update-status")
     @Operation(summary = "更新考试分类状态")
-    @Parameter(name = "id", description = "编号", required = true, example = "1024")
-    @Parameter(name = "status", description = "状态", required = true, example = "1")
     @PreAuthorize("@ss.hasPermission('exam:category:update')")
-    public CommonResult<Boolean> updateCategoryStatus(@RequestParam("id") Long id,
-                                                      @RequestParam("status") @InEnum(CommonStatusEnum.class) Integer status) {
-        categoryService.updateCategoryStatus(id, status);
+    public CommonResult<Boolean> updateCategoryStatus(@Valid @RequestBody ExamCategoryUpdateStatusReqVO reqVO) {
+        categoryService.updateCategoryStatus(reqVO.getId(), reqVO.getStatus());
         return success(true);
     }
 
@@ -96,13 +95,15 @@ public class ExamCategoryController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "查询考试分类精简列表", description = "只包含自身与全部上级都启用的分类，主要用于前端下拉")
+    @Operation(summary = "查询考试分类精简列表", description = "默认包含启用与停用的分类，主要用于前端下拉")
     @Parameter(name = "type", description = "类型；不传时，查询全部类型", example = "1")
+    @Parameter(name = "status", description = "状态；传启用时，只返回自身与全部上级都启用的分类", example = "0")
     public CommonResult<List<ExamCategoryRespVO>> getSimpleCategoryList(
-            @RequestParam(value = "type", required = false) Integer type) {
-        List<ExamCategoryDO> list = categoryService.getEnableCategoryList(type);
+            @RequestParam(value = "type", required = false) @InEnum(ExamCategoryTypeEnum.class) Integer type,
+            @RequestParam(value = "status", required = false) @InEnum(CommonStatusEnum.class) Integer status) {
+        List<ExamCategoryDO> list = categoryService.getSimpleCategoryList(type, status);
         return success(convertList(list, category -> new ExamCategoryRespVO().setId(category.getId())
-                .setParentId(category.getParentId()).setName(category.getName())));
+                .setParentId(category.getParentId()).setName(category.getName()).setStatus(category.getStatus())));
     }
 
 }

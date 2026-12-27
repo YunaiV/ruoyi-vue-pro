@@ -149,6 +149,13 @@ public final class ExamPdfFontLoader {
         }
     }
 
+    /**
+     * 判断字体是否可用于证书：必须是 TrueType 轮廓（包含 glyf 表），且 Unicode 字符映射中包含中文字形
+     *
+     * @param font 字体
+     * @return 是否可用
+     * @throws IOException 读取字体表失败
+     */
     private static boolean isUsable(TrueTypeFont font) throws IOException {
         if (!font.getTableMap().containsKey("glyf")) {
             return false;

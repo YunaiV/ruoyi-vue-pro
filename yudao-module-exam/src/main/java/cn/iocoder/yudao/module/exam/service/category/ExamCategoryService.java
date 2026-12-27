@@ -80,6 +80,15 @@ public interface ExamCategoryService {
     List<ExamCategoryDO> getEnableCategoryList(Integer type);
 
     /**
+     * 查询考试分类精简列表
+     *
+     * @param type 类型；为空时，查询全部类型
+     * @param status 状态；为空时返回启用与停用的分类，启用时只返回自身与全部上级都启用的分类
+     * @return 考试分类列表
+     */
+    List<ExamCategoryDO> getSimpleCategoryList(Integer type, Integer status);
+
+    /**
      * 查询考试分类 Map
      *
      * @param ids 编号数组

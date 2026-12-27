@@ -23,7 +23,7 @@ import java.util.Set;
  * @author 芋道源码
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
-public final class ExamPaperDrawUtils {
+public final class ExamPaperUtils {
 
     /**
      * 计算每条规则的可用余量
@@ -50,9 +50,18 @@ public final class ExamPaperDrawUtils {
         return result;
     }
 
+    /**
+     * 计算两个题池重叠的试题数量
+     *
+     * @param left 题池一
+     * @param right 题池二
+     * @return 两个题池共同包含的试题数量
+     */
     private static int countOverlap(Set<Long> left, Set<Long> right) {
+        // 遍历较小的题池，到较大的题池里查找，减少遍历次数
         Set<Long> small = left.size() <= right.size() ? left : right;
         Set<Long> large = left.size() <= right.size() ? right : left;
+        // 重叠的试题数量
         int overlap = 0;
         for (Long id : small) {
             if (large.contains(id)) {

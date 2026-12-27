@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
  * @author 芋道源码
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
-public final class ExamAnswerTimeUtils {
+public final class ExamAnswerUtils {
 
     /**
      * 收卷宽限时间，单位：秒；用于吸收网络延迟

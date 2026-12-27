@@ -17,11 +17,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * {@link ExamPaperDrawUtils} 的单元测试
+ * {@link ExamPaperUtils} 的单元测试
  *
  * @author 芋道源码
  */
-public class ExamPaperDrawUtilsTest {
+public class ExamPaperUtilsTest {
 
     @Test
     public void testGetAvailableCounts_overlap() {
@@ -29,8 +29,8 @@ public class ExamPaperDrawUtilsTest {
         List<Set<Long>> pools = Arrays.asList(range(1, 10), range(1, 10));
 
         // 调用，并断言
-        assertEquals(Arrays.asList(10, 4), ExamPaperDrawUtils.getAvailableCounts(pools, Arrays.asList(6, 6)));
-        assertNull(ExamPaperDrawUtils.draw(pools, Arrays.asList(6, 6), Collections.emptySet(), 1L));
+        assertEquals(Arrays.asList(10, 4), ExamPaperUtils.getAvailableCounts(pools, Arrays.asList(6, 6)));
+        assertNull(ExamPaperUtils.draw(pools, Arrays.asList(6, 6), Collections.emptySet(), 1L));
     }
 
     @Test
@@ -40,9 +40,9 @@ public class ExamPaperDrawUtilsTest {
         List<Integer> counts = Arrays.asList(8, 2);
 
         // 调用，并断言：可用余量按抽题顺序计算
-        assertEquals(Arrays.asList(8, 2), ExamPaperDrawUtils.getAvailableCounts(pools, counts));
+        assertEquals(Arrays.asList(8, 2), ExamPaperUtils.getAvailableCounts(pools, counts));
         for (long seed = 0; seed < 100; seed++) {
-            List<List<Long>> result = ExamPaperDrawUtils.draw(pools, counts, Collections.emptySet(), seed);
+            List<List<Long>> result = ExamPaperUtils.draw(pools, counts, Collections.emptySet(), seed);
             assertNotNull(result);
             assertEquals(range(1, 2), new HashSet<>(result.get(1)));
         }
@@ -57,24 +57,24 @@ public class ExamPaperDrawUtilsTest {
         List<Integer> counts = Collections.singletonList(10);
 
         // 调用
-        List<List<Long>> result1 = ExamPaperDrawUtils.draw(Collections.singletonList(pool), counts,
+        List<List<Long>> result1 = ExamPaperUtils.draw(Collections.singletonList(pool), counts,
                 Collections.emptySet(), 7L);
-        List<List<Long>> result2 = ExamPaperDrawUtils.draw(Collections.singletonList(shuffledPool), counts,
+        List<List<Long>> result2 = ExamPaperUtils.draw(Collections.singletonList(shuffledPool), counts,
                 Collections.emptySet(), 7L);
         // 断言：相同种子的结果相同，不同种子的结果不同
         assertEquals(result1, result2);
-        assertFalse(result1.equals(ExamPaperDrawUtils.draw(Collections.singletonList(pool), counts,
+        assertFalse(result1.equals(ExamPaperUtils.draw(Collections.singletonList(pool), counts,
                 Collections.emptySet(), 8L)));
     }
 
     @Test
     public void testDraw_excludeIds() {
         // 调用：排除固定题
-        List<List<Long>> result = ExamPaperDrawUtils.draw(Collections.singletonList(range(1, 5)),
+        List<List<Long>> result = ExamPaperUtils.draw(Collections.singletonList(range(1, 5)),
                 Collections.singletonList(2), range(1, 3), 1L);
         // 断言
         assertEquals(range(4, 5), new HashSet<>(result.get(0)));
-        assertNull(ExamPaperDrawUtils.draw(Collections.singletonList(range(1, 5)),
+        assertNull(ExamPaperUtils.draw(Collections.singletonList(range(1, 5)),
                 Collections.singletonList(3), range(1, 3), 1L));
     }
 
@@ -91,7 +91,7 @@ public class ExamPaperDrawUtilsTest {
                 pools.add(range(begin, begin + random.nextInt(12)));
                 counts.add(random.nextInt(5) + 1);
             }
-            List<Integer> availableCounts = ExamPaperDrawUtils.getAvailableCounts(pools, counts);
+            List<Integer> availableCounts = ExamPaperUtils.getAvailableCounts(pools, counts);
             boolean enough = true;
             for (int j = 0; j < counts.size(); j++) {
                 enough = enough && availableCounts.get(j) >= counts.get(j);
@@ -102,7 +102,7 @@ public class ExamPaperDrawUtilsTest {
             checkedCount++;
 
             // 调用
-            List<List<Long>> result = ExamPaperDrawUtils.draw(pools, counts, Collections.emptySet(), i);
+            List<List<Long>> result = ExamPaperUtils.draw(pools, counts, Collections.emptySet(), i);
             // 断言
             assertNotNull(result);
             Set<Long> ids = new HashSet<>();
@@ -115,6 +115,13 @@ public class ExamPaperDrawUtilsTest {
         assertTrue(checkedCount > 100, "有效样本数：" + checkedCount);
     }
 
+    /**
+     * 构建连续的试题编号集合
+     *
+     * @param begin 起始编号，包含
+     * @param end 结束编号，包含
+     * @return 试题编号集合
+     */
     private static Set<Long> range(long begin, long end) {
         Set<Long> ids = new HashSet<>();
         for (long id = begin; id <= end; id++) {

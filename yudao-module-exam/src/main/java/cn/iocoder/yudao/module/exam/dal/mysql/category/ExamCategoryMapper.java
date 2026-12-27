@@ -22,10 +22,13 @@ public interface ExamCategoryMapper extends BaseMapperX<ExamCategoryDO> {
                 .orderByAsc(ExamCategoryDO::getId));
     }
 
-    default List<ExamCategoryDO> selectListByTypeForUpdate(Integer type) {
-        return selectListForUpdate(new LambdaQueryWrapperX<ExamCategoryDO>()
-                .eq(ExamCategoryDO::getType, type)
-                .orderByAsc(ExamCategoryDO::getId));
+    default ExamCategoryDO selectByTypeAndParentIdAndName(Integer type, Long parentId, String name) {
+        return selectOne(ExamCategoryDO::getType, type, ExamCategoryDO::getParentId, parentId,
+                ExamCategoryDO::getName, name);
+    }
+
+    default Long selectCountByParentId(Long parentId) {
+        return selectCount(ExamCategoryDO::getParentId, parentId);
     }
 
 }

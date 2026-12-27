@@ -21,6 +21,9 @@ public class ExamPasswordRateLimitRedisDAO {
      * 最多错误次数
      */
     public static final int MAX_ERROR_COUNT = 5;
+    /**
+     * 锁定时间；错误次数达到上限后，在该时间内禁止再次尝试，每次口令错误都会重新计时
+     */
     private static final Duration LOCK_DURATION = Duration.ofMinutes(5);
 
     @Resource
@@ -62,6 +65,13 @@ public class ExamPasswordRateLimitRedisDAO {
         stringRedisTemplate.delete(formatKey(examinationId, userId));
     }
 
+    /**
+     * 格式化错误次数的 Redis Key
+     *
+     * @param examinationId 考试编号
+     * @param userId 用户编号
+     * @return Redis Key
+     */
     private static String formatKey(Long examinationId, Long userId) {
         return String.format(PASSWORD_ERROR, examinationId, userId);
     }
