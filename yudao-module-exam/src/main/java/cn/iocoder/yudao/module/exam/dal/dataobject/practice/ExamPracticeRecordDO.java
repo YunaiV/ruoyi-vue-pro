@@ -43,9 +43,9 @@ public class ExamPracticeRecordDO extends TenantBaseDO {
      */
     private Long userId;
     /**
-     * 刷题批次 UUID；同一批次与用户、试题唯一
+     * 刷题分组 UUID；同一分组与用户、试题唯一
      */
-    private String uuid;
+    private String groupUuid;
     /**
      * 刷题模式
      *
