@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.lms.dal.dataobject.teaching;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
-import cn.iocoder.yudao.module.lms.enums.teaching.LmsQaReplyStatusEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -78,11 +77,9 @@ public class LmsCourseQaDO extends TenantBaseDO {
      */
     private Boolean lecturerReply;
     /**
-     * 答复状态
-     *
-     * 枚举 {@link LmsQaReplyStatusEnum}
+     * 是否已答复
      */
-    private Integer replyStatus;
+    private Boolean replied;
     /**
      * 未隐藏回复数
      */
@@ -95,10 +92,6 @@ public class LmsCourseQaDO extends TenantBaseDO {
      * 是否置顶
      */
     private Boolean top;
-    /**
-     * 是否精华
-     */
-    private Boolean essence;
     /**
      * 是否隐藏
      */

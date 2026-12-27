@@ -15,7 +15,6 @@ import java.util.Arrays;
 @AllArgsConstructor
 public enum LmsPlanUserStatusEnum implements ArrayValuable<Integer> {
 
-    PENDING(0, "待激活"),
     TRAINING(1, "在训"),
     PASSED(2, "已结业"),
     FAILED(3, "未结业"),

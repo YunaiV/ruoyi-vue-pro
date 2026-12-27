@@ -5,7 +5,6 @@ import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanUserDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
-import cn.iocoder.yudao.module.lms.enums.cert.LmsCertTemplateTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.cert.LmsCertificateSourceTypeEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableField;
@@ -36,14 +35,6 @@ public class LmsCertificateDO extends TenantBaseDO {
      * 临期天数
      */
     public static final int EXPIRING_DAYS = 30;
-    /**
-     * 复训换证来源证书编号 - 非复训换证
-     */
-    public static final Long RETRAIN_FROM_CERT_ID_NONE = 0L;
-    /**
-     * 撤销人编号 - 系统自动撤销
-     */
-    public static final Long REVOKE_USER_ID_SYSTEM = 0L;
 
     /**
      * 证书编号
@@ -62,15 +53,8 @@ public class LmsCertificateDO extends TenantBaseDO {
      * 根据 {@link #sourceType} 不同，关联：
      * 1. {@link LmsCertificateSourceTypeEnum#COURSE}：{@link LmsEnrollmentDO#getId()}
      * 2. {@link LmsCertificateSourceTypeEnum#PLAN}：{@link LmsPlanUserDO#getId()}
-     * 3. {@link LmsCertificateSourceTypeEnum#REISSUE}：{@link LmsCertificateDO#getId()}
      */
     private Long sourceId;
-    /**
-     * 复训换证来源证书编号；{@link #RETRAIN_FROM_CERT_ID_NONE} 表示非复训换证
-     *
-     * 关联 {@link LmsCertificateDO#getId()}
-     */
-    private Long retrainFromCertId;
     /**
      * 持证用户编号
      *
@@ -108,12 +92,6 @@ public class LmsCertificateDO extends TenantBaseDO {
      */
     private String planTitle;
     /**
-     * 模板类型
-     *
-     * 枚举 {@link LmsCertTemplateTypeEnum}
-     */
-    private Integer templateType;
-    /**
      * 发证时模板配置快照
      */
     @TableField(typeHandler = JacksonTypeHandler.class)
@@ -139,7 +117,7 @@ public class LmsCertificateDO extends TenantBaseDO {
      */
     private LocalDateTime revokeTime;
     /**
-     * 撤销人用户编号；{@link #REVOKE_USER_ID_SYSTEM} 表示系统自动撤销
+     * 撤销人用户编号
      *
      * 关联 AdminUserDO 的 id 字段
      */
@@ -155,12 +133,6 @@ public class LmsCertificateDO extends TenantBaseDO {
     @Data
     public static class TemplateSnapshot {
 
-        /**
-         * 模板类型
-         *
-         * 枚举 {@link LmsCertTemplateTypeEnum}
-         */
-        private Integer type;
         /**
          * 证书主标题
          */

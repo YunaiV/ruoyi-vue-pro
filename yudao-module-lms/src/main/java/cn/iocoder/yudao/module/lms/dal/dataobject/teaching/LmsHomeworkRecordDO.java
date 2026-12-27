@@ -60,11 +60,10 @@ public class LmsHomeworkRecordDO extends TenantBaseDO {
      * 关联 {@link LmsCourseLessonDO#getId()}
      */
     private Long lessonId;
-    // TODO @AI：这个字段，我们一般叫什么噢？我记得是 attemptIndex？可以看看噢；
     /**
      * 提交轮次；从 1 开始
      */
-    private Integer attemptNo;
+    private Integer attemptIndex;
     /**
      * 是否最新一轮
      */

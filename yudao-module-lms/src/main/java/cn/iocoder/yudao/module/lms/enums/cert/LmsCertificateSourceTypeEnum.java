@@ -16,8 +16,7 @@ import java.util.Arrays;
 public enum LmsCertificateSourceTypeEnum implements ArrayValuable<Integer> {
 
     COURSE(1, "课程证书"),
-    PLAN(2, "计划证书"),
-    REISSUE(3, "撤销后补发");
+    PLAN(2, "计划证书");
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(LmsCertificateSourceTypeEnum::getType).toArray(Integer[]::new);
 

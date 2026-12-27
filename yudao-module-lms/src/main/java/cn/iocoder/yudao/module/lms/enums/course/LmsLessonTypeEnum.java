@@ -40,7 +40,7 @@ public enum LmsLessonTypeEnum implements ArrayValuable<Integer> {
     }
 
     /**
-     * 是否为音视频课时，按学习位图判定完课
+     * 是否为音视频课时，按学习进度判定完课
      *
      * @param type 课时类型
      * @return 是否为音视频课时

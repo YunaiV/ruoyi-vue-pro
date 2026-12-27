@@ -61,15 +61,15 @@ public class LmsLessonRecordDO extends TenantBaseDO {
      */
     private Integer duration;
     /**
-     * 观看进度位图（Base64 格式）；每 bit 表示 10 秒
+     * 最远观看位置，单位：秒
      */
-    private String watchedBitmap;
+    private Integer maxWatchedPosition;
     /**
      * 有效学习时长，单位：秒
      */
     private Integer effectiveDuration;
     /**
-     * 观看覆盖率百分比
+     * 学习进度百分比
      */
     private BigDecimal progress;
     /**

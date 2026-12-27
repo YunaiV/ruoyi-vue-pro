@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.lms.dal.dataobject.plan;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.lecturer.LmsLecturerDO;
-import cn.iocoder.yudao.module.lms.enums.plan.LmsLivePlatformEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScheduleStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScheduleTypeEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
@@ -75,12 +74,6 @@ public class LmsPlanScheduleDO extends TenantBaseDO {
      */
     private Long lecturerId;
     /**
-     * 讲师用户编号；0 表示外聘讲师
-     *
-     * 关联 AdminUserDO 的 id 字段
-     */
-    private Long lecturerUserId;
-    /**
      * 讲师姓名快照
      *
      * 冗余 {@link LmsLecturerDO#getName()}
@@ -93,9 +86,9 @@ public class LmsPlanScheduleDO extends TenantBaseDO {
     /**
      * 直播平台
      *
-     * 枚举 {@link LmsLivePlatformEnum}
+     * 字典 lms_live_platform
      */
-    private Integer livePlatform;
+    private String livePlatform;
     /**
      * 参会链接
      */

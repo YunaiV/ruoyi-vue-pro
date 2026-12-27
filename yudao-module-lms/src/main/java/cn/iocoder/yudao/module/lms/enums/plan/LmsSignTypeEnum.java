@@ -15,11 +15,10 @@ import java.util.Arrays;
 @AllArgsConstructor
 public enum LmsSignTypeEnum implements ArrayValuable<Integer> {
 
-    SCAN(1, "扫码"),
+    SELF(1, "自助签到"),
     MANUAL(2, "管理员代签"),
     IMPORT(3, "直播导入"),
-    SYSTEM(4, "系统补缺"),
-    CODE(5, "口令签到");
+    SYSTEM(4, "系统补缺");
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(LmsSignTypeEnum::getType).toArray(Integer[]::new);
 

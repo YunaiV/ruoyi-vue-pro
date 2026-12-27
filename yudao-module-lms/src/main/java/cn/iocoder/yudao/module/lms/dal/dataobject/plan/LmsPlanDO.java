@@ -7,7 +7,6 @@ import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanJoinModeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanTrainModeEnum;
-import cn.iocoder.yudao.module.lms.spi.LmsFinishRule;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -33,8 +32,6 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class LmsPlanDO extends TenantBaseDO {
-
-    // TODO @AI：0 表示未分类，需要枚举起来么？
 
     /**
      * 计划编号
@@ -125,22 +122,9 @@ public class LmsPlanDO extends TenantBaseDO {
     @TableField(typeHandler = JacksonTypeHandler.class)
     private List<Long> scopeIds;
     /**
-     * 是否新员工每日自动补入
-     */
-    private Boolean autoJoin;
-    /**
      * 是否必修课按序解锁；选修课不阻塞
      */
     private Boolean enforceCourseOrder;
-    /**
-     * 参训承诺书正文
-     */
-    private String commitment;
-    /**
-     * 外部扩展结业规则数组；为空表示仅使用内置规则
-     */
-    @TableField(typeHandler = JacksonTypeHandler.class)
-    private List<LmsFinishRule> finishRule;
     /**
      * 结业证书模板编号；0 表示不发证
      *

@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.lms.dal.dataobject.cert;
 
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
-import cn.iocoder.yudao.module.lms.enums.cert.LmsCertTemplateTypeEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -29,11 +28,9 @@ public class LmsCertTemplateDO extends TenantBaseDO {
     @TableId
     private Long id;
     /**
-     * 内置固定版式
-     *
-     * 枚举 {@link LmsCertTemplateTypeEnum}
+     * 模板名称
      */
-    private Integer type;
+    private String name;
     /**
      * 证书主标题
      */

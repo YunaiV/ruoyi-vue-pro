@@ -16,8 +16,7 @@ import java.util.Arrays;
 public enum LmsPlanUserSourceEnum implements ArrayValuable<Integer> {
 
     ASSIGN(1, "指派"),
-    SELF(2, "自主报名"),
-    AUTO(3, "自动补入");
+    SELF(2, "自主报名");
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(LmsPlanUserSourceEnum::getSource).toArray(Integer[]::new);
 
