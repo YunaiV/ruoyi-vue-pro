@@ -1,0 +1,857 @@
+package cn.iocoder.yudao.module.survey.framework.engine.core.check;
+
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyLogicOperatorEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
+import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyAnswerEngine;
+import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyAnswerValidator;
+import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyItemProjector;
+import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyConditionMatcher;
+import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyFormulaEngine;
+import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyLogicEngine;
+import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyPipingEngine;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationConfig;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationDimension;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationItem;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyLogicCondition;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyLogicRule;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
+import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyFormatUtils;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyNumberRule;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
+import lombok.experimental.UtilityClass;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils.*;
+
+/**
+ * 问卷内容检查，覆盖只依赖内容本身的检查项；设置、预约时段、历史版本由发布服务补充
+ *
+ * @author 芋道源码
+ */
+@UtilityClass
+public class SurveySchemaChecker {
+
+    /**
+     * 题目、选项与属性不完整
+     */
+    private static final String CODE_STRUCTURE = "E01";
+    /**
+     * 引用的题目、选项或行列不存在
+     */
+    private static final String CODE_REFERENCE = "E02";
+    /**
+     * Piping、选项关联、公式的引用方向或题型不支持
+     */
+    private static final String CODE_PIPING = "E03";
+    /**
+     * 显示、跳转、结束规则的方向错误
+     */
+    private static final String CODE_DIRECTION = "E04";
+    /**
+     * 轻测评配置错误
+     */
+    private static final String CODE_EVALUATION = "E07";
+    /**
+     * 单卷统计明细过多
+     */
+    private static final String CODE_ROW_COUNT = "E08";
+
+    private static final int MAX_SUBFORM_CHILDREN = 20;
+    private static final int MAX_CASCADER_DEPTH = 4;
+    private static final int MAX_DIMENSIONS = 10;
+    /**
+     * 单卷统计明细的行数上限；统计时在内存中展开，过多会占用大量内存
+     */
+    private static final int MAX_ROW_COUNT = 2000;
+
+    /**
+     * 检查问卷内容
+     *
+     * @param schema 问卷内容
+     * @return 检查项，只含未通过的
+     */
+    public static List<SurveyCheckItem> check(SurveySchema schema) {
+        CheckContext context = new CheckContext(schema);
+        // 1. 题目结构
+        if (SurveySchemaUtils.getAnswerableQuestions(schema).isEmpty()) {
+            context.addItem(CODE_STRUCTURE, "question", "请至少添加 1 道题目");
+        }
+        Set<String> questionKeys = new HashSet<>();
+        for (int i = 0; i < context.questions.size(); i++) {
+            SurveyQuestion question = context.questions.get(i);
+            checkKey(context, i, question.getKey(), questionKeys, "题目");
+            checkQuestion(context, i, question);
+        }
+        checkSharedOptionKeys(context);
+        // 2. 逻辑、公式与 Piping 引用
+        checkReferences(context);
+        // 3. 测评规则
+        checkEvaluations(context);
+        // 4. 单卷统计明细
+        int rowCount = SurveyItemProjector.maxRowCount(schema);
+        if (rowCount > MAX_ROW_COUNT) {
+            int index = getLargestQuestionIndex(context.questions);
+            context.addQuestionItem(CODE_ROW_COUNT, index, "占用的统计明细最多；整份答卷最多产生 " + rowCount
+                    + " 行明细，不能超过 " + MAX_ROW_COUNT + " 行，请减少行数或选项");
+        }
+        return context.items;
+    }
+
+    /**
+     * 检查标识的格式与唯一性
+     */
+    private static void checkKey(CheckContext context, int index, String key, Set<String> usedKeys, String name) {
+        if (!SurveyFormatUtils.isKey(key)) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的" + name + "标识不合法");
+        } else if (!usedKeys.add(key)) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "存在重复的" + name + "标识");
+        }
+    }
+
+    /**
+     * 检查题目的结构与属性
+     */
+    private static void checkQuestion(CheckContext context, int index, SurveyQuestion question) {
+        SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
+        if (type == null) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的题型不支持");
+            return;
+        }
+        if (type.isStatic()) {
+            if (Boolean.TRUE.equals(question.getRequired())) {
+                context.addQuestionItem(CODE_STRUCTURE, index, "不收集答案，不能设为必填");
+            }
+            return;
+        }
+        if (isBlankTitle(question.getTitle())) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的标题不能为空");
+        }
+        Set<String> optionKeys = new HashSet<>();
+        checkQuestionOptions(context, index, question, type, optionKeys);
+        checkAxes(context, index, question, type, optionKeys);
+        checkProps(context, index, question, type);
+        if (type == SurveyQuestionTypeEnum.SUBFORM) {
+            checkChildren(context, index, question, optionKeys);
+        }
+    }
+
+    /**
+     * 标题是否为空；只放一张图片也算有标题
+     */
+    private static boolean isBlankTitle(String title) {
+        return SurveyTextUtils.toPlainText(title).isEmpty() && !StrUtil.contains(title, "<img");
+    }
+
+    /**
+     * 检查题目是否缺少选项，以及选项的内容
+     */
+    private static void checkQuestionOptions(CheckContext context, int index, SurveyQuestion question,
+                                             SurveyQuestionTypeEnum type, Set<String> optionKeys) {
+        boolean needOptions = type.isChoice() || type == SurveyQuestionTypeEnum.SORT
+                || type == SurveyQuestionTypeEnum.PROPORTION || type == SurveyQuestionTypeEnum.CASCADER;
+        if (needOptions && CollUtil.isEmpty(question.getOptions())) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "没有选项");
+        }
+        if (type == SurveyQuestionTypeEnum.BOOLEAN && CollUtil.size(question.getOptions()) != 2) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "必须有且只有 2 个选项");
+        }
+        if (type == SurveyQuestionTypeEnum.CASCADER
+                && SurveyItemProjector.getDepth(question.getOptions()) > MAX_CASCADER_DEPTH) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "最多支持 " + MAX_CASCADER_DEPTH + " 级选项");
+        }
+        checkOptions(context, index, question.getOptions(), optionKeys);
+    }
+
+    /**
+     * 检查各级选项的标识与名称
+     */
+    private static void checkOptions(CheckContext context, int index, List<SurveyOption> options,
+                                     Set<String> optionKeys) {
+        for (SurveyOption option : CollUtil.emptyIfNull(options)) {
+            checkKey(context, index, option.getKey(), optionKeys, "选项");
+            if (SurveyTextUtils.toPlainText(option.getLabel()).isEmpty() && StrUtil.isEmpty(option.getImage())) {
+                context.addQuestionItem(CODE_STRUCTURE, index, "存在空选项");
+            }
+            checkOptions(context, index, option.getChildren(), optionKeys);
+        }
+    }
+
+    /**
+     * 检查矩阵行列与填空项
+     */
+    private static void checkAxes(CheckContext context, int index, SurveyQuestion question,
+                                  SurveyQuestionTypeEnum type, Set<String> optionKeys) {
+        if (type.isFixedMatrix()) {
+            checkAxisList(context, index, question.getRows(), "矩阵行", true);
+        }
+        boolean numberRow = type == SurveyQuestionTypeEnum.MATRIX_SCALE || type == SurveyQuestionTypeEnum.MATRIX_RATE
+                || type == SurveyQuestionTypeEnum.MATRIX_SLIDER;
+        if ((type.isFixedMatrix() && !numberRow) || type == SurveyQuestionTypeEnum.MATRIX_AUTO) {
+            checkAxisList(context, index, question.getCols(), "矩阵列", true);
+            for (SurveyAxis col : CollUtil.emptyIfNull(question.getCols())) {
+                if (getCellType(question, col).isChoice() && getCellOptions(question, col).isEmpty()) {
+                    context.addQuestionItem(CODE_STRUCTURE, index, "的矩阵列没有选项");
+                }
+                checkOptions(context, index, col.getOptions(), optionKeys);
+            }
+        }
+        if (type == SurveyQuestionTypeEnum.MULTI_BLANK || type == SurveyQuestionTypeEnum.HORZ_BLANK) {
+            // 横向填空由句子说明含义，填空项可以没有名称
+            boolean horizontal = type == SurveyQuestionTypeEnum.HORZ_BLANK;
+            checkAxisList(context, index, question.getBlanks(), "填空项", !horizontal);
+            if (horizontal && countTemplateBlanks(toText(getProp(question, "template")))
+                    != CollUtil.size(question.getBlanks())) {
+                context.addQuestionItem(CODE_STRUCTURE, index, "句子中的空位数量与填空项不一致");
+            }
+        }
+    }
+
+    /**
+     * 检查行、列或填空项的标识与名称
+     */
+    private static void checkAxisList(CheckContext context, int index, List<SurveyAxis> axes, String name,
+                                      boolean labelRequired) {
+        if (CollUtil.isEmpty(axes)) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "没有" + name);
+            return;
+        }
+        Set<String> keys = new HashSet<>();
+        for (SurveyAxis axis : axes) {
+            checkKey(context, index, axis.getKey(), keys, name);
+            if (labelRequired && SurveyTextUtils.toPlainText(axis.getLabel()).isEmpty()) {
+                context.addQuestionItem(CODE_STRUCTURE, index, "存在没有名称的" + name);
+            }
+        }
+    }
+
+    /**
+     * 统计句子中的空位，连续 3 个及以上下划线算 1 个
+     */
+    private static int countTemplateBlanks(String template) {
+        int count = 0;
+        int length = 0;
+        for (int i = 0; i <= template.length(); i++) {
+            if (i < template.length() && template.charAt(i) == '_') {
+                length++;
+                continue;
+            }
+            count += length >= 3 ? 1 : 0;
+            length = 0;
+        }
+        return count;
+    }
+
+    /**
+     * 检查子表单的子题
+     */
+    private static void checkChildren(CheckContext context, int index, SurveyQuestion question,
+                                      Set<String> optionKeys) {
+        List<SurveyQuestion> children = CollUtil.emptyIfNull(question.getChildren());
+        if (children.isEmpty()) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "没有子题");
+        } else if (children.size() > MAX_SUBFORM_CHILDREN) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "最多包含 " + MAX_SUBFORM_CHILDREN + " 个子题");
+        }
+        Set<String> childKeys = new HashSet<>();
+        for (SurveyQuestion child : children) {
+            checkKey(context, index, child.getKey(), childKeys, "子题");
+            SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(child.getType());
+            if (type == null || !type.isSubformChild()) {
+                context.addQuestionItem(CODE_STRUCTURE, index, "包含不支持的子题题型");
+                continue;
+            }
+            if (isBlankTitle(child.getTitle())) {
+                context.addQuestionItem(CODE_STRUCTURE, index, "存在没有标题的子题");
+            }
+            checkQuestionOptions(context, index, child, type, optionKeys);
+            checkProps(context, index, child, type);
+        }
+    }
+
+    /**
+     * 检查互相矛盾的属性，避免发布后无法作答
+     */
+    private static void checkProps(CheckContext context, int index, SurveyQuestion question,
+                                   SurveyQuestionTypeEnum type) {
+        SurveyNumberRule rule = SurveyNumberRule.of(question);
+        String min = toText(getProp(question, "min"));
+        String max = toText(getProp(question, "max"));
+        boolean dateRange = type == SurveyQuestionTypeEnum.DATE || type == SurveyQuestionTypeEnum.DATE_RANGE
+                || type == SurveyQuestionTypeEnum.TIME;
+        if ((rule.getMin() != null && rule.getMax() != null && rule.getMin().compareTo(rule.getMax()) > 0)
+                || (dateRange && !min.isEmpty() && !max.isEmpty() && min.compareTo(max) > 0)) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的最小值不能大于最大值");
+        } else if (!SurveyAnswerValidator.hasValidNumber(rule)) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的取值范围内没有可填写的数值，请调整范围或小数位数");
+        }
+        BigDecimal precision = getDecimalProp(question, "precision");
+        if (precision != null && (precision.signum() < 0 || precision.compareTo(new BigDecimal(SurveyNumberRule.MAX_SCALE)) > 0)) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的小数位数须为 0 到 " + SurveyNumberRule.MAX_SCALE);
+        }
+        checkLimitProps(context, index, question, "minLength", "maxLength", "字数");
+        checkLimitProps(context, index, question, "minSelect", "maxSelect", "选择数");
+        checkLimitProps(context, index, question, "minRows", "maxRows", "行数");
+        if (type.isMultiChoice() && getIntProp(question, "minSelect", 0) > CollUtil.size(question.getOptions())) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的最少选择数不能大于选项数");
+        }
+        if (type == SurveyQuestionTypeEnum.MATRIX_AUTO || type == SurveyQuestionTypeEnum.SUBFORM) {
+            checkCountProp(context, index, question, "maxRows", SurveyAnswerValidator.MAX_DYNAMIC_ROWS, "最多行数");
+        }
+        if (type == SurveyQuestionTypeEnum.UPLOAD) {
+            checkCountProp(context, index, question, "maxCount", SurveyAnswerValidator.MAX_UPLOAD_COUNT, "最多文件数");
+        }
+    }
+
+    /**
+     * 检查最少与最多限制的大小关系
+     */
+    private static void checkLimitProps(CheckContext context, int index, SurveyQuestion question, String minName,
+                                        String maxName, String name) {
+        int max = getIntProp(question, maxName, 0);
+        if (max > 0 && getIntProp(question, minName, 0) > max) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的最少" + name + "不能大于最多" + name);
+        }
+        if (getProp(question, maxName) != null && max < 1 && Boolean.TRUE.equals(question.getRequired())) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "为必填题，最多" + name + "不能小于 1");
+        }
+    }
+
+    /**
+     * 检查数量属性的取值范围
+     */
+    private static void checkCountProp(CheckContext context, int index, SurveyQuestion question, String propName,
+                                       int limit, String name) {
+        int value = getIntProp(question, propName, 1);
+        if (value < 1 || value > limit) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的" + name + "须为 1 到 " + limit);
+        }
+    }
+
+    /**
+     * 检查选项标识全卷唯一；由选项关联连在一起的题目允许共用
+     */
+    private static void checkSharedOptionKeys(CheckContext context) {
+        // 1. 按选项关联把题目归组
+        Map<String, String> groups = new HashMap<>();
+        for (SurveyLogicRule rule : CollUtil.emptyIfNull(context.schema.getLogicRules())) {
+            if (!SurveyLogicEngine.ACTION_SHOW_OPTIONS.equals(rule.getAction())
+                    || rule.getSourceQuestionKey() == null || rule.getTargetQuestionKey() == null) {
+                continue;
+            }
+            String source = findGroup(groups, rule.getSourceQuestionKey());
+            String target = findGroup(groups, rule.getTargetQuestionKey());
+            if (!source.equals(target)) {
+                groups.put(target, source);
+            }
+        }
+        // 2. 不同组的题目不能出现相同选项标识，每题只报一次
+        Map<String, List<Integer>> owners = new HashMap<>();
+        for (int i = 0; i < context.questions.size(); i++) {
+            Integer conflict = null;
+            for (String key : new HashSet<>(collectOptionKeys(context.questions.get(i)))) {
+                List<Integer> indexes = owners.computeIfAbsent(key, k -> new ArrayList<>());
+                for (Integer owner : indexes) {
+                    if (!findGroup(groups, context.questions.get(owner).getKey())
+                            .equals(findGroup(groups, context.questions.get(i).getKey()))) {
+                        conflict = conflict == null ? owner : Math.min(conflict, owner);
+                    }
+                }
+                indexes.add(i);
+            }
+            if (conflict != null) {
+                context.addQuestionItem(CODE_STRUCTURE, i, "的选项标识与" + context.getLabel(conflict) + "重复");
+            }
+        }
+    }
+
+    /**
+     * 查找标识所在分组的根标识
+     */
+    private static String findGroup(Map<String, String> groups, String key) {
+        String group = String.valueOf(key);
+        while (groups.containsKey(group)) {
+            group = groups.get(group);
+        }
+        return group;
+    }
+
+    /**
+     * 收集题目、列与子题的全部选项 Key
+     */
+    private static List<String> collectOptionKeys(SurveyQuestion question) {
+        List<String> keys = new ArrayList<>();
+        collectOptionKeys(question.getOptions(), keys);
+        CollUtil.emptyIfNull(question.getCols()).forEach(col -> collectOptionKeys(col.getOptions(), keys));
+        CollUtil.emptyIfNull(question.getChildren()).forEach(child -> collectOptionKeys(child.getOptions(), keys));
+        return keys;
+    }
+
+    /**
+     * 收集各级选项的 Key
+     */
+    private static void collectOptionKeys(List<SurveyOption> options, List<String> keys) {
+        for (SurveyOption option : CollUtil.emptyIfNull(options)) {
+            keys.add(option.getKey());
+            collectOptionKeys(option.getChildren(), keys);
+        }
+    }
+
+    /**
+     * 获得明细行数最多的题目下标
+     */
+    private static int getLargestQuestionIndex(List<SurveyQuestion> questions) {
+        int index = 0;
+        for (int i = 1; i < questions.size(); i++) {
+            if (SurveyItemProjector.maxRowCount(questions.get(i)) > SurveyItemProjector.maxRowCount(questions.get(index))) {
+                index = i;
+            }
+        }
+        return index;
+    }
+
+    // ========== 逻辑、公式与 Piping 引用 ==========
+
+    /**
+     * 检查逻辑规则、公式与文案的引用
+     */
+    private static void checkReferences(CheckContext context) {
+        Set<String> ruleIds = new HashSet<>();
+        List<SurveyLogicRule> rules = CollUtil.emptyIfNull(context.schema.getLogicRules());
+        for (int i = 0; i < rules.size(); i++) {
+            SurveyLogicRule rule = rules.get(i);
+            if (StrUtil.isEmpty(rule.getId()) || !ruleIds.add(rule.getId())) {
+                context.addRuleItem(CODE_STRUCTURE, i, rule, "的编号为空或重复");
+            }
+            checkRule(context, i, rule);
+        }
+        for (int i = 0; i < context.questions.size(); i++) {
+            checkFormula(context, i);
+            checkPiping(context, i);
+        }
+    }
+
+    /**
+     * 按动作检查一条逻辑规则
+     */
+    private static void checkRule(CheckContext context, int ruleIndex, SurveyLogicRule rule) {
+        if (SurveyLogicEngine.ACTION_SHOW_OPTIONS.equals(rule.getAction())) {
+            checkCarryRule(context, ruleIndex, rule);
+            return;
+        }
+        boolean show = SurveyLogicEngine.ACTION_SHOW.equals(rule.getAction());
+        if (!show && !SurveyLogicEngine.isFlowAction(rule.getAction())) {
+            addRuleError(context, CODE_REFERENCE, ruleIndex, rule, "的动作不支持");
+            return;
+        }
+        // 1. 条件
+        int lastConditionIndex = -1;
+        for (SurveyLogicCondition condition : CollUtil.emptyIfNull(rule.getConditions())) {
+            Integer index = context.orderMap.get(condition.getQuestionKey());
+            if (index != null) {
+                lastConditionIndex = Math.max(lastConditionIndex, index);
+            }
+            String error = getConditionError(context, condition);
+            if (error != null) {
+                addRuleError(context, CODE_REFERENCE, ruleIndex, rule, error);
+            }
+        }
+        // 2. 目标与触发题
+        if (show) {
+            checkShowTargets(context, ruleIndex, rule, lastConditionIndex);
+        } else {
+            checkFlowRule(context, ruleIndex, rule, lastConditionIndex);
+        }
+    }
+
+    /**
+     * 检查显示规则的条件与目标题
+     */
+    private static void checkShowTargets(CheckContext context, int ruleIndex, SurveyLogicRule rule,
+                                         int lastConditionIndex) {
+        if (CollUtil.isEmpty(rule.getTargets())) {
+            addRuleError(context, CODE_REFERENCE, ruleIndex, rule, "没有目标题");
+        }
+        for (String target : CollUtil.emptyIfNull(rule.getTargets())) {
+            Integer index = context.orderMap.get(target);
+            if (index == null) {
+                addRuleError(context, CODE_REFERENCE, ruleIndex, rule, "的目标题不存在");
+            } else if (index <= lastConditionIndex) {
+                addRuleError(context, CODE_DIRECTION, ruleIndex, rule,
+                        "的显示条件必须在目标" + context.getLabel(index) + "之前");
+            }
+        }
+    }
+
+    /**
+     * 检查跳转、结束规则的触发题与目标题
+     */
+    private static void checkFlowRule(CheckContext context, int ruleIndex, SurveyLogicRule rule,
+                                      int lastConditionIndex) {
+        Integer anchorIndex = SurveyLogicEngine.getAnchorIndex(rule, context.orderMap);
+        if (anchorIndex == null) {
+            addRuleError(context, CODE_REFERENCE, ruleIndex, rule, "的触发题不存在");
+        } else if (anchorIndex < lastConditionIndex) {
+            addRuleError(context, CODE_DIRECTION, ruleIndex, rule, "的触发题不能早于条件题");
+        }
+        if (!SurveyLogicEngine.ACTION_JUMP.equals(rule.getAction())) {
+            return;
+        }
+        Integer targetIndex = context.orderMap.get(CollUtil.getFirst(rule.getTargets()));
+        if (targetIndex == null) {
+            addRuleError(context, CODE_REFERENCE, ruleIndex, rule, "的跳转目标不存在");
+        } else if (anchorIndex != null && targetIndex <= anchorIndex) {
+            addRuleError(context, CODE_DIRECTION, ruleIndex, rule, "只能跳转到触发题之后的题目");
+        }
+    }
+
+    /**
+     * 获得条件的错误原因，合法时返回 null
+     */
+    private static String getConditionError(CheckContext context, SurveyLogicCondition condition) {
+        SurveyQuestion question = context.questionMap.get(condition.getQuestionKey());
+        if (question == null) {
+            return "引用了不存在的题目";
+        }
+        SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
+        if (type == null || type.isStatic()) {
+            return "引用的题型不能作为条件";
+        }
+        // 1. 行、列、填空项、选项
+        String rowKey = condition.getRowKey();
+        String colKey = condition.getColKey();
+        String subKey = StrUtil.isNotEmpty(colKey) ? colKey : rowKey;
+        if (type.isFixedMatrix()) {
+            if (StrUtil.isNotEmpty(rowKey) && findAxis(question.getRows(), rowKey) == null) {
+                return "引用了不存在的矩阵行";
+            }
+            if (StrUtil.isNotEmpty(colKey) && findAxis(question.getCols(), colKey) == null) {
+                return "引用了不存在的矩阵列";
+            }
+        } else if (StrUtil.isNotEmpty(subKey)) {
+            boolean blank = type == SurveyQuestionTypeEnum.MULTI_BLANK || type == SurveyQuestionTypeEnum.HORZ_BLANK;
+            boolean option = type == SurveyQuestionTypeEnum.SORT || type == SurveyQuestionTypeEnum.PROPORTION;
+            if ((blank && findAxis(question.getBlanks(), subKey) == null)
+                    || (option && findOption(question.getOptions(), subKey) == null)) {
+                return blank ? "引用了不存在的填空项" : "引用了不存在的选项";
+            }
+        }
+        // 2. 操作符与比较值
+        SurveyLogicOperatorEnum operator = SurveyLogicOperatorEnum.of(condition.getOp());
+        if (ObjectUtils.equalsAny(operator, SurveyLogicOperatorEnum.ANSWERED, SurveyLogicOperatorEnum.NOT_ANSWERED)) {
+            return null;
+        }
+        if (!SurveyConditionMatcher.getOperators(question, rowKey, colKey).contains(operator)) {
+            return "的条件不适用于该题型";
+        }
+        Object value = condition.getValue();
+        List<Object> values = value instanceof Collection ? asList(value) : Collections.singletonList(value);
+        boolean missing = isEmptyValue(value) || values.stream().anyMatch(item -> toText(item).isEmpty());
+        if (missing || (operator == SurveyLogicOperatorEnum.BETWEEN && values.size() != 2)) {
+            return "缺少比较值";
+        }
+        List<String> keys = SurveyConditionMatcher.getValueKeys(question, colKey);
+        return keys != null && !keys.containsAll(asKeys(values)) ? "引用了不存在的选项" : null;
+    }
+
+    /**
+     * 检查选项关联规则的源题与目标题
+     */
+    private static void checkCarryRule(CheckContext context, int ruleIndex, SurveyLogicRule rule) {
+        Integer sourceIndex = context.orderMap.get(rule.getSourceQuestionKey());
+        Integer targetIndex = context.orderMap.get(rule.getTargetQuestionKey());
+        if (sourceIndex == null || targetIndex == null) {
+            addRuleError(context, CODE_REFERENCE, ruleIndex, rule, sourceIndex == null ? "的源题不存在" : "的目标题不存在");
+            return;
+        }
+        boolean applyRows = "matrix_rows".equals(rule.getApplyTo());
+        if (ObjectUtils.notEqualsAny(rule.getMode(), "selected", "unselected")
+                || ObjectUtils.notEqualsAny(rule.getApplyTo(), "options", "matrix_rows")) {
+            addRuleError(context, CODE_REFERENCE, ruleIndex, rule, "的关联方式不完整");
+            return;
+        }
+        if (sourceIndex >= targetIndex) {
+            addRuleError(context, CODE_PIPING, ruleIndex, rule, "的源题必须在目标题之前");
+        }
+        SurveyQuestion source = context.questions.get(sourceIndex);
+        SurveyQuestion target = context.questions.get(targetIndex);
+        SurveyQuestionTypeEnum sourceType = SurveyQuestionTypeEnum.of(source.getType());
+        SurveyQuestionTypeEnum targetType = SurveyQuestionTypeEnum.of(target.getType());
+        if (sourceType == null || targetType == null || !sourceType.isCarrySource()
+                || !(applyRows ? targetType.isFixedMatrix() : targetType.isCarryOptionTarget())) {
+            addRuleError(context, CODE_PIPING, ruleIndex, rule, "的题型不支持选项关联");
+            return;
+        }
+        List<String> targetKeys = applyRows ? getAxisKeys(target.getRows()) : getOptionKeys(target.getOptions());
+        if (!CollUtil.containsAny(targetKeys, getOptionKeys(source.getOptions()))) {
+            addRuleError(context, CODE_PIPING, ruleIndex, rule, "的源题与目标题没有相同的选项，请先从源题同步");
+        }
+    }
+
+    /**
+     * 检查公式题的表达式与引用
+     */
+    private static void checkFormula(CheckContext context, int index) {
+        SurveyQuestion question = context.questions.get(index);
+        if (!SurveyQuestionTypeEnum.FORMULA.getType().equals(question.getType())) {
+            return;
+        }
+        String expression = toText(getProp(question, "expression"));
+        String syntaxError = SurveyFormulaEngine.validateSyntax(expression);
+        if (syntaxError != null) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的公式有误：" + syntaxError);
+            return;
+        }
+        for (SurveyFormulaEngine.Reference reference : SurveyFormulaEngine.parseReferences(expression)) {
+            Integer referenceIndex = context.orderMap.get(reference.getQuestionKey());
+            if (referenceIndex == null) {
+                context.addQuestionItem(CODE_REFERENCE, index, "的公式引用了不存在的题目");
+                continue;
+            }
+            String label = context.getLabel(referenceIndex);
+            SurveyQuestion target = context.questions.get(referenceIndex);
+            if (referenceIndex >= index) {
+                context.addQuestionItem(CODE_PIPING, index, "的公式只能引用前面的题目，不能引用" + label);
+            } else if (!SurveyFormulaEngine.isNumberReference(target, reference.getSubKeys())) {
+                context.addQuestionItem(CODE_PIPING, index, "的公式无法从" + label + "取到数字，请检查引用的行、列或题型");
+            } else if (SurveyFormulaEngine.isListReference(target) && !Boolean.TRUE.equals(reference.getAggregated())) {
+                context.addQuestionItem(CODE_PIPING, index, "的公式引用" + label + "的列时，须放在 SUM、AVG、MIN 或 MAX 内");
+            }
+        }
+    }
+
+    /**
+     * 检查题目文案中的引用
+     */
+    private static void checkPiping(CheckContext context, int index) {
+        SurveyQuestion question = context.questions.get(index);
+        List<String> texts = new ArrayList<>();
+        texts.add(question.getTitle());
+        texts.add(question.getDescription());
+        texts.add(toText(getProp(question, "content")));
+        collectLabels(question.getOptions(), texts);
+        CollUtil.emptyIfNull(question.getCols()).forEach(col -> collectLabels(col.getOptions(), texts));
+        for (SurveyQuestion child : CollUtil.emptyIfNull(question.getChildren())) {
+            texts.add(child.getTitle());
+            texts.add(child.getDescription());
+            collectLabels(child.getOptions(), texts);
+        }
+        // 同一题多处引用同一题目时，只报一次
+        Set<String> checkedKeys = new HashSet<>();
+        for (String text : texts) {
+            for (String key : SurveyPipingEngine.parseReferences(text)) {
+                if (checkedKeys.add(key)) {
+                    checkPipingReference(context, index, key);
+                }
+            }
+        }
+        if (texts.stream().anyMatch(SurveyPipingEngine::hasAttributeToken)) {
+            context.addQuestionItem(CODE_PIPING, index, "的引用不能放在链接、图片等 HTML 标签的属性中");
+        }
+    }
+
+    /**
+     * 检查文案引用的题目是否存在，以及能否在当前位置引用
+     */
+    private static void checkPipingReference(CheckContext context, int index, String key) {
+        Integer referenceIndex = context.orderMap.get(key);
+        if (referenceIndex == null) {
+            context.addQuestionItem(CODE_PIPING, index, "的文案引用了不存在的题目");
+            return;
+        }
+        SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(context.questions.get(referenceIndex).getType());
+        if (referenceIndex >= index) {
+            context.addQuestionItem(CODE_PIPING, index, "的文案只能引用前面的题目，不能引用" + context.getLabel(referenceIndex));
+        } else if (type == null || !type.isPipeable()) {
+            context.addQuestionItem(CODE_PIPING, index, "的文案不能引用" + context.getLabel(referenceIndex) + "，该题型没有可展示的文本");
+        }
+    }
+
+    /**
+     * 收集各级选项的名称
+     */
+    private static void collectLabels(List<SurveyOption> options, List<String> labels) {
+        for (SurveyOption option : CollUtil.emptyIfNull(options)) {
+            labels.add(option.getLabel());
+            collectLabels(option.getChildren(), labels);
+        }
+    }
+
+    /**
+     * 添加逻辑规则的错误
+     */
+    private static void addRuleError(CheckContext context, String code, int ruleIndex, SurveyLogicRule rule,
+                                     String message) {
+        context.addRuleItem(code, ruleIndex, rule, message);
+    }
+
+    // ========== 测评规则 ==========
+
+    /**
+     * 检查测评配置，未启用时跳过
+     */
+    private static void checkEvaluations(CheckContext context) {
+        SurveyEvaluationConfig evaluation = context.schema.getEvaluation();
+        if (evaluation != null && Boolean.TRUE.equals(evaluation.getEnabled())) {
+            checkEvaluation(context, evaluation);
+        }
+    }
+
+    /**
+     * 检查测评的维度、计分题与等级
+     */
+    private static void checkEvaluation(CheckContext context, SurveyEvaluationConfig evaluation) {
+        // 1. 维度
+        List<SurveyEvaluationDimension> dimensions = CollUtil.emptyIfNull(evaluation.getDimensions());
+        if (dimensions.size() > MAX_DIMENSIONS) {
+            addEvaluationError(context, "测评维度不能超过 " + MAX_DIMENSIONS + " 个");
+        }
+        Set<String> dimensionKeys = new HashSet<>();
+        for (SurveyEvaluationDimension dimension : dimensions) {
+            if (!SurveyFormatUtils.isKey(dimension.getKey()) || !dimensionKeys.add(dimension.getKey())) {
+                addEvaluationError(context, "测评维度标识不合法或重复");
+            }
+            if (SurveyTextUtils.isBlank(dimension.getName())) {
+                addEvaluationError(context, "测评维度名称不能为空");
+            }
+        }
+        // 2. 计分题
+        List<SurveyEvaluationItem> items = CollUtil.emptyIfNull(evaluation.getItems());
+        if (items.isEmpty()) {
+            addEvaluationError(context, "请至少设置 1 道计分题");
+        }
+        Set<String> questionKeys = new HashSet<>();
+        for (SurveyEvaluationItem item : items) {
+            Integer index = context.orderMap.get(item.getQuestionKey());
+            if (index == null) {
+                addEvaluationError(context, "计分规则引用了不存在的题目");
+                continue;
+            }
+            String error = getItemError(context.questions.get(index), item);
+            if (!questionKeys.add(item.getQuestionKey())) {
+                error = "重复设置了计分规则";
+            } else if (error == null && StrUtil.isNotEmpty(item.getDimensionKey())
+                    && !dimensionKeys.contains(item.getDimensionKey())) {
+                error = "所属的测评维度不存在";
+            }
+            if (error != null) {
+                context.items.add(new SurveyCheckItem().setCode(CODE_EVALUATION)
+                        .setTarget("evaluation").setMessage(context.getLabel(index) + error)
+                        .setQuestionKey(item.getQuestionKey()));
+            }
+        }
+        // 3. 总分范围与等级区间
+        SurveyScoreEngine.validateRange(context.schema).forEach(message -> addEvaluationError(context, message));
+        SurveyScoreEngine.validateLevels(context.schema).forEach(message -> addEvaluationError(context, message));
+    }
+
+    /**
+     * 获得计分规则的错误原因，合法时返回 null
+     */
+    private static String getItemError(SurveyQuestion question, SurveyEvaluationItem item) {
+        SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
+        if (type == null) {
+            return "的题型不支持计分";
+        }
+        boolean matrixChoice = type == SurveyQuestionTypeEnum.MATRIX_RADIO || type == SurveyQuestionTypeEnum.MATRIX_CHECKBOX;
+        boolean matrixNumber = type == SurveyQuestionTypeEnum.MATRIX_SCALE || type == SurveyQuestionTypeEnum.MATRIX_RATE
+                || type == SurveyQuestionTypeEnum.MATRIX_SLIDER;
+        List<String> keys = SurveyConditionMatcher.getValueKeys(question, null);
+        switch (StrUtil.nullToEmpty(item.getMode())) {
+            case SurveyScoreEngine.MODE_OPTION_SUM:
+            case SurveyScoreEngine.MODE_MATRIX_ROW:
+                boolean optionSum = SurveyScoreEngine.MODE_OPTION_SUM.equals(item.getMode());
+                if (optionSum ? !type.isChoice() : !matrixChoice && !matrixNumber) {
+                    return "不支持所选的计分方式";
+                }
+                return !matrixNumber && item.getScores() != null && !keys.containsAll(item.getScores().keySet())
+                        ? "的计分规则引用了不存在的选项" : null;
+            case SurveyScoreEngine.MODE_ALL_CORRECT:
+                if (SurveyAnswerEngine.getAnswerKeys(question, null) == null) {
+                    return "不支持所选的计分方式";
+                }
+                if (CollUtil.isEmpty(item.getCorrectKeys()) || item.getFullScore() == null) {
+                    return "缺少正确答案或满分";
+                }
+                return keys != null && !keys.containsAll(item.getCorrectKeys()) ? "的计分规则引用了不存在的选项" : null;
+            case SurveyScoreEngine.MODE_NUMBER_VALUE:
+                return type.isNumber() || type == SurveyQuestionTypeEnum.FORMULA ? null : "不支持所选的计分方式";
+            default:
+                return "不支持所选的计分方式";
+        }
+    }
+
+    /**
+     * 添加测评配置的错误
+     */
+    private static void addEvaluationError(CheckContext context, String message) {
+        context.addItem(CODE_EVALUATION, "evaluation", message);
+    }
+
+    /**
+     * 检查上下文，收集检查项并生成定位文案
+     *
+     * @author 芋道源码
+     */
+    private static class CheckContext {
+
+        final SurveySchema schema;
+        final List<SurveyQuestion> questions;
+        final Map<String, SurveyQuestion> questionMap;
+        final Map<String, Integer> orderMap;
+        final List<SurveyCheckItem> items = new ArrayList<>();
+        /**
+         * 各题的定位文案，与题目列表下标对应
+         */
+        private final List<String> labels = new ArrayList<>();
+
+        private CheckContext(SurveySchema schema) {
+            this.schema = schema;
+            this.questions = CollUtil.emptyIfNull(schema.getQuestions());
+            this.questionMap = SurveySchemaUtils.getQuestionMap(schema);
+            this.orderMap = SurveyLogicEngine.getOrderMap(questions);
+            int number = 0;
+            for (SurveyQuestion question : questions) {
+                SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
+                boolean isStatic = type != null && type.isStatic();
+                labels.add(isStatic ? type.getName() : "第 " + (++number) + " 题");
+            }
+        }
+
+        String getLabel(int index) {
+            return labels.get(index);
+        }
+
+        void addQuestionItem(String code, int index, String message) {
+            items.add(new SurveyCheckItem().setCode(code).setTarget("question")
+                    .setMessage(labels.get(index) + message).setQuestionKey(questions.get(index).getKey()));
+        }
+
+        void addRuleItem(String code, int ruleIndex, SurveyLogicRule rule, String message) {
+            items.add(new SurveyCheckItem().setCode(code).setTarget("logic")
+                    .setMessage("第 " + (ruleIndex + 1) + " 条逻辑" + message).setRuleId(rule.getId()));
+        }
+
+        void addItem(String code, String target, String message) {
+            items.add(new SurveyCheckItem().setCode(code).setTarget(target).setMessage(message));
+        }
+
+    }
+
+}

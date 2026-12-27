@@ -2,12 +2,52 @@ package cn.iocoder.yudao.framework.common.util.http;
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * {@link HttpUtils} 的单元测试
  */
 public class HttpUtilsTest {
+
+    @Test
+    public void testIsHttpUrl() {
+        // 调用，并断言：合法地址
+        assertTrue(HttpUtils.isHttpUrl("http://www.iocoder.cn"));
+        assertTrue(HttpUtils.isHttpUrl("https://www.iocoder.cn:8080/path?a=1&b=中文#top"));
+
+        // 调用，并断言：为空、缺少主机、其它协议、相对地址
+        assertFalse(HttpUtils.isHttpUrl(null));
+        assertFalse(HttpUtils.isHttpUrl(""));
+        assertFalse(HttpUtils.isHttpUrl("https://"));
+        assertFalse(HttpUtils.isHttpUrl("ftp://www.iocoder.cn"));
+        assertFalse(HttpUtils.isHttpUrl("javascript:alert(1)"));
+        assertFalse(HttpUtils.isHttpUrl("/path"));
+
+        // 调用，并断言：包含空白、引号、尖括号、反斜杠
+        for (String text : new String[]{" ", "\n", "\"", "'", "<", ">", "\\"}) {
+            assertFalse(HttpUtils.isHttpUrl("https://www.iocoder.cn/" + text), text);
+        }
+    }
+
+    @Test
+    public void testIsHttpOrRelativeUrl() {
+        // 调用，并断言：合法地址
+        assertTrue(HttpUtils.isHttpOrRelativeUrl("https://www.iocoder.cn/a.png"));
+        assertTrue(HttpUtils.isHttpOrRelativeUrl("/"));
+        assertTrue(HttpUtils.isHttpOrRelativeUrl("/admin-api/infra/file/a.png?v=1"));
+
+        // 调用，并断言：为空、协议相对地址、伪协议、没有 / 开头的相对地址
+        assertFalse(HttpUtils.isHttpOrRelativeUrl(null));
+        assertFalse(HttpUtils.isHttpOrRelativeUrl(""));
+        assertFalse(HttpUtils.isHttpOrRelativeUrl("//www.iocoder.cn/a.png"));
+        assertFalse(HttpUtils.isHttpOrRelativeUrl("javascript:alert(1)"));
+        assertFalse(HttpUtils.isHttpOrRelativeUrl("a.png"));
+
+        // 调用，并断言：包含空白、引号、尖括号、反斜杠
+        for (String text : new String[]{" ", "\n", "\"", "'", "<", ">", "\\"}) {
+            assertFalse(HttpUtils.isHttpOrRelativeUrl("/a" + text), text);
+        }
+    }
 
     @Test
     public void testEncodeUrlPath() {

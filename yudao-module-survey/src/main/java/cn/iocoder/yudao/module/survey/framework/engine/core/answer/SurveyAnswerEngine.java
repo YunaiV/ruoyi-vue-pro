@@ -1,0 +1,164 @@
+package cn.iocoder.yudao.module.survey.framework.engine.core.answer;
+
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
+import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyEvaluateResult;
+import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyPipingEngine;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
+import lombok.experimental.UtilityClass;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils.*;
+
+/**
+ * 答案引擎：清洗、校验
+ *
+ * 提交时先对原始答案 validate 拦截非法 Key，再用 clean 的结果入库、计分与投影
+ *
+ * @author 芋道源码
+ */
+@UtilityClass
+public class SurveyAnswerEngine {
+
+    /**
+     * 标题在提示中保留的最大码点数
+     */
+    private static final int TITLE_MAX_LENGTH = 50;
+
+    /**
+     * 清洗答案：去掉隐藏题与未答题，剔除无效选项和行，写入公式值
+     *
+     * @param schema 问卷内容
+     * @param result 逻辑求值结果
+     * @param answers 原始答案，不会被修改
+     * @return 按题序排列的新答案，再次清洗保持不变
+     */
+    public static Map<String, Object> clean(SurveySchema schema, SurveyEvaluateResult result, Map<String, Object> answers) {
+        Map<String, SurveyQuestion> questionMap = SurveySchemaUtils.getQuestionMap(schema);
+        Map<String, Object> cleaned = new LinkedHashMap<>();
+        for (String key : result.getVisibleKeys()) {
+            SurveyQuestion question = questionMap.get(key);
+            Object value = isFormula(question) ? toCanonicalDecimal(result.getFormulas().get(key))
+                    : normalize(question, result, answers);
+            if (value != null) {
+                cleaned.put(key, value);
+            }
+        }
+        return cleaned;
+    }
+
+    /**
+     * 校验可见题的答案；公式题由服务端重算，不校验
+     *
+     * @param schema 问卷内容
+     * @param result 逻辑求值结果
+     * @param answers 原始答案
+     * @return 错误列表，全部合法时为空
+     */
+    public static List<SurveyAnswerError> validate(SurveySchema schema, SurveyEvaluateResult result,
+                                                   Map<String, Object> answers) {
+        Map<String, SurveyQuestion> questionMap = SurveySchemaUtils.getQuestionMap(schema);
+        List<SurveyAnswerError> errors = new ArrayList<>();
+        int number = 0;
+        for (String key : result.getVisibleKeys()) {
+            SurveyQuestion question = questionMap.get(key);
+            if (!SurveySchemaUtils.isAnswerable(question.getType())) {
+                continue;
+            }
+            number++;
+            if (isFormula(question)) {
+                continue;
+            }
+            // 先替换 Piping 再取纯文本，提示里不出现 {{q_key}}
+            String title = SurveyTextUtils.truncate(SurveyTextUtils.toPlainText(
+                    SurveyPipingEngine.render(question.getTitle(), schema, answers, result, true)), TITLE_MAX_LENGTH);
+            String prefix = "第 " + number + " 题" + (title.isEmpty() ? "" : "「" + title + "」");
+            errors.addAll(new SurveyAnswerValidator(question, prefix).validate(answers.get(key),
+                    result.getOptions().get(key), result.getRows().get(key)));
+        }
+        return errors;
+    }
+
+    /**
+     * 按求值结果中的有效选项与行，归一化单题答案
+     */
+    public static Object normalize(SurveyQuestion question, SurveyEvaluateResult result, Map<String, Object> answers) {
+        return SurveyAnswerNormalizer.normalize(question, answers.get(question.getKey()),
+                result.getOptions().get(question.getKey()), result.getRows().get(question.getKey()));
+    }
+
+    /**
+     * 获得可见题归一化后的答案；不可见或未答返回 null
+     */
+    public static Object getVisibleAnswer(SurveyQuestion question, SurveyEvaluateResult result, Map<String, Object> answers) {
+        if (question == null || !result.getVisibleKeys().contains(question.getKey())) {
+            return null;
+        }
+        return isFormula(question) ? toCanonicalDecimal(result.getFormulas().get(question.getKey()))
+                : normalize(question, result, answers);
+    }
+
+    /**
+     * 获得答案集合，用于与期望答案、正确答案比较：选择类为 Key 集合，级联取末级，数字为规范数字串
+     *
+     * @param question 题目
+     * @param value 归一化后的答案
+     * @return 答案集合，未答为空；题型不支持按集合比较时返回 null
+     */
+    public static List<String> getAnswerKeys(SurveyQuestion question, Object value) {
+        SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
+        if (type == null) {
+            return null;
+        }
+        if (type.isChoice()) {
+            return asKeys(asMap(value).get("keys"));
+        }
+        if (type == SurveyQuestionTypeEnum.CASCADER || type == SurveyQuestionTypeEnum.ADDRESS) {
+            List<String> paths = asKeys(asMap(value).get("paths"));
+            return paths.isEmpty() ? paths : Collections.singletonList(paths.get(paths.size() - 1));
+        }
+        if (type.isNumber() || type.isText() || type == SurveyQuestionTypeEnum.FORMULA
+                || type == SurveyQuestionTypeEnum.DATE || type == SurveyQuestionTypeEnum.TIME) {
+            String text = toText(value);
+            return text.isEmpty() ? Collections.emptyList() : Collections.singletonList(text);
+        }
+        return null;
+    }
+
+    /**
+     * 统一期望答案的写法：数值题转规范数字串，文本题按题型归一化
+     */
+    public static List<String> normalizeExpectedKeys(SurveyQuestion question, List<String> expectedKeys) {
+        SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
+        List<String> keys = new ArrayList<>();
+        for (String item : asKeys(expectedKeys)) {
+            String key = item;
+            if (type != null && (type.isNumber() || type == SurveyQuestionTypeEnum.FORMULA)) {
+                BigDecimal number = toDecimal(item);
+                key = number != null ? formatNumber(number) : item;
+            } else if (type != null && type.isPii()) {
+                key = SurveyAnswerNormalizer.normalizeText(question.getType(), item);
+            }
+            if (key != null && !keys.contains(key)) {
+                keys.add(key);
+            }
+        }
+        return keys;
+    }
+
+    /**
+     * 判断是否为公式题
+     */
+    private static boolean isFormula(SurveyQuestion question) {
+        return SurveyQuestionTypeEnum.FORMULA.getType().equals(question.getType());
+    }
+
+}

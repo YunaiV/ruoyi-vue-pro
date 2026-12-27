@@ -1,0 +1,252 @@
+package cn.iocoder.yudao.module.survey.framework.engine.core.util;
+
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyCellTypeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
+import lombok.experimental.UtilityClass;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+/**
+ * 问卷取值工具类：数字、Map、数组与题目属性的宽松读取
+ *
+ * @author 芋道源码
+ */
+@UtilityClass
+public class SurveyValueUtils {
+
+    private static final Pattern NUMBER_PATTERN = Pattern.compile("-?\\d{1,40}(\\.\\d{1,40})?");
+    /**
+     * 绝对值须小于它，对应 decimal(18,4)
+     */
+    private static final BigDecimal STORABLE_LIMIT = new BigDecimal("100000000000000");
+
+    /**
+     * 转十进制数；仅接受有限数值与普通十进制文本，其余返回 null
+     */
+    public static BigDecimal toDecimal(Object value) {
+        if (value instanceof BigDecimal) {
+            return (BigDecimal) value;
+        }
+        if (value instanceof Number) {
+            double number = ((Number) value).doubleValue();
+            return Double.isNaN(number) || Double.isInfinite(number) ? null : new BigDecimal(value.toString());
+        }
+        if (value instanceof String && NUMBER_PATTERN.matcher((String) value).matches()) {
+            return new BigDecimal((String) value);
+        }
+        return null;
+    }
+
+    /**
+     * 去尾零后的普通十进制文本
+     */
+    public static String formatNumber(BigDecimal value) {
+        return value.stripTrailingZeros().toPlainString();
+    }
+
+    /**
+     * 转规范数值：去尾零，且不出现科学计数法
+     */
+    public static BigDecimal toCanonicalDecimal(Object value) {
+        BigDecimal number = toDecimal(value);
+        return number != null ? new BigDecimal(formatNumber(number)) : null;
+    }
+
+    /**
+     * 绝对值是否在 decimal(18,4) 可存范围内
+     */
+    public static boolean isStorable(BigDecimal value) {
+        return value.abs().compareTo(STORABLE_LIMIT) < 0;
+    }
+
+    /**
+     * 标量转文本；数字去尾零，对象与数组返回空串
+     */
+    public static String toText(Object value) {
+        if (value instanceof String) {
+            return (String) value;
+        }
+        if (value instanceof Boolean) {
+            return value.toString();
+        }
+        BigDecimal number = toDecimal(value);
+        return number != null ? formatNumber(number) : "";
+    }
+
+    /**
+     * 按 Map 读取，形态不符时返回空 Map
+     */
+    @SuppressWarnings("unchecked")
+    public static Map<String, Object> asMap(Object value) {
+        return value instanceof Map ? (Map<String, Object>) value : Collections.<String, Object>emptyMap();
+    }
+
+    /**
+     * 按数组读取，形态不符时返回空列表
+     */
+    public static List<Object> asList(Object value) {
+        return value instanceof Collection ? new ArrayList<>((Collection<?>) value) : Collections.emptyList();
+    }
+
+    /**
+     * 按 Key 数组读取，去空去重并保持顺序
+     */
+    public static List<String> asKeys(Object value) {
+        List<String> keys = new ArrayList<>();
+        for (Object item : asList(value)) {
+            String key = toText(item);
+            if (!key.isEmpty() && !keys.contains(key)) {
+                keys.add(key);
+            }
+        }
+        return keys;
+    }
+
+    /**
+     * 是否为空值：null、空白串，以及元素全部为空的数组或对象
+     */
+    public static boolean isEmptyValue(Object value) {
+        if (value == null) {
+            return true;
+        }
+        if (value instanceof String) {
+            return SurveyTextUtils.isBlank((String) value);
+        }
+        if (value instanceof Collection) {
+            return ((Collection<?>) value).stream().allMatch(SurveyValueUtils::isEmptyValue);
+        }
+        if (value instanceof Map) {
+            return ((Map<?, ?>) value).values().stream().allMatch(SurveyValueUtils::isEmptyValue);
+        }
+        return false;
+    }
+
+    /**
+     * 获得题目属性
+     */
+    public static Object getProp(SurveyQuestion question, String name) {
+        return question.getProps() != null ? question.getProps().get(name) : null;
+    }
+
+    /**
+     * 获得数字属性，未设置或不是数字时返回空
+     */
+    public static BigDecimal getDecimalProp(SurveyQuestion question, String name) {
+        return toDecimal(getProp(question, name));
+    }
+
+    /**
+     * 读取整数属性，缺省或非数字时返回默认值
+     */
+    public static int getIntProp(SurveyQuestion question, String name, int defaultValue) {
+        BigDecimal value = getDecimalProp(question, name);
+        return value != null ? value.intValue() : defaultValue;
+    }
+
+    /**
+     * 判断开关属性是否开启
+     */
+    public static boolean isTrueProp(SurveyQuestion question, String name) {
+        return Boolean.TRUE.equals(getProp(question, name));
+    }
+
+    /**
+     * 获得选项的 Key 列表，不包含下级选项
+     */
+    public static List<String> getOptionKeys(List<SurveyOption> options) {
+        List<String> keys = new ArrayList<>();
+        for (SurveyOption option : CollUtil.emptyIfNull(options)) {
+            keys.add(option.getKey());
+        }
+        return keys;
+    }
+
+    /**
+     * 获得行列的 Key 列表
+     */
+    public static List<String> getAxisKeys(List<SurveyAxis> axes) {
+        List<String> keys = new ArrayList<>();
+        for (SurveyAxis axis : CollUtil.emptyIfNull(axes)) {
+            keys.add(axis.getKey());
+        }
+        return keys;
+    }
+
+    /**
+     * 按 Key 查找选项，不查找下级选项
+     */
+    public static SurveyOption findOption(List<SurveyOption> options, String key) {
+        return CollUtil.findOne(CollUtil.emptyIfNull(options), option -> key != null && key.equals(option.getKey()));
+    }
+
+    /**
+     * 按 Key 查找行列
+     */
+    public static SurveyAxis findAxis(List<SurveyAxis> axes, String key) {
+        return CollUtil.findOne(CollUtil.emptyIfNull(axes), axis -> key != null && key.equals(axis.getKey()));
+    }
+
+    /**
+     * 按 Key 查找题目
+     */
+    public static SurveyQuestion findQuestion(List<SurveyQuestion> questions, String key) {
+        return CollUtil.findOne(CollUtil.emptyIfNull(questions),
+                question -> key != null && key.equals(question.getKey()));
+    }
+
+    /**
+     * 获得单元格选项；矩阵下拉的列没有自己的选项时，用题目的公共选项
+     *
+     * @param question 题目
+     * @param col 列，可为空
+     * @return 选项；文本、数字、日期列返回空列表
+     */
+    public static List<SurveyOption> getCellOptions(SurveyQuestion question, SurveyAxis col) {
+        if (col != null && CollUtil.isNotEmpty(col.getOptions())) {
+            return col.getOptions();
+        }
+        return SurveyQuestionTypeEnum.MATRIX_SELECT.getType().equals(question.getType())
+                ? CollUtil.emptyIfNull(question.getOptions()) : Collections.<SurveyOption>emptyList();
+    }
+
+    /**
+     * 获得单元格类型
+     *
+     * @param question 题目
+     * @param axis 矩阵列或填空项
+     * @return 单元格类型；未知时按文本处理
+     */
+    public static SurveyCellTypeEnum getCellType(SurveyQuestion question, SurveyAxis axis) {
+        SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
+        if (type == null) {
+            return SurveyCellTypeEnum.TEXT;
+        }
+        SurveyCellTypeEnum axisType = ObjUtil.defaultIfNull(SurveyCellTypeEnum.of(axis.getType()), SurveyCellTypeEnum.TEXT);
+        switch (type) {
+            case MATRIX_NUMBER:
+                return SurveyCellTypeEnum.NUMBER;
+            case MATRIX_SELECT:
+                return SurveyCellTypeEnum.SELECT;
+            case MULTI_BLANK:
+            case HORZ_BLANK:
+                return axisType == SurveyCellTypeEnum.NUMBER ? SurveyCellTypeEnum.NUMBER : SurveyCellTypeEnum.TEXT;
+            case MATRIX_MIXED:
+            case MATRIX_AUTO:
+                return axisType;
+            default:
+                return SurveyCellTypeEnum.TEXT;
+        }
+    }
+
+}

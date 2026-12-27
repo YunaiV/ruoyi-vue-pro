@@ -1,0 +1,399 @@
+package cn.iocoder.yudao.module.survey.framework.engine.core.answer;
+
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
+import lombok.experimental.UtilityClass;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import static cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils.*;
+
+/**
+ * 单题答案归一化：统一形态、剔除无效 Key，未答或形态不符时返回 null
+ *
+ * 结果再次归一化保持不变，各引擎可以放心重复调用
+ *
+ * @author 芋道源码
+ */
+@UtilityClass
+public class SurveyAnswerNormalizer {
+
+    /**
+     * 规范化题目答案，不限制可用的选项与行
+     */
+    public static Object normalize(SurveyQuestion question, Object value) {
+        return normalize(question, value, null, null);
+    }
+
+    /**
+     * 归一化单题答案
+     *
+     * @param question 题目
+     * @param value 原始答案
+     * @param optionKeys 有效选项 Key，为空时取题目的全部选项
+     * @param rowKeys 有效矩阵行 Key，为空时取题目的全部行
+     * @return 归一化后的答案；未答返回 null
+     */
+    public static Object normalize(SurveyQuestion question, Object value, List<String> optionKeys, List<String> rowKeys) {
+        SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
+        if (type == null || type.isStatic() || value == null) {
+            return null;
+        }
+        List<String> options = optionKeys != null ? optionKeys : getOptionKeys(question.getOptions());
+        if (type.isChoice()) {
+            return normalizeChoice(question.getOptions(), type.isMultiChoice(), value, options);
+        }
+        if (type.isFixedMatrix()) {
+            return normalizeMatrix(question, type, value, rowKeys != null ? rowKeys : getAxisKeys(question.getRows()));
+        }
+        switch (type) {
+            case INPUT_TEXT:
+            case INPUT_TEXTAREA:
+            case INPUT_MOBILE:
+            case INPUT_EMAIL:
+            case INPUT_ID_CARD:
+            case DATE:
+            case TIME:
+            case SIGNATURE:
+                return normalizeText(question.getType(), value);
+            case INPUT_NUMBER:
+            case SCALE:
+            case NPS:
+            case SLIDER:
+            case FORMULA:
+                return toCanonicalDecimal(value);
+            case RATE:
+                return normalizeRate(value);
+            case CASCADER:
+                return normalizeCascader(question, value);
+            case ADDRESS:
+                return normalizeAddress(question, value);
+            case SORT:
+                List<String> keys = asKeys(value);
+                keys.retainAll(options);
+                return emptyToNull(keys);
+            case PROPORTION:
+                return normalizeNumberMap(value, options);
+            case MULTI_BLANK:
+            case HORZ_BLANK:
+                return normalizeCells(question, question.getBlanks(), value);
+            case DATE_RANGE:
+                return normalizeTextPair(value, "start", "end");
+            case BOOKING:
+                return normalizeTextPair(value, "date", "slot");
+            case MATRIX_AUTO:
+            case SUBFORM:
+                return normalizeRows(question, type, value);
+            case UPLOAD:
+                return normalizeFiles(value);
+            case LOCATION:
+                return normalizeLocation(value);
+            default:
+                return null;
+        }
+    }
+
+    /**
+     * 归一化文本；手机号、邮箱、身份证按各自规则统一写法
+     */
+    public static String normalizeText(String type, Object value) {
+        if (!(value instanceof String) || SurveyTextUtils.isBlank((String) value)) {
+            return null;
+        }
+        String text = (String) value;
+        if (SurveyQuestionTypeEnum.INPUT_MOBILE.getType().equals(type)) {
+            return StrUtil.emptyToNull(SurveyTextUtils.removeBlank(text).replace("-", ""));
+        }
+        if (SurveyQuestionTypeEnum.INPUT_EMAIL.getType().equals(type)) {
+            return SurveyTextUtils.trimBlank(text).toLowerCase(Locale.ROOT);
+        }
+        if (SurveyQuestionTypeEnum.INPUT_ID_CARD.getType().equals(type)) {
+            return SurveyTextUtils.removeBlank(text).replace('x', 'X');
+        }
+        return text;
+    }
+
+    /**
+     * 0 星等同未评，组件清空时会回写 0
+     */
+    private static BigDecimal normalizeRate(Object value) {
+        BigDecimal number = toCanonicalDecimal(value);
+        return number == null || number.signum() == 0 ? null : number;
+    }
+
+    /**
+     * 规范化选择题答案：按选项顺序排列选中项，单选只保留一项，并整理补充文本
+     */
+    private static Map<String, Object> normalizeChoice(List<SurveyOption> options, boolean multiple, Object value,
+                                                       List<String> optionKeys) {
+        List<String> selected = asKeys(asMap(value).get("keys"));
+        List<String> keys = orderKeys(selected, optionKeys);
+        if (!multiple && keys.size() > 1) {
+            // 单选保留最先选中的一项
+            selected.retainAll(optionKeys);
+            keys = new ArrayList<>(selected.subList(0, 1));
+        }
+        if (keys.isEmpty()) {
+            return null;
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("keys", keys);
+        Map<String, Object> texts = new LinkedHashMap<>();
+        Map<String, Object> sourceTexts = asMap(asMap(value).get("texts"));
+        for (String key : keys) {
+            SurveyOption option = findOption(options, key);
+            String text = normalizeText(null, sourceTexts.get(key));
+            if (option != null && Boolean.TRUE.equals(option.getOther()) && text != null) {
+                texts.put(key, text);
+            }
+        }
+        if (!texts.isEmpty()) {
+            result.put("texts", texts);
+        }
+        return result;
+    }
+
+    /**
+     * 按定义顺序取选中项，同时剔除无效 Key
+     */
+    private static List<String> orderKeys(List<String> selected, List<String> validKeys) {
+        List<String> keys = new ArrayList<>();
+        for (String key : validKeys) {
+            if (selected.contains(key) && !keys.contains(key)) {
+                keys.add(key);
+            }
+        }
+        return keys;
+    }
+
+    /**
+     * 级联：从首个无效层级起截断
+     */
+    private static Map<String, Object> normalizeCascader(SurveyQuestion question, Object value) {
+        List<String> paths = new ArrayList<>();
+        List<SurveyOption> options = question.getOptions();
+        for (Object item : asList(asMap(value).get("paths"))) {
+            SurveyOption option = findOption(options, toText(item));
+            if (option == null) {
+                break;
+            }
+            paths.add(option.getKey());
+            options = option.getChildren();
+        }
+        return paths.isEmpty() ? null : newMap("paths", paths);
+    }
+
+    /**
+     * 规范化地址答案，遇到空的行政区编码时，忽略其后的下级
+     */
+    private static Map<String, Object> normalizeAddress(SurveyQuestion question, Object value) {
+        List<String> paths = new ArrayList<>();
+        for (Object item : asList(asMap(value).get("paths"))) {
+            String code = toText(item);
+            if (code.isEmpty()) {
+                break;
+            }
+            paths.add(code);
+        }
+        if (paths.isEmpty()) {
+            return null;
+        }
+        Map<String, Object> result = newMap("paths", paths);
+        String detail = normalizeText(null, asMap(value).get("detail"));
+        if (isTrueProp(question, "detail") && detail != null) {
+            result.put("detail", detail);
+        }
+        return result;
+    }
+
+    /**
+     * 按 Key 顺序规范化一组数字，忽略不能识别的值
+     */
+    private static Map<String, Object> normalizeNumberMap(Object value, List<String> keys) {
+        Map<String, Object> source = asMap(value);
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (String key : keys) {
+            BigDecimal number = toCanonicalDecimal(source.get(key));
+            if (number != null) {
+                result.put(key, number);
+            }
+        }
+        return emptyToNull(result);
+    }
+
+    /**
+     * 规范化成对的文本，任一为空时返回空
+     */
+    private static Map<String, Object> normalizeTextPair(Object value, String firstKey, String secondKey) {
+        String first = normalizeText(null, asMap(value).get(firstKey));
+        String second = normalizeText(null, asMap(value).get(secondKey));
+        if (first == null || second == null) {
+            return null;
+        }
+        Map<String, Object> result = newMap(firstKey, first);
+        result.put(secondKey, second);
+        return result;
+    }
+
+    /**
+     * 规范化矩阵题答案，只保留可用的行与列
+     */
+    private static Map<String, Object> normalizeMatrix(SurveyQuestion question, SurveyQuestionTypeEnum type,
+                                                       Object value, List<String> rowKeys) {
+        Map<String, Object> source = asMap(value);
+        List<String> colKeys = getAxisKeys(question.getCols());
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (String rowKey : rowKeys) {
+            Object row;
+            switch (type) {
+                case MATRIX_RADIO:
+                    String colKey = toText(source.get(rowKey));
+                    row = colKeys.contains(colKey) ? colKey : null;
+                    break;
+                case MATRIX_CHECKBOX:
+                    row = emptyToNull(orderKeys(asKeys(source.get(rowKey)), colKeys));
+                    break;
+                case MATRIX_RATE:
+                    row = normalizeRate(source.get(rowKey));
+                    break;
+                case MATRIX_SCALE:
+                case MATRIX_SLIDER:
+                    row = toCanonicalDecimal(source.get(rowKey));
+                    break;
+                default:
+                    row = normalizeCells(question, question.getCols(), source.get(rowKey));
+            }
+            if (row != null) {
+                result.put(rowKey, row);
+            }
+        }
+        return emptyToNull(result);
+    }
+
+    /**
+     * 归一化一行单元格或一组填空项，未答的格不出现
+     */
+    private static Map<String, Object> normalizeCells(SurveyQuestion question, List<SurveyAxis> axes, Object value) {
+        Map<String, Object> source = asMap(value);
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (SurveyAxis axis : CollUtil.emptyIfNull(axes)) {
+            Object cell = normalizeCell(question, axis, source.get(axis.getKey()));
+            if (cell != null) {
+                result.put(axis.getKey(), cell);
+            }
+        }
+        return emptyToNull(result);
+    }
+
+    /**
+     * 按单元格类型规范化矩阵单元格的值
+     */
+    private static Object normalizeCell(SurveyQuestion question, SurveyAxis axis, Object value) {
+        switch (getCellType(question, axis)) {
+            case NUMBER:
+                return toCanonicalDecimal(value);
+            case SELECT:
+            case RADIO:
+                String key = toText(value);
+                return findOption(getCellOptions(question, axis), key) != null ? key : null;
+            case CHECKBOX:
+                return emptyToNull(orderKeys(asKeys(value), getOptionKeys(getCellOptions(question, axis))));
+            default:
+                return normalizeText(null, value);
+        }
+    }
+
+    /**
+     * 归一化自增矩阵、子表单，空行剔除
+     */
+    private static List<Object> normalizeRows(SurveyQuestion question, SurveyQuestionTypeEnum type, Object value) {
+        List<Object> rows = new ArrayList<>();
+        for (Object item : asList(value)) {
+            Map<String, Object> row;
+            if (type == SurveyQuestionTypeEnum.MATRIX_AUTO) {
+                row = normalizeCells(question, question.getCols(), item);
+            } else {
+                row = new LinkedHashMap<>();
+                for (SurveyQuestion child : CollUtil.emptyIfNull(question.getChildren())) {
+                    Object cell = normalize(child, asMap(item).get(child.getKey()));
+                    if (cell != null) {
+                        row.put(child.getKey(), cell);
+                    }
+                }
+            }
+            if (CollUtil.isNotEmpty(row)) {
+                rows.add(row);
+            }
+        }
+        return emptyToNull(rows);
+    }
+
+    /**
+     * 规范化上传的文件列表，忽略没有地址的文件
+     */
+    private static List<Object> normalizeFiles(Object value) {
+        List<Object> files = new ArrayList<>();
+        for (Object item : asList(value)) {
+            Map<String, Object> source = asMap(item);
+            String url = normalizeText(null, source.get("url"));
+            if (url == null) {
+                continue;
+            }
+            BigDecimal size = toCanonicalDecimal(source.get("size"));
+            Map<String, Object> file = newMap("name", toText(source.get("name")));
+            file.put("url", url);
+            file.put("size", size != null ? size : BigDecimal.ZERO);
+            files.add(file);
+        }
+        return emptyToNull(files);
+    }
+
+    /**
+     * 规范化定位答案，经纬度任一无效时返回空
+     */
+    private static Map<String, Object> normalizeLocation(Object value) {
+        BigDecimal lng = toCanonicalDecimal(asMap(value).get("lng"));
+        BigDecimal lat = toCanonicalDecimal(asMap(value).get("lat"));
+        if (lng == null || lat == null) {
+            return null;
+        }
+        Map<String, Object> result = newMap("lng", lng);
+        result.put("lat", lat);
+        result.put("addr", SurveyTextUtils.trimBlank(toText(asMap(value).get("addr"))));
+        return result;
+    }
+
+    /**
+     * 创建有序 Map，保证答案 JSON 的字段顺序稳定
+     */
+    private static Map<String, Object> newMap(String key, Object value) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put(key, value);
+        return map;
+    }
+
+    /**
+     * 空列表转为空值，表示未作答
+     */
+    private static <T> List<T> emptyToNull(List<T> list) {
+        return list.isEmpty() ? null : list;
+    }
+
+    /**
+     * 空 Map 转为空值，表示未作答
+     */
+    private static Map<String, Object> emptyToNull(Map<String, Object> map) {
+        return map.isEmpty() ? null : map;
+    }
+
+}

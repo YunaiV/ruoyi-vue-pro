@@ -1,0 +1,179 @@
+package cn.iocoder.yudao.module.survey.framework.engine.core.util;
+
+import cn.hutool.core.util.StrUtil;
+import lombok.experimental.UtilityClass;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
+
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+
+/**
+ * 问卷格式校验工具类
+ *
+ * @author 芋道源码
+ */
+@UtilityClass
+public class SurveyFormatUtils {
+
+    private static final Pattern KEY_PATTERN = Pattern.compile("[a-zA-Z][a-zA-Z0-9_]{0,31}");
+    private static final Pattern COLOR_PATTERN = Pattern.compile("#[0-9A-Fa-f]{6}");
+    private static final Pattern MOBILE_PATTERN = Pattern.compile("1[3-9]\\d{9}");
+    private static final Pattern EMAIL_PATTERN = Pattern.compile(
+            "[A-Za-z0-9._%+-]{1,64}@([A-Za-z0-9-]{1,63}\\.){1,8}[A-Za-z]{2,24}");
+    private static final Pattern ID_CARD_PATTERN = Pattern.compile("[1-9]\\d{16}[\\dX]");
+    private static final Pattern URL_PATTERN = Pattern.compile("[hH][tT][tT][pP][sS]?://[^\\x00-\\x20\\xA0\\x{3000}<>\"'`\\\\]+");
+    private static final Pattern DATE_PATTERN = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+    private static final Pattern TIME_PATTERN = Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?");
+    private static final Pattern BOOKING_DATE_PATTERN = Pattern.compile("\\d{8}");
+    private static final Pattern BOOKING_SLOT_PATTERN = Pattern.compile("([01]\\d|2[0-3])[0-5]\\d-([01]\\d|2[0-3])[0-5]\\d");
+
+    /**
+     * 地址开头的协议与域名
+     */
+    private static final Pattern URL_ORIGIN_PATTERN = Pattern.compile("^[a-zA-Z][a-zA-Z0-9+.-]*://[^/?#]*");
+
+    private static final int[] ID_CARD_WEIGHTS = {7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2};
+    private static final String ID_CARD_CHECK_CODES = "10X98765432";
+    private static final int[] MONTH_DAYS = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+
+    /**
+     * 可在浏览器中执行脚本的扩展名，不受题目配置影响，一律拒绝
+     */
+    private static final List<String> DENIED_EXTENSIONS = Arrays.asList("html", "htm", "svg", "js", "jsp");
+    private static final List<String> IMAGE_EXTENSIONS = Arrays.asList("jpg", "jpeg", "png", "gif", "webp", "bmp");
+
+    /**
+     * 是否为合法的题目、选项、行列 Key
+     */
+    public static boolean isKey(String key) {
+        return key != null && KEY_PATTERN.matcher(key).matches();
+    }
+
+    /**
+     * 是否为颜色值，格式 #RRGGBB
+     */
+    public static boolean isColor(String color) {
+        return color != null && COLOR_PATTERN.matcher(color).matches();
+    }
+
+    /**
+     * 判断是否为手机号格式
+     */
+    public static boolean isMobile(String text) {
+        return MOBILE_PATTERN.matcher(text).matches();
+    }
+
+    /**
+     * 判断是否为邮箱格式
+     */
+    public static boolean isEmail(String text) {
+        return EMAIL_PATTERN.matcher(text).matches();
+    }
+
+    /**
+     * 是否为合法身份证号：18 位，出生日期与校验码正确
+     */
+    public static boolean isIdCard(String text) {
+        if (!ID_CARD_PATTERN.matcher(text).matches() || !isCompactDate(text.substring(6, 14))) {
+            return false;
+        }
+        int sum = 0;
+        for (int i = 0; i < ID_CARD_WEIGHTS.length; i++) {
+            sum += (text.charAt(i) - '0') * ID_CARD_WEIGHTS[i];
+        }
+        return ID_CARD_CHECK_CODES.charAt(sum % 11) == text.charAt(17);
+    }
+
+    /**
+     * 是否为 http(s) 地址
+     */
+    public static boolean isUrl(String text) {
+        return URL_PATTERN.matcher(text).matches();
+    }
+
+    /**
+     * 是否为真实存在的日期，格式 yyyy-MM-dd
+     */
+    public static boolean isDate(String text) {
+        return DATE_PATTERN.matcher(text).matches() && isCompactDate(text.replace("-", ""));
+    }
+
+    /**
+     * 是否为时间，格式 HH:mm 或 HH:mm:ss
+     */
+    public static boolean isTime(String text) {
+        return TIME_PATTERN.matcher(text).matches();
+    }
+
+    /**
+     * 补齐时间的秒，便于按字符串比较先后
+     */
+    public static String padTime(String text) {
+        return text.length() == 5 ? text + ":00" : text;
+    }
+
+    /**
+     * 是否为预约日期，格式 yyyyMMdd
+     */
+    public static boolean isBookingDate(String text) {
+        return BOOKING_DATE_PATTERN.matcher(text).matches() && isCompactDate(text);
+    }
+
+    /**
+     * 是否为预约时段，格式 HHmm-HHmm，结束晚于开始
+     */
+    public static boolean isBookingSlot(String text) {
+        return BOOKING_SLOT_PATTERN.matcher(text).matches()
+                && text.substring(0, 4).compareTo(text.substring(5)) < 0;
+    }
+
+    /**
+     * 扩展名是否允许上传
+     *
+     * @param url 文件地址
+     * @param image 是否图片题
+     * @param accept 题目允许的扩展名，可带前导点；为空时图片题取常见图片格式，文件题不限
+     * @return 是否允许
+     */
+    public static boolean isAcceptedFile(String url, boolean image, List<String> accept) {
+        String extension = getExtension(url);
+        if (DENIED_EXTENSIONS.contains(extension)) {
+            return false;
+        }
+        List<String> acceptExtensions = convertList(accept, item -> StrUtil.removePrefix(
+                SurveyTextUtils.trimBlank(item).toLowerCase(Locale.ROOT), "."));
+        acceptExtensions.removeIf(String::isEmpty);
+        if (acceptExtensions.isEmpty()) {
+            return !image || IMAGE_EXTENSIONS.contains(extension);
+        }
+        return acceptExtensions.contains(extension);
+    }
+
+    /**
+     * 获得地址路径中的小写扩展名，不把域名后缀当成扩展名；没有时返回空串
+     */
+    public static String getExtension(String url) {
+        String path = URL_ORIGIN_PATTERN.matcher(url).replaceFirst("").split("[?#]", 2)[0];
+        String name = path.substring(path.lastIndexOf('/') + 1);
+        int index = name.lastIndexOf('.');
+        return index < 0 ? "" : name.substring(index + 1).toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * 判断 yyyyMMdd 格式的日期是否真实存在
+     */
+    private static boolean isCompactDate(String text) {
+        int year = Integer.parseInt(text.substring(0, 4));
+        int month = Integer.parseInt(text.substring(4, 6));
+        int day = Integer.parseInt(text.substring(6));
+        if (year < 1 || month < 1 || month > 12 || day < 1) {
+            return false;
+        }
+        boolean leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+        return day <= (month == 2 && leap ? 29 : MONTH_DAYS[month - 1]);
+    }
+
+}

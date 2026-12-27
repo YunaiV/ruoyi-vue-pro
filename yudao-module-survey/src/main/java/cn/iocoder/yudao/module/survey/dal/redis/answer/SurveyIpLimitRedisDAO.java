@@ -1,0 +1,97 @@
+package cn.iocoder.yudao.module.survey.dal.redis.answer;
+
+import cn.hutool.core.util.ObjUtil;
+import jakarta.annotation.Resource;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.redis.core.script.RedisScript;
+import org.springframework.stereotype.Repository;
+
+import java.time.Duration;
+import java.util.Collections;
+import java.util.function.Supplier;
+
+import static cn.iocoder.yudao.module.survey.dal.redis.RedisKeyConstants.IP_LIMIT;
+
+/**
+ * 单 IP 提交次数的 Redis DAO
+ *
+ * 计数与过期时间在同一个 Lua 脚本内设置，避免进程在两步之间中断后留下不过期的计数键
+ *
+ * @author 芋道源码
+ */
+@Repository
+public class SurveyIpLimitRedisDAO {
+
+    /**
+     * 占用成功
+     */
+    private static final Long RESULT_SUCCESS = 1L;
+    /**
+     * 计数键不存在，需要先从数据库查询已提交的次数
+     */
+    private static final Long RESULT_ABSENT = -1L;
+
+    /**
+     * 未达到上限时，次数加 1
+     *
+     * KEYS[1] 计数键；ARGV：上限、过期毫秒数、初始次数（-1 表示未知）
+     * 返回：1 成功；0 已达上限；-1 计数键不存在，且初始次数未知
+     */
+    private static final RedisScript<Long> ACQUIRE_SCRIPT = new DefaultRedisScript<>(
+            "local count = redis.call('GET', KEYS[1]) "
+                    + "if not count then "
+                    + "  if tonumber(ARGV[3]) < 0 then return -1 end "
+                    + "  count = ARGV[3] "
+                    + "  redis.call('SET', KEYS[1], count, 'PX', ARGV[2]) "
+                    + "end "
+                    + "if tonumber(count) >= tonumber(ARGV[1]) then return 0 end "
+                    + "redis.call('INCR', KEYS[1]) "
+                    + "return 1", Long.class);
+    /**
+     * 计数键存在且大于 0 时，次数减 1；已过期时不处理，避免产生没有过期时间的负数键
+     */
+    private static final RedisScript<Long> RELEASE_SCRIPT = new DefaultRedisScript<>(
+            "local count = redis.call('GET', KEYS[1]) "
+                    + "if count and tonumber(count) > 0 then return redis.call('DECR', KEYS[1]) end "
+                    + "return 0", Long.class);
+
+    @Resource
+    private StringRedisTemplate stringRedisTemplate;
+
+    /**
+     * 占用 1 次提交次数
+     *
+     * @param key 计数键，参见 {@link #formatKey(Long, Integer, String, String)}
+     * @param limit 上限
+     * @param timeout 过期时间
+     * @param usedCountSupplier 计数键不存在时，从数据库查询已提交的次数
+     * @return 是否成功
+     */
+    public boolean tryAcquire(String key, Integer limit, Duration timeout, Supplier<Long> usedCountSupplier) {
+        Long result = acquire(key, limit, timeout, RESULT_ABSENT);
+        if (ObjUtil.equal(result, RESULT_ABSENT)) {
+            result = acquire(key, limit, timeout, usedCountSupplier.get());
+        }
+        return ObjUtil.equal(result, RESULT_SUCCESS);
+    }
+
+    /**
+     * 退回 1 次提交次数，用于占用后提交失败
+     *
+     * @param key 计数键
+     */
+    public void release(String key) {
+        stringRedisTemplate.execute(RELEASE_SCRIPT, Collections.singletonList(key));
+    }
+
+    public static String formatKey(Long surveyId, Integer period, String beginTime, String ip) {
+        return String.format(IP_LIMIT, surveyId, period, beginTime, ip);
+    }
+
+    private Long acquire(String key, Integer limit, Duration timeout, Long initialCount) {
+        return stringRedisTemplate.execute(ACQUIRE_SCRIPT, Collections.singletonList(key),
+                String.valueOf(limit), String.valueOf(timeout.toMillis()), String.valueOf(initialCount));
+    }
+
+}

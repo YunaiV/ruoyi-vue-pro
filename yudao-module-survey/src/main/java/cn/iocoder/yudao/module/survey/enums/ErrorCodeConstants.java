@@ -75,7 +75,6 @@ public interface ErrorCodeConstants {
     ErrorCode TARGET_ANONYMOUS_NOT_ALLOWED = new ErrorCode(1_061_007_004, "匿名问卷不支持{}");
     ErrorCode TARGET_REMIND_EMPTY = new ErrorCode(1_061_007_005, "没有可催填的对象");
     ErrorCode TARGET_NAME_REQUIRED = new ErrorCode(1_061_007_006, "已开启姓名核对，请填写姓名");
-    ErrorCode TARGET_REMIND_FREQUENT = new ErrorCode(1_061_007_007, "十分钟内已催填过，请稍后再试");
     ErrorCode TARGET_RESTORE_LIMIT_EXCEEDED = new ErrorCode(1_061_007_008, "填报对象已达到每人限填次数，不能恢复");
     ErrorCode TARGET_TOO_MANY = new ErrorCode(1_061_007_009, "单次最多处理 {} 个填报对象");
     ErrorCode TARGET_EMAIL_INVALID = new ErrorCode(1_061_007_011, "邮箱格式不正确：{}");
@@ -125,7 +124,6 @@ public interface ErrorCodeConstants {
     ErrorCode ANSWER_INVALID = new ErrorCode(1_061_013_010, "{}");
     ErrorCode ANSWER_TOTAL_FULL = new ErrorCode(1_061_013_011, "问卷已达到回收上限");
     ErrorCode PUBLIC_UPLOAD_INVALID = new ErrorCode(1_061_013_012, "文件不符合要求：{}");
-    ErrorCode PUBLIC_UPLOAD_EXCEEDED = new ErrorCode(1_061_013_013, "该问卷今日上传容量已用完");
     ErrorCode INTERNAL_NOT_TARGET = new ErrorCode(1_061_013_014, "您不在该问卷的填报范围内");
     ErrorCode PUBLIC_RATE_LIMITED = new ErrorCode(1_061_013_015, "请求过于频繁，请稍后重试");
 
@@ -139,7 +137,6 @@ public interface ErrorCodeConstants {
 
     // ========== 邮件 1-061-015-000 ==========
     ErrorCode MAIL_INVITE_EMPTY = new ErrorCode(1_061_015_000, "没有可发送的收件人");
-    ErrorCode MAIL_INVITE_DAILY_LIMIT = new ErrorCode(1_061_015_001, "今日邮件发送量已达上限");
     ErrorCode MAIL_INVITE_ADDRESS_INVALID = new ErrorCode(1_061_015_002, "邮箱格式不正确：{}");
     ErrorCode MAIL_INVITE_TOO_MANY = new ErrorCode(1_061_015_003, "单次最多发送 {} 封");
     ErrorCode MAIL_INVITE_NOT_IN_LIST = new ErrorCode(1_061_015_004, "邮箱不在未填写的外部名单中：{}");

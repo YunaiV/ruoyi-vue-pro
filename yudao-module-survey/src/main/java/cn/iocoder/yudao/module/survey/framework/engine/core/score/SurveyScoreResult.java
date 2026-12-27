@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.survey.framework.engine.core;
+package cn.iocoder.yudao.module.survey.framework.engine.core.score;
 
 import lombok.Data;
 

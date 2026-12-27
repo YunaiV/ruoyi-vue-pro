@@ -17,6 +17,7 @@ import java.net.URLEncoder;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * HTTP 工具类
@@ -24,6 +25,37 @@ import java.util.Map;
  * @author 芋道源码
  */
 public class HttpUtils {
+
+    /**
+     * HTTP 地址，不允许包含空白、引号、尖括号、反斜杠
+     */
+    private static final Pattern HTTP_URL_PATTERN = Pattern.compile("https?://[^\\s\"'<>\\\\]+");
+    /**
+     * 站内相对地址，以单个 / 开头；不允许 // 开头，避免被浏览器当作协议相对地址跳转到站外
+     */
+    private static final Pattern RELATIVE_URL_PATTERN = Pattern.compile("/(?!/)[^\\s\"'<>\\\\]*");
+
+    /**
+     * 判断是否为 http:// 或 https:// 开头的合法地址
+     *
+     * @param url 地址
+     * @return 是否合法；地址为空时返回 false
+     */
+    public static boolean isHttpUrl(String url) {
+        return StrUtil.isNotEmpty(url) && HTTP_URL_PATTERN.matcher(url).matches();
+    }
+
+    /**
+     * 判断是否为 http(s) 地址，或者 / 开头的站内相对地址
+     *
+     * 适用于渲染到页面的链接、图片地址，可拦截 javascript: 等伪协议
+     *
+     * @param url 地址
+     * @return 是否合法；地址为空时返回 false
+     */
+    public static boolean isHttpOrRelativeUrl(String url) {
+        return isHttpUrl(url) || (StrUtil.isNotEmpty(url) && RELATIVE_URL_PATTERN.matcher(url).matches());
+    }
 
     /**
      * 编码 URL 参数

@@ -29,10 +29,6 @@ public class SurveySchema {
      */
     private SurveyStyleConfig style;
     /**
-     * 质量规则
-     */
-    private SurveyQualityConfig quality;
-    /**
      * 测评配置
      */
     private SurveyEvaluationConfig evaluation;

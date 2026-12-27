@@ -31,36 +31,6 @@ public class SurveyProperties {
     private Integer maxUploadMb = 10;
 
     /**
-     * 单问卷每日公开上传总容量上限，单位 MB
-     */
-    @NotNull(message = "单问卷每日公开上传总容量上限不能为空")
-    @Min(value = 1, message = "单问卷每日公开上传总容量上限不能小于 1 MB")
-    private Integer dailyUploadMbPerSurvey = 500;
-
-    /**
-     * 公开提交每分钟单 IP 限流次数
-     */
-    @NotNull(message = "公开提交限流次数不能为空")
-    @Min(value = 1, message = "公开提交限流次数不能小于 1")
-    @Max(value = 200, message = "公开提交限流次数不能大于 200")
-    private Integer publicSubmitRateLimit = 20;
-
-    /**
-     * 公开查询每分钟单 IP 限流次数
-     */
-    @NotNull(message = "公开查询限流次数不能为空")
-    @Min(value = 1, message = "公开查询限流次数不能小于 1")
-    @Max(value = 100, message = "公开查询限流次数不能大于 100")
-    private Integer publicQueryRateLimit = 10;
-
-    /**
-     * 单租户每日邮件发送上限
-     */
-    @NotNull(message = "单租户每日邮件发送上限不能为空")
-    @Min(value = 0, message = "单租户每日邮件发送上限不能小于 0")
-    private Integer mailDailyLimitPerTenant = 5000;
-
-    /**
      * AI 生题配置
      */
     @Valid
