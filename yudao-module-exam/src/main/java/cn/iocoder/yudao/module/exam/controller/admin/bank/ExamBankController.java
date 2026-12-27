@@ -92,8 +92,8 @@ public class ExamBankController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('exam:bank:query')")
     public CommonResult<ExamBankRespVO> getBank(@RequestParam("id") Long id) {
-        // TODO DONE @AI：按照规范里，agents md 是不是buildBankList(Collections.singletonList(bank)).get(0) 要抽个方法。规范没加么？；backend.md §4.4 BE-RESP-006/007/008 已有规定，已抽出 buildBank 并补 VO 拼装横幅
-        return success(buildBank(bankService.getBank(id)));
+        ExamBankDO bank = bankService.getBank(id);
+        return success(buildBank(bank));
     }
 
     @GetMapping("/page")

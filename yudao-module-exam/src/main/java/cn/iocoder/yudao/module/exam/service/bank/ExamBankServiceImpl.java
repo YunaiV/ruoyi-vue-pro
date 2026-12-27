@@ -70,7 +70,6 @@ public class ExamBankServiceImpl implements ExamBankService {
         validateBankSaveData(createReqVO);
 
         // 插入
-        // TODO DONE @AI：应该 0 是不是 也是一个 categoryId 选择，这样就必须传递就 ok 拉？；ExamBankSaveReqVO.categoryId 已改为 @NotNull 必传（0 表示未分类），去掉 defaultIfNull 兜底
         ExamBankDO bank = BeanUtils.toBean(createReqVO, ExamBankDO.class)
                 .setPracticeDeptIds(buildPracticeDeptIds(createReqVO));
         bankMapper.insert(bank);
@@ -84,9 +83,7 @@ public class ExamBankServiceImpl implements ExamBankService {
         // 校验数据
         validateBankSaveData(updateReqVO);
 
-        // 更新（显式允许清空归属部门）
-        // TODO DONE @AI：应该 0 是不是 也是一个 categoryId 选择，这样就必须传递就 ok 拉？；ExamBankSaveReqVO.categoryId 已改为 @NotNull 必传（0 表示未分类），去掉 defaultIfNull 兜底
-        // TODO DONE @AI：Boolean.TRUE.equals(updateReqVO.getPracticeEnabled()) 是不是必须传递就 ok 拉；practiceEnabled 已 @NotNull 必传，由 BeanUtils.toBean 直接拷贝，buildPracticeDeptIds 同步去掉 Boolean.TRUE.equals
+        // 更新
         ExamBankDO updateObj = BeanUtils.toBean(updateReqVO, ExamBankDO.class)
                 .setPracticeDeptIds(buildPracticeDeptIds(updateReqVO));
         bankMapper.updateForSave(updateObj);
