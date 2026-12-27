@@ -19,7 +19,7 @@ public class SurveyGroupRespVO {
     @Schema(description = "显示排序", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer sort;
 
-    @Schema(description = "问卷数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "5")
+    @Schema(description = "问卷数量，仅分组列表返回", example = "5")
     private Integer surveyCount;
 
 }

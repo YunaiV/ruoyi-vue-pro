@@ -97,6 +97,11 @@
                 </exclusion>
             </exclusions>
         </dependency>
+        <!-- Spring AI OpenAI SDK 运行时依赖，对齐 yudao-module-ai-springai -->
+        <dependency>
+            <groupId>com.squareup.okhttp3</groupId>
+            <artifactId>okhttp-jvm</artifactId>
+        </dependency>
 
         <!-- Test 测试相关 -->
         <dependency>

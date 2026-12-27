@@ -1,0 +1,9 @@
+DELETE FROM "survey_group";
+DELETE FROM "survey_survey";
+DELETE FROM "survey_version";
+DELETE FROM "survey_permission";
+DELETE FROM "survey_option_quota";
+DELETE FROM "survey_target";
+DELETE FROM "survey_answer";
+DELETE FROM "survey_template";
+DELETE FROM "survey_webhook_log";

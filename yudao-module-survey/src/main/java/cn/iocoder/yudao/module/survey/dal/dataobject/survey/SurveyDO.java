@@ -57,7 +57,7 @@ public class SurveyDO extends TenantBaseDO {
      */
     private String description;
     /**
-     * 个人分组编号；NULL 表示未分组
+     * 分组编号；NULL 表示未分组
      *
      * 关联 {@link SurveyGroupDO#getId()}
      */

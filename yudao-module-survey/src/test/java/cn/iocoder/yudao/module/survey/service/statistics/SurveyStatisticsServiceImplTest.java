@@ -1,0 +1,867 @@
+package cn.iocoder.yudao.module.survey.service.statistics;
+
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.RandomUtil;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
+import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.*;
+import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyTargetDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
+import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
+import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyTargetMapper;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyPermissionLevelEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetScopeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetSourceEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetTypeEnum;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
+import cn.iocoder.yudao.module.survey.service.answer.SurveyMergedQuestionServiceImpl;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyTestData;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
+import jakarta.annotation.Resource;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.*;
+
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
+import static cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerTestData.*;
+import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.OTHER_TENANT_ID;
+import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.TENANT_ID;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+
+/**
+ * {@link SurveyStatisticsServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
+@Import({SurveyStatisticsServiceImpl.class, SurveyMergedQuestionServiceImpl.class,
+        SurveyTestData.TenantConfiguration.class})
+public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
+
+    private static final Long USER_ID = 1L;
+
+    @Resource
+    private SurveyStatisticsServiceImpl statisticsService;
+
+    @Resource
+    private SurveyAnswerMapper answerMapper;
+    @Resource
+    private SurveyTargetMapper targetMapper;
+
+    @MockitoBean
+    private SurveyPermissionService permissionService;
+    @MockitoBean
+    private SurveyVersionService versionService;
+    @MockitoBean
+    private DeptApi deptApi;
+
+    @BeforeEach
+    public void setUp() {
+        TenantContextHolder.setTenantId(TENANT_ID);
+        mockSurvey(SurveyAccessModeEnum.PUBLIC, null, 10);
+        when(versionService.getSchema(any(), any())).thenAnswer(invocation -> buildSchema(invocation.getArgument(1)));
+        when(versionService.getVersionListBySurveyId(eq(SURVEY_ID))).thenReturn(buildVersions(false));
+    }
+
+    @AfterEach
+    public void tearDown() {
+        TenantContextHolder.clear();
+    }
+
+    @Test
+    public void testGetOverview_success() {
+        // mock 数据
+        insertSamples();
+        insertAnswer(buildAnswer(VERSION, "q_1", choice("m"))
+                .setStatus(SurveyAnswerStatusEnum.INVALID.getStatus()));
+        insertAnswer(buildAnswer(VERSION, "q_1", choice("m"))
+                .setStatus(SurveyAnswerStatusEnum.SCREENED.getStatus()));
+        insertAnswer(buildAnswer(VERSION).setChannelCode("wechat").setDuration(20)
+                .setEndTime(LocalDateTime.now()));
+
+        // 调用
+        SurveyStatisticsOverviewRespVO overview = statisticsService.getOverview(SURVEY_ID, USER_ID);
+        // 断言
+        assertEquals(5L, overview.getAnswerCount());
+        assertEquals(1L, overview.getTodayCount());
+        assertEquals(1L, overview.getInvalidCount());
+        assertEquals(1L, overview.getScreenedCount());
+        assertEquals(10L, overview.getViewCount());
+        assertDecimal("0.5", overview.getRecoveryRate());
+        assertDecimal("100", overview.getAvgDuration());
+        assertEquals(Arrays.asList("默认渠道", "公众号"),
+                convertList(overview.getChannels(), SurveyStatisticsOverviewRespVO.Item::getName));
+        assertEquals(Arrays.asList(4L, 1L),
+                convertList(overview.getChannels(), SurveyStatisticsOverviewRespVO.Item::getCount));
+        assertEquals(1, overview.getDevices().size());
+        assertEquals("1", overview.getDevices().get(0).getCode());
+        assertEquals("电脑", overview.getDevices().get(0).getName());
+    }
+
+    @Test
+    public void testGetOverview_recoveryRate() {
+        // mock 数据：答卷 8 份，浏览 6 次
+        insertSamples();
+        insertSamples();
+        // mock 方法
+        mockSurvey(SurveyAccessModeEnum.PUBLIC, null, 6);
+
+        // 调用，并断言：超过 1 时取 1
+        assertDecimal("1", statisticsService.getOverview(SURVEY_ID, USER_ID).getRecoveryRate());
+    }
+
+    @Test
+    public void testGetOverview_anonymous() {
+        // mock 数据
+        insertAnswer(buildAnswer(VERSION, "q_1", choice("m")).setAnonymous(true).setDuration(20));
+
+        // 调用
+        SurveyStatisticsOverviewRespVO overview = statisticsService.getOverview(SURVEY_ID, USER_ID);
+        // 断言：只有汇总数量，没有渠道与设备分布
+        assertEquals(1L, overview.getAnswerCount());
+        assertDecimal("20", overview.getAvgDuration());
+        assertTrue(overview.getChannels().isEmpty());
+        assertTrue(overview.getDevices().isEmpty());
+    }
+
+    @Test
+    public void testGetOverview_anonymousFlag() {
+        // mock 方法：v1 匿名，最新版本实名
+        when(versionService.getVersionListBySurveyId(eq(SURVEY_ID))).thenReturn(Arrays.asList(
+                new SurveyVersionDO().setSurveyId(SURVEY_ID).setVersion(2).setAnonymous(false),
+                new SurveyVersionDO().setSurveyId(SURVEY_ID).setVersion(1).setAnonymous(true)));
+        insertAnswer(buildAnswer(VERSION, "q_1", choice("m")));
+
+        // 调用，并断言：没有收过匿名答卷，按实名处理
+        assertFalse(statisticsService.getOverview(SURVEY_ID, USER_ID).getAnonymous());
+
+        // mock 数据：收到按 v1 提交的匿名答卷
+        insertAnswer(buildAnswer(VERSION, "q_1", choice("m")).setAnonymous(true));
+
+        // 调用，并断言
+        assertTrue(statisticsService.getOverview(SURVEY_ID, USER_ID).getAnonymous());
+    }
+
+    @Test
+    public void testGetOverview_recoveryRateWhitelist() {
+        // mock 数据：名单 4 人，1 人已提交 2 次
+        insertTarget(SURVEY_ID, SurveyTargetTypeEnum.EXTERNAL, SurveyTargetSourceEnum.ASSIGNED, 2);
+        for (int i = 0; i < 3; i++) {
+            insertTarget(SURVEY_ID, SurveyTargetTypeEnum.EXTERNAL, SurveyTargetSourceEnum.ASSIGNED, 0);
+        }
+        // mock 数据：已移出名单、内部员工、其它问卷、其它租户的对象
+        insertTarget(SURVEY_ID, SurveyTargetTypeEnum.EXTERNAL, SurveyTargetSourceEnum.AUTO, 1);
+        insertTarget(SURVEY_ID, SurveyTargetTypeEnum.INTERNAL, SurveyTargetSourceEnum.ASSIGNED, 1);
+        insertTarget(SURVEY_ID + 1, SurveyTargetTypeEnum.EXTERNAL, SurveyTargetSourceEnum.ASSIGNED, 1);
+        TenantContextHolder.setTenantId(OTHER_TENANT_ID);
+        insertTarget(SURVEY_ID, SurveyTargetTypeEnum.EXTERNAL, SurveyTargetSourceEnum.ASSIGNED, 1);
+        TenantContextHolder.setTenantId(TENANT_ID);
+        // mock 方法
+        mockSurvey(SurveyAccessModeEnum.WHITELIST, null, 6);
+
+        // 调用
+        SurveyStatisticsOverviewRespVO overview = statisticsService.getOverview(SURVEY_ID, USER_ID);
+        // 断言：按人数计算，不受提交次数、浏览数影响
+        assertEquals(4L, overview.getTargetCount());
+        assertEquals(1L, overview.getFilledCount());
+        assertDecimal("0.25", overview.getRecoveryRate());
+    }
+
+    @Test
+    public void testGetOverview_recoveryRateSpecifiedAnonymous() {
+        // mock 数据：名单 4 人，3 人已提交；另有自动登记的员工与外部对象
+        for (int i = 0; i < 4; i++) {
+            insertTarget(SURVEY_ID, SurveyTargetTypeEnum.INTERNAL, SurveyTargetSourceEnum.ASSIGNED, i < 3 ? 1 : 0);
+        }
+        insertTarget(SURVEY_ID, SurveyTargetTypeEnum.INTERNAL, SurveyTargetSourceEnum.AUTO, 1);
+        insertTarget(SURVEY_ID, SurveyTargetTypeEnum.EXTERNAL, SurveyTargetSourceEnum.ASSIGNED, 0);
+        // mock 方法
+        mockSurvey(SurveyAccessModeEnum.PRIVATE, SurveyTargetScopeEnum.SPECIFIED, 6);
+        when(versionService.getVersionListBySurveyId(eq(SURVEY_ID))).thenReturn(buildVersions(true));
+
+        // 调用
+        SurveyStatisticsOverviewRespVO overview = statisticsService.getOverview(SURVEY_ID, USER_ID);
+        // 断言：匿名问卷只提供汇总人数
+        assertEquals(4L, overview.getTargetCount());
+        assertEquals(3L, overview.getFilledCount());
+        assertDecimal("0.75", overview.getRecoveryRate());
+    }
+
+    @Test
+    public void testGetOverview_recoveryRateInternalAll() {
+        // mock 数据：答卷 4 份，浏览 8 次；切换范围前留下的名单不参与计算
+        insertSamples();
+        insertTarget(SURVEY_ID, SurveyTargetTypeEnum.INTERNAL, SurveyTargetSourceEnum.ASSIGNED, 0);
+        insertTarget(SURVEY_ID, SurveyTargetTypeEnum.INTERNAL, SurveyTargetSourceEnum.AUTO, 1);
+        // mock 方法
+        mockSurvey(SurveyAccessModeEnum.PRIVATE, SurveyTargetScopeEnum.ALL, 8);
+
+        // 调用
+        SurveyStatisticsOverviewRespVO overview = statisticsService.getOverview(SURVEY_ID, USER_ID);
+        // 断言
+        assertNull(overview.getTargetCount());
+        assertNull(overview.getFilledCount());
+        assertDecimal("0.5", overview.getRecoveryRate());
+    }
+
+    @Test
+    public void testGetOverview_recoveryRateZeroDenominator() {
+        // mock 数据：有答卷，但名单中只剩已移除的对象
+        insertSamples();
+        insertTarget(SURVEY_ID, SurveyTargetTypeEnum.EXTERNAL, SurveyTargetSourceEnum.AUTO, 1);
+        // mock 方法
+        mockSurvey(SurveyAccessModeEnum.WHITELIST, null, 6);
+
+        // 调用：名单为空
+        SurveyStatisticsOverviewRespVO overview = statisticsService.getOverview(SURVEY_ID, USER_ID);
+        // 断言：不退回按浏览数计算
+        assertEquals(0L, overview.getTargetCount());
+        assertEquals(0L, overview.getFilledCount());
+        assertNull(overview.getRecoveryRate());
+
+        // mock 方法：公开问卷没有浏览
+        mockSurvey(SurveyAccessModeEnum.PUBLIC, null, 0);
+
+        // 调用：浏览数为 0
+        overview = statisticsService.getOverview(SURVEY_ID, USER_ID);
+        // 断言
+        assertNull(overview.getTargetCount());
+        assertNull(overview.getRecoveryRate());
+    }
+
+    @Test
+    public void testGetOverview_noPermission() {
+        // mock 方法
+        when(permissionService.validatePermission(eq(SURVEY_ID), eq(USER_ID), eq(SurveyPermissionLevelEnum.READ)))
+                .thenThrow(exception(SURVEY_NO_PERMISSION));
+
+        // 调用，并断言异常
+        assertServiceException(() -> statisticsService.getOverview(SURVEY_ID, USER_ID), SURVEY_NO_PERMISSION);
+        assertServiceException(() -> statisticsService.getQuestionStatList(SURVEY_ID,
+                Collections.singletonList("q_1"), USER_ID), SURVEY_NO_PERMISSION);
+        assertServiceException(() -> statisticsService.getEvaluationStat(SURVEY_ID, USER_ID),
+                SURVEY_NO_PERMISSION);
+    }
+
+    @Test
+    public void testGetCrossStat_noPermission() {
+        // 准备参数
+        SurveyStatisticsCrossReqVO reqVO = new SurveyStatisticsCrossReqVO();
+        reqVO.setSurveyId(SURVEY_ID);
+        // mock 方法
+        when(permissionService.validatePermission(eq(SURVEY_ID), eq(USER_ID), eq(SurveyPermissionLevelEnum.READ)))
+                .thenThrow(exception(SURVEY_NO_PERMISSION));
+
+        // 调用，并断言异常
+        assertServiceException(() -> statisticsService.getCrossStat(reqVO, USER_ID), SURVEY_NO_PERMISSION);
+    }
+
+    @Test
+    public void testGetTrendList_day() {
+        // mock 数据
+        insertSamples();
+        insertAnswer(buildAnswer(VERSION).setEndTime(LocalDateTime.of(2026, 1, 12, 23, 59, 59)));
+        // 准备参数
+        SurveyStatisticsTrendReqVO reqVO = buildTrendReqVO("DAY", LocalDateTime.of(2026, 1, 9, 12, 0),
+                LocalDateTime.of(2026, 1, 12, 8, 0));
+
+        // 调用
+        List<SurveyStatisticsTrendRespVO> trends = statisticsService.getTrendList(reqVO, USER_ID);
+        // 断言：没有答卷的日期补零，最后一天按整天统计
+        assertEquals(Arrays.asList(0L, 4L, 0L, 1L), convertList(trends, SurveyStatisticsTrendRespVO::getCount));
+        assertEquals(LocalDateTime.of(2026, 1, 9, 0, 0), trends.get(0).getTime());
+    }
+
+    @Test
+    public void testGetTrendList_hour() {
+        // mock 数据
+        insertSamples();
+        // 准备参数：3 天整
+        SurveyStatisticsTrendReqVO reqVO = buildTrendReqVO("HOUR", LocalDateTime.of(2026, 1, 10, 0, 0),
+                LocalDateTime.of(2026, 1, 12, 23, 59, 59));
+
+        // 调用
+        List<SurveyStatisticsTrendRespVO> trends = statisticsService.getTrendList(reqVO, USER_ID);
+        // 断言
+        assertEquals(72, trends.size());
+        assertEquals(4L, trends.get(10).getCount());
+        assertEquals(4L, trends.stream().mapToLong(SurveyStatisticsTrendRespVO::getCount).sum());
+    }
+
+    @Test
+    public void testGetTrendList_maxDays() {
+        // 准备参数：90 天整
+        LocalDateTime time = LocalDateTime.of(2026, 1, 10, 0, 0);
+        SurveyStatisticsTrendReqVO reqVO = buildTrendReqVO("DAY", time, time.plusDays(90).minusSeconds(1));
+
+        // 调用
+        List<SurveyStatisticsTrendRespVO> trends = statisticsService.getTrendList(reqVO, USER_ID);
+        // 断言
+        assertEquals(90, trends.size());
+    }
+
+    @Test
+    public void testGetTrendList_invalid() {
+        // 准备参数
+        LocalDateTime time = LocalDateTime.of(2026, 1, 10, 0, 0);
+
+        // 调用，并断言异常
+        assertServiceException(() -> statisticsService.getTrendList(
+                buildTrendReqVO("DAY", time, time.minusDays(1)), USER_ID),
+                STATISTICS_TREND_INVALID, "结束时间不能早于开始时间");
+        assertServiceException(() -> statisticsService.getTrendList(
+                buildTrendReqVO("HOUR", time, time.plusDays(3)), USER_ID),
+                STATISTICS_TREND_INVALID, "按小时最多查询 3 天");
+        assertServiceException(() -> statisticsService.getTrendList(
+                buildTrendReqVO("DAY", time, time.plusDays(90)), USER_ID),
+                STATISTICS_TREND_INVALID, "按天最多查询 90 天");
+
+        // 调用，并断言异常：匿名问卷不提供小时趋势
+        when(versionService.getVersionListBySurveyId(eq(SURVEY_ID))).thenReturn(buildVersions(true));
+        assertServiceException(() -> statisticsService.getTrendList(
+                buildTrendReqVO("HOUR", time, time), USER_ID),
+                STATISTICS_TREND_INVALID, "匿名问卷只能按天查询");
+    }
+
+    @Test
+    public void testGetQuestionStatList_choice() {
+        // mock 数据
+        insertSamples();
+
+        // 调用
+        List<SurveyQuestionStatRespVO> stats = statisticsService.getQuestionStatList(SURVEY_ID,
+                Arrays.asList("q_2", "q_1", "q_old", "q_8"), USER_ID);
+        // 断言：多选的分母是作答人数，各项之和可超过 1
+        SurveyQuestionStatRespVO multiple = stats.get(0);
+        assertEquals("q_2", multiple.getQuestionKey());
+        assertEquals(3L, multiple.getAnswerCount());
+        assertTrue(multiple.getMultiple());
+        assertOption(multiple.getOptions().get(0), "p", 2L, "0.6667", false);
+        assertOption(multiple.getOptions().get(1), "q", 2L, "0.6667", false);
+        assertOption(multiple.getOptions().get(2), "o", 0L, "0", false);
+        // 断言：合并历史版本，文案取最新，已删除的选项标记
+        SurveyQuestionStatRespVO single = stats.get(1);
+        assertFalse(single.getRemoved());
+        assertFalse(single.getMultiple());
+        assertEquals(4L, single.getAnswerCount());
+        assertEquals("男", single.getOptions().get(0).getLabel());
+        assertOption(single.getOptions().get(0), "m", 2L, "0.5", false);
+        assertOption(single.getOptions().get(1), "f", 1L, "0.25", false);
+        assertOption(single.getOptions().get(2), "x", 1L, "0.25", true);
+        // 断言：已删除的题目
+        assertTrue(stats.get(2).getRemoved());
+        assertEquals(1L, stats.get(2).getAnswerCount());
+        // 断言：级联逐层统计
+        List<List<SurveyQuestionStatRespVO.Option>> levels = stats.get(3).getLevels();
+        assertEquals(2, levels.size());
+        assertOption(levels.get(0).get(0), "a", 2L, "0.6667", false);
+        assertOption(levels.get(0).get(1), "b", 1L, "0.3333", false);
+        assertEquals(3, levels.get(1).size());
+        assertOption(levels.get(1).get(0), "a1", 1L, "0.3333", false);
+    }
+
+    @Test
+    public void testGetQuestionStatList_choiceChangedFromMultiple() {
+        // mock 数据：q_1 在旧版本是多选，旧答卷选了 2 项；最新版本改为单选
+        SurveySchema oldSchema = buildSchema(OLD_VERSION);
+        oldSchema.getQuestions().get(0).setType("checkbox");
+        when(versionService.getSchema(any(), eq(OLD_VERSION))).thenReturn(oldSchema);
+        insertAnswer(buildAnswer(OLD_VERSION, "q_1", choice("m", "f")));
+        insertAnswer(buildAnswer(VERSION, "q_1", choice("m")));
+
+        // 调用
+        SurveyQuestionStatRespVO stat = statisticsService.getQuestionStatList(SURVEY_ID,
+                Collections.singletonList("q_1"), USER_ID).get(0);
+        // 断言：作答人数按答卷去重，不等于各选项人数之和
+        assertEquals(2L, stat.getAnswerCount());
+        assertTrue(stat.getMultiple());
+        assertOption(stat.getOptions().get(0), "m", 2L, "1", false);
+        assertOption(stat.getOptions().get(1), "f", 1L, "0.5", false);
+    }
+
+    @Test
+    public void testGetQuestionStatList_choiceChangedToMultiple() {
+        // mock 数据：q_1 在旧版本是单选且有选项 x；最新版本改为多选并删除了 x
+        mockLatestQuestionType("checkbox");
+        insertAnswer(buildAnswer(OLD_VERSION, "q_1", choice("x")));
+        insertAnswer(buildAnswer(VERSION, "q_1", choice("m", "f")));
+
+        // 调用
+        SurveyQuestionStatRespVO stat = statisticsService.getQuestionStatList(SURVEY_ID,
+                Collections.singletonList("q_1"), USER_ID).get(0);
+        // 断言：历史选项的票数保留，并标记为已删除
+        assertEquals("checkbox", stat.getType());
+        assertTrue(stat.getMultiple());
+        assertEquals(2L, stat.getAnswerCount());
+        assertEquals(3, stat.getOptions().size());
+        assertOption(stat.getOptions().get(0), "m", 1L, "0.5", false);
+        assertOption(stat.getOptions().get(1), "f", 1L, "0.5", false);
+        assertOption(stat.getOptions().get(2), "x", 1L, "0.5", true);
+    }
+
+    @Test
+    public void testGetQuestionStatList_choiceChangedToSort() {
+        // mock 数据：q_1 从单选改为排序，答案形态不同
+        mockLatestQuestionType("sort");
+
+        // 调用
+        SurveyQuestionStatRespVO stat = statisticsService.getQuestionStatList(SURVEY_ID,
+                Collections.singletonList("q_1"), USER_ID).get(0);
+        // 断言：不并入历史版本的选项
+        assertEquals(Arrays.asList("m", "f"), convertList(stat.getSorts(), SurveyQuestionStatRespVO.Sort::getKey));
+    }
+
+    @Test
+    public void testGetQuestionStatList_scoreAndNumber() {
+        // mock 数据：NPS 为 10、9、6、8
+        insertSamples();
+
+        // 调用
+        List<SurveyQuestionStatRespVO> stats = statisticsService.getQuestionStatList(SURVEY_ID,
+                Arrays.asList("q_3", "q_12"), USER_ID);
+        // 断言：NPS
+        SurveyQuestionStatRespVO.Score score = stats.get(0).getScore();
+        assertEquals(4L, stats.get(0).getAnswerCount());
+        assertDecimal("8.25", score.getAvg());
+        assertDecimal("8.5", score.getMedian());
+        assertDecimal("1.48", score.getStdDev());
+        assertDecimal("25", score.getNps());
+        assertEquals(2L, score.getPromoters());
+        assertEquals(1L, score.getPassives());
+        assertEquals(1L, score.getDetractors());
+        // 断言：数字
+        SurveyQuestionStatRespVO.NumberStat number = stats.get(1).getNumber();
+        assertDecimal("20", number.getMin());
+        assertDecimal("31.5", number.getMax());
+        assertDecimal("25.75", number.getAvg());
+        assertDecimal("51.5", number.getSum());
+    }
+
+    @Test
+    public void testGetQuestionStatList_matrixAndSort() {
+        // mock 数据
+        insertSamples();
+
+        // 调用
+        List<SurveyQuestionStatRespVO> stats = statisticsService.getQuestionStatList(SURVEY_ID,
+                Arrays.asList("q_5", "q_6", "q_7", "q_11"), USER_ID);
+        // 断言：矩阵量表按行计人数与均分
+        List<SurveyQuestionStatRespVO.MatrixRow> scaleRows = stats.get(0).getMatrix().getRows();
+        assertEquals(2L, stats.get(0).getAnswerCount());
+        assertEquals(2L, scaleRows.get(0).getAnswerCount());
+        assertDecimal("4.5", scaleRows.get(0).getAvg());
+        assertEquals(1L, scaleRows.get(1).getAnswerCount());
+        assertDecimal("3", scaleRows.get(1).getAvg());
+        // 断言：排序的综合得分与平均名次
+        List<SurveyQuestionStatRespVO.Sort> sorts = stats.get(1).getSorts();
+        SurveyQuestionStatRespVO.Sort sort = CollUtil.findOne(sorts, item -> "a".equals(item.getKey()));
+        assertDecimal("2.5", sort.getScore());
+        assertDecimal("1.5", sort.getAvgRank());
+        assertEquals(Arrays.asList(1L, 1L, 0L), sort.getRanks());
+        assertDecimal("1", CollUtil.findOne(sorts, item -> "c".equals(item.getKey())).getScore());
+        // 断言：比重取平均值
+        assertDecimal("45", CollUtil.findOne(stats.get(2).getSorts(), item -> "a".equals(item.getKey())).getScore());
+        // 断言：矩阵单选的分母是本行作答人数
+        List<SurveyQuestionStatRespVO.MatrixRow> radioRows = stats.get(3).getMatrix().getRows();
+        assertEquals(2L, radioRows.get(0).getAnswerCount());
+        assertOption(radioRows.get(0).getCells().get(0), "c1", 1L, "0.5", false);
+        assertEquals(1L, radioRows.get(1).getAnswerCount());
+        assertOption(radioRows.get(1).getCells().get(1), "c2", 1L, "1", false);
+    }
+
+    @Test
+    public void testGetQuestionStatList_text() {
+        // mock 数据
+        List<SurveyAnswerDO> answerList = insertSamples();
+
+        // 调用
+        List<SurveyQuestionStatRespVO> stats = statisticsService.getQuestionStatList(SURVEY_ID,
+                Arrays.asList("q_4", "q_9"), USER_ID);
+        // 断言：超长文本计入作答人数，内容从答卷原文读取
+        assertEquals(2L, stats.get(0).getAnswerCount());
+        assertEquals(Arrays.asList(LONG_TEXT, "很好"),
+                convertList(stats.get(0).getTexts(), SurveyTextStatRespVO::getValue));
+        assertEquals(answerList.get(1).getId(), stats.get(0).getTexts().get(0).getAnswerId());
+        assertEquals(SUBMIT_TIME, stats.get(0).getTexts().get(0).getEndTime());
+        // 断言：日期区间
+        assertEquals(1L, stats.get(1).getAnswerCount());
+        assertEquals("2026-01-01 ~ 2026-01-03", stats.get(1).getTexts().get(0).getValue());
+    }
+
+    @Test
+    public void testGetQuestionStatList_locationWithoutAddress() {
+        // mock 数据：一份有地址，一份只有坐标
+        insertLocationAnswer("杭州市");
+        insertLocationAnswer("");
+        // mock 方法
+        when(versionService.getSchema(any(), eq(VERSION))).thenAnswer(invocation -> buildLocationSchema());
+
+        // 调用
+        SurveyQuestionStatRespVO stat = statisticsService.getQuestionStatList(SURVEY_ID,
+                Collections.singletonList("q_4"), USER_ID).get(0);
+        // 断言：没有地址的定位也计入作答人数
+        assertEquals("location", stat.getType());
+        assertEquals(2L, stat.getAnswerCount());
+        // 断言：只展示地址，统计结果不含经纬度
+        assertEquals(Collections.singletonList("杭州市"),
+                convertList(stat.getTexts(), SurveyTextStatRespVO::getValue));
+        assertThat(JsonUtils.toJsonString(stat)).doesNotContain("120.15").doesNotContain("30.28");
+
+        // 调用：单独查询作答内容
+        List<SurveyTextStatRespVO> texts = statisticsService.getTextStatList(SURVEY_ID, "q_4", null, USER_ID);
+        // 断言：同样只展示地址
+        assertEquals(Collections.singletonList("杭州市"), convertList(texts, SurveyTextStatRespVO::getValue));
+    }
+
+    @Test
+    public void testGetQuestionStatList_questionNotExists() {
+        // 调用，并断言异常
+        assertServiceException(() -> statisticsService.getQuestionStatList(SURVEY_ID,
+                Collections.singletonList("q_99"), USER_ID), STATISTICS_QUESTION_INVALID, "q_99");
+    }
+
+    @Test
+    public void testGetVoteStatList() {
+        // mock 数据
+        insertSamples();
+
+        // 调用
+        List<SurveyQuestionStatRespVO> stats = statisticsService.getVoteStatList(SURVEY_ID,
+                Arrays.asList("q_10", "q_1", "q_99", "q_4"));
+        // 断言：只返回可投票的题目，个人信息题、文本题与不存在的题目都被忽略
+        assertEquals(Collections.singletonList("q_1"), convertList(stats, SurveyQuestionStatRespVO::getQuestionKey));
+        assertEquals(4L, stats.get(0).getAnswerCount());
+        assertNull(stats.get(0).getTexts());
+    }
+
+    @Test
+    public void testGetTextStatList_anonymous() {
+        // mock 数据：同一天内按提交先后插入，提交标识与先后相反
+        when(versionService.getVersionListBySurveyId(eq(SURVEY_ID))).thenReturn(buildVersions(true));
+        insertAnswer(buildAnswer(VERSION, "q_4", "第一份").setAnonymous(true).setClientAnswerId("c"));
+        insertAnswer(buildAnswer(VERSION, "q_4", "第二份").setAnonymous(true).setClientAnswerId("a"));
+        insertAnswer(buildAnswer(VERSION, "q_4", "第三份").setAnonymous(true).setClientAnswerId("b"));
+
+        // 调用
+        List<SurveyTextStatRespVO> texts = statisticsService.getTextStatList(SURVEY_ID, "q_4", null, USER_ID);
+        // 断言：不返回答卷编号，时间只到天，顺序不反映提交先后
+        assertEquals(Arrays.asList("第二份", "第三份", "第一份"), convertList(texts, SurveyTextStatRespVO::getValue));
+        assertTrue(texts.stream().allMatch(text -> text.getAnswerId() == null));
+        assertTrue(texts.stream().allMatch(text ->
+                SUBMIT_TIME.toLocalDate().atStartOfDay().equals(text.getEndTime())));
+    }
+
+    @Test
+    public void testGetTextStatList_anonymousExceeded() {
+        // mock 数据：同一天 25 份，提交标识与先后相反；另有前一天的 1 份
+        when(versionService.getVersionListBySurveyId(eq(SURVEY_ID))).thenReturn(buildVersions(true));
+        insertAnswer(buildAnswer(VERSION, "q_4", "前一天").setAnonymous(true).setClientAnswerId("00")
+                .setEndTime(SUBMIT_TIME.minusDays(1)));
+        for (int i = 1; i <= 25; i++) {
+            insertAnswer(buildAnswer(VERSION, "q_4", "第" + i + "份").setAnonymous(true)
+                    .setClientAnswerId(String.valueOf(50 - i)));
+        }
+
+        // 调用
+        List<String> before = convertList(statisticsService.getTextStatList(SURVEY_ID, "q_4", null, USER_ID),
+                SurveyTextStatRespVO::getValue);
+        // 断言：同一天的全部参与，按提交标识取前 20 份，不是最近的 20 份
+        assertEquals(20, before.size());
+        assertEquals("第25份", before.get(0));
+        assertEquals("第6份", before.get(19));
+
+        // mock 数据：新提交 1 份，提交标识排在 20 名之后
+        insertAnswer(buildAnswer(VERSION, "q_4", "最新").setAnonymous(true).setClientAnswerId("99"));
+
+        // 调用，并断言：前后对比找不出最新的提交；分题统计与之一致
+        assertEquals(before, convertList(statisticsService.getTextStatList(SURVEY_ID, "q_4", null, USER_ID),
+                SurveyTextStatRespVO::getValue));
+        assertEquals(before, convertList(statisticsService.getQuestionStatList(SURVEY_ID,
+                Collections.singleton("q_4"), USER_ID).get(0).getTexts(), SurveyTextStatRespVO::getValue));
+    }
+
+    @Test
+    public void testGetTextStatList_exceeded() {
+        // mock 数据：实名答卷 25 份
+        for (int i = 1; i <= 25; i++) {
+            insertAnswer(buildAnswer(VERSION, "q_4", "第" + i + "份").setClientAnswerId(String.valueOf(50 - i)));
+        }
+
+        // 调用
+        List<SurveyTextStatRespVO> texts = statisticsService.getTextStatList(SURVEY_ID, "q_4", null, USER_ID);
+        // 断言：按编号倒序取最近 20 份
+        assertEquals(20, texts.size());
+        assertEquals("第25份", texts.get(0).getValue());
+        assertEquals("第6份", texts.get(19).getValue());
+    }
+
+    @Test
+    public void testGetCrossStat_success() {
+        // mock 数据
+        insertSamples();
+
+        // 调用
+        SurveyCrossStatRespVO cross = statisticsService.getCrossStat(buildCrossReqVO("q_1", "q_2"), USER_ID);
+        // 断言：多选按答卷去重，行合计不等于单元格之和
+        assertEquals("性别", cross.getRowTitle());
+        assertEquals(3L, cross.getSampleCount());
+        assertEquals(Arrays.asList("p", "q", "o"), convertList(cross.getCols(), SurveyCrossStatRespVO.Col::getKey));
+        SurveyCrossStatRespVO.Row row = cross.getRows().get(0);
+        assertEquals("m", row.getKey());
+        assertEquals("男", row.getLabel());
+        assertEquals(2L, row.getTotal());
+        assertEquals(1L, row.getCells().get(0).getCount());
+        assertDecimal("0.5", row.getCells().get(0).getRowRate());
+        assertDecimal("0.5", row.getCells().get(0).getColRate());
+        assertEquals(2L, row.getCells().get(1).getCount());
+        assertDecimal("1", row.getCells().get(1).getRowRate());
+    }
+
+    @Test
+    public void testGetCrossStat_systemKey() {
+        // mock 数据
+        insertSamples();
+        // mock 方法
+        when(deptApi.getDeptMap(any())).thenReturn(
+                Collections.singletonMap(10L, new DeptRespDTO().setId(10L).setName("研发部")));
+
+        // 调用
+        SurveyCrossStatRespVO cross = statisticsService.getCrossStat(buildCrossReqVO("$dept", "$level"), USER_ID);
+        // 断言：部门翻译名称，等级列出全部定义
+        assertEquals(1, cross.getRows().size());
+        assertEquals("研发部", cross.getRows().get(0).getLabel());
+        assertEquals(Arrays.asList("一般", "优秀"), convertList(cross.getCols(), SurveyCrossStatRespVO.Col::getLabel));
+        assertEquals(Arrays.asList(1L, 2L),
+                convertList(cross.getRows().get(0).getCells(), SurveyCrossStatRespVO.Cell::getCount));
+
+        // 调用，并断言：渠道翻译名称
+        cross = statisticsService.getCrossStat(buildCrossReqVO("$channel", "q_1"), USER_ID);
+        assertEquals("默认渠道", cross.getRows().get(0).getLabel());
+        assertEquals(4L, cross.getRows().get(0).getTotal());
+    }
+
+    @Test
+    public void testGetCrossStat_anonymous() {
+        // mock 数据
+        when(versionService.getVersionListBySurveyId(eq(SURVEY_ID))).thenReturn(buildVersions(true));
+        insertAnswer(buildAnswer(VERSION, "q_1", choice("m"), "q_2", choice("p")).setAnonymous(true));
+
+        // 调用，并断言异常：不能按渠道、部门分析
+        assertServiceException(() -> statisticsService.getCrossStat(buildCrossReqVO("$channel", "q_2"), USER_ID),
+                STATISTICS_CROSS_INVALID, "匿名问卷不支持按渠道分析");
+        assertServiceException(() -> statisticsService.getCrossStat(buildCrossReqVO("q_2", "$dept"), USER_ID),
+                STATISTICS_CROSS_INVALID, "匿名问卷不支持按部门分析");
+
+        // 调用，并断言：题目之间不受影响
+        assertEquals(1L, statisticsService.getCrossStat(buildCrossReqVO("q_1", "q_2"), USER_ID).getSampleCount());
+    }
+
+    @Test
+    public void testGetCrossStat_sampleExceeded() {
+        // mock 方法
+        when(permissionService.validatePermission(eq(SURVEY_ID), eq(USER_ID), eq(SurveyPermissionLevelEnum.READ)))
+                .thenReturn(new SurveyDO().setId(SURVEY_ID).setAnswerCount(100001));
+
+        // 调用，并断言异常
+        assertServiceException(() -> statisticsService.getCrossStat(buildCrossReqVO("q_1", "q_2"), USER_ID),
+                STATISTICS_CROSS_SAMPLE_EXCEEDED, 100000L);
+    }
+
+    @Test
+    public void testGetCrossStat_multipleBatch() {
+        // mock 数据：跨 2 个读取批次；q_1 每 2 份、q_2 每 3 份循环，其中每 3 份有 1 份多选
+        List<SurveyAnswerDO> answers = new ArrayList<>();
+        for (int i = 0; i < 600; i++) {
+            answers.add(buildAnswer(VERSION, "q_1", choice(i % 2 == 0 ? "m" : "f"),
+                    "q_2", i % 3 == 0 ? choice("p", "q") : choice(i % 3 == 1 ? "p" : "q")));
+        }
+        answerMapper.insertBatch(answers);
+
+        // 调用
+        SurveyCrossStatRespVO cross = statisticsService.getCrossStat(buildCrossReqVO("q_1", "q_2"), USER_ID);
+        // 断言：没有重复或遗漏
+        assertEquals(600L, cross.getSampleCount());
+        assertEquals(Arrays.asList("m", "f"), convertList(cross.getRows(), SurveyCrossStatRespVO.Row::getKey));
+        for (SurveyCrossStatRespVO.Row row : cross.getRows()) {
+            assertEquals(300L, row.getTotal());
+            assertEquals(Arrays.asList(200L, 200L, 0L),
+                    convertList(row.getCells(), SurveyCrossStatRespVO.Cell::getCount));
+        }
+    }
+
+    @Test
+    public void testGetCrossStat_invalid() {
+        // 调用，并断言异常
+        assertServiceException(() -> statisticsService.getCrossStat(buildCrossReqVO("q_1", "q_1"), USER_ID),
+                STATISTICS_CROSS_INVALID, "行变量与列变量不能是同一道题");
+        assertServiceException(() -> statisticsService.getCrossStat(buildCrossReqVO("q_1", "q_4"), USER_ID),
+                STATISTICS_CROSS_INVALID, "「建议」不支持交叉分析");
+        assertServiceException(() -> statisticsService.getCrossStat(buildCrossReqVO("q_11.r9", "q_1"), USER_ID),
+                STATISTICS_CROSS_INVALID, "「满意度」的行或层级不存在");
+    }
+
+    @Test
+    public void testGetEvaluationStat_success() {
+        // mock 数据：得分 10、4、10，旧版本没有测评
+        insertSamples();
+
+        // 调用
+        SurveyEvaluationStatRespVO stat = statisticsService.getEvaluationStat(SURVEY_ID, USER_ID);
+        // 断言：总分
+        assertEquals(3L, stat.getCount());
+        assertDecimal("8", stat.getAvg());
+        assertDecimal("10", stat.getMedian());
+        assertDecimal("4", stat.getMin());
+        assertDecimal("10", stat.getMax());
+        assertDecimal("0", stat.getTheoryMin());
+        assertDecimal("10", stat.getTheoryMax());
+        // 断言：直方图左闭右开，最后一段含上界
+        assertEquals(10, stat.getHistograms().size());
+        assertEquals(1L, stat.getHistograms().get(4).getCount());
+        assertEquals(2L, stat.getHistograms().get(9).getCount());
+        assertEquals(3L, stat.getHistograms().stream().mapToLong(SurveyEvaluationStatRespVO.Bucket::getCount).sum());
+        // 断言：等级与维度
+        assertEquals(Arrays.asList(1L, 2L), convertList(stat.getLevels(), SurveyEvaluationStatRespVO.Level::getCount));
+        assertDecimal("0.6667", stat.getLevels().get(1).getRate());
+        assertEquals("态度", stat.getDimensions().get(0).getName());
+        assertDecimal("8", stat.getDimensions().get(0).getAvgScore());
+        assertDecimal("80", stat.getDimensions().get(0).getAvgRate());
+    }
+
+    @Test
+    public void testGetQuestionStatList_tenantIsolation() {
+        // mock 数据：两个租户的答卷使用相同的问卷编号
+        insertSamples();
+        TenantUtils.execute(OTHER_TENANT_ID, () -> {
+            insertAnswer(buildAnswer(VERSION, "q_1", choice("f"), "q_2", choice("p")));
+        });
+
+        // 调用，并断言：只统计当前租户的答卷
+        assertEquals(4L, statisticsService.getQuestionStatList(SURVEY_ID, Collections.singletonList("q_1"), USER_ID)
+                .get(0).getAnswerCount());
+        assertEquals(3L, statisticsService.getCrossStat(buildCrossReqVO("q_1", "q_2"), USER_ID).getSampleCount());
+        TenantUtils.execute(OTHER_TENANT_ID, () -> {
+            assertEquals(1L, statisticsService.getOverview(SURVEY_ID, USER_ID).getAnswerCount());
+        });
+    }
+
+    /**
+     * 4 份有效答卷：3 份最新版本，1 份旧版本
+     */
+    private static List<SurveyAnswerDO> buildSamples() {
+        return Arrays.asList(
+                buildAnswer(VERSION, "q_1", choice("m"), "q_2", choice("p", "q"), "q_3", 10, "q_4", "很好",
+                        "q_5", map("r1", 5, "r2", 3), "q_6", Arrays.asList("a", "b", "c"),
+                        "q_7", map("a", 60, "b", 40), "q_8", map("paths", Arrays.asList("a", "a1")),
+                        "q_9", map("start", "2026-01-01", "end", "2026-01-03"), "q_10", "13800138000",
+                        "q_11", map("r1", "c1", "r2", "c2"), "q_12", 20,
+                        "q_13", Collections.singletonList(map("name", "a.png", "url", "http://f/a.png", "size", 1))),
+                buildAnswer(VERSION, "q_1", choice("f"), "q_2", choice("p"), "q_3", 9, "q_4", LONG_TEXT,
+                        "q_5", map("r1", 4), "q_6", Arrays.asList("b", "a", "c"), "q_7", map("a", 30, "b", 70),
+                        "q_8", map("paths", Arrays.asList("a", "a2")), "q_11", map("r1", "c2"),
+                        "q_12", new BigDecimal("31.5")),
+                buildAnswer(VERSION, "q_1", choice("m"), "q_2", choice("q"), "q_3", 6,
+                        "q_8", map("paths", Arrays.asList("b", "b1"))),
+                buildAnswer(OLD_VERSION, "q_1", choice("x"), "q_3", 8, "q_old", choice("o1")));
+    }
+
+    private List<SurveyAnswerDO> insertSamples() {
+        return convertList(buildSamples(), this::insertAnswer);
+    }
+
+    /**
+     * 修改最新版本 q_1 的题型；合并会改动问卷内容，每次都返回新对象
+     */
+    private void mockLatestQuestionType(String type) {
+        when(versionService.getSchema(any(), eq(VERSION))).thenAnswer(invocation -> {
+            SurveySchema schema = buildSchema(VERSION);
+            CollUtil.findOne(schema.getQuestions(), question -> "q_1".equals(question.getKey())).setType(type);
+            return schema;
+        });
+    }
+
+    private void mockSurvey(SurveyAccessModeEnum accessMode, SurveyTargetScopeEnum targetScope, int viewCount) {
+        when(permissionService.validatePermission(eq(SURVEY_ID), eq(USER_ID), eq(SurveyPermissionLevelEnum.READ)))
+                .thenReturn(new SurveyDO().setId(SURVEY_ID).setViewCount(viewCount).setAnswerCount(0)
+                        .setAccessMode(accessMode.getMode())
+                        .setTargetScope(targetScope != null ? targetScope.getScope() : null)
+                        .setChannels(Collections.singletonList(
+                                new SurveyDO.Channel().setCode("wechat").setName("公众号"))));
+    }
+
+    private void insertTarget(Long surveyId, SurveyTargetTypeEnum targetType, SurveyTargetSourceEnum source,
+                              int submitCount) {
+        SurveyTargetDO target = new SurveyTargetDO().setSurveyId(surveyId).setTargetType(targetType.getType())
+                .setSource(source.getSource()).setSubmitCount(submitCount);
+        if (targetType == SurveyTargetTypeEnum.INTERNAL) {
+            target.setUserId(RandomUtil.randomLong(1, Integer.MAX_VALUE));
+        } else {
+            target.setExtKey(RandomUtil.randomString(16));
+        }
+        target.setCreator("");
+        targetMapper.insert(target);
+    }
+
+    /**
+     * 把最新版本的 q_4 改为定位题；合并会改动问卷内容，每次都返回新对象
+     */
+    private static SurveySchema buildLocationSchema() {
+        SurveySchema schema = buildSchema(VERSION);
+        CollUtil.findOne(schema.getQuestions(), question -> "q_4".equals(question.getKey())).setType("location");
+        return schema;
+    }
+
+    private void insertLocationAnswer(String addr) {
+        insertAnswer(buildAnswer(VERSION).setAnswers(map("q_4", map("lng", 120.15, "lat", 30.28, "addr", addr))));
+    }
+
+    private SurveyAnswerDO insertAnswer(SurveyAnswerDO answer) {
+        answerMapper.insert(answer);
+        return answer;
+    }
+
+    private static SurveyStatisticsTrendReqVO buildTrendReqVO(String granularity, LocalDateTime startTime,
+                                                              LocalDateTime endTime) {
+        return new SurveyStatisticsTrendReqVO().setSurveyId(SURVEY_ID).setGranularity(granularity)
+                .setStartTime(startTime).setEndTime(endTime);
+    }
+
+    private static SurveyStatisticsCrossReqVO buildCrossReqVO(String rowKey, String colKey) {
+        return new SurveyStatisticsCrossReqVO().setSurveyId(SURVEY_ID).setRowKey(rowKey).setColKey(colKey);
+    }
+
+    private static void assertOption(SurveyQuestionStatRespVO.Option option, String key, Long count, String rate,
+                                     boolean removed) {
+        assertEquals(key, option.getKey());
+        assertEquals(count, option.getCount());
+        assertDecimal(rate, option.getRate());
+        assertEquals(removed, option.getRemoved());
+    }
+
+    private static void assertDecimal(String expected, BigDecimal actual) {
+        assertNotNull(actual);
+        assertEquals(0, new BigDecimal(expected).compareTo(actual), () -> "期望 " + expected + "，实际 " + actual);
+    }
+
+}

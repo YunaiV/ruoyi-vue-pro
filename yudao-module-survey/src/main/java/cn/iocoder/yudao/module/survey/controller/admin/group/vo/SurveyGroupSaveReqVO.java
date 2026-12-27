@@ -26,6 +26,7 @@ public class SurveyGroupSaveReqVO {
 
     @Schema(description = "显示排序", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "显示排序不能为空")
+    @Min(value = 0, message = "显示排序不能小于 0")
     private Integer sort;
 
 }

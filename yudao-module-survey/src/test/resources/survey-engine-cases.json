@@ -1,0 +1,3641 @@
+{
+  "version": "2.1",
+  "groups": {
+    "validate": [
+      {
+        "desc": "必填未答",
+        "schema": {
+          "questions": [{ "key": "q1", "type": "input_text", "title": "姓名", "required": true }],
+          "logicRules": []
+        },
+        "answers": {},
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "REQUIRED",
+            "message": "第 1 题「姓名」不能为空"
+          }
+        ]
+      },
+      {
+        "desc": "仅含空白视为未答",
+        "schema": {
+          "questions": [{ "key": "q1", "type": "input_text", "title": "姓名", "required": true }],
+          "logicRules": []
+        },
+        "answers": { "q1": " 　\n" },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "REQUIRED",
+            "message": "第 1 题「姓名」不能为空"
+          }
+        ]
+      },
+      {
+        "desc": "题号不计隐藏题与版式节点",
+        "schema": {
+          "questions": [
+            { "key": "d1", "type": "description", "title": "" },
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "是否",
+              "options": [
+                { "key": "a1", "label": "是" },
+                { "key": "a2", "label": "否" }
+              ]
+            },
+            { "key": "q2", "type": "input_text", "title": "说明", "required": true },
+            { "key": "q3", "type": "input_mobile", "title": "手机号" }
+          ],
+          "logicRules": [
+            {
+              "id": "l1",
+              "action": "show",
+              "conditions": [{ "questionKey": "q1", "op": "eq", "value": ["a1"] }],
+              "targets": ["q2"]
+            }
+          ]
+        },
+        "answers": { "q1": { "keys": ["a2"] }, "q3": "123" },
+        "expected": [
+          {
+            "questionKey": "q3",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FORMAT",
+            "message": "第 2 题「手机号」格式不正确"
+          }
+        ]
+      },
+      {
+        "desc": "邮箱与身份证校验码",
+        "schema": {
+          "questions": [
+            { "key": "q1", "type": "input_email", "title": "邮箱" },
+            { "key": "q2", "type": "input_id_card", "title": "身份证" },
+            { "key": "q3", "type": "input_id_card", "title": "证件" }
+          ],
+          "logicRules": []
+        },
+        "answers": { "q1": "demo@", "q2": "110105194912310021", "q3": "11010519491231002x" },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FORMAT",
+            "message": "第 1 题「邮箱」格式不正确"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FORMAT",
+            "message": "第 2 题「身份证」格式不正确"
+          }
+        ]
+      },
+      {
+        "desc": "网址只接受 http 与 https",
+        "schema": {
+          "questions": [
+            { "key": "q1", "type": "input_text", "title": "主页", "props": { "format": "url" } },
+            { "key": "q2", "type": "input_text", "title": "官网", "props": { "format": "url" } }
+          ],
+          "logicRules": []
+        },
+        "answers": { "q1": "ftp://example.com", "q2": "https://example.com" },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FORMAT",
+            "message": "第 1 题「主页」格式不正确"
+          }
+        ]
+      },
+      {
+        "desc": "字数按码点计",
+        "schema": {
+          "questions": [
+            { "key": "q1", "type": "input_text", "title": "短", "props": { "minLength": 2 } },
+            { "key": "q2", "type": "input_text", "title": "长", "props": { "maxLength": 3 } },
+            { "key": "q3", "type": "input_text", "title": "表情", "props": { "maxLength": 3 } }
+          ],
+          "logicRules": []
+        },
+        "answers": { "q1": "我", "q2": "一二三四", "q3": "😀😀😀" },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "LENGTH",
+            "message": "第 1 题「短」至少输入 2 个字"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "colKey": "",
+            "code": "LENGTH",
+            "message": "第 2 题「长」最多输入 3 个字"
+          }
+        ]
+      },
+      {
+        "desc": "数字范围与小数位",
+        "schema": {
+          "questions": [
+            {
+              "key": "n1",
+              "type": "input_number",
+              "title": "甲",
+              "props": { "min": 0, "max": 10 }
+            },
+            {
+              "key": "n2",
+              "type": "input_number",
+              "title": "乙",
+              "props": { "min": 0, "max": 10 }
+            },
+            { "key": "n3", "type": "input_number", "title": "丙", "props": { "precision": 0 } },
+            { "key": "n4", "type": "input_number", "title": "丁", "props": { "precision": 2 } },
+            { "key": "n5", "type": "input_number", "title": "戊" },
+            { "key": "n6", "type": "input_number", "title": "己" }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "n1": 11,
+          "n2": -1,
+          "n3": 1.5,
+          "n4": 1.234,
+          "n5": 100000000000000,
+          "n6": "abc"
+        },
+        "expected": [
+          {
+            "questionKey": "n1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "RANGE",
+            "message": "第 1 题「甲」不能大于 10"
+          },
+          {
+            "questionKey": "n2",
+            "rowKey": "",
+            "colKey": "",
+            "code": "RANGE",
+            "message": "第 2 题「乙」不能小于 0"
+          },
+          {
+            "questionKey": "n3",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FORMAT",
+            "message": "第 3 题「丙」只能填写整数"
+          },
+          {
+            "questionKey": "n4",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FORMAT",
+            "message": "第 4 题「丁」最多保留 2 位小数"
+          },
+          {
+            "questionKey": "n5",
+            "rowKey": "",
+            "colKey": "",
+            "code": "RANGE",
+            "message": "第 5 题「戊」数值超出范围"
+          },
+          {
+            "questionKey": "n6",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FORMAT",
+            "message": "第 6 题「己」格式不正确"
+          }
+        ]
+      },
+      {
+        "desc": "评分类的范围与步长",
+        "schema": {
+          "questions": [
+            {
+              "key": "n1",
+              "type": "slider",
+              "title": "滑块",
+              "props": { "min": 1, "max": 10, "step": 3 }
+            },
+            { "key": "n2", "type": "rate", "title": "星级", "props": { "max": 5 } },
+            { "key": "n3", "type": "nps", "title": "推荐" },
+            {
+              "key": "n4",
+              "type": "slider",
+              "title": "正确",
+              "props": { "min": 1, "max": 10, "step": 3 }
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": { "n1": 5, "n2": 4.5, "n3": 11, "n4": 7 },
+        "expected": [
+          {
+            "questionKey": "n1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FORMAT",
+            "message": "第 1 题「滑块」取值不符合步长 3"
+          },
+          {
+            "questionKey": "n2",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FORMAT",
+            "message": "第 2 题「星级」取值不符合步长 1"
+          },
+          {
+            "questionKey": "n3",
+            "rowKey": "",
+            "colKey": "",
+            "code": "RANGE",
+            "message": "第 3 题「推荐」不能大于 10"
+          }
+        ]
+      },
+      {
+        "desc": "星级为 0 视为未答",
+        "schema": {
+          "questions": [{ "key": "n1", "type": "rate", "title": "星级", "required": true }],
+          "logicRules": []
+        },
+        "answers": { "n1": 0 },
+        "expected": [
+          {
+            "questionKey": "n1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "REQUIRED",
+            "message": "第 1 题「星级」不能为空"
+          }
+        ]
+      },
+      {
+        "desc": "多选的无效选项、互斥与选择数",
+        "schema": {
+          "questions": [
+            {
+              "key": "c1",
+              "type": "checkbox",
+              "title": "甲",
+              "options": [
+                { "key": "o1", "label": "甲" },
+                { "key": "o2", "label": "乙" },
+                { "key": "o3", "label": "丙" }
+              ]
+            },
+            {
+              "key": "c2",
+              "type": "checkbox",
+              "title": "乙",
+              "options": [
+                { "key": "x1", "label": "一" },
+                { "key": "x2", "label": "无", "exclusive": true }
+              ]
+            },
+            {
+              "key": "c3",
+              "type": "checkbox",
+              "title": "丙",
+              "options": [
+                { "key": "y1", "label": "一" },
+                { "key": "y2", "label": "二" }
+              ],
+              "props": { "minSelect": 2 }
+            },
+            {
+              "key": "c4",
+              "type": "checkbox",
+              "title": "丁",
+              "options": [
+                { "key": "z1", "label": "一" },
+                { "key": "z2", "label": "二" },
+                { "key": "z3", "label": "三" }
+              ],
+              "props": { "maxSelect": 2 }
+            },
+            {
+              "key": "c5",
+              "type": "checkbox",
+              "title": "戊",
+              "options": [
+                { "key": "w1", "label": "一" },
+                { "key": "w2", "label": "无", "exclusive": true }
+              ],
+              "props": { "minSelect": 2 }
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "c1": { "keys": ["o9"] },
+          "c2": { "keys": ["x1", "x2"] },
+          "c3": { "keys": ["y1"] },
+          "c4": { "keys": ["z1", "z2", "z3"] },
+          "c5": { "keys": ["w2"] }
+        },
+        "expected": [
+          {
+            "questionKey": "c1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "OPTION",
+            "message": "第 1 题「甲」包含无效的选项"
+          },
+          {
+            "questionKey": "c2",
+            "rowKey": "",
+            "colKey": "",
+            "code": "OPTION",
+            "message": "第 2 题「乙」互斥选项不能与其他选项同时选择"
+          },
+          {
+            "questionKey": "c3",
+            "rowKey": "",
+            "colKey": "",
+            "code": "COUNT",
+            "message": "第 3 题「丙」至少选择 2 项"
+          },
+          {
+            "questionKey": "c4",
+            "rowKey": "",
+            "colKey": "",
+            "code": "COUNT",
+            "message": "第 4 题「丁」最多选择 2 项"
+          }
+        ]
+      },
+      {
+        "desc": "单选只能选一项",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "单选",
+              "options": [
+                { "key": "o1", "label": "甲" },
+                { "key": "o2", "label": "乙" },
+                { "key": "o3", "label": "丙" }
+              ]
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": { "q1": { "keys": ["o1", "o2"] } },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "COUNT",
+            "message": "第 1 题「单选」只能选择 1 项"
+          }
+        ]
+      },
+      {
+        "desc": "选项关联后失效的选项不合法，最少选择数不超过有效选项数",
+        "schema": {
+          "questions": [
+            {
+              "key": "s1",
+              "type": "checkbox",
+              "title": "源",
+              "options": [
+                { "key": "o1", "label": "甲" },
+                { "key": "o2", "label": "乙" },
+                { "key": "o3", "label": "丙" }
+              ]
+            },
+            {
+              "key": "t1",
+              "type": "checkbox",
+              "title": "甲",
+              "options": [
+                { "key": "o1", "label": "甲" },
+                { "key": "o2", "label": "乙" },
+                { "key": "o3", "label": "丙" }
+              ]
+            },
+            {
+              "key": "t2",
+              "type": "checkbox",
+              "title": "乙",
+              "options": [
+                { "key": "o1", "label": "甲" },
+                { "key": "o2", "label": "乙" },
+                { "key": "o3", "label": "丙" }
+              ],
+              "props": { "minSelect": 2 }
+            }
+          ],
+          "logicRules": [
+            {
+              "id": "l1",
+              "action": "show_options",
+              "sourceQuestionKey": "s1",
+              "targetQuestionKey": "t1",
+              "mode": "selected",
+              "applyTo": "options"
+            },
+            {
+              "id": "l2",
+              "action": "show_options",
+              "sourceQuestionKey": "s1",
+              "targetQuestionKey": "t2",
+              "mode": "selected",
+              "applyTo": "options"
+            }
+          ]
+        },
+        "answers": { "s1": { "keys": ["o1"] }, "t1": { "keys": ["o2"] }, "t2": { "keys": ["o1"] } },
+        "expected": [
+          {
+            "questionKey": "t1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "OPTION",
+            "message": "第 2 题「甲」包含无效的选项"
+          }
+        ]
+      },
+      {
+        "desc": "级联须选到末级且路径有效",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "cascader",
+              "title": "q1",
+              "options": [
+                { "key": "q1zj", "label": "浙江", "children": [{ "key": "q1hz", "label": "杭州" }] }
+              ]
+            },
+            {
+              "key": "q2",
+              "type": "cascader",
+              "title": "q2",
+              "options": [
+                { "key": "q2zj", "label": "浙江", "children": [{ "key": "q2hz", "label": "杭州" }] }
+              ]
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": { "q1": { "paths": ["q1zj"] }, "q2": { "paths": ["q2zj", "q2sh"] } },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FORMAT",
+            "message": "第 1 题「q1」请选择到最后一级"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "colKey": "",
+            "code": "OPTION",
+            "message": "第 2 题「q2」包含无效的选项"
+          }
+        ]
+      },
+      {
+        "desc": "省市区层级",
+        "schema": {
+          "questions": [
+            { "key": "q1", "type": "address", "title": "q1", "props": { "level": 3 } },
+            { "key": "q2", "type": "address", "title": "q2", "props": { "level": 3 } },
+            { "key": "q3", "type": "address", "title": "q3", "props": { "level": 3 } }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "q1": { "paths": ["330000"] },
+          "q2": { "paths": ["330000", "330100"] },
+          "q3": { "paths": ["330000", "杭州"] }
+        },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FORMAT",
+            "message": "第 1 题「q1」格式不正确"
+          },
+          {
+            "questionKey": "q3",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FORMAT",
+            "message": "第 3 题「q3」格式不正确"
+          }
+        ]
+      },
+      {
+        "desc": "排序须包含全部选项",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "sort",
+              "title": "排序",
+              "options": [
+                { "key": "o1", "label": "甲" },
+                { "key": "o2", "label": "乙" },
+                { "key": "o3", "label": "丙" }
+              ]
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": { "q1": ["o1", "o2"] },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "COUNT",
+            "message": "第 1 题「排序」需要对全部选项排序"
+          }
+        ]
+      },
+      {
+        "desc": "比重合计 100",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "proportion",
+              "title": "甲",
+              "options": [
+                { "key": "o1", "label": "甲" },
+                { "key": "o2", "label": "乙" },
+                { "key": "o3", "label": "丙" }
+              ]
+            },
+            {
+              "key": "q2",
+              "type": "proportion",
+              "title": "乙",
+              "options": [
+                { "key": "p1", "label": "一" },
+                { "key": "p2", "label": "二" }
+              ]
+            },
+            {
+              "key": "q3",
+              "type": "proportion",
+              "title": "丙",
+              "options": [
+                { "key": "p3", "label": "一" },
+                { "key": "p4", "label": "二" },
+                { "key": "p5", "label": "三" }
+              ]
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "q1": { "o1": 50, "o2": 40 },
+          "q2": { "p1": -10, "p2": 110 },
+          "q3": { "p3": 33.33, "p4": 33.33, "p5": 33.34 }
+        },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "TOTAL",
+            "message": "第 1 题「甲」各项合计必须等于 100"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FORMAT",
+            "message": "第 2 题「乙」各项须为不小于 0 且最多 2 位小数的数字"
+          }
+        ]
+      },
+      {
+        "desc": "日期与时间",
+        "schema": {
+          "questions": [
+            { "key": "d1", "type": "date", "title": "甲" },
+            { "key": "d2", "type": "date", "title": "乙", "props": { "min": "2026-07-01" } },
+            { "key": "t1", "type": "time", "title": "丙", "props": { "max": "18:00" } },
+            { "key": "r1", "type": "date_range", "title": "丁" },
+            { "key": "r2", "type": "date_range", "title": "戊" },
+            { "key": "d3", "type": "date", "title": "己" }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "d1": "2026-02-30",
+          "d2": "2026-06-30",
+          "t1": "18:00:01",
+          "r1": { "start": "2026-07-02", "end": "2026-07-01" },
+          "r2": { "start": "2026-07-02" },
+          "d3": "2028-02-29"
+        },
+        "expected": [
+          {
+            "questionKey": "d1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FORMAT",
+            "message": "第 1 题「甲」格式不正确"
+          },
+          {
+            "questionKey": "d2",
+            "rowKey": "",
+            "colKey": "",
+            "code": "RANGE",
+            "message": "第 2 题「乙」不能早于 2026-07-01"
+          },
+          {
+            "questionKey": "t1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "RANGE",
+            "message": "第 3 题「丙」不能晚于 18:00"
+          },
+          {
+            "questionKey": "r1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "RANGE",
+            "message": "第 4 题「丁」开始日期不能晚于结束日期"
+          },
+          {
+            "questionKey": "r2",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FORMAT",
+            "message": "第 5 题「戊」格式不正确"
+          }
+        ]
+      },
+      {
+        "desc": "必填矩阵逐行必填",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "matrix_radio",
+              "title": "评价",
+              "required": true,
+              "rows": [
+                { "key": "r1", "label": "行一" },
+                { "key": "r2", "label": "行二" }
+              ],
+              "cols": [
+                { "key": "k1", "label": "列一" },
+                { "key": "k2", "label": "列二" }
+              ]
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": { "q1": { "r1": "k1" } },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "r2",
+            "colKey": "",
+            "code": "REQUIRED",
+            "message": "第 1 题「评价」的「行二」不能为空"
+          }
+        ]
+      },
+      {
+        "desc": "非必填矩阵按行的必填标记",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "matrix_radio",
+              "title": "评价",
+              "rows": [
+                { "key": "r1", "label": "行一" },
+                { "key": "r2", "label": "行二", "required": true }
+              ],
+              "cols": [
+                { "key": "k1", "label": "列一" },
+                { "key": "k2", "label": "列二" }
+              ]
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": {},
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "r2",
+            "colKey": "",
+            "code": "REQUIRED",
+            "message": "第 1 题「评价」的「行二」不能为空"
+          }
+        ]
+      },
+      {
+        "desc": "必填矩阵逐格必填，单元格校验格式",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "matrix_number",
+              "title": "数量",
+              "required": true,
+              "rows": [{ "key": "r1", "label": "行一" }],
+              "cols": [
+                { "key": "k1", "label": "列一" },
+                { "key": "k2", "label": "列二" }
+              ],
+              "props": { "precision": 0 }
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": { "q1": { "r1": { "k1": 1.5 } } },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "r1",
+            "colKey": "k1",
+            "code": "FORMAT",
+            "message": "第 1 题「数量」的「行一 / 列一」只能填写整数"
+          },
+          {
+            "questionKey": "q1",
+            "rowKey": "r1",
+            "colKey": "k2",
+            "code": "REQUIRED",
+            "message": "第 1 题「数量」的「行一 / 列二」不能为空"
+          }
+        ]
+      },
+      {
+        "desc": "矩阵的无效行与无效列",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "matrix_radio",
+              "title": "甲",
+              "rows": [
+                { "key": "r1", "label": "行一" },
+                { "key": "r2", "label": "行二" }
+              ],
+              "cols": [
+                { "key": "k1", "label": "列一" },
+                { "key": "k2", "label": "列二" }
+              ]
+            },
+            {
+              "key": "q2",
+              "type": "matrix_checkbox",
+              "title": "乙",
+              "rows": [
+                { "key": "r1", "label": "行一" },
+                { "key": "r2", "label": "行二" }
+              ],
+              "cols": [
+                { "key": "k1", "label": "列一" },
+                { "key": "k2", "label": "列二" }
+              ]
+            },
+            {
+              "key": "q3",
+              "type": "matrix_input",
+              "title": "丙",
+              "rows": [
+                { "key": "r1", "label": "行一" },
+                { "key": "r2", "label": "行二" }
+              ],
+              "cols": [
+                { "key": "k1", "label": "列一" },
+                { "key": "k2", "label": "列二" }
+              ]
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": { "q1": { "r9": "k1" }, "q2": { "r1": ["k9"] }, "q3": { "r1": { "k9": "值" } } },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "ROW",
+            "message": "第 1 题「甲」包含无效的行"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "r1",
+            "colKey": "",
+            "code": "OPTION",
+            "message": "第 2 题「乙」的「行一」包含无效的选项"
+          },
+          {
+            "questionKey": "q3",
+            "rowKey": "r1",
+            "colKey": "",
+            "code": "OPTION",
+            "message": "第 3 题「丙」的「行一」包含无效的列"
+          }
+        ]
+      },
+      {
+        "desc": "填空项的必填与数字",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "multi_blank",
+              "title": "甲",
+              "blanks": [
+                { "key": "b1", "label": "姓名" },
+                { "key": "b2", "label": "年龄", "type": "number", "required": true }
+              ]
+            },
+            {
+              "key": "q2",
+              "type": "multi_blank",
+              "title": "乙",
+              "blanks": [
+                { "key": "b1", "label": "姓名" },
+                { "key": "b2", "label": "年龄", "type": "number" }
+              ]
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": { "q2": { "b2": "十八" } },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "colKey": "b2",
+            "code": "REQUIRED",
+            "message": "第 1 题「甲」的「年龄」不能为空"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "colKey": "b2",
+            "code": "FORMAT",
+            "message": "第 2 题「乙」的「年龄」格式不正确"
+          }
+        ]
+      },
+      {
+        "desc": "自增矩阵的行数与必填列，空行不计",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "matrix_auto",
+              "title": "明细",
+              "cols": [
+                { "key": "k1", "label": "列一" },
+                { "key": "k2", "label": "列二", "required": true }
+              ],
+              "props": { "minRows": 2, "maxRows": 5 }
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": { "q1": [{}, { "k1": "值" }] },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "COUNT",
+            "message": "第 1 题「明细」至少填写 2 行"
+          },
+          {
+            "questionKey": "q1",
+            "rowKey": "#2",
+            "colKey": "k2",
+            "code": "REQUIRED",
+            "message": "第 1 题「明细」的「第 2 行 / 列二」不能为空"
+          }
+        ]
+      },
+      {
+        "desc": "子表单的行数与子题格式",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "subform",
+              "title": "甲",
+              "children": [{ "key": "c1", "type": "input_mobile", "title": "手机号" }],
+              "props": { "maxRows": 1 }
+            },
+            {
+              "key": "q2",
+              "type": "subform",
+              "title": "乙",
+              "children": [
+                { "key": "c1", "type": "input_mobile", "title": "手机号" },
+                {
+                  "key": "c2",
+                  "type": "radio",
+                  "title": "性别",
+                  "required": true,
+                  "options": [
+                    { "key": "a1", "label": "是" },
+                    { "key": "a2", "label": "否" }
+                  ]
+                }
+              ]
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "q1": [{ "c1": "13800138000" }, { "c1": "13800138001" }],
+          "q2": [{ "c1": "13800138000", "c2": { "keys": ["a1"] } }, { "c1": "1" }]
+        },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "COUNT",
+            "message": "第 1 题「甲」最多填写 1 行"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "#2",
+            "colKey": "c1",
+            "code": "FORMAT",
+            "message": "第 2 题「乙」的「第 2 行 / 手机号」格式不正确"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "#2",
+            "colKey": "c2",
+            "code": "REQUIRED",
+            "message": "第 2 题「乙」的「第 2 行 / 性别」不能为空"
+          }
+        ]
+      },
+      {
+        "desc": "预约日期与时段格式",
+        "schema": {
+          "questions": [
+            { "key": "q1", "type": "booking", "title": "甲" },
+            { "key": "q2", "type": "booking", "title": "乙" }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "q1": { "date": "20260230", "slot": "0900-1000" },
+          "q2": { "date": "20260725", "slot": "1000-0900" }
+        },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FORMAT",
+            "message": "第 1 题「甲」预约时段格式不正确"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FORMAT",
+            "message": "第 2 题「乙」预约时段格式不正确"
+          }
+        ]
+      },
+      {
+        "desc": "文件数量、地址、类型与大小",
+        "schema": {
+          "questions": [
+            { "key": "u1", "type": "upload", "title": "甲", "props": { "maxCount": 1 } },
+            { "key": "u2", "type": "upload", "title": "乙" },
+            { "key": "u3", "type": "upload", "title": "丙", "props": { "accept": [".PDF"] } },
+            { "key": "u4", "type": "upload", "title": "丁", "props": { "maxSizeMb": 1 } },
+            { "key": "u5", "type": "upload", "title": "戊", "props": { "uploadKind": "image" } }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "u1": [
+            { "name": "a", "url": "https://example.com/a.pdf", "size": 1 },
+            { "name": "b", "url": "https://example.com/b.pdf", "size": 1 }
+          ],
+          "u2": [{ "name": "a", "url": "javascript:alert(1)", "size": 1 }],
+          "u3": [{ "name": "a", "url": "https://example.com/a.docx", "size": 1 }],
+          "u4": [{ "name": "a", "url": "https://example.com/a.pdf", "size": 1048577 }],
+          "u5": [{ "name": "a", "url": "https://example.com/a.PNG?x=1.txt", "size": 1 }]
+        },
+        "expected": [
+          {
+            "questionKey": "u1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "COUNT",
+            "message": "第 1 题「甲」最多上传 1 个文件"
+          },
+          {
+            "questionKey": "u2",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FILE",
+            "message": "第 2 题「乙」文件地址不正确"
+          },
+          {
+            "questionKey": "u3",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FILE",
+            "message": "第 3 题「丙」文件类型不支持"
+          },
+          {
+            "questionKey": "u4",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FILE",
+            "message": "第 4 题「丁」单个文件不能超过 1 MB"
+          }
+        ]
+      },
+      {
+        "desc": "签名地址与经纬度",
+        "schema": {
+          "questions": [
+            { "key": "q1", "type": "signature", "title": "签名" },
+            { "key": "q2", "type": "location", "title": "定位" }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "q1": "data:image/png;base64,AA",
+          "q2": { "lng": 181, "lat": 30, "addr": "" }
+        },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FILE",
+            "message": "第 1 题「签名」签名图片地址不正确"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FORMAT",
+            "message": "第 2 题「定位」格式不正确"
+          }
+        ]
+      },
+      {
+        "desc": "标题先替换引用再取纯文本",
+        "schema": {
+          "questions": [
+            { "key": "q1", "type": "input_text", "title": "姓名" },
+            { "key": "q2", "type": "input_mobile", "title": "<b>{{q1}}</b>的手机号" }
+          ],
+          "logicRules": []
+        },
+        "answers": { "q1": "张三", "q2": "1" },
+        "expected": [
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FORMAT",
+            "message": "第 2 题「张三的手机号」格式不正确"
+          }
+        ]
+      },
+      {
+        "desc": "标题超过 50 个码点时截断",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "input_text",
+              "title": "题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题",
+              "required": true
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": {},
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "REQUIRED",
+            "message": "第 1 题「题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题…」不能为空"
+          }
+        ]
+      },
+      {
+        "desc": "提前结束后的题目不校验",
+        "schema": {
+          "questions": [
+            { "key": "q1", "type": "input_text", "title": "姓名" },
+            { "key": "q2", "type": "input_text", "title": "说明", "required": true }
+          ],
+          "logicRules": [{ "id": "l1", "action": "finish_valid", "anchor": "q1" }]
+        },
+        "answers": {},
+        "expected": []
+      },
+      {
+        "desc": "公式不校验，填报端传入的值无效",
+        "schema": {
+          "questions": [
+            { "key": "n1", "type": "input_number", "title": "甲" },
+            { "key": "f1", "type": "formula", "title": "合计", "props": { "expression": "{n1}*2" } }
+          ],
+          "logicRules": []
+        },
+        "answers": { "n1": 1, "f1": "abc" },
+        "expected": []
+      }
+    ],
+    "check": [
+      {
+        "desc": "没有题目",
+        "schema": { "questions": [], "logicRules": [] },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "请至少添加 1 道题目"
+          }
+        ]
+      },
+      {
+        "desc": "只有版式节点",
+        "schema": {
+          "questions": [{ "key": "d1", "type": "description", "title": "" }],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "请至少添加 1 道题目"
+          }
+        ]
+      },
+      {
+        "desc": "内容合法",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "是否",
+              "options": [
+                { "key": "a1", "label": "是" },
+                { "key": "a2", "label": "否" }
+              ]
+            },
+            { "key": "q2", "type": "input_text", "title": "场景" },
+            { "key": "q3", "type": "input_number", "title": "年龄" },
+            {
+              "key": "q4",
+              "type": "checkbox",
+              "title": "关注",
+              "options": [
+                { "key": "o1", "label": "甲" },
+                { "key": "o2", "label": "乙" },
+                { "key": "o3", "label": "丙" }
+              ]
+            },
+            { "key": "q5", "type": "input_text", "title": "建议" }
+          ],
+          "logicRules": [
+            {
+              "id": "l1",
+              "action": "show",
+              "conditions": [{ "questionKey": "q1", "op": "eq", "value": ["a1"] }],
+              "targets": ["q2"]
+            },
+            { "id": "l2", "action": "jump", "anchor": "q3", "targets": ["q5"] }
+          ]
+        },
+        "expected": []
+      },
+      {
+        "desc": "题目标识不合法或重复",
+        "schema": {
+          "questions": [
+            { "key": "1q", "type": "input_text", "title": "甲" },
+            { "key": "q1", "type": "input_text", "title": "乙" },
+            { "key": "q1", "type": "input_text", "title": "丙" }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题的题目标识不合法",
+            "questionKey": "1q"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 3 题存在重复的题目标识",
+            "questionKey": "q1"
+          }
+        ]
+      },
+      {
+        "desc": "标题为空与题型不支持，图片可作标题",
+        "schema": {
+          "questions": [
+            { "key": "q1", "type": "input_text", "title": "<p>&nbsp;</p>" },
+            {
+              "key": "q2",
+              "type": "input_text",
+              "title": "<img src=\"https://example.com/a.png\">"
+            },
+            { "key": "q3", "type": "heat_map", "title": "热力图" }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题的标题不能为空",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 3 题的题型不支持",
+            "questionKey": "q3"
+          }
+        ]
+      },
+      {
+        "desc": "选项为空、无文案与标识重复",
+        "schema": {
+          "questions": [
+            { "key": "q1", "type": "radio", "title": "甲", "options": [] },
+            {
+              "key": "q2",
+              "type": "radio",
+              "title": "乙",
+              "options": [
+                { "key": "a1", "label": "" },
+                { "key": "a2", "label": "", "image": "https://example.com/a.png" }
+              ]
+            },
+            {
+              "key": "q3",
+              "type": "radio",
+              "title": "丙",
+              "options": [
+                { "key": "b1", "label": "一" },
+                { "key": "b1", "label": "二" }
+              ]
+            }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题没有选项",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题存在空选项",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 3 题存在重复的选项标识",
+            "questionKey": "q3"
+          }
+        ]
+      },
+      {
+        "desc": "没有关联的题目不能共用选项标识",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "甲",
+              "options": [
+                { "key": "a1", "label": "是" },
+                { "key": "a2", "label": "否" }
+              ]
+            },
+            {
+              "key": "q2",
+              "type": "radio",
+              "title": "乙",
+              "options": [
+                { "key": "a1", "label": "是" },
+                { "key": "a2", "label": "否" }
+              ]
+            }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的选项标识与第 1 题重复",
+            "questionKey": "q2"
+          }
+        ]
+      },
+      {
+        "desc": "选项关联的题目可以共用选项标识",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "甲",
+              "options": [
+                { "key": "a1", "label": "是" },
+                { "key": "a2", "label": "否" }
+              ]
+            },
+            {
+              "key": "q2",
+              "type": "radio",
+              "title": "乙",
+              "options": [
+                { "key": "a1", "label": "是" },
+                { "key": "a2", "label": "否" }
+              ]
+            }
+          ],
+          "logicRules": [
+            {
+              "id": "l1",
+              "action": "show_options",
+              "sourceQuestionKey": "q1",
+              "targetQuestionKey": "q2",
+              "mode": "unselected",
+              "applyTo": "options"
+            }
+          ]
+        },
+        "expected": []
+      },
+      {
+        "desc": "判断题选项数与级联层数",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "boolean",
+              "title": "甲",
+              "options": [
+                { "key": "o1", "label": "甲" },
+                { "key": "o2", "label": "乙" },
+                { "key": "o3", "label": "丙" }
+              ]
+            },
+            {
+              "key": "q2",
+              "type": "cascader",
+              "title": "乙",
+              "options": [
+                {
+                  "key": "c1",
+                  "label": "1",
+                  "children": [
+                    {
+                      "key": "c2",
+                      "label": "2",
+                      "children": [
+                        {
+                          "key": "c3",
+                          "label": "3",
+                          "children": [
+                            {
+                              "key": "c4",
+                              "label": "4",
+                              "children": [{ "key": "c5", "label": "5" }]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题必须有且只有 2 个选项",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题最多支持 4 级选项",
+            "questionKey": "q2"
+          }
+        ]
+      },
+      {
+        "desc": "矩阵缺少行列、选项与名称",
+        "schema": {
+          "questions": [
+            { "key": "q1", "type": "matrix_input", "title": "甲" },
+            {
+              "key": "q2",
+              "type": "matrix_select",
+              "title": "乙",
+              "rows": [{ "key": "r1", "label": "" }],
+              "cols": [{ "key": "k1", "label": "列一" }]
+            }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题没有矩阵行",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题没有矩阵列",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题存在没有名称的矩阵行",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的矩阵列没有选项",
+            "questionKey": "q2"
+          }
+        ]
+      },
+      {
+        "desc": "横向填空的空位数量",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "horz_blank",
+              "title": "甲",
+              "blanks": [
+                { "key": "b1", "label": "" },
+                { "key": "b2", "label": "" }
+              ],
+              "props": { "template": "我叫 ____ ，今年 __ 岁" }
+            }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题句子中的空位数量与填空项不一致",
+            "questionKey": "q1"
+          }
+        ]
+      },
+      {
+        "desc": "子表单没有子题或子题不支持",
+        "schema": {
+          "questions": [
+            { "key": "q1", "type": "subform", "title": "甲", "children": [] },
+            {
+              "key": "q2",
+              "type": "subform",
+              "title": "乙",
+              "children": [
+                { "key": "c1", "type": "upload", "title": "附件" },
+                { "key": "c2", "type": "input_text", "title": "" }
+              ]
+            }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题没有子题",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题包含不支持的子题题型",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题存在没有标题的子题",
+            "questionKey": "q2"
+          }
+        ]
+      },
+      {
+        "desc": "属性互相矛盾",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "input_number",
+              "title": "甲",
+              "props": { "min": 10, "max": 1 }
+            },
+            {
+              "key": "q2",
+              "type": "checkbox",
+              "title": "乙",
+              "options": [
+                { "key": "a1", "label": "是" },
+                { "key": "a2", "label": "否" }
+              ],
+              "props": { "minSelect": 3, "maxSelect": 2 }
+            },
+            { "key": "q3", "type": "input_number", "title": "丙", "props": { "precision": 5 } },
+            {
+              "key": "q4",
+              "type": "matrix_auto",
+              "title": "丁",
+              "cols": [
+                { "key": "k1", "label": "列一" },
+                { "key": "k2", "label": "列二" }
+              ],
+              "props": { "maxRows": 60 }
+            },
+            {
+              "key": "q5",
+              "type": "date",
+              "title": "戊",
+              "props": { "min": "2026-07-02", "max": "2026-07-01" }
+            },
+            { "key": "q6", "type": "upload", "title": "己", "props": { "maxCount": 10 } }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题的最小值不能大于最大值",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的最少选择数不能大于最多选择数",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的最少选择数不能大于选项数",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 3 题的小数位数须为 0 到 4",
+            "questionKey": "q3"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 4 题的最多行数须为 1 到 50",
+            "questionKey": "q4"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 5 题的最小值不能大于最大值",
+            "questionKey": "q5"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 6 题的最多文件数须为 1 到 9",
+            "questionKey": "q6"
+          }
+        ]
+      },
+      {
+        "desc": "必填自相矛盾",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "checkbox",
+              "title": "甲",
+              "required": true,
+              "options": [
+                { "key": "a1", "label": "是" },
+                { "key": "a2", "label": "否" }
+              ],
+              "props": { "maxSelect": 0 }
+            },
+            { "key": "d1", "type": "description", "title": "", "required": true }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题为必填题，最多选择数不能小于 1",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "图文说明不收集答案，不能设为必填",
+            "questionKey": "d1"
+          }
+        ]
+      },
+      {
+        "desc": "首尾与连续的分页符不拦截",
+        "schema": {
+          "questions": [
+            { "key": "p1", "type": "page_break", "title": "" },
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "是否",
+              "options": [
+                { "key": "a1", "label": "是" },
+                { "key": "a2", "label": "否" }
+              ]
+            },
+            { "key": "p2", "type": "page_break", "title": "" },
+            { "key": "p3", "type": "page_break", "title": "" },
+            { "key": "q2", "type": "input_text", "title": "场景" }
+          ],
+          "logicRules": []
+        },
+        "expected": []
+      },
+      {
+        "desc": "逻辑引用不存在",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "是否",
+              "options": [
+                { "key": "a1", "label": "是" },
+                { "key": "a2", "label": "否" }
+              ]
+            },
+            { "key": "q2", "type": "input_text", "title": "场景" },
+            { "key": "q3", "type": "input_number", "title": "年龄" },
+            {
+              "key": "q4",
+              "type": "checkbox",
+              "title": "关注",
+              "options": [
+                { "key": "o1", "label": "甲" },
+                { "key": "o2", "label": "乙" },
+                { "key": "o3", "label": "丙" }
+              ]
+            },
+            { "key": "q5", "type": "input_text", "title": "建议" },
+            {
+              "key": "m1",
+              "type": "matrix_radio",
+              "title": "评价",
+              "rows": [
+                { "key": "r1", "label": "行一" },
+                { "key": "r2", "label": "行二" }
+              ],
+              "cols": [
+                { "key": "k1", "label": "列一" },
+                { "key": "k2", "label": "列二" }
+              ]
+            }
+          ],
+          "logicRules": [
+            {
+              "id": "l1",
+              "action": "show",
+              "conditions": [{ "questionKey": "q9", "op": "answered" }],
+              "targets": ["q2"]
+            },
+            {
+              "id": "l2",
+              "action": "show",
+              "conditions": [{ "questionKey": "q1", "op": "eq", "value": ["zz"] }],
+              "targets": ["q9"]
+            },
+            {
+              "id": "l3",
+              "action": "finish_valid",
+              "anchor": "m1",
+              "conditions": [{ "questionKey": "m1", "rowKey": "r9", "op": "eq", "value": ["k1"] }]
+            },
+            { "id": "l4", "action": "unknown" }
+          ]
+        },
+        "expected": [
+          {
+            "code": "E02",
+            "target": "logic",
+            "message": "第 1 条逻辑引用了不存在的题目",
+            "ruleId": "l1"
+          },
+          {
+            "code": "E02",
+            "target": "logic",
+            "message": "第 2 条逻辑引用了不存在的选项",
+            "ruleId": "l2"
+          },
+          {
+            "code": "E02",
+            "target": "logic",
+            "message": "第 2 条逻辑的目标题不存在",
+            "ruleId": "l2"
+          },
+          {
+            "code": "E02",
+            "target": "logic",
+            "message": "第 3 条逻辑引用了不存在的矩阵行",
+            "ruleId": "l3"
+          },
+          {
+            "code": "E02",
+            "target": "logic",
+            "message": "第 4 条逻辑的动作不支持",
+            "ruleId": "l4"
+          }
+        ]
+      },
+      {
+        "desc": "条件操作符与比较值",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "是否",
+              "options": [
+                { "key": "a1", "label": "是" },
+                { "key": "a2", "label": "否" }
+              ]
+            },
+            { "key": "q2", "type": "input_text", "title": "场景" },
+            { "key": "q3", "type": "input_number", "title": "年龄" },
+            {
+              "key": "q4",
+              "type": "checkbox",
+              "title": "关注",
+              "options": [
+                { "key": "o1", "label": "甲" },
+                { "key": "o2", "label": "乙" },
+                { "key": "o3", "label": "丙" }
+              ]
+            },
+            { "key": "q5", "type": "input_text", "title": "建议" }
+          ],
+          "logicRules": [
+            {
+              "id": "l1",
+              "action": "show",
+              "conditions": [{ "questionKey": "q1", "op": "gt", "value": 1 }],
+              "targets": ["q5"]
+            },
+            {
+              "id": "l2",
+              "action": "show",
+              "conditions": [{ "questionKey": "q3", "op": "gt" }],
+              "targets": ["q5"]
+            },
+            {
+              "id": "l3",
+              "action": "show",
+              "conditions": [{ "questionKey": "q3", "op": "between", "value": [1] }],
+              "targets": ["q5"]
+            },
+            { "id": "l4", "action": "show", "conditions": [], "targets": [] }
+          ]
+        },
+        "expected": [
+          {
+            "code": "E02",
+            "target": "logic",
+            "message": "第 1 条逻辑的条件不适用于该题型",
+            "ruleId": "l1"
+          },
+          {
+            "code": "E02",
+            "target": "logic",
+            "message": "第 2 条逻辑缺少比较值",
+            "ruleId": "l2"
+          },
+          {
+            "code": "E02",
+            "target": "logic",
+            "message": "第 3 条逻辑缺少比较值",
+            "ruleId": "l3"
+          },
+          {
+            "code": "E02",
+            "target": "logic",
+            "message": "第 4 条逻辑没有目标题",
+            "ruleId": "l4"
+          }
+        ]
+      },
+      {
+        "desc": "显示规则方向",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "是否",
+              "options": [
+                { "key": "a1", "label": "是" },
+                { "key": "a2", "label": "否" }
+              ]
+            },
+            { "key": "q2", "type": "input_text", "title": "场景" },
+            { "key": "q3", "type": "input_number", "title": "年龄" },
+            {
+              "key": "q4",
+              "type": "checkbox",
+              "title": "关注",
+              "options": [
+                { "key": "o1", "label": "甲" },
+                { "key": "o2", "label": "乙" },
+                { "key": "o3", "label": "丙" }
+              ]
+            },
+            { "key": "q5", "type": "input_text", "title": "建议" }
+          ],
+          "logicRules": [
+            {
+              "id": "l1",
+              "action": "show",
+              "conditions": [{ "questionKey": "q3", "op": "answered" }],
+              "targets": ["q1"]
+            }
+          ]
+        },
+        "expected": [
+          {
+            "code": "E04",
+            "target": "logic",
+            "message": "第 1 条逻辑的显示条件必须在目标第 1 题之前",
+            "ruleId": "l1"
+          }
+        ]
+      },
+      {
+        "desc": "跳转规则方向与目标",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "是否",
+              "options": [
+                { "key": "a1", "label": "是" },
+                { "key": "a2", "label": "否" }
+              ]
+            },
+            { "key": "q2", "type": "input_text", "title": "场景" },
+            { "key": "q3", "type": "input_number", "title": "年龄" },
+            {
+              "key": "q4",
+              "type": "checkbox",
+              "title": "关注",
+              "options": [
+                { "key": "o1", "label": "甲" },
+                { "key": "o2", "label": "乙" },
+                { "key": "o3", "label": "丙" }
+              ]
+            },
+            { "key": "q5", "type": "input_text", "title": "建议" }
+          ],
+          "logicRules": [
+            { "id": "l1", "action": "jump", "anchor": "q3", "targets": ["q1"] },
+            { "id": "l2", "action": "jump", "anchor": "q1", "targets": ["q9"] }
+          ]
+        },
+        "expected": [
+          {
+            "code": "E04",
+            "target": "logic",
+            "message": "第 1 条逻辑只能跳转到触发题之后的题目",
+            "ruleId": "l1"
+          },
+          {
+            "code": "E02",
+            "target": "logic",
+            "message": "第 2 条逻辑的跳转目标不存在",
+            "ruleId": "l2"
+          }
+        ]
+      },
+      {
+        "desc": "结束规则的触发题",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "是否",
+              "options": [
+                { "key": "a1", "label": "是" },
+                { "key": "a2", "label": "否" }
+              ]
+            },
+            { "key": "q2", "type": "input_text", "title": "场景" },
+            { "key": "q3", "type": "input_number", "title": "年龄" },
+            {
+              "key": "q4",
+              "type": "checkbox",
+              "title": "关注",
+              "options": [
+                { "key": "o1", "label": "甲" },
+                { "key": "o2", "label": "乙" },
+                { "key": "o3", "label": "丙" }
+              ]
+            },
+            { "key": "q5", "type": "input_text", "title": "建议" }
+          ],
+          "logicRules": [
+            {
+              "id": "l1",
+              "action": "finish_valid",
+              "anchor": "q1",
+              "conditions": [{ "questionKey": "q3", "op": "answered" }]
+            },
+            { "id": "l2", "action": "finish_screen", "conditions": [] }
+          ]
+        },
+        "expected": [
+          {
+            "code": "E04",
+            "target": "logic",
+            "message": "第 1 条逻辑的触发题不能早于条件题",
+            "ruleId": "l1"
+          },
+          {
+            "code": "E02",
+            "target": "logic",
+            "message": "第 2 条逻辑的触发题不存在",
+            "ruleId": "l2"
+          }
+        ]
+      },
+      {
+        "desc": "规则编号重复",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "是否",
+              "options": [
+                { "key": "a1", "label": "是" },
+                { "key": "a2", "label": "否" }
+              ]
+            },
+            { "key": "q2", "type": "input_text", "title": "场景" },
+            { "key": "q3", "type": "input_number", "title": "年龄" },
+            {
+              "key": "q4",
+              "type": "checkbox",
+              "title": "关注",
+              "options": [
+                { "key": "o1", "label": "甲" },
+                { "key": "o2", "label": "乙" },
+                { "key": "o3", "label": "丙" }
+              ]
+            },
+            { "key": "q5", "type": "input_text", "title": "建议" }
+          ],
+          "logicRules": [
+            { "id": "l1", "action": "finish_valid", "anchor": "q1" },
+            { "id": "l1", "action": "finish_valid", "anchor": "q2" }
+          ]
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "logic",
+            "message": "第 2 条逻辑的编号为空或重复",
+            "ruleId": "l1"
+          }
+        ]
+      },
+      {
+        "desc": "选项关联的方向、题型与共用选项",
+        "schema": {
+          "questions": [
+            {
+              "key": "t1",
+              "type": "checkbox",
+              "title": "甲",
+              "options": [
+                { "key": "o1", "label": "甲" },
+                { "key": "o2", "label": "乙" },
+                { "key": "o3", "label": "丙" }
+              ]
+            },
+            {
+              "key": "s1",
+              "type": "checkbox",
+              "title": "乙",
+              "options": [
+                { "key": "o1", "label": "甲" },
+                { "key": "o2", "label": "乙" },
+                { "key": "o3", "label": "丙" }
+              ]
+            },
+            { "key": "x1", "type": "input_text", "title": "丙" },
+            {
+              "key": "y1",
+              "type": "radio",
+              "title": "丁",
+              "options": [
+                { "key": "a1", "label": "是" },
+                { "key": "a2", "label": "否" }
+              ]
+            }
+          ],
+          "logicRules": [
+            {
+              "id": "l1",
+              "action": "show_options",
+              "sourceQuestionKey": "s1",
+              "targetQuestionKey": "t1",
+              "mode": "selected",
+              "applyTo": "options"
+            },
+            {
+              "id": "l2",
+              "action": "show_options",
+              "sourceQuestionKey": "s1",
+              "targetQuestionKey": "x1",
+              "mode": "selected",
+              "applyTo": "options"
+            },
+            {
+              "id": "l3",
+              "action": "show_options",
+              "sourceQuestionKey": "s1",
+              "targetQuestionKey": "y1",
+              "mode": "selected",
+              "applyTo": "options"
+            }
+          ]
+        },
+        "expected": [
+          {
+            "code": "E03",
+            "target": "logic",
+            "message": "第 1 条逻辑的源题必须在目标题之前",
+            "ruleId": "l1"
+          },
+          {
+            "code": "E03",
+            "target": "logic",
+            "message": "第 2 条逻辑的题型不支持选项关联",
+            "ruleId": "l2"
+          },
+          {
+            "code": "E03",
+            "target": "logic",
+            "message": "第 3 条逻辑的源题与目标题没有相同的选项，请先从源题同步",
+            "ruleId": "l3"
+          }
+        ]
+      },
+      {
+        "desc": "选项关联缺少配置",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "是否",
+              "options": [
+                { "key": "a1", "label": "是" },
+                { "key": "a2", "label": "否" }
+              ]
+            },
+            { "key": "q2", "type": "input_text", "title": "场景" },
+            { "key": "q3", "type": "input_number", "title": "年龄" },
+            {
+              "key": "q4",
+              "type": "checkbox",
+              "title": "关注",
+              "options": [
+                { "key": "o1", "label": "甲" },
+                { "key": "o2", "label": "乙" },
+                { "key": "o3", "label": "丙" }
+              ]
+            },
+            { "key": "q5", "type": "input_text", "title": "建议" }
+          ],
+          "logicRules": [
+            {
+              "id": "l1",
+              "action": "show_options",
+              "sourceQuestionKey": "q9",
+              "targetQuestionKey": "q4"
+            },
+            {
+              "id": "l2",
+              "action": "show_options",
+              "sourceQuestionKey": "q1",
+              "targetQuestionKey": "q4"
+            }
+          ]
+        },
+        "expected": [
+          {
+            "code": "E02",
+            "target": "logic",
+            "message": "第 1 条逻辑的源题不存在",
+            "ruleId": "l1"
+          },
+          {
+            "code": "E02",
+            "target": "logic",
+            "message": "第 2 条逻辑的关联方式不完整",
+            "ruleId": "l2"
+          }
+        ]
+      },
+      {
+        "desc": "公式语法",
+        "schema": {
+          "questions": [
+            { "key": "n1", "type": "input_number", "title": "数字" },
+            {
+              "key": "f1",
+              "type": "formula",
+              "title": "公式",
+              "props": { "expression": "", "precision": 2 }
+            },
+            {
+              "key": "f2",
+              "type": "formula",
+              "title": "公式",
+              "props": { "expression": "{n1}+", "precision": 2 }
+            },
+            {
+              "key": "f3",
+              "type": "formula",
+              "title": "公式",
+              "props": { "expression": "ABS({n1})", "precision": 2 }
+            },
+            {
+              "key": "f4",
+              "type": "formula",
+              "title": "公式",
+              "props": { "expression": "SUM({n1}", "precision": 2 }
+            },
+            {
+              "key": "f5",
+              "type": "formula",
+              "title": "公式",
+              "props": { "expression": "{n1} $", "precision": 2 }
+            },
+            {
+              "key": "f6",
+              "type": "formula",
+              "title": "公式",
+              "props": { "expression": "ROUND({n1},5)", "precision": 2 }
+            },
+            {
+              "key": "f7",
+              "type": "formula",
+              "title": "公式",
+              "props": { "expression": "{n1} {n1}", "precision": 2 }
+            },
+            {
+              "key": "f8",
+              "type": "formula",
+              "title": "公式",
+              "props": { "expression": "1 + * 2", "precision": 2 }
+            }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的公式有误：公式不能为空",
+            "questionKey": "f1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 3 题的公式有误：公式不完整",
+            "questionKey": "f2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 4 题的公式有误：不支持函数 ABS",
+            "questionKey": "f3"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 5 题的公式有误：缺少「)」",
+            "questionKey": "f4"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 6 题的公式有误：第 5 个字符附近无法识别",
+            "questionKey": "f5"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 7 题的公式有误：ROUND 的小数位数须为 0 到 4 的整数",
+            "questionKey": "f6"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 8 题的公式有误：「n1」位置不正确",
+            "questionKey": "f7"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 9 题的公式有误：「*」位置不正确",
+            "questionKey": "f8"
+          }
+        ]
+      },
+      {
+        "desc": "公式引用",
+        "schema": {
+          "questions": [
+            { "key": "t1", "type": "input_text", "title": "文本" },
+            {
+              "key": "m1",
+              "type": "matrix_auto",
+              "title": "明细",
+              "cols": [{ "key": "c1", "label": "金额", "type": "number" }]
+            },
+            {
+              "key": "f1",
+              "type": "formula",
+              "title": "公式",
+              "props": { "expression": "{q9}+{f1}+{t1}+{m1.c1}+SUM({m1.c1})", "precision": 2 }
+            }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E02",
+            "target": "question",
+            "message": "第 3 题的公式引用了不存在的题目",
+            "questionKey": "f1"
+          },
+          {
+            "code": "E03",
+            "target": "question",
+            "message": "第 3 题的公式只能引用前面的题目，不能引用第 3 题",
+            "questionKey": "f1"
+          },
+          {
+            "code": "E03",
+            "target": "question",
+            "message": "第 3 题的公式无法从第 1 题取到数字，请检查引用的行、列或题型",
+            "questionKey": "f1"
+          },
+          {
+            "code": "E03",
+            "target": "question",
+            "message": "第 3 题的公式引用第 2 题的列时，须放在 SUM、AVG、MIN 或 MAX 内",
+            "questionKey": "f1"
+          }
+        ]
+      },
+      {
+        "desc": "文案引用",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "matrix_input",
+              "title": "矩阵",
+              "rows": [
+                { "key": "r1", "label": "行一" },
+                { "key": "r2", "label": "行二" }
+              ],
+              "cols": [
+                { "key": "k1", "label": "列一" },
+                { "key": "k2", "label": "列二" }
+              ]
+            },
+            {
+              "key": "q2",
+              "type": "input_text",
+              "title": "{{q9}}{{q3}}{{q1}}<a href=\"{{q1}}\">链接</a>"
+            },
+            { "key": "q3", "type": "input_text", "title": "姓名" },
+            { "key": "q4", "type": "input_text", "title": "<b>{{q3}}</b>的城市" }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E03",
+            "target": "question",
+            "message": "第 2 题的文案引用了不存在的题目",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E03",
+            "target": "question",
+            "message": "第 2 题的文案只能引用前面的题目，不能引用第 3 题",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E03",
+            "target": "question",
+            "message": "第 2 题的文案不能引用第 1 题，该题型没有可展示的文本",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E03",
+            "target": "question",
+            "message": "第 2 题的引用不能放在链接、图片等 HTML 标签的属性中",
+            "questionKey": "q2"
+          }
+        ]
+      },
+      {
+        "desc": "等级区间",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "是否",
+              "options": [
+                { "key": "a1", "label": "是" },
+                { "key": "a2", "label": "否" }
+              ]
+            },
+            { "key": "q2", "type": "input_text", "title": "场景" },
+            { "key": "q3", "type": "input_number", "title": "年龄" },
+            {
+              "key": "q4",
+              "type": "checkbox",
+              "title": "关注",
+              "options": [
+                { "key": "o1", "label": "甲" },
+                { "key": "o2", "label": "乙" },
+                { "key": "o3", "label": "丙" }
+              ]
+            },
+            { "key": "q5", "type": "input_text", "title": "建议" }
+          ],
+          "logicRules": [],
+          "evaluation": {
+            "enabled": true,
+            "items": [{ "questionKey": "q1", "mode": "OPTION_SUM", "scores": { "a1": 5 } }],
+            "dimensions": [],
+            "levels": [
+              { "key": "v1", "name": "低", "min": 1, "max": 3 },
+              { "key": "v2", "name": "高", "min": 4, "max": 10 }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "code": "E07",
+            "target": "evaluation",
+            "message": "总分的等级「低」的下限不能大于理论最低分 0"
+          },
+          {
+            "code": "E07",
+            "target": "evaluation",
+            "message": "总分的等级「高」是最后一级，不能设置上限"
+          },
+          {
+            "code": "E07",
+            "target": "evaluation",
+            "message": "总分的等级「高」的下限必须等于上一级的上限"
+          }
+        ]
+      },
+      {
+        "desc": "计分题与维度",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "是否",
+              "options": [
+                { "key": "a1", "label": "是" },
+                { "key": "a2", "label": "否" }
+              ]
+            },
+            { "key": "q2", "type": "input_text", "title": "场景" },
+            { "key": "q3", "type": "input_number", "title": "年龄" },
+            {
+              "key": "q4",
+              "type": "checkbox",
+              "title": "关注",
+              "options": [
+                { "key": "o1", "label": "甲" },
+                { "key": "o2", "label": "乙" },
+                { "key": "o3", "label": "丙" }
+              ]
+            },
+            { "key": "q5", "type": "input_text", "title": "建议" }
+          ],
+          "logicRules": [],
+          "evaluation": {
+            "enabled": true,
+            "items": [
+              { "questionKey": "q1", "mode": "NUMBER_VALUE" },
+              { "questionKey": "q1", "mode": "OPTION_SUM", "scores": {} },
+              { "questionKey": "q4", "mode": "ALL_CORRECT" },
+              { "questionKey": "q3", "mode": "NUMBER_VALUE", "dimensionKey": "d9" },
+              { "questionKey": "q9", "mode": "NUMBER_VALUE" }
+            ],
+            "dimensions": [{ "key": "d1", "name": " ", "levels": [] }],
+            "levels": []
+          }
+        },
+        "expected": [
+          {
+            "code": "E07",
+            "target": "evaluation",
+            "message": "测评维度名称不能为空"
+          },
+          {
+            "code": "E07",
+            "target": "evaluation",
+            "message": "第 1 题不支持所选的计分方式",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E07",
+            "target": "evaluation",
+            "message": "第 1 题重复设置了计分规则",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E07",
+            "target": "evaluation",
+            "message": "第 4 题缺少正确答案或满分",
+            "questionKey": "q4"
+          },
+          {
+            "code": "E07",
+            "target": "evaluation",
+            "message": "第 3 题所属的测评维度不存在",
+            "questionKey": "q3"
+          },
+          {
+            "code": "E07",
+            "target": "evaluation",
+            "message": "计分规则引用了不存在的题目"
+          }
+        ]
+      },
+      {
+        "desc": "计分选项不存在",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "是否",
+              "options": [
+                { "key": "a1", "label": "是" },
+                { "key": "a2", "label": "否" }
+              ]
+            },
+            { "key": "q2", "type": "input_text", "title": "场景" },
+            { "key": "q3", "type": "input_number", "title": "年龄" },
+            {
+              "key": "q4",
+              "type": "checkbox",
+              "title": "关注",
+              "options": [
+                { "key": "o1", "label": "甲" },
+                { "key": "o2", "label": "乙" },
+                { "key": "o3", "label": "丙" }
+              ]
+            },
+            { "key": "q5", "type": "input_text", "title": "建议" }
+          ],
+          "logicRules": [],
+          "evaluation": {
+            "enabled": true,
+            "items": [{ "questionKey": "q1", "mode": "OPTION_SUM", "scores": { "zz": 1 } }],
+            "dimensions": [],
+            "levels": []
+          }
+        },
+        "expected": [
+          {
+            "code": "E07",
+            "target": "evaluation",
+            "message": "第 1 题的计分规则引用了不存在的选项",
+            "questionKey": "q1"
+          }
+        ]
+      },
+      {
+        "desc": "未开启测评时不检查",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "是否",
+              "options": [
+                { "key": "a1", "label": "是" },
+                { "key": "a2", "label": "否" }
+              ]
+            },
+            { "key": "q2", "type": "input_text", "title": "场景" },
+            { "key": "q3", "type": "input_number", "title": "年龄" },
+            {
+              "key": "q4",
+              "type": "checkbox",
+              "title": "关注",
+              "options": [
+                { "key": "o1", "label": "甲" },
+                { "key": "o2", "label": "乙" },
+                { "key": "o3", "label": "丙" }
+              ]
+            },
+            { "key": "q5", "type": "input_text", "title": "建议" }
+          ],
+          "logicRules": [],
+          "evaluation": { "enabled": false, "items": [], "dimensions": [], "levels": [] }
+        },
+        "expected": []
+      },
+      {
+        "desc": "单卷投影行数超过 2000",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "是否",
+              "options": [
+                { "key": "a1", "label": "是" },
+                { "key": "a2", "label": "否" }
+              ]
+            },
+            {
+              "key": "m1",
+              "type": "matrix_auto",
+              "title": "明细",
+              "cols": [
+                { "key": "k1", "label": "列 1" },
+                { "key": "k2", "label": "列 2" },
+                { "key": "k3", "label": "列 3" },
+                { "key": "k4", "label": "列 4" },
+                { "key": "k5", "label": "列 5" },
+                { "key": "k6", "label": "列 6" },
+                { "key": "k7", "label": "列 7" },
+                { "key": "k8", "label": "列 8" },
+                { "key": "k9", "label": "列 9" },
+                { "key": "k10", "label": "列 10" },
+                { "key": "k11", "label": "列 11" },
+                { "key": "k12", "label": "列 12" },
+                { "key": "k13", "label": "列 13" },
+                { "key": "k14", "label": "列 14" },
+                { "key": "k15", "label": "列 15" },
+                { "key": "k16", "label": "列 16" },
+                { "key": "k17", "label": "列 17" },
+                { "key": "k18", "label": "列 18" },
+                { "key": "k19", "label": "列 19" },
+                { "key": "k20", "label": "列 20" },
+                { "key": "k21", "label": "列 21" },
+                { "key": "k22", "label": "列 22" },
+                { "key": "k23", "label": "列 23" },
+                { "key": "k24", "label": "列 24" },
+                { "key": "k25", "label": "列 25" },
+                { "key": "k26", "label": "列 26" },
+                { "key": "k27", "label": "列 27" },
+                { "key": "k28", "label": "列 28" },
+                { "key": "k29", "label": "列 29" },
+                { "key": "k30", "label": "列 30" },
+                { "key": "k31", "label": "列 31" },
+                { "key": "k32", "label": "列 32" },
+                { "key": "k33", "label": "列 33" },
+                { "key": "k34", "label": "列 34" },
+                { "key": "k35", "label": "列 35" },
+                { "key": "k36", "label": "列 36" },
+                { "key": "k37", "label": "列 37" },
+                { "key": "k38", "label": "列 38" },
+                { "key": "k39", "label": "列 39" },
+                { "key": "k40", "label": "列 40" }
+              ],
+              "props": { "maxRows": 50 }
+            }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E08",
+            "target": "question",
+            "message": "第 2 题占用的统计明细最多；整份答卷最多产生 2005 行明细，不能超过 2000 行，请减少行数或选项",
+            "questionKey": "m1"
+          }
+        ]
+      },
+      {
+        "desc": "单卷投影行数超过 1000 但未超过上限",
+        "schema": {
+          "questions": [
+            {
+              "key": "m1",
+              "type": "matrix_auto",
+              "title": "明细",
+              "cols": [
+                { "key": "k1", "label": "列 1" },
+                { "key": "k2", "label": "列 2" },
+                { "key": "k3", "label": "列 3" },
+                { "key": "k4", "label": "列 4" },
+                { "key": "k5", "label": "列 5" },
+                { "key": "k6", "label": "列 6" },
+                { "key": "k7", "label": "列 7" },
+                { "key": "k8", "label": "列 8" },
+                { "key": "k9", "label": "列 9" },
+                { "key": "k10", "label": "列 10" },
+                { "key": "k11", "label": "列 11" },
+                { "key": "k12", "label": "列 12" },
+                { "key": "k13", "label": "列 13" },
+                { "key": "k14", "label": "列 14" },
+                { "key": "k15", "label": "列 15" },
+                { "key": "k16", "label": "列 16" },
+                { "key": "k17", "label": "列 17" },
+                { "key": "k18", "label": "列 18" },
+                { "key": "k19", "label": "列 19" },
+                { "key": "k20", "label": "列 20" }
+              ],
+              "props": { "maxRows": 50 }
+            }
+          ],
+          "logicRules": []
+        },
+        "expected": []
+      }
+    ],
+    "types": [
+      {
+        "type": "input_text",
+        "questions": [
+          { "key": "q_1", "type": "input_text", "title": "单行文本", "required": false }
+        ],
+        "answers": { "q_1": "一段文字" }
+      },
+      {
+        "type": "input_textarea",
+        "questions": [
+          { "key": "q_1", "type": "input_textarea", "title": "多行文本", "required": false }
+        ],
+        "answers": { "q_1": "第一行\n第二行" }
+      },
+      {
+        "type": "input_number",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "input_number",
+            "title": "数字",
+            "required": false,
+            "props": { "precision": 0 }
+          }
+        ],
+        "answers": { "q_1": 12 }
+      },
+      {
+        "type": "input_mobile",
+        "questions": [
+          { "key": "q_1", "type": "input_mobile", "title": "手机号", "required": false }
+        ],
+        "answers": { "q_1": "13800138000" }
+      },
+      {
+        "type": "input_email",
+        "questions": [{ "key": "q_1", "type": "input_email", "title": "邮箱", "required": false }],
+        "answers": { "q_1": "demo@example.com" }
+      },
+      {
+        "type": "input_id_card",
+        "questions": [
+          { "key": "q_1", "type": "input_id_card", "title": "身份证", "required": false }
+        ],
+        "answers": { "q_1": "11010519491231002X" }
+      },
+      {
+        "type": "multi_blank",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "multi_blank",
+            "title": "多项填空",
+            "required": false,
+            "blanks": [
+              { "key": "b_2", "label": "填空 1", "type": "text" },
+              { "key": "b_3", "label": "填空 2", "type": "text" }
+            ]
+          }
+        ],
+        "answers": { "q_1": { "b_2": "内容", "b_3": "内容" } }
+      },
+      {
+        "type": "horz_blank",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "horz_blank",
+            "title": "横向填空",
+            "required": false,
+            "blanks": [
+              { "key": "b_2", "label": "姓名", "type": "text" },
+              { "key": "b_3", "label": "年龄", "type": "number" }
+            ],
+            "props": { "template": "我叫 ___ ，今年 ___ 岁" }
+          }
+        ],
+        "answers": { "q_1": { "b_2": "张三", "b_3": 18 } }
+      },
+      {
+        "type": "radio",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "radio",
+            "title": "单选",
+            "required": false,
+            "options": [
+              { "key": "o_2", "label": "选项 1" },
+              { "key": "o_3", "label": "选项 2" }
+            ]
+          }
+        ],
+        "answers": { "q_1": { "keys": ["o_2"] } }
+      },
+      {
+        "type": "checkbox",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "checkbox",
+            "title": "多选",
+            "required": false,
+            "options": [
+              { "key": "o_2", "label": "选项 1" },
+              { "key": "o_3", "label": "选项 2" },
+              { "key": "o_4", "label": "选项 3" }
+            ]
+          }
+        ],
+        "answers": { "q_1": { "keys": ["o_2", "o_4"] } }
+      },
+      {
+        "type": "image_radio",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "image_radio",
+            "title": "图片单选",
+            "required": false,
+            "options": [
+              { "key": "o_2", "label": "图片 1" },
+              { "key": "o_3", "label": "图片 2" }
+            ]
+          }
+        ],
+        "answers": { "q_1": { "keys": ["o_2"] } }
+      },
+      {
+        "type": "image_checkbox",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "image_checkbox",
+            "title": "图片多选",
+            "required": false,
+            "options": [
+              { "key": "o_2", "label": "图片 1" },
+              { "key": "o_3", "label": "图片 2" },
+              { "key": "o_4", "label": "图片 3" }
+            ]
+          }
+        ],
+        "answers": { "q_1": { "keys": ["o_2"] } }
+      },
+      {
+        "type": "boolean",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "boolean",
+            "title": "判断",
+            "required": false,
+            "options": [
+              { "key": "o_2", "label": "是" },
+              { "key": "o_3", "label": "否" }
+            ]
+          }
+        ],
+        "answers": { "q_1": { "keys": ["o_2"] } }
+      },
+      {
+        "type": "select_radio",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "select_radio",
+            "title": "下拉单选",
+            "required": false,
+            "options": [
+              { "key": "o_2", "label": "选项 1" },
+              { "key": "o_3", "label": "选项 2" }
+            ]
+          }
+        ],
+        "answers": { "q_1": { "keys": ["o_2"] } }
+      },
+      {
+        "type": "select_checkbox",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "select_checkbox",
+            "title": "下拉多选",
+            "required": false,
+            "options": [
+              { "key": "o_2", "label": "选项 1" },
+              { "key": "o_3", "label": "选项 2" },
+              { "key": "o_4", "label": "选项 3" }
+            ]
+          }
+        ],
+        "answers": { "q_1": { "keys": ["o_2"] } }
+      },
+      {
+        "type": "cascader",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "cascader",
+            "title": "级联",
+            "required": false,
+            "options": [
+              {
+                "key": "o_2",
+                "label": "一级 1",
+                "children": [
+                  { "key": "o_3", "label": "二级 1" },
+                  { "key": "o_4", "label": "二级 2" }
+                ]
+              },
+              {
+                "key": "o_5",
+                "label": "一级 2",
+                "children": [
+                  { "key": "o_6", "label": "二级 1" },
+                  { "key": "o_7", "label": "二级 2" }
+                ]
+              }
+            ]
+          }
+        ],
+        "answers": { "q_1": { "paths": ["o_2", "o_4"] } }
+      },
+      {
+        "type": "address",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "address",
+            "title": "省市区",
+            "required": false,
+            "props": { "level": 3, "detail": false }
+          }
+        ],
+        "answers": { "q_1": { "paths": ["330000", "330100", "330106"] } }
+      },
+      {
+        "type": "rate",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "rate",
+            "title": "星级评分",
+            "required": false,
+            "props": { "max": 5, "allowHalf": false }
+          }
+        ],
+        "answers": { "q_1": 4 }
+      },
+      {
+        "type": "scale",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "scale",
+            "title": "量表",
+            "required": false,
+            "props": { "min": 1, "max": 5, "lowText": "非常不满意", "highText": "非常满意" }
+          }
+        ],
+        "answers": { "q_1": 3 }
+      },
+      {
+        "type": "nps",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "nps",
+            "title": "NPS",
+            "required": false,
+            "props": { "lowText": "完全不推荐", "highText": "非常愿意推荐" }
+          }
+        ],
+        "answers": { "q_1": 9 }
+      },
+      {
+        "type": "slider",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "slider",
+            "title": "滑块",
+            "required": false,
+            "props": { "min": 0, "max": 100, "step": 1 }
+          }
+        ],
+        "answers": { "q_1": 60 }
+      },
+      {
+        "type": "sort",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "sort",
+            "title": "排序",
+            "required": false,
+            "options": [
+              { "key": "o_2", "label": "选项 1" },
+              { "key": "o_3", "label": "选项 2" },
+              { "key": "o_4", "label": "选项 3" }
+            ]
+          }
+        ],
+        "answers": { "q_1": ["o_4", "o_3", "o_2"] }
+      },
+      {
+        "type": "proportion",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "proportion",
+            "title": "比重",
+            "required": false,
+            "options": [
+              { "key": "o_2", "label": "选项 1" },
+              { "key": "o_3", "label": "选项 2" },
+              { "key": "o_4", "label": "选项 3" }
+            ]
+          }
+        ],
+        "answers": { "q_1": { "o_2": 33.5, "o_3": 66.5 } }
+      },
+      {
+        "type": "date",
+        "questions": [{ "key": "q_1", "type": "date", "title": "日期", "required": false }],
+        "answers": { "q_1": "2026-07-25" }
+      },
+      {
+        "type": "time",
+        "questions": [{ "key": "q_1", "type": "time", "title": "时间", "required": false }],
+        "answers": { "q_1": "09:30" }
+      },
+      {
+        "type": "date_range",
+        "questions": [
+          { "key": "q_1", "type": "date_range", "title": "日期区间", "required": false }
+        ],
+        "answers": { "q_1": { "start": "2026-07-01", "end": "2026-07-31" } }
+      },
+      {
+        "type": "matrix_radio",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "matrix_radio",
+            "title": "矩阵单选",
+            "required": false,
+            "rows": [
+              { "key": "r_2", "label": "行 1" },
+              { "key": "r_3", "label": "行 2" }
+            ],
+            "cols": [
+              { "key": "c_4", "label": "列 1" },
+              { "key": "c_5", "label": "列 2" }
+            ]
+          }
+        ],
+        "answers": { "q_1": { "r_2": "c_4", "r_3": "c_4" } }
+      },
+      {
+        "type": "matrix_checkbox",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "matrix_checkbox",
+            "title": "矩阵多选",
+            "required": false,
+            "rows": [
+              { "key": "r_2", "label": "行 1" },
+              { "key": "r_3", "label": "行 2" }
+            ],
+            "cols": [
+              { "key": "c_4", "label": "列 1" },
+              { "key": "c_5", "label": "列 2" }
+            ]
+          }
+        ],
+        "answers": { "q_1": { "r_2": ["c_4", "c_5"], "r_3": ["c_4", "c_5"] } }
+      },
+      {
+        "type": "matrix_scale",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "matrix_scale",
+            "title": "矩阵量表",
+            "required": false,
+            "rows": [
+              { "key": "r_2", "label": "行 1" },
+              { "key": "r_3", "label": "行 2" }
+            ],
+            "props": { "min": 1, "max": 5 }
+          }
+        ],
+        "answers": { "q_1": { "r_2": 4, "r_3": 4 } }
+      },
+      {
+        "type": "matrix_rate",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "matrix_rate",
+            "title": "矩阵评分",
+            "required": false,
+            "rows": [
+              { "key": "r_2", "label": "行 1" },
+              { "key": "r_3", "label": "行 2" }
+            ],
+            "props": { "max": 5 }
+          }
+        ],
+        "answers": { "q_1": { "r_2": 5, "r_3": 5 } }
+      },
+      {
+        "type": "matrix_slider",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "matrix_slider",
+            "title": "矩阵滑块",
+            "required": false,
+            "rows": [
+              { "key": "r_2", "label": "行 1" },
+              { "key": "r_3", "label": "行 2" }
+            ],
+            "props": { "min": 0, "max": 100, "step": 1 }
+          }
+        ],
+        "answers": { "q_1": { "r_2": 30, "r_3": 30 } }
+      },
+      {
+        "type": "matrix_input",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "matrix_input",
+            "title": "矩阵填空",
+            "required": false,
+            "rows": [
+              { "key": "r_2", "label": "行 1" },
+              { "key": "r_3", "label": "行 2" }
+            ],
+            "cols": [
+              { "key": "c_4", "label": "列 1" },
+              { "key": "c_5", "label": "列 2" }
+            ]
+          }
+        ],
+        "answers": {
+          "q_1": {
+            "r_2": { "c_4": "内容", "c_5": "内容" },
+            "r_3": { "c_4": "内容", "c_5": "内容" }
+          }
+        }
+      },
+      {
+        "type": "matrix_number",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "matrix_number",
+            "title": "矩阵数值",
+            "required": false,
+            "rows": [
+              { "key": "r_2", "label": "行 1" },
+              { "key": "r_3", "label": "行 2" }
+            ],
+            "cols": [
+              { "key": "c_4", "label": "列 1" },
+              { "key": "c_5", "label": "列 2" }
+            ],
+            "props": { "precision": 0 }
+          }
+        ],
+        "answers": { "q_1": { "r_2": { "c_4": 6, "c_5": 6 }, "r_3": { "c_4": 6, "c_5": 6 } } }
+      },
+      {
+        "type": "matrix_select",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "matrix_select",
+            "title": "矩阵下拉",
+            "required": false,
+            "rows": [
+              { "key": "r_2", "label": "行 1" },
+              { "key": "r_3", "label": "行 2" }
+            ],
+            "cols": [
+              { "key": "c_4", "label": "列 1" },
+              { "key": "c_5", "label": "列 2" }
+            ],
+            "options": [
+              { "key": "o_6", "label": "选项 1" },
+              { "key": "o_7", "label": "选项 2" }
+            ]
+          }
+        ],
+        "answers": {
+          "q_1": { "r_2": { "c_4": "o_7", "c_5": "o_7" }, "r_3": { "c_4": "o_7", "c_5": "o_7" } }
+        }
+      },
+      {
+        "type": "matrix_mixed",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "matrix_mixed",
+            "title": "矩阵组合",
+            "required": false,
+            "rows": [
+              { "key": "r_2", "label": "行 1" },
+              { "key": "r_3", "label": "行 2" }
+            ],
+            "cols": [
+              { "key": "c_4", "label": "文本列", "type": "text" },
+              { "key": "c_5", "label": "数字列", "type": "number" },
+              {
+                "key": "c_6",
+                "label": "下拉列",
+                "type": "select",
+                "options": [
+                  { "key": "o_7", "label": "选项 1" },
+                  { "key": "o_8", "label": "选项 2" }
+                ]
+              }
+            ]
+          }
+        ],
+        "answers": {
+          "q_1": {
+            "r_2": { "c_4": "内容", "c_5": 8, "c_6": "o_7" },
+            "r_3": { "c_4": "内容", "c_5": 8, "c_6": "o_7" }
+          }
+        }
+      },
+      {
+        "type": "matrix_auto",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "matrix_auto",
+            "title": "自增矩阵",
+            "required": false,
+            "cols": [
+              { "key": "c_2", "label": "文本列", "type": "text" },
+              { "key": "c_3", "label": "数字列", "type": "number" },
+              {
+                "key": "c_4",
+                "label": "下拉列",
+                "type": "select",
+                "options": [
+                  { "key": "o_5", "label": "选项 1" },
+                  { "key": "o_6", "label": "选项 2" }
+                ]
+              }
+            ],
+            "props": { "minRows": 1, "maxRows": 10 }
+          }
+        ],
+        "answers": {
+          "q_1": [
+            { "c_2": "内容", "c_3": 8, "c_4": "o_5" },
+            { "c_2": "内容", "c_3": 8, "c_4": "o_5" }
+          ]
+        }
+      },
+      {
+        "type": "subform",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "subform",
+            "title": "子表单",
+            "required": false,
+            "children": [
+              { "key": "q_2", "type": "input_text", "title": "姓名", "required": true },
+              {
+                "key": "q_3",
+                "type": "radio",
+                "title": "性别",
+                "required": false,
+                "options": [
+                  { "key": "o_4", "label": "男" },
+                  { "key": "o_5", "label": "女" }
+                ]
+              }
+            ],
+            "props": { "minRows": 1, "maxRows": 10 }
+          }
+        ],
+        "answers": { "q_1": [{ "q_2": "张三", "q_3": { "keys": ["o_4"] } }] }
+      },
+      {
+        "type": "booking",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "booking",
+            "title": "预约时段",
+            "required": false,
+            "props": { "closeBeforeMinutes": 0, "showRemain": true }
+          }
+        ],
+        "answers": { "q_1": { "date": "20260725", "slot": "0900-1000" } }
+      },
+      {
+        "type": "formula",
+        "questions": [
+          { "key": "q_n", "type": "input_number", "title": "数量" },
+          {
+            "key": "q_1",
+            "type": "formula",
+            "title": "公式",
+            "props": { "expression": "{q_n}*2", "precision": 2 }
+          }
+        ],
+        "answers": { "q_n": 12, "q_1": 24 }
+      },
+      {
+        "type": "upload",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "upload",
+            "title": "文件上传",
+            "required": false,
+            "props": { "uploadKind": "file", "maxCount": 1, "accept": [] }
+          }
+        ],
+        "answers": {
+          "q_1": [{ "name": "a.pdf", "url": "https://example.com/files/a.pdf", "size": 1024 }]
+        }
+      },
+      {
+        "type": "signature",
+        "questions": [
+          { "key": "q_1", "type": "signature", "title": "手写签名", "required": false }
+        ],
+        "answers": { "q_1": "https://example.com/files/sign.png" }
+      },
+      {
+        "type": "location",
+        "questions": [{ "key": "q_1", "type": "location", "title": "地理定位", "required": false }],
+        "answers": { "q_1": { "lng": 120.15, "lat": 30.28, "addr": "杭州市" } }
+      },
+      {
+        "type": "description",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "description",
+            "title": "",
+            "props": { "content": "请输入说明内容", "divider": false }
+          }
+        ],
+        "answers": {}
+      },
+      {
+        "type": "page_break",
+        "questions": [{ "key": "q_1", "type": "page_break", "title": "" }],
+        "answers": {}
+      }
+    ]
+  },
+  "full": {
+    "welcome": "<p>欢迎参与</p>",
+    "questions": [
+      {
+        "key": "kq01",
+        "type": "checkbox",
+        "title": "<b>用过的产品</b>",
+        "description": "可多选",
+        "required": true,
+        "options": [
+          { "key": "ko01", "label": "产品甲", "image": "https://example.com/a.png" },
+          { "key": "ko02", "label": "其他", "other": true },
+          { "key": "ko03", "label": "都没有", "exclusive": true }
+        ],
+        "props": { "minSelect": 1, "maxSelect": 2, "columns": 2, "showQuota": true }
+      },
+      {
+        "key": "kq02",
+        "type": "radio",
+        "title": "{{kq01}}中最喜欢的",
+        "options": [
+          { "key": "ko01", "label": "产品甲" },
+          { "key": "ko02", "label": "其他" }
+        ]
+      },
+      {
+        "key": "kq03",
+        "type": "matrix_mixed",
+        "title": "使用情况",
+        "rows": [
+          { "key": "ko01", "label": "产品甲", "required": true },
+          { "key": "kr01", "label": "竞品" }
+        ],
+        "cols": [
+          { "key": "kc01", "label": "次数", "type": "number", "required": true },
+          {
+            "key": "kc02",
+            "label": "渠道",
+            "type": "select",
+            "options": [
+              { "key": "ko04", "label": "线上" },
+              { "key": "ko05", "label": "线下" }
+            ]
+          },
+          { "key": "kc03", "label": "备注", "type": "text", "placeholder": "选填" }
+        ]
+      },
+      {
+        "key": "kq04",
+        "type": "subform",
+        "title": "同行人",
+        "children": [
+          {
+            "key": "kq05",
+            "type": "input_text",
+            "title": "姓名",
+            "required": true,
+            "props": { "maxLength": 20 }
+          },
+          {
+            "key": "kq06",
+            "type": "input_number",
+            "title": "年龄",
+            "props": { "precision": 0, "min": 0, "max": 150 }
+          }
+        ],
+        "props": { "minRows": 1, "maxRows": 5 }
+      },
+      {
+        "key": "kq07",
+        "type": "multi_blank",
+        "title": "基本信息",
+        "blanks": [
+          { "key": "kb01", "label": "城市", "type": "text", "placeholder": "如杭州" },
+          { "key": "kb02", "label": "人数", "type": "number" }
+        ]
+      },
+      {
+        "key": "kq08",
+        "type": "cascader",
+        "title": "地区",
+        "options": [
+          { "key": "ko06", "label": "浙江", "children": [{ "key": "ko07", "label": "杭州" }] }
+        ]
+      },
+      {
+        "key": "kq09",
+        "type": "formula",
+        "title": "合计",
+        "description": "自动计算",
+        "props": {
+          "expression": "SUM({kq04.kq06}) + {kq03.kr01.kc01} + {kq07.kb02}",
+          "precision": 1,
+          "unit": "分"
+        }
+      },
+      {
+        "key": "kq10",
+        "type": "description",
+        "title": "",
+        "props": { "content": "<p>{{kq02}} 的说明</p>", "divider": true }
+      },
+      { "key": "kq11", "type": "input_text", "title": "建议" },
+      {
+        "key": "kq12",
+        "type": "matrix_scale",
+        "title": "满意度",
+        "rows": [
+          { "key": "kr02", "label": "外观" },
+          { "key": "kr03", "label": "性能" }
+        ],
+        "props": { "min": 1, "max": 5, "lowText": "差", "highText": "好" }
+      }
+    ],
+    "logicRules": [
+      {
+        "id": "kl01",
+        "action": "show_options",
+        "sourceQuestionKey": "kq01",
+        "targetQuestionKey": "kq02",
+        "mode": "selected",
+        "applyTo": "options"
+      },
+      {
+        "id": "kl02",
+        "action": "show_options",
+        "sourceQuestionKey": "kq01",
+        "targetQuestionKey": "kq03",
+        "mode": "unselected",
+        "applyTo": "matrix_rows"
+      },
+      {
+        "id": "kl03",
+        "action": "show",
+        "match": "any",
+        "conditions": [
+          { "questionKey": "kq02", "op": "eq", "value": ["ko01"] },
+          {
+            "questionKey": "kq03",
+            "rowKey": "kr01",
+            "colKey": "kc02",
+            "op": "in",
+            "value": ["ko04", "ko05"]
+          },
+          { "questionKey": "kq03", "rowKey": "kr01", "colKey": "kc01", "op": "gte", "value": 2.5 }
+        ],
+        "targets": ["kq07", "kq08"]
+      },
+      {
+        "id": "kl04",
+        "action": "jump",
+        "match": "all",
+        "conditions": [{ "questionKey": "kq08", "op": "contains", "value": ["ko06"] }],
+        "targets": ["kq11"],
+        "anchor": "kq08"
+      },
+      {
+        "id": "kl05",
+        "action": "finish_screen",
+        "conditions": [
+          { "questionKey": "kq07", "colKey": "kb02", "op": "between", "value": [1, 3] }
+        ],
+        "anchor": "kq09"
+      }
+    ],
+    "style": {
+      "theme": "custom",
+      "primaryColor": "#1677FF",
+      "progressColor": "#1677FF",
+      "backgroundColor": "#FFFFFF",
+      "backgroundImage": "https://example.com/bg.png",
+      "backgroundMode": "cover",
+      "headerImage": "https://example.com/header.png",
+      "headerHeight": 160,
+      "logoUrl": "https://example.com/logo.png",
+      "logoPosition": "header-left",
+      "footerText": "感谢参与",
+      "showNumber": true,
+      "showProgress": false,
+      "showTypeLabel": true,
+      "showDescription": true,
+      "paginationMode": "one_by_one"
+    },
+    "evaluation": {
+      "enabled": true,
+      "items": [
+        {
+          "questionKey": "kq02",
+          "dimensionKey": "kd01",
+          "mode": "OPTION_SUM",
+          "scores": { "ko01": 5, "ko02": 2.5 }
+        },
+        {
+          "questionKey": "kq08",
+          "dimensionKey": "kd01",
+          "mode": "ALL_CORRECT",
+          "correctKeys": ["ko07"],
+          "fullScore": 10
+        },
+        { "questionKey": "kq12", "mode": "MATRIX_ROW", "factor": 0.5 }
+      ],
+      "dimensions": [
+        {
+          "key": "kd01",
+          "name": "偏好",
+          "levels": [{ "key": "kv01", "name": "全部", "min": 0, "description": "不分级" }]
+        }
+      ],
+      "levels": [
+        { "key": "kv02", "name": "低", "min": 0, "max": 10.5 },
+        { "key": "kv03", "name": "高", "min": 10.5, "description": "<p>很好</p>" }
+      ]
+    }
+  }
+}
