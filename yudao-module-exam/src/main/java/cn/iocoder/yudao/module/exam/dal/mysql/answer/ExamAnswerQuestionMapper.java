@@ -7,7 +7,6 @@ import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
 import cn.iocoder.yudao.module.exam.service.answer.bo.ExamQuestionScoreStatRespBO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
@@ -52,19 +51,8 @@ public interface ExamAnswerQuestionMapper extends BaseMapperX<ExamAnswerQuestion
                 .orderByAsc(ExamAnswerQuestionDO::getSort));
     }
 
-    // TODO @AI：直接都查询吧。除非有明确的性能损耗，不然我们都不知查询部分字段。agents md 里加下；
-    /**
-     * 按答卷与试题编号查询保存作答所需的精简字段，不含快照与判分详情
-     *
-     * @param answerId 答卷编号
-     * @param ids 答卷试题编号集合
-     * @return 精简试题列表
-     */
-    default List<ExamAnswerQuestionDO> selectSimpleListByAnswerIdAndIds(Long answerId, Collection<Long> ids) {
+    default List<ExamAnswerQuestionDO> selectListByAnswerIdAndIds(Long answerId, Collection<Long> ids) {
         return selectList(new LambdaQueryWrapperX<ExamAnswerQuestionDO>()
-                .select(ExamAnswerQuestionDO::getId, ExamAnswerQuestionDO::getQuestionType,
-                        ExamAnswerQuestionDO::getRevision, ExamAnswerQuestionDO::getUserAnswer,
-                        ExamAnswerQuestionDO::getFlagged)
                 .eq(ExamAnswerQuestionDO::getAnswerId, answerId)
                 .in(ExamAnswerQuestionDO::getId, ids));
     }
@@ -102,16 +90,6 @@ public interface ExamAnswerQuestionMapper extends BaseMapperX<ExamAnswerQuestion
     default ExamAnswerQuestionDO selectByAnswerIdAndQuestionId(Long answerId, Long questionId) {
         return selectOne(ExamAnswerQuestionDO::getAnswerId, answerId,
                 ExamAnswerQuestionDO::getQuestionId, questionId);
-    }
-
-    /**
-     * 保存作答：只接受序号更大的请求，避免旧请求覆盖新答案
-     */
-    default int updateAnswer(Long id, Long answerId, ExamAnswerQuestionDO updateObj) {
-        return update(updateObj, new LambdaUpdateWrapper<ExamAnswerQuestionDO>()
-                .eq(ExamAnswerQuestionDO::getId, id)
-                .eq(ExamAnswerQuestionDO::getAnswerId, answerId)
-                .lt(ExamAnswerQuestionDO::getRevision, updateObj.getRevision()));
     }
 
     default Map<Long, Long> selectAnsweredCountMapGroupByAnswerId(Collection<Long> answerIds) {

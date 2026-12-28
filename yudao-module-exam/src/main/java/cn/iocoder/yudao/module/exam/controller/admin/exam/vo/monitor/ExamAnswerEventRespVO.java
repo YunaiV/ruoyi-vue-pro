@@ -16,9 +16,6 @@ public class ExamAnswerEventRespVO {
     @Schema(description = "事件类型，参见 ExamEventTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer eventType;
 
-    @Schema(description = "离开时长，单位：毫秒", example = "14000")
-    private Long durationMs;
-
     @Schema(description = "事件内容")
     private ExamAnswerEventDO.Payload payload;
 

@@ -16,10 +16,11 @@ import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandi
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamCandidateDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
-import cn.iocoder.yudao.module.exam.framework.system.ExamSystemAdapter;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamCandidateService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -63,7 +64,9 @@ public class ExamCandidateController {
     private ExamAnswerService answerService;
 
     @Resource
-    private ExamSystemAdapter systemAdapter;
+    private AdminUserApi adminUserApi;
+    @Resource
+    private DeptApi deptApi;
 
     @GetMapping("/page")
     @Operation(summary = "查询考生分页")
@@ -130,14 +133,14 @@ public class ExamCandidateController {
         return success(true);
     }
 
-    // TODO @AI：风格符噢；
+    // ========== VO 拼装 ==========
 
     private List<ExamCandidateRespVO> buildCandidateList(Long examinationId, List<ExamCandidateDO> list) {
         ExamExaminationDO exam = examService.validateExamExists(examinationId);
         Map<Long, List<ExamAnswerDO>> answerMap = answerService.getAnswerListMapByCandidateIds(
                 convertSet(list, ExamCandidateDO::getId));
-        Map<Long, AdminUserRespDTO> userMap = systemAdapter.getUserMap(convertSet(list, ExamCandidateDO::getUserId));
-        Map<Long, DeptRespDTO> deptMap = systemAdapter.getDeptMap(convertSet(userMap.values(), AdminUserRespDTO::getDeptId));
+        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(list, ExamCandidateDO::getUserId));
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(userMap.values(), AdminUserRespDTO::getDeptId));
         return convertList(list, candidate -> {
             ExamCandidateRespVO respVO = BeanUtils.toBean(candidate, ExamCandidateRespVO.class);
             MapUtils.findAndThen(userMap, candidate.getUserId(), user -> {

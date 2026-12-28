@@ -16,9 +16,10 @@ import cn.iocoder.yudao.module.exam.controller.admin.certificate.vo.certificate.
 import cn.iocoder.yudao.module.exam.controller.admin.certificate.vo.certificate.ExamCertificateRevokeReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.certificate.ExamCertificateDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamCandidateDO;
-import cn.iocoder.yudao.module.exam.framework.system.ExamSystemAdapter;
 import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamCandidateService;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -58,7 +59,9 @@ public class ExamCertificateController {
     private ExamCandidateService candidateService;
 
     @Resource
-    private ExamSystemAdapter systemAdapter;
+    private AdminUserApi adminUserApi;
+    @Resource
+    private DeptApi deptApi;
 
     @GetMapping("/page")
     @Operation(summary = "查询证书分页")
@@ -86,25 +89,7 @@ public class ExamCertificateController {
     @PreAuthorize("@ss.hasPermission('exam:certificate:query')")
     public CommonResult<ExamCertificateRespVO> getCertificate(@RequestParam("id") Long id) {
         ExamCertificateDO certificate = certificateService.getCertificate(id);
-        if (certificate == null) {
-            return success(null);
-        }
-        // TODO @AI：是不是抽成方法噢。agents md 里加下；
-        return success(buildCertificateList(Collections.singletonList(certificate)).get(0));
-    }
-
-    @GetMapping("/get-by-certificate-no")
-    @Operation(summary = "核验证书", description = "需要完整的证书编号；不存在时返回空")
-    @Parameter(name = "certificateNo", description = "证书编号", required = true, example = "SAFE20261224000001")
-    @PreAuthorize("@ss.hasPermission('exam:certificate:verify')")
-    public CommonResult<ExamCertificateRespVO> getCertificateByCertificateNo(
-            @RequestParam("certificateNo") String certificateNo) {
-        ExamCertificateDO certificate = certificateService.getCertificateByCertificateNo(certificateNo.trim());
-        if (certificate == null) {
-            return success(null);
-        }
-        // TODO @AI：是不是抽成方法噢。agents md 里加下；
-        return success(buildCertificateList(Collections.singletonList(certificate)).get(0));
+        return success(buildCertificate(certificate));
     }
 
     @GetMapping("/pending-user-page")
@@ -113,9 +98,9 @@ public class ExamCertificateController {
     public CommonResult<PageResult<ExamCertificatePendingUserRespVO>> getPendingUserPage(
             @Valid ExamCertificatePendingUserPageReqVO pageReqVO) {
         PageResult<ExamCandidateDO> pageResult = certificateService.getPendingUserPage(pageReqVO);
-        Map<Long, AdminUserRespDTO> userMap = systemAdapter.getUserMap(
+        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(
                 convertSet(pageResult.getList(), ExamCandidateDO::getUserId));
-        Map<Long, DeptRespDTO> deptMap = systemAdapter.getDeptMap(convertSet(userMap.values(), AdminUserRespDTO::getDeptId));
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(userMap.values(), AdminUserRespDTO::getDeptId));
         return success(BeanUtils.toBean(pageResult, ExamCertificatePendingUserRespVO.class, candidate ->
                 MapUtils.findAndThen(userMap, candidate.getUserId(), user -> {
                     candidate.setNickname(user.getNickname());
@@ -169,10 +154,17 @@ public class ExamCertificateController {
         certificateService.downloadCertificateZip(examinationId, deptId, response);
     }
 
-    // TODO @AI：是不是要风格符噢？
+    // ========== VO 拼装 ==========
+
+    private ExamCertificateRespVO buildCertificate(ExamCertificateDO certificate) {
+        if (certificate == null) {
+            return null;
+        }
+        return buildCertificateList(Collections.singletonList(certificate)).get(0);
+    }
 
     private List<ExamCertificateRespVO> buildCertificateList(List<ExamCertificateDO> list) {
-        Map<Long, DeptRespDTO> deptMap = systemAdapter.getDeptMap(convertSet(list, ExamCertificateDO::getDeptId));
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(list, ExamCertificateDO::getDeptId));
         return BeanUtils.toBean(list, ExamCertificateRespVO.class, certificate ->
                 MapUtils.findAndThen(deptMap, certificate.getDeptId(),
                         dept -> certificate.setDeptName(dept.getName())));

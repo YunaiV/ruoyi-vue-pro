@@ -17,10 +17,6 @@ import java.util.List;
 @Mapper
 public interface ExamCertificateTemplateMapper extends BaseMapperX<ExamCertificateTemplateDO> {
 
-    default ExamCertificateTemplateDO selectByIdForUpdate(Long id) {
-        return selectOneForUpdate(ExamCertificateTemplateDO::getId, id);
-    }
-
     default PageResult<ExamCertificateTemplateDO> selectPage(ExamCertificateTemplatePageReqVO reqVO) {
         return selectPage(reqVO, new LambdaQueryWrapperX<ExamCertificateTemplateDO>()
                 .likeIfPresent(ExamCertificateTemplateDO::getName, reqVO.getName())

@@ -124,10 +124,6 @@ public class ExamCertificateDO extends TenantBaseDO {
     public static class TemplateSnapshot {
 
         /**
-         * 模板名称
-         */
-        private String name;
-        /**
          * 发证机构名称
          */
         private String organizationName;

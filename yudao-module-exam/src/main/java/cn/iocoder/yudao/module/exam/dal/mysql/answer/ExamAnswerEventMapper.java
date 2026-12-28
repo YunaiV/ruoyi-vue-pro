@@ -16,11 +16,6 @@ import java.util.List;
 @Mapper
 public interface ExamAnswerEventMapper extends BaseMapperX<ExamAnswerEventDO> {
 
-    default ExamAnswerEventDO selectByAnswerIdAndClientEventId(Long answerId, String clientEventId) {
-        return selectOne(ExamAnswerEventDO::getAnswerId, answerId,
-                ExamAnswerEventDO::getClientEventId, clientEventId);
-    }
-
     default List<ExamAnswerEventDO> selectListByAnswerId(Long answerId) {
         return selectList(new LambdaQueryWrapperX<ExamAnswerEventDO>()
                 .eq(ExamAnswerEventDO::getAnswerId, answerId)

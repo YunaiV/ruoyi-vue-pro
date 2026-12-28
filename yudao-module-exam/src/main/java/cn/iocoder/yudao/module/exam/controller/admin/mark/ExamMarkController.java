@@ -14,9 +14,9 @@ import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkRecordRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkScoreReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.mark.ExamMarkRecordDO;
-import cn.iocoder.yudao.module.exam.framework.system.ExamSystemAdapter;
 import cn.iocoder.yudao.module.exam.service.mark.ExamMarkRecordService;
 import cn.iocoder.yudao.module.exam.service.mark.ExamMarkService;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -57,7 +57,7 @@ public class ExamMarkController {
     private ExamMarkRecordService markRecordService;
 
     @Resource
-    private ExamSystemAdapter systemAdapter;
+    private AdminUserApi adminUserApi;
     @Resource
     private SecurityFrameworkService securityFrameworkService;
 
@@ -122,7 +122,7 @@ public class ExamMarkController {
     @PreAuthorize("@ss.hasPermission('exam:examination:query')")
     public CommonResult<List<ExamMarkRecordRespVO>> getMarkRecordList(@RequestParam("answerId") Long answerId) {
         List<ExamMarkRecordDO> list = markRecordService.getMarkRecordListByAnswerId(answerId);
-        Map<Long, AdminUserRespDTO> userMap = systemAdapter.getUserMap(
+        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(
                 convertSet(list, ExamMarkRecordDO::getOperatorUserId));
         return success(BeanUtils.toBean(list, ExamMarkRecordRespVO.class, record ->
                 MapUtils.findAndThen(userMap, record.getOperatorUserId(),

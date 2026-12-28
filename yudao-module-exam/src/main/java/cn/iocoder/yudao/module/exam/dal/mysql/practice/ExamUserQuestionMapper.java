@@ -15,11 +15,9 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
 /**
@@ -55,19 +53,8 @@ public interface ExamUserQuestionMapper extends BaseMapperX<ExamUserQuestionDO> 
         return selectOne(ExamUserQuestionDO::getUserId, userId, ExamUserQuestionDO::getQuestionId, questionId);
     }
 
-    default ExamUserQuestionDO selectByUserIdAndQuestionIdForUpdate(Long userId, Long questionId) {
-        return selectOneForUpdate(ExamUserQuestionDO::getUserId, userId, ExamUserQuestionDO::getQuestionId, questionId);
-    }
-
-    /**
-     * 按用户和试题编号集合查询已存在的个人题本记录（仅返回主键与试题编号）
-     */
     default List<ExamUserQuestionDO> selectListByUserIdAndQuestionIds(Long userId, Collection<Long> questionIds) {
-        if (questionIds == null || questionIds.isEmpty()) {
-            return Collections.emptyList();
-        }
         return selectList(new LambdaQueryWrapperX<ExamUserQuestionDO>()
-                .select(ExamUserQuestionDO::getId, ExamUserQuestionDO::getQuestionId)
                 .eq(ExamUserQuestionDO::getUserId, userId)
                 .in(ExamUserQuestionDO::getQuestionId, questionIds));
     }
@@ -110,10 +97,6 @@ public interface ExamUserQuestionMapper extends BaseMapperX<ExamUserQuestionDO> 
     }
 
     default int updateWrongByIds(Collection<Long> ids, Integer sourceType, Long sourceId, LocalDateTime time) {
-        // TODO @AI：mapper 里不能判空；检查下；agents md 应该有的吧；其它地方都检查下；
-        if (ids == null || ids.isEmpty()) {
-            return 0;
-        }
         return update(null, new LambdaUpdateWrapper<ExamUserQuestionDO>()
                 .in(ExamUserQuestionDO::getId, ids)
                 .set(ExamUserQuestionDO::getWrong, true)
@@ -177,38 +160,14 @@ public interface ExamUserQuestionMapper extends BaseMapperX<ExamUserQuestionDO> 
                         .eq(ExamUserQuestionDO::getId, id));
     }
 
-    // TODO @AI：mapper 里，不要做这种 batch 操作吧。按道理说，应该是 service 来搞把。或者走默认？！agents md 里加下规则；
     default int updateBankIdAndTypeByQuestionId(Long questionId, Long bankId, Integer questionType) {
-        // 先按快照查出主键并升序分批更新，避免缺 (tenant_id, question_id) 索引时触发全租户临键写锁
-        List<Long> ids = convertList(selectList(new LambdaQueryWrapperX<ExamUserQuestionDO>()
-                .select(ExamUserQuestionDO::getId)
-                .eq(ExamUserQuestionDO::getQuestionId, questionId)
-                .orderByAsc(ExamUserQuestionDO::getId)), ExamUserQuestionDO::getId);
-        int updated = 0;
-        for (int i = 0; i < ids.size(); i += 500) {
-            List<Long> batch = ids.subList(i, Math.min(i + 500, ids.size()));
-            updated += update(new ExamUserQuestionDO().setBankId(bankId).setQuestionType(questionType),
-                    new LambdaUpdateWrapper<ExamUserQuestionDO>().in(ExamUserQuestionDO::getId, batch));
-        }
-        return updated;
+        return update(new ExamUserQuestionDO().setBankId(bankId).setQuestionType(questionType),
+                new LambdaUpdateWrapper<ExamUserQuestionDO>().eq(ExamUserQuestionDO::getQuestionId, questionId));
     }
 
-    // TODO @AI：mapper 里，不要做这种 batch 操作吧。按道理说，应该是 service 来搞把。或者走默认？！agents md 里加下规则；
     default int updateBankIdByQuestionIds(Collection<Long> questionIds, Long bankId) {
-        if (questionIds == null || questionIds.isEmpty()) {
-            return 0;
-        }
-        List<Long> ids = convertList(selectList(new LambdaQueryWrapperX<ExamUserQuestionDO>()
-                .select(ExamUserQuestionDO::getId)
-                .in(ExamUserQuestionDO::getQuestionId, questionIds)
-                .orderByAsc(ExamUserQuestionDO::getId)), ExamUserQuestionDO::getId);
-        int updated = 0;
-        for (int i = 0; i < ids.size(); i += 500) {
-            List<Long> batch = ids.subList(i, Math.min(i + 500, ids.size()));
-            updated += update(new ExamUserQuestionDO().setBankId(bankId),
-                    new LambdaUpdateWrapper<ExamUserQuestionDO>().in(ExamUserQuestionDO::getId, batch));
-        }
-        return updated;
+        return update(new ExamUserQuestionDO().setBankId(bankId),
+                new LambdaUpdateWrapper<ExamUserQuestionDO>().in(ExamUserQuestionDO::getQuestionId, questionIds));
     }
 
 }

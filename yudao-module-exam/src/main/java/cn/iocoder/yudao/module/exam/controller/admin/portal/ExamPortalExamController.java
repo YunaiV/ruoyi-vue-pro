@@ -29,10 +29,10 @@ import org.springframework.web.bind.annotation.RestController;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-// TODO @AI：这个到底 portal/ 还是 portal-
+// TODO DONE @AI：这个到底 portal/ 还是 portal-
 @Tag(name = "管理后台 - 考生端的我的考试")
 @RestController
-@RequestMapping("/exam/portal-exam")
+@RequestMapping("/exam/portal/exam")
 @Validated
 public class ExamPortalExamController {
 

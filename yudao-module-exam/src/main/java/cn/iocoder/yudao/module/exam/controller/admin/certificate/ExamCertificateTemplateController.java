@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.exam.controller.admin.certificate;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.certificate.vo.template.ExamCertificateTemplatePageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.certificate.vo.template.ExamCertificateTemplateRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.certificate.vo.template.ExamCertificateTemplateSaveReqVO;
@@ -14,9 +13,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
-import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
-import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -28,7 +25,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.io.IOException;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
@@ -104,15 +100,6 @@ public class ExamCertificateTemplateController {
                 template -> new ExamCertificateTemplateRespVO().setId(template.getId()).setName(template.getName())
                         .setStatus(template.getStatus()).setValidDays(template.getValidDays())
                         .setBackgroundKey(template.getBackgroundKey())));
-    }
-
-    @PostMapping("/preview-pdf")
-    @Operation(summary = "预览证书 PDF", description = "使用示例数据渲染，不需要先保存模板")
-    @PreAuthorize("@ss.hasPermission('exam:certificate-template:query')")
-    public void previewCertificateTemplatePdf(@Valid @RequestBody ExamCertificateTemplateSaveReqVO previewReqVO,
-                                              HttpServletResponse response) throws IOException {
-        byte[] content = certificateTemplateService.previewCertificateTemplatePdf(previewReqVO);
-        ServletUtils.writeAttachment(response, "证书预览.pdf", MediaType.APPLICATION_PDF_VALUE, content);
     }
 
 }

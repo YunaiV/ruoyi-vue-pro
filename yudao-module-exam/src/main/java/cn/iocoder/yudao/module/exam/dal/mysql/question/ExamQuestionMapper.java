@@ -12,6 +12,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -124,14 +125,18 @@ public interface ExamQuestionMapper extends BaseMapperX<ExamQuestionDO> {
                 row -> MapUtil.getLong(row, "total_count", 0L));
     }
 
-    default Map<Integer, Long> selectCountMapGroupByType(Long bankId, Integer status) {
+    default Map<Long, Map<Integer, Long>> selectCountMapGroupByBankIdAndType(Collection<Long> bankIds, Integer status) {
         List<Map<String, Object>> result = selectMaps(new QueryWrapper<ExamQuestionDO>()
-                .select("type, COUNT(id) AS total_count")
-                .eq("bank_id", bankId)
+                .select("bank_id, type, COUNT(id) AS total_count")
+                .in("bank_id", bankIds)
                 .eq("status", status)
-                .groupBy("type"));
-        return convertMap(result, row -> MapUtil.getInt(row, "type"),
-                row -> MapUtil.getLong(row, "total_count", 0L));
+                .groupBy("bank_id", "type"));
+        Map<Long, Map<Integer, Long>> countMap = new HashMap<>();
+        for (Map<String, Object> row : result) {
+            countMap.computeIfAbsent(MapUtil.getLong(row, "bank_id"), id -> new HashMap<>())
+                    .put(MapUtil.getInt(row, "type"), MapUtil.getLong(row, "total_count", 0L));
+        }
+        return countMap;
     }
 
 }

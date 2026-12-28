@@ -14,10 +14,10 @@ import cn.iocoder.yudao.module.exam.controller.admin.bank.vo.ExamBankRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.bank.vo.ExamBankSaveReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.category.ExamCategoryDO;
-import cn.iocoder.yudao.module.exam.framework.system.ExamSystemAdapter;
 import cn.iocoder.yudao.module.exam.service.bank.ExamBankService;
 import cn.iocoder.yudao.module.exam.service.category.ExamCategoryService;
 import cn.iocoder.yudao.module.exam.service.question.ExamQuestionService;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -59,9 +59,8 @@ public class ExamBankController {
     @Resource
     private ExamQuestionService questionService;
 
-    // TODO @AI：还是走 DeptApi。。。不要走 system adaptor
     @Resource
-    private ExamSystemAdapter systemAdapter;
+    private DeptApi deptApi;
 
     @PostMapping("/create")
     @Operation(summary = "新增题库")
@@ -152,7 +151,7 @@ public class ExamBankController {
     private List<ExamBankRespVO> buildBankList(List<ExamBankDO> list) {
         Map<Long, ExamCategoryDO> categoryMap = categoryService.getCategoryMap(
                 convertSet(list, ExamBankDO::getCategoryId));
-        Map<Long, DeptRespDTO> deptMap = systemAdapter.getDeptMap(convertSet(list, ExamBankDO::getDeptId));
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(list, ExamBankDO::getDeptId));
         Map<Long, Long> countMap = questionService.getEnableQuestionCountMapByBankIds(
                 convertList(list, ExamBankDO::getId));
         return BeanUtils.toBean(list, ExamBankRespVO.class, bank -> {

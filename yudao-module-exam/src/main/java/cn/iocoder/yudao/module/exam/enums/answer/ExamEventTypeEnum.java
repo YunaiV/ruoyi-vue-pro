@@ -16,9 +16,6 @@ import java.util.Arrays;
 public enum ExamEventTypeEnum implements ArrayValuable<Integer> {
 
     SWITCH_SCREEN(1, "切屏"),
-    BLUR(2, "失焦"),
-    EXIT_FULLSCREEN(3, "退全屏"),
-    SESSION_TAKEOVER(4, "会话接管"),
     WARN(11, "监考警告"),
     EXTEND(12, "监考补时"),
     FORCE_SUBMIT(13, "监考强收"),

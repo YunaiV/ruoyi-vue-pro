@@ -12,9 +12,8 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
-// TODO @AI：“证书不能删除，补发时在原记录恢复”这种注释不用加吧？
 /**
- * 证书 Mapper；证书不能删除，补发时在原记录恢复
+ * 证书 Mapper
  *
  * @author 芋道源码
  */
@@ -39,10 +38,6 @@ public interface ExamCertificateMapper extends BaseMapperX<ExamCertificateDO> {
 
     default ExamCertificateDO selectByIdAndUserId(Long id, Long userId) {
         return selectOne(ExamCertificateDO::getId, id, ExamCertificateDO::getUserId, userId);
-    }
-
-    default ExamCertificateDO selectByCertificateNo(String certificateNo) {
-        return selectOne(ExamCertificateDO::getCertificateNo, certificateNo);
     }
 
     default List<ExamCertificateDO> selectListByUserId(Long userId) {

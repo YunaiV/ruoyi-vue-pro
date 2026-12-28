@@ -292,8 +292,11 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
     }
 
     @Override
-    public Map<Integer, Long> getEnableQuestionCountMapByBankId(Long bankId) {
-        return questionMapper.selectCountMapGroupByType(bankId, CommonStatusEnum.ENABLE.getStatus());
+    public Map<Long, Map<Integer, Long>> getEnableQuestionTypeCountMapByBankIds(Collection<Long> bankIds) {
+        if (CollUtil.isEmpty(bankIds)) {
+            return Collections.emptyMap();
+        }
+        return questionMapper.selectCountMapGroupByBankIdAndType(bankIds, CommonStatusEnum.ENABLE.getStatus());
     }
 
     // ========== 文本导入 ==========

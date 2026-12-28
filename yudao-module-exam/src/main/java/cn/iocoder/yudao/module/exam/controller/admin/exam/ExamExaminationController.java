@@ -142,11 +142,7 @@ public class ExamExaminationController {
     @PreAuthorize("@ss.hasPermission('exam:examination:query')")
     public CommonResult<ExamExaminationRespVO> getExam(@RequestParam("id") Long id) {
         ExamExaminationDO exam = examService.getExam(id);
-        if (exam == null) {
-            return success(null);
-        }
-        // TODO @AI：抽方法；
-        return success(buildExamList(Collections.singletonList(exam)).get(0));
+        return success(buildExam(exam));
     }
 
     @GetMapping("/page")
@@ -165,7 +161,14 @@ public class ExamExaminationController {
                 .setCertificateTemplateId(exam.getCertificateTemplateId())));
     }
 
-    // TODO @AI：风格符
+    // ========== VO 拼装 ==========
+
+    private ExamExaminationRespVO buildExam(ExamExaminationDO exam) {
+        if (exam == null) {
+            return null;
+        }
+        return buildExamList(Collections.singletonList(exam)).get(0);
+    }
 
     private List<ExamExaminationRespVO> buildExamList(List<ExamExaminationDO> list) {
         if (CollUtil.isEmpty(list)) {

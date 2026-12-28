@@ -158,10 +158,10 @@ public interface ExamQuestionService {
     /**
      * 查询题库下各题型的启用试题数量
      *
-     * @param bankId 题库编号
-     * @return 题型与试题数量的映射
+     * @param bankIds 题库编号数组
+     * @return 题库编号与「题型与试题数量的映射」的映射
      */
-    Map<Integer, Long> getEnableQuestionCountMapByBankId(Long bankId);
+    Map<Long, Map<Integer, Long>> getEnableQuestionTypeCountMapByBankIds(Collection<Long> bankIds);
 
     // ========== 导入 ==========
 

@@ -21,7 +21,4 @@ public class ExamMarkAdjustRespVO {
     @Schema(description = "考生的新考核结果，参见 ExamPassStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer newPassStatus;
 
-    @Schema(description = "是否影响已颁发的有效证书", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
-    private Boolean certificateAffected;
-
 }

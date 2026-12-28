@@ -81,9 +81,5 @@ public class ExamPracticeRecordDO extends TenantBaseDO {
      * 枚举 {@link ExamAnswerResultEnum}
      */
     private Integer result;
-    /**
-     * 作答用时，单位：秒
-     */
-    private Integer durationSeconds;
 
 }

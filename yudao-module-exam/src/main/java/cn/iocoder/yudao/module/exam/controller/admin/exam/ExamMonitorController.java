@@ -16,11 +16,12 @@ import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerEventDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamCandidateDO;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerStatusEnum;
-import cn.iocoder.yudao.module.exam.framework.system.ExamSystemAdapter;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamCandidateService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamStatisticsService;
 import cn.iocoder.yudao.module.exam.util.ExamAnswerUtils;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -60,7 +61,9 @@ public class ExamMonitorController {
     private ExamCandidateService candidateService;
 
     @Resource
-    private ExamSystemAdapter systemAdapter;
+    private AdminUserApi adminUserApi;
+    @Resource
+    private DeptApi deptApi;
 
     @GetMapping("/get-summary")
     @Operation(summary = "查询在考监控汇总")
@@ -78,9 +81,9 @@ public class ExamMonitorController {
         PageResult<ExamAnswerDO> pageResult = answerService.getMonitorAnswerPage(pageReqVO);
         Map<Long, ExamCandidateDO> candidateMap = candidateService.getCandidateMap(
                 convertSet(pageResult.getList(), ExamAnswerDO::getCandidateId));
-        Map<Long, AdminUserRespDTO> userMap = systemAdapter.getUserMap(
+        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(
                 convertSet(pageResult.getList(), ExamAnswerDO::getUserId));
-        Map<Long, DeptRespDTO> deptMap = systemAdapter.getDeptMap(convertSet(userMap.values(), AdminUserRespDTO::getDeptId));
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(userMap.values(), AdminUserRespDTO::getDeptId));
         Map<Long, Long> answeredCountMap = answerService.getAnsweredCountMap(
                 convertSet(pageResult.getList(), ExamAnswerDO::getId));
         LocalDateTime now = LocalDateTime.now();
@@ -104,7 +107,7 @@ public class ExamMonitorController {
     @PreAuthorize("@ss.hasPermission('exam:examination:query')")
     public CommonResult<List<ExamAnswerEventRespVO>> getAnswerEventList(@RequestParam("answerId") Long answerId) {
         List<ExamAnswerEventDO> events = answerService.getAnswerEventList(answerId);
-        Map<Long, AdminUserRespDTO> userMap = systemAdapter.getUserMap(
+        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(
                 convertSet(events, ExamAnswerEventDO::getOperatorUserId));
         return success(BeanUtils.toBean(events, ExamAnswerEventRespVO.class, event ->
                 MapUtils.findAndThen(userMap, event.getOperatorUserId(),

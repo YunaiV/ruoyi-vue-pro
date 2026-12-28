@@ -107,7 +107,7 @@ public interface ErrorCodeConstants {
     ErrorCode CERTIFICATE_NOT_PASSED = new ErrorCode(1_075_008_007, "考生没有已公布的及格成绩");
     ErrorCode CERTIFICATE_EXAM_NO_TEMPLATE = new ErrorCode(1_075_008_008, "考试没有关联证书模板");
     ErrorCode CERTIFICATE_ZIP_EMPTY = new ErrorCode(1_075_008_009, "没有可以下载的证书");
-    ErrorCode CERTIFICATE_ZIP_BUSY = new ErrorCode(1_075_008_011, "正在打包的任务较多，请稍后再试");
+    ErrorCode CERTIFICATE_ZIP_TOO_MANY = new ErrorCode(1_075_008_011, "单次最多下载 {} 张证书，请按部门筛选后分批下载");
     ErrorCode CERTIFICATE_PDF_FONT_INVALID = new ErrorCode(1_075_008_012, "证书字体不可用：{}");
     ErrorCode CERTIFICATE_PDF_FONT_NOT_FOUND = new ErrorCode(1_075_008_013,
             "服务器没有可用的中文字体，请安装 fonts-wqy-microhei，或配置 yudao.exam.certificate.pdf-font-path");

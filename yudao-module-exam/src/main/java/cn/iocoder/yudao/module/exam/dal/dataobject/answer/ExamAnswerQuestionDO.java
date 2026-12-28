@@ -93,10 +93,6 @@ public class ExamAnswerQuestionDO extends TenantBaseDO {
     @TableField(typeHandler = JacksonTypeHandler.class)
     private List<String> userAnswer;
     /**
-     * 答案修订号；前端每次修改加 1，服务端只接受更大的值，防网络乱序旧请求覆盖新答案
-     */
-    private Long revision;
-    /**
      * 是否标记疑难
      */
     private Boolean flagged;

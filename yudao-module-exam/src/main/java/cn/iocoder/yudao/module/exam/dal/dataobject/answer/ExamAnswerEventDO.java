@@ -50,14 +50,6 @@ public class ExamAnswerEventDO extends TenantBaseDO {
      */
     private Integer eventType;
     /**
-     * 客户端事件编号（UUID）；同一答卷内唯一
-     */
-    private String clientEventId;
-    /**
-     * 离开页面的时长，单位：毫秒
-     */
-    private Long durationMs;
-    /**
      * 事件载荷
      */
     @TableField(typeHandler = JacksonTypeHandler.class)

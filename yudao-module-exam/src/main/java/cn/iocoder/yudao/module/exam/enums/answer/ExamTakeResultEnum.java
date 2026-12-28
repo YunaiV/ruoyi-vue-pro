@@ -19,9 +19,7 @@ public enum ExamTakeResultEnum implements ArrayValuable<Integer> {
 
     OK(0, "成功"),
     KICKED(1, "已被其它设备接管"),
-    SUBMITTED(2, "已收卷"),
-    STALE(3, "服务端已有更新的答案"),
-    NEED_CONFIRM(4, "其它设备正在答题，需要确认接管");
+    SUBMITTED(2, "已收卷");
 
     public static final Integer[] ARRAYS = Arrays.stream(values())
             .map(ExamTakeResultEnum::getResult).toArray(Integer[]::new);
