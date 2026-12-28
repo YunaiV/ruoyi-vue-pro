@@ -10,7 +10,7 @@ DELETE FROM `lms_plan_schedule`;
 DELETE FROM `lms_plan_attendance`;
 DELETE FROM `lms_homework_record`;
 DELETE FROM `lms_course_qa`;
-DELETE FROM `lms_cert_template`;
+DELETE FROM `lms_certificate_template`;
 DELETE FROM `lms_certificate`;
 DELETE FROM `lms_enrollment`;
 DELETE FROM `lms_lesson_record`;

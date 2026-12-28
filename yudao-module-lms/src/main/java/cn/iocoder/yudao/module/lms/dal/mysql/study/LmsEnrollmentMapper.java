@@ -1,5 +1,9 @@
 package cn.iocoder.yudao.module.lms.dal.mysql.study;
 
+import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.bean.copier.CopyOptions;
+import cn.hutool.core.map.MapUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
@@ -8,15 +12,19 @@ import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.course.LmsPortalMy
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentPageReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentGroupStatRespBO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
 /**
  * LMS 选课记录 Mapper
@@ -135,21 +143,27 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
                 .set(LmsEnrollmentDO::getDeadline, deadline));
     }
 
-    default List<Map<String, Object>> selectFinishCountGroupByDate(LocalDateTime beginTime) {
+    default Map<LocalDate, Long> selectFinishCountMapGroupByDate(LocalDateTime beginTime) {
         String dateColumn = SqlDialectUtils.date("finish_time");
-        return selectMaps(new QueryWrapper<LmsEnrollmentDO>()
+        List<Map<String, Object>> rows = selectMaps(new QueryWrapper<LmsEnrollmentDO>()
                 .select(dateColumn + " AS stat_date", "COUNT(*) AS total")
                 .eq("status", LmsEnrollmentStatusEnum.FINISHED.getStatus())
                 .ge("finish_time", beginTime)
                 .groupBy(dateColumn));
+        // 不同数据库返回日期或文本，统一取前 10 位（yyyy-MM-dd）解析
+        return convertMap(rows, row -> LocalDate.parse(StrUtil.subPre(MapUtil.getStr(row, "stat_date"), 10)),
+                row -> MapUtil.getLong(row, "total"));
     }
 
-    default List<Map<String, Object>> selectCreateCountGroupByDate(LocalDateTime beginTime) {
+    default Map<LocalDate, Long> selectCreateCountMapGroupByDate(LocalDateTime beginTime) {
         String dateColumn = SqlDialectUtils.date("create_time");
-        return selectMaps(new QueryWrapper<LmsEnrollmentDO>()
+        List<Map<String, Object>> rows = selectMaps(new QueryWrapper<LmsEnrollmentDO>()
                 .select(dateColumn + " AS stat_date", "COUNT(*) AS total")
                 .ge("create_time", beginTime)
                 .groupBy(dateColumn));
+        // 不同数据库返回日期或文本，统一取前 10 位（yyyy-MM-dd）解析
+        return convertMap(rows, row -> LocalDate.parse(StrUtil.subPre(MapUtil.getStr(row, "stat_date"), 10)),
+                row -> MapUtil.getLong(row, "total"));
     }
 
     /**
@@ -157,12 +171,14 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
      *
      * @return 统计结果
      */
-    default List<Map<String, Object>> selectCountGroupByDeptId() {
-        return selectMaps(new QueryWrapper<LmsEnrollmentDO>()
-                .select("dept_id AS group_id", "COUNT(*) AS total",
-                        "SUM(CASE WHEN status = " + LmsEnrollmentStatusEnum.FINISHED.getStatus() + " THEN 1 ELSE 0 END) AS finish_total")
+    default List<LmsEnrollmentGroupStatRespBO> selectCountGroupByDeptId() {
+        List<Map<String, Object>> rows = selectMaps(new QueryWrapper<LmsEnrollmentDO>()
+                .select("dept_id AS groupId", "COUNT(*) AS total",
+                        "SUM(CASE WHEN status = " + LmsEnrollmentStatusEnum.FINISHED.getStatus() + " THEN 1 ELSE 0 END) AS finishTotal")
                 .ne("status", LmsEnrollmentStatusEnum.WITHDRAWN.getStatus())
                 .groupBy("dept_id"));
+        // TODO @AI：这个抽到 BeanUtils 里？rows, LmsEnrollmentGroupStatRespBO.class？默认  CopyOptions.create().setIgnoreCase(true) 设置；
+        return BeanUtil.copyToList(rows, LmsEnrollmentGroupStatRespBO.class, CopyOptions.create().setIgnoreCase(true));
     }
 
     /**
@@ -171,13 +187,15 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
      * @param limit 课程数量
      * @return 统计结果，按选课人次倒序
      */
-    default List<Map<String, Object>> selectTopCountGroupByCourseId(int limit) {
-        return selectMapsPage(new Page<Map<String, Object>>(1, limit, false), new QueryWrapper<LmsEnrollmentDO>()
-                .select("course_id AS group_id", "COUNT(*) AS total",
-                        "SUM(CASE WHEN status = " + LmsEnrollmentStatusEnum.FINISHED.getStatus() + " THEN 1 ELSE 0 END) AS finish_total")
+    default List<LmsEnrollmentGroupStatRespBO> selectTopCountGroupByCourseId(int limit) {
+        List<Map<String, Object>> rows = selectMapsPage(new Page<Map<String, Object>>(1, limit, false), new QueryWrapper<LmsEnrollmentDO>()
+                .select("course_id AS groupId", "COUNT(*) AS total",
+                        "SUM(CASE WHEN status = " + LmsEnrollmentStatusEnum.FINISHED.getStatus() + " THEN 1 ELSE 0 END) AS finishTotal")
                 .ne("status", LmsEnrollmentStatusEnum.WITHDRAWN.getStatus())
                 .groupBy("course_id")
                 .orderByDesc("total").orderByAsc("course_id")).getRecords();
+        // TODO @AI：这个抽到 BeanUtils 里？rows, LmsEnrollmentGroupStatRespBO.class？默认  CopyOptions.create().setIgnoreCase(true) 设置；
+        return BeanUtil.copyToList(rows, LmsEnrollmentGroupStatRespBO.class, CopyOptions.create().setIgnoreCase(true));
     }
 
 }

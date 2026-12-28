@@ -4,9 +4,8 @@ import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanScheduleDO;
 
 import java.util.Set;
 
-// TODO @AI：service 接口，不写明细注释，实现类有必要才写噢；
 /**
- * LMS 教学权限 Service 接口：校验「本人负责的课程或场次」或「查看全部」权限
+ * LMS 教学权限 Service 接口
  *
  * @author 芋道源码
  */

@@ -92,14 +92,14 @@ public interface ErrorCodeConstants {
     ErrorCode TEACHING_NOT_OWNER = new ErrorCode(1_081_003_201, "只能操作本人负责的课程或场次");
 
     // ========== 证书 1-081-004-000 ==========
-    ErrorCode CERT_TEMPLATE_NOT_EXISTS = new ErrorCode(1_081_004_000, "证书模板不存在");
-    ErrorCode CERT_TEMPLATE_USED_BY_COURSE = new ErrorCode(1_081_004_003, "证书模板已被课程使用，无法删除");
-    ErrorCode CERT_TEMPLATE_USED_BY_PLAN = new ErrorCode(1_081_004_004, "证书模板已被培训计划使用，无法删除");
-    ErrorCode CERT_NOT_EXISTS = new ErrorCode(1_081_004_100, "证书不存在");
-    ErrorCode CERT_REVOKED = new ErrorCode(1_081_004_101, "证书已撤销");
-    ErrorCode CERT_NOT_REVOKED = new ErrorCode(1_081_004_102, "只有已撤销的证书允许恢复");
-    ErrorCode CERT_SOURCE_INVALID = new ErrorCode(1_081_004_103, "该来源未达到发证条件");
-    ErrorCode CERT_ALREADY_ISSUED = new ErrorCode(1_081_004_105, "该来源已颁发证书，请勿重复颁发");
+    ErrorCode CERTIFICATE_TEMPLATE_NOT_EXISTS = new ErrorCode(1_081_004_000, "证书模板不存在");
+    ErrorCode CERTIFICATE_TEMPLATE_USED_BY_COURSE = new ErrorCode(1_081_004_003, "证书模板已被课程使用，无法删除");
+    ErrorCode CERTIFICATE_TEMPLATE_USED_BY_PLAN = new ErrorCode(1_081_004_004, "证书模板已被培训计划使用，无法删除");
+    ErrorCode CERTIFICATE_NOT_EXISTS = new ErrorCode(1_081_004_100, "证书不存在");
+    ErrorCode CERTIFICATE_REVOKED = new ErrorCode(1_081_004_101, "证书已撤销");
+    ErrorCode CERTIFICATE_NOT_REVOKED = new ErrorCode(1_081_004_102, "只有已撤销的证书允许恢复");
+    ErrorCode CERTIFICATE_SOURCE_INVALID = new ErrorCode(1_081_004_103, "该来源未达到发证条件");
+    ErrorCode CERTIFICATE_ALREADY_ISSUED = new ErrorCode(1_081_004_105, "该来源已颁发证书，请勿重复颁发");
 
     // ========== 选课、学习与学分 1-081-005-000 ==========
     ErrorCode ENROLLMENT_NOT_EXISTS = new ErrorCode(1_081_005_000, "选课记录不存在");

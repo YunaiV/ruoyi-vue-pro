@@ -10,7 +10,7 @@
 --   2. 常规逻辑删除：
 --      lms_category / lms_course / lms_course_chapter / lms_course_lesson /
 --      lms_lecturer / lms_plan / lms_plan_course / lms_plan_schedule / lms_course_qa /
---      lms_cert_template / lms_favorite
+--      lms_certificate_template / lms_favorite
 -- ==============================================================================
 
 -- ==================== 一、课程与讲师域（5 表） ====================
@@ -319,7 +319,7 @@ CREATE TABLE IF NOT EXISTS `lms_course_qa` (
 
 -- ==================== 四、证书管理域（2 表） ====================
 
-CREATE TABLE IF NOT EXISTS `lms_cert_template` (
+CREATE TABLE IF NOT EXISTS `lms_certificate_template` (
   `id`             bigint       NOT NULL AUTO_INCREMENT COMMENT '模板编号',
   `name`           varchar(64)  NOT NULL COMMENT '模板名称',
   `title`          varchar(30)  NOT NULL COMMENT '证书主标题',
@@ -534,12 +534,12 @@ INSERT IGNORE INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `p
 (31061, '学分查询', 'lms:credit-record:query', 3, 1, 31074, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31062, '学分调整', 'lms:credit-record:create', 3, 2, 31074, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31064, '学分导出', 'lms:credit-record:export', 3, 3, 31074, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(31075, '证书模板', '', 2, 3, 31072, 'cert-template', 'ep:document', 'lms/cert/template', 'LmsCertTemplate', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(31052, '模板查询', 'lms:cert-template:query', 3, 1, 31075, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(31065, '模板新增', 'lms:cert-template:create', 3, 2, 31075, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(31053, '模板修改', 'lms:cert-template:update', 3, 3, 31075, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(31066, '模板删除', 'lms:cert-template:delete', 3, 4, 31075, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(31008, '证书记录', '', 2, 4, 31072, 'certificate', 'ep:medal', 'lms/cert/certificate', 'LmsCertificate', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
+(31075, '证书模板', '', 2, 3, 31072, 'certificate-template', 'ep:document', 'lms/certificate/template/index', 'LmsCertificateTemplate', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
+(31052, '模板查询', 'lms:certificate-template:query', 3, 1, 31075, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
+(31065, '模板新增', 'lms:certificate-template:create', 3, 2, 31075, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
+(31053, '模板修改', 'lms:certificate-template:update', 3, 3, 31075, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
+(31066, '模板删除', 'lms:certificate-template:delete', 3, 4, 31075, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
+(31008, '证书记录', '', 2, 4, 31072, 'certificate', 'ep:medal', 'lms/certificate/index', 'LmsCertificate', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31054, '证书查询', 'lms:certificate:query', 3, 1, 31008, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31055, '证书发放', 'lms:certificate:issue', 3, 2, 31008, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31056, '证书撤销恢复', 'lms:certificate:revoke', 3, 3, 31008, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
@@ -547,7 +547,7 @@ INSERT IGNORE INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `p
 (31010, '选课报名', 'lms:portal-catalog:query', 2, 1, 31073, 'catalog', 'ep:compass', 'lms/portal/catalog/index', 'LmsPortalCatalog', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31011, '我的计划', 'lms:portal-plan:query', 2, 2, 31073, 'plan', 'ep:tickets', 'lms/portal/plan/index', 'LmsPortalPlan', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31012, '我的课程', 'lms:portal-course:query', 2, 3, 31073, 'course', 'ep:notebook', 'lms/portal/course/index', 'LmsPortalCourse', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(31013, '我的证书', 'lms:portal-cert:query', 2, 4, 31073, 'cert', 'ep:trophy', 'lms/portal/cert/index', 'LmsPortalCert', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
+(31013, '我的证书', 'lms:portal-certificate:query', 2, 4, 31073, 'certificate', 'ep:trophy', 'lms/portal/certificate/index', 'LmsPortalCertificate', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31076, '我的学分', 'lms:portal-credit:query', 2, 5, 31073, 'credit', 'ep:star', 'lms/portal/credit/index', 'LmsPortalCredit', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0');
 
 -- 字典：两张字典表没有业务唯一键，先写入临时表，再补齐缺少的字典

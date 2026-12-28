@@ -11,7 +11,7 @@ import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseLessonMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseMapper;
 import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.course.LmsLessonTypeEnum;
-import cn.iocoder.yudao.module.lms.service.cert.LmsCertTemplateService;
+import cn.iocoder.yudao.module.lms.service.certificate.LmsCertificateTemplateService;
 import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerService;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
@@ -52,7 +52,7 @@ public class LmsCourseChapterServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private LmsLecturerService lecturerService;
     @MockitoBean
-    private LmsCertTemplateService certTemplateService;
+    private LmsCertificateTemplateService certificateTemplateService;
 
     @Test
     public void testCreateChapter() {

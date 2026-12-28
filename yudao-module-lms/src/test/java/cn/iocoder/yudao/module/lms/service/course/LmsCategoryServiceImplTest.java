@@ -13,7 +13,7 @@ import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanJoinModeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
-import cn.iocoder.yudao.module.lms.service.cert.LmsCertTemplateService;
+import cn.iocoder.yudao.module.lms.service.certificate.LmsCertificateTemplateService;
 import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanScheduleService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanServiceImpl;
@@ -62,7 +62,7 @@ public class LmsCategoryServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private LmsLecturerService lecturerService;
     @MockitoBean
-    private LmsCertTemplateService certTemplateService;
+    private LmsCertificateTemplateService certificateTemplateService;
     @MockitoBean
     private LmsPlanUserService planUserService;
     @MockitoBean

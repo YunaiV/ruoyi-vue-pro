@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.lms.dal.dataobject.course;
 
 import cn.iocoder.yudao.framework.mybatis.core.type.LongListTypeHandler;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
-import cn.iocoder.yudao.module.lms.dal.dataobject.cert.LmsCertTemplateDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.certificate.LmsCertificateTemplateDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.lecturer.LmsLecturerDO;
 import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
@@ -99,7 +99,7 @@ public class LmsCourseDO extends TenantBaseDO {
     /**
      * 完课证书模板编号；0 表示不发证
      *
-     * 关联 {@link LmsCertTemplateDO#getId()}
+     * 关联 {@link LmsCertificateTemplateDO#getId()}
      */
     private Long certificateTemplateId;
     /**

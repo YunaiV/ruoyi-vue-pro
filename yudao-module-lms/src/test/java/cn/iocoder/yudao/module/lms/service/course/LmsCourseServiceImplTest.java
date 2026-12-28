@@ -6,7 +6,7 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseSaveReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.file.LmsFileSaveReqVO;
-import cn.iocoder.yudao.module.lms.dal.dataobject.cert.LmsCertTemplateDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.certificate.LmsCertificateTemplateDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCategoryDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
@@ -15,7 +15,7 @@ import cn.iocoder.yudao.module.lms.dal.dataobject.lecturer.LmsLecturerDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
-import cn.iocoder.yudao.module.lms.dal.mysql.cert.LmsCertTemplateMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.certificate.LmsCertificateTemplateMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCategoryMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseChapterMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseLessonMapper;
@@ -30,7 +30,7 @@ import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanJoinModeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
-import cn.iocoder.yudao.module.lms.service.cert.LmsCertTemplateServiceImpl;
+import cn.iocoder.yudao.module.lms.service.certificate.LmsCertificateTemplateServiceImpl;
 import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerServiceImpl;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanScheduleService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanServiceImpl;
@@ -65,7 +65,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * @author 芋道源码
  */
 @Import({LmsCourseServiceImpl.class, LmsCategoryServiceImpl.class, LmsCourseChapterServiceImpl.class,
-        LmsCourseLessonServiceImpl.class, LmsLecturerServiceImpl.class, LmsCertTemplateServiceImpl.class,
+        LmsCourseLessonServiceImpl.class, LmsLecturerServiceImpl.class, LmsCertificateTemplateServiceImpl.class,
         LmsPlanServiceImpl.class, LmsEnrollmentServiceImpl.class})
 public class LmsCourseServiceImplTest extends BaseDbUnitTest {
 
@@ -91,7 +91,7 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
     @Resource
     private LmsLecturerMapper lecturerMapper;
     @Resource
-    private LmsCertTemplateMapper certTemplateMapper;
+    private LmsCertificateTemplateMapper certificateTemplateMapper;
     @Resource
     private LmsPlanMapper planMapper;
     @Resource
@@ -238,7 +238,7 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testUpdateCourse_certTemplateNotExists() {
+    public void testUpdateCourse_certificateTemplateNotExists() {
         // mock 数据
         LmsCourseDO course = createCourse();
         // 准备参数
@@ -247,9 +247,9 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         reqVO.setCertificateTemplateId(1024L);
 
         // 调用，并断言：证书模板不存在
-        assertServiceException(() -> courseService.updateCourse(reqVO), CERT_TEMPLATE_NOT_EXISTS);
+        assertServiceException(() -> courseService.updateCourse(reqVO), CERTIFICATE_TEMPLATE_NOT_EXISTS);
         // 调用，并断言：证书模板存在
-        reqVO.setCertificateTemplateId(createCertTemplate().getId());
+        reqVO.setCertificateTemplateId(createCertificateTemplate().getId());
         courseService.updateCourse(reqVO);
         assertEquals(reqVO.getCertificateTemplateId(), courseMapper.selectById(course.getId()).getCertificateTemplateId());
     }
@@ -384,10 +384,10 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         return lecturer;
     }
 
-    private LmsCertTemplateDO createCertTemplate() {
-        LmsCertTemplateDO template = new LmsCertTemplateDO().setName("通用培训模板")
+    private LmsCertificateTemplateDO createCertificateTemplate() {
+        LmsCertificateTemplateDO template = new LmsCertificateTemplateDO().setName("通用培训模板")
                 .setTitle("培训证书").setContent("{userName} 已完成 {sourceTitle}").setIssuerName("培训中心");
-        certTemplateMapper.insert(template);
+        certificateTemplateMapper.insert(template);
         return template;
     }
 

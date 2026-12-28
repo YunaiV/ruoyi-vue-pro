@@ -41,6 +41,27 @@ class NumberUtilsTest {
     }
 
     @Test
+    void testGetRate() {
+        assertEquals(new BigDecimal("50.0"), NumberUtils.getRate(1L, 2L, 1));
+        assertEquals(new BigDecimal("100"), NumberUtils.getRate(3L, 3L, 0));
+        // 四舍五入
+        assertEquals(new BigDecimal("33.3"), NumberUtils.getRate(1L, 3L, 1));
+        assertEquals(new BigDecimal("66.67"), NumberUtils.getRate(2L, 3L, 2));
+        assertEquals(new BigDecimal("13"), NumberUtils.getRate(1L, 8L, 0));
+        // 乘以 100 时不溢出
+        assertEquals(new BigDecimal("100.0"), NumberUtils.getRate(Long.MAX_VALUE, Long.MAX_VALUE, 1));
+    }
+
+    @Test
+    void testGetRate_nullOrZero() {
+        assertEquals(BigDecimal.ZERO, NumberUtils.getRate(1L, null, 1));
+        assertEquals(BigDecimal.ZERO, NumberUtils.getRate(1L, 0L, 1));
+        assertEquals(BigDecimal.ZERO, NumberUtils.getRate(null, null, 1));
+        assertEquals(new BigDecimal("0.0"), NumberUtils.getRate(null, 3L, 1));
+        assertEquals(new BigDecimal("0.0"), NumberUtils.getRate(0L, 3L, 1));
+    }
+
+    @Test
     void testParsePositiveLong() {
         // 整数类型的正数
         assertEquals(12L, NumberUtils.parsePositiveLong(12));

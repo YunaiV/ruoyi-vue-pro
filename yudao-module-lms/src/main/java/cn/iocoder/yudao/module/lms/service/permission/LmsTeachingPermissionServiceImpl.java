@@ -24,7 +24,7 @@ import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 /**
  * LMS 教学权限 Service 实现类
  *
- * 实时按 lms_lecturer.user_id 判断归属，讲师改绑用户后原用户立即失去权限
+ * 校验「本人负责的课程或场次」或「查看全部」权限；实时按 lms_lecturer.user_id 判断归属，讲师改绑用户后原用户立即失去权限
  *
  * @author 芋道源码
  */

@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.lms.dal.dataobject.plan;
 
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
-import cn.iocoder.yudao.module.lms.dal.dataobject.cert.LmsCertTemplateDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.certificate.LmsCertificateTemplateDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCategoryDO;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanJoinModeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
@@ -128,7 +128,7 @@ public class LmsPlanDO extends TenantBaseDO {
     /**
      * 结业证书模板编号；0 表示不发证
      *
-     * 关联 {@link LmsCertTemplateDO#getId()}
+     * 关联 {@link LmsCertificateTemplateDO#getId()}
      */
     private Long certificateTemplateId;
     /**

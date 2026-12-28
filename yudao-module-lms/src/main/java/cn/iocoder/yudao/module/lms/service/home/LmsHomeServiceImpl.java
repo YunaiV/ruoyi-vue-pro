@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.lms.service.home;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.map.MapUtil;
+import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.home.vo.LmsHomeSummaryRespVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
@@ -13,14 +13,13 @@ import cn.iocoder.yudao.module.lms.service.plan.LmsPlanService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
 import cn.iocoder.yudao.module.lms.service.study.LmsLearnService;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentGroupStatRespBO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -33,7 +32,6 @@ import java.util.Map;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 
 /**
@@ -45,9 +43,18 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 @Validated
 public class LmsHomeServiceImpl implements LmsHomeService {
 
-    // TODO @AI：注释噢；补全下；
+    // TODO DONE @AI：注释噢；补全下；三个常量的注释均已补全
+    /**
+     * 趋势统计的天数，包含今天
+     */
     private static final int TREND_DAYS = 30;
+    /**
+     * 部门完课率排行的部门数量
+     */
     private static final int DEPT_RANK_SIZE = 10;
+    /**
+     * 热门课程排行的课程数量
+     */
     private static final int HOT_COURSE_SIZE = 5;
 
     @Resource
@@ -81,84 +88,92 @@ public class LmsHomeServiceImpl implements LmsHomeService {
                 .setPublishedCourseCount(courseService.getCourseCountByStatus(LmsCourseStatusEnum.PUBLISHED.getStatus()))
                 .setRunningPlanCount((long) runningPlans.size())
                 .setPlanFinishRate(totalUserCount == 0 ? null
-                        : getRate(getPlanUserCount(planIds, LmsPlanUserStatusEnum.PASSED), totalUserCount))
+                        : NumberUtils.getRate(getPlanUserCount(planIds, LmsPlanUserStatusEnum.PASSED), totalUserCount, 1))
                 .setEffectiveDuration(learnService.getEffectiveDurationSum(today.withDayOfYear(1).atStartOfDay()))
                 .setTrends(buildTrends(today))
                 .setDeptRanks(buildDeptRanks())
                 .setHotCourses(buildHotCourses());
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 查询多个计划内指定状态的学员人次
+     *
+     * @param planIds  计划编号列表
+     * @param statuses 学员状态
+     * @return 学员人次
+     */
     private long getPlanUserCount(Collection<Long> planIds, LmsPlanUserStatusEnum... statuses) {
         return planUserService.getPlanUserCount(planIds, convertList(Arrays.asList(statuses), LmsPlanUserStatusEnum::getStatus));
     }
 
-    // TODO @AI：这个是不是抽个方法，mathutils 里噢？
-    private static BigDecimal getRate(long count, long total) {
-        return total == 0 ? BigDecimal.ZERO : BigDecimal.valueOf(count * 100)
-                .divide(BigDecimal.valueOf(total), 1, RoundingMode.HALF_UP);
-    }
-
     /**
-     * 构建近 30 天趋势，没有数据的日期补零
+     * 构建近 {@link #TREND_DAYS} 天的完课与选课趋势，没有数据的日期补零
+     *
+     * @param today 今天，趋势的最后一天
+     * @return 趋势列表，按日期升序
      */
     private List<LmsHomeSummaryRespVO.Trend> buildTrends(LocalDate today) {
+        // 1. 按日期统计完课、选课人次
         LocalDate beginDate = today.minusDays(TREND_DAYS - 1);
-        Map<String, Long> finishMap = getDateCountMap(enrollmentService.getEnrollmentFinishCountGroupByDate(beginDate.atStartOfDay()));
-        Map<String, Long> createMap = getDateCountMap(enrollmentService.getEnrollmentCreateCountGroupByDate(beginDate.atStartOfDay()));
+        Map<LocalDate, Long> finishCountMap = enrollmentService.getEnrollmentFinishCountMapGroupByDate(beginDate.atStartOfDay());
+        Map<LocalDate, Long> createCountMap = enrollmentService.getEnrollmentCreateCountMapGroupByDate(beginDate.atStartOfDay());
+
+        // 2. 逐日拼装
         List<LmsHomeSummaryRespVO.Trend> trends = new ArrayList<>(TREND_DAYS);
         for (int i = 0; i < TREND_DAYS; i++) {
             LocalDate date = beginDate.plusDays(i);
             trends.add(new LmsHomeSummaryRespVO.Trend().setDate(date)
-                    .setFinishCount(finishMap.getOrDefault(date.toString(), 0L))
-                    .setEnrollCount(createMap.getOrDefault(date.toString(), 0L)));
+                    .setFinishCount(finishCountMap.getOrDefault(date, 0L))
+                    .setEnrollCount(createCountMap.getOrDefault(date, 0L)));
         }
         return trends;
     }
 
-    // TODO @AI：方法注释；
-    private static Map<String, Long> getDateCountMap(List<Map<String, Object>> rows) {
-        return convertMap(rows, row -> MapUtil.getStr(row, "stat_date"), row -> MapUtil.getLong(row, "total"));
-    }
-
-    // TODO @AI：方法注释；
-    // TODO @AI：方法内注释；
+    /**
+     * 构建部门完课率排行
+     *
+     * @return 前 {@link #DEPT_RANK_SIZE} 个部门，按完课率、选课人次倒序
+     */
     private List<LmsHomeSummaryRespVO.DeptRank> buildDeptRanks() {
-        List<Map<String, Object>> rows = enrollmentService.getEnrollmentCountGroupByDeptId();
-        Set<Long> deptIds = convertSet(rows, row -> MapUtil.getLong(row, "group_id"));
-        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(deptIds);
-        List<LmsHomeSummaryRespVO.DeptRank> ranks = convertList(rows, row -> {
-            // TODO @AI：我记得 mapper 里有个方式，可以实现 service 不用下划线的；找一下，后续写到 agents md 里噢；
-            Long deptId = MapUtil.getLong(row, "group_id");
-            DeptRespDTO dept = deptMap.get(deptId);
-            Long finishCount = MapUtil.getLong(row, "finish_total");
-            Long totalCount = MapUtil.getLong(row, "total");
+        // 1. 按部门统计选课与完课人次，并查询部门
+        List<LmsEnrollmentGroupStatRespBO> stats = enrollmentService.getEnrollmentCountGroupByDeptId();
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(stats, LmsEnrollmentGroupStatRespBO::getGroupId));
+
+        // 2. 拼装部门名称与完课率
+        List<LmsHomeSummaryRespVO.DeptRank> ranks = convertList(stats, stat -> {
+            DeptRespDTO dept = deptMap.get(stat.getGroupId());
             return new LmsHomeSummaryRespVO.DeptRank()
-                    .setDeptId(deptId).setDeptName(dept == null ? "未分配部门" : dept.getName())
-                    .setFinishCount(finishCount).setTotalCount(totalCount)
-                    .setFinishRate(getRate(finishCount, totalCount));
+                    .setDeptId(stat.getGroupId()).setDeptName(dept == null ? "未分配部门" : dept.getName())
+                    .setFinishCount(stat.getFinishTotal()).setTotalCount(stat.getTotal())
+                    .setFinishRate(NumberUtils.getRate(stat.getFinishTotal(), stat.getTotal(), 1));
         });
+
+        // 3. 按完课率、选课人次倒序，只返回排名靠前的部门
         ranks.sort(Comparator.comparing(LmsHomeSummaryRespVO.DeptRank::getFinishRate)
                 .thenComparing(LmsHomeSummaryRespVO.DeptRank::getTotalCount).reversed());
         return CollUtil.sub(ranks, 0, DEPT_RANK_SIZE);
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 构建热门课程排行
+     *
+     * @return 前 {@link #HOT_COURSE_SIZE} 门课程，按选课人次倒序
+     */
     private List<LmsHomeSummaryRespVO.HotCourse> buildHotCourses() {
-        List<Map<String, Object>> rows = enrollmentService.getTopEnrollmentCountGroupByCourseId(HOT_COURSE_SIZE);
-        if (CollUtil.isEmpty(rows)) {
+        // 1. 查询选课人次最多的课程
+        List<LmsEnrollmentGroupStatRespBO> stats = enrollmentService.getTopEnrollmentCountGroupByCourseId(HOT_COURSE_SIZE);
+        if (CollUtil.isEmpty(stats)) {
             return Collections.emptyList();
         }
-        Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(rows, row -> MapUtil.getLong(row, "group_id")));
-        return convertList(rows, row -> {
-            Long courseId = MapUtil.getLong(row, "group_id");
-            LmsCourseDO course = courseMap.get(courseId);
-            Long enrollCount = MapUtil.getLong(row, "total");
-            Long finishCount = MapUtil.getLong(row, "finish_total");
+        Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(stats, LmsEnrollmentGroupStatRespBO::getGroupId));
+
+        // 2. 拼装课程名称与完课率
+        return convertList(stats, stat -> {
+            LmsCourseDO course = courseMap.get(stat.getGroupId());
             return new LmsHomeSummaryRespVO.HotCourse()
-                    .setCourseId(courseId).setCourseName(course == null ? "" : course.getName())
-                    .setEnrollCount(enrollCount).setFinishCount(finishCount)
-                    .setFinishRate(getRate(finishCount, enrollCount));
+                    .setCourseId(stat.getGroupId()).setCourseName(course == null ? "" : course.getName())
+                    .setEnrollCount(stat.getTotal()).setFinishCount(stat.getFinishTotal())
+                    .setFinishRate(NumberUtils.getRate(stat.getFinishTotal(), stat.getTotal(), 1));
         });
     }
 

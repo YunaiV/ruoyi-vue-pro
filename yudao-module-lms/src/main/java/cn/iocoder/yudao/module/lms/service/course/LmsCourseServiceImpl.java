@@ -14,7 +14,7 @@ import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
 import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseMapper;
 import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.course.LmsLessonTypeEnum;
-import cn.iocoder.yudao.module.lms.service.cert.LmsCertTemplateService;
+import cn.iocoder.yudao.module.lms.service.certificate.LmsCertificateTemplateService;
 import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanScheduleService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanService;
@@ -65,7 +65,7 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     @Resource
     private LmsLecturerService lecturerService;
     @Resource
-    private LmsCertTemplateService certTemplateService;
+    private LmsCertificateTemplateService certificateTemplateService;
     @Resource
     @Lazy // 延迟，避免循环依赖报错
     private LmsCourseChapterService courseChapterService;
@@ -94,7 +94,7 @@ public class LmsCourseServiceImpl implements LmsCourseService {
         // 1. 校验分类、讲师与证书模板
         categoryService.validateCategoryEnabled(createReqVO.getCategoryId());
         lecturerService.validateLecturerList(createReqVO.getLecturerIds());
-        certTemplateService.validateCertTemplate(createReqVO.getCertificateTemplateId());
+        certificateTemplateService.validateCertificateTemplate(createReqVO.getCertificateTemplateId());
 
         // 2. 插入课程
         LmsCourseDO course = BeanUtils.toBean(createReqVO, LmsCourseDO.class, item -> item
@@ -112,7 +112,7 @@ public class LmsCourseServiceImpl implements LmsCourseService {
         // 1.2 校验分类、讲师与证书模板
         categoryService.validateCategoryEnabled(updateReqVO.getCategoryId());
         lecturerService.validateLecturerList(updateReqVO.getLecturerIds());
-        certTemplateService.validateCertTemplate(updateReqVO.getCertificateTemplateId());
+        certificateTemplateService.validateCertificateTemplate(updateReqVO.getCertificateTemplateId());
 
         // 2. 更新课程，状态与课时数不受影响
         courseMapper.updateById(BeanUtils.toBean(updateReqVO, LmsCourseDO.class, item -> item
@@ -159,7 +159,7 @@ public class LmsCourseServiceImpl implements LmsCourseService {
         });
 
         // 2. 校验证书模板
-        certTemplateService.validateCertTemplate(course.getCertificateTemplateId());
+        certificateTemplateService.validateCertificateTemplate(course.getCertificateTemplateId());
     }
 
     @Override

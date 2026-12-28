@@ -1,10 +1,9 @@
 package cn.iocoder.yudao.module.lms.service.study;
 
-import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalHeartbeatReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalHeartbeatRespVO;
-import cn.iocoder.yudao.module.lms.dal.dataobject.cert.LmsCertTemplateDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.certificate.LmsCertificateTemplateDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
@@ -13,8 +12,8 @@ import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanUserDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsLessonRecordDO;
-import cn.iocoder.yudao.module.lms.dal.mysql.cert.LmsCertTemplateMapper;
-import cn.iocoder.yudao.module.lms.dal.mysql.cert.LmsCertificateMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.certificate.LmsCertificateMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.certificate.LmsCertificateTemplateMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseChapterMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseLessonMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseMapper;
@@ -24,7 +23,7 @@ import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanUserMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.study.LmsCreditRecordMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.study.LmsEnrollmentMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.study.LmsLessonRecordMapper;
-import cn.iocoder.yudao.module.lms.enums.cert.LmsCertificateSourceTypeEnum;
+import cn.iocoder.yudao.module.lms.enums.certificate.LmsCertificateSourceTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.course.LmsLessonTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanJoinModeEnum;
@@ -33,8 +32,8 @@ import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserSourceEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
-import cn.iocoder.yudao.module.lms.service.cert.LmsCertTemplateService;
-import cn.iocoder.yudao.module.lms.service.cert.LmsCertificateServiceImpl;
+import cn.iocoder.yudao.module.lms.service.certificate.LmsCertificateServiceImpl;
+import cn.iocoder.yudao.module.lms.service.certificate.LmsCertificateTemplateService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCategoryService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseChapterServiceImpl;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonService;
@@ -45,6 +44,7 @@ import cn.iocoder.yudao.module.lms.service.plan.LmsPlanAttendanceService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanScheduleService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanServiceImpl;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserServiceImpl;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentGroupStatRespBO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -54,8 +54,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -92,7 +94,7 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
     @Resource
     private LmsCertificateMapper certificateMapper;
     @Resource
-    private LmsCertTemplateMapper certTemplateMapper;
+    private LmsCertificateTemplateMapper certificateTemplateMapper;
     @Resource
     private LmsEnrollmentMapper enrollmentMapper;
     @Resource
@@ -113,7 +115,7 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private LmsLecturerService lecturerService;
     @MockitoBean
-    private LmsCertTemplateService certTemplateService;
+    private LmsCertificateTemplateService certificateTemplateService;
     @MockitoBean
     private LmsPlanScheduleService planScheduleService;
     @MockitoBean
@@ -305,7 +307,7 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
     public void testHeartbeat_finishAndSettle() {
         // mock 数据：100 秒的视频，配置学分与证书
         LmsCourseDO course = createCourse(new LmsCourseDO().setAllowDrag(true).setAllowSpeed(true).setCredit(new BigDecimal("2.5"))
-                .setCertificateTemplateId(createCertTemplate().getId()).setCertificateValidDays(365));
+                .setCertificateTemplateId(createCertificateTemplate().getId()).setCertificateValidDays(365));
         LmsCourseLessonDO lesson = createLesson(course.getId(), LmsLessonTypeEnum.VIDEO, 100, 1);
         LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), 0L);
 
@@ -359,7 +361,7 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
         LmsCourseDO course = createCourse(new LmsCourseDO().setCredit(new BigDecimal("2")));
         LmsCourseLessonDO lesson = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
         LmsPlanDO plan = createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus())
-                .setCertificateTemplateId(createCertTemplate().getId()));
+                .setCertificateTemplateId(createCertificateTemplate().getId()));
         createPlanCourse(plan.getId(), course.getId(), true, 0);
         LmsPlanUserDO planUser = createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserStatusEnum.TRAINING);
         LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), plan.getId());
@@ -425,11 +427,51 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
         createEnrollment(STUDENT_ID, 3L, 0L);
 
         // 调用
-        List<Map<String, Object>> rows = enrollmentService.getTopEnrollmentCountGroupByCourseId(2);
+        List<LmsEnrollmentGroupStatRespBO> stats = enrollmentService.getTopEnrollmentCountGroupByCourseId(2);
         // 断言：按选课人数倒序，人数相同时按课程编号升序，只返回前 2 条
-        assertEquals(Arrays.asList(2L, 1L), convertList(rows, row -> MapUtil.getLong(row, "group_id")));
-        assertEquals(2L, MapUtil.getLong(rows.get(0), "total"));
-        assertEquals(0L, MapUtil.getLong(rows.get(0), "finish_total"));
+        assertEquals(Arrays.asList(2L, 1L), convertList(stats, LmsEnrollmentGroupStatRespBO::getGroupId));
+        assertEquals(2L, stats.get(0).getTotal());
+        assertEquals(0L, stats.get(0).getFinishTotal());
+    }
+
+    @Test
+    public void testGetEnrollmentCountGroupByDeptId() {
+        // mock 数据：同一部门的三条选课，分别为未开始、已完成、已退课
+        createEnrollment(STUDENT_ID, 1L, 0L);
+        LmsEnrollmentDO finished = createEnrollment(STUDENT_ID, 2L, 0L);
+        enrollmentMapper.updateById(new LmsEnrollmentDO().setId(finished.getId())
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
+        LmsEnrollmentDO withdrawn = createEnrollment(STUDENT_ID, 3L, 0L);
+        enrollmentMapper.updateWithdrawById(withdrawn.getId(), LocalDateTime.now());
+
+        // 调用
+        List<LmsEnrollmentGroupStatRespBO> stats = enrollmentService.getEnrollmentCountGroupByDeptId();
+        // 断言：不统计已退课
+        assertEquals(1, stats.size());
+        assertEquals(DEPT_ID, stats.get(0).getGroupId());
+        assertEquals(2L, stats.get(0).getTotal());
+        assertEquals(1L, stats.get(0).getFinishTotal());
+    }
+
+    @Test
+    public void testGetEnrollmentCountMapGroupByDate() {
+        // mock 数据：两条选课，其中一条在固定日期完课
+        createEnrollment(STUDENT_ID, 1L, 0L);
+        LmsEnrollmentDO finished = createEnrollment(STUDENT_ID, 2L, 0L);
+        LocalDateTime finishTime = LocalDateTime.of(2026, 12, 20, 10, 0);
+        enrollmentMapper.updateById(new LmsEnrollmentDO().setId(finished.getId())
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()).setFinishTime(finishTime));
+
+        // 调用，并断言：按完课日期统计，开始时间之前的不统计
+        assertEquals(Collections.singletonMap(finishTime.toLocalDate(), 1L),
+                enrollmentService.getEnrollmentFinishCountMapGroupByDate(finishTime.minusDays(1)));
+        assertTrue(enrollmentService.getEnrollmentFinishCountMapGroupByDate(finishTime.plusDays(1)).isEmpty());
+
+        // 调用，并断言：按选课日期统计
+        Map<LocalDate, Long> createCountMap = enrollmentService.getEnrollmentCreateCountMapGroupByDate(
+                LocalDateTime.now().minusDays(1));
+        assertEquals(2L, createCountMap.values().stream().mapToLong(Long::longValue).sum());
+        assertTrue(createCountMap.containsKey(enrollmentMapper.selectById(finished.getId()).getCreateTime().toLocalDate()));
     }
 
     private LmsCourseDO createCourse() {
@@ -480,10 +522,10 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
         return planUser;
     }
 
-    private LmsCertTemplateDO createCertTemplate() {
-        LmsCertTemplateDO template = new LmsCertTemplateDO().setName("通用培训模板")
+    private LmsCertificateTemplateDO createCertificateTemplate() {
+        LmsCertificateTemplateDO template = new LmsCertificateTemplateDO().setName("通用培训模板")
                 .setTitle("培训证书").setContent("{userName} 已完成 {sourceTitle}").setIssuerName("培训中心");
-        certTemplateMapper.insert(template);
+        certificateTemplateMapper.insert(template);
         return template;
     }
 

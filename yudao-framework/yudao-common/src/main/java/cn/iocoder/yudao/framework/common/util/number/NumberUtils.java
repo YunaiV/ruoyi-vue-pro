@@ -160,6 +160,22 @@ public class NumberUtils {
     }
 
     /**
+     * 计算百分比（count * 100 / total），四舍五入
+     *
+     * @param count 数量，空值按 0 处理
+     * @param total 总数，为空或 0 时返回 {@link BigDecimal#ZERO}
+     * @param scale 保留的小数位数
+     * @return 百分比，例如 1、3 保留 1 位小数时为 33.3
+     */
+    public static BigDecimal getRate(Long count, Long total, int scale) {
+        if (total == null || total == 0) {
+            return BigDecimal.ZERO;
+        }
+        return BigDecimal.valueOf(count == null ? 0L : count).multiply(ONE_HUNDRED)
+                .divide(BigDecimal.valueOf(total), scale, RoundingMode.HALF_UP);
+    }
+
+    /**
      * 获得整数类型 [minValue, maxValue] 范围内的边界：超出范围时，钳制到范围内
      *
      * 例如说，int 类型下边界 >= 3000000000 时，没有满足的值，返回 null；上边界 <= 3000000000 时，钳制为 <= Integer.MAX_VALUE

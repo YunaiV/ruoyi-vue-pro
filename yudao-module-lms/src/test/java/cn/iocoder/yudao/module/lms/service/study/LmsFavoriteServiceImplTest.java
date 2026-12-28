@@ -6,7 +6,7 @@ import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsFavoriteDO;
 import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.study.LmsFavoriteMapper;
 import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
-import cn.iocoder.yudao.module.lms.service.cert.LmsCertTemplateService;
+import cn.iocoder.yudao.module.lms.service.certificate.LmsCertificateTemplateService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCategoryService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseChapterService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonService;
@@ -53,7 +53,7 @@ public class LmsFavoriteServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private LmsLecturerService lecturerService;
     @MockitoBean
-    private LmsCertTemplateService certTemplateService;
+    private LmsCertificateTemplateService certificateTemplateService;
     @MockitoBean
     private LmsCourseChapterService courseChapterService;
     @MockitoBean
