@@ -16,8 +16,7 @@ import java.util.Arrays;
 public enum LmsCreditBizTypeEnum implements ArrayValuable<Integer> {
 
     COURSE(1, "课程完课"),
-    MANUAL(2, "人工补录"),
-    REVERSE(3, "冲正");
+    MANUAL(2, "人工调整");
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(LmsCreditBizTypeEnum::getType).toArray(Integer[]::new);
 

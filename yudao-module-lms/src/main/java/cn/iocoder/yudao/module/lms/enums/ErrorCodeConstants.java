@@ -47,7 +47,6 @@ public interface ErrorCodeConstants {
     ErrorCode LESSON_DURATION_REQUIRED = new ErrorCode(1_081_001_204, "音视频课时【{}】必须填写时长");
     ErrorCode LESSON_CONTENT_REQUIRED = new ErrorCode(1_081_001_205, "该类型课时必须填写内容");
     ErrorCode LESSON_LINK_INVALID = new ErrorCode(1_081_001_206, "外链地址必须以 http:// 或 https:// 开头");
-    ErrorCode FILE_NOT_EXISTS = new ErrorCode(1_081_001_300, "附件不存在，请重新上传");
 
     // ========== 培训计划 1-081-002-000 ==========
     ErrorCode PLAN_NOT_EXISTS = new ErrorCode(1_081_002_000, "培训计划不存在");
@@ -58,7 +57,7 @@ public interface ErrorCodeConstants {
     ErrorCode PLAN_STATUS_CANNOT_UPDATE = new ErrorCode(1_081_002_005, "培训计划已结束或已取消，无法修改");
     ErrorCode PLAN_PUBLISH_NO_FINISH_CONDITION = new ErrorCode(1_081_002_006, "培训计划没有必修课程或必到场次，无法发布");
     ErrorCode PLAN_SCOPE_IDS_REQUIRED = new ErrorCode(1_081_002_007, "请选择培训计划的人群范围");
-    ErrorCode PLAN_LOCKED_FIELD = new ErrorCode(1_081_002_008, "培训计划已发布，不允许修改【{}】");
+    ErrorCode PLAN_LOCKED_FIELD = new ErrorCode(1_081_002_008, "培训计划已发布，不允许修改开始时间、入班方式、人群范围、解锁方式与结业证书");
     ErrorCode PLAN_MAX_COUNT_LESS_THAN_ENROLLED = new ErrorCode(1_081_002_009, "名额上限不能小于已入班人数");
     ErrorCode PLAN_FULL = new ErrorCode(1_081_002_010, "培训计划名额不足");
     ErrorCode PLAN_DELETE_HAS_USER = new ErrorCode(1_081_002_011, "培训计划存在学员，无法删除");
@@ -71,7 +70,6 @@ public interface ErrorCodeConstants {
     ErrorCode PLAN_USER_REMIND_TOO_OFTEN = new ErrorCode(1_081_002_103, "所选学员 24 小时内已催学过");
     ErrorCode SCHEDULE_NOT_EXISTS = new ErrorCode(1_081_002_200, "排课不存在");
     ErrorCode SCHEDULE_TIME_INVALID = new ErrorCode(1_081_002_201, "排课结束时间必须晚于开始时间");
-    ErrorCode SCHEDULE_LECTURER_CONFLICT = new ErrorCode(1_081_002_202, "讲师【{}】在该时间段已有排课【{}】");
     ErrorCode SCHEDULE_HAS_ATTENDANCE = new ErrorCode(1_081_002_203, "排课已有签到记录，只能取消不能删除");
     ErrorCode SCHEDULE_CANCELLED = new ErrorCode(1_081_002_204, "排课已取消");
     ErrorCode SCHEDULE_SIGN_TIME_INVALID = new ErrorCode(1_081_002_205, "签到关闭时间必须晚于签到开放时间");
@@ -79,9 +77,7 @@ public interface ErrorCodeConstants {
     ErrorCode ATTENDANCE_USER_NOT_IN_PLAN = new ErrorCode(1_081_002_300, "该用户不是培训计划的在训学员");
     ErrorCode ATTENDANCE_SIGN_NOT_OPEN = new ErrorCode(1_081_002_301, "当前不在签到时间内");
     ErrorCode ATTENDANCE_SIGN_CODE_INVALID = new ErrorCode(1_081_002_302, "签到口令不正确，或已失效");
-    ErrorCode ATTENDANCE_SIGN_LOCKED = new ErrorCode(1_081_002_303, "签到失败次数过多，请 10 分钟后再试");
     ErrorCode ATTENDANCE_ALREADY_SIGNED = new ErrorCode(1_081_002_304, "已签到，请勿重复签到");
-    ErrorCode ATTENDANCE_IMPORT_EMPTY = new ErrorCode(1_081_002_305, "导入的考勤数据为空");
 
     // ========== 教学管理 1-081-003-000 ==========
     ErrorCode HOMEWORK_NOT_EXISTS = new ErrorCode(1_081_003_000, "作业提交记录不存在");
@@ -92,14 +88,11 @@ public interface ErrorCodeConstants {
     ErrorCode QA_NOT_QUESTION = new ErrorCode(1_081_003_101, "只能对提问执行该操作");
     ErrorCode QA_DELETE_REPLIED = new ErrorCode(1_081_003_103, "提问已有回复，无法删除");
     ErrorCode QA_HIDDEN = new ErrorCode(1_081_003_104, "该提问已被隐藏");
-    ErrorCode QA_HIDE_REASON_REQUIRED = new ErrorCode(1_081_003_105, "请填写隐藏原因");
     ErrorCode TEACHING_QUERY_ALL_DENIED = new ErrorCode(1_081_003_200, "没有查看全部教学数据的权限");
     ErrorCode TEACHING_NOT_OWNER = new ErrorCode(1_081_003_201, "只能操作本人负责的课程或场次");
 
     // ========== 证书 1-081-004-000 ==========
     ErrorCode CERT_TEMPLATE_NOT_EXISTS = new ErrorCode(1_081_004_000, "证书模板不存在");
-    ErrorCode CERT_FONT_MISSING = new ErrorCode(1_081_004_001, "未找到可嵌入的中文字体，请配置 yudao.lms.certificate.font-path");
-    ErrorCode CERT_RENDER_FAIL = new ErrorCode(1_081_004_002, "证书生成失败");
     ErrorCode CERT_TEMPLATE_USED_BY_COURSE = new ErrorCode(1_081_004_003, "证书模板已被课程使用，无法删除");
     ErrorCode CERT_TEMPLATE_USED_BY_PLAN = new ErrorCode(1_081_004_004, "证书模板已被培训计划使用，无法删除");
     ErrorCode CERT_NOT_EXISTS = new ErrorCode(1_081_004_100, "证书不存在");
@@ -119,10 +112,7 @@ public interface ErrorCodeConstants {
     ErrorCode LESSON_RECORD_TYPE_NOT_MEDIA = new ErrorCode(1_081_005_102, "只有音视频课时支持上报学习进度");
     ErrorCode LESSON_RECORD_TYPE_CANNOT_COMPLETE = new ErrorCode(1_081_005_103, "该类型课时不能直接申请完课");
     ErrorCode LESSON_RECORD_ALREADY_FINISHED = new ErrorCode(1_081_005_105, "该课时已完成，无需核销");
-    ErrorCode CREDIT_RECORD_NOT_EXISTS = new ErrorCode(1_081_005_200, "学分流水不存在");
-    ErrorCode CREDIT_RECORD_CANNOT_REVOKE = new ErrorCode(1_081_005_201, "冲正流水不允许再次冲正");
-    ErrorCode CREDIT_RECORD_REVOKED = new ErrorCode(1_081_005_202, "该学分流水已冲正");
-    ErrorCode CREDIT_RECORD_DUPLICATE = new ErrorCode(1_081_005_203, "该补录请求已处理，请勿重复提交");
+    ErrorCode CREDIT_RECORD_CREDIT_ZERO = new ErrorCode(1_081_005_203, "调整的学分不能为 0");
 
     // ========== 学习中心 1-081-006-000 ==========
     ErrorCode PORTAL_COURSE_NOT_OPEN = new ErrorCode(1_081_006_000, "该课程未开放自主选课");

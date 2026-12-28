@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.lms.dal.mysql.study;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
-import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsLessonRecordDO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import org.apache.ibatis.annotations.Mapper;
@@ -28,22 +27,8 @@ public interface LmsLessonRecordMapper extends BaseMapperX<LmsLessonRecordDO> {
         return selectOne(LmsLessonRecordDO::getEnrollmentId, enrollmentId, LmsLessonRecordDO::getLessonId, lessonId);
     }
 
-    default LmsLessonRecordDO selectByEnrollmentIdAndLessonIdForUpdate(Long enrollmentId, Long lessonId) {
-        return selectOneForUpdate(LmsLessonRecordDO::getEnrollmentId, enrollmentId, LmsLessonRecordDO::getLessonId, lessonId);
-    }
-
-    /**
-     * 查询学员在所有课时的最近有效心跳时间
-     *
-     * @param userId 学员用户编号
-     * @return 最近有效心跳时间；没有心跳时返回 null
-     */
-    default LocalDateTime selectLastHeartbeatTimeByUserId(Long userId) {
-        LmsLessonRecordDO record = selectFirstOne(new LambdaQueryWrapperX<LmsLessonRecordDO>()
-                .eq(LmsLessonRecordDO::getUserId, userId)
-                .isNotNull(LmsLessonRecordDO::getLastHeartbeatTime)
-                .orderByDesc(LmsLessonRecordDO::getLastHeartbeatTime));
-        return record == null ? null : record.getLastHeartbeatTime();
+    default LmsLessonRecordDO selectByIdForUpdate(Long id) {
+        return selectOneForUpdate(LmsLessonRecordDO::getId, id);
     }
 
     default Long selectCountByLessonId(Long lessonId) {

@@ -25,9 +25,6 @@ public class LmsCourseLessonRespVO {
     @Schema(description = "文件地址或外链地址", example = "https://www.iocoder.cn/a.mp4")
     private String url;
 
-    @Schema(description = "字幕地址", example = "https://www.iocoder.cn/a.vtt")
-    private String subtitleUrl;
-
     @Schema(description = "图文正文或作业要求", example = "<p>正文</p>")
     private String content;
 

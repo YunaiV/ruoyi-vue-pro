@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.lms.service.course;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseCopyReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseSaveReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalCoursePageReqVO;
@@ -54,10 +53,10 @@ public interface LmsCourseService {
     /**
      * 复制课程为新草稿，包含章节、课时、附件与讲师
      *
-     * @param copyReqVO 复制信息
+     * @param id 原课程编号
      * @return 新课程编号
      */
-    Long copyCourse(LmsCourseCopyReqVO copyReqVO);
+    Long copyCourse(Long id);
 
     /**
      * 删除课程
@@ -156,5 +155,29 @@ public interface LmsCourseService {
      * @return 课程数量
      */
     Long getCourseCountByLecturerId(Long lecturerId);
+
+    /**
+     * 按名称模糊查询课程列表
+     *
+     * @param name 课程名称
+     * @return 课程列表
+     */
+    List<LmsCourseDO> getCourseListByName(String name);
+
+    /**
+     * 查询使用证书模板的课程数量
+     *
+     * @param certificateTemplateId 证书模板编号
+     * @return 课程数量
+     */
+    Long getCourseCountByCertificateTemplateId(Long certificateTemplateId);
+
+    /**
+     * 查询指定状态的课程数量
+     *
+     * @param status 状态
+     * @return 课程数量
+     */
+    Long getCourseCountByStatus(Integer status);
 
 }

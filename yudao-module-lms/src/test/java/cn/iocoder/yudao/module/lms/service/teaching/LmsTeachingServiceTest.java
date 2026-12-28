@@ -10,10 +10,11 @@ import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.qa.LmsPortalQaCrea
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.homework.LmsTeachingHomeworkApproveReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.homework.LmsTeachingHomeworkPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.homework.LmsTeachingHomeworkRejectReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.qa.LmsCourseQaRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.qa.LmsTeachingQaHideReqVO;
-import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.qa.LmsTeachingQaManageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.qa.LmsTeachingQaPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.qa.LmsTeachingQaReplyReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.qa.LmsTeachingQaTopReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
@@ -41,13 +42,17 @@ import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonServiceImpl;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseServiceImpl;
 import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerService;
 import cn.iocoder.yudao.module.lms.service.permission.LmsTeachingPermissionServiceImpl;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanService;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
 import cn.iocoder.yudao.module.lms.service.study.LmsCreditRecordService;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentServiceImpl;
+import cn.iocoder.yudao.module.lms.service.study.LmsFavoriteService;
 import cn.iocoder.yudao.module.lms.service.study.LmsLearnServiceImpl;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -57,12 +62,14 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -112,6 +119,12 @@ public class LmsTeachingServiceTest extends BaseDbUnitTest {
     @MockitoBean
     private LmsCreditRecordService creditRecordService;
     @MockitoBean
+    private LmsFavoriteService favoriteService;
+    @MockitoBean
+    private LmsPlanService planService;
+    @MockitoBean
+    private LmsPlanUserService planUserService;
+    @MockitoBean
     private AdminUserApi adminUserApi;
     @MockitoBean
     private DeptApi deptApi;
@@ -139,6 +152,8 @@ public class LmsTeachingServiceTest extends BaseDbUnitTest {
                 .setType(LmsLessonTypeEnum.HOMEWORK.getType()).setContent("课时内容").setDuration(0).setSort(1);
         lessonMapper.insert(lesson);
         enrollment = createEnrollment(STUDENT_ID, course.getId(), 0L);
+        // mock 方法
+        when(lecturerService.getLecturerListByUserId(eq(TEACHER_ID))).thenReturn(Collections.singletonList(lecturer));
     }
 
     @Test
@@ -244,25 +259,50 @@ public class LmsTeachingServiceTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testManageQuestion_top() {
+    public void testUpdateQuestionTop() {
         // mock 数据：同一课程的 4 条提问
         for (int i = 0; i < 4; i++) {
             Long id = courseQaService.createQuestion(STUDENT_ID, buildQaReqVO(null));
-            LmsTeachingQaManageReqVO reqVO = new LmsTeachingQaManageReqVO();
+            LmsTeachingQaTopReqVO reqVO = new LmsTeachingQaTopReqVO();
             reqVO.setId(id);
 
             // 调用，并断言：置顶数量不受限制
             reqVO.setTop(true);
-            courseQaService.manageQuestion(TEACHER_ID, reqVO);
+            courseQaService.updateQuestionTop(TEACHER_ID, reqVO);
             assertTrue(courseQaMapper.selectById(id).getTop());
         }
 
         // 调用，并断言：取消置顶
-        LmsTeachingQaManageReqVO reqVO = new LmsTeachingQaManageReqVO();
+        LmsTeachingQaTopReqVO reqVO = new LmsTeachingQaTopReqVO();
         reqVO.setId(courseQaMapper.selectList().get(0).getId());
         reqVO.setTop(false);
-        courseQaService.manageQuestion(TEACHER_ID, reqVO);
+        courseQaService.updateQuestionTop(TEACHER_ID, reqVO);
         assertFalse(courseQaMapper.selectById(reqVO.getId()).getTop());
+    }
+
+    @Test
+    public void testBuildQaList() {
+        // mock 数据：一条有回复，一条没有回复
+        Long repliedId = courseQaService.createQuestion(STUDENT_ID, buildQaReqVO(null));
+        courseQaService.replyQuestion(TEACHER_ID, buildReplyReqVO(repliedId));
+        Long pendingId = courseQaService.createQuestion(STUDENT_ID, buildQaReqVO(null));
+        // mock 方法
+        AdminUserRespDTO student = new AdminUserRespDTO();
+        student.setId(STUDENT_ID);
+        student.setNickname("小明");
+        when(adminUserApi.getUserMap(any())).thenReturn(Collections.singletonMap(STUDENT_ID, student));
+
+        // 调用
+        List<LmsCourseQaRespVO> list = courseQaService.buildQaList(
+                Arrays.asList(courseQaMapper.selectById(repliedId), courseQaMapper.selectById(pendingId)));
+        // 断言：保持提问的顺序，并拼接昵称与回复
+        assertEquals(Arrays.asList(repliedId, pendingId), convertList(list, LmsCourseQaRespVO::getId));
+        assertEquals("小明", list.get(0).getNickname());
+        assertEquals(1, list.get(0).getReplies().size());
+        assertEquals("请看第二章", list.get(0).getReplies().get(0).getContent());
+        assertTrue(list.get(1).getReplies().isEmpty());
+        // 断言：没有提问时，返回空列表
+        assertTrue(courseQaService.buildQaList(Collections.emptyList()).isEmpty());
     }
 
     @Test
@@ -290,31 +330,37 @@ public class LmsTeachingServiceTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testHideQa_restore() {
+    public void testHideQuestion_reply() {
+        // 准备参数：回复的编号
+        Long id = courseQaService.createQuestion(STUDENT_ID, buildQaReqVO(null));
+        LmsTeachingQaHideReqVO reqVO = new LmsTeachingQaHideReqVO();
+        reqVO.setId(courseQaService.replyQuestion(TEACHER_ID, buildReplyReqVO(id)));
+        reqVO.setHidden(true);
+
+        // 调用，并断言异常：只支持隐藏提问
+        assertServiceException(() -> courseQaService.hideQuestion(TEACHER_ID, reqVO), QA_NOT_QUESTION);
+    }
+
+    @Test
+    public void testHideQuestion_restore() {
         // 准备参数
         Long id = courseQaService.createQuestion(STUDENT_ID, buildQaReqVO(null));
         LmsTeachingQaHideReqVO reqVO = new LmsTeachingQaHideReqVO();
         reqVO.setId(id);
         reqVO.setHidden(true);
 
-        // 调用，并断言异常：隐藏时必须填写原因
-        assertServiceException(() -> courseQaService.hideQa(TEACHER_ID, reqVO), QA_HIDE_REASON_REQUIRED);
-
         // 调用，并断言：隐藏
-        reqVO.setReason("与课程无关");
-        courseQaService.hideQa(TEACHER_ID, reqVO);
+        courseQaService.hideQuestion(TEACHER_ID, reqVO);
         LmsCourseQaDO question = courseQaMapper.selectById(id);
         assertTrue(question.getHidden());
-        assertEquals("与课程无关", question.getHideReason());
         assertEquals(TEACHER_ID, question.getHideUserId());
         assertNotNull(question.getHideTime());
 
         // 调用，并断言：恢复后，清空隐藏信息
         reqVO.setHidden(false);
-        courseQaService.hideQa(TEACHER_ID, reqVO);
+        courseQaService.hideQuestion(TEACHER_ID, reqVO);
         question = courseQaMapper.selectById(id);
         assertFalse(question.getHidden());
-        assertEquals("", question.getHideReason());
         assertNull(question.getHideUserId());
         assertNull(question.getHideTime());
     }

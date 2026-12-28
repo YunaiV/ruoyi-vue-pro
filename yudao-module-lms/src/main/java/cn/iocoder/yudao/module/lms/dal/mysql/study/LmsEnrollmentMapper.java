@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.time.LocalDateTime;
@@ -48,6 +49,13 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
 
     default LmsEnrollmentDO selectByIdForUpdate(Long id) {
         return selectOneForUpdate(LmsEnrollmentDO::getId, id);
+    }
+
+    default List<LmsEnrollmentDO> selectListByCourseIdAndStatusForUpdate(Long courseId, Integer status) {
+        return selectListForUpdate(new LambdaQueryWrapperX<LmsEnrollmentDO>()
+                .eq(LmsEnrollmentDO::getCourseId, courseId)
+                .eq(LmsEnrollmentDO::getStatus, status)
+                .orderByAsc(LmsEnrollmentDO::getId));
     }
 
     default LmsEnrollmentDO selectByUserIdAndCourseIdAndPlanId(Long userId, Long courseId, Long planId) {
@@ -145,25 +153,31 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
     }
 
     /**
-     * 按指定列统计选课人次与完课人次，不含退课
+     * 按部门统计选课人次与完课人次，不含退课
      *
-     * @param column 分组列
      * @return 统计结果
      */
-    default List<Map<String, Object>> selectCountGroupBy(String column) {
+    default List<Map<String, Object>> selectCountGroupByDeptId() {
         return selectMaps(new QueryWrapper<LmsEnrollmentDO>()
-                .select(column + " AS group_id", "COUNT(*) AS total",
+                .select("dept_id AS group_id", "COUNT(*) AS total",
                         "SUM(CASE WHEN status = " + LmsEnrollmentStatusEnum.FINISHED.getStatus() + " THEN 1 ELSE 0 END) AS finish_total")
                 .ne("status", LmsEnrollmentStatusEnum.WITHDRAWN.getStatus())
-                .groupBy(column));
+                .groupBy("dept_id"));
     }
 
-    default List<Map<String, Object>> selectCountGroupByDeptId() {
-        return selectCountGroupBy("dept_id");
-    }
-
-    default List<Map<String, Object>> selectCountGroupByCourseId() {
-        return selectCountGroupBy("course_id");
+    /**
+     * 按课程统计选课人次与完课人次，不含退课；只返回选课人次最多的前几门课程
+     *
+     * @param limit 课程数量
+     * @return 统计结果，按选课人次倒序
+     */
+    default List<Map<String, Object>> selectTopCountGroupByCourseId(int limit) {
+        return selectMapsPage(new Page<Map<String, Object>>(1, limit, false), new QueryWrapper<LmsEnrollmentDO>()
+                .select("course_id AS group_id", "COUNT(*) AS total",
+                        "SUM(CASE WHEN status = " + LmsEnrollmentStatusEnum.FINISHED.getStatus() + " THEN 1 ELSE 0 END) AS finish_total")
+                .ne("status", LmsEnrollmentStatusEnum.WITHDRAWN.getStatus())
+                .groupBy("course_id")
+                .orderByDesc("total").orderByAsc("course_id")).getRecords();
     }
 
 }

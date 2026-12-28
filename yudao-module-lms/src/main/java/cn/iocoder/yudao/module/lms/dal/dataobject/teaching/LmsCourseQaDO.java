@@ -97,10 +97,6 @@ public class LmsCourseQaDO extends TenantBaseDO {
      */
     private Boolean hidden;
     /**
-     * 隐藏原因
-     */
-    private String hideReason;
-    /**
      * 隐藏操作人用户编号
      *
      * 关联 AdminUserDO 的 id 字段

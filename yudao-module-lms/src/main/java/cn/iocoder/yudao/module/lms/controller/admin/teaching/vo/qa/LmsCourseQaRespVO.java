@@ -46,7 +46,7 @@ public class LmsCourseQaRespVO {
     @Schema(description = "是否已答复", example = "false")
     private Boolean replied;
 
-    @Schema(description = "未隐藏回复数", example = "1")
+    @Schema(description = "教学方回复数", example = "1")
     private Integer replyCount;
 
     @Schema(description = "最近提问或追问时间")
@@ -57,9 +57,6 @@ public class LmsCourseQaRespVO {
 
     @Schema(description = "是否隐藏", example = "false")
     private Boolean hidden;
-
-    @Schema(description = "隐藏原因", example = "内容违规")
-    private String hideReason;
 
     @Schema(description = "发布时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime createTime;

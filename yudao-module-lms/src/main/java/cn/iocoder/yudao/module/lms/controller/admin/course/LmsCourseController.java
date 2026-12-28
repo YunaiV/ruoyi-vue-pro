@@ -6,7 +6,6 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseCopyReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseOutlineSortReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseRespVO;
@@ -100,9 +99,10 @@ public class LmsCourseController {
 
     @PostMapping("/copy")
     @Operation(summary = "复制课程")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:course:create')")
-    public CommonResult<Long> copyCourse(@Valid @RequestBody LmsCourseCopyReqVO copyReqVO) {
-        return success(courseService.copyCourse(copyReqVO));
+    public CommonResult<Long> copyCourse(@RequestParam("id") Long id) {
+        return success(courseService.copyCourse(id));
     }
 
     @DeleteMapping("/delete")

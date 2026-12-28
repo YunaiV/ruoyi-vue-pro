@@ -38,10 +38,6 @@ public class LmsCourseLessonSaveReqVO {
     @Size(max = 1024, message = "文件地址或外链地址长度不能超过 1024 个字符")
     private String url;
 
-    @Schema(description = "字幕地址，仅视频使用", example = "https://www.iocoder.cn/a.vtt")
-    @Size(max = 512, message = "字幕地址长度不能超过 512 个字符")
-    private String subtitleUrl;
-
     @Schema(description = "图文正文或作业要求，类型为 ARTICLE、HOMEWORK 时必填", example = "<p>正文</p>")
     private String content;
 

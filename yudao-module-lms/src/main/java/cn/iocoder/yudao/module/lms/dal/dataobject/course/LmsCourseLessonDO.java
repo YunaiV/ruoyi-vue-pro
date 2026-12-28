@@ -55,10 +55,6 @@ public class LmsCourseLessonDO extends TenantBaseDO {
      */
     private String url;
     /**
-     * 字幕地址（WebVTT 格式）；仅视频课时使用，可空
-     */
-    private String subtitleUrl;
-    /**
      * 图文正文或作业要求（HTML 格式）；图文或作业课时使用
      */
     private String content;

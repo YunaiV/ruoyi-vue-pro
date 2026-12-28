@@ -64,6 +64,14 @@ public interface LmsLecturerService {
     LmsLecturerDO getLecturer(Long id);
 
     /**
+     * 查询用户绑定的讲师列表
+     *
+     * @param userId 用户编号
+     * @return 讲师列表
+     */
+    List<LmsLecturerDO> getLecturerListByUserId(Long userId);
+
+    /**
      * 查询讲师分页
      *
      * @param pageReqVO 分页查询

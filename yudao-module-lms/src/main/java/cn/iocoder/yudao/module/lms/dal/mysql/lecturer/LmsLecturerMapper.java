@@ -40,18 +40,10 @@ public interface LmsLecturerMapper extends BaseMapperX<LmsLecturerDO> {
         return selectList(LmsLecturerDO::getUserId, userId);
     }
 
-    default LmsLecturerDO selectByIdForUpdate(Long id) {
-        return selectOneForUpdate(LmsLecturerDO::getId, id);
-    }
-
     default int updateForSave(LmsLecturerDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<LmsLecturerDO>()
                 .eq(LmsLecturerDO::getId, updateObj.getId())
                 .set(updateObj.getUserId() == null, LmsLecturerDO::getUserId, null, JDBC_TYPE_BIGINT));
-    }
-
-    default Long selectCountByStatus(Integer status) {
-        return selectCount(LmsLecturerDO::getStatus, status);
     }
 
 }

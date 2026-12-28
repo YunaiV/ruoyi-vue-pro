@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.lms.service.plan;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.user.LmsPlanUserAssignReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.user.LmsPlanUserUrgeReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
@@ -20,9 +21,16 @@ import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserSourceEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
+import cn.iocoder.yudao.module.lms.service.cert.LmsCertTemplateService;
+import cn.iocoder.yudao.module.lms.service.cert.LmsCertificateService;
+import cn.iocoder.yudao.module.lms.service.course.LmsCategoryService;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonService;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
 import cn.iocoder.yudao.module.lms.service.study.LmsCreditRecordService;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentServiceImpl;
+import cn.iocoder.yudao.module.lms.service.study.LmsFavoriteService;
+import cn.iocoder.yudao.module.lms.service.study.LmsLearnService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -41,7 +49,9 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -49,7 +59,7 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-@Import({LmsPlanUserServiceImpl.class, LmsEnrollmentServiceImpl.class})
+@Import({LmsPlanUserServiceImpl.class, LmsPlanServiceImpl.class, LmsEnrollmentServiceImpl.class})
 public class LmsPlanUserServiceImplTest extends BaseDbUnitTest {
 
     private static final Long STUDENT_ID = 100L;
@@ -72,6 +82,24 @@ public class LmsPlanUserServiceImplTest extends BaseDbUnitTest {
     @Resource
     private LmsCourseMapper courseMapper;
 
+    @MockitoBean
+    private LmsPlanScheduleService planScheduleService;
+    @MockitoBean
+    private LmsPlanAttendanceService planAttendanceService;
+    @MockitoBean
+    private LmsCategoryService categoryService;
+    @MockitoBean
+    private LmsCourseService courseService;
+    @MockitoBean
+    private LmsCourseLessonService courseLessonService;
+    @MockitoBean
+    private LmsCertTemplateService certTemplateService;
+    @MockitoBean
+    private LmsCertificateService certificateService;
+    @MockitoBean
+    private LmsLearnService learnService;
+    @MockitoBean
+    private LmsFavoriteService favoriteService;
     @MockitoBean
     private LmsCreditRecordService creditRecordService;
     @MockitoBean
@@ -177,6 +205,46 @@ public class LmsPlanUserServiceImplTest extends BaseDbUnitTest {
         LmsPlanDO finished = createPlan(LmsPlanStatusEnum.FINISHED);
         assertServiceException(() -> planUserService.assignPlanUsers(buildAssignReqVO(finished)),
                 PLAN_STATUS_NOT_PUBLISHED);
+    }
+
+    @Test
+    public void testRecalculatePlan() {
+        // mock 数据：两名在训学员，一人完成必修课程，一人未完成
+        LmsCourseDO course = createCourse();
+        LmsPlanDO plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
+        createPlanCourse(plan.getId(), course.getId(), true, 0);
+        createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserStatusEnum.TRAINING);
+        createPlanUser(plan.getId(), OTHER_STUDENT_ID, LmsPlanUserStatusEnum.TRAINING);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), plan.getId());
+        enrollmentMapper.updateById(new LmsEnrollmentDO().setId(enrollment.getId())
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
+        createEnrollment(OTHER_STUDENT_ID, course.getId(), plan.getId());
+
+        // 调用
+        planUserService.recalculatePlan(plan.getId());
+        // 断言：只有达标的学员结业并发证
+        assertEquals(LmsPlanUserStatusEnum.PASSED.getStatus(), getPlanUserStatus(plan.getId(), STUDENT_ID));
+        assertEquals(LmsPlanUserStatusEnum.TRAINING.getStatus(), getPlanUserStatus(plan.getId(), OTHER_STUDENT_ID));
+        verify(certificateService).issuePlanCertificate(any());
+        // 断言：排课与考勤按计划批量查询，不逐个学员查询
+        verify(planScheduleService).getScheduleList(any());
+        verify(planAttendanceService).getAttendanceListByPlanIdAndUserIds(eq(plan.getId()), any());
+    }
+
+    @Test
+    public void testUrgePlanUsers() {
+        // mock 数据
+        LmsPlanDO plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
+        createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserStatusEnum.TRAINING);
+        // 准备参数
+        LmsPlanUserUrgeReqVO reqVO = new LmsPlanUserUrgeReqVO();
+        reqVO.setPlanId(plan.getId());
+
+        // 调用，并断言：首次催学成功
+        assertEquals(1, planUserService.urgePlanUsers(reqVO));
+        // 调用，并断言异常：24 小时内不允许重复催学，也不再发送站内信
+        assertServiceException(() -> planUserService.urgePlanUsers(reqVO), PLAN_USER_REMIND_TOO_OFTEN);
+        verify(notifyMessageSendApi).sendSingleMessageToAdmin(any());
     }
 
     @Test

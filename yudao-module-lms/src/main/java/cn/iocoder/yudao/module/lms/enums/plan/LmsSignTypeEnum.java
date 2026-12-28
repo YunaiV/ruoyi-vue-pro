@@ -16,9 +16,7 @@ import java.util.Arrays;
 public enum LmsSignTypeEnum implements ArrayValuable<Integer> {
 
     SELF(1, "自助签到"),
-    MANUAL(2, "管理员代签"),
-    IMPORT(3, "直播导入"),
-    SYSTEM(4, "系统补缺");
+    MANUAL(2, "管理员代签");
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(LmsSignTypeEnum::getType).toArray(Integer[]::new);
 

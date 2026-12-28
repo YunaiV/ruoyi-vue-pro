@@ -3,8 +3,6 @@ package cn.iocoder.yudao.module.lms.service.plan;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.plan.LmsPortalSignInReqVO;
-import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.schedule.LmsTeachingAttendanceImportExcelVO;
-import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.schedule.LmsTeachingAttendanceImportRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.schedule.LmsTeachingAttendancePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.schedule.LmsTeachingAttendanceUpdateReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.schedule.LmsTeachingSchedulePageReqVO;
@@ -29,14 +27,17 @@ import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserSourceEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsSignTypeEnum;
+import cn.iocoder.yudao.module.lms.service.cert.LmsCertTemplateService;
 import cn.iocoder.yudao.module.lms.service.cert.LmsCertificateService;
+import cn.iocoder.yudao.module.lms.service.course.LmsCategoryService;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
+import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerServiceImpl;
 import cn.iocoder.yudao.module.lms.service.permission.LmsTeachingPermissionServiceImpl;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
-import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -54,7 +55,6 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 /**
@@ -62,7 +62,8 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-@Import({LmsPlanAttendanceServiceImpl.class, LmsPlanUserServiceImpl.class, LmsTeachingPermissionServiceImpl.class,
+@Import({LmsPlanAttendanceServiceImpl.class, LmsPlanServiceImpl.class, LmsPlanUserServiceImpl.class,
+        LmsPlanScheduleServiceImpl.class, LmsLecturerServiceImpl.class, LmsTeachingPermissionServiceImpl.class,
         LmsSignTokenRedisDAO.class})
 public class LmsPlanAttendanceServiceImplTest extends BaseDbAndRedisUnitTest {
 
@@ -90,6 +91,12 @@ public class LmsPlanAttendanceServiceImplTest extends BaseDbAndRedisUnitTest {
     private StringRedisTemplate stringRedisTemplate;
 
     @MockitoBean
+    private LmsCategoryService categoryService;
+    @MockitoBean
+    private LmsCourseService courseService;
+    @MockitoBean
+    private LmsCertTemplateService certTemplateService;
+    @MockitoBean
     private LmsEnrollmentService enrollmentService;
     @MockitoBean
     private LmsCertificateService certificateService;
@@ -108,7 +115,7 @@ public class LmsPlanAttendanceServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @BeforeEach
     public void setUp() {
-        // 清空 Redis，避免签到口令、签到失败次数影响其他用例
+        // 清空 Redis，避免签到口令影响其他用例
         stringRedisTemplate.execute((RedisCallback<Object>) connection -> {
             connection.serverCommands().flushDb();
             return null;
@@ -172,16 +179,11 @@ public class LmsPlanAttendanceServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void testSignIn_lockedAfterErrors() {
-        String code = attendanceService.createSignToken(TEACHER_ID, schedule.getId());
+    public void testSignIn_codeInvalid() {
+        attendanceService.createSignToken(TEACHER_ID, schedule.getId());
 
-        // 连续输错 10 次后锁定，正确的口令也不能通过
-        for (int i = 0; i < 10; i++) {
-            assertServiceException(() -> attendanceService.signIn(STUDENT_ID, buildSignInReqVO("wrong")),
-                    ATTENDANCE_SIGN_CODE_INVALID);
-        }
-        assertServiceException(() -> attendanceService.signIn(STUDENT_ID, buildSignInReqVO(code)),
-                ATTENDANCE_SIGN_LOCKED);
+        assertServiceException(() -> attendanceService.signIn(STUDENT_ID, buildSignInReqVO("wrong")),
+                ATTENDANCE_SIGN_CODE_INVALID);
         assertNull(attendanceMapper.selectByScheduleIdAndUserId(schedule.getId(), STUDENT_ID));
     }
 
@@ -228,10 +230,8 @@ public class LmsPlanAttendanceServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @Test
     public void testUpdateAttendance() {
-        LmsTeachingAttendanceUpdateReqVO reqVO = new LmsTeachingAttendanceUpdateReqVO();
-        reqVO.setScheduleId(schedule.getId());
-        reqVO.setUserId(STUDENT_ID);
-        reqVO.setStatus(LmsAttendanceStatusEnum.ABSENT.getStatus());
+        LmsTeachingAttendanceUpdateReqVO reqVO = buildAttendanceUpdateReqVO(
+                Collections.singletonList(STUDENT_ID), LmsAttendanceStatusEnum.ABSENT);
 
         // 非归属讲师不能修改
         assertServiceException(() -> attendanceService.updateAttendance(OTHER_TEACHER_ID, reqVO), TEACHING_NOT_OWNER);
@@ -241,43 +241,48 @@ public class LmsPlanAttendanceServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(LmsSignTypeEnum.MANUAL.getType(), attendance.getSignType());
         assertNull(attendance.getSignInTime());
         assertEquals(LmsPlanUserStatusEnum.TRAINING.getStatus(), getPlanUserStatus(plan.getId(), STUDENT_ID));
-        // 不在计划内的用户不能补签
-        reqVO.setUserId(OTHER_STUDENT_ID);
-        assertServiceException(() -> attendanceService.updateAttendance(TEACHER_ID, reqVO), ATTENDANCE_USER_NOT_IN_PLAN);
     }
 
     @Test
-    public void testImportAttendanceList() {
-        LmsTeachingAttendanceImportExcelVO item = new LmsTeachingAttendanceImportExcelVO();
-        item.setUsername("user" + STUDENT_ID);
-        item.setDurationMinutes(30);
-        // mock 方法
-        AdminUserRespDTO student = new AdminUserRespDTO();
-        student.setId(STUDENT_ID);
-        student.setUsername("user" + STUDENT_ID);
-        when(adminUserApi.getUserList(eq(Collections.singleton(STUDENT_ID)))).thenReturn(Collections.singletonList(student));
+    public void testUpdateAttendance_batch() {
+        // mock 数据：两名学员在训，其中一人已缺勤
+        createPlanUser(plan.getId(), OTHER_STUDENT_ID, LmsPlanUserStatusEnum.TRAINING);
+        attendanceService.updateAttendance(TEACHER_ID, buildAttendanceUpdateReqVO(
+                Collections.singletonList(STUDENT_ID), LmsAttendanceStatusEnum.ABSENT));
 
-        // 已有自助签到记录时，导入更新原记录
-        LmsPlanAttendanceDO attendance = new LmsPlanAttendanceDO().setPlanId(plan.getId()).setScheduleId(schedule.getId())
-                .setUserId(STUDENT_ID).setDeptId(DEPT_ID).setStatus(LmsAttendanceStatusEnum.NORMAL.getStatus())
-                .setSignType(LmsSignTypeEnum.SELF.getType());
-        attendanceMapper.insert(attendance);
-        LmsTeachingAttendanceImportRespVO respVO = attendanceService.importAttendanceList(TEACHER_ID, schedule.getId(), Collections.singletonList(item));
-        assertEquals(1, respVO.getSuccessCount());
-        LmsPlanAttendanceDO dbAttendance = attendanceMapper.selectById(attendance.getId());
-        assertEquals(LmsSignTypeEnum.IMPORT.getType(), dbAttendance.getSignType());
-        assertEquals(1800, dbAttendance.getDuration());
+        // 调用：批量改为正常，编号重复时只处理一次
+        attendanceService.updateAttendance(TEACHER_ID, buildAttendanceUpdateReqVO(
+                Arrays.asList(OTHER_STUDENT_ID, STUDENT_ID, OTHER_STUDENT_ID), LmsAttendanceStatusEnum.NORMAL));
+        // 断言：每人一条考勤，并重算结业
+        assertEquals(2, attendanceMapper.selectCount());
+        for (Long studentId : Arrays.asList(STUDENT_ID, OTHER_STUDENT_ID)) {
+            LmsPlanAttendanceDO attendance = attendanceMapper.selectByScheduleIdAndUserId(schedule.getId(), studentId);
+            assertEquals(LmsAttendanceStatusEnum.NORMAL.getStatus(), attendance.getStatus());
+            assertEquals(LmsSignTypeEnum.MANUAL.getType(), attendance.getSignType());
+            assertNotNull(attendance.getSignInTime());
+            assertEquals(LmsPlanUserStatusEnum.PASSED.getStatus(), getPlanUserStatus(plan.getId(), studentId));
+        }
+    }
 
-        // 人工修正后，导入不覆盖
-        attendanceMapper.updateById(new LmsPlanAttendanceDO().setId(attendance.getId())
-                .setStatus(LmsAttendanceStatusEnum.ABSENT.getStatus()).setSignType(LmsSignTypeEnum.MANUAL.getType()));
-        respVO = attendanceService.importAttendanceList(TEACHER_ID, schedule.getId(), Collections.singletonList(item));
-        assertEquals(0, respVO.getSuccessCount());
-        assertEquals(1, respVO.getFailureMessages().size());
-        // 查询之后才被人工修正的，更新时也不覆盖
-        assertEquals(0, attendanceMapper.updateByIdAndSignTypeNot(attendance.getId(), LmsSignTypeEnum.MANUAL.getType(),
-                new LmsPlanAttendanceDO().setStatus(LmsAttendanceStatusEnum.NORMAL.getStatus())));
-        assertEquals(LmsAttendanceStatusEnum.ABSENT.getStatus(), attendanceMapper.selectById(attendance.getId()).getStatus());
+    @Test
+    public void testUpdateAttendance_notInPlan() {
+        // 准备参数：包含不在计划内的用户
+        LmsTeachingAttendanceUpdateReqVO reqVO = buildAttendanceUpdateReqVO(
+                Arrays.asList(STUDENT_ID, OTHER_STUDENT_ID), LmsAttendanceStatusEnum.NORMAL);
+
+        // 调用，并断言异常
+        assertServiceException(() -> attendanceService.updateAttendance(TEACHER_ID, reqVO), ATTENDANCE_USER_NOT_IN_PLAN);
+        // 断言：整体回滚，在班学员的考勤也不保存
+        assertEquals(0, attendanceMapper.selectCount());
+        assertEquals(LmsPlanUserStatusEnum.TRAINING.getStatus(), getPlanUserStatus(plan.getId(), STUDENT_ID));
+    }
+
+    private LmsTeachingAttendanceUpdateReqVO buildAttendanceUpdateReqVO(List<Long> userIds, LmsAttendanceStatusEnum status) {
+        LmsTeachingAttendanceUpdateReqVO reqVO = new LmsTeachingAttendanceUpdateReqVO();
+        reqVO.setScheduleId(schedule.getId());
+        reqVO.setUserIds(userIds);
+        reqVO.setStatus(status.getStatus());
+        return reqVO;
     }
 
     private LmsPlanScheduleDO createSchedule(Long planId, LmsLecturerDO lecturer, LocalDateTime startTime) {

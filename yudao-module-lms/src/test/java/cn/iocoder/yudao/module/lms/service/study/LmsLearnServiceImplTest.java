@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.lms.service.study;
 
+import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalHeartbeatReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalHeartbeatRespVO;
@@ -32,15 +33,15 @@ import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserSourceEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
-import cn.iocoder.yudao.module.lms.framework.lms.config.LmsConfiguration;
 import cn.iocoder.yudao.module.lms.service.cert.LmsCertTemplateService;
-import cn.iocoder.yudao.module.lms.service.cert.LmsCertificatePdfRenderer;
 import cn.iocoder.yudao.module.lms.service.cert.LmsCertificateServiceImpl;
 import cn.iocoder.yudao.module.lms.service.course.LmsCategoryService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseChapterServiceImpl;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonServiceImpl;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseServiceImpl;
 import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerService;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanAttendanceService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanScheduleService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanServiceImpl;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserServiceImpl;
@@ -55,7 +56,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -65,7 +69,7 @@ import static org.junit.jupiter.api.Assertions.*;
  *
  * @author 芋道源码
  */
-@Import({LmsLearnServiceImpl.class, LmsEnrollmentServiceImpl.class, LmsCreditRecordServiceImpl.class, LmsConfiguration.class,
+@Import({LmsLearnServiceImpl.class, LmsEnrollmentServiceImpl.class, LmsCreditRecordServiceImpl.class,
         LmsCourseServiceImpl.class, LmsCourseChapterServiceImpl.class, LmsCourseLessonServiceImpl.class,
         LmsPlanServiceImpl.class, LmsPlanUserServiceImpl.class, LmsCertificateServiceImpl.class})
 public class LmsLearnServiceImplTest extends BaseDbUnitTest {
@@ -76,6 +80,10 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
 
     @Resource
     private LmsLearnService learnService;
+    @Resource
+    private LmsEnrollmentService enrollmentService;
+    @Resource
+    private LmsCourseLessonService courseLessonService;
 
     @Resource
     private LmsLessonRecordMapper lessonRecordMapper;
@@ -109,7 +117,9 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private LmsPlanScheduleService planScheduleService;
     @MockitoBean
-    private LmsCertificatePdfRenderer certificatePdfRenderer;
+    private LmsPlanAttendanceService planAttendanceService;
+    @MockitoBean
+    private LmsFavoriteService favoriteService;
     @MockitoBean
     private AdminUserApi adminUserApi;
     @MockitoBean
@@ -178,7 +188,6 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
         // 调用：首次上报
         LmsPortalHeartbeatRespVO respVO = learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, lesson, 15, 15));
         // 断言
-        assertTrue(respVO.getAccepted());
         assertFalse(respVO.getFinished());
         assertEquals(15, respVO.getMaxWatchedPosition());
         assertProgress("7.5", respVO.getProgress());
@@ -190,7 +199,12 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
         // 断言：最远位置、有效时长与续播位置都向前推进
         assertProgress("15", respVO.getProgress());
         assertRecord(enrollment, lesson, 30, 30, 30);
-        assertEquals(30, enrollmentMapper.selectById(enrollment.getId()).getEffectiveDuration());
+        // 断言：更新选课的最近学习信息
+        LmsEnrollmentDO dbEnrollment = enrollmentMapper.selectById(enrollment.getId());
+        assertEquals(LmsEnrollmentStatusEnum.LEARNING.getStatus(), dbEnrollment.getStatus());
+        assertEquals(lesson.getId(), dbEnrollment.getLastLessonId());
+        assertNotNull(dbEnrollment.getStartTime());
+        assertNotNull(dbEnrollment.getLastStudyTime());
     }
 
     @Test
@@ -201,14 +215,12 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
         LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), 0L);
         learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, lesson, 15, 15));
         updateLastHeartbeatTime(0);
-        LmsLessonRecordDO oldRecord = getLessonRecord(enrollment, lesson);
 
-        // 调用：距离上次有效心跳不足 1 秒
-        LmsPortalHeartbeatRespVO respVO = learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, lesson, 18, 3));
-        // 断言：忽略上报，有效心跳时间与学习记录都不变
-        assertFalse(respVO.getAccepted());
+        // 调用：刚上报过，又立即上报
+        LmsPortalHeartbeatRespVO respVO = learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, lesson, 60, 45));
+        // 断言：按真实经过的时间封顶，有效时长与最远位置都不推进
+        assertEquals(15, respVO.getMaxWatchedPosition());
         assertRecord(enrollment, lesson, 15, 15, 15);
-        assertEquals(oldRecord.getLastHeartbeatTime(), getLessonRecord(enrollment, lesson).getLastHeartbeatTime());
     }
 
     @Test
@@ -240,7 +252,6 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
         // 调用：观看 10 秒后，拖到 130 秒
         LmsPortalHeartbeatRespVO respVO = learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, lesson, 130, 10));
         // 断言：位置截断到观看秒数加 5 秒容差，续播位置也不前进到 130 秒
-        assertTrue(respVO.getAccepted());
         assertEquals(15, respVO.getMaxWatchedPosition());
         assertProgress("7.5", respVO.getProgress());
         assertRecord(enrollment, lesson, 10, 15, 15);
@@ -256,7 +267,6 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
         // 调用：首次直接拖到片尾，并上报全部时长
         LmsPortalHeartbeatRespVO respVO = learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, lesson, 200, 200));
         // 断言：最远位置到达片尾，但有效时长只按 30 秒、2 倍速累加，不会完课
-        assertTrue(respVO.getAccepted());
         assertFalse(respVO.getFinished());
         assertProgress("30", respVO.getProgress());
         assertRecord(enrollment, lesson, 60, 200, 200);
@@ -278,17 +288,17 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
         LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), 0L);
         learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, first, 30, 30));
 
-        // 调用，并断言：同时上报另一个课时，会被忽略
-        updateLastHeartbeatTime(0);
-        assertFalse(learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, second, 30, 30)).getAccepted());
-        assertRecord(enrollment, second, 0, 0, 0);
-
-        // 调用，并断言：15 秒后上报另一个课时，只累加 15 秒
-        updateLastHeartbeatTime(15);
-        assertTrue(learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, second, 30, 30)).getAccepted());
+        // 调用，并断言：切换到另一个课时，按该课时自身的首次心跳计算
+        learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, second, 20, 20));
         assertRecord(enrollment, first, 30, 30, 30);
-        assertRecord(enrollment, second, 15, 30, 30);
-        assertProgress("7.5", getLessonRecord(enrollment, second).getProgress());
+        assertRecord(enrollment, second, 20, 20, 20);
+
+        // 调用，并断言：15 秒后继续学习，只累加 15 秒，不影响另一个课时
+        updateLastHeartbeatTime(15);
+        learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, second, 50, 30));
+        assertRecord(enrollment, first, 30, 30, 30);
+        assertRecord(enrollment, second, 35, 50, 50);
+        assertProgress("17.5", getLessonRecord(enrollment, second).getProgress());
     }
 
     @Test
@@ -380,6 +390,46 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
                 LESSON_RECORD_TYPE_CANNOT_COMPLETE);
         assertServiceException(() -> learnService.completeLesson(STUDENT_ID, enrollment.getId(), homework.getId()),
                 LESSON_RECORD_TYPE_CANNOT_COMPLETE);
+    }
+
+    @Test
+    public void testDeleteLesson_refreshEnrollment() {
+        // mock 数据：两个课时，一名学员学完第一个课时，另一名学员尚未开始
+        LmsCourseDO course = createCourse(new LmsCourseDO().setCredit(new BigDecimal("2")));
+        LmsCourseLessonDO first = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
+        LmsCourseLessonDO second = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 2);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), 0L);
+        LmsEnrollmentDO otherEnrollment = createEnrollment(OTHER_STUDENT_ID, course.getId(), 0L);
+        learnService.completeLesson(STUDENT_ID, enrollment.getId(), first.getId());
+        assertEquals(LmsEnrollmentStatusEnum.LEARNING.getStatus(), enrollmentMapper.selectById(enrollment.getId()).getStatus());
+
+        // 调用：删除没有学习记录的课时
+        courseLessonService.deleteLesson(second.getId());
+        // 断言：已学完其余课时的选课变为已完成，并入账学分
+        LmsEnrollmentDO dbEnrollment = enrollmentMapper.selectById(enrollment.getId());
+        assertEquals(LmsEnrollmentStatusEnum.FINISHED.getStatus(), dbEnrollment.getStatus());
+        assertProgress("100", dbEnrollment.getProgress());
+        assertNotNull(dbEnrollment.getFinishTime());
+        assertEquals(1, creditRecordMapper.selectCount());
+        // 断言：未开始的选课不受影响
+        assertEquals(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus(),
+                enrollmentMapper.selectById(otherEnrollment.getId()).getStatus());
+    }
+
+    @Test
+    public void testGetTopEnrollmentCountGroupByCourseId() {
+        // mock 数据：三门课程，选课人数分别为 1、2、1
+        createEnrollment(STUDENT_ID, 1L, 0L);
+        createEnrollment(STUDENT_ID, 2L, 0L);
+        createEnrollment(OTHER_STUDENT_ID, 2L, 0L);
+        createEnrollment(STUDENT_ID, 3L, 0L);
+
+        // 调用
+        List<Map<String, Object>> rows = enrollmentService.getTopEnrollmentCountGroupByCourseId(2);
+        // 断言：按选课人数倒序，人数相同时按课程编号升序，只返回前 2 条
+        assertEquals(Arrays.asList(2L, 1L), convertList(rows, row -> MapUtil.getLong(row, "group_id")));
+        assertEquals(2L, MapUtil.getLong(rows.get(0), "total"));
+        assertEquals(0L, MapUtil.getLong(rows.get(0), "finish_total"));
     }
 
     private LmsCourseDO createCourse() {

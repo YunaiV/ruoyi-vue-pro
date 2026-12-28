@@ -10,7 +10,6 @@ import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
-import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
@@ -55,10 +54,6 @@ public interface LmsCourseMapper extends BaseMapperX<LmsCourseDO> {
 
     default Long selectCountByStatus(Integer status) {
         return selectCount(LmsCourseDO::getStatus, status);
-    }
-
-    default Long selectCountByCreateTimeAfter(LocalDateTime createTime) {
-        return selectCount(new LambdaQueryWrapperX<LmsCourseDO>().ge(LmsCourseDO::getCreateTime, createTime));
     }
 
     default Long selectCountByCategoryId(Long categoryId) {

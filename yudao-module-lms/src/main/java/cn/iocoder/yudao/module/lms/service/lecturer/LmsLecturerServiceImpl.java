@@ -145,6 +145,11 @@ public class LmsLecturerServiceImpl implements LmsLecturerService {
     }
 
     @Override
+    public List<LmsLecturerDO> getLecturerListByUserId(Long userId) {
+        return lecturerMapper.selectListByUserId(userId);
+    }
+
+    @Override
     public PageResult<LmsLecturerDO> getLecturerPage(LmsLecturerPageReqVO pageReqVO) {
         return lecturerMapper.selectPage(pageReqVO);
     }

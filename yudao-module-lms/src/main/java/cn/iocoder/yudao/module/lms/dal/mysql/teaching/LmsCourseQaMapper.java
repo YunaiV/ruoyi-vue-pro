@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.lms.dal.mysql.teaching;
 
-import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
@@ -46,10 +45,9 @@ public interface LmsCourseQaMapper extends BaseMapperX<LmsCourseQaDO> {
                 .orderByDesc(LmsCourseQaDO::getId));
     }
 
-    default List<LmsCourseQaDO> selectListByParentIds(Collection<Long> parentIds, Boolean hidden) {
+    default List<LmsCourseQaDO> selectListByParentIds(Collection<Long> parentIds) {
         return selectList(new LambdaQueryWrapperX<LmsCourseQaDO>()
                 .in(LmsCourseQaDO::getParentId, parentIds)
-                .eqIfPresent(LmsCourseQaDO::getHidden, hidden)
                 .orderByAsc(LmsCourseQaDO::getId));
     }
 
@@ -66,23 +64,14 @@ public interface LmsCourseQaMapper extends BaseMapperX<LmsCourseQaDO> {
      *
      * @param id         编号
      * @param hidden     是否隐藏
-     * @param hideReason 隐藏原因，恢复时为空
      * @param hideUserId 隐藏操作人，恢复时为空
      * @param hideTime   隐藏时间，恢复时为空
      */
-    default void updateHiddenById(Long id, Boolean hidden, String hideReason, Long hideUserId, LocalDateTime hideTime) {
+    default void updateHiddenById(Long id, Boolean hidden, Long hideUserId, LocalDateTime hideTime) {
         update(new LmsCourseQaDO().setHidden(hidden).setTop(false), new LambdaUpdateWrapper<LmsCourseQaDO>()
                 .eq(LmsCourseQaDO::getId, id)
-                .set(LmsCourseQaDO::getHideReason, StrUtil.nullToEmpty(hideReason))
                 .set(LmsCourseQaDO::getHideUserId, hideUserId)
                 .set(LmsCourseQaDO::getHideTime, hideTime));
-    }
-
-    default Long selectCountByParentIdAndReplied(Long parentId, Boolean replied, Boolean hidden) {
-        return selectCount(new LambdaQueryWrapperX<LmsCourseQaDO>()
-                .eq(LmsCourseQaDO::getParentId, parentId)
-                .eq(LmsCourseQaDO::getReplied, replied)
-                .eq(LmsCourseQaDO::getHidden, hidden));
     }
 
 }

@@ -42,10 +42,6 @@ public interface LmsHomeworkRecordMapper extends BaseMapperX<LmsHomeworkRecordDO
         return selectFirstOne(LmsHomeworkRecordDO::getLessonRecordId, lessonRecordId, LmsHomeworkRecordDO::getLatest, true);
     }
 
-    default LmsHomeworkRecordDO selectByIdForUpdate(Long id) {
-        return selectOneForUpdate(LmsHomeworkRecordDO::getId, id);
-    }
-
     /**
      * 批改作业；只有最新一轮且待批改时更新
      *
@@ -58,10 +54,6 @@ public interface LmsHomeworkRecordMapper extends BaseMapperX<LmsHomeworkRecordDO
                 .eq(LmsHomeworkRecordDO::getId, id)
                 .eq(LmsHomeworkRecordDO::getLatest, true)
                 .eq(LmsHomeworkRecordDO::getStatus, LmsHomeworkStatusEnum.PENDING.getStatus()));
-    }
-
-    default Long selectCountByStatus(Integer status) {
-        return selectCount(LmsHomeworkRecordDO::getStatus, status);
     }
 
 }

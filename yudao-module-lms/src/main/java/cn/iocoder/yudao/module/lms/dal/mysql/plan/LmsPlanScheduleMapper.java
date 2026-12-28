@@ -11,7 +11,6 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -33,32 +32,11 @@ public interface LmsPlanScheduleMapper extends BaseMapperX<LmsPlanScheduleDO> {
                 .orderByDesc(LmsPlanScheduleDO::getId));
     }
 
-    default List<LmsPlanScheduleDO> selectListByPlanId(Long planId) {
-        return selectListByPlanIds(Collections.singleton(planId));
-    }
-
     default List<LmsPlanScheduleDO> selectListByPlanIds(Collection<Long> planIds) {
         return selectList(new LambdaQueryWrapperX<LmsPlanScheduleDO>()
                 .in(LmsPlanScheduleDO::getPlanId, planIds)
                 .orderByAsc(LmsPlanScheduleDO::getStartTime)
                 .orderByAsc(LmsPlanScheduleDO::getId));
-    }
-
-    /**
-     * 查询讲师在时间段内有冲突的未取消排课
-     *
-     * @param lecturerId 讲师编号
-     * @param startTime  开始时间
-     * @param endTime    结束时间
-     * @return 排课列表
-     */
-    default List<LmsPlanScheduleDO> selectListByLecturerIdAndTimeOverlap(Long lecturerId, LocalDateTime startTime,
-                                                                       LocalDateTime endTime) {
-        return selectList(new LambdaQueryWrapperX<LmsPlanScheduleDO>()
-                .eq(LmsPlanScheduleDO::getLecturerId, lecturerId)
-                .eq(LmsPlanScheduleDO::getStatus, LmsPlanScheduleStatusEnum.NORMAL.getStatus())
-                .lt(LmsPlanScheduleDO::getStartTime, endTime)
-                .gt(LmsPlanScheduleDO::getEndTime, startTime));
     }
 
     default Long selectCountByLecturerId(Long lecturerId) {

@@ -80,10 +80,14 @@ public interface LmsPlanUserMapper extends BaseMapperX<LmsPlanUserDO> {
         return selectOneForUpdate(LmsPlanUserDO::getPlanId, planId, LmsPlanUserDO::getUserId, userId);
     }
 
-    default List<LmsPlanUserDO> selectListByPlanIdAndStatuses(Long planId, Collection<Integer> statuses) {
-        return selectList(new LambdaQueryWrapperX<LmsPlanUserDO>()
+    default List<LmsPlanUserDO> selectListByPlanIdAndStatus(Long planId, Integer status) {
+        return selectList(LmsPlanUserDO::getPlanId, planId, LmsPlanUserDO::getStatus, status);
+    }
+
+    default List<LmsPlanUserDO> selectListByPlanIdAndStatusForUpdate(Long planId, Integer status) {
+        return selectListForUpdate(new LambdaQueryWrapperX<LmsPlanUserDO>()
                 .eq(LmsPlanUserDO::getPlanId, planId)
-                .in(LmsPlanUserDO::getStatus, statuses));
+                .eq(LmsPlanUserDO::getStatus, status));
     }
 
     default List<LmsPlanUserDO> selectListByPlanIdAndUserIds(Long planId, Collection<Long> userIds) {
@@ -131,18 +135,6 @@ public interface LmsPlanUserMapper extends BaseMapperX<LmsPlanUserDO> {
                 .eq(LmsPlanUserDO::getId, id)
                 .and(wrapper -> wrapper.isNull(LmsPlanUserDO::getLastRemindTime)
                         .or().le(LmsPlanUserDO::getLastRemindTime, beforeTime)));
-    }
-
-    /**
-     * 恢复催学时间，用于发送失败后回退
-     *
-     * @param id             编号
-     * @param lastRemindTime 催学时间，允许为空
-     */
-    default void updateLastRemindTimeById(Long id, LocalDateTime lastRemindTime) {
-        update(null, new LambdaUpdateWrapper<LmsPlanUserDO>()
-                .eq(LmsPlanUserDO::getId, id)
-                .set(LmsPlanUserDO::getLastRemindTime, lastRemindTime));
     }
 
     default Long selectCountByPlanIdsAndStatuses(Collection<Long> planIds, Collection<Integer> statuses) {

@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.lms.controller.admin.course;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.lms.controller.admin.course.vo.lesson.LmsCourseLessonPreviewRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.lesson.LmsCourseLessonRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.lesson.LmsCourseLessonSaveReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
@@ -70,9 +69,10 @@ public class LmsCourseLessonController {
     @Operation(summary = "预览课时", description = "不产生学习记录，不包含讲师备注")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:course:query')")
-    public CommonResult<LmsCourseLessonPreviewRespVO> previewLesson(@RequestParam("id") Long id) {
+    public CommonResult<LmsCourseLessonRespVO> previewLesson(@RequestParam("id") Long id) {
         LmsCourseLessonDO lesson = courseLessonService.getLesson(id);
-        return success(BeanUtils.toBean(lesson, LmsCourseLessonPreviewRespVO.class));
+        // 预览只需查询权限，不返回讲师备注
+        return success(BeanUtils.toBean(lesson, LmsCourseLessonRespVO.class, respVO -> respVO.setInstructorNotes(null)));
     }
 
 }

@@ -12,10 +12,10 @@ import java.math.BigDecimal;
 @ExcelIgnoreUnannotated
 public class LmsCreditSummaryRespVO {
 
-    @Schema(description = "学员用户编号，按部门汇总时为空", example = "1")
+    @Schema(description = "学员用户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long userId;
 
-    @Schema(description = "学员昵称，按部门汇总时为空", example = "张三")
+    @Schema(description = "学员昵称", example = "张三")
     @ExcelProperty("学员")
     private String nickname;
 
@@ -26,20 +26,8 @@ public class LmsCreditSummaryRespVO {
     @ExcelProperty("部门")
     private String deptName;
 
-    @Schema(description = "学员人数", example = "10")
-    @ExcelProperty("学员人数")
-    private Integer userCount;
-
-    @Schema(description = "达标人数", example = "8")
-    @ExcelProperty("达标人数")
-    private Integer reachedCount;
-
-    @Schema(description = "年度学分", example = "36.5")
+    @Schema(description = "年度学分", requiredMode = Schema.RequiredMode.REQUIRED, example = "36.5")
     @ExcelProperty("年度学分")
     private BigDecimal totalCredit;
-
-    @Schema(description = "年度目标学分", example = "40")
-    @ExcelProperty("年度目标")
-    private BigDecimal targetCredit;
 
 }

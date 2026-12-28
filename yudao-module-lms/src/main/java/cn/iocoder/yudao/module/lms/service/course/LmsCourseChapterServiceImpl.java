@@ -88,9 +88,7 @@ public class LmsCourseChapterServiceImpl implements LmsCourseChapterService {
         Set<Long> dbChapterIds = convertSet(dbChapters, LmsCourseChapterDO::getId);
         Set<Long> dbLessonIds = convertSet(dbLessons, LmsCourseLessonDO::getId);
         List<Long> chapterIds = convertList(sortReqVO.getChapters(), LmsCourseOutlineSortReqVO.Chapter::getId);
-        // TODO @AI：“CollUtil.emptyIfNull(”看看能不能去掉。agents md 里加下，非必要不要使用类似 CollUtil.emptyIfNull(保持代码的简洁；
-        List<Long> lessonIds = convertListByFlatMap(sortReqVO.getChapters(), chapter ->
-                CollUtil.emptyIfNull(chapter.getLessonIds()).stream());
+        List<Long> lessonIds = convertListByFlatMap(sortReqVO.getChapters(), chapter -> chapter.getLessonIds().stream());
         if (chapterIds.size() != dbChapterIds.size() || !dbChapterIds.containsAll(chapterIds)
                 || new HashSet<>(chapterIds).size() != chapterIds.size()
                 || lessonIds.size() != dbLessonIds.size() || !dbLessonIds.containsAll(lessonIds)
@@ -104,9 +102,9 @@ public class LmsCourseChapterServiceImpl implements LmsCourseChapterService {
         for (int i = 0; i < sortReqVO.getChapters().size(); i++) {
             LmsCourseOutlineSortReqVO.Chapter chapter = sortReqVO.getChapters().get(i);
             updateChapters.add(new LmsCourseChapterDO().setId(chapter.getId()).setSort(i));
-            List<Long> ids = CollUtil.emptyIfNull(chapter.getLessonIds());
-            for (int j = 0; j < ids.size(); j++) {
-                updateLessons.add(new LmsCourseLessonDO().setId(ids.get(j)).setChapterId(chapter.getId()).setSort(j));
+            for (int j = 0; j < chapter.getLessonIds().size(); j++) {
+                updateLessons.add(new LmsCourseLessonDO().setId(chapter.getLessonIds().get(j))
+                        .setChapterId(chapter.getId()).setSort(j));
             }
         }
         chapterMapper.updateBatch(updateChapters);

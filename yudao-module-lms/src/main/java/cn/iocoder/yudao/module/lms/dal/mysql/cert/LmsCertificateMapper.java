@@ -90,11 +90,4 @@ public interface LmsCertificateMapper extends BaseMapperX<LmsCertificateDO> {
                 .set(LmsCertificateDO::getRevokeReason, null));
     }
 
-    default Long selectCountByExpireTimeBetween(LocalDateTime beginTime, LocalDateTime endTime) {
-        return selectCount(new LambdaQueryWrapperX<LmsCertificateDO>()
-                .eq(LmsCertificateDO::getRevoked, false)
-                .gt(LmsCertificateDO::getExpireTime, beginTime)
-                .le(LmsCertificateDO::getExpireTime, endTime));
-    }
-
 }

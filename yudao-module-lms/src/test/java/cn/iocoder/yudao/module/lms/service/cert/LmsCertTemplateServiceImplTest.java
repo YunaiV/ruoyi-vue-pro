@@ -1,25 +1,17 @@
 package cn.iocoder.yudao.module.lms.service.cert;
 
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.lms.controller.admin.cert.vo.template.LmsCertTemplateListReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.cert.vo.template.LmsCertTemplateSaveReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.cert.LmsCertTemplateDO;
-import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
-import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
 import cn.iocoder.yudao.module.lms.dal.mysql.cert.LmsCertTemplateMapper;
-import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseMapper;
-import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanMapper;
-import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
-import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanJoinModeEnum;
-import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
-import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanService;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 
@@ -27,9 +19,6 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
@@ -46,23 +35,17 @@ public class LmsCertTemplateServiceImplTest extends BaseDbUnitTest {
 
     @Resource
     private LmsCertTemplateMapper certTemplateMapper;
-    @Resource
-    private LmsCourseMapper courseMapper;
-    @Resource
-    private LmsPlanMapper planMapper;
 
     @MockitoBean
-    private LmsCertificatePdfRenderer certificatePdfRenderer;
+    private LmsCourseService courseService;
     @MockitoBean
-    private FileApi fileApi;
+    private LmsPlanService planService;
 
     @Test
     public void testCreateCertTemplate_success() {
         // 准备参数：带上编号，验证新增时忽略
         LmsCertTemplateSaveReqVO reqVO = buildSaveReqVO();
         reqVO.setId(1024L);
-        // mock 方法
-        when(fileApi.getFileContentByUrl(eq(reqVO.getLogoUrl()), anyLong())).thenReturn(new byte[]{1});
 
         // 调用
         Long id = certTemplateService.createCertTemplate(reqVO);
@@ -73,17 +56,6 @@ public class LmsCertTemplateServiceImplTest extends BaseDbUnitTest {
         assertEquals("结业证书", template.getTitle());
         assertEquals(reqVO.getLogoUrl(), template.getLogoUrl());
         assertNull(template.getSealUrl());
-    }
-
-    @Test
-    public void testCreateCertTemplate_imageNotExists() {
-        // 准备参数
-        LmsCertTemplateSaveReqVO reqVO = buildSaveReqVO();
-
-        // 调用，并断言异常
-        assertServiceException(() -> certTemplateService.createCertTemplate(reqVO), FILE_NOT_EXISTS);
-        // 断言：没有保存模板
-        assertEquals(0, certTemplateMapper.selectCount());
     }
 
     @Test
@@ -134,20 +106,18 @@ public class LmsCertTemplateServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testDeleteCertTemplate_used() {
-        // mock 数据：分别被课程、培训计划使用
+        // mock 数据
         Long courseTemplateId = createCertTemplate().getId();
-        LmsCourseDO course = createCourse(new LmsCourseDO().setCertificateTemplateId(courseTemplateId));
         Long planTemplateId = createCertTemplate().getId();
-        createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.DRAFT.getStatus()).setCertificateTemplateId(planTemplateId));
+        // mock 方法：分别被课程、培训计划使用
+        when(courseService.getCourseCountByCertificateTemplateId(eq(courseTemplateId))).thenReturn(1L);
+        when(planService.getPlanCountByCertificateTemplateId(eq(planTemplateId))).thenReturn(1L);
 
         // 调用，并断言异常
         assertServiceException(() -> certTemplateService.deleteCertTemplate(courseTemplateId), CERT_TEMPLATE_USED_BY_COURSE);
         assertServiceException(() -> certTemplateService.deleteCertTemplate(planTemplateId), CERT_TEMPLATE_USED_BY_PLAN);
-
-        // 调用，并断言：课程删除后，不再占用模板
-        courseMapper.deleteById(course.getId());
-        certTemplateService.deleteCertTemplate(courseTemplateId);
-        assertNull(certTemplateMapper.selectById(courseTemplateId));
+        // 断言：没有删除模板
+        assertEquals(2, certTemplateMapper.selectCount());
     }
 
     @Test
@@ -173,37 +143,11 @@ public class LmsCertTemplateServiceImplTest extends BaseDbUnitTest {
                 convertList(certTemplateService.getCertTemplateList(reqVO), LmsCertTemplateDO::getId));
     }
 
-    @Test
-    public void testPreviewCertTemplate() {
-        // 准备参数
-        LmsCertTemplateSaveReqVO reqVO = buildSaveReqVO();
-        reqVO.setLogoUrl(null);
-        // mock 方法
-        when(certificatePdfRenderer.render(any(), anyString())).thenReturn(new byte[]{1});
-
-        // 调用，并断言：只预览，不写入数据
-        assertArrayEquals(new byte[]{1}, certTemplateService.previewCertTemplate(reqVO));
-        assertEquals(0, certTemplateMapper.selectCount());
-    }
-
     private LmsCertTemplateDO createCertTemplate() {
         LmsCertTemplateDO template = new LmsCertTemplateDO().setName("通用培训模板")
                 .setTitle("培训证书").setContent("{userName} 已完成 {sourceTitle}").setIssuerName("培训中心");
         certTemplateMapper.insert(template);
         return template;
-    }
-
-    private LmsCourseDO createCourse(LmsCourseDO course) {
-        courseMapper.insert(course.setName("安全生产").setCategoryId(1L)
-                .setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus()));
-        return course;
-    }
-
-    private void createPlan(LmsPlanDO plan) {
-        LocalDateTime now = LocalDateTime.now().withNano(0);
-        planMapper.insert(plan.setName("新员工培训").setOwnerUserId(1L).setDeptId(10L)
-                .setStartTime(now.minusDays(1)).setEndTime(now.plusDays(7))
-                .setScopeType(LmsPlanScopeTypeEnum.USER.getType()).setJoinMode(LmsPlanJoinModeEnum.ASSIGN.getMode()));
     }
 
     private static LmsCertTemplateSaveReqVO buildSaveReqVO() {

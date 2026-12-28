@@ -30,7 +30,7 @@ public class LmsCourseOutlineSortReqVO {
         private Long id;
 
         @Schema(description = "课时编号列表，按显示顺序排列", requiredMode = Schema.RequiredMode.REQUIRED, example = "[1, 2]")
-        @NotEmpty(message = "课时编号列表不能为空")
+        @NotNull(message = "课时编号列表不能为空")
         private List<Long> lessonIds;
 
     }

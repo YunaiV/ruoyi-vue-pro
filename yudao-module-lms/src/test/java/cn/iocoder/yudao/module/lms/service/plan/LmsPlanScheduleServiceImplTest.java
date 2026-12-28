@@ -19,6 +19,8 @@ import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScheduleTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanTrainModeEnum;
+import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerServiceImpl;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -37,7 +39,7 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-@Import(LmsPlanScheduleServiceImpl.class)
+@Import({LmsPlanScheduleServiceImpl.class, LmsLecturerServiceImpl.class})
 public class LmsPlanScheduleServiceImplTest extends BaseDbUnitTest {
 
     private static final Long TEACHER_ID = 200L;
@@ -59,7 +61,11 @@ public class LmsPlanScheduleServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private LmsPlanUserService planUserService;
     @MockitoBean
+    private LmsPlanAttendanceService attendanceService;
+    @MockitoBean
     private LmsSignTokenRedisDAO signTokenRedisDAO;
+    @MockitoBean
+    private AdminUserApi adminUserApi;
 
     @Test
     public void testCreateSchedule_success() {
@@ -94,20 +100,6 @@ public class LmsPlanScheduleServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testCreateSchedule_lecturerConflict() {
-        // 准备：讲师在进行中的计划已有排课
-        LmsLecturerDO lecturer = createLecturer(TEACHER_ID);
-        LocalDateTime startTime = LocalDateTime.now().plusDays(1);
-        createSchedule(createPlan(LmsPlanStatusEnum.PUBLISHED).getId(), lecturer, startTime);
-        LmsPlanDO plan = createPlan(LmsPlanStatusEnum.DRAFT);
-
-        assertServiceException(() -> scheduleService.createSchedule(buildSaveReqVO(plan, lecturer, startTime.plusHours(1))),
-                SCHEDULE_LECTURER_CONFLICT, lecturer.getName(), "线下授课");
-        // 时间首尾相接不算冲突
-        assertNotNull(scheduleService.createSchedule(buildSaveReqVO(plan, lecturer, startTime.plusHours(2))));
-    }
-
-    @Test
     public void testCreateSchedule_invalid() {
         LmsLecturerDO lecturer = createLecturer(TEACHER_ID);
         LocalDateTime startTime = LocalDateTime.now().plusDays(1);
@@ -124,6 +116,22 @@ public class LmsPlanScheduleServiceImplTest extends BaseDbUnitTest {
         LmsPlanScheduleSaveReqVO courseReqVO = buildSaveReqVO(createPlan(LmsPlanStatusEnum.DRAFT), lecturer, startTime);
         courseReqVO.setCourseId(createCourse().getId());
         assertServiceException(() -> scheduleService.createSchedule(courseReqVO), SCHEDULE_COURSE_NOT_IN_PLAN);
+    }
+
+    @Test
+    public void testDeleteSchedule_hasAttendance() {
+        // mock 数据
+        LmsPlanDO plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
+        createSchedule(plan.getId(), createLecturer(TEACHER_ID), LocalDateTime.now());
+        Long id = scheduleMapper.selectList().get(0).getId();
+        // mock 方法
+        when(attendanceService.getAttendanceCountByScheduleId(eq(id))).thenReturn(1L, 0L);
+
+        // 调用，并断言：已有签到记录，不允许删除
+        assertServiceException(() -> scheduleService.deleteSchedule(id), SCHEDULE_HAS_ATTENDANCE);
+        // 调用，并断言：没有签到记录，允许删除
+        scheduleService.deleteSchedule(id);
+        assertNull(scheduleMapper.selectById(id));
     }
 
     private LmsPlanDO createPlan(LmsPlanStatusEnum status) {

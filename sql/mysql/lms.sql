@@ -6,7 +6,7 @@
 --   1. 永不删除，只改状态 / 原行 UPDATE 复活（deleted 恒为 b'0'）：
 --      lms_plan_user / lms_plan_attendance / lms_enrollment / lms_lesson_record /
 --      lms_homework_record / lms_certificate（撤销置 revoked=1，恢复置 revoked=0） /
---      lms_credit_record（冲正负流水）
+--      lms_credit_record（人工调整正负流水）
 --   2. 常规逻辑删除：
 --      lms_category / lms_course / lms_course_chapter / lms_course_lesson /
 --      lms_lecturer / lms_plan / lms_plan_course / lms_plan_schedule / lms_course_qa /
@@ -85,7 +85,6 @@ CREATE TABLE IF NOT EXISTS `lms_course_lesson` (
   `name`             varchar(128)  NOT NULL COMMENT '课时名称',
   `type`             tinyint       NOT NULL COMMENT '类型：1 视频，2 音频，3 PDF，4 图文，5 外链，6 作业',
   `url`              varchar(1024) NOT NULL DEFAULT '' COMMENT '原始对象路径或外链 URL（类型 1/2/3/5，禁止存短期签名）',
-  `subtitle_url`     varchar(512)  NOT NULL DEFAULT '' COMMENT '外挂 WebVTT 字幕路径（可选，仅视频）',
   `content`          mediumtext    NULL COMMENT '图文正文或作业要求（类型 4/6）',
   `duration`         int           NOT NULL DEFAULT 0 COMMENT '音视频时长，单位：秒',
   `instructor_notes` mediumtext    NULL COMMENT '讲师备注（严禁进入学员端 VO）',
@@ -245,7 +244,7 @@ CREATE TABLE IF NOT EXISTS `lms_plan_attendance` (
   `sign_in_time`  datetime     NULL COMMENT '签到时间',
   `sign_out_time` datetime     NULL COMMENT '签退时间',
   `duration`      int          NOT NULL DEFAULT 0 COMMENT '参与时长，单位：秒',
-  `sign_type`     tinyint      NOT NULL COMMENT '方式：1 自助签到 2 管理员代签 3 直播导入 4 系统补缺',
+  `sign_type`     tinyint      NOT NULL COMMENT '方式：1 自助签到 2 管理员代签',
   `remark`        varchar(255) NOT NULL DEFAULT '' COMMENT '修正说明',
   `creator`       varchar(64)  DEFAULT '' COMMENT '创建者',
   `create_time`   datetime     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -304,7 +303,6 @@ CREATE TABLE IF NOT EXISTS `lms_course_qa` (
   `last_ask_time`  datetime      NULL DEFAULT NULL COMMENT '最近提问或追问时间（仅顶层提问维护）',
   `top`            bit(1)        NOT NULL DEFAULT b'0' COMMENT '是否置顶',
   `hidden`         bit(1)        NOT NULL DEFAULT b'0' COMMENT '是否隐藏',
-  `hide_reason`    varchar(200)  NOT NULL DEFAULT '' COMMENT '隐藏原因',
   `hide_user_id`   bigint        NULL DEFAULT NULL COMMENT '隐藏操作人用户编号',
   `hide_time`      datetime      NULL DEFAULT NULL COMMENT '隐藏时间',
   `creator`        varchar(64)   DEFAULT '' COMMENT '创建者',
@@ -442,19 +440,19 @@ CREATE TABLE IF NOT EXISTS `lms_credit_record` (
   `id`            bigint       NOT NULL AUTO_INCREMENT COMMENT '学分流水编号',
   `user_id`       bigint       NOT NULL COMMENT '获分用户编号',
   `dept_id`       bigint       NOT NULL DEFAULT 0 COMMENT '写入时部门快照',
-  `biz_type`      tinyint      NOT NULL COMMENT '类型：1 课程完课 2 人工补录 3 冲正',
-  `biz_key`       varchar(64)  NOT NULL COMMENT '幂等键：完课=COURSE:{courseId}:{year}（每课每年1次），冲正=REV:{originId}',
+  `biz_type`      tinyint      NOT NULL COMMENT '类型：1 课程完课 2 人工调整',
+  `biz_key`       varchar(64)  NOT NULL COMMENT '幂等键：完课=COURSE:{courseId}:{year}（每课每年1次）',
   `enrollment_id` bigint       NOT NULL DEFAULT 0 COMMENT '选课编号',
   `course_id`     bigint       NOT NULL DEFAULT 0 COMMENT '课程编号',
-  `credit`        decimal(6,2) NOT NULL COMMENT '学分（冲正为负）',
-  `credit_year`   smallint     NOT NULL COMMENT '归属年度（冲正继承原流水年度）',
+  `credit`        decimal(6,2) NOT NULL COMMENT '学分（人工扣减为负）',
+  `credit_year`   smallint     NOT NULL COMMENT '归属年度',
   `gain_time`     datetime     NOT NULL COMMENT '获得时间',
-  `remark`        varchar(255) NOT NULL DEFAULT '' COMMENT '说明/冲正原因',
+  `remark`        varchar(255) NOT NULL DEFAULT '' COMMENT '说明',
   `creator`       varchar(64)  DEFAULT '' COMMENT '创建者',
   `create_time`   datetime     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updater`       varchar(64)  DEFAULT '' COMMENT '更新者',
   `update_time`   datetime     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  `deleted`       bit(1)       NOT NULL DEFAULT b'0' COMMENT '恒为 0，永不逻辑删除（调账走冲正负流水）',
+  `deleted`       bit(1)       NOT NULL DEFAULT b'0' COMMENT '恒为 0，永不逻辑删除（调账新增人工调整流水）',
   `tenant_id`     bigint       NOT NULL DEFAULT 0 COMMENT '租户编号',
   PRIMARY KEY (`id`),
   KEY `idx_user_biz` (`tenant_id`, `user_id`, `biz_key`),
@@ -487,7 +485,6 @@ INSERT IGNORE INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `p
 (31000, 'LMS 培训学习', '', 1, 354, 0, '/lms', 'ep:school', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31001, 'LMS 首页', '', 2, 1, 31000, 'home', 'ep:data-analysis', 'lms/home/index', 'LmsHome', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31020, '培训首页查询', 'lms:home:query', 3, 1, 31001, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(31021, '培训首页导出', 'lms:home:export', 3, 2, 31001, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31070, '课程资源', '', 1, 2, 31000, 'course', 'ep:reading', '', 'LmsCourseResource', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31014, '课程分类', '', 2, 1, 31070, 'category', 'ep:collection-tag', 'lms/category/index', 'LmsCategory', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31027, '分类查询', 'lms:category:query', 3, 1, 31014, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
@@ -531,12 +528,12 @@ INSERT IGNORE INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `p
 (31009, '学习档案', '', 2, 1, 31072, 'study', 'ep:folder-opened', 'lms/study/archive', 'LmsStudyArchive', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31058, '学习档案查询', 'lms:study-archive:query', 3, 1, 31009, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31059, '退课', 'lms:study-archive:update', 3, 2, 31009, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(31060, '核销重算', 'lms:study-archive:verify', 3, 3, 31009, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
+(31060, '人工核销', 'lms:study-archive:verify', 3, 3, 31009, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
+(31077, '学习档案导出', 'lms:study-archive:export', 3, 4, 31009, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31074, '学分记录', '', 2, 2, 31072, 'credit', 'ep:coin', 'lms/study/credit', 'LmsStudyCredit', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31061, '学分查询', 'lms:credit-record:query', 3, 1, 31074, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(31062, '学分补录', 'lms:credit-record:create', 3, 2, 31074, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(31063, '学分冲正', 'lms:credit-record:revoke', 3, 3, 31074, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(31064, '学分导出', 'lms:credit-record:export', 3, 4, 31074, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
+(31062, '学分调整', 'lms:credit-record:create', 3, 2, 31074, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
+(31064, '学分导出', 'lms:credit-record:export', 3, 3, 31074, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31075, '证书模板', '', 2, 3, 31072, 'cert-template', 'ep:document', 'lms/cert/template', 'LmsCertTemplate', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31052, '模板查询', 'lms:cert-template:query', 3, 1, 31075, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31065, '模板新增', 'lms:cert-template:create', 3, 2, 31075, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
@@ -547,11 +544,11 @@ INSERT IGNORE INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `p
 (31055, '证书发放', 'lms:certificate:issue', 3, 2, 31008, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31056, '证书撤销恢复', 'lms:certificate:revoke', 3, 3, 31008, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31073, '学习中心', '', 1, 5, 31000, 'portal', 'ep:compass', '', 'LmsPortal', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(31010, '选课报名', '', 2, 1, 31073, 'catalog', 'ep:compass', 'lms/portal/catalog', 'LmsPortalCatalog', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(31011, '我的计划', '', 2, 2, 31073, 'plan', 'ep:tickets', 'lms/portal/plan', 'LmsPortalPlan', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(31012, '我的课程', '', 2, 3, 31073, 'course', 'ep:notebook', 'lms/portal/course', 'LmsPortalCourse', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(31013, '我的证书', '', 2, 4, 31073, 'cert', 'ep:trophy', 'lms/portal/cert', 'LmsPortalCert', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(31076, '我的学分', '', 2, 5, 31073, 'credit', 'ep:star', 'lms/portal/credit', 'LmsPortalCredit', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0');
+(31010, '选课报名', 'lms:portal-catalog:query', 2, 1, 31073, 'catalog', 'ep:compass', 'lms/portal/catalog/index', 'LmsPortalCatalog', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
+(31011, '我的计划', 'lms:portal-plan:query', 2, 2, 31073, 'plan', 'ep:tickets', 'lms/portal/plan/index', 'LmsPortalPlan', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
+(31012, '我的课程', 'lms:portal-course:query', 2, 3, 31073, 'course', 'ep:notebook', 'lms/portal/course/index', 'LmsPortalCourse', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
+(31013, '我的证书', 'lms:portal-cert:query', 2, 4, 31073, 'cert', 'ep:trophy', 'lms/portal/cert/index', 'LmsPortalCert', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
+(31076, '我的学分', 'lms:portal-credit:query', 2, 5, 31073, 'credit', 'ep:star', 'lms/portal/credit/index', 'LmsPortalCredit', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0');
 
 -- 字典：两张字典表没有业务唯一键，先写入临时表，再补齐缺少的字典
 DROP TEMPORARY TABLE IF EXISTS `tmp_lms_dict_type`;
@@ -631,8 +628,6 @@ INSERT INTO `tmp_lms_dict_data` (`sort`, `label`, `value`, `dict_type`, `status`
 (5, '缺勤', '5', 'lms_attendance_status', 0, 'danger', '', '', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (1, '自助签到', '1', 'lms_sign_type', 0, '', '', '', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (2, '管理员代签', '2', 'lms_sign_type', 0, '', '', '', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(3, '直播导入', '3', 'lms_sign_type', 0, '', '', '', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(4, '系统补缺', '4', 'lms_sign_type', 0, '', '', '', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (1, '待批改', '10', 'lms_homework_status', 0, 'warning', '', '', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (2, '已通过', '20', 'lms_homework_status', 0, 'success', '', '', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (3, '已退回', '30', 'lms_homework_status', 0, 'danger', '', '', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
@@ -647,8 +642,7 @@ INSERT INTO `tmp_lms_dict_data` (`sort`, `label`, `value`, `dict_type`, `status`
 (3, '已完成', '20', 'lms_enrollment_status', 0, 'success', '', '', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (4, '已退课', '30', 'lms_enrollment_status', 0, 'danger', '', '', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (1, '课程完课', '1', 'lms_credit_biz_type', 0, 'primary', '', '', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(2, '人工补录', '2', 'lms_credit_biz_type', 0, 'success', '', '', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(3, '冲正', '3', 'lms_credit_biz_type', 0, 'danger', '', '', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0');
+(2, '人工调整', '2', 'lms_credit_biz_type', 0, 'success', '', '', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0');
 
 INSERT INTO `system_dict_data` (`sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
 SELECT seed.`sort`, seed.`label`, seed.`value`, seed.`dict_type`, seed.`status`, seed.`color_type`, seed.`css_class`, seed.`remark`, seed.`creator`, seed.`create_time`, seed.`updater`, seed.`update_time`, seed.`deleted`

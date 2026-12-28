@@ -42,6 +42,9 @@ public class LmsCertificateRespVO {
     @Schema(description = "计划标题", example = "新员工入职培训")
     private String planTitle;
 
+    @Schema(description = "发证时的模板快照", requiredMode = Schema.RequiredMode.REQUIRED)
+    private TemplateSnapshot templateSnapshot;
+
     @Schema(description = "验真码", requiredMode = Schema.RequiredMode.REQUIRED, example = "A1B2C3D4")
     private String verifyCode;
 
@@ -62,5 +65,35 @@ public class LmsCertificateRespVO {
 
     @Schema(description = "证书状态，参见 LmsCertificateStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
+
+    @Schema(description = "模板快照")
+    @Data
+    public static class TemplateSnapshot {
+
+        @Schema(description = "证书主标题", requiredMode = Schema.RequiredMode.REQUIRED, example = "培训结业证书")
+        private String title;
+
+        @Schema(description = "正文文案", requiredMode = Schema.RequiredMode.REQUIRED, example = "{userName} 已完成“{courseName}”的全部学习内容")
+        private String content;
+
+        @Schema(description = "颁发机构名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "企业培训中心")
+        private String issuerName;
+
+        @Schema(description = "底图地址", example = "https://www.iocoder.cn/background.png")
+        private String backgroundUrl;
+
+        @Schema(description = "Logo 地址", example = "https://www.iocoder.cn/logo.png")
+        private String logoUrl;
+
+        @Schema(description = "公章地址", example = "https://www.iocoder.cn/seal.png")
+        private String sealUrl;
+
+        @Schema(description = "签名地址", example = "https://www.iocoder.cn/signature.png")
+        private String signatureUrl;
+
+        @Schema(description = "签发人姓名及职务", example = "张三 培训总监")
+        private String signerName;
+
+    }
 
 }

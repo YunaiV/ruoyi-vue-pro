@@ -3,8 +3,6 @@ package cn.iocoder.yudao.module.lms.service.course;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.infra.api.file.FileApi;
-import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseCopyReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseSaveReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.file.LmsFileSaveReqVO;
@@ -33,7 +31,6 @@ import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
 import cn.iocoder.yudao.module.lms.service.cert.LmsCertTemplateServiceImpl;
-import cn.iocoder.yudao.module.lms.service.cert.LmsCertificatePdfRenderer;
 import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerServiceImpl;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanScheduleService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanServiceImpl;
@@ -113,13 +110,9 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private LmsCourseQaService courseQaService;
     @MockitoBean
-    private LmsCertificatePdfRenderer certificatePdfRenderer;
-    @MockitoBean
     private AdminUserApi adminUserApi;
     @MockitoBean
     private DeptApi deptApi;
-    @MockitoBean
-    private FileApi fileApi;
 
     @Test
     public void testUpdateCourseStatus_transition() {
@@ -265,12 +258,9 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
     public void testCopyCourse_lecturerIds() {
         // mock 数据
         LmsCourseDO course = createCourse(new LmsCourseDO().setLecturerIds(Arrays.asList(2L, 1L)));
-        // 准备参数
-        LmsCourseCopyReqVO reqVO = new LmsCourseCopyReqVO();
-        reqVO.setId(course.getId());
 
         // 调用
-        Long id = courseService.copyCourse(reqVO);
+        Long id = courseService.copyCourse(course.getId());
         // 断言
         assertEquals(Arrays.asList(2L, 1L), courseMapper.selectById(id).getLecturerIds());
     }
@@ -281,12 +271,9 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         LmsCourseDO course = createCourse(new LmsCourseDO().setPublishTime(LocalDateTime.now()));
         LmsCourseLessonDO lesson1 = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
         LmsCourseLessonDO lesson2 = createLesson(course.getId(), LmsLessonTypeEnum.VIDEO, 60, 2);
-        // 准备参数
-        LmsCourseCopyReqVO reqVO = new LmsCourseCopyReqVO();
-        reqVO.setId(course.getId());
 
         // 调用
-        Long id = courseService.copyCourse(reqVO);
+        Long id = courseService.copyCourse(course.getId());
         // 断言：新课程为草稿
         LmsCourseDO newCourse = courseMapper.selectById(id);
         assertNotEquals(course.getId(), id);

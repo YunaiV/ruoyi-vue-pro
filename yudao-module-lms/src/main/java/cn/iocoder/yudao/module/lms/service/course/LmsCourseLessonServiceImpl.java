@@ -3,11 +3,15 @@ package cn.iocoder.yudao.module.lms.service.course;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.http.HttpUtil;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.lesson.LmsCourseLessonSaveReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseLessonMapper;
 import cn.iocoder.yudao.module.lms.enums.course.LmsLessonTypeEnum;
+import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
 import cn.iocoder.yudao.module.lms.service.study.LmsLearnService;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
@@ -25,6 +29,8 @@ import java.util.Map;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertListByFlatMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.getMaxValue;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 
 /**
@@ -47,6 +53,9 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
     @Resource
     @Lazy // 延迟，避免循环依赖报错
     private LmsLearnService learnService;
+    @Resource
+    @Lazy // 延迟，避免循环依赖报错
+    private LmsEnrollmentService enrollmentService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -108,13 +117,19 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
         lessonMapper.updateBatch(lessons);
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 获得章节内下一个课时的显示顺序，章节下没有课时时从 0 开始
+     *
+     * @param courseId 课程编号
+     * @param chapterId 章节编号
+     * @return 显示顺序
+     */
     private int getNextLessonSort(Long courseId, Long chapterId) {
-        // TODO @AI：按照我们项目的风格，涉及到 db 操作，都要独立一个变量，避免看不清楚噢；
-        Integer sort = lessonMapper.selectListByCourseId(courseId).stream()
-                .filter(lesson -> chapterId.equals(lesson.getChapterId()))
-                .map(LmsCourseLessonDO::getSort).max(Integer::compareTo).orElse(-1);
-        return sort + 1;
+        List<LmsCourseLessonDO> lessons = lessonMapper.selectListByCourseId(courseId);
+        // TODO DONE @AI：CollectionUtils 是不是可以抽个方法噢？我记得有个 max？；已复用 CollectionUtils#getMaxValue
+        Integer maxSort = getMaxValue(filterList(lessons, lesson -> chapterId.equals(lesson.getChapterId())),
+                LmsCourseLessonDO::getSort);
+        return maxSort == null ? 0 : maxSort + 1;
     }
 
     /**
@@ -123,18 +138,15 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
      * @param reqVO 课时信息
      * @return 课时
      */
-    // TODO @AI：可以 beanutil 么？
+    // TODO DONE @AI：可以 beanutil 么？；可以，已改为 BeanUtils.toBean 复制，只单独处理与类型相关的字段
     private LmsCourseLessonDO buildLesson(LmsCourseLessonSaveReqVO reqVO) {
         boolean file = LmsLessonTypeEnum.isFile(reqVO.getType());
         boolean link = LmsLessonTypeEnum.LINK.getType().equals(reqVO.getType());
-        boolean video = LmsLessonTypeEnum.VIDEO.getType().equals(reqVO.getType());
-        return new LmsCourseLessonDO().setId(reqVO.getId()).setCourseId(reqVO.getCourseId())
-                .setChapterId(reqVO.getChapterId()).setName(reqVO.getName()).setType(reqVO.getType())
+        return BeanUtils.toBean(reqVO, LmsCourseLessonDO.class, lesson -> lesson
                 .setUrl(file || link ? reqVO.getUrl() : "")
-                .setSubtitleUrl(video ? StrUtil.nullToEmpty(reqVO.getSubtitleUrl()) : "")
                 .setContent(file || link ? "" : reqVO.getContent())
                 .setDuration(LmsLessonTypeEnum.isMedia(reqVO.getType()) ? reqVO.getDuration() : 0)
-                .setInstructorNotes(StrUtil.nullToEmpty(reqVO.getInstructorNotes()));
+                .setInstructorNotes(StrUtil.nullToEmpty(reqVO.getInstructorNotes())));
     }
 
     @VisibleForTesting
@@ -149,8 +161,8 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
         if (StrUtil.isBlank(reqVO.getUrl())) {
             throw exception(LESSON_URL_REQUIRED);
         }
-        // TODO @AI：“!StrUtil.startWithAnyIgnoreCase(reqVO.getUrl(), "http://", "https://")” 全局有个 url 判断的方法把，尽量复用吧；
-        if (link && !StrUtil.startWithAnyIgnoreCase(reqVO.getUrl(), "http://", "https://")) {
+        // TODO DONE @AI：“!StrUtil.startWithAnyIgnoreCase(reqVO.getUrl(), "http://", "https://")” 全局有个 url 判断的方法把，尽量复用吧；已复用 Hutool 的 HttpUtil#isHttp、HttpUtil#isHttps
+        if (link && !HttpUtil.isHttp(reqVO.getUrl()) && !HttpUtil.isHttps(reqVO.getUrl())) {
             throw exception(LESSON_LINK_INVALID);
         }
         if (LmsLessonTypeEnum.isMedia(reqVO.getType()) && ObjUtil.defaultIfNull(reqVO.getDuration(), 0) <= 0) {
@@ -163,7 +175,9 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
     public void deleteLesson(Long id) {
         // 1.1 校验存在
         LmsCourseLessonDO lesson = validateLessonExists(id);
-        // 1.2 锁定课程后，校验没有学习记录
+        // 1.2 锁定学习中的选课；与完课结算保持“先锁选课、再锁课程”的顺序，避免互相死锁
+        List<LmsEnrollmentDO> enrollments = enrollmentService.getLearningEnrollmentListForUpdate(lesson.getCourseId());
+        // 1.3 锁定课程后，校验没有学习记录
         courseService.validateCourseExistsForUpdate(lesson.getCourseId());
         if (learnService.getLessonRecordCountByLessonId(id) > 0) {
             throw exception(LESSON_HAS_RECORD_CANNOT_DELETE);
@@ -173,6 +187,9 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
         lessonMapper.deleteById(id);
         // 2.2 重算课时数
         updateCourseLessonCount(lesson.getCourseId());
+
+        // 3. 刷新学习中的选课进度；避免学员已学完其余课时，却因删除的课时一直停留在学习中
+        enrollments.forEach(enrollment -> enrollmentService.refreshEnrollmentProgress(enrollment.getId(), null));
     }
 
     @Override
@@ -204,8 +221,8 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
         List<LmsCourseChapterDO> chapters = courseChapterService.getChapterList(courseId);
         List<LmsCourseLessonDO> lessons = lessonMapper.selectListByCourseId(courseId);
         Map<Long, List<LmsCourseLessonDO>> lessonMap = convertMultiMap(lessons, LmsCourseLessonDO::getChapterId);
-        // TODO @AI：CollUtil.emptyIfNull( 可以简化么？
-        return convertListByFlatMap(chapters, chapter -> CollUtil.emptyIfNull(lessonMap.get(chapter.getId())).stream());
+        return convertListByFlatMap(chapters, chapter ->
+                lessonMap.getOrDefault(chapter.getId(), Collections.emptyList()).stream());
     }
 
     @Override

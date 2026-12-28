@@ -67,20 +67,19 @@ public class LmsCreditRecordDO extends TenantBaseDO {
      */
     private Long courseId;
     /**
-     * 学分；冲正为负数
+     * 学分；人工扣减为负数
      */
     private BigDecimal credit;
     /**
-     * 归属年度；冲正继承原流水年度
+     * 归属年度
      */
     private Integer creditYear;
-    // TODO DONE @AI：为什么不使用 createTime？；业务包含手工补录学分（createManualCreditRecord），保留 gainTime 区分业务获分时间与入账 createTime
     /**
      * 获得时间
      */
     private LocalDateTime gainTime;
     /**
-     * 说明或冲正原因
+     * 说明
      */
     private String remark;
 

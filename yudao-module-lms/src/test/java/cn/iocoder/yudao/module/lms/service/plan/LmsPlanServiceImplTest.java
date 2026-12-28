@@ -26,10 +26,13 @@ import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
 import cn.iocoder.yudao.module.lms.service.cert.LmsCertTemplateService;
 import cn.iocoder.yudao.module.lms.service.cert.LmsCertificateService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCategoryService;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseServiceImpl;
 import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerService;
 import cn.iocoder.yudao.module.lms.service.study.LmsCreditRecordService;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentServiceImpl;
+import cn.iocoder.yudao.module.lms.service.study.LmsFavoriteService;
+import cn.iocoder.yudao.module.lms.service.study.LmsLearnService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -81,9 +84,17 @@ public class LmsPlanServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private LmsPlanScheduleService planScheduleService;
     @MockitoBean
+    private LmsPlanAttendanceService planAttendanceService;
+    @MockitoBean
     private LmsCategoryService categoryService;
     @MockitoBean
+    private LmsCourseLessonService courseLessonService;
+    @MockitoBean
     private LmsLecturerService lecturerService;
+    @MockitoBean
+    private LmsLearnService learnService;
+    @MockitoBean
+    private LmsFavoriteService favoriteService;
     @MockitoBean
     private LmsCertTemplateService certTemplateService;
     @MockitoBean
@@ -187,11 +198,13 @@ public class LmsPlanServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdatePlan_lockedField() {
         LmsPlanDO plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
+        // mock 方法
+        when(adminUserApi.validateUser(eq(ADMIN_ID))).thenReturn(buildUser(ADMIN_ID));
 
         // 发布后不允许修改课程顺序，允许修改名称
         LmsPlanSaveReqVO lockedReqVO = buildSaveReqVO(plan);
         lockedReqVO.setEnforceCourseOrder(true);
-        assertServiceException(() -> planService.updatePlan(lockedReqVO), PLAN_LOCKED_FIELD, "必修课按序解锁");
+        assertServiceException(() -> planService.updatePlan(lockedReqVO), PLAN_LOCKED_FIELD);
         LmsPlanSaveReqVO reqVO = buildSaveReqVO(plan);
         reqVO.setName("新名称");
         planService.updatePlan(reqVO);
@@ -240,6 +253,37 @@ public class LmsPlanServiceImplTest extends BaseDbUnitTest {
         assertEquals(1, planService.finishExpiredPlans());
         assertEquals(LmsPlanStatusEnum.FINISHED.getStatus(), planMapper.selectById(expired.getId()).getStatus());
         assertEquals(LmsPlanStatusEnum.PUBLISHED.getStatus(), planMapper.selectById(running.getId()).getStatus());
+    }
+
+    @Test
+    public void testCopyPlan() {
+        // mock 数据：已发布的计划，包含一门课程与一名学员
+        LmsPlanDO source = createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus())
+                .setPublishTime(LocalDateTime.now()).setEnrolledCount(1));
+        LmsCourseDO course = createCourse();
+        createPlanCourse(source.getId(), course.getId(), true, 0);
+        createPlanUser(source.getId(), STUDENT_ID, LmsPlanUserStatusEnum.TRAINING);
+        // mock 方法
+        when(adminUserApi.validateUser(eq(ADMIN_ID))).thenReturn(buildUser(ADMIN_ID));
+
+        // 调用
+        Long id = planService.copyPlan(ADMIN_ID, source.getId());
+        // 断言：基本信息复制为草稿
+        LmsPlanDO plan = planMapper.selectById(id);
+        assertEquals("新员工培训-副本", plan.getName());
+        assertEquals(LmsPlanStatusEnum.DRAFT.getStatus(), plan.getStatus());
+        assertEquals(source.getId(), plan.getSourcePlanId());
+        assertEquals(source.getStartTime(), plan.getStartTime());
+        assertEquals(source.getEndTime(), plan.getEndTime());
+        assertNull(plan.getPublishTime());
+        assertEquals(0, plan.getEnrolledCount());
+        // 断言：复制课程，不复制学员；原计划的课程不变
+        List<LmsPlanCourseDO> planCourses = planCourseMapper.selectListByPlanId(id);
+        assertEquals(1, planCourses.size());
+        assertEquals(course.getId(), planCourses.get(0).getCourseId());
+        assertTrue(planCourses.get(0).getRequired());
+        assertNull(getPlanUserStatus(id, STUDENT_ID));
+        assertEquals(1, planCourseMapper.selectListByPlanId(source.getId()).size());
     }
 
     @Test

@@ -21,35 +21,14 @@ public class LmsHomeSummaryRespVO {
     @Schema(description = "已发布课程数", requiredMode = Schema.RequiredMode.REQUIRED, example = "86")
     private Long publishedCourseCount;
 
-    @Schema(description = "本月新增课程数", requiredMode = Schema.RequiredMode.REQUIRED, example = "6")
-    private Long newCourseCount;
-
-    @Schema(description = "总课时数", requiredMode = Schema.RequiredMode.REQUIRED, example = "642")
-    private Long lessonCount;
-
-    @Schema(description = "启用讲师数", requiredMode = Schema.RequiredMode.REQUIRED, example = "28")
-    private Long lecturerCount;
-
     @Schema(description = "进行中培训计划数", requiredMode = Schema.RequiredMode.REQUIRED, example = "19")
     private Long runningPlanCount;
-
-    @Schema(description = "进行中培训计划的参训人次", requiredMode = Schema.RequiredMode.REQUIRED, example = "1420")
-    private Long planUserCount;
 
     @Schema(description = "培训计划结业率百分比，没有参训记录时为空", example = "82.4")
     private BigDecimal planFinishRate;
 
     @Schema(description = "年度累计有效学习时长，单位：秒", requiredMode = Schema.RequiredMode.REQUIRED, example = "36000")
     private Long effectiveDuration;
-
-    @Schema(description = "30 天内到期证书数", requiredMode = Schema.RequiredMode.REQUIRED, example = "36")
-    private Long expiringCertificateCount;
-
-    @Schema(description = "待批改作业数", requiredMode = Schema.RequiredMode.REQUIRED, example = "18")
-    private Long pendingHomeworkCount;
-
-    @Schema(description = "待回复答疑数", requiredMode = Schema.RequiredMode.REQUIRED, example = "9")
-    private Long pendingQaCount;
 
     @Schema(description = "近 30 天趋势", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<Trend> trends;

@@ -15,12 +15,4 @@ public interface RedisKeyConstants {
      */
     String SIGN_TOKEN = "lms:sign:token:%d";
 
-    /**
-     * 签到的失败次数
-     *
-     * KEY 格式：lms:sign:err:{scheduleId}:{userId}
-     * VALUE 数据类型：String，失败次数
-     */
-    String SIGN_ERROR = "lms:sign:err:%d:%d";
-
 }

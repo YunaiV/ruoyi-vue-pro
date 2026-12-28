@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.lms.service.cert;
 
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.cert.vo.certificate.LmsCertificateIssueReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.cert.vo.certificate.LmsCertificatePageReqVO;
@@ -19,8 +21,15 @@ import cn.iocoder.yudao.module.lms.enums.cert.LmsCertificateStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserSourceEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanService;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserServiceImpl;
+import cn.iocoder.yudao.module.lms.service.study.LmsCreditRecordService;
+import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentServiceImpl;
+import cn.iocoder.yudao.module.lms.service.study.LmsFavoriteService;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
@@ -38,7 +47,6 @@ import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServic
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
@@ -47,7 +55,8 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-@Import(LmsCertificateServiceImpl.class)
+@Import({LmsCertificateServiceImpl.class, LmsCertTemplateServiceImpl.class,
+        LmsEnrollmentServiceImpl.class, LmsPlanUserServiceImpl.class})
 public class LmsCertificateServiceImplTest extends BaseDbUnitTest {
 
     private static final Long ADMIN_ID = 1L;
@@ -71,9 +80,17 @@ public class LmsCertificateServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private LmsPlanService planService;
     @MockitoBean
-    private LmsCertificatePdfRenderer certificatePdfRenderer;
+    private LmsCourseLessonService courseLessonService;
+    @MockitoBean
+    private LmsFavoriteService favoriteService;
+    @MockitoBean
+    private LmsCreditRecordService creditRecordService;
     @MockitoBean
     private AdminUserApi adminUserApi;
+    @MockitoBean
+    private DeptApi deptApi;
+    @MockitoBean
+    private NotifyMessageSendApi notifyMessageSendApi;
 
     @Test
     public void testIssueCourseCertificate_idempotent() {
@@ -188,25 +205,20 @@ public class LmsCertificateServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testDownloadMyCertificate() {
-        LmsEnrollmentDO enrollment = createFinishedEnrollment(0);
-        when(adminUserApi.getUser(eq(STUDENT_ID))).thenReturn(buildUser(STUDENT_ID, "张三丰"));
-        certificateService.issueCourseCertificate(enrollment.getId());
-        LmsCertificateDO certificate = getCourseCertificate(enrollment);
-        // mock 方法：发证后改名，使用最新昵称渲染
-        when(adminUserApi.getUser(eq(STUDENT_ID))).thenReturn(buildUser(STUDENT_ID, "张无忌"));
-        when(certificatePdfRenderer.render(any(), eq("张无忌"))).thenReturn(new byte[]{1});
+    public void testGetMyCertificatePage() {
+        // mock 数据：发证后，修改模板的标题
+        LmsCertTemplateDO template = createCertTemplate();
+        createCourseCertificate(template.getId(), 0);
+        certTemplateMapper.updateById(new LmsCertTemplateDO().setId(template.getId()).setTitle("新标题"));
 
-        // 调用，并断言：只能下载本人的证书
-        assertArrayEquals(new byte[]{1}, certificateService.downloadMyCertificate(STUDENT_ID, certificate.getId()));
+        // 调用
+        PageResult<LmsCertificateDO> pageResult = certificateService.getMyCertificatePage(STUDENT_ID, new PageParam());
+        // 断言：使用发证时的模板快照
+        assertEquals(1, pageResult.getTotal());
+        assertEquals("培训证书", pageResult.getList().get(0).getTemplateSnapshot().getTitle());
 
-        // 调用，并断言异常：他人不能下载
-        assertServiceException(() -> certificateService.downloadMyCertificate(OTHER_STUDENT_ID, certificate.getId()), CERT_NOT_EXISTS);
-
-        // 调用，并断言异常：撤销后不能下载
-        certificateMapper.updateRevokedById(certificate.getId(), new LmsCertificateDO().setRevokeTime(LocalDateTime.now())
-                .setRevokeUserId(ADMIN_ID).setRevokeReason("信息有误"));
-        assertServiceException(() -> certificateService.downloadMyCertificate(STUDENT_ID, certificate.getId()), CERT_REVOKED);
+        // 调用，并断言：不返回他人的证书
+        assertEquals(0, certificateService.getMyCertificatePage(OTHER_STUDENT_ID, new PageParam()).getTotal());
     }
 
     @Test

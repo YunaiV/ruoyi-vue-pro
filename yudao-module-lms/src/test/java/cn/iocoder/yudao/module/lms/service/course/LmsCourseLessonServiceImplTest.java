@@ -15,6 +15,8 @@ import cn.iocoder.yudao.module.lms.enums.course.LmsLessonTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
 import cn.iocoder.yudao.module.lms.service.cert.LmsCertTemplateService;
 import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerService;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanService;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
 import cn.iocoder.yudao.module.lms.service.study.LmsLearnService;
 import cn.iocoder.yudao.module.lms.service.study.LmsLearnServiceImpl;
@@ -33,6 +35,12 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * {@link LmsCourseLessonServiceImpl} 的单元测试类
@@ -65,6 +73,10 @@ public class LmsCourseLessonServiceImplTest extends BaseDbUnitTest {
     private LmsCertTemplateService certTemplateService;
     @MockitoBean
     private LmsEnrollmentService enrollmentService;
+    @MockitoBean
+    private LmsPlanService planService;
+    @MockitoBean
+    private LmsPlanUserService planUserService;
 
     @Test
     public void testCreateLesson() {
@@ -113,15 +125,21 @@ public class LmsCourseLessonServiceImplTest extends BaseDbUnitTest {
         LmsCourseLessonDO lesson = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
         LmsCourseLessonDO learnedLesson = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 2);
         createLessonRecord(course, learnedLesson);
+        // mock 方法：课程下有一个学习中的选课
+        when(enrollmentService.getLearningEnrollmentListForUpdate(eq(course.getId())))
+                .thenReturn(Collections.singletonList(new LmsEnrollmentDO().setId(1024L)));
 
-        // 调用，并断言：已有学习记录，不允许删除
+        // 调用，并断言：已有学习记录，不允许删除，也不刷新选课进度
         assertServiceException(() -> courseLessonService.deleteLesson(learnedLesson.getId()), LESSON_HAS_RECORD_CANNOT_DELETE);
+        verify(enrollmentService, never()).refreshEnrollmentProgress(any(), any());
 
         // 调用
         courseLessonService.deleteLesson(lesson.getId());
         // 断言：课时被删除，并重算课程的课时数
         assertNull(lessonMapper.selectById(lesson.getId()));
         assertEquals(1, courseMapper.selectById(course.getId()).getLessonCount());
+        // 断言：刷新学习中的选课进度
+        verify(enrollmentService).refreshEnrollmentProgress(eq(1024L), isNull());
     }
 
     @Test

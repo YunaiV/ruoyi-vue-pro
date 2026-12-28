@@ -34,7 +34,7 @@ public class LmsCreditRecordRespVO {
     @Schema(description = "课程名称", example = "信息安全必修课")
     private String courseName;
 
-    @Schema(description = "学分，冲正为负", requiredMode = Schema.RequiredMode.REQUIRED, example = "1.5")
+    @Schema(description = "学分，扣减为负", requiredMode = Schema.RequiredMode.REQUIRED, example = "1.5")
     private BigDecimal credit;
 
     @Schema(description = "归属年度", requiredMode = Schema.RequiredMode.REQUIRED, example = "2026")
@@ -45,8 +45,5 @@ public class LmsCreditRecordRespVO {
 
     @Schema(description = "说明", example = "外部培训")
     private String remark;
-
-    @Schema(description = "是否已冲正", example = "false")
-    private Boolean revoked;
 
 }

@@ -5,7 +5,6 @@ import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseCopyReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseSaveReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalCoursePageReqVO;
@@ -54,7 +53,7 @@ public class LmsCourseServiceImpl implements LmsCourseService {
      */
     private static final int COPY_NAME_MAX_LENGTH = 120;
     /**
-     * 复制课程时，默认名称的后缀
+     * 复制课程时，新课程名称的后缀
      */
     private static final String COPY_NAME_SUFFIX = "（副本）";
 
@@ -170,15 +169,14 @@ public class LmsCourseServiceImpl implements LmsCourseService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long copyCourse(LmsCourseCopyReqVO copyReqVO) {
+    public Long copyCourse(Long id) {
         // 1. 校验存在
-        LmsCourseDO source = validateCourseExists(copyReqVO.getId());
+        LmsCourseDO source = validateCourseExists(id);
         List<LmsCourseChapterDO> chapters = courseChapterService.getChapterList(source.getId());
         List<LmsCourseLessonDO> lessons = courseLessonService.getLessonList(source.getId());
 
         // 2. 复制课程
-        String name = StrUtil.blankToDefault(copyReqVO.getName(),
-                StrUtil.maxLength(source.getName(), COPY_NAME_MAX_LENGTH) + COPY_NAME_SUFFIX);
+        String name = StrUtil.maxLength(source.getName(), COPY_NAME_MAX_LENGTH) + COPY_NAME_SUFFIX;
         LmsCourseDO course = BeanUtils.toBean(source, LmsCourseDO.class, item -> item.setId(null)
                 .setName(name).setStatus(LmsCourseStatusEnum.DRAFT.getStatus()).setPublishTime(null)
                 .setLessonCount(lessons.size()).clean());
@@ -309,6 +307,21 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     @Override
     public Long getCourseCountByLecturerId(Long lecturerId) {
         return courseMapper.selectCountByLecturerId(lecturerId);
+    }
+
+    @Override
+    public List<LmsCourseDO> getCourseListByName(String name) {
+        return courseMapper.selectListByNameLike(name);
+    }
+
+    @Override
+    public Long getCourseCountByCertificateTemplateId(Long certificateTemplateId) {
+        return courseMapper.selectCountByCertificateTemplateId(certificateTemplateId);
+    }
+
+    @Override
+    public Long getCourseCountByStatus(Integer status) {
+        return courseMapper.selectCountByStatus(status);
     }
 
 }

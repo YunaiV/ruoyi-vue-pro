@@ -17,9 +17,6 @@ public class LmsCreditSummaryPageReqVO extends PageParam {
     @Max(value = 2100, message = "归属年度不能大于 2100")
     private Integer creditYear;
 
-    @Schema(description = "是否按部门汇总，默认按个人汇总", example = "false")
-    private Boolean groupByDept;
-
     @Schema(description = "部门编号，包含子部门", example = "1")
     private Long deptId;
 
