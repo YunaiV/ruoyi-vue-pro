@@ -1,10 +1,12 @@
 package cn.iocoder.yudao.module.erp.service.common;
 
+import cn.hutool.core.lang.Pair;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpProductItemImportRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.product.vo.product.ErpProductRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.order.ErpPurchaseOrderItemImportExcelVO;
+import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.order.ErpSaleOrderItemImportExcelVO;
 import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.check.ErpStockCheckItemImportExcelVO;
 import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.move.ErpStockMoveItemImportExcelVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockDO;
@@ -22,10 +24,14 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.ERP_IMPORT_LIST_IS_EMPTY;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -64,7 +70,8 @@ public class ErpProductItemImportServiceImplTest extends BaseMockitoUnitTest {
         // mock 方法（产品、产品的总库存）
         when(productService.getProductVOListByBarCodes(new HashSet<>(Arrays.asList("A001", "X001"))))
                 .thenReturn(Collections.singletonList(buildProduct()));
-        when(stockService.getStockCount(1000L)).thenReturn(new BigDecimal("8"));
+        when(stockService.getStockCountMap(Collections.singleton(1000L)))
+                .thenReturn(Collections.singletonMap(1000L, new BigDecimal("8")));
 
         // 调用
         ErpImportRespVO respVO = productItemImportService.importProductItemList(
@@ -105,7 +112,8 @@ public class ErpProductItemImportServiceImplTest extends BaseMockitoUnitTest {
                 .thenReturn(Collections.singletonList(buildProduct()));
         when(warehouseService.getWarehouseMapByNames(new HashSet<>(Arrays.asList("一号仓", "不存在"))))
                 .thenReturn(Collections.singletonMap("一号仓", new ErpWarehouseDO().setId(2L).setName("一号仓")));
-        when(stockService.getStock(1000L, 2L)).thenReturn(new ErpStockDO().setCount(new BigDecimal("8")));
+        when(stockService.getStockMap(Collections.singleton(Pair.of(1000L, 2L))))
+                .thenReturn(Collections.singletonMap(Pair.of(1000L, 2L), new ErpStockDO().setCount(new BigDecimal("8"))));
 
         // 调用
         ErpImportRespVO respVO = productItemImportService.importProductItemList(Arrays.asList(item, unknownWarehouseItem));
@@ -140,7 +148,7 @@ public class ErpProductItemImportServiceImplTest extends BaseMockitoUnitTest {
         warehouseMap.put("二号仓", new ErpWarehouseDO().setId(3L).setName("二号仓"));
         when(warehouseService.getWarehouseMapByNames(new HashSet<>(Arrays.asList("一号仓", "二号仓", "不存在"))))
                 .thenReturn(warehouseMap);
-        when(stockService.getStock(1000L, 2L)).thenReturn(null);
+        when(stockService.getStockMap(Collections.singleton(Pair.of(1000L, 2L)))).thenReturn(Collections.emptyMap());
 
         // 调用
         ErpImportRespVO respVO = productItemImportService.importProductItemList(Arrays.asList(item, unknownWarehouseItem));
@@ -171,7 +179,8 @@ public class ErpProductItemImportServiceImplTest extends BaseMockitoUnitTest {
         when(productService.getProductVOListByBarCodes(new HashSet<>(Arrays.asList("A001", "B001"))))
                 .thenReturn(Arrays.asList(buildProduct(), buildProduct().setId(1001L),
                         buildProduct().setId(1002L).setBarCode("B001")));
-        when(stockService.getStockCount(1002L)).thenReturn(new BigDecimal("8"));
+        when(stockService.getStockCountMap(Collections.singleton(1002L)))
+                .thenReturn(Collections.singletonMap(1002L, new BigDecimal("8")));
 
         // 调用
         ErpImportRespVO respVO = productItemImportService.importProductItemList(
@@ -202,7 +211,8 @@ public class ErpProductItemImportServiceImplTest extends BaseMockitoUnitTest {
         // mock 方法（只有一个匹配的产品）
         when(productService.getProductVOListByBarCodes(new HashSet<>(Arrays.asList("AB01", "0AB01", " ab01 "))))
                 .thenReturn(Collections.singletonList(buildProduct().setBarCode("AB01")));
-        when(stockService.getStockCount(1000L)).thenReturn(new BigDecimal("8"));
+        when(stockService.getStockCountMap(Collections.singleton(1000L)))
+                .thenReturn(Collections.singletonMap(1000L, new BigDecimal("8")));
 
         // 调用
         ErpImportRespVO respVO = productItemImportService.importProductItemList(
@@ -218,6 +228,66 @@ public class ErpProductItemImportServiceImplTest extends BaseMockitoUnitTest {
         assertDecimalEquals("1", respVO.getRows().get(0).getCount());
         assertEquals(1000L, respVO.getRows().get(1).getProductId());
         assertDecimalEquals("2", respVO.getRows().get(1).getCount());
+    }
+
+    @Test
+    public void testImportProductItemList_batchStockByProductAndWarehouse() {
+        // 同一产品跨仓调拨和盘点，重复行保留。销售订单取总库存，未建库存的产品为 0
+        ErpStockMoveItemImportExcelVO move = ErpStockMoveItemImportExcelVO.builder().productBarCode("A001")
+                .fromWarehouseName("一号仓").toWarehouseName("二号仓").count(BigDecimal.ONE).build();
+        ErpStockCheckItemImportExcelVO check = ErpStockCheckItemImportExcelVO.builder()
+                .productBarCode("A001").warehouseName("二号仓").actualCount(new BigDecimal("3")).build();
+        ErpSaleOrderItemImportExcelVO sale = ErpSaleOrderItemImportExcelVO.builder()
+                .productBarCode("A001").count(BigDecimal.ONE).build();
+        ErpSaleOrderItemImportExcelVO noStock = ErpSaleOrderItemImportExcelVO.builder()
+                .productBarCode("B001").count(BigDecimal.ONE).build();
+        when(productService.getProductVOListByBarCodes(new HashSet<>(Arrays.asList("A001", "B001"))))
+                .thenReturn(Arrays.asList(buildProduct(), buildProduct().setId(1001L).setBarCode("B001")));
+        Map<String, ErpWarehouseDO> warehouses = new HashMap<>();
+        warehouses.put("一号仓", new ErpWarehouseDO().setId(2L));
+        warehouses.put("二号仓", new ErpWarehouseDO().setId(3L));
+        when(warehouseService.getWarehouseMapByNames(warehouses.keySet())).thenReturn(warehouses);
+        Map<Pair<Long, Long>, ErpStockDO> stocks = new HashMap<>();
+        stocks.put(Pair.of(1000L, 2L), new ErpStockDO().setCount(new BigDecimal("2.5")));
+        stocks.put(Pair.of(1000L, 3L), new ErpStockDO().setCount(new BigDecimal("5.5")));
+        when(stockService.getStockMap(stocks.keySet())).thenReturn(stocks);
+        Set<Long> productIds = new HashSet<>(Arrays.asList(1000L, 1001L));
+        when(stockService.getStockCountMap(productIds)).thenReturn(Collections.singletonMap(1000L, new BigDecimal("8")));
+
+        ErpImportRespVO respVO = productItemImportService.importProductItemList(
+                Arrays.asList(move, check, move, sale, noStock, sale));
+
+        assertEquals(6, respVO.getRows().size());
+        assertDecimalEquals("2.5", respVO.getRows().get(0).getStockCount());
+        assertDecimalEquals("5.5", respVO.getRows().get(1).getStockCount());
+        assertDecimalEquals("-2.5", respVO.getRows().get(1).getCount());
+        assertDecimalEquals("-25", respVO.getRows().get(1).getTotalPrice());
+        assertDecimalEquals("2.5", respVO.getRows().get(2).getStockCount());
+        assertDecimalEquals("8", respVO.getRows().get(3).getStockCount());
+        assertDecimalEquals("0", respVO.getRows().get(4).getStockCount());
+        assertDecimalEquals("8", respVO.getRows().get(5).getStockCount());
+        verify(stockService).getStockMap(stocks.keySet());
+        verify(stockService).getStockCountMap(productIds);
+        verifyNoMoreInteractions(stockService);
+    }
+
+    @Test
+    public void testImportProductItemList_invalidQuantitiesSkipStockQueries() {
+        ErpStockCheckItemImportExcelVO check = ErpStockCheckItemImportExcelVO.builder()
+                .productBarCode("A001").warehouseName("一号仓").build();
+        ErpPurchaseOrderItemImportExcelVO purchase = ErpPurchaseOrderItemImportExcelVO.builder()
+                .productBarCode("A001").build();
+        when(productService.getProductVOListByBarCodes(Collections.singleton("A001")))
+                .thenReturn(Collections.singletonList(buildProduct()));
+        when(warehouseService.getWarehouseMapByNames(Collections.singleton("一号仓")))
+                .thenReturn(Collections.singletonMap("一号仓", new ErpWarehouseDO().setId(2L)));
+
+        ErpImportRespVO respVO = productItemImportService.importProductItemList(Arrays.asList(check, purchase));
+
+        assertTrue(respVO.getRows().isEmpty());
+        assertEquals("实际库存不能为空", respVO.getFailureNames().get("A001"));
+        assertEquals("数量不能为空", respVO.getFailureNames().get("A001（第2行）"));
+        verifyNoInteractions(stockService);
     }
 
     private static ErpProductRespVO buildProduct() {
