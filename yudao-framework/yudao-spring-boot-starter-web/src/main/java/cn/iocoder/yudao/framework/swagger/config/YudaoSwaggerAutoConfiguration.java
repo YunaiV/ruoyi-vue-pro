@@ -1,6 +1,10 @@
 package cn.iocoder.yudao.framework.swagger.config;
 
+import com.alibaba.fastjson2.JSONObject;
 import com.github.xiaoymin.knife4j.spring.configuration.Knife4jAutoConfiguration;
+import com.google.common.reflect.TypeToken;
+import io.swagger.v3.core.converter.ModelConverter;
+import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Contact;
@@ -29,6 +33,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
 
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +71,33 @@ public class YudaoSwaggerAutoConfiguration {
                 .addSecurityItem(new SecurityRequirement().addList(HttpHeaders.AUTHORIZATION));
         securitySchemas.keySet().forEach(key -> openAPI.addSecurityItem(new SecurityRequirement().addList(key)));
         return openAPI;
+    }
+
+    /**
+     * 避免 Springdoc 使用 Kotlin 反射解析 fastjson2 JSONObject 时触发异常。
+     *
+     * @return fastjson2 JSONObject 模型转换器
+     */
+    @Bean
+    public ModelConverter fastjson2ModelConverter() {
+        ModelConverter converter = (type, context, chain) -> {
+            if (isFastjsonObject(type.getType())) {
+                type.setType(new TypeToken<Map<String, Object>>() { }.getType());
+            }
+            return chain.hasNext() ? chain.next().resolve(type, context, chain) : null;
+        };
+        ModelConverters.getInstance().addConverter(converter);
+        return converter;
+    }
+
+    private static boolean isFastjsonObject(Type type) {
+        if (type instanceof Class<?>) {
+            return JSONObject.class.isAssignableFrom((Class<?>) type);
+        }
+        if (type instanceof ParameterizedType) {
+            return isFastjsonObject(((ParameterizedType) type).getRawType());
+        }
+        return false;
     }
 
     /**
