@@ -34,11 +34,6 @@ public class ExamAnswerAutoSubmitJob implements JobHandler {
      * 每批查询的已结束考试数量
      */
     private static final int EXAM_BATCH_SIZE = 100;
-    /**
-     * 每次执行最多查询的已结束考试批数，避免单次执行时间过长
-     */
-    // TODO @AI：我们一般通过 Short MAX；
-    private static final int EXAM_MAX_ROUNDS = 10;
 
     @Resource
     private ExamAnswerService answerService;
@@ -76,14 +71,14 @@ public class ExamAnswerAutoSubmitJob implements JobHandler {
     }
 
     /**
-     * 已结束但未公布成绩的考试：公布成绩并颁发证书；按编号分批查询，最多处理 {@link #EXAM_MAX_ROUNDS} 批，剩余的由下次执行处理
+     * 已结束但未公布成绩的考试：公布成绩并颁发证书；按编号分批查询直到不足一批；轮次上限 {@link Short#MAX_VALUE} 仅用于防止死循环
      *
      * @return 处理成功的考试数
      */
     private int handleEndedExams() {
         int count = 0;
         Long lastId = 0L;
-        for (int round = 0; round < EXAM_MAX_ROUNDS; round++) {
+        for (int i = 0; i < Short.MAX_VALUE; i++) {
             List<ExamExaminationDO> exams = examService.getScoreUnpublishedEndedExamList(lastId, EXAM_BATCH_SIZE);
             for (ExamExaminationDO exam : exams) {
                 lastId = exam.getId();
