@@ -1,0 +1,140 @@
+package cn.iocoder.yudao.module.lms.controller.admin.course;
+
+import cn.hutool.core.collection.CollUtil;
+import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseCopyReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseOutlineSortReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCoursePageReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseRespVO;
+import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseSaveReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseUpdateStatusReqVO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCategoryDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.lecturer.LmsLecturerDO;
+import cn.iocoder.yudao.module.lms.service.course.LmsCategoryService;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseOutlineService;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.Resource;
+import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
+
+@Tag(name = "管理后台 - LMS 课程")
+@RestController
+@RequestMapping("/lms/course")
+@Validated
+public class LmsCourseController {
+
+    @Resource
+    private LmsCourseService courseService;
+    @Resource
+    private LmsCourseOutlineService courseOutlineService;
+    @Resource
+    private LmsCategoryService categoryService;
+
+    @GetMapping("/page")
+    @Operation(summary = "获得课程分页")
+    @PreAuthorize("@ss.hasPermission('lms:course:query')")
+    public CommonResult<PageResult<LmsCourseRespVO>> getCoursePage(@Valid LmsCoursePageReqVO pageReqVO) {
+        PageResult<LmsCourseDO> pageResult = courseService.getCoursePage(pageReqVO);
+        return success(new PageResult<>(buildCourseList(pageResult.getList()), pageResult.getTotal()));
+    }
+
+    @GetMapping("/get")
+    @Operation(summary = "获得课程")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('lms:course:query')")
+    public CommonResult<LmsCourseRespVO> getCourse(@RequestParam("id") Long id) {
+        LmsCourseDO course = courseService.getCourse(id);
+        return success(course == null ? null : buildCourseList(Collections.singletonList(course)).get(0));
+    }
+
+    @PostMapping("/create")
+    @Operation(summary = "创建课程")
+    @PreAuthorize("@ss.hasPermission('lms:course:create')")
+    public CommonResult<Long> createCourse(@Valid @RequestBody LmsCourseSaveReqVO createReqVO) {
+        return success(courseService.createCourse(createReqVO));
+    }
+
+    @PutMapping("/update")
+    @Operation(summary = "更新课程")
+    @PreAuthorize("@ss.hasPermission('lms:course:update')")
+    public CommonResult<Boolean> updateCourse(@Valid @RequestBody LmsCourseSaveReqVO updateReqVO) {
+        courseService.updateCourse(updateReqVO);
+        return success(true);
+    }
+
+    @PutMapping("/update-status")
+    @Operation(summary = "发布或下架课程")
+    @PreAuthorize("@ss.hasPermission('lms:course:publish')")
+    public CommonResult<Boolean> updateCourseStatus(@Valid @RequestBody LmsCourseUpdateStatusReqVO updateReqVO) {
+        courseService.updateCourseStatus(updateReqVO.getId(), updateReqVO.getStatus());
+        return success(true);
+    }
+
+    @PostMapping("/copy")
+    @Operation(summary = "复制课程")
+    @PreAuthorize("@ss.hasPermission('lms:course:create')")
+    public CommonResult<Long> copyCourse(@Valid @RequestBody LmsCourseCopyReqVO copyReqVO) {
+        return success(courseService.copyCourse(copyReqVO));
+    }
+
+    @DeleteMapping("/delete")
+    @Operation(summary = "删除课程")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('lms:course:delete')")
+    public CommonResult<Boolean> deleteCourse(@RequestParam("id") Long id) {
+        courseService.deleteCourse(id);
+        return success(true);
+    }
+
+    @PutMapping("/update-outline-sort")
+    @Operation(summary = "保存课程大纲排序")
+    @PreAuthorize("@ss.hasPermission('lms:course:update')")
+    public CommonResult<Boolean> updateOutlineSort(@Valid @RequestBody LmsCourseOutlineSortReqVO sortReqVO) {
+        courseOutlineService.updateOutlineSort(sortReqVO);
+        return success(true);
+    }
+
+    private List<LmsCourseRespVO> buildCourseList(List<LmsCourseDO> list) {
+        if (CollUtil.isEmpty(list)) {
+            return Collections.emptyList();
+        }
+        // 1. 查询分类与讲师
+        Map<Long, LmsCategoryDO> categoryMap = categoryService.getCategoryMap(convertSet(list, LmsCourseDO::getCategoryId));
+        Map<Long, List<LmsLecturerDO>> lecturerMap = courseService.getLecturerListMap(convertSet(list, LmsCourseDO::getId));
+        // 2. 拼接数据
+        // TODO @AI：链式调用；
+        return convertList(list, course -> {
+            LmsCourseRespVO respVO = BeanUtils.toBean(course, LmsCourseRespVO.class);
+            MapUtils.findAndThen(categoryMap, course.getCategoryId(), category -> respVO.setCategoryName(category.getName()));
+            List<LmsLecturerDO> lecturers = lecturerMap.get(course.getId());
+            respVO.setLecturerIds(convertList(lecturers, LmsLecturerDO::getId));
+            respVO.setLecturerNames(convertList(lecturers, LmsLecturerDO::getName));
+            return respVO;
+        });
+    }
+
+}

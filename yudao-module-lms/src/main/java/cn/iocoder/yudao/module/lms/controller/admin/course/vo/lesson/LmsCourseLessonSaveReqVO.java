@@ -1,0 +1,55 @@
+package cn.iocoder.yudao.module.lms.controller.admin.course.vo.lesson;
+
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.lms.enums.course.LmsLessonTypeEnum;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import lombok.Data;
+
+@Schema(description = "管理后台 - LMS 课时新增/修改 Request VO")
+@Data
+public class LmsCourseLessonSaveReqVO {
+
+    @Schema(description = "课时编号", example = "1024")
+    private Long id;
+
+    @Schema(description = "课程编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @NotNull(message = "课程编号不能为空")
+    private Long courseId;
+
+    @Schema(description = "章节编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @NotNull(message = "章节编号不能为空")
+    private Long chapterId;
+
+    @Schema(description = "课时名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "第一课")
+    @NotBlank(message = "课时名称不能为空")
+    @Size(max = 128, message = "课时名称长度不能超过 128 个字符")
+    private String name;
+
+    @Schema(description = "课时类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @NotNull(message = "课时类型不能为空")
+    @InEnum(value = LmsLessonTypeEnum.class, message = "课时类型必须是 {value}")
+    private Integer type;
+
+    @Schema(description = "文件地址或外链地址，类型 1、2、3、5 必填", example = "https://www.iocoder.cn/a.mp4")
+    @Size(max = 1024, message = "文件地址或外链地址长度不能超过 1024 个字符")
+    private String url;
+
+    @Schema(description = "字幕地址，仅视频使用", example = "https://www.iocoder.cn/a.vtt")
+    @Size(max = 512, message = "字幕地址长度不能超过 512 个字符")
+    private String subtitleUrl;
+
+    @Schema(description = "图文正文或作业要求，类型 4、6 必填", example = "<p>正文</p>")
+    private String content;
+
+    @Schema(description = "音视频时长，单位：秒，类型 1、2 必填", example = "600")
+    @Min(value = 0, message = "音视频时长不能小于 0")
+    private Integer duration;
+
+    @Schema(description = "讲师备注，仅管理端可见", example = "重点讲解")
+    private String instructorNotes;
+
+}
