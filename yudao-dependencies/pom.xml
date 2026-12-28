@@ -25,7 +25,7 @@
         <!-- DB 相关 -->
         <druid.version>1.2.28</druid.version>
         <mybatis.version>3.5.20</mybatis.version>
-        <mybatis-plus.version>3.5.18.1</mybatis-plus.version>
+        <mybatis-plus.version>3.5.19</mybatis-plus.version>
         <jsqlparser.version>5.4</jsqlparser.version>
         <mybatis-plus-join.version>1.5.11</mybatis-plus-join.version>
         <easy-es.version>3.0.2</easy-es.version>
