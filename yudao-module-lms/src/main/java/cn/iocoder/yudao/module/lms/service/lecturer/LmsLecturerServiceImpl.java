@@ -10,12 +10,13 @@ import cn.iocoder.yudao.module.lms.controller.admin.lecturer.vo.LmsLecturerPageR
 import cn.iocoder.yudao.module.lms.controller.admin.lecturer.vo.LmsLecturerSaveReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.lecturer.LmsLecturerDO;
-import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.lecturer.LmsLecturerMapper;
-import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanScheduleMapper;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanScheduleService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -38,13 +39,15 @@ import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 @Validated
 public class LmsLecturerServiceImpl implements LmsLecturerService {
 
-    // TODO @AI：这里 mapper 跨模块了；
     @Resource
     private LmsLecturerMapper lecturerMapper;
+
     @Resource
-    private LmsCourseMapper courseMapper;
+    @Lazy // 延迟，避免循环依赖报错
+    private LmsCourseService courseService;
     @Resource
-    private LmsPlanScheduleMapper scheduleMapper;
+    @Lazy // 延迟，避免循环依赖报错
+    private LmsPlanScheduleService planScheduleService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -100,10 +103,10 @@ public class LmsLecturerServiceImpl implements LmsLecturerService {
         // 1.1 校验存在
         validateLecturerExists(id);
         // 1.2 校验没有被课程、排课使用
-        if (courseMapper.selectCountByLecturerId(id) > 0) {
+        if (courseService.getCourseCountByLecturerId(id) > 0) {
             throw exception(LECTURER_USED_BY_COURSE);
         }
-        if (scheduleMapper.selectCountByLecturerId(id) > 0) {
+        if (planScheduleService.getScheduleCountByLecturerId(id) > 0) {
             throw exception(LECTURER_USED_BY_SCHEDULE);
         }
 
@@ -165,7 +168,7 @@ public class LmsLecturerServiceImpl implements LmsLecturerService {
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptyMap();
         }
-        List<LmsCourseDO> courses = courseMapper.selectListByLecturerIds(ids);
+        List<LmsCourseDO> courses = courseService.getCourseListByLecturerIds(ids);
         // TODO @AI：看看类似这种，全局的 collectionUtils 有没方法也支持掉，进一步简化；
         Map<Long, Integer> courseCountMap = new HashMap<>();
         courses.forEach(course -> CollUtil.emptyIfNull(course.getLecturerIds()).stream()

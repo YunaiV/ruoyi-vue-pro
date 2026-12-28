@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.lms.controller.admin.course.vo.chapter;
 
-import cn.iocoder.yudao.module.lms.controller.admin.course.vo.lesson.LmsCourseLessonSimpleRespVO;
+import cn.iocoder.yudao.module.lms.controller.admin.course.vo.lesson.LmsCourseLessonRespVO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -25,7 +25,7 @@ public class LmsCourseChapterRespVO {
     @Schema(description = "显示顺序", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer sort;
 
-    @Schema(description = "课时列表", requiredMode = Schema.RequiredMode.REQUIRED)
-    private List<LmsCourseLessonSimpleRespVO> lessons;
+    @Schema(description = "课时列表，不包含课时内容与讲师备注", requiredMode = Schema.RequiredMode.REQUIRED)
+    private List<LmsCourseLessonRespVO> lessons;
 
 }

@@ -9,10 +9,10 @@ import cn.iocoder.yudao.module.lms.controller.admin.course.vo.category.LmsCatego
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.category.LmsCategorySaveReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCategoryDO;
 import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCategoryMapper;
-import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseMapper;
-import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanMapper;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanService;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -20,11 +20,10 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 
 /**
@@ -36,13 +35,15 @@ import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 @Validated
 public class LmsCategoryServiceImpl implements LmsCategoryService {
 
-    // TODO @AI：这里貌似没遵守代码风格，跨模块了；
     @Resource
     private LmsCategoryMapper categoryMapper;
+
     @Resource
-    private LmsCourseMapper courseMapper;
+    @Lazy // 延迟，避免循环依赖报错
+    private LmsCourseService courseService;
     @Resource
-    private LmsPlanMapper planMapper;
+    @Lazy // 延迟，避免循环依赖报错
+    private LmsPlanService planService;
 
     @Override
     public Long createCategory(LmsCategorySaveReqVO createReqVO) {
@@ -76,20 +77,37 @@ public class LmsCategoryServiceImpl implements LmsCategoryService {
         if (LmsCategoryDO.PARENT_ID_ROOT.equals(parentId)) {
             return;
         }
-        // 1. 校验父分类存在
-        List<LmsCategoryDO> categories = categoryMapper.selectList();
-        Map<Long, LmsCategoryDO> categoryMap = convertMap(categories, LmsCategoryDO::getId);
-        LmsCategoryDO parent = categoryMap.get(parentId);
+        // 1. 不能设置自己为父分类
+        if (ObjUtil.equals(id, parentId)) {
+            throw exception(CATEGORY_PARENT_IS_SELF_OR_CHILD);
+        }
+        // 2.1 父分类不存在
+        LmsCategoryDO parent = categoryMapper.selectById(parentId);
         if (parent == null) {
             throw exception(CATEGORY_PARENT_NOT_EXISTS);
         }
-        // 2. 校验父分类已启用
+        // 2.2 父分类未启用
         if (CommonStatusEnum.isDisable(parent.getStatus())) {
             throw exception(CATEGORY_DISABLED, parent.getName());
         }
-        // 3. 校验父分类不是自身或下级，避免成环
-        if (id != null && getSelfAndChildIds(categories, id).contains(parentId)) {
-            throw exception(CATEGORY_PARENT_IS_SELF_OR_CHILD);
+        // 3. 递归校验父分类，如果父分类是自己的子分类，则报错，避免形成环路
+        if (id == null) { // id 为空，说明新增，不需要考虑环路
+            return;
+        }
+        for (int i = 0; i < Short.MAX_VALUE; i++) {
+            // 3.1 校验环路
+            parentId = parent.getParentId();
+            if (ObjUtil.equals(id, parentId)) {
+                throw exception(CATEGORY_PARENT_IS_SELF_OR_CHILD);
+            }
+            // 3.2 继续递归下一级父分类
+            if (parentId == null || LmsCategoryDO.PARENT_ID_ROOT.equals(parentId)) {
+                break;
+            }
+            parent = categoryMapper.selectById(parentId);
+            if (parent == null) {
+                break;
+            }
         }
     }
 
@@ -99,29 +117,6 @@ public class LmsCategoryServiceImpl implements LmsCategoryService {
         if (category != null && ObjUtil.notEqual(category.getId(), id)) {
             throw exception(CATEGORY_NAME_DUPLICATE);
         }
-    }
-
-    /**
-     * 获得分类自身及其全部下级的编号
-     *
-     * @param categories 全部分类
-     * @param id         分类编号
-     * @return 自身及全部下级的编号
-     */
-    // TODO @AI：对齐 dept service 把，不要自己创造不同风格的代码噢；
-    private static Set<Long> getSelfAndChildIds(Collection<LmsCategoryDO> categories, Long id) {
-        Set<Long> ids = new HashSet<>();
-        ids.add(id);
-        boolean changed = true;
-        while (changed) {
-            changed = false;
-            for (LmsCategoryDO category : categories) {
-                if (ids.contains(category.getParentId()) && ids.add(category.getId())) {
-                    changed = true;
-                }
-            }
-        }
-        return ids;
     }
 
     @Override
@@ -134,10 +129,10 @@ public class LmsCategoryServiceImpl implements LmsCategoryService {
             throw exception(CATEGORY_HAS_CHILDREN);
         }
         // 1.3 校验没有被课程、培训计划使用
-        if (courseMapper.selectCountByCategoryId(id) > 0) {
+        if (courseService.getCourseCountByCategoryId(id) > 0) {
             throw exception(CATEGORY_USED_BY_COURSE);
         }
-        if (planMapper.selectCountByCategoryId(id) > 0) {
+        if (planService.getPlanCountByCategoryId(id) > 0) {
             throw exception(CATEGORY_USED_BY_PLAN);
         }
 
@@ -186,8 +181,22 @@ public class LmsCategoryServiceImpl implements LmsCategoryService {
         if (id == null) {
             return null;
         }
-        List<LmsCategoryDO> categories = categoryMapper.selectList();
-        return getSelfAndChildIds(categories, id);
+        Set<Long> categoryIds = new HashSet<>();
+        categoryIds.add(id);
+        // 遍历每一层
+        Collection<Long> parentIds = Collections.singleton(id);
+        for (int i = 0; i < Short.MAX_VALUE; i++) { // 使用 Short.MAX_VALUE 避免 bug 场景下，存在死循环
+            // 查询当前层，所有的子分类
+            List<LmsCategoryDO> categories = categoryMapper.selectListByParentIds(parentIds);
+            // 如果没有子分类，则结束遍历
+            if (CollUtil.isEmpty(categories)) {
+                break;
+            }
+            // 如果有子分类，继续遍历下一层
+            parentIds = convertSet(categories, LmsCategoryDO::getId);
+            categoryIds.addAll(parentIds);
+        }
+        return categoryIds;
     }
 
 }

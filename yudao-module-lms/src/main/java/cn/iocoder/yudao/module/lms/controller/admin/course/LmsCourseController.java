@@ -16,8 +16,9 @@ import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCategoryDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.lecturer.LmsLecturerDO;
 import cn.iocoder.yudao.module.lms.service.course.LmsCategoryService;
-import cn.iocoder.yudao.module.lms.service.course.LmsCourseOutlineService;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseChapterService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
+import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -40,6 +41,7 @@ import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSetByFlatMap;
 
 @Tag(name = "管理后台 - LMS 课程")
 @RestController
@@ -50,9 +52,11 @@ public class LmsCourseController {
     @Resource
     private LmsCourseService courseService;
     @Resource
-    private LmsCourseOutlineService courseOutlineService;
+    private LmsCourseChapterService courseChapterService;
     @Resource
     private LmsCategoryService categoryService;
+    @Resource
+    private LmsLecturerService lecturerService;
 
     @GetMapping("/page")
     @Operation(summary = "获得课程分页")
@@ -114,7 +118,7 @@ public class LmsCourseController {
     @Operation(summary = "保存课程大纲排序")
     @PreAuthorize("@ss.hasPermission('lms:course:update')")
     public CommonResult<Boolean> updateOutlineSort(@Valid @RequestBody LmsCourseOutlineSortReqVO sortReqVO) {
-        courseOutlineService.updateOutlineSort(sortReqVO);
+        courseChapterService.updateOutlineSort(sortReqVO);
         return success(true);
     }
 
@@ -124,16 +128,14 @@ public class LmsCourseController {
         }
         // 1. 查询分类与讲师
         Map<Long, LmsCategoryDO> categoryMap = categoryService.getCategoryMap(convertSet(list, LmsCourseDO::getCategoryId));
-        Map<Long, List<LmsLecturerDO>> lecturerMap = courseService.getLecturerListMap(convertSet(list, LmsCourseDO::getId));
+        Map<Long, LmsLecturerDO> lecturerMap = lecturerService.getLecturerMap(
+                convertSetByFlatMap(list, course -> CollUtil.emptyIfNull(course.getLecturerIds()).stream()));
         // 2. 拼接数据
-        // TODO @AI：链式调用；
-        return convertList(list, course -> {
-            LmsCourseRespVO respVO = BeanUtils.toBean(course, LmsCourseRespVO.class);
-            MapUtils.findAndThen(categoryMap, course.getCategoryId(), category -> respVO.setCategoryName(category.getName()));
-            List<LmsLecturerDO> lecturers = lecturerMap.get(course.getId());
-            respVO.setLecturerIds(convertList(lecturers, LmsLecturerDO::getId));
-            respVO.setLecturerNames(convertList(lecturers, LmsLecturerDO::getName));
-            return respVO;
+        return BeanUtils.toBean(list, LmsCourseRespVO.class, respVO -> {
+            MapUtils.findAndThen(categoryMap, respVO.getCategoryId(), category -> respVO.setCategoryName(category.getName()));
+            List<LmsLecturerDO> lecturers = convertList(respVO.getLecturerIds(), lecturerMap::get);
+            respVO.setLecturerIds(convertList(lecturers, LmsLecturerDO::getId))
+                    .setLecturerNames(convertList(lecturers, LmsLecturerDO::getName));
         });
     }
 

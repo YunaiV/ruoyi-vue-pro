@@ -14,7 +14,7 @@ public class LmsCourseUpdateStatusReqVO {
     @NotNull(message = "课程编号不能为空")
     private Long id;
 
-    @Schema(description = "课程状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "课程状态，参见 LmsCourseStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "课程状态不能为空")
     @InEnum(value = LmsCourseStatusEnum.class, message = "课程状态必须是 {value}")
     private Integer status;

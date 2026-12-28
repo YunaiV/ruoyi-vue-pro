@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.lms.controller.admin.course.vo.category.LmsCatego
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCategoryDO;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -26,6 +27,10 @@ public interface LmsCategoryMapper extends BaseMapperX<LmsCategoryDO> {
 
     default LmsCategoryDO selectByParentIdAndName(Long parentId, String name) {
         return selectOne(LmsCategoryDO::getParentId, parentId, LmsCategoryDO::getName, name);
+    }
+
+    default List<LmsCategoryDO> selectListByParentIds(Collection<Long> parentIds) {
+        return selectList(LmsCategoryDO::getParentId, parentIds);
     }
 
     default Long selectCountByParentId(Long parentId) {

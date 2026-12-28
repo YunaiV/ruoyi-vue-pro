@@ -6,11 +6,12 @@ import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCoursePa
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseSaveReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
-import cn.iocoder.yudao.module.lms.dal.dataobject.lecturer.LmsLecturerDO;
 
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
 /**
  * LMS 课程 Service 接口
@@ -43,6 +44,14 @@ public interface LmsCourseService {
     void updateCourseStatus(Long id, Integer status);
 
     /**
+     * 更新课程的课时数
+     *
+     * @param id          课程编号
+     * @param lessonCount 课时数
+     */
+    void updateCourseLessonCount(Long id, Integer lessonCount);
+
+    /**
      * 复制课程为新草稿，包含章节、课时、附件与讲师
      *
      * @param copyReqVO 复制信息
@@ -64,6 +73,14 @@ public interface LmsCourseService {
      * @return 课程
      */
     LmsCourseDO validateCourseExists(Long id);
+
+    /**
+     * 校验课程存在，并锁定课程，需要在事务中调用
+     *
+     * @param id 课程编号
+     * @return 课程
+     */
+    LmsCourseDO validateCourseExistsForUpdate(Long id);
 
     /**
      * 查询课程
@@ -98,19 +115,46 @@ public interface LmsCourseService {
     LmsCourseDO validateCatalogCourse(Long id);
 
     /**
+     * 查询课程列表
+     *
+     * @param ids 课程编号列表
+     * @return 课程列表
+     */
+    List<LmsCourseDO> getCourseList(Collection<Long> ids);
+
+    /**
      * 查询课程 Map
      *
      * @param ids 课程编号列表
      * @return 课程 Map，KEY 为课程编号
      */
-    Map<Long, LmsCourseDO> getCourseMap(Collection<Long> ids);
+    default Map<Long, LmsCourseDO> getCourseMap(Collection<Long> ids) {
+        List<LmsCourseDO> courses = getCourseList(ids);
+        return convertMap(courses, LmsCourseDO::getId);
+    }
 
     /**
-     * 查询课程的讲师列表
+     * 查询讲师参与的课程列表
      *
-     * @param courseIds 课程编号列表
-     * @return 讲师列表 Map，KEY 为课程编号，讲师按主讲顺序排列
+     * @param lecturerIds 讲师编号列表
+     * @return 课程列表
      */
-    Map<Long, List<LmsLecturerDO>> getLecturerListMap(Collection<Long> courseIds);
+    List<LmsCourseDO> getCourseListByLecturerIds(Collection<Long> lecturerIds);
+
+    /**
+     * 查询分类下的课程数量
+     *
+     * @param categoryId 分类编号
+     * @return 课程数量
+     */
+    Long getCourseCountByCategoryId(Long categoryId);
+
+    /**
+     * 查询讲师参与的课程数量
+     *
+     * @param lecturerId 讲师编号
+     * @return 课程数量
+     */
+    Long getCourseCountByLecturerId(Long lecturerId);
 
 }

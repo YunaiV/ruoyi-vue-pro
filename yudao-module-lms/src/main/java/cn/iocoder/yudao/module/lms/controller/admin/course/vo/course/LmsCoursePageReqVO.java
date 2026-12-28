@@ -22,7 +22,7 @@ public class LmsCoursePageReqVO extends PageParam {
     @Schema(description = "分类编号，包含子分类", example = "1024")
     private Long categoryId;
 
-    @Schema(description = "课程状态", example = "1")
+    @Schema(description = "课程状态，参见 LmsCourseStatusEnum 枚举", example = "1")
     @InEnum(value = LmsCourseStatusEnum.class, message = "课程状态必须是 {value}")
     private Integer status;
 

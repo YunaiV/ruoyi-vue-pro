@@ -29,12 +29,12 @@ public class LmsCourseLessonSaveReqVO {
     @Size(max = 128, message = "课时名称长度不能超过 128 个字符")
     private String name;
 
-    @Schema(description = "课时类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "课时类型，参见 LmsLessonTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "课时类型不能为空")
     @InEnum(value = LmsLessonTypeEnum.class, message = "课时类型必须是 {value}")
     private Integer type;
 
-    @Schema(description = "文件地址或外链地址，类型 1、2、3、5 必填", example = "https://www.iocoder.cn/a.mp4")
+    @Schema(description = "文件地址或外链地址，类型为 VIDEO、AUDIO、PDF、LINK 时必填", example = "https://www.iocoder.cn/a.mp4")
     @Size(max = 1024, message = "文件地址或外链地址长度不能超过 1024 个字符")
     private String url;
 
@@ -42,10 +42,10 @@ public class LmsCourseLessonSaveReqVO {
     @Size(max = 512, message = "字幕地址长度不能超过 512 个字符")
     private String subtitleUrl;
 
-    @Schema(description = "图文正文或作业要求，类型 4、6 必填", example = "<p>正文</p>")
+    @Schema(description = "图文正文或作业要求，类型为 ARTICLE、HOMEWORK 时必填", example = "<p>正文</p>")
     private String content;
 
-    @Schema(description = "音视频时长，单位：秒，类型 1、2 必填", example = "600")
+    @Schema(description = "音视频时长，单位：秒，类型为 VIDEO、AUDIO 时必填", example = "600")
     @Min(value = 0, message = "音视频时长不能小于 0")
     private Integer duration;
 

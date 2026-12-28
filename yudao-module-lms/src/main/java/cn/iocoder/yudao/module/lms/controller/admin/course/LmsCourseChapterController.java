@@ -6,9 +6,11 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.chapter.LmsCourseChapterListReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.chapter.LmsCourseChapterRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.chapter.LmsCourseChapterSaveReqVO;
-import cn.iocoder.yudao.module.lms.controller.admin.course.vo.lesson.LmsCourseLessonSimpleRespVO;
+import cn.iocoder.yudao.module.lms.controller.admin.course.vo.lesson.LmsCourseLessonRespVO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
-import cn.iocoder.yudao.module.lms.service.course.LmsCourseOutlineService;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseChapterService;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,11 +27,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 
 @Tag(name = "管理后台 - LMS 课程章节")
 @RestController
@@ -38,33 +39,37 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public class LmsCourseChapterController {
 
     @Resource
-    private LmsCourseOutlineService courseOutlineService;
+    private LmsCourseChapterService courseChapterService;
+    @Resource
+    private LmsCourseLessonService courseLessonService;
 
     @GetMapping("/list")
     @Operation(summary = "获得课程大纲", description = "包含章节与课时摘要，不包含讲师备注")
     @PreAuthorize("@ss.hasPermission('lms:course:query')")
     public CommonResult<List<LmsCourseChapterRespVO>> getChapterList(@Valid LmsCourseChapterListReqVO listReqVO) {
         Long courseId = listReqVO.getCourseId();
-        // TODO @AI：convertMultiMap(
-        //                courseOutlineService.getLessonList(courseId), LmsCourseLessonDO::getChapterId) 是不是有个 default 的；这个方便点；
-        Map<Long, List<LmsCourseLessonDO>> lessonMap = convertMultiMap(
-                courseOutlineService.getLessonList(courseId), LmsCourseLessonDO::getChapterId);
-        return success(BeanUtils.toBean(courseOutlineService.getChapterList(courseId), LmsCourseChapterRespVO.class, chapter ->
-                chapter.setLessons(BeanUtils.toBean(lessonMap.getOrDefault(chapter.getId(), Collections.emptyList()), LmsCourseLessonSimpleRespVO.class))));
+        // 1. 查询章节与课时
+        List<LmsCourseChapterDO> chapters = courseChapterService.getChapterList(courseId);
+        Map<Long, List<LmsCourseLessonDO>> lessonMap = courseLessonService.getLessonListMapByCourseId(courseId);
+        // 2. 拼接数据；课时只返回摘要，不返回讲师备注与课时内容
+        return success(BeanUtils.toBean(chapters, LmsCourseChapterRespVO.class, chapter ->
+                chapter.setLessons(convertList(lessonMap.get(chapter.getId()), lesson -> new LmsCourseLessonRespVO()
+                        .setId(lesson.getId()).setChapterId(lesson.getChapterId()).setName(lesson.getName())
+                        .setType(lesson.getType()).setDuration(lesson.getDuration()).setSort(lesson.getSort())))));
     }
 
     @PostMapping("/create")
     @Operation(summary = "创建课程章节")
     @PreAuthorize("@ss.hasPermission('lms:course:update')")
     public CommonResult<Long> createChapter(@Valid @RequestBody LmsCourseChapterSaveReqVO createReqVO) {
-        return success(courseOutlineService.createChapter(createReqVO));
+        return success(courseChapterService.createChapter(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新课程章节")
     @PreAuthorize("@ss.hasPermission('lms:course:update')")
     public CommonResult<Boolean> updateChapter(@Valid @RequestBody LmsCourseChapterSaveReqVO updateReqVO) {
-        courseOutlineService.updateChapter(updateReqVO);
+        courseChapterService.updateChapter(updateReqVO);
         return success(true);
     }
 
@@ -73,7 +78,7 @@ public class LmsCourseChapterController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:course:update')")
     public CommonResult<Boolean> deleteChapter(@RequestParam("id") Long id) {
-        courseOutlineService.deleteChapter(id);
+        courseChapterService.deleteChapter(id);
         return success(true);
     }
 

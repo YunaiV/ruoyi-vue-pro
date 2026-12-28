@@ -9,7 +9,7 @@ import cn.iocoder.yudao.module.lms.controller.admin.course.vo.lesson.LmsCourseLe
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.lesson.LmsCourseLessonSaveReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
 import cn.iocoder.yudao.module.lms.enums.course.LmsLessonTypeEnum;
-import cn.iocoder.yudao.module.lms.service.course.LmsCourseOutlineService;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonService;
 import cn.iocoder.yudao.module.lms.util.LmsAttachmentUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -34,7 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class LmsCourseLessonController {
 
     @Resource
-    private LmsCourseOutlineService courseOutlineService;
+    private LmsCourseLessonService courseLessonService;
 
     @Resource
     private FileApi fileApi;
@@ -44,21 +44,22 @@ public class LmsCourseLessonController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:course:update')")
     public CommonResult<LmsCourseLessonRespVO> getLesson(@RequestParam("id") Long id) {
-        return success(BeanUtils.toBean(courseOutlineService.getLesson(id), LmsCourseLessonRespVO.class));
+        LmsCourseLessonDO lesson = courseLessonService.getLesson(id);
+        return success(BeanUtils.toBean(lesson, LmsCourseLessonRespVO.class));
     }
 
     @PostMapping("/create")
     @Operation(summary = "创建课时")
     @PreAuthorize("@ss.hasPermission('lms:course:update')")
     public CommonResult<Long> createLesson(@Valid @RequestBody LmsCourseLessonSaveReqVO createReqVO) {
-        return success(courseOutlineService.createLesson(createReqVO));
+        return success(courseLessonService.createLesson(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新课时")
     @PreAuthorize("@ss.hasPermission('lms:course:update')")
     public CommonResult<Boolean> updateLesson(@Valid @RequestBody LmsCourseLessonSaveReqVO updateReqVO) {
-        courseOutlineService.updateLesson(updateReqVO);
+        courseLessonService.updateLesson(updateReqVO);
         return success(true);
     }
 
@@ -67,7 +68,7 @@ public class LmsCourseLessonController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:course:update')")
     public CommonResult<Boolean> deleteLesson(@RequestParam("id") Long id) {
-        courseOutlineService.deleteLesson(id);
+        courseLessonService.deleteLesson(id);
         return success(true);
     }
 
@@ -76,14 +77,13 @@ public class LmsCourseLessonController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:course:query')")
     public CommonResult<LmsCourseLessonPreviewRespVO> previewLesson(@RequestParam("id") Long id) {
-        LmsCourseLessonDO lesson = courseOutlineService.getLesson(id);
+        LmsCourseLessonDO lesson = courseLessonService.getLesson(id);
         return success(BeanUtils.toBean(lesson, LmsCourseLessonPreviewRespVO.class, respVO -> {
             // 文件类课时返回短期访问地址，外链保持原地址
-            // TODO @AI：链式调用；
             // TODO @AI：“文件类课时返回短期访问地址”是什么意思噢？
             if (LmsLessonTypeEnum.isFile(respVO.getType())) {
-                respVO.setUrl(LmsAttachmentUtils.presignUrl(fileApi, respVO.getUrl()));
-                respVO.setSubtitleUrl(LmsAttachmentUtils.presignUrl(fileApi, respVO.getSubtitleUrl()));
+                respVO.setUrl(LmsAttachmentUtils.presignUrl(fileApi, respVO.getUrl()))
+                        .setSubtitleUrl(LmsAttachmentUtils.presignUrl(fileApi, respVO.getSubtitleUrl()));
             }
         }));
     }

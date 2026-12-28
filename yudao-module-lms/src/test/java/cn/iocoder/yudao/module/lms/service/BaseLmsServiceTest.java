@@ -36,7 +36,8 @@ import cn.iocoder.yudao.module.lms.service.cert.LmsCertTemplateServiceImpl;
 import cn.iocoder.yudao.module.lms.service.cert.LmsCertificatePdfRenderer;
 import cn.iocoder.yudao.module.lms.service.cert.LmsCertificateServiceImpl;
 import cn.iocoder.yudao.module.lms.service.course.LmsCategoryServiceImpl;
-import cn.iocoder.yudao.module.lms.service.course.LmsCourseOutlineServiceImpl;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseChapterServiceImpl;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonServiceImpl;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseServiceImpl;
 import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerServiceImpl;
 import cn.iocoder.yudao.module.lms.service.permission.LmsDeptPermissionServiceImpl;
@@ -82,12 +83,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.when;
 
+// TODO @AI：不要 base 基类啊；agents md 里强调下；非必要不要搞这种噢；
 /**
  * LMS Service 单元测试的基类：使用真实的 Service、Mapper 与内存 DB、Redis，只模拟 system、infra 模块的 API
  *
  * @author 芋道源码
  */
-@Import({LmsConfiguration.class, LmsCategoryServiceImpl.class, LmsCourseServiceImpl.class, LmsCourseOutlineServiceImpl.class,
+@Import({LmsConfiguration.class, LmsCategoryServiceImpl.class, LmsCourseServiceImpl.class,
+        LmsCourseChapterServiceImpl.class, LmsCourseLessonServiceImpl.class,
         LmsLecturerServiceImpl.class, LmsDeptPermissionServiceImpl.class, LmsTeachingPermissionServiceImpl.class,
         LmsPlanServiceImpl.class, LmsPlanUserServiceImpl.class, LmsPlanScheduleServiceImpl.class, LmsPlanAttendanceServiceImpl.class,
         LmsEnrollmentServiceImpl.class, LmsLearnServiceImpl.class, LmsCreditRecordServiceImpl.class, LmsFavoriteServiceImpl.class,

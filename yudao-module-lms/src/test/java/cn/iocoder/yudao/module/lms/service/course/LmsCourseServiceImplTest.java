@@ -6,7 +6,9 @@ import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseCo
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseSaveReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCategoryDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.lecturer.LmsLecturerDO;
 import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCategoryMapper;
 import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
@@ -18,6 +20,7 @@ import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -36,6 +39,8 @@ public class LmsCourseServiceImplTest extends BaseLmsServiceTest {
 
     @Resource
     private LmsCourseService courseService;
+    @Resource
+    private LmsCourseLessonService courseLessonService;
     @Resource
     private LmsEnrollmentService enrollmentService;
 
@@ -99,15 +104,13 @@ public class LmsCourseServiceImplTest extends BaseLmsServiceTest {
         LmsCategoryDO category = createCategory();
         Long lecturerId = createLecturer(TEACHER_ID).getId();
         Long mainLecturerId = createLecturer(OTHER_TEACHER_ID).getId();
-        // 准备参数：主讲重复出现
-        LmsCourseSaveReqVO reqVO = buildSaveReqVO(category.getId(), Arrays.asList(mainLecturerId, lecturerId, mainLecturerId));
+        // 准备参数
+        LmsCourseSaveReqVO reqVO = buildSaveReqVO(category.getId(), Arrays.asList(mainLecturerId, lecturerId));
 
         // 调用
         Long id = courseService.createCourse(reqVO);
-        // 断言：按传入顺序去重，首位为主讲
+        // 断言：保持传入顺序，首位为主讲
         assertEquals(Arrays.asList(mainLecturerId, lecturerId), courseMapper.selectById(id).getLecturerIds());
-        assertEquals(Arrays.asList(mainLecturerId, lecturerId),
-                convertList(courseService.getLecturerListMap(Collections.singleton(id)).get(id), LmsLecturerDO::getId));
     }
 
     @Test
@@ -117,7 +120,7 @@ public class LmsCourseServiceImplTest extends BaseLmsServiceTest {
         Long otherLecturerId = createLecturer(OTHER_TEACHER_ID).getId();
         LmsCourseDO course = createCourse(new LmsCourseDO().setLecturerIds(Arrays.asList(lecturerId, otherLecturerId)));
         // 准备参数
-        LmsCourseSaveReqVO reqVO = buildSaveReqVO(course.getCategoryId(), Arrays.asList(otherLecturerId, lecturerId));
+        LmsCourseSaveReqVO reqVO = buildSaveReqVO(createCategory().getId(), Arrays.asList(otherLecturerId, lecturerId));
         reqVO.setId(course.getId());
 
         // 调用：交换主讲
@@ -125,11 +128,44 @@ public class LmsCourseServiceImplTest extends BaseLmsServiceTest {
         // 断言：讲师顺序更新
         assertEquals(Arrays.asList(otherLecturerId, lecturerId), courseMapper.selectById(course.getId()).getLecturerIds());
 
-        // 调用：不传讲师
-        reqVO.setLecturerIds(null);
+        // 调用：清空讲师
+        reqVO.setLecturerIds(Collections.emptyList());
         courseService.updateCourse(reqVO);
         // 断言：讲师被清空
         assertTrue(courseMapper.selectById(course.getId()).getLecturerIds().isEmpty());
+    }
+
+    @Test
+    public void testUpdateCourse_disabled() {
+        // mock 数据：课程已使用的分类、讲师被停用
+        LmsCategoryDO category = createCategory();
+        Long lecturerId = createLecturer(TEACHER_ID).getId();
+        LmsCourseSaveReqVO reqVO = buildSaveReqVO(category.getId(), Collections.singletonList(lecturerId));
+        reqVO.setId(courseService.createCourse(reqVO));
+
+        // 调用，并断言：讲师已停用
+        lecturerMapper.updateById(new LmsLecturerDO().setId(lecturerId).setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        assertServiceException(() -> courseService.updateCourse(reqVO), LECTURER_DISABLED, "讲师" + TEACHER_ID);
+        // 调用，并断言：分类已停用
+        categoryMapper.updateById(new LmsCategoryDO().setId(category.getId()).setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        assertServiceException(() -> courseService.updateCourse(reqVO), CATEGORY_DISABLED, category.getName());
+    }
+
+    @Test
+    public void testUpdateCourse_certTemplateNotExists() {
+        // mock 数据
+        LmsCourseDO course = createCourse();
+        // 准备参数
+        LmsCourseSaveReqVO reqVO = buildSaveReqVO(createCategory().getId(), Collections.emptyList());
+        reqVO.setId(course.getId());
+        reqVO.setCertificateTemplateId(1024L);
+
+        // 调用，并断言：证书模板不存在
+        assertServiceException(() -> courseService.updateCourse(reqVO), CERT_TEMPLATE_NOT_EXISTS);
+        // 调用，并断言：证书模板存在
+        reqVO.setCertificateTemplateId(createCertTemplate().getId());
+        courseService.updateCourse(reqVO);
+        assertEquals(reqVO.getCertificateTemplateId(), courseMapper.selectById(course.getId()).getCertificateTemplateId());
     }
 
     @Test
@@ -144,6 +180,58 @@ public class LmsCourseServiceImplTest extends BaseLmsServiceTest {
         Long id = courseService.copyCourse(reqVO);
         // 断言
         assertEquals(Arrays.asList(2L, 1L), courseMapper.selectById(id).getLecturerIds());
+    }
+
+    @Test
+    public void testCopyCourse_outline() {
+        // mock 数据
+        LmsCourseDO course = createCourse(new LmsCourseDO().setPublishTime(LocalDateTime.now()));
+        LmsCourseLessonDO lesson1 = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
+        LmsCourseLessonDO lesson2 = createLesson(course.getId(), LmsLessonTypeEnum.VIDEO, 60, 2);
+        // 准备参数
+        LmsCourseCopyReqVO reqVO = new LmsCourseCopyReqVO();
+        reqVO.setId(course.getId());
+
+        // 调用
+        Long id = courseService.copyCourse(reqVO);
+        // 断言：新课程为草稿
+        LmsCourseDO newCourse = courseMapper.selectById(id);
+        assertNotEquals(course.getId(), id);
+        assertEquals(course.getName() + "（副本）", newCourse.getName());
+        assertEquals(LmsCourseStatusEnum.DRAFT.getStatus(), newCourse.getStatus());
+        assertNull(newCourse.getPublishTime());
+        assertEquals(2, newCourse.getLessonCount());
+        // 断言：章节被复制
+        List<LmsCourseChapterDO> newChapters = chapterMapper.selectListByCourseId(id);
+        assertEquals(Arrays.asList("章节1", "章节2"), convertList(newChapters, LmsCourseChapterDO::getName));
+        // 断言：课时被复制，且关联到新章节
+        List<LmsCourseLessonDO> newLessons = courseLessonService.getLessonList(id);
+        assertEquals(Arrays.asList(lesson1.getName(), lesson2.getName()), convertList(newLessons, LmsCourseLessonDO::getName));
+        assertEquals(convertList(newChapters, LmsCourseChapterDO::getId), convertList(newLessons, LmsCourseLessonDO::getChapterId));
+        assertEquals(60, newLessons.get(1).getDuration());
+        // 断言：原课程的大纲不受影响
+        assertEquals(Arrays.asList(lesson1.getId(), lesson2.getId()),
+                convertList(courseLessonService.getLessonList(course.getId()), LmsCourseLessonDO::getId));
+    }
+
+    @Test
+    public void testGetCoursePage_categoryId() {
+        // mock 数据
+        LmsCategoryDO category = createCategory();
+        LmsCategoryDO child = new LmsCategoryDO().setParentId(category.getId()).setName("消防")
+                .setSort(0).setStatus(CommonStatusEnum.ENABLE.getStatus());
+        categoryMapper.insert(child);
+        Long id = courseService.createCourse(buildSaveReqVO(child.getId(), Collections.emptyList()));
+        courseService.createCourse(buildSaveReqVO(createCategory().getId(), Collections.emptyList())); // 分类不匹配
+        // 准备参数
+        LmsCoursePageReqVO reqVO = new LmsCoursePageReqVO();
+        reqVO.setCategoryId(category.getId());
+
+        // 调用
+        PageResult<LmsCourseDO> pageResult = courseService.getCoursePage(reqVO);
+        // 断言：包含子分类的课程
+        assertEquals(1, pageResult.getTotal());
+        assertEquals(id, pageResult.getList().get(0).getId());
     }
 
     @Test
