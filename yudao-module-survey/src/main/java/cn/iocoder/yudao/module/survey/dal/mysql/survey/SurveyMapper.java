@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.survey.dal.mysql.survey;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
@@ -25,6 +26,9 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+
+// TODO @AI：感觉这个 mapper 有点复杂，代码风格不太 yudao 噢；
 /**
  * 问卷主档 Mapper
  *
@@ -33,12 +37,14 @@ import java.util.Map;
 @Mapper
 public interface SurveyMapper extends BaseMapperX<SurveyDO> {
 
+    // TODO @AI：看看怎么 mybatis plus 操作，更干净点；
     /**
      * 员工问卷列表的查询列；标题取当前发布版本，缺少发布版本的旧问卷取主档标题
      */
     String MY_COLUMNS = "s.id AS survey_id, COALESCE(v.title, s.title) AS title, s.anonymous, s.status, "
             + "s.start_time, s.end_time, s.per_target_limit, s.max_answer_count, s.answer_count, "
             + "COALESCE(t.submit_count, 0) AS submit_count, t.last_submit_time";
+    // TODO @AI：看看怎么 mybatis plus 操作，更干净点；
     /**
      * 关联当前发布版本；外连接保留缺少发布版本的旧问卷
      */
@@ -53,6 +59,7 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
         return selectPage(reqVO, excludeLargeColumns(wrapper));
     }
 
+    // TODO @AI：这个是不是不用写“构建列表的公共查询条件：标题、标签、创建时间、分组与用户可见范围；除回收站视图外，不包含回收站中的问卷”；
     /**
      * 按列表的筛选条件，统计指定状态的问卷数量
      */
@@ -71,6 +78,7 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
         LambdaQueryWrapperX<SurveyDO> wrapper = new LambdaQueryWrapperX<SurveyDO>()
                 .likeIfPresent(SurveyDO::getTitle, reqVO.getTitle())
                 .betweenIfPresent(SurveyDO::getCreateTime, reqVO.getCreateTime());
+        // TODO @AI：这里有个 find inset 方法，不过当前分支没有，后续挪过来；
         if (StrUtil.isNotBlank(reqVO.getTag())) {
             wrapper.apply("(" + MyBatisUtils.findInSet("tags") + ")", reqVO.getTag());
         }
@@ -90,7 +98,7 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
             wrapper.eq(!admin, SurveyDO::getOwnerId, userId);
             return wrapper;
         }
-        wrapper.ne(SurveyDO::getStatus, SurveyStatusEnum.RECYCLED.getStatus());
+        wrapper.in(SurveyDO::getStatus, SurveyStatusEnum.ACTIVE_STATUSES);
         // 可见范围
         if (SurveyViewTypeEnum.OWNED.getType().equals(viewType)) {
             wrapper.eq(SurveyDO::getOwnerId, userId);
@@ -117,6 +125,7 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
     /**
      * 构建用户参与协作的问卷编号子查询
      */
+    // TODO @AI：能不能 mybatis plus join 噢；
     static String buildCollaboratedSql(Long userId) {
         return "SELECT survey_id FROM survey_permission WHERE deleted = 0 AND user_id = " + userId;
     }
@@ -124,6 +133,7 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
     /**
      * 排除 content 与 4 个设置分区，返回其余字段
      */
+    // TODO @AI：是不是简单点，字段都查噢？性能应该还好吧；
     static LambdaQueryWrapper<SurveyDO> excludeLargeColumns(LambdaQueryWrapper<SurveyDO> wrapper) {
         return wrapper.select(SurveyDO.class, field -> !StrUtil.equalsAny(field.getProperty(),
                 "content", "collect", "channels", "webhooks", "publicQueries"));
@@ -132,24 +142,27 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
     /**
      * 按编号查询问卷，在回收站中时返回空
      */
+    // TODO @AI：是不是简单点，字段都查噢？性能应该还好吧；然后，一些状态应该是 service 处理吧，不然 mapper 太乱了；
     default SurveyDO selectByIdAndNotRecycled(Long id) {
         return selectOne(new LambdaQueryWrapperX<SurveyDO>()
                 .eq(SurveyDO::getId, id)
-                .ne(SurveyDO::getStatus, SurveyStatusEnum.RECYCLED.getStatus()));
+                .in(SurveyDO::getStatus, SurveyStatusEnum.ACTIVE_STATUSES));
     }
 
     /**
      * 按编号查询问卷列表，不包含回收站中的问卷；不返回 content 与 4 个设置分区，调用方不能读取它们
      */
+    // TODO @AI：是不是简单点，字段都查噢？性能应该还好吧；
     default List<SurveyDO> selectSimpleListByIds(Collection<Long> ids) {
         return selectList(excludeLargeColumns(new LambdaQueryWrapperX<SurveyDO>()
                 .in(SurveyDO::getId, ids)
-                .ne(SurveyDO::getStatus, SurveyStatusEnum.RECYCLED.getStatus())));
+                .in(SurveyDO::getStatus, SurveyStatusEnum.ACTIVE_STATUSES)));
     }
 
     /**
      * 查询问卷的草稿内容，用于与线上版本比较；包含回收站中的问卷，只返回参与比较的字段
      */
+    // TODO @AI：是不是简单点，字段都查噢？性能应该还好吧；
     default List<SurveyDO> selectDraftListByIds(Collection<Long> ids) {
         return selectList(new LambdaQueryWrapperX<SurveyDO>()
                 .select(SurveyDO::getId, SurveyDO::getTitle, SurveyDO::getDescription,
@@ -163,7 +176,7 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
     default List<SurveyDO> selectRecentList(Long userId, Integer status, int limit) {
         LambdaQueryWrapperX<SurveyDO> wrapper = new LambdaQueryWrapperX<SurveyDO>()
                 .eqIfPresent(SurveyDO::getStatus, status);
-        wrapper.ne(SurveyDO::getStatus, SurveyStatusEnum.RECYCLED.getStatus());
+        wrapper.in(SurveyDO::getStatus, SurveyStatusEnum.ACTIVE_STATUSES);
         appendVisible(wrapper, userId, false);
         wrapper.orderByDesc(SurveyDO::getUpdateTime).orderByDesc(SurveyDO::getId);
         return selectListLimitN(excludeLargeColumns(wrapper), limit);
@@ -175,48 +188,48 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
     default Long selectCountByVisible(Long userId, boolean admin, Integer status) {
         LambdaQueryWrapperX<SurveyDO> wrapper = new LambdaQueryWrapperX<SurveyDO>()
                 .eqIfPresent(SurveyDO::getStatus, status);
-        wrapper.ne(SurveyDO::getStatus, SurveyStatusEnum.RECYCLED.getStatus());
+        wrapper.in(SurveyDO::getStatus, SurveyStatusEnum.ACTIVE_STATUSES);
         appendVisible(wrapper, userId, admin);
         return selectCount(wrapper);
     }
 
     /**
-     * 按分组统计问卷数量，不含未分组与回收站中的问卷，返回 group_id、survey_count 两列
+     * 按分组统计问卷数量，不含未分组与回收站中的问卷
+     *
+     * @return 数量 Map，Key 为分组编号
      */
-    default List<Map<String, Object>> selectCountMapsByGroupId() {
-        return selectMaps(new QueryWrapper<SurveyDO>()
-                .select("group_id", "COUNT(*) AS survey_count")
+    // TODO @AI：使用 mybatis plus join？ 可以优化这个么？
+    default Map<Long, Integer> selectSurveyCountMapByGroupId() {
+        // TODO @AI：“group_id AS groupId”好像不需要这个呀？因为我们有个 map 解决了这个问题，我记得；
+        List<Map<String, Object>> rows = selectMaps(new QueryWrapper<SurveyDO>()
+                .select("group_id AS groupId", "COUNT(*) AS surveyCount")
                 .isNotNull("group_id")
-                .ne("status", SurveyStatusEnum.RECYCLED.getStatus())
+                .in("status", SurveyStatusEnum.ACTIVE_STATUSES)
                 .groupBy("group_id"));
+        return convertMap(rows, row -> MapUtil.getLong(row, "groupId"), row -> MapUtil.getInt(row, "surveyCount"));
     }
 
     /**
      * 查询存在答卷的问卷编号，包含作废与已删除的答卷
      */
+    // TODO @AI：这个可以这么优化么？减少 xml；
     @Select("<script>SELECT s.id FROM survey_survey s WHERE s.id IN "
             + "<foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach>"
             + " AND EXISTS (SELECT 1 FROM survey_answer r WHERE r.survey_id = s.id)</script>")
     List<Long> selectIdListHasAnswer(@Param("ids") Collection<Long> ids);
 
     /**
-     * 统计填报对象数量
-     *
-     * @param source 来源，可为空
-     */
-    @Select("<script>SELECT COUNT(*) FROM survey_target WHERE survey_id = #{id} AND target_type = #{targetType} "
-            + "AND deleted = 0 <if test='source != null'>AND source = #{source}</if></script>")
-    Long selectTargetCount(@Param("id") Long id, @Param("targetType") Integer targetType, @Param("source") Integer source);
-
-    /**
      * 统计用户负责或协作的问卷的回收总量
      *
-     * @param excludeStatus 不参与统计的问卷状态
+     * @param statuses 参与统计的问卷状态
      */
-    @Select("SELECT COALESCE(SUM(s.answer_count), 0) FROM survey_survey s "
-            + "WHERE s.deleted = 0 AND s.status <> #{excludeStatus} AND (s.owner_id = #{userId} "
-            + "OR s.id IN (SELECT p.survey_id FROM survey_permission p WHERE p.deleted = 0 AND p.user_id = #{userId}))")
-    Long selectAnswerCountSum(@Param("userId") Long userId, @Param("excludeStatus") Integer excludeStatus);
+    // TODO @AI：这个可以这么优化么？减少 xml；
+    @Select("<script>SELECT COALESCE(SUM(s.answer_count), 0) FROM survey_survey s "
+            + "WHERE s.deleted = 0 AND s.status IN "
+            + "<foreach collection='statuses' item='status' open='(' separator=',' close=')'>#{status}</foreach> "
+            + "AND (s.owner_id = #{userId} "
+            + "OR s.id IN (SELECT p.survey_id FROM survey_permission p WHERE p.deleted = 0 AND p.user_id = #{userId}))</script>")
+    Long selectAnswerCountSum(@Param("userId") Long userId, @Param("statuses") Collection<Integer> statuses);
 
     /**
      * 分页查询员工待填的内部问卷，临期优先
@@ -227,6 +240,7 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
      * @param specifiedScope 指定员工的投放范围
      * @param source 指定员工时，要求的填报对象来源
      */
+    // TODO @AI：这个可以这么优化么？减少 xml；
     @Select("SELECT " + MY_COLUMNS + " FROM survey_survey s "
             + "LEFT JOIN survey_target t ON t.survey_id = s.id AND t.user_id = #{userId} AND t.deleted = 0 "
             + PUBLISHED_VERSION_JOIN
@@ -246,6 +260,7 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
     /**
      * 分页查询员工已填的内部问卷
      */
+    // TODO @AI：这个可以这么优化么？减少 xml；
     @Select("<script>SELECT " + MY_COLUMNS + ", s.access_mode, s.target_scope, t.source FROM survey_survey s "
             + "INNER JOIN survey_target t ON t.survey_id = s.id AND t.user_id = #{userId} AND t.deleted = 0 "
             + PUBLISHED_VERSION_JOIN
@@ -259,18 +274,7 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
         return update(updateObj, new LambdaUpdateWrapper<SurveyDO>()
                 .eq(SurveyDO::getId, id)
                 .eq(SurveyDO::getOwnerId, ownerId)
-                .ne(SurveyDO::getStatus, SurveyStatusEnum.RECYCLED.getStatus()));
-    }
-
-    /**
-     * 修改协作者前的条件更新，不改变数据；问卷已删除、在回收站中或负责人已变化时影响 0 行
-     */
-    default int updateForPermission(Long id, Long ownerId) {
-        return update(new LambdaUpdateWrapper<SurveyDO>()
-                .setSql("update_time = update_time")
-                .eq(SurveyDO::getId, id)
-                .eq(SurveyDO::getOwnerId, ownerId)
-                .ne(SurveyDO::getStatus, SurveyStatusEnum.RECYCLED.getStatus()));
+                .in(SurveyDO::getStatus, SurveyStatusEnum.ACTIVE_STATUSES));
     }
 
     /**
@@ -279,6 +283,7 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
     default int updateGroupIdByIds(Collection<Long> ids, Long groupId) {
         return update(new LambdaUpdateWrapper<SurveyDO>()
                 .set(SurveyDO::getGroupId, groupId, JDBC_TYPE_BIGINT)
+                // TODO @AI：为什么需要有 update_time = update_time 噢？感觉 update time 可以变化吧？有什么特殊的地方么？
                 .setSql("update_time = update_time")
                 .in(SurveyDO::getId, ids));
     }
@@ -289,6 +294,7 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
     default int updateListGroupIdNullByGroupId(Long groupId) {
         return update(new LambdaUpdateWrapper<SurveyDO>()
                 .set(SurveyDO::getGroupId, null, JDBC_TYPE_BIGINT)
+                // TODO @AI：为什么需要有 update_time = update_time 噢？感觉 update time 可以变化吧？有什么特殊的地方么？
                 .setSql("update_time = update_time")
                 .eq(SurveyDO::getGroupId, groupId));
     }
@@ -299,12 +305,14 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
     default int updateAnswerCountIncr(Long id, Boolean anonymous) {
         return update(buildCollectingWrapper(id, anonymous)
                 .setIncrBy(SurveyDO::getAnswerCount, 1)
+                // TODO @AI：max_answer_count 是不是应该有个 0 噢？不应该是 null 噢；
                 .apply("(max_answer_count IS NULL OR answer_count < max_answer_count)"));
     }
 
     /**
      * 甄别淘汰：不增加总量，只校验问卷仍在收集且匿名口径一致
      */
+    // TODO @AI：“updateForScreened”这个方法命名有点看不懂，不像 updateAnswerCountIncr 这么直观；
     default int updateForScreened(Long id, Boolean anonymous) {
         return update(buildCollectingWrapper(id, anonymous));
     }
@@ -320,6 +328,7 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
                 .eq(SurveyDO::getAnonymous, anonymous);
     }
 
+    // TODO @AI：能不能通过 update 接口，不要写注释；
     /**
      * 恢复答卷：总量加 1，不要求正在收集
      */
@@ -327,6 +336,7 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
             + "WHERE id = #{id} AND deleted = 0 AND (max_answer_count IS NULL OR answer_count < max_answer_count)")
     int updateAnswerCountForRestore(@Param("id") Long id);
 
+    // TODO @AI：能不能通过 update 接口，不要写注释；
     @Update("UPDATE survey_survey SET answer_count = answer_count - 1, update_time = update_time "
             + "WHERE id = #{id} AND deleted = 0 AND answer_count > 0")
     int updateAnswerCountDecr(@Param("id") Long id);
@@ -334,30 +344,9 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
     /**
      * 浏览数加 1，不改变更新时间
      */
+    // TODO @AI：能不能通过 update 接口，不要写注释；
     @Update("UPDATE survey_survey SET view_count = view_count + 1, update_time = update_time WHERE id = #{id}")
     int updateViewCountIncr(@Param("id") Long id);
-
-    /**
-     * 锁定问卷直到事务结束，不改变数据；问卷不存在、已删除或在回收站中时影响 0 行
-     * <p>
-     * 须作为事务的第一条语句：MySQL 可重复读的快照在首次查询时建立，先锁定再查询，才能读到其他事务刚提交的数据
-     */
-    default int updateForExists(Long id) {
-        return update(new LambdaUpdateWrapper<SurveyDO>()
-                .setSql("update_time = update_time")
-                .eq(SurveyDO::getId, id)
-                .ne(SurveyDO::getStatus, SurveyStatusEnum.RECYCLED.getStatus()));
-    }
-
-    /**
-     * 锁定回收站中的问卷直到事务结束，不改变数据；问卷不在回收站中时影响 0 行。同样须作为事务的第一条语句
-     */
-    default int updateForRecycled(Long id) {
-        return update(new LambdaUpdateWrapper<SurveyDO>()
-                .setSql("update_time = update_time")
-                .eq(SurveyDO::getId, id)
-                .eq(SurveyDO::getStatus, SurveyStatusEnum.RECYCLED.getStatus()));
-    }
 
     /**
      * 更新收集设置及其独立字段，均以传入的问卷为准，空值会被清空

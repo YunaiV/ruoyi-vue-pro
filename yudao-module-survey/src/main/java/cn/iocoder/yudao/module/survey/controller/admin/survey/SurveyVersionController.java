@@ -9,7 +9,6 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.version.SurveyVersionRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
-import cn.iocoder.yudao.module.survey.service.survey.SurveyDraftService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -46,8 +45,6 @@ public class SurveyVersionController {
     private SurveyVersionService versionService;
     @Resource
     private SurveyService surveyService;
-    @Resource
-    private SurveyDraftService draftService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -57,7 +54,7 @@ public class SurveyVersionController {
     @Parameter(name = "surveyId", description = "问卷编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('survey:survey:query')")
     public CommonResult<List<SurveyVersionRespVO>> getVersionList(@RequestParam("surveyId") Long surveyId) {
-        SurveyDO survey = surveyService.getSurvey(getLoginUserId(), surveyId);
+        SurveyDO survey = surveyService.getSurvey(surveyId, getLoginUserId());
         List<SurveyVersionDO> versions = versionService.getVersionListBySurveyId(surveyId);
         return success(buildVersionVOList(versions, survey));
     }
@@ -71,7 +68,7 @@ public class SurveyVersionController {
     @PreAuthorize("@ss.hasPermission('survey:survey:query')")
     public CommonResult<SurveyVersionRespVO> getVersion(@RequestParam("surveyId") Long surveyId,
                                                         @RequestParam("version") Integer version) {
-        SurveyDO survey = surveyService.getSurvey(getLoginUserId(), surveyId);
+        SurveyDO survey = surveyService.getSurvey(surveyId, getLoginUserId());
         SurveyVersionDO versionDO = versionService.getVersion(surveyId, version);
         if (versionDO == null) {
             return success(null);
@@ -88,7 +85,7 @@ public class SurveyVersionController {
     @PreAuthorize("@ss.hasPermission('survey:survey:update')")
     public CommonResult<Boolean> restoreDraft(@RequestParam("surveyId") Long surveyId,
                                               @RequestParam("version") Integer version) {
-        draftService.restoreDraft(getLoginUserId(), surveyId, version);
+        surveyService.restoreDraft(surveyId, version, getLoginUserId());
         return success(true);
     }
 

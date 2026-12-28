@@ -43,7 +43,7 @@ public interface ErrorCodeConstants {
     // ========== 协作者 1-061-004-000 ==========
     ErrorCode PERMISSION_NOT_EXISTS = new ErrorCode(1_061_004_000, "协作者不存在");
     ErrorCode PERMISSION_USER_IS_OWNER = new ErrorCode(1_061_004_001, "负责人无需添加为协作者");
-    ErrorCode PERMISSION_EXISTS = new ErrorCode(1_061_004_002, "{}已是协作者");
+    ErrorCode PERMISSION_EXISTS = new ErrorCode(1_061_004_002, "所选用户已是协作者");
 
     // ========== 投放设置 1-061-005-000 ==========
     ErrorCode SETTING_INVALID = new ErrorCode(1_061_005_001, "投放设置不合法：{}");
@@ -146,7 +146,6 @@ public interface ErrorCodeConstants {
     ErrorCode AI_CONFIG_INVALID = new ErrorCode(1_061_016_001, "AI 配置不完整，请检查地址、模型与密钥");
     ErrorCode AI_CALL_FAIL = new ErrorCode(1_061_016_002, "AI 生成失败，请稍后重试");
     ErrorCode AI_RESULT_INVALID = new ErrorCode(1_061_016_003, "AI 返回的内容无法识别，请调整描述后重试");
-    ErrorCode AI_DAILY_LIMIT = new ErrorCode(1_061_016_004, "今日 AI 生成次数已达上限，请明天再试");
 
     // ========== 导入导出 1-061-017-000 ==========
     ErrorCode IMPORT_FILE_INVALID = new ErrorCode(1_061_017_000, "导入文件不合法：{}");

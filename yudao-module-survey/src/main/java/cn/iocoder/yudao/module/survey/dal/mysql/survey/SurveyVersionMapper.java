@@ -37,6 +37,14 @@ public interface SurveyVersionMapper extends BaseMapperX<SurveyVersionDO> {
                 .in(SurveyVersionDO::getVersion, versions));
     }
 
+    default Integer selectMaxVersionBySurveyId(Long surveyId) {
+        SurveyVersionDO version = selectFirstOne(new LambdaQueryWrapperX<SurveyVersionDO>()
+                .select(SurveyVersionDO::getVersion)
+                .eq(SurveyVersionDO::getSurveyId, surveyId)
+                .orderByDesc(SurveyVersionDO::getVersion));
+        return version != null ? version.getVersion() : null;
+    }
+
     default int deleteListBySurveyId(Long surveyId) {
         return delete(SurveyVersionDO::getSurveyId, surveyId);
     }

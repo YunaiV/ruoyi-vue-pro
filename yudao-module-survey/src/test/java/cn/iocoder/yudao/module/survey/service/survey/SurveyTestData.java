@@ -10,6 +10,7 @@ import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantDatabaseInterceptor;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
+import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
@@ -33,6 +34,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.SURVEY_NOT_EXISTS;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 
 /**
  * 问卷管理单测共用的数据构造
@@ -118,6 +124,27 @@ public class SurveyTestData {
     public static SurveyAnswerDO buildAnswer(Long surveyId, SurveyAnswerStatusEnum status) {
         return SurveyAnswerDO.builder().clientAnswerId(IdUtil.fastUUID()).surveyId(surveyId).version(1)
                 .channelCode("default").status(status.getStatus()).answers(new HashMap<>()).endTime(LocalDateTime.now()).anonymous(false).build();
+    }
+
+    /**
+     * mock 问卷存在的校验，按数据库中的问卷返回；用于没有引入 SurveyServiceImpl 的单测
+     */
+    public static void mockValidateSurveyExists(SurveyService surveyService, SurveyMapper surveyMapper) {
+        when(surveyService.validateSurveyExists(any())).thenAnswer(invocation -> {
+            SurveyDO survey = surveyMapper.selectByIdAndNotRecycled(invocation.getArgument(0));
+            if (survey == null) {
+                throw exception(SURVEY_NOT_EXISTS);
+            }
+            return survey;
+        });
+    }
+
+    /**
+     * mock 查询未在回收站的问卷，按数据库中的问卷返回；用于没有引入 SurveyServiceImpl 的单测
+     */
+    public static void mockActiveSurvey(SurveyService surveyService, SurveyMapper surveyMapper) {
+        when(surveyService.getActiveSurvey(any())).thenAnswer(invocation ->
+                surveyMapper.selectByIdAndNotRecycled(invocation.getArgument(0)));
     }
 
 }

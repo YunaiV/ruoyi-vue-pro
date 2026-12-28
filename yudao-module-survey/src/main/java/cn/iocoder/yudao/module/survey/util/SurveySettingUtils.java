@@ -2,23 +2,41 @@ package cn.iocoder.yudao.module.survey.util;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateChannelsReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateCollectReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdatePublicQueriesReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyIpLimitPeriodEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyPermissionLevelEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyPublicQueryFieldPermissionEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
+import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookPresetEnum;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import lombok.experimental.UtilityClass;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
-import java.util.regex.Pattern;
 
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
+import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 
 /**
  * 问卷投放设置工具类
@@ -38,22 +56,22 @@ public class SurveySettingUtils {
     public static final String CHANNEL_MAIL = "mail";
 
     /**
-     * 渠道码的格式：2 至 16 位小写字母、数字、下划线或中划线
-     */
-    private static final Pattern CHANNEL_CODE_PATTERN = Pattern.compile("^[a-z0-9_-]{2,16}$");
-    /**
-     * 渠道名的最大长度
-     */
-    private static final int CHANNEL_NAME_MAX_LENGTH = 50;
-    /**
-     * 单份问卷的渠道数量上限
-     */
-    private static final int CHANNEL_MAX_COUNT = 50;
-
-    /**
      * 关闭提示、提交后感谢语的最大长度，超长时截断
      */
     private static final int MESSAGE_MAX_LENGTH = 2000;
+
+    /**
+     * 自动生成的 Webhook 签名密钥长度
+     */
+    private static final int SECRET_LENGTH = 32;
+    /**
+     * 签名密钥脱敏后，保留的末尾长度
+     */
+    private static final int SECRET_TAIL_LENGTH = 4;
+    /**
+     * 查询码中随机串的长度
+     */
+    private static final int QUERY_CODE_RANDOM_LENGTH = 10;
 
     /**
      * 获得收集设置，未设置过时返回空对象
@@ -86,7 +104,7 @@ public class SurveySettingUtils {
     /**
      * 构建可迁移到其他问卷的收集设置：去掉访问密码，不合法的取值恢复默认
      *
-     * @param collect 收集设置，可能来自备份文件；不会被修改
+     * @param collect 收集设置，可为空；不会被修改
      * @return 新的收集设置
      */
     public static SurveyDO.Collect buildPortableCollect(SurveyDO.Collect collect) {
@@ -122,25 +140,278 @@ public class SurveySettingUtils {
     }
 
     /**
-     * 清理来自备份文件的渠道：去掉不合法与系统保留的渠道，重复时保留第一个
-     *
-     * @param channels 渠道列表，可为空
-     * @return 新的渠道列表
-     */
-    public static List<SurveyDO.Channel> cleanChannels(List<SurveyDO.Channel> channels) {
-        Set<String> codes = new HashSet<>();
-        List<SurveyDO.Channel> result = filterList(channels, channel -> channel != null && channel.getCode() != null
-                && CHANNEL_CODE_PATTERN.matcher(channel.getCode()).matches() && !isReservedChannel(channel.getCode())
-                && StrUtil.isNotBlank(channel.getName()) && channel.getName().length() <= CHANNEL_NAME_MAX_LENGTH
-                && codes.add(channel.getCode()));
-        return new ArrayList<>(CollUtil.sub(result, 0, CHANNEL_MAX_COUNT));
-    }
-
-    /**
      * 截断并清洗提示文案
      */
     private static String cleanMessage(String message) {
         return SurveyContentUtils.cleanHtml(StrUtil.maxLength(message, MESSAGE_MAX_LENGTH));
+    }
+
+    /**
+     * 构建投放设置，密码、地址与密钥均已脱敏
+     *
+     * @param survey 问卷
+     * @param permissionLevel 用户的权限级别
+     * @return 投放设置；只读权限时不返回 Webhook 与公开查询
+     */
+    public static SurveySettingRespVO buildSetting(SurveyDO survey, Integer permissionLevel) {
+        // 1. 收集设置与投放渠道
+        SurveyDO.Collect collect = SurveySettingUtils.getCollect(survey);
+        SurveySettingRespVO respVO = new SurveySettingRespVO().setSurveyId(survey.getId())
+                .setAccessMode(survey.getAccessMode()).setTargetScope(survey.getTargetScope())
+                .setPerTargetLimit(survey.getPerTargetLimit()).setStartTime(survey.getStartTime())
+                .setEndTime(survey.getEndTime()).setMaxAnswerCount(survey.getMaxAnswerCount())
+                .setAnonymous(survey.getAnonymous())
+                .setCollect(BeanUtils.toBean(collect, SurveySettingRespVO.Collect.class)
+                        .setHasPassword(StrUtil.isNotEmpty(collect.getPassword())))
+                .setChannels(convertList(survey.getChannels(),
+                        channel -> BeanUtils.toBean(channel, SurveySettingRespVO.Channel.class)))
+                .setEvaluation(survey.getContent().getEvaluation())
+                .setPermissionLevel(permissionLevel);
+        // 2. Webhook 与公开查询会把答卷提供给外部，只读时不返回
+        if (!SurveyPermissionLevelEnum.canWrite(permissionLevel)) {
+            return respVO;
+        }
+        return respVO.setWebhooks(convertList(survey.getWebhooks(),
+                        webhook -> BeanUtils.toBean(webhook, SurveySettingRespVO.Webhook.class)
+                                .setUrlMask(SurveyWebhookUtils.maskUrl(webhook.getUrl()))
+                                .setSecretTail(StrUtil.subSufByLength(webhook.getSecret(), SECRET_TAIL_LENGTH))))
+                .setPublicQueries(convertList(survey.getPublicQueries(),
+                        publicQuery -> BeanUtils.toBean(publicQuery, SurveySettingRespVO.PublicQuery.class)
+                                .setHasPassword(StrUtil.isNotEmpty(publicQuery.getPassword()))));
+    }
+
+    /**
+     * 校验访问模式所需的密码与填写范围
+     *
+     * @param updateReqVO 更新信息
+     * @param collect 合并后的收集设置
+     */
+    public static void validateAccess(SurveySettingUpdateCollectReqVO updateReqVO, SurveyDO.Collect collect) {
+        Integer accessMode = updateReqVO.getAccessMode();
+        if (SurveyAccessModeEnum.PASSWORD.getMode().equals(accessMode) && StrUtil.isEmpty(collect.getPassword())) {
+            throw exception(SETTING_PASSWORD_REQUIRED);
+        }
+        if (SurveyAccessModeEnum.PRIVATE.getMode().equals(accessMode) && updateReqVO.getTargetScope() == null) {
+            throw exception(SETTING_INVALID, "请选择内部员工的填写范围");
+        }
+    }
+
+    /**
+     * 校验提交后的展示内容
+     *
+     * @param survey 问卷
+     * @param collect 合并后的收集设置
+     */
+    public static void validateResult(SurveyDO survey, SurveyDO.Collect collect) {
+        if (SurveyResultTypeEnum.VOTE.getType().equals(collect.getResultType())
+                && Boolean.TRUE.equals(survey.getAnonymous())) {
+            throw exception(SETTING_ANONYMOUS_NOT_ALLOWED, "公开投票结果");
+        }
+        if (SurveyResultTypeEnum.REDIRECT.getType().equals(collect.getResultType())
+                && !HttpUtils.isHttpUrl(collect.getRedirectUrl())) {
+            throw exception(SETTING_INVALID, "跳转地址须以 http:// 或 https:// 开头");
+        }
+    }
+
+    /**
+     * 校验回收上限不小于已回收数量
+     *
+     * @param survey 问卷
+     * @param maxAnswerCount 回收上限，可为空
+     */
+    public static void validateMaxAnswerCount(SurveyDO survey, Integer maxAnswerCount) {
+        if (maxAnswerCount != null && maxAnswerCount < survey.getAnswerCount()) {
+            throw exception(SETTING_MAX_ANSWER_COUNT_TOO_SMALL, survey.getAnswerCount());
+        }
+    }
+
+    /**
+     * 校验渠道码不重复，且不使用系统保留值
+     *
+     * @param channels 渠道列表
+     */
+    public static void validateChannels(List<SurveySettingUpdateChannelsReqVO.Channel> channels) {
+        Set<String> codes = new HashSet<>();
+        for (SurveySettingUpdateChannelsReqVO.Channel channel : channels) {
+            if (SurveySettingUtils.isReservedChannel(channel.getCode())) {
+                throw exception(SETTING_INVALID, "渠道码「" + channel.getCode() + "」为系统保留");
+            }
+            if (!codes.add(channel.getCode())) {
+                throw exception(SETTING_INVALID, "渠道码「" + channel.getCode() + "」重复");
+            }
+        }
+    }
+
+    /**
+     * 构建 Webhook 订阅，未填写地址、密钥时沿用原值
+     *
+     * @param oldWebhook 原订阅，新增时为空
+     * @param item 更新信息
+     * @param secrets 本次新生成的签名密钥，自动追加
+     * @return Webhook 订阅
+     */
+    public static SurveyDO.Webhook buildWebhook(SurveyDO.Webhook oldWebhook, SurveySettingUpdateWebhooksReqVO.Webhook item,
+                                                List<SurveySettingUpdateWebhooksRespVO.Secret> secrets) {
+        SurveyDO.Webhook webhook = new SurveyDO.Webhook()
+                .setId(oldWebhook != null ? oldWebhook.getId() : IdUtil.fastSimpleUUID())
+                .setName(item.getName()).setPreset(item.getPreset()).setEnabled(item.getEnabled())
+                .setEvents(CollUtil.distinct(item.getEvents()));
+        // 1. 推送地址
+        String url = StrUtil.trim(item.getUrl());
+        if (StrUtil.isNotEmpty(url)) {
+            SurveyWebhookUtils.validateUrl(url);
+        }
+        webhook.setUrl(mergeSecret(oldWebhook != null ? oldWebhook.getUrl() : null, url));
+        if (StrUtil.isEmpty(webhook.getUrl())) {
+            throw exception(WEBHOOK_URL_INVALID, "请填写「" + item.getName() + "」的推送地址");
+        }
+
+        // 2.1 签名密钥；切换预设后，原密钥属于另一个平台，不再沿用
+        boolean samePreset = oldWebhook != null && ObjUtil.equal(oldWebhook.getPreset(), item.getPreset());
+        webhook.setSecret(mergeSecret(samePreset ? oldWebhook.getSecret() : null, item.getSecret()));
+        // 2.2 通用 JSON 必须签名，没有密钥或要求重置时自动生成
+        if (SurveyWebhookPresetEnum.GENERIC.getPreset().equals(item.getPreset()) && StrUtil.isEmpty(item.getSecret())
+                && (Boolean.TRUE.equals(item.getResetSecret()) || StrUtil.isEmpty(webhook.getSecret()))) {
+            webhook.setSecret(RandomUtil.randomString(SECRET_LENGTH));
+            secrets.add(new SurveySettingUpdateWebhooksRespVO.Secret(webhook.getId(), webhook.getSecret()));
+        }
+        return webhook;
+    }
+
+    /**
+     * 匿名问卷只能停用或移除已有的公开查询；其余配置沿用原值，避免处理其中一条时被其他条拦截
+     *
+     * @param oldQuery 原公开查询，新增时为空
+     * @param item 更新信息
+     * @return 公开查询
+     */
+    public static SurveyDO.PublicQuery buildAnonymousPublicQuery(SurveyDO.PublicQuery oldQuery,
+                                                                 SurveySettingUpdatePublicQueriesReqVO.PublicQuery item) {
+        boolean enabled = Boolean.TRUE.equals(item.getEnabled());
+        if (oldQuery == null || (enabled && !Boolean.TRUE.equals(oldQuery.getEnabled()))) {
+            throw exception(SETTING_ANONYMOUS_NOT_ALLOWED, "公开查询");
+        }
+        return oldQuery.setEnabled(enabled);
+    }
+
+    /**
+     * 构建公开查询，并校验条件题与字段权限
+     *
+     * @param survey 问卷
+     * @param questionMap 可引用的题目，Key 为题目 Key
+     * @param oldQuery 原公开查询，新增时为空
+     * @param item 更新信息
+     * @return 公开查询
+     */
+    public static SurveyDO.PublicQuery buildPublicQuery(SurveyDO survey, Map<String, SurveyQuestion> questionMap,
+                                                        SurveyDO.PublicQuery oldQuery,
+                                                        SurveySettingUpdatePublicQueriesReqVO.PublicQuery item) {
+        // 1. 仅停用或原样保留时沿用原值，避免无效的旧配置无法停用，或拦截其它公开查询的保存
+        if (isRetained(oldQuery, item)) {
+            // 已删除的题目不再保留
+            oldQuery.getFields().keySet().retainAll(questionMap.keySet());
+            if (Boolean.TRUE.equals(item.getEnabled())) {
+                validateAllowUpdate(oldQuery);
+            }
+            return oldQuery.setEnabled(item.getEnabled());
+        }
+
+        // 2.1 条件题；停用时允许引用已删除的题目
+        if (new HashSet<>(item.getConditionKeys()).size() != item.getConditionKeys().size()) {
+            throw exception(SETTING_INVALID, "公开查询「" + item.getName() + "」的条件题重复");
+        }
+        for (String questionKey : item.getConditionKeys()) {
+            SurveyQuestion question = questionMap.get(questionKey);
+            if (Boolean.TRUE.equals(item.getEnabled())
+                    && (question == null || !SurveyQuestionTypeEnum.isQueryCondition(question.getType()))) {
+                throw exception(SETTING_INVALID, "公开查询「" + item.getName() + "」的条件题须为单行文本、数字、日期或单选题");
+            }
+        }
+
+        // 2.2 字段权限；已删除的题目不再保留
+        Map<String, Integer> fields = new LinkedHashMap<>();
+        item.getFields().forEach((questionKey, permission) -> {
+            SurveyQuestion question = questionMap.get(questionKey);
+            if (question == null || !SurveySchemaUtils.isAnswerable(question.getType())) {
+                return;
+            }
+            if (!ArrayUtil.contains(SurveyPublicQueryFieldPermissionEnum.ARRAYS, permission)) {
+                throw exception(SETTING_INVALID, "公开查询「" + item.getName() + "」的字段权限不正确");
+            }
+            boolean writable = SurveyPublicQueryFieldPermissionEnum.WRITE.getPermission().equals(permission);
+            if (writable && !isWritable(question)) {
+                throw exception(SETTING_INVALID, "上传、签名与公式题不能设为可修改");
+            }
+            // 条件题修改后会查不到答卷，或匹配到他人的查询条件
+            if (writable && item.getConditionKeys().contains(questionKey)) {
+                throw exception(SETTING_INVALID, "公开查询「" + item.getName() + "」的条件题不能设为可修改");
+            }
+            fields.put(questionKey, permission);
+        });
+
+        // 3. 查询码包含问卷短码，公开端先按短码定位问卷
+        String queryCode = oldQuery != null ? oldQuery.getQueryCode()
+                : survey.getCode() + "_" + RandomUtil.randomString(QUERY_CODE_RANDOM_LENGTH);
+        SurveyDO.PublicQuery publicQuery = new SurveyDO.PublicQuery().setQueryCode(queryCode)
+                .setName(item.getName()).setEnabled(item.getEnabled())
+                .setPassword(mergeSecret(oldQuery != null ? oldQuery.getPassword() : null, item.getPassword()))
+                .setStartTime(item.getStartTime()).setEndTime(item.getEndTime())
+                .setConditionKeys(item.getConditionKeys()).setFields(fields).setAllowUpdate(item.getAllowUpdate());
+        if (Boolean.TRUE.equals(publicQuery.getEnabled())) {
+            validateAllowUpdate(publicQuery);
+        }
+        return publicQuery;
+    }
+
+    /**
+     * 校验允许自助修改的公开查询；单个条件容易被猜中，须再加一个条件或密码
+     *
+     * @param publicQuery 公开查询
+     */
+    public static void validateAllowUpdate(SurveyDO.PublicQuery publicQuery) {
+        if (Boolean.TRUE.equals(publicQuery.getAllowUpdate())
+                && publicQuery.getConditionKeys().size() < 2 && StrUtil.isBlank(publicQuery.getPassword())) {
+            throw exception(SETTING_INVALID, "公开查询「" + publicQuery.getName() + "」允许修改时，须至少设置 2 道条件题或查询密码");
+        }
+    }
+
+    /**
+     * 判断是否仅停用或原样保留已有的公开查询；重新启用不在此列，需要完整校验
+     */
+    private static boolean isRetained(SurveyDO.PublicQuery oldQuery,
+                                      SurveySettingUpdatePublicQueriesReqVO.PublicQuery item) {
+        if (oldQuery == null || item.getPassword() != null) {
+            return false;
+        }
+        if (Boolean.TRUE.equals(item.getEnabled()) && !Boolean.TRUE.equals(oldQuery.getEnabled())) {
+            return false;
+        }
+        return Objects.equals(oldQuery.getName(), item.getName())
+                && Objects.equals(oldQuery.getStartTime(), item.getStartTime())
+                && Objects.equals(oldQuery.getEndTime(), item.getEndTime())
+                && Objects.equals(oldQuery.getConditionKeys(), item.getConditionKeys())
+                && Objects.equals(oldQuery.getFields(), item.getFields())
+                && Objects.equals(oldQuery.getAllowUpdate(), item.getAllowUpdate());
+    }
+
+    /**
+     * 判断题型是否支持自助修改
+     */
+    private static boolean isWritable(SurveyQuestion question) {
+        SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
+        return type != SurveyQuestionTypeEnum.UPLOAD && type != SurveyQuestionTypeEnum.SIGNATURE
+                && type != SurveyQuestionTypeEnum.FORMULA;
+    }
+
+    /**
+     * 合并密码、推送地址等保密内容
+     *
+     * @param oldValue 原值
+     * @param value 新值，null 为不修改，空串为清除
+     * @return 合并后的值
+     */
+    public static String mergeSecret(String oldValue, String value) {
+        return value == null ? oldValue : StrUtil.emptyToNull(value);
     }
 
 }

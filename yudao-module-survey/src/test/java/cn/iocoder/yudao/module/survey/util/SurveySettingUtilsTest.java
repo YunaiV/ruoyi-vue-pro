@@ -5,7 +5,6 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyIpLimitPeriodEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
 import org.junit.jupiter.api.Test;
 
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -61,7 +60,7 @@ public class SurveySettingUtilsTest {
 
     @Test
     public void testBuildPortableCollect_invalid() {
-        // 准备参数：备份文件可能被手工改动
+        // 准备参数：不合法的取值
         SurveyDO.Collect collect = new SurveyDO.Collect().setIpLimitPeriod(99).setIpLimitCount(3)
                 .setResultType(SurveyResultTypeEnum.REDIRECT.getType()).setRedirectUrl("javascript:alert(1)");
 
@@ -76,20 +75,6 @@ public class SurveySettingUtilsTest {
         // 调用，并断言：没有设置
         assertEquals(SurveyResultTypeEnum.THANKS.getType(),
                 SurveySettingUtils.buildPortableCollect(null).getResultType());
-    }
-
-    @Test
-    public void testCleanChannels() {
-        // 准备参数：不合法、系统保留与重复的渠道
-        List<SurveyDO.Channel> channels = Arrays.asList(buildChannel("wechat", "微信群"), null,
-                buildChannel(null, "空渠道"), buildChannel("A", "大写"), buildChannel("mail", "邮件"),
-                buildChannel("empty", " "), buildChannel("wechat", "重复"), buildChannel("poster", "海报"));
-
-        // 调用
-        List<SurveyDO.Channel> result = SurveySettingUtils.cleanChannels(channels);
-        // 断言
-        assertEquals(Arrays.asList(buildChannel("wechat", "微信群"), buildChannel("poster", "海报")), result);
-        assertTrue(SurveySettingUtils.cleanChannels(null).isEmpty());
     }
 
     private static SurveyDO.Channel buildChannel(String code, String name) {

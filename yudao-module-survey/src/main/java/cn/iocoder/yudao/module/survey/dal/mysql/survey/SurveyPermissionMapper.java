@@ -32,6 +32,12 @@ public interface SurveyPermissionMapper extends BaseMapperX<SurveyPermissionDO> 
                 .eq(SurveyPermissionDO::getUserId, userId));
     }
 
+    default Long selectCountBySurveyIdAndUserIds(Long surveyId, Collection<Long> userIds) {
+        return selectCount(new LambdaQueryWrapperX<SurveyPermissionDO>()
+                .eq(SurveyPermissionDO::getSurveyId, surveyId)
+                .in(SurveyPermissionDO::getUserId, userIds));
+    }
+
     // TODO DONE @AI：不要物理删除；已改为逻辑删除并去除唯一索引，移除协作者直接使用 deleteById
 
     // TODO DONE @AI：不要物理删除；已改为逻辑删除并去除唯一索引

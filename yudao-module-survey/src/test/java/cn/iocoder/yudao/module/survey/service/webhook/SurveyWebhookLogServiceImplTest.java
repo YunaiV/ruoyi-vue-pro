@@ -1,8 +1,12 @@
 package cn.iocoder.yudao.module.survey.service.webhook;
 
+import cn.hutool.core.io.IoUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
+import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.survey.controller.admin.webhook.vo.SurveyWebhookLogPageReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.webhook.vo.SurveyWebhookTestReqVO;
@@ -10,16 +14,18 @@ import cn.iocoder.yudao.module.survey.controller.admin.webhook.vo.SurveyWebhookT
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.webhook.SurveyWebhookLogDO;
+import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.webhook.SurveyWebhookLogMapper;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
-import cn.iocoder.yudao.module.survey.enums.survey.SurveyPermissionLevelEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookEventEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookLogStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookPresetEnum;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyTestData;
 import cn.iocoder.yudao.module.survey.service.webhook.bo.SurveyWebhookSendResultBO;
 import cn.iocoder.yudao.module.survey.util.SurveyWebhookUtils;
+import com.sun.net.httpserver.HttpServer;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,18 +34,25 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import javax.sql.DataSource;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import javax.sql.DataSource;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.TENANT_ID;
+import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.mockActiveSurvey;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -59,37 +72,71 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
     private static final LocalDateTime EXACT_TIME = LocalDateTime.of(2026, 12, 1, 10, 20, 35);
     private static final LocalDateTime DAY_TIME = LocalDateTime.of(2026, 12, 1, 0, 0);
 
-    @Resource
+    @MockitoSpyBean
     private SurveyWebhookLogServiceImpl webhookLogService;
 
     @Resource
     private SurveyWebhookLogMapper webhookLogMapper;
+    @Resource
+    private SurveyMapper surveyMapper;
     @Resource
     private DataSource dataSource;
 
     @MockitoBean
     private SurveyPermissionService permissionService;
     @MockitoBean
-    private SurveyWebhookSendService webhookSendService;
+    private SurveyService surveyService;
 
     /**
      * 当前用例的问卷，订阅了全部事件
      */
     private SurveyDO survey;
 
+    private HttpServer server;
+    /**
+     * 桩收到的签名
+     */
+    private final List<String> signatures = new CopyOnWriteArrayList<>();
+    /**
+     * 桩收到的请求体
+     */
+    private final List<String> requestBodies = new CopyOnWriteArrayList<>();
+    /**
+     * 桩收到的查询串，未解码
+     */
+    private final List<String> requestQueries = new CopyOnWriteArrayList<>();
+    /**
+     * 桩收到的请求体类型
+     */
+    private final List<String> contentTypes = new CopyOnWriteArrayList<>();
+    private volatile int answerStatus = 200;
+    private volatile String responseBody = "ok";
+    /**
+     * 桩收到请求后、响应前执行的动作，用于构造发送途中的并发
+     */
+    private volatile Runnable beforeAnswer = () -> {};
+
     @BeforeEach
     public void setUp() {
         TenantContextHolder.setTenantId(TENANT_ID);
         survey = SurveyTestData.buildSurvey().setId(randomLongId())
                 .setWebhooks(Collections.singletonList(buildWebhook("w_1", SurveyWebhookPresetEnum.GENERIC)));
-        when(permissionService.validatePermission(eq(survey.getId()), eq(USER_ID), eq(SurveyPermissionLevelEnum.WRITE)))
+        when(permissionService.validateSurveyWritable(eq(survey.getId()), eq(USER_ID)))
                 .thenReturn(survey);
+        // 异步发送由 testSendWebhook_* 单独验证，此处只确认已提交
+        doNothing().when(webhookLogService).sendWebhookAsync(anyLong());
+        mockActiveSurvey(surveyService, surveyMapper);
     }
 
     @AfterEach
     public void tearDown() {
+        if (server != null) {
+            server.stop(0);
+        }
         TenantContextHolder.clear();
     }
+
+    // ========== 投递日志 ==========
 
     @Test
     public void testCreateWebhookLogList_success() {
@@ -120,7 +167,7 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
         // 断言：地址里的令牌脱敏后落库
         assertFalse(logs.get(1).getRequestUrl().contains("wecom-token"));
         // 断言：逐条异步发送
-        logs.forEach(item -> verify(webhookSendService).sendWebhookAsync(eq(item.getId())));
+        logs.forEach(item -> verify(webhookLogService).sendWebhookAsync(eq(item.getId())));
     }
 
     @Test
@@ -137,7 +184,7 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateWebhookLogList_rejected() {
         // mock 方法：线程池已满
-        doThrow(new TaskRejectedException("已满")).when(webhookSendService).sendWebhookAsync(anyLong());
+        doThrow(new TaskRejectedException("已满")).when(webhookLogService).sendWebhookAsync(anyLong());
 
         // 调用
         webhookLogService.createWebhookLogList(survey, buildAnswer(false),
@@ -241,7 +288,7 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
         assertEquals(0, dbLog.getSendCount());
         assertEquals(SurveyWebhookUtils.maskUrl(survey.getWebhooks().get(0).getUrl()), dbLog.getRequestUrl());
         assertFalse(dbLog.getNextRetryTime().isBefore(startTime.plusSeconds(59)));
-        verify(webhookSendService).sendWebhookAsync(eq(webhookLog.getId()));
+        verify(webhookLogService).sendWebhookAsync(eq(webhookLog.getId()));
     }
 
     @Test
@@ -260,7 +307,7 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> webhookLogService.resendWebhookLog(sendingLog.getId(), USER_ID),
                 WEBHOOK_LOG_SENDING);
         // 断言：没有提交发送
-        verify(webhookSendService, never()).sendWebhookAsync(anyLong());
+        verify(webhookLogService, never()).sendWebhookAsync(anyLong());
     }
 
     @Test
@@ -284,7 +331,7 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> webhookLogService.resendWebhookLog(webhookLog.getId(), USER_ID),
                 WEBHOOK_NOT_EXISTS);
         // 断言：没有提交发送
-        verify(webhookSendService, never()).sendWebhookAsync(anyLong());
+        verify(webhookLogService, never()).sendWebhookAsync(anyLong());
     }
 
     @Test
@@ -293,8 +340,8 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
         SurveyWebhookTestReqVO reqVO = new SurveyWebhookTestReqVO().setSurveyId(survey.getId()).setWebhookId("w_1")
                 .setPreset(SurveyWebhookPresetEnum.GENERIC.getPreset());
         // mock 方法
-        when(webhookSendService.sendRequest(any(), any(), any(), any(), any(), any())).thenReturn(
-                new SurveyWebhookSendResultBO().setHttpStatus(500).setErrorMessage("HTTP 状态码 500").setResponseBody("error"));
+        doReturn(new SurveyWebhookSendResultBO().setHttpStatus(500).setErrorMessage("HTTP 状态码 500").setResponseBody("error"))
+                .when(webhookLogService).sendRequest(any(), any(), any(), any(), any(), any());
 
         // 调用
         SurveyWebhookTestRespVO respVO = webhookLogService.testWebhook(reqVO, USER_ID);
@@ -302,10 +349,259 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
         assertFalse(respVO.getSuccess());
         assertEquals(500, respVO.getHttpStatus());
         assertEquals("HTTP 状态码 500；error", respVO.getMessage());
-        verify(webhookSendService).sendRequest(eq(SurveyWebhookPresetEnum.GENERIC.getPreset()),
+        verify(webhookLogService).sendRequest(eq(SurveyWebhookPresetEnum.GENERIC.getPreset()),
                 eq("https://1.1.1.1/hook"), eq("SEC123"), anyString(), anyString(), anyString());
         assertTrue(getLogList().isEmpty());
     }
+
+    // ========== 发送 ==========
+
+    @Test
+    public void testSendWebhook_success() throws IOException {
+        // mock 方法
+        startServer();
+        // mock 数据
+        SurveyWebhookLogDO webhookLog = createLog(SurveyWebhookPresetEnum.GENERIC, SurveyWebhookLogStatusEnum.PENDING, 0);
+
+        // 调用
+        webhookLogService.sendWebhook(webhookLog.getId());
+        // 断言
+        SurveyWebhookLogDO dbLog = webhookLogMapper.selectById(webhookLog.getId());
+        assertEquals(SurveyWebhookLogStatusEnum.SUCCESS.getStatus(), dbLog.getStatus());
+        assertEquals(1, dbLog.getSendCount());
+        assertEquals(200, dbLog.getHttpStatus());
+        assertEquals("ok", dbLog.getResponseBody());
+        assertNull(dbLog.getErrorMessage());
+        assertNull(dbLog.getNextRetryTime());
+        assertNotNull(dbLog.getLastSendTime());
+        assertEquals(Collections.singletonList("{\"a\":1}"), requestBodies);
+        assertTrue(signatures.get(0).startsWith("sha256="));
+    }
+
+    @Test
+    public void testSendWebhook_failure() throws IOException {
+        // mock 方法
+        startServer();
+        // mock 数据
+        answerStatus = 500;
+        SurveyWebhookLogDO webhookLog = createLog(SurveyWebhookPresetEnum.GENERIC, SurveyWebhookLogStatusEnum.PENDING, 0);
+
+        // 调用，并断言：第 1 次失败，30 秒后重试
+        webhookLogService.sendWebhook(webhookLog.getId());
+        assertRetry(webhookLog.getId(), 1, 30);
+
+        // 调用，并断言：第 2 次失败，120 秒后重试
+        webhookLogService.sendWebhook(webhookLog.getId());
+        assertRetry(webhookLog.getId(), 2, 120);
+
+        // 调用：第 3 次失败
+        webhookLogService.sendWebhook(webhookLog.getId());
+        // 断言：不再重试
+        SurveyWebhookLogDO dbLog = webhookLogMapper.selectById(webhookLog.getId());
+        assertEquals(SurveyWebhookLogStatusEnum.FAILED.getStatus(), dbLog.getStatus());
+        assertEquals(3, dbLog.getSendCount());
+        assertEquals("HTTP 状态码 500", dbLog.getErrorMessage());
+        assertNull(dbLog.getNextRetryTime());
+        assertEquals(3, requestBodies.size());
+    }
+
+    @Test
+    public void testSendWebhook_redirect() throws IOException {
+        // mock 方法
+        startServer();
+        // mock 数据
+        answerStatus = 302;
+        SurveyWebhookLogDO webhookLog = createLog(SurveyWebhookPresetEnum.GENERIC, SurveyWebhookLogStatusEnum.PENDING, 0);
+
+        // 调用
+        webhookLogService.sendWebhook(webhookLog.getId());
+        // 断言：不跟随重定向
+        assertEquals(302, webhookLogMapper.selectById(webhookLog.getId()).getHttpStatus());
+        assertEquals(1, requestBodies.size());
+    }
+
+    @Test
+    public void testSendWebhook_urlInvalid() throws IOException {
+        // mock 方法
+        startServer();
+        // mock 数据：地址中带有账号密码
+        SurveyWebhookLogDO webhookLog = createLog(SurveyWebhookPresetEnum.GENERIC, SurveyWebhookLogStatusEnum.PENDING, 0);
+        SurveyDO.Webhook webhook = buildServerWebhook(SurveyWebhookPresetEnum.GENERIC);
+        updateWebhooks(webhookLog, Collections.singletonList(
+                webhook.setUrl(webhook.getUrl().replace("http://", "http://user:pwd@"))));
+
+        // 调用
+        webhookLogService.sendWebhook(webhookLog.getId());
+        // 断言：没有请求对方，并记录原因
+        assertEquals("推送地址不合法：不能包含账号密码", webhookLogMapper.selectById(webhookLog.getId()).getErrorMessage());
+        assertTrue(requestBodies.isEmpty());
+    }
+
+    @Test
+    public void testSendWebhook_robotError() throws IOException {
+        // mock 方法
+        startServer();
+        // mock 数据：平台出错时 HTTP 状态码仍为 200
+        responseBody = "{\"errcode\":93000}";
+        SurveyWebhookLogDO webhookLog = createLog(SurveyWebhookPresetEnum.WECOM, SurveyWebhookLogStatusEnum.PENDING, 0);
+
+        // 调用
+        webhookLogService.sendWebhook(webhookLog.getId());
+        // 断言
+        SurveyWebhookLogDO dbLog = webhookLogMapper.selectById(webhookLog.getId());
+        assertEquals(SurveyWebhookLogStatusEnum.PENDING.getStatus(), dbLog.getStatus());
+        assertEquals("平台返回码 93000", dbLog.getErrorMessage());
+    }
+
+    @Test
+    public void testSendRequest_urlEncoded() throws IOException {
+        // mock 方法
+        startServer();
+        // 准备参数：地址中带有已编码的 +、/、=，与钉钉签名一致
+        String query = "access_token=1&sign=a%2Bb%2Fc%3D";
+        String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/hook?" + query;
+
+        // 调用
+        webhookLogService.sendRequest(SurveyWebhookPresetEnum.DINGTALK.getPreset(), url, null, "1", "TEST", "{}");
+        // 断言：参数解码后不变，且请求体类型为 JSON
+        assertEquals(HttpUtils.decodeUtf8(query), HttpUtils.decodeUtf8(requestQueries.get(0)));
+        assertTrue(contentTypes.get(0).startsWith("application/json"));
+    }
+
+    @Test
+    public void testSendWebhook_longResponse() throws IOException {
+        // mock 方法
+        startServer();
+        // mock 数据：响应超过字段长度
+        responseBody = StrUtil.repeat('a', 5000);
+        SurveyWebhookLogDO webhookLog = createLog(SurveyWebhookPresetEnum.GENERIC, SurveyWebhookLogStatusEnum.PENDING, 0);
+
+        // 调用
+        webhookLogService.sendWebhook(webhookLog.getId());
+        // 断言：截断后正常回写
+        SurveyWebhookLogDO dbLog = webhookLogMapper.selectById(webhookLog.getId());
+        assertEquals(SurveyWebhookLogStatusEnum.SUCCESS.getStatus(), dbLog.getStatus());
+        assertTrue(dbLog.getResponseBody().length() <= 1000);
+    }
+
+    @Test
+    public void testSendWebhook_webhookChanged() throws IOException {
+        // mock 方法
+        startServer();
+        // mock 数据：订阅已停用、渠道预设已变更、订阅已删除
+        SurveyWebhookLogDO disabledLog = createLog(SurveyWebhookPresetEnum.GENERIC, SurveyWebhookLogStatusEnum.PENDING, 0);
+        updateWebhooks(disabledLog, Collections.singletonList(
+                buildServerWebhook(SurveyWebhookPresetEnum.GENERIC).setEnabled(false)));
+        SurveyWebhookLogDO presetLog = createLog(SurveyWebhookPresetEnum.GENERIC, SurveyWebhookLogStatusEnum.PENDING, 0);
+        updateWebhooks(presetLog, Collections.singletonList(buildServerWebhook(SurveyWebhookPresetEnum.WECOM)));
+        SurveyWebhookLogDO deletedLog = createLog(SurveyWebhookPresetEnum.GENERIC, SurveyWebhookLogStatusEnum.PENDING, 0);
+        updateWebhooks(deletedLog, Collections.emptyList());
+
+        // 调用
+        webhookLogService.sendWebhook(disabledLog.getId());
+        webhookLogService.sendWebhook(presetLog.getId());
+        webhookLogService.sendWebhook(deletedLog.getId());
+        // 断言：直接置为失败，没有请求对方
+        assertFailed(disabledLog.getId(), "订阅已删除或停用");
+        assertFailed(presetLog.getId(), "订阅的渠道预设已变更");
+        assertFailed(deletedLog.getId(), "订阅已删除或停用");
+        assertTrue(requestBodies.isEmpty());
+    }
+
+    @Test
+    public void testSendWebhook_answerDeleted() throws IOException {
+        // mock 方法
+        startServer();
+        // mock 数据：请求体已清空
+        SurveyWebhookLogDO webhookLog = createLog(SurveyWebhookPresetEnum.GENERIC, SurveyWebhookLogStatusEnum.PENDING, 0);
+        clearRequestBody();
+
+        // 调用
+        webhookLogService.sendWebhook(webhookLog.getId());
+        webhookLogService.sendWebhook(-1L);
+        // 断言
+        assertFailed(webhookLog.getId(), "答卷已删除");
+        assertTrue(requestBodies.isEmpty());
+    }
+
+    @Test
+    public void testSendWebhook_answerDeletedWhileSending() throws IOException {
+        // mock 方法
+        startServer();
+        for (int status : new int[]{200, 500}) {
+            // mock 数据：发送途中答卷被删除
+            requestBodies.clear();
+            answerStatus = status;
+            SurveyWebhookLogDO webhookLog = createLog(SurveyWebhookPresetEnum.GENERIC,
+                    SurveyWebhookLogStatusEnum.PENDING, 0);
+            beforeAnswer = () -> TenantUtils.execute(TENANT_ID, this::clearRequestBody);
+
+            // 调用
+            webhookLogService.sendWebhook(webhookLog.getId());
+            // 断言：成功、失败的结果都不覆盖终止状态
+            assertFailed(webhookLog.getId(), "答卷已删除");
+            assertEquals(1, requestBodies.size());
+
+            // 调用，并断言：补偿任务不再发送
+            assertEquals(0, webhookLogService.retryWebhookList());
+            assertEquals(1, requestBodies.size());
+        }
+    }
+
+    @Test
+    public void testSendWebhook_staleResult() throws IOException {
+        // mock 方法
+        startServer();
+        // mock 数据：响应过慢，途中已被补偿任务重新抢占，发送次数变为 2
+        SurveyWebhookLogDO webhookLog = createLog(SurveyWebhookPresetEnum.GENERIC, SurveyWebhookLogStatusEnum.PENDING, 0);
+        beforeAnswer = () -> TenantUtils.execute(TENANT_ID, () -> {
+            webhookLogMapper.updateById(new SurveyWebhookLogDO().setId(webhookLog.getId()).setSendCount(2));
+        });
+
+        // 调用
+        webhookLogService.sendWebhook(webhookLog.getId());
+        // 断言：旧的结果不覆盖
+        SurveyWebhookLogDO dbLog = webhookLogMapper.selectById(webhookLog.getId());
+        assertEquals(SurveyWebhookLogStatusEnum.SENDING.getStatus(), dbLog.getStatus());
+        assertEquals(2, dbLog.getSendCount());
+        assertNull(dbLog.getHttpStatus());
+    }
+
+    @Test
+    public void testRetryWebhookList() throws IOException {
+        // mock 方法
+        startServer();
+        // mock 数据
+        LocalDateTime now = LocalDateTime.now();
+        SurveyWebhookLogDO dueLog = createLog(SurveyWebhookPresetEnum.GENERIC, SurveyWebhookLogStatusEnum.PENDING, 1);
+        updateTime(dueLog, now.minusSeconds(1), now.minusMinutes(1)); // 到达重试时间
+        SurveyWebhookLogDO waitingLog = createLog(SurveyWebhookPresetEnum.GENERIC, SurveyWebhookLogStatusEnum.PENDING, 1);
+        updateTime(waitingLog, now.plusMinutes(1), now.minusMinutes(1)); // 未到重试时间
+        SurveyWebhookLogDO sendingLog = createLog(SurveyWebhookPresetEnum.GENERIC, SurveyWebhookLogStatusEnum.SENDING, 1);
+        updateTime(sendingLog, null, now.minusSeconds(10)); // 发送中，未超时
+        SurveyWebhookLogDO timeoutLog = createLog(SurveyWebhookPresetEnum.GENERIC, SurveyWebhookLogStatusEnum.SENDING, 1);
+        updateTime(timeoutLog, null, now.minusMinutes(2)); // 发送中，已超时
+        SurveyWebhookLogDO crashedLog = createLog(SurveyWebhookPresetEnum.GENERIC, SurveyWebhookLogStatusEnum.SENDING, 3);
+        updateTime(crashedLog, null, now.minusMinutes(2)); // 第 3 次发送时宕机
+        createLog(SurveyWebhookPresetEnum.GENERIC, SurveyWebhookLogStatusEnum.FAILED, 3); // 已失败
+
+        // 调用
+        int count = webhookLogService.retryWebhookList();
+        // 断言：发送到期与超时的
+        assertEquals(3, count);
+        assertEquals(2, requestBodies.size());
+        for (SurveyWebhookLogDO webhookLog : Arrays.asList(dueLog, timeoutLog)) {
+            SurveyWebhookLogDO dbLog = webhookLogMapper.selectById(webhookLog.getId());
+            assertEquals(SurveyWebhookLogStatusEnum.SUCCESS.getStatus(), dbLog.getStatus());
+            assertEquals(2, dbLog.getSendCount());
+        }
+        // 断言：次数已用完的置为失败，其余保持不变
+        assertFailed(crashedLog.getId(), "发送过程中断");
+        assertEquals(1, webhookLogMapper.selectById(waitingLog.getId()).getSendCount());
+        assertEquals(1, webhookLogMapper.selectById(sendingLog.getId()).getSendCount());
+    }
+
+    // ========== 辅助方法 ==========
 
     private static void assertAnonymousTime(SurveyWebhookLogDO webhookLog) {
         assertEquals(DAY_TIME, webhookLog.getCreateTime());
@@ -341,6 +637,81 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
         webhookLog.setCreateTime(EXACT_TIME);
         webhookLogMapper.insert(webhookLog);
         return webhookLog;
+    }
+
+    /**
+     * 启动接收推送的本地服务
+     */
+    private void startServer() throws IOException {
+        server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/", exchange -> {
+            String signature = exchange.getRequestHeaders().getFirst("X-Survey-Signature");
+            signatures.add(signature != null ? signature : "");
+            requestBodies.add(IoUtil.readUtf8(exchange.getRequestBody()));
+            requestQueries.add(String.valueOf(exchange.getRequestURI().getRawQuery()));
+            contentTypes.add(exchange.getRequestHeaders().getFirst("Content-Type"));
+            beforeAnswer.run();
+            byte[] body = responseBody.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Location", "/redirect");
+            exchange.sendResponseHeaders(answerStatus, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+    }
+
+    private void assertRetry(Long id, int sendCount, int delaySeconds) {
+        SurveyWebhookLogDO dbLog = webhookLogMapper.selectById(id);
+        assertEquals(SurveyWebhookLogStatusEnum.PENDING.getStatus(), dbLog.getStatus());
+        assertEquals(sendCount, dbLog.getSendCount());
+        assertEquals("HTTP 状态码 500", dbLog.getErrorMessage());
+        LocalDateTime now = LocalDateTime.now();
+        assertTrue(dbLog.getNextRetryTime().isAfter(now));
+        assertFalse(dbLog.getNextRetryTime().isAfter(now.plusSeconds(delaySeconds + 1)));
+    }
+
+    private void assertFailed(Long id, String errorMessage) {
+        SurveyWebhookLogDO dbLog = webhookLogMapper.selectById(id);
+        assertEquals(SurveyWebhookLogStatusEnum.FAILED.getStatus(), dbLog.getStatus());
+        assertEquals(errorMessage, dbLog.getErrorMessage());
+        assertNull(dbLog.getNextRetryTime());
+    }
+
+    /**
+     * 模拟删除答卷时对投递日志的处理
+     */
+    private void clearRequestBody() {
+        webhookLogMapper.updateRequestBodyByAnswerId(1L, SurveyWebhookUtils.EMPTY_PAYLOAD);
+        webhookLogMapper.updateFailedByAnswerId(1L, SurveyWebhookUtils.ANSWER_DELETED_MESSAGE);
+    }
+
+    private void updateTime(SurveyWebhookLogDO webhookLog, LocalDateTime nextRetryTime, LocalDateTime lastSendTime) {
+        webhookLogMapper.updateById(new SurveyWebhookLogDO().setId(webhookLog.getId())
+                .setNextRetryTime(nextRetryTime).setLastSendTime(lastSendTime));
+    }
+
+    private void updateWebhooks(SurveyWebhookLogDO webhookLog, List<SurveyDO.Webhook> webhooks) {
+        surveyMapper.updateById(new SurveyDO().setId(webhookLog.getSurveyId()).setWebhooks(webhooks));
+    }
+
+    private SurveyWebhookLogDO createLog(SurveyWebhookPresetEnum preset, SurveyWebhookLogStatusEnum status,
+                                         int sendCount) {
+        SurveyDO survey = SurveyTestData.buildSurvey().setWebhooks(Collections.singletonList(buildServerWebhook(preset)));
+        survey.setCreator("");
+        surveyMapper.insert(survey);
+        SurveyWebhookLogDO webhookLog = new SurveyWebhookLogDO().setSurveyId(survey.getId()).setWebhookId("w_1")
+                .setPreset(preset.getPreset()).setEventType(SurveyWebhookEventEnum.ANSWER_SUBMIT.getType()).setAnswerId(1L)
+                .setRequestUrl("http://127.0.0.1/***").setRequestBody("{\"a\":1}")
+                .setStatus(status.getStatus()).setSendCount(sendCount);
+        webhookLog.setCreator("");
+        webhookLogMapper.insert(webhookLog);
+        return webhookLog;
+    }
+
+    private SurveyDO.Webhook buildServerWebhook(SurveyWebhookPresetEnum preset) {
+        return new SurveyDO.Webhook().setId("w_1").setName("推送").setPreset(preset.getPreset()).setEnabled(true)
+                .setEvents(Collections.singletonList(SurveyWebhookEventEnum.ANSWER_SUBMIT.getType()))
+                .setUrl("http://127.0.0.1:" + server.getAddress().getPort() + "/hook").setSecret("SEC123");
     }
 
 }

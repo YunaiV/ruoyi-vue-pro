@@ -11,16 +11,12 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
-// TODO @AI：方法名的风格噢；
-// TODO @AI：是不是不用拆分“协作者”、“权限校验”；
 /**
  * 问卷权限 Service 接口：协作者维护，以及用户对问卷的权限校验
  *
  * @author 芋道源码
  */
 public interface SurveyPermissionService {
-
-    // ========== 协作者 ==========
 
     /**
      * 批量添加协作者
@@ -53,19 +49,70 @@ public interface SurveyPermissionService {
      * @param userId 操作人编号，要求为问卷负责人
      * @return 协作者列表
      */
-    List<SurveyPermissionDO> getPermissionList(Long surveyId, Long userId);
+    List<SurveyPermissionDO> getPermissionListBySurveyId(Long surveyId, Long userId);
 
-    // ========== 权限校验 ==========
+    /**
+     * 转交问卷时更新协作者：新负责人不再是协作者，原负责人可保留为读写协作者
+     *
+     * @param surveyId 问卷编号
+     * @param oldOwnerId 原负责人用户编号
+     * @param newOwnerId 新负责人用户编号
+     * @param keepCollaborator 是否保留原负责人为协作者
+     */
+    void updatePermissionListByTransfer(Long surveyId, Long oldOwnerId, Long newOwnerId, Boolean keepCollaborator);
+
+    /**
+     * 删除问卷的全部协作者
+     *
+     * @param surveyId 问卷编号
+     */
+    void deletePermissionListBySurveyId(Long surveyId);
+
+    /**
+     * 通知新负责人问卷已转交；事务提交后异步发送站内信，失败不影响业务
+     *
+     * @param newOwnerId 新负责人用户编号
+     * @param title 问卷标题
+     * @param userId 操作人编号
+     */
+    void sendTransferOwnerMessage(Long newOwnerId, String title, Long userId);
+
+    /**
+     * 校验用户可查看问卷；问卷不存在、在回收站中或无权限时抛出异常
+     *
+     * @param surveyId 问卷编号
+     * @param userId 用户编号
+     * @return 问卷
+     */
+    SurveyDO validateSurveyReadable(Long surveyId, Long userId);
+
+    /**
+     * 校验用户可编辑问卷；问卷不存在、在回收站中或无权限时抛出异常
+     *
+     * @param surveyId 问卷编号
+     * @param userId 用户编号
+     * @return 问卷
+     */
+    SurveyDO validateSurveyWritable(Long surveyId, Long userId);
+
+    /**
+     * 校验用户为问卷负责人；问卷不存在、在回收站中或无权限时抛出异常
+     *
+     * @param surveyId 问卷编号
+     * @param userId 用户编号
+     * @return 问卷
+     */
+    SurveyDO validateSurveyOwner(Long surveyId, Long userId);
 
     /**
      * 校验用户拥有问卷的指定权限；问卷不存在、在回收站中或无权限时抛出异常
      *
      * @param surveyId 问卷编号
-     * @param userId 用户编号
      * @param level 要求的权限级别；拥有更高级别的权限也满足要求
+     * @param userId 用户编号
      * @return 问卷
      */
-    SurveyDO validatePermission(Long surveyId, Long userId, SurveyPermissionLevelEnum level);
+    SurveyDO validatePermission(Long surveyId, SurveyPermissionLevelEnum level, Long userId);
 
     /**
      * 查询用户对问卷的权限级别
@@ -86,10 +133,10 @@ public interface SurveyPermissionService {
     Map<Long, Integer> getPermissionLevelMap(Collection<SurveyDO> surveys, Long userId);
 
     /**
-     * 判断是否为租户管理员或超级管理员
+     * 判断是否为超级管理员
      *
      * @param userId 用户编号
-     * @return 是否管理员
+     * @return 是否超级管理员
      */
     boolean isAdmin(Long userId);
 

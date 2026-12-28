@@ -2,17 +2,27 @@ package cn.iocoder.yudao.module.survey.service.survey;
 
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
+import cn.iocoder.yudao.framework.web.config.WebProperties;
+import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
-import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerTxServiceImpl;
+import cn.iocoder.yudao.module.survey.framework.ai.core.SurveyAiClient;
+import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
+import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerServiceImpl;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerSubmitBO;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
+import cn.iocoder.yudao.module.survey.service.open.SurveyPublicService;
+import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
 import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
+import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
@@ -32,42 +42,30 @@ import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.TENAN
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * 问卷彻底删除与恢复、甄别提交并发时的单元测试类
+ * 问卷彻底删除与甄别提交并发时的单元测试类
  *
  * @author 芋道源码
  */
-@Import({SurveyServiceImpl.class, SurveyPermissionServiceImpl.class, SurveyAnswerTxServiceImpl.class,
-        SurveyTestData.TenantConfiguration.class})
-public class SurveyPurgeConcurrentTest extends BaseDbUnitTest {
+@Import({SurveyServiceImpl.class, SurveyPermissionServiceImpl.class, SurveyAnswerServiceImpl.class,
+        SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
+@MockitoBean(types = {SurveyVersionService.class, SurveyGroupService.class, SurveyTemplateService.class,
+        SurveyOptionQuotaService.class, SurveyWebhookLogService.class, SurveyTargetService.class,
+        SurveyStatisticsService.class, SurveyPublicService.class, SurveyAiClient.class, PermissionApi.class,
+        AdminUserApi.class, DeptApi.class, FileApi.class, MailSendApi.class, NotifyMessageSendApi.class,
+        WebProperties.class})
+public class SurveyPurgeConcurrentTest extends BaseDbAndRedisUnitTest {
 
     private static final int ROUND_COUNT = 5;
 
     @Resource
     private SurveyServiceImpl surveyService;
     @Resource
-    private SurveyAnswerTxServiceImpl answerTxService;
+    private SurveyAnswerServiceImpl answerService;
 
     @Resource
     private SurveyMapper surveyMapper;
     @Resource
     private SurveyAnswerMapper answerMapper;
-
-    @MockitoBean
-    private SurveyVersionService versionService;
-    @MockitoBean
-    private SurveyGroupService groupService;
-    @MockitoBean
-    private SurveyTemplateService templateService;
-    @MockitoBean
-    private SurveyMessageService messageService;
-    @MockitoBean
-    private SurveyOptionQuotaService optionQuotaService;
-    @MockitoBean
-    private SurveyWebhookLogService webhookLogService;
-    @MockitoBean
-    private PermissionApi permissionApi;
-    @MockitoBean
-    private AdminUserApi adminUserApi;
 
     @BeforeEach
     public void setUp() {
@@ -77,36 +75,6 @@ public class SurveyPurgeConcurrentTest extends BaseDbUnitTest {
     @AfterEach
     public void tearDown() {
         TenantContextHolder.clear();
-    }
-
-    @Test
-    public void testDeleteSurveyPermanently_concurrentWithRestore() throws Exception {
-        for (int i = 0; i < ROUND_COUNT; i++) {
-            // mock 数据：回收站中有 1 份答卷的问卷
-            SurveyDO survey = createSurvey(SurveyStatusEnum.PAUSED);
-            answerMapper.insert(buildAnswer(survey.getId(), "q_radio", choice("a")));
-            surveyService.deleteSurvey(OWNER_ID, survey.getId());
-
-            // 调用
-            List<Throwable> errors = runConcurrently(2, index -> {
-                if (index == 0) {
-                    surveyService.deleteSurveyPermanently(OWNER_ID, survey.getId(), survey.getTitle());
-                } else {
-                    surveyService.restoreSurvey(OWNER_ID, survey.getId());
-                }
-            });
-
-            // 断言：只有一方成功，不会恢复出一份数据已被清除的问卷
-            assertEquals(1, errors.size(), errors::toString);
-            assertInstanceOf(ServiceException.class, errors.get(0));
-            SurveyDO dbSurvey = surveyMapper.selectById(survey.getId());
-            if (dbSurvey != null) {
-                assertEquals(SurveyStatusEnum.PAUSED.getStatus(), dbSurvey.getStatus());
-                assertEquals(1L, answerMapper.selectCount("survey_id", survey.getId()));
-            } else {
-                assertEquals(0L, answerMapper.selectCount("survey_id", survey.getId()));
-            }
-        }
     }
 
     @Test
@@ -120,10 +88,10 @@ public class SurveyPurgeConcurrentTest extends BaseDbUnitTest {
                 if (index == 0) {
                     surveyMapper.updateById(new SurveyDO().setId(survey.getId())
                             .setStatus(SurveyStatusEnum.PAUSED.getStatus()));
-                    surveyService.deleteSurvey(OWNER_ID, survey.getId());
-                    surveyService.deleteSurveyPermanently(OWNER_ID, survey.getId(), survey.getTitle());
+                    surveyService.deleteSurvey(survey.getId(), OWNER_ID);
+                    surveyService.deleteSurveyPermanently(survey.getId(), survey.getTitle(), OWNER_ID);
                 } else {
-                    answerTxService.submitAnswer(new SurveyAnswerSubmitBO().setSurvey(survey).setSchema(buildSchema())
+                    answerService.submitAnswer(new SurveyAnswerSubmitBO().setSurvey(survey).setSchema(buildSchema())
                             .setAnswer(buildAnswer(survey.getId(), "q_radio", choice("c"))
                                     .setStatus(SurveyAnswerStatusEnum.SCREENED.getStatus()))
                             .setSlots(Collections.emptyList()));

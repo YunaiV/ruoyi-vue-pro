@@ -12,7 +12,6 @@ import cn.iocoder.yudao.module.survey.controller.admin.template.vo.SurveyTemplat
 import cn.iocoder.yudao.module.survey.controller.admin.template.vo.SurveyTemplateSaveReqVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.template.SurveyTemplateDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.template.SurveyTemplateMapper;
-import cn.iocoder.yudao.module.survey.enums.survey.SurveyPermissionLevelEnum;
 import cn.iocoder.yudao.module.survey.enums.template.SurveyTemplateTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
@@ -168,11 +167,11 @@ public class SurveyTemplateServiceImplTest extends BaseDbUnitTest {
         SurveyTemplateCreateFromSurveyReqVO reqVO = new SurveyTemplateCreateFromSurveyReqVO().setSurveyId(1024L)
                 .setType(SurveyTemplateTypeEnum.SURVEY.getType()).setName("存为模板");
         // mock 方法
-        when(permissionService.validatePermission(eq(1024L), eq(OWNER_ID), eq(SurveyPermissionLevelEnum.WRITE)))
+        when(permissionService.validateSurveyWritable(eq(1024L), eq(OWNER_ID)))
                 .thenReturn(buildSurvey());
 
         // 调用
-        Long id = templateService.createTemplateFromSurvey(OWNER_ID, reqVO);
+        Long id = templateService.createTemplateFromSurvey(reqVO, OWNER_ID);
         // 断言：可以直接用来创建问卷
         assertEquals(buildSchema().getQuestions(), templateService.getEnableTemplateSchema(id).getQuestions());
     }

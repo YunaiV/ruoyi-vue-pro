@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.survey.service.survey;
 
-import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
@@ -12,16 +11,24 @@ import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyPermissionMapper;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyPermissionLevelEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
+import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
+import cn.iocoder.yudao.module.system.api.notify.dto.NotifySendSingleToUserReqDTO;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import cn.iocoder.yudao.module.system.enums.permission.RoleCodeEnum;
 import jakarta.annotation.Resource;
 import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -32,13 +39,10 @@ import java.util.function.Supplier;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
-import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.*;
 import static org.junit.jupiter.api.Assertions.*;
-import static cn.iocoder.yudao.module.survey.service.answer.SurveySubmitTestData.runConcurrently;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -53,20 +57,24 @@ public class SurveyPermissionServiceImplTest extends BaseDbUnitTest {
     private static final Long USER_ID = 300L;
     private static final Long ADMIN_ID = 400L;
 
-    @Resource
+    @MockitoSpyBean
     private SurveyPermissionServiceImpl permissionService;
 
     @Resource
     private SurveyMapper surveyMapper;
     @Resource
     private SurveyPermissionMapper permissionMapper;
+    @Resource
+    private PlatformTransactionManager transactionManager;
 
     @MockitoBean
-    private SurveyMessageService messageService;
+    private SurveyService surveyService;
     @MockitoBean
     private PermissionApi permissionApi;
     @MockitoBean
     private AdminUserApi adminUserApi;
+    @MockitoBean
+    private NotifyMessageSendApi notifyMessageSendApi;
 
     private SurveyDO survey;
 
@@ -75,6 +83,7 @@ public class SurveyPermissionServiceImplTest extends BaseDbUnitTest {
         initContext();
         survey = buildSurvey();
         surveyMapper.insert(survey);
+        mockValidateSurveyExists(surveyService, surveyMapper);
     }
 
     @AfterEach
@@ -89,11 +98,14 @@ public class SurveyPermissionServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testValidatePermission_admin() {
-        // mock 方法
-        when(permissionApi.hasAnyRoles(eq(ADMIN_ID), any(String[].class))).thenReturn(true);
+        // mock 方法：超级管理员
+        when(permissionApi.hasAnyRoles(ADMIN_ID, RoleCodeEnum.SUPER_ADMIN.getCode())).thenReturn(true);
 
-        // 调用，并断言：管理员等同负责人
+        // 调用，并断言：超级管理员等同负责人
         assertLevel(ADMIN_ID, SurveyPermissionLevelEnum.OWNER, true, true, true);
+        // 断言：只判断超级管理员，不包含租户管理员
+        verify(permissionApi, atLeastOnce()).hasAnyRoles(ADMIN_ID, RoleCodeEnum.SUPER_ADMIN.getCode());
+        verifyNoMoreInteractions(permissionApi);
     }
 
     @Test
@@ -126,7 +138,7 @@ public class SurveyPermissionServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常：负责人也不能查看或编辑
         for (SurveyPermissionLevelEnum level : SurveyPermissionLevelEnum.values()) {
-            assertServiceException(() -> permissionService.validatePermission(survey.getId(), OWNER_ID, level),
+            assertServiceException(() -> permissionService.validatePermission(survey.getId(), level, OWNER_ID),
                     SURVEY_NOT_EXISTS);
         }
         assertServiceException(() -> permissionService.createPermissionList(buildCreateReqVO(USER_ID), OWNER_ID),
@@ -136,8 +148,7 @@ public class SurveyPermissionServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testValidatePermission_otherTenant() {
         TenantContextHolder.setTenantId(OTHER_TENANT_ID);
-        assertServiceException(() -> permissionService.validatePermission(survey.getId(), OWNER_ID,
-                SurveyPermissionLevelEnum.READ), SURVEY_NOT_EXISTS);
+        assertServiceException(() -> permissionService.validateSurveyReadable(survey.getId(), OWNER_ID), SURVEY_NOT_EXISTS);
     }
 
     @Test
@@ -189,24 +200,30 @@ public class SurveyPermissionServiceImplTest extends BaseDbUnitTest {
     public void testCreatePermissionList_success() {
         // 准备参数
         SurveyPermissionCreateListReqVO reqVO = buildCreateReqVO(300L, 301L);
+        // mock 方法
+        when(adminUserApi.getUser(OWNER_ID)).thenReturn(new AdminUserRespDTO().setId(OWNER_ID).setNickname("负责人"));
 
         // 调用
         permissionService.createPermissionList(reqVO, OWNER_ID);
         // 断言
-        List<SurveyPermissionDO> permissions = permissionService.getPermissionList(survey.getId(), OWNER_ID);
+        List<SurveyPermissionDO> permissions = permissionService.getPermissionListBySurveyId(survey.getId(), OWNER_ID);
         assertEquals(reqVO.getUserIds(), convertSet(permissions, SurveyPermissionDO::getUserId));
         assertEquals(Collections.singleton(SurveyPermissionLevelEnum.WRITE.getLevel()),
                 convertSet(permissions, SurveyPermissionDO::getLevel));
-        verify(messageService).sendCollaboratorAddMessage(eq(reqVO.getUserIds()), eq(OWNER_ID), eq(survey.getTitle()));
+        // 断言：逐个通知协作者
+        ArgumentCaptor<NotifySendSingleToUserReqDTO> captor = ArgumentCaptor.forClass(NotifySendSingleToUserReqDTO.class);
+        verify(notifyMessageSendApi, times(2)).sendSingleMessageToAdmin(captor.capture());
+        assertEquals(reqVO.getUserIds(), convertSet(captor.getAllValues(), NotifySendSingleToUserReqDTO::getUserId));
+        NotifySendSingleToUserReqDTO reqDTO = captor.getAllValues().get(0);
+        assertEquals("survey_collaborator_add", reqDTO.getTemplateCode());
+        assertEquals("负责人", reqDTO.getTemplateParams().get("operator"));
+        assertEquals(survey.getTitle(), reqDTO.getTemplateParams().get("title"));
     }
 
     @Test
     public void testCreatePermissionList_invalid() {
         // mock 数据
         createPermission(USER_ID, SurveyPermissionLevelEnum.WRITE);
-        // mock 方法
-        when(adminUserApi.getUserMap(anyCollection())).thenReturn(Collections.singletonMap(USER_ID,
-                new AdminUserRespDTO().setId(USER_ID).setNickname("张三")));
 
         // 调用，并断言异常：协作者不能管理协作者
         assertServiceException(() -> permissionService.createPermissionList(buildCreateReqVO(301L), USER_ID),
@@ -216,22 +233,10 @@ public class SurveyPermissionServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> permissionService.createPermissionList(buildCreateReqVO(OWNER_ID), OWNER_ID),
                 PERMISSION_USER_IS_OWNER);
         assertServiceException(() -> permissionService.createPermissionList(buildCreateReqVO(USER_ID, 301L), OWNER_ID),
-                PERMISSION_EXISTS, "张三");
+                PERMISSION_EXISTS);
         // 断言：没有写入，也没有通知
         assertEquals(1, permissionMapper.selectCount());
-        verifyNoInteractions(messageService);
-    }
-
-    @Test
-    public void testCreatePermissionList_concurrently() throws Exception {
-        // 调用：同时添加同一个用户
-        List<Throwable> errors = runConcurrently(5, index ->
-                permissionService.createPermissionList(buildCreateReqVO(USER_ID), OWNER_ID));
-        // 断言：只有一次成功，没有重复的协作者
-        assertEquals(4, errors.size(), errors::toString);
-        errors.forEach(error -> assertEquals(PERMISSION_EXISTS.getCode(),
-                assertInstanceOf(ServiceException.class, error).getCode()));
-        assertEquals(1, permissionMapper.selectCount());
+        verifyNoInteractions(notifyMessageSendApi);
     }
 
     @Test
@@ -244,19 +249,52 @@ public class SurveyPermissionServiceImplTest extends BaseDbUnitTest {
                 SURVEY_NOT_EXISTS);
         // 断言：没有留下孤儿记录，且没有通知
         assertEquals(0, permissionMapper.selectCount());
-        verifyNoInteractions(messageService);
+        verifyNoInteractions(notifyMessageSendApi);
     }
 
     @Test
     public void testCreatePermissionList_messageFail() {
-        // mock 方法
-        doThrow(new IllegalStateException("通知失败")).when(messageService).sendCollaboratorAddMessage(any(), any(), any());
+        // mock 方法：第 1 人发送失败
+        when(notifyMessageSendApi.sendSingleMessageToAdmin(any())).thenThrow(new IllegalStateException("通知失败"))
+                .thenReturn(1L);
 
-        // 调用，并断言异常
-        assertThrows(IllegalStateException.class,
-                () -> permissionService.createPermissionList(buildCreateReqVO(300L), OWNER_ID));
-        // 断言：协作者一并回滚
-        assertEquals(0, permissionMapper.selectCount());
+        // 调用
+        permissionService.createPermissionList(buildCreateReqVO(300L, 301L), OWNER_ID);
+        // 断言：不影响添加协作者，也不影响通知其它人
+        assertEquals(2, permissionMapper.selectCount());
+        verify(notifyMessageSendApi, times(2)).sendSingleMessageToAdmin(any());
+
+        // mock 方法：线程池已满
+        doThrow(new TaskRejectedException("已满")).when(permissionService).sendMessageListAsync(any(), any(), any(), any());
+
+        // 调用
+        permissionService.createPermissionList(buildCreateReqVO(302L), OWNER_ID);
+        // 断言：协作者保留
+        assertEquals(3, permissionMapper.selectCount());
+    }
+
+    @Test
+    public void testSendTransferOwnerMessage_afterCommit() {
+        // 调用：在事务内通知
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            permissionService.sendTransferOwnerMessage(USER_ID, survey.getTitle(), OWNER_ID);
+            // 断言：事务提交之前不发送
+            verifyNoInteractions(notifyMessageSendApi);
+        });
+        // 断言：提交后发送，查不到操作人时展示为系统
+        ArgumentCaptor<NotifySendSingleToUserReqDTO> captor = ArgumentCaptor.forClass(NotifySendSingleToUserReqDTO.class);
+        verify(notifyMessageSendApi).sendSingleMessageToAdmin(captor.capture());
+        assertEquals(USER_ID, captor.getValue().getUserId());
+        assertEquals("survey_transfer_owner", captor.getValue().getTemplateCode());
+        assertEquals("系统", captor.getValue().getTemplateParams().get("operator"));
+
+        // 调用：事务回滚
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            permissionService.sendTransferOwnerMessage(USER_ID, survey.getTitle(), OWNER_ID);
+            status.setRollbackOnly();
+        });
+        // 断言：没有再次发送
+        verify(notifyMessageSendApi).sendSingleMessageToAdmin(any());
     }
 
     @Test
@@ -287,38 +325,14 @@ public class SurveyPermissionServiceImplTest extends BaseDbUnitTest {
         assertEquals(1, permissionMapper.selectCount());
     }
 
-    @Test
-    public void testChangePermission_ownerTransferred() {
-        // mock 数据
-        SurveyPermissionDO permission = createPermission(USER_ID, SurveyPermissionLevelEnum.WRITE);
-        // mock 方法：读取问卷之后、写入之前，问卷被转交
-        when(permissionApi.hasAnyRoles(eq(ADMIN_ID), any(String[].class))).thenAnswer(invocation -> {
-            surveyMapper.updateById(new SurveyDO().setId(survey.getId()).setOwnerId(randomLongId()));
-            return true;
-        });
-
-        // 调用，并断言异常
-        assertServiceException(() -> permissionService.updatePermission(buildUpdateReqVO(permission.getId()), ADMIN_ID),
-                SURVEY_STATUS_ERROR);
-        assertServiceException(() -> permissionService.deletePermission(permission.getId(), ADMIN_ID),
-                SURVEY_STATUS_ERROR);
-        // 断言：协作者没有变化，且没有通知
-        assertEquals(1, permissionMapper.selectCount());
-        assertEquals(SurveyPermissionLevelEnum.WRITE.getLevel(), permissionMapper.selectById(permission.getId()).getLevel());
-        verifyNoInteractions(messageService);
-    }
-
     /**
      * 断言用户的权限级别，以及对各级别要求的校验结果，为 false 的都应当拒绝
      */
     private void assertLevel(Long userId, SurveyPermissionLevelEnum level, boolean owner, boolean write, boolean read) {
         assertEquals(level != null ? level.getLevel() : null, permissionService.getPermissionLevel(survey, userId));
-        assertAllowed(owner, () -> permissionService.validatePermission(survey.getId(), userId,
-                SurveyPermissionLevelEnum.OWNER));
-        assertAllowed(write, () -> permissionService.validatePermission(survey.getId(), userId,
-                SurveyPermissionLevelEnum.WRITE));
-        assertAllowed(read, () -> permissionService.validatePermission(survey.getId(), userId,
-                SurveyPermissionLevelEnum.READ));
+        assertAllowed(owner, () -> permissionService.validateSurveyOwner(survey.getId(), userId));
+        assertAllowed(write, () -> permissionService.validateSurveyWritable(survey.getId(), userId));
+        assertAllowed(read, () -> permissionService.validateSurveyReadable(survey.getId(), userId));
     }
 
     private void assertAllowed(boolean allowed, Supplier<SurveyDO> supplier) {

@@ -19,6 +19,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyPipingEn
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.*;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyFormatUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyQuestionBuildReqBO;
 import lombok.Data;
 import lombok.experimental.UtilityClass;
@@ -94,6 +95,10 @@ public class SurveyContentUtils {
      * 由简单描述生成题目时，标题的最大长度
      */
     private static final int TITLE_MAX_LENGTH = 500;
+    /**
+     * 站内信、邮件中问卷标题的最大长度
+     */
+    private static final int MESSAGE_TITLE_MAX_LENGTH = 50;
     /**
      * 由简单描述生成题目时，选项与行列名称的最大长度
      */
@@ -637,6 +642,16 @@ public class SurveyContentUtils {
      */
     private static String createKey(String prefix) {
         return prefix + RandomUtil.randomStringLower(RANDOM_KEY_LENGTH);
+    }
+
+    /**
+     * 截断站内信、邮件中的问卷标题；消息的模板参数有长度限制
+     *
+     * @param title 问卷标题
+     * @return 截断后的标题
+     */
+    public static String truncateMessageTitle(String title) {
+        return SurveyTextUtils.truncate(title, MESSAGE_TITLE_MAX_LENGTH);
     }
 
 }

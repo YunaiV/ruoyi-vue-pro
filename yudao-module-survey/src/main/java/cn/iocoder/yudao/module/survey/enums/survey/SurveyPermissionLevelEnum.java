@@ -19,7 +19,7 @@ import java.util.Arrays;
 public enum SurveyPermissionLevelEnum implements ArrayValuable<Integer> {
 
     /**
-     * 问卷负责人、租户管理员与超级管理员；在 WRITE 之上，还可以管理协作者、转交、删除与恢复问卷
+     * 问卷负责人与超级管理员；在 WRITE 之上，还可以管理协作者、转交、删除与恢复问卷
      */
     OWNER(1, "负责人"),
     /**

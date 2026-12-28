@@ -56,7 +56,7 @@ public class SurveyPermissionController {
     @Parameter(name = "surveyId", description = "问卷编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('survey:permission:manage')")
     public CommonResult<List<SurveyPermissionRespVO>> getPermissionList(@RequestParam("surveyId") Long surveyId) {
-        List<SurveyPermissionDO> list = permissionService.getPermissionList(surveyId, getLoginUserId());
+        List<SurveyPermissionDO> list = permissionService.getPermissionListBySurveyId(surveyId, getLoginUserId());
         return success(buildPermissionVOList(list));
     }
 

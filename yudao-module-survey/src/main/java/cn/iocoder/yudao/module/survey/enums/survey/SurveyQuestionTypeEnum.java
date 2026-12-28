@@ -86,6 +86,16 @@ public enum SurveyQuestionTypeEnum implements ArrayValuable<String> {
     }
 
     /**
+     * 按名字获得题型
+     *
+     * @param name 题型名字
+     * @return 题型；名字未知时返回空
+     */
+    public static SurveyQuestionTypeEnum ofName(String name) {
+        return ArrayUtil.firstMatch(item -> item.getName().equals(name), values());
+    }
+
+    /**
      * 是否为静态展示题，不收集答案
      *
      * @return 是否静态

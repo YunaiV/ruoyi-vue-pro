@@ -1,60 +1,92 @@
 package cn.iocoder.yudao.module.survey.service.survey;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ObjUtil;
-import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.util.string.StrUtils;
+import cn.iocoder.yudao.framework.mybatis.core.util.MyBatisUtils;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyAiGenerateReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyAiGenerateRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyDraftSaveReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyPublishCheckRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyQuestionImportExcelVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyQuestionImportRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateChannelsReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateCollectReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateEvaluationReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdatePublicQueriesReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyCreateFromTemplateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyCreateReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyExportRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyPageReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyStatusCountRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyTransferOwnerReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyUpdateReqVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyOptionQuotaDO;
-import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyPermissionDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
-import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
-import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyOptionQuotaMapper;
-import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyPermissionMapper;
-import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyTargetMapper;
-import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyVersionMapper;
-import cn.iocoder.yudao.module.survey.dal.mysql.webhook.SurveyWebhookLogMapper;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyOptionQuotaTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyPermissionLevelEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetScopeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetSourceEnum;
+import cn.iocoder.yudao.module.survey.framework.ai.core.SurveyAiClient;
+import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
+import cn.iocoder.yudao.module.survey.framework.engine.core.check.SurveyCheckItem;
+import cn.iocoder.yudao.module.survey.framework.engine.core.check.SurveySchemaChecker;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
+import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerService;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
+import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyMyRespBO;
+import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyQuestionBuildReqBO;
 import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
+import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
+import cn.iocoder.yudao.module.survey.util.SurveyAiUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyContentUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyImportUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyPublishCheckUtils;
 import cn.iocoder.yudao.module.survey.util.SurveySettingUtils;
+import cn.iocoder.yudao.module.survey.util.SurveySlotUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyTargetUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.anyMatch;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
 import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 
 /**
@@ -64,80 +96,98 @@ import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
  */
 @Service
 @Validated
+@Slf4j
 public class SurveyServiceImpl implements SurveyService {
 
     /**
-     * 短码字符集，去掉易混淆的 0、O、1、l、I
+     * 问卷短码的长度
      */
-    // TODO @AI：是不是 str里封装一个类似的方法噢。
-    private static final String CODE_CHARS = "23456789abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ";
-    // TODO @AI：属性
     private static final int CODE_LENGTH = 10;
-    // TODO @AI：属性
+    /**
+     * 短码重复时，最多生成的次数
+     */
     private static final int CODE_RETRY_COUNT = 5;
 
-    private static final int TITLE_MAX_LENGTH = 200;
+    /**
+     * 复制问卷时，追加在标题后的后缀
+     */
     private static final String COPY_TITLE_SUFFIX = " - 副本";
+    /**
+     * 单份问卷最多的 Webhook 订阅数
+     */
+    private static final int WEBHOOK_MAX_COUNT = 5;
 
-    // TODO @AI：不要跨
+    /**
+     * 生成阶段：大纲；其余取值为按大纲生成题目
+     */
+    private static final String AI_STAGE_OUTLINE = "OUTLINE";
+
+    /**
+     * 生成大纲的超时时间
+     */
+    private static final Duration AI_OUTLINE_TIMEOUT = Duration.ofSeconds(60);
+    /**
+     * 生成题目的超时时间；输出内容更长，需要等待更久
+     */
+    private static final Duration AI_QUESTIONS_TIMEOUT = Duration.ofSeconds(120);
+
     @Resource
     private SurveyMapper surveyMapper;
-    @Resource
-    private SurveyPermissionMapper permissionMapper;
-    @Resource
-    private SurveyVersionMapper versionMapper;
-    @Resource
-    private SurveyOptionQuotaMapper optionQuotaMapper;
-    @Resource
-    private SurveyTargetMapper targetMapper;
-    @Resource
-    private SurveyAnswerMapper answerMapper;
-    @Resource
-    private SurveyWebhookLogMapper webhookLogMapper;
 
     @Resource
     private SurveyPermissionService permissionService;
     @Resource
     private SurveyVersionService versionService;
     @Resource
+    private SurveyOptionQuotaService optionQuotaService;
+    @Resource
+    private SurveyTargetService targetService;
+    @Resource
+    private SurveyAnswerService answerService;
+    @Resource
+    private SurveyWebhookLogService webhookLogService;
+    @Resource
     private SurveyGroupService groupService;
     @Resource
     private SurveyTemplateService templateService;
-    @Resource
-    private SurveyMessageService messageService;
 
     @Resource
     private AdminUserApi adminUserApi;
 
+    @Resource
+    private SurveyAiClient aiClient;
+
+    @Resource
+    private SurveyProperties surveyProperties;
+
     // ========== 创建 ==========
 
     @Override
-    public Long createSurvey(Long userId, SurveyCreateReqVO createReqVO) {
-        // TODO @AI：beanutils；
-        return createSurvey(userId, new SurveyDO()
-                .setTitle(createReqVO.getTitle()).setDescription(createReqVO.getDescription())
-                .setGroupId(createReqVO.getGroupId()).setAnonymous(createReqVO.getAnonymous())
-                .setTags(createReqVO.getTags())
-                .setContent(ObjUtil.defaultIfNull(createReqVO.getContent(), new SurveySchema())));
+    public Long createSurvey(SurveyCreateReqVO createReqVO, Long userId) {
+        SurveyDO survey = BeanUtils.toBean(createReqVO, SurveyDO.class)
+                .setContent(ObjUtil.defaultIfNull(createReqVO.getContent(), new SurveySchema()));
+        return createSurvey(survey, userId);
     }
 
     @Override
-    public Long createSurveyFromTemplate(Long userId, SurveyCreateFromTemplateReqVO createReqVO) {
-        // TODO @AI：beanutils；
-        return createSurvey(userId, new SurveyDO()
-                .setTitle(createReqVO.getTitle()).setGroupId(createReqVO.getGroupId())
-                .setContent(templateService.getEnableTemplateSchema(createReqVO.getTemplateId())));
+    public Long createSurveyFromTemplate(SurveyCreateFromTemplateReqVO createReqVO, Long userId) {
+        SurveyDO survey = BeanUtils.toBean(createReqVO, SurveyDO.class)
+                .setContent(templateService.getEnableTemplateSchema(createReqVO.getTemplateId()));
+        return createSurvey(survey, userId);
     }
 
-    @Override
-    public Long createSurvey(Long userId, SurveyDO survey) {
+    /**
+     * 创建问卷草稿；负责人、短码、状态与计数等受控字段，不使用传入值
+     */
+    private Long createSurvey(SurveyDO survey, Long userId) {
         // 1. 校验分组
         groupService.validateGroup(survey.getGroupId());
 
         // 2. 插入
-        // TODO @AI：beanutils；
         survey.setOwnerId(userId).setCode(generateUniqueCode()).setStatus(SurveyStatusEnum.DRAFT.getStatus())
                 .setDescription(StrUtil.nullToEmpty(survey.getDescription()))
+                // TODO @AI：“Boolean.TRUE.equals(survey.getAnonymous())”；一般前端会传递把？
+                // TODO @AI：“CollUtil.distinct(”一般不写噢；
                 .setTags(CollUtil.distinct(CollUtil.emptyIfNull(survey.getTags())))
                 .setAnonymous(Boolean.TRUE.equals(survey.getAnonymous()))
                 .setAccessMode(ObjUtil.defaultIfNull(survey.getAccessMode(), SurveyAccessModeEnum.PUBLIC.getMode()))
@@ -153,10 +203,10 @@ public class SurveyServiceImpl implements SurveyService {
     /**
      * 生成未被使用的问卷短码；短码全局唯一，需要跨租户校验
      */
-    // TODO @AI：全局在外面声明
     private String generateUniqueCode() {
+        // TODO@AI：直接 TenantUtils.executeIgnore( 放到循环外面，更干净点；
         for (int i = 0; i < CODE_RETRY_COUNT; i++) {
-            String code = generateCode();
+            String code = StrUtils.randomReadableString(CODE_LENGTH);
             if (TenantUtils.executeIgnore(() -> surveyMapper.selectCount(SurveyDO::getCode, code)) == 0) {
                 return code;
             }
@@ -164,44 +214,21 @@ public class SurveyServiceImpl implements SurveyService {
         throw exception(SURVEY_CODE_GENERATE_FAIL);
     }
 
-    /**
-     * 随机生成问卷短码
-     */
-    // TODO @AI：通用化；你调整的时候，也看看 exam、lms 等对话，保持风格的一致性；
-    private static String generateCode() {
-        Random random = RandomUtil.getSecureRandom();
-        StringBuilder code = new StringBuilder(CODE_LENGTH);
-        for (int i = 0; i < CODE_LENGTH; i++) {
-            code.append(CODE_CHARS.charAt(random.nextInt(CODE_CHARS.length())));
-        }
-        return code.toString();
-    }
-
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long copySurvey(Long userId, Long id) {
+    public Long copySurvey(Long id, Long userId) {
         // 1. 校验
-        SurveyDO source = permissionService.validatePermission(id, userId, SurveyPermissionLevelEnum.WRITE);
+        SurveyDO source = permissionService.validateSurveyWritable(id, userId);
 
-        // 2. 创建草稿；密码、Webhook 与公开查询不复制
-        // TODO @AI：beanutils
-        Long newId = createSurvey(userId, new SurveyDO()
+        // 2. 创建草稿；编号、版本与审计字段清空，密码、Webhook 与公开查询由 createSurvey 清除
+        SurveyDO survey = BeanUtils.toBean(source, SurveyDO.class).setId(null).setVersion(null)
                 .setTitle(StrUtil.sub(source.getTitle(), 0, TITLE_MAX_LENGTH - COPY_TITLE_SUFFIX.length()) + COPY_TITLE_SUFFIX)
-                .setDescription(source.getDescription()).setTags(source.getTags())
-                .setGroupId(source.getGroupId()).setAnonymous(source.getAnonymous())
-                .setAccessMode(source.getAccessMode()).setTargetScope(source.getTargetScope())
-                .setPerTargetLimit(source.getPerTargetLimit()).setMaxAnswerCount(source.getMaxAnswerCount())
-                .setStartTime(source.getStartTime()).setEndTime(source.getEndTime())
-                .setContent(SurveySchemaUtils.copy(source.getContent()))
-                .setCollect(source.getCollect()).setChannels(source.getChannels()));
+                .setContent(SurveySchemaUtils.copy(source.getContent()));
+        survey.clean();
+        Long newId = createSurvey(survey, userId);
+
         // 3. 复制名额，已占用数量从 0 开始
-        List<SurveyOptionQuotaDO> quotas = convertList(optionQuotaMapper.selectListBySurveyId(id, null), quota ->
-                new SurveyOptionQuotaDO().setSurveyId(newId).setQuestionKey(quota.getQuestionKey())
-                        .setType(quota.getType()).setItemKey(quota.getItemKey()).setLimitCount(quota.getLimitCount())
-                        .setUsedCount(0).setFullStrategy(quota.getFullStrategy()));
-        if (CollUtil.isNotEmpty(quotas)) {
-            optionQuotaMapper.insertBatch(quotas);
-        }
+        optionQuotaService.copyQuotaList(id, newId);
         return newId;
     }
 
@@ -209,9 +236,9 @@ public class SurveyServiceImpl implements SurveyService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateSurvey(Long userId, SurveyUpdateReqVO updateReqVO) {
-        // 1.1 锁定问卷后校验权限，避免期间提交答卷、发布或修改设置，导致匿名口径不一致
-        SurveyDO survey = validateSurveyForUpdate(updateReqVO.getId(), userId, SurveyPermissionLevelEnum.WRITE);
+    public void updateSurvey(SurveyUpdateReqVO updateReqVO, Long userId) {
+        // 1.1 校验权限
+        SurveyDO survey = permissionService.validateSurveyWritable(updateReqVO.getId(), userId);
         // 1.2 校验分组
         groupService.validateGroup(updateReqVO.getGroupId());
         // 1.3 校验匿名
@@ -223,24 +250,15 @@ public class SurveyServiceImpl implements SurveyService {
         }
 
         // 2.1 更新；标题、说明与匿名随发布生效
-        surveyMapper.updateById(new SurveyDO().setId(survey.getId()).setTitle(updateReqVO.getTitle())
-                .setDescription(StrUtil.nullToEmpty(updateReqVO.getDescription())).setAnonymous(updateReqVO.getAnonymous())
-                .setTags(CollUtil.distinct(CollUtil.emptyIfNull(updateReqVO.getTags()))));
+        SurveyDO updateObj = BeanUtils.toBean(updateReqVO, SurveyDO.class)
+                .setDescription(StrUtil.nullToEmpty(updateReqVO.getDescription()))
+                .setTags(CollUtil.distinct(CollUtil.emptyIfNull(updateReqVO.getTags())))
+                .setGroupId(null); // 分组可置空，由 2.2 单独更新
+        surveyMapper.updateById(updateObj);
         // 2.2 更新分组，可置空
         if (ObjUtil.notEqual(updateReqVO.getGroupId(), survey.getGroupId())) {
             surveyMapper.updateGroupIdByIds(Collections.singleton(survey.getId()), updateReqVO.getGroupId());
         }
-    }
-
-    /**
-     * 锁定问卷后校验权限，返回最新的问卷；须在事务内最先调用，使并发的转交、发布与状态变更依次执行
-     */
-    @VisibleForTesting
-    SurveyDO validateSurveyForUpdate(Long id, Long userId, SurveyPermissionLevelEnum level) {
-        if (surveyMapper.updateForExists(id) == 0) {
-            throw exception(SURVEY_NOT_EXISTS);
-        }
-        return permissionService.validatePermission(id, userId, level);
     }
 
     /**
@@ -271,7 +289,7 @@ public class SurveyServiceImpl implements SurveyService {
     }
 
     @Override
-    public void updateSurveyListGroupId(Long userId, Collection<Long> ids, Long groupId) {
+    public void updateSurveyListGroupId(Collection<Long> ids, Long groupId, Long userId) {
         if (CollUtil.isEmpty(ids)) {
             return;
         }
@@ -299,10 +317,9 @@ public class SurveyServiceImpl implements SurveyService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void pauseSurvey(Long userId, Long id) {
+    public void pauseSurvey(Long id, Long userId) {
         // 1. 校验
-        SurveyDO survey = validateSurveyForUpdate(id, userId, SurveyPermissionLevelEnum.WRITE);
+        SurveyDO survey = permissionService.validateSurveyWritable(id, userId);
         if (ObjUtil.notEqual(survey.getStatus(), SurveyStatusEnum.COLLECTING.getStatus())) {
             throw exception(SURVEY_STATUS_ERROR);
         }
@@ -312,10 +329,9 @@ public class SurveyServiceImpl implements SurveyService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void resumeSurvey(Long userId, Long id) {
+    public void resumeSurvey(Long id, Long userId) {
         // 1.1 校验权限
-        SurveyDO survey = validateSurveyForUpdate(id, userId, SurveyPermissionLevelEnum.WRITE);
+        SurveyDO survey = permissionService.validateSurveyWritable(id, userId);
         // 1.2 校验线上版本；提交时按线上版本的匿名口径入库，两者不一致会导致全部提交失败
         SurveyVersionDO version = versionService.getVersion(id, survey.getVersion());
         if (version == null) {
@@ -335,9 +351,9 @@ public class SurveyServiceImpl implements SurveyService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void transferSurveyOwner(Long userId, SurveyTransferOwnerReqVO reqVO) {
+    public void transferSurveyOwner(SurveyTransferOwnerReqVO reqVO, Long userId) {
         // 1. 校验
-        SurveyDO survey = permissionService.validatePermission(reqVO.getId(), userId, SurveyPermissionLevelEnum.OWNER);
+        SurveyDO survey = permissionService.validateSurveyOwner(reqVO.getId(), userId);
         Long oldOwnerId = survey.getOwnerId();
         Long newOwnerId = reqVO.getNewOwnerId();
         if (ObjUtil.equal(oldOwnerId, newOwnerId)) {
@@ -353,24 +369,20 @@ public class SurveyServiceImpl implements SurveyService {
         if (updateCount == 0) {
             throw exception(SURVEY_STATUS_ERROR);
         }
-        // 2.2 负责人不再是协作者
-        permissionMapper.deleteBySurveyIdAndUserId(survey.getId(), newOwnerId);
-        if (Boolean.TRUE.equals(reqVO.getKeepCollaborator())) {
-            permissionMapper.insert(new SurveyPermissionDO().setSurveyId(survey.getId()).setUserId(oldOwnerId)
-                    .setLevel(SurveyPermissionLevelEnum.WRITE.getLevel()));
-        }
+        // 2.2 更新协作者
+        permissionService.updatePermissionListByTransfer(survey.getId(), oldOwnerId, newOwnerId, reqVO.getKeepCollaborator());
 
         // 3. 通知新负责人
-        messageService.sendTransferOwnerMessage(newOwnerId, userId, survey.getTitle());
+        // TODO @AI：通知是我们自己 yy 的，还是对齐；
+        permissionService.sendTransferOwnerMessage(newOwnerId, survey.getTitle(), userId);
     }
 
     // ========== 删除与回收站 ==========
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void deleteSurvey(Long userId, Long id) {
+    public void deleteSurvey(Long id, Long userId) {
         // 1. 校验
-        SurveyDO survey = validateSurveyForUpdate(id, userId, SurveyPermissionLevelEnum.OWNER);
+        SurveyDO survey = permissionService.validateSurveyOwner(id, userId);
         if (SurveyStatusEnum.COLLECTING.getStatus().equals(survey.getStatus())) {
             throw exception(SURVEY_DELETE_FAIL_COLLECTING);
         }
@@ -380,10 +392,9 @@ public class SurveyServiceImpl implements SurveyService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void restoreSurvey(Long userId, Long id) {
+    public void restoreSurvey(Long id, Long userId) {
         // 1. 校验
-        SurveyDO survey = validateRecycledSurvey(userId, id);
+        SurveyDO survey = validateRecycledSurvey(id, userId);
 
         // 2. 恢复；发布过的恢复为已暂停，由负责人决定是否继续收集
         SurveyStatusEnum status = survey.getVersion() == null ? SurveyStatusEnum.DRAFT : SurveyStatusEnum.PAUSED;
@@ -392,9 +403,9 @@ public class SurveyServiceImpl implements SurveyService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteSurveyPermanently(Long userId, Long id, String title) {
+    public void deleteSurveyPermanently(Long id, String title, Long userId) {
         // 1. 校验
-        SurveyDO survey = validateRecycledSurvey(userId, id);
+        SurveyDO survey = validateRecycledSurvey(id, userId);
         if (ObjUtil.notEqual(survey.getTitle(), title)) {
             throw exception(SURVEY_PURGE_TITLE_NOT_MATCH);
         }
@@ -402,23 +413,23 @@ public class SurveyServiceImpl implements SurveyService {
         // 2.1 删除问卷
         surveyMapper.deleteById(id);
         // 2.2 删除关联数据
-        answerMapper.deleteListBySurveyId(id);
-        webhookLogMapper.deleteListBySurveyId(id);
-        optionQuotaMapper.deleteListBySurveyId(id);
-        targetMapper.deleteListBySurveyId(id);
-        permissionMapper.deleteListBySurveyId(id);
-        versionMapper.deleteListBySurveyId(id);
+        answerService.deleteAnswerListBySurveyId(id);
+        webhookLogService.deleteWebhookLogListBySurveyId(id);
+        optionQuotaService.deleteQuotaListBySurveyId(id);
+        targetService.deleteTargetListBySurveyId(id);
+        permissionService.deletePermissionListBySurveyId(id);
+        versionService.deleteVersionListBySurveyId(id);
     }
 
     /**
-     * 锁定回收站中的问卷后，校验用户为负责人；须在事务内最先调用，使恢复与彻底删除依次执行
+     * 校验问卷在回收站中，且用户为负责人
      */
     @VisibleForTesting
-    SurveyDO validateRecycledSurvey(Long userId, Long id) {
-        if (surveyMapper.updateForRecycled(id) == 0) {
+    SurveyDO validateRecycledSurvey(Long id, Long userId) {
+        SurveyDO survey = surveyMapper.selectById(id);
+        if (survey == null || ObjUtil.notEqual(survey.getStatus(), SurveyStatusEnum.RECYCLED.getStatus())) {
             throw exception(SURVEY_NOT_IN_RECYCLE);
         }
-        SurveyDO survey = surveyMapper.selectById(id);
         if (!SurveyPermissionLevelEnum.isOwner(permissionService.getPermissionLevel(survey, userId))) {
             throw exception(SURVEY_NO_PERMISSION);
         }
@@ -428,8 +439,17 @@ public class SurveyServiceImpl implements SurveyService {
     // ========== 查询 ==========
 
     @Override
-    public SurveyDO getSurvey(Long userId, Long id) {
-        return permissionService.validatePermission(id, userId, SurveyPermissionLevelEnum.READ);
+    public SurveyDO getSurvey(Long id, Long userId) {
+        return permissionService.validateSurveyReadable(id, userId);
+    }
+
+    @Override
+    public SurveyDO validateSurveyExists(Long id) {
+        SurveyDO survey = surveyMapper.selectByIdAndNotRecycled(id);
+        if (survey == null) {
+            throw exception(SURVEY_NOT_EXISTS);
+        }
+        return survey;
     }
 
     @Override
@@ -441,7 +461,7 @@ public class SurveyServiceImpl implements SurveyService {
     }
 
     @Override
-    public PageResult<SurveyDO> getSurveyPage(Long userId, SurveyPageReqVO pageReqVO) {
+    public PageResult<SurveyDO> getSurveyPage(SurveyPageReqVO pageReqVO, Long userId) {
         List<Long> groupIds = getGroupIds(pageReqVO.getGroupId());
         return surveyMapper.selectPage(pageReqVO, groupIds, userId, permissionService.isAdmin(userId));
     }
@@ -455,31 +475,24 @@ public class SurveyServiceImpl implements SurveyService {
     }
 
     @Override
-    public SurveyStatusCountRespVO getSurveyStatusCount(Long userId, SurveyPageReqVO reqVO) {
+    public SurveyStatusCountRespVO getSurveyStatusCount(SurveyPageReqVO reqVO, Long userId) {
         List<Long> groupIds = getGroupIds(reqVO.getGroupId());
         boolean admin = permissionService.isAdmin(userId);
-        Long draft = surveyMapper.selectCountByStatus(reqVO, groupIds, userId, admin,
-                SurveyStatusEnum.DRAFT.getStatus());
-        Long collecting = surveyMapper.selectCountByStatus(reqVO, groupIds, userId, admin,
-                SurveyStatusEnum.COLLECTING.getStatus());
-        Long paused = surveyMapper.selectCountByStatus(reqVO, groupIds, userId, admin,
-                SurveyStatusEnum.PAUSED.getStatus());
+        Long draft = surveyMapper.selectCountByStatus(reqVO, groupIds, userId, admin, SurveyStatusEnum.DRAFT.getStatus());
+        Long collecting = surveyMapper.selectCountByStatus(reqVO, groupIds, userId, admin, SurveyStatusEnum.COLLECTING.getStatus());
+        Long paused = surveyMapper.selectCountByStatus(reqVO, groupIds, userId, admin, SurveyStatusEnum.PAUSED.getStatus());
         return new SurveyStatusCountRespVO().setTotal(draft + collecting + paused)
                 .setDraft(draft).setCollecting(collecting).setPaused(paused);
     }
 
     @Override
-    public List<SurveyDO> getRecentSurveyList(Long userId, Integer status, int limit) {
+    public List<SurveyDO> getRecentSurveyList(Integer status, int limit, Long userId) {
         return surveyMapper.selectRecentList(userId, status, limit);
     }
 
     @Override
     public Map<Long, Integer> getSurveyCountMapByGroupId() {
-        List<Map<String, Object>> rows = surveyMapper.selectCountMapsByGroupId();
-        Map<Long, Integer> countMap = new HashMap<>();
-        // TODO @AI：groupId、surveyCount 应该
-        rows.forEach(row -> countMap.put(MapUtil.getLong(row, "group_id"), MapUtil.getInt(row, "survey_count")));
-        return countMap;
+        return surveyMapper.selectSurveyCountMapByGroupId();
     }
 
     @Override
@@ -488,6 +501,424 @@ public class SurveyServiceImpl implements SurveyService {
             return Collections.emptySet();
         }
         return new HashSet<>(surveyMapper.selectIdListHasAnswer(ids));
+    }
+
+    // ========== 草稿与发布 ==========
+
+    @Override
+    public void saveDraft(SurveyDraftSaveReqVO saveReqVO, Long userId) {
+        // 1. 校验权限
+        SurveyDO survey = permissionService.validateSurveyWritable(saveReqVO.getId(), userId);
+
+        // 2. 更新
+        surveyMapper.updateById(new SurveyDO().setId(survey.getId()).setTitle(saveReqVO.getTitle())
+                .setDescription(StrUtil.nullToEmpty(saveReqVO.getDescription()))
+                .setContent(SurveyContentUtils.clean(saveReqVO.getContent())));
+    }
+
+    @Override
+    public void restoreDraft(Long surveyId, Integer version, Long userId) {
+        // 1. 校验
+        permissionService.validateSurveyWritable(surveyId, userId);
+        SurveyVersionDO versionDO = versionService.validateVersionExists(surveyId, version);
+
+        // 2. 覆盖草稿
+        surveyMapper.updateById(new SurveyDO().setId(surveyId).setTitle(versionDO.getTitle())
+                .setDescription(versionDO.getDescription()).setContent(versionDO.getContent()));
+    }
+
+    @Override
+    public Set<Long> getUnpublishedChangeSurveyIds(Collection<Long> ids) {
+        if (CollUtil.isEmpty(ids)) {
+            return Collections.emptySet();
+        }
+        return convertSet(surveyMapper.selectDraftListByIds(ids), SurveyDO::getId, survey ->
+                SurveyContentUtils.hasUnpublishedChange(survey, survey.getVersion() == null ? null
+                        : versionService.getVersionFromCache(survey.getId(), survey.getVersion())));
+    }
+
+    @Override
+    public List<SurveyPublishCheckRespVO> checkPublish(Long id, Long userId) {
+        return checkSurvey(permissionService.validateSurveyWritable(id, userId));
+    }
+
+    /**
+     * 检查问卷草稿与投放设置是否可以发布，返回阻断发布的错误
+     */
+    @VisibleForTesting
+    List<SurveyPublishCheckRespVO> checkSurvey(SurveyDO survey) {
+        // 1.1 查询名单人数；没有固定名单的问卷不需要
+        Long id = survey.getId();
+        Integer targetType = SurveyTargetUtils.getAssignedTargetType(survey);
+        Long targetCount = targetType != null ? targetService.getAssignedTargetCount(id, targetType) : null;
+        // 1.2 查询已设置时段的预约题
+        Set<String> bookingQuestionKeys = convertSet(optionQuotaService.getQuotaListBySurveyId(id),
+                SurveyOptionQuotaDO::getQuestionKey, quota -> SurveyOptionQuotaTypeEnum.BOOKING.getType().equals(quota.getType()));
+        // 1.3 批量查询历史版本的内容，按版本号倒序；尚未发布过时没有历史版本
+        List<SurveyVersionDO> versions = Collections.emptyList();
+        if (survey.getVersion() != null) {
+            List<Integer> versionNos = convertList(versionService.getVersionListBySurveyId(id), SurveyVersionDO::getVersion);
+            Map<Integer, SurveyVersionDO> versionMap = convertMap(versionService.getVersionList(id, versionNos),
+                    SurveyVersionDO::getVersion);
+            versions = convertList(versionNos, versionMap::get);
+        }
+
+        // 2. 检查
+        return BeanUtils.toBean(SurveyPublishCheckUtils.check(survey, targetCount, bookingQuestionKeys, versions),
+                SurveyPublishCheckRespVO.class);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Integer publish(Long id, Long userId) {
+        // 1.1 校验权限
+        SurveyDO survey = permissionService.validateSurveyWritable(id, userId);
+        // 1.2 校验有未发布的修改；重复点击或重试的请求在此拦截
+        if (!SurveyContentUtils.hasUnpublishedChange(survey, versionService.getVersion(id, survey.getVersion()))) {
+            throw exception(SURVEY_NO_UNPUBLISHED_CHANGE);
+        }
+        // 1.3 重新检查
+        List<SurveyPublishCheckRespVO> errors = checkSurvey(survey);
+        if (CollUtil.isNotEmpty(errors)) {
+            throw exception(SURVEY_PUBLISH_CHECK_FAIL, errors.get(0).getMessage());
+        }
+
+        // 2.1 写入不可变版本
+        SurveyVersionDO version = new SurveyVersionDO().setSurveyId(id).setTitle(survey.getTitle())
+                .setDescription(survey.getDescription()).setAnonymous(survey.getAnonymous()).setContent(survey.getContent());
+        versionService.createVersion(version);
+        // 2.2 切换线上版本；草稿状态的问卷开始收集
+        SurveyDO updateObj = new SurveyDO().setId(id).setVersion(version.getVersion());
+        if (SurveyStatusEnum.DRAFT.getStatus().equals(survey.getStatus())) {
+            updateObj.setStatus(SurveyStatusEnum.COLLECTING.getStatus());
+        }
+        surveyMapper.updateById(updateObj);
+        return version.getVersion();
+    }
+
+    // ========== 投放设置 ==========
+
+    @Override
+    public SurveySettingRespVO getSurveySetting(Long surveyId, Long userId) {
+        SurveyDO survey = permissionService.validateSurveyReadable(surveyId, userId);
+        return SurveySettingUtils.buildSetting(survey, permissionService.getPermissionLevel(survey, userId));
+    }
+
+    @Override
+    public void updateCollect(SurveySettingUpdateCollectReqVO updateReqVO, Long userId) {
+        // 1. 构建收集设置
+        SurveyDO survey = permissionService.validateSurveyWritable(updateReqVO.getSurveyId(), userId);
+        SurveyDO.Collect oldCollect = SurveySettingUtils.getCollect(survey);
+        SurveyDO.Collect collect = BeanUtils.toBean(updateReqVO.getCollect(), SurveyDO.Collect.class);
+        collect.setPassword(SurveySettingUtils.mergeSecret(oldCollect.getPassword(), collect.getPassword()))
+                .setClosedMessage(SurveyContentUtils.cleanHtml(collect.getClosedMessage()))
+                .setResultMessage(SurveyContentUtils.cleanHtml(collect.getResultMessage()));
+        Integer accessMode = updateReqVO.getAccessMode();
+        boolean internal = SurveyAccessModeEnum.PRIVATE.getMode().equals(accessMode);
+        // 内部员工按账号限次，同一出口 IP 会有多名员工
+        if (internal || collect.getIpLimitCount() == null) {
+            collect.setIpLimitPeriod(null).setIpLimitCount(null);
+        }
+
+        // 2. 校验
+        SurveySettingUtils.validateAccess(updateReqVO, collect);
+        SurveySettingUtils.validateResult(survey, collect);
+        SurveySettingUtils.validateMaxAnswerCount(survey, updateReqVO.getMaxAnswerCount());
+
+        // 3. 更新；不适用的字段清空，避免切换模式后残留
+        boolean identified = internal || SurveyAccessModeEnum.WHITELIST.getMode().equals(accessMode);
+        surveyMapper.updateCollectById(survey.setCollect(collect).setAccessMode(accessMode)
+                .setTargetScope(internal ? updateReqVO.getTargetScope() : null)
+                // 公开与密码访问无法识别填写人，只能按 IP 限次
+                .setPerTargetLimit(identified ? updateReqVO.getPerTargetLimit() : null)
+                .setStartTime(updateReqVO.getStartTime()).setEndTime(updateReqVO.getEndTime())
+                .setMaxAnswerCount(updateReqVO.getMaxAnswerCount()));
+    }
+
+    @Override
+    public void updateEvaluation(SurveySettingUpdateEvaluationReqVO updateReqVO, Long userId) {
+        SurveyDO survey = permissionService.validateSurveyWritable(updateReqVO.getSurveyId(), userId);
+        // 1. 校验；关闭时允许保存未填完的配置，便于以后再开启
+        SurveySchema content = SurveyContentUtils.clean(survey.getContent().setEvaluation(updateReqVO.getEvaluation()));
+        if (Boolean.TRUE.equals(updateReqVO.getEvaluation().getEnabled())) {
+            SurveyCheckItem error = findFirst(SurveySchemaChecker.check(content),
+                    item -> "evaluation".equals(item.getTarget()));
+            if (error != null) {
+                throw exception(EVALUATION_INVALID, error.getMessage());
+            }
+        }
+
+        // 2. 测评随版本冻结，因此写入草稿
+        surveyMapper.updateById(new SurveyDO().setId(survey.getId()).setContent(content));
+    }
+
+    @Override
+    public void updateChannels(SurveySettingUpdateChannelsReqVO updateReqVO, Long userId) {
+        // 1. 校验
+        SurveySettingUtils.validateChannels(updateReqVO.getChannels());
+        permissionService.validateSurveyWritable(updateReqVO.getSurveyId(), userId);
+
+        // 2. 更新
+        surveyMapper.updateById(new SurveyDO().setId(updateReqVO.getSurveyId()).setChannels(
+                convertList(updateReqVO.getChannels(), channel -> BeanUtils.toBean(channel, SurveyDO.Channel.class))));
+    }
+
+    @Override
+    public SurveySettingUpdateWebhooksRespVO updateWebhooks(SurveySettingUpdateWebhooksReqVO updateReqVO, Long userId) {
+        // 1. 校验
+        if (updateReqVO.getWebhooks().size() > WEBHOOK_MAX_COUNT) {
+            throw exception(WEBHOOK_EXCEEDED, WEBHOOK_MAX_COUNT);
+        }
+        SurveyDO survey = permissionService.validateSurveyWritable(updateReqVO.getSurveyId(), userId);
+
+        // 2. 构建订阅
+        Map<String, SurveyDO.Webhook> oldWebhookMap = convertMap(survey.getWebhooks(), SurveyDO.Webhook::getId);
+        List<SurveySettingUpdateWebhooksRespVO.Secret> secrets = new ArrayList<>();
+        List<SurveyDO.Webhook> webhooks = new ArrayList<>();
+        for (SurveySettingUpdateWebhooksReqVO.Webhook item : updateReqVO.getWebhooks()) {
+            // 移除后的编号不会重复出现，避免同一编号提交两次
+            SurveyDO.Webhook oldWebhook = StrUtil.isEmpty(item.getId()) ? null : oldWebhookMap.remove(item.getId());
+            if (oldWebhook == null && StrUtil.isNotEmpty(item.getId())) {
+                throw exception(WEBHOOK_NOT_EXISTS);
+            }
+            webhooks.add(SurveySettingUtils.buildWebhook(oldWebhook, item, secrets));
+        }
+
+        // 3. 更新
+        surveyMapper.updateById(new SurveyDO().setId(survey.getId()).setWebhooks(webhooks));
+        return new SurveySettingUpdateWebhooksRespVO(secrets);
+    }
+
+    @Override
+    public void updatePublicQueries(SurveySettingUpdatePublicQueriesReqVO updateReqVO, Long userId) {
+        // 1. 校验
+        SurveyDO survey = permissionService.validateSurveyWritable(updateReqVO.getSurveyId(), userId);
+
+        // 2. 构建公开查询
+        Map<String, SurveyQuestion> questionMap = SurveySlotUtils.getQuestionMap(survey,
+                versionService.getVersion(survey.getId(), survey.getVersion()));
+        Map<String, SurveyDO.PublicQuery> oldQueryMap = convertMap(survey.getPublicQueries(), SurveyDO.PublicQuery::getQueryCode);
+        List<SurveyDO.PublicQuery> publicQueries = convertList(updateReqVO.getPublicQueries(), item -> {
+            SurveyDO.PublicQuery oldQuery = StrUtil.isEmpty(item.getQueryCode()) ? null
+                    : oldQueryMap.remove(item.getQueryCode());
+            if (oldQuery == null && StrUtil.isNotEmpty(item.getQueryCode())) {
+                throw exception(SETTING_INVALID, "公开查询「" + item.getName() + "」已被删除，请刷新后重试");
+            }
+            return Boolean.TRUE.equals(survey.getAnonymous()) ? SurveySettingUtils.buildAnonymousPublicQuery(oldQuery, item)
+                    : SurveySettingUtils.buildPublicQuery(survey, questionMap, oldQuery, item);
+        });
+
+        // 3. 更新
+        surveyMapper.updateById(new SurveyDO().setId(survey.getId()).setPublicQueries(publicQueries));
+    }
+
+    // ========== 导入导出 ==========
+
+    @Override
+    public SurveyExportRespVO exportSurvey(Long id, Long userId) {
+        SurveyDO survey = permissionService.validateSurveyWritable(id, userId);
+        return BeanUtils.toBean(survey, SurveyExportRespVO.class).setFormat(SurveyImportUtils.FORMAT)
+                .setFormatVersion(SurveyImportUtils.FORMAT_VERSION);
+    }
+
+    @Override
+    public Long importSurvey(String json, Long groupId, Long userId) {
+        // 1. 解析
+        SurveyExportRespVO exportVO = SurveyImportUtils.parseExportJson(json);
+
+        // 2. 创建草稿；经代理对象调用，由参数校验检查标题、简介与标签
+        return getSelf().createSurvey(BeanUtils.toBean(exportVO, SurveyCreateReqVO.class)
+                .setGroupId(groupId), userId);
+    }
+
+    @Override
+    public List<SurveyQuestionImportExcelVO> getQuestionImportTemplateList() {
+        return SurveyImportUtils.buildQuestionTemplateList();
+    }
+
+    @Override
+    public SurveyQuestionImportRespVO parseQuestionExcel(Long id, List<SurveyQuestionImportExcelVO> list, Long userId) {
+        // 1. 校验
+        permissionService.validateSurveyWritable(id, userId);
+        if (CollUtil.isEmpty(list)) {
+            throw exception(IMPORT_FILE_INVALID, "没有可导入的题目");
+        }
+
+        // 2. 逐行转换，记录失败的行
+        return SurveyImportUtils.parseQuestionList(list);
+    }
+
+    // ========== AI 生题 ==========
+
+    @Override
+    public SurveyAiGenerateRespVO generateByAi(SurveyAiGenerateReqVO reqVO, Long userId) {
+        // 1.1 校验问卷的编辑权限；新建问卷时没有编号，无需校验
+        if (reqVO.getId() != null) {
+            permissionService.validateSurveyWritable(reqVO.getId(), userId);
+        }
+        // 1.2 校验大纲；按大纲生成题目时才需要
+        boolean outlineStage = AI_STAGE_OUTLINE.equals(reqVO.getStage());
+        if (!outlineStage) {
+            SurveyAiUtils.validateOutlines(reqVO.getOutlines());
+        }
+        // 1.3 校验 AI 配置
+        validateAiConfig();
+
+        // 2. 按阶段生成
+        if (outlineStage) {
+            return new SurveyAiGenerateRespVO().setOutlines(generateAiOutlines(reqVO));
+        }
+        return new SurveyAiGenerateRespVO().setQuestions(generateAiQuestions(reqVO));
+    }
+
+    /**
+     * 校验已启用 AI 生题，且连接配置完整
+     */
+    @VisibleForTesting
+    void validateAiConfig() {
+        SurveyProperties.Ai ai = surveyProperties.getAi();
+        if (Boolean.FALSE.equals(ai.getEnabled())) {
+            throw exception(AI_DISABLED);
+        }
+        // TODO @AI：是不是
+        if (StrUtil.hasBlank(ai.getBaseUrl(), ai.getModel(), ai.getApiKey())) {
+            throw exception(AI_CONFIG_INVALID);
+        }
+    }
+
+    /**
+     * 根据用户需求生成大纲
+     */
+    private List<SurveyAiGenerateRespVO.OutlineItem> generateAiOutlines(SurveyAiGenerateReqVO reqVO) {
+        // 1. 调用模型
+        List<SurveyQuestionBuildReqBO> drafts = callAi(SurveyAiUtils.OUTLINE_SYSTEM_PROMPT,
+                "用户需求：\n" + reqVO.getPrompt(), AI_OUTLINE_TIMEOUT);
+
+        // 2. 校验并转换为大纲；模型输出不可信，标题或题型不合法时整体失败
+        return convertList(drafts, draft -> {
+            if (StrUtil.isBlank(draft.getTitle()) || draft.getTitle().length() > TITLE_MAX_LENGTH
+                    || !SurveyAiUtils.isTypeSupported(draft.getType())) {
+                throw exception(AI_RESULT_INVALID);
+            }
+            return new SurveyAiGenerateRespVO.OutlineItem().setTitle(draft.getTitle().trim()).setType(draft.getType());
+        });
+    }
+
+    /**
+     * 根据大纲生成完整题目
+     */
+    private List<SurveyQuestion> generateAiQuestions(SurveyAiGenerateReqVO reqVO) {
+        // 1. 调用模型
+        String userPrompt = "用户需求：\n" + reqVO.getPrompt() + "\n大纲：\n" + JsonUtils.toJsonString(reqVO.getOutlines());
+        List<SurveyQuestionBuildReqBO> drafts = callAi(SurveyAiUtils.QUESTIONS_SYSTEM_PROMPT, userPrompt, AI_QUESTIONS_TIMEOUT);
+
+        // 2. 转换为题目；模型输出不可信，与人工保存的内容使用同样的清洗与检查
+        try {
+            SurveySchema schema = SurveyContentUtils.clean(new SurveySchema()
+                    .setQuestions(convertList(drafts, SurveyContentUtils::buildQuestion)));
+            if (CollUtil.isNotEmpty(SurveySchemaChecker.check(schema))) {
+                throw exception(AI_RESULT_INVALID);
+            }
+            return schema.getQuestions();
+        } catch (IllegalArgumentException | ServiceException ex) {
+            log.warn("[generateAiQuestions][模型({}) 返回的题目不合法]", surveyProperties.getAi().getModel(), ex);
+            throw exception(AI_RESULT_INVALID);
+        }
+    }
+
+    /**
+     * 调用模型，并解析返回的题目
+     */
+    private List<SurveyQuestionBuildReqBO> callAi(String systemPrompt, String userPrompt, Duration timeout) {
+        // 1. 调用模型
+        SurveyProperties.Ai ai = surveyProperties.getAi();
+        String text;
+        try {
+            text = aiClient.call(ai, systemPrompt, userPrompt, timeout);
+        } catch (Exception ex) {
+            log.error("[callAi][地址({}) 模型({}) 调用失败]", ai.getBaseUrl(), ai.getModel(), ex);
+            throw exception(AI_CALL_FAIL);
+        }
+        // 2. 严格解析
+        return SurveyAiUtils.parseQuestionList(text);
+    }
+
+    // ========== 供模块内其它 Service 调用 ==========
+
+    @Override
+    public SurveyDO getActiveSurvey(Long id) {
+        return surveyMapper.selectByIdAndNotRecycled(id);
+    }
+
+    @Override
+    public SurveyDO getSurveyByCode(String code) {
+        return surveyMapper.selectOne(SurveyDO::getCode, code);
+    }
+
+    @Override
+    public PageResult<SurveyMyRespBO> getTodoSurveyPage(PageParam pageParam, Long userId) {
+        IPage<SurveyMyRespBO> page = surveyMapper.selectTodoPage(MyBatisUtils.buildPage(pageParam),
+                userId, LocalDateTime.now(), SurveyStatusEnum.COLLECTING.getStatus(),
+                SurveyAccessModeEnum.PRIVATE.getMode(), SurveyTargetScopeEnum.ALL.getScope(),
+                SurveyTargetScopeEnum.SPECIFIED.getScope(), SurveyTargetSourceEnum.ASSIGNED.getSource());
+        return new PageResult<>(page.getRecords(), page.getTotal());
+    }
+
+    @Override
+    public PageResult<SurveyMyRespBO> getDoneSurveyPage(PageParam pageParam, Long userId) {
+        IPage<SurveyMyRespBO> page = surveyMapper.selectDonePage(MyBatisUtils.buildPage(pageParam), userId,
+                Arrays.asList(SurveyStatusEnum.COLLECTING.getStatus(), SurveyStatusEnum.PAUSED.getStatus()));
+        return new PageResult<>(page.getRecords(), page.getTotal());
+    }
+
+    @Override
+    public void increaseViewCount(Long id) {
+        surveyMapper.updateViewCountIncr(id);
+    }
+
+    @Override
+    public void updateAnswerCountForSubmit(Long id, Boolean anonymous, boolean screened) {
+        int updateCount = screened ? surveyMapper.updateForScreened(id, anonymous)
+                : surveyMapper.updateAnswerCountIncr(id, anonymous);
+        if (updateCount == 0) {
+            throw buildNotSubmittableException(id, anonymous);
+        }
+    }
+
+    /**
+     * 构建问卷不能提交的异常，区分已停止、匿名设置变化与总量已满
+     */
+    private RuntimeException buildNotSubmittableException(Long surveyId, Boolean anonymous) {
+        SurveyDO survey = surveyMapper.selectById(surveyId);
+        if (survey == null || !SurveyStatusEnum.COLLECTING.getStatus().equals(survey.getStatus())) {
+            return exception(PUBLIC_NOT_OPEN, "问卷已停止收集");
+        }
+        // 重新发布时修改了匿名设置，需要刷新后按新的设置填写
+        if (ObjUtil.notEqual(survey.getAnonymous(), anonymous)) {
+            return exception(PUBLIC_VERSION_OUTDATED);
+        }
+        return exception(ANSWER_TOTAL_FULL);
+    }
+
+    @Override
+    public void updateAnswerCountForRestore(Long id) {
+        if (surveyMapper.updateAnswerCountForRestore(id) == 0) {
+            throw exception(ANSWER_RESTORE_TOTAL_FULL);
+        }
+    }
+
+    @Override
+    public void decreaseAnswerCount(Long id) {
+        surveyMapper.updateAnswerCountDecr(id);
+    }
+
+    /**
+     * 获得自身的代理对象，解决 参数校验注解在类内调用时不生效的问题
+     *
+     * @return 自己
+     */
+    private SurveyServiceImpl getSelf() {
+        return SpringUtil.getBean(getClass());
     }
 
 }

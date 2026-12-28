@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.survey.controller.admin.survey;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.io.IoUtil;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
@@ -23,7 +24,6 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.*;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import cn.iocoder.yudao.module.survey.service.survey.*;
-import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyBackupBO;
 import cn.iocoder.yudao.module.survey.util.SurveyContentUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
@@ -59,17 +59,9 @@ public class SurveyController {
     @Resource
     private SurveyService surveyService;
     @Resource
-    private SurveyDraftService draftService;
-    @Resource
     private SurveyVersionService versionService;
     @Resource
     private SurveyPermissionService permissionService;
-    @Resource
-    private SurveyImportExportService importExportService;
-    @Resource
-    private SurveyAiService aiService;
-    @Resource
-    private SurveySettingService settingService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -80,7 +72,7 @@ public class SurveyController {
     @Operation(summary = "查询问卷分页")
     @PreAuthorize("@ss.hasPermission('survey:survey:query')")
     public CommonResult<PageResult<SurveyRespVO>> getSurveyPage(@Valid SurveyPageReqVO pageReqVO) {
-        PageResult<SurveyDO> pageResult = surveyService.getSurveyPage(getLoginUserId(), pageReqVO);
+        PageResult<SurveyDO> pageResult = surveyService.getSurveyPage(pageReqVO, getLoginUserId());
         return success(new PageResult<>(buildSurveyVOList(pageResult.getList()), pageResult.getTotal()));
     }
 
@@ -88,7 +80,7 @@ public class SurveyController {
     @Operation(summary = "查询各状态的问卷数量")
     @PreAuthorize("@ss.hasPermission('survey:survey:query')")
     public CommonResult<SurveyStatusCountRespVO> getSurveyStatusCount(@Valid SurveyPageReqVO reqVO) {
-        return success(surveyService.getSurveyStatusCount(getLoginUserId(), reqVO));
+        return success(surveyService.getSurveyStatusCount(reqVO, getLoginUserId()));
     }
 
     @GetMapping("/get")
@@ -96,7 +88,7 @@ public class SurveyController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('survey:survey:query')")
     public CommonResult<SurveyRespVO> getSurvey(@RequestParam("id") Long id) {
-        SurveyDO survey = surveyService.getSurvey(getLoginUserId(), id);
+        SurveyDO survey = surveyService.getSurvey(id, getLoginUserId());
         return success(buildSurveyVO(survey));
     }
 
@@ -104,21 +96,21 @@ public class SurveyController {
     @Operation(summary = "创建问卷")
     @PreAuthorize("@ss.hasPermission('survey:survey:create')")
     public CommonResult<Long> createSurvey(@Valid @RequestBody SurveyCreateReqVO createReqVO) {
-        return success(surveyService.createSurvey(getLoginUserId(), createReqVO));
+        return success(surveyService.createSurvey(createReqVO, getLoginUserId()));
     }
 
     @PostMapping("/create-from-template")
     @Operation(summary = "使用模板创建问卷")
     @PreAuthorize("@ss.hasPermission('survey:survey:create')")
     public CommonResult<Long> createSurveyFromTemplate(@Valid @RequestBody SurveyCreateFromTemplateReqVO createReqVO) {
-        return success(surveyService.createSurveyFromTemplate(getLoginUserId(), createReqVO));
+        return success(surveyService.createSurveyFromTemplate(createReqVO, getLoginUserId()));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新问卷基础信息")
     @PreAuthorize("@ss.hasPermission('survey:survey:update')")
     public CommonResult<Boolean> updateSurvey(@Valid @RequestBody SurveyUpdateReqVO updateReqVO) {
-        surveyService.updateSurvey(getLoginUserId(), updateReqVO);
+        surveyService.updateSurvey(updateReqVO, getLoginUserId());
         return success(true);
     }
 
@@ -127,7 +119,7 @@ public class SurveyController {
     @PreAuthorize("@ss.hasPermission('survey:survey:update')")
     @Idempotent(timeout = 3, keyResolver = UserIdempotentKeyResolver.class, message = "正在移动，请勿重复提交")
     public CommonResult<Boolean> updateSurveyGroup(@Valid @RequestBody SurveyUpdateGroupReqVO updateReqVO) {
-        surveyService.updateSurveyListGroupId(getLoginUserId(), updateReqVO.getIds(), updateReqVO.getGroupId());
+        surveyService.updateSurveyListGroupId(updateReqVO.getIds(), updateReqVO.getGroupId(), getLoginUserId());
         return success(true);
     }
 
@@ -136,7 +128,7 @@ public class SurveyController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('survey:survey:create')")
     public CommonResult<Long> copySurvey(@RequestParam("id") Long id) {
-        return success(surveyService.copySurvey(getLoginUserId(), id));
+        return success(surveyService.copySurvey(id, getLoginUserId()));
     }
 
     @PutMapping("/pause")
@@ -144,7 +136,7 @@ public class SurveyController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('survey:survey:publish')")
     public CommonResult<Boolean> pauseSurvey(@RequestParam("id") Long id) {
-        surveyService.pauseSurvey(getLoginUserId(), id);
+        surveyService.pauseSurvey(id, getLoginUserId());
         return success(true);
     }
 
@@ -153,7 +145,7 @@ public class SurveyController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('survey:survey:publish')")
     public CommonResult<Boolean> resumeSurvey(@RequestParam("id") Long id) {
-        surveyService.resumeSurvey(getLoginUserId(), id);
+        surveyService.resumeSurvey(id, getLoginUserId());
         return success(true);
     }
 
@@ -161,7 +153,7 @@ public class SurveyController {
     @Operation(summary = "转交问卷")
     @PreAuthorize("@ss.hasPermission('survey:survey:update')")
     public CommonResult<Boolean> transferSurveyOwner(@Valid @RequestBody SurveyTransferOwnerReqVO reqVO) {
-        surveyService.transferSurveyOwner(getLoginUserId(), reqVO);
+        surveyService.transferSurveyOwner(reqVO, getLoginUserId());
         return success(true);
     }
 
@@ -170,7 +162,7 @@ public class SurveyController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('survey:survey:delete')")
     public CommonResult<Boolean> deleteSurvey(@RequestParam("id") Long id) {
-        surveyService.deleteSurvey(getLoginUserId(), id);
+        surveyService.deleteSurvey(id, getLoginUserId());
         return success(true);
     }
 
@@ -179,7 +171,7 @@ public class SurveyController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('survey:survey:delete')")
     public CommonResult<Boolean> restoreSurvey(@RequestParam("id") Long id) {
-        surveyService.restoreSurvey(getLoginUserId(), id);
+        surveyService.restoreSurvey(id, getLoginUserId());
         return success(true);
     }
 
@@ -192,7 +184,7 @@ public class SurveyController {
     @PreAuthorize("@ss.hasPermission('survey:survey:delete')")
     public CommonResult<Boolean> deleteSurveyPermanently(@RequestParam("id") Long id,
                                                          @RequestParam("title") String title) {
-        surveyService.deleteSurveyPermanently(getLoginUserId(), id, title);
+        surveyService.deleteSurveyPermanently(id, title, getLoginUserId());
         return success(true);
     }
 
@@ -203,7 +195,7 @@ public class SurveyController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('survey:survey:query')")
     public CommonResult<SurveyDraftRespVO> getDraft(@RequestParam("id") Long id) {
-        SurveyDO survey = surveyService.getSurvey(getLoginUserId(), id);
+        SurveyDO survey = surveyService.getSurvey(id, getLoginUserId());
         return success(buildDraftVO(survey));
     }
 
@@ -211,7 +203,7 @@ public class SurveyController {
     @Operation(summary = "保存问卷草稿")
     @PreAuthorize("@ss.hasPermission('survey:survey:update')")
     public CommonResult<Boolean> saveDraft(@Valid @RequestBody SurveyDraftSaveReqVO saveReqVO) {
-        draftService.saveDraft(getLoginUserId(), saveReqVO);
+        surveyService.saveDraft(saveReqVO, getLoginUserId());
         return success(true);
     }
 
@@ -220,7 +212,7 @@ public class SurveyController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('survey:survey:query')")
     public CommonResult<List<SurveyPublishCheckRespVO>> checkPublish(@RequestParam("id") Long id) {
-        return success(draftService.checkPublish(getLoginUserId(), id));
+        return success(surveyService.checkPublish(id, getLoginUserId()));
     }
 
     @PostMapping("/publish")
@@ -228,7 +220,7 @@ public class SurveyController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('survey:survey:publish')")
     public CommonResult<Integer> publish(@RequestParam("id") Long id) {
-        return success(draftService.publish(getLoginUserId(), id));
+        return success(surveyService.publish(id, getLoginUserId()));
     }
 
     // ========== 投放设置 ==========
@@ -238,14 +230,14 @@ public class SurveyController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('survey:survey:query')")
     public CommonResult<SurveySettingRespVO> getSurveySetting(@RequestParam("id") Long id) {
-        return success(settingService.getSurveySetting(getLoginUserId(), id));
+        return success(surveyService.getSurveySetting(id, getLoginUserId()));
     }
 
     @PutMapping("/update-collect")
     @Operation(summary = "更新收集设置")
     @PreAuthorize("@ss.hasPermission('survey:survey:update')")
     public CommonResult<Boolean> updateCollect(@Valid @RequestBody SurveySettingUpdateCollectReqVO updateReqVO) {
-        settingService.updateCollect(getLoginUserId(), updateReqVO);
+        surveyService.updateCollect(updateReqVO, getLoginUserId());
         return success(true);
     }
 
@@ -253,7 +245,7 @@ public class SurveyController {
     @Operation(summary = "更新测评设置", description = "写入草稿，发布后生效")
     @PreAuthorize("@ss.hasPermission('survey:survey:update')")
     public CommonResult<Boolean> updateEvaluation(@Valid @RequestBody SurveySettingUpdateEvaluationReqVO updateReqVO) {
-        settingService.updateEvaluation(getLoginUserId(), updateReqVO);
+        surveyService.updateEvaluation(updateReqVO, getLoginUserId());
         return success(true);
     }
 
@@ -261,7 +253,7 @@ public class SurveyController {
     @Operation(summary = "更新投放渠道")
     @PreAuthorize("@ss.hasPermission('survey:survey:update')")
     public CommonResult<Boolean> updateChannels(@Valid @RequestBody SurveySettingUpdateChannelsReqVO updateReqVO) {
-        settingService.updateChannels(getLoginUserId(), updateReqVO);
+        surveyService.updateChannels(updateReqVO, getLoginUserId());
         return success(true);
     }
 
@@ -271,7 +263,7 @@ public class SurveyController {
     @ApiAccessLog(sanitizeKeys = {"url", "secret"}) // 群机器人的地址自带访问令牌
     public CommonResult<SurveySettingUpdateWebhooksRespVO> updateWebhooks(
             @Valid @RequestBody SurveySettingUpdateWebhooksReqVO updateReqVO) {
-        return success(settingService.updateWebhooks(getLoginUserId(), updateReqVO));
+        return success(surveyService.updateWebhooks(updateReqVO, getLoginUserId()));
     }
 
     @PutMapping("/update-public-queries")
@@ -279,32 +271,33 @@ public class SurveyController {
     @PreAuthorize("@ss.hasPermission('survey:survey:update')")
     public CommonResult<Boolean> updatePublicQueries(
             @Valid @RequestBody SurveySettingUpdatePublicQueriesReqVO updateReqVO) {
-        settingService.updatePublicQueries(getLoginUserId(), updateReqVO);
+        surveyService.updatePublicQueries(updateReqVO, getLoginUserId());
         return success(true);
     }
 
     // ========== 导入导出与 AI ==========
 
     @GetMapping("/export-json")
-    @Operation(summary = "导出问卷的 JSON 备份")
+    @Operation(summary = "导出问卷 JSON")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('survey:survey:query')")
     @ApiAccessLog(operateType = EXPORT)
     public void exportSurveyJson(@RequestParam("id") Long id, HttpServletResponse response) throws IOException {
-        SurveyBackupBO backup = importExportService.getBackup(getLoginUserId(), id);
-        ServletUtils.writeAttachment(response, backup.getSurvey().getTitle() + ".json", JsonUtils.toJsonByte(backup));
+        SurveyExportRespVO exportVO = surveyService.exportSurvey(id, getLoginUserId());
+        ServletUtils.writeAttachment(response, exportVO.getTitle() + ".json", JsonUtils.toJsonByte(exportVO));
     }
 
     @PostMapping("/import-json")
-    @Operation(summary = "导入问卷的 JSON 备份")
+    @Operation(summary = "导入问卷 JSON")
     @Parameters({
             @Parameter(name = "file", description = "JSON 文件", required = true),
             @Parameter(name = "groupId", description = "分组编号，为空表示未分组", example = "1024")
     })
     @PreAuthorize("@ss.hasPermission('survey:survey:create')")
     public CommonResult<Long> importSurveyJson(@RequestParam("file") MultipartFile file,
-                                               @RequestParam(value = "groupId", required = false) Long groupId) {
-        return success(importExportService.importBackup(getLoginUserId(), file, groupId));
+                                               @RequestParam(value = "groupId", required = false) Long groupId) throws IOException {
+        String json = IoUtil.readUtf8(file.getInputStream());
+        return success(surveyService.importSurvey(json, groupId, getLoginUserId()));
     }
 
     @GetMapping("/get-import-template")
@@ -312,7 +305,7 @@ public class SurveyController {
     @PreAuthorize("@ss.hasPermission('survey:survey:update')")
     public void importTemplate(HttpServletResponse response) throws IOException {
         ExcelUtils.write(response, "题目导入模板.xlsx", "题目", SurveyQuestionImportExcelVO.class,
-                importExportService.getQuestionImportTemplateList());
+                surveyService.getQuestionImportTemplateList());
     }
 
     @PostMapping("/import-excel-questions")
@@ -323,15 +316,16 @@ public class SurveyController {
     })
     @PreAuthorize("@ss.hasPermission('survey:survey:update')")
     public CommonResult<SurveyQuestionImportRespVO> importExcelQuestions(@RequestParam("id") Long id,
-                                                                         @RequestParam("file") MultipartFile file) {
-        return success(importExportService.importQuestionList(getLoginUserId(), id, file));
+                                                                         @RequestParam("file") MultipartFile file) throws IOException {
+        List<SurveyQuestionImportExcelVO> list = ExcelUtils.read(file, SurveyQuestionImportExcelVO.class);
+        return success(surveyService.parseQuestionExcel(id, list, getLoginUserId()));
     }
 
     @PostMapping("/ai-generate")
     @Operation(summary = "AI 生成大纲或题目", description = "只返回生成结果，不保存")
     @PreAuthorize("@ss.hasAnyPermissions('survey:survey:create', 'survey:survey:update')")
     public CommonResult<SurveyAiGenerateRespVO> generateByAi(@Valid @RequestBody SurveyAiGenerateReqVO reqVO) {
-        return success(aiService.generate(getLoginUserId(), reqVO));
+        return success(surveyService.generateByAi(reqVO, getLoginUserId()));
     }
 
     // ========== VO 拼装 ==========
@@ -351,7 +345,7 @@ public class SurveyController {
         Set<Long> ids = convertSet(surveys, SurveyDO::getId);
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(surveys, SurveyDO::getOwnerId));
         Map<Long, Integer> levelMap = permissionService.getPermissionLevelMap(surveys, getLoginUserId());
-        Set<Long> changedIds = draftService.getUnpublishedChangeSurveyIds(ids);
+        Set<Long> changedIds = surveyService.getUnpublishedChangeSurveyIds(ids);
         Set<Long> lockedIds = surveyService.getAnonymousLockedSurveyIds(ids);
         // 2. 拼装
         return BeanUtils.toBean(surveys, SurveyRespVO.class, vo -> {

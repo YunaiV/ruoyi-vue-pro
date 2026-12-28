@@ -3,14 +3,17 @@ package cn.iocoder.yudao.module.survey.util;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.string.StrUtils;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.target.SurveyTargetExternalSaveReqVO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyTargetDO;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetScopeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyFormatUtils;
 import lombok.experimental.UtilityClass;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
-import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.TARGET_EMAIL_INVALID;
+import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 
 /**
  * 问卷填报对象工具类
@@ -53,6 +56,36 @@ public class SurveyTargetUtils {
         }
         return extKey.length() <= 4 ? extKey.charAt(0) + "***"
                 : extKey.substring(0, 2) + "****" + extKey.substring(extKey.length() - 2);
+    }
+
+    /**
+     * 获得名单问卷的填报对象类型
+     *
+     * @param survey 问卷
+     * @return 填报对象类型；公开、密码、内部全员问卷没有固定名单，返回空
+     */
+    public static Integer getAssignedTargetType(SurveyDO survey) {
+        if (SurveyAccessModeEnum.WHITELIST.getMode().equals(survey.getAccessMode())) {
+            return SurveyTargetTypeEnum.EXTERNAL.getType();
+        }
+        if (SurveyAccessModeEnum.PRIVATE.getMode().equals(survey.getAccessMode())
+                && SurveyTargetScopeEnum.SPECIFIED.getScope().equals(survey.getTargetScope())) {
+            return SurveyTargetTypeEnum.INTERNAL.getType();
+        }
+        return null;
+    }
+
+    /**
+     * 提前校验填报对象的提交次数是否已满，尽早提示；最终以提交事务内的条件更新为准
+     *
+     * @param survey 问卷
+     * @param target 填报对象，可为空
+     */
+    public static void validateTargetLimit(SurveyDO survey, SurveyTargetDO target) {
+        if (target != null && survey.getPerTargetLimit() != null
+                && target.getSubmitCount() >= survey.getPerTargetLimit()) {
+            throw exception(PUBLIC_LIMIT_EXCEEDED);
+        }
     }
 
 }

@@ -105,8 +105,7 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
                 .leftJoin(SurveyPermissionDO.class, on -> on
                         .eq(SurveyPermissionDO::getSurveyId, SurveyAnswerDO::getSurveyId)
                         .eq(SurveyPermissionDO::getUserId, userId))
-                // TODO @AI：还是 in 更好点，把 in 的状态枚举起来；
-                .ne(SurveyDO::getStatus, SurveyStatusEnum.RECYCLED.getStatus())
+                .in(SurveyDO::getStatus, SurveyStatusEnum.ACTIVE_STATUSES)
                 .eq(SurveyAnswerDO::getStatus, SurveyAnswerStatusEnum.VALID.getStatus())
                 .ge(SurveyAnswerDO::getEndTime, beginTime)
                 .and(w -> w.eq(SurveyDO::getOwnerId, userId).or().isNotNull(SurveyPermissionDO::getId))
@@ -269,6 +268,16 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
         return update(new SurveyAnswerDO(), new LambdaUpdateWrapper<SurveyAnswerDO>()
                 .set(SurveyAnswerDO::getStatus, newStatus)
                 .set(SurveyAnswerDO::getReviewRemark, reviewRemark)
+                .eq(SurveyAnswerDO::getId, id)
+                .eq(SurveyAnswerDO::getStatus, status));
+    }
+
+    /**
+     * 按状态删除答卷；状态已变化时影响 0 行
+     */
+    // TODO @AI：“按状态删除答卷；状态已变化时影响 0 行”这个应该不写注释吧。agents md 看看遗漏了？
+    default int deleteByIdAndStatus(Long id, Integer status) {
+        return delete(new LambdaQueryWrapperX<SurveyAnswerDO>()
                 .eq(SurveyAnswerDO::getId, id)
                 .eq(SurveyAnswerDO::getStatus, status));
     }

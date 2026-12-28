@@ -6,16 +6,17 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyVersionMapper;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionBO;
+import cn.iocoder.yudao.module.survey.util.SurveyMergedQuestionUtils;
 import jakarta.annotation.Resource;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import java.util.Collection;
-import java.util.Collections;
-import java.util.List;
+import java.util.*;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.VERSION_NOT_EXISTS;
 
 /**
@@ -56,6 +57,18 @@ public class SurveyVersionServiceImpl implements SurveyVersionService {
     }
 
     @Override
+    public List<SurveySchema> getSchemaList(Long surveyId) {
+        List<SurveyVersionDO> versions = getVersionListBySurveyId(surveyId);
+        return convertList(versions, version -> getSchema(surveyId, version.getVersion()));
+    }
+
+    @Override
+    public Map<String, SurveyMergedQuestionBO> getMergedQuestionMap(Long surveyId) {
+        List<SurveyVersionDO> versions = getVersionListBySurveyId(surveyId);
+        return SurveyMergedQuestionUtils.mergeQuestionMap(versions, version -> getSchema(surveyId, version));
+    }
+
+    @Override
     public List<SurveyVersionDO> getVersionListBySurveyId(Long surveyId) {
         return versionMapper.selectListBySurveyId(surveyId);
     }
@@ -70,9 +83,14 @@ public class SurveyVersionServiceImpl implements SurveyVersionService {
 
     @Override
     public void createVersion(SurveyVersionDO version) {
-        //  TODO @AI：versionMapper.selectListBySurveyId(version.getSurveyId())) 这个为什么不数据库直接查询噢？
-        SurveyVersionDO lastVersion = CollUtil.getFirst(versionMapper.selectListBySurveyId(version.getSurveyId()));
-        versionMapper.insert(version.setVersion(lastVersion != null ? lastVersion.getVersion() + 1 : 1));
+        Integer maxVersion = versionMapper.selectMaxVersionBySurveyId(version.getSurveyId());
+        // TODO @AI：version.setVersion(maxVersion != null ? maxVersion + 1 : 1) 不要这么连写；就是不要连写后，然后直接 insert；除非是 new 出来的；agents md 里写下；
+        versionMapper.insert(version.setVersion(maxVersion != null ? maxVersion + 1 : 1));
+    }
+
+    @Override
+    public void deleteVersionListBySurveyId(Long surveyId) {
+        versionMapper.deleteListBySurveyId(surveyId);
     }
 
     /**

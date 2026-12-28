@@ -9,13 +9,26 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyItem;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyItemProjector;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveySystemItemContext;
 import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyLogicEngine;
-import cn.iocoder.yudao.module.survey.framework.engine.core.schema.*;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationConfig;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationDimension;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationItem;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationLevel;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreResult;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
+import cn.iocoder.yudao.module.survey.util.SurveyMergedQuestionUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
+
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 
 /**
  * 答卷与统计单测共用的数据构造
@@ -162,6 +175,22 @@ public class SurveyAnswerTestData {
 
     private static SurveyAxis axis(String key, String label) {
         return new SurveyAxis().setKey(key).setLabel(label);
+    }
+
+    /**
+     * mock 问卷内容列表与合并后的题目，按 versionService 当前返回的历史版本与内容计算
+     */
+    public static void mockVersionContent(SurveyVersionService versionService) {
+        when(versionService.getSchemaList(any())).thenAnswer(invocation -> {
+            Long surveyId = invocation.getArgument(0);
+            return convertList(versionService.getVersionListBySurveyId(surveyId),
+                    version -> versionService.getSchema(surveyId, version.getVersion()));
+        });
+        when(versionService.getMergedQuestionMap(any())).thenAnswer(invocation -> {
+            Long surveyId = invocation.getArgument(0);
+            return SurveyMergedQuestionUtils.mergeQuestionMap(versionService.getVersionListBySurveyId(surveyId),
+                    version -> versionService.getSchema(surveyId, version));
+        });
     }
 
 }

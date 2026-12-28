@@ -3,9 +3,11 @@ package cn.iocoder.yudao.module.survey.service.survey;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionBO;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 问卷发布版本 Service 接口
@@ -62,6 +64,22 @@ public interface SurveyVersionService {
     SurveySchema getSchema(Long surveyId, Integer version);
 
     /**
+     * 获得各版本的问卷内容
+     *
+     * @param surveyId 问卷编号
+     * @return 问卷内容列表，按版本号倒序
+     */
+    List<SurveySchema> getSchemaList(Long surveyId);
+
+    /**
+     * 获得各版本合并后的可作答题目
+     *
+     * @param surveyId 问卷编号
+     * @return 题目 Map，Key 为题目 Key；最新版本的题目按题序在前，已删除的在后
+     */
+    Map<String, SurveyMergedQuestionBO> getMergedQuestionMap(Long surveyId);
+
+    /**
      * 获得问卷的版本列表，按版本号倒序，不含 content
      *
      * @param surveyId 问卷编号
@@ -79,10 +97,17 @@ public interface SurveyVersionService {
     List<SurveyVersionDO> getVersionList(Long surveyId, Collection<Integer> versions);
 
     /**
-     * 创建版本，版本号在该问卷的最大版本号上加 1；须在锁定问卷后调用，避免并发发布时版本号重复
+     * 创建版本，版本号在该问卷的最大版本号上加 1
      *
      * @param version 版本
      */
     void createVersion(SurveyVersionDO version);
+
+    /**
+     * 删除问卷的全部版本
+     *
+     * @param surveyId 问卷编号
+     */
+    void deleteVersionListBySurveyId(Long surveyId);
 
 }

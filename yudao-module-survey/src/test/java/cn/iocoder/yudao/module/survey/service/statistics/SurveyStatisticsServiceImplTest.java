@@ -5,27 +5,51 @@ import cn.hutool.core.util.RandomUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.*;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
+import cn.iocoder.yudao.framework.web.config.WebProperties;
+import cn.iocoder.yudao.module.infra.api.file.FileApi;
+import cn.iocoder.yudao.module.survey.controller.admin.home.vo.SurveyHomeSummaryRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.home.vo.SurveyHomeTrendRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyCrossStatRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyEvaluationStatRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyQuestionStatRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsCrossReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsOverviewRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsTrendReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsTrendRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyTextStatRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyPermissionDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyTargetDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
+import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
+import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyPermissionMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyTargetMapper;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyPermissionLevelEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetScopeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetTypeEnum;
+import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
-import cn.iocoder.yudao.module.survey.service.answer.SurveyMergedQuestionServiceImpl;
+import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerServiceImpl;
+import cn.iocoder.yudao.module.survey.service.open.SurveyPublicService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyTargetService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyTestData;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
+import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
+import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +58,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -42,8 +67,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerTestData.*;
-import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.OTHER_TENANT_ID;
-import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.TENANT_ID;
+import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -55,9 +79,12 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-@Import({SurveyStatisticsServiceImpl.class, SurveyMergedQuestionServiceImpl.class,
-        SurveyTestData.TenantConfiguration.class})
-public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
+@Import({SurveyStatisticsServiceImpl.class, SurveyAnswerServiceImpl.class, SurveyIpLimitRedisDAO.class,
+        SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
+@MockitoBean(types = {SurveyService.class, SurveyOptionQuotaService.class, SurveyTargetService.class,
+        SurveyWebhookLogService.class, SurveyPublicService.class, AdminUserApi.class, FileApi.class,
+        MailSendApi.class, WebProperties.class})
+public class SurveyStatisticsServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static final Long USER_ID = 1L;
 
@@ -68,6 +95,10 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
     private SurveyAnswerMapper answerMapper;
     @Resource
     private SurveyTargetMapper targetMapper;
+    @Resource
+    private SurveyMapper surveyMapper;
+    @Resource
+    private SurveyPermissionMapper permissionMapper;
 
     @MockitoBean
     private SurveyPermissionService permissionService;
@@ -82,12 +113,15 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
         mockSurvey(SurveyAccessModeEnum.PUBLIC, null, 10);
         when(versionService.getSchema(any(), any())).thenAnswer(invocation -> buildSchema(invocation.getArgument(1)));
         when(versionService.getVersionListBySurveyId(eq(SURVEY_ID))).thenReturn(buildVersions(false));
+        mockVersionContent(versionService);
     }
 
     @AfterEach
     public void tearDown() {
-        TenantContextHolder.clear();
+        clearContext();
     }
+
+    // ========== 问卷统计 ==========
 
     @Test
     public void testGetOverview_success() {
@@ -253,7 +287,7 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testGetOverview_noPermission() {
         // mock 方法
-        when(permissionService.validatePermission(eq(SURVEY_ID), eq(USER_ID), eq(SurveyPermissionLevelEnum.READ)))
+        when(permissionService.validateSurveyReadable(eq(SURVEY_ID), eq(USER_ID)))
                 .thenThrow(exception(SURVEY_NO_PERMISSION));
 
         // 调用，并断言异常
@@ -270,7 +304,7 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
         SurveyStatisticsCrossReqVO reqVO = new SurveyStatisticsCrossReqVO();
         reqVO.setSurveyId(SURVEY_ID);
         // mock 方法
-        when(permissionService.validatePermission(eq(SURVEY_ID), eq(USER_ID), eq(SurveyPermissionLevelEnum.READ)))
+        when(permissionService.validateSurveyReadable(eq(SURVEY_ID), eq(USER_ID)))
                 .thenThrow(exception(SURVEY_NO_PERMISSION));
 
         // 调用，并断言异常
@@ -680,7 +714,7 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testGetCrossStat_sampleExceeded() {
         // mock 方法
-        when(permissionService.validatePermission(eq(SURVEY_ID), eq(USER_ID), eq(SurveyPermissionLevelEnum.READ)))
+        when(permissionService.validateSurveyReadable(eq(SURVEY_ID), eq(USER_ID)))
                 .thenReturn(new SurveyDO().setId(SURVEY_ID).setAnswerCount(100001));
 
         // 调用，并断言异常
@@ -766,6 +800,66 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
         });
     }
 
+    // ========== 首页统计 ==========
+
+    @Test
+    public void testGetHomeSummaryAndTrendList() {
+        initContext();
+        // mock 数据：自己负责、只读协作、读写协作、无关、在回收站中的问卷，各有一份今日答卷
+        createHomeSurvey(OWNER_ID, null, SurveyStatusEnum.COLLECTING);
+        createHomeSurvey(OTHER_USER_ID, SurveyPermissionLevelEnum.READ, SurveyStatusEnum.COLLECTING);
+        createHomeSurvey(OTHER_USER_ID, SurveyPermissionLevelEnum.WRITE, SurveyStatusEnum.COLLECTING);
+        Long strangerId = createHomeSurvey(OTHER_USER_ID, null, SurveyStatusEnum.COLLECTING);
+        createHomeSurvey(OWNER_ID, null, SurveyStatusEnum.RECYCLED);
+        // 其他租户的问卷
+        TenantContextHolder.setTenantId(OTHER_TENANT_ID);
+        createHomeSurvey(OWNER_ID, null, SurveyStatusEnum.COLLECTING);
+        TenantContextHolder.setTenantId(TENANT_ID);
+        answerMapper.insert(SurveyTestData.buildAnswer(strangerId, SurveyAnswerStatusEnum.VALID));
+
+        // 调用，并断言：负责与协作的都计入汇总，回收站中的不计入
+        SurveyHomeSummaryRespVO summary = statisticsService.getHomeSummary(OWNER_ID);
+        assertEquals(3, summary.getSurveyCount());
+        assertEquals(3, summary.getCollectingCount());
+        assertEquals(3, summary.getAnswerCount());
+        assertEquals(3, summary.getTodayAnswerCount());
+        // 最近编辑同样不包含回收站中的问卷
+        assertEquals(3, surveyMapper.selectRecentList(OWNER_ID, null, 10).size());
+        // 趋势补齐没有答卷的日期
+        List<SurveyHomeTrendRespVO> trend = statisticsService.getHomeTrendList(7, OWNER_ID);
+        assertEquals(7, trend.size());
+        assertEquals(LocalDate.now().minusDays(6).toString(), trend.get(0).getDate());
+        assertEquals(0, trend.get(0).getCount());
+        assertEquals(3, trend.get(6).getCount());
+    }
+
+    @Test
+    public void testGetHomeTrendList_excluded() {
+        initContext();
+        // mock 数据：负责人同时有协作权限，只统计一次
+        Long ownedId = createHomeSurvey(OWNER_ID, SurveyPermissionLevelEnum.WRITE, SurveyStatusEnum.COLLECTING);
+        // mock 数据：同一问卷的其他协作者、作废与已删除的答卷，都不影响数量
+        permissionMapper.insert(new SurveyPermissionDO().setSurveyId(ownedId).setUserId(OTHER_USER_ID)
+                .setLevel(SurveyPermissionLevelEnum.READ.getLevel()));
+        answerMapper.insert(SurveyTestData.buildAnswer(ownedId, SurveyAnswerStatusEnum.INVALID));
+        SurveyAnswerDO deletedAnswer = SurveyTestData.buildAnswer(ownedId, SurveyAnswerStatusEnum.VALID);
+        answerMapper.insert(deletedAnswer);
+        answerMapper.deleteById(deletedAnswer.getId());
+        // mock 数据：问卷在回收站、已彻底删除、协作权限已删除的，不统计
+        createHomeSurvey(OWNER_ID, null, SurveyStatusEnum.RECYCLED);
+        surveyMapper.deleteById(createHomeSurvey(OWNER_ID, null, SurveyStatusEnum.RECYCLED));
+        Long removedId = createHomeSurvey(OTHER_USER_ID, SurveyPermissionLevelEnum.READ, SurveyStatusEnum.COLLECTING);
+        permissionMapper.deleteListBySurveyId(removedId);
+
+        // 调用
+        List<SurveyHomeTrendRespVO> trend = statisticsService.getHomeTrendList(1, OWNER_ID);
+        // 断言
+        assertEquals(1, trend.size());
+        assertEquals(1, trend.get(0).getCount());
+    }
+
+    // ========== 辅助方法 ==========
+
     /**
      * 4 份有效答卷：3 份最新版本，1 份旧版本
      */
@@ -802,7 +896,7 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
     }
 
     private void mockSurvey(SurveyAccessModeEnum accessMode, SurveyTargetScopeEnum targetScope, int viewCount) {
-        when(permissionService.validatePermission(eq(SURVEY_ID), eq(USER_ID), eq(SurveyPermissionLevelEnum.READ)))
+        when(permissionService.validateSurveyReadable(eq(SURVEY_ID), eq(USER_ID)))
                 .thenReturn(new SurveyDO().setId(SURVEY_ID).setViewCount(viewCount).setAnswerCount(0)
                         .setAccessMode(accessMode.getMode())
                         .setTargetScope(targetScope != null ? targetScope.getScope() : null)
@@ -862,6 +956,17 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
     private static void assertDecimal(String expected, BigDecimal actual) {
         assertNotNull(actual);
         assertEquals(0, new BigDecimal(expected).compareTo(actual), () -> "期望 " + expected + "，实际 " + actual);
+    }
+
+    private Long createHomeSurvey(Long ownerId, SurveyPermissionLevelEnum level, SurveyStatusEnum status) {
+        SurveyDO survey = buildSurvey().setOwnerId(ownerId).setStatus(status.getStatus()).setAnswerCount(1);
+        surveyMapper.insert(survey);
+        if (level != null) {
+            permissionMapper.insert(new SurveyPermissionDO().setSurveyId(survey.getId()).setUserId(OWNER_ID)
+                    .setLevel(level.getLevel()));
+        }
+        answerMapper.insert(SurveyTestData.buildAnswer(survey.getId(), SurveyAnswerStatusEnum.VALID));
+        return survey.getId();
     }
 
 }
