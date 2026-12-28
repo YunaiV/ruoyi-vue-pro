@@ -40,6 +40,7 @@ import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_CONFIG_DELETE_FAIL_MASTER;
 import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_CONFIG_NOT_EXISTS;
+import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_CONFIG_REBUILD_NOT_SUPPORTED;
 import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_CONFIG_STORAGE_INVALID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.eq;
@@ -122,8 +123,18 @@ public class FileConfigServiceImplTest extends BaseDbUnitTest {
         fileMapper.updateById(new FileDO().setId(file.getId()).setUrl(file.getUrl()));
         fileConfigService.updateFileConfig(req.setRemark("remark"));
         assertEquals(file.getUrl(), fileMapper.selectById(file.getId()).getUrl());
-        fileConfigService.updateFileConfig(req.setRebuildFileUrls(true));
+        assertEquals(1L, fileConfigService.rebuildFileUrls(config.getId()));
+        assertEquals(0L, fileConfigService.rebuildFileUrls(config.getId()));
         assertEquals(updated.getUrl(), fileMapper.selectById(file.getId()).getUrl());
+    }
+
+    @Test
+    public void testRebuildFileUrls_invalidConfig() {
+        assertServiceException(() -> fileConfigService.rebuildFileUrls(randomLongId()), FILE_CONFIG_NOT_EXISTS);
+        FileConfigDO local = randomPojo(FileConfigDO.class, o -> o.setStorage(FileStorageEnum.LOCAL.getStorage())
+                .setConfig(new LocalFileClientConfig().setBasePath("/yunai").setDomain("https://www.iocoder.cn")));
+        fileConfigMapper.insert(local);
+        assertServiceException(() -> fileConfigService.rebuildFileUrls(local.getId()), FILE_CONFIG_REBUILD_NOT_SUPPORTED);
     }
 
     @Test

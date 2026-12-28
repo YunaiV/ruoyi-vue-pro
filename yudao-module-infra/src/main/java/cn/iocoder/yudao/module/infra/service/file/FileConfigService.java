@@ -32,6 +32,14 @@ public interface FileConfigService {
     void updateFileConfig(@Valid FileConfigSaveReqVO updateReqVO);
 
     /**
+     * 按当前 S3 配置重建历史文件地址
+     *
+     * @param id 配置编号
+     * @return 实际更新条数
+     */
+    long rebuildFileUrls(Long id);
+
+    /**
      * 更新文件配置为 Master
      *
      * @param id 编号

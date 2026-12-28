@@ -38,6 +38,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.framework.common.util.cache.CacheUtils.buildAsyncReloadingCache;
 import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_CONFIG_DELETE_FAIL_MASTER;
 import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_CONFIG_NOT_EXISTS;
+import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_CONFIG_REBUILD_NOT_SUPPORTED;
 import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_CONFIG_STORAGE_INVALID;
 
 /**
@@ -98,7 +99,7 @@ public class FileConfigServiceImpl implements FileConfigService {
     @Transactional(rollbackFor = Exception.class)
     public void updateFileConfig(FileConfigSaveReqVO updateReqVO) {
         // 校验存在
-        FileConfigDO config = validateFileConfigExists(updateReqVO.getId());
+        FileConfigDO config = getFileConfigForUpdate(updateReqVO.getId());
         // 更新：存储器不允许修改，沿用原值，保证 config 与 storage 的类型一致（运行期客户端只会刷新原实例）
         FileConfigDO updateObj = new FileConfigDO().setId(updateReqVO.getId())
                 .setName(updateReqVO.getName()).setRemark(updateReqVO.getRemark())
@@ -109,8 +110,7 @@ public class FileConfigServiceImpl implements FileConfigService {
         // 同一配置迁移存储桶或域名后，按原始对象名更新地址。仅修改密钥、备注时无需扫描文件表。
         if (updateObj.getConfig() instanceof S3FileClientConfig current
                 && config.getConfig() instanceof S3FileClientConfig previous
-                && (Boolean.TRUE.equals(updateReqVO.getRebuildFileUrls())
-                || !current.resolveDomain().equals(previous.resolveDomain()))) {
+                && !current.resolveDomain().equals(previous.resolveDomain())) {
             rebuildFileUrls(config.getId(), current);
         }
 
@@ -118,12 +118,32 @@ public class FileConfigServiceImpl implements FileConfigService {
         clearCache(config.getId(), config.getMaster());
     }
 
-    private void rebuildFileUrls(Long configId, S3FileClientConfig config) {
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public long rebuildFileUrls(Long id) {
+        FileConfigDO config = getFileConfigForUpdate(id);
+        if (!(config.getConfig() instanceof S3FileClientConfig s3)) {
+            throw exception(FILE_CONFIG_REBUILD_NOT_SUPPORTED);
+        }
+        return rebuildFileUrls(id, s3);
+    }
+
+    // 同一配置的保存和手动重建串行执行，避免并发重建时使用旧配置覆盖新地址
+    private FileConfigDO getFileConfigForUpdate(Long id) {
+        FileConfigDO config = fileConfigMapper.selectOneForUpdate(FileConfigDO::getId, id);
+        if (config == null) {
+            throw exception(FILE_CONFIG_NOT_EXISTS);
+        }
+        return config;
+    }
+
+    private long rebuildFileUrls(Long configId, S3FileClientConfig config) {
+        long count = 0;
         Long afterId = null;
         while (true) {
             List<FileDO> files = fileMapper.selectUrlBatch(configId, afterId, FILE_URL_BATCH_SIZE);
             if (files.isEmpty()) {
-                return;
+                return count;
             }
             List<FileDO> updates = new ArrayList<>();
             for (FileDO file : files) {
@@ -137,9 +157,10 @@ public class FileConfigServiceImpl implements FileConfigService {
             }
             if (!updates.isEmpty()) {
                 fileMapper.updateBatch(updates);
+                count += updates.size();
             }
             if (files.size() < FILE_URL_BATCH_SIZE) {
-                return;
+                return count;
             }
             afterId = files.get(files.size() - 1).getId();
         }
