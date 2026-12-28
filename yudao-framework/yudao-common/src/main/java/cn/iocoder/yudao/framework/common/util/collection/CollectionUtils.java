@@ -302,6 +302,31 @@ public class CollectionUtils {
         return from.stream().collect(Collectors.groupingBy(keyFunc, Collectors.mapping(valueFunc, Collectors.toSet())));
     }
 
+    /**
+     * 统计每个元素出现的次数，忽略为 null 的元素
+     *
+     * @param from 集合，允许为空
+     * @return key：元素；value：出现次数
+     */
+    public static <K> Map<K, Integer> convertCountMap(Collection<K> from) {
+        return convertCountMap(from, Function.identity());
+    }
+
+    /**
+     * 按 key 分组计数，忽略 key 为 null 的元素
+     *
+     * @param from    集合，允许为空
+     * @param keyFunc key 的获取函数
+     * @return key：分组的 key；value：元素数量
+     */
+    public static <T, K> Map<K, Integer> convertCountMap(Collection<T> from, Function<T, K> keyFunc) {
+        if (CollUtil.isEmpty(from)) {
+            return new HashMap<>();
+        }
+        return from.stream().map(keyFunc).filter(Objects::nonNull)
+                .collect(Collectors.toMap(Function.identity(), key -> 1, Integer::sum));
+    }
+
     public static <T, K> Map<K, T> convertImmutableMap(Collection<T> from, Function<T, K> keyFunc) {
         if (CollUtil.isEmpty(from)) {
             return Collections.emptyMap();

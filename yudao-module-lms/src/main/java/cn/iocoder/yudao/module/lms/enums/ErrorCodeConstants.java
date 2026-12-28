@@ -62,7 +62,6 @@ public interface ErrorCodeConstants {
     ErrorCode PLAN_MAX_COUNT_LESS_THAN_ENROLLED = new ErrorCode(1_081_002_009, "名额上限不能小于已入班人数");
     ErrorCode PLAN_FULL = new ErrorCode(1_081_002_010, "培训计划名额不足");
     ErrorCode PLAN_DELETE_HAS_USER = new ErrorCode(1_081_002_011, "培训计划存在学员，无法删除");
-    ErrorCode PLAN_DEPT_DENIED = new ErrorCode(1_081_002_012, "没有部门【{}】的管理权限");
     ErrorCode PLAN_END_TIME_PASSED = new ErrorCode(1_081_002_013, "培训计划已过结束时间");
     ErrorCode PLAN_COURSE_DUPLICATE = new ErrorCode(1_081_002_014, "培训计划课程重复");
     ErrorCode PLAN_ENROLL_END_TIME_INVALID = new ErrorCode(1_081_002_015, "报名截止时间不能晚于计划结束时间");

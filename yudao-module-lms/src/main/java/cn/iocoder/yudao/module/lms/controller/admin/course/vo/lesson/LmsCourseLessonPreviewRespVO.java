@@ -22,10 +22,10 @@ public class LmsCourseLessonPreviewRespVO {
     @Schema(description = "课时类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer type;
 
-    @Schema(description = "短期访问地址或外链地址", example = "https://www.iocoder.cn/a.mp4")
+    @Schema(description = "文件地址或外链地址", example = "https://www.iocoder.cn/a.mp4")
     private String url;
 
-    @Schema(description = "字幕短期访问地址", example = "https://www.iocoder.cn/a.vtt")
+    @Schema(description = "字幕地址", example = "https://www.iocoder.cn/a.vtt")
     private String subtitleUrl;
 
     @Schema(description = "图文正文或作业要求", example = "<p>正文</p>")

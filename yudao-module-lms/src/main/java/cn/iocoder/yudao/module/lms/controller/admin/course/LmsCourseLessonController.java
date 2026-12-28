@@ -3,14 +3,11 @@ package cn.iocoder.yudao.module.lms.controller.admin.course;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.lesson.LmsCourseLessonPreviewRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.lesson.LmsCourseLessonRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.lesson.LmsCourseLessonSaveReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
-import cn.iocoder.yudao.module.lms.enums.course.LmsLessonTypeEnum;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonService;
-import cn.iocoder.yudao.module.lms.util.LmsAttachmentUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -35,9 +32,6 @@ public class LmsCourseLessonController {
 
     @Resource
     private LmsCourseLessonService courseLessonService;
-
-    @Resource
-    private FileApi fileApi;
 
     @GetMapping("/get")
     @Operation(summary = "获得课时", description = "用于编辑回显，包含讲师备注")
@@ -78,14 +72,7 @@ public class LmsCourseLessonController {
     @PreAuthorize("@ss.hasPermission('lms:course:query')")
     public CommonResult<LmsCourseLessonPreviewRespVO> previewLesson(@RequestParam("id") Long id) {
         LmsCourseLessonDO lesson = courseLessonService.getLesson(id);
-        return success(BeanUtils.toBean(lesson, LmsCourseLessonPreviewRespVO.class, respVO -> {
-            // 文件类课时返回短期访问地址，外链保持原地址
-            // TODO @AI：“文件类课时返回短期访问地址”是什么意思噢？
-            if (LmsLessonTypeEnum.isFile(respVO.getType())) {
-                respVO.setUrl(LmsAttachmentUtils.presignUrl(fileApi, respVO.getUrl()))
-                        .setSubtitleUrl(LmsAttachmentUtils.presignUrl(fileApi, respVO.getSubtitleUrl()));
-            }
-        }));
+        return success(BeanUtils.toBean(lesson, LmsCourseLessonPreviewRespVO.class));
     }
 
 }

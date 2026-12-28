@@ -2,14 +2,34 @@ package cn.iocoder.yudao.module.lms.service.lecturer;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.lecturer.vo.LmsLecturerPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.lecturer.vo.LmsLecturerSaveReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.lecturer.LmsLecturerDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanScheduleDO;
+import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.lecturer.LmsLecturerMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanScheduleMapper;
+import cn.iocoder.yudao.module.lms.dal.redis.plan.LmsSignTokenRedisDAO;
+import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanJoinModeEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScheduleStatusEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScheduleTypeEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
-import cn.iocoder.yudao.module.lms.service.BaseLmsServiceTest;
+import cn.iocoder.yudao.module.lms.service.cert.LmsCertTemplateService;
+import cn.iocoder.yudao.module.lms.service.course.LmsCategoryService;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseServiceImpl;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanScheduleServiceImpl;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -34,10 +54,34 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-public class LmsLecturerServiceImplTest extends BaseLmsServiceTest {
+@Import({LmsLecturerServiceImpl.class, LmsCourseServiceImpl.class, LmsPlanScheduleServiceImpl.class})
+public class LmsLecturerServiceImplTest extends BaseDbUnitTest {
+
+    private static final Long TEACHER_ID = 200L;
+    private static final Long OTHER_TEACHER_ID = 201L;
 
     @Resource
     private LmsLecturerServiceImpl lecturerService;
+
+    @Resource
+    private LmsLecturerMapper lecturerMapper;
+    @Resource
+    private LmsCourseMapper courseMapper;
+    @Resource
+    private LmsPlanMapper planMapper;
+    @Resource
+    private LmsPlanScheduleMapper scheduleMapper;
+
+    @MockitoBean
+    private LmsCategoryService categoryService;
+    @MockitoBean
+    private LmsCertTemplateService certTemplateService;
+    @MockitoBean
+    private LmsPlanUserService planUserService;
+    @MockitoBean
+    private LmsSignTokenRedisDAO signTokenRedisDAO;
+    @MockitoBean
+    private AdminUserApi adminUserApi;
 
     @Test
     public void testCreateLecturer_internal() {
@@ -300,6 +344,35 @@ public class LmsLecturerServiceImplTest extends BaseLmsServiceTest {
         return new LmsLecturerSaveReqVO().setId(id).setUserId(userId).setName("王小明").setMobile("15601691300")
                 .setPosition("高级讲师").setAvatar("https://www.iocoder.cn/a.png").setIntroduction("十年授课经验")
                 .setSort(1).setStatus(CommonStatusEnum.ENABLE.getStatus());
+    }
+
+    private LmsLecturerDO createLecturer(Long userId) {
+        LmsLecturerDO lecturer = new LmsLecturerDO().setUserId(userId).setName("讲师" + userId)
+                .setStatus(CommonStatusEnum.ENABLE.getStatus());
+        lecturerMapper.insert(lecturer);
+        return lecturer;
+    }
+
+    private void createCourse(LmsCourseDO course) {
+        courseMapper.insert(course.setName("安全生产").setCategoryId(1L)
+                .setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus()));
+    }
+
+    private LmsPlanDO createPlan(LmsPlanStatusEnum status) {
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        LmsPlanDO plan = new LmsPlanDO().setName("新员工培训").setOwnerUserId(1L).setDeptId(10L)
+                .setStatus(status.getStatus()).setStartTime(now.minusDays(1)).setEndTime(now.plusDays(7))
+                .setScopeType(LmsPlanScopeTypeEnum.USER.getType()).setJoinMode(LmsPlanJoinModeEnum.ASSIGN.getMode());
+        planMapper.insert(plan);
+        return plan;
+    }
+
+    private void createSchedule(Long planId, LmsLecturerDO lecturer, LocalDateTime startTime) {
+        scheduleMapper.insert(new LmsPlanScheduleDO().setPlanId(planId).setCourseId(0L).setTitle("线下授课")
+                .setType(LmsPlanScheduleTypeEnum.OFFLINE.getType()).setRequired(true)
+                .setStartTime(startTime).setEndTime(startTime.plusHours(2)).setLateMinutes(0)
+                .setLecturerId(lecturer.getId()).setLecturerName(lecturer.getName())
+                .setStatus(LmsPlanScheduleStatusEnum.NORMAL.getStatus()));
     }
 
     private void disableLecturer(Long id) {

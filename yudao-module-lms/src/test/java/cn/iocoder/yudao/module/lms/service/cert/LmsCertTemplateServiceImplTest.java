@@ -1,15 +1,25 @@
 package cn.iocoder.yudao.module.lms.service.cert;
 
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.lms.controller.admin.cert.vo.template.LmsCertTemplateListReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.cert.vo.template.LmsCertTemplateSaveReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.cert.LmsCertTemplateDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
+import cn.iocoder.yudao.module.lms.dal.mysql.cert.LmsCertTemplateMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanMapper;
+import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanJoinModeEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
-import cn.iocoder.yudao.module.lms.service.BaseLmsServiceTest;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 
@@ -28,10 +38,23 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-public class LmsCertTemplateServiceImplTest extends BaseLmsServiceTest {
+@Import(LmsCertTemplateServiceImpl.class)
+public class LmsCertTemplateServiceImplTest extends BaseDbUnitTest {
 
     @Resource
     private LmsCertTemplateService certTemplateService;
+
+    @Resource
+    private LmsCertTemplateMapper certTemplateMapper;
+    @Resource
+    private LmsCourseMapper courseMapper;
+    @Resource
+    private LmsPlanMapper planMapper;
+
+    @MockitoBean
+    private LmsCertificatePdfRenderer certificatePdfRenderer;
+    @MockitoBean
+    private FileApi fileApi;
 
     @Test
     public void testCreateCertTemplate_success() {
@@ -161,6 +184,26 @@ public class LmsCertTemplateServiceImplTest extends BaseLmsServiceTest {
         // 调用，并断言：只预览，不写入数据
         assertArrayEquals(new byte[]{1}, certTemplateService.previewCertTemplate(reqVO));
         assertEquals(0, certTemplateMapper.selectCount());
+    }
+
+    private LmsCertTemplateDO createCertTemplate() {
+        LmsCertTemplateDO template = new LmsCertTemplateDO().setName("通用培训模板")
+                .setTitle("培训证书").setContent("{userName} 已完成 {sourceTitle}").setIssuerName("培训中心");
+        certTemplateMapper.insert(template);
+        return template;
+    }
+
+    private LmsCourseDO createCourse(LmsCourseDO course) {
+        courseMapper.insert(course.setName("安全生产").setCategoryId(1L)
+                .setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus()));
+        return course;
+    }
+
+    private void createPlan(LmsPlanDO plan) {
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        planMapper.insert(plan.setName("新员工培训").setOwnerUserId(1L).setDeptId(10L)
+                .setStartTime(now.minusDays(1)).setEndTime(now.plusDays(7))
+                .setScopeType(LmsPlanScopeTypeEnum.USER.getType()).setJoinMode(LmsPlanJoinModeEnum.ASSIGN.getMode()));
     }
 
     private static LmsCertTemplateSaveReqVO buildSaveReqVO() {

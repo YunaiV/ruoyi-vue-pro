@@ -1,38 +1,72 @@
 package cn.iocoder.yudao.module.lms.service.plan;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.schedule.LmsPlanScheduleSaveReqVO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.lecturer.LmsLecturerDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanScheduleDO;
+import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.lecturer.LmsLecturerMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanScheduleMapper;
+import cn.iocoder.yudao.module.lms.dal.redis.plan.LmsSignTokenRedisDAO;
+import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanJoinModeEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScheduleStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScheduleTypeEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanTrainModeEnum;
-import cn.iocoder.yudao.module.lms.service.BaseLmsServiceTest;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.LocalDateTime;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
 
 /**
  * {@link LmsPlanScheduleServiceImpl} 的单元测试类
  *
  * @author 芋道源码
  */
-public class LmsPlanScheduleServiceImplTest extends BaseLmsServiceTest {
+@Import(LmsPlanScheduleServiceImpl.class)
+public class LmsPlanScheduleServiceImplTest extends BaseDbUnitTest {
+
+    private static final Long TEACHER_ID = 200L;
 
     @Resource
     private LmsPlanScheduleService scheduleService;
+
+    @Resource
+    private LmsPlanScheduleMapper scheduleMapper;
+    @Resource
+    private LmsPlanMapper planMapper;
+    @Resource
+    private LmsLecturerMapper lecturerMapper;
+    @Resource
+    private LmsCourseMapper courseMapper;
+
+    @MockitoBean
+    private LmsPlanService planService;
+    @MockitoBean
+    private LmsPlanUserService planUserService;
+    @MockitoBean
+    private LmsSignTokenRedisDAO signTokenRedisDAO;
 
     @Test
     public void testCreateSchedule_success() {
         LmsPlanDO plan = createPlan(LmsPlanStatusEnum.DRAFT);
         LmsLecturerDO lecturer = createLecturer(TEACHER_ID);
 
-        Long id = scheduleService.createSchedule(ADMIN_ID, buildSaveReqVO(plan, lecturer, LocalDateTime.now().plusDays(1)));
+        Long id = scheduleService.createSchedule(buildSaveReqVO(plan, lecturer, LocalDateTime.now().plusDays(1)));
 
         // 冗余讲师姓名，未选择直播平台时为空串；不改变计划的培训形式
         LmsPlanScheduleDO schedule = scheduleMapper.selectById(id);
@@ -48,13 +82,13 @@ public class LmsPlanScheduleServiceImplTest extends BaseLmsServiceTest {
         LmsLecturerDO lecturer = createLecturer(TEACHER_ID);
         LmsPlanScheduleSaveReqVO reqVO = buildSaveReqVO(plan, lecturer, LocalDateTime.now().plusDays(1));
         reqVO.setLivePlatform("1");
-        Long id = scheduleService.createSchedule(ADMIN_ID, reqVO);
+        Long id = scheduleService.createSchedule(reqVO);
         assertEquals("1", scheduleMapper.selectById(id).getLivePlatform());
 
         // 调用：清空直播平台
         reqVO.setId(id);
         reqVO.setLivePlatform(null);
-        scheduleService.updateSchedule(ADMIN_ID, reqVO);
+        scheduleService.updateSchedule(reqVO);
         // 断言
         assertEquals("", scheduleMapper.selectById(id).getLivePlatform());
     }
@@ -67,10 +101,10 @@ public class LmsPlanScheduleServiceImplTest extends BaseLmsServiceTest {
         createSchedule(createPlan(LmsPlanStatusEnum.PUBLISHED).getId(), lecturer, startTime);
         LmsPlanDO plan = createPlan(LmsPlanStatusEnum.DRAFT);
 
-        assertServiceException(() -> scheduleService.createSchedule(ADMIN_ID, buildSaveReqVO(plan, lecturer, startTime.plusHours(1))),
+        assertServiceException(() -> scheduleService.createSchedule(buildSaveReqVO(plan, lecturer, startTime.plusHours(1))),
                 SCHEDULE_LECTURER_CONFLICT, lecturer.getName(), "线下授课");
         // 时间首尾相接不算冲突
-        assertNotNull(scheduleService.createSchedule(ADMIN_ID, buildSaveReqVO(plan, lecturer, startTime.plusHours(2))));
+        assertNotNull(scheduleService.createSchedule(buildSaveReqVO(plan, lecturer, startTime.plusHours(2))));
     }
 
     @Test
@@ -80,16 +114,48 @@ public class LmsPlanScheduleServiceImplTest extends BaseLmsServiceTest {
 
         // 已结束的计划不能排课
         LmsPlanDO finished = createPlan(LmsPlanStatusEnum.FINISHED);
-        assertServiceException(() -> scheduleService.createSchedule(ADMIN_ID, buildSaveReqVO(finished, lecturer, startTime)),
+        assertServiceException(() -> scheduleService.createSchedule(buildSaveReqVO(finished, lecturer, startTime)),
                 PLAN_STATUS_CANNOT_UPDATE);
         // 结束时间早于开始时间
         LmsPlanScheduleSaveReqVO reqVO = buildSaveReqVO(createPlan(LmsPlanStatusEnum.DRAFT), lecturer, startTime);
         reqVO.setEndTime(startTime.minusHours(1));
-        assertServiceException(() -> scheduleService.createSchedule(ADMIN_ID, reqVO), SCHEDULE_TIME_INVALID);
+        assertServiceException(() -> scheduleService.createSchedule(reqVO), SCHEDULE_TIME_INVALID);
         // 课程不在计划内
         LmsPlanScheduleSaveReqVO courseReqVO = buildSaveReqVO(createPlan(LmsPlanStatusEnum.DRAFT), lecturer, startTime);
         courseReqVO.setCourseId(createCourse().getId());
-        assertServiceException(() -> scheduleService.createSchedule(ADMIN_ID, courseReqVO), SCHEDULE_COURSE_NOT_IN_PLAN);
+        assertServiceException(() -> scheduleService.createSchedule(courseReqVO), SCHEDULE_COURSE_NOT_IN_PLAN);
+    }
+
+    private LmsPlanDO createPlan(LmsPlanStatusEnum status) {
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        LmsPlanDO plan = new LmsPlanDO().setName("新员工培训").setOwnerUserId(1L).setDeptId(10L)
+                .setStatus(status.getStatus()).setStartTime(now.minusDays(1)).setEndTime(now.plusDays(7))
+                .setScopeType(LmsPlanScopeTypeEnum.USER.getType()).setJoinMode(LmsPlanJoinModeEnum.ASSIGN.getMode());
+        planMapper.insert(plan);
+        when(planService.validatePlanExists(eq(plan.getId()))).thenReturn(plan);
+        return plan;
+    }
+
+    private LmsLecturerDO createLecturer(Long userId) {
+        LmsLecturerDO lecturer = new LmsLecturerDO().setUserId(userId).setName("讲师" + userId)
+                .setStatus(CommonStatusEnum.ENABLE.getStatus());
+        lecturerMapper.insert(lecturer);
+        return lecturer;
+    }
+
+    private LmsCourseDO createCourse() {
+        LmsCourseDO course = new LmsCourseDO().setName("安全生产").setCategoryId(1L)
+                .setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus());
+        courseMapper.insert(course);
+        return course;
+    }
+
+    private void createSchedule(Long planId, LmsLecturerDO lecturer, LocalDateTime startTime) {
+        scheduleMapper.insert(new LmsPlanScheduleDO().setPlanId(planId).setCourseId(0L).setTitle("线下授课")
+                .setType(LmsPlanScheduleTypeEnum.OFFLINE.getType()).setRequired(true)
+                .setStartTime(startTime).setEndTime(startTime.plusHours(2)).setLateMinutes(0)
+                .setLecturerId(lecturer.getId()).setLecturerName(lecturer.getName())
+                .setStatus(LmsPlanScheduleStatusEnum.NORMAL.getStatus()));
     }
 
     private static LmsPlanScheduleSaveReqVO buildSaveReqVO(LmsPlanDO plan, LmsLecturerDO lecturer, LocalDateTime startTime) {

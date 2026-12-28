@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.lms.service.plan;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.plan.LmsPortalSignInReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.schedule.LmsTeachingAttendanceImportExcelVO;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.schedule.LmsTeachingAttendanceImportRespVO;
@@ -11,17 +13,37 @@ import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanAttendanceDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanScheduleDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanUserDO;
+import cn.iocoder.yudao.module.lms.dal.mysql.lecturer.LmsLecturerMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanAttendanceMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanScheduleMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanUserMapper;
+import cn.iocoder.yudao.module.lms.dal.redis.plan.LmsSignTokenRedisDAO;
 import cn.iocoder.yudao.module.lms.enums.LmsPermissionConstants;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsAttendanceStatusEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanJoinModeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScheduleStatusEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScheduleTypeEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserSourceEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsSignTypeEnum;
-import cn.iocoder.yudao.module.lms.service.BaseLmsServiceTest;
+import cn.iocoder.yudao.module.lms.service.cert.LmsCertificateService;
+import cn.iocoder.yudao.module.lms.service.permission.LmsTeachingPermissionServiceImpl;
+import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
+import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.RedisCallback;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -32,6 +54,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 /**
@@ -39,13 +62,45 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-public class LmsPlanAttendanceServiceImplTest extends BaseLmsServiceTest {
+@Import({LmsPlanAttendanceServiceImpl.class, LmsPlanUserServiceImpl.class, LmsTeachingPermissionServiceImpl.class,
+        LmsSignTokenRedisDAO.class})
+public class LmsPlanAttendanceServiceImplTest extends BaseDbAndRedisUnitTest {
+
+    private static final Long STUDENT_ID = 100L;
+    private static final Long OTHER_STUDENT_ID = 101L;
+    private static final Long TEACHER_ID = 200L;
+    private static final Long OTHER_TEACHER_ID = 201L;
+    private static final Long DEPT_ID = 10L;
 
     @Resource
     private LmsPlanAttendanceService attendanceService;
 
     @Resource
     private LmsPlanAttendanceMapper attendanceMapper;
+    @Resource
+    private LmsPlanMapper planMapper;
+    @Resource
+    private LmsPlanUserMapper planUserMapper;
+    @Resource
+    private LmsPlanScheduleMapper scheduleMapper;
+    @Resource
+    private LmsLecturerMapper lecturerMapper;
+
+    @Resource
+    private StringRedisTemplate stringRedisTemplate;
+
+    @MockitoBean
+    private LmsEnrollmentService enrollmentService;
+    @MockitoBean
+    private LmsCertificateService certificateService;
+    @MockitoBean
+    private AdminUserApi adminUserApi;
+    @MockitoBean
+    private DeptApi deptApi;
+    @MockitoBean
+    private PermissionApi permissionApi;
+    @MockitoBean
+    private NotifyMessageSendApi notifyMessageSendApi;
 
     private LmsPlanDO plan;
     private LmsLecturerDO lecturer;
@@ -53,8 +108,20 @@ public class LmsPlanAttendanceServiceImplTest extends BaseLmsServiceTest {
 
     @BeforeEach
     public void setUp() {
-        plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
-        lecturer = createLecturer(TEACHER_ID);
+        // 清空 Redis，避免签到口令、签到失败次数影响其他用例
+        stringRedisTemplate.execute((RedisCallback<Object>) connection -> {
+            connection.serverCommands().flushDb();
+            return null;
+        });
+
+        // mock 数据：进行中的计划，10 分钟后开始的场次，学员在训
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        plan = new LmsPlanDO().setName("新员工培训").setOwnerUserId(1L).setDeptId(DEPT_ID)
+                .setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus()).setStartTime(now.minusDays(1)).setEndTime(now.plusDays(7))
+                .setScopeType(LmsPlanScopeTypeEnum.USER.getType()).setJoinMode(LmsPlanJoinModeEnum.ASSIGN.getMode());
+        planMapper.insert(plan);
+        lecturer = new LmsLecturerDO().setUserId(TEACHER_ID).setName("王老师").setStatus(CommonStatusEnum.ENABLE.getStatus());
+        lecturerMapper.insert(lecturer);
         schedule = createSchedule(plan.getId(), lecturer, LocalDateTime.now().plusMinutes(10));
         createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserStatusEnum.TRAINING);
     }
@@ -184,6 +251,11 @@ public class LmsPlanAttendanceServiceImplTest extends BaseLmsServiceTest {
         LmsTeachingAttendanceImportExcelVO item = new LmsTeachingAttendanceImportExcelVO();
         item.setUsername("user" + STUDENT_ID);
         item.setDurationMinutes(30);
+        // mock 方法
+        AdminUserRespDTO student = new AdminUserRespDTO();
+        student.setId(STUDENT_ID);
+        student.setUsername("user" + STUDENT_ID);
+        when(adminUserApi.getUserList(eq(Collections.singleton(STUDENT_ID)))).thenReturn(Collections.singletonList(student));
 
         // 已有自助签到记录时，导入更新原记录
         LmsPlanAttendanceDO attendance = new LmsPlanAttendanceDO().setPlanId(plan.getId()).setScheduleId(schedule.getId())
@@ -206,6 +278,27 @@ public class LmsPlanAttendanceServiceImplTest extends BaseLmsServiceTest {
         assertEquals(0, attendanceMapper.updateByIdAndSignTypeNot(attendance.getId(), LmsSignTypeEnum.MANUAL.getType(),
                 new LmsPlanAttendanceDO().setStatus(LmsAttendanceStatusEnum.NORMAL.getStatus())));
         assertEquals(LmsAttendanceStatusEnum.ABSENT.getStatus(), attendanceMapper.selectById(attendance.getId()).getStatus());
+    }
+
+    private LmsPlanScheduleDO createSchedule(Long planId, LmsLecturerDO lecturer, LocalDateTime startTime) {
+        LmsPlanScheduleDO schedule = new LmsPlanScheduleDO().setPlanId(planId).setCourseId(0L).setTitle("线下授课")
+                .setType(LmsPlanScheduleTypeEnum.OFFLINE.getType()).setRequired(true)
+                .setStartTime(startTime).setEndTime(startTime.plusHours(2)).setLateMinutes(0)
+                .setLecturerId(lecturer.getId()).setLecturerName(lecturer.getName())
+                .setStatus(LmsPlanScheduleStatusEnum.NORMAL.getStatus());
+        scheduleMapper.insert(schedule);
+        return schedule;
+    }
+
+    private void createPlanUser(Long planId, Long userId, LmsPlanUserStatusEnum status) {
+        planUserMapper.insert(new LmsPlanUserDO().setPlanId(planId).setUserId(userId).setDeptId(DEPT_ID)
+                .setSource(LmsPlanUserSourceEnum.ASSIGN.getSource()).setStatus(status.getStatus())
+                .setEnrollTime(LocalDateTime.now()));
+    }
+
+    private Integer getPlanUserStatus(Long planId, Long userId) {
+        LmsPlanUserDO planUser = planUserMapper.selectByPlanIdAndUserId(planId, userId);
+        return planUser == null ? null : planUser.getStatus();
     }
 
     private LmsPortalSignInReqVO buildSignInReqVO(String code) {

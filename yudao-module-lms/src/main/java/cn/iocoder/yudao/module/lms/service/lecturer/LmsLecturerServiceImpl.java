@@ -5,7 +5,6 @@ import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.framework.datapermission.core.util.DataPermissionUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.lecturer.vo.LmsLecturerPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.lecturer.vo.LmsLecturerSaveReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
@@ -22,11 +21,12 @@ import org.springframework.validation.annotation.Validated;
 
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertCountMap;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertListByFlatMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.findFirst;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 
@@ -85,12 +85,11 @@ public class LmsLecturerServiceImpl implements LmsLecturerService {
     }
 
     @VisibleForTesting
-    // TODO @AI：DataPermissionUtils.executeIgnore(() 类似这种，不要到处加吧。直接在 validateUser 增加一个忽略权限，类似
     void validateLecturerUser(Long id, Long userId) {
         if (userId == null) {
             return;
         }
-        DataPermissionUtils.executeIgnore(() -> adminUserApi.validateUser(userId)); // 讲师可跨部门，所以忽略数据权限
+        adminUserApi.validateUser(userId);
         List<LmsLecturerDO> lecturers = lecturerMapper.selectListByUserId(userId);
         LmsLecturerDO lecturer = findFirst(lecturers, item -> ObjUtil.notEqual(item.getId(), id));
         if (lecturer != null) {
@@ -169,11 +168,9 @@ public class LmsLecturerServiceImpl implements LmsLecturerService {
             return Collections.emptyMap();
         }
         List<LmsCourseDO> courses = courseService.getCourseListByLecturerIds(ids);
-        // TODO @AI：看看类似这种，全局的 collectionUtils 有没方法也支持掉，进一步简化；
-        Map<Long, Integer> courseCountMap = new HashMap<>();
-        courses.forEach(course -> CollUtil.emptyIfNull(course.getLecturerIds()).stream()
-                .filter(ids::contains).forEach(id -> courseCountMap.merge(id, 1, Integer::sum)));
-        return courseCountMap;
+        List<Long> lecturerIds = convertListByFlatMap(courses, LmsCourseDO::getLecturerIds,
+                courseLecturerIds -> courseLecturerIds.stream().filter(ids::contains)); // 课程可有多位讲师，只统计传入的讲师
+        return convertCountMap(lecturerIds);
     }
 
 }

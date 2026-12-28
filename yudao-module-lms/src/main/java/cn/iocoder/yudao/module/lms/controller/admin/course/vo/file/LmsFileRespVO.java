@@ -16,7 +16,7 @@ public class LmsFileRespVO {
     @Schema(description = "文件扩展名", example = "pdf")
     private String extension;
 
-    @Schema(description = "文件访问地址，编辑回显返回原始地址，学习与批改返回短期访问地址", example = "https://www.iocoder.cn/a.pdf")
+    @Schema(description = "文件访问地址", example = "https://www.iocoder.cn/a.pdf")
     private String url;
 
 }

@@ -100,12 +100,14 @@ public class AdminUserApiImpl implements AdminUserApi {
     }
 
     @Override
+    @DataPermission(enable = false) // 忽略数据权限，避免跨模块校验用户存在性时，被部门数据权限误拦
     public AdminUserRespDTO validateUser(Long id) {
         AdminUserDO user = userService.validateUser(id);
         return BeanUtils.toBean(user, AdminUserRespDTO.class);
     }
 
     @Override
+    @DataPermission(enable = false) // 忽略数据权限，避免跨模块校验用户存在性时，被部门数据权限误拦
     public void validateUserList(Collection<Long> ids) {
         userService.validateUserList(ids);
     }

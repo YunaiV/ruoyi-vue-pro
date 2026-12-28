@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.lms.service.teaching;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.file.LmsFileRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.file.LmsFileSaveReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.homework.LmsPortalHomeworkRespVO;
@@ -12,22 +14,47 @@ import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.qa.LmsTeachingQa
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.qa.LmsTeachingQaManageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.qa.LmsTeachingQaPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.qa.LmsTeachingQaReplyReqVO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.lecturer.LmsLecturerDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.teaching.LmsCourseQaDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.teaching.LmsHomeworkRecordDO;
+import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseChapterMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseLessonMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.lecturer.LmsLecturerMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.study.LmsEnrollmentMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.teaching.LmsCourseQaMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.teaching.LmsHomeworkRecordMapper;
 import cn.iocoder.yudao.module.lms.enums.LmsPermissionConstants;
+import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.course.LmsLessonTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.teaching.LmsHomeworkStatusEnum;
-import cn.iocoder.yudao.module.lms.service.BaseLmsServiceTest;
+import cn.iocoder.yudao.module.lms.service.cert.LmsCertTemplateService;
+import cn.iocoder.yudao.module.lms.service.cert.LmsCertificateService;
+import cn.iocoder.yudao.module.lms.service.course.LmsCategoryService;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseChapterServiceImpl;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonServiceImpl;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseServiceImpl;
+import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerService;
+import cn.iocoder.yudao.module.lms.service.permission.LmsTeachingPermissionServiceImpl;
+import cn.iocoder.yudao.module.lms.service.study.LmsCreditRecordService;
+import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentServiceImpl;
+import cn.iocoder.yudao.module.lms.service.study.LmsLearnServiceImpl;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
+import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collections;
 
@@ -36,7 +63,6 @@ import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServic
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -45,7 +71,15 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-public class LmsTeachingServiceTest extends BaseLmsServiceTest {
+@Import({LmsHomeworkServiceImpl.class, LmsCourseQaServiceImpl.class, LmsTeachingPermissionServiceImpl.class,
+        LmsLearnServiceImpl.class, LmsEnrollmentServiceImpl.class,
+        LmsCourseServiceImpl.class, LmsCourseChapterServiceImpl.class, LmsCourseLessonServiceImpl.class})
+public class LmsTeachingServiceTest extends BaseDbUnitTest {
+
+    private static final Long STUDENT_ID = 100L;
+    private static final Long OTHER_STUDENT_ID = 101L;
+    private static final Long TEACHER_ID = 200L;
+    private static final Long OTHER_TEACHER_ID = 201L;
 
     @Resource
     private LmsHomeworkService homeworkService;
@@ -56,6 +90,35 @@ public class LmsTeachingServiceTest extends BaseLmsServiceTest {
     private LmsHomeworkRecordMapper homeworkRecordMapper;
     @Resource
     private LmsCourseQaMapper courseQaMapper;
+    @Resource
+    private LmsCourseMapper courseMapper;
+    @Resource
+    private LmsCourseChapterMapper chapterMapper;
+    @Resource
+    private LmsCourseLessonMapper lessonMapper;
+    @Resource
+    private LmsLecturerMapper lecturerMapper;
+    @Resource
+    private LmsEnrollmentMapper enrollmentMapper;
+
+    @MockitoBean
+    private LmsCategoryService categoryService;
+    @MockitoBean
+    private LmsLecturerService lecturerService;
+    @MockitoBean
+    private LmsCertTemplateService certTemplateService;
+    @MockitoBean
+    private LmsCertificateService certificateService;
+    @MockitoBean
+    private LmsCreditRecordService creditRecordService;
+    @MockitoBean
+    private AdminUserApi adminUserApi;
+    @MockitoBean
+    private DeptApi deptApi;
+    @MockitoBean
+    private PermissionApi permissionApi;
+    @MockitoBean
+    private NotifyMessageSendApi notifyMessageSendApi;
 
     private LmsCourseDO course;
     private LmsCourseLessonDO lesson;
@@ -63,10 +126,19 @@ public class LmsTeachingServiceTest extends BaseLmsServiceTest {
 
     @BeforeEach
     public void setUp() {
-        course = createCourse();
-        lesson = createLesson(course.getId(), LmsLessonTypeEnum.HOMEWORK, 0, 1);
+        // mock 数据：讲师名下的课程，只有一个作业课时，学员已选课
+        LmsLecturerDO lecturer = new LmsLecturerDO().setUserId(TEACHER_ID).setName("王老师")
+                .setStatus(CommonStatusEnum.ENABLE.getStatus());
+        lecturerMapper.insert(lecturer);
+        course = new LmsCourseDO().setName("安全生产").setCategoryId(1L).setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus())
+                .setLecturerIds(Collections.singletonList(lecturer.getId()));
+        courseMapper.insert(course);
+        LmsCourseChapterDO chapter = new LmsCourseChapterDO().setCourseId(course.getId()).setName("章节1").setSort(1);
+        chapterMapper.insert(chapter);
+        lesson = new LmsCourseLessonDO().setCourseId(course.getId()).setChapterId(chapter.getId()).setName("课时1")
+                .setType(LmsLessonTypeEnum.HOMEWORK.getType()).setContent("课时内容").setDuration(0).setSort(1);
+        lessonMapper.insert(lesson);
         enrollment = createEnrollment(STUDENT_ID, course.getId(), 0L);
-        bindLecturer(course.getId(), createLecturer(TEACHER_ID).getId());
     }
 
     @Test
@@ -118,22 +190,22 @@ public class LmsTeachingServiceTest extends BaseLmsServiceTest {
         // 准备参数
         String url = "http://files.test/20261226/a.pdf";
         LmsFileSaveReqVO file = new LmsFileSaveReqVO();
-        file.setUrl(url);
+        file.setName("a.pdf");
+        file.setExtension("pdf");
         file.setFileSize(2048L);
+        file.setUrl(url);
         LmsPortalHomeworkSubmitReqVO submitReqVO = buildSubmitReqVO("作业");
         submitReqVO.setAttachments(Collections.singletonList(file));
-        // mock 方法
-        when(fileApi.presignGetUrlQuietly(eq(url), any())).thenReturn(url + "?sign=1");
 
         // 调用
         Long id = homeworkService.submitHomework(STUDENT_ID, submitReqVO);
         LmsPortalHomeworkRespVO homework = homeworkService.getMyHomework(STUDENT_ID, enrollment.getId(), lesson.getId());
-        // 断言：学员端直接返回短期访问地址
+        // 断言：学员端返回提交时的附件信息与原始地址
         LmsFileRespVO attachment = homework.getLatest().getAttachments().get(0);
         assertEquals("a.pdf", attachment.getName());
         assertEquals(2048L, attachment.getFileSize());
         assertEquals("pdf", attachment.getExtension());
-        assertEquals(url + "?sign=1", attachment.getUrl());
+        assertEquals(url, attachment.getUrl());
         // 断言：数据库保存原始地址
         assertEquals(url, homeworkRecordMapper.selectById(id).getAttachments().get(0).getUrl());
     }
@@ -245,6 +317,13 @@ public class LmsTeachingServiceTest extends BaseLmsServiceTest {
         assertEquals("", question.getHideReason());
         assertNull(question.getHideUserId());
         assertNull(question.getHideTime());
+    }
+
+    private LmsEnrollmentDO createEnrollment(Long userId, Long courseId, Long planId) {
+        LmsEnrollmentDO enrollment = new LmsEnrollmentDO().setUserId(userId).setDeptId(10L).setCourseId(courseId)
+                .setPlanId(planId).setStatus(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus()).setProgress(BigDecimal.ZERO);
+        enrollmentMapper.insert(enrollment);
+        return enrollment;
     }
 
     private LmsPortalHomeworkSubmitReqVO buildSubmitReqVO(String content) {

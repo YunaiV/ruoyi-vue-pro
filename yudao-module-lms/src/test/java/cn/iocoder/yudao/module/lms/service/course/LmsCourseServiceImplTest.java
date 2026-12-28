@@ -2,22 +2,53 @@ package cn.iocoder.yudao.module.lms.service.course;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseCopyReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseSaveReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.course.vo.file.LmsFileSaveReqVO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.cert.LmsCertTemplateDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCategoryDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.lecturer.LmsLecturerDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanCourseDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
+import cn.iocoder.yudao.module.lms.dal.mysql.cert.LmsCertTemplateMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCategoryMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseChapterMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseLessonMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.lecturer.LmsLecturerMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanCourseMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.study.LmsEnrollmentMapper;
 import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.course.LmsLessonTypeEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanJoinModeEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
-import cn.iocoder.yudao.module.lms.service.BaseLmsServiceTest;
+import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
+import cn.iocoder.yudao.module.lms.service.cert.LmsCertTemplateServiceImpl;
+import cn.iocoder.yudao.module.lms.service.cert.LmsCertificatePdfRenderer;
+import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerServiceImpl;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanScheduleService;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanServiceImpl;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
+import cn.iocoder.yudao.module.lms.service.study.LmsCreditRecordService;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
+import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentServiceImpl;
+import cn.iocoder.yudao.module.lms.service.study.LmsFavoriteService;
+import cn.iocoder.yudao.module.lms.service.teaching.LmsCourseQaService;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -26,6 +57,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -35,7 +67,14 @@ import static org.junit.jupiter.api.Assertions.*;
  *
  * @author 芋道源码
  */
-public class LmsCourseServiceImplTest extends BaseLmsServiceTest {
+@Import({LmsCourseServiceImpl.class, LmsCategoryServiceImpl.class, LmsCourseChapterServiceImpl.class,
+        LmsCourseLessonServiceImpl.class, LmsLecturerServiceImpl.class, LmsCertTemplateServiceImpl.class,
+        LmsPlanServiceImpl.class, LmsEnrollmentServiceImpl.class})
+public class LmsCourseServiceImplTest extends BaseDbUnitTest {
+
+    private static final Long STUDENT_ID = 100L;
+    private static final Long TEACHER_ID = 200L;
+    private static final Long OTHER_TEACHER_ID = 201L;
 
     @Resource
     private LmsCourseService courseService;
@@ -45,7 +84,42 @@ public class LmsCourseServiceImplTest extends BaseLmsServiceTest {
     private LmsEnrollmentService enrollmentService;
 
     @Resource
+    private LmsCourseMapper courseMapper;
+    @Resource
     private LmsCategoryMapper categoryMapper;
+    @Resource
+    private LmsCourseChapterMapper chapterMapper;
+    @Resource
+    private LmsCourseLessonMapper lessonMapper;
+    @Resource
+    private LmsLecturerMapper lecturerMapper;
+    @Resource
+    private LmsCertTemplateMapper certTemplateMapper;
+    @Resource
+    private LmsPlanMapper planMapper;
+    @Resource
+    private LmsPlanCourseMapper planCourseMapper;
+    @Resource
+    private LmsEnrollmentMapper enrollmentMapper;
+
+    @MockitoBean
+    private LmsPlanUserService planUserService;
+    @MockitoBean
+    private LmsPlanScheduleService planScheduleService;
+    @MockitoBean
+    private LmsCreditRecordService creditRecordService;
+    @MockitoBean
+    private LmsFavoriteService favoriteService;
+    @MockitoBean
+    private LmsCourseQaService courseQaService;
+    @MockitoBean
+    private LmsCertificatePdfRenderer certificatePdfRenderer;
+    @MockitoBean
+    private AdminUserApi adminUserApi;
+    @MockitoBean
+    private DeptApi deptApi;
+    @MockitoBean
+    private FileApi fileApi;
 
     @Test
     public void testUpdateCourseStatus_transition() {
@@ -111,6 +185,25 @@ public class LmsCourseServiceImplTest extends BaseLmsServiceTest {
         Long id = courseService.createCourse(reqVO);
         // 断言：保持传入顺序，首位为主讲
         assertEquals(Arrays.asList(mainLecturerId, lecturerId), courseMapper.selectById(id).getLecturerIds());
+    }
+
+    @Test
+    public void testCreateCourse_attachments() {
+        // 准备参数
+        LmsFileSaveReqVO file = new LmsFileSaveReqVO();
+        file.setName("a.pdf");
+        file.setExtension("pdf");
+        file.setFileSize(2048L);
+        file.setUrl("http://files.test/20261226/a.pdf");
+        LmsCourseSaveReqVO reqVO = buildSaveReqVO(createCategory().getId(), Collections.emptyList());
+        reqVO.setAttachments(Collections.singletonList(file));
+
+        // 调用
+        Long id = courseService.createCourse(reqVO);
+        // 断言：直接保存前端传递的附件信息
+        List<LmsCourseDO.Attachment> attachments = courseMapper.selectById(id).getAttachments();
+        assertEquals(1, attachments.size());
+        assertPojoEquals(file, attachments.get(0));
     }
 
     @Test
@@ -264,12 +357,70 @@ public class LmsCourseServiceImplTest extends BaseLmsServiceTest {
         LmsCourseDO course = createCourse();
         Long id = enrollmentService.joinCourse(STUDENT_ID, course.getId());
         assertServiceException(() -> enrollmentService.joinCourse(STUDENT_ID, course.getId()), ENROLLMENT_ALREADY_EXISTS);
-        enrollmentService.withdrawEnrollment(ADMIN_ID, id);
+        enrollmentService.withdrawEnrollment(id);
         assertEquals(id, enrollmentService.joinCourse(STUDENT_ID, course.getId()));
     }
 
     private LmsCourseDO createDraftCourse() {
         return createCourse(new LmsCourseDO().setStatus(LmsCourseStatusEnum.DRAFT.getStatus()));
+    }
+
+    private LmsCourseDO createCourse() {
+        return createCourse(new LmsCourseDO());
+    }
+
+    private LmsCourseDO createCourse(LmsCourseDO course) {
+        if (course.getName() == null) {
+            course.setName("安全生产");
+        }
+        if (course.getStatus() == null) {
+            course.setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus());
+        }
+        courseMapper.insert(course.setCategoryId(1L));
+        return course;
+    }
+
+    private LmsCourseLessonDO createLesson(Long courseId, LmsLessonTypeEnum type, Integer duration, Integer sort) {
+        // 每个课时使用独立的章节，按章节顺序排列
+        LmsCourseChapterDO chapter = new LmsCourseChapterDO().setCourseId(courseId).setName("章节" + sort).setSort(sort);
+        chapterMapper.insert(chapter);
+        LmsCourseLessonDO lesson = new LmsCourseLessonDO().setCourseId(courseId).setChapterId(chapter.getId()).setName("课时" + sort)
+                .setType(type.getType()).setContent("课时内容").setDuration(duration).setSort(sort);
+        lessonMapper.insert(lesson);
+        return lesson;
+    }
+
+    private LmsLecturerDO createLecturer(Long userId) {
+        LmsLecturerDO lecturer = new LmsLecturerDO().setUserId(userId).setName("讲师" + userId)
+                .setStatus(CommonStatusEnum.ENABLE.getStatus());
+        lecturerMapper.insert(lecturer);
+        return lecturer;
+    }
+
+    private LmsCertTemplateDO createCertTemplate() {
+        LmsCertTemplateDO template = new LmsCertTemplateDO().setName("通用培训模板")
+                .setTitle("培训证书").setContent("{userName} 已完成 {sourceTitle}").setIssuerName("培训中心");
+        certTemplateMapper.insert(template);
+        return template;
+    }
+
+    private LmsPlanDO createPlan(LmsPlanStatusEnum status) {
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        LmsPlanDO plan = new LmsPlanDO().setName("新员工培训").setOwnerUserId(1L).setDeptId(10L)
+                .setStatus(status.getStatus()).setStartTime(now.minusDays(1)).setEndTime(now.plusDays(7))
+                .setScopeType(LmsPlanScopeTypeEnum.USER.getType()).setJoinMode(LmsPlanJoinModeEnum.ASSIGN.getMode());
+        planMapper.insert(plan);
+        return plan;
+    }
+
+    private void createPlanCourse(Long planId, Long courseId, Boolean required, Integer sort) {
+        planCourseMapper.insert(new LmsPlanCourseDO().setPlanId(planId).setCourseId(courseId)
+                .setRequired(required).setSort(sort));
+    }
+
+    private void createEnrollment(Long userId, Long courseId, Long planId) {
+        enrollmentMapper.insert(new LmsEnrollmentDO().setUserId(userId).setDeptId(10L).setCourseId(courseId)
+                .setPlanId(planId).setStatus(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus()).setProgress(BigDecimal.ZERO));
     }
 
     private LmsCategoryDO createCategory() {

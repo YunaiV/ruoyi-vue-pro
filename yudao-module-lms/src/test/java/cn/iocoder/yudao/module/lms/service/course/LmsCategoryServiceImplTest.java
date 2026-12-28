@@ -1,16 +1,31 @@
 package cn.iocoder.yudao.module.lms.service.course;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.category.LmsCategorySaveReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCategoryDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
 import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCategoryMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanMapper;
+import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanJoinModeEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
-import cn.iocoder.yudao.module.lms.service.BaseLmsServiceTest;
+import cn.iocoder.yudao.module.lms.service.cert.LmsCertTemplateService;
+import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerService;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanScheduleService;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanServiceImpl;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
+import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -31,13 +46,31 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * @author 芋道源码
  */
-public class LmsCategoryServiceImplTest extends BaseLmsServiceTest {
+@Import({LmsCategoryServiceImpl.class, LmsCourseServiceImpl.class, LmsPlanServiceImpl.class})
+public class LmsCategoryServiceImplTest extends BaseDbUnitTest {
 
     @Resource
     private LmsCategoryServiceImpl categoryService;
 
     @Resource
     private LmsCategoryMapper categoryMapper;
+    @Resource
+    private LmsCourseMapper courseMapper;
+    @Resource
+    private LmsPlanMapper planMapper;
+
+    @MockitoBean
+    private LmsLecturerService lecturerService;
+    @MockitoBean
+    private LmsCertTemplateService certTemplateService;
+    @MockitoBean
+    private LmsPlanUserService planUserService;
+    @MockitoBean
+    private LmsPlanScheduleService planScheduleService;
+    @MockitoBean
+    private LmsEnrollmentService enrollmentService;
+    @MockitoBean
+    private AdminUserApi adminUserApi;
 
     @Test
     public void testCreateCategory_success() {
@@ -269,6 +302,20 @@ public class LmsCategoryServiceImplTest extends BaseLmsServiceTest {
                 .setSort(0).setStatus(CommonStatusEnum.ENABLE.getStatus());
         categoryMapper.insert(category);
         return category;
+    }
+
+    private LmsCourseDO createCourse() {
+        LmsCourseDO course = new LmsCourseDO().setName("安全生产").setCategoryId(1L)
+                .setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus());
+        courseMapper.insert(course);
+        return course;
+    }
+
+    private void createPlan(LmsPlanDO plan) {
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        planMapper.insert(plan.setName("新员工培训").setOwnerUserId(1L).setDeptId(10L)
+                .setStartTime(now.minusDays(1)).setEndTime(now.plusDays(7))
+                .setScopeType(LmsPlanScopeTypeEnum.USER.getType()).setJoinMode(LmsPlanJoinModeEnum.ASSIGN.getMode()));
     }
 
     private void disableCategory(Long id) {

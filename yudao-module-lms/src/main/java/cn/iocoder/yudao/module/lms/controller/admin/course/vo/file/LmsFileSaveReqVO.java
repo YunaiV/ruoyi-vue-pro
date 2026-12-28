@@ -17,9 +17,13 @@ public class LmsFileSaveReqVO {
     @URL(message = "文件访问地址格式不正确")
     private String url;
 
-    @Schema(description = "文件名，为空时使用访问地址中的文件名", example = "资料.pdf")
+    @Schema(description = "文件名", example = "资料.pdf")
     @Size(max = 256, message = "文件名长度不能超过 256 个字符")
     private String name;
+
+    @Schema(description = "文件扩展名", example = "pdf")
+    @Size(max = 32, message = "文件扩展名长度不能超过 32 个字符")
+    private String extension;
 
     @Schema(description = "文件大小，单位：字节", example = "102400")
     @Min(value = 0, message = "文件大小不能小于 0")

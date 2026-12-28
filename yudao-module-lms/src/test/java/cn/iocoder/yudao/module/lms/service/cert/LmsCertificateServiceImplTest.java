@@ -1,30 +1,41 @@
 package cn.iocoder.yudao.module.lms.service.cert;
 
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.cert.vo.certificate.LmsCertificateIssueReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.cert.vo.certificate.LmsCertificatePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.cert.vo.certificate.LmsCertificateRevokeReqVO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.cert.LmsCertTemplateDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.cert.LmsCertificateDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanUserDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
+import cn.iocoder.yudao.module.lms.dal.mysql.cert.LmsCertTemplateMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.cert.LmsCertificateMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanUserMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.study.LmsEnrollmentMapper;
 import cn.iocoder.yudao.module.lms.enums.cert.LmsCertificateSourceTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.cert.LmsCertificateStatusEnum;
-import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserSourceEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
-import cn.iocoder.yudao.module.lms.service.BaseLmsServiceTest;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanService;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -36,13 +47,33 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-public class LmsCertificateServiceImplTest extends BaseLmsServiceTest {
+@Import(LmsCertificateServiceImpl.class)
+public class LmsCertificateServiceImplTest extends BaseDbUnitTest {
+
+    private static final Long ADMIN_ID = 1L;
+    private static final Long STUDENT_ID = 100L;
+    private static final Long OTHER_STUDENT_ID = 101L;
 
     @Resource
     private LmsCertificateService certificateService;
 
     @Resource
     private LmsCertificateMapper certificateMapper;
+    @Resource
+    private LmsCertTemplateMapper certTemplateMapper;
+    @Resource
+    private LmsEnrollmentMapper enrollmentMapper;
+    @Resource
+    private LmsPlanUserMapper planUserMapper;
+
+    @MockitoBean
+    private LmsCourseService courseService;
+    @MockitoBean
+    private LmsPlanService planService;
+    @MockitoBean
+    private LmsCertificatePdfRenderer certificatePdfRenderer;
+    @MockitoBean
+    private AdminUserApi adminUserApi;
 
     @Test
     public void testIssueCourseCertificate_idempotent() {
@@ -59,20 +90,16 @@ public class LmsCertificateServiceImplTest extends BaseLmsServiceTest {
         assertEquals(24, certificate.getVerifyCode().length());
         assertEquals(LmsCertificateStatusEnum.VALID.getStatus(), LmsCertificateService.getStatus(certificate));
         // 人工颁发也不允许重复
-        assertServiceException(() -> certificateService.issueCertificate(ADMIN_ID,
+        assertServiceException(() -> certificateService.issueCertificate(
                 buildIssueReqVO(LmsCertificateSourceTypeEnum.COURSE, enrollment.getId())), CERT_ALREADY_ISSUED);
     }
 
     @Test
     public void testIssueCertificate_invalidSource() {
         // 未完课不允许发证
-        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, createCourse().getId(), 0L);
-        assertServiceException(() -> certificateService.issueCertificate(ADMIN_ID,
+        LmsEnrollmentDO enrollment = createEnrollment(randomLongId(), LmsEnrollmentStatusEnum.NOT_STARTED);
+        assertServiceException(() -> certificateService.issueCertificate(
                 buildIssueReqVO(LmsCertificateSourceTypeEnum.COURSE, enrollment.getId())), CERT_SOURCE_INVALID);
-        // 没有部门权限不允许发证
-        LmsEnrollmentDO finished = createFinishedEnrollment(0);
-        assertServiceException(() -> certificateService.issueCertificate(TEACHER_ID,
-                buildIssueReqVO(LmsCertificateSourceTypeEnum.COURSE, finished.getId())), PLAN_DEPT_DENIED, "未分配部门");
     }
 
     @Test
@@ -99,7 +126,7 @@ public class LmsCertificateServiceImplTest extends BaseLmsServiceTest {
         assertEquals(0, certificateMapper.selectCount());
 
         // 调用，并断言：人工颁发时，使用内置的默认模板
-        Long id = certificateService.issueCertificate(ADMIN_ID,
+        Long id = certificateService.issueCertificate(
                 buildIssueReqVO(LmsCertificateSourceTypeEnum.COURSE, enrollment.getId()));
         assertEquals("培训结业证书", certificateMapper.selectById(id).getTemplateSnapshot().getTitle());
     }
@@ -107,9 +134,14 @@ public class LmsCertificateServiceImplTest extends BaseLmsServiceTest {
     @Test
     public void testIssuePlanCertificate_idempotent() {
         // mock 数据：已结业的学员
-        LmsPlanDO plan = createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus())
-                .setCertificateTemplateId(createCertTemplate().getId()).setCertificateValidDays(0));
-        LmsPlanUserDO planUser = createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserStatusEnum.PASSED);
+        LmsPlanDO plan = new LmsPlanDO().setId(randomLongId()).setName("新员工培训")
+                .setCertificateTemplateId(createCertTemplate().getId()).setCertificateValidDays(0);
+        LmsPlanUserDO planUser = new LmsPlanUserDO().setPlanId(plan.getId()).setUserId(STUDENT_ID).setDeptId(10L)
+                .setSource(LmsPlanUserSourceEnum.ASSIGN.getSource()).setStatus(LmsPlanUserStatusEnum.PASSED.getStatus())
+                .setEnrollTime(LocalDateTime.now());
+        planUserMapper.insert(planUser);
+        // mock 方法
+        when(planService.getPlan(eq(plan.getId()))).thenReturn(plan);
 
         // 调用：重复触发
         certificateService.issuePlanCertificate(planUser.getId());
@@ -134,21 +166,17 @@ public class LmsCertificateServiceImplTest extends BaseLmsServiceTest {
         revokeReqVO.setReason("信息有误");
 
         // 调用，并断言异常：未撤销时不允许恢复
-        assertServiceException(() -> certificateService.restoreCertificate(ADMIN_ID, old.getId()), CERT_NOT_REVOKED);
+        assertServiceException(() -> certificateService.restoreCertificate(old.getId()), CERT_NOT_REVOKED);
 
         // 调用，并断言：撤销后，不允许重复撤销，也不允许重新颁发
         certificateService.revokeCertificate(ADMIN_ID, revokeReqVO);
         assertEquals(ADMIN_ID, certificateMapper.selectById(old.getId()).getRevokeUserId());
         assertServiceException(() -> certificateService.revokeCertificate(ADMIN_ID, revokeReqVO), CERT_REVOKED);
-        assertServiceException(() -> certificateService.issueCertificate(ADMIN_ID,
+        assertServiceException(() -> certificateService.issueCertificate(
                 buildIssueReqVO(LmsCertificateSourceTypeEnum.COURSE, enrollment.getId())), CERT_ALREADY_ISSUED);
 
-        // 调用，并断言异常：没有部门权限不允许恢复
-        assertServiceException(() -> certificateService.restoreCertificate(TEACHER_ID, old.getId()),
-                PLAN_DEPT_DENIED, "未分配部门");
-
         // 调用，并断言：原地恢复，清空撤销信息，验真码与到期时间不变
-        certificateService.restoreCertificate(ADMIN_ID, old.getId());
+        certificateService.restoreCertificate(old.getId());
         assertEquals(1, certificateMapper.selectCount());
         LmsCertificateDO certificate = certificateMapper.selectById(old.getId());
         assertFalse(certificate.getRevoked());
@@ -162,19 +190,18 @@ public class LmsCertificateServiceImplTest extends BaseLmsServiceTest {
     @Test
     public void testDownloadMyCertificate() {
         LmsEnrollmentDO enrollment = createFinishedEnrollment(0);
+        when(adminUserApi.getUser(eq(STUDENT_ID))).thenReturn(buildUser(STUDENT_ID, "张三丰"));
         certificateService.issueCourseCertificate(enrollment.getId());
         LmsCertificateDO certificate = getCourseCertificate(enrollment);
         // mock 方法：发证后改名，使用最新昵称渲染
-        addUser(STUDENT_ID, "张无忌");
+        when(adminUserApi.getUser(eq(STUDENT_ID))).thenReturn(buildUser(STUDENT_ID, "张无忌"));
         when(certificatePdfRenderer.render(any(), eq("张无忌"))).thenReturn(new byte[]{1});
 
         // 调用，并断言：只能下载本人的证书
         assertArrayEquals(new byte[]{1}, certificateService.downloadMyCertificate(STUDENT_ID, certificate.getId()));
 
-        // 调用，并断言异常：他人与无部门权限不能下载
+        // 调用，并断言异常：他人不能下载
         assertServiceException(() -> certificateService.downloadMyCertificate(OTHER_STUDENT_ID, certificate.getId()), CERT_NOT_EXISTS);
-        assertServiceException(() -> certificateService.downloadCertificate(TEACHER_ID, certificate.getId()),
-                PLAN_DEPT_DENIED, "未分配部门");
 
         // 调用，并断言异常：撤销后不能下载
         certificateMapper.updateRevokedById(certificate.getId(), new LmsCertificateDO().setRevokeTime(LocalDateTime.now())
@@ -188,8 +215,8 @@ public class LmsCertificateServiceImplTest extends BaseLmsServiceTest {
         LmsEnrollmentDO enrollment = createFinishedEnrollment(0);
         certificateService.issueCourseCertificate(enrollment.getId());
         LmsCertificatePageReqVO reqVO = new LmsCertificatePageReqVO();
-        AdminUserRespDTO student = addUser(STUDENT_ID, "张三丰");
-        AdminUserRespDTO otherStudent = addUser(OTHER_STUDENT_ID, "李四");
+        AdminUserRespDTO student = buildUser(STUDENT_ID, "张三丰");
+        AdminUserRespDTO otherStudent = buildUser(OTHER_STUDENT_ID, "李四");
         // mock 方法
         when(adminUserApi.getUserListByNickname(eq("张三"))).thenReturn(Collections.singletonList(student));
         when(adminUserApi.getUserListByNickname(eq("李四"))).thenReturn(Collections.singletonList(otherStudent));
@@ -244,12 +271,24 @@ public class LmsCertificateServiceImplTest extends BaseLmsServiceTest {
     }
 
     private LmsEnrollmentDO createFinishedEnrollment(Long templateId, Integer validDays) {
-        LmsCourseDO course = createCourse(new LmsCourseDO().setCertificateTemplateId(templateId)
-                .setCertificateValidDays(validDays));
-        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), 0L);
-        enrollmentMapper.updateById(new LmsEnrollmentDO().setId(enrollment.getId())
-                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()).setFinishTime(LocalDateTime.now()));
+        LmsCourseDO course = new LmsCourseDO().setId(randomLongId()).setName("安全生产")
+                .setCertificateTemplateId(templateId).setCertificateValidDays(validDays);
+        when(courseService.getCourse(eq(course.getId()))).thenReturn(course);
+        return createEnrollment(course.getId(), LmsEnrollmentStatusEnum.FINISHED);
+    }
+
+    private LmsEnrollmentDO createEnrollment(Long courseId, LmsEnrollmentStatusEnum status) {
+        LmsEnrollmentDO enrollment = new LmsEnrollmentDO().setUserId(STUDENT_ID).setDeptId(10L).setCourseId(courseId)
+                .setPlanId(LmsEnrollmentDO.PLAN_ID_NONE).setStatus(status.getStatus()).setProgress(BigDecimal.ZERO);
+        enrollmentMapper.insert(enrollment);
         return enrollment;
+    }
+
+    private LmsCertTemplateDO createCertTemplate() {
+        LmsCertTemplateDO template = new LmsCertTemplateDO().setName("通用培训模板")
+                .setTitle("培训证书").setContent("{userName} 已完成 {sourceTitle}").setIssuerName("培训中心");
+        certTemplateMapper.insert(template);
+        return template;
     }
 
     private LmsCertificateDO createCourseCertificate(Long templateId, Integer validDays) {
@@ -266,6 +305,13 @@ public class LmsCertificateServiceImplTest extends BaseLmsServiceTest {
 
     private LmsCertificateDO getCourseCertificate(LmsEnrollmentDO enrollment) {
         return certificateMapper.selectBySourceTypeAndSourceId(LmsCertificateSourceTypeEnum.COURSE.getType(), enrollment.getId());
+    }
+
+    private static AdminUserRespDTO buildUser(Long id, String nickname) {
+        AdminUserRespDTO user = new AdminUserRespDTO();
+        user.setId(id);
+        user.setNickname(nickname);
+        return user;
     }
 
     private static LmsCertificateIssueReqVO buildIssueReqVO(LmsCertificateSourceTypeEnum sourceType, Long sourceId) {

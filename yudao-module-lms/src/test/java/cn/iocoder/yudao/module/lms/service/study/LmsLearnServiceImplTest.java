@@ -1,24 +1,56 @@
 package cn.iocoder.yudao.module.lms.service.study;
 
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalHeartbeatReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalHeartbeatRespVO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.cert.LmsCertTemplateDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanUserDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsLessonRecordDO;
+import cn.iocoder.yudao.module.lms.dal.mysql.cert.LmsCertTemplateMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.cert.LmsCertificateMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseChapterMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseLessonMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanCourseMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanUserMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.study.LmsCreditRecordMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.study.LmsEnrollmentMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.study.LmsLessonRecordMapper;
 import cn.iocoder.yudao.module.lms.enums.cert.LmsCertificateSourceTypeEnum;
+import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.course.LmsLessonTypeEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanJoinModeEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserSourceEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
-import cn.iocoder.yudao.module.lms.service.BaseLmsServiceTest;
+import cn.iocoder.yudao.module.lms.framework.lms.config.LmsConfiguration;
+import cn.iocoder.yudao.module.lms.service.cert.LmsCertTemplateService;
+import cn.iocoder.yudao.module.lms.service.cert.LmsCertificatePdfRenderer;
+import cn.iocoder.yudao.module.lms.service.cert.LmsCertificateServiceImpl;
+import cn.iocoder.yudao.module.lms.service.course.LmsCategoryService;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseChapterServiceImpl;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonServiceImpl;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseServiceImpl;
+import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerService;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanScheduleService;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanServiceImpl;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserServiceImpl;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -33,7 +65,14 @@ import static org.junit.jupiter.api.Assertions.*;
  *
  * @author 芋道源码
  */
-public class LmsLearnServiceImplTest extends BaseLmsServiceTest {
+@Import({LmsLearnServiceImpl.class, LmsEnrollmentServiceImpl.class, LmsCreditRecordServiceImpl.class, LmsConfiguration.class,
+        LmsCourseServiceImpl.class, LmsCourseChapterServiceImpl.class, LmsCourseLessonServiceImpl.class,
+        LmsPlanServiceImpl.class, LmsPlanUserServiceImpl.class, LmsCertificateServiceImpl.class})
+public class LmsLearnServiceImplTest extends BaseDbUnitTest {
+
+    private static final Long STUDENT_ID = 100L;
+    private static final Long OTHER_STUDENT_ID = 101L;
+    private static final Long DEPT_ID = 10L;
 
     @Resource
     private LmsLearnService learnService;
@@ -44,6 +83,39 @@ public class LmsLearnServiceImplTest extends BaseLmsServiceTest {
     private LmsCreditRecordMapper creditRecordMapper;
     @Resource
     private LmsCertificateMapper certificateMapper;
+    @Resource
+    private LmsCertTemplateMapper certTemplateMapper;
+    @Resource
+    private LmsEnrollmentMapper enrollmentMapper;
+    @Resource
+    private LmsCourseMapper courseMapper;
+    @Resource
+    private LmsCourseChapterMapper chapterMapper;
+    @Resource
+    private LmsCourseLessonMapper lessonMapper;
+    @Resource
+    private LmsPlanMapper planMapper;
+    @Resource
+    private LmsPlanCourseMapper planCourseMapper;
+    @Resource
+    private LmsPlanUserMapper planUserMapper;
+
+    @MockitoBean
+    private LmsCategoryService categoryService;
+    @MockitoBean
+    private LmsLecturerService lecturerService;
+    @MockitoBean
+    private LmsCertTemplateService certTemplateService;
+    @MockitoBean
+    private LmsPlanScheduleService planScheduleService;
+    @MockitoBean
+    private LmsCertificatePdfRenderer certificatePdfRenderer;
+    @MockitoBean
+    private AdminUserApi adminUserApi;
+    @MockitoBean
+    private DeptApi deptApi;
+    @MockitoBean
+    private NotifyMessageSendApi notifyMessageSendApi;
 
     @Test
     public void testValidateEnrollmentAccess_notOwner() {
@@ -308,6 +380,66 @@ public class LmsLearnServiceImplTest extends BaseLmsServiceTest {
                 LESSON_RECORD_TYPE_CANNOT_COMPLETE);
         assertServiceException(() -> learnService.completeLesson(STUDENT_ID, enrollment.getId(), homework.getId()),
                 LESSON_RECORD_TYPE_CANNOT_COMPLETE);
+    }
+
+    private LmsCourseDO createCourse() {
+        return createCourse(new LmsCourseDO());
+    }
+
+    private LmsCourseDO createCourse(LmsCourseDO course) {
+        courseMapper.insert(course.setName("安全生产").setCategoryId(1L)
+                .setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus()));
+        return course;
+    }
+
+    private LmsCourseLessonDO createLesson(Long courseId, LmsLessonTypeEnum type, Integer duration, Integer sort) {
+        // 每个课时使用独立的章节，按章节顺序排列
+        LmsCourseChapterDO chapter = new LmsCourseChapterDO().setCourseId(courseId).setName("章节" + sort).setSort(sort);
+        chapterMapper.insert(chapter);
+        LmsCourseLessonDO lesson = new LmsCourseLessonDO().setCourseId(courseId).setChapterId(chapter.getId()).setName("课时" + sort)
+                .setType(type.getType()).setContent("课时内容").setDuration(duration).setSort(sort);
+        lessonMapper.insert(lesson);
+        return lesson;
+    }
+
+    private LmsEnrollmentDO createEnrollment(Long userId, Long courseId, Long planId) {
+        LmsEnrollmentDO enrollment = new LmsEnrollmentDO().setUserId(userId).setDeptId(DEPT_ID).setCourseId(courseId)
+                .setPlanId(planId).setStatus(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus()).setProgress(BigDecimal.ZERO);
+        enrollmentMapper.insert(enrollment);
+        return enrollment;
+    }
+
+    private LmsPlanDO createPlan(LmsPlanDO plan) {
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        planMapper.insert(plan.setName("新员工培训").setOwnerUserId(1L).setDeptId(DEPT_ID)
+                .setStartTime(now.minusDays(1)).setEndTime(now.plusDays(7))
+                .setScopeType(LmsPlanScopeTypeEnum.USER.getType()).setJoinMode(LmsPlanJoinModeEnum.ASSIGN.getMode()));
+        return plan;
+    }
+
+    private void createPlanCourse(Long planId, Long courseId, Boolean required, Integer sort) {
+        planCourseMapper.insert(new LmsPlanCourseDO().setPlanId(planId).setCourseId(courseId)
+                .setRequired(required).setSort(sort));
+    }
+
+    private LmsPlanUserDO createPlanUser(Long planId, Long userId, LmsPlanUserStatusEnum status) {
+        LmsPlanUserDO planUser = new LmsPlanUserDO().setPlanId(planId).setUserId(userId).setDeptId(DEPT_ID)
+                .setSource(LmsPlanUserSourceEnum.ASSIGN.getSource()).setStatus(status.getStatus())
+                .setEnrollTime(LocalDateTime.now());
+        planUserMapper.insert(planUser);
+        return planUser;
+    }
+
+    private LmsCertTemplateDO createCertTemplate() {
+        LmsCertTemplateDO template = new LmsCertTemplateDO().setName("通用培训模板")
+                .setTitle("培训证书").setContent("{userName} 已完成 {sourceTitle}").setIssuerName("培训中心");
+        certTemplateMapper.insert(template);
+        return template;
+    }
+
+    private Integer getPlanUserStatus(Long planId, Long userId) {
+        LmsPlanUserDO planUser = planUserMapper.selectByPlanIdAndUserId(planId, userId);
+        return planUser == null ? null : planUser.getStatus();
     }
 
     /**

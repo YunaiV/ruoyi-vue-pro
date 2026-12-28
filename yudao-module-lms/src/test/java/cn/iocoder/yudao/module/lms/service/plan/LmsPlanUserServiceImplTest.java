@@ -1,19 +1,39 @@
 package cn.iocoder.yudao.module.lms.service.plan;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.user.LmsPlanUserAssignReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanUserDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
+import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanCourseMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanUserMapper;
+import cn.iocoder.yudao.module.lms.dal.mysql.study.LmsEnrollmentMapper;
+import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanJoinModeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserSourceEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
-import cn.iocoder.yudao.module.lms.service.BaseLmsServiceTest;
+import cn.iocoder.yudao.module.lms.service.study.LmsCreditRecordService;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
+import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentServiceImpl;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
@@ -21,18 +41,54 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
 
 /**
  * {@link LmsPlanUserServiceImpl} 的单元测试类
  *
  * @author 芋道源码
  */
-public class LmsPlanUserServiceImplTest extends BaseLmsServiceTest {
+@Import({LmsPlanUserServiceImpl.class, LmsEnrollmentServiceImpl.class})
+public class LmsPlanUserServiceImplTest extends BaseDbUnitTest {
+
+    private static final Long STUDENT_ID = 100L;
+    private static final Long OTHER_STUDENT_ID = 101L;
+    private static final Long DEPT_ID = 10L;
 
     @Resource
     private LmsPlanUserService planUserService;
     @Resource
     private LmsEnrollmentService enrollmentService;
+
+    @Resource
+    private LmsPlanMapper planMapper;
+    @Resource
+    private LmsPlanCourseMapper planCourseMapper;
+    @Resource
+    private LmsPlanUserMapper planUserMapper;
+    @Resource
+    private LmsEnrollmentMapper enrollmentMapper;
+    @Resource
+    private LmsCourseMapper courseMapper;
+
+    @MockitoBean
+    private LmsCreditRecordService creditRecordService;
+    @MockitoBean
+    private AdminUserApi adminUserApi;
+    @MockitoBean
+    private DeptApi deptApi;
+    @MockitoBean
+    private NotifyMessageSendApi notifyMessageSendApi;
+
+    @BeforeEach
+    public void setUp() {
+        // mock 方法
+        AdminUserRespDTO student = buildUser(STUDENT_ID);
+        when(adminUserApi.validateUser(eq(STUDENT_ID))).thenReturn(student);
+        when(adminUserApi.validateUser(eq(OTHER_STUDENT_ID))).thenReturn(buildUser(OTHER_STUDENT_ID));
+        when(adminUserApi.getUserList(eq(Collections.singleton(STUDENT_ID)))).thenReturn(Collections.singletonList(student));
+    }
 
     @Test
     public void testEnrollPlan_fullRollback() {
@@ -107,22 +163,19 @@ public class LmsPlanUserServiceImplTest extends BaseLmsServiceTest {
         LmsCourseDO course = createCourse();
         LmsPlanDO plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
         createPlanCourse(plan.getId(), course.getId(), true, 0);
-        assertEquals(1, planUserService.assignPlanUsers(ADMIN_ID, buildAssignReqVO(plan)));
+        assertEquals(1, planUserService.assignPlanUsers(buildAssignReqVO(plan)));
         assertEquals(LmsPlanUserStatusEnum.TRAINING.getStatus(), getPlanUserStatus(plan.getId(), STUDENT_ID));
         assertEquals(1, enrollmentMapper.selectListByUserIdAndPlanId(STUDENT_ID, plan.getId()).size());
         assertEquals(1, planMapper.selectById(plan.getId()).getEnrolledCount());
         // 已在班的学员不重复入班
-        assertEquals(0, planUserService.assignPlanUsers(ADMIN_ID, buildAssignReqVO(plan)));
+        assertEquals(0, planUserService.assignPlanUsers(buildAssignReqVO(plan)));
 
-        // 没有部门权限的用户不能指派
-        assertServiceException(() -> planUserService.assignPlanUsers(TEACHER_ID, buildAssignReqVO(plan)),
-                PLAN_DEPT_DENIED, "未分配部门");
         // 草稿、已结束的计划不能指派
         LmsPlanDO draft = createPlan(LmsPlanStatusEnum.DRAFT);
-        assertServiceException(() -> planUserService.assignPlanUsers(ADMIN_ID, buildAssignReqVO(draft)),
+        assertServiceException(() -> planUserService.assignPlanUsers(buildAssignReqVO(draft)),
                 PLAN_STATUS_NOT_PUBLISHED);
         LmsPlanDO finished = createPlan(LmsPlanStatusEnum.FINISHED);
-        assertServiceException(() -> planUserService.assignPlanUsers(ADMIN_ID, buildAssignReqVO(finished)),
+        assertServiceException(() -> planUserService.assignPlanUsers(buildAssignReqVO(finished)),
                 PLAN_STATUS_NOT_PUBLISHED);
     }
 
@@ -131,13 +184,63 @@ public class LmsPlanUserServiceImplTest extends BaseLmsServiceTest {
         LmsPlanDO plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
         LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, createCourse().getId(), plan.getId());
 
-        assertServiceException(() -> enrollmentService.withdrawEnrollment(ADMIN_ID, enrollment.getId()),
+        assertServiceException(() -> enrollmentService.withdrawEnrollment(enrollment.getId()),
                 ENROLLMENT_PLAN_CANNOT_WITHDRAW);
     }
 
     private LmsPlanDO createSelfPlan(Integer maxCount) {
         return createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus()).setMaxCount(maxCount)
                 .setScopeType(LmsPlanScopeTypeEnum.ALL.getType()).setJoinMode(LmsPlanJoinModeEnum.SELF.getMode()));
+    }
+
+    private LmsPlanDO createPlan(LmsPlanStatusEnum status) {
+        return createPlan(new LmsPlanDO().setStatus(status.getStatus())
+                .setScopeType(LmsPlanScopeTypeEnum.USER.getType()).setJoinMode(LmsPlanJoinModeEnum.ASSIGN.getMode()));
+    }
+
+    private LmsPlanDO createPlan(LmsPlanDO plan) {
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        planMapper.insert(plan.setName("新员工培训").setOwnerUserId(1L).setDeptId(DEPT_ID)
+                .setStartTime(now.minusDays(1)).setEndTime(now.plusDays(7)));
+        return plan;
+    }
+
+    private LmsCourseDO createCourse() {
+        LmsCourseDO course = new LmsCourseDO().setName("安全生产").setCategoryId(1L)
+                .setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus());
+        courseMapper.insert(course);
+        return course;
+    }
+
+    private void createPlanCourse(Long planId, Long courseId, Boolean required, Integer sort) {
+        planCourseMapper.insert(new LmsPlanCourseDO().setPlanId(planId).setCourseId(courseId)
+                .setRequired(required).setSort(sort));
+    }
+
+    private void createPlanUser(Long planId, Long userId, LmsPlanUserStatusEnum status) {
+        planUserMapper.insert(new LmsPlanUserDO().setPlanId(planId).setUserId(userId).setDeptId(DEPT_ID)
+                .setSource(LmsPlanUserSourceEnum.ASSIGN.getSource()).setStatus(status.getStatus())
+                .setEnrollTime(LocalDateTime.now()));
+    }
+
+    private LmsEnrollmentDO createEnrollment(Long userId, Long courseId, Long planId) {
+        LmsEnrollmentDO enrollment = new LmsEnrollmentDO().setUserId(userId).setDeptId(DEPT_ID).setCourseId(courseId)
+                .setPlanId(planId).setStatus(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus()).setProgress(BigDecimal.ZERO);
+        enrollmentMapper.insert(enrollment);
+        return enrollment;
+    }
+
+    private Integer getPlanUserStatus(Long planId, Long userId) {
+        LmsPlanUserDO planUser = planUserMapper.selectByPlanIdAndUserId(planId, userId);
+        return planUser == null ? null : planUser.getStatus();
+    }
+
+    private static AdminUserRespDTO buildUser(Long id) {
+        AdminUserRespDTO user = new AdminUserRespDTO();
+        user.setId(id);
+        user.setStatus(CommonStatusEnum.ENABLE.getStatus());
+        user.setDeptId(DEPT_ID);
+        return user;
     }
 
     private static LmsPlanUserAssignReqVO buildAssignReqVO(LmsPlanDO plan) {

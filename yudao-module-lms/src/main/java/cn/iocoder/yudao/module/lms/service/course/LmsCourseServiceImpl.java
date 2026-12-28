@@ -5,7 +5,6 @@ import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.framework.datapermission.core.annotation.DataPermission;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseCopyReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseSaveReqVO;
@@ -23,7 +22,6 @@ import cn.iocoder.yudao.module.lms.service.plan.LmsPlanService;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
 import cn.iocoder.yudao.module.lms.service.study.LmsFavoriteService;
 import cn.iocoder.yudao.module.lms.service.teaching.LmsCourseQaService;
-import cn.iocoder.yudao.module.lms.util.LmsAttachmentUtils;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
@@ -60,7 +58,6 @@ public class LmsCourseServiceImpl implements LmsCourseService {
      */
     private static final String COPY_NAME_SUFFIX = "（副本）";
 
-    // TODO DONE @AI：跨模块不要处理 mapper；已只保留 LmsCourseMapper，其余改为调用对应的 Service
     @Resource
     private LmsCourseMapper courseMapper;
 
@@ -101,10 +98,8 @@ public class LmsCourseServiceImpl implements LmsCourseService {
         certTemplateService.validateCertTemplate(createReqVO.getCertificateTemplateId());
 
         // 2. 插入课程
-        // TODO DONE @AI：“CollUtil.distinct(”我们应该不做这个，相信前端。agents md 强调下；已去掉去重，直接使用前端传入的讲师
         LmsCourseDO course = BeanUtils.toBean(createReqVO, LmsCourseDO.class, item -> item
-                // TODO @AI：为什么需要有 buildAttachmentList？
-                .setAttachments(LmsAttachmentUtils.buildAttachmentList(createReqVO.getAttachments()))
+                .setAttachments(BeanUtils.toBean(createReqVO.getAttachments(), LmsCourseDO.Attachment.class))
                 .setStatus(LmsCourseStatusEnum.DRAFT.getStatus()).setLessonCount(0));
         courseMapper.insert(course);
         return course.getId();
@@ -116,17 +111,13 @@ public class LmsCourseServiceImpl implements LmsCourseService {
         // 1.1 校验存在
         validateCourseExists(updateReqVO.getId());
         // 1.2 校验分类、讲师与证书模板
-        // TODO DONE @AI：就是校验。不要区分这个。保持和别的模块一致。agents md 加下；已统一直接校验分类
         categoryService.validateCategoryEnabled(updateReqVO.getCategoryId());
-        // TODO DONE @AI：“CollUtil.subtractToList(”、“CollUtil.emptyIfNull(” 是不是去掉噢。agents md 搞下；已去掉，统一校验传入的全部讲师
         lecturerService.validateLecturerList(updateReqVO.getLecturerIds());
-        // TODO DONE @AI：是不是抽到 certTemplateMapperservice 里噢。这个也写到 agents md 里噢；已抽到 LmsCertTemplateService#validateCertTemplate
         certTemplateService.validateCertTemplate(updateReqVO.getCertificateTemplateId());
 
         // 2. 更新课程，状态与课时数不受影响
         courseMapper.updateById(BeanUtils.toBean(updateReqVO, LmsCourseDO.class, item -> item
-                // TODO @AI：为什么需要有 buildAttachmentList？
-                .setAttachments(LmsAttachmentUtils.buildAttachmentList(updateReqVO.getAttachments()))));
+                .setAttachments(BeanUtils.toBean(updateReqVO.getAttachments(), LmsCourseDO.Attachment.class))));
     }
 
     @Override
@@ -150,7 +141,6 @@ public class LmsCourseServiceImpl implements LmsCourseService {
         }
     }
 
-    // TODO DONE @AI：注释；已补充方法注释
     /**
      * 校验课程是否满足发布条件：至少有一个课时，音视频课时已设置时长，证书模板存在
      *
@@ -187,7 +177,6 @@ public class LmsCourseServiceImpl implements LmsCourseService {
         List<LmsCourseLessonDO> lessons = courseLessonService.getLessonList(source.getId());
 
         // 2. 复制课程
-        // TODO DONE @AI：beanutils；然后不过度；然后清空一些字段，更好维护；120 静态枚举起来；已改用 BeanUtils 复制后清空字段，名称长度与后缀抽为常量
         String name = StrUtil.blankToDefault(copyReqVO.getName(),
                 StrUtil.maxLength(source.getName(), COPY_NAME_MAX_LENGTH) + COPY_NAME_SUFFIX);
         LmsCourseDO course = BeanUtils.toBean(source, LmsCourseDO.class, item -> item.setId(null)
@@ -196,7 +185,6 @@ public class LmsCourseServiceImpl implements LmsCourseService {
         courseMapper.insert(course);
 
         // 3.1 复制章节
-        // TODO DONE @AI：为什么不能批量 insert 噢？已改为批量插入，利用回填的编号构建新旧章节的映射
         List<LmsCourseChapterDO> newChapters = BeanUtils.toBean(chapters, LmsCourseChapterDO.class, item ->
                 item.setId(null).setCourseId(course.getId()).clean());
         courseChapterService.createChapterList(newChapters);
@@ -213,8 +201,6 @@ public class LmsCourseServiceImpl implements LmsCourseService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    // TODO DONE @AI：case by case 去处理；已去掉类级别的注解，只在删除课程时忽略数据权限
-    @DataPermission(enable = false) // 删除校验需要统计全部引用的选课，所以忽略数据权限
     public void deleteCourse(Long id) {
         // 1.1 校验存在且未发布
         LmsCourseDO course = validateCourseExistsForUpdate(id);
@@ -292,7 +278,6 @@ public class LmsCourseServiceImpl implements LmsCourseService {
         Set<Long> categoryIds = null;
         if (pageReqVO.getCategoryId() != null) {
             categoryIds = categoryService.getCategoryIdsWithChildren(pageReqVO.getCategoryId());
-            //  TODO DONE @AI：CollUtil isEmpty；已改用 CollUtil.isEmpty，并且只在传入分类时查询
             if (CollUtil.isEmpty(categoryIds)) {
                 return PageResult.empty();
             }
@@ -300,7 +285,6 @@ public class LmsCourseServiceImpl implements LmsCourseService {
         return courseMapper.selectPage(pageReqVO, categoryIds, pageReqVO.getLecturerId());
     }
 
-    // TODO DONE @AI：getLecturerMap；已删除 getLecturerListMap，由调用方使用 LmsLecturerService#getLecturerMap 组装，避免重复查询课程
     @Override
     public List<LmsCourseDO> getCourseList(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {

@@ -4,7 +4,6 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.framework.datapermission.core.annotation.DataPermission;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.category.LmsCategoryListReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.category.LmsCategorySaveReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCategoryDO;
@@ -120,7 +119,6 @@ public class LmsCategoryServiceImpl implements LmsCategoryService {
     }
 
     @Override
-    @DataPermission(enable = false) // 删除校验需要统计全部引用的培训计划，所以忽略数据权限
     public void deleteCategory(Long id) {
         // 1.1 校验存在
         validateCategoryExists(id);

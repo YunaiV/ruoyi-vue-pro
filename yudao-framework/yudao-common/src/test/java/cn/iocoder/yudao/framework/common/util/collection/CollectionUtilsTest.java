@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -88,6 +89,47 @@ public class CollectionUtilsTest {
         result = CollectionUtils.convertSetBySupplier(Collections.<String>emptyList(),
                 Integer::valueOf, TreeSet::new);
         assertEquals(TreeSet.class, result.getClass());
+    }
+
+    @Test
+    public void testConvertCountMap() {
+        // 调用：包含为 null 的元素
+        Map<String, Integer> result = CollectionUtils.convertCountMap(Arrays.asList("a", "b", null, "a"));
+        // 断言：按元素计数，忽略 null
+        assertEquals(2, result.size());
+        assertEquals(2, result.get("a"));
+        assertEquals(1, result.get("b"));
+    }
+
+    @Test
+    public void testConvertCountMap_withKeyFunc() {
+        // 准备参数
+        List<Dog> dogs = Arrays.asList(
+                new Dog(1, "花花", "hh"),
+                new Dog(2, "花花 2", "hh"),
+                new Dog(3, "旺财", "wc"),
+                new Dog(4, "无编码", null)
+        );
+
+        // 调用
+        Map<String, Integer> result = CollectionUtils.convertCountMap(dogs, Dog::getCode);
+        // 断言：按 key 计数，忽略 key 为 null 的元素
+        assertEquals(2, result.size());
+        assertEquals(2, result.get("hh"));
+        assertEquals(1, result.get("wc"));
+    }
+
+    @Test
+    public void testConvertCountMap_nullOrEmpty() {
+        // 调用，并断言：null 返回空 HashMap
+        assertEquals(new HashMap<>(), CollectionUtils.convertCountMap(null));
+        assertEquals(new HashMap<>(), CollectionUtils.convertCountMap(null, Dog::getCode));
+
+        // 调用，并断言：空集合返回可变的空 HashMap
+        Map<String, Integer> result = CollectionUtils.convertCountMap(Collections.<String>emptyList());
+        assertEquals(HashMap.class, result.getClass());
+        result.put("a", 1);
+        assertEquals(1, result.size());
     }
 
     @Test
