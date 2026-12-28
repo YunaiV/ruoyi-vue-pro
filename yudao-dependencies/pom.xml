@@ -95,7 +95,7 @@
         <jimureport.version>2.6.0</jimureport.version>
         <jimubi.version>2.6.0</jimubi.version>
         <ureport2.version>3.0.1</ureport2.version>
-        <weixin-java.version>4.8.6-20261202.222756</weixin-java.version>
+        <weixin-java.version>4.8.7.B</weixin-java.version>
         <bouncycastle.version>1.87</bouncycastle.version>
         <alipay-sdk-java.version>4.40.1125.ALL</alipay-sdk-java.version>
         <!-- AI 相关 -->
