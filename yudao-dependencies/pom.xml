@@ -24,7 +24,7 @@
         <knife4j.version>4.5.0</knife4j.version>
         <!-- DB 相关 -->
         <druid.version>1.2.28</druid.version>
-        <mybatis.version>3.5.19</mybatis.version>
+        <mybatis.version>3.5.20</mybatis.version>
         <mybatis-plus.version>3.5.18.1</mybatis-plus.version>
         <jsqlparser.version>5.4</jsqlparser.version>
         <mybatis-plus-join.version>1.5.9</mybatis-plus-join.version>
@@ -48,7 +48,7 @@
         <!-- 监控相关 -->
         <skywalking.version>9.8.0</skywalking.version>
         <spring-boot-admin.version>3.5.11</spring-boot-admin.version>
-        <opentelemetry.version>1.68.0</opentelemetry.version>
+        <opentelemetry.version>1.69.1</opentelemetry.version>
         <!-- Test 测试相关 -->
         <podam.version>8.0.2.RELEASE</podam.version>
         <jedis-mock.version>1.1.21</jedis-mock.version>
@@ -72,7 +72,7 @@
         <transmittable-thread-local.version>2.14.5</transmittable-thread-local.version>
         <commons-net.version>3.13.0</commons-net.version>
         <commons-lang3.version>3.22.0</commons-lang3.version>
-        <jsch.version>2.28.8</jsch.version>
+        <jsch.version>2.28.10</jsch.version>
         <tika-core.version>3.3.1</tika-core.version>
         <pdfbox.version>3.0.8</pdfbox.version>
         <ip2region.version>2.7.0</ip2region.version>
@@ -81,13 +81,13 @@
         <mqtt.version>1.2.5</mqtt.version>
         <vertx.version>5.2.5</vertx.version>
         <okhttp.version>5.5.1</okhttp.version>
-        <okio.version>3.18.1</okio.version>
+        <okio.version>3.19.0</okio.version>
         <californium.version>3.14.0</californium.version>
         <j2mod.version>3.4.0</j2mod.version>
         <httpclient5.version>5.6.6</httpclient5.version>
         <httpcore5.version>5.4.4</httpcore5.version>
         <rhino.version>1.9.2</rhino.version>
-        <nashorn.version>15.6</nashorn.version>
+        <nashorn.version>15.7</nashorn.version>
         <!-- 三方云服务相关 -->
         <awssdk.version>2.59.4</awssdk.version>
         <justauth.version>1.16.7</justauth.version>
@@ -108,7 +108,7 @@
         <mcp-sdk.version>2.2.0</mcp-sdk.version>
         <a2a-java-sdk.version>1.5.1.Final</a2a-java-sdk.version>
         <jgit.version>7.8.1.202611041320-r</jgit.version>
-        <nacos-client.version>3.3.0</nacos-client.version>
+        <nacos-client.version>3.3.1</nacos-client.version>
         <volcengine-ark-runtime.version>2.0.34</volcengine-ark-runtime.version>
         <tencentcloud-sdk.version>3.1.1373</tencentcloud-sdk.version>
         <volc-sdk.version>1.0.221</volc-sdk.version>
