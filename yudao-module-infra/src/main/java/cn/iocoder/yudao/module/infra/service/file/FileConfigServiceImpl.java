@@ -11,10 +11,13 @@ import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
 import cn.iocoder.yudao.module.infra.controller.admin.file.vo.config.FileConfigPageReqVO;
 import cn.iocoder.yudao.module.infra.controller.admin.file.vo.config.FileConfigSaveReqVO;
 import cn.iocoder.yudao.module.infra.dal.dataobject.file.FileConfigDO;
+import cn.iocoder.yudao.module.infra.dal.dataobject.file.FileDO;
 import cn.iocoder.yudao.module.infra.dal.mysql.file.FileConfigMapper;
+import cn.iocoder.yudao.module.infra.dal.mysql.file.FileMapper;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.FileClient;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.FileClientConfig;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.FileClientFactory;
+import cn.iocoder.yudao.module.infra.framework.file.core.client.s3.S3FileClientConfig;
 import cn.iocoder.yudao.module.infra.framework.file.core.enums.FileStorageEnum;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.cache.CacheLoader;
@@ -27,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -46,6 +50,7 @@ import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_CONFIG
 public class FileConfigServiceImpl implements FileConfigService {
 
     private static final Long CACHE_MASTER_ID = 0L;
+    private static final int FILE_URL_BATCH_SIZE = 500;
 
     /**
      * {@link FileClient} 缓存，通过它异步刷新 fileClientFactory
@@ -68,6 +73,8 @@ public class FileConfigServiceImpl implements FileConfigService {
 
     @Resource
     private FileConfigMapper fileConfigMapper;
+    @Resource
+    private FileMapper fileMapper;
 
     @Resource
     private FileClientFactory fileClientFactory;
@@ -88,6 +95,7 @@ public class FileConfigServiceImpl implements FileConfigService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateFileConfig(FileConfigSaveReqVO updateReqVO) {
         // 校验存在
         FileConfigDO config = validateFileConfigExists(updateReqVO.getId());
@@ -98,8 +106,43 @@ public class FileConfigServiceImpl implements FileConfigService {
                 .setConfig(parseClientConfig(config.getStorage(), updateReqVO.getConfig()));
         fileConfigMapper.updateById(updateObj);
 
+        // 同一配置迁移存储桶或域名后，按原始对象名更新地址。仅修改密钥、备注时无需扫描文件表。
+        if (updateObj.getConfig() instanceof S3FileClientConfig current
+                && config.getConfig() instanceof S3FileClientConfig previous
+                && (Boolean.TRUE.equals(updateReqVO.getRebuildFileUrls())
+                || !current.resolveDomain().equals(previous.resolveDomain()))) {
+            rebuildFileUrls(config.getId(), current);
+        }
+
         // 清空缓存
         clearCache(config.getId(), config.getMaster());
+    }
+
+    private void rebuildFileUrls(Long configId, S3FileClientConfig config) {
+        Long afterId = null;
+        while (true) {
+            List<FileDO> files = fileMapper.selectUrlBatch(configId, afterId, FILE_URL_BATCH_SIZE);
+            if (files.isEmpty()) {
+                return;
+            }
+            List<FileDO> updates = new ArrayList<>();
+            for (FileDO file : files) {
+                if (StrUtil.isEmpty(file.getPath())) {
+                    continue;
+                }
+                String url = config.buildFileUrl(file.getPath());
+                if (!url.equals(file.getUrl())) {
+                    updates.add(new FileDO().setId(file.getId()).setUrl(url));
+                }
+            }
+            if (!updates.isEmpty()) {
+                fileMapper.updateBatch(updates);
+            }
+            if (files.size() < FILE_URL_BATCH_SIZE) {
+                return;
+            }
+            afterId = files.get(files.size() - 1).getId();
+        }
     }
 
     @Override

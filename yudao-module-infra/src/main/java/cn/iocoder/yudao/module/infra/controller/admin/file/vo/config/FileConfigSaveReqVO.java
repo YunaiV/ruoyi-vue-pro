@@ -31,4 +31,7 @@ public class FileConfigSaveReqVO {
     @Schema(description = "备注", example = "我是备注")
     private String remark;
 
+    @Schema(description = "修改 S3 配置时，强制按当前配置重建历史文件地址，适用于之前已迁移的存储桶")
+    private Boolean rebuildFileUrls;
+
 }

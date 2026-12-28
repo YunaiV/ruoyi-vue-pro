@@ -15,9 +15,12 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.infra.controller.admin.file.vo.file.FileCreateReqVO;
 import cn.iocoder.yudao.module.infra.controller.admin.file.vo.file.FilePageReqVO;
 import cn.iocoder.yudao.module.infra.controller.admin.file.vo.file.FilePresignedUrlRespVO;
+import cn.iocoder.yudao.module.infra.dal.dataobject.file.FileConfigDO;
 import cn.iocoder.yudao.module.infra.dal.dataobject.file.FileDO;
+import cn.iocoder.yudao.module.infra.dal.mysql.file.FileConfigMapper;
 import cn.iocoder.yudao.module.infra.dal.mysql.file.FileMapper;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.FileClient;
+import cn.iocoder.yudao.module.infra.framework.file.core.client.s3.S3FileClientConfig;
 import cn.iocoder.yudao.module.infra.framework.file.core.utils.FilePathUtils;
 import cn.iocoder.yudao.module.infra.framework.file.core.utils.FileTypeUtils;
 import com.google.common.annotations.VisibleForTesting;
@@ -35,11 +38,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import static cn.hutool.core.date.DatePattern.PURE_DATE_PATTERN;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
 import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.*;
 
 /**
@@ -106,13 +111,34 @@ public class FileServiceImpl implements FileService {
 
     @Resource
     private FileMapper fileMapper;
+    @Resource
+    private FileConfigMapper fileConfigMapper;
 
     @Resource
     private FileConfigService fileConfigService;
 
     @Override
     public PageResult<FileDO> getFilePage(FilePageReqVO pageReqVO) {
-        return fileMapper.selectPage(pageReqVO);
+        PageResult<FileDO> page = fileMapper.selectPage(pageReqVO);
+        if (CollUtil.isEmpty(page.getList())) {
+            return page;
+        }
+        // 兼容尚未重建的历史地址。私有桶按文件所属配置重新签名，临时签名仅用于本次响应。
+        Map<Long, List<FileDO>> files = convertMultiMap(page.getList(), FileDO::getConfigId);
+        for (FileConfigDO config : fileConfigMapper.selectByIds(files.keySet())) {
+            if (!(config.getConfig() instanceof S3FileClientConfig s3)) {
+                continue;
+            }
+            FileClient client = Boolean.FALSE.equals(s3.getEnablePublicAccess())
+                    ? fileConfigService.getFileClient(config.getId()) : null;
+            for (FileDO file : files.get(config.getId())) {
+                if (StrUtil.isNotEmpty(file.getPath())) {
+                    file.setUrl(client == null ? s3.buildFileUrl(file.getPath())
+                            : client.presignGetUrl(file.getPath(), null));
+                }
+            }
+        }
+        return page;
     }
 
     @Override
