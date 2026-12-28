@@ -110,7 +110,7 @@
         <jgit.version>7.8.1.202611041320-r</jgit.version>
         <nacos-client.version>3.3.1</nacos-client.version>
         <volcengine-ark-runtime.version>2.0.44</volcengine-ark-runtime.version>
-        <tencentcloud-sdk.version>3.2.80</tencentcloud-sdk.version>
+        <tencentcloud-sdk.version>3.1.1373</tencentcloud-sdk.version>
         <volc-sdk.version>1.0.221</volc-sdk.version>
         <dashscope-sdk.version>2.23.8</dashscope-sdk.version>
     </properties>
