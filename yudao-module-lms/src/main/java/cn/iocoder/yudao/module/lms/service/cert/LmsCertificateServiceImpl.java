@@ -1,0 +1,249 @@
+package cn.iocoder.yudao.module.lms.service.cert;
+
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
+import cn.iocoder.yudao.module.lms.controller.admin.cert.vo.certificate.LmsCertificateIssueReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.cert.vo.certificate.LmsCertificatePageReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.cert.vo.certificate.LmsCertificateRevokeReqVO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.cert.LmsCertTemplateDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.cert.LmsCertificateDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanUserDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
+import cn.iocoder.yudao.module.lms.dal.mysql.cert.LmsCertificateMapper;
+import cn.iocoder.yudao.module.lms.enums.cert.LmsCertificateSourceTypeEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserStatusEnum;
+import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanService;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
+import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
+import cn.iocoder.yudao.module.lms.util.LmsOrgQueryUtils;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.google.common.annotations.VisibleForTesting;
+import jakarta.annotation.Resource;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
+
+import java.time.LocalDateTime;
+import java.util.Locale;
+import java.util.Set;
+
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
+
+/**
+ * LMS 证书 Service 实现类
+ *
+ * @author 芋道源码
+ */
+@Service
+@Validated
+public class LmsCertificateServiceImpl implements LmsCertificateService {
+
+    /**
+     * 验真码长度
+     */
+    // TODO @AI：是不是是不是 DO 里写下噢；
+    private static final int VERIFY_CODE_LENGTH = 24;
+
+    @Resource
+    private LmsCertificateMapper certificateMapper;
+
+    @Resource
+    private LmsCertTemplateService certTemplateService;
+    @Resource
+    private LmsCourseService courseService;
+    @Resource
+    private LmsEnrollmentService enrollmentService;
+    @Resource
+    private LmsPlanService planService;
+    @Resource
+    private LmsPlanUserService planUserService;
+
+    @Resource
+    private AdminUserApi adminUserApi;
+
+    @Override
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    public void issueCourseCertificate(Long enrollmentId) {
+        issueCourseCertificate0(enrollmentId, false);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    public void issuePlanCertificate(Long planUserId) {
+        issuePlanCertificate0(planUserId, false);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    public Long issueCertificate(LmsCertificateIssueReqVO issueReqVO) {
+        return LmsCertificateSourceTypeEnum.COURSE.getType().equals(issueReqVO.getSourceType())
+                ? issueCourseCertificate0(issueReqVO.getSourceId(), true)
+                : issuePlanCertificate0(issueReqVO.getSourceId(), true);
+    }
+
+    private Long issueCourseCertificate0(Long enrollmentId, boolean manual) {
+        // 1. 锁定选课，校验已完课
+        LmsEnrollmentDO enrollment = enrollmentService.getEnrollmentForUpdate(enrollmentId);
+        LmsCourseDO course = null;
+        if (enrollment != null && LmsEnrollmentStatusEnum.FINISHED.getStatus().equals(enrollment.getStatus())) {
+            course = courseService.getCourse(enrollment.getCourseId());
+        }
+        if (course == null) {
+            return skipOrThrowSourceInvalid(manual);
+        }
+
+        // 2. 颁发证书
+        return createCertificate(new LmsCertificateDO()
+                        .setSourceType(LmsCertificateSourceTypeEnum.COURSE.getType()).setSourceId(enrollment.getId())
+                        .setUserId(enrollment.getUserId()).setDeptId(enrollment.getDeptId())
+                        .setCourseId(course.getId()).setCourseTitle(course.getName()),
+                course.getCertificateTemplateId(), course.getCertificateValidDays(), manual);
+    }
+
+    private Long issuePlanCertificate0(Long planUserId, boolean manual) {
+        // 1. 锁定学员，校验已结业
+        LmsPlanUserDO planUser = planUserService.getPlanUserForUpdate(planUserId);
+        LmsPlanDO plan = null;
+        if (planUser != null && LmsPlanUserStatusEnum.PASSED.getStatus().equals(planUser.getStatus())) {
+            plan = planService.getPlan(planUser.getPlanId());
+        }
+        if (plan == null) {
+            return skipOrThrowSourceInvalid(manual);
+        }
+
+        // 2. 颁发证书
+        return createCertificate(new LmsCertificateDO()
+                        .setSourceType(LmsCertificateSourceTypeEnum.PLAN.getType()).setSourceId(planUser.getId())
+                        .setUserId(planUser.getUserId()).setDeptId(planUser.getDeptId())
+                        .setPlanId(plan.getId()).setPlanTitle(plan.getName()),
+                plan.getCertificateTemplateId(), plan.getCertificateValidDays(), manual);
+    }
+
+    private static Long skipOrThrowSourceInvalid(boolean manual) {
+        if (manual) {
+            throw exception(CERT_SOURCE_INVALID);
+        }
+        return null;
+    }
+
+    /**
+     * 创建证书；调用前需锁定来源，避免并发重复发证
+     *
+     * @param certificate 证书的来源信息
+     * @param templateId  模板编号
+     * @param validDays   有效天数
+     * @param manual      是否手动补发；自动颁发时，未绑定模板或已颁发则跳过
+     * @return 证书编号；跳过时为空
+     */
+    private Long createCertificate(LmsCertificateDO certificate, Long templateId, Integer validDays, boolean manual) {
+        // 1.1 自动颁发时，没有绑定模板表示不发证
+        boolean templateBound = templateId != null && templateId > 0;
+        if (!manual && !templateBound) {
+            return null;
+        }
+        // 1.2 同一来源只能颁发一次
+        if (certificateMapper.selectBySourceTypeAndSourceId(certificate.getSourceType(), certificate.getSourceId()) != null) {
+            if (manual) {
+                throw exception(CERT_ALREADY_ISSUED);
+            }
+            return null;
+        }
+
+        // 2. 查询模板；没有绑定或模板不存在时，使用内置的默认模板，不写库
+        LmsCertTemplateDO template = templateBound ? certTemplateService.getCertTemplate(templateId) : null;
+        if (template == null) {
+            template = buildDefaultTemplate();
+        }
+
+        // 3. 插入证书，写入模板与部门快照
+        AdminUserRespDTO user = adminUserApi.getUser(certificate.getUserId());
+        if (user != null && user.getDeptId() != null) {
+            certificate.setDeptId(user.getDeptId());
+        }
+        LocalDateTime now = LocalDateTime.now();
+        certificateMapper.insert(certificate.setTemplateSnapshot(BeanUtils.toBean(template, LmsCertificateDO.TemplateSnapshot.class))
+                .setVerifyCode(generateVerifyCode()).setRevoked(false).setIssueTime(now)
+                .setExpireTime(ObjUtil.defaultIfNull(validDays, 0) > 0 ? now.plusDays(validDays) : null));
+        return certificate.getId();
+    }
+
+    private static LmsCertTemplateDO buildDefaultTemplate() {
+        return new LmsCertTemplateDO().setTitle("培训结业证书").setIssuerName("企业培训中心")
+                .setContent("{userName} 已完成“{courseName}”的全部学习内容，考核合格，准予结业。");
+    }
+
+    private static String generateVerifyCode() {
+        return IdUtil.simpleUUID().substring(0, VERIFY_CODE_LENGTH).toUpperCase(Locale.ROOT);
+    }
+
+    @VisibleForTesting
+    void validateCertificateExists(Long id) {
+        if (certificateMapper.selectById(id) == null) {
+            throw exception(CERT_NOT_EXISTS);
+        }
+    }
+
+    @Override
+    public void revokeCertificate(Long operatorId, LmsCertificateRevokeReqVO revokeReqVO) {
+        // 1. 校验存在
+        validateCertificateExists(revokeReqVO.getId());
+
+        // 2. 撤销证书
+        if (certificateMapper.updateRevokedById(revokeReqVO.getId(), new LmsCertificateDO().setRevokeTime(LocalDateTime.now())
+                .setRevokeUserId(operatorId).setRevokeReason(revokeReqVO.getReason())) == 0) {
+            throw exception(CERT_REVOKED);
+        }
+    }
+
+    @Override
+    public void restoreCertificate(Long id) {
+        // 1. 校验存在
+        validateCertificateExists(id);
+
+        // 2. 恢复证书，并清空撤销信息
+        if (certificateMapper.updateRestoredById(id) == 0) {
+            throw exception(CERT_NOT_REVOKED);
+        }
+    }
+
+    @Override
+    public PageResult<LmsCertificateDO> getCertificatePage(LmsCertificatePageReqVO pageReqVO) {
+        // 1. 按持证人昵称，查询用户编号
+        Set<Long> userIds = LmsOrgQueryUtils.getUserIdsByNickname(adminUserApi, pageReqVO.getUserName());
+        if (userIds != null && userIds.isEmpty()) {
+            return PageResult.empty();
+        }
+
+        // 2. 查询证书分页
+        LocalDateTime now = LocalDateTime.now();
+        return certificateMapper.selectPage(pageReqVO, userIds, now, now.plusDays(LmsCertificateDO.EXPIRING_DAYS));
+    }
+
+    @Override
+    public PageResult<LmsCertificateDO> getMyCertificatePage(Long userId, PageParam pageParam) {
+        return certificateMapper.selectPageByUserId(pageParam, userId);
+    }
+
+    @Override
+    @TenantIgnore // 公开验真没有租户上下文，按全局唯一的验真码查询
+    public LmsCertificateDO getCertificateByVerifyCode(String verifyCode) {
+        LmsCertificateDO certificate = StrUtil.isBlank(verifyCode) ? null : certificateMapper.selectByVerifyCode(verifyCode);
+        if (certificate == null) {
+            throw exception(CERT_NOT_EXISTS);
+        }
+        return certificate;
+    }
+
+}
