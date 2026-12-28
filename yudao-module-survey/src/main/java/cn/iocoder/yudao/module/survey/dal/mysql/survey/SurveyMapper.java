@@ -168,14 +168,16 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
 
     /**
      * 统计用户负责或协作的问卷的回收总量，不含回收站中的问卷
+     *
+     * @param userId 用户编号
+     * @param collaboratedSurveyIds 用户协作的问卷编号；为空时只统计负责的问卷
+     * @return 回收总量
      */
-    default Long selectAnswerCountSum(Long userId) {
-        // 协作记录只用于子查询去重，不参与关联；关联后直接 SUM 时，重复的协作记录会重复累加
-        // TODO @AI：能不能尽量尽量走 mybatis plus 或者怎么样？让查询更简洁一点？
-        List<Object> sums = selectObjs(new QueryWrapper<SurveyDO>().select("COALESCE(SUM(answer_count), 0)")
-                .in("status", SurveyStatusEnum.ACTIVE_STATUSES)
-                .and(w -> w.eq("owner_id", userId).or().apply("id IN (SELECT DISTINCT survey_id "
-                        + "FROM survey_permission WHERE user_id = {0} AND deleted = 0)", userId)));
+    default Long selectAnswerCountSum(Long userId, Collection<Long> collaboratedSurveyIds) {
+        List<Object> sums = selectObjs(new QueryWrapper<SurveyDO>().select("COALESCE(SUM(answer_count), 0)").lambda()
+                .in(SurveyDO::getStatus, SurveyStatusEnum.ACTIVE_STATUSES)
+                .and(w -> w.eq(SurveyDO::getOwnerId, userId)
+                        .or(CollUtil.isNotEmpty(collaboratedSurveyIds), o -> o.in(SurveyDO::getId, collaboratedSurveyIds))));
         return Convert.toLong(CollUtil.getFirst(sums), 0L);
     }
 

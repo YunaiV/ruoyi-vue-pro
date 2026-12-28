@@ -31,6 +31,9 @@ import static cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyVa
 @UtilityClass
 public class SurveyFormulaEngine {
 
+    /**
+     * 公式结果默认保留的小数位数
+     */
     public static final int DEFAULT_PRECISION = 2;
     /**
      * 除法保留的小数位
@@ -40,12 +43,24 @@ public class SurveyFormulaEngine {
      * 引用语法：{题.行或项.列}，题目 Key 之后最多两级
      */
     private static final String REFERENCE_REGEX = "\\{([a-zA-Z][a-zA-Z0-9_]{0,31}(?:\\.[a-zA-Z][a-zA-Z0-9_]{0,31}){0,2})}";
+    /**
+     * 引用语法的匹配模式
+     */
     private static final Pattern REFERENCE_PATTERN = Pattern.compile(REFERENCE_REGEX);
 
+    /**
+     * 支持的函数名
+     */
     private static final List<String> FUNCTIONS = Arrays.asList("SUM", "AVG", "MIN", "MAX", "ROUND");
 
+    /**
+     * 词法单元：数字、引用、函数名、运算符与括号，允许前置空白
+     */
     private static final Pattern TOKEN_PATTERN = Pattern.compile(
             "[ \\t\\r\\n]*(?:(\\d{1,20}(?:\\.\\d{1,10})?)|" + REFERENCE_REGEX + "|([A-Z]+)|([-+*/(),]))");
+    /**
+     * 公式的最大字符数
+     */
     private static final int MAX_LENGTH = 1000;
     /**
      * 嵌套上限，防止恶意公式撑爆调用栈
@@ -351,11 +366,17 @@ public class SurveyFormulaEngine {
      */
     private static class Node {
 
+        /**
+         * 节点类型
+         */
         final NodeType type;
         /**
          * 数字文本、引用、运算符或函数名
          */
         final String text;
+        /**
+         * 子节点：运算数或函数参数；没有时为空
+         */
         final List<Node> args;
 
         Node(NodeType type, String text, List<Node> args) {
@@ -373,8 +394,17 @@ public class SurveyFormulaEngine {
      */
     private static class Parser {
 
+        /**
+         * 公式拆分后的词法单元
+         */
         private final List<Node> tokens = new ArrayList<>();
+        /**
+         * 当前读取到的词法单元下标
+         */
         private int position;
+        /**
+         * 当前嵌套深度
+         */
         private int depth;
 
         private Parser(String expression) {

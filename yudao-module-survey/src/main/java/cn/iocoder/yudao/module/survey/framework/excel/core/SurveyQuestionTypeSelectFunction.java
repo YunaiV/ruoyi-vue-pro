@@ -17,6 +17,9 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 @Component
 public class SurveyQuestionTypeSelectFunction implements ExcelColumnSelectFunction {
 
+    /**
+     * 下拉数据源的名称，供导入模板的 Excel 列引用
+     */
     public static final String NAME = "getSurveyQuestionTypeNameList";
 
     @Override

@@ -73,6 +73,9 @@ public class SurveyWebhookUtils {
      */
     private static final String MASK = "******";
 
+    /**
+     * 推送动作的名称，用于机器人消息；Key 为推送动作
+     */
     private static final Map<String, String> ACTION_NAMES = MapUtil.<String, String>builder()
             .put(ACTION_CREATE, "收到新答卷").put(ACTION_UPDATE, "答卷已修改")
             .put(ACTION_INVALID, "答卷已作废").put(ACTION_RESTORE, "答卷已恢复").build();

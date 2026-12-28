@@ -28,13 +28,34 @@ import static cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyVa
 @UtilityClass
 public class SurveyLogicEngine {
 
+    /**
+     * 规则动作：显示题目
+     */
     public static final String ACTION_SHOW = "show";
+    /**
+     * 规则动作：跳转到题目
+     */
     public static final String ACTION_JUMP = "jump";
+    /**
+     * 规则动作：提前结束，计为有效答卷
+     */
     public static final String ACTION_FINISH_VALID = "finish_valid";
+    /**
+     * 规则动作：提前结束，甄别淘汰
+     */
     public static final String ACTION_FINISH_SCREEN = "finish_screen";
+    /**
+     * 规则动作：选项关联，按来源题的答案显示选项
+     */
     public static final String ACTION_SHOW_OPTIONS = "show_options";
 
+    /**
+     * 提前结束的结果：有效答卷
+     */
     public static final String FINISH_VALID = "valid";
+    /**
+     * 提前结束的结果：甄别淘汰
+     */
     public static final String FINISH_SCREEN = "screen";
 
     /**

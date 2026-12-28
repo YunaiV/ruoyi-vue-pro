@@ -16,11 +16,11 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * {@link SurveyMergedQuestionUtils} 的单元测试类
+ * {@link SurveyQuestionUtils} 的单元测试类
  *
  * @author 芋道源码
  */
-public class SurveyMergedQuestionUtilsTest {
+public class SurveyQuestionUtilsTest {
 
     @Test
     public void testMarkRemoved_cascader() {
@@ -31,7 +31,7 @@ public class SurveyMergedQuestionUtilsTest {
                         option("a", option("a1"), option("a2")), option("b", option("b1")))));
 
         // 调用
-        SurveyMergedQuestionUtils.markRemoved(merged);
+        SurveyQuestionUtils.markRemoved(merged);
         // 断言：整个分支被删除时，只标注最上层
         List<SurveyOption> options = merged.getQuestion().getOptions();
         assertEquals(Arrays.asList("a", "b（已删除）"), convertList(options, SurveyOption::getLabel));
@@ -51,7 +51,7 @@ public class SurveyMergedQuestionUtilsTest {
                         .setCols(Arrays.asList(axis("c1"), axis("c2"))));
 
         // 调用
-        SurveyMergedQuestionUtils.markRemoved(merged);
+        SurveyQuestionUtils.markRemoved(merged);
         // 断言：没有文案时使用 Key
         assertEquals(Arrays.asList("r1", "r2（已删除）"), convertList(merged.getQuestion().getRows(), SurveyAxis::getLabel));
         assertEquals(Arrays.asList("c1", "c2（已删除）"), convertList(merged.getQuestion().getCols(), SurveyAxis::getLabel));
@@ -71,7 +71,7 @@ public class SurveyMergedQuestionUtilsTest {
                                 buildQuestion(SurveyQuestionTypeEnum.INPUT_TEXT).setKey("s2").setTitle("子题二"))));
 
         // 调用
-        SurveyMergedQuestionUtils.markRemoved(merged);
+        SurveyQuestionUtils.markRemoved(merged);
         // 断言
         SurveyQuestion question = merged.getQuestion();
         assertEquals(Arrays.asList("b1", "b2（已删除）"), convertList(question.getBlanks(), SurveyAxis::getLabel));
@@ -82,7 +82,7 @@ public class SurveyMergedQuestionUtilsTest {
     }
 
     private static SurveyMergedQuestionBO merge(SurveyQuestion latest, SurveyQuestion history) {
-        return SurveyMergedQuestionUtils.mergeQuestionMap(
+        return SurveyQuestionUtils.mergeQuestionMap(
                 Arrays.asList(new SurveyVersionDO().setVersion(2), new SurveyVersionDO().setVersion(1)),
                 version -> new SurveySchema().setQuestions(Arrays.asList(version == 2 ? latest : history))).get("q_1");
     }

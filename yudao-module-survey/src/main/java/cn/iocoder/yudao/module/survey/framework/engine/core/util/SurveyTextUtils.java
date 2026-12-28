@@ -19,9 +19,21 @@ public class SurveyTextUtils {
      * 双端统一的空白字符集，不用各语言自带的 trim
      */
     private static final String BLANK_CHARS = " \t\n\r\f\u000B\u00A0\u3000";
+    /**
+     * 连续的空白字符
+     */
     private static final Pattern BLANK_PATTERN = Pattern.compile("[" + BLANK_CHARS + "]+");
+    /**
+     * HTML 实体，支持常用命名实体与十进制、十六进制数字实体
+     */
     private static final Pattern ENTITY_PATTERN = Pattern.compile("&(nbsp|lt|gt|quot|apos|amp|#\\d{1,7}|#x[0-9a-fA-F]{1,6});");
+    /**
+     * HTML 注释的开始标记
+     */
     private static final String COMMENT_START = "<!--";
+    /**
+     * HTML 注释的结束标记
+     */
     private static final String COMMENT_END = "-->";
 
     /**

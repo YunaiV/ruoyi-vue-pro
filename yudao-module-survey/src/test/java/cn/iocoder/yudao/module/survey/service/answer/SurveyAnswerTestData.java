@@ -20,7 +20,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreResult;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
-import cn.iocoder.yudao.module.survey.util.SurveyMergedQuestionUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyQuestionUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -188,7 +188,7 @@ public class SurveyAnswerTestData {
         });
         when(versionService.getMergedQuestionMap(any())).thenAnswer(invocation -> {
             Long surveyId = invocation.getArgument(0);
-            return SurveyMergedQuestionUtils.mergeQuestionMap(versionService.getVersionListBySurveyId(surveyId),
+            return SurveyQuestionUtils.mergeQuestionMap(versionService.getVersionListBySurveyId(surveyId),
                     version -> versionService.getSchema(surveyId, version));
         });
     }

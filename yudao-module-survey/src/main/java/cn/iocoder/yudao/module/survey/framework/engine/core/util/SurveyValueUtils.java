@@ -25,6 +25,9 @@ import java.util.regex.Pattern;
 @UtilityClass
 public class SurveyValueUtils {
 
+    /**
+     * 普通十进制数字文本，整数、小数部分均不超过 40 位，不支持科学计数法
+     */
     private static final Pattern NUMBER_PATTERN = Pattern.compile("-?\\d{1,40}(\\.\\d{1,40})?");
     /**
      * 绝对值须小于它，对应 decimal(18,4)

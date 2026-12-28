@@ -4,7 +4,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
-import lombok.ToString;
 import org.springframework.web.multipart.MultipartFile;
 
 @Schema(description = "管理后台 - 公开填报文件上传 Request VO")
@@ -20,7 +19,6 @@ public class SurveyPublicUploadReqVO extends SurveyPublicGateReqVO {
 
     @Schema(description = "文件", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "文件不能为空")
-    @ToString.Exclude
     private MultipartFile file;
 
 }

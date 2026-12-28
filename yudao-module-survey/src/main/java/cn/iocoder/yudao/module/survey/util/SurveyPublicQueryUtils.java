@@ -62,7 +62,10 @@ public class SurveyPublicQueryUtils {
      * 公式中引用的题目 Key
      */
     private static final String FORMULA_KEY_REGEX = "\\{\\s*([a-zA-Z][a-zA-Z0-9_]*)";
-    // TODO @AI：变量；其它类似的也检查下噢；agents md 里加下；
+    // TODO DONE @AI：变量；其它类似的也检查下噢；agents md 里加下；已补充 Javadoc 注释，并排查补齐模块内同类常量与成员变量，规范见 BE-JAVA-021
+    /**
+     * 公式题的属性名：计算公式
+     */
     private static final String PROP_EXPRESSION = "expression";
 
     // ========== 查询条件 ==========

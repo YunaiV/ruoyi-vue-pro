@@ -32,8 +32,16 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 @Validated
 public class SurveyAnswerController {
 
+    /**
+     * Excel（xlsx）文件的响应类型
+     */
+    // TODO @AI：这个全局是不是有枚举哦？拿过去？
     private static final String CONTENT_TYPE_EXCEL =
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    /**
+     * ZIP 压缩包的响应类型
+     */
+    // TODO @AI：这个全局是不是有枚举哦？拿过去？
     private static final String CONTENT_TYPE_ZIP = "application/zip";
 
     @Resource

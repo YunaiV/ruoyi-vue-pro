@@ -30,8 +30,17 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 @Validated
 public class SurveyHomeController {
 
+    /**
+     * 最近编辑的问卷数量
+     */
     private static final int RECENT_LIMIT = 8;
+    /**
+     * 回收趋势的天数：近 7 天
+     */
     private static final int TREND_DAYS_WEEK = 7;
+    /**
+     * 回收趋势的天数：近 30 天
+     */
     private static final int TREND_DAYS_MONTH = 30;
 
     @Resource

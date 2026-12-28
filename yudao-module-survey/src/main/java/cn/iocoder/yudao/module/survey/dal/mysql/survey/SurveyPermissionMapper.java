@@ -26,6 +26,10 @@ public interface SurveyPermissionMapper extends BaseMapperX<SurveyPermissionDO> 
                 .orderByAsc(SurveyPermissionDO::getId));
     }
 
+    default List<SurveyPermissionDO> selectListByUserId(Long userId) {
+        return selectList(SurveyPermissionDO::getUserId, userId);
+    }
+
     default List<SurveyPermissionDO> selectListBySurveyIdsAndUserId(Collection<Long> surveyIds, Long userId) {
         return selectList(new LambdaQueryWrapperX<SurveyPermissionDO>()
                 .in(SurveyPermissionDO::getSurveyId, surveyIds)

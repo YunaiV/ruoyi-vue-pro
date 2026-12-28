@@ -36,8 +36,14 @@ import static cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyVa
 @UtilityClass
 public class SurveyConditionMatcher {
 
+    /**
+     * 选项、文本类左值可用的操作符
+     */
     private static final List<SurveyLogicOperatorEnum> KEY_OPERATORS = Arrays.asList(EQ, NE, IN, NOT_IN,
             CONTAINS, NOT_CONTAINS);
+    /**
+     * 数值、日期时间类左值可用的操作符
+     */
     private static final List<SurveyLogicOperatorEnum> NUMBER_OPERATORS = Arrays.asList(EQ, NE, IN, NOT_IN,
             GT, GTE, LT, LTE, BETWEEN);
 
@@ -55,7 +61,13 @@ public class SurveyConditionMatcher {
          */
         enum Kind { NUMBER, ORDERED, TEXT, KEYS, PATH, NONE }
 
+        /**
+         * 形态
+         */
         private final Kind kind;
+        /**
+         * 左值，类型由形态决定
+         */
         private final Object value;
 
         Operand(Kind kind, Object value) {

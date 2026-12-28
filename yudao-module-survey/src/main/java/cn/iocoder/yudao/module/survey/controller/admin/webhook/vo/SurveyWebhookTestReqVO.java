@@ -6,7 +6,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
-import lombok.ToString;
 
 @Schema(description = "管理后台 - 问卷 Webhook 测试 Request VO")
 @Data
@@ -26,12 +25,10 @@ public class SurveyWebhookTestReqVO {
 
     @Schema(description = "推送地址", example = "https://example.com/hook")
     @Size(max = 500, message = "推送地址长度不能超过 500 个字符")
-    @ToString.Exclude
     private String url;
 
     @Schema(description = "签名密钥", example = "SEC123")
     @Size(max = 128, message = "签名密钥长度不能超过 128 个字符")
-    @ToString.Exclude
     private String secret;
 
 }

@@ -550,8 +550,8 @@ public class SurveyServiceImpl implements SurveyService {
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptySet();
         }
-        // TODO @AI：先查询出来，再做后续的操作呀。
-        return convertSet(surveyMapper.selectByIds(ids), SurveyDO::getId, survey ->
+        List<SurveyDO> surveys = surveyMapper.selectByIds(ids);
+        return convertSet(surveys, SurveyDO::getId, survey ->
                 SurveyContentUtils.hasUnpublishedChange(survey, survey.getVersion() == null ? null
                         : versionService.getVersionFromCache(survey.getId(), survey.getVersion())));
     }

@@ -38,17 +38,35 @@ public class SurveyAnswerValidator {
      */
     public static final int MAX_UPLOAD_COUNT = 9;
 
+    /**
+     * 比重题各项之和的要求值
+     */
     private static final BigDecimal HUNDRED = new BigDecimal("100");
+    /**
+     * 1 MB 对应的字节数
+     */
     private static final BigDecimal BYTES_PER_MB = new BigDecimal("1048576");
 
+    /**
+     * 错误提示：答案格式不正确
+     */
     private static final String INVALID_FORMAT = "格式不正确";
+    /**
+     * 错误提示：包含无效的选项
+     */
     private static final String INVALID_OPTION = "包含无效的选项";
 
+    /**
+     * 被校验的题目
+     */
     private final SurveyQuestion rootQuestion;
     /**
      * 提示前缀，含题号与标题
      */
     private final String prefix;
+    /**
+     * 已收集的错误
+     */
     private final List<SurveyAnswerError> errors = new ArrayList<>();
 
     SurveyAnswerValidator(SurveyQuestion question, String prefix) {
@@ -64,7 +82,13 @@ public class SurveyAnswerValidator {
     @AllArgsConstructor
     private static class Location {
 
+        /**
+         * 行 Key；不涉及行时为空串
+         */
         private final String rowKey;
+        /**
+         * 列 Key；不涉及列时为空串
+         */
         private final String colKey;
         /**
          * 位置文案，拼在题目标题之后

@@ -25,6 +25,9 @@ import java.util.Arrays;
 @Component
 public class SurveyAiClient {
 
+    /**
+     * 采样温度；取较低值，使生成的题目格式更稳定
+     */
     private static final double TEMPERATURE = 0.3;
 
     /**

@@ -26,6 +26,9 @@ import static cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyVa
 @UtilityClass
 public class SurveySlotKeyUtils {
 
+    /**
+     * 名额项 Key 中各部分的分隔符
+     */
     private static final String SEPARATOR = ":";
 
     /**

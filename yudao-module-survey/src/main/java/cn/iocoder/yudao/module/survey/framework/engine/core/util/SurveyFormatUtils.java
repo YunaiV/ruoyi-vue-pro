@@ -18,16 +18,46 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 @UtilityClass
 public class SurveyFormatUtils {
 
+    /**
+     * 题目、选项、行列 Key：字母开头，最长 32 位
+     */
     private static final Pattern KEY_PATTERN = Pattern.compile("[a-zA-Z][a-zA-Z0-9_]{0,31}");
+    /**
+     * 颜色值，格式 #RRGGBB
+     */
     private static final Pattern COLOR_PATTERN = Pattern.compile("#[0-9A-Fa-f]{6}");
+    /**
+     * 手机号：11 位，以 13~19 开头
+     */
     private static final Pattern MOBILE_PATTERN = Pattern.compile("1[3-9]\\d{9}");
+    /**
+     * 邮箱
+     */
     private static final Pattern EMAIL_PATTERN = Pattern.compile(
             "[A-Za-z0-9._%+-]{1,64}@([A-Za-z0-9-]{1,63}\\.){1,8}[A-Za-z]{2,24}");
+    /**
+     * 18 位身份证号，末位为数字或大写 X
+     */
     private static final Pattern ID_CARD_PATTERN = Pattern.compile("[1-9]\\d{16}[\\dX]");
+    /**
+     * http 或 https 地址，不含空白、引号与尖括号
+     */
     private static final Pattern URL_PATTERN = Pattern.compile("[hH][tT][tT][pP][sS]?://[^\\x00-\\x20\\xA0\\x{3000}<>\"'`\\\\]+");
+    /**
+     * 日期，格式 yyyy-MM-dd
+     */
     private static final Pattern DATE_PATTERN = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+    /**
+     * 时间，格式 HH:mm 或 HH:mm:ss
+     */
     private static final Pattern TIME_PATTERN = Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?");
+    /**
+     * 预约日期，格式 yyyyMMdd
+     */
     private static final Pattern BOOKING_DATE_PATTERN = Pattern.compile("\\d{8}");
+    /**
+     * 预约时段，格式 HHmm-HHmm
+     */
     private static final Pattern BOOKING_SLOT_PATTERN = Pattern.compile("([01]\\d|2[0-3])[0-5]\\d-([01]\\d|2[0-3])[0-5]\\d");
 
     /**
@@ -35,14 +65,26 @@ public class SurveyFormatUtils {
      */
     private static final Pattern URL_ORIGIN_PATTERN = Pattern.compile("^[a-zA-Z][a-zA-Z0-9+.-]*://[^/?#]*");
 
+    /**
+     * 身份证号前 17 位的加权因子
+     */
     private static final int[] ID_CARD_WEIGHTS = {7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2};
+    /**
+     * 身份证号的校验码，下标为加权和除以 11 的余数
+     */
     private static final String ID_CARD_CHECK_CODES = "10X98765432";
+    /**
+     * 平年各月的天数，下标 0 为 1 月
+     */
     private static final int[] MONTH_DAYS = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
 
     /**
      * 可在浏览器中执行脚本的扩展名，不受题目配置影响，一律拒绝
      */
     private static final List<String> DENIED_EXTENSIONS = Arrays.asList("html", "htm", "svg", "js", "jsp");
+    /**
+     * 图片的扩展名
+     */
     private static final List<String> IMAGE_EXTENSIONS = Arrays.asList("jpg", "jpeg", "png", "gif", "webp", "bmp");
 
     /**

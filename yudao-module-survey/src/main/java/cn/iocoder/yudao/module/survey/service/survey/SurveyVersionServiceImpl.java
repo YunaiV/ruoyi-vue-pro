@@ -7,7 +7,7 @@ import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyVersionMapper;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionBO;
-import cn.iocoder.yudao.module.survey.util.SurveyMergedQuestionUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyQuestionUtils;
 import jakarta.annotation.Resource;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
@@ -65,7 +65,7 @@ public class SurveyVersionServiceImpl implements SurveyVersionService {
     @Override
     public Map<String, SurveyMergedQuestionBO> getMergedQuestionMap(Long surveyId) {
         List<SurveyVersionDO> versions = getVersionListBySurveyId(surveyId);
-        return SurveyMergedQuestionUtils.mergeQuestionMap(versions, version -> getSchema(surveyId, version));
+        return SurveyQuestionUtils.mergeQuestionMap(versions, version -> getSchema(surveyId, version));
     }
 
     @Override

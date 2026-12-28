@@ -5,7 +5,6 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import lombok.Data;
-import lombok.ToString;
 
 import java.util.Map;
 
@@ -24,14 +23,12 @@ public class SurveyPublicSubmitReqVO extends SurveyPublicGateReqVO {
 
     @Schema(description = "答案", requiredMode = Schema.RequiredMode.REQUIRED, example = "{\"q1\":\"张三\"}")
     @NotNull(message = "答案不能为空")
-    @ToString.Exclude
     private Map<String, Object> answers;
 
     @Schema(description = "渠道码", example = "wechat")
     private String channelCode;
 
     @Schema(description = "外部透传参数", example = "order-1024")
-    @ToString.Exclude
     private String ext;
 
     @Schema(description = "作答用时，单位：秒", requiredMode = Schema.RequiredMode.REQUIRED, example = "120")
@@ -40,7 +37,7 @@ public class SurveyPublicSubmitReqVO extends SurveyPublicGateReqVO {
     private Integer duration;
 
     @Schema(description = "滑块验证凭证", example = "PfcH6mgr8tpXuMWFjvW6YVaqrswIuwmWI5dsVZSg7sGpWtDCUbHuDEXl3cFB1+VvCC/rAkSwK8Fad52FSuncVg==")
-    @ToString.Exclude // TODO @AI：感觉这个是不是过度了？貌似很多地方都没弄。是不是 @ToString.Exclude 都先不搞先？
+    // TODO DONE @AI：感觉这个是不是过度了？貌似很多地方都没弄。是不是 @ToString.Exclude 都先不搞先？；已移除问卷模块 VO、BO 的该注解
     private String captchaVerification;
 
 }

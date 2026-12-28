@@ -114,6 +114,11 @@ public class SurveyPermissionServiceImpl implements SurveyPermissionService {
     }
 
     @Override
+    public List<SurveyPermissionDO> getPermissionListByUserId(Long userId) {
+        return permissionMapper.selectListByUserId(userId);
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public void updatePermissionListByTransfer(Long surveyId, Long oldOwnerId, Long newOwnerId, Boolean keepCollaborator) {
         // 1. 新负责人不再是协作者

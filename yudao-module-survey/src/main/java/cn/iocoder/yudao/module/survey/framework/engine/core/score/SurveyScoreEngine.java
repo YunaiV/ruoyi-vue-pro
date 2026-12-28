@@ -34,12 +34,30 @@ import static cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyVa
 @UtilityClass
 public class SurveyScoreEngine {
 
+    /**
+     * 计分方式：累加所选选项的分值
+     */
     public static final String MODE_OPTION_SUM = "OPTION_SUM";
+    /**
+     * 计分方式：与正确答案完全一致时得满分，否则为 0 分
+     */
     public static final String MODE_ALL_CORRECT = "ALL_CORRECT";
+    /**
+     * 计分方式：累加矩阵各行的得分
+     */
     public static final String MODE_MATRIX_ROW = "MATRIX_ROW";
+    /**
+     * 计分方式：按填写的数值乘以系数
+     */
     public static final String MODE_NUMBER_VALUE = "NUMBER_VALUE";
 
+    /**
+     * 得分与得分率保留的小数位数
+     */
     private static final int SCORE_SCALE = 2;
+    /**
+     * 得分率的百分比换算系数，也是得分率的上限
+     */
     private static final BigDecimal HUNDRED = new BigDecimal("100");
     /**
      * 总分的最大绝对值，对应答卷表 total_score DECIMAL(10,2)

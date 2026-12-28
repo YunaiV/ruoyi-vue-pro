@@ -107,6 +107,7 @@ import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.SetUtils.asSet;
 import static cn.iocoder.yudao.framework.common.util.object.BeanUtils.toBean;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -717,7 +718,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用，并断言：首页的数量与回收总量不重复统计
         assertEquals(1, surveyService.getRecentSurveyList(null, 10, OTHER_USER_ID).size());
         assertEquals(1L, surveyMapper.selectCountByVisible(OTHER_USER_ID, false, null));
-        assertEquals(3L, surveyMapper.selectAnswerCountSum(OTHER_USER_ID));
+        assertEquals(3L, selectAnswerCountSum());
     }
 
     @Test
@@ -749,7 +750,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     @Test
     public void testSelectAnswerCountSum() {
         // 调用，并断言：没有可见的问卷
-        assertEquals(0L, surveyMapper.selectAnswerCountSum(OTHER_USER_ID));
+        assertEquals(0L, selectAnswerCountSum());
 
         // mock 数据：负责的问卷，同时有本人的协作记录
         Long ownedId = createSurvey(buildSurvey().setAnswerCount(2));
@@ -769,7 +770,12 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         surveyMapper.updateById(new SurveyDO().setId(recycledId).setStatus(SurveyStatusEnum.RECYCLED.getStatus()));
 
         // 调用，并断言：每份问卷只累计一次
-        assertEquals(5L, surveyMapper.selectAnswerCountSum(OTHER_USER_ID));
+        assertEquals(5L, selectAnswerCountSum());
+    }
+
+    private Long selectAnswerCountSum() {
+        return surveyMapper.selectAnswerCountSum(OTHER_USER_ID, convertSet(
+                permissionMapper.selectListByUserId(OTHER_USER_ID), SurveyPermissionDO::getSurveyId));
     }
 
     @Test

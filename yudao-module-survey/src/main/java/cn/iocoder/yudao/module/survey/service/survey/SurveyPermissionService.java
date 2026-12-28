@@ -52,6 +52,14 @@ public interface SurveyPermissionService {
     List<SurveyPermissionDO> getPermissionListBySurveyId(Long surveyId, Long userId);
 
     /**
+     * 获得用户的协作权限列表，不包含其负责的问卷
+     *
+     * @param userId 用户编号
+     * @return 协作权限列表
+     */
+    List<SurveyPermissionDO> getPermissionListByUserId(Long userId);
+
+    /**
      * 转交问卷时更新协作者：新负责人不再是协作者，原负责人可保留为读写协作者
      *
      * @param surveyId 问卷编号

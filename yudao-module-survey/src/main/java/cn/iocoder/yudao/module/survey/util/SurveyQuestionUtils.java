@@ -15,7 +15,7 @@ import lombok.experimental.UtilityClass;
 import java.util.*;
 import java.util.function.Function;
 
-// TODO @AI：QuestionUtils，是不是可以去掉 Merged 这个关键字噢？
+// TODO DONE @AI：QuestionUtils，是不是可以去掉 Merged 这个关键字噢？；已重命名为 SurveyQuestionUtils
 /**
  * 跨版本题目工具类
  *
@@ -24,7 +24,7 @@ import java.util.function.Function;
  * @author 芋道源码
  */
 @UtilityClass
-public class SurveyMergedQuestionUtils {
+public class SurveyQuestionUtils {
 
     /**
      * 合并各版本的可作答题目

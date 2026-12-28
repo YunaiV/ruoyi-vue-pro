@@ -817,6 +817,10 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
         TenantContextHolder.setTenantId(TENANT_ID);
         answerMapper.insert(SurveyTestData.buildAnswer(strangerId, SurveyAnswerStatusEnum.VALID));
 
+        // mock 方法
+        when(permissionService.getPermissionListByUserId(eq(OWNER_ID)))
+                .thenReturn(permissionMapper.selectListByUserId(OWNER_ID));
+
         // 调用，并断言：负责与协作的都计入汇总，回收站中的不计入
         SurveyHomeSummaryRespVO summary = statisticsService.getHomeSummary(OWNER_ID);
         assertEquals(3, summary.getSurveyCount());

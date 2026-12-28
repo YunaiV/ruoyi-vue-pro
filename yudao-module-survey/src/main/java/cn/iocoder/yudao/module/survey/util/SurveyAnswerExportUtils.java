@@ -55,8 +55,14 @@ public class SurveyAnswerExportUtils {
     @AllArgsConstructor
     public static class BaseColumn {
 
-        // TODO @AI：变量
+        // TODO DONE @AI：变量；已补充 Javadoc 注释
+        /**
+         * 表头
+         */
         private final String title;
+        /**
+         * 取值函数：入参为答卷，返回单元格的值
+         */
         private final Function<SurveyAnswerRespVO, Object> valueFunction;
 
     }
@@ -70,7 +76,10 @@ public class SurveyAnswerExportUtils {
     @AllArgsConstructor
     public static class QuestionColumn {
 
-        // TODO @AI：变量
+        // TODO DONE @AI：变量；已补充 Javadoc 注释
+        /**
+         * 题目 Key
+         */
         private final String questionKey;
         /**
          * 多级表头
@@ -91,16 +100,25 @@ public class SurveyAnswerExportUtils {
     @RequiredArgsConstructor
     private static class QuestionColumnBuilder {
 
-        // TODO @AI：变量
+        // TODO DONE @AI：变量；已补充 Javadoc 注释
+        /**
+         * 已删除的题目、选项、行列在表头中的标记
+         */
         private static final String REMOVED_SUFFIX = "（已删除）";
 
-        // TODO @AI：变量
+        // TODO DONE @AI：变量；已补充 Javadoc 注释
+        /**
+         * 跨版本合并后的题目
+         */
         private final Collection<SurveyMergedQuestionBO> questions;
         /**
          * 多选题是否按选项展开为 0、1 列
          */
         private final boolean expandMultiple;
 
+        /**
+         * 已构建的题目列，按题目顺序排列
+         */
         private final List<QuestionColumn> columns = new ArrayList<>();
         /**
          * 当前题目的表头
@@ -296,7 +314,10 @@ public class SurveyAnswerExportUtils {
     @AllArgsConstructor
     public static class Attachment {
 
-        // TODO @AI：变量
+        // TODO DONE @AI：变量；已补充 Javadoc 注释
+        /**
+         * 附件地址，不带查询串
+         */
         private final String url;
         /**
          * 压缩包内的路径

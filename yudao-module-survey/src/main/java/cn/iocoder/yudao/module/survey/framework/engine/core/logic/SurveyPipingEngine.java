@@ -36,6 +36,9 @@ public class SurveyPipingEngine {
      * 单个引用最多展示的码点数
      */
     private static final int MAX_LENGTH = 100;
+    /**
+     * 引用语法：{{题目 Key}}
+     */
     private static final Pattern TOKEN_PATTERN = Pattern.compile("\\{\\{([a-zA-Z][a-zA-Z0-9_]{0,31})}}");
 
     /**

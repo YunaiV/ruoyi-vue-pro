@@ -2,7 +2,6 @@ package cn.iocoder.yudao.module.survey.controller.admin.answer.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.ToString;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -28,7 +27,6 @@ public class SurveyAnswerRespVO {
     private String reviewRemark;
 
     @Schema(description = "答案，Key 为题目 Key", requiredMode = Schema.RequiredMode.REQUIRED)
-    @ToString.Exclude
     private Map<String, Object> answers;
 
     @Schema(description = "测评总分", example = "86.5")
@@ -57,14 +55,12 @@ public class SurveyAnswerRespVO {
     private Integer duration;
 
     @Schema(description = "提交 IP；匿名为空", example = "127.0.0.1")
-    @ToString.Exclude
     private String userIp;
 
     @Schema(description = "浏览器标识；匿名为空", example = "Mozilla/5.0")
     private String userAgent;
 
     @Schema(description = "外部参数；匿名为空", example = "A001")
-    @ToString.Exclude
     private String extValue;
 
     @Schema(description = "是否匿名", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")

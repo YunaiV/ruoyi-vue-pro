@@ -39,8 +39,17 @@ public class SurveyItemProjector {
      */
     public static final String COL_COUNT = "#count";
 
+    /**
+     * 测评得分的列标记，用于总分与维度
+     */
     public static final String COL_SCORE = "score";
+    /**
+     * 测评等级的列标记，用于总分
+     */
     public static final String COL_LEVEL = "level";
+    /**
+     * 测评得分率的列标记，用于维度
+     */
     public static final String COL_RATE = "rate";
 
     /**

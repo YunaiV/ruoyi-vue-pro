@@ -64,7 +64,7 @@ import cn.iocoder.yudao.module.survey.service.survey.SurveyTestData;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
 import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
 import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
-import cn.iocoder.yudao.module.survey.util.SurveyMergedQuestionUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyQuestionUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyPrivacyUtils;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
@@ -205,7 +205,7 @@ public class SurveyAnswerServiceImplTest extends BaseDbAndRedisUnitTest {
         when(versionService.getSchemaList(eq(SURVEY_ID))).thenReturn(
                 Arrays.asList(buildSchema(VERSION), buildSchema(OLD_VERSION)));
         when(versionService.getMergedQuestionMap(eq(SURVEY_ID))).thenReturn(
-                SurveyMergedQuestionUtils.mergeQuestionMap(buildVersions(false), SurveyAnswerTestData::buildSchema));
+                SurveyQuestionUtils.mergeQuestionMap(buildVersions(false), SurveyAnswerTestData::buildSchema));
         when(permissionService.validateSurveyReadable(eq(SURVEY_ID), eq(USER_ID)))
                 .thenReturn(SurveyDO.builder().id(SURVEY_ID).title("员工/调研").build());
         when(adminUserApi.getUserMap(any())).thenReturn(Collections.singletonMap(100L,
@@ -1583,7 +1583,7 @@ public class SurveyAnswerServiceImplTest extends BaseDbAndRedisUnitTest {
         options.removeIf(option -> "p".equals(option.getKey()));
         latestQuestion.setOptions(options);
         getOption(latestQuestion, "o").setOther(false);
-        Map<String, SurveyMergedQuestionBO> questionMap = SurveyMergedQuestionUtils.mergeQuestionMap(buildVersions(false),
+        Map<String, SurveyMergedQuestionBO> questionMap = SurveyQuestionUtils.mergeQuestionMap(buildVersions(false),
                 version -> VERSION.equals(version) ? latestSchema : oldSchema);
         mockAnswerList(buildRespVO(1L, OLD_VERSION, "q_2", choice("p")),
                 buildRespVO(2L, OLD_VERSION, "q_2", map("keys", Collections.singletonList("o"),

@@ -82,6 +82,9 @@ public class SurveyAnswerUtils {
          */
         TEXT(SurveyAnswerFilterReqBO.OP_EQ, SurveyAnswerFilterReqBO.OP_LIKE);
 
+        /**
+         * 可用的操作符，参见 {@link SurveyAnswerFilterReqBO} 的 OP_ 常量
+         */
         private final List<String> ops;
 
         ValueKind(String... ops) {

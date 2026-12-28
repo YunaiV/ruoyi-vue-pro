@@ -69,8 +69,17 @@ public class SurveySchemaChecker {
      */
     private static final String CODE_EVALUATION = "E07";
 
+    /**
+     * 子表单最多包含的子题数
+     */
     private static final int MAX_SUBFORM_CHILDREN = 20;
+    /**
+     * 级联题最多支持的选项级数
+     */
     private static final int MAX_CASCADER_DEPTH = 4;
+    /**
+     * 测评维度的数量上限
+     */
     private static final int MAX_DIMENSIONS = 10;
 
     /**
@@ -783,10 +792,25 @@ public class SurveySchemaChecker {
      */
     private static class CheckContext {
 
+        /**
+         * 问卷内容
+         */
         final SurveySchema schema;
+        /**
+         * 题目列表
+         */
         final List<SurveyQuestion> questions;
+        /**
+         * 题目 Map，Key 为题目 Key
+         */
         final Map<String, SurveyQuestion> questionMap;
+        /**
+         * 题目的顺序，Key 为题目 Key
+         */
         final Map<String, Integer> orderMap;
+        /**
+         * 未通过的检查项
+         */
         final List<SurveyCheckItem> items = new ArrayList<>();
         /**
          * 各题的定位文案，与题目列表下标对应
