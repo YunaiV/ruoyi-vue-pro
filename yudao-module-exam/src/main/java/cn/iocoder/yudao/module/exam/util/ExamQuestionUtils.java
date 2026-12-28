@@ -28,8 +28,6 @@ import java.util.regex.Pattern;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 
-// TODO DONE @AI：抽成一个 utils 把，拿到 util 包下；已将 ExamQuestionContentValidator 迁入 util/ExamQuestionUtils，改为静态方法
-// TODO DONE @AI：拿到 utils 把，拿到 util 包下；可以考虑把 validator 和 parser 抽成一个 utils 噢；已将 ExamQuestionTextParser 与 ExamQuestionContentValidator 合并为 util/ExamQuestionUtils
 /**
  * 试题工具类：试题内容的规范化与校验，以及纯文本、Excel 试题的解析
  *
@@ -838,7 +836,26 @@ public final class ExamQuestionUtils {
      */
     private enum Part {
 
-        STEM, OPTION, ANSWER, ANALYSIS, META
+        /**
+         * 题干：题号行及其后的正文
+         */
+        STEM,
+        /**
+         * 选项：A. / (A) 等选项行；换行的内容拼接到最后一个选项
+         */
+        OPTION,
+        /**
+         * 答案：答案行、[A] 这类单独一行的答案及其后的正文
+         */
+        ANSWER,
+        /**
+         * 解析：解析行及其后的正文
+         */
+        ANALYSIS,
+        /**
+         * 属性：难度、分值、知识点、规则、关键词行；其后的正文不拼接
+         */
+        META
 
     }
 
@@ -847,11 +864,30 @@ public final class ExamQuestionUtils {
      */
     private static class Draft {
 
+        /**
+         * 起始行号，从 1 开始
+         */
         private final int startLine;
+        /**
+         * 结束行号，从 1 开始
+         */
         private int endLine;
+        /**
+         * 当前所在的部分
+         */
         private Part part = Part.STEM;
+        /**
+         * 答案、解析中最近一个分点的序号；0 表示没有分点
+         *
+         * 用于区分 1. 2. 分点与下一题的题号
+         */
         private int subNumber;
 
+        /**
+         * 切换当前所在的部分；部分变化时清空分点序号
+         *
+         * @param nextPart 新的部分
+         */
         private void setPart(Part nextPart) {
             if (this.part != nextPart) {
                 this.part = nextPart;
@@ -859,25 +895,72 @@ public final class ExamQuestionUtils {
             }
         }
 
+        /**
+         * 题型，参见 {@link ExamQuestionTypeEnum} 枚举；为空时按选项与答案推断
+         */
         private Integer type;
+        /**
+         * 难度，参见 {@link ExamQuestionDifficultyEnum} 枚举
+         */
         private Integer difficulty;
+        /**
+         * 分值
+         */
         private BigDecimal score;
+        /**
+         * 知识点名称
+         */
         private String knowledgeName;
+        /**
+         * 是否允许上传附件
+         */
         private boolean allowAttachment;
+        /**
+         * 答案的各行；为 null 表示还没有出现答案行
+         */
         private List<String> answer;
+        /**
+         * 题干的各行
+         */
         private final List<String> stem = new ArrayList<>();
+        /**
+         * 选项列表
+         */
         private final List<ExamQuestionDO.Option> options = new ArrayList<>();
+        /**
+         * 解析的各行
+         */
         private final List<String> analysis = new ArrayList<>();
+        /**
+         * 简答题的关键词；不为空时开启关键词自动判分
+         */
         private final List<String> keywords = new ArrayList<>();
+        /**
+         * 解析过程中的错误
+         */
         private final List<String> errors = new ArrayList<>();
+        /**
+         * 判分规则
+         */
         private final ExamQuestionDO.ScoreRule rule = new ExamQuestionDO.ScoreRule();
 
+        /**
+         * 创建正在解析的试题
+         *
+         * @param startLine 起始行号，从 1 开始
+         * @param type 题型；大题标题指定的默认题型，可以为空
+         */
         private Draft(int startLine, Integer type) {
             this.startLine = startLine;
             this.endLine = startLine;
             this.type = type;
         }
 
+        /**
+         * 把一行正文拼接到当前所在的部分；属性部分的正文忽略
+         *
+         * @param text 正文
+         */
         private void append(String text) {
             if (part == Part.ANSWER) {
                 answer.add(text);

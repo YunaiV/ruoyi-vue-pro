@@ -134,7 +134,6 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
         }
         questionMapper.updateById(updateObj);
 
-        // TODO DONE @AI：这种是不是也要写注释噢。agents md  里面加下；已补充“3.”步骤注释；规则见 backend.md BE-SVC-018，已补充“校验 + 主体调用也算两步”的说明
         // 3. 题库变更时，同步用户刷题记录的题库
         if (ObjUtil.notEqual(question.getBankId(), updateReqVO.getBankId())) {
             userQuestionService.updateQuestionBankAndType(
@@ -316,7 +315,6 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
             bankService.validateBank(reqVO.getBankId());
         }
 
-        // TODO DONE @AI：方法注释；agents md 里加下。一般来说，只要前面是校验，后面识别的，最好有个方法内注释，更有层次感；已按“1. 校验 / 2. 解析”补充方法内序号注释；规则见 backend.md BE-SVC-018，已补充“校验 + 主体调用也算两步”的说明
         // 2. 解析并预检
         return buildImportResult(parseTextItems(reqVO), 0);
     }
@@ -327,7 +325,6 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
         // 1. 校验题库存在且启用
         bankService.validateBank(reqVO.getBankId());
 
-        // TODO DONE @AI：方法注释；agents md 里加下。一般来说，只要前面是校验，后面识别的，最好有个方法内注释，更有层次感；已按“1. 校验 / 2. 解析并导入”补充方法内序号注释；规则见 backend.md BE-SVC-018，已补充“校验 + 主体调用也算两步”的说明
         // 2. 解析并导入预检通过的试题
         return importItems(parseTextItems(reqVO), reqVO.getSkipDuplicate());
     }
@@ -362,7 +359,6 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
             bankService.validateBank(bankId);
         }
 
-        // TODO DONE @AI：方法注释；agents md 里加下。一般来说，只要前面是校验，后面识别的，最好有个方法内注释，更有层次感；已按“1. 校验 / 2. 解析”补充方法内序号注释；规则见 backend.md BE-SVC-018，已补充“校验 + 主体调用也算两步”的说明
         // 2. 读取 Excel 并预检
         return buildImportResult(parseExcelItems(bankId, readExcel(file)), 0);
     }
@@ -373,7 +369,6 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
         // 1. 校验题库存在且启用
         bankService.validateBank(bankId);
 
-        // TODO DONE @AI：方法注释；agents md 里加下。一般来说，只要前面是校验，后面识别的，最好有个方法内注释，更有层次感；已按“1. 校验 / 2. 解析并导入”补充方法内序号注释；规则见 backend.md BE-SVC-018，已补充“校验 + 主体调用也算两步”的说明
         // 2. 读取 Excel，并导入预检通过的试题
         return importItems(parseExcelItems(bankId, readExcel(file)), skipDuplicate);
     }
@@ -421,7 +416,6 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
         return rows;
     }
 
-    // TODO DONE @AI：犯法注释；一般 service 的 private 方法，都写下注释；agents md 记下；已补充方法 Javadoc；规则已有 backend.md BE-JAVA-008
     /**
      * 解析 Excel 中的试题行，并预检
      *
@@ -439,7 +433,6 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
         return items;
     }
 
-    // TODO DONE @AI：犯法注释；一般 service 的 private 方法，都写下注释；agents md 记下；已补充方法 Javadoc；规则已有 backend.md BE-JAVA-008
     /**
      * 解析 Excel 中的一行试题；无法识别的值追加到错误列表，不抛出异常
      *
@@ -487,10 +480,6 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
         errors.addAll(ExamQuestionUtils.parseScoreRule(row.getScoreRule(), question));
         return item.setQuestion(question).setKnowledgeName(StrUtil.trim(row.getKnowledgeName()));
     }
-
-    // TODO DONE @AI：犯法注释；一般 service 的 private 方法，都写下注释；agents md 记下；原 parseAllowAttachment 已迁入 ExamQuestionUtils，并补充 Javadoc；规则已有 backend.md BE-JAVA-008
-    // TODO DONE @AI：这里的是、否之类的，是不是得有枚举啊，应该 validator 或者 parser 里面搞下？；已迁入 ExamQuestionUtils#parseAllowAttachment，“是/否”写法收敛为 ALLOW_ATTACHMENT_TRUE_WORDS / ALLOW_ATTACHMENT_FALSE_WORDS 常量
-    // TODO DONE @AI：多个值，是不是要 strutil equalsany 噢。是不是 agents md 漏出来了；已改为 StrUtil.equalsAnyIgnoreCase；规则已有 backend.md BE-EQ-012
 
     @Override
     public List<ExamQuestionImportExcelVO> getImportTemplateList() {
