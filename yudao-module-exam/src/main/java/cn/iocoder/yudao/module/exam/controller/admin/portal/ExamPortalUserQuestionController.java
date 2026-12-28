@@ -77,7 +77,7 @@ public class ExamPortalUserQuestionController {
         return success(true);
     }
 
-    // TODO @AI：风格符；看看有没其它 controller 漏掉的；
+    // ========== VO 拼装 ==========
 
     private List<ExamUserQuestionRespVO> buildUserQuestionList(List<ExamUserQuestionDO> list) {
         Map<Long, ExamQuestionDO> questionMap = questionService.getQuestionMap(

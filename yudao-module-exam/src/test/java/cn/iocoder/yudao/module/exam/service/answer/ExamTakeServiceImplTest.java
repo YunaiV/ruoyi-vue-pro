@@ -1,51 +1,101 @@
 package cn.iocoder.yudao.module.exam.service.answer;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminationSaveReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperComposeSaveReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalAnswerStartReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeAnswerItemReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeBaseReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeEnterReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeEnterRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeSaveReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeSaveRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeStateRespVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeSwitchReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamCandidateDO;
-import cn.iocoder.yudao.module.exam.dal.mysql.answer.ExamAnswerEventMapper;
+import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
+import cn.iocoder.yudao.module.exam.dal.mysql.answer.ExamAnswerMapper;
+import cn.iocoder.yudao.module.exam.dal.mysql.answer.ExamAnswerQuestionMapper;
+import cn.iocoder.yudao.module.exam.dal.mysql.bank.ExamBankMapper;
+import cn.iocoder.yudao.module.exam.dal.mysql.exam.ExamCandidateMapper;
+import cn.iocoder.yudao.module.exam.dal.mysql.question.ExamQuestionMapper;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamEventTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamSubmitTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamTakeResultEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamCandidateStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamPassStatusEnum;
-import cn.iocoder.yudao.module.exam.service.BaseExamServiceTest;
+import cn.iocoder.yudao.module.exam.enums.exam.ExamScopeTypeEnum;
+import cn.iocoder.yudao.module.exam.enums.exam.ExamScoreStrategyEnum;
+import cn.iocoder.yudao.module.exam.enums.exam.ExamScoreVisibleTypeEnum;
+import cn.iocoder.yudao.module.exam.enums.exam.ExamStandardAnswerVisibleTypeEnum;
+import cn.iocoder.yudao.module.exam.enums.paper.ExamPaperModeEnum;
+import cn.iocoder.yudao.module.exam.enums.question.ExamPartialScoreModeEnum;
+import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionTypeEnum;
+import cn.iocoder.yudao.module.exam.service.bank.ExamBankServiceImpl;
+import cn.iocoder.yudao.module.exam.service.category.ExamCategoryServiceImpl;
+import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateService;
+import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateTemplateService;
+import cn.iocoder.yudao.module.exam.service.exam.ExamCandidateServiceImpl;
+import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
+import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationServiceImpl;
+import cn.iocoder.yudao.module.exam.service.exam.ExamResultServiceImpl;
+import cn.iocoder.yudao.module.exam.service.mark.ExamMarkRecordService;
+import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
+import cn.iocoder.yudao.module.exam.service.paper.ExamPaperServiceImpl;
 import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionService;
+import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionServiceImpl;
+import cn.iocoder.yudao.module.exam.service.question.ExamQuestionServiceImpl;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.autoconfigure.transaction.TransactionAutoConfiguration;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 /**
@@ -53,15 +103,105 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-public class ExamTakeServiceImplTest extends BaseExamServiceTest {
+@ImportAutoConfiguration(TransactionAutoConfiguration.class) // 开启事务，使 @Transactional 与 TransactionTemplate 生效
+@Import({ExamScoreEvaluator.class, ExamCategoryServiceImpl.class, ExamBankServiceImpl.class,
+        ExamQuestionServiceImpl.class, ExamPaperServiceImpl.class, ExamExaminationServiceImpl.class,
+        ExamCandidateServiceImpl.class, ExamResultServiceImpl.class, ExamAnswerServiceImpl.class,
+        ExamTakeServiceImpl.class, ExamPortalExamServiceImpl.class, ExamUserQuestionServiceImpl.class})
+public class ExamTakeServiceImplTest extends BaseDbUnitTest {
+
+    private static final Long USER_ID_A = 101L;
+    private static final Long USER_ID_B = 102L;
+    private static final Long MARKER_USER_ID = 201L;
+    private static final Long ADMIN_USER_ID = 1L;
+    private static final String USER_IP = "127.0.0.1";
+
+    @Resource
+    private ExamPaperService paperService;
+    @Resource
+    private ExamExaminationService examService;
+    @Resource
+    private ExamTakeService takeService;
+
+    @Resource
+    private ExamBankMapper bankMapper;
+    @Resource
+    private ExamQuestionMapper questionMapper;
+    @Resource
+    private ExamCandidateMapper candidateMapper;
+    @Resource
+    private ExamAnswerMapper answerMapper;
+    @Resource
+    private ExamAnswerQuestionMapper answerQuestionMapper;
+
+    @MockitoBean
+    private AdminUserApi adminUserApi;
+    @MockitoBean
+    private DeptApi deptApi;
+    @MockitoBean
+    private PasswordEncoder passwordEncoder;
+    @MockitoBean
+    private ExamCertificateService certificateService;
+    @MockitoBean
+    private ExamCertificateTemplateService certificateTemplateService;
+    @MockitoBean
+    private ExamMarkRecordService markRecordService;
+
+    /**
+     * 单选、多选、填空、简答各 1 题；依次为 2、4、4、10 分
+     */
+    private ExamQuestionDO single;
+    private ExamQuestionDO multiple;
+    private ExamQuestionDO blank;
+    private ExamQuestionDO essay;
 
     @Resource
     private ExamAnswerService answerService;
     @Resource
     private ExamUserQuestionService userQuestionService;
 
-    @Resource
-    private ExamAnswerEventMapper answerEventMapper;
+    @BeforeEach
+    public void setUp() {
+        // mock 方法：用户
+        Map<Long, AdminUserRespDTO> userMap = new HashMap<>();
+        for (Long userId : Arrays.asList(ADMIN_USER_ID, USER_ID_A, USER_ID_B, MARKER_USER_ID)) {
+            AdminUserRespDTO user = new AdminUserRespDTO();
+            user.setId(userId);
+            user.setNickname("用户" + userId);
+            user.setDeptId(10L);
+            user.setStatus(CommonStatusEnum.ENABLE.getStatus());
+            userMap.put(userId, user);
+        }
+        lenient().when(adminUserApi.getUserList(anyCollection())).thenAnswer(invocation -> {
+            Collection<Long> userIds = invocation.getArgument(0);
+            return filterList(userMap.values(), user -> userIds.contains(user.getId()));
+        });
+        lenient().when(adminUserApi.getUser(anyLong())).thenAnswer(
+                invocation -> userMap.get(invocation.<Long>getArgument(0)));
+        lenient().when(adminUserApi.getUserMap(anyCollection())).thenReturn(userMap);
+        lenient().when(adminUserApi.getUserListByStatus(CommonStatusEnum.ENABLE.getStatus()))
+                .thenReturn(new ArrayList<>(userMap.values()));
+        lenient().when(adminUserApi.getUserListByDeptIds(anyCollection())).thenAnswer(invocation -> {
+            Collection<Long> deptIds = invocation.getArgument(0);
+            return filterList(userMap.values(), user -> deptIds.contains(user.getDeptId()));
+        });
+        lenient().when(adminUserApi.getUserListByNickname(anyString())).thenAnswer(invocation -> {
+            String nickname = invocation.getArgument(0);
+            return filterList(userMap.values(), user -> user.getNickname().contains(nickname));
+        });
+
+        // mock 数据：试题
+        Long bankId = createBank("题库", true);
+        single = createQuestion(bankId, ExamQuestionTypeEnum.SINGLE,
+                new ExamQuestionDO.StandardAnswer().setValues(Collections.singletonList("A")), new ExamQuestionDO.ScoreRule());
+        multiple = createQuestion(bankId, ExamQuestionTypeEnum.MULTIPLE,
+                new ExamQuestionDO.StandardAnswer().setValues(Arrays.asList("A", "B")),
+                new ExamQuestionDO.ScoreRule().setPartialScoreMode(ExamPartialScoreModeEnum.HALF.getMode()));
+        blank = createQuestion(bankId, ExamQuestionTypeEnum.BLANK, new ExamQuestionDO.StandardAnswer().setBlanks(
+                Arrays.asList(Collections.singletonList("甲"), Collections.singletonList("乙"))), new ExamQuestionDO.ScoreRule());
+        essay = createQuestion(bankId, ExamQuestionTypeEnum.ESSAY,
+                new ExamQuestionDO.StandardAnswer().setText("参考答案"), new ExamQuestionDO.ScoreRule());
+    }
 
     @Test
     public void testStartAnswer_success() {
@@ -98,11 +238,11 @@ public class ExamTakeServiceImplTest extends BaseExamServiceTest {
         Long examinationId = createExam(false, exam -> {});
         Long answerId = startAnswer(examinationId, USER_ID_A);
         String token = enterAnswer(answerId, USER_ID_A);
-        ExamTakeSaveReqVO reqVO = buildSaveReqVO(answerId, token, buildAnswer(answerId, single, 1, "A"),
-                buildAnswer(answerId, blank, 1, "错误", "错误"));
+        takeService.saveAnswerList(USER_ID_A, buildSaveReqVO(answerId, token, buildAnswer(answerId, single, "A"),
+                buildAnswer(answerId, blank, "错误", "错误")));
 
         // 调用：同一答卷同时交卷
-        executeConcurrently(() -> takeService.submitAnswer(USER_ID_A, reqVO));
+        executeConcurrently(() -> takeService.submitAnswer(USER_ID_A, buildBaseReqVO(answerId, token)));
         // 断言：只判分、同步错题 1 次
         ExamAnswerDO answer = answerMapper.selectById(answerId);
         assertEquals(ExamAnswerStatusEnum.FINISHED.getStatus(), answer.getStatus());
@@ -214,7 +354,7 @@ public class ExamTakeServiceImplTest extends BaseExamServiceTest {
         reqVO.setAnswerId(answerId);
 
         // 调用
-        ExamTakeEnterRespVO respVO = takeService.enterAnswer(USER_ID_A, reqVO, USER_IP);
+        ExamTakeEnterRespVO respVO = takeService.enterAnswer(USER_ID_A, reqVO);
         // 断言：不能包含答案、解析、判分规则
         assertEquals(ExamTakeResultEnum.OK.getResult(), respVO.getResult());
         assertEquals(4, respVO.getQuestions().size());
@@ -236,54 +376,46 @@ public class ExamTakeServiceImplTest extends BaseExamServiceTest {
         assertServiceException(() -> enterAnswer(answerId, USER_ID_B), ANSWER_NOT_EXISTS);
         assertServiceException(() -> takeService.saveAnswerList(USER_ID_B, buildSaveReqVO(answerId, sessionToken)),
                 ANSWER_NOT_EXISTS);
-        assertServiceException(() -> takeService.heartbeat(USER_ID_B, buildSaveReqVO(answerId, sessionToken)),
+        assertServiceException(() -> takeService.heartbeat(USER_ID_B, buildBaseReqVO(answerId, sessionToken)),
                 ANSWER_NOT_EXISTS);
-        assertServiceException(() -> takeService.submitAnswer(USER_ID_B, buildSaveReqVO(answerId, sessionToken)),
+        assertServiceException(() -> takeService.submitAnswer(USER_ID_B, buildBaseReqVO(answerId, sessionToken)),
                 ANSWER_NOT_EXISTS);
     }
 
     @Test
-    public void testEnterAnswer_takeover() {
-        // 准备参数
+    public void testEnterAnswer_kick() {
+        // 准备参数：单设备作答
         Long examinationId = createExam(false, exam -> {});
         Long answerId = startAnswer(examinationId, USER_ID_A);
         String oldToken = enterAnswer(answerId, USER_ID_A);
-        ExamTakeEnterReqVO reqVO = new ExamTakeEnterReqVO();
-        reqVO.setAnswerId(answerId);
 
-        // 调用，并断言：其它设备需要确认，且不返回试题
-        ExamTakeEnterRespVO confirmRespVO = takeService.enterAnswer(USER_ID_A, reqVO, USER_IP);
-        assertEquals(ExamTakeResultEnum.NEED_CONFIRM.getResult(), confirmRespVO.getResult());
-        assertTrue(confirmRespVO.getQuestions() == null || confirmRespVO.getQuestions().isEmpty());
-
-        // 调用，并断言：确认后，原设备被踢下线，且不能保存作答
-        String newToken = takeService.enterAnswer(USER_ID_A, reqVO.setForce(true), USER_IP).getSessionToken();
+        // 调用，并断言：其它设备进入后，直接获得新令牌
+        String newToken = enterAnswer(answerId, USER_ID_A);
         assertNotEquals(oldToken, newToken);
-        ExamTakeSaveRespVO saveRespVO = takeService.saveAnswerList(USER_ID_A, buildSaveReqVO(
-                answerId, oldToken, buildAnswer(answerId, single, 1, "A")));
+
+        // 断言：原设备被踢下线，且不能保存作答
+        ExamTakeStateRespVO saveRespVO = takeService.saveAnswerList(USER_ID_A, buildSaveReqVO(
+                answerId, oldToken, buildAnswer(answerId, single, "A")));
         assertEquals(ExamTakeResultEnum.KICKED.getResult(), saveRespVO.getResult());
+        assertEquals(ExamTakeResultEnum.KICKED.getResult(),
+                takeService.heartbeat(USER_ID_A, buildBaseReqVO(answerId, oldToken)).getResult());
         assertTrue(getAnswerQuestion(answerId, single).getUserAnswer().isEmpty());
     }
 
     @Test
-    public void testSaveAnswerList_revision() {
+    public void testSaveAnswerList_lastWrite() {
         // 准备参数
         Long answerId = startAnswer(createExam(false, exam -> {}), USER_ID_A);
         String token = enterAnswer(answerId, USER_ID_A);
-        takeService.saveAnswerList(USER_ID_A, buildSaveReqVO(answerId, token,
-                buildAnswer(answerId, single, 5, "B")));
 
-        // 调用，并断言：乱序到达的旧作答，不会覆盖新作答
-        ExamTakeSaveRespVO.Item staleItem = takeService.saveAnswerList(USER_ID_A, buildSaveReqVO(answerId, token,
-                buildAnswer(answerId, single, 3, "C"))).getItems().get(0);
-        assertEquals(ExamTakeResultEnum.STALE.getResult(), staleItem.getResult());
-        assertEquals(5L, staleItem.getRevision());
-        assertEquals(Collections.singletonList("B"), staleItem.getUserAnswer());
-
-        // 调用，并断言：重复提交相同序号
+        // 调用，并断言：同一请求内重复提交时，以最后一次为准
         assertEquals(ExamTakeResultEnum.OK.getResult(), takeService.saveAnswerList(USER_ID_A, buildSaveReqVO(
-                answerId, token, buildAnswer(answerId, single, 5, "B"))).getItems().get(0).getResult());
-        assertEquals(Collections.singletonList("B"), getAnswerQuestion(answerId, single).getUserAnswer());
+                answerId, token, buildAnswer(answerId, single, "B"), buildAnswer(answerId, single, "C"))).getResult());
+        assertEquals(Collections.singletonList("C"), getAnswerQuestion(answerId, single).getUserAnswer());
+
+        // 调用，并断言：后到达的作答覆盖之前的作答
+        takeService.saveAnswerList(USER_ID_A, buildSaveReqVO(answerId, token, buildAnswer(answerId, single, "A")));
+        assertEquals(Collections.singletonList("A"), getAnswerQuestion(answerId, single).getUserAnswer());
     }
 
     @Test
@@ -295,19 +427,19 @@ public class ExamTakeServiceImplTest extends BaseExamServiceTest {
 
         // 调用，并断言异常：单选题提交多个选项
         assertServiceException(() -> takeService.saveAnswerList(USER_ID_A, buildSaveReqVO(answerId, token,
-                buildAnswer(answerId, single, 1, "A", "B"))), ANSWER_CONTENT_INVALID);
+                buildAnswer(answerId, single, "A", "B"))), ANSWER_CONTENT_INVALID);
 
         // 调用，并断言异常：选项标识不正确
         assertServiceException(() -> takeService.saveAnswerList(USER_ID_A, buildSaveReqVO(answerId, token,
-                buildAnswer(answerId, multiple, 1, "<script>"))), ANSWER_CONTENT_INVALID);
+                buildAnswer(answerId, multiple, "<script>"))), ANSWER_CONTENT_INVALID);
 
         // 调用，并断言异常：附件地址不正确
         assertServiceException(() -> takeService.saveAnswerList(USER_ID_A, buildSaveReqVO(answerId, token,
-                buildAnswer(answerId, essay, 1, "作答", "javascript:alert(1)"))), ANSWER_ATTACHMENT_INVALID);
+                buildAnswer(answerId, essay, "作答", "javascript:alert(1)"))), ANSWER_ATTACHMENT_INVALID);
 
         // 调用，并断言异常：提交其他人答卷的试题
         assertServiceException(() -> takeService.saveAnswerList(USER_ID_A, buildSaveReqVO(answerId, token,
-                buildAnswer(otherAnswerId, single, 1, "A"))), ANSWER_CONTENT_INVALID);
+                buildAnswer(otherAnswerId, single, "A"))), ANSWER_CONTENT_INVALID);
     }
 
     @Test
@@ -320,7 +452,7 @@ public class ExamTakeServiceImplTest extends BaseExamServiceTest {
 
         // 调用，并断言：每次心跳都返回最近的监考通知，由前端去重
         for (int i = 0; i < 2; i++) {
-            ExamTakeStateRespVO respVO = takeService.heartbeat(USER_ID_A, buildSaveReqVO(answerId, token));
+            ExamTakeStateRespVO respVO = takeService.heartbeat(USER_ID_A, buildBaseReqVO(answerId, token));
             assertEquals(ExamTakeResultEnum.OK.getResult(), respVO.getResult());
             assertEquals(2, respVO.getNotices().size());
             assertEquals(ExamEventTypeEnum.WARN.getType(), respVO.getNotices().get(0).getEventType());
@@ -337,28 +469,33 @@ public class ExamTakeServiceImplTest extends BaseExamServiceTest {
         Long answerId = startAnswer(examinationId, USER_ID_A);
         String token = enterAnswer(answerId, USER_ID_A);
 
-        // 调用，并断言：第 1 次；返回页面后补充时长，不重复计数
-        assertEquals(1, reportSwitch(answerId, token, "event-1", null).getSwitchCount());
-        assertEquals(1, reportSwitch(answerId, token, "event-1", 3000L).getSwitchCount());
-        assertEquals(3000L, answerEventMapper.selectByAnswerIdAndClientEventId(
-                answerId, "event-1").getDurationMs());
+        takeService.saveAnswerList(USER_ID_A, buildSaveReqVO(answerId, token, buildAnswer(answerId, single, "A")));
 
-        // 调用，并断言：达到上限，自动收卷，且同时提交的作答不会丢失
-        ExamTakeStateRespVO respVO = reportSwitch(answerId, token, "event-2", null);
+        // 调用，并断言：第 1 次
+        ExamTakeStateRespVO respVO = takeService.reportSwitch(USER_ID_A, buildBaseReqVO(answerId, token), USER_IP);
+        assertEquals(ExamTakeResultEnum.OK.getResult(), respVO.getResult());
+        assertEquals(1, respVO.getSwitchCount());
+
+        // 调用，并断言：达到上限，自动收卷，已保存的作答参与判分
+        respVO = takeService.reportSwitch(USER_ID_A, buildBaseReqVO(answerId, token), USER_IP);
         assertEquals(ExamTakeResultEnum.SUBMITTED.getResult(), respVO.getResult());
         ExamAnswerDO answer = answerMapper.selectById(answerId);
         assertEquals(ExamSubmitTypeEnum.SWITCH.getType(), answer.getSubmitType());
         assertEquals(0, new BigDecimal("2").compareTo(answer.getTotalScore()));
     }
 
-    private ExamTakeStateRespVO reportSwitch(Long answerId, String token, String eventId, Long durationMs) {
-        ExamTakeSwitchReqVO reqVO = new ExamTakeSwitchReqVO();
-        reqVO.setAnswerId(answerId);
-        reqVO.setSessionToken(token);
-        reqVO.setItems(Collections.singletonList(buildAnswer(answerId, single, 1, "A")));
-        reqVO.setEventType(ExamEventTypeEnum.SWITCH_SCREEN.getType()).setClientEventId(eventId)
-                .setDurationMs(durationMs);
-        return takeService.reportSwitch(USER_ID_A, reqVO, USER_IP);
+    @Test
+    public void testHeartbeat_switchExceed() {
+        // 准备参数：切屏次数已达到上限，但上报后没有收卷成功
+        Long examinationId = createExam(false, exam -> exam.getAntiCheatConfig().setMaxSwitchCount(2));
+        Long answerId = startAnswer(examinationId, USER_ID_A);
+        String token = enterAnswer(answerId, USER_ID_A);
+        answerMapper.updateById(new ExamAnswerDO().setId(answerId).setSwitchCount(2));
+
+        // 调用，并断言：心跳时补查上限，自动收卷
+        assertEquals(ExamTakeResultEnum.SUBMITTED.getResult(),
+                takeService.heartbeat(USER_ID_A, buildBaseReqVO(answerId, token)).getResult());
+        assertEquals(ExamSubmitTypeEnum.SWITCH.getType(), answerMapper.selectById(answerId).getSubmitType());
     }
 
     @Test
@@ -386,7 +523,7 @@ public class ExamTakeServiceImplTest extends BaseExamServiceTest {
         String token = enterAnswer(answerId, USER_ID_A);
 
         // 调用，并断言异常
-        assertServiceException(() -> takeService.submitAnswer(USER_ID_A, buildSaveReqVO(answerId, token)),
+        assertServiceException(() -> takeService.submitAnswer(USER_ID_A, buildBaseReqVO(answerId, token)),
                 ANSWER_MIN_SUBMIT, 10);
     }
 
@@ -398,9 +535,11 @@ public class ExamTakeServiceImplTest extends BaseExamServiceTest {
         LocalDateTime deadlineTime = LocalDateTime.now().withNano(0).minusMinutes(1);
         answerMapper.updateById(new ExamAnswerDO().setId(answerId).setDeadlineTime(deadlineTime));
 
-        // 调用，并断言：超时后的作答，不参与判分
+        // 调用，并断言：超时后的作答不能保存，按截止时间收卷
+        assertEquals(ExamTakeResultEnum.SUBMITTED.getResult(), takeService.saveAnswerList(USER_ID_A,
+                buildSaveReqVO(answerId, token, buildAnswer(answerId, single, "A"))).getResult());
         assertEquals(ExamTakeResultEnum.SUBMITTED.getResult(), takeService.submitAnswer(USER_ID_A,
-                buildSaveReqVO(answerId, token, buildAnswer(answerId, single, 1, "A"))).getResult());
+                buildBaseReqVO(answerId, token)).getResult());
         ExamAnswerDO answer = answerMapper.selectById(answerId);
         assertEquals(ExamSubmitTypeEnum.TIMEOUT.getType(), answer.getSubmitType());
         assertEquals(deadlineTime, answer.getSubmitTime());
@@ -413,7 +552,7 @@ public class ExamTakeServiceImplTest extends BaseExamServiceTest {
         // 准备参数：首次分；第 1 次未作答得 0 分，第 2 次 8 分
         Long examinationId = createExam(false, exam -> exam.setMaxAttempts(2).setScoreStrategy(3));
         Long firstAnswerId = startAnswer(examinationId, USER_ID_A);
-        takeService.submitAnswer(USER_ID_A, buildSaveReqVO(firstAnswerId, enterAnswer(firstAnswerId, USER_ID_A)));
+        takeService.submitAnswer(USER_ID_A, buildBaseReqVO(firstAnswerId, enterAnswer(firstAnswerId, USER_ID_A)));
 
         // 调用
         submitAnswer(examinationId, USER_ID_A, false);
@@ -421,6 +560,133 @@ public class ExamTakeServiceImplTest extends BaseExamServiceTest {
         ExamCandidateDO candidate = candidateMapper.selectByExaminationIdAndUserId(examinationId, USER_ID_A);
         assertEquals(firstAnswerId, candidate.getValidAnswerId());
         assertEquals(ExamPassStatusEnum.FAILED.getStatus(), candidate.getPassStatus());
+    }
+
+    // ========== 构造数据 ==========
+
+    private Long createBank(String name, boolean practiceEnabled) {
+        ExamBankDO bank = new ExamBankDO().setCategoryId(0L).setName(name).setPracticeEnabled(practiceEnabled)
+                .setPracticeDeptIds(new ArrayList<>()).setStatus(CommonStatusEnum.ENABLE.getStatus());
+        bankMapper.insert(bank);
+        return bank.getId();
+    }
+
+    private ExamQuestionDO createQuestion(Long bankId, ExamQuestionTypeEnum type, ExamQuestionDO.StandardAnswer answer,
+                                          ExamQuestionDO.ScoreRule rule) {
+        boolean choice = type == ExamQuestionTypeEnum.SINGLE || type == ExamQuestionTypeEnum.MULTIPLE;
+        ExamQuestionDO question = new ExamQuestionDO().setBankId(bankId).setKnowledgeId(0L).setType(type.getType())
+                .setDifficulty(2).setStem(type.getName() + "____和____").setStandardAnswer(answer).setScoreRule(rule)
+                .setOptions(choice ? Arrays.asList(new ExamQuestionDO.Option("A", "选项一"),
+                        new ExamQuestionDO.Option("B", "选项二"), new ExamQuestionDO.Option("C", "选项三")) : null)
+                .setAnalysis("机密解析").setAllowAttachment(false)
+                .setDefaultScore(new BigDecimal("2")).setStatus(CommonStatusEnum.ENABLE.getStatus());
+        questionMapper.insert(question);
+        return question;
+    }
+
+    /**
+     * 新增并发布试卷：单选、多选、填空依次为 2、4、4 分，简答 10 分可选
+     */
+    private Long createPaper(boolean withEssay) {
+        Long paperId = paperService.createPaper(new ExamPaperSaveReqVO().setName("试卷").setSuggestMinutes(60));
+        List<ExamPaperComposeSaveReqVO.Question> questions = new ArrayList<>();
+        questions.add(buildPaperQuestion(single, "2"));
+        questions.add(buildPaperQuestion(multiple, "4"));
+        questions.add(buildPaperQuestion(blank, "4"));
+        if (withEssay) {
+            questions.add(buildPaperQuestion(essay, "10"));
+        }
+        paperService.updatePaperCompose(new ExamPaperComposeSaveReqVO().setId(paperId)
+                .setSections(Collections.singletonList(new ExamPaperComposeSaveReqVO.Section().setKey("s1")
+                        .setTitle("大题").setMode(ExamPaperModeEnum.FIXED.getMode())))
+                .setRules(new ArrayList<>()).setQuestions(questions));
+        paperService.publishPaper(paperId);
+        return paperId;
+    }
+
+    private ExamPaperComposeSaveReqVO.Question buildPaperQuestion(ExamQuestionDO question, String score) {
+        return new ExamPaperComposeSaveReqVO.Question().setSectionKey("s1").setQuestionId(question.getId())
+                .setScore(new BigDecimal(score));
+    }
+
+    /**
+     * 新增并发布考试；考生为 A、B，默认进行中、出分即显、答案出分后可见
+     */
+    private Long createExam(boolean withEssay, Consumer<ExamExaminationSaveReqVO> consumer) {
+        ExamExaminationSaveReqVO reqVO = buildExamSaveReqVO(createPaper(withEssay), withEssay);
+        consumer.accept(reqVO);
+        Long examinationId = examService.createExam(reqVO);
+        examService.publishExam(examinationId);
+        return examinationId;
+    }
+
+    private ExamExaminationSaveReqVO buildExamSaveReqVO(Long paperId, boolean withEssay) {
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        return new ExamExaminationSaveReqVO().setName("考试").setCategoryId(0L).setPaperId(paperId)
+                .setStartTime(now.minusMinutes(10)).setEndTime(now.plusHours(2)).setDurationMinutes(60)
+                .setLateLimitMinutes(0).setMinSubmitMinutes(0).setPassScore(new BigDecimal(withEssay ? "12" : "6"))
+                .setMaxAttempts(1).setScoreStrategy(ExamScoreStrategyEnum.HIGHEST.getStrategy())
+                .setScopeType(ExamScopeTypeEnum.USER.getType())
+                .setScopeUserIds(Arrays.asList(USER_ID_A, USER_ID_B))
+                .setPasswordRequired(false).setMarkerUserIds(Collections.singletonList(MARKER_USER_ID))
+                .setAnonymousMark(false).setAntiCheatConfig(new ExamExaminationDO.AntiCheatConfig().setShuffleQuestion(false)
+                        .setShuffleOption(false).setMaxSwitchCount(0).setSingleSession(true))
+                .setScoreVisibleType(ExamScoreVisibleTypeEnum.IMMEDIATE.getType())
+                .setStandardAnswerVisibleType(ExamStandardAnswerVisibleTypeEnum.AFTER_SCORE.getType());
+    }
+
+    private Long startAnswer(Long examinationId, Long userId) {
+        return takeService.startAnswer(userId, new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP);
+    }
+
+    private String enterAnswer(Long answerId, Long userId) {
+        ExamTakeEnterReqVO reqVO = new ExamTakeEnterReqVO();
+        reqVO.setAnswerId(answerId);
+        return takeService.enterAnswer(userId, reqVO).getSessionToken();
+    }
+
+    private ExamTakeAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
+        return new ExamTakeAnswerItemReqVO().setId(getAnswerQuestion(answerId, question).getId())
+                .setUserAnswer(Arrays.asList(userAnswer)).setFlagged(false);
+    }
+
+    private ExamAnswerQuestionDO getAnswerQuestion(Long answerId, ExamQuestionDO question) {
+        return convertMap(answerQuestionMapper.selectListByAnswerId(answerId),
+                ExamAnswerQuestionDO::getQuestionId).get(question.getId());
+    }
+
+    private ExamTakeSaveReqVO buildSaveReqVO(Long answerId, String sessionToken, ExamTakeAnswerItemReqVO... items) {
+        ExamTakeSaveReqVO reqVO = new ExamTakeSaveReqVO();
+        reqVO.setItems(Arrays.asList(items));
+        reqVO.setAnswerId(answerId);
+        reqVO.setSessionToken(sessionToken);
+        return reqVO;
+    }
+
+    private ExamTakeBaseReqVO buildBaseReqVO(Long answerId, String sessionToken) {
+        ExamTakeBaseReqVO reqVO = new ExamTakeBaseReqVO();
+        reqVO.setAnswerId(answerId);
+        reqVO.setSessionToken(sessionToken);
+        return reqVO;
+    }
+
+    /**
+     * 开考、作答并交卷：单选、多选答对，填空只答对第 1 空，客观题得 8 分
+     */
+    private Long submitAnswer(Long examinationId, Long userId, boolean withEssay) {
+        Long answerId = startAnswer(examinationId, userId);
+        String sessionToken = enterAnswer(answerId, userId);
+        List<ExamTakeAnswerItemReqVO> items = new ArrayList<>();
+        items.add(buildAnswer(answerId, single, "A"));
+        items.add(buildAnswer(answerId, multiple, "B", "A"));
+        items.add(buildAnswer(answerId, blank, "甲", "错误"));
+        if (withEssay) {
+            items.add(buildAnswer(answerId, essay, "我的作答"));
+        }
+        takeService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
+                items.toArray(new ExamTakeAnswerItemReqVO[0])));
+        takeService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
+        return answerId;
     }
 
 }

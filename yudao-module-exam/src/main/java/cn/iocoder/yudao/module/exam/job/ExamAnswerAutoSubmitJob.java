@@ -34,6 +34,11 @@ public class ExamAnswerAutoSubmitJob implements JobHandler {
      * 每批查询的已结束考试数量
      */
     private static final int EXAM_BATCH_SIZE = 100;
+    /**
+     * 每次执行最多查询的已结束考试批数，避免单次执行时间过长
+     */
+    // TODO @AI：我们一般通过 Short MAX；
+    private static final int EXAM_MAX_ROUNDS = 10;
 
     @Resource
     private ExamAnswerService answerService;
@@ -50,11 +55,15 @@ public class ExamAnswerAutoSubmitJob implements JobHandler {
         return StrUtil.format("自动收卷 {} 份，公布成绩 {} 场", submitCount, examCount);
     }
 
-    // TODO @AI：注释；
+    /**
+     * 超时未交卷的答卷自动收卷；每次最多处理 {@link #BATCH_SIZE} 份，剩余的由下次执行处理
+     *
+     * @return 收卷成功的答卷数
+     */
     private int submitTimeoutAnswers() {
         int count = 0;
-        // TODO @AI： answerService.getTimeoutAnswerIdList(BATCH_SIZE)；get 到变量，在进行后续的 for；agents md 补充下；
-        for (Long answerId : answerService.getTimeoutAnswerIdList(BATCH_SIZE)) {
+        List<Long> answerIds = answerService.getTimeoutAnswerIdList(BATCH_SIZE);
+        for (Long answerId : answerIds) {
             try {
                 if (answerService.submitAnswer(answerId, ExamSubmitTypeEnum.TIMEOUT.getType())) {
                     count++;
@@ -66,14 +75,16 @@ public class ExamAnswerAutoSubmitJob implements JobHandler {
         return count;
     }
 
-    // TODO @AI：注释；
+    /**
+     * 已结束但未公布成绩的考试：公布成绩并颁发证书；按编号分批查询，最多处理 {@link #EXAM_MAX_ROUNDS} 批，剩余的由下次执行处理
+     *
+     * @return 处理成功的考试数
+     */
     private int handleEndedExams() {
         int count = 0;
         Long lastId = 0L;
-        List<ExamExaminationDO> exams;
-        // TODO @AI：不要死循环，for 到一个上限值；
-        do {
-            exams = examService.getScoreUnpublishedEndedExamList(lastId, EXAM_BATCH_SIZE);
+        for (int round = 0; round < EXAM_MAX_ROUNDS; round++) {
+            List<ExamExaminationDO> exams = examService.getScoreUnpublishedEndedExamList(lastId, EXAM_BATCH_SIZE);
             for (ExamExaminationDO exam : exams) {
                 lastId = exam.getId();
                 try {
@@ -83,7 +94,10 @@ public class ExamAnswerAutoSubmitJob implements JobHandler {
                     log.error("[handleEndedExams][考试({}) 公布成绩失败]", exam.getId(), ex);
                 }
             }
-        } while (exams.size() == EXAM_BATCH_SIZE);
+            if (exams.size() < EXAM_BATCH_SIZE) {
+                break;
+            }
+        }
         return count;
     }
 

@@ -5,10 +5,10 @@ import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService
 import cn.iocoder.yudao.module.exam.controller.admin.home.vo.ExamHomeRespVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
+import cn.iocoder.yudao.module.exam.enums.ExamPermissionConstants;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamExaminationDisplayStatusEnum;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
-import cn.iocoder.yudao.module.exam.service.answer.bo.ExamMarkingStatRespBO;
 import cn.iocoder.yudao.module.exam.service.bank.ExamBankService;
 import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamCandidateService;
@@ -40,9 +40,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 @Validated
 public class ExamHomeServiceImpl implements ExamHomeService {
 
-    // TODO @AI：permission constants 噢；
-    private static final String PERMISSION_EXAM = "exam:examination:query";
-    private static final String PERMISSION_MARK_ALL = "exam:mark:query-all";
+    // TODO DONE @AI：permission constants 噢；已抽到 ExamPermissionConstants，阅卷 Controller 同步复用
 
     /**
      * 趋势的天数；不开放为参数，避免查询过多数据
@@ -72,12 +70,12 @@ public class ExamHomeServiceImpl implements ExamHomeService {
     public ExamHomeRespVO getHome(Long userId) {
         // 1. 待阅卷
         ExamHomeRespVO respVO = new ExamHomeRespVO();
-        boolean markingQueryAll = securityFrameworkService.hasPermission(PERMISSION_MARK_ALL);
-        List<ExamMarkingStatRespBO> markingStats = getMarkingStatList(userId, markingQueryAll);
+        boolean markingQueryAll = securityFrameworkService.hasPermission(ExamPermissionConstants.MARK_QUERY_ALL);
+        List<ExamHomeRespVO.MarkingExam> markingExams = getMarkingExamList(userId, markingQueryAll);
         respVO.setMarkingQueryAll(markingQueryAll)
-                .setMarkingCount(markingStats.stream().mapToLong(ExamMarkingStatRespBO::getCount).sum())
-                .setMarkingExams(buildMarkingExamList(markingStats));
-        if (!securityFrameworkService.hasPermission(PERMISSION_EXAM)) {
+                .setMarkingCount(markingExams.stream().mapToLong(ExamHomeRespVO.MarkingExam::getMarkingCount).sum())
+                .setMarkingExams(buildMarkingExamList(markingExams));
+        if (!securityFrameworkService.hasPermission(ExamPermissionConstants.EXAMINATION_QUERY)) {
             return respVO;
         }
 
@@ -116,7 +114,9 @@ public class ExamHomeServiceImpl implements ExamHomeService {
         return result;
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 构建进行中的考试列表：按截止时间升序取前 5 场，统计应考人数、答题中与已交卷份数
+     */
     private List<ExamHomeRespVO.OngoingExam> buildOngoingExamList(List<ExamExaminationDO> ongoingExams) {
         List<ExamExaminationDO> exams = new ArrayList<>(ongoingExams);
         exams.sort(Comparator.comparing(ExamExaminationDO::getEndTime));
@@ -136,27 +136,28 @@ public class ExamHomeServiceImpl implements ExamHomeService {
         });
     }
 
-    // TODO @AI：方法注释；
-    private List<ExamHomeRespVO.MarkingExam> buildMarkingExamList(List<ExamMarkingStatRespBO> markingStats) {
-        List<ExamMarkingStatRespBO> stats = new ArrayList<>(markingStats);
-        stats.sort(Comparator.comparing(ExamMarkingStatRespBO::getFirstSubmitTime));
-        stats = CollUtil.sub(stats, 0, TODO_LIMIT);
-        Map<Long, ExamExaminationDO> examMap = examService.getExamMap(convertSet(stats, ExamMarkingStatRespBO::getExaminationId));
-        return convertList(stats, stat -> new ExamHomeRespVO.MarkingExam().setId(stat.getExaminationId())
-                .setName(examMap.get(stat.getExaminationId()).getName()).setMarkingCount(stat.getCount())
-                .setFirstSubmitTime(stat.getFirstSubmitTime()));
+    /**
+     * 构建待阅卷的考试列表：按最早交卷时间升序取前 5 场，优先处理等待最久的考试
+     */
+    private List<ExamHomeRespVO.MarkingExam> buildMarkingExamList(List<ExamHomeRespVO.MarkingExam> markingExams) {
+        List<ExamHomeRespVO.MarkingExam> exams = new ArrayList<>(markingExams);
+        exams.sort(Comparator.comparing(ExamHomeRespVO.MarkingExam::getFirstSubmitTime));
+        exams = CollUtil.sub(exams, 0, TODO_LIMIT);
+        Map<Long, ExamExaminationDO> examMap = examService.getExamMap(convertSet(exams, ExamHomeRespVO.MarkingExam::getId));
+        exams.forEach(exam -> exam.setName(examMap.get(exam.getId()).getName()));
+        return exams;
     }
 
     /**
      * 查询待阅卷统计；没有“查看全部”权限时，只统计本人负责的考试
      */
-    private List<ExamMarkingStatRespBO> getMarkingStatList(Long userId, boolean queryAll) {
-        List<ExamMarkingStatRespBO> stats = answerService.getMarkingStatList();
+    private List<ExamHomeRespVO.MarkingExam> getMarkingExamList(Long userId, boolean queryAll) {
+        List<ExamHomeRespVO.MarkingExam> markingExams = answerService.getMarkingStatList();
         if (queryAll) {
-            return stats;
+            return markingExams;
         }
         Set<Long> examinationIds = examService.getExaminationIdsByMarkerUserId(userId);
-        return filterList(stats, stat -> examinationIds.contains(stat.getExaminationId()));
+        return filterList(markingExams, exam -> examinationIds.contains(exam.getId()));
     }
 
 }

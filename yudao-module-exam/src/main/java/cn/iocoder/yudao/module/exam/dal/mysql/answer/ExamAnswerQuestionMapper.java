@@ -25,28 +25,8 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 @Mapper
 public interface ExamAnswerQuestionMapper extends BaseMapperX<ExamAnswerQuestionDO> {
 
-    /**
-     * 未作答的存储内容，参见 ExamScoreEvaluator#normalizeAnswer 方法
-     */
-    // TODO @AI：DO 里弄。。。
-    String EMPTY_ANSWER = "[]";
-
     default List<ExamAnswerQuestionDO> selectListByAnswerId(Long answerId) {
         return selectList(new LambdaQueryWrapperX<ExamAnswerQuestionDO>()
-                .eq(ExamAnswerQuestionDO::getAnswerId, answerId)
-                .orderByAsc(ExamAnswerQuestionDO::getSort));
-    }
-
-    /**
-     * 查询答卷的试题列表，不包含快照
-     *
-     * @param answerId 答卷编号
-     * @return 试题列表
-     */
-    // TODO @AI：直接都查询吧。除非有明确的性能损耗，不然我们都不知查询部分字段。agents md 里加下；
-    default List<ExamAnswerQuestionDO> selectSimpleListByAnswerId(Long answerId) {
-        return selectList(new LambdaQueryWrapperX<ExamAnswerQuestionDO>()
-                .select(ExamAnswerQuestionDO.class, field -> !"snapshot".equals(field.getProperty()))
                 .eq(ExamAnswerQuestionDO::getAnswerId, answerId)
                 .orderByAsc(ExamAnswerQuestionDO::getSort));
     }
@@ -68,20 +48,6 @@ public interface ExamAnswerQuestionMapper extends BaseMapperX<ExamAnswerQuestion
                 .orderByAsc(ExamAnswerQuestionDO::getId));
     }
 
-    /**
-     * 查询考试中的试题作答，只包含作答内容，用于统计选项分布
-     */
-    // TODO @AI：直接都查询吧。除非有明确的性能损耗，不然我们都不知查询部分字段。agents md 里加下；
-    default List<ExamAnswerQuestionDO> selectUserAnswerListByExaminationIdAndQuestionIdAndStatus(
-            Long examinationId, Long questionId, Integer answerStatus) {
-        return selectJoinList(ExamAnswerQuestionDO.class, new MPJLambdaWrapper<ExamAnswerQuestionDO>()
-                .select(ExamAnswerQuestionDO::getUserAnswer)
-                .innerJoin(ExamAnswerDO.class, ExamAnswerDO::getId, ExamAnswerQuestionDO::getAnswerId)
-                .eq(ExamAnswerQuestionDO::getExaminationId, examinationId)
-                .eq(ExamAnswerQuestionDO::getQuestionId, questionId)
-                .eq(ExamAnswerDO::getStatus, answerStatus));
-    }
-
     default ExamAnswerQuestionDO selectFirstByExaminationIdAndQuestionId(Long examinationId, Long questionId) {
         return selectFirstOne(ExamAnswerQuestionDO::getExaminationId, examinationId,
                 ExamAnswerQuestionDO::getQuestionId, questionId);
@@ -92,12 +58,12 @@ public interface ExamAnswerQuestionMapper extends BaseMapperX<ExamAnswerQuestion
                 ExamAnswerQuestionDO::getQuestionId, questionId);
     }
 
-    default Map<Long, Long> selectAnsweredCountMapGroupByAnswerId(Collection<Long> answerIds) {
+    default Map<Long, Long> selectAnsweredCountMapGroupByAnswerId(Collection<Long> answerIds, String emptyAnswer) {
         List<Map<String, Object>> result = selectMaps(new QueryWrapper<ExamAnswerQuestionDO>()
                 .select("answer_id, COUNT(id) AS total_count")
                 .in("answer_id", answerIds)
                 .isNotNull("user_answer")
-                .ne("user_answer", EMPTY_ANSWER)
+                .ne("user_answer", emptyAnswer)
                 .groupBy("answer_id"));
         return convertMap(result, row -> MapUtil.getLong(row, "answer_id"),
                 row -> MapUtil.getLong(row, "total_count", 0L));

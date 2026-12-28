@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkRecordRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkScoreReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.mark.ExamMarkRecordDO;
+import cn.iocoder.yudao.module.exam.enums.ExamPermissionConstants;
 import cn.iocoder.yudao.module.exam.service.mark.ExamMarkRecordService;
 import cn.iocoder.yudao.module.exam.service.mark.ExamMarkService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -45,11 +46,6 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 @RequestMapping("/exam/mark")
 @Validated
 public class ExamMarkController {
-
-    /**
-     * 查看全部答卷的权限标识；没有时，只能处理自己负责的考试
-     */
-    private static final String PERMISSION_QUERY_ALL = "exam:mark:query-all";
 
     @Resource
     private ExamMarkService markService;
@@ -130,7 +126,7 @@ public class ExamMarkController {
     }
 
     private boolean isQueryAll() {
-        return securityFrameworkService.hasPermission(PERMISSION_QUERY_ALL);
+        return securityFrameworkService.hasPermission(ExamPermissionConstants.MARK_QUERY_ALL);
     }
 
 }

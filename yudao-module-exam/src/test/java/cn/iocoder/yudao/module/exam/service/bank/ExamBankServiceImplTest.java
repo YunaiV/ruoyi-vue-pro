@@ -1,16 +1,33 @@
 package cn.iocoder.yudao.module.exam.service.bank;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.exam.controller.admin.bank.vo.ExamBankSaveReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.category.ExamCategoryDO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
+import cn.iocoder.yudao.module.exam.dal.mysql.bank.ExamBankMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.category.ExamCategoryMapper;
+import cn.iocoder.yudao.module.exam.dal.mysql.question.ExamQuestionMapper;
 import cn.iocoder.yudao.module.exam.enums.category.ExamCategoryTypeEnum;
-import cn.iocoder.yudao.module.exam.service.BaseExamServiceTest;
+import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionTypeEnum;
+import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
+import cn.iocoder.yudao.module.exam.service.category.ExamCategoryServiceImpl;
+import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
+import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
+import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionService;
+import cn.iocoder.yudao.module.exam.service.question.ExamQuestionServiceImpl;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -35,17 +52,63 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-public class ExamBankServiceImplTest extends BaseExamServiceTest {
+@Import({ExamBankServiceImpl.class, ExamCategoryServiceImpl.class, ExamQuestionServiceImpl.class})
+public class ExamBankServiceImplTest extends BaseDbUnitTest {
+
+    private static final Long USER_ID_A = 101L;
 
     @Resource
     private ExamBankService bankService;
 
     @Resource
+    private ExamBankMapper bankMapper;
+    @Resource
     private ExamCategoryMapper categoryMapper;
+    @Resource
+    private ExamQuestionMapper questionMapper;
+
+    @MockitoBean
+    private ExamPaperService paperService;
+    @MockitoBean
+    private ExamExaminationService examService;
+    @MockitoBean
+    private ExamAnswerService answerService;
+    @MockitoBean
+    private ExamUserQuestionService userQuestionService;
+    @MockitoBean
+    private AdminUserApi adminUserApi;
+    @MockitoBean
+    private DeptApi deptApi;
+
+    /**
+     * 对全员开放刷题的「题库」，包含单选、多选、填空、简答各 1 题
+     */
+    private Long defaultBankId;
+
+    @BeforeEach
+    public void setUp() {
+        // mock 方法：用户 A 在部门 10
+        AdminUserRespDTO user = new AdminUserRespDTO();
+        user.setId(USER_ID_A);
+        user.setDeptId(10L);
+        user.setStatus(CommonStatusEnum.ENABLE.getStatus());
+        when(adminUserApi.getUser(USER_ID_A)).thenReturn(user);
+
+        // mock 数据：题库与试题
+        defaultBankId = createBank("题库", true);
+        for (ExamQuestionTypeEnum type : Arrays.asList(ExamQuestionTypeEnum.SINGLE, ExamQuestionTypeEnum.MULTIPLE,
+                ExamQuestionTypeEnum.BLANK, ExamQuestionTypeEnum.ESSAY)) {
+            questionMapper.insert(new ExamQuestionDO().setBankId(defaultBankId).setKnowledgeId(0L)
+                    .setType(type.getType()).setDifficulty(2).setStem(type.getName())
+                    .setStandardAnswer(new ExamQuestionDO.StandardAnswer()).setScoreRule(new ExamQuestionDO.ScoreRule())
+                    .setAnalysis("").setAllowAttachment(false).setDefaultScore(new BigDecimal("2"))
+                    .setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        }
+    }
 
     @Test
     public void testCreateBank_nameDuplicate() {
-        // 准备参数：与基类已创建的「题库」重名
+        // 准备参数：与 setUp 已创建的「题库」重名
         ExamBankSaveReqVO createReqVO = new ExamBankSaveReqVO().setName("题库").setCategoryId(0L)
                 .setStatus(CommonStatusEnum.ENABLE.getStatus()).setPracticeEnabled(false);
 
@@ -57,7 +120,7 @@ public class ExamBankServiceImplTest extends BaseExamServiceTest {
     public void testUpdateBank_nameDuplicate() {
         // mock 数据
         Long bankId = createBank("另一个题库", false);
-        // 准备参数：改成基类已创建的「题库」
+        // 准备参数：改成 setUp 已创建的「题库」
         ExamBankSaveReqVO updateReqVO = new ExamBankSaveReqVO().setId(bankId).setName("题库").setCategoryId(0L)
                 .setStatus(CommonStatusEnum.ENABLE.getStatus()).setPracticeEnabled(false);
 
@@ -153,19 +216,19 @@ public class ExamBankServiceImplTest extends BaseExamServiceTest {
     @Test
     public void testDeleteBank_hasQuestion() {
         // 调用，并断言异常
-        assertServiceException(() -> bankService.deleteBank(single.getBankId()), BANK_HAS_QUESTION, 4L);
+        assertServiceException(() -> bankService.deleteBank(defaultBankId), BANK_HAS_QUESTION, 4L);
     }
 
     @Test
     public void testGetPracticeBankList_allDept() {
-        // mock 数据：基类的「题库」已对全员开放，再准备一个未开放的题库
+        // mock 数据：setUp 中的「题库」已对全员开放，再准备一个未开放的题库
         Long closedBankId = createBank("未开放题库", false);
 
         // 调用
         List<ExamBankDO> list = bankService.getPracticeBankList(USER_ID_A);
         // 断言
         Set<Long> bankIds = convertSet(list, ExamBankDO::getId);
-        assertTrue(bankIds.contains(single.getBankId()));
+        assertTrue(bankIds.contains(defaultBankId));
         assertFalse(bankIds.contains(closedBankId));
     }
 
@@ -207,7 +270,7 @@ public class ExamBankServiceImplTest extends BaseExamServiceTest {
 
     @Test
     public void testGetSimpleBankList() {
-        // mock 数据：基类的「题库」为启用，再准备一个停用的题库
+        // mock 数据：setUp 中的「题库」为启用，再准备一个停用的题库
         ExamBankDO disabledBank = new ExamBankDO().setCategoryId(0L).setName("停用题库")
                 .setPracticeEnabled(false).setPracticeDeptIds(new ArrayList<>())
                 .setStatus(CommonStatusEnum.DISABLE.getStatus());
@@ -218,14 +281,18 @@ public class ExamBankServiceImplTest extends BaseExamServiceTest {
         // 断言
         Set<Long> allIds = convertSet(allList, ExamBankDO::getId);
         assertEquals(2, allList.size());
-        assertTrue(allIds.contains(single.getBankId()));
+        assertTrue(allIds.contains(defaultBankId));
         assertTrue(allIds.contains(disabledBank.getId()));
 
         // 调用：只查启用
         List<ExamBankDO> enableList = bankService.getSimpleBankList(CommonStatusEnum.ENABLE.getStatus());
         // 断言
         assertEquals(1, enableList.size());
-        assertEquals(single.getBankId(), enableList.get(0).getId());
+        assertEquals(defaultBankId, enableList.get(0).getId());
+    }
+
+    private Long createBank(String name, boolean practiceEnabled) {
+        return createPracticeBank(name, practiceEnabled, Collections.emptyList());
     }
 
     /**

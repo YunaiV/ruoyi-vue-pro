@@ -1,15 +1,25 @@
 package cn.iocoder.yudao.module.exam.service.category;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.exam.controller.admin.category.vo.ExamCategoryListReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.category.vo.ExamCategorySaveReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.category.ExamCategoryDO;
+import cn.iocoder.yudao.module.exam.dal.mysql.bank.ExamBankMapper;
 import cn.iocoder.yudao.module.exam.enums.category.ExamCategoryTypeEnum;
-import cn.iocoder.yudao.module.exam.service.BaseExamServiceTest;
+import cn.iocoder.yudao.module.exam.service.bank.ExamBankServiceImpl;
+import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
+import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
+import cn.iocoder.yudao.module.exam.service.question.ExamQuestionService;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -24,10 +34,25 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
  *
  * @author 芋道源码
  */
-public class ExamCategoryServiceImplTest extends BaseExamServiceTest {
+@Import({ExamCategoryServiceImpl.class, ExamBankServiceImpl.class}) // 题库 Service 用于真实统计分类的使用数量
+public class ExamCategoryServiceImplTest extends BaseDbUnitTest {
 
     @Resource
     private ExamCategoryService categoryService;
+
+    @Resource
+    private ExamBankMapper bankMapper;
+
+    @MockitoBean
+    private ExamQuestionService questionService;
+    @MockitoBean
+    private ExamPaperService paperService;
+    @MockitoBean
+    private ExamExaminationService examService;
+    @MockitoBean
+    private AdminUserApi adminUserApi;
+    @MockitoBean
+    private DeptApi deptApi;
 
     @Test
     public void testCreateCategory_noLevelLimit() {
@@ -175,6 +200,13 @@ public class ExamCategoryServiceImplTest extends BaseExamServiceTest {
     private ExamCategorySaveReqVO buildCategory(String name, Long parentId) {
         return new ExamCategorySaveReqVO().setName(name).setParentId(parentId).setSort(0)
                 .setType(ExamCategoryTypeEnum.BANK.getType()).setStatus(CommonStatusEnum.ENABLE.getStatus());
+    }
+
+    private Long createBank(String name, boolean practiceEnabled) {
+        ExamBankDO bank = new ExamBankDO().setCategoryId(0L).setName(name).setPracticeEnabled(practiceEnabled)
+                .setPracticeDeptIds(new ArrayList<>()).setStatus(CommonStatusEnum.ENABLE.getStatus());
+        bankMapper.insert(bank);
+        return bank.getId();
     }
 
 }

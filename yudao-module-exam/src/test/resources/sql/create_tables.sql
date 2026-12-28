@@ -226,7 +226,6 @@ CREATE TABLE IF NOT EXISTS "exam_answer_question" (
     "snapshot" text NOT NULL,
     "option_order" varchar(255) DEFAULT '',
     "user_answer" text,
-    "revision" bigint NOT NULL DEFAULT 0,
     "flagged" bit NOT NULL DEFAULT FALSE,
     "result" tinyint NOT NULL DEFAULT 0,
     "auto_score" decimal(8,2) NOT NULL DEFAULT 0.00,
@@ -251,8 +250,6 @@ CREATE TABLE IF NOT EXISTS "exam_answer_event" (
     "examination_id" bigint NOT NULL,
     "answer_id" bigint NOT NULL,
     "event_type" tinyint NOT NULL,
-    "client_event_id" varchar(36) NOT NULL,
-    "duration_ms" bigint DEFAULT NULL,
     "payload" text,
     "operator_user_id" bigint DEFAULT NULL,
     "user_ip" varchar(64) DEFAULT '',
@@ -262,8 +259,7 @@ CREATE TABLE IF NOT EXISTS "exam_answer_event" (
     "update_time" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "deleted" bit NOT NULL DEFAULT FALSE,
     "tenant_id" bigint NOT NULL DEFAULT 0,
-    PRIMARY KEY ("id"),
-    CONSTRAINT "uk_tenant_answer_client_event_exam_answer_event" UNIQUE ("tenant_id", "answer_id", "client_event_id")
+    PRIMARY KEY ("id")
 ) COMMENT '答卷事件';
 
 CREATE TABLE IF NOT EXISTS "exam_mark_record" (
@@ -296,7 +292,6 @@ CREATE TABLE IF NOT EXISTS "exam_practice_record" (
     "question_type" tinyint NOT NULL,
     "user_answer" text,
     "result" tinyint NOT NULL DEFAULT 0,
-    "duration_seconds" int NOT NULL DEFAULT 0,
     "creator" varchar(64) DEFAULT '',
     "create_time" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updater" varchar(64) DEFAULT '',

@@ -5,21 +5,18 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
-import cn.iocoder.yudao.framework.mybatis.core.util.CaseInsensitiveResultMap;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.monitor.ExamMonitorAnswerPageReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.home.vo.ExamHomeRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkPageReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerMarkStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerStatusEnum;
-import cn.iocoder.yudao.module.exam.service.answer.bo.ExamMarkingStatRespBO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.ResultMap;
-import org.apache.ibatis.annotations.Select;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -27,7 +24,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 
 /**
  * 考生答卷 Mapper
@@ -123,13 +119,12 @@ public interface ExamAnswerMapper extends BaseMapperX<ExamAnswerDO> {
         return selectPage(reqVO, query);
     }
 
-    default List<Long> selectIdListByStatusAndDeadlineTimeBefore(Integer status, LocalDateTime deadlineTime,
-                                                                 int limit) {
-        return convertList(selectListLimitN(new LambdaQueryWrapperX<ExamAnswerDO>()
-                .select(ExamAnswerDO::getId)
+    default List<ExamAnswerDO> selectListByStatusAndDeadlineTimeBefore(Integer status, LocalDateTime deadlineTime,
+                                                                       int limit) {
+        return selectListLimitN(new LambdaQueryWrapperX<ExamAnswerDO>()
                 .eq(ExamAnswerDO::getStatus, status)
                 .lt(ExamAnswerDO::getDeadlineTime, deadlineTime)
-                .orderByAsc(ExamAnswerDO::getDeadlineTime), limit), ExamAnswerDO::getId);
+                .orderByAsc(ExamAnswerDO::getDeadlineTime), limit);
     }
 
     default ExamAnswerDO selectLastByExaminationIdAndStatusOrderByDeadlineTime(Long examinationId, Integer status) {
@@ -167,33 +162,22 @@ public interface ExamAnswerMapper extends BaseMapperX<ExamAnswerDO> {
         return countMap;
     }
 
-    default List<ExamMarkingStatRespBO> selectMarkingStatListGroupByExaminationId(Integer status) {
-        return selectJoinList(ExamMarkingStatRespBO.class, new MPJLambdaWrapper<ExamAnswerDO>()
-                .selectAs(ExamAnswerDO::getExaminationId, ExamMarkingStatRespBO::getExaminationId)
-                .selectCount(ExamAnswerDO::getId, ExamMarkingStatRespBO::getCount)
-                .selectMin(ExamAnswerDO::getSubmitTime, ExamMarkingStatRespBO::getFirstSubmitTime)
+    default List<ExamHomeRespVO.MarkingExam> selectMarkingStatListGroupByExaminationId(Integer status) {
+        return selectJoinList(ExamHomeRespVO.MarkingExam.class, new MPJLambdaWrapper<ExamAnswerDO>()
+                .selectAs(ExamAnswerDO::getExaminationId, ExamHomeRespVO.MarkingExam::getId)
+                .selectCount(ExamAnswerDO::getId, ExamHomeRespVO.MarkingExam::getMarkingCount)
+                .selectMin(ExamAnswerDO::getSubmitTime, ExamHomeRespVO.MarkingExam::getFirstSubmitTime)
                 .eq(ExamAnswerDO::getStatus, status)
                 .groupBy(ExamAnswerDO::getExaminationId));
     }
 
-    /**
-     * 按交卷日期统计；已作废的答卷不参与统计
-     *
-     * @return 每天一行：stat_date 交卷日期，total_count 交卷数，finished_count 已出分数，passed_count 及格数
-     */
-    // TODO @AI：可以不写这种复杂 SQL 么？通过编码可以么？
-    @Select("SELECT CAST(submit_time AS DATE) AS stat_date, COUNT(*) AS total_count,"
-            + " SUM(CASE WHEN status = #{finishedStatus} THEN 1 ELSE 0 END) AS finished_count,"
-            + " SUM(CASE WHEN status = #{finishedStatus} AND passed = #{passed} THEN 1 ELSE 0 END) AS passed_count"
-            + " FROM exam_answer WHERE submit_time >= #{beginTime} AND submit_time < #{endTime}"
-            + " AND status <> #{invalidStatus} AND deleted = #{deleted} GROUP BY CAST(submit_time AS DATE)")
-    @ResultMap(CaseInsensitiveResultMap.RESULT_MAP_ID)
-    List<Map<String, Object>> selectDailyStatList(@Param("beginTime") LocalDateTime beginTime,
-                                                  @Param("endTime") LocalDateTime endTime,
-                                                  @Param("finishedStatus") Integer finishedStatus,
-                                                  @Param("invalidStatus") Integer invalidStatus,
-                                                  @Param("passed") Boolean passed,
-                                                  @Param("deleted") Boolean deleted);
+    default List<ExamAnswerDO> selectListBySubmitTimeAndStatusNe(LocalDateTime beginTime, LocalDateTime endTime,
+                                                                 Integer status) {
+        return selectList(new LambdaQueryWrapperX<ExamAnswerDO>()
+                .ge(ExamAnswerDO::getSubmitTime, beginTime)
+                .lt(ExamAnswerDO::getSubmitTime, endTime)
+                .ne(ExamAnswerDO::getStatus, status));
+    }
 
     default int updateByIdAndStatus(Long id, Integer status, ExamAnswerDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<ExamAnswerDO>()

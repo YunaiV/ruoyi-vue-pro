@@ -2,7 +2,6 @@ package cn.iocoder.yudao.module.exam.service.bank;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
-import cn.iocoder.yudao.framework.datapermission.core.util.DataPermissionUtils;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -16,6 +15,7 @@ import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
 import cn.iocoder.yudao.module.exam.service.question.ExamQuestionService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
@@ -32,6 +32,7 @@ import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
 
@@ -236,10 +237,7 @@ public class ExamBankServiceImpl implements ExamBankService {
         if (deptId == null) {
             return false;
         }
-        // 学员需要跨部门判断开放范围，所以忽略数据权限
-        // TODO @AI：不要走 DataPermissionUtils 过滤，先简化；
-        List<DeptRespDTO> children = DataPermissionUtils.executeIgnore(
-                () -> deptApi.getChildDeptList(bank.getPracticeDeptIds()));
+        List<DeptRespDTO> children = deptApi.getChildDeptList(bank.getPracticeDeptIds());
         return bank.getPracticeDeptIds().contains(deptId)
                 || CollUtil.contains(convertSet(children, DeptRespDTO::getId), deptId);
     }
