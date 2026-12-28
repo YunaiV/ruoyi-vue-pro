@@ -6,16 +6,25 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiQdrantVectorIndex;
+import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiRedisVectorIndex;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiSimpleVectorIndex;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiVectorStore;
+import com.github.fppt.jedismock.RedisServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import redis.clients.jedis.JedisPooled;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -119,6 +128,47 @@ public class AiModelFactoryImplVectorStoreTest {
         assertEquals("yudao_ai_knowledge_102_openai_text_embedding_3_small",
                 ReflectUtil.getFieldValue(index3, "name"));
         assertFalse(new File(tempDir, "vector_store").exists());
+    }
+
+    @Test
+    public void testGetOrCreateVectorStore_redis() throws Exception {
+        // 准备参数：进程内的 Redis，使用随机端口
+        RedisServer redisServer = RedisServer.newRedisServer().start();
+        ExecutorService executor = Executors.newFixedThreadPool(8);
+        try {
+            YudaoAiProperties.Knowledge.VectorStore properties = new YudaoAiProperties.Knowledge.VectorStore();
+            properties.setType(YudaoAiProperties.Knowledge.VectorStoreType.REDIS);
+            properties.getRedis().setHost(redisServer.getHost()).setPort(redisServer.getBindPort());
+            AiModelFactoryImpl factory = new AiModelFactoryImpl(properties);
+
+            // 调用：两个不同的模型
+            Object index1 = ReflectUtil.getFieldValue(factory.getOrCreateVectorStore(103L, AiPlatformEnum.OPENAI,
+                    "sk-test", URL, null, MODEL, null), "index");
+            Object index2 = ReflectUtil.getFieldValue(factory.getOrCreateVectorStore(104L, AiPlatformEnum.OPENAI,
+                    "sk-test", URL, null, MODEL, null), "index");
+            // 断言：各自一个索引，共用同一个连接池客户端
+            assertInstanceOf(AiRedisVectorIndex.class, index1);
+            assertNotSame(index1, index2);
+            JedisPooled client = assertInstanceOf(JedisPooled.class, ReflectUtil.getFieldValue(index1, "jedis"));
+            assertSame(client, ReflectUtil.getFieldValue(index2, "jedis"));
+
+            // 调用：多线程共享同一个客户端读写
+            List<Future<String>> futures = new ArrayList<>();
+            for (int i = 0; i < 200; i++) {
+                String key = "key-" + i;
+                futures.add(executor.submit(() -> {
+                    client.set(key, "value-" + key);
+                    return client.get(key);
+                }));
+            }
+            // 断言：各线程读到自己写入的值
+            for (int i = 0; i < futures.size(); i++) {
+                assertEquals("value-key-" + i, futures.get(i).get(30, TimeUnit.SECONDS));
+            }
+        } finally {
+            executor.shutdownNow();
+            redisServer.stop();
+        }
     }
 
     @Test
