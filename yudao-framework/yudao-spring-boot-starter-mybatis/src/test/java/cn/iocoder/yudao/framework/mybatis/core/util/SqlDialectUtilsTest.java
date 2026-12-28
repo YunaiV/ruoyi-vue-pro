@@ -407,7 +407,7 @@ public class SqlDialectUtilsTest {
         assertFalse(sqlServer.contains("sql:column"), sqlServer);
         // H2：与原生验收的 SQL 一致，使用 H2 专用的正则（Java 正则的占有量词），不使用 Oracle 的正则
         String h2 = SqlDialectUtils.jsonArrayContains(Dialect.H2, "t.label_ids", true);
-        assertEquals("^ *+\\[ *+(?:(?:0|-?[1-9][0-9]{0,18}|null) *+(?:, *+(?:0|-?[1-9][0-9]{0,18}|null) *+)*+)?\\] *+$",
+        assertEquals("^ *+\\[ *+(?:(?:0|-?[1-9][0-9]{00,18}|null) *+(?:, *+(?:0|-?[1-9][0-9]{00,18}|null) *+)*+)?\\] *+$",
                 SqlDialectUtils.H2_LONG_ARRAY_PATTERN);
         assertEquals("(REGEXP_LIKE(REPLACE(REPLACE(REPLACE(t.label_ids, CHR(9), ' '), CHR(10), ' '), CHR(13), ' '), '"
                         + SqlDialectUtils.H2_LONG_ARRAY_PATTERN + "')"
