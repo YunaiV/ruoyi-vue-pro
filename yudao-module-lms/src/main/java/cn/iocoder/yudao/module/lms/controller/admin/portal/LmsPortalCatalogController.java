@@ -59,10 +59,9 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-// TODO @AI：是不是要拆分下噢？然后后缀 portal/catalog ？
 @Tag(name = "管理后台 - LMS 学习中心选课报名")
 @RestController
-@RequestMapping("/lms/portal")
+@RequestMapping("/lms/portal/catalog")
 @Validated
 public class LmsPortalCatalogController {
 
@@ -89,7 +88,7 @@ public class LmsPortalCatalogController {
 
     // ========== 课程 ==========
 
-    @GetMapping("/catalog/course-page")
+    @GetMapping("/course-page")
     @Operation(summary = "获得开放选课的课程分页")
     @PreAuthorize("@ss.hasPermission('lms:portal-catalog:query')")
     public CommonResult<PageResult<LmsPortalCourseRespVO>> getCoursePage(@Valid LmsPortalCoursePageReqVO pageReqVO) {
@@ -114,35 +113,36 @@ public class LmsPortalCatalogController {
         }), pageResult.getTotal()));
     }
 
-    @GetMapping("/catalog/get-course")
+    @GetMapping("/get-course")
     @Operation(summary = "获得开放选课的课程详情", description = "用于选课前预览，不包含讲师备注与课时内容")
     @Parameter(name = "id", description = "课程编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:portal-catalog:query')")
     public CommonResult<LmsPortalCourseRespVO> getCourse(@RequestParam("id") Long id) {
-        // 1. 查询课程、讲师与大纲
+        // 1. 查询课程、讲师、大纲与本人的收藏、选课
         LmsCourseDO course = courseService.validateCatalogCourse(id);
         Map<Long, LmsLecturerDO> lecturerMap = lecturerService.getLecturerMap(course.getLecturerIds());
         List<LmsLecturerDO> lecturers = convertList(course.getLecturerIds(), lecturerMap::get);
         List<LmsCourseChapterDO> chapters = courseChapterService.getChapterList(id);
         Map<Long, List<LmsCourseLessonDO>> lessonMap = courseLessonService.getLessonListMapByCourseId(id);
+        Set<Long> favoriteIds = favoriteService.getFavoriteCourseIds(getLoginUserId());
+        Map<Long, Long> enrollmentIdMap = enrollmentService.getSelfEnrollmentIdMap(getLoginUserId(), Collections.singleton(id));
         // 2. 拼接数据
-        LmsPortalCourseRespVO respVO = BeanUtils.toBean(course, LmsPortalCourseRespVO.class);
-        respVO.setHasCertificate(course.getCertificateTemplateId() != null && course.getCertificateTemplateId() > 0);
-        respVO.setFavorite(favoriteService.getFavoriteCourseIds(getLoginUserId()).contains(id));
-        respVO.setEnrollmentId(enrollmentService.getSelfEnrollmentIdMap(getLoginUserId(), Collections.singleton(id)).get(id));
-        // 讲师信息学员可见，不返回联系电话、后台用户编号
-        respVO.setLecturers(convertList(lecturers, lecturer -> new LmsLecturerRespVO().setId(lecturer.getId())
-                .setName(lecturer.getName()).setPosition(lecturer.getPosition())
-                .setAvatar(lecturer.getAvatar()).setIntroduction(lecturer.getIntroduction())));
-        // 课时只返回摘要，不返回讲师备注与课时内容
-        respVO.setChapters(BeanUtils.toBean(chapters, LmsCourseChapterRespVO.class, chapter ->
-                chapter.setLessons(convertList(lessonMap.get(chapter.getId()), lesson -> new LmsCourseLessonRespVO()
-                        .setId(lesson.getId()).setChapterId(lesson.getChapterId()).setName(lesson.getName())
-                        .setType(lesson.getType()).setDuration(lesson.getDuration()).setSort(lesson.getSort())))));
-        return success(respVO);
+        return success(BeanUtils.toBean(course, LmsPortalCourseRespVO.class)
+                .setHasCertificate(course.getCertificateTemplateId() != null && course.getCertificateTemplateId() > 0)
+                .setFavorite(favoriteIds.contains(id))
+                .setEnrollmentId(enrollmentIdMap.get(id))
+                // 讲师信息学员可见，不返回联系电话、后台用户编号
+                .setLecturers(convertList(lecturers, lecturer -> new LmsLecturerRespVO().setId(lecturer.getId())
+                        .setName(lecturer.getName()).setPosition(lecturer.getPosition())
+                        .setAvatar(lecturer.getAvatar()).setIntroduction(lecturer.getIntroduction())))
+                // 课时只返回摘要，不返回讲师备注与课时内容
+                .setChapters(BeanUtils.toBean(chapters, LmsCourseChapterRespVO.class, chapter ->
+                        chapter.setLessons(convertList(lessonMap.get(chapter.getId()), lesson -> new LmsCourseLessonRespVO()
+                                .setId(lesson.getId()).setChapterId(lesson.getChapterId()).setName(lesson.getName())
+                                .setType(lesson.getType()).setDuration(lesson.getDuration()).setSort(lesson.getSort()))))));
     }
 
-    @PostMapping("/catalog/join-course")
+    @PostMapping("/join-course")
     @Operation(summary = "自主选课", description = "返回选课编号")
     @Parameter(name = "courseId", description = "课程编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:portal-catalog:query')")
@@ -150,17 +150,9 @@ public class LmsPortalCatalogController {
         return success(enrollmentService.joinCourse(getLoginUserId(), courseId));
     }
 
-    @PostMapping("/favorite/toggle")
-    @Operation(summary = "收藏或取消收藏", description = "返回操作后是否已收藏")
-    @Parameter(name = "courseId", description = "课程编号", required = true, example = "1024")
-    @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-course:query')")
-    public CommonResult<Boolean> toggleFavorite(@RequestParam("courseId") Long courseId) {
-        return success(favoriteService.toggleFavorite(getLoginUserId(), courseId));
-    }
-
     // ========== 培训计划 ==========
 
-    @GetMapping("/catalog/plan-page")
+    @GetMapping("/plan-page")
     @Operation(summary = "获得开放报名的计划分页")
     @PreAuthorize("@ss.hasPermission('lms:portal-catalog:query')")
     public CommonResult<PageResult<LmsPortalPlanCatalogRespVO>> getPlanPage(@Valid LmsPortalPlanCatalogPageReqVO pageReqVO) {
@@ -171,7 +163,7 @@ public class LmsPortalCatalogController {
                 plan -> buildPlan(plan, planUserMap.get(plan.getId())).setContent(null)), pageResult.getTotal())); // 列表不返回图文详情
     }
 
-    @GetMapping("/catalog/get-plan")
+    @GetMapping("/get-plan")
     @Operation(summary = "获得开放报名的计划详情", description = "用于报名前预览，不包含参会链接")
     @Parameter(name = "id", description = "计划编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:portal-catalog:query')")
@@ -185,28 +177,15 @@ public class LmsPortalCatalogController {
                 schedule -> LmsPlanScheduleStatusEnum.NORMAL.getStatus().equals(schedule.getStatus()));
         LmsPlanUserDO planUser = planUserService.getPlanUser(id, getLoginUserId());
         // 2. 拼接数据
-        LmsPortalPlanCatalogRespVO respVO = buildPlan(plan, planUser);
-        respVO.setCourses(BeanUtils.toBean(planCourses, LmsPortalPlanCatalogRespVO.Course.class, courseVO ->
-                MapUtils.findAndThen(courseMap, courseVO.getCourseId(), course -> {
-                    courseVO.setCourseName(course.getName());
-                    courseVO.setLessonCount(course.getLessonCount());
-                    courseVO.setCredit(course.getCredit());
-                })));
-        respVO.setSchedules(BeanUtils.toBean(normalSchedules, LmsPortalPlanCatalogRespVO.Schedule.class));
-        return success(respVO);
+        return success(buildPlan(plan, planUser)
+                .setCourses(BeanUtils.toBean(planCourses, LmsPortalPlanCatalogRespVO.Course.class, courseVO ->
+                        MapUtils.findAndThen(courseMap, courseVO.getCourseId(), course -> courseVO.setCourseName(course.getName())
+                                .setLessonCount(course.getLessonCount())
+                                .setCredit(course.getCredit()))))
+                .setSchedules(BeanUtils.toBean(normalSchedules, LmsPortalPlanCatalogRespVO.Schedule.class)));
     }
 
-    private static LmsPortalPlanCatalogRespVO buildPlan(LmsPlanDO plan, LmsPlanUserDO planUser) {
-        LmsPortalPlanCatalogRespVO respVO = BeanUtils.toBean(plan, LmsPortalPlanCatalogRespVO.class);
-        respVO.setEnrollEndTime(ObjUtil.defaultIfNull(plan.getEnrollEndTime(), plan.getEndTime()));
-        if (planUser != null) {
-            respVO.setPlanUserStatus(planUser.getStatus());
-            respVO.setPlanUserSource(planUser.getSource());
-        }
-        return respVO;
-    }
-
-    @PostMapping("/catalog/enroll-plan")
+    @PostMapping("/enroll-plan")
     @Operation(summary = "自助报名")
     @Parameter(name = "planId", description = "计划编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:portal-catalog:query')")
@@ -215,13 +194,24 @@ public class LmsPortalCatalogController {
         return success(true);
     }
 
-    @PutMapping("/catalog/quit-plan")
+    @PutMapping("/quit-plan")
     @Operation(summary = "自助退班")
     @Parameter(name = "planId", description = "计划编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:portal-catalog:query')")
     public CommonResult<Boolean> quitPlan(@RequestParam("planId") Long planId) {
         planUserService.quitPlan(getLoginUserId(), planId);
         return success(true);
+    }
+
+    // ========== VO 拼装 ==========
+
+    private static LmsPortalPlanCatalogRespVO buildPlan(LmsPlanDO plan, LmsPlanUserDO planUser) {
+        LmsPortalPlanCatalogRespVO respVO = BeanUtils.toBean(plan, LmsPortalPlanCatalogRespVO.class)
+                .setEnrollEndTime(ObjUtil.defaultIfNull(plan.getEnrollEndTime(), plan.getEndTime()));
+        if (planUser != null) {
+            respVO.setPlanUserStatus(planUser.getStatus()).setPlanUserSource(planUser.getSource());
+        }
+        return respVO;
     }
 
 }

@@ -7,7 +7,6 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.framework.datapermission.core.util.DataPermissionUtils;
 import cn.iocoder.yudao.framework.ratelimiter.core.annotation.RateLimiter;
 import cn.iocoder.yudao.framework.ratelimiter.core.keyresolver.impl.ClientIpRateLimiterKeyResolver;
 import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
@@ -46,7 +45,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-// TODO @AI：链式调用，相关的都处理掉噢；
+// TODO DONE @AI：链式调用，相关的都处理掉噢；已处理本类及 LMS 模块内其它连续逐行 setter
 @Tag(name = "管理后台 - LMS 证书")
 @RestController
 @RequestMapping("/lms/certificate")
@@ -67,12 +66,10 @@ public class LmsCertificateController {
     public CommonResult<PageResult<LmsCertificateRespVO>> getCertificatePage(@Valid LmsCertificatePageReqVO pageReqVO) {
         PageResult<LmsCertificateDO> pageResult = certificateService.getCertificatePage(pageReqVO);
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(pageResult.getList(), LmsCertificateDO::getUserId));
-        // TODO @AI：不用做这个数据忽略，有点过度了。getDeptMap 默认那都弄下；允许！
-        Map<Long, DeptRespDTO> deptMap = DataPermissionUtils.executeIgnore(
-                () -> deptApi.getDeptMap(convertSet(pageResult.getList(), LmsCertificateDO::getDeptId))); // 只用于展示部门名称
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(pageResult.getList(), LmsCertificateDO::getDeptId));
         return success(new PageResult<>(convertList(pageResult.getList(), certificate -> {
-            LmsCertificateRespVO respVO = BeanUtils.toBean(certificate, LmsCertificateRespVO.class);
-            respVO.setStatus(LmsCertificateService.getStatus(certificate));
+            LmsCertificateRespVO respVO = BeanUtils.toBean(certificate, LmsCertificateRespVO.class)
+                    .setStatus(LmsCertificateService.getStatus(certificate));
             MapUtils.findAndThen(userMap, certificate.getUserId(), user -> respVO.setUserName(user.getNickname()));
             MapUtils.findAndThen(deptMap, certificate.getDeptId(), dept -> respVO.setDeptName(dept.getName()));
             return respVO;
@@ -115,16 +112,13 @@ public class LmsCertificateController {
         AdminUserRespDTO user = TenantUtils.execute(certificate.getTenantId(), () -> adminUserApi.getUser(certificate.getUserId()));
 
         // 2. 拼接数据，姓名脱敏
-        // TODO @AI：链式调用；
-        LmsCertificateVerifyRespVO respVO = new LmsCertificateVerifyRespVO();
-        respVO.setStatus(LmsCertificateService.getStatus(certificate));
-        respVO.setUserName(DesensitizedUtil.chineseName(user == null ? "" : user.getNickname()));
-        respVO.setCertificateTitle(certificate.getTemplateSnapshot().getTitle());
-        respVO.setIssuerName(certificate.getTemplateSnapshot().getIssuerName());
-        respVO.setSourceTitle(StrUtil.blankToDefault(certificate.getCourseTitle(), certificate.getPlanTitle()));
-        respVO.setIssueTime(certificate.getIssueTime());
-        respVO.setExpireTime(certificate.getExpireTime());
-        return success(respVO);
+        return success(new LmsCertificateVerifyRespVO()
+                .setStatus(LmsCertificateService.getStatus(certificate))
+                .setUserName(DesensitizedUtil.chineseName(user == null ? "" : user.getNickname()))
+                .setCertificateTitle(certificate.getTemplateSnapshot().getTitle())
+                .setIssuerName(certificate.getTemplateSnapshot().getIssuerName())
+                .setSourceTitle(StrUtil.blankToDefault(certificate.getCourseTitle(), certificate.getPlanTitle()))
+                .setIssueTime(certificate.getIssueTime()).setExpireTime(certificate.getExpireTime()));
     }
 
 }

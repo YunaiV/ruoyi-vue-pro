@@ -4,7 +4,6 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.framework.datapermission.core.util.DataPermissionUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.schedule.LmsTeachingAttendancePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.schedule.LmsTeachingAttendanceRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.schedule.LmsTeachingAttendanceUpdateReqVO;
@@ -79,10 +78,8 @@ public class LmsTeachingScheduleController {
         Map<Long, LmsPlanDO> planMap = planService.getPlanMap(convertSet(pageResult.getList(), LmsPlanScheduleDO::getPlanId));
         Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(pageResult.getList(), LmsPlanScheduleDO::getCourseId));
         return success(BeanUtils.toBean(pageResult, LmsTeachingScheduleRespVO.class, schedule -> {
-            MapUtils.findAndThen(planMap, schedule.getPlanId(), plan -> {
-                schedule.setPlanName(plan.getName());
-                schedule.setPlanStatus(plan.getStatus());
-            });
+            MapUtils.findAndThen(planMap, schedule.getPlanId(), plan ->
+                    schedule.setPlanName(plan.getName()).setPlanStatus(plan.getStatus()));
             MapUtils.findAndThen(courseMap, schedule.getCourseId(), course -> schedule.setCourseName(course.getName()));
         }));
     }
@@ -93,12 +90,9 @@ public class LmsTeachingScheduleController {
     @PreAuthorize("@ss.hasPermission('lms:teaching-schedule:attendance')")
     public CommonResult<LmsTeachingSignTokenRespVO> createSignToken(@RequestParam("scheduleId") Long scheduleId) {
         String code = attendanceService.createSignToken(getLoginUserId(), scheduleId);
-        LmsTeachingSignTokenRespVO respVO = new LmsTeachingSignTokenRespVO();
-        respVO.setScheduleId(scheduleId);
-        respVO.setCode(code);
-        respVO.setQrContent(String.format(SIGN_QR_CONTENT, scheduleId, code));
-        respVO.setExpireTime(LocalDateTime.now().plus(LmsSignTokenRedisDAO.TOKEN_TIMEOUT));
-        return success(respVO);
+        return success(new LmsTeachingSignTokenRespVO().setScheduleId(scheduleId)
+                .setCode(code).setQrContent(String.format(SIGN_QR_CONTENT, scheduleId, code))
+                .setExpireTime(LocalDateTime.now().plus(LmsSignTokenRedisDAO.TOKEN_TIMEOUT)));
     }
 
     @GetMapping("/attendance-page")
@@ -110,16 +104,14 @@ public class LmsTeachingScheduleController {
         Set<Long> userIds = convertSet(pageResult.getList(), LmsPlanUserDO::getUserId);
         Map<Long, LmsPlanAttendanceDO> attendanceMap = attendanceService.getAttendanceMap(pageReqVO.getScheduleId(), userIds);
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(userIds);
-        Map<Long, DeptRespDTO> deptMap = DataPermissionUtils.executeIgnore(
-                () -> deptApi.getDeptMap(convertSet(pageResult.getList(), LmsPlanUserDO::getDeptId))); // 只用于展示部门名称
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(pageResult.getList(), LmsPlanUserDO::getDeptId));
 
         // 2. 拼接数据；没有考勤记录表示未签到
         return success(new PageResult<>(convertList(pageResult.getList(), planUser -> {
             LmsPlanAttendanceDO attendance = attendanceMap.get(planUser.getUserId());
             LmsTeachingAttendanceRespVO respVO = attendance == null ? new LmsTeachingAttendanceRespVO()
                     : BeanUtils.toBean(attendance, LmsTeachingAttendanceRespVO.class);
-            respVO.setUserId(planUser.getUserId());
-            respVO.setPlanUserStatus(planUser.getStatus());
+            respVO.setUserId(planUser.getUserId()).setPlanUserStatus(planUser.getStatus());
             MapUtils.findAndThen(userMap, planUser.getUserId(), user -> respVO.setNickname(user.getNickname()));
             MapUtils.findAndThen(deptMap, planUser.getDeptId(), dept -> respVO.setDeptName(dept.getName()));
             return respVO;

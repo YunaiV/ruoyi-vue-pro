@@ -71,17 +71,12 @@ public class LmsLessonRecordController {
                 BeanUtils.copyProperties(record, respVO);
                 MapUtils.findAndThen(userMap, record.getVerifyUserId(), user -> respVO.setVerifyUserNickname(user.getNickname()));
             } else {
-                respVO.setDuration(lesson.getDuration());
-                respVO.setEffectiveDuration(0);
-                respVO.setMaxWatchedPosition(0);
-                respVO.setLastPosition(0);
-                respVO.setProgress(BigDecimal.ZERO);
-                respVO.setFinished(false);
+                respVO.setDuration(lesson.getDuration()).setEffectiveDuration(0)
+                        .setMaxWatchedPosition(0).setLastPosition(0)
+                        .setProgress(BigDecimal.ZERO).setFinished(false);
             }
-            respVO.setLessonId(lesson.getId());
-            respVO.setLessonName(lesson.getName());
-            respVO.setType(lesson.getType());
-            return respVO;
+            return respVO.setLessonId(lesson.getId()).setLessonName(lesson.getName())
+                    .setType(lesson.getType());
         }));
     }
 

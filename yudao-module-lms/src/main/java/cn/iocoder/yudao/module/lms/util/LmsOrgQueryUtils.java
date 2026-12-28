@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.lms.util;
 
 import cn.hutool.core.util.StrUtil;
-import cn.iocoder.yudao.framework.datapermission.core.util.DataPermissionUtils;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -13,9 +12,10 @@ import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 
-// TODO @AI：修改下他们，默认忽略数据权
+// TODO DONE @AI：修改下他们，默认忽略数据权；已在 DeptApiImpl、AdminUserApiImpl 默认忽略数据权限，LMS 直接调用
+// TODO @AI：停我的，去掉这个类噢；
 /**
- * LMS 组织查询工具类，用于分页按部门、昵称筛选；学员可以是任意部门的用户，所以忽略数据权限
+ * LMS 组织查询工具类，用于分页按部门、昵称筛选；学员可以是任意部门的用户，System API 默认忽略数据权限
  *
  * @author 芋道源码
  */
@@ -33,7 +33,7 @@ public class LmsOrgQueryUtils {
         if (deptId == null) {
             return null;
         }
-        List<DeptRespDTO> childDepts = DataPermissionUtils.executeIgnore(() -> deptApi.getChildDeptList(deptId));
+        List<DeptRespDTO> childDepts = deptApi.getChildDeptList(deptId);
         Set<Long> deptIds = convertSet(childDepts, DeptRespDTO::getId);
         deptIds.add(deptId);
         return deptIds;
@@ -50,7 +50,7 @@ public class LmsOrgQueryUtils {
         if (StrUtil.isBlank(nickname)) {
             return null;
         }
-        List<AdminUserRespDTO> users = DataPermissionUtils.executeIgnore(() -> adminUserApi.getUserListByNickname(nickname));
+        List<AdminUserRespDTO> users = adminUserApi.getUserListByNickname(nickname);
         return convertSet(users, AdminUserRespDTO::getId);
     }
 

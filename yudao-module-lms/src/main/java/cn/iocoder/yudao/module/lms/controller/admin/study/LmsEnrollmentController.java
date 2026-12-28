@@ -7,7 +7,6 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.framework.datapermission.core.util.DataPermissionUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentExcelVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentIdReqVO;
@@ -90,6 +89,8 @@ public class LmsEnrollmentController {
         return success(true);
     }
 
+    // ========== VO 拼装 ==========
+
     private List<LmsEnrollmentRespVO> buildEnrollmentList(List<LmsEnrollmentDO> list) {
         if (CollUtil.isEmpty(list)) {
             return Collections.emptyList();
@@ -98,14 +99,11 @@ public class LmsEnrollmentController {
         Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(list, LmsEnrollmentDO::getCourseId));
         Map<Long, LmsPlanDO> planMap = planService.getPlanMap(convertSet(list, LmsEnrollmentDO::getPlanId));
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(list, LmsEnrollmentDO::getUserId));
-        Map<Long, DeptRespDTO> deptMap = DataPermissionUtils.executeIgnore(
-                () -> deptApi.getDeptMap(convertSet(list, LmsEnrollmentDO::getDeptId))); // 只用于展示部门名称
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(list, LmsEnrollmentDO::getDeptId));
         // 2. 拼接数据
         return BeanUtils.toBean(list, LmsEnrollmentRespVO.class, enrollment -> {
-            MapUtils.findAndThen(courseMap, enrollment.getCourseId(), course -> {
-                enrollment.setCourseName(course.getName());
-                enrollment.setLessonCount(course.getLessonCount());
-            });
+            MapUtils.findAndThen(courseMap, enrollment.getCourseId(), course ->
+                    enrollment.setCourseName(course.getName()).setLessonCount(course.getLessonCount()));
             MapUtils.findAndThen(planMap, enrollment.getPlanId(), plan -> enrollment.setPlanName(plan.getName()));
             MapUtils.findAndThen(userMap, enrollment.getUserId(), user -> enrollment.setNickname(user.getNickname()));
             MapUtils.findAndThen(deptMap, enrollment.getDeptId(), dept -> enrollment.setDeptName(dept.getName()));

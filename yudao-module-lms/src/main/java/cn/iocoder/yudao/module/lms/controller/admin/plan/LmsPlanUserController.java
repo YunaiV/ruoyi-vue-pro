@@ -5,7 +5,6 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.framework.datapermission.core.util.DataPermissionUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.user.LmsPlanUserAssignReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.user.LmsPlanUserPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.user.LmsPlanUserQuitReqVO;
@@ -58,8 +57,7 @@ public class LmsPlanUserController {
         planService.validatePlanExists(pageReqVO.getPlanId());
         PageResult<LmsPlanUserDO> pageResult = planUserService.getPlanUserPage(pageReqVO);
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(pageResult.getList(), LmsPlanUserDO::getUserId));
-        Map<Long, DeptRespDTO> deptMap = DataPermissionUtils.executeIgnore(
-                () -> deptApi.getDeptMap(convertSet(pageResult.getList(), LmsPlanUserDO::getDeptId))); // 只用于展示部门名称
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(pageResult.getList(), LmsPlanUserDO::getDeptId));
         return success(BeanUtils.toBean(pageResult, LmsPlanUserRespVO.class, planUser -> {
             MapUtils.findAndThen(userMap, planUser.getUserId(), user -> planUser.setNickname(user.getNickname()));
             MapUtils.findAndThen(deptMap, planUser.getDeptId(), dept -> planUser.setDeptName(dept.getName()));

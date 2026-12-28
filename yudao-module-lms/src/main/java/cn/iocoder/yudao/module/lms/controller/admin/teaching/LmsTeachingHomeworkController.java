@@ -6,7 +6,6 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.framework.datapermission.core.util.DataPermissionUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.file.LmsFileRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.homework.LmsHomeworkRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.homework.LmsTeachingHomeworkApproveReqVO;
@@ -73,7 +72,7 @@ public class LmsTeachingHomeworkController {
         return success(new PageResult<>(buildHomeworkList(pageResult.getList()), pageResult.getTotal()));
     }
 
-    // TODO @AI：链式调用；其他也检查下；
+    // TODO DONE @AI：链式调用；其他也检查下；已改为链式调用，并检查处理 LMS 模块内其它同类写法
     @GetMapping("/get")
     @Operation(summary = "获得作业详情与历史提交")
     @Parameter(name = "id", description = "作业记录编号", required = true, example = "1024")
@@ -81,10 +80,9 @@ public class LmsTeachingHomeworkController {
     public CommonResult<LmsTeachingHomeworkDetailRespVO> getHomework(@RequestParam("id") Long id) {
         LmsHomeworkRecordDO homework = homeworkService.getHomework(getLoginUserId(), id);
         List<LmsHomeworkRespVO> histories = buildHomeworkList(homeworkService.getHomeworkList(homework.getLessonRecordId()));
-        LmsTeachingHomeworkDetailRespVO respVO = new LmsTeachingHomeworkDetailRespVO();
-        respVO.setHomework(findFirst(histories, history -> history.getId().equals(id)));
-        respVO.setHistories(histories);
-        return success(respVO);
+        return success(new LmsTeachingHomeworkDetailRespVO()
+                .setHomework(findFirst(histories, history -> history.getId().equals(id)))
+                .setHistories(histories));
     }
 
     @PutMapping("/approve")
@@ -103,6 +101,8 @@ public class LmsTeachingHomeworkController {
         return success(true);
     }
 
+    // ========== VO 拼装 ==========
+
     private List<LmsHomeworkRespVO> buildHomeworkList(List<LmsHomeworkRecordDO> list) {
         if (CollUtil.isEmpty(list)) {
             return Collections.emptyList();
@@ -113,13 +113,12 @@ public class LmsTeachingHomeworkController {
         Set<Long> userIds = convertSet(list, LmsHomeworkRecordDO::getUserId);
         userIds.addAll(convertSet(list, LmsHomeworkRecordDO::getGraderUserId));
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(userIds);
-        Map<Long, DeptRespDTO> deptMap = DataPermissionUtils.executeIgnore(
-                () -> deptApi.getDeptMap(convertSet(userMap.values(), AdminUserRespDTO::getDeptId))); // 只用于展示部门名称
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(userMap.values(), AdminUserRespDTO::getDeptId));
 
         // 2. 拼接数据
         return convertList(list, homework -> {
-            LmsHomeworkRespVO respVO = BeanUtils.toBean(homework, LmsHomeworkRespVO.class);
-            respVO.setAttachments(BeanUtils.toBean(homework.getAttachments(), LmsFileRespVO.class));
+            LmsHomeworkRespVO respVO = BeanUtils.toBean(homework, LmsHomeworkRespVO.class)
+                    .setAttachments(BeanUtils.toBean(homework.getAttachments(), LmsFileRespVO.class));
             MapUtils.findAndThen(courseMap, homework.getCourseId(), course -> respVO.setCourseName(course.getName()));
             MapUtils.findAndThen(lessonMap, homework.getLessonId(), lesson -> respVO.setLessonName(lesson.getName()));
             MapUtils.findAndThen(userMap, homework.getGraderUserId(), user -> respVO.setGraderNickname(user.getNickname()));

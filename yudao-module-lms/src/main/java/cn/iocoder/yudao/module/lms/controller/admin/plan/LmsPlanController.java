@@ -5,7 +5,6 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.framework.datapermission.core.util.DataPermissionUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.plan.LmsPlanIdReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.plan.LmsPlanPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.plan.LmsPlanRespVO;
@@ -129,7 +128,7 @@ public class LmsPlanController {
         return success(true);
     }
 
-    // TODO @AI：风格符？
+    // ========== VO 拼装 ==========
 
     private List<LmsPlanRespVO> buildPlanList(List<LmsPlanDO> list) {
         if (CollUtil.isEmpty(list)) {
@@ -138,9 +137,7 @@ public class LmsPlanController {
         // 1. 查询分类、负责人与归属部门
         Map<Long, LmsCategoryDO> categoryMap = categoryService.getCategoryMap(convertSet(list, LmsPlanDO::getCategoryId));
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(list, LmsPlanDO::getOwnerUserId));
-        // TODO @AI：数据权限不用弄。其它类似也是噢；
-        Map<Long, DeptRespDTO> deptMap = DataPermissionUtils.executeIgnore(
-                () -> deptApi.getDeptMap(convertSet(list, LmsPlanDO::getDeptId))); // 只用于展示部门名称
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(list, LmsPlanDO::getDeptId));
         // 2. 拼接数据
         return BeanUtils.toBean(list, LmsPlanRespVO.class, plan -> {
             MapUtils.findAndThen(categoryMap, plan.getCategoryId(), category -> plan.setCategoryName(category.getName()));

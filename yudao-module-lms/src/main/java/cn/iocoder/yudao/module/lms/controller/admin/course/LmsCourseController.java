@@ -122,6 +122,8 @@ public class LmsCourseController {
         return success(true);
     }
 
+    // ========== VO 拼装 ==========
+
     private List<LmsCourseRespVO> buildCourseList(List<LmsCourseDO> list) {
         if (CollUtil.isEmpty(list)) {
             return Collections.emptyList();

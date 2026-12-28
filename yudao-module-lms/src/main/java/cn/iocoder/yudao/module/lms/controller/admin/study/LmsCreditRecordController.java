@@ -7,7 +7,6 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.framework.datapermission.core.util.DataPermissionUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.framework.idempotent.core.annotation.Idempotent;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.credit.LmsCreditRecordCreateReqVO;
@@ -75,8 +74,7 @@ public class LmsCreditRecordController {
         // 1. 查询课程、用户与部门
         Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(list, LmsCreditRecordDO::getCourseId));
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(list, LmsCreditRecordDO::getUserId));
-        Map<Long, DeptRespDTO> deptMap = DataPermissionUtils.executeIgnore(
-                () -> deptApi.getDeptMap(convertSet(list, LmsCreditRecordDO::getDeptId))); // 只用于展示部门名称
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(list, LmsCreditRecordDO::getDeptId));
         // 2. 拼接数据
         return success(BeanUtils.toBean(pageResult, LmsCreditRecordRespVO.class, record -> {
             MapUtils.findAndThen(courseMap, record.getCourseId(), course -> record.setCourseName(course.getName()));

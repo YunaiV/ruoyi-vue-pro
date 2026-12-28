@@ -76,24 +76,28 @@ public class AdminUserApiImpl implements AdminUserApi {
     }
 
     @Override
+    @DataPermission(enable = false) // 忽略数据权限，跨模块 API 查询需要指定部门的完整用户
     public List<AdminUserRespDTO> getUserListByDeptIds(Collection<Long> deptIds) {
         List<AdminUserDO> users = userService.getUserListByDeptIds(deptIds);
         return BeanUtils.toBean(users, AdminUserRespDTO.class);
     }
 
     @Override
+    @DataPermission(enable = false) // 忽略数据权限，跨模块 API 查询需要指定岗位的完整用户
     public List<AdminUserRespDTO> getUserListByPostIds(Collection<Long> postIds) {
         List<AdminUserDO> users = userService.getUserListByPostIds(postIds);
         return BeanUtils.toBean(users, AdminUserRespDTO.class);
     }
 
     @Override
+    @DataPermission(enable = false) // 忽略数据权限，跨模块 API 按昵称筛选时，由业务模块自行控制数据范围
     public List<AdminUserRespDTO> getUserListByNickname(String nickname) {
         List<AdminUserDO> users = userService.getUserListByNickname(nickname);
         return BeanUtils.toBean(users, AdminUserRespDTO.class);
     }
 
     @Override
+    @DataPermission(enable = false) // 忽略数据权限，跨模块 API 查询需要指定状态的完整用户
     public List<AdminUserRespDTO> getUserListByStatus(Integer status) {
         List<AdminUserDO> users = userService.getUserListByStatus(status);
         return BeanUtils.toBean(users, AdminUserRespDTO.class);

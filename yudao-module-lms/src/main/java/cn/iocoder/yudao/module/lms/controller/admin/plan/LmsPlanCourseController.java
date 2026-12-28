@@ -40,7 +40,6 @@ public class LmsPlanCourseController {
     @Resource
     private LmsCourseService courseService;
 
-    // TODO @AI：链式调用噢；
     @GetMapping("/list")
     @Operation(summary = "获得培训计划课程列表")
     @PreAuthorize("@ss.hasPermission('lms:plan:query')")
@@ -49,12 +48,10 @@ public class LmsPlanCourseController {
         List<LmsPlanCourseDO> list = planService.getPlanCourseList(Collections.singleton(listReqVO.getPlanId()));
         Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(list, LmsPlanCourseDO::getCourseId));
         return success(BeanUtils.toBean(list, LmsPlanCourseRespVO.class, planCourse ->
-                MapUtils.findAndThen(courseMap, planCourse.getCourseId(), course -> {
-                    planCourse.setCourseName(course.getName());
-                    planCourse.setCourseStatus(course.getStatus());
-                    planCourse.setLessonCount(course.getLessonCount());
-                    planCourse.setCredit(course.getCredit());
-                })));
+                MapUtils.findAndThen(courseMap, planCourse.getCourseId(), course -> planCourse
+                        .setCourseName(course.getName()).setCourseStatus(course.getStatus())
+                        .setLessonCount(course.getLessonCount())
+                        .setCredit(course.getCredit()))));
     }
 
     @PostMapping("/save")
