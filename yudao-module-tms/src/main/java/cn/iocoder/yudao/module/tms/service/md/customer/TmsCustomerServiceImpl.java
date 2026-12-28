@@ -10,7 +10,6 @@ import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.tms.controller.admin.md.customer.vo.TmsCustomerPageReqVO;
 import cn.iocoder.yudao.module.tms.controller.admin.md.customer.vo.TmsCustomerSaveReqVO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.customer.TmsCustomerDO;
-import cn.iocoder.yudao.module.tms.dal.mysql.md.customer.TmsCustomerAddressMapper;
 import cn.iocoder.yudao.module.tms.dal.mysql.md.customer.TmsCustomerMapper;
 import cn.iocoder.yudao.module.tms.dal.redis.no.TmsNoRedisDAO;
 import cn.iocoder.yudao.module.tms.enums.finance.TmsFeeDirectionEnum;
@@ -44,12 +43,13 @@ public class TmsCustomerServiceImpl implements TmsCustomerService {
 
     @Resource
     private TmsCustomerMapper customerMapper;
-    @Resource
-    private TmsCustomerAddressMapper customerAddressMapper;
 
     @Resource
     private TmsNoRedisDAO noRedisDAO;
 
+    @Resource
+    @Lazy // 延迟加载，避免循环依赖
+    private TmsCustomerAddressService customerAddressService;
     @Resource
     private TmsPartyUserService partyUserService;
     @Resource
@@ -67,6 +67,7 @@ public class TmsCustomerServiceImpl implements TmsCustomerService {
     public Long createCustomer(TmsCustomerSaveReqVO createReqVO) {
         // 1. 校验并归一化数据
         TmsCustomerDO customer = buildSaveCustomer(null, createReqVO);
+        customer.setStatus(CommonStatusEnum.ENABLE.getStatus());
         if (StrUtil.isEmpty(customer.getCode())) {
             customer.setCode(noRedisDAO.generate(TmsNoRedisDAO.CUSTOMER_NO_PREFIX));
         }
@@ -102,8 +103,7 @@ public class TmsCustomerServiceImpl implements TmsCustomerService {
      */
     private TmsCustomerDO buildSaveCustomer(Long id, TmsCustomerSaveReqVO reqVO) {
         TmsCustomerDO customer = BeanUtils.toBean(reqVO, TmsCustomerDO.class)
-                .setName(StrUtil.trim(reqVO.getName())).setCode(StrUtil.trim(reqVO.getCode()))
-                .setContactMobile(StrUtil.emptyToNull(StrUtil.cleanBlank(reqVO.getContactMobile())));
+                .setName(StrUtil.trim(reqVO.getName())).setCode(StrUtil.trim(reqVO.getCode()));
         // 1. 校验名称唯一，停用的货主仍占用名称
         TmsCustomerDO sameNameCustomer = customerMapper.selectByName(customer.getName());
         if (sameNameCustomer != null && ObjUtil.notEqual(sameNameCustomer.getId(), id)) {
@@ -114,8 +114,9 @@ public class TmsCustomerServiceImpl implements TmsCustomerService {
             adminUserApi.validateUser(customer.getPrincipalUserId());
         }
         // 3. 非月结时，账期强制为 0
-        return customer.setAccountPeriodDays(normalizeAccountPeriodDays(
+        customer.setAccountPeriodDays(normalizeAccountPeriodDays(
                 reqVO.getSettlementMethod(), reqVO.getAccountPeriodDays()));
+        return customer;
     }
 
     /**
@@ -129,7 +130,7 @@ public class TmsCustomerServiceImpl implements TmsCustomerService {
         if (ObjUtil.notEqual(settlementMethod, TmsSettlementMethodEnum.MONTHLY.getMethod())) {
             return 0;
         }
-        if (accountPeriodDays == null || accountPeriodDays < 1 || accountPeriodDays > 365) {
+        if (accountPeriodDays == null || accountPeriodDays < 1) {
             throw exception(ACCOUNT_PERIOD_DAYS_REQUIRED);
         }
         return accountPeriodDays;
@@ -163,9 +164,6 @@ public class TmsCustomerServiceImpl implements TmsCustomerService {
         // 1.1 校验存在
         validateCustomerExists(id);
         // 1.2 校验未被使用
-        if (partyUserService.getPartyUserCount(TmsPartyTypeEnum.CUSTOMER.getType(), id) > 0) {
-            throw exception(CUSTOMER_DELETE_FAIL_USED, "协同账号");
-        }
         if (orderService.getOrderCountByCustomerId(id) > 0) {
             throw exception(CUSTOMER_DELETE_FAIL_USED, "运输订单");
         }
@@ -175,8 +173,9 @@ public class TmsCustomerServiceImpl implements TmsCustomerService {
 
         // 2.1 删除货主
         customerMapper.deleteById(id);
-        // 2.2 删除常用地址
-        customerAddressMapper.deleteListByCustomerId(id);
+        // 2.2 删除常用地址与协同账号绑定
+        customerAddressService.deleteCustomerAddressListByCustomerId(id);
+        partyUserService.deletePartyUserListByParty(TmsPartyTypeEnum.CUSTOMER.getType(), id);
     }
 
     @Override
@@ -208,8 +207,8 @@ public class TmsCustomerServiceImpl implements TmsCustomerService {
     }
 
     @Override
-    public List<TmsCustomerDO> getSimpleCustomerList(Integer status, String keyword) {
-        return customerMapper.selectListByStatusAndKeyword(status, keyword);
+    public List<TmsCustomerDO> getSimpleCustomerList(Integer status) {
+        return customerMapper.selectListByStatus(status);
     }
 
     @Override

@@ -22,7 +22,6 @@ public interface TmsCustomerMapper extends BaseMapperX<TmsCustomerDO> {
 
     default PageResult<TmsCustomerDO> selectPage(TmsCustomerPageReqVO reqVO) {
         return selectPage(reqVO, new LambdaQueryWrapperX<TmsCustomerDO>()
-                .likeIfPresent(TmsCustomerDO::getContactMobile, reqVO.getContactMobile())
                 .eqIfPresent(TmsCustomerDO::getSettlementMethod, reqVO.getSettlementMethod())
                 .eqIfPresent(TmsCustomerDO::getPrincipalUserId, reqVO.getPrincipalUserId())
                 .eqIfPresent(TmsCustomerDO::getStatus, reqVO.getStatus())
@@ -33,11 +32,9 @@ public interface TmsCustomerMapper extends BaseMapperX<TmsCustomerDO> {
                 .orderByDesc(TmsCustomerDO::getId));
     }
 
-    default List<TmsCustomerDO> selectListByStatusAndKeyword(Integer status, String keyword) {
+    default List<TmsCustomerDO> selectListByStatus(Integer status) {
         return selectList(new LambdaQueryWrapperX<TmsCustomerDO>()
                 .eqIfPresent(TmsCustomerDO::getStatus, status)
-                .and(StrUtil.isNotBlank(keyword), query -> query.like(TmsCustomerDO::getName, keyword)
-                        .or().like(TmsCustomerDO::getShortName, keyword))
                 .orderByDesc(TmsCustomerDO::getId));
     }
 

@@ -85,10 +85,9 @@ public interface TmsCustomerService {
      * 获得货主列表
      *
      * @param status 状态，可为空
-     * @param keyword 名称关键词，可为空
      * @return 货主列表
      */
-    List<TmsCustomerDO> getSimpleCustomerList(Integer status, String keyword);
+    List<TmsCustomerDO> getSimpleCustomerList(Integer status);
 
     /**
      * 获得货主列表

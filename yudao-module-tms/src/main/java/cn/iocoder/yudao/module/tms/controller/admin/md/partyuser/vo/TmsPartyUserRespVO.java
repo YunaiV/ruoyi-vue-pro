@@ -24,14 +24,8 @@ public class TmsPartyUserRespVO {
     @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
-    @Schema(description = "备注", example = "随便")
-    private String remark;
-
     @Schema(description = "创建时间")
     private LocalDateTime createTime;
-
-    @Schema(description = "协同方名称", example = "华东特种钢材")
-    private String partyName;
 
     @Schema(description = "登录账号", example = "shipper")
     private String username;

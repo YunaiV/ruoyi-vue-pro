@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.tms.controller.admin.md.customer;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.ip.core.utils.AreaUtils;
-import cn.iocoder.yudao.module.tms.controller.admin.md.customer.vo.TmsCustomerAddressListReqVO;
 import cn.iocoder.yudao.module.tms.controller.admin.md.customer.vo.TmsCustomerAddressRespVO;
 import cn.iocoder.yudao.module.tms.controller.admin.md.customer.vo.TmsCustomerAddressSaveReqVO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.customer.TmsCustomerAddressDO;
@@ -63,11 +62,11 @@ public class TmsCustomerAddressController {
 
     @GetMapping("/list")
     @Operation(summary = "查询货主常用地址列表", description = "默认地址在前")
+    @Parameter(name = "customerId", description = "货主编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('tms:customer:query')")
     public CommonResult<List<TmsCustomerAddressRespVO>> getCustomerAddressList(
-            @Valid TmsCustomerAddressListReqVO listReqVO) {
-        List<TmsCustomerAddressDO> list = customerAddressService.getCustomerAddressList(listReqVO.getCustomerId(),
-                listReqVO.getAddressType());
+            @RequestParam("customerId") Long customerId) {
+        List<TmsCustomerAddressDO> list = customerAddressService.getCustomerAddressList(customerId);
         return success(BeanUtils.toBean(list, TmsCustomerAddressRespVO.class,
                 vo -> vo.setAreaName(AreaUtils.format(vo.getAreaId(), "/"))));
     }

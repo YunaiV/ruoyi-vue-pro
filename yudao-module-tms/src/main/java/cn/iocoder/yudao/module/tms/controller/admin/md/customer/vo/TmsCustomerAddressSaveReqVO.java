@@ -1,16 +1,15 @@
 package cn.iocoder.yudao.module.tms.controller.admin.md.customer.vo;
 
 import cn.iocoder.yudao.framework.dict.validation.InDict;
+import cn.iocoder.yudao.framework.ip.core.utils.AreaUtils;
 import cn.iocoder.yudao.module.tms.enums.DictTypeConstants;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.DecimalMax;
-import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
-
-import java.math.BigDecimal;
 
 @Schema(description = "管理后台 - 货主常用地址新增/修改 Request VO")
 @Data
@@ -52,16 +51,6 @@ public class TmsCustomerAddressSaveReqVO {
     @Size(max = 255, message = "详细地址长度不能超过 255 个字符")
     private String address;
 
-    @Schema(description = "经度 GCJ-02", example = "121.473701")
-    @DecimalMin(value = "-180", message = "经度不能小于 -180")
-    @DecimalMax(value = "180", message = "经度不能大于 180")
-    private BigDecimal longitude;
-
-    @Schema(description = "纬度 GCJ-02", example = "31.230416")
-    @DecimalMin(value = "-90", message = "纬度不能小于 -90")
-    @DecimalMax(value = "90", message = "纬度不能大于 90")
-    private BigDecimal latitude;
-
     @Schema(description = "是否默认", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     @NotNull(message = "是否默认不能为空")
     private Boolean defaultStatus;
@@ -69,5 +58,11 @@ public class TmsCustomerAddressSaveReqVO {
     @Schema(description = "备注", example = "随便")
     @Size(max = 500, message = "备注长度不能超过 500 个字符")
     private String remark;
+
+    @AssertTrue(message = "地区不存在")
+    @JsonIgnore
+    public boolean isAreaIdValid() {
+        return areaId == null || AreaUtils.getArea(areaId) != null;
+    }
 
 }

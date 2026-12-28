@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.tms.controller.admin.md.partyuser;
 
-import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -34,7 +33,6 @@ import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
-import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 @Tag(name = "管理后台 - TMS 协同账号绑定")
 @RestController
@@ -82,17 +80,6 @@ public class TmsPartyUserController {
         return success(BeanUtils.toBean(list, TmsPartyUserRespVO.class,
                 vo -> MapUtils.findAndThen(userMap, vo.getUserId(), user -> vo.setUsername(user.getUsername())
                         .setNickname(user.getNickname()).setMobile(user.getMobile()).setUserStatus(user.getStatus()))));
-    }
-
-    @GetMapping("/my")
-    @Operation(summary = "查询当前账号的协同方绑定", description = "没有有效绑定时返回空")
-    public CommonResult<TmsPartyUserRespVO> getMyPartyUser() {
-        TmsPartyUserDO partyUser = partyUserService.getPartyUserByUserId(getLoginUserId());
-        if (partyUser == null || CommonStatusEnum.isDisable(partyUser.getStatus())) {
-            return success(null);
-        }
-        return success(new TmsPartyUserRespVO().setId(partyUser.getId()).setPartyType(partyUser.getPartyType())
-                .setPartyId(partyUser.getPartyId()));
     }
 
 }

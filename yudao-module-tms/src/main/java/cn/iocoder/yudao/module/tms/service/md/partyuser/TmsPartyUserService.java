@@ -39,6 +39,14 @@ public interface TmsPartyUserService {
     void unbindPartyUser(Long id);
 
     /**
+     * 删除协同方的全部账号绑定
+     *
+     * @param partyType 协同方类型
+     * @param partyId 协同方编号
+     */
+    void deletePartyUserListByParty(Integer partyType, Long partyId);
+
+    /**
      * 获得协同方的绑定列表
      *
      * @param partyType 协同方类型

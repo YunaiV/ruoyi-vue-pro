@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS tms_order (
     PRIMARY KEY (id)
 ) COMMENT 'TMS 运输订单主表';
 
-CREATE UNIQUE INDEX IF NOT EXISTS uk_tms_order_no ON tms_order (tenant_id, no);
+CREATE INDEX IF NOT EXISTS idx_tms_order_no ON tms_order (tenant_id, no);
 
 CREATE TABLE IF NOT EXISTS tms_order_item (
     id BIGINT NOT NULL AUTO_INCREMENT,
@@ -87,7 +87,7 @@ CREATE TABLE IF NOT EXISTS tms_price_agreement (
     PRIMARY KEY (id)
 ) COMMENT 'TMS 价格协议表';
 
-CREATE UNIQUE INDEX IF NOT EXISTS uk_tms_price_agreement_no ON tms_price_agreement (tenant_id, no);
+CREATE INDEX IF NOT EXISTS idx_tms_price_agreement_no ON tms_price_agreement (tenant_id, no);
 
 CREATE TABLE IF NOT EXISTS tms_price_agreement_item (
     id bigint NOT NULL AUTO_INCREMENT,
@@ -141,7 +141,7 @@ CREATE TABLE IF NOT EXISTS tms_trip (
     PRIMARY KEY (id)
 ) COMMENT 'TMS 派车单表';
 
-CREATE UNIQUE INDEX IF NOT EXISTS uk_tms_trip_no ON tms_trip (tenant_id, no);
+CREATE INDEX IF NOT EXISTS idx_tms_trip_no ON tms_trip (tenant_id, no);
 
 CREATE TABLE IF NOT EXISTS tms_trip_stop (
     id bigint NOT NULL AUTO_INCREMENT,
@@ -236,7 +236,7 @@ CREATE TABLE IF NOT EXISTS tms_receipt (
     PRIMARY KEY (id)
 ) COMMENT 'TMS 回单表';
 
-CREATE UNIQUE INDEX IF NOT EXISTS uk_tms_receipt_order_trip ON tms_receipt (tenant_id, order_id, trip_id);
+CREATE INDEX IF NOT EXISTS idx_tms_receipt_order_trip ON tms_receipt (tenant_id, order_id, trip_id);
 
 CREATE TABLE IF NOT EXISTS tms_exception (
     id BIGINT NOT NULL AUTO_INCREMENT,
@@ -263,7 +263,7 @@ CREATE TABLE IF NOT EXISTS tms_exception (
     PRIMARY KEY (id)
 ) COMMENT 'TMS 异常理赔表';
 
-CREATE UNIQUE INDEX IF NOT EXISTS uk_tms_exception_no ON tms_exception (tenant_id, no);
+CREATE INDEX IF NOT EXISTS idx_tms_exception_no ON tms_exception (tenant_id, no);
 
 
 CREATE TABLE IF NOT EXISTS tms_fee (
@@ -325,7 +325,7 @@ CREATE TABLE IF NOT EXISTS tms_statement (
     PRIMARY KEY (id)
 ) COMMENT 'TMS 对账单';
 
-CREATE UNIQUE INDEX IF NOT EXISTS uk_tms_statement_no ON tms_statement (tenant_id, no);
+CREATE INDEX IF NOT EXISTS idx_tms_statement_no ON tms_statement (tenant_id, no);
 
 CREATE TABLE IF NOT EXISTS tms_statement_item (
     id BIGINT NOT NULL AUTO_INCREMENT,
@@ -370,7 +370,7 @@ CREATE TABLE IF NOT EXISTS tms_payment (
     PRIMARY KEY (id)
 ) COMMENT 'TMS 收付款单';
 
-CREATE UNIQUE INDEX IF NOT EXISTS uk_tms_payment_no ON tms_payment (tenant_id, no);
+CREATE INDEX IF NOT EXISTS idx_tms_payment_no ON tms_payment (tenant_id, no);
 
 CREATE TABLE IF NOT EXISTS tms_payment_item (
     id BIGINT NOT NULL AUTO_INCREMENT,
@@ -386,7 +386,7 @@ CREATE TABLE IF NOT EXISTS tms_payment_item (
     PRIMARY KEY (id)
 ) COMMENT 'TMS 收付款核销明细';
 
-CREATE UNIQUE INDEX IF NOT EXISTS uk_tms_payment_item ON tms_payment_item (payment_id, statement_id);
+CREATE INDEX IF NOT EXISTS idx_tms_payment_item ON tms_payment_item (payment_id, statement_id);
 
 CREATE TABLE IF NOT EXISTS tms_customer (
     id bigint NOT NULL AUTO_INCREMENT,
@@ -420,8 +420,6 @@ CREATE TABLE IF NOT EXISTS tms_customer_address (
     contact_mobile varchar(20) NOT NULL,
     area_id int NOT NULL,
     address varchar(255) NOT NULL,
-    longitude decimal(10,6) DEFAULT NULL,
-    latitude decimal(10,6) DEFAULT NULL,
     default_status bit NOT NULL DEFAULT FALSE,
     remark varchar(500) DEFAULT NULL,
     creator varchar(64) DEFAULT '',
@@ -439,7 +437,6 @@ CREATE TABLE IF NOT EXISTS tms_party_user (
     party_id bigint NOT NULL,
     user_id bigint NOT NULL,
     status tinyint NOT NULL DEFAULT 0,
-    remark varchar(500) DEFAULT NULL,
     creator varchar(64) DEFAULT '',
     create_time datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updater varchar(64) DEFAULT '',
@@ -449,7 +446,7 @@ CREATE TABLE IF NOT EXISTS tms_party_user (
     PRIMARY KEY (id)
 ) COMMENT 'TMS 协同账号绑定';
 
-CREATE UNIQUE INDEX IF NOT EXISTS uk_tms_party_user_bind ON tms_party_user (tenant_id, user_id, party_type, party_id);
+CREATE INDEX IF NOT EXISTS idx_tms_party_user_bind ON tms_party_user (tenant_id, user_id, party_type, party_id);
 
 CREATE TABLE IF NOT EXISTS tms_carrier (
     id bigint NOT NULL AUTO_INCREMENT,

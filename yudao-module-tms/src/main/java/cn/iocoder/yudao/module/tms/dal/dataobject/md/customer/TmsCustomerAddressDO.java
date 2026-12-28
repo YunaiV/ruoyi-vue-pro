@@ -7,8 +7,6 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
-import java.math.BigDecimal;
-
 /**
  * TMS 货主常用地址 DO
  *
@@ -56,14 +54,6 @@ public class TmsCustomerAddressDO extends TenantBaseDO {
      * 详细地址
      */
     private String address;
-    /**
-     * 经度（GCJ-02）
-     */
-    private BigDecimal longitude;
-    /**
-     * 纬度（GCJ-02）
-     */
-    private BigDecimal latitude;
     /**
      * 是否默认
      */

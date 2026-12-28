@@ -17,10 +17,9 @@ import java.util.List;
 @Mapper
 public interface TmsCustomerAddressMapper extends BaseMapperX<TmsCustomerAddressDO> {
 
-    default List<TmsCustomerAddressDO> selectListByCustomerId(Long customerId, Integer addressType) {
+    default List<TmsCustomerAddressDO> selectListByCustomerId(Long customerId) {
         return selectList(new LambdaQueryWrapperX<TmsCustomerAddressDO>()
                 .eq(TmsCustomerAddressDO::getCustomerId, customerId)
-                .eqIfPresent(TmsCustomerAddressDO::getAddressType, addressType)
                 .orderByDesc(TmsCustomerAddressDO::getDefaultStatus)
                 .orderByDesc(TmsCustomerAddressDO::getId));
     }
@@ -36,8 +35,7 @@ public interface TmsCustomerAddressMapper extends BaseMapperX<TmsCustomerAddress
     default int updateForSave(TmsCustomerAddressDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapperX<TmsCustomerAddressDO>()
                 .eq(TmsCustomerAddressDO::getId, updateObj.getId())
-                .setNullIfAbsent(updateObj, TmsCustomerAddressDO::getSiteName, TmsCustomerAddressDO::getLongitude,
-                        TmsCustomerAddressDO::getLatitude, TmsCustomerAddressDO::getRemark));
+                .setNullIfAbsent(updateObj, TmsCustomerAddressDO::getSiteName, TmsCustomerAddressDO::getRemark));
     }
 
     default int deleteListByCustomerId(Long customerId) {

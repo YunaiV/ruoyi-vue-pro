@@ -50,9 +50,5 @@ public class TmsPartyUserDO extends TenantBaseDO {
      * 枚举 {@link CommonStatusEnum}
      */
     private Integer status;
-    /**
-     * 备注
-     */
-    private String remark;
 
 }

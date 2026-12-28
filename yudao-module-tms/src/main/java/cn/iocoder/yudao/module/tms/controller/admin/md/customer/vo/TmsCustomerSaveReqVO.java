@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.tms.controller.admin.md.customer.vo;
 
-import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsSettlementMethodEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -61,11 +60,6 @@ public class TmsCustomerSaveReqVO {
 
     @Schema(description = "负责业务员", example = "1024")
     private Long principalUserId;
-
-    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
-    @NotNull(message = "状态不能为空")
-    @InEnum(CommonStatusEnum.class)
-    private Integer status;
 
     @Schema(description = "备注", example = "随便")
     @Size(max = 500, message = "备注长度不能超过 500 个字符")

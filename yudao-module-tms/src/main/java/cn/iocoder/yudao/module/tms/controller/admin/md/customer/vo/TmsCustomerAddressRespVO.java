@@ -3,8 +3,6 @@ package cn.iocoder.yudao.module.tms.controller.admin.md.customer.vo;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-import java.math.BigDecimal;
-
 @Schema(description = "管理后台 - 货主常用地址 Response VO")
 @Data
 public class TmsCustomerAddressRespVO {
@@ -36,12 +34,6 @@ public class TmsCustomerAddressRespVO {
 
     @Schema(description = "详细地址", requiredMode = Schema.RequiredMode.REQUIRED, example = "富锦路 888 号")
     private String address;
-
-    @Schema(description = "经度 GCJ-02", example = "10.500")
-    private BigDecimal longitude;
-
-    @Schema(description = "纬度 GCJ-02", example = "10.500")
-    private BigDecimal latitude;
 
     @Schema(description = "是否默认", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean defaultStatus;

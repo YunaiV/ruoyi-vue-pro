@@ -21,7 +21,6 @@ import cn.iocoder.yudao.module.tms.service.md.customer.TmsCustomerService;
 import cn.iocoder.yudao.module.tms.service.md.partyuser.TmsPartyUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
@@ -103,7 +102,7 @@ public class TmsCustomerController {
         if (customer == null) {
             return success(null);
         }
-        return success(buildCustomerVOList(Collections.singletonList(customer)).get(0));
+        return success(buildCustomerVOList(Collections.singletonList(customer), false).get(0));
     }
 
     @GetMapping("/page")
@@ -111,23 +110,15 @@ public class TmsCustomerController {
     @PreAuthorize("@ss.hasPermission('tms:customer:query')")
     public CommonResult<PageResult<TmsCustomerRespVO>> getCustomerPage(@Valid TmsCustomerPageReqVO pageReqVO) {
         PageResult<TmsCustomerDO> pageResult = customerService.getCustomerPage(pageReqVO);
-        return success(new PageResult<>(buildCustomerVOList(pageResult.getList()), pageResult.getTotal()));
+        return success(new PageResult<>(buildCustomerVOList(pageResult.getList(), true), pageResult.getTotal()));
     }
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询货主精简列表", description = "包含启用和停用的货主，主要用于前端的下拉选项")
-    @Parameters({
-            @Parameter(name = "status", description = "状态", example = "0"),
-            @Parameter(name = "keyword", description = "名称关键词", example = "钢材")
-    })
-    @PreAuthorize("@ss.hasAnyPermissions('tms:customer:query', 'tms:order:query', 'tms:order:create', "
-            + "'tms:price-agreement:query', 'tms:dispatch-workbench:query', 'tms:trip:query', "
-            + "'tms:track-event:query', 'tms:receipt:query', 'tms:exception:query', 'tms:fee:query', "
-            + "'tms:statement:query', 'tms:payment:query')")
+    @Parameter(name = "status", description = "状态", example = "0")
     public CommonResult<List<TmsCustomerRespVO>> getSimpleCustomerList(
-            @RequestParam(value = "status", required = false) Integer status,
-            @RequestParam(value = "keyword", required = false) String keyword) {
-        List<TmsCustomerDO> list = customerService.getSimpleCustomerList(status, keyword);
+            @RequestParam(value = "status", required = false) Integer status) {
+        List<TmsCustomerDO> list = customerService.getSimpleCustomerList(status);
         return success(convertList(list, customer -> new TmsCustomerRespVO().setId(customer.getId()).setStatus(customer.getStatus())
                 .setCode(customer.getCode()).setName(customer.getName()).setShortName(customer.getShortName())
                 .setSettlementMethod(customer.getSettlementMethod())));
@@ -141,22 +132,26 @@ public class TmsCustomerController {
                                     HttpServletResponse response) throws IOException {
         pageReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<TmsCustomerDO> list = customerService.getCustomerPage(pageReqVO).getList();
-        ExcelUtils.write(response, "货主.xls", "数据", TmsCustomerRespVO.class, buildCustomerVOList(list));
+        ExcelUtils.write(response, "货主.xls", "数据", TmsCustomerRespVO.class, buildCustomerVOList(list, false));
     }
 
     // ==================== VO 拼装 ====================
 
-    private List<TmsCustomerRespVO> buildCustomerVOList(List<TmsCustomerDO> list) {
+    private List<TmsCustomerRespVO> buildCustomerVOList(List<TmsCustomerDO> list, boolean withPartyUserCount) {
         if (CollUtil.isEmpty(list)) {
             return Collections.emptyList();
         }
-        Map<Long, List<TmsPartyUserDO>> partyUserMap = convertMultiMap(partyUserService.getPartyUserList(
-                TmsPartyTypeEnum.CUSTOMER.getType(), convertSet(list, TmsCustomerDO::getId)),
-                TmsPartyUserDO::getPartyId);
+        Map<Long, List<TmsPartyUserDO>> partyUserMap = withPartyUserCount
+                ? convertMultiMap(partyUserService.getPartyUserList(
+                        TmsPartyTypeEnum.CUSTOMER.getType(), convertSet(list, TmsCustomerDO::getId)),
+                        TmsPartyUserDO::getPartyId)
+                : Collections.emptyMap();
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(list,
                 TmsCustomerDO::getPrincipalUserId, customer -> customer.getPrincipalUserId() != null));
         return BeanUtils.toBean(list, TmsCustomerRespVO.class, vo -> {
-            vo.setPartyUserCount((long) CollUtil.size(partyUserMap.get(vo.getId())));
+            if (withPartyUserCount) {
+                vo.setPartyUserCount((long) CollUtil.size(partyUserMap.get(vo.getId())));
+            }
             MapUtils.findAndThen(userMap, vo.getPrincipalUserId(),
                     user -> vo.setPrincipalUserName(user.getNickname()));
         });

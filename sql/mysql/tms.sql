@@ -57,7 +57,7 @@ CREATE TABLE tms_order (
   PRIMARY KEY (id)
 ) COMMENT = 'TMS 运输订单主表';
 
-CREATE UNIQUE INDEX uk_tms_order_no ON tms_order (tenant_id, no);
+CREATE INDEX idx_tms_order_no ON tms_order (tenant_id, no);
 CREATE INDEX idx_tms_order_customer_status ON tms_order (tenant_id, customer_id, status);
 CREATE INDEX idx_tms_order_source_no ON tms_order (tenant_id, customer_id, source_no);
 CREATE INDEX idx_tms_order_create_time ON tms_order (tenant_id, create_time);
@@ -104,7 +104,7 @@ CREATE TABLE tms_price_agreement (
     tenant_id            bigint       NOT NULL DEFAULT 0 COMMENT '租户编号',
     PRIMARY KEY (id)
 ) COMMENT = 'TMS 价格协议表';
-CREATE UNIQUE INDEX uk_tms_price_agreement_no ON tms_price_agreement (tenant_id, no);
+CREATE INDEX idx_tms_price_agreement_no ON tms_price_agreement (tenant_id, no);
 CREATE INDEX idx_tms_price_agreement_partner ON tms_price_agreement (tenant_id, direction, partner_id, status);
 
 CREATE TABLE tms_price_agreement_item (
@@ -159,7 +159,7 @@ CREATE TABLE tms_trip (
     tenant_id        bigint       NOT NULL DEFAULT 0 COMMENT '租户编号',
     PRIMARY KEY (id)
 ) COMMENT = 'TMS 派车单表';
-CREATE UNIQUE INDEX uk_tms_trip_no ON tms_trip (tenant_id, no);
+CREATE INDEX idx_tms_trip_no ON tms_trip (tenant_id, no);
 CREATE INDEX idx_tms_trip_status_time ON tms_trip (tenant_id, status, plan_depart_time);
 CREATE INDEX idx_tms_trip_vehicle ON tms_trip (vehicle_id, status);
 CREATE INDEX idx_tms_trip_trailer ON tms_trip (trailer_id, status);
@@ -263,7 +263,7 @@ CREATE TABLE tms_receipt (
   PRIMARY KEY (id)
 ) COMMENT = 'TMS 回单表';
 
-CREATE UNIQUE INDEX uk_tms_receipt_order_trip ON tms_receipt (tenant_id, order_id, trip_id);
+CREATE INDEX idx_tms_receipt_order_trip ON tms_receipt (tenant_id, order_id, trip_id);
 CREATE INDEX idx_tms_receipt_trip ON tms_receipt (trip_id);
 CREATE INDEX idx_tms_receipt_status ON tms_receipt (tenant_id, status, sign_time);
 
@@ -292,7 +292,7 @@ CREATE TABLE tms_exception (
   PRIMARY KEY (id)
 ) COMMENT = 'TMS 异常理赔表';
 
-CREATE UNIQUE INDEX uk_tms_exception_no ON tms_exception (tenant_id, no);
+CREATE INDEX idx_tms_exception_no ON tms_exception (tenant_id, no);
 CREATE INDEX idx_tms_exception_order ON tms_exception (order_id);
 CREATE INDEX idx_tms_exception_trip ON tms_exception (trip_id);
 CREATE INDEX idx_tms_exception_status ON tms_exception (tenant_id, status, create_time);
@@ -361,7 +361,7 @@ CREATE TABLE tms_statement (
   PRIMARY KEY (id)
 ) COMMENT = 'TMS 对账单';
 
-CREATE UNIQUE INDEX uk_tms_statement_no ON tms_statement (tenant_id, no);
+CREATE INDEX idx_tms_statement_no ON tms_statement (tenant_id, no);
 CREATE INDEX idx_tms_statement_party  ON tms_statement (party_type, party_id, direction, status);
 CREATE INDEX idx_tms_statement_settle ON tms_statement (direction, settlement_status);
 
@@ -411,7 +411,7 @@ CREATE TABLE tms_payment (
   PRIMARY KEY (id)
 ) COMMENT = 'TMS 收付款单';
 
-CREATE UNIQUE INDEX uk_tms_payment_no ON tms_payment (tenant_id, no);
+CREATE INDEX idx_tms_payment_no ON tms_payment (tenant_id, no);
 CREATE INDEX idx_tms_payment_party     ON tms_payment (party_type, party_id, direction);
 CREATE INDEX idx_tms_payment_bank_flow ON tms_payment (bank_flow_no);
 CREATE INDEX idx_tms_payment_time      ON tms_payment (payment_time);
@@ -430,7 +430,7 @@ CREATE TABLE tms_payment_item (
   PRIMARY KEY (id)
 ) COMMENT = 'TMS 收付款核销明细';
 
-CREATE UNIQUE INDEX uk_tms_payment_item ON tms_payment_item (payment_id, statement_id);
+CREATE INDEX idx_tms_payment_item ON tms_payment_item (payment_id, statement_id);
 CREATE INDEX idx_tms_payment_item_statement ON tms_payment_item (statement_id);
 
 CREATE TABLE tms_customer (
@@ -467,8 +467,6 @@ CREATE TABLE tms_customer_address (
   contact_mobile varchar(20)   NOT NULL COMMENT '联系手机',
   area_id        int           NOT NULL COMMENT '区县编号',
   address        varchar(255)  NOT NULL COMMENT '详细地址',
-  longitude      decimal(10,6) DEFAULT NULL COMMENT '经度 GCJ-02',
-  latitude       decimal(10,6) DEFAULT NULL COMMENT '纬度 GCJ-02',
   default_status bit           NOT NULL DEFAULT FALSE COMMENT '是否默认',
   remark         varchar(500)  DEFAULT NULL COMMENT '备注',
   creator        varchar(64)   DEFAULT '' COMMENT '创建者',
@@ -487,7 +485,6 @@ CREATE TABLE tms_party_user (
   party_id    bigint       NOT NULL COMMENT '协同方编号',
   user_id     bigint       NOT NULL COMMENT '系统用户编号',
   status      tinyint      NOT NULL DEFAULT 0 COMMENT '状态：0启用 1停用',
-  remark      varchar(500) DEFAULT NULL COMMENT '备注',
   creator     varchar(64)  DEFAULT '' COMMENT '创建者',
   create_time datetime     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   updater     varchar(64)  DEFAULT '' COMMENT '更新者',
@@ -498,7 +495,7 @@ CREATE TABLE tms_party_user (
 ) COMMENT = 'TMS 协同账号绑定';
 CREATE INDEX idx_tms_party_user_party ON tms_party_user (party_type, party_id);
 CREATE INDEX idx_tms_party_user_user ON tms_party_user (user_id);
-CREATE UNIQUE INDEX uk_tms_party_user_bind ON tms_party_user (tenant_id, user_id, party_type, party_id);
+CREATE INDEX idx_tms_party_user_bind ON tms_party_user (tenant_id, user_id, party_type, party_id);
 
 CREATE TABLE tms_carrier (
   id                  bigint       NOT NULL AUTO_INCREMENT COMMENT '主键',

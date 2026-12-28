@@ -4,7 +4,6 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.tms.controller.admin.md.partyuser.vo.TmsPartyUserBindReqVO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.partyuser.TmsPartyUserDO;
@@ -19,7 +18,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
-import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -61,14 +59,9 @@ public class TmsPartyUserServiceImpl implements TmsPartyUserService {
             throw exception(PARTY_USER_USER_BOUND);
         }
 
-        // 2. 优先恢复已解绑的相同绑定，否则插入
+        // 2. 插入绑定
         TmsPartyUserDO partyUser = BeanUtils.toBean(bindReqVO, TmsPartyUserDO.class)
                 .setStatus(CommonStatusEnum.ENABLE.getStatus());
-        Long loginUserId = SecurityFrameworkUtils.getLoginUserId();
-        if (partyUserMapper.updateDeletedToActive(partyUser, LocalDateTime.now(),
-                loginUserId != null ? String.valueOf(loginUserId) : "") > 0) {
-            return partyUserMapper.selectByUserId(userId).getId();
-        }
         partyUserMapper.insert(partyUser);
         return partyUser.getId();
     }
@@ -108,6 +101,11 @@ public class TmsPartyUserServiceImpl implements TmsPartyUserService {
         validatePartyUserExists(id);
         // 删除绑定
         partyUserMapper.deleteById(id);
+    }
+
+    @Override
+    public void deletePartyUserListByParty(Integer partyType, Long partyId) {
+        partyUserMapper.deleteListByParty(partyType, partyId);
     }
 
     @VisibleForTesting

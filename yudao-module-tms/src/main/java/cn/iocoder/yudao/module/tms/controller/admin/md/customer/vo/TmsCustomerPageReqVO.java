@@ -14,9 +14,6 @@ public class TmsCustomerPageReqVO extends PageParam {
     @Schema(description = "名称或编码", example = "钢材")
     private String keyword;
 
-    @Schema(description = "联系手机", example = "15601691300")
-    private String contactMobile;
-
     @Schema(description = "默认结算方式，参见 TmsSettlementMethodEnum 枚举", example = "1")
     @InEnum(TmsSettlementMethodEnum.class)
     private Integer settlementMethod;

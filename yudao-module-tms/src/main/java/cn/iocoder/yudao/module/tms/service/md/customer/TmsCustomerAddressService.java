@@ -36,6 +36,13 @@ public interface TmsCustomerAddressService {
     void deleteCustomerAddress(Long id);
 
     /**
+     * 删除货主的全部常用地址
+     *
+     * @param customerId 货主编号
+     */
+    void deleteCustomerAddressListByCustomerId(Long customerId);
+
+    /**
      * 校验常用地址属于指定货主
      *
      * @param id 编号
@@ -48,9 +55,8 @@ public interface TmsCustomerAddressService {
      * 获得货主的常用地址列表，默认地址在前
      *
      * @param customerId 货主编号
-     * @param addressType 地址类型，可为空
      * @return 常用地址列表
      */
-    List<TmsCustomerAddressDO> getCustomerAddressList(Long customerId, Integer addressType);
+    List<TmsCustomerAddressDO> getCustomerAddressList(Long customerId);
 
 }
