@@ -6,7 +6,6 @@ import lombok.Getter;
 
 import java.util.Arrays;
 
-// TODO DONE @AI：有没哪个，是我们 yy 出来的？；PURGING 是我们 yy 的，已删除
 /**
  * 问卷状态枚举
  *
@@ -18,7 +17,8 @@ public enum SurveyStatusEnum implements ArrayValuable<Integer> {
 
     DRAFT(0, "草稿"),
     COLLECTING(1, "收集中"),
-    PAUSED(2, "已暂停");
+    PAUSED(2, "已暂停"),
+    RECYCLED(3, "回收站");
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(SurveyStatusEnum::getStatus).toArray(Integer[]::new);
 

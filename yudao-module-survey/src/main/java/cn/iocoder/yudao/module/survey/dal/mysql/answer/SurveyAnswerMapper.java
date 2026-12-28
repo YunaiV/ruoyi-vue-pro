@@ -13,7 +13,7 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyPermissionDO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
-import cn.iocoder.yudao.module.survey.enums.survey.SurveyPermissionLevelEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryBO;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
@@ -42,13 +42,14 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
 
     /**
      * 按提交标识查询答卷编号，用于提交时的幂等判断：断网重试会带上同一个提交标识，查到即视为已提交
-     *
-     * 需要包含已删除的答卷：唯一键 uk_survey_client_answer 不区分是否删除，漏查时重试会撞唯一键。
-     * MyBatis Plus 的查询会自动过滤已删除的记录，因此手写 SQL
      */
-    @Select("SELECT id FROM survey_answer WHERE survey_id = #{surveyId} AND client_answer_id = #{clientAnswerId}")
-    Long selectIdBySurveyIdAndClientAnswerId(@Param("surveyId") Long surveyId,
-                                             @Param("clientAnswerId") String clientAnswerId);
+    default Long selectIdBySurveyIdAndClientAnswerId(Long surveyId, String clientAnswerId) {
+        SurveyAnswerDO answer = selectOne(new LambdaQueryWrapperX<SurveyAnswerDO>()
+                .select(SurveyAnswerDO::getId)
+                .eq(SurveyAnswerDO::getSurveyId, surveyId)
+                .eq(SurveyAnswerDO::getClientAnswerId, clientAnswerId));
+        return answer != null ? answer.getId() : null;
+    }
 
     default SurveyAnswerDO selectBySurveyIdAndClientAnswerIdAndUserId(Long surveyId, String clientAnswerId, Long userId) {
         return selectOne(SurveyAnswerDO::getSurveyId, surveyId,
@@ -103,9 +104,9 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
                 // 同一问卷下每个用户最多一条协作权限，左连接不会重复计数
                 .leftJoin(SurveyPermissionDO.class, on -> on
                         .eq(SurveyPermissionDO::getSurveyId, SurveyAnswerDO::getSurveyId)
-                        .eq(SurveyPermissionDO::getUserId, userId)
-                        .in(SurveyPermissionDO::getLevel, SurveyPermissionLevelEnum.ADMIN.getLevel(),
-                                SurveyPermissionLevelEnum.READ.getLevel()))
+                        .eq(SurveyPermissionDO::getUserId, userId))
+                // TODO @AI：还是 in 更好点，把 in 的状态枚举起来；
+                .ne(SurveyDO::getStatus, SurveyStatusEnum.RECYCLED.getStatus())
                 .eq(SurveyAnswerDO::getStatus, SurveyAnswerStatusEnum.VALID.getStatus())
                 .ge(SurveyAnswerDO::getEndTime, beginTime)
                 .and(w -> w.eq(SurveyDO::getOwnerId, userId).or().isNotNull(SurveyPermissionDO::getId))

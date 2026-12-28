@@ -59,6 +59,12 @@ public interface BaseMapperX<T> extends MPJBaseMapper<T> {
      */
     String JDBC_TYPE_INTEGER = "jdbcType=INTEGER";
     /**
+     * Wrapper 的 set(column, null, mapping) 使用：显式声明 BIGINT 类型，用于长整数字段
+     *
+     * 原因：同 {@link #JDBC_TYPE_INTEGER}
+     */
+    String JDBC_TYPE_BIGINT = "jdbcType=BIGINT";
+    /**
      * Wrapper 的 set(column, null, mapping) 使用：显式声明 DOUBLE 类型，用于浮点数字段
      *
      * 原因：同 {@link #JDBC_TYPE_INTEGER}

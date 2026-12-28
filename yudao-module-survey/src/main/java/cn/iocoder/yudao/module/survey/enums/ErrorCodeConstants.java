@@ -52,7 +52,6 @@ public interface ErrorCodeConstants {
     ErrorCode SETTING_ANONYMOUS_NOT_ALLOWED = new ErrorCode(1_061_005_004, "匿名问卷不支持{}");
     ErrorCode SETTING_MAX_ANSWER_COUNT_TOO_SMALL = new ErrorCode(1_061_005_005, "回收上限不能小于已回收数量（{}）");
     ErrorCode EVALUATION_INVALID = new ErrorCode(1_061_005_006, "测评设置不合法：{}");
-    ErrorCode SETTING_MAX_ANSWER_COUNT_LESS_THAN_COLLECTED = new ErrorCode(1_061_005_007, "回收上限不能小于已回收数量");
 
     // ========== 名额 1-061-006-000 ==========
     ErrorCode QUOTA_NOT_EXISTS = new ErrorCode(1_061_006_000, "名额不存在");
@@ -65,7 +64,6 @@ public interface ErrorCodeConstants {
     ErrorCode QUOTA_QUESTION_INVALID = new ErrorCode(1_061_006_007, "题目不支持设置名额");
     ErrorCode BOOKING_SLOT_EXPIRED = new ErrorCode(1_061_006_008, "第 {} 题所选时段已截止预约，请重新选择");
     ErrorCode QUOTA_BOOKING_REQUEST_EXCEEDED = new ErrorCode(1_061_006_009, "单次最多生成 {} 个预约时段，请缩短日期范围");
-    ErrorCode QUOTA_LIMIT_TOO_SMALL = new ErrorCode(1_061_006_010, "名额不能小于已占用数量");
 
     // ========== 填报对象 1-061-007-000 ==========
     ErrorCode TARGET_NOT_EXISTS = new ErrorCode(1_061_007_000, "填报对象不存在");
@@ -95,6 +93,7 @@ public interface ErrorCodeConstants {
     ErrorCode ANSWER_RESTORE_TOTAL_FULL = new ErrorCode(1_061_009_003, "已达到回收上限，不能恢复");
     ErrorCode ANSWER_FILTER_INVALID = new ErrorCode(1_061_009_004, "筛选条件不合法：{}");
     ErrorCode ANSWER_ANONYMOUS_FORBIDDEN = new ErrorCode(1_061_009_005, "匿名问卷不支持按答卷查看文本");
+    ErrorCode ANSWER_EXISTS = new ErrorCode(1_061_009_006, "答卷已提交，请勿重复提交");
 
     // ========== 统计 1-061-010-000 ==========
     ErrorCode STATISTICS_QUESTION_INVALID = new ErrorCode(1_061_010_000, "题目不支持统计：{}");

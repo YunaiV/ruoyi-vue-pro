@@ -10,7 +10,7 @@ import java.util.Arrays;
 /**
  * 问卷权限级别枚举
  *
- * WRITE 与 READ 互不包含：能编辑问卷不代表能查看答卷
+ * 权限逐级包含：OWNER 包含 WRITE，WRITE 包含 READ。协作者只能是 READ 或 WRITE
  *
  * @author 芋道源码
  */
@@ -19,17 +19,17 @@ import java.util.Arrays;
 public enum SurveyPermissionLevelEnum implements ArrayValuable<Integer> {
 
     /**
-     * 同时具备 WRITE 与 READ，并可配置数据外发、作废答卷；不含转交、管理协作者、删除问卷
+     * 问卷负责人、租户管理员与超级管理员；在 WRITE 之上，还可以管理协作者、转交、删除与恢复问卷
      */
-    ADMIN(1, "全部权限"),
+    OWNER(1, "负责人"),
     /**
-     * 查看、统计、导出答卷
+     * 查看问卷、答卷与统计
      */
-    READ(2, "查看数据"),
+    READ(2, "只读"),
     /**
-     * 设计、发布、基础投放
+     * 在 READ 之上，还可以设计、发布与投放问卷，以及作废、恢复答卷
      */
-    WRITE(3, "编辑");
+    WRITE(3, "读写");
 
     public static final Integer[] ARRAYS = Arrays.stream(values())
             .map(SurveyPermissionLevelEnum::getLevel).toArray(Integer[]::new);
@@ -48,12 +48,16 @@ public enum SurveyPermissionLevelEnum implements ArrayValuable<Integer> {
         return ARRAYS;
     }
 
-    public static boolean canEdit(Integer level) {
-        return ObjectUtils.equalsAny(level, ADMIN.level, WRITE.level);
+    public static boolean isOwner(Integer level) {
+        return OWNER.level.equals(level);
     }
 
-    public static boolean canViewData(Integer level) {
-        return ObjectUtils.equalsAny(level, ADMIN.level, READ.level);
+    public static boolean canWrite(Integer level) {
+        return ObjectUtils.equalsAny(level, OWNER.level, WRITE.level);
+    }
+
+    public static boolean canRead(Integer level) {
+        return ObjectUtils.equalsAny(level, OWNER.level, WRITE.level, READ.level);
     }
 
 }
