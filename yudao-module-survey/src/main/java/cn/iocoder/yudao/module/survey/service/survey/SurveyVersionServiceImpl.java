@@ -84,8 +84,8 @@ public class SurveyVersionServiceImpl implements SurveyVersionService {
     @Override
     public void createVersion(SurveyVersionDO version) {
         Integer maxVersion = versionMapper.selectMaxVersionBySurveyId(version.getSurveyId());
-        // TODO @AI：version.setVersion(maxVersion != null ? maxVersion + 1 : 1) 不要这么连写；就是不要连写后，然后直接 insert；除非是 new 出来的；agents md 里写下；
-        versionMapper.insert(version.setVersion(maxVersion != null ? maxVersion + 1 : 1));
+        version.setVersion(maxVersion != null ? maxVersion + 1 : 1);
+        versionMapper.insert(version);
     }
 
     @Override

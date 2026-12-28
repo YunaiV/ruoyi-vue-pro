@@ -66,11 +66,13 @@ import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import com.anji.captcha.model.common.ResponseModel;
 import com.anji.captcha.service.CaptchaService;
+import com.github.yulichang.autoconfigure.MybatisPlusJoinAutoConfiguration;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -101,6 +103,7 @@ import static org.mockito.Mockito.*;
 @Import({SurveyPublicServiceImpl.class, SurveyServiceImpl.class, SurveyAnswerServiceImpl.class,
         SurveyOptionQuotaServiceImpl.class, SurveyPublicFailRedisDAO.class, SurveyIpLimitRedisDAO.class,
         SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
+@ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，连表查询按返回类型映射时需要
 @MockitoBean(types = {SurveyPermissionService.class, SurveyWebhookLogService.class, SurveyStatisticsService.class,
         SurveyGroupService.class, SurveyTemplateService.class, SurveyAiClient.class, AdminUserApi.class,
         DeptApi.class, FileApi.class, MailSendApi.class, WebProperties.class})
@@ -448,7 +451,8 @@ public class SurveyPublicServiceImplTest extends BaseDbAndRedisUnitTest {
                 buildQueryReqVO("芋艿").setQueryCode("none_x"), ip), PUBLIC_QUERY_INVALID);
 
         // 调用，并断言：密码不正确与没有匹配的答卷一起计数
-        assertTrue(publicService.getPublicQueryAnswerList(buildQueryReqVO("芋艿").setPassword("0"), ip).getAnswerList().isEmpty());
+        assertTrue(publicService.getPublicQueryAnswerList(buildQueryReqVO("芋艿").setPassword("0"), ip)
+                .getAnswerList().isEmpty());
         for (int i = 0; i < 4; i++) {
             assertTrue(publicService.getPublicQueryAnswerList(buildQueryReqVO("芋"), ip).getAnswerList().isEmpty());
         }
@@ -885,7 +889,8 @@ public class SurveyPublicServiceImplTest extends BaseDbAndRedisUnitTest {
         answerMapper.insert(answer);
 
         // 调用，并断言异常：不能查看其他人的答卷
-        assertServiceException(() -> publicService.getMyAnswer(survey.getId(), answer.getClientAnswerId(), USER_ID), ANSWER_NOT_EXISTS);
+        assertServiceException(() -> publicService.getMyAnswer(survey.getId(), answer.getClientAnswerId(), USER_ID),
+                ANSWER_NOT_EXISTS);
 
         // 调用，并断言：列表中也没有其他人的答卷
         assertEquals(Collections.emptyList(), publicService.getMyAnswerList(survey.getId(), USER_ID));

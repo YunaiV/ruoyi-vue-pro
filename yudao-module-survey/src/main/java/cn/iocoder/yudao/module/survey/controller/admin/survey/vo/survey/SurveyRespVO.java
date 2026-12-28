@@ -50,7 +50,7 @@ public class SurveyRespVO {
     @Schema(description = "收集截止时间")
     private LocalDateTime endTime;
 
-    @Schema(description = "回收上限，为空表示不限", example = "1000")
+    @Schema(description = "回收上限，0 表示不限", requiredMode = Schema.RequiredMode.REQUIRED, example = "1000")
     private Integer maxAnswerCount;
 
     @Schema(description = "是否匿名", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")

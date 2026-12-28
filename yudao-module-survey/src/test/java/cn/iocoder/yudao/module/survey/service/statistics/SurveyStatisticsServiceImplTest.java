@@ -5,7 +5,7 @@ import cn.hutool.core.util.RandomUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.framework.web.config.WebProperties;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.survey.controller.admin.home.vo.SurveyHomeSummaryRespVO;
@@ -79,12 +79,12 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-@Import({SurveyStatisticsServiceImpl.class, SurveyAnswerServiceImpl.class, SurveyIpLimitRedisDAO.class,
-        SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
+@Import({SurveyStatisticsServiceImpl.class, SurveyAnswerServiceImpl.class, SurveyProperties.class,
+        SurveyTestData.TenantConfiguration.class})
 @MockitoBean(types = {SurveyService.class, SurveyOptionQuotaService.class, SurveyTargetService.class,
         SurveyWebhookLogService.class, SurveyPublicService.class, AdminUserApi.class, FileApi.class,
-        MailSendApi.class, WebProperties.class})
-public class SurveyStatisticsServiceImplTest extends BaseDbAndRedisUnitTest {
+        MailSendApi.class, WebProperties.class, SurveyIpLimitRedisDAO.class})
+public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
 
     private static final Long USER_ID = 1L;
 

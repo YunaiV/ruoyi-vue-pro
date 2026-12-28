@@ -11,24 +11,16 @@ import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyPermissionMapper;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyPermissionLevelEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
-import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
-import cn.iocoder.yudao.module.system.api.notify.dto.NotifySendSingleToUserReqDTO;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
-import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import cn.iocoder.yudao.module.system.enums.permission.RoleCodeEnum;
 import jakarta.annotation.Resource;
 import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.context.annotation.Import;
-import org.springframework.core.task.TaskRejectedException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -57,15 +49,13 @@ public class SurveyPermissionServiceImplTest extends BaseDbUnitTest {
     private static final Long USER_ID = 300L;
     private static final Long ADMIN_ID = 400L;
 
-    @MockitoSpyBean
+    @Resource
     private SurveyPermissionServiceImpl permissionService;
 
     @Resource
     private SurveyMapper surveyMapper;
     @Resource
     private SurveyPermissionMapper permissionMapper;
-    @Resource
-    private PlatformTransactionManager transactionManager;
 
     @MockitoBean
     private SurveyService surveyService;
@@ -73,8 +63,6 @@ public class SurveyPermissionServiceImplTest extends BaseDbUnitTest {
     private PermissionApi permissionApi;
     @MockitoBean
     private AdminUserApi adminUserApi;
-    @MockitoBean
-    private NotifyMessageSendApi notifyMessageSendApi;
 
     private SurveyDO survey;
 
@@ -200,8 +188,6 @@ public class SurveyPermissionServiceImplTest extends BaseDbUnitTest {
     public void testCreatePermissionList_success() {
         // 准备参数
         SurveyPermissionCreateListReqVO reqVO = buildCreateReqVO(300L, 301L);
-        // mock 方法
-        when(adminUserApi.getUser(OWNER_ID)).thenReturn(new AdminUserRespDTO().setId(OWNER_ID).setNickname("负责人"));
 
         // 调用
         permissionService.createPermissionList(reqVO, OWNER_ID);
@@ -210,14 +196,6 @@ public class SurveyPermissionServiceImplTest extends BaseDbUnitTest {
         assertEquals(reqVO.getUserIds(), convertSet(permissions, SurveyPermissionDO::getUserId));
         assertEquals(Collections.singleton(SurveyPermissionLevelEnum.WRITE.getLevel()),
                 convertSet(permissions, SurveyPermissionDO::getLevel));
-        // 断言：逐个通知协作者
-        ArgumentCaptor<NotifySendSingleToUserReqDTO> captor = ArgumentCaptor.forClass(NotifySendSingleToUserReqDTO.class);
-        verify(notifyMessageSendApi, times(2)).sendSingleMessageToAdmin(captor.capture());
-        assertEquals(reqVO.getUserIds(), convertSet(captor.getAllValues(), NotifySendSingleToUserReqDTO::getUserId));
-        NotifySendSingleToUserReqDTO reqDTO = captor.getAllValues().get(0);
-        assertEquals("survey_collaborator_add", reqDTO.getTemplateCode());
-        assertEquals("负责人", reqDTO.getTemplateParams().get("operator"));
-        assertEquals(survey.getTitle(), reqDTO.getTemplateParams().get("title"));
     }
 
     @Test
@@ -234,9 +212,8 @@ public class SurveyPermissionServiceImplTest extends BaseDbUnitTest {
                 PERMISSION_USER_IS_OWNER);
         assertServiceException(() -> permissionService.createPermissionList(buildCreateReqVO(USER_ID, 301L), OWNER_ID),
                 PERMISSION_EXISTS);
-        // 断言：没有写入，也没有通知
+        // 断言：没有写入
         assertEquals(1, permissionMapper.selectCount());
-        verifyNoInteractions(notifyMessageSendApi);
     }
 
     @Test
@@ -247,54 +224,8 @@ public class SurveyPermissionServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> permissionService.createPermissionList(buildCreateReqVO(300L), OWNER_ID),
                 SURVEY_NOT_EXISTS);
-        // 断言：没有留下孤儿记录，且没有通知
+        // 断言：没有留下孤儿记录
         assertEquals(0, permissionMapper.selectCount());
-        verifyNoInteractions(notifyMessageSendApi);
-    }
-
-    @Test
-    public void testCreatePermissionList_messageFail() {
-        // mock 方法：第 1 人发送失败
-        when(notifyMessageSendApi.sendSingleMessageToAdmin(any())).thenThrow(new IllegalStateException("通知失败"))
-                .thenReturn(1L);
-
-        // 调用
-        permissionService.createPermissionList(buildCreateReqVO(300L, 301L), OWNER_ID);
-        // 断言：不影响添加协作者，也不影响通知其它人
-        assertEquals(2, permissionMapper.selectCount());
-        verify(notifyMessageSendApi, times(2)).sendSingleMessageToAdmin(any());
-
-        // mock 方法：线程池已满
-        doThrow(new TaskRejectedException("已满")).when(permissionService).sendMessageListAsync(any(), any(), any(), any());
-
-        // 调用
-        permissionService.createPermissionList(buildCreateReqVO(302L), OWNER_ID);
-        // 断言：协作者保留
-        assertEquals(3, permissionMapper.selectCount());
-    }
-
-    @Test
-    public void testSendTransferOwnerMessage_afterCommit() {
-        // 调用：在事务内通知
-        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-            permissionService.sendTransferOwnerMessage(USER_ID, survey.getTitle(), OWNER_ID);
-            // 断言：事务提交之前不发送
-            verifyNoInteractions(notifyMessageSendApi);
-        });
-        // 断言：提交后发送，查不到操作人时展示为系统
-        ArgumentCaptor<NotifySendSingleToUserReqDTO> captor = ArgumentCaptor.forClass(NotifySendSingleToUserReqDTO.class);
-        verify(notifyMessageSendApi).sendSingleMessageToAdmin(captor.capture());
-        assertEquals(USER_ID, captor.getValue().getUserId());
-        assertEquals("survey_transfer_owner", captor.getValue().getTemplateCode());
-        assertEquals("系统", captor.getValue().getTemplateParams().get("operator"));
-
-        // 调用：事务回滚
-        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-            permissionService.sendTransferOwnerMessage(USER_ID, survey.getTitle(), OWNER_ID);
-            status.setRollbackOnly();
-        });
-        // 断言：没有再次发送
-        verify(notifyMessageSendApi).sendSingleMessageToAdmin(any());
     }
 
     @Test

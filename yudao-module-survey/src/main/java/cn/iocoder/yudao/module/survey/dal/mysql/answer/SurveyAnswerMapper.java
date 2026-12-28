@@ -261,9 +261,6 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
         return wrapper;
     }
 
-    /**
-     * 更新答卷状态与备注，备注为空时清空；状态已变化时影响 0 行
-     */
     default int updateStatusByIdAndStatus(Long id, Integer status, Integer newStatus, String reviewRemark) {
         return update(new SurveyAnswerDO(), new LambdaUpdateWrapper<SurveyAnswerDO>()
                 .set(SurveyAnswerDO::getStatus, newStatus)
@@ -272,10 +269,6 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
                 .eq(SurveyAnswerDO::getStatus, status));
     }
 
-    /**
-     * 按状态删除答卷；状态已变化时影响 0 行
-     */
-    // TODO @AI：“按状态删除答卷；状态已变化时影响 0 行”这个应该不写注释吧。agents md 看看遗漏了？
     default int deleteByIdAndStatus(Long id, Integer status) {
         return delete(new LambdaQueryWrapperX<SurveyAnswerDO>()
                 .eq(SurveyAnswerDO::getId, id)

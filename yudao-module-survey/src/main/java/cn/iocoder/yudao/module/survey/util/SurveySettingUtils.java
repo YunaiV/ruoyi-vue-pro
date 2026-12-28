@@ -217,10 +217,10 @@ public class SurveySettingUtils {
      * 校验回收上限不小于已回收数量
      *
      * @param survey 问卷
-     * @param maxAnswerCount 回收上限，可为空
+     * @param maxAnswerCount 回收上限，0 表示不限
      */
     public static void validateMaxAnswerCount(SurveyDO survey, Integer maxAnswerCount) {
-        if (maxAnswerCount != null && maxAnswerCount < survey.getAnswerCount()) {
+        if (maxAnswerCount > 0 && maxAnswerCount < survey.getAnswerCount()) {
             throw exception(SETTING_MAX_ANSWER_COUNT_TOO_SMALL, survey.getAnswerCount());
         }
     }

@@ -69,15 +69,6 @@ public interface SurveyPermissionService {
     void deletePermissionListBySurveyId(Long surveyId);
 
     /**
-     * 通知新负责人问卷已转交；事务提交后异步发送站内信，失败不影响业务
-     *
-     * @param newOwnerId 新负责人用户编号
-     * @param title 问卷标题
-     * @param userId 操作人编号
-     */
-    void sendTransferOwnerMessage(Long newOwnerId, String title, Long userId);
-
-    /**
      * 校验用户可查看问卷；问卷不存在、在回收站中或无权限时抛出异常
      *
      * @param surveyId 问卷编号

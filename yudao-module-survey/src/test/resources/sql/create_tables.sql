@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS "survey_survey" (
     "per_target_limit" int,
     "start_time" datetime,
     "end_time" datetime,
-    "max_answer_count" int,
+    "max_answer_count" int NOT NULL DEFAULT 0,
     "anonymous" bit NOT NULL DEFAULT FALSE,
     "content" clob NOT NULL,
     "collect" clob NOT NULL,

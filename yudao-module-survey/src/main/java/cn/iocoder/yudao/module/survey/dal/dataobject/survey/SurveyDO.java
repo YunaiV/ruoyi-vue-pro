@@ -38,6 +38,11 @@ import java.util.Map;
 public class SurveyDO extends TenantBaseDO {
 
     /**
+     * 问卷标题的最大长度
+     */
+    public static final int TITLE_MAX_LENGTH = 200;
+
+    /**
      * 问卷编号
      */
     @TableId
@@ -99,7 +104,7 @@ public class SurveyDO extends TenantBaseDO {
      */
     private LocalDateTime endTime;
     /**
-     * 最大有效回收总数；NULL 表示不限
+     * 最大有效回收总数；0 表示不限制
      */
     private Integer maxAnswerCount;
     /**

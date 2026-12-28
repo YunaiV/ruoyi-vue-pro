@@ -118,7 +118,7 @@ public class SurveyTestData {
                 .setCollect(new SurveyDO.Collect().setResultType(SurveyResultTypeEnum.THANKS.getType()))
                 .setChannels(Collections.emptyList()).setWebhooks(Collections.emptyList())
                 .setPublicQueries(Collections.emptyList()).setTags(Collections.emptyList())
-                .setAnswerCount(0).setViewCount(0);
+                .setMaxAnswerCount(0).setAnswerCount(0).setViewCount(0);
     }
 
     public static SurveyAnswerDO buildAnswer(Long surveyId, SurveyAnswerStatusEnum status) {
@@ -131,7 +131,7 @@ public class SurveyTestData {
      */
     public static void mockValidateSurveyExists(SurveyService surveyService, SurveyMapper surveyMapper) {
         when(surveyService.validateSurveyExists(any())).thenAnswer(invocation -> {
-            SurveyDO survey = surveyMapper.selectByIdAndNotRecycled(invocation.getArgument(0));
+            SurveyDO survey = getActiveSurvey(surveyMapper, invocation.getArgument(0));
             if (survey == null) {
                 throw exception(SURVEY_NOT_EXISTS);
             }
@@ -144,7 +144,12 @@ public class SurveyTestData {
      */
     public static void mockActiveSurvey(SurveyService surveyService, SurveyMapper surveyMapper) {
         when(surveyService.getActiveSurvey(any())).thenAnswer(invocation ->
-                surveyMapper.selectByIdAndNotRecycled(invocation.getArgument(0)));
+                getActiveSurvey(surveyMapper, invocation.getArgument(0)));
+    }
+
+    private static SurveyDO getActiveSurvey(SurveyMapper surveyMapper, Long id) {
+        SurveyDO survey = surveyMapper.selectById(id);
+        return survey != null && SurveyStatusEnum.ACTIVE_STATUSES.contains(survey.getStatus()) ? survey : null;
     }
 
 }

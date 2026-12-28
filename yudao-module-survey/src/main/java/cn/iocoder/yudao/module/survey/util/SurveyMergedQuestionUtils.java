@@ -1,0 +1,155 @@
+package cn.iocoder.yudao.module.survey.util;
+
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionBO;
+import lombok.experimental.UtilityClass;
+
+import java.util.*;
+import java.util.function.Function;
+
+// TODO @AI：QuestionUtils，是不是可以去掉 Merged 这个关键字噢？
+/**
+ * 跨版本题目工具类
+ *
+ * 答卷引用提交时的版本，列表、导出、统计要同时覆盖历史版本里已删除的题目和选项
+ *
+ * @author 芋道源码
+ */
+@UtilityClass
+public class SurveyMergedQuestionUtils {
+
+    /**
+     * 合并各版本的可作答题目
+     *
+     * @param versions 版本列表，按版本号倒序
+     * @param schemaLoader 按版本号加载问卷内容；返回的对象会被修改
+     * @return 题目 Map，Key 为题目 Key；最新版本的题目按题序在前，已删除的在后
+     */
+    public static Map<String, SurveyMergedQuestionBO> mergeQuestionMap(List<SurveyVersionDO> versions,
+                                                                       Function<Integer, SurveySchema> schemaLoader) {
+        Map<String, SurveyMergedQuestionBO> result = new LinkedHashMap<>();
+        for (int i = 0; i < versions.size(); i++) {
+            SurveyVersionDO version = versions.get(i);
+            SurveySchema schema = schemaLoader.apply(version.getVersion());
+            if (schema == null || CollUtil.isEmpty(schema.getQuestions())) {
+                continue;
+            }
+            for (SurveyQuestion question : SurveySchemaUtils.getAnswerableQuestions(schema)) {
+                SurveyMergedQuestionBO merged = result.get(question.getKey());
+                if (merged == null) {
+                    result.put(question.getKey(), new SurveyMergedQuestionBO().setQuestion(question)
+                            .setRemoved(i > 0).setVersion(version.getVersion()));
+                    continue;
+                }
+                mergeQuestion(merged, question);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * 把历史版本的题目并入：只补最新版本没有的选项、行、列等，并登记为已删除
+     */
+    private static void mergeQuestion(SurveyMergedQuestionBO merged, SurveyQuestion history) {
+        SurveyQuestion question = merged.getQuestion();
+        // 题型变化时，只有答案形态同属一类（如单选改多选）才能合并，否则历史结构和当前题型对不上
+        if (ObjUtil.notEqual(question.getType(), history.getType())
+                && !SurveyAnswerUtils.isSameShape(question, history)) {
+            return;
+        }
+        // 只登记标记，不改最新版本选项的「其他」属性
+        if (CollUtil.contains(history.getOptions(), option -> Boolean.TRUE.equals(option.getOther()))) {
+            merged.setHistoryOther(true);
+        }
+        question.setOptions(mergeOptions(question.getOptions(), history.getOptions(), merged.getRemovedOptionKeys()))
+                .setRows(mergeAxes(question.getRows(), history.getRows(), merged.getRemovedRowKeys(),
+                        merged.getRemovedOptionKeys()))
+                .setCols(mergeAxes(question.getCols(), history.getCols(), merged.getRemovedColKeys(),
+                        merged.getRemovedOptionKeys()))
+                .setBlanks(mergeAxes(question.getBlanks(), history.getBlanks(), merged.getRemovedColKeys(),
+                        merged.getRemovedOptionKeys()))
+                .setChildren(mergeChildren(question.getChildren(), history.getChildren(), merged));
+    }
+
+    /**
+     * 合并选项，级联按层递归
+     */
+    private static List<SurveyOption> mergeOptions(List<SurveyOption> options, List<SurveyOption> histories,
+                                                   Set<String> removedKeys) {
+        if (CollUtil.isEmpty(histories)) {
+            return options;
+        }
+        Map<String, SurveyOption> result = new LinkedHashMap<>();
+        CollUtil.emptyIfNull(options).forEach(option -> result.put(option.getKey(), option));
+        for (SurveyOption history : histories) {
+            SurveyOption option = result.get(history.getKey());
+            if (option == null) {
+                result.put(history.getKey(), history);
+                collectOptionKeys(history, removedKeys);
+                continue;
+            }
+            option.setChildren(mergeOptions(option.getChildren(), history.getChildren(), removedKeys));
+        }
+        return new ArrayList<>(result.values());
+    }
+
+    /**
+     * 收集选项及其全部下级的 Key
+     */
+    private static void collectOptionKeys(SurveyOption option, Set<String> keys) {
+        keys.add(option.getKey());
+        CollUtil.emptyIfNull(option.getChildren()).forEach(child -> collectOptionKeys(child, keys));
+    }
+
+    /**
+     * 合并矩阵行、列或填空项
+     */
+    private static List<SurveyAxis> mergeAxes(List<SurveyAxis> axes, List<SurveyAxis> histories,
+                                              Set<String> removedKeys, Set<String> removedOptionKeys) {
+        if (CollUtil.isEmpty(histories)) {
+            return axes;
+        }
+        Map<String, SurveyAxis> result = new LinkedHashMap<>();
+        CollUtil.emptyIfNull(axes).forEach(axis -> result.put(axis.getKey(), axis));
+        for (SurveyAxis history : histories) {
+            SurveyAxis axis = result.get(history.getKey());
+            if (axis == null) {
+                result.put(history.getKey(), history);
+                removedKeys.add(history.getKey());
+                continue;
+            }
+            axis.setOptions(mergeOptions(axis.getOptions(), history.getOptions(), removedOptionKeys));
+        }
+        return new ArrayList<>(result.values());
+    }
+
+    /**
+     * 合并子表单子题
+     */
+    private static List<SurveyQuestion> mergeChildren(List<SurveyQuestion> children, List<SurveyQuestion> histories,
+                                                      SurveyMergedQuestionBO merged) {
+        if (CollUtil.isEmpty(histories)) {
+            return children;
+        }
+        Map<String, SurveyQuestion> result = new LinkedHashMap<>();
+        CollUtil.emptyIfNull(children).forEach(child -> result.put(child.getKey(), child));
+        for (SurveyQuestion history : histories) {
+            SurveyQuestion child = result.get(history.getKey());
+            if (child == null) {
+                result.put(history.getKey(), history);
+                merged.getRemovedColKeys().add(history.getKey());
+                continue;
+            }
+            child.setOptions(mergeOptions(child.getOptions(), history.getOptions(), merged.getRemovedOptionKeys()));
+        }
+        return new ArrayList<>(result.values());
+    }
+
+}

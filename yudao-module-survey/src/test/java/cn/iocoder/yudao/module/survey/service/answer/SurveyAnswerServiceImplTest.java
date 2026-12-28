@@ -659,7 +659,8 @@ public class SurveyAnswerServiceImplTest extends BaseDbAndRedisUnitTest {
                 QUOTA_FULL, "1", "甲");
         // 断言：占用与状态都没有变化
         assertUsed(1, 0, 0, 0);
-        assertEquals(SurveyAnswerStatusEnum.INVALID.getStatus(), answerMapper.selectById(submittedAnswer.getId()).getStatus());
+        assertEquals(SurveyAnswerStatusEnum.INVALID.getStatus(),
+                answerMapper.selectById(submittedAnswer.getId()).getStatus());
 
         // mock 数据：总量已满
         optionQuotaMapper.updateById(new SurveyOptionQuotaDO().setId(quotaA.getId()).setUsedCount(0));
@@ -697,7 +698,8 @@ public class SurveyAnswerServiceImplTest extends BaseDbAndRedisUnitTest {
                 TARGET_RESTORE_LIMIT_EXCEEDED);
         // 断言：占用与状态都没有变化
         assertUsed(0, 0, 1, 0);
-        assertEquals(SurveyAnswerStatusEnum.INVALID.getStatus(), answerMapper.selectById(submittedAnswer.getId()).getStatus());
+        assertEquals(SurveyAnswerStatusEnum.INVALID.getStatus(),
+                answerMapper.selectById(submittedAnswer.getId()).getStatus());
 
         // mock 数据：新对象还没有提交
         targetMapper.updateById(new SurveyTargetDO().setId(submittedTarget.getId()).setSubmitCount(0));
@@ -722,7 +724,8 @@ public class SurveyAnswerServiceImplTest extends BaseDbAndRedisUnitTest {
         assertServiceException(() -> answerService.restoreAnswer(submittedAnswer.getId(), null),
                 TARGET_NOT_EXISTS);
         // 断言：占用与状态都没有变化
-        assertEquals(SurveyAnswerStatusEnum.INVALID.getStatus(), answerMapper.selectById(submittedAnswer.getId()).getStatus());
+        assertEquals(SurveyAnswerStatusEnum.INVALID.getStatus(),
+                answerMapper.selectById(submittedAnswer.getId()).getStatus());
         assertEquals(0, optionQuotaMapper.selectById(quotaA.getId()).getUsedCount());
         assertEquals(0, surveyMapper.selectById(submittedSurvey.getId()).getAnswerCount());
     }
@@ -825,7 +828,8 @@ public class SurveyAnswerServiceImplTest extends BaseDbAndRedisUnitTest {
         assertUsed(4, 0, 4, 4);
 
         // mock 数据：还原为有效
-        answerMapper.updateById(new SurveyAnswerDO().setId(submittedAnswer.getId()).setStatus(SurveyAnswerStatusEnum.VALID.getStatus()));
+        answerMapper.updateById(new SurveyAnswerDO().setId(submittedAnswer.getId())
+                .setStatus(SurveyAnswerStatusEnum.VALID.getStatus()));
 
         // 调用：同时删除同一份答卷
         errors = runConcurrently(5, index -> answerService.deleteAnswerAndRelease(submittedAnswer.getId()));

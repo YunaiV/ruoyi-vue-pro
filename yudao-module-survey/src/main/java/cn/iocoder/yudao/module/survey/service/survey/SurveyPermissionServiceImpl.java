@@ -1,34 +1,24 @@
 package cn.iocoder.yudao.module.survey.service.survey;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ObjUtil;
-import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.framework.mybatis.core.util.JdbcUtils;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.permission.SurveyPermissionCreateListReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.permission.SurveyPermissionUpdateReqVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyPermissionDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyPermissionMapper;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyPermissionLevelEnum;
-import cn.iocoder.yudao.module.survey.util.SurveyContentUtils;
-import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
-import cn.iocoder.yudao.module.system.api.notify.dto.NotifySendSingleToUserReqDTO;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
-import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import cn.iocoder.yudao.module.system.enums.permission.RoleCodeEnum;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -47,13 +37,7 @@ import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
  */
 @Service
 @Validated
-@Slf4j
 public class SurveyPermissionServiceImpl implements SurveyPermissionService {
-
-    // TODO @AI：这个大家都做了么？还是我们 yy 出来的噢？
-    private static final String TEMPLATE_COLLABORATOR_ADD = "survey_collaborator_add";
-    // TODO @AI：这个大家都做了么？还是我们 yy 出来的噢？
-    private static final String TEMPLATE_TRANSFER_OWNER = "survey_transfer_owner";
 
     @Resource
     private SurveyPermissionMapper permissionMapper;
@@ -66,8 +50,6 @@ public class SurveyPermissionServiceImpl implements SurveyPermissionService {
     private PermissionApi permissionApi;
     @Resource
     private AdminUserApi adminUserApi;
-    @Resource
-    private NotifyMessageSendApi notifyMessageSendApi;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -87,9 +69,6 @@ public class SurveyPermissionServiceImpl implements SurveyPermissionService {
         List<SurveyPermissionDO> permissions = convertList(userIds, collaboratorId ->
                 BeanUtils.toBean(createReqVO, SurveyPermissionDO.class).setUserId(collaboratorId));
         permissionMapper.insertBatch(permissions);
-
-        // 3. 通知协作者
-        sendMessageListAfterCommit(new ArrayList<>(userIds), survey.getTitle(), TEMPLATE_COLLABORATOR_ADD, userId);
     }
 
     @VisibleForTesting
@@ -150,51 +129,6 @@ public class SurveyPermissionServiceImpl implements SurveyPermissionService {
     @Override
     public void deletePermissionListBySurveyId(Long surveyId) {
         permissionMapper.deleteListBySurveyId(surveyId);
-    }
-
-    @Override
-    public void sendTransferOwnerMessage(Long newOwnerId, String title, Long userId) {
-        sendMessageListAfterCommit(Collections.singletonList(newOwnerId), title, TEMPLATE_TRANSFER_OWNER, userId);
-    }
-
-    /**
-     * 事务提交后异步发送站内信；异步线程使用独立的数据库连接，不受已提交事务的影响
-     */
-    private void sendMessageListAfterCommit(List<Long> receiverIds, String title, String templateCode, Long userId) {
-        JdbcUtils.executeAfterCommit(() -> {
-            try {
-                getSelf().sendMessageListAsync(receiverIds, title, templateCode, userId);
-            } catch (Exception e) {
-                // 问卷操作已提交，不能让消息异常返回给用户
-                log.error("[sendMessageListAfterCommit][templateCode({}) receiverIds({}) 提交发送失败]",
-                        templateCode, receiverIds, e);
-            }
-        });
-    }
-
-    /**
-     * 异步向多个用户发送站内信，一人失败不影响其它人
-     */
-    @Async
-    public void sendMessageListAsync(List<Long> receiverIds, String title, String templateCode, Long userId) {
-        Map<String, Object> params;
-        try {
-            AdminUserRespDTO operator = adminUserApi.getUser(userId);
-            params = MapUtil.<String, Object>builder()
-                    .put("operator", operator != null ? operator.getNickname() : "系统")
-                    .put("title", SurveyContentUtils.truncateMessageTitle(title)).build();
-        } catch (Exception e) {
-            log.error("[sendMessageListAsync][templateCode({}) receiverIds({}) 查询操作人失败]", templateCode, receiverIds, e);
-            return;
-        }
-        for (Long receiverId : receiverIds) {
-            try {
-                notifyMessageSendApi.sendSingleMessageToAdmin(new NotifySendSingleToUserReqDTO()
-                        .setUserId(receiverId).setTemplateCode(templateCode).setTemplateParams(params));
-            } catch (Exception e) {
-                log.error("[sendMessageListAsync][templateCode({}) receiverId({}) 发送失败]", templateCode, receiverId, e);
-            }
-        }
     }
 
     @Override
@@ -279,15 +213,6 @@ public class SurveyPermissionServiceImpl implements SurveyPermissionService {
     @Override
     public boolean isAdmin(Long userId) {
         return userId != null && permissionApi.hasAnyRoles(userId, RoleCodeEnum.SUPER_ADMIN.getCode());
-    }
-
-    /**
-     * 获得自身的代理对象，解决 @Async 在类内调用时不生效的问题
-     *
-     * @return 自己
-     */
-    private SurveyPermissionServiceImpl getSelf() {
-        return SpringUtil.getBean(getClass());
     }
 
 }

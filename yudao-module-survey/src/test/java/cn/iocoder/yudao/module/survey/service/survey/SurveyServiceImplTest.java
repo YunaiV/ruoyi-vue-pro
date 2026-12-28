@@ -85,11 +85,13 @@ import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.github.yulichang.autoconfigure.MybatisPlusJoinAutoConfiguration;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.AdditionalAnswers;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -123,6 +125,7 @@ import static org.mockito.Mockito.*;
         SurveyVersionServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyTargetServiceImpl.class,
         SurveyAnswerServiceImpl.class, SurveyWebhookLogServiceImpl.class, SurveyIpLimitRedisDAO.class,
         SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
+@ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，连表查询按返回类型映射时需要
 @MockitoBean(types = {SurveyStatisticsService.class, SurveyPublicService.class, DeptApi.class, FileApi.class,
         MailSendApi.class, NotifyMessageSendApi.class, WebProperties.class})
 public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
@@ -190,7 +193,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     public void testCreateSurvey_success() {
         // 调用
         Long id = surveyService.createSurvey(new SurveyCreateReqVO().setTitle("新问卷")
-                .setTags(Arrays.asList("客户", "客户", "年度")), OWNER_ID);
+                .setTags(Arrays.asList("客户", "年度")), OWNER_ID);
         // 断言
         SurveyDO survey = surveyMapper.selectById(id);
         assertTrue(survey.getCode().matches("[0-9a-zA-Z]{8,10}"));
@@ -200,6 +203,8 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(SurveyStatusEnum.DRAFT.getStatus(), survey.getStatus());
         assertNull(survey.getGroupId());
         assertNull(survey.getVersion());
+        assertFalse(survey.getAnonymous());
+        assertEquals(0, survey.getMaxAnswerCount());
         // 断言：内容补全默认样式，设置写入默认值
         assertNotNull(survey.getContent().getStyle().getPrimaryColor());
         assertEquals(SurveyAccessModeEnum.PUBLIC.getMode(), survey.getAccessMode());
@@ -421,7 +426,6 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         List<SurveyPermissionDO> collaborators = permissionMapper.selectList(SurveyPermissionDO::getSurveyId, id);
         assertEquals(Collections.singletonList(OWNER_ID), convertList(collaborators, SurveyPermissionDO::getUserId));
         assertEquals(SurveyPermissionLevelEnum.WRITE.getLevel(), collaborators.get(0).getLevel());
-        verify(permissionService).sendTransferOwnerMessage(OTHER_USER_ID, survey.getTitle(), OWNER_ID);
     }
 
     @Test
@@ -684,14 +688,35 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言：管理员可见全部
         assertEquals(Arrays.asList(strangerId, collaboratedId, ownedId), getPageIds(OWNER_ID, SurveyViewTypeEnum.ALL));
+    }
 
-        // 调用，并断言：不返回大字段
-        SurveyDO survey = surveyService.getSurveyPage(buildPageReqVO(SurveyViewTypeEnum.OWNED), OWNER_ID)
-                .getList().get(0);
-        assertNull(survey.getContent());
-        assertNull(survey.getCollect());
-        assertNull(survey.getWebhooks());
-        assertNull(survey.getPublicQueries());
+    @Test
+    public void testGetSurveyPage_duplicatePermission() {
+        // mock 数据：并发添加时，同一协作者有两条记录；另有一条协作记录已被移除
+        Long id = createSurvey(buildSurvey().setAnswerCount(3)
+                .setChannels(Collections.singletonList(new SurveyDO.Channel().setCode("wechat").setName("公众号"))));
+        createPermission(id, SurveyPermissionLevelEnum.WRITE);
+        createPermission(id, SurveyPermissionLevelEnum.WRITE);
+        Long removedId = createSurvey(buildSurvey());
+        createPermission(removedId, SurveyPermissionLevelEnum.WRITE);
+        permissionMapper.delete(SurveyPermissionDO::getSurveyId, removedId);
+
+        // 调用，并断言：各视图的列表与总数都不重复，且不包含已移除协作的问卷
+        for (SurveyViewTypeEnum viewType : Arrays.asList(SurveyViewTypeEnum.COLLABORATED, SurveyViewTypeEnum.ALL)) {
+            PageResult<SurveyDO> pageResult = surveyService.getSurveyPage(buildPageReqVO(viewType), OTHER_USER_ID);
+            assertEquals(1L, pageResult.getTotal());
+            assertEquals(Collections.singletonList(id), convertList(pageResult.getList(), SurveyDO::getId));
+            assertEquals(1L, surveyService.getSurveyStatusCount(buildPageReqVO(viewType), OTHER_USER_ID).getTotal());
+        }
+        // 断言：JSON 字段正常解析
+        SurveyDO survey = surveyService.getRecentSurveyList(null, 10, OTHER_USER_ID).get(0);
+        assertEquals(surveyMapper.selectById(id).getContent(), survey.getContent());
+        assertEquals("wechat", survey.getChannels().get(0).getCode());
+
+        // 调用，并断言：首页的数量与回收总量不重复统计
+        assertEquals(1, surveyService.getRecentSurveyList(null, 10, OTHER_USER_ID).size());
+        assertEquals(1L, surveyMapper.selectCountByVisible(OTHER_USER_ID, false, null));
+        assertEquals(3L, surveyMapper.selectAnswerCountSum(OTHER_USER_ID));
     }
 
     @Test
@@ -1295,10 +1320,16 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         // 断言
         assertEquals(5, getSurvey().getMaxAnswerCount());
 
-        // 调用：清空
+        // 调用：改为不限；已有答卷时也允许
+        surveyService.updateCollect(buildCollectReqVO().setMaxAnswerCount(0), OWNER_ID);
+        // 断言
+        assertEquals(0, getSurvey().getMaxAnswerCount());
+
+        // 调用：没有传入时，同样为不限
+        updateMaxAnswerCount(10);
         surveyService.updateCollect(buildCollectReqVO(), OWNER_ID);
         // 断言
-        assertNull(getSurvey().getMaxAnswerCount());
+        assertEquals(0, getSurvey().getMaxAnswerCount());
     }
 
     @Test
@@ -1316,7 +1347,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用：清空上限
         surveyService.updateCollect(buildCollectReqVO(), OWNER_ID);
         // 断言
-        assertNull(getSurvey().getMaxAnswerCount());
+        assertEquals(0, getSurvey().getMaxAnswerCount());
     }
 
     @Test

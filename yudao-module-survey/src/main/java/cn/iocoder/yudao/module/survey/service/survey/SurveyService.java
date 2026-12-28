@@ -31,19 +31,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-// TODO @AI：service 接口 ，一般情况下，不写的太详细；“问卷主档、草稿与发布、投放设置、导入导出与 AI 生题”；agents md 加下；
 /**
- * 问卷 Service 接口：问卷主档、草稿与发布、投放设置、导入导出与 AI 生题
+ * 问卷 Service 接口
  *
  * @author 芋道源码
  */
 public interface SurveyService {
-
-    // TODO @AI：这种 length 之类，和 DO 相关的，放到 DO 里；agents md 加下；
-    /**
-     * 问卷标题的最大长度
-     */
-    int TITLE_MAX_LENGTH = 200;
 
     /**
      * 创建问卷
@@ -163,7 +156,7 @@ public interface SurveyService {
     SurveyDO validateSurveyExists(Long id);
 
     /**
-     * 获得问卷列表，不含 content 与投放设置；不校验权限
+     * 获得问卷列表，不含回收站中的问卷；不校验权限
      *
      * @param ids 问卷编号列表
      * @return 问卷列表
@@ -171,7 +164,7 @@ public interface SurveyService {
     List<SurveyDO> getSurveyList(Collection<Long> ids);
 
     /**
-     * 获得问卷分页，不含 content 与投放设置
+     * 获得问卷分页
      *
      * @param pageReqVO 分页查询
      * @param userId 用户编号
@@ -189,7 +182,7 @@ public interface SurveyService {
     SurveyStatusCountRespVO getSurveyStatusCount(SurveyPageReqVO reqVO, Long userId);
 
     /**
-     * 获得用户最近编辑的问卷列表，不含 content 与投放设置
+     * 获得用户最近更新的问卷列表
      *
      * @param status 状态，可为空
      * @param limit 数量

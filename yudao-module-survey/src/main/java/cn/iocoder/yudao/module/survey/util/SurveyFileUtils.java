@@ -38,7 +38,9 @@ public class SurveyFileUtils {
      * 手写签名允许的扩展名
      */
     private static final List<String> SIGNATURE_EXTENSIONS = Arrays.asList("png", "jpg", "jpeg");
-    // TODO @AI：注释；
+    /**
+     * 每 MB 对应的字节数
+     */
     private static final long BYTES_PER_MB = 1024 * 1024L;
 
     /**

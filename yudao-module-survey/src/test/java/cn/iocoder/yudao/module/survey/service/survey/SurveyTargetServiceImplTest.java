@@ -691,7 +691,8 @@ public class SurveyTargetServiceImplTest extends BaseDbAndRedisUnitTest {
         when(versionService.getPublishedTitle(any())).thenReturn(StrUtil.repeat('问', 200));
         doReturn(Arrays.asList(
                 new SurveyTargetDO().setExtKey("CODE1").setExtEmail("a@iocoder.cn").setExtName(StrUtil.repeat('张', 50)),
-                new SurveyTargetDO().setExtKey("CODE2"))).when(targetService).getUnfilledExternalTargetList(eq(survey.getId()));
+                new SurveyTargetDO().setExtKey("CODE2")))
+                .when(targetService).getUnfilledExternalTargetList(eq(survey.getId()));
 
         // 调用
         SurveyMailSubmitRespVO respVO = targetService.sendMailInvite(buildInviteReqVO(RANGE_WHITELIST_UNFILLED), OWNER_ID);
@@ -708,11 +709,13 @@ public class SurveyTargetServiceImplTest extends BaseDbAndRedisUnitTest {
         // mock 方法：名单中只有 1 个未填写的对象
         survey.setAccessMode(SurveyAccessModeEnum.WHITELIST.getMode()).setAnonymous(false);
         doReturn(Collections.singletonList(
-                new SurveyTargetDO().setExtKey("CODE1").setExtEmail("A@iocoder.cn").setExtName("张三"))).when(targetService).getUnfilledExternalTargetList(eq(survey.getId()));
+                new SurveyTargetDO().setExtKey("CODE1").setExtEmail("A@iocoder.cn").setExtName("张三")))
+                .when(targetService).getUnfilledExternalTargetList(eq(survey.getId()));
 
         // 调用，并断言异常：包含名单外的邮箱时整体拒绝
         assertServiceException(() -> targetService.sendMailInvite(
-                buildInviteReqVO(RANGE_MANUAL, "a@iocoder.cn", "c@iocoder.cn"), OWNER_ID), MAIL_INVITE_NOT_IN_LIST, "c@iocoder.cn");
+                buildInviteReqVO(RANGE_MANUAL, "a@iocoder.cn", "c@iocoder.cn"), OWNER_ID),
+                MAIL_INVITE_NOT_IN_LIST, "c@iocoder.cn");
         // 断言：没有发出邮件
         verifyNoInteractions(mailSendApi);
 
