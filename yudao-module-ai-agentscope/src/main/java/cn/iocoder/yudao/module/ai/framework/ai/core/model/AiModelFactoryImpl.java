@@ -42,7 +42,7 @@ import io.milvus.v2.client.ConnectConfig;
 import io.milvus.v2.client.MilvusClientV2;
 import io.qdrant.client.QdrantClient;
 import io.qdrant.client.QdrantGrpcClient;
-import redis.clients.jedis.JedisPooled;
+import redis.clients.jedis.RedisClient;
 import cn.iocoder.yudao.module.ai.framework.ai.core.embedding.AzureOpenAiEmbeddingModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.embedding.OllamaEmbeddingModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.embedding.OpenAiCompatibleEmbeddingModel;
@@ -475,9 +475,9 @@ public class AiModelFactoryImpl implements AiModelFactory {
         switch (type) {
             case REDIS: {
                 YudaoAiProperties.Knowledge.VectorStore.Redis config = vectorStoreProperties.getRedis();
-                String clientKey = buildClientCacheKey(JedisPooled.class, config.getHost(), config.getPort(),
+                String clientKey = buildClientCacheKey(RedisClient.class, config.getHost(), config.getPort(),
                         buildCredentialFingerprint(config.getUsername(), config.getPassword()));
-                JedisPooled jedis = Singleton.get(clientKey, (Func0<JedisPooled>) () -> new JedisPooled(
+                RedisClient jedis = Singleton.get(clientKey, (Func0<RedisClient>) () -> RedisClient.create(
                         config.getHost(), config.getPort(), StrUtil.emptyToNull(config.getUsername()),
                         StrUtil.emptyToNull(config.getPassword())));
                 return Singleton.get(buildClientCacheKey(AiVectorIndex.class, clientKey, indexKeySuffix),

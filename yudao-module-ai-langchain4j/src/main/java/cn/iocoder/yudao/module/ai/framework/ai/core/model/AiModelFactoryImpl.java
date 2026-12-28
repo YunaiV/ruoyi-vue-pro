@@ -28,7 +28,7 @@ import io.qdrant.client.QdrantGrpcClient;
 import io.qdrant.client.grpc.Collections.Distance;
 import io.qdrant.client.grpc.Collections.VectorParams;
 import lombok.SneakyThrows;
-import redis.clients.jedis.JedisPooled;
+import redis.clients.jedis.RedisClient;
 import dev.langchain4j.http.client.HttpClientBuilder;
 import dev.langchain4j.model.ollama.OllamaEmbeddingModel;
 import dev.langchain4j.model.openai.OpenAiEmbeddingModel;
@@ -567,6 +567,14 @@ public class AiModelFactoryImpl implements AiModelFactory {
     }
 
     /**
+     * 构建 Redis 客户端的缓存键：地址、端口与账号密码指纹，不含密码原文
+     */
+    static String buildRedisClientCacheKey(YudaoAiProperties.Knowledge.VectorStore.Redis config) {
+        return buildClientCacheKey(RedisClient.class, config.getHost(), config.getPort(),
+                buildCredentialFingerprint(config.getUsername(), config.getPassword()));
+    }
+
+    /**
      * 构建 Qdrant 客户端的缓存键：地址、端口、是否 TLS 与 API Key 指纹，不含密钥原文
      */
     static String buildQdrantClientCacheKey(YudaoAiProperties.Knowledge.VectorStore.Qdrant config) {
@@ -590,9 +598,8 @@ public class AiModelFactoryImpl implements AiModelFactory {
         switch (type) {
             case REDIS: {
                 YudaoAiProperties.Knowledge.VectorStore.Redis config = vectorStoreProperties.getRedis();
-                String clientKey = buildClientCacheKey(JedisPooled.class, config.getHost(), config.getPort(),
-                        buildCredentialFingerprint(config.getUsername(), config.getPassword()));
-                JedisPooled jedis = Singleton.get(clientKey, (Func0<JedisPooled>) () -> new JedisPooled(
+                String clientKey = buildRedisClientCacheKey(config);
+                RedisClient jedis = Singleton.get(clientKey, (Func0<RedisClient>) () -> RedisClient.create(
                         config.getHost(), config.getPort(), StrUtil.emptyToNull(config.getUsername()),
                         StrUtil.emptyToNull(config.getPassword())));
                 return Singleton.get(buildClientCacheKey(AiLazyEmbeddingStore.class, clientKey, storeKeySuffix),

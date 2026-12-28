@@ -124,6 +124,12 @@
             <artifactId>spring-boot-starter-amqp</artifactId>
             <optional>true</optional>
         </dependency>
+        <dependency>
+            <!-- RabbitMQ 数据流转直接使用其 Client API；Spring Boot 4.2 开始，spring-boot-starter-amqp 不再传递引入 -->
+            <groupId>com.rabbitmq</groupId>
+            <artifactId>amqp-client</artifactId>
+            <optional>true</optional>
+        </dependency>
     </dependencies>
 
 </project>

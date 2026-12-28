@@ -31,7 +31,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.io.IOException;
 
 import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
-import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesRegex;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -127,10 +127,10 @@ public class GlobalExceptionContentTypeResolverTest {
 
         // 调用，并断言：异步派发
         mockMvc.perform(asyncDispatch(mvcResult))
-                // 断言：仍然是 SSE 格式
+                // 断言：仍然是 SSE 格式；data: 后的空格可选，Spring Framework 7.1 开始会输出
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_EVENT_STREAM))
-                .andExpect(content().string(containsString("data:{\"code\":0")));
+                .andExpect(content().string(matchesRegex("(?s).*data: ?\\{\"code\":0.*")));
     }
 
     @Test
