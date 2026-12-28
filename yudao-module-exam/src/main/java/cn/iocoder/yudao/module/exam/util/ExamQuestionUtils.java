@@ -182,19 +182,52 @@ public final class ExamQuestionUtils {
         }
         reqVO.setStandardAnswer(answer);
         // 4. 判分规则
-        ExamQuestionDO.ScoreRule sourceRule = ObjUtil.defaultIfNull(reqVO.getScoreRule(), new ExamQuestionDO.ScoreRule());
+        reqVO.setScoreRule(normalizeScoreRule(reqVO.getType(), reqVO.getScoreRule()));
+    }
+
+    /**
+     * 按题型规范化判分规则：补齐默认值，并清空与题型无关的字段
+     *
+     * @param type 题型
+     * @param source 判分规则，允许为空
+     * @return 规范化后的判分规则；单选题、判断题没有可配置的字段，返回空规则
+     */
+    public static ExamQuestionDO.ScoreRule normalizeScoreRule(Integer type, ExamQuestionDO.ScoreRule source) {
+        ExamQuestionDO.ScoreRule sourceRule = ObjUtil.defaultIfNull(source, new ExamQuestionDO.ScoreRule());
         ExamQuestionDO.ScoreRule rule = new ExamQuestionDO.ScoreRule();
-        if (isType(reqVO.getType(), ExamQuestionTypeEnum.MULTIPLE)) {
+        if (isType(type, ExamQuestionTypeEnum.MULTIPLE)) {
             rule.setPartialScoreMode(ObjUtil.defaultIfNull(sourceRule.getPartialScoreMode(),
                     ExamPartialScoreModeEnum.HALF.getMode()));
-        } else if (blank) {
+        } else if (isType(type, ExamQuestionTypeEnum.BLANK)) {
             rule.setBlankOrdered(ObjUtil.defaultIfNull(sourceRule.getBlankOrdered(), true))
                     .setIgnoreCase(ObjUtil.defaultIfNull(sourceRule.getIgnoreCase(), true))
                     .setTrimSpace(ObjUtil.defaultIfNull(sourceRule.getTrimSpace(), true));
-        } else if (essay) {
+        } else if (isType(type, ExamQuestionTypeEnum.ESSAY)) {
             rule.setKeywordAutoScore(Boolean.TRUE.equals(sourceRule.getKeywordAutoScore()));
         }
-        reqVO.setScoreRule(rule);
+        return rule;
+    }
+
+    /**
+     * 校验判分规则；需要先调用 {@link #normalizeScoreRule(Integer, ExamQuestionDO.ScoreRule)}
+     *
+     * @param type 题型
+     * @param rule 判分规则
+     * @param answer 标准答案，用于校验简答题的关键词
+     * @return 错误列表；为空表示通过
+     */
+    public static List<String> validateScoreRule(Integer type, ExamQuestionDO.ScoreRule rule,
+                                                 ExamQuestionDO.StandardAnswer answer) {
+        List<String> errors = new ArrayList<>();
+        if (isType(type, ExamQuestionTypeEnum.MULTIPLE)
+                && !ArrayUtil.contains(ExamPartialScoreModeEnum.ARRAYS, rule.getPartialScoreMode())) {
+            errors.add("漏选判分方式不正确");
+        }
+        if (isType(type, ExamQuestionTypeEnum.ESSAY) && Boolean.TRUE.equals(rule.getKeywordAutoScore())
+                && (answer == null || CollUtil.isEmpty(answer.getKeywords()))) {
+            errors.add("开启关键词初评时，至少填写 1 个关键词");
+        }
+        return errors;
     }
 
     /**
@@ -266,10 +299,8 @@ public final class ExamQuestionUtils {
         if (multiple && values.size() < 2) {
             errors.add("多选题至少有 2 个标准答案");
         }
-        if (multiple && !ArrayUtil.contains(ExamPartialScoreModeEnum.ARRAYS,
-                reqVO.getScoreRule().getPartialScoreMode())) {
-            errors.add("漏选判分方式不正确");
-        }
+        // 3. 判分规则
+        errors.addAll(validateScoreRule(reqVO.getType(), reqVO.getScoreRule(), reqVO.getStandardAnswer()));
     }
 
     private static void validateJudge(ExamQuestionSaveReqVO reqVO, List<String> errors) {
@@ -301,10 +332,7 @@ public final class ExamQuestionUtils {
         if (StrUtil.isBlank(reqVO.getStandardAnswer().getText())) {
             errors.add("参考答案不能为空");
         }
-        if (Boolean.TRUE.equals(reqVO.getScoreRule().getKeywordAutoScore())
-                && CollUtil.isEmpty(reqVO.getStandardAnswer().getKeywords())) {
-            errors.add("开启关键词初评时，至少填写 1 个关键词");
-        }
+        errors.addAll(validateScoreRule(reqVO.getType(), reqVO.getScoreRule(), reqVO.getStandardAnswer()));
     }
 
     /**

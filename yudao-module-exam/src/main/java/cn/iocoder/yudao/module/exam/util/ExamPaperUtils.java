@@ -59,9 +59,9 @@ public final class ExamPaperUtils {
      */
     private static int countOverlap(Set<Long> left, Set<Long> right) {
         // 遍历较小的题池，到较大的题池里查找，减少遍历次数
+        // TODO @AI：“遍历较小的题池，到较大的题池里查找，减少遍历次数”是不是不用写噢？这个注释？
         Set<Long> small = left.size() <= right.size() ? left : right;
         Set<Long> large = left.size() <= right.size() ? right : left;
-        // 重叠的试题数量
         int overlap = 0;
         for (Long id : small) {
             if (large.contains(id)) {
