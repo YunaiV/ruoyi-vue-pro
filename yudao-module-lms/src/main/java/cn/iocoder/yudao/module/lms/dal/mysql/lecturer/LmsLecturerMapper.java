@@ -31,7 +31,7 @@ public interface LmsLecturerMapper extends BaseMapperX<LmsLecturerDO> {
 
     default List<LmsLecturerDO> selectListByStatus(Integer status) {
         return selectList(new LambdaQueryWrapperX<LmsLecturerDO>()
-                .eq(LmsLecturerDO::getStatus, status)
+                .eqIfPresent(LmsLecturerDO::getStatus, status)
                 .orderByAsc(LmsLecturerDO::getSort)
                 .orderByDesc(LmsLecturerDO::getId));
     }
@@ -44,16 +44,10 @@ public interface LmsLecturerMapper extends BaseMapperX<LmsLecturerDO> {
         return selectOneForUpdate(LmsLecturerDO::getId, id);
     }
 
-    /**
-     * 更新讲师；用户编号单独设置，支持置空为外聘讲师
-     *
-     * @param updateObj 更新对象
-     * @param userId    用户编号，允许为空
-     */
-    default void updateByIdAndUserId(LmsLecturerDO updateObj, Long userId) {
-        update(updateObj.setUserId(null), new LambdaUpdateWrapper<LmsLecturerDO>()
+    default int updateForSave(LmsLecturerDO updateObj) {
+        return update(updateObj, new LambdaUpdateWrapper<LmsLecturerDO>()
                 .eq(LmsLecturerDO::getId, updateObj.getId())
-                .set(LmsLecturerDO::getUserId, userId));
+                .set(updateObj.getUserId() == null, LmsLecturerDO::getUserId, null, JDBC_TYPE_BIGINT));
     }
 
     default Long selectCountByStatus(Integer status) {

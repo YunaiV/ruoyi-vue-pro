@@ -25,7 +25,7 @@ public interface LmsCategoryMapper extends BaseMapperX<LmsCategoryDO> {
     }
 
     default LmsCategoryDO selectByParentIdAndName(Long parentId, String name) {
-        return selectFirstOne(LmsCategoryDO::getParentId, parentId, LmsCategoryDO::getName, name);
+        return selectOne(LmsCategoryDO::getParentId, parentId, LmsCategoryDO::getName, name);
     }
 
     default Long selectCountByParentId(Long parentId) {

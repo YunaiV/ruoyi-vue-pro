@@ -16,7 +16,7 @@ public class LmsLecturerPageReqVO extends PageParam {
     @Schema(description = "是否外聘讲师", example = "false")
     private Boolean external;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     @InEnum(value = CommonStatusEnum.class, message = "状态必须是 {value}")
     private Integer status;
 

@@ -64,6 +64,10 @@ public interface BaseMapperX<T> extends MPJBaseMapper<T> {
      * 原因：同 {@link #JDBC_TYPE_INTEGER}
      */
     String JDBC_TYPE_DOUBLE = "jdbcType=DOUBLE";
+    /**
+     * 原因：同 {@link #JDBC_TYPE_INTEGER}
+     */
+    String JDBC_TYPE_BIGINT = "jdbcType=BIGINT";
 
     default PageResult<T> selectPage(SortablePageParam pageParam, @Param("ew") Wrapper<T> queryWrapper) {
         return selectPage(pageParam, pageParam.getSortingFields(), queryWrapper);
