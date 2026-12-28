@@ -36,7 +36,6 @@ import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyTargetServiceImpl;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyTestData;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
-import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyAccessRespBO;
 import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
 import cn.iocoder.yudao.module.survey.util.SurveyPrivacyUtils;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
@@ -293,7 +292,6 @@ public class SurveySubmitServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
         SurveyOptionQuotaDO quota = createQuota(survey, "a", 100);
         optionQuotaMapper.updateById(new SurveyOptionQuotaDO().setId(quota.getId()).setUsedCount(50));
-        when(permissionService.getAccess(any(), any())).thenReturn(new SurveyAccessRespBO().setCanViewData(true));
         when(permissionService.validatePermission(any(), any(), any())).thenAnswer(invocation ->
                 surveyMapper.selectById(survey.getId()));
 

@@ -203,27 +203,17 @@ public class SurveyInviteServiceImplTest extends BaseRedisUnitTest {
 
     @Test
     public void testSendMailInvite_noPermission() {
-        // mock 方法：仅编辑的协作者
-        when(permissionService.validatePermission(any(), any(), eq(SurveyPermissionLevelEnum.ADMIN)))
+        // mock 方法：没有读写权限
+        when(permissionService.validatePermission(any(), any(), eq(SurveyPermissionLevelEnum.WRITE)))
                 .thenThrow(exception(SURVEY_NO_PERMISSION));
 
-        // 调用，并断言：公开问卷的手工邮箱与填写情况无关，只需要编辑权限
-        assertEquals(new SurveyMailSubmitRespVO(1, 0), inviteService.sendMailInvite(OWNER_ID,
-                buildInviteReqVO(RANGE_MANUAL, "a@iocoder.cn")));
-
-        // 调用，并断言异常：未填写的员工、未填写的外部名单
-        survey.setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode());
-        assertServiceException(() -> inviteService.sendMailInvite(OWNER_ID, buildInviteReqVO(RANGE_INTERNAL_UNFILLED)),
-                SURVEY_NO_PERMISSION);
-        survey.setAccessMode(SurveyAccessModeEnum.WHITELIST.getMode()).setAnonymous(false);
-        assertServiceException(() -> inviteService.sendMailInvite(OWNER_ID, buildInviteReqVO(RANGE_WHITELIST_UNFILLED)),
-                SURVEY_NO_PERMISSION);
-
-        // 调用，并断言异常：不能借白名单的手工邮箱试探谁填写过
+        // 调用，并断言异常
         assertServiceException(() -> inviteService.sendMailInvite(OWNER_ID,
                 buildInviteReqVO(RANGE_MANUAL, "a@iocoder.cn")), SURVEY_NO_PERMISSION);
-        // 断言：没有查询名单
-        verifyNoInteractions(targetService);
+        assertServiceException(() -> inviteService.sendMailInvite(OWNER_ID, buildInviteReqVO(RANGE_INTERNAL_UNFILLED)),
+                SURVEY_NO_PERMISSION);
+        // 断言：没有查询名单，也没有发送
+        verifyNoInteractions(targetService, mailSendApi);
     }
 
     @Test
@@ -290,8 +280,8 @@ public class SurveyInviteServiceImplTest extends BaseRedisUnitTest {
 
     @Test
     public void testRemindUnfilled_noPermission() {
-        // mock 方法：仅编辑的协作者
-        when(permissionService.validatePermission(any(), any(), eq(SurveyPermissionLevelEnum.ADMIN)))
+        // mock 方法：没有读写权限
+        when(permissionService.validatePermission(any(), any(), eq(SurveyPermissionLevelEnum.WRITE)))
                 .thenThrow(exception(SURVEY_NO_PERMISSION));
 
         // 调用，并断言异常

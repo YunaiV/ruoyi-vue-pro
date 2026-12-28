@@ -166,7 +166,7 @@ public class SurveyTargetExcelServiceImplTest extends BaseDbUnitTest {
         // 调用
         SurveyTargetSheetRespBO sheet = targetExcelService.getExportSheet(OWNER_ID, reqVO);
         // 断言
-        verify(permissionService).validatePermission(survey.getId(), OWNER_ID, SurveyPermissionLevelEnum.ADMIN);
+        verify(permissionService).validatePermission(survey.getId(), OWNER_ID, SurveyPermissionLevelEnum.WRITE);
         assertEquals(Collections.singletonList(Arrays.<Object>asList("13800000000", "张三", "", 1, "")),
                 sheet.getRows());
 

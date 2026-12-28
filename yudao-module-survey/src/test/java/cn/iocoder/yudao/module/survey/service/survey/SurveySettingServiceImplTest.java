@@ -21,7 +21,6 @@ import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookEventEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookPresetEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationConfig;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
-import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyAccessRespBO;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.google.common.util.concurrent.Uninterruptibles;
 import jakarta.annotation.Resource;
@@ -39,7 +38,6 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.object.BeanUtils.toBean;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
@@ -51,8 +49,6 @@ import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.initC
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -89,8 +85,7 @@ public class SurveySettingServiceImplTest extends BaseDbUnitTest {
         surveyMapper.insert(survey);
         when(permissionService.validatePermission(any(), any(), any())).thenAnswer(invocation ->
                 surveyMapper.selectById((Long) invocation.getArgument(0)));
-        when(permissionService.validateVisible(any(), any())).thenAnswer(invocation ->
-                surveyMapper.selectById((Long) invocation.getArgument(0)));
+        when(permissionService.getPermissionLevel(any(), any())).thenReturn(SurveyPermissionLevelEnum.WRITE.getLevel());
         when(versionService.getVersion(any(), any())).thenReturn(buildVersion(survey));
     }
 
@@ -224,44 +219,24 @@ public class SurveySettingServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testUpdateCollect_votePermission() {
-        // mock 方法：只有编辑权限
-        mockNoDataPermission();
-
-        // 调用，并断言异常：不能开启公开投票结果
-        SurveySettingUpdateCollectReqVO voteReqVO = buildCollectReqVO(SurveyResultTypeEnum.VOTE);
-        assertServiceException(() -> settingService.updateCollect(OWNER_ID, voteReqVO), SURVEY_NO_PERMISSION);
-
-        // mock 数据：已公开投票结果
-        surveyMapper.updateById(new SurveyDO().setId(survey.getId()).setCollect(
-                new SurveyDO.Collect().setResultType(SurveyResultTypeEnum.VOTE.getType())));
-
-        // 调用，并断言异常：不能关闭
-        SurveySettingUpdateCollectReqVO thanksReqVO = buildCollectReqVO(SurveyResultTypeEnum.THANKS);
-        assertServiceException(() -> settingService.updateCollect(OWNER_ID, thanksReqVO), SURVEY_NO_PERMISSION);
-
-        // 调用：公开投票结果不变时，可以保存其它设置
-        settingService.updateCollect(OWNER_ID, voteReqVO.setAccessMode(SurveyAccessModeEnum.WHITELIST.getMode()));
+    public void testUpdateCollect_vote() {
+        // 调用：开启公开投票结果
+        settingService.updateCollect(OWNER_ID, buildCollectReqVO(SurveyResultTypeEnum.VOTE));
         // 断言
-        assertEquals(SurveyAccessModeEnum.WHITELIST.getMode(), getSurvey().getAccessMode());
         assertEquals(SurveyResultTypeEnum.VOTE.getType(), getSurvey().getCollect().getResultType());
 
-        // mock 方法：拥有全部权限
-        doAnswer(invocation -> getSurvey()).when(permissionService)
-                .validatePermission(any(), any(), eq(SurveyPermissionLevelEnum.ADMIN));
-
-        // 调用
-        settingService.updateCollect(OWNER_ID, thanksReqVO);
+        // 调用：关闭
+        settingService.updateCollect(OWNER_ID, buildCollectReqVO(SurveyResultTypeEnum.THANKS));
         // 断言
         assertEquals(SurveyResultTypeEnum.THANKS.getType(), getSurvey().getCollect().getResultType());
+        // 断言：每次都只要求读写权限
+        verify(permissionService, times(2)).validatePermission(survey.getId(), OWNER_ID, SurveyPermissionLevelEnum.WRITE);
     }
 
     @Test
     public void testUpdateCollect_maxAnswerCount() {
         // mock 数据：已发布，已回收 5 份
         updateMaxAnswerCount(10);
-        // mock 方法：可查看数据
-        when(permissionService.getAccess(any(), eq(OWNER_ID))).thenReturn(buildAccess(true));
 
         // 调用，并断言异常：小于已回收数量时返回真实数量
         assertServiceException(() -> settingService.updateCollect(OWNER_ID, buildCollectReqVO().setMaxAnswerCount(4)),
@@ -281,40 +256,9 @@ public class SurveySettingServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testUpdateCollect_maxAnswerCountNoDataPermission() {
-        // mock 方法：只有编辑权限
-        mockNoDataPermission();
-        when(permissionService.getAccess(any(), eq(OWNER_ID))).thenReturn(buildAccess(false));
-        // mock 数据：已发布，已回收 5 份
-        updateMaxAnswerCount(10);
-
-        // 调用，并断言异常：小于、等于、大于已回收数量与清空的报错一致
-        for (Integer maxAnswerCount : Arrays.asList(4, 5, 20, null)) {
-            assertServiceException(() -> settingService.updateCollect(OWNER_ID,
-                    buildCollectReqVO().setMaxAnswerCount(maxAnswerCount)), SURVEY_NO_PERMISSION);
-        }
-
-        // 调用：上限不变，修改其它设置
-        settingService.updateCollect(OWNER_ID, buildCollectReqVO().setMaxAnswerCount(10)
-                .setAccessMode(SurveyAccessModeEnum.WHITELIST.getMode()).setPerTargetLimit(2));
-        // 断言
-        assertEquals(10, getSurvey().getMaxAnswerCount());
-        assertEquals(2, getSurvey().getPerTargetLimit());
-
-        // mock 数据：原上限已小于已回收数量
-        updateMaxAnswerCount(4);
-
-        // 调用，并断言异常：原样提交时不提示已回收数量
-        assertServiceException(() -> settingService.updateCollect(OWNER_ID, buildCollectReqVO().setMaxAnswerCount(4)),
-                SETTING_MAX_ANSWER_COUNT_LESS_THAN_COLLECTED);
-    }
-
-    @Test
     public void testUpdateCollect_maxAnswerCountDraft() {
         // mock 数据：尚未发布，没有答卷
         updateDraft();
-        // mock 方法：只有编辑权限
-        mockNoDataPermission();
 
         // 调用：设置上限
         settingService.updateCollect(OWNER_ID, buildCollectReqVO().setMaxAnswerCount(20));
@@ -331,8 +275,6 @@ public class SurveySettingServiceImplTest extends BaseDbUnitTest {
     public void testUpdateCollect_maxAnswerCountPublishConcurrently() throws Exception {
         // mock 数据：尚未发布，没有答卷
         updateDraft();
-        // mock 方法：只有编辑权限
-        mockNoDataPermission();
         CountDownLatch publishing = new CountDownLatch(1);
 
         // 调用：首次发布并回收 5 份，提交前开始修改上限
@@ -347,9 +289,9 @@ public class SurveySettingServiceImplTest extends BaseDbUnitTest {
                 });
             } else {
                 assertTrue(Uninterruptibles.awaitUninterruptibly(publishing, 5, TimeUnit.SECONDS));
-                // 断言异常：不能按发布前的草稿状态保存
+                // 断言异常：按发布后的已回收数量校验，不能按草稿保存
                 assertServiceException(() -> settingService.updateCollect(OWNER_ID,
-                        buildCollectReqVO().setMaxAnswerCount(20)), SURVEY_NO_PERMISSION);
+                        buildCollectReqVO().setMaxAnswerCount(4)), SETTING_MAX_ANSWER_COUNT_TOO_SMALL, 5);
             }
         });
         // 断言：上限没有变化
@@ -577,8 +519,8 @@ public class SurveySettingServiceImplTest extends BaseDbUnitTest {
         List<SurveyDO.PublicQuery> publicQueries = getSurvey().getPublicQueries();
         assertEquals(Arrays.asList(buildAnonymousQuery("query_a", false), buildAnonymousQuery("query_b", true)),
                 publicQueries);
-        // 断言：校验数据外发权限
-        verify(permissionService).validatePermission(survey.getId(), OWNER_ID, SurveyPermissionLevelEnum.ADMIN);
+        // 断言：校验读写权限
+        verify(permissionService).validatePermission(survey.getId(), OWNER_ID, SurveyPermissionLevelEnum.WRITE);
     }
 
     @Test
@@ -606,10 +548,10 @@ public class SurveySettingServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> settingService.updatePublicQueries(OWNER_ID,
                 buildPublicQueriesReqVO(buildAnonymousQueryItem(null, false))),
                 SETTING_ANONYMOUS_NOT_ALLOWED, "公开查询");
-        // 断言：未保存，且两次都校验数据外发权限
+        // 断言：未保存，且两次都校验读写权限
         assertEquals(Collections.singletonList(buildAnonymousQuery("query_a", false)), getSurvey().getPublicQueries());
         verify(permissionService, times(2))
-                .validatePermission(survey.getId(), OWNER_ID, SurveyPermissionLevelEnum.ADMIN);
+                .validatePermission(survey.getId(), OWNER_ID, SurveyPermissionLevelEnum.WRITE);
     }
 
     @Test
@@ -621,8 +563,6 @@ public class SurveySettingServiceImplTest extends BaseDbUnitTest {
                         .setPreset(SurveyWebhookPresetEnum.GENERIC.getPreset()).setUrl(URL).setSecret("secret-1234")))
                 .setPublicQueries(Collections.singletonList(
                         buildPublicQuery("code_1", "查询", "q_name", 1).setPassword("query-pwd"))));
-        // mock 方法：拥有数据外发权限
-        when(permissionService.getAccess(any(), any())).thenReturn(buildAccess(true).setDataEgress(true));
 
         // 调用
         SurveySettingRespVO respVO = settingService.getSurveySetting(OWNER_ID, survey.getId());
@@ -635,31 +575,20 @@ public class SurveySettingServiceImplTest extends BaseDbUnitTest {
         assertEquals("1234", respVO.getWebhooks().get(0).getSecretTail());
         assertTrue(respVO.getPublicQueries().get(0).getHasPassword());
 
-        // mock 方法：没有数据外发权限
-        when(permissionService.getAccess(any(), any())).thenReturn(buildAccess(false).setDataEgress(false));
+        // mock 方法：只读权限
+        when(permissionService.getPermissionLevel(any(), any())).thenReturn(SurveyPermissionLevelEnum.READ.getLevel());
 
         // 调用
         respVO = settingService.getSurveySetting(OTHER_USER_ID, survey.getId());
         // 断言：不返回推送与公开查询
         assertNull(respVO.getWebhooks());
         assertNull(respVO.getPublicQueries());
+        assertEquals(SurveyPermissionLevelEnum.READ.getLevel(), respVO.getPermissionLevel());
         assertTrue(respVO.getCollect().getHasPassword());
     }
 
     private SurveyDO getSurvey() {
         return surveyMapper.selectById(survey.getId());
-    }
-
-    /**
-     * 模拟仅编辑协作者：可以编辑，没有数据权限
-     */
-    private void mockNoDataPermission() {
-        doThrow(exception(SURVEY_NO_PERMISSION)).when(permissionService)
-                .validatePermission(any(), any(), eq(SurveyPermissionLevelEnum.ADMIN));
-    }
-
-    private static SurveyAccessRespBO buildAccess(boolean canViewData) {
-        return new SurveyAccessRespBO().setCanEdit(true).setCanViewData(canViewData).setDataEgress(false);
     }
 
     private void updateMaxAnswerCount(Integer maxAnswerCount) {
@@ -705,7 +634,6 @@ public class SurveySettingServiceImplTest extends BaseDbUnitTest {
      * 打开收集设置，并用查询结果构建提交
      */
     private SurveySettingUpdateCollectReqVO loadCollectReqVO() {
-        when(permissionService.getAccess(any(), any())).thenReturn(buildAccess(true));
         SurveySettingRespVO respVO = settingService.getSurveySetting(OWNER_ID, survey.getId());
         return new SurveySettingUpdateCollectReqVO().setSurveyId(respVO.getSurveyId())
                 .setAccessMode(respVO.getAccessMode()).setMaxAnswerCount(respVO.getMaxAnswerCount())

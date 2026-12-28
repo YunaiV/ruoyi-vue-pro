@@ -55,37 +55,38 @@ public class SurveyHomeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSummaryAndTrend() {
-        // mock 数据：自己负责、可看数据的协作、仅编辑的协作、无关的问卷，各有一份今日答卷
+        // mock 数据：自己负责、只读协作、读写协作、无关、在回收站中的问卷，各有一份今日答卷
         createSurvey(OWNER_ID, null, SurveyStatusEnum.COLLECTING);
         createSurvey(OTHER_USER_ID, SurveyPermissionLevelEnum.READ, SurveyStatusEnum.COLLECTING);
         createSurvey(OTHER_USER_ID, SurveyPermissionLevelEnum.WRITE, SurveyStatusEnum.COLLECTING);
         Long strangerId = createSurvey(OTHER_USER_ID, null, SurveyStatusEnum.COLLECTING);
+        createSurvey(OWNER_ID, null, SurveyStatusEnum.RECYCLED);
         // 其他租户的问卷
         TenantContextHolder.setTenantId(OTHER_TENANT_ID);
         createSurvey(OWNER_ID, null, SurveyStatusEnum.COLLECTING);
         TenantContextHolder.setTenantId(TENANT_ID);
         answerMapper.insert(buildAnswer(strangerId, SurveyAnswerStatusEnum.VALID));
 
-        // 调用，并断言：仅编辑的协作不计入汇总
+        // 调用，并断言：负责与协作的都计入汇总，回收站中的不计入
         SurveyHomeSummaryRespVO summary = homeService.getSummary(OWNER_ID);
-        assertEquals(2, summary.getSurveyCount());
-        assertEquals(2, summary.getCollectingCount());
-        assertEquals(2, summary.getAnswerCount());
-        assertEquals(2, summary.getTodayAnswerCount());
-        // 仅编辑的协作仍出现在最近编辑
+        assertEquals(3, summary.getSurveyCount());
+        assertEquals(3, summary.getCollectingCount());
+        assertEquals(3, summary.getAnswerCount());
+        assertEquals(3, summary.getTodayAnswerCount());
+        // 最近编辑同样不包含回收站中的问卷
         assertEquals(3, surveyMapper.selectRecentList(OWNER_ID, null, 10).size());
         // 趋势补齐没有答卷的日期
         List<SurveyHomeTrendRespVO> trend = homeService.getTrend(OWNER_ID, 7);
         assertEquals(7, trend.size());
         assertEquals(LocalDate.now().minusDays(6).toString(), trend.get(0).getDate());
         assertEquals(0, trend.get(0).getCount());
-        assertEquals(2, trend.get(6).getCount());
+        assertEquals(3, trend.get(6).getCount());
     }
 
     @Test
     public void testGetTrend_excluded() {
         // mock 数据：负责人同时有协作权限，只统计一次
-        Long ownedId = createSurvey(OWNER_ID, SurveyPermissionLevelEnum.ADMIN, SurveyStatusEnum.COLLECTING);
+        Long ownedId = createSurvey(OWNER_ID, SurveyPermissionLevelEnum.WRITE, SurveyStatusEnum.COLLECTING);
         // mock 数据：同一问卷的其他协作者、作废与已删除的答卷，都不影响数量
         permissionMapper.insert(new SurveyPermissionDO().setSurveyId(ownedId).setUserId(OTHER_USER_ID)
                 .setLevel(SurveyPermissionLevelEnum.READ.getLevel()));
@@ -93,8 +94,9 @@ public class SurveyHomeServiceImplTest extends BaseDbUnitTest {
         SurveyAnswerDO deletedAnswer = buildAnswer(ownedId, SurveyAnswerStatusEnum.VALID);
         answerMapper.insert(deletedAnswer);
         answerMapper.deleteById(deletedAnswer.getId());
-        // mock 数据：问卷在回收站、协作权限已删除的，不统计
-        surveyMapper.deleteById(createSurvey(OWNER_ID, null, SurveyStatusEnum.PAUSED));
+        // mock 数据：问卷在回收站、已彻底删除、协作权限已删除的，不统计
+        createSurvey(OWNER_ID, null, SurveyStatusEnum.RECYCLED);
+        surveyMapper.deleteById(createSurvey(OWNER_ID, null, SurveyStatusEnum.RECYCLED));
         Long removedId = createSurvey(OTHER_USER_ID, SurveyPermissionLevelEnum.READ, SurveyStatusEnum.COLLECTING);
         permissionMapper.deleteListBySurveyId(removedId);
 

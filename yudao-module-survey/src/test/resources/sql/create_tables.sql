@@ -42,8 +42,7 @@ CREATE TABLE IF NOT EXISTS "survey_survey" (
     "update_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "deleted" bit NOT NULL DEFAULT FALSE,
     "tenant_id" bigint NOT NULL DEFAULT 0,
-    PRIMARY KEY ("id"),
-    CONSTRAINT "survey_survey_uk_code" UNIQUE ("code")
+    PRIMARY KEY ("id")
 ) COMMENT '问卷主档';
 
 CREATE TABLE IF NOT EXISTS "survey_version" (
@@ -60,8 +59,7 @@ CREATE TABLE IF NOT EXISTS "survey_version" (
     "update_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "deleted" bit NOT NULL DEFAULT FALSE,
     "tenant_id" bigint NOT NULL DEFAULT 0,
-    PRIMARY KEY ("id"),
-    CONSTRAINT "survey_version_uk_survey_version" UNIQUE ("survey_id", "version")
+    PRIMARY KEY ("id")
 ) COMMENT '问卷发布版本';
 
 CREATE TABLE IF NOT EXISTS "survey_permission" (
@@ -75,8 +73,7 @@ CREATE TABLE IF NOT EXISTS "survey_permission" (
     "update_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "deleted" bit NOT NULL DEFAULT FALSE,
     "tenant_id" bigint NOT NULL DEFAULT 0,
-    PRIMARY KEY ("id"),
-    CONSTRAINT "survey_permission_uk_survey_user" UNIQUE ("survey_id", "user_id")
+    PRIMARY KEY ("id")
 ) COMMENT '问卷权限';
 
 CREATE TABLE IF NOT EXISTS "survey_option_quota" (
@@ -94,8 +91,7 @@ CREATE TABLE IF NOT EXISTS "survey_option_quota" (
     "update_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "deleted" bit NOT NULL DEFAULT FALSE,
     "tenant_id" bigint NOT NULL DEFAULT 0,
-    PRIMARY KEY ("id"),
-    CONSTRAINT "survey_option_quota_uk_survey_question_item" UNIQUE ("survey_id", "question_key", "item_key")
+    PRIMARY KEY ("id")
 ) COMMENT '问卷名额配额';
 
 CREATE TABLE IF NOT EXISTS "survey_target" (
@@ -145,8 +141,7 @@ CREATE TABLE IF NOT EXISTS "survey_answer" (
     "update_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "deleted" bit NOT NULL DEFAULT FALSE,
     "tenant_id" bigint NOT NULL DEFAULT 0,
-    PRIMARY KEY ("id"),
-    CONSTRAINT "survey_answer_uk_survey_client_answer" UNIQUE ("survey_id", "client_answer_id")
+    PRIMARY KEY ("id")
 ) COMMENT '问卷答卷';
 
 CREATE TABLE IF NOT EXISTS "survey_template" (

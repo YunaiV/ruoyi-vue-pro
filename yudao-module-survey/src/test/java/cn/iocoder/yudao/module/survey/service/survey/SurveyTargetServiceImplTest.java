@@ -17,10 +17,10 @@ import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyTargetMapper;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyPermissionLevelEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetScopeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetTypeEnum;
-import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyAccessRespBO;
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyUnfilledUserRespBO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -59,6 +59,7 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -101,8 +102,6 @@ public class SurveyTargetServiceImplTest extends BaseDbUnitTest {
         survey = buildSurvey(new SurveyDO.Collect());
         surveyMapper.insert(survey);
         when(permissionService.validatePermission(any(), any(), any())).thenReturn(survey);
-        when(permissionService.validateVisible(any(), any())).thenReturn(survey);
-        when(permissionService.getAccess(any(), any())).thenReturn(new SurveyAccessRespBO().setCanViewData(true));
     }
 
     @AfterEach
@@ -396,7 +395,7 @@ public class SurveyTargetServiceImplTest extends BaseDbUnitTest {
         // mock 数据：自动登记且已提交
         SurveyTargetDO target = createExternalTarget("13800000000", SurveyTargetSourceEnum.AUTO, 1);
 
-        // 调用：实名问卷且有数据权限
+        // 调用：实名问卷
         targetService.updateExternalTarget(OWNER_ID, buildUpdateReqVO(target.getId(), "13800000001"));
         // 断言：资料已更新，不会升级为管理员指定
         SurveyTargetDO dbTarget = targetMapper.selectById(target.getId());
@@ -407,44 +406,11 @@ public class SurveyTargetServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testUpdateExternalTarget_noDataPermission() {
-        // mock 数据
-        SurveyTargetDO autoTarget = createExternalTarget("13800000000", SurveyTargetSourceEnum.AUTO, 1);
-        SurveyTargetDO assignedTarget = createExternalTarget("13800000001", SurveyTargetSourceEnum.ASSIGNED, 1);
-        // mock 方法：仅可编辑
-        when(permissionService.getAccess(any(), any())).thenReturn(new SurveyAccessRespBO().setCanEdit(true));
-
-        // 调用，并断言异常：隐藏的对象与不存在的对象错误一致
-        assertServiceException(() -> targetService.updateExternalTarget(OWNER_ID,
-                buildUpdateReqVO(autoTarget.getId(), null)), TARGET_NOT_EXISTS);
-        assertServiceException(() -> targetService.updateExternalTarget(OWNER_ID,
-                buildUpdateReqVO(-1L, null)), TARGET_NOT_EXISTS);
-
-        // 调用，并断言异常：填写凭证时统一拒绝，依次为与隐藏对象重复、与原值相同、未使用
-        for (Long id : Arrays.asList(assignedTarget.getId(), autoTarget.getId(), -1L)) {
-            for (String extKey : Arrays.asList("13800000000", "13800000001", "13800000002")) {
-                assertServiceException(() -> targetService.updateExternalTarget(OWNER_ID,
-                        buildUpdateReqVO(id, extKey)), SURVEY_NO_PERMISSION);
-            }
-        }
-        // 断言：对象未被修改
-        assertExternalTargetUnchanged(autoTarget);
-        assertExternalTargetUnchanged(assignedTarget);
-
-        // 调用：指定的对象仍可编辑
-        targetService.updateExternalTarget(OWNER_ID, buildUpdateReqVO(assignedTarget.getId(), null));
-        // 断言：资料已更新，凭证不变
-        SurveyTargetDO dbTarget = targetMapper.selectById(assignedTarget.getId());
-        assertEquals("李四", dbTarget.getExtName());
-        assertEquals("13800000001", dbTarget.getExtKey());
-    }
-
-    @Test
     public void testUpdateExternalTarget_anonymous() {
         // mock 数据
         SurveyTargetDO autoTarget = createExternalTarget("13800000000", SurveyTargetSourceEnum.AUTO, 1);
         SurveyTargetDO assignedTarget = createExternalTarget("13800000001", SurveyTargetSourceEnum.ASSIGNED, 1);
-        // mock 方法：匿名问卷，有数据权限
+        // mock 方法：匿名问卷
         survey.setAnonymous(true);
 
         // 调用，并断言异常：隐藏的对象按不存在处理
@@ -494,7 +460,7 @@ public class SurveyTargetServiceImplTest extends BaseDbUnitTest {
         // mock 方法：读取对象之后、更新之前，对象被移出名单
         mockRemoveAfterSelect(target);
 
-        // 调用：有数据权限，降级后的对象仍可见
+        // 调用：实名问卷，降级后的对象仍可见
         targetService.updateExternalTarget(OWNER_ID, buildUpdateReqVO(target.getId(), null));
         // 断言：资料已更新，没有被重新激活
         SurveyTargetDO dbTarget = targetMapper.selectById(target.getId());
@@ -521,8 +487,8 @@ public class SurveyTargetServiceImplTest extends BaseDbUnitTest {
     public void testUpdateExternalTarget_hiddenConcurrently() {
         // mock 数据
         SurveyTargetDO target = createExternalTarget("13800000000", SurveyTargetSourceEnum.ASSIGNED, 1);
-        // mock 方法：仅可编辑；读取对象之后、更新之前，对象被移出名单
-        when(permissionService.getAccess(any(), any())).thenReturn(new SurveyAccessRespBO().setCanEdit(true));
+        // mock 方法：匿名问卷；读取对象之后、更新之前，对象被移出名单
+        survey.setAnonymous(true);
         mockRemoveAfterSelect(target);
 
         // 调用，并断言异常
@@ -558,7 +524,7 @@ public class SurveyTargetServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testGetTargetPage_noDataPermission() {
+    public void testGetTargetPage_filled() {
         // mock 数据：10 自动登记且已提交，11 指定且已提交，12 指定未提交
         createTarget(10L, SurveyTargetSourceEnum.AUTO, 1);
         SurveyTargetDO filledTarget = createTarget(11L, SurveyTargetSourceEnum.ASSIGNED, 0);
@@ -568,32 +534,14 @@ public class SurveyTargetServiceImplTest extends BaseDbUnitTest {
         SurveyTargetPageReqVO pageReqVO = new SurveyTargetPageReqVO().setSurveyId(survey.getId())
                 .setTargetType(SurveyTargetTypeEnum.INTERNAL.getType());
 
-        // 调用：有数据权限，按已填写筛选
+        // 调用
         PageResult<SurveyTargetRespVO> pageResult = targetService.getTargetPage(OWNER_ID, pageReqVO.setFilled(true));
         // 断言：返回自动登记的对象、提交次数与时间
         assertEquals(2L, pageResult.getTotal());
         assertEquals(Arrays.asList(1, 1), convertList(pageResult.getList(), SurveyTargetRespVO::getSubmitCount));
         assertTrue(pageResult.getList().stream().anyMatch(target -> target.getLastSubmitTime() != null));
-
-        // mock 方法：仅可编辑
-        when(permissionService.getAccess(any(), any())).thenReturn(new SurveyAccessRespBO().setCanEdit(true));
-
-        // 调用：没有数据权限
-        pageResult = targetService.getTargetPage(OWNER_ID, pageReqVO.setFilled(null));
-        // 断言：只返回指定的对象，且看不出谁填过
-        assertEquals(2L, pageResult.getTotal());
-        assertEquals(2, pageResult.getList().size());
-        pageResult.getList().forEach(target -> {
-            assertEquals(SurveyTargetSourceEnum.ASSIGNED.getSource(), target.getSource());
-            assertNull(target.getSubmitCount());
-            assertNull(target.getLastSubmitTime());
-        });
-
-        // 调用，并断言异常：不能通过筛选推算
-        assertServiceException(() -> targetService.getTargetPage(OWNER_ID, pageReqVO.setFilled(true)),
-                SURVEY_NO_PERMISSION);
-        assertServiceException(() -> targetService.getTargetPage(OWNER_ID, pageReqVO.setFilled(false)),
-                SURVEY_NO_PERMISSION);
+        // 断言：只要求只读权限
+        verify(permissionService).validatePermission(survey.getId(), OWNER_ID, SurveyPermissionLevelEnum.READ);
     }
 
     @Test

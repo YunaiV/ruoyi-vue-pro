@@ -104,7 +104,6 @@ public class SurveyPurgeConcurrentTest extends BaseDbUnitTest {
                 assertEquals(SurveyStatusEnum.PAUSED.getStatus(), dbSurvey.getStatus());
                 assertEquals(1L, answerMapper.selectCount("survey_id", survey.getId()));
             } else {
-                assertNull(surveyMapper.selectRecycledById(survey.getId()));
                 assertEquals(0L, answerMapper.selectCount("survey_id", survey.getId()));
             }
         }
@@ -134,7 +133,7 @@ public class SurveyPurgeConcurrentTest extends BaseDbUnitTest {
             // 断言：提交要么在暂停之前完成并随问卷清除，要么被拒绝，不留下孤立的答卷
             errors.forEach(error -> assertEquals(PUBLIC_NOT_OPEN.getCode(),
                     assertInstanceOf(ServiceException.class, error).getCode()));
-            assertNull(surveyMapper.selectRecycledById(survey.getId()));
+            assertNull(surveyMapper.selectById(survey.getId()));
             assertEquals(0L, answerMapper.selectCount("survey_id", survey.getId()));
         }
     }

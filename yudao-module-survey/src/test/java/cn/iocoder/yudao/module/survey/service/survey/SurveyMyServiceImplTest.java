@@ -17,6 +17,7 @@ import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyTargetMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyVersionMapper;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetScopeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetTypeEnum;
@@ -262,7 +263,18 @@ public class SurveyMyServiceImplTest extends BaseDbUnitTest {
         assertEquals("张三", result.getAnswers().get("q_name"));
         assertNull(result.getEvaluation());
 
-        // mock 数据：匿名答卷
+        // mock 数据：问卷移入回收站
+        surveyMapper.updateById(new SurveyDO().setId(survey.getId()).setStatus(SurveyStatusEnum.RECYCLED.getStatus()));
+
+        // 调用，并断言异常：看不到答卷详情
+        assertServiceException(() -> myService.getAnswer(USER_ID, survey.getId(), answer.getClientAnswerId()),
+                ANSWER_NOT_EXISTS);
+
+        // 调用，并断言：答卷列表为空
+        assertEquals(Collections.emptyList(), myService.getAnswerList(USER_ID, survey.getId()));
+
+        // mock 数据：恢复问卷，改为匿名答卷
+        surveyMapper.updateById(new SurveyDO().setId(survey.getId()).setStatus(SurveyStatusEnum.PAUSED.getStatus()));
         answerMapper.updateById(new SurveyAnswerDO().setId(answer.getId()).setAnonymous(true));
 
         // 调用，并断言异常

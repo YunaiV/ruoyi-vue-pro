@@ -364,7 +364,7 @@ public class SurveyAnswerServiceImplTest extends BaseDbUnitTest {
         assertEquals(ANSWER_NOT_EXISTS.getMsg(), respVO.getFailures().get(0).getMessage());
         assertFalse(JsonUtils.toJsonString(respVO).contains("数据库异常"));
         verify(permissionService).validatePermission(eq(SURVEY_ID), eq(USER_ID),
-                eq(SurveyPermissionLevelEnum.ADMIN));
+                eq(SurveyPermissionLevelEnum.WRITE));
     }
 
     @Test
@@ -415,7 +415,7 @@ public class SurveyAnswerServiceImplTest extends BaseDbUnitTest {
         SurveyAnswerDO answer = insertAnswer(buildAnswer(VERSION));
         SurveyAnswerDO otherAnswer = insertAnswer(buildAnswer(VERSION).setSurveyId(2048L));
         // mock 方法
-        when(permissionService.validatePermission(eq(2048L), eq(USER_ID), eq(SurveyPermissionLevelEnum.ADMIN)))
+        when(permissionService.validatePermission(eq(2048L), eq(USER_ID), eq(SurveyPermissionLevelEnum.WRITE)))
                 .thenThrow(exception(SURVEY_NO_PERMISSION));
 
         // 调用，并断言异常：混入无权限的问卷时整批拒绝
@@ -432,7 +432,7 @@ public class SurveyAnswerServiceImplTest extends BaseDbUnitTest {
         // 调用
         answerService.deleteAnswer(answer.getId(), USER_ID);
         // 断言
-        verify(permissionService).validateManage(eq(SURVEY_ID), eq(USER_ID));
+        verify(permissionService).validatePermission(eq(SURVEY_ID), eq(USER_ID), eq(SurveyPermissionLevelEnum.OWNER));
         verify(answerTxService).deleteAnswer(eq(answer.getId()));
     }
 
@@ -441,7 +441,7 @@ public class SurveyAnswerServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         SurveyAnswerDO answer = insertAnswer(buildAnswer(VERSION));
         // mock 方法
-        when(permissionService.validateManage(eq(SURVEY_ID), eq(USER_ID)))
+        when(permissionService.validatePermission(eq(SURVEY_ID), eq(USER_ID), eq(SurveyPermissionLevelEnum.OWNER)))
                 .thenThrow(exception(SURVEY_NO_PERMISSION));
 
         // 调用，并断言异常

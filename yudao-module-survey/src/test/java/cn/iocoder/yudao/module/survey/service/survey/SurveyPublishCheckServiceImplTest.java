@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyOptionQuotaMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyTargetMapper;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyOptionQuotaTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuotaFullStrategyEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
@@ -196,6 +197,14 @@ public class SurveyPublishCheckServiceImplTest extends BaseDbUnitTest {
                         .setType(SurveyQuestionTypeEnum.BOOKING.getType()))));
 
         // 调用，并断言：未设置时段
+        assertItem(survey, "E06", "booking", "第 1 题尚未设置预约时段");
+
+        // mock 数据：同一题只有选项名额
+        optionQuotaMapper.insert(new SurveyOptionQuotaDO().setSurveyId(SURVEY_ID).setQuestionKey("q_booking")
+                .setType(SurveyOptionQuotaTypeEnum.OPTION.getType()).setItemKey("a").setLimitCount(10).setUsedCount(0)
+                .setFullStrategy(SurveyQuotaFullStrategyEnum.DISABLE_OPTION.getStrategy()));
+
+        // 调用，并断言：选项名额不算预约时段
         assertItem(survey, "E06", "booking", "第 1 题尚未设置预约时段");
 
         // mock 数据：添加时段

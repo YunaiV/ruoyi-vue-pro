@@ -82,7 +82,7 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
         TenantContextHolder.setTenantId(TENANT_ID);
         survey = SurveyTestData.buildSurvey().setId(randomLongId())
                 .setWebhooks(Collections.singletonList(buildWebhook("w_1", SurveyWebhookPresetEnum.GENERIC)));
-        when(permissionService.validatePermission(eq(survey.getId()), eq(USER_ID), eq(SurveyPermissionLevelEnum.ADMIN)))
+        when(permissionService.validatePermission(eq(survey.getId()), eq(USER_ID), eq(SurveyPermissionLevelEnum.WRITE)))
                 .thenReturn(survey);
     }
 

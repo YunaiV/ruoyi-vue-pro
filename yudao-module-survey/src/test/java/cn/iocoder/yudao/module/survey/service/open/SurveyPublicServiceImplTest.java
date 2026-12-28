@@ -122,10 +122,14 @@ public class SurveyPublicServiceImplTest extends BaseDbAndRedisUnitTest {
             surveyMapper.deleteById(deleted.getId());
         });
 
-        // 调用，并断言异常：不存在、草稿、已删除
+        SurveyDO recycled = createSurvey(buildSurvey(new SurveyDO.Collect())
+                .setStatus(SurveyStatusEnum.RECYCLED.getStatus()));
+
+        // 调用，并断言异常：不存在、草稿、已删除、在回收站中
         assertServiceException(() -> publicService.getSurvey("notExists"), PUBLIC_CODE_INVALID);
         assertServiceException(() -> publicService.getSurvey(draft.getCode()), PUBLIC_CODE_INVALID);
         assertServiceException(() -> publicService.getSurvey(deleted.getCode()), PUBLIC_CODE_INVALID);
+        assertServiceException(() -> publicService.getSurvey(recycled.getCode()), PUBLIC_CODE_INVALID);
 
         // mock 数据：租户停用
         SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));

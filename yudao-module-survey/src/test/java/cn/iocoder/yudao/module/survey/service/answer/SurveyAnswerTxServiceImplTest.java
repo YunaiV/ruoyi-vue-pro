@@ -385,7 +385,7 @@ public class SurveyAnswerTxServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testSubmitAnswer_concurrentWithCreateQuota() throws Exception {
         // mock 数据：乙没有设置名额，已有 1 份选了甲的答卷
-        optionQuotaMapper.deleteByIdAndUsedCountZero(quotaB.getId(), survey.getId());
+        optionQuotaMapper.deleteByIdAndSurveyIdAndUsedCountZero(quotaB.getId(), survey.getId());
         surveyMapper.updateById(new SurveyDO().setId(survey.getId()).setMaxAnswerCount(100));
         // mock 方法
         when(permissionService.validatePermission(any(), any(), any())).thenReturn(survey);

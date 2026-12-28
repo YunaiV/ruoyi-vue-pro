@@ -42,14 +42,17 @@ import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import jakarta.annotation.Resource;
 import org.apache.ibatis.annotations.Mapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.AdditionalAnswers;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -69,8 +72,7 @@ import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 /**
  * {@link SurveyServiceImpl} 的单元测试类
@@ -146,6 +148,30 @@ public class SurveyServiceImplTest extends BaseDbUnitTest {
         assertEquals(SurveyResultTypeEnum.THANKS.getType(), survey.getCollect().getResultType());
         assertTrue(survey.getWebhooks().isEmpty());
         assertTrue(survey.getPublicQueries().isEmpty());
+    }
+
+    @Test
+    public void testCreateSurvey_codeUsed() {
+        // mock 方法：前 2 次生成的短码已被其他租户使用
+        SurveyMapper mapper = mock(SurveyMapper.class, AdditionalAnswers.delegatesTo(surveyMapper));
+        doReturn(1L, 1L, 0L).when(mapper).selectCount(any(SFunction.class), any());
+        ReflectionTestUtils.setField(surveyService, "surveyMapper", mapper);
+        try {
+            // 调用
+            Long id = surveyService.createSurvey(OWNER_ID, new SurveyCreateReqVO().setTitle("新问卷"));
+            // 断言：换用未使用的短码
+            assertNotNull(surveyMapper.selectById(id).getCode());
+            verify(mapper, times(3)).selectCount(any(SFunction.class), any());
+
+            // mock 方法：短码始终已被使用
+            doReturn(1L).when(mapper).selectCount(any(SFunction.class), any());
+
+            // 调用，并断言异常
+            assertServiceException(() -> surveyService.createSurvey(OWNER_ID, new SurveyCreateReqVO().setTitle("新问卷")),
+                    SURVEY_CODE_GENERATE_FAIL);
+        } finally {
+            ReflectionTestUtils.setField(surveyService, "surveyMapper", surveyMapper);
+        }
     }
 
     @Test
@@ -269,7 +295,7 @@ public class SurveyServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateSurveyListGroupId() {
-        // mock 数据：一份可编辑，一份只能查看数据
+        // mock 数据：一份读写，一份只读
         Long groupId = createGroup("公共分组");
         Long writeId = createSurvey(buildSurvey());
         createPermission(writeId, SurveyPermissionLevelEnum.WRITE);
@@ -279,6 +305,13 @@ public class SurveyServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：分组不存在
         assertServiceException(() -> surveyService.updateSurveyListGroupId(OWNER_ID, Collections.singleton(writeId), groupId + 1),
                 GROUP_NOT_EXISTS);
+
+        // 调用，并断言异常：任意一份不存在
+        assertServiceException(() -> surveyService.updateSurveyListGroupId(OWNER_ID, Arrays.asList(writeId, -1L), groupId),
+                SURVEY_NOT_EXISTS);
+
+        // 调用，并断言：没有选择问卷时直接返回
+        surveyService.updateSurveyListGroupId(OWNER_ID, Collections.emptyList(), groupId);
 
         // 调用，并断言异常：任意一份没有编辑权限
         assertServiceException(() -> surveyService.updateSurveyListGroupId(OTHER_USER_ID, Arrays.asList(writeId, readId), groupId),
@@ -350,7 +383,7 @@ public class SurveyServiceImplTest extends BaseDbUnitTest {
         assertEquals(groupId, survey.getGroupId());
         List<SurveyPermissionDO> collaborators = permissionMapper.selectList(SurveyPermissionDO::getSurveyId, id);
         assertEquals(Collections.singletonList(OWNER_ID), convertList(collaborators, SurveyPermissionDO::getUserId));
-        assertEquals(SurveyPermissionLevelEnum.ADMIN.getLevel(), collaborators.get(0).getLevel());
+        assertEquals(SurveyPermissionLevelEnum.WRITE.getLevel(), collaborators.get(0).getLevel());
         verify(messageService).sendTransferOwnerMessage(OTHER_USER_ID, OWNER_ID, survey.getTitle());
     }
 
@@ -382,15 +415,15 @@ public class SurveyServiceImplTest extends BaseDbUnitTest {
         Long anonymousId = createPausedSurvey();
         Long publishedId = createPausedSurvey();
 
-        // 调用，并断言：校验通过后匿名设置被修改，不能恢复
+        // 调用，并断言：匿名设置先被修改，不能恢复
         assertRejectedAfterCommit(
                 () -> surveyService.updateSurvey(OWNER_ID, buildUpdateReqVO(anonymousId).setAnonymous(true)),
-                () -> surveyService.resumeSurvey(OWNER_ID, anonymousId), SURVEY_STATUS_ERROR);
+                () -> surveyService.resumeSurvey(OWNER_ID, anonymousId), SURVEY_ANONYMOUS_NOT_PUBLISHED);
 
-        // 调用，并断言：校验通过后线上版本被切换，不能恢复
+        // 调用，并断言：线上版本先被切换，不能恢复
         assertRejectedAfterCommit(
                 () -> surveyMapper.updateById(new SurveyDO().setId(publishedId).setVersion(-1)),
-                () -> surveyService.resumeSurvey(OWNER_ID, publishedId), SURVEY_STATUS_ERROR);
+                () -> surveyService.resumeSurvey(OWNER_ID, publishedId), SURVEY_NOT_PUBLISHED);
         // 断言：仍为暂停
         assertEquals(SurveyStatusEnum.PAUSED.getStatus(), surveyMapper.selectById(anonymousId).getStatus());
         assertEquals(SurveyStatusEnum.PAUSED.getStatus(), surveyMapper.selectById(publishedId).getStatus());
@@ -459,7 +492,7 @@ public class SurveyServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testPauseSurvey_viewDataCollaborator() {
-        // mock 数据：仅有数据权限的协作者
+        // mock 数据：只读的协作者
         Long id = createSurvey(buildSurvey().setStatus(SurveyStatusEnum.COLLECTING.getStatus()));
         permissionMapper.insert(new SurveyPermissionDO().setSurveyId(id).setUserId(OTHER_USER_ID)
                 .setLevel(SurveyPermissionLevelEnum.READ.getLevel()));
@@ -472,15 +505,52 @@ public class SurveyServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testDeleteSurvey_collaborator() {
-        // mock 数据：同时有编辑、数据权限的协作者
+        // mock 数据：读写的协作者
         Long id = createSurvey(buildSurvey());
         permissionMapper.insert(new SurveyPermissionDO().setSurveyId(id).setUserId(OTHER_USER_ID)
-                .setLevel(SurveyPermissionLevelEnum.ADMIN.getLevel()));
+                .setLevel(SurveyPermissionLevelEnum.WRITE.getLevel()));
 
         // 调用，并断言异常
         assertThrows(ServiceException.class, () -> surveyService.deleteSurvey(OTHER_USER_ID, id));
         // 断言：问卷未移入回收站
-        assertNotNull(surveyMapper.selectById(id));
+        assertEquals(SurveyStatusEnum.DRAFT.getStatus(), surveyMapper.selectById(id).getStatus());
+    }
+
+    @Test
+    public void testChangeStatus_transferredConcurrently() {
+        // mock 数据：收集中、已暂停、草稿各一份
+        Long collectingId = createSurvey(buildSurvey().setStatus(SurveyStatusEnum.COLLECTING.getStatus()));
+        Long pausedId = createPausedSurvey();
+        Long draftId = createSurvey(buildSurvey());
+
+        // 调用，并断言：转交提交后，原负责人不能再暂停、恢复收集或删除
+        assertRejectedAfterCommit(() -> updateOwner(collectingId),
+                () -> surveyService.pauseSurvey(OWNER_ID, collectingId), SURVEY_NO_PERMISSION);
+        assertRejectedAfterCommit(() -> updateOwner(pausedId),
+                () -> surveyService.resumeSurvey(OWNER_ID, pausedId), SURVEY_NO_PERMISSION);
+        assertRejectedAfterCommit(() -> updateOwner(draftId),
+                () -> surveyService.deleteSurvey(OWNER_ID, draftId), SURVEY_NO_PERMISSION);
+        // 断言：状态没有变化
+        assertEquals(SurveyStatusEnum.COLLECTING.getStatus(), surveyMapper.selectById(collectingId).getStatus());
+        assertEquals(SurveyStatusEnum.PAUSED.getStatus(), surveyMapper.selectById(pausedId).getStatus());
+        assertEquals(SurveyStatusEnum.DRAFT.getStatus(), surveyMapper.selectById(draftId).getStatus());
+    }
+
+    @Test
+    public void testChangeStatus_statusError() {
+        // mock 数据
+        Long draftId = createSurvey(buildSurvey());
+        Long collectingId = createPausedSurvey();
+        surveyService.resumeSurvey(OWNER_ID, collectingId);
+
+        // 调用，并断言异常：未在收集中不能暂停，收集中不能重复恢复
+        assertServiceException(() -> surveyService.pauseSurvey(OWNER_ID, draftId), SURVEY_STATUS_ERROR);
+        assertServiceException(() -> surveyService.resumeSurvey(OWNER_ID, collectingId), SURVEY_STATUS_ERROR);
+
+        // 调用：暂停
+        surveyService.pauseSurvey(OWNER_ID, collectingId);
+        // 断言
+        assertEquals(SurveyStatusEnum.PAUSED.getStatus(), surveyMapper.selectById(collectingId).getStatus());
     }
 
     @Test
@@ -490,8 +560,8 @@ public class SurveyServiceImplTest extends BaseDbUnitTest {
 
         // 调用：移入回收站
         surveyService.deleteSurvey(OWNER_ID, id);
-        // 断言
-        assertNull(surveyMapper.selectById(id));
+        // 断言：没有删除，只改为回收站状态
+        assertEquals(SurveyStatusEnum.RECYCLED.getStatus(), surveyMapper.selectById(id).getStatus());
         assertEquals(Collections.singletonList(id), getRecycleIds(OWNER_ID));
 
         // 调用，并断言：其他用户看不到
@@ -515,11 +585,48 @@ public class SurveyServiceImplTest extends BaseDbUnitTest {
 
         // 调用：恢复
         surveyService.restoreSurvey(OWNER_ID, id);
-        // 断言
-        assertNotNull(surveyMapper.selectById(id));
+        // 断言：从未发布的恢复为草稿
+        assertEquals(SurveyStatusEnum.DRAFT.getStatus(), surveyMapper.selectById(id).getStatus());
 
         // 调用，并断言异常：不能重复恢复
         assertServiceException(() -> surveyService.restoreSurvey(OWNER_ID, id), SURVEY_NOT_IN_RECYCLE);
+    }
+
+    @Test
+    public void testRestoreSurvey_published() {
+        // mock 数据：发布过的问卷
+        Long id = createPausedSurvey();
+        surveyService.deleteSurvey(OWNER_ID, id);
+
+        // 调用
+        surveyService.restoreSurvey(OWNER_ID, id);
+        // 断言：恢复为已暂停
+        assertEquals(SurveyStatusEnum.PAUSED.getStatus(), surveyMapper.selectById(id).getStatus());
+    }
+
+    @Test
+    public void testRecycledSurvey_hidden() {
+        // mock 数据：发布过、有协作者的问卷，移入回收站
+        Long id = createPausedSurvey();
+        createPermission(id, SurveyPermissionLevelEnum.WRITE);
+        surveyService.deleteSurvey(OWNER_ID, id);
+
+        // 调用，并断言：各列表都不展示
+        assertTrue(getPageIds(OWNER_ID, SurveyViewTypeEnum.OWNED).isEmpty());
+        assertTrue(getPageIds(OWNER_ID, SurveyViewTypeEnum.ALL).isEmpty());
+        assertTrue(getPageIds(OTHER_USER_ID, SurveyViewTypeEnum.COLLABORATED).isEmpty());
+        assertTrue(surveyService.getRecentSurveyList(OWNER_ID, null, 10).isEmpty());
+        assertTrue(surveyService.getSurveyList(Collections.singleton(id)).isEmpty());
+        assertEquals(0L, surveyService.getSurveyStatusCount(OWNER_ID, buildPageReqVO(SurveyViewTypeEnum.OWNED)).getTotal());
+
+        // 调用，并断言异常：负责人也不能查看或操作
+        assertServiceException(() -> surveyService.getSurvey(OWNER_ID, id), SURVEY_NOT_EXISTS);
+        assertServiceException(() -> surveyService.updateSurvey(OWNER_ID, buildUpdateReqVO(id)), SURVEY_NOT_EXISTS);
+        assertServiceException(() -> surveyService.copySurvey(OWNER_ID, id), SURVEY_NOT_EXISTS);
+        assertServiceException(() -> surveyService.resumeSurvey(OWNER_ID, id), SURVEY_NOT_EXISTS);
+        assertServiceException(() -> surveyService.deleteSurvey(OWNER_ID, id), SURVEY_NOT_EXISTS);
+        assertServiceException(() -> surveyService.updateSurveyListGroupId(OWNER_ID, Collections.singleton(id), null),
+                SURVEY_NOT_EXISTS);
     }
 
     @Test
@@ -534,7 +641,7 @@ public class SurveyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         surveyService.deleteSurveyPermanently(OWNER_ID, id, "满意度调查");
-        // 断言：主档物理清除，关联数据逻辑删除，其他问卷不受影响
+        // 断言：主档与关联数据均逻辑删除，其他问卷不受影响
         assertPermanentlyDeleted(id);
         assertNotNull(surveyMapper.selectById(otherId));
         assertRelationCount(otherId, 1);
@@ -691,6 +798,10 @@ public class SurveyServiceImplTest extends BaseDbUnitTest {
         }, errorCode);
     }
 
+    private void updateOwner(Long id) {
+        surveyMapper.updateById(new SurveyDO().setId(id).setOwnerId(OTHER_USER_ID));
+    }
+
     private Long createSurvey(SurveyDO survey) {
         surveyMapper.insert(survey);
         return survey.getId();
@@ -742,7 +853,7 @@ public class SurveyServiceImplTest extends BaseDbUnitTest {
         createVersion(id);
         createQuota(id, SurveySlotKeyUtils.option("q_1", "o_yes"));
         permissionMapper.insert(new SurveyPermissionDO().setSurveyId(id).setUserId(OTHER_USER_ID)
-                .setLevel(SurveyPermissionLevelEnum.ADMIN.getLevel()));
+                .setLevel(SurveyPermissionLevelEnum.WRITE.getLevel()));
         SurveyAnswerDO answer = buildAnswer(id, SurveyAnswerStatusEnum.VALID);
         answerMapper.insert(answer);
         targetMapper.insert(new SurveyTargetDO().setSurveyId(id).setTargetType(SurveyTargetTypeEnum.INTERNAL.getType())
@@ -765,12 +876,12 @@ public class SurveyServiceImplTest extends BaseDbUnitTest {
     }
 
     /**
-     * 断言问卷已彻底删除：主档物理删除，关联数据逻辑删除；Mapper 查询会过滤逻辑删除的记录，因此直接统计表内行数
+     * 断言问卷已彻底删除：主档与关联数据均为逻辑删除；Mapper 查询会过滤逻辑删除的记录，因此直接统计表内行数
      */
     private void assertPermanentlyDeleted(Long surveyId) {
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
-        assertEquals(0L, jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM survey_survey WHERE id = ?", Long.class, surveyId));
+        assertEquals(1L, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM survey_survey WHERE id = ? AND deleted = 1", Long.class, surveyId));
         for (String table : Arrays.asList("survey_target", "survey_answer", "survey_webhook_log",
                 "survey_option_quota", "survey_permission", "survey_version")) {
             assertEquals(1L, jdbcTemplate.queryForObject(
