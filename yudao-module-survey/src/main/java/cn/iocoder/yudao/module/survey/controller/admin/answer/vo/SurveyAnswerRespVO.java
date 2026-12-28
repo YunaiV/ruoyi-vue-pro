@@ -1,0 +1,73 @@
+package cn.iocoder.yudao.module.survey.controller.admin.answer.vo;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+import lombok.ToString;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Map;
+
+@Schema(description = "管理后台 - 答卷 Response VO")
+@Data
+public class SurveyAnswerRespVO {
+
+    @Schema(description = "答卷编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    private Long id;
+
+    @Schema(description = "版本号", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    private Integer version;
+
+    @Schema(description = "渠道码；匿名为空", example = "default")
+    private String channelCode;
+
+    @Schema(description = "状态，参见 SurveyAnswerStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    private Integer status;
+
+    @Schema(description = "审核备注", example = "重复提交")
+    private String reviewRemark;
+
+    @Schema(description = "答案，Key 为题目 Key", requiredMode = Schema.RequiredMode.REQUIRED)
+    @ToString.Exclude
+    private Map<String, Object> answers;
+
+    @Schema(description = "测评总分", example = "86.5")
+    private BigDecimal totalScore;
+
+    @Schema(description = "总分等级名", example = "优秀")
+    private String levelName;
+
+    @Schema(description = "提交人编号；匿名为空", example = "1")
+    private Long userId;
+    @Schema(description = "提交人昵称；匿名为空", example = "芋道")
+    private String userName;
+    @Schema(description = "提交时的部门编号；匿名为空", example = "100")
+    private Long deptId;
+
+    @Schema(description = "提交时的部门名；匿名为空", example = "研发部")
+    private String deptName;
+
+    @Schema(description = "开始时间；匿名为空")
+    private LocalDateTime startTime;
+
+    @Schema(description = "提交时间；匿名时只精确到天", requiredMode = Schema.RequiredMode.REQUIRED)
+    private LocalDateTime endTime;
+
+    @Schema(description = "作答用时，单位：秒", example = "120")
+    private Integer duration;
+
+    @Schema(description = "提交 IP；匿名为空", example = "127.0.0.1")
+    @ToString.Exclude
+    private String userIp;
+
+    @Schema(description = "浏览器标识；匿名为空", example = "Mozilla/5.0")
+    private String userAgent;
+
+    @Schema(description = "外部参数；匿名为空", example = "A001")
+    @ToString.Exclude
+    private String extValue;
+
+    @Schema(description = "是否匿名", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+    private Boolean anonymous;
+
+}

@@ -339,7 +339,7 @@ public class SurveySettingUtils {
                 throw exception(SETTING_INVALID, "公开查询「" + item.getName() + "」的字段权限不正确");
             }
             boolean writable = SurveyPublicQueryFieldPermissionEnum.WRITE.getPermission().equals(permission);
-            if (writable && !isWritable(question)) {
+            if (writable && !SurveyPublicQueryUtils.isWritable(question)) {
                 throw exception(SETTING_INVALID, "上传、签名与公式题不能设为可修改");
             }
             // 条件题修改后会查不到答卷，或匹配到他人的查询条件
@@ -392,15 +392,6 @@ public class SurveySettingUtils {
                 && Objects.equals(oldQuery.getConditionKeys(), item.getConditionKeys())
                 && Objects.equals(oldQuery.getFields(), item.getFields())
                 && Objects.equals(oldQuery.getAllowUpdate(), item.getAllowUpdate());
-    }
-
-    /**
-     * 判断题型是否支持自助修改
-     */
-    private static boolean isWritable(SurveyQuestion question) {
-        SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
-        return type != SurveyQuestionTypeEnum.UPLOAD && type != SurveyQuestionTypeEnum.SIGNATURE
-                && type != SurveyQuestionTypeEnum.FORMULA;
     }
 
     /**

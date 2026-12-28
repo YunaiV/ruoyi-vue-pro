@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.survey.service.survey;
 import cn.iocoder.yudao.framework.common.exception.ErrorCode;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
-import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.framework.web.config.WebProperties;
@@ -14,9 +13,8 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.quota.SurveyOpt
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.quota.SurveyOptionQuotaCreateListReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.quota.SurveyOptionQuotaReconcileRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.quota.SurveyOptionQuotaRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.quota.SurveyOptionQuotaUpdateLimitListReqVO;
-import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.quota.SurveyOptionQuotaUpdateLimitListRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.quota.SurveyOptionQuotaUpdateReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.quota.SurveyOptionQuotaUpdateListReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.quota.SurveyOptionQuotaUpdateListRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyOptionQuotaDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
@@ -337,16 +335,13 @@ public class SurveyOptionQuotaServiceImplTest extends BaseDbAndRedisUnitTest {
         // mock 数据
         SurveyOptionQuotaDO quota = buildQuota(survey.getId(), SurveySlotKeyUtils.option("q_radio", "a"), 5, 3);
         optionQuotaMapper.insert(quota);
-        SurveyOptionQuotaUpdateReqVO reqVO = new SurveyOptionQuotaUpdateReqVO().setId(quota.getId())
-                .setLimitCount(2).setFullStrategy(1);
 
         // 调用，并断言异常
-        assertServiceException(() -> optionQuotaService.updateQuota(reqVO, OWNER_ID), QUOTA_LIMIT_LESS_THAN_USED, 3);
         assertServiceException(() -> optionQuotaService.deleteQuotaList(survey.getId(),
                 Collections.singletonList(quota.getId()), OWNER_ID), QUOTA_USED_CANNOT_DELETE);
 
-        // 调用
-        optionQuotaService.updateQuota(reqVO.setLimitCount(3), OWNER_ID);
+        // 调用：上限改为已占用数
+        optionQuotaService.updateQuotaList(buildUpdateListReqVO(3, quota.getId()), OWNER_ID);
         // 断言
         assertEquals(3, optionQuotaMapper.selectById(quota.getId()).getLimitCount());
     }
@@ -372,19 +367,23 @@ public class SurveyOptionQuotaServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyOptionQuotaDO quota = buildQuota(survey.getId(), SurveySlotKeyUtils.option("q_radio", "a"), 5, 0);
         optionQuotaMapper.insert(quota);
 
-        // 调用：单个修改
-        optionQuotaService.updateQuota(new SurveyOptionQuotaUpdateReqVO().setId(quota.getId())
-                .setLimitCount(2).setFullStrategy(1), OWNER_ID);
+        // 调用：同时修改上限与满额策略
+        optionQuotaService.updateQuotaList(buildUpdateListReqVO(2, quota.getId())
+                .setFullStrategy(SurveyQuotaFullStrategyEnum.STOP_COLLECT.getStrategy()), OWNER_ID);
         // 断言
-        assertEquals(2, optionQuotaMapper.selectById(quota.getId()).getLimitCount());
+        SurveyOptionQuotaDO dbQuota = optionQuotaMapper.selectById(quota.getId());
+        assertEquals(2, dbQuota.getLimitCount());
+        assertEquals(SurveyQuotaFullStrategyEnum.STOP_COLLECT.getStrategy(), dbQuota.getFullStrategy());
 
-        // 调用：批量修改
-        SurveyOptionQuotaUpdateLimitListRespVO respVO = optionQuotaService.updateQuotaLimitList(
-                buildUpdateLimitListReqVO(quota.getId(), 8), OWNER_ID);
-        // 断言
+        // 调用：只修改上限
+        SurveyOptionQuotaUpdateListRespVO respVO = optionQuotaService.updateQuotaList(
+                buildUpdateListReqVO(8, quota.getId()), OWNER_ID);
+        // 断言：满额策略不变
         assertEquals(1, respVO.getUpdated());
         assertTrue(respVO.getConflicts().isEmpty());
-        assertEquals(8, optionQuotaMapper.selectById(quota.getId()).getLimitCount());
+        dbQuota = optionQuotaMapper.selectById(quota.getId());
+        assertEquals(8, dbQuota.getLimitCount());
+        assertEquals(SurveyQuotaFullStrategyEnum.STOP_COLLECT.getStrategy(), dbQuota.getFullStrategy());
 
         // 调用：删除
         optionQuotaService.deleteQuotaList(survey.getId(), Collections.singletonList(quota.getId()), OWNER_ID);
@@ -401,25 +400,36 @@ public class SurveyOptionQuotaServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void testUpdateQuotaLimitList_conflict() {
+    public void testUpdateQuotaList_conflict() {
         // mock 数据：甲已占用、乙空闲
         SurveyOptionQuotaDO usedQuota = buildQuota(survey.getId(), SurveySlotKeyUtils.option("q_radio", "a"), 5, 3);
         SurveyOptionQuotaDO freeQuota = buildQuota(survey.getId(), SurveySlotKeyUtils.option("q_radio", "b"), 5, 0);
         optionQuotaMapper.insertBatch(Arrays.asList(usedQuota, freeQuota));
 
         // 调用
-        SurveyOptionQuotaUpdateLimitListRespVO usedRespVO = optionQuotaService.updateQuotaLimitList(
-                buildUpdateLimitListReqVO(usedQuota.getId(), 2), OWNER_ID);
-        SurveyOptionQuotaUpdateLimitListRespVO freeRespVO = optionQuotaService.updateQuotaLimitList(
-                buildUpdateLimitListReqVO(freeQuota.getId(), 2), OWNER_ID);
-        // 断言：冲突的名额带已占用数
-        assertEquals(0, usedRespVO.getUpdated());
-        assertEquals(1, usedRespVO.getConflicts().size());
-        assertEquals(3, usedRespVO.getConflicts().get(0).getUsedCount());
+        SurveyOptionQuotaUpdateListRespVO respVO = optionQuotaService.updateQuotaList(
+                buildUpdateListReqVO(2, usedQuota.getId(), freeQuota.getId()), OWNER_ID);
+        // 断言：冲突的名额不更新，返回已占用数
+        assertEquals(1, respVO.getConflicts().size());
+        assertEquals("a", respVO.getConflicts().get(0).getItemKey());
+        assertEquals(3, respVO.getConflicts().get(0).getUsedCount());
         assertEquals(5, optionQuotaMapper.selectById(usedQuota.getId()).getLimitCount());
         // 断言：没有冲突的正常更新
-        assertEquals(1, freeRespVO.getUpdated());
+        assertEquals(1, respVO.getUpdated());
         assertEquals(2, optionQuotaMapper.selectById(freeQuota.getId()).getLimitCount());
+    }
+
+    @Test
+    public void testUpdateQuotaList_notExists() {
+        // mock 数据：其它问卷的名额
+        SurveyOptionQuotaDO quota = buildQuota(survey.getId() + 1, SurveySlotKeyUtils.option("q_radio", "a"), 5, 0);
+        optionQuotaMapper.insert(quota);
+
+        // 调用，并断言异常
+        assertServiceException(() -> optionQuotaService.updateQuotaList(
+                buildUpdateListReqVO(8, quota.getId()), OWNER_ID), QUOTA_NOT_EXISTS);
+        // 断言：名额没有变化
+        assertEquals(5, optionQuotaMapper.selectById(quota.getId()).getLimitCount());
     }
 
     @Test
@@ -579,13 +589,11 @@ public class SurveyOptionQuotaServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     /**
-     * 断言单个修改、批量修改、删除都抛出指定异常，且名额没有变化
+     * 断言修改、删除都抛出指定异常，且名额没有变化
      */
     private void assertUpdateAndDeleteFail(SurveyOptionQuotaDO quota, Integer limitCount, ErrorCode errorCode) {
-        assertServiceException(() -> optionQuotaService.updateQuota(new SurveyOptionQuotaUpdateReqVO()
-                .setId(quota.getId()).setLimitCount(limitCount).setFullStrategy(1), OWNER_ID), errorCode);
-        assertServiceException(() -> optionQuotaService.updateQuotaLimitList(
-                buildUpdateLimitListReqVO(quota.getId(), limitCount), OWNER_ID), errorCode);
+        assertServiceException(() -> optionQuotaService.updateQuotaList(
+                buildUpdateListReqVO(limitCount, quota.getId()), OWNER_ID), errorCode);
         assertServiceException(() -> optionQuotaService.deleteQuotaList(survey.getId(),
                 Collections.singletonList(quota.getId()), OWNER_ID), errorCode);
         SurveyOptionQuotaDO dbQuota = optionQuotaMapper.selectById(quota.getId());
@@ -593,9 +601,9 @@ public class SurveyOptionQuotaServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(quota.getUsedCount(), dbQuota.getUsedCount());
     }
 
-    private SurveyOptionQuotaUpdateLimitListReqVO buildUpdateLimitListReqVO(Long id, Integer limitCount) {
-        return JsonUtils.parseObject(String.format("{\"surveyId\":%d,\"ids\":[%d],\"limitCount\":%d}",
-                survey.getId(), id, limitCount), SurveyOptionQuotaUpdateLimitListReqVO.class);
+    private SurveyOptionQuotaUpdateListReqVO buildUpdateListReqVO(Integer limitCount, Long... ids) {
+        return new SurveyOptionQuotaUpdateListReqVO().setSurveyId(survey.getId())
+                .setIds(Arrays.asList(ids)).setLimitCount(limitCount);
     }
 
     private SurveyOptionQuotaCreateBookingListReqVO buildBookingReqVO(LocalDate startDate, LocalDate endDate,

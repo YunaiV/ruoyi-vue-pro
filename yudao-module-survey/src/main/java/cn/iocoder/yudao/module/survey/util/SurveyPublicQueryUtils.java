@@ -240,6 +240,16 @@ public class SurveyPublicQueryUtils {
     // ========== 字段权限 ==========
 
     /**
+     * 判断题型是否支持自助修改
+     *
+     * @param question 题目
+     * @return 是否支持
+     */
+    public static boolean isWritable(SurveyQuestion question) {
+        return !READONLY_TYPES.contains(question.getType());
+    }
+
+    /**
      * 获得可见题目的字段权限；条件题、只读题型始终不可修改，配置为可修改时按可见处理
      *
      * @param publicQuery 公开查询
@@ -256,7 +266,7 @@ public class SurveyPublicQueryUtils {
             boolean writable = SurveyPublicQueryFieldPermissionEnum.WRITE.getPermission().equals(permission)
                     && Boolean.TRUE.equals(publicQuery.getAllowUpdate())
                     && !publicQuery.getConditionKeys().contains(question.getKey())
-                    && SurveySchemaUtils.isAnswerable(question.getType()) && !READONLY_TYPES.contains(question.getType());
+                    && SurveySchemaUtils.isAnswerable(question.getType()) && isWritable(question);
             fields.put(question.getKey(), (writable ? SurveyPublicQueryFieldPermissionEnum.WRITE
                     : SurveyPublicQueryFieldPermissionEnum.READ).getPermission());
         }

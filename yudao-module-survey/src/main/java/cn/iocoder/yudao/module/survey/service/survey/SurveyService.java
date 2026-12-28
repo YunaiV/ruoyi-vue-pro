@@ -19,6 +19,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyCr
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyCreateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyExportRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyPageReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyStatusCountRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyTransferOwnerReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyUpdateReqVO;
@@ -29,7 +30,6 @@ import jakarta.validation.Valid;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * 问卷 Service 接口
@@ -199,12 +199,13 @@ public interface SurveyService {
     Map<Long, Integer> getSurveyCountMapByGroupId();
 
     /**
-     * 获得匿名设置已锁定的问卷编号，即存在任意答卷（含作废与已删除）的问卷
+     * 拼装问卷列表，补充负责人、权限级别、未发布修改与匿名锁定标记
      *
-     * @param ids 问卷编号列表
-     * @return 已锁定的问卷编号
+     * @param surveys 问卷列表
+     * @param userId 用户编号
+     * @return 问卷 VO 列表，顺序同 surveys
      */
-    Set<Long> getAnonymousLockedSurveyIds(Collection<Long> ids);
+    List<SurveyRespVO> buildSurveyVOList(List<SurveyDO> surveys, Long userId);
 
     // ========== 草稿与发布 ==========
 
@@ -224,14 +225,6 @@ public interface SurveyService {
      * @param userId 用户编号
      */
     void restoreDraft(Long surveyId, Integer version, Long userId);
-
-    /**
-     * 获得有未发布修改的问卷编号，尚未发布的问卷也算
-     *
-     * @param ids 问卷编号列表
-     * @return 问卷编号列表
-     */
-    Set<Long> getUnpublishedChangeSurveyIds(Collection<Long> ids);
 
     /**
      * 发布前检查
@@ -346,11 +339,11 @@ public interface SurveyService {
     // ========== AI 生题 ==========
 
     /**
-     * 按阶段生成大纲或题目；只返回结果，不保存
+     * AI 生成题目；只返回结果供预览，不保存
      *
      * @param reqVO 生成信息
      * @param userId 用户编号
-     * @return 大纲或题目
+     * @return 题目
      */
     SurveyAiGenerateRespVO generateByAi(@Valid SurveyAiGenerateReqVO reqVO, Long userId);
 

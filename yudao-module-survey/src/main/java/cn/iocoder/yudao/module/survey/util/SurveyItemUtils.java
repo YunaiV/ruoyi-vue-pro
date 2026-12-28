@@ -31,13 +31,14 @@ public class SurveyItemUtils {
      *
      * @param answer 答卷
      * @param schema 答卷所属版本的问卷内容
+     * @param needScore 是否需要测评总分、维度与等级；不需要时跳过计分
      * @return 明细列表
      */
-    public static List<SurveyItem> buildItemList(SurveyAnswerDO answer, SurveySchema schema) {
+    public static List<SurveyItem> buildItemList(SurveyAnswerDO answer, SurveySchema schema, boolean needScore) {
         SurveyAnswerDO hiddenAnswer = SurveyPrivacyUtils.hideIdentity(answer);
         Map<String, Object> answers = hiddenAnswer.getAnswers();
         // 等级没有落库，按版本规则重算
-        SurveyScoreResult score = hiddenAnswer.getTotalScore() != null
+        SurveyScoreResult score = needScore && hiddenAnswer.getTotalScore() != null
                 ? SurveyScoreEngine.score(schema, SurveyLogicEngine.evaluate(schema, answers), answers) : null;
         List<SurveyItem> items = SurveyItemProjector.project(schema, answers);
         items.addAll(SurveyItemProjector.projectSystem(new SurveySystemItemContext()

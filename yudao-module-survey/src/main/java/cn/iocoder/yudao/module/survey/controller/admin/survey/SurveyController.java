@@ -1,11 +1,9 @@
 package cn.iocoder.yudao.module.survey.controller.admin.survey;
 
-import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.io.IoUtil;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
@@ -25,8 +23,6 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import cn.iocoder.yudao.module.survey.service.survey.*;
 import cn.iocoder.yudao.module.survey.util.SurveyContentUtils;
-import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
-import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
@@ -42,12 +38,9 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 @Tag(name = "管理后台 - 问卷")
@@ -63,9 +56,6 @@ public class SurveyController {
     @Resource
     private SurveyPermissionService permissionService;
 
-    @Resource
-    private AdminUserApi adminUserApi;
-
     // ========== 问卷 ==========
 
     @GetMapping("/page")
@@ -73,7 +63,8 @@ public class SurveyController {
     @PreAuthorize("@ss.hasPermission('survey:survey:query')")
     public CommonResult<PageResult<SurveyRespVO>> getSurveyPage(@Valid SurveyPageReqVO pageReqVO) {
         PageResult<SurveyDO> pageResult = surveyService.getSurveyPage(pageReqVO, getLoginUserId());
-        return success(new PageResult<>(buildSurveyVOList(pageResult.getList()), pageResult.getTotal()));
+        return success(new PageResult<>(surveyService.buildSurveyVOList(pageResult.getList(), getLoginUserId()),
+                pageResult.getTotal()));
     }
 
     @GetMapping("/get-status-count")
@@ -322,7 +313,7 @@ public class SurveyController {
     }
 
     @PostMapping("/ai-generate")
-    @Operation(summary = "AI 生成大纲或题目", description = "只返回生成结果，不保存")
+    @Operation(summary = "AI 生成题目", description = "只返回生成结果，不保存")
     @PreAuthorize("@ss.hasAnyPermissions('survey:survey:create', 'survey:survey:update')")
     public CommonResult<SurveyAiGenerateRespVO> generateByAi(@Valid @RequestBody SurveyAiGenerateReqVO reqVO) {
         return success(surveyService.generateByAi(reqVO, getLoginUserId()));
@@ -334,26 +325,7 @@ public class SurveyController {
         if (survey == null) {
             return null;
         }
-        return buildSurveyVOList(Collections.singletonList(survey)).get(0);
-    }
-
-    private List<SurveyRespVO> buildSurveyVOList(List<SurveyDO> surveys) {
-        if (CollUtil.isEmpty(surveys)) {
-            return Collections.emptyList();
-        }
-        // 1. 查询关联数据
-        Set<Long> ids = convertSet(surveys, SurveyDO::getId);
-        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(surveys, SurveyDO::getOwnerId));
-        Map<Long, Integer> levelMap = permissionService.getPermissionLevelMap(surveys, getLoginUserId());
-        Set<Long> changedIds = surveyService.getUnpublishedChangeSurveyIds(ids);
-        Set<Long> lockedIds = surveyService.getAnonymousLockedSurveyIds(ids);
-        // 2. 拼装
-        return BeanUtils.toBean(surveys, SurveyRespVO.class, vo -> {
-            MapUtils.findAndThen(userMap, vo.getOwnerId(), owner -> vo.setOwnerName(owner.getNickname()));
-            vo.setPermissionLevel(levelMap.get(vo.getId()))
-                    .setHasUnpublishedChange(changedIds.contains(vo.getId()))
-                    .setAnonymousLocked(lockedIds.contains(vo.getId()));
-        });
+        return surveyService.buildSurveyVOList(Collections.singletonList(survey), getLoginUserId()).get(0);
     }
 
     private SurveyDraftRespVO buildDraftVO(SurveyDO survey) {

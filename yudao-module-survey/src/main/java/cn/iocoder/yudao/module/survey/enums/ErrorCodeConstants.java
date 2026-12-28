@@ -48,14 +48,12 @@ public interface ErrorCodeConstants {
     // ========== 投放设置 1-061-005-000 ==========
     ErrorCode SETTING_INVALID = new ErrorCode(1_061_005_001, "投放设置不合法：{}");
     ErrorCode SETTING_PASSWORD_REQUIRED = new ErrorCode(1_061_005_002, "密码访问需要设置访问密码");
-    ErrorCode SETTING_LIMIT_REQUIRED = new ErrorCode(1_061_005_003, "当前访问模式需要设置每人限填次数");
     ErrorCode SETTING_ANONYMOUS_NOT_ALLOWED = new ErrorCode(1_061_005_004, "匿名问卷不支持{}");
     ErrorCode SETTING_MAX_ANSWER_COUNT_TOO_SMALL = new ErrorCode(1_061_005_005, "回收上限不能小于已回收数量（{}）");
     ErrorCode EVALUATION_INVALID = new ErrorCode(1_061_005_006, "测评设置不合法：{}");
 
     // ========== 名额 1-061-006-000 ==========
     ErrorCode QUOTA_NOT_EXISTS = new ErrorCode(1_061_006_000, "名额不存在");
-    ErrorCode QUOTA_LIMIT_LESS_THAN_USED = new ErrorCode(1_061_006_001, "名额不能小于已占用数量（{}）");
     ErrorCode QUOTA_EXISTS = new ErrorCode(1_061_006_002, "该选项或时段已设置名额");
     ErrorCode QUOTA_USED_CANNOT_DELETE = new ErrorCode(1_061_006_003, "名额已被占用，不能删除");
     ErrorCode QUOTA_FULL = new ErrorCode(1_061_006_004, "第 {} 题「{}」名额已满，请重新选择");
@@ -72,7 +70,6 @@ public interface ErrorCodeConstants {
     ErrorCode TARGET_KEY_INVALID = new ErrorCode(1_061_007_003, "凭证格式不正确：{}");
     ErrorCode TARGET_ANONYMOUS_NOT_ALLOWED = new ErrorCode(1_061_007_004, "匿名问卷不支持{}");
     ErrorCode TARGET_REMIND_EMPTY = new ErrorCode(1_061_007_005, "没有可催填的对象");
-    ErrorCode TARGET_NAME_REQUIRED = new ErrorCode(1_061_007_006, "已开启姓名核对，请填写姓名");
     ErrorCode TARGET_RESTORE_LIMIT_EXCEEDED = new ErrorCode(1_061_007_008, "填报对象已达到每人限填次数，不能恢复");
     ErrorCode TARGET_TOO_MANY = new ErrorCode(1_061_007_009, "单次最多处理 {} 个填报对象");
     ErrorCode TARGET_EMAIL_INVALID = new ErrorCode(1_061_007_011, "邮箱格式不正确：{}");
@@ -92,7 +89,6 @@ public interface ErrorCodeConstants {
     ErrorCode ANSWER_SCREENED_CANNOT_RESTORE = new ErrorCode(1_061_009_002, "甄别淘汰的答卷不能恢复");
     ErrorCode ANSWER_RESTORE_TOTAL_FULL = new ErrorCode(1_061_009_003, "已达到回收上限，不能恢复");
     ErrorCode ANSWER_FILTER_INVALID = new ErrorCode(1_061_009_004, "筛选条件不合法：{}");
-    ErrorCode ANSWER_ANONYMOUS_FORBIDDEN = new ErrorCode(1_061_009_005, "匿名问卷不支持按答卷查看文本");
     ErrorCode ANSWER_EXISTS = new ErrorCode(1_061_009_006, "答卷已提交，请勿重复提交");
 
     // ========== 统计 1-061-010-000 ==========
@@ -101,13 +97,11 @@ public interface ErrorCodeConstants {
     ErrorCode STATISTICS_CROSS_TOO_LARGE = new ErrorCode(1_061_010_002, "交叉分析结果过大，请减少题目或选项");
     ErrorCode STATISTICS_CROSS_SAMPLE_EXCEEDED = new ErrorCode(1_061_010_003, "有效答卷超过 {} 份，暂不支持交叉分析");
     ErrorCode STATISTICS_TREND_INVALID = new ErrorCode(1_061_010_004, "趋势查询条件不合法：{}");
-    ErrorCode STATISTICS_TIMEOUT = new ErrorCode(1_061_010_005, "统计超时，请减少题目后重试");
 
     // ========== 模板 1-061-011-000 ==========
     ErrorCode TEMPLATE_NOT_EXISTS = new ErrorCode(1_061_011_000, "模板不存在");
     ErrorCode TEMPLATE_DISABLED = new ErrorCode(1_061_011_002, "模板已停用");
     ErrorCode TEMPLATE_CONTENT_INVALID = new ErrorCode(1_061_011_003, "模板内容不合法：{}");
-    ErrorCode TEMPLATE_NO_PERMISSION = new ErrorCode(1_061_011_004, "您没有该模板的操作权限");
 
     // ========== 公开填报 1-061-013-000 ==========
     ErrorCode PUBLIC_CODE_INVALID = new ErrorCode(1_061_013_000, "链接无效或已失效");
@@ -127,7 +121,6 @@ public interface ErrorCodeConstants {
 
     // ========== 公开查询 1-061-014-000 ==========
     ErrorCode PUBLIC_QUERY_INVALID = new ErrorCode(1_061_014_000, "查询链接无效或已关闭");
-    ErrorCode PUBLIC_QUERY_PASSWORD_ERROR = new ErrorCode(1_061_014_001, "查询密码不正确");
     ErrorCode PUBLIC_QUERY_CONDITION_REQUIRED = new ErrorCode(1_061_014_002, "请填写全部查询条件");
     ErrorCode PUBLIC_QUERY_UPDATE_FORBIDDEN = new ErrorCode(1_061_014_004, "该查询不支持修改答卷");
     ErrorCode PUBLIC_QUERY_FIELD_FORBIDDEN = new ErrorCode(1_061_014_006, "包含不允许修改的题目");
@@ -138,7 +131,6 @@ public interface ErrorCodeConstants {
     ErrorCode MAIL_INVITE_ADDRESS_INVALID = new ErrorCode(1_061_015_002, "邮箱格式不正确：{}");
     ErrorCode MAIL_INVITE_TOO_MANY = new ErrorCode(1_061_015_003, "单次最多发送 {} 封");
     ErrorCode MAIL_INVITE_NOT_IN_LIST = new ErrorCode(1_061_015_004, "邮箱不在未填写的外部名单中：{}");
-    ErrorCode MAIL_SEND_BUSY = new ErrorCode(1_061_015_005, "发送任务较多，请稍后重试");
     ErrorCode MAIL_INVITE_INTERNAL_MANUAL = new ErrorCode(1_061_015_006, "内部员工问卷不支持手工填写邮箱，请选择未填写的员工");
 
     // ========== AI 1-061-016-000 ==========

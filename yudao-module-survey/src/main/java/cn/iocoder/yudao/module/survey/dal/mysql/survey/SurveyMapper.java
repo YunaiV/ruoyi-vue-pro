@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.survey.dal.mysql.survey;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.convert.Convert;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
@@ -20,6 +21,7 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetScopeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyViewTypeEnum;
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyMyRespBO;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
 import org.apache.ibatis.annotations.Mapper;
@@ -168,12 +170,13 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
      * 统计用户负责或协作的问卷的回收总量，不含回收站中的问卷
      */
     default Long selectAnswerCountSum(Long userId) {
-        MPJLambdaWrapperX<SurveyDO> wrapper = new MPJLambdaWrapperX<SurveyDO>()
-                .in(SurveyDO::getStatus, SurveyStatusEnum.ACTIVE_STATUSES);
-        appendVisible(wrapper, userId, false);
-        wrapper.select(SurveyDO::getId, SurveyDO::getAnswerCount);
-        // 先按问卷去重再求和；直接 SUM 时，重复的协作记录会重复累加
-        return selectJoinList(SurveyDO.class, wrapper).stream().mapToLong(SurveyDO::getAnswerCount).sum();
+        // 协作记录只用于子查询去重，不参与关联；关联后直接 SUM 时，重复的协作记录会重复累加
+        // TODO @AI：能不能尽量尽量走 mybatis plus 或者怎么样？让查询更简洁一点？
+        List<Object> sums = selectObjs(new QueryWrapper<SurveyDO>().select("COALESCE(SUM(answer_count), 0)")
+                .in("status", SurveyStatusEnum.ACTIVE_STATUSES)
+                .and(w -> w.eq("owner_id", userId).or().apply("id IN (SELECT DISTINCT survey_id "
+                        + "FROM survey_permission WHERE user_id = {0} AND deleted = 0)", userId)));
+        return Convert.toLong(CollUtil.getFirst(sums), 0L);
     }
 
     /**

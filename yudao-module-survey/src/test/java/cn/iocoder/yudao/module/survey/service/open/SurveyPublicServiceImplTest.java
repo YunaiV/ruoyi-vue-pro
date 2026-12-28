@@ -12,6 +12,7 @@ import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.framework.web.config.WebProperties;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
+import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyFormQuotaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyFormRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyPublicGateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyPublicQueryReqVO;
@@ -805,6 +806,44 @@ public class SurveyPublicServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(1, donePage.getTotal());
         assertEquals(Collections.singletonList("发布版已填"),
                 convertList(donePage.getList(), SurveyMyRespVO::getTitle));
+    }
+
+    @Test
+    public void testGetMyQuota_success() {
+        // 内部填答沿用登录用户的租户
+        TenantContextHolder.setTenantId(TENANT_ID);
+        // mock 数据
+        SurveyDO survey = createMySurvey(SurveyTargetScopeEnum.ALL, null);
+        optionQuotaMapper.insert(buildQuota(survey.getId(), SurveySlotKeyUtils.option("q_radio", "a"), 1, 1));
+        Integer viewCount = surveyMapper.selectById(survey.getId()).getViewCount();
+
+        // 调用
+        SurveyFormQuotaRespVO respVO = publicService.getMyQuota(survey.getId(), USER_ID);
+        // 断言：返回线上版本号与最新名额
+        assertEquals(survey.getVersion(), respVO.getVersion());
+        assertNotNull(respVO.getServerTime());
+        assertEquals(1, respVO.getQuotas().size());
+        assertTrue(respVO.getQuotas().get(0).getFull());
+        // 断言：不累计浏览数
+        assertEquals(viewCount, surveyMapper.selectById(survey.getId()).getViewCount());
+    }
+
+    @Test
+    public void testGetMyQuota_forbidden() {
+        // 内部填答沿用登录用户的租户
+        TenantContextHolder.setTenantId(TENANT_ID);
+        // mock 数据
+        SurveyDO survey = createMySurvey(SurveyTargetScopeEnum.SPECIFIED, null);
+
+        // 调用，并断言异常：不在名单
+        assertServiceException(() -> publicService.getMyQuota(survey.getId(), USER_ID), INTERNAL_NOT_TARGET);
+
+        // mock 数据：公开问卷不能走内部填报
+        surveyMapper.updateById(new SurveyDO().setId(survey.getId())
+                .setAccessMode(SurveyAccessModeEnum.PUBLIC.getMode()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> publicService.getMyQuota(survey.getId(), USER_ID), PUBLIC_CODE_INVALID);
     }
 
     @Test

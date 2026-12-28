@@ -68,18 +68,10 @@ public class SurveySchemaChecker {
      * 轻测评配置错误
      */
     private static final String CODE_EVALUATION = "E07";
-    /**
-     * 单卷统计明细过多
-     */
-    private static final String CODE_ROW_COUNT = "E08";
 
     private static final int MAX_SUBFORM_CHILDREN = 20;
     private static final int MAX_CASCADER_DEPTH = 4;
     private static final int MAX_DIMENSIONS = 10;
-    /**
-     * 单卷统计明细的行数上限；统计时在内存中展开，过多会占用大量内存
-     */
-    private static final int MAX_ROW_COUNT = 2000;
 
     /**
      * 检查问卷内容
@@ -104,13 +96,6 @@ public class SurveySchemaChecker {
         checkReferences(context);
         // 3. 测评规则
         checkEvaluations(context);
-        // 4. 单卷统计明细
-        int rowCount = SurveyItemProjector.maxRowCount(schema);
-        if (rowCount > MAX_ROW_COUNT) {
-            int index = getLargestQuestionIndex(context.questions);
-            context.addQuestionItem(CODE_ROW_COUNT, index, "占用的统计明细最多；整份答卷最多产生 " + rowCount
-                    + " 行明细，不能超过 " + MAX_ROW_COUNT + " 行，请减少行数或选项");
-        }
         return context.items;
     }
 
@@ -411,19 +396,6 @@ public class SurveySchemaChecker {
             keys.add(option.getKey());
             collectOptionKeys(option.getChildren(), keys);
         }
-    }
-
-    /**
-     * 获得明细行数最多的题目下标
-     */
-    private static int getLargestQuestionIndex(List<SurveyQuestion> questions) {
-        int index = 0;
-        for (int i = 1; i < questions.size(); i++) {
-            if (SurveyItemProjector.maxRowCount(questions.get(i)) > SurveyItemProjector.maxRowCount(questions.get(index))) {
-                index = i;
-            }
-        }
-        return index;
     }
 
     // ========== 逻辑、公式与 Piping 引用 ==========

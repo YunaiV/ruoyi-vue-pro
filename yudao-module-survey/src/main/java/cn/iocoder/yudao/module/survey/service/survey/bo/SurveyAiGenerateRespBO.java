@@ -13,7 +13,7 @@ import java.util.List;
 public class SurveyAiGenerateRespBO {
 
     /**
-     * 题目列表；大纲阶段只含标题与题型
+     * 题目列表
      */
     private List<SurveyQuestionBuildReqBO> questions;
 

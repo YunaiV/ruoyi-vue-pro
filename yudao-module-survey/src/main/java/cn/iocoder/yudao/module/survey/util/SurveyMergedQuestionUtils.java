@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.survey.util;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
@@ -150,6 +151,60 @@ public class SurveyMergedQuestionUtils {
             child.setOptions(mergeOptions(child.getOptions(), history.getOptions(), merged.getRemovedOptionKeys()));
         }
         return new ArrayList<>(result.values());
+    }
+
+    /**
+     * 给已从最新版本删除的选项、行、列、填空项与子题的文案加上「（已删除）」，直接修改传入的题目
+     *
+     * @param merged 合并后的题目
+     */
+    public static void markRemoved(SurveyMergedQuestionBO merged) {
+        SurveyQuestion question = merged.getQuestion();
+        Set<String> removedOptionKeys = merged.getRemovedOptionKeys();
+        markRemovedOptions(question.getOptions(), removedOptionKeys);
+        markRemovedAxes(question.getRows(), merged.getRemovedRowKeys(), removedOptionKeys);
+        markRemovedAxes(question.getCols(), merged.getRemovedColKeys(), removedOptionKeys);
+        markRemovedAxes(question.getBlanks(), merged.getRemovedColKeys(), removedOptionKeys);
+        for (SurveyQuestion child : CollUtil.emptyIfNull(question.getChildren())) {
+            if (merged.getRemovedColKeys().contains(child.getKey())) {
+                child.setTitle(getRemovedLabel(child.getKey(), child.getTitle()));
+            } else {
+                markRemovedOptions(child.getOptions(), removedOptionKeys);
+            }
+        }
+    }
+
+    /**
+     * 标注已删除的选项；整个分支被删除时，只标注最上层
+     */
+    private static void markRemovedOptions(List<SurveyOption> options, Set<String> removedKeys) {
+        for (SurveyOption option : CollUtil.emptyIfNull(options)) {
+            if (removedKeys.contains(option.getKey())) {
+                option.setLabel(getRemovedLabel(option.getKey(), option.getLabel()));
+            } else {
+                markRemovedOptions(option.getChildren(), removedKeys);
+            }
+        }
+    }
+
+    /**
+     * 标注已删除的矩阵行、列或填空项
+     */
+    private static void markRemovedAxes(List<SurveyAxis> axes, Set<String> removedKeys, Set<String> removedOptionKeys) {
+        for (SurveyAxis axis : CollUtil.emptyIfNull(axes)) {
+            if (removedKeys.contains(axis.getKey())) {
+                axis.setLabel(getRemovedLabel(axis.getKey(), axis.getLabel()));
+            } else {
+                markRemovedOptions(axis.getOptions(), removedOptionKeys);
+            }
+        }
+    }
+
+    /**
+     * 获得已删除项的文案，没有文案时使用 Key
+     */
+    private static String getRemovedLabel(String key, String label) {
+        return StrUtil.emptyToDefault(label, key) + "（已删除）";
     }
 
 }

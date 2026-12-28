@@ -105,10 +105,9 @@ class SurveyEngineCasesTest {
         Map<String, Object> cleaned = SurveyAnswerEngine.clean(schema, result, answers);
         assertEquals(node.get("answers"), toTree(cleaned));
         assertEquals(toTree(cleaned), toTree(SurveyAnswerEngine.clean(schema, result, cleaned)));
-        // 断言：可答题能生成投影，且不超过理论最大行数
+        // 断言：可答题能生成投影
         List<SurveyItem> items = SurveyItemProjector.project(schema, cleaned);
         assertEquals(!SurveySchemaUtils.isAnswerable(node.get("type").asText()), items.isEmpty());
-        assertTrue(items.size() <= SurveyItemProjector.maxRowCount(schema));
     }
 
     @Test

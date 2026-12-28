@@ -475,6 +475,14 @@ public class SurveyAnswerServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals("q_old", removed.getKey());
         assertTrue(removed.getRemoved());
         assertEquals(1, removed.getVersion());
+        // 断言：返回合并后的题目，历史版本独有的选项带标记；矩阵只在第一列返回
+        assertEquals(Arrays.asList("男", "女", "保密（已删除）"),
+                convertList(columns.get(0).getQuestion().getOptions(), SurveyOption::getLabel));
+        assertEquals("旧选项", removed.getQuestion().getOptions().get(0).getLabel());
+        assertEquals("q_5", columns.get(4).getQuestion().getKey());
+        assertNull(columns.get(5).getQuestion());
+        // 断言：最新版本开启了测评
+        columns.forEach(column -> assertTrue(column.getEvaluationEnabled()));
     }
 
     @Test

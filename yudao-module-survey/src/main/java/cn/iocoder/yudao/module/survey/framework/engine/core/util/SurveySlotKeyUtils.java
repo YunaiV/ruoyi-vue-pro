@@ -69,6 +69,20 @@ public class SurveySlotKeyUtils {
     }
 
     /**
+     * 格式化预约时段为 yyyy-MM-dd HH:mm-HH:mm；写法不符时原样拼接
+     *
+     * @param date 日期，格式 yyyyMMdd
+     * @param slot 时段，格式 HHmm-HHmm
+     */
+    public static String formatBooking(String date, String slot) {
+        if (!SurveyFormatUtils.isBookingDate(date) || !SurveyFormatUtils.isBookingSlot(slot)) {
+            return SurveyTextUtils.trimBlank(date + " " + slot);
+        }
+        return date.substring(0, 4) + "-" + date.substring(4, 6) + "-" + date.substring(6) + " "
+                + slot.substring(0, 2) + ":" + slot.substring(2, 7) + ":" + slot.substring(7);
+    }
+
+    /**
      * 是否为可设名额的题型
      */
     public static boolean isQuotable(String type) {

@@ -81,10 +81,7 @@ public class SurveySlotUtils {
     public static String getLabel(SurveyQuestion question, SurveySlot slot) {
         if (SurveyOptionQuotaTypeEnum.BOOKING.getType().equals(slot.getType())) {
             String[] keys = SurveySlotKeyUtils.splitItemKey(slot.getItemKey());
-            String date = keys[0];
-            String time = keys[1];
-            return date.substring(0, 4) + "-" + date.substring(4, 6) + "-" + date.substring(6) + " "
-                    + time.substring(0, 2) + ":" + time.substring(2, 7) + ":" + time.substring(7);
+            return SurveySlotKeyUtils.formatBooking(keys[0], keys[1]);
         }
         if (SurveyOptionQuotaTypeEnum.MATRIX.getType().equals(slot.getType())) {
             String[] keys = SurveySlotKeyUtils.splitItemKey(slot.getItemKey());

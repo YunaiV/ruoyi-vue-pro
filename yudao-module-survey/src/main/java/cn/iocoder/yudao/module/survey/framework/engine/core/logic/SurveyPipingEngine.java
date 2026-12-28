@@ -6,8 +6,8 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyAnswerE
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
-import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyFormatUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
 import lombok.experimental.UtilityClass;
 
@@ -88,14 +88,6 @@ public class SurveyPipingEngine {
             }
         }
         return keys;
-    }
-
-    /**
-     * 替换文案引用中的题目 Key，找不到对应关系的保持原样
-     */
-    public static String remap(String text, Map<String, String> questionKeys) {
-        return StrUtil.isEmpty(text) ? text
-                : replaceTokens(text, key -> "{{" + questionKeys.getOrDefault(key, key) + "}}");
     }
 
     /**
@@ -183,7 +175,7 @@ public class SurveyPipingEngine {
             case DATE_RANGE:
                 return asMap(answer).get("start") + " 至 " + asMap(answer).get("end");
             case BOOKING:
-                return formatBooking(toText(asMap(answer).get("date")), toText(asMap(answer).get("slot")));
+                return SurveySlotKeyUtils.formatBooking(toText(asMap(answer).get("date")), toText(asMap(answer).get("slot")));
             default:
                 return type.isPipeable() ? SurveyTextUtils.trimBlank(toText(answer)) : "";
         }
@@ -208,17 +200,6 @@ public class SurveyPipingEngine {
     private static String getOptionLabel(SurveyOption option, String key) {
         String label = option != null ? SurveyTextUtils.toPlainText(option.getLabel()) : "";
         return label.isEmpty() ? key : label;
-    }
-
-    /**
-     * yyyyMMdd 与 HHmm-HHmm 转为 yyyy-MM-dd HH:mm-HH:mm；写法不符时原样拼接
-     */
-    private static String formatBooking(String date, String slot) {
-        if (!SurveyFormatUtils.isBookingDate(date) || !SurveyFormatUtils.isBookingSlot(slot)) {
-            return SurveyTextUtils.trimBlank(date + " " + slot);
-        }
-        return date.substring(0, 4) + "-" + date.substring(4, 6) + "-" + date.substring(6) + " "
-                + slot.substring(0, 2) + ":" + slot.substring(2, 7) + ":" + slot.substring(7);
     }
 
 }

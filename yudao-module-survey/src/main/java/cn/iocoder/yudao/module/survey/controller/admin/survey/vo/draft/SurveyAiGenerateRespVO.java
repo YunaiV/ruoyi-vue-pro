@@ -10,22 +10,7 @@ import java.util.List;
 @Data
 public class SurveyAiGenerateRespVO {
 
-    @Schema(description = "大纲，OUTLINE 阶段返回")
-    private List<OutlineItem> outlines;
-
-    @Schema(description = "题目，QUESTIONS 阶段返回")
+    @Schema(description = "题目列表", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<SurveyQuestion> questions;
-
-    @Schema(description = "大纲项")
-    @Data
-    public static class OutlineItem {
-
-        @Schema(description = "题目标题", requiredMode = Schema.RequiredMode.REQUIRED, example = "您对本次服务的总体评价")
-        private String title;
-
-        @Schema(description = "题型，参见 SurveyQuestionTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "rate")
-        private String type;
-
-    }
 
 }

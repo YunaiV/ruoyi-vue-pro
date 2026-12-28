@@ -8,7 +8,7 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.util.string.StrUtils;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
@@ -29,6 +29,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyCr
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyCreateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyExportRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyPageReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyStatusCountRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyTransferOwnerReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyUpdateReqVO;
@@ -113,18 +114,9 @@ public class SurveyServiceImpl implements SurveyService {
     private static final int WEBHOOK_MAX_COUNT = 5;
 
     /**
-     * 生成阶段：大纲；其余取值为按大纲生成题目
+     * AI 生成题目的超时时间；一次输出整份问卷，需要等待较久
      */
-    private static final String AI_STAGE_OUTLINE = "OUTLINE";
-
-    /**
-     * 生成大纲的超时时间
-     */
-    private static final Duration AI_OUTLINE_TIMEOUT = Duration.ofSeconds(60);
-    /**
-     * 生成题目的超时时间；输出内容更长，需要等待更久
-     */
-    private static final Duration AI_QUESTIONS_TIMEOUT = Duration.ofSeconds(120);
+    private static final Duration AI_TIMEOUT = Duration.ofSeconds(120);
 
     @Resource
     private SurveyMapper surveyMapper;
@@ -499,10 +491,30 @@ public class SurveyServiceImpl implements SurveyService {
     }
 
     @Override
-    public Set<Long> getAnonymousLockedSurveyIds(Collection<Long> ids) {
-        if (CollUtil.isEmpty(ids)) {
-            return Collections.emptySet();
+    public List<SurveyRespVO> buildSurveyVOList(List<SurveyDO> surveys, Long userId) {
+        if (CollUtil.isEmpty(surveys)) {
+            return Collections.emptyList();
         }
+        // 1. 查询关联数据
+        Set<Long> ids = convertSet(surveys, SurveyDO::getId);
+        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(surveys, SurveyDO::getOwnerId));
+        Map<Long, Integer> levelMap = permissionService.getPermissionLevelMap(surveys, userId);
+        Set<Long> changedIds = getUnpublishedChangeSurveyIds(ids);
+        Set<Long> lockedIds = getAnonymousLockedSurveyIds(ids);
+        // 2. 拼装
+        return BeanUtils.toBean(surveys, SurveyRespVO.class, vo -> {
+            MapUtils.findAndThen(userMap, vo.getOwnerId(), owner -> vo.setOwnerName(owner.getNickname()));
+            vo.setPermissionLevel(levelMap.get(vo.getId()))
+                    .setHasUnpublishedChange(changedIds.contains(vo.getId()))
+                    .setAnonymousLocked(lockedIds.contains(vo.getId()));
+        });
+    }
+
+    /**
+     * 获得匿名设置已锁定的问卷编号，即存在任意答卷（含作废与已删除）的问卷
+     */
+    @VisibleForTesting
+    Set<Long> getAnonymousLockedSurveyIds(Collection<Long> ids) {
         return new HashSet<>(surveyMapper.selectIdListHasAnswer(ids));
     }
 
@@ -530,12 +542,15 @@ public class SurveyServiceImpl implements SurveyService {
                 .setDescription(versionDO.getDescription()).setContent(versionDO.getContent()));
     }
 
-    @Override
-    public Set<Long> getUnpublishedChangeSurveyIds(Collection<Long> ids) {
+    /**
+     * 获得有未发布修改的问卷编号，尚未发布的问卷也算
+     */
+    @VisibleForTesting
+    Set<Long> getUnpublishedChangeSurveyIds(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptySet();
         }
-        // TODO DONE @AI：是不是简单点，字段都查噢？性能应该还好吧；；已删除 selectDraftListByIds，改用 selectByIds
+        // TODO @AI：先查询出来，再做后续的操作呀。
         return convertSet(surveyMapper.selectByIds(ids), SurveyDO::getId, survey ->
                 SurveyContentUtils.hasUnpublishedChange(survey, survey.getVersion() == null ? null
                         : versionService.getVersionFromCache(survey.getId(), survey.getVersion())));
@@ -762,19 +777,14 @@ public class SurveyServiceImpl implements SurveyService {
         if (reqVO.getId() != null) {
             permissionService.validateSurveyWritable(reqVO.getId(), userId);
         }
-        // 1.2 校验大纲；按大纲生成题目时才需要
-        boolean outlineStage = AI_STAGE_OUTLINE.equals(reqVO.getStage());
-        if (!outlineStage) {
-            SurveyAiUtils.validateOutlines(reqVO.getOutlines());
-        }
-        // 1.3 校验 AI 配置
+        // 1.2 校验 AI 配置
         validateAiConfig();
 
-        // 2. 按阶段生成
-        if (outlineStage) {
-            return new SurveyAiGenerateRespVO().setOutlines(generateAiOutlines(reqVO));
-        }
-        return new SurveyAiGenerateRespVO().setQuestions(generateAiQuestions(reqVO));
+        // 2. 调用模型
+        List<SurveyQuestionBuildReqBO> drafts = callAi(reqVO);
+
+        // 3. 转换为完整题目
+        return new SurveyAiGenerateRespVO().setQuestions(buildAiQuestions(drafts));
     }
 
     /**
@@ -793,33 +803,26 @@ public class SurveyServiceImpl implements SurveyService {
     }
 
     /**
-     * 根据用户需求生成大纲
+     * 调用模型，并解析返回的题目
      */
-    private List<SurveyAiGenerateRespVO.OutlineItem> generateAiOutlines(SurveyAiGenerateReqVO reqVO) {
+    private List<SurveyQuestionBuildReqBO> callAi(SurveyAiGenerateReqVO reqVO) {
         // 1. 调用模型
-        List<SurveyQuestionBuildReqBO> drafts = callAi(SurveyAiUtils.OUTLINE_SYSTEM_PROMPT,
-                "用户需求：\n" + reqVO.getPrompt(), AI_OUTLINE_TIMEOUT);
-
-        // 2. 校验并转换为大纲；模型输出不可信，标题或题型不合法时整体失败
-        return convertList(drafts, draft -> {
-            if (StrUtil.isBlank(draft.getTitle()) || draft.getTitle().length() > SurveyDO.TITLE_MAX_LENGTH
-                    || !SurveyAiUtils.isTypeSupported(draft.getType())) {
-                throw exception(AI_RESULT_INVALID);
-            }
-            return new SurveyAiGenerateRespVO.OutlineItem().setTitle(draft.getTitle().trim()).setType(draft.getType());
-        });
+        SurveyProperties.Ai ai = surveyProperties.getAi();
+        String text;
+        try {
+            text = aiClient.call(ai, SurveyAiUtils.QUESTIONS_SYSTEM_PROMPT, SurveyAiUtils.buildUserPrompt(reqVO), AI_TIMEOUT);
+        } catch (Exception ex) {
+            log.error("[callAi][地址({}) 模型({}) 调用失败]", ai.getBaseUrl(), ai.getModel(), ex);
+            throw exception(AI_CALL_FAIL);
+        }
+        // 2. 严格解析
+        return SurveyAiUtils.parseQuestionList(text);
     }
 
     /**
-     * 根据大纲生成完整题目
+     * 将模型返回的描述转换为完整题目；模型输出不可信，与人工保存的内容使用同样的清洗与检查
      */
-    private List<SurveyQuestion> generateAiQuestions(SurveyAiGenerateReqVO reqVO) {
-        // 1. 调用模型
-        String userPrompt = "用户需求：\n" + reqVO.getPrompt() + "\n大纲：\n" + JsonUtils.toJsonString(reqVO.getOutlines());
-        List<SurveyQuestionBuildReqBO> drafts = callAi(SurveyAiUtils.QUESTIONS_SYSTEM_PROMPT, userPrompt,
-                AI_QUESTIONS_TIMEOUT);
-
-        // 2. 转换为题目；模型输出不可信，与人工保存的内容使用同样的清洗与检查
+    private List<SurveyQuestion> buildAiQuestions(List<SurveyQuestionBuildReqBO> drafts) {
         try {
             SurveySchema schema = SurveyContentUtils.clean(new SurveySchema()
                     .setQuestions(convertList(drafts, SurveyContentUtils::buildQuestion)));
@@ -828,26 +831,9 @@ public class SurveyServiceImpl implements SurveyService {
             }
             return schema.getQuestions();
         } catch (IllegalArgumentException | ServiceException ex) {
-            log.warn("[generateAiQuestions][模型({}) 返回的题目不合法]", surveyProperties.getAi().getModel(), ex);
+            log.warn("[buildAiQuestions][模型({}) 返回的题目不合法]", surveyProperties.getAi().getModel(), ex);
             throw exception(AI_RESULT_INVALID);
         }
-    }
-
-    /**
-     * 调用模型，并解析返回的题目
-     */
-    private List<SurveyQuestionBuildReqBO> callAi(String systemPrompt, String userPrompt, Duration timeout) {
-        // 1. 调用模型
-        SurveyProperties.Ai ai = surveyProperties.getAi();
-        String text;
-        try {
-            text = aiClient.call(ai, systemPrompt, userPrompt, timeout);
-        } catch (Exception ex) {
-            log.error("[callAi][地址({}) 模型({}) 调用失败]", ai.getBaseUrl(), ai.getModel(), ex);
-            throw exception(AI_CALL_FAIL);
-        }
-        // 2. 严格解析
-        return SurveyAiUtils.parseQuestionList(text);
     }
 
     // ========== 供模块内其它 Service 调用 ==========

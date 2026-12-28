@@ -26,6 +26,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveyS
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyCreateFromTemplateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyCreateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyPageReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyStatusCountRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyTransferOwnerReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyUpdateReqVO;
@@ -717,6 +718,58 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(1, surveyService.getRecentSurveyList(null, 10, OTHER_USER_ID).size());
         assertEquals(1L, surveyMapper.selectCountByVisible(OTHER_USER_ID, false, null));
         assertEquals(3L, surveyMapper.selectAnswerCountSum(OTHER_USER_ID));
+    }
+
+    @Test
+    public void testBuildSurveyVOList() {
+        // mock 数据：一份协作的草稿，一份已发布且没有修改
+        Long draftId = createSurvey(buildSurvey());
+        createPermission(draftId, SurveyPermissionLevelEnum.WRITE);
+        Long publishedId = createSurvey(buildSurvey());
+        surveyService.publish(publishedId, OWNER_ID);
+        // mock 方法
+        when(adminUserApi.getUserMap(Collections.singleton(OWNER_ID))).thenReturn(
+                Collections.singletonMap(OWNER_ID, new AdminUserRespDTO().setId(OWNER_ID).setNickname("芋艿")));
+
+        // 调用
+        List<SurveyRespVO> list = surveyService.buildSurveyVOList(Arrays.asList(
+                surveyMapper.selectById(publishedId), surveyMapper.selectById(draftId)), OTHER_USER_ID);
+        // 断言：保持顺序，权限级别取当前用户的
+        assertEquals(Arrays.asList(publishedId, draftId), convertList(list, SurveyRespVO::getId));
+        assertEquals("芋艿", list.get(0).getOwnerName());
+        assertFalse(list.get(0).getHasUnpublishedChange());
+        assertFalse(list.get(0).getAnonymousLocked());
+        assertTrue(list.get(1).getHasUnpublishedChange());
+        assertEquals(SurveyPermissionLevelEnum.WRITE.getLevel(), list.get(1).getPermissionLevel());
+
+        // 调用，并断言：空列表
+        assertTrue(surveyService.buildSurveyVOList(Collections.emptyList(), OTHER_USER_ID).isEmpty());
+    }
+
+    @Test
+    public void testSelectAnswerCountSum() {
+        // 调用，并断言：没有可见的问卷
+        assertEquals(0L, surveyMapper.selectAnswerCountSum(OTHER_USER_ID));
+
+        // mock 数据：负责的问卷，同时有本人的协作记录
+        Long ownedId = createSurvey(buildSurvey().setAnswerCount(2));
+        surveyMapper.updateById(new SurveyDO().setId(ownedId).setOwnerId(OTHER_USER_ID));
+        createPermission(ownedId, SurveyPermissionLevelEnum.WRITE);
+        // mock 数据：协作的问卷，协作记录重复
+        Long collaboratedId = createSurvey(buildSurvey().setAnswerCount(3));
+        createPermission(collaboratedId, SurveyPermissionLevelEnum.WRITE);
+        createPermission(collaboratedId, SurveyPermissionLevelEnum.WRITE);
+        // mock 数据：无关、已移除协作、已移入回收站的问卷
+        createSurvey(buildSurvey().setAnswerCount(10));
+        Long removedId = createSurvey(buildSurvey().setAnswerCount(20));
+        createPermission(removedId, SurveyPermissionLevelEnum.WRITE);
+        permissionMapper.delete(SurveyPermissionDO::getSurveyId, removedId);
+        Long recycledId = createSurvey(buildSurvey().setAnswerCount(40));
+        createPermission(recycledId, SurveyPermissionLevelEnum.WRITE);
+        surveyMapper.updateById(new SurveyDO().setId(recycledId).setStatus(SurveyStatusEnum.RECYCLED.getStatus()));
+
+        // 调用，并断言：每份问卷只累计一次
+        assertEquals(5L, surveyMapper.selectAnswerCountSum(OTHER_USER_ID));
     }
 
     @Test
@@ -1760,54 +1813,81 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     // ========== AI 生题 ==========
 
     @Test
-    public void testGenerateByAi_outline() {
+    public void testGenerateByAi_success() {
+        // 准备参数
+        SurveyAiGenerateReqVO reqVO = buildAiReqVO().setScene("满意度").setQuestionCount(2);
         // mock 方法
         mockAiConfig();
-        // mock 方法：模型将 JSON 放进代码块
-        mockResult("```json\n{\"questions\":[{\"title\":\" 您的年龄段？ \",\"type\":\"radio\"}]}\n```");
-
-        // 调用，并断言
-        SurveyAiGenerateRespVO respVO = surveyService.generateByAi(buildOutlineReqVO(), OWNER_ID);
-        assertEquals(1, respVO.getOutlines().size());
-        assertEquals("您的年龄段？", respVO.getOutlines().get(0).getTitle());
-        assertNull(respVO.getQuestions());
-    }
-
-    @Test
-    public void testGenerateByAi_questions() {
-        // mock 方法
-        mockAiConfig();
-        // mock 方法：标题与选项带有脚本
-        mockResult("{\"questions\":[{\"title\":\"性别<script>alert(1)</script>\",\"type\":\"radio\",\"required\":true,"
-                + "\"options\":[\"男\",\"女\"]},{\"title\":\"建议\",\"type\":\"input_textarea\"}]}");
+        // mock 方法：模型将 JSON 放进代码块，且标题带有脚本
+        mockResult("```json\n{\"questions\":[{\"title\":\" 性别<script>alert(1)</script> \",\"type\":\"radio\",\"required\":true,"
+                + "\"options\":[\"男\",\"女\"]},{\"title\":\"建议\",\"type\":\"input_textarea\"}]}\n```");
 
         // 调用
-        SurveyAiGenerateRespVO respVO = surveyService.generateByAi(buildQuestionsReqVO(), OWNER_ID);
-        // 断言
+        SurveyAiGenerateRespVO respVO = surveyService.generateByAi(reqVO, OWNER_ID);
+        // 断言：一次调用即返回完整题目
         assertEquals(2, respVO.getQuestions().size());
         SurveyQuestion radio = respVO.getQuestions().get(0);
+        assertEquals(SurveyQuestionTypeEnum.RADIO.getType(), radio.getType());
         assertFalse(radio.getTitle().contains("<script"));
         assertTrue(radio.getRequired());
         assertEquals(2, radio.getOptions().size());
         assertNotEquals(radio.getOptions().get(0).getKey(), radio.getOptions().get(1).getKey());
+        // 断言：只调用一次模型，并带上场景与题数
+        verify(aiClient).call(any(), any(),
+                eq("用户需求：\n" + reqVO.getPrompt() + "\n使用场景：满意度\n题目数量：2 道"), any());
+        // 断言：不落库
+        assertEquals(0L, surveyMapper.selectCount());
+    }
+
+    @Test
+    public void testGenerateByAi_onlyPrompt() {
+        // 准备参数
+        SurveyAiGenerateReqVO reqVO = buildAiReqVO();
+        // mock 方法
+        mockAiConfig();
+        mockResult("{\"questions\":[{\"title\":\"建议\",\"type\":\"input_textarea\"}]}");
+
+        // 调用
+        SurveyAiGenerateRespVO respVO = surveyService.generateByAi(reqVO, OWNER_ID);
+        // 断言：未填写的场景与题数不进入提示词
+        assertEquals(1, respVO.getQuestions().size());
+        verify(aiClient).call(any(), any(), eq("用户需求：\n" + reqVO.getPrompt()), any());
+    }
+
+    @Test
+    public void testGenerateByAi_notWritable() {
+        // mock 数据
+        Long id = createSurvey(buildSurvey());
+        // 准备参数
+        SurveyAiGenerateReqVO reqVO = buildAiReqVO().setId(id);
+        // mock 方法
+        mockAiConfig();
+
+        // 调用，并断言异常
+        assertThrows(ServiceException.class, () -> surveyService.generateByAi(reqVO, OTHER_USER_ID));
+        // 断言：不访问模型
+        verifyNoInteractions(aiClient);
     }
 
     @Test
     public void testGenerateByAi_resultInvalid() {
         // mock 方法
         mockAiConfig();
-        // 调用，并断言异常：不是 JSON、没有题目、题型不支持
-        assertOutlineInvalid("抱歉，我无法完成");
-        assertOutlineInvalid(null);
-        assertOutlineInvalid("{\"questions\":[]}");
-        assertOutlineInvalid("{\"questions\":[null]}");
-        assertOutlineInvalid("{\"questions\":[{\"title\":\"标题\",\"type\":\"unknown\"}]}");
 
-        // mock 方法：选择题缺少选项
-        mockResult("{\"questions\":[{\"title\":\"性别\",\"type\":\"radio\"}]}");
+        // 调用，并断言异常：不是 JSON、没有题目
+        assertAiResultInvalid("抱歉，我无法完成");
+        assertAiResultInvalid(null);
+        assertAiResultInvalid("{\"questions\":[]}");
+        assertAiResultInvalid("{\"questions\":[null]}");
 
-        // 调用，并断言异常
-        assertServiceException(() -> surveyService.generateByAi(buildQuestionsReqVO(), OWNER_ID), AI_RESULT_INVALID);
+        // 调用，并断言异常：题型不支持、缺少标题、选择题缺少选项
+        assertAiResultInvalid("{\"questions\":[{\"title\":\"标题\",\"type\":\"unknown\"}]}");
+        assertAiResultInvalid("{\"questions\":[{\"title\":\" \",\"type\":\"input_textarea\"}]}");
+        assertAiResultInvalid("{\"questions\":[{\"title\":\"性别\",\"type\":\"radio\"}]}");
+
+        // 调用，并断言异常：超过 30 道题
+        assertAiResultInvalid("{\"questions\":["
+                + StrUtil.repeatAndJoin("{\"title\":\"建议\",\"type\":\"input_textarea\"}", 31, ",") + "]}");
     }
 
     @Test
@@ -1815,31 +1895,24 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         // mock 方法
         mockAiConfig();
         when(aiClient.call(any(), any(), any(), any())).thenThrow(new IllegalStateException("连接超时"));
-        assertServiceException(() -> surveyService.generateByAi(buildOutlineReqVO(), OWNER_ID), AI_CALL_FAIL);
+
+        // 调用，并断言异常
+        assertServiceException(() -> surveyService.generateByAi(buildAiReqVO(), OWNER_ID), AI_CALL_FAIL);
     }
 
     @Test
     public void testGenerateByAi_notConfigured() {
         // mock 方法
         mockAiConfig();
+
         // 调用，并断言异常：缺少密钥
         surveyProperties.getAi().setApiKey("");
-        assertServiceException(() -> surveyService.generateByAi(buildOutlineReqVO(), OWNER_ID), AI_CONFIG_INVALID);
+        assertServiceException(() -> surveyService.generateByAi(buildAiReqVO(), OWNER_ID), AI_CONFIG_INVALID);
 
         // 调用，并断言异常：未启用
         surveyProperties.getAi().setEnabled(false);
-        assertServiceException(() -> surveyService.generateByAi(buildOutlineReqVO(), OWNER_ID), AI_DISABLED);
+        assertServiceException(() -> surveyService.generateByAi(buildAiReqVO(), OWNER_ID), AI_DISABLED);
         // 断言：不访问模型
-        verifyNoInteractions(aiClient);
-    }
-
-    @Test
-    public void testGenerateByAi_outlineTypeInvalid() {
-        // mock 方法
-        mockAiConfig();
-        SurveyAiGenerateReqVO reqVO = buildQuestionsReqVO();
-        reqVO.getOutlines().get(0).setType("unknown");
-        assertThrows(ServiceException.class, () -> surveyService.generateByAi(reqVO, OWNER_ID));
         verifyNoInteractions(aiClient);
     }
 
@@ -2115,18 +2188,13 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         when(aiClient.call(any(), any(), any(), any())).thenReturn(text);
     }
 
-    private void assertOutlineInvalid(String text) {
+    private void assertAiResultInvalid(String text) {
         mockResult(text);
-        assertServiceException(() -> surveyService.generateByAi(buildOutlineReqVO(), OWNER_ID), AI_RESULT_INVALID);
+        assertServiceException(() -> surveyService.generateByAi(buildAiReqVO(), OWNER_ID), AI_RESULT_INVALID);
     }
 
-    private static SurveyAiGenerateReqVO buildOutlineReqVO() {
-        return new SurveyAiGenerateReqVO().setStage("OUTLINE").setPrompt("客户满意度");
-    }
-
-    private static SurveyAiGenerateReqVO buildQuestionsReqVO() {
-        return new SurveyAiGenerateReqVO().setStage("QUESTIONS").setPrompt("客户满意度")
-                .setOutlines(Collections.singletonList(new SurveyAiGenerateReqVO.OutlineItem().setTitle("性别").setType("radio")));
+    private static SurveyAiGenerateReqVO buildAiReqVO() {
+        return new SurveyAiGenerateReqVO().setPrompt("为餐饮门店设计一份顾客满意度问卷");
     }
 
 }
