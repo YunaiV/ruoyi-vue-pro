@@ -172,10 +172,6 @@ public class ExamQuestionDO extends TenantBaseDO {
          */
         private Boolean ignoreCase;
         /**
-         * 是否忽略首尾空格
-         */
-        private Boolean trimSpace;
-        /**
          * 简答题是否按关键词判分
          */
         private Boolean keywordAutoScore;

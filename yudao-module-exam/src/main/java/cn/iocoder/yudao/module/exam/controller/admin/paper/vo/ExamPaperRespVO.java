@@ -45,9 +45,6 @@ public class ExamPaperRespVO {
     @Schema(description = "使用该试卷的考试数", example = "3")
     private Long examCount;
 
-    @Schema(description = "乐观锁版本号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
-    private Integer version;
-
     @Schema(description = "试卷说明", example = "请认真作答")
     private String remark;
 

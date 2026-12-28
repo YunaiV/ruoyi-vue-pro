@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.exam.framework.pdf.core;
 
-import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.io.resource.ResourceUtil;
 import cn.hutool.core.util.StrUtil;
@@ -24,16 +23,11 @@ import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Arrays;
-import java.util.Collection;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.CERTIFICATE_PDF_FAILED;
-import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.CERTIFICATE_PDF_GLYPH_MISSING;
 
 /**
  * 证书 PDF 渲染器：A4 横版，按底图标识使用内置的固定排版，依次绘制底图、印章与文字
@@ -61,9 +55,9 @@ public class ExamCertificatePdfRenderer {
      */
     private static final String BACKGROUND_PATH = "exam/certificate/{}.png";
     /**
-     * 文字截断时追加的省略号；字体不包含该字形时，改用三个英文句点
+     * 文字截断时追加的省略号；使用英文句点，避免字体不包含 … 的字形
      */
-    private static final String ELLIPSIS = "…";
+    private static final String ELLIPSIS = "...";
     /**
      * 文字超出最大宽度时，字号逐级缩小的下限；仍然超出时截断
      */
@@ -103,31 +97,10 @@ public class ExamCertificatePdfRenderer {
      */
     private static final float SEAL_WIDTH = 11f;
 
-    /**
-     * 预置底图内容缓存，避免批量打包时重复读取磁盘
-     */
-    private final Map<String, byte[]> backgroundCache = new ConcurrentHashMap<>();
-
     @Resource
     private ExamCertificateProperties certificateProperties;
     @Resource
     private FileApi fileApi;
-
-    /**
-     * 预检字体可用，且包含证书的全部字符；用于打包下载前，提前发现问题
-     *
-     * @param certificates 证书列表
-     */
-    public void validate(Collection<ExamCertificateDO> certificates) {
-        try (PDDocument document = new PDDocument();
-             ExamPdfFont font = loadFont(document)) {
-            for (ExamCertificateDO certificate : certificates) {
-                validateGlyph(font, buildTextList(certificate));
-            }
-        } catch (IOException ex) {
-            throw buildFailedException(null, ex);
-        }
-    }
 
     /**
      * 渲染证书
@@ -142,17 +115,13 @@ public class ExamCertificatePdfRenderer {
         try (PDDocument document = new PDDocument();
              ExamPdfFont font = loadFont(document);
              ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            // 待绘制的文字；绘制前先校验字形，避免缺字时生成乱码的证书
             List<Text> texts = buildTextList(certificate);
-            validateGlyph(font, texts);
             // 证书只有一页
             PDPage page = new PDPage(PAGE_SIZE);
             document.addPage(page);
             try (PDPageContentStream content = new PDPageContentStream(document, page)) {
                 // 1. 底图；标识来自枚举，不接收外部路径
-                // 底图内容；首次读取后缓存
-                byte[] backgroundBytes = backgroundCache.computeIfAbsent(backgroundKey,
-                        key -> ResourceUtil.readBytes(StrUtil.format(BACKGROUND_PATH, key)));
+                byte[] backgroundBytes = ResourceUtil.readBytes(StrUtil.format(BACKGROUND_PATH, backgroundKey));
                 PDImageXObject background = PDImageXObject.createFromByteArray(document, backgroundBytes, backgroundKey);
                 content.drawImage(background, 0, 0, PAGE_SIZE.getWidth(), PAGE_SIZE.getHeight());
                 // 2. 印章；先于文字绘制，避免遮挡发证机构与颁发日期
@@ -228,23 +197,6 @@ public class ExamCertificatePdfRenderer {
     }
 
     /**
-     * 校验字体包含全部文字的字形
-     *
-     * @param font 证书字体
-     * @param texts 待绘制的文字列表
-     * @throws ServiceException 存在缺失的字形时，提示缺失的字符
-     */
-    private void validateGlyph(ExamPdfFont font, List<Text> texts) {
-        // 缺失字形的字符；保持出现顺序并去重
-        Set<String> missing = new LinkedHashSet<>();
-        texts.forEach(text -> text.getContent().codePoints().filter(codePoint -> !font.hasGlyph(codePoint))
-                .forEach(codePoint -> missing.add(new String(Character.toChars(codePoint)))));
-        if (CollUtil.isNotEmpty(missing)) {
-            throw exception(CERTIFICATE_PDF_GLYPH_MISSING, CollUtil.join(missing, "、"));
-        }
-    }
-
-    /**
      * 绘制一段文字：超出最大宽度时先缩小字号，仍然超出时截断并追加省略号
      *
      * @param content 页面内容流
@@ -266,12 +218,10 @@ public class ExamCertificatePdfRenderer {
         while (fontSize > MIN_FONT_SIZE && font.getWidth(drawText, fontSize) > maxWidth) {
             fontSize--;
         }
-        // 实际使用的省略号；字体不包含 … 时，改用三个英文句点
-        String ellipsis = font.hasGlyph(ELLIPSIS.codePointAt(0)) ? ELLIPSIS : "...";
         while (drawText.length() > 1 && font.getWidth(drawText, fontSize) > maxWidth) {
-            drawText = StrUtil.removeSuffix(drawText, ellipsis);
-            drawText = drawText.substring(0, drawText.offsetByCodePoints(drawText.length(), -1)) + ellipsis;
-            if (ellipsis.equals(drawText)) {
+            drawText = StrUtil.removeSuffix(drawText, ELLIPSIS);
+            drawText = drawText.substring(0, drawText.offsetByCodePoints(drawText.length(), -1)) + ELLIPSIS;
+            if (ELLIPSIS.equals(drawText)) {
                 break;
             }
         }
@@ -321,12 +271,12 @@ public class ExamCertificatePdfRenderer {
     /**
      * 记录错误日志，并构建证书 PDF 生成失败的业务异常
      *
-     * @param certificate 证书；预检时为 null
+     * @param certificate 证书
      * @param ex 原始异常
      * @return 业务异常
      */
     private ServiceException buildFailedException(ExamCertificateDO certificate, Exception ex) {
-        log.error("[buildFailedException][证书({}) 生成 PDF 失败]", certificate != null ? certificate.getId() : null, ex);
+        log.error("[buildFailedException][证书({}) 生成 PDF 失败]", certificate.getId(), ex);
         return exception(CERTIFICATE_PDF_FAILED);
     }
 

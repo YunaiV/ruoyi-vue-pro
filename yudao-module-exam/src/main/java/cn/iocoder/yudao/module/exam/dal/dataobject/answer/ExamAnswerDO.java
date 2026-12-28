@@ -141,10 +141,6 @@ public class ExamAnswerDO extends TenantBaseDO {
      */
     private LocalDateTime markTime;
     /**
-     * 是否已同步错题
-     */
-    private Boolean wrongSynced;
-    /**
      * 开考时的用户 IP
      */
     private String userIp;

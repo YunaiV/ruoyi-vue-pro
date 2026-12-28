@@ -8,7 +8,6 @@ import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkAdjustRespV
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkAnswerRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkScoreReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkTransferReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
@@ -97,24 +96,18 @@ public class ExamMarkServiceImplTest extends BaseExamServiceTest {
         // 准备参数：两名阅卷人同时打开同一份答卷
         Long answerId = submitAnswer(createExam(true, exam -> exam.setMarkerUserIds(
                 Arrays.asList(MARKER_USER_ID, ADMIN_USER_ID))), USER_ID_A, true);
-        ExamAnswerQuestionDO question = getAnswerQuestion(answerId, essay);
-        ExamMarkScoreReqVO reqVO = new ExamMarkScoreReqVO().setAnswerId(answerId).setId(question.getId())
-                .setVersion(question.getVersion()).setScore(new BigDecimal("6"));
 
-        // 调用，并断言异常：先提交的成功，后提交的版本号已过期，不会覆盖
-        markService.scoreQuestion(reqVO, MARKER_USER_ID, false);
-        assertServiceException(() -> markService.scoreQuestion(new ExamMarkScoreReqVO().setAnswerId(answerId)
-                .setId(question.getId()).setVersion(question.getVersion()).setScore(BigDecimal.ONE),
-                ADMIN_USER_ID, false), MARK_VERSION_CONFLICT);
-        // 断言：保留先提交的分数、阅卷人
+        // 调用，并断言：先后打分时，以后提交的为准
+        scoreEssay(answerId, "6", MARKER_USER_ID);
+        scoreEssay(answerId, "1", ADMIN_USER_ID);
         ExamAnswerQuestionDO newQuestion = getAnswerQuestion(answerId, essay);
-        assertEquals(0, new BigDecimal("6").compareTo(newQuestion.getFinalScore()));
-        assertEquals(MARKER_USER_ID, newQuestion.getMarkerUserId());
+        assertEquals(0, BigDecimal.ONE.compareTo(newQuestion.getFinalScore()));
+        assertEquals(ADMIN_USER_ID, newQuestion.getMarkerUserId());
 
-        // 调用，并断言：由另一名阅卷人完成；答卷记录完成人，流水记录实际打分人
+        // 调用，并断言：由另一名阅卷人完成；答卷记录完成人，首次阅卷不记录流水
         markService.finishAnswer(answerId, ADMIN_USER_ID, false);
         assertEquals(ADMIN_USER_ID, answerMapper.selectById(answerId).getMarkerUserId());
-        assertEquals(MARKER_USER_ID, markRecordService.getMarkRecordListByAnswerId(answerId).get(0).getOperatorUserId());
+        assertTrue(markRecordService.getMarkRecordListByAnswerId(answerId).isEmpty());
 
         // 调用，并断言异常：不能重复完成
         assertServiceException(() -> markService.finishAnswer(answerId, MARKER_USER_ID, false), MARK_NOT_PENDING);
@@ -123,26 +116,7 @@ public class ExamMarkServiceImplTest extends BaseExamServiceTest {
     private void scoreEssay(Long answerId, String score, Long userId) {
         ExamAnswerQuestionDO question = getAnswerQuestion(answerId, essay);
         markService.scoreQuestion(new ExamMarkScoreReqVO().setAnswerId(answerId).setId(question.getId())
-                .setVersion(question.getVersion()).setScore(new BigDecimal(score)), userId, false);
-    }
-
-    @Test
-    public void testTransferAnswer() {
-        // 准备参数
-        Long answerId = submitAnswer(createExam(true, exam -> {}), USER_ID_A, true);
-        ExamMarkTransferReqVO reqVO = new ExamMarkTransferReqVO().setAnswerId(answerId).setMarkerUserId(USER_ID_B);
-
-        // 调用，并断言异常：新的阅卷人不负责该考试
-        assertServiceException(() -> markService.transferAnswer(reqVO), MARK_USER_NOT_MARKER);
-
-        // 调用，并断言
-        markService.transferAnswer(reqVO.setMarkerUserId(MARKER_USER_ID));
-        assertEquals(MARKER_USER_ID, answerMapper.selectById(answerId).getMarkerUserId());
-
-        // 调用，并断言异常：已完成阅卷
-        scoreEssay(answerId, "5", MARKER_USER_ID);
-        markService.finishAnswer(answerId, MARKER_USER_ID, false);
-        assertServiceException(() -> markService.transferAnswer(reqVO), MARK_NOT_PENDING);
+                .setScore(new BigDecimal(score)), userId, false);
     }
 
     @Test
@@ -165,10 +139,9 @@ public class ExamMarkServiceImplTest extends BaseExamServiceTest {
 
     @Test
     public void testGetMarkAnswer_notAnonymous() {
-        // 准备参数：不匿名阅卷，且已指派阅卷人
+        // 准备参数：不匿名阅卷
         Long examinationId = createExam(true, exam -> {});
         Long answerId = submitAnswer(examinationId, USER_ID_A, true);
-        markService.transferAnswer(new ExamMarkTransferReqVO().setAnswerId(answerId).setMarkerUserId(MARKER_USER_ID));
         // mock 方法
         DeptRespDTO dept = new DeptRespDTO();
         dept.setId(10L);
@@ -176,12 +149,11 @@ public class ExamMarkServiceImplTest extends BaseExamServiceTest {
         when(deptApi.getDeptMap(anyCollection())).thenReturn(Collections.singletonMap(10L, dept));
         when(deptApi.getDept(10L)).thenReturn(dept);
 
-        // 调用，并断言：列表返回考生、阅卷人信息
+        // 调用，并断言：列表返回考生信息
         ExamMarkAnswerRespVO answer = markService.getMarkAnswerPage(new ExamMarkPageReqVO()
                 .setExaminationId(examinationId), MARKER_USER_ID, false).getList().get(0);
         assertEquals("用户" + USER_ID_A, answer.getNickname());
         assertEquals("研发部", answer.getDeptName());
-        assertEquals("用户" + MARKER_USER_ID, answer.getMarkerUserName());
 
         // 调用，并断言：详情返回考生信息
         ExamAnswerDetailRespVO detail = markService.getMarkAnswerDetail(answerId, MARKER_USER_ID, false);
@@ -217,7 +189,7 @@ public class ExamMarkServiceImplTest extends BaseExamServiceTest {
         ExamAnswerQuestionDO question = getAnswerQuestion(answerId, essay);
         assertEquals("等待人工阅卷", question.getScoreRemark());
         ExamMarkScoreReqVO reqVO = new ExamMarkScoreReqVO().setAnswerId(answerId).setId(question.getId())
-                .setVersion(question.getVersion()).setScore(new BigDecimal("7.5")).setRemark("要点不全");
+                .setScore(new BigDecimal("7.5")).setRemark("要点不全");
 
         // 调用，并断言异常：未打分时不能完成
         assertServiceException(() -> markService.finishAnswer(answerId, MARKER_USER_ID, false),
@@ -226,18 +198,14 @@ public class ExamMarkServiceImplTest extends BaseExamServiceTest {
         // 调用，并断言异常：不是阅卷人、超过满分、打分客观题
         assertServiceException(() -> markService.scoreQuestion(reqVO, USER_ID_B, false), MARK_NO_PERMISSION);
         assertServiceException(() -> markService.scoreQuestion(new ExamMarkScoreReqVO().setAnswerId(answerId)
-                .setId(question.getId()).setVersion(0).setScore(new BigDecimal("10.5")), MARKER_USER_ID, false),
+                .setId(question.getId()).setScore(new BigDecimal("10.5")), MARKER_USER_ID, false),
                 MARK_SCORE_INVALID, "10");
         assertServiceException(() -> markService.scoreQuestion(new ExamMarkScoreReqVO().setAnswerId(answerId)
-                .setId(getAnswerQuestion(answerId, single).getId()).setVersion(0).setScore(BigDecimal.ONE),
+                .setId(getAnswerQuestion(answerId, single).getId()).setScore(BigDecimal.ONE),
                 MARKER_USER_ID, false), MARK_NOT_PENDING);
 
-        // 调用，并断言：打分
-        assertEquals(question.getVersion() + 1, markService.scoreQuestion(reqVO, MARKER_USER_ID, false));
-
-        // 调用，并断言异常：使用旧版本再次打分
-        assertServiceException(() -> markService.scoreQuestion(reqVO, MARKER_USER_ID, false), MARK_VERSION_CONFLICT);
-        // 断言：判分说明不再是等待人工阅卷
+        // 调用，并断言：打分后，判分说明不再是等待人工阅卷
+        markService.scoreQuestion(reqVO, MARKER_USER_ID, false);
         assertEquals("人工评分", getAnswerQuestion(answerId, essay).getScoreRemark());
 
         // 调用，并断言：完成阅卷
@@ -249,7 +217,7 @@ public class ExamMarkServiceImplTest extends BaseExamServiceTest {
         assertEquals(0, new BigDecimal("15.5").compareTo(answer.getTotalScore()));
         assertEquals(ExamPassStatusEnum.PASSED.getStatus(),
                 candidateMapper.selectByExaminationIdAndUserId(examinationId, USER_ID_A).getPassStatus());
-        assertEquals(1, markRecordService.getMarkRecordListByAnswerId(answerId).size());
+        assertTrue(markRecordService.getMarkRecordListByAnswerId(answerId).isEmpty());
     }
 
     @Test
@@ -259,7 +227,7 @@ public class ExamMarkServiceImplTest extends BaseExamServiceTest {
         Long answerId = submitAnswer(examinationId, USER_ID_A, false);
         ExamAnswerQuestionDO question = getAnswerQuestion(answerId, multiple);
         ExamMarkAdjustReqVO reqVO = new ExamMarkAdjustReqVO().setAnswerId(answerId).setId(question.getId())
-                .setVersion(question.getVersion()).setScore(BigDecimal.ONE).setReason("复核");
+                .setScore(BigDecimal.ONE).setReason("复核");
 
         // 调用
         ExamMarkAdjustRespVO respVO = markService.adjustScore(reqVO, ADMIN_USER_ID);
@@ -277,7 +245,7 @@ public class ExamMarkServiceImplTest extends BaseExamServiceTest {
         assertEquals("人工评分", getAnswerQuestion(answerId, multiple).getScoreRemark());
 
         // 调用，并断言异常：分数没有变化
-        assertServiceException(() -> markService.adjustScore(reqVO.setVersion(reqVO.getVersion() + 1), ADMIN_USER_ID),
+        assertServiceException(() -> markService.adjustScore(reqVO, ADMIN_USER_ID),
                 MARK_SCORE_NOT_CHANGED);
     }
 
@@ -289,22 +257,22 @@ public class ExamMarkServiceImplTest extends BaseExamServiceTest {
         Long answerIdB = submitAnswer(examinationId, USER_ID_B, false);
         ExamAnswerQuestionDO questionA = getAnswerQuestion(answerIdA, multiple);
         markService.adjustScore(new ExamMarkAdjustReqVO().setAnswerId(answerIdA).setId(questionA.getId())
-                .setVersion(questionA.getVersion()).setScore(new BigDecimal("3")).setReason("复核"), ADMIN_USER_ID);
+                .setScore(new BigDecimal("3")).setReason("复核"), ADMIN_USER_ID);
         ExamCorrectionSaveReqVO reqVO = new ExamCorrectionSaveReqVO().setExaminationId(examinationId)
                 .setQuestionId(multiple.getId()).setFullScore(false).setReason("答案有误")
                 .setStandardAnswer(new ExamQuestionDO.StandardAnswer().setValues(Arrays.asList("A", "B", "C")));
 
-        // 调用，并断言：预览不修改数据
-        ExamCorrectionResultRespVO previewRespVO = correctionService.previewCorrection(reqVO);
-        assertEquals(1, previewRespVO.getDownCount());
-        assertEquals(1, previewRespVO.getSkipCount());
-        assertEquals(0, new BigDecimal("8").compareTo(answerMapper.selectById(answerIdB).getTotalScore()));
-
         // 调用，并断言：人工定分优先，A 不变；B 由满分变为漏选得一半分
-        correctionService.createCorrection(reqVO, ADMIN_USER_ID);
+        ExamCorrectionResultRespVO respVO = correctionService.createCorrection(reqVO, ADMIN_USER_ID);
+        assertEquals(1, respVO.getTotalCount());
+        assertEquals(1, respVO.getDownCount());
         assertEquals(0, new BigDecimal("7").compareTo(answerMapper.selectById(answerIdA).getTotalScore()));
         assertEquals(0, new BigDecimal("6").compareTo(answerMapper.selectById(answerIdB).getTotalScore()));
-        assertEquals(1, correctionService.getCorrectionList(examinationId).size());
+        assertEquals(ExamMarkActionTypeEnum.CORRECT.getType(),
+                markRecordService.getMarkRecordListByAnswerId(answerIdB).get(0).getActionType());
+        // 调用，并断言：同一试题再次勘误，覆盖之前的勘误
+        correctionService.createCorrection(reqVO, ADMIN_USER_ID);
+        assertEquals(1, examService.getExam(examinationId).getCorrections().size());
         // 断言：题库中的试题不受影响
         assertEquals(2, questionMapper.selectById(multiple.getId()).getStandardAnswer().getValues().size());
     }
@@ -316,7 +284,7 @@ public class ExamMarkServiceImplTest extends BaseExamServiceTest {
         Long answerId = startAnswer(examinationId, USER_ID_A);
         ExamCorrectionResultRespVO respVO = correctionService.createCorrection(new ExamCorrectionSaveReqVO()
                 .setExaminationId(examinationId).setQuestionId(blank.getId()).setFullScore(true).setReason("题目有误"), ADMIN_USER_ID);
-        assertEquals(1, respVO.getAnsweringCount());
+        assertEquals(0, respVO.getTotalCount());
 
         // 调用：之后交卷，未作答的试题也得满分
         takeService.submitAnswer(USER_ID_A, buildSaveReqVO(answerId, enterAnswer(answerId, USER_ID_A)));

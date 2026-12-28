@@ -29,6 +29,11 @@ import java.math.BigDecimal;
 public class ExamPaperQuestionDO extends TenantBaseDO {
 
     /**
+     * 规则编号 - 固定题
+     */
+    public static final Long RULE_ID_FIXED = 0L;
+
+    /**
      * 编号
      */
     @TableId
@@ -46,7 +51,7 @@ public class ExamPaperQuestionDO extends TenantBaseDO {
      */
     private String sectionKey;
     /**
-     * 抽题规则编号；0 表示固定题
+     * 抽题规则编号；{@link #RULE_ID_FIXED} 表示固定题。落库的都是固定题，随机试题在开考时实时抽取，只存在于答卷中
      *
      * 关联 {@link ExamPaperRuleDO#getId()}
      */
@@ -68,7 +73,7 @@ public class ExamPaperQuestionDO extends TenantBaseDO {
      */
     private BigDecimal score;
     /**
-     * 大题内的显示顺序；随机抽题的候选题固定为 0
+     * 大题内的显示顺序
      */
     private Integer sort;
     /**
@@ -77,7 +82,7 @@ public class ExamPaperQuestionDO extends TenantBaseDO {
     @TableField(typeHandler = JacksonTypeHandler.class)
     private ExamQuestionDO.ScoreRule scoreRule;
     /**
-     * 试题快照
+     * 试题快照；发布时冻结
      */
     @TableField(typeHandler = JacksonTypeHandler.class)
     private ExamQuestionDO.Snapshot snapshot;

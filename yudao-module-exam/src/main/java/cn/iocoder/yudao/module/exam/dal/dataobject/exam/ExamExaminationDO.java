@@ -165,7 +165,9 @@ public class ExamExaminationDO extends TenantBaseDO {
      */
     private Long certificateTemplateId;
     /**
-     * 试题勘误记录列表
+     * 试题勘误列表；同一道题只保留最后一次，交卷判分时使用
+     *
+     * 勘误的操作流水，记录在 {@link cn.iocoder.yudao.module.exam.dal.dataobject.mark.ExamMarkRecordDO}
      */
     @TableField(typeHandler = JacksonTypeHandler.class)
     private List<Correction> corrections;
@@ -183,10 +185,6 @@ public class ExamExaminationDO extends TenantBaseDO {
      * 考前须知
      */
     private String notice;
-    /**
-     * 乐观锁版本号
-     */
-    private Integer version;
 
     /**
      * 防作弊配置
@@ -214,7 +212,7 @@ public class ExamExaminationDO extends TenantBaseDO {
     }
 
     /**
-     * 试题勘误记录
+     * 试题勘误
      */
     @Data
     public static class Correction {
@@ -233,20 +231,6 @@ public class ExamExaminationDO extends TenantBaseDO {
          * 修正后的标准答案
          */
         private ExamQuestionDO.StandardAnswer standardAnswer;
-        /**
-         * 勘误原因
-         */
-        private String reason;
-        /**
-         * 操作人用户编号
-         *
-         * 关联 AdminUserDO 的 id 字段
-         */
-        private Long operatorUserId;
-        /**
-         * 勘误时间
-         */
-        private LocalDateTime time;
 
     }
 

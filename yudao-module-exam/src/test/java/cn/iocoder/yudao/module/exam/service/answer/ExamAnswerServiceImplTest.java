@@ -17,6 +17,7 @@ import cn.iocoder.yudao.module.exam.service.exam.ExamCandidateService;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collections;
 
@@ -89,7 +90,7 @@ public class ExamAnswerServiceImplTest extends BaseExamServiceTest {
         // 调用
         candidateService.adjustCandidateList(new ExamCandidateAdjustReqVO().setExaminationId(examinationId)
                 .setIds(Collections.singletonList(candidateId)).setExtraMinutes(15).setExtraAttempts(1)
-                .setReason("照顾"));
+                .setUpdateCustomEndTime(false).setReason("照顾"));
         // 断言：答题中的答卷，截止时间同步延长
         assertEquals(deadlineTime.plusMinutes(15), answerMapper.selectById(answerId).getDeadlineTime());
     }
@@ -109,12 +110,12 @@ public class ExamAnswerServiceImplTest extends BaseExamServiceTest {
         assertEquals(0, candidate.getFinalScore().signum());
         assertServiceException(() -> startAnswer(examinationId, USER_ID_A), ANSWER_VIOLATION);
 
-        // 调用，并断言：解除后恢复为待出分，允许补考
+        // 调用，并断言：解除后恢复答卷与成绩
         candidateService.cancelCandidateViolation(candidate.getId());
+        assertEquals(ExamAnswerStatusEnum.FINISHED.getStatus(), answerMapper.selectById(answerId).getStatus());
         candidate = candidateMapper.selectById(candidate.getId());
-        assertEquals(ExamPassStatusEnum.PENDING.getStatus(), candidate.getPassStatus());
-        assertNull(candidate.getFinalScore());
-        assertTrue(startAnswer(examinationId, USER_ID_A) > 0);
+        assertEquals(ExamPassStatusEnum.PASSED.getStatus(), candidate.getPassStatus());
+        assertEquals(0, new BigDecimal("8").compareTo(candidate.getFinalScore()));
     }
 
     @Test

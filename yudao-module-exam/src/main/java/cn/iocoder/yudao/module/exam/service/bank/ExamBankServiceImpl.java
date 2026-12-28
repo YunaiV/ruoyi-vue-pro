@@ -5,18 +5,15 @@ import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.framework.datapermission.core.util.DataPermissionUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.bank.vo.ExamBankPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.bank.vo.ExamBankSaveReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import cn.iocoder.yudao.module.exam.dal.mysql.bank.ExamBankMapper;
 import cn.iocoder.yudao.module.exam.enums.category.ExamCategoryTypeEnum;
+import cn.iocoder.yudao.module.exam.framework.system.ExamSystemAdapter;
 import cn.iocoder.yudao.module.exam.service.category.ExamCategoryService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
 import cn.iocoder.yudao.module.exam.service.question.ExamQuestionService;
-import cn.iocoder.yudao.module.system.api.dept.DeptApi;
-import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
-import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
@@ -27,14 +24,12 @@ import org.springframework.validation.annotation.Validated;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
 
@@ -59,10 +54,9 @@ public class ExamBankServiceImpl implements ExamBankService {
     @Lazy // 延迟加载，避免循环依赖
     private ExamPaperService paperService;
 
+    // TODO @AI：还是走 api；；；
     @Resource
-    private AdminUserApi adminUserApi;
-    @Resource
-    private DeptApi deptApi;
+    private ExamSystemAdapter systemAdapter;
 
     @Override
     public Long createBank(ExamBankSaveReqVO createReqVO) {
@@ -222,7 +216,7 @@ public class ExamBankServiceImpl implements ExamBankService {
      * @return 部门编号；用户为空、不存在或未分配部门时为空
      */
     private Long getUserDeptId(Long userId) {
-        AdminUserRespDTO user = userId == null ? null : adminUserApi.getUser(userId);
+        AdminUserRespDTO user = userId == null ? null : systemAdapter.getUser(userId);
         return user != null ? user.getDeptId() : null;
     }
 
@@ -239,11 +233,7 @@ public class ExamBankServiceImpl implements ExamBankService {
         if (deptId == null) {
             return false;
         }
-        Set<Long> allowedDeptIds = new HashSet<>(bank.getPracticeDeptIds());
-        List<DeptRespDTO> children = DataPermissionUtils.executeIgnore(
-                () -> deptApi.getChildDeptList(bank.getPracticeDeptIds()));
-        allowedDeptIds.addAll(convertSet(children, DeptRespDTO::getId));
-        return allowedDeptIds.contains(deptId);
+        return systemAdapter.getDeptIdListWithChildren(bank.getPracticeDeptIds()).contains(deptId);
     }
 
     @Override

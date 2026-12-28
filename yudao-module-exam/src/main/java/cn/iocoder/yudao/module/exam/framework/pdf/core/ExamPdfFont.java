@@ -4,7 +4,6 @@ import cn.hutool.core.io.IoUtil;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
-import org.apache.fontbox.ttf.CmapLookup;
 import org.apache.pdfbox.pdmodel.font.PDType0Font;
 
 import java.io.Closeable;
@@ -25,23 +24,9 @@ public final class ExamPdfFont implements Closeable {
     @Getter
     private final PDType0Font font;
     /**
-     * 字符与字形的映射，用于判断字体是否包含某个字符
-     */
-    private final CmapLookup cmap;
-    /**
      * 字体文件等资源
      */
     private final List<Closeable> resources;
-
-    /**
-     * 判断字体是否包含某个字符
-     *
-     * @param codePoint 字符
-     * @return 是否包含
-     */
-    public boolean hasGlyph(int codePoint) {
-        return cmap.getGlyphId(codePoint) > 0;
-    }
 
     /**
      * 计算文本的宽度

@@ -7,7 +7,6 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
-import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionImportErrorExcelVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionImportExcelVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionImportItemRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionImportRespVO;
@@ -37,7 +36,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -70,14 +68,6 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
      * 批量插入时，每批的数量
      */
     private static final int INSERT_BATCH_SIZE = 200;
-    /**
-     * 文本导入的试题数量上限
-     */
-    private static final int TEXT_MAX_COUNT = 200;
-    /**
-     * 文本导入的大小上限，单位：KB
-     */
-    private static final int TEXT_MAX_KB = 200;
     /**
      * Excel 导入的上限
      */
@@ -336,16 +326,7 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
      * @return 预检后的试题列表
      */
     private List<ExamQuestionImportItemRespVO> parseTextItems(ExamQuestionTextImportReqVO reqVO) {
-        // 1. 校验上限
-        if (reqVO.getText().getBytes(StandardCharsets.UTF_8).length > TEXT_MAX_KB * 1024) {
-            throw exception(QUESTION_IMPORT_TEXT_EXCEED, TEXT_MAX_KB);
-        }
-        // 2. 解析
         List<ExamQuestionImportItemRespVO> items = ExamQuestionUtils.parseText(reqVO.getText());
-        if (items.size() > TEXT_MAX_COUNT) {
-            throw exception(QUESTION_IMPORT_EXCEED, TEXT_MAX_COUNT);
-        }
-        // 3. 校验
         validateItems(reqVO.getBankId(), items);
         return items;
     }
@@ -371,25 +352,6 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
 
         // 2. 读取 Excel，并导入预检通过的试题
         return importItems(parseExcelItems(bankId, readExcel(file)), skipDuplicate);
-    }
-
-    @Override
-    public List<ExamQuestionImportErrorExcelVO> getImportErrorList(Long bankId, MultipartFile file) {
-        // 1. 读取 Excel 并预检
-        List<ExamQuestionImportExcelVO> rows = readExcel(file);
-        List<ExamQuestionImportItemRespVO> items = parseExcelItems(bankId, rows);
-
-        // 2. 收集未通过的行
-        List<ExamQuestionImportErrorExcelVO> result = new ArrayList<>();
-        for (int i = 0; i < items.size(); i++) {
-            if (CollUtil.isEmpty(items.get(i).getErrors())) {
-                continue;
-            }
-            ExamQuestionImportErrorExcelVO row = BeanUtils.toBean(rows.get(i), ExamQuestionImportErrorExcelVO.class);
-            row.setErrorMessage(String.join("；", items.get(i).getErrors()));
-            result.add(row);
-        }
-        return result;
     }
 
     /**

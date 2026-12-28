@@ -23,9 +23,6 @@ public class ExamPaperPreviewRespVO {
     @Schema(description = "试卷说明", example = "请认真作答")
     private String remark;
 
-    @Schema(description = "抽题种子，相同种子的试题相同", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
-    private Long seed;
-
     @Schema(description = "总分", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
     private BigDecimal totalScore;
 
@@ -72,13 +69,13 @@ public class ExamPaperPreviewRespVO {
         @Schema(description = "是否允许上传附件", example = "false")
         private Boolean allowAttachment;
 
-        @Schema(description = "标准答案；不需要答案时为空")
+        @Schema(description = "标准答案")
         private ExamQuestionDO.StandardAnswer standardAnswer;
 
-        @Schema(description = "判分规则；不需要答案时为空")
+        @Schema(description = "判分规则")
         private ExamQuestionDO.ScoreRule scoreRule;
 
-        @Schema(description = "答案解析；不需要答案时为空", example = "火警电话为 119")
+        @Schema(description = "答案解析", example = "火警电话为 119")
         private String analysis;
 
     }

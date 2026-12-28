@@ -32,12 +32,17 @@ import java.util.List;
 public class ExamPaperDO extends TenantBaseDO {
 
     /**
+     * 分类编号 - 未分类
+     */
+    public static final Long CATEGORY_ID_NONE = 0L;
+
+    /**
      * 试卷编号
      */
     @TableId
     private Long id;
     /**
-     * 试卷分类编号
+     * 试卷分类编号；{@link #CATEGORY_ID_NONE} 表示未分类
      *
      * 关联 {@link ExamCategoryDO#getId()}
      */
@@ -83,10 +88,6 @@ public class ExamPaperDO extends TenantBaseDO {
      * 发布时间
      */
     private LocalDateTime publishTime;
-    /**
-     * 乐观锁版本号
-     */
-    private Integer version;
     /**
      * 备注
      */

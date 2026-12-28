@@ -33,13 +33,11 @@ public interface ErrorCodeConstants {
     ErrorCode QUESTION_USED_BY_PAPER = new ErrorCode(1_075_002_002, "试题已被 {} 份试卷使用，无法删除，建议改为停用");
     ErrorCode QUESTION_IMPORT_EMPTY = new ErrorCode(1_075_002_003, "导入内容不能为空");
     ErrorCode QUESTION_IMPORT_EXCEED = new ErrorCode(1_075_002_004, "单次最多导入 {} 道试题");
-    ErrorCode QUESTION_IMPORT_TEXT_EXCEED = new ErrorCode(1_075_002_005, "文本内容不能超过 {} KB");
     ErrorCode QUESTION_IMPORT_FILE_INVALID = new ErrorCode(1_075_002_006, "导入文件无法解析，请使用导入模板");
 
     // ========== 试卷 1-075-003-000 ==========
     ErrorCode PAPER_NOT_EXISTS = new ErrorCode(1_075_003_000, "试卷不存在");
     ErrorCode PAPER_NOT_DRAFT = new ErrorCode(1_075_003_001, "只有草稿状态的试卷才能操作");
-    ErrorCode PAPER_VERSION_CONFLICT = new ErrorCode(1_075_003_002, "试卷已被他人修改，请刷新后重试");
     ErrorCode PAPER_USED_BY_EXAM = new ErrorCode(1_075_003_003, "试卷已被 {} 场考试使用，无法删除");
     ErrorCode PAPER_NOT_PUBLISHED = new ErrorCode(1_075_003_004, "试卷未发布或已停用");
     ErrorCode PAPER_SECTION_INVALID = new ErrorCode(1_075_003_005, "大题配置不正确：{}");
@@ -52,7 +50,7 @@ public interface ErrorCodeConstants {
     ErrorCode EXAM_NOT_EXISTS = new ErrorCode(1_075_004_000, "考试不存在");
     ErrorCode EXAM_NOT_DRAFT = new ErrorCode(1_075_004_001, "只有草稿状态的考试才能操作");
     ErrorCode EXAM_NOT_PUBLISHED = new ErrorCode(1_075_004_002, "只有已发布的考试才能操作");
-    ErrorCode EXAM_VERSION_CONFLICT = new ErrorCode(1_075_004_003, "考试已被他人修改，请刷新后重试");
+    ErrorCode EXAM_STATUS_CHANGED = new ErrorCode(1_075_004_003, "考试状态已变化，请刷新后重试");
     ErrorCode EXAM_TIME_INVALID = new ErrorCode(1_075_004_004, "考试时间不正确：{}");
     ErrorCode EXAM_PASS_SCORE_INVALID = new ErrorCode(1_075_004_005, "及格分数不能大于试卷总分 {}");
     ErrorCode EXAM_SCOPE_EMPTY = new ErrorCode(1_075_004_006, "参考范围内没有可用的考生");
@@ -82,8 +80,7 @@ public interface ErrorCodeConstants {
     ErrorCode ANSWER_LATE = new ErrorCode(1_075_006_003, "已超过允许的迟到时间，无法进入考试");
     ErrorCode ATTEMPT_COUNT_EXCEED = new ErrorCode(1_075_006_004, "考试次数已用完");
     ErrorCode ANSWER_VIOLATION = new ErrorCode(1_075_006_005, "因违纪无法参加考试");
-    ErrorCode ANSWER_PASSWORD_ERROR = new ErrorCode(1_075_006_006, "考场口令错误，还可以尝试 {} 次");
-    ErrorCode ANSWER_PASSWORD_LOCKED = new ErrorCode(1_075_006_007, "口令错误次数过多，请 5 分钟后再试");
+    ErrorCode ANSWER_PASSWORD_ERROR = new ErrorCode(1_075_006_006, "考场口令错误");
     ErrorCode ANSWER_MIN_SUBMIT = new ErrorCode(1_075_006_008, "开考 {} 分钟后才能交卷");
     ErrorCode ANSWER_NOT_ANSWERING = new ErrorCode(1_075_006_009, "答卷不在答题中");
     ErrorCode ANSWER_PREVIOUS_NOT_FINISHED = new ErrorCode(1_075_006_010, "上一次答卷还未出分，请稍后再考");
@@ -95,11 +92,9 @@ public interface ErrorCodeConstants {
     // ========== 阅卷 1-075-007-000 ==========
     ErrorCode MARK_NO_PERMISSION = new ErrorCode(1_075_007_000, "没有该考试的阅卷权限");
     ErrorCode MARK_NOT_PENDING = new ErrorCode(1_075_007_001, "答卷不在待阅卷状态");
-    ErrorCode MARK_VERSION_CONFLICT = new ErrorCode(1_075_007_004, "该题已被他人修改，请刷新后重试");
     ErrorCode MARK_SCORE_INVALID = new ErrorCode(1_075_007_005, "得分必须在 0 到 {} 之间");
     ErrorCode MARK_QUESTION_PENDING = new ErrorCode(1_075_007_006, "还有 {} 道试题未打分");
     ErrorCode MARK_ADJUST_NOT_FINISHED = new ErrorCode(1_075_007_007, "只有已完成的答卷才能改分");
-    ErrorCode MARK_USER_NOT_MARKER = new ErrorCode(1_075_007_008, "改派的用户不是该考试的阅卷人");
     ErrorCode MARK_SCORE_NOT_CHANGED = new ErrorCode(1_075_007_009, "新的得分和原得分相同");
 
     // ========== 证书 1-075-008-000 ==========
@@ -116,9 +111,7 @@ public interface ErrorCodeConstants {
     ErrorCode CERTIFICATE_PDF_FONT_INVALID = new ErrorCode(1_075_008_012, "证书字体不可用：{}");
     ErrorCode CERTIFICATE_PDF_FONT_NOT_FOUND = new ErrorCode(1_075_008_013,
             "服务器没有可用的中文字体，请安装 fonts-wqy-microhei，或配置 yudao.exam.certificate.pdf-font-path");
-    ErrorCode CERTIFICATE_PDF_GLYPH_MISSING = new ErrorCode(1_075_008_014, "证书字体缺少字符：{}");
     ErrorCode CERTIFICATE_PDF_FAILED = new ErrorCode(1_075_008_015, "证书 PDF 生成失败");
-    ErrorCode CERTIFICATE_NO_GENERATE_FAILED = new ErrorCode(1_075_008_016, "证书编号生成失败，请重试");
 
     // ========== 刷题 1-075-009-000 ==========
     ErrorCode PRACTICE_BANK_NOT_OPEN = new ErrorCode(1_075_009_000, "题库未对您开放刷题");

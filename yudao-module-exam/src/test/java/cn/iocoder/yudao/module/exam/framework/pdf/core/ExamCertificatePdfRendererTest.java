@@ -26,12 +26,9 @@ import java.io.File;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.Collections;
 
-import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.CERTIFICATE_PDF_FONT_INVALID;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.CERTIFICATE_PDF_FONT_NOT_FOUND;
-import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.CERTIFICATE_PDF_GLYPH_MISSING;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -126,7 +123,7 @@ public class ExamCertificatePdfRendererTest extends BaseMockitoUnitTest {
         byte[] content = renderer.render(certificate, null);
         // 断言：缩小到最小字号后仍然超出，使用省略号截断
         try (PDDocument document = Loader.loadPDF(content)) {
-            assertTrue(new PDFTextStripper().getText(document).contains("…"));
+            assertTrue(new PDFTextStripper().getText(document).contains("..."));
         }
     }
 
@@ -142,24 +139,12 @@ public class ExamCertificatePdfRendererTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    public void testRender_glyphMissing() {
-        assumeSystemFont();
-        // 准备参数：私有区字符，字体中不存在
-        ExamCertificateDO certificate = buildCertificate().setUserName("张\uE8A5");
-
-        // 调用，并断言异常
-        assertServiceException(() -> renderer.render(certificate, null), CERTIFICATE_PDF_GLYPH_MISSING, "\uE8A5");
-        assertServiceException(() -> renderer.validate(Collections.singletonList(certificate)),
-                CERTIFICATE_PDF_GLYPH_MISSING, "\uE8A5");
-    }
-
-    @Test
     public void testRender_fontInvalid(@TempDir File tempDir) {
         // 准备参数：配置的字体文件存在，但不是字体
         File file = FileUtil.writeUtf8String("不是字体", new File(tempDir, "invalid.ttf"));
         certificateProperties.setPdfFontPath(file.getAbsolutePath());
 
-        // 调用，并断言异常：直接报错，不会改用系统字体
+        // 调用，并断言异常：直接报错，不会改用其它字体
         ServiceException ex = assertThrows(ServiceException.class, () -> renderer.render(buildCertificate(), null));
         // 断言：错误码
         assertEquals(CERTIFICATE_PDF_FONT_INVALID.getCode(), ex.getCode());
@@ -167,12 +152,12 @@ public class ExamCertificatePdfRendererTest extends BaseMockitoUnitTest {
 
     @Test
     public void testRender_fontNotExists() {
-        assumeSystemFont();
         // 准备参数：配置的字体文件不存在
         certificateProperties.setPdfFontPath("/not-exists/font.ttf");
 
-        // 调用，并断言：改用系统字体
-        assertTrue(renderer.render(buildCertificate(), null).length > 0);
+        // 调用，并断言异常：直接报错，不会改用其它字体
+        ServiceException ex = assertThrows(ServiceException.class, () -> renderer.render(buildCertificate(), null));
+        assertEquals(CERTIFICATE_PDF_FONT_INVALID.getCode(), ex.getCode());
     }
 
     @Test
@@ -201,7 +186,7 @@ public class ExamCertificatePdfRendererTest extends BaseMockitoUnitTest {
         } catch (IOException ex) {
             throw new IllegalStateException(ex);
         }
-        assumeTrue(exists, "没有可用的系统中文字体");
+        assumeTrue(exists, "没有可用的中文字体");
     }
 
     private ExamCertificateDO buildCertificate() {

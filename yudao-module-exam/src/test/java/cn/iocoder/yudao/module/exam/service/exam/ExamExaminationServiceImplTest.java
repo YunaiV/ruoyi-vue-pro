@@ -57,6 +57,8 @@ public class ExamExaminationServiceImplTest extends BaseExamServiceTest {
     private ExamStatisticsService statisticsService;
     @Resource
     private ExamHomeService homeService;
+    @Resource
+    private ExamResultService resultService;
 
     @Resource
     private ExamExaminationMapper examMapper;
@@ -131,7 +133,7 @@ public class ExamExaminationServiceImplTest extends BaseExamServiceTest {
             assertEquals(Collections.singleton(examinationId), examService.getExaminationIdsByMarkerUserId(MARKER_USER_ID));
 
             // 调用
-            examService.updateExam(buildExamSaveReqVO(paperId, false).setId(examinationId).setVersion(0)
+            examService.updateExam(buildExamSaveReqVO(paperId, false).setId(examinationId)
                     .setMarkerUserIds(markerUserIds));
             // 断言
             assertEquals("", selectMarkerUserIds(examinationId));
@@ -141,39 +143,25 @@ public class ExamExaminationServiceImplTest extends BaseExamServiceTest {
     }
 
     @Test
-    public void testUpdateExam_markerUserIdsVersionConflict() {
-        // 准备参数
-        Long paperId = createPaper(false);
-        Long examinationId = examService.createExam(buildExamSaveReqVO(paperId, false));
-
-        // 调用，并断言异常：旧版本
-        assertServiceException(() -> examService.updateExam(buildExamSaveReqVO(paperId, false).setId(examinationId)
-                .setVersion(1).setMarkerUserIds(Collections.emptyList())), EXAM_VERSION_CONFLICT);
-        // 断言：阅卷人不变
-        assertEquals(Collections.singleton(MARKER_USER_ID), examService.getExamMarkerUserIds(examinationId));
-    }
-
-    @Test
     public void testUpdateExam_published() {
         // 准备参数
         Long examinationId = createExam(false, exam -> {});
         ExamExaminationDO exam = examMapper.selectById(examinationId);
         Long answerId = startAnswer(examinationId, USER_ID_A);
         ExamExaminationSaveReqVO reqVO = buildExamSaveReqVO(exam.getPaperId(), false).setId(examinationId)
-                .setVersion(exam.getVersion()).setStartTime(exam.getStartTime()).setEndTime(exam.getEndTime());
+                .setStartTime(exam.getStartTime()).setEndTime(exam.getEndTime());
 
-        // 调用，并断言异常：已锁定的字段、提前截止时间、旧版本
+        // 调用，并断言异常：已锁定的字段、提前截止时间
         assertServiceException(() -> examService.updateExam(reqVO.setPassScore(BigDecimal.ONE)),
                 EXAM_FIELD_LOCKED, "及格分数");
         reqVO.setPassScore(exam.getPassScore());
         assertServiceException(() -> examService.updateExam(reqVO.setEndTime(exam.getEndTime().minusMinutes(1))),
                 EXAM_FIELD_LOCKED, "截止时间，只能延后");
         reqVO.setEndTime(exam.getEndTime().plusHours(1));
-        assertServiceException(() -> examService.updateExam(reqVO.setVersion(0)), EXAM_VERSION_CONFLICT);
 
         // 调用，并断言：延后截止时间；有作答限时，因此答卷的截止时间不变
         LocalDateTime deadlineTime = answerMapper.selectById(answerId).getDeadlineTime();
-        examService.updateExam(reqVO.setVersion(exam.getVersion()).setName("新的名称"));
+        examService.updateExam(reqVO.setName("新的名称"));
         assertEquals("新的名称", examMapper.selectById(examinationId).getName());
         assertEquals(deadlineTime, answerMapper.selectById(answerId).getDeadlineTime());
     }
@@ -185,9 +173,8 @@ public class ExamExaminationServiceImplTest extends BaseExamServiceTest {
 
         // 调用，并断言：没有考生开考时，可以撤回；重新发布后恢复名单
         examService.withdrawExam(examinationId);
-        ExamExaminationDO exam = examMapper.selectById(examinationId);
-        assertEquals(ExamExaminationStatusEnum.DRAFT.getStatus(), exam.getStatus());
-        examService.publishExam(examinationId, exam.getVersion());
+        assertEquals(ExamExaminationStatusEnum.DRAFT.getStatus(), examMapper.selectById(examinationId).getStatus());
+        examService.publishExam(examinationId);
         ExamCandidateDO candidate = candidateMapper.selectByExaminationIdAndUserId(examinationId, USER_ID_A);
         assertEquals(ExamCandidateStatusEnum.NORMAL.getStatus(), candidate.getStatus());
 
@@ -221,9 +208,12 @@ public class ExamExaminationServiceImplTest extends BaseExamServiceTest {
         submitAnswer(examinationId, USER_ID_A, false);
         examMapper.updateById(new ExamExaminationDO().setId(examinationId).setEndTime(LocalDateTime.now().minusMinutes(1)));
 
-        // 调用
+        // 调用，并断言异常：归档不兜底公布成绩
+        assertServiceException(() -> examService.archiveExam(examinationId), EXAM_ARCHIVE_SCORE_NOT_PUBLISHED);
+
+        // 调用，并断言：定时任务公布成绩后，可以归档
+        resultService.handleExamEnded(examMapper.selectById(examinationId));
         examService.archiveExam(examinationId);
-        // 断言：归档时兜底公布成绩
         ExamExaminationDO exam = examMapper.selectById(examinationId);
         assertNotNull(exam.getScorePublishTime());
         assertEquals(ExamExaminationStatusEnum.ARCHIVED.getStatus(), exam.getStatus());

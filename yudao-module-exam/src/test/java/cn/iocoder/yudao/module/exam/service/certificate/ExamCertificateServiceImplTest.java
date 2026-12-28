@@ -27,7 +27,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -204,7 +203,7 @@ public class ExamCertificateServiceImplTest extends BaseExamServiceTest {
     private void updateExamTemplate(Long examinationId) {
         ExamExaminationDO exam = examService.getExam(examinationId);
         examService.updateExam(buildExamSaveReqVO(exam.getPaperId(), false).setId(examinationId)
-                .setVersion(exam.getVersion()).setStartTime(exam.getStartTime()).setEndTime(exam.getEndTime())
+                .setStartTime(exam.getStartTime()).setEndTime(exam.getEndTime())
                 .setCertificateTemplateId(templateId));
     }
 
@@ -232,7 +231,7 @@ public class ExamCertificateServiceImplTest extends BaseExamServiceTest {
     private Boolean adjustScore(Long answerId, String score) {
         ExamAnswerQuestionDO question = getAnswerQuestion(answerId, multiple);
         return markService.adjustScore(new ExamMarkAdjustReqVO().setAnswerId(answerId).setId(question.getId())
-                .setVersion(question.getVersion()).setScore(new BigDecimal(score)).setReason("复核"),
+                .setScore(new BigDecimal(score)).setReason("复核"),
                 ADMIN_USER_ID).getCertificateAffected();
     }
 
@@ -294,13 +293,13 @@ public class ExamCertificateServiceImplTest extends BaseExamServiceTest {
     }
 
     @Test
-    public void testDownloadCertificateZip_fontInvalid() {
+    public void testDownloadCertificateZip_renderFailed() {
         // 准备参数
         Long examinationId = createExam(false, exam -> exam.setCertificateTemplateId(templateId));
         submitAnswer(examinationId, USER_ID_A, false);
         MockHttpServletResponse response = new MockHttpServletResponse();
         // mock 方法
-        doThrow(new IllegalStateException("字体不可用")).when(certificatePdfRenderer).validate(any());
+        doThrow(new IllegalStateException("字体不可用")).when(certificatePdfRenderer).render(any(), any());
 
         // 调用，并断言异常：连续调用 3 次，每次失败后都释放名额
         for (int i = 0; i < 3; i++) {
@@ -308,8 +307,6 @@ public class ExamCertificateServiceImplTest extends BaseExamServiceTest {
                     () -> certificateService.downloadCertificateZip(examinationId, null, response));
             assertEquals("字体不可用", ex.getMessage());
         }
-        // 断言：没有写入响应，可以正常返回错误提示
-        assertEquals(0, response.getContentAsByteArray().length);
     }
 
     @Test
@@ -343,41 +340,6 @@ public class ExamCertificateServiceImplTest extends BaseExamServiceTest {
         String certificateNo = certificateMapper.selectByExaminationIdAndUserId(examinationId, USER_ID_A).getCertificateNo();
         assertNotNull(certificateService.getCertificateByCertificateNo(certificateNo));
         assertNull(certificateService.getCertificateByCertificateNo(certificateNo.substring(0, 12)));
-    }
-
-    @Test
-    public void testGenerateCertificateNo_overlappingPrefixAfterRedisReset() {
-        // 准备参数：先用长前缀生成冲突格式证书号，再清 Redis 给短前缀发证
-        String today = LocalDateTime.now().toLocalDate().format(DateTimeFormatter.BASIC_ISO_DATE);
-        ExamCertificateTemplateSaveReqVO shortTplReq = buildTemplate().setNoPrefix("S2");
-        Long shortTplId = certificateTemplateService.createCertificateTemplate(shortTplReq);
-        Long examinationId = createExam(false, exam -> exam.setCertificateTemplateId(shortTplId));
-        submitAnswer(examinationId, USER_ID_A, false);
-        ExamCertificateDO certA = certificateMapper.selectByExaminationIdAndUserId(examinationId, USER_ID_A);
-        // 模拟存在长前缀 S2{today}A 的证书号（字符 'A' > '0'）
-        certificateMapper.updateById(new ExamCertificateDO().setId(certA.getId())
-                .setCertificateNo("S2" + today + "A" + today + "000001"));
-        stringRedisTemplate.delete(stringRedisTemplate.keys("exam:*"));
-
-        // 调用，并断言：为 B 自动颁证不应抛出 NumberFormatException
-        submitAnswer(examinationId, USER_ID_B, false);
-        ExamCertificateDO certB = certificateMapper.selectByExaminationIdAndUserId(examinationId, USER_ID_B);
-        assertEquals("S2" + today + "000001", certB.getCertificateNo());
-    }
-
-    @Test
-    public void testGenerateCertificateNo_syncAfterRedisReset() {
-        // 准备参数：A 已颁发 1 号，之后 Redis 中的序号丢失
-        Long examinationId = createExam(false, exam -> exam.setCertificateTemplateId(templateId));
-        submitAnswer(examinationId, USER_ID_A, false);
-        ExamCertificateDO certificateA = certificateMapper.selectByExaminationIdAndUserId(examinationId, USER_ID_A);
-        assertTrue(certificateA.getCertificateNo().endsWith("000001"), certificateA.getCertificateNo());
-        stringRedisTemplate.delete(stringRedisTemplate.keys("exam:*"));
-
-        // 调用，并断言：编号冲突后，按库内的最大编号校准并重试
-        submitAnswer(examinationId, USER_ID_B, false);
-        ExamCertificateDO certificateB = certificateMapper.selectByExaminationIdAndUserId(examinationId, USER_ID_B);
-        assertTrue(certificateB.getCertificateNo().endsWith("000002"), certificateB.getCertificateNo());
     }
 
     @Test

@@ -184,17 +184,6 @@ public class ExamQuestionController {
         return success(questionService.importQuestionExcel(bankId, file, skipDuplicate));
     }
 
-    @PostMapping("/export-import-error-excel")
-    @Operation(summary = "导出 Excel 中预检未通过的行")
-    @Parameter(name = "file", description = "Excel 文件", required = true)
-    @Parameter(name = "bankId", description = "题库编号", required = true, example = "1024")
-    @PreAuthorize("@ss.hasPermission('exam:question:import')")
-    public void exportImportErrorExcel(@RequestParam("file") MultipartFile file, @RequestParam("bankId") Long bankId,
-                                       HttpServletResponse response) throws IOException {
-        ExcelUtils.write(response, "试题导入错误行.xls", "试题列表", ExamQuestionImportErrorExcelVO.class,
-                questionService.getImportErrorList(bankId, file));
-    }
-
     // ========== VO 拼装 ==========
 
     private ExamQuestionRespVO buildQuestion(ExamQuestionDO question) {

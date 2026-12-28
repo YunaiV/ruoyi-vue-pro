@@ -68,7 +68,6 @@ CREATE TABLE IF NOT EXISTS "exam_paper" (
     "sections" text,
     "status" tinyint NOT NULL DEFAULT 0,
     "publish_time" timestamp DEFAULT NULL,
-    "version" int NOT NULL DEFAULT 0,
     "remark" varchar(500) DEFAULT '',
     "creator" varchar(64) DEFAULT '',
     "create_time" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -116,8 +115,7 @@ CREATE TABLE IF NOT EXISTS "exam_paper_question" (
     "update_time" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "deleted" bit NOT NULL DEFAULT FALSE,
     "tenant_id" bigint NOT NULL DEFAULT 0,
-    PRIMARY KEY ("id"),
-    CONSTRAINT "uk_tenant_paper_question_exam_paper_question" UNIQUE ("tenant_id", "paper_id", "section_key", "rule_id", "question_id")
+    PRIMARY KEY ("id")
 ) COMMENT '试卷试题';
 
 CREATE TABLE IF NOT EXISTS "exam_examination" (
@@ -149,7 +147,6 @@ CREATE TABLE IF NOT EXISTS "exam_examination" (
     "status" tinyint NOT NULL DEFAULT 0,
     "publish_time" timestamp DEFAULT NULL,
     "notice" text,
-    "version" int NOT NULL DEFAULT 0,
     "creator" varchar(64) DEFAULT '',
     "create_time" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updater" varchar(64) DEFAULT '',
@@ -206,7 +203,6 @@ CREATE TABLE IF NOT EXISTS "exam_answer" (
     "mark_status" tinyint NOT NULL DEFAULT 0,
     "marker_user_id" bigint DEFAULT NULL,
     "mark_time" timestamp DEFAULT NULL,
-    "wrong_synced" bit NOT NULL DEFAULT FALSE,
     "user_ip" varchar(64) DEFAULT '',
     "creator" varchar(64) DEFAULT '',
     "create_time" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -240,7 +236,6 @@ CREATE TABLE IF NOT EXISTS "exam_answer_question" (
     "marker_user_id" bigint DEFAULT NULL,
     "mark_time" timestamp DEFAULT NULL,
     "mark_remark" varchar(500) DEFAULT '',
-    "version" int NOT NULL DEFAULT 0,
     "creator" varchar(64) DEFAULT '',
     "create_time" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updater" varchar(64) DEFAULT '',

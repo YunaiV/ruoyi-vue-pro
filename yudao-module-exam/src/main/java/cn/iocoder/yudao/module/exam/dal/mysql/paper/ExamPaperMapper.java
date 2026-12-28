@@ -7,7 +7,6 @@ import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperPageReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.paper.ExamPaperDO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.Collection;
@@ -37,17 +36,6 @@ public interface ExamPaperMapper extends BaseMapperX<ExamPaperDO> {
         return selectList(new LambdaQueryWrapperX<ExamPaperDO>()
                 .eq(ExamPaperDO::getStatus, status)
                 .orderByDesc(ExamPaperDO::getId));
-    }
-
-    default int updateByIdAndStatus(Long id, Integer status, ExamPaperDO updateObj) {
-        return update(updateObj, new LambdaUpdateWrapper<ExamPaperDO>()
-                .eq(ExamPaperDO::getId, id).eq(ExamPaperDO::getStatus, status));
-    }
-
-    default int updateByIdAndStatusAndVersion(Long id, Integer status, Integer version, ExamPaperDO updateObj) {
-        return update(updateObj, new LambdaUpdateWrapper<ExamPaperDO>()
-                .eq(ExamPaperDO::getId, id).eq(ExamPaperDO::getStatus, status)
-                .eq(ExamPaperDO::getVersion, version));
     }
 
     default Map<Long, Long> selectCountMapGroupByCategoryId(Collection<Long> categoryIds) {

@@ -220,11 +220,6 @@ public class ExamPracticeServiceImplTest extends BaseExamServiceTest {
         Long answerId = submitAnswer(examinationId, USER_ID_A, false);
         assertTrue(getUserQuestion(blank).getWrong());
         assertNull(getUserQuestion(single));
-        assertTrue(answerMapper.selectById(answerId).getWrongSynced());
-
-        // 调用：重复同步
-        userQuestionService.createWrongQuestionListByAnswer(answerId);
-        // 断言：不会重复累计
         assertEquals(1, getUserQuestion(blank).getWrongCount());
 
         // 调用，并断言：改分后移出；之后又在其它地方答错时，不移出

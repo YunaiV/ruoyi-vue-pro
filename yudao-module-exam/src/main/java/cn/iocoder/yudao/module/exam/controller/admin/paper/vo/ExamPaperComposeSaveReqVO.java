@@ -3,13 +3,13 @@ package cn.iocoder.yudao.module.exam.controller.admin.paper.vo;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
 import cn.iocoder.yudao.module.exam.enums.paper.ExamPaperModeEnum;
+import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionDifficultyEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
-import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -27,10 +27,6 @@ public class ExamPaperComposeSaveReqVO {
     @NotNull(message = "试卷编号不能为空")
     private Long id;
 
-    @Schema(description = "乐观锁版本号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
-    @NotNull(message = "版本号不能为空")
-    private Integer version;
-
     @Schema(description = "大题列表", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "大题列表不能为空")
     @Size(max = 20, message = "大题不能超过 20 个")
@@ -45,7 +41,6 @@ public class ExamPaperComposeSaveReqVO {
 
     @Schema(description = "固定试题列表", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "固定试题列表不能为空")
-    @Size(max = 300, message = "固定试题不能超过 300 道")
     @Valid
     private List<Question> questions;
 
@@ -91,13 +86,13 @@ public class ExamPaperComposeSaveReqVO {
         @InEnum(ExamQuestionTypeEnum.class)
         private Integer questionType;
 
-        @Schema(description = "难度，参见 ExamQuestionDifficultyEnum 枚举；0 表示不限", example = "0")
+        @Schema(description = "难度，参见 ExamQuestionDifficultyEnum 枚举；为空表示不限", example = "2")
+        @InEnum(ExamQuestionDifficultyEnum.class)
         private Integer difficulty;
 
         @Schema(description = "抽题数", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
         @NotNull(message = "抽题数不能为空")
         @Min(value = 1, message = "抽题数不能小于 1")
-        @Max(value = 300, message = "抽题数不能大于 300")
         private Integer questionCount;
 
         @Schema(description = "每题分值", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")

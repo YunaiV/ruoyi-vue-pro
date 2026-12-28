@@ -176,9 +176,9 @@ public class ExamScoreEvaluatorTest {
         assertResult(evaluate(ExamQuestionTypeEnum.BLANK, answer, new ExamQuestionDO.ScoreRule().setIgnoreCase(false), "2",
                 answer("JAVA")), ExamAnswerResultEnum.WRONG, "0");
 
-        // 调用，并断言：不忽略空格
-        assertResult(evaluate(ExamQuestionTypeEnum.BLANK, answer, new ExamQuestionDO.ScoreRule().setTrimSpace(false), "2",
-                answer(" Java")), ExamAnswerResultEnum.WRONG, "0");
+        // 调用，并断言：始终忽略首尾空格
+        assertResult(evaluate(ExamQuestionTypeEnum.BLANK, answer, null, "2", answer(" Java ")),
+                ExamAnswerResultEnum.RIGHT, "2");
     }
 
     @Test

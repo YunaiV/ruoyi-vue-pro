@@ -138,9 +138,5 @@ public class ExamAnswerQuestionDO extends TenantBaseDO {
      * 阅卷评语
      */
     private String markRemark;
-    /**
-     * 乐观锁版本号
-     */
-    private Integer version;
 
 }

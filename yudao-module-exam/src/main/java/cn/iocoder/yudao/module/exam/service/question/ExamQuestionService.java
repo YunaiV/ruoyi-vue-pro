@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.exam.service.question;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionImportErrorExcelVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionImportExcelVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionImportRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionPageReqVO;
@@ -200,15 +199,6 @@ public interface ExamQuestionService {
      * @return 导入结果
      */
     ExamQuestionImportRespVO importQuestionExcel(Long bankId, MultipartFile file, Boolean skipDuplicate);
-
-    /**
-     * 查询 Excel 中预检未通过的行
-     *
-     * @param bankId 题库编号
-     * @param file Excel 文件
-     * @return 未通过的行，包含错误原因
-     */
-    List<ExamQuestionImportErrorExcelVO> getImportErrorList(Long bankId, MultipartFile file);
 
     /**
      * 查询导入模板的示例数据，每种题型 1 行

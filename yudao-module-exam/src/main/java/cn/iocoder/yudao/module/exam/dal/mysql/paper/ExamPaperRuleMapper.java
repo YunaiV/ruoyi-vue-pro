@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.exam.dal.mysql.paper;
 
-import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
@@ -12,7 +11,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
 /**
@@ -43,19 +41,8 @@ public interface ExamPaperRuleMapper extends BaseMapperX<ExamPaperRuleDO> {
                 row -> MapUtil.getLong(row, "total_count", 0L));
     }
 
-    /**
-     * 删除试卷的抽题规则：保存组卷时整体重建
-     *
-     * @param paperId 试卷编号
-     */
-    // TODO @AI：不要 mapper 里搞；应该 service 里弄；
-    default void deleteListByPaperId(Long paperId) {
-        // 先查询，再按编号删除。直接按试卷删除时，如果没有数据，MySQL 会持有间隙锁，多人同时组卷会死锁
-        List<ExamPaperRuleDO> list = selectList(new LambdaQueryWrapperX<ExamPaperRuleDO>()
-                .select(ExamPaperRuleDO::getId).eq(ExamPaperRuleDO::getPaperId, paperId));
-        if (CollUtil.isNotEmpty(list)) {
-            deleteByIds(convertList(list, ExamPaperRuleDO::getId));
-        }
+    default int deleteListByPaperId(Long paperId) {
+        return delete(ExamPaperRuleDO::getPaperId, paperId);
     }
 
 }

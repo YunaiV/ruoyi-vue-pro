@@ -107,7 +107,6 @@ public class ExamTakeServiceImplTest extends BaseExamServiceTest {
         ExamAnswerDO answer = answerMapper.selectById(answerId);
         assertEquals(ExamAnswerStatusEnum.FINISHED.getStatus(), answer.getStatus());
         assertEquals(0, new BigDecimal("2").compareTo(answer.getTotalScore()));
-        assertTrue(answer.getWrongSynced());
         assertEquals(1, userQuestionService.getUserQuestion(USER_ID_A, blank.getId()).getWrongCount());
         assertEquals(answerId, candidateMapper.selectByExaminationIdAndUserId(
                 examinationId, USER_ID_A).getValidAnswerId());
@@ -198,21 +197,12 @@ public class ExamTakeServiceImplTest extends BaseExamServiceTest {
         Long examinationId = createExam(false, exam -> exam.setPasswordRequired(true).setAccessPassword("1024"));
         ExamPortalAnswerStartReqVO reqVO = new ExamPortalAnswerStartReqVO().setExaminationId(examinationId).setPassword("1");
 
-        // 调用，并断言异常：前 4 次提示剩余次数，第 5 次锁定
-        for (int count = 4; count > 0; count--) {
-            assertServiceException(() -> takeService.startAnswer(USER_ID_A, reqVO, USER_IP),
-                    ANSWER_PASSWORD_ERROR, count);
-        }
-        assertServiceException(() -> takeService.startAnswer(USER_ID_A, reqVO, USER_IP),
-                ANSWER_PASSWORD_LOCKED);
+        // 调用，并断言异常：口令错误
+        assertServiceException(() -> takeService.startAnswer(USER_ID_A, reqVO, USER_IP), ANSWER_PASSWORD_ERROR);
 
-        // 调用，并断言异常：锁定后，口令正确也不能开考
+        // 调用，并断言：口令正确
         reqVO.setPassword("1024");
-        assertServiceException(() -> takeService.startAnswer(USER_ID_A, reqVO, USER_IP),
-                ANSWER_PASSWORD_LOCKED);
-
-        // 调用，并断言：不影响其他考生
-        assertTrue(takeService.startAnswer(USER_ID_B, reqVO, USER_IP) > 0);
+        assertTrue(takeService.startAnswer(USER_ID_A, reqVO, USER_IP) > 0);
     }
 
     @Test

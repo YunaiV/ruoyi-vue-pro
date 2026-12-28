@@ -19,7 +19,6 @@ public class ExamPaperRuleStockReqVO {
     private List<ExamPaperComposeSaveReqVO.Rule> rules;
 
     @Schema(description = "固定试题编号列表，不参与随机抽题", example = "1,2")
-    @Size(max = 300, message = "固定试题数量不能超过 300 道")
     private List<Long> questionIds;
 
 }

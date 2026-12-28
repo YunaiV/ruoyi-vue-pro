@@ -15,7 +15,6 @@ import java.util.Arrays;
 @AllArgsConstructor
 public enum ExamMarkActionTypeEnum implements ArrayValuable<Integer> {
 
-    MARK(1, "首次人工阅卷"),
     ADJUST(2, "人工调分"),
     CORRECT(3, "勘误批量重判");
 

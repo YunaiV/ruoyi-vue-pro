@@ -200,8 +200,7 @@ public final class ExamQuestionUtils {
                     ExamPartialScoreModeEnum.HALF.getMode()));
         } else if (isType(type, ExamQuestionTypeEnum.BLANK)) {
             rule.setBlankOrdered(ObjUtil.defaultIfNull(sourceRule.getBlankOrdered(), true))
-                    .setIgnoreCase(ObjUtil.defaultIfNull(sourceRule.getIgnoreCase(), true))
-                    .setTrimSpace(ObjUtil.defaultIfNull(sourceRule.getTrimSpace(), true));
+                    .setIgnoreCase(ObjUtil.defaultIfNull(sourceRule.getIgnoreCase(), true));
         } else if (isType(type, ExamQuestionTypeEnum.ESSAY)) {
             rule.setKeywordAutoScore(Boolean.TRUE.equals(sourceRule.getKeywordAutoScore()));
         }

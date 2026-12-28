@@ -20,7 +20,6 @@ import cn.iocoder.yudao.module.exam.dal.mysql.answer.ExamAnswerQuestionMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.bank.ExamBankMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.exam.ExamCandidateMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.question.ExamQuestionMapper;
-import cn.iocoder.yudao.module.exam.dal.redis.exam.ExamPasswordRateLimitRedisDAO;
 import cn.iocoder.yudao.module.exam.dal.redis.no.ExamNoRedisDAO;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamStandardAnswerVisibleTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScopeTypeEnum;
@@ -31,6 +30,7 @@ import cn.iocoder.yudao.module.exam.enums.question.ExamPartialScoreModeEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionTypeEnum;
 import cn.iocoder.yudao.module.exam.framework.pdf.config.ExamPdfConfiguration;
 import cn.iocoder.yudao.module.exam.framework.pdf.core.ExamCertificatePdfRenderer;
+import cn.iocoder.yudao.module.exam.framework.system.ExamSystemAdapter;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerServiceImpl;
 import cn.iocoder.yudao.module.exam.service.answer.ExamPortalExamServiceImpl;
 import cn.iocoder.yudao.module.exam.service.answer.ExamScoreEvaluator;
@@ -106,7 +106,7 @@ import static org.mockito.Mockito.lenient;
         ExamMarkServiceImpl.class, ExamMarkRecordServiceImpl.class, ExamPracticeServiceImpl.class,
         ExamUserQuestionServiceImpl.class, ExamCertificateServiceImpl.class,
         ExamCertificateTemplateServiceImpl.class, ExamHomeServiceImpl.class,
-        ExamPasswordRateLimitRedisDAO.class, ExamNoRedisDAO.class})
+        ExamSystemAdapter.class, ExamNoRedisDAO.class})
 public abstract class BaseExamServiceTest extends BaseDbAndRedisUnitTest {
 
     /**
@@ -255,11 +255,11 @@ public abstract class BaseExamServiceTest extends BaseDbAndRedisUnitTest {
         if (withEssay) {
             questions.add(buildPaperQuestion(essay, "10"));
         }
-        Integer version = paperService.updatePaperCompose(new ExamPaperComposeSaveReqVO().setId(paperId).setVersion(0)
+        paperService.updatePaperCompose(new ExamPaperComposeSaveReqVO().setId(paperId)
                 .setSections(Collections.singletonList(new ExamPaperComposeSaveReqVO.Section().setKey("s1")
                         .setTitle("大题").setMode(ExamPaperModeEnum.FIXED.getMode())))
                 .setRules(new ArrayList<>()).setQuestions(questions));
-        paperService.publishPaper(paperId, version);
+        paperService.publishPaper(paperId);
         return paperId;
     }
 
@@ -275,7 +275,7 @@ public abstract class BaseExamServiceTest extends BaseDbAndRedisUnitTest {
         ExamExaminationSaveReqVO reqVO = buildExamSaveReqVO(createPaper(withEssay), withEssay);
         consumer.accept(reqVO);
         Long examinationId = examService.createExam(reqVO);
-        examService.publishExam(examinationId, 0);
+        examService.publishExam(examinationId);
         return examinationId;
     }
 

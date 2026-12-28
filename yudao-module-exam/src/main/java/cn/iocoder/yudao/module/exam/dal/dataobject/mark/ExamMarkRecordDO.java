@@ -65,7 +65,7 @@ public class ExamMarkRecordDO extends TenantBaseDO {
      */
     private Integer actionType;
     /**
-     * 变更前得分；首次阅卷时为空
+     * 变更前得分
      */
     private BigDecimal oldScore;
     /**

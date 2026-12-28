@@ -1,0 +1,47 @@
+package cn.iocoder.yudao.module.exam.controller.admin.exam;
+
+import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamQuestionOptionStatRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamStatisticsRespVO;
+import cn.iocoder.yudao.module.exam.service.exam.ExamStatisticsService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.Resource;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+
+@Tag(name = "管理后台 - 考情统计")
+@RestController
+@RequestMapping("/exam/statistics")
+@Validated
+public class ExamStatisticsController {
+
+    @Resource
+    private ExamStatisticsService statisticsService;
+
+    @GetMapping("/get")
+    @Operation(summary = "查询考情统计")
+    @Parameter(name = "examinationId", description = "考试编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('exam:examination:query')")
+    public CommonResult<ExamStatisticsRespVO> getExamStatistics(@RequestParam("examinationId") Long examinationId) {
+        return success(statisticsService.getExamStatistics(examinationId));
+    }
+
+    @GetMapping("/get-question-option-stat")
+    @Operation(summary = "查询单题的选项分布")
+    @Parameter(name = "examinationId", description = "考试编号", required = true, example = "1024")
+    @Parameter(name = "questionId", description = "试题编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('exam:examination:query')")
+    public CommonResult<ExamQuestionOptionStatRespVO> getQuestionOptionStat(
+            @RequestParam("examinationId") Long examinationId, @RequestParam("questionId") Long questionId) {
+        return success(statisticsService.getQuestionOptionStat(examinationId, questionId));
+    }
+
+}

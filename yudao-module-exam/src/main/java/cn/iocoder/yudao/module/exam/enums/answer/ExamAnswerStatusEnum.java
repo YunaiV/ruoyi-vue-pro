@@ -16,7 +16,6 @@ import java.util.Arrays;
 public enum ExamAnswerStatusEnum implements ArrayValuable<Integer> {
 
     ANSWERING(1, "答题中"),
-    JUDGING(2, "判分中"),
     MARKING(3, "待阅卷"),
     FINISHED(4, "已完成"),
     INVALID(5, "已作废");

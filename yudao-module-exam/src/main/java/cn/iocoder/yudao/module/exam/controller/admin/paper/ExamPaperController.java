@@ -6,7 +6,6 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.*;
-import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.category.ExamCategoryDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.paper.ExamPaperDO;
 import cn.iocoder.yudao.module.exam.service.category.ExamCategoryService;
@@ -65,10 +64,11 @@ public class ExamPaperController {
     }
 
     @PutMapping("/update-compose")
-    @Operation(summary = "更新试卷的大题、抽题规则与固定试题", description = "返回新的版本号")
+    @Operation(summary = "更新试卷的大题、抽题规则与固定试题")
     @PreAuthorize("@ss.hasPermission('exam:paper:update')")
-    public CommonResult<Integer> updatePaperCompose(@Valid @RequestBody ExamPaperComposeSaveReqVO updateReqVO) {
-        return success(paperService.updatePaperCompose(updateReqVO));
+    public CommonResult<Boolean> updatePaperCompose(@Valid @RequestBody ExamPaperComposeSaveReqVO updateReqVO) {
+        paperService.updatePaperCompose(updateReqVO);
+        return success(true);
     }
 
     @PutMapping("/update-status")
@@ -80,12 +80,11 @@ public class ExamPaperController {
     }
 
     @PutMapping("/publish")
-    @Operation(summary = "发布试卷", description = "发布后冻结试题快照，不能再修改")
+    @Operation(summary = "发布试卷", description = "发布后冻结固定试题的快照，不能再修改")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
-    @Parameter(name = "version", description = "乐观锁版本号", required = true, example = "1")
     @PreAuthorize("@ss.hasPermission('exam:paper:publish')")
-    public CommonResult<Boolean> publishPaper(@RequestParam("id") Long id, @RequestParam("version") Integer version) {
-        paperService.publishPaper(id, version);
+    public CommonResult<Boolean> publishPaper(@RequestParam("id") Long id) {
+        paperService.publishPaper(id);
         return success(true);
     }
 
@@ -93,7 +92,7 @@ public class ExamPaperController {
     @Operation(summary = "复制试卷", description = "复制成新的草稿，使用题库中最新的试题内容")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('exam:paper:copy')")
-    public CommonResult<ExamPaperCopyRespVO> copyPaper(@RequestParam("id") Long id) {
+    public CommonResult<Long> copyPaper(@RequestParam("id") Long id) {
         return success(paperService.copyPaper(id));
     }
 
@@ -148,35 +147,12 @@ public class ExamPaperController {
         return success(paperService.getPaperRuleStockList(reqVO));
     }
 
-    // TODO @AI：为什么是 string 噢？
-    @GetMapping("/practice-bank-list")
-    @Operation(summary = "查询试卷使用的、已开放刷题的题库列表", description = "用于发布前提示泄题风险")
-    @Parameter(name = "id", description = "试卷编号", required = true, example = "1024")
-    @PreAuthorize("@ss.hasPermission('exam:paper:query')")
-    public CommonResult<List<String>> getPracticeBankNameList(@RequestParam("id") Long id) {
-        return success(convertList(paperService.getPracticeBankListByPaperId(id), ExamBankDO::getName));
-    }
-
     @GetMapping("/get-preview")
-    @Operation(summary = "查询试卷预览", description = "包含答案；随机大题按种子抽题")
+    @Operation(summary = "查询试卷预览", description = "包含答案与解析，打印空白卷时由前端隐藏；随机大题每次随机抽题")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
-    @Parameter(name = "seed", description = "抽题种子，为空时随机生成", example = "1024")
     @PreAuthorize("@ss.hasPermission('exam:paper:query')")
-    public CommonResult<ExamPaperPreviewRespVO> getPaperPreview(
-            @RequestParam("id") Long id, @RequestParam(value = "seed", required = false) Long seed) {
-        return success(paperService.getPaperPreview(id, seed, true));
-    }
-
-    @GetMapping("/get-print")
-    @Operation(summary = "查询试卷打印数据")
-    @Parameter(name = "id", description = "编号", required = true, example = "1024")
-    @Parameter(name = "seed", description = "抽题种子，为空时随机生成", example = "1024")
-    @Parameter(name = "withAnswer", description = "是否包含答案与解析", required = true, example = "false")
-    @PreAuthorize("@ss.hasPermission('exam:paper:print')")
-    public CommonResult<ExamPaperPreviewRespVO> getPaperPrint(
-            @RequestParam("id") Long id, @RequestParam(value = "seed", required = false) Long seed,
-            @RequestParam("withAnswer") Boolean withAnswer) {
-        return success(paperService.getPaperPreview(id, seed, withAnswer));
+    public CommonResult<ExamPaperPreviewRespVO> getPaperPreview(@RequestParam("id") Long id) {
+        return success(paperService.getPaperPreview(id));
     }
 
     // ========== VO 拼装 ==========

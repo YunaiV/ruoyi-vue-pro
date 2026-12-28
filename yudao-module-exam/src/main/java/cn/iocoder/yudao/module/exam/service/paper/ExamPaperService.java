@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.exam.service.paper;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperComposeRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperComposeSaveReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperCopyRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperPreviewRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperRuleStockReqVO;
@@ -46,9 +45,8 @@ public interface ExamPaperService {
      * 更新试卷的大题、抽题规则与固定试题，只支持草稿
      *
      * @param updateReqVO 更新信息
-     * @return 新的版本号
      */
-    Integer updatePaperCompose(@Valid ExamPaperComposeSaveReqVO updateReqVO);
+    void updatePaperCompose(@Valid ExamPaperComposeSaveReqVO updateReqVO);
 
     /**
      * 更新试卷状态，只支持已发布与已停用之间的切换
@@ -59,20 +57,19 @@ public interface ExamPaperService {
     void updatePaperStatus(Long id, Integer status);
 
     /**
-     * 发布试卷：冻结固定试题与随机候选题的快照，发布后不能修改
+     * 发布试卷：冻结固定试题的快照，发布后不能修改；随机试题在开考时从题库实时抽取
      *
      * @param id 编号
-     * @param version 版本号
      */
-    void publishPaper(Long id, Integer version);
+    void publishPaper(Long id);
 
     /**
      * 复制试卷，生成新的草稿
      *
      * @param id 编号
-     * @return 复制结果
+     * @return 新试卷的编号
      */
-    ExamPaperCopyRespVO copyPaper(Long id);
+    Long copyPaper(Long id);
 
     /**
      * 删除试卷
@@ -147,17 +144,17 @@ public interface ExamPaperService {
     List<ExamPaperRuleStockRespVO> getPaperRuleStockList(@Valid ExamPaperRuleStockReqVO reqVO);
 
     /**
-     * 查询试卷预览
+     * 查询试卷预览：随机大题每次随机抽题，包含答案与解析
      *
      * @param id 编号
-     * @param seed 抽题种子，为空时随机生成
-     * @param withAnswer 是否包含答案与解析
      * @return 预览
      */
-    ExamPaperPreviewRespVO getPaperPreview(Long id, Long seed, Boolean withAnswer);
+    ExamPaperPreviewRespVO getPaperPreview(Long id);
 
     /**
      * 按种子生成一份试卷的试题，包含快照；按大题顺序、题目顺序排列
+     *
+     * 固定试题读取试卷中冻结的快照（草稿使用题库中最新的内容），随机试题从题库中当前启用的试题实时抽取
      *
      * @param paper 试卷
      * @param seed 抽题种子
@@ -166,15 +163,7 @@ public interface ExamPaperService {
     List<ExamPaperQuestionDO> drawPaperQuestionList(ExamPaperDO paper, long seed);
 
     /**
-     * 查询试卷使用的、已开放刷题的题库列表
-     *
-     * @param id 编号
-     * @return 题库列表
-     */
-    List<ExamBankDO> getPracticeBankListByPaperId(Long id);
-
-    /**
-     * 查询试卷中的指定试题，包含固定题与随机候选题
+     * 查询试卷中的指定固定试题；随机试题只存在于答卷中
      *
      * @param id 编号
      * @param questionIds 试题编号数组
