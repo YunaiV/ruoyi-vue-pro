@@ -24,8 +24,6 @@ import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.mark.ExamMarkRecordDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
-import cn.iocoder.yudao.module.exam.dal.mysql.answer.ExamAnswerMapper;
-import cn.iocoder.yudao.module.exam.dal.mysql.answer.ExamAnswerQuestionMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.bank.ExamBankMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.exam.ExamCandidateMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.question.ExamQuestionMapper;
@@ -39,21 +37,15 @@ import cn.iocoder.yudao.module.exam.enums.mark.ExamMarkActionTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.paper.ExamPaperModeEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamPartialScoreModeEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionTypeEnum;
+import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerServiceImpl;
-import cn.iocoder.yudao.module.exam.service.answer.ExamPortalExamServiceImpl;
-import cn.iocoder.yudao.module.exam.service.answer.ExamScoreEvaluator;
-import cn.iocoder.yudao.module.exam.service.answer.ExamTakeService;
-import cn.iocoder.yudao.module.exam.service.answer.ExamTakeServiceImpl;
 import cn.iocoder.yudao.module.exam.service.bank.ExamBankServiceImpl;
 import cn.iocoder.yudao.module.exam.service.category.ExamCategoryServiceImpl;
 import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateService;
 import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateTemplateService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamCandidateServiceImpl;
-import cn.iocoder.yudao.module.exam.service.exam.ExamCorrectionService;
-import cn.iocoder.yudao.module.exam.service.exam.ExamCorrectionServiceImpl;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationServiceImpl;
-import cn.iocoder.yudao.module.exam.service.exam.ExamResultServiceImpl;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperServiceImpl;
 import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionServiceImpl;
@@ -103,11 +95,9 @@ import static org.mockito.Mockito.when;
  * @author 芋道源码
  */
 @ImportAutoConfiguration(TransactionAutoConfiguration.class) // 开启事务，使 @Transactional 与 TransactionTemplate 生效
-@Import({ExamScoreEvaluator.class, ExamCategoryServiceImpl.class, ExamBankServiceImpl.class,
-        ExamQuestionServiceImpl.class, ExamPaperServiceImpl.class, ExamExaminationServiceImpl.class,
-        ExamCandidateServiceImpl.class, ExamResultServiceImpl.class, ExamAnswerServiceImpl.class,
-        ExamTakeServiceImpl.class, ExamPortalExamServiceImpl.class, ExamUserQuestionServiceImpl.class,
-        ExamMarkServiceImpl.class, ExamMarkRecordServiceImpl.class, ExamCorrectionServiceImpl.class})
+@Import({ExamCategoryServiceImpl.class, ExamBankServiceImpl.class, ExamQuestionServiceImpl.class,
+        ExamPaperServiceImpl.class, ExamExaminationServiceImpl.class, ExamCandidateServiceImpl.class,
+        ExamAnswerServiceImpl.class, ExamUserQuestionServiceImpl.class, ExamMarkServiceImpl.class})
 public class ExamMarkServiceImplTest extends BaseDbUnitTest {
 
     private static final Long USER_ID_A = 101L;
@@ -121,7 +111,7 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
     @Resource
     private ExamExaminationService examService;
     @Resource
-    private ExamTakeService takeService;
+    private ExamAnswerService answerService;
 
     @Resource
     private ExamBankMapper bankMapper;
@@ -129,10 +119,6 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
     private ExamQuestionMapper questionMapper;
     @Resource
     private ExamCandidateMapper candidateMapper;
-    @Resource
-    private ExamAnswerMapper answerMapper;
-    @Resource
-    private ExamAnswerQuestionMapper answerQuestionMapper;
 
     @MockitoBean
     private AdminUserApi adminUserApi;
@@ -155,13 +141,12 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
 
     @Resource
     private ExamMarkService markService;
-    @Resource
-    private ExamMarkRecordService markRecordService;
-    @Resource
-    private ExamCorrectionService correctionService;
 
     @BeforeEach
     public void setUp() {
+        // mock 方法：部门；default 方法调用真实实现，基于 getChildDeptList 计算
+        lenient().when(deptApi.getSelfAndChildDeptIdList(anyCollection())).thenCallRealMethod();
+
         // mock 方法：用户
         Map<Long, AdminUserRespDTO> userMap = new HashMap<>();
         for (Long userId : Arrays.asList(ADMIN_USER_ID, USER_ID_A, USER_ID_B, MARKER_USER_ID)) {
@@ -222,8 +207,8 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
         // 准备参数：考试有两名阅卷人
         Long answerId = submitAnswer(createExam(true, exam -> exam.setMarkerUserIds(
                 Arrays.asList(MARKER_USER_ID, ADMIN_USER_ID))), USER_ID_A, true);
-        assertEquals(ExamAnswerStatusEnum.MARKING.getStatus(), answerMapper.selectById(answerId).getStatus());
-        assertNull(answerMapper.selectById(answerId).getPassed());
+        assertEquals(ExamAnswerStatusEnum.MARKING.getStatus(), answerService.validateAnswerExists(answerId).getStatus());
+        assertNull(answerService.validateAnswerExists(answerId).getPassed());
 
         // 调用，并断言异常：不是阅卷人
         assertServiceException(() -> markService.getMarkAnswerDetail(answerId, USER_ID_B, false), MARK_NO_PERMISSION);
@@ -258,8 +243,8 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言：由另一名阅卷人完成；答卷记录完成人，首次阅卷不记录流水
         markService.finishAnswer(answerId, ADMIN_USER_ID, false);
-        assertEquals(ADMIN_USER_ID, answerMapper.selectById(answerId).getMarkerUserId());
-        assertTrue(markRecordService.getMarkRecordListByAnswerId(answerId).isEmpty());
+        assertEquals(ADMIN_USER_ID, answerService.validateAnswerExists(answerId).getMarkerUserId());
+        assertTrue(markService.getMarkRecordListByAnswerId(answerId).isEmpty());
 
         // 调用，并断言异常：不能重复完成
         assertServiceException(() -> markService.finishAnswer(answerId, MARKER_USER_ID, false), MARK_NOT_PENDING);
@@ -362,14 +347,14 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言：完成阅卷
         markService.finishAnswer(answerId, MARKER_USER_ID, false);
-        ExamAnswerDO answer = answerMapper.selectById(answerId);
+        ExamAnswerDO answer = answerService.validateAnswerExists(answerId);
         assertEquals(ExamAnswerStatusEnum.FINISHED.getStatus(), answer.getStatus());
         assertEquals(MARKER_USER_ID, answer.getMarkerUserId());
         assertNotNull(answer.getMarkTime());
         assertEquals(0, new BigDecimal("15.5").compareTo(answer.getTotalScore()));
         assertEquals(ExamPassStatusEnum.PASSED.getStatus(),
                 candidateMapper.selectByExaminationIdAndUserId(examinationId, USER_ID_A).getPassStatus());
-        assertTrue(markRecordService.getMarkRecordListByAnswerId(answerId).isEmpty());
+        assertTrue(markService.getMarkRecordListByAnswerId(answerId).isEmpty());
     }
 
     @Test
@@ -388,7 +373,7 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
         assertEquals(0, new BigDecimal("5").compareTo(respVO.getNewTotalScore()));
         assertEquals(ExamPassStatusEnum.PASSED.getStatus(), respVO.getOldPassStatus());
         assertEquals(ExamPassStatusEnum.FAILED.getStatus(), respVO.getNewPassStatus());
-        ExamMarkRecordDO record = markRecordService.getMarkRecordListByAnswerId(answerId).get(0);
+        ExamMarkRecordDO record = markService.getMarkRecordListByAnswerId(answerId).get(0);
         assertEquals(ExamMarkActionTypeEnum.ADJUST.getType(), record.getActionType());
         assertEquals(0, new BigDecimal("4").compareTo(record.getOldScore()));
         // 断言：判分说明更新为人工评分
@@ -414,15 +399,15 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
                 .setStandardAnswer(new ExamQuestionDO.StandardAnswer().setValues(Arrays.asList("A", "B", "C")));
 
         // 调用，并断言：人工定分优先，A 不变；B 由满分变为漏选得一半分
-        ExamCorrectionResultRespVO respVO = correctionService.createCorrection(reqVO, ADMIN_USER_ID);
+        ExamCorrectionResultRespVO respVO = markService.createCorrection(reqVO, ADMIN_USER_ID);
         assertEquals(1, respVO.getTotalCount());
         assertEquals(1, respVO.getDownCount());
-        assertEquals(0, new BigDecimal("7").compareTo(answerMapper.selectById(answerIdA).getTotalScore()));
-        assertEquals(0, new BigDecimal("6").compareTo(answerMapper.selectById(answerIdB).getTotalScore()));
+        assertEquals(0, new BigDecimal("7").compareTo(answerService.validateAnswerExists(answerIdA).getTotalScore()));
+        assertEquals(0, new BigDecimal("6").compareTo(answerService.validateAnswerExists(answerIdB).getTotalScore()));
         assertEquals(ExamMarkActionTypeEnum.CORRECT.getType(),
-                markRecordService.getMarkRecordListByAnswerId(answerIdB).get(0).getActionType());
+                markService.getMarkRecordListByAnswerId(answerIdB).get(0).getActionType());
         // 调用，并断言：同一试题再次勘误，覆盖之前的勘误
-        correctionService.createCorrection(reqVO, ADMIN_USER_ID);
+        markService.createCorrection(reqVO, ADMIN_USER_ID);
         assertEquals(1, examService.getExam(examinationId).getCorrections().size());
         // 断言：题库中的试题不受影响
         assertEquals(2, questionMapper.selectById(multiple.getId()).getStandardAnswer().getValues().size());
@@ -433,14 +418,14 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
         // 准备参数：答题中勘误，全员满分
         Long examinationId = createExam(false, exam -> {});
         Long answerId = startAnswer(examinationId, USER_ID_A);
-        ExamCorrectionResultRespVO respVO = correctionService.createCorrection(new ExamCorrectionSaveReqVO()
+        ExamCorrectionResultRespVO respVO = markService.createCorrection(new ExamCorrectionSaveReqVO()
                 .setExaminationId(examinationId).setQuestionId(blank.getId()).setFullScore(true).setReason("题目有误"), ADMIN_USER_ID);
         assertEquals(0, respVO.getTotalCount());
 
         // 调用：之后交卷，未作答的试题也得满分
-        takeService.submitAnswer(USER_ID_A, buildSaveReqVO(answerId, enterAnswer(answerId, USER_ID_A)));
+        answerService.submitAnswer(USER_ID_A, buildSaveReqVO(answerId, enterAnswer(answerId, USER_ID_A)));
         // 断言
-        assertEquals(0, new BigDecimal("4").compareTo(answerMapper.selectById(answerId).getTotalScore()));
+        assertEquals(0, new BigDecimal("4").compareTo(answerService.validateAnswerExists(answerId).getTotalScore()));
     }
 
     @Test
@@ -451,16 +436,75 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
                 .setQuestionId(essay.getId()).setFullScore(true).setReason("原因");
 
         // 调用，并断言异常：简答题不支持勘误
-        assertServiceException(() -> correctionService.createCorrection(reqVO, ADMIN_USER_ID),
+        assertServiceException(() -> markService.createCorrection(reqVO, ADMIN_USER_ID),
                 EXAM_QUESTION_NOT_EXISTS);
 
         // 调用，并断言异常：没有填写答案
-        assertServiceException(() -> correctionService.createCorrection(reqVO.setQuestionId(single.getId())
+        assertServiceException(() -> markService.createCorrection(reqVO.setQuestionId(single.getId())
                 .setFullScore(false), ADMIN_USER_ID), EXAM_CORRECT_ANSWER_REQUIRED);
 
         // 调用，并断言异常：答案不在选项中
-        assertServiceException(() -> correctionService.createCorrection(reqVO.setStandardAnswer(new ExamQuestionDO.StandardAnswer()
+        assertServiceException(() -> markService.createCorrection(reqVO.setStandardAnswer(new ExamQuestionDO.StandardAnswer()
                 .setValues(Collections.singletonList("D"))), ADMIN_USER_ID), QUESTION_INVALID, "标准答案 D 不在选项中");
+    }
+
+    @Test
+    public void testCreateCorrection_fullScore() {
+        // 准备参数：A、B 的填空题都只答对 1 空，得 2 分
+        Long examinationId = createExam(false, exam -> {});
+        Long answerIdA = submitAnswer(examinationId, USER_ID_A, false);
+        Long answerIdB = submitAnswer(examinationId, USER_ID_B, false);
+
+        // 调用：全员满分
+        ExamCorrectionResultRespVO respVO = markService.createCorrection(new ExamCorrectionSaveReqVO()
+                .setExaminationId(examinationId).setQuestionId(blank.getId()).setFullScore(true)
+                .setReason("题目有误"), ADMIN_USER_ID);
+        // 断言：两份答卷都加分，通过答卷 Service 写回答卷试题与总分
+        assertEquals(2, respVO.getTotalCount());
+        assertEquals(2, respVO.getUpCount());
+        assertEquals(0, respVO.getFailCount());
+        for (Long answerId : Arrays.asList(answerIdA, answerIdB)) {
+            assertEquals(0, new BigDecimal("10").compareTo(answerService.validateAnswerExists(answerId).getTotalScore()));
+            assertEquals(0, new BigDecimal("4").compareTo(getAnswerQuestion(answerId, blank).getFinalScore()));
+            ExamMarkRecordDO record = markService.getMarkRecordListByAnswerId(answerId).get(0);
+            assertEquals(ExamMarkActionTypeEnum.CORRECT.getType(), record.getActionType());
+            assertEquals(0, new BigDecimal("2").compareTo(record.getOldScore()));
+            assertEquals(0, new BigDecimal("4").compareTo(record.getNewScore()));
+            assertEquals("题目有误", record.getReason());
+        }
+
+        // 调用，并断言：重复勘误不会重复计分
+        respVO = markService.createCorrection(new ExamCorrectionSaveReqVO().setExaminationId(examinationId)
+                .setQuestionId(blank.getId()).setFullScore(true).setReason("题目有误"), ADMIN_USER_ID);
+        assertEquals(0, respVO.getUpCount() + respVO.getDownCount());
+        assertEquals(1, markService.getMarkRecordListByAnswerId(answerIdA).size());
+    }
+
+    @Test
+    public void testGetMarkRecordListByAnswerId() {
+        // 准备参数：A 改分两次，B 改分一次
+        Long examinationId = createExam(false, exam -> {});
+        Long answerIdA = submitAnswer(examinationId, USER_ID_A, false);
+        Long answerIdB = submitAnswer(examinationId, USER_ID_B, false);
+        Long questionIdA = getAnswerQuestion(answerIdA, multiple).getId();
+        markService.adjustScore(new ExamMarkAdjustReqVO().setAnswerId(answerIdA).setId(questionIdA)
+                .setScore(BigDecimal.ONE).setReason("第一次"), ADMIN_USER_ID);
+        markService.adjustScore(new ExamMarkAdjustReqVO().setAnswerId(answerIdA).setId(questionIdA)
+                .setScore(new BigDecimal("3")).setReason("第二次"), ADMIN_USER_ID);
+        markService.adjustScore(new ExamMarkAdjustReqVO().setAnswerId(answerIdB)
+                .setId(getAnswerQuestion(answerIdB, multiple).getId()).setScore(BigDecimal.ONE).setReason("复核"),
+                ADMIN_USER_ID);
+
+        // 调用
+        List<ExamMarkRecordDO> records = markService.getMarkRecordListByAnswerId(answerIdA);
+        // 断言：只返回本答卷的流水，按时间倒序
+        assertEquals(2, records.size());
+        assertEquals("第二次", records.get(0).getReason());
+        assertEquals(0, BigDecimal.ONE.compareTo(records.get(0).getOldScore()));
+        assertEquals(0, new BigDecimal("3").compareTo(records.get(0).getNewScore()));
+        assertEquals("第一次", records.get(1).getReason());
+        assertEquals(ADMIN_USER_ID, records.get(1).getOperatorUserId());
+        assertTrue(markService.getMarkRecordListByAnswerId(0L).isEmpty());
     }
 
     // ========== 构造数据 ==========
@@ -537,13 +581,13 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
     }
 
     private Long startAnswer(Long examinationId, Long userId) {
-        return takeService.startAnswer(userId, new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP);
+        return answerService.startAnswer(userId, new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP);
     }
 
     private String enterAnswer(Long answerId, Long userId) {
         ExamTakeEnterReqVO reqVO = new ExamTakeEnterReqVO();
         reqVO.setAnswerId(answerId);
-        return takeService.enterAnswer(userId, reqVO).getSessionToken();
+        return answerService.enterAnswer(userId, reqVO).getSessionToken();
     }
 
     private ExamTakeAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
@@ -552,7 +596,7 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
     }
 
     private ExamAnswerQuestionDO getAnswerQuestion(Long answerId, ExamQuestionDO question) {
-        return convertMap(answerQuestionMapper.selectListByAnswerId(answerId),
+        return convertMap(answerService.getAnswerQuestionList(answerId),
                 ExamAnswerQuestionDO::getQuestionId).get(question.getId());
     }
 
@@ -584,9 +628,9 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
         if (withEssay) {
             items.add(buildAnswer(answerId, essay, "我的作答"));
         }
-        takeService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
+        answerService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
                 items.toArray(new ExamTakeAnswerItemReqVO[0])));
-        takeService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
+        answerService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
         return answerId;
     }
 

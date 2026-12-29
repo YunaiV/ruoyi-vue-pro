@@ -3,7 +3,7 @@ package cn.iocoder.yudao.module.exam.controller.admin.exam;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.correction.ExamCorrectionResultRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.correction.ExamCorrectionSaveReqVO;
-import cn.iocoder.yudao.module.exam.service.exam.ExamCorrectionService;
+import cn.iocoder.yudao.module.exam.service.mark.ExamMarkService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -25,14 +25,14 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 public class ExamCorrectionController {
 
     @Resource
-    private ExamCorrectionService correctionService;
+    private ExamMarkService markService;
 
     @PostMapping("/create")
     @Operation(summary = "执行勘误", description = "对已交卷的答卷重新判分")
     @PreAuthorize("@ss.hasPermission('exam:examination:correct')")
     public CommonResult<ExamCorrectionResultRespVO> createCorrection(
             @Valid @RequestBody ExamCorrectionSaveReqVO reqVO) {
-        return success(correctionService.createCorrection(reqVO, getLoginUserId()));
+        return success(markService.createCorrection(reqVO, getLoginUserId()));
     }
 
 }

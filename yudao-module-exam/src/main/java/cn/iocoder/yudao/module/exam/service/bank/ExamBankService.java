@@ -10,6 +10,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+
 /**
  * 考试题库 Service 接口
  *
@@ -96,12 +98,22 @@ public interface ExamBankService {
     List<ExamBankDO> getPracticeBankList(Long userId);
 
     /**
+     * 查询题库列表
+     *
+     * @param ids 编号数组
+     * @return 题库列表
+     */
+    List<ExamBankDO> getBankList(Collection<Long> ids);
+
+    /**
      * 查询题库 Map
      *
      * @param ids 编号数组
      * @return 题库 Map
      */
-    Map<Long, ExamBankDO> getBankMap(Collection<Long> ids);
+    default Map<Long, ExamBankDO> getBankMap(Collection<Long> ids) {
+        return convertMap(getBankList(ids), ExamBankDO::getId);
+    }
 
     /**
      * 查询分类下的题库数量

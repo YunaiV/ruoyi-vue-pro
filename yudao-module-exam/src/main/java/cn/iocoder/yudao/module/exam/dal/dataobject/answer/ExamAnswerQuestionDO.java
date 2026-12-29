@@ -35,7 +35,7 @@ import java.util.List;
 public class ExamAnswerQuestionDO extends TenantBaseDO {
 
     /**
-     * 未作答的存储内容，参见 ExamScoreEvaluator#normalizeAnswer 方法
+     * 未作答的存储内容，参见 ExamScoreUtils#normalizeAnswer 方法
      */
     public static final String EMPTY_ANSWER = "[]";
 

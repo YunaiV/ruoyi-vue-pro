@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+
 /**
  * 考试分类 Service 接口
  *
@@ -89,12 +91,22 @@ public interface ExamCategoryService {
     List<ExamCategoryDO> getSimpleCategoryList(Integer type, Integer status);
 
     /**
+     * 查询考试分类列表
+     *
+     * @param ids 编号数组
+     * @return 考试分类列表
+     */
+    List<ExamCategoryDO> getCategoryList(Collection<Long> ids);
+
+    /**
      * 查询考试分类 Map
      *
      * @param ids 编号数组
      * @return 考试分类 Map
      */
-    Map<Long, ExamCategoryDO> getCategoryMap(Collection<Long> ids);
+    default Map<Long, ExamCategoryDO> getCategoryMap(Collection<Long> ids) {
+        return convertMap(getCategoryList(ids), ExamCategoryDO::getId);
+    }
 
     /**
      * 查询考试分类自身与全部下级的编号

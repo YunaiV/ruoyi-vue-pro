@@ -6,8 +6,10 @@ import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 部门 API 接口
@@ -72,6 +74,21 @@ public interface DeptApi {
      * @return 子部门列表
      */
     List<DeptRespDTO> getChildDeptList(Collection<Long> ids);
+
+    /**
+     * 查询指定部门及其所有子部门的编号
+     *
+     * @param ids 部门编号数组
+     * @return 部门编号集合，包含指定部门自身
+     */
+    default Set<Long> getSelfAndChildDeptIdList(Collection<Long> ids) {
+        if (CollUtil.isEmpty(ids)) {
+            return new HashSet<>();
+        }
+        Set<Long> deptIds = new HashSet<>(ids);
+        deptIds.addAll(CollectionUtils.convertSet(getChildDeptList(ids), DeptRespDTO::getId));
+        return deptIds;
+    }
 
     /**
      * 查询指定部门的所有父部门

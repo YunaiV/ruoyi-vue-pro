@@ -7,7 +7,6 @@ import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamSubmitTypeEnum;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
-import cn.iocoder.yudao.module.exam.service.exam.ExamResultService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -39,8 +38,6 @@ public class ExamAnswerAutoSubmitJob implements JobHandler {
     private ExamAnswerService answerService;
     @Resource
     private ExamExaminationService examService;
-    @Resource
-    private ExamResultService resultService;
 
     @Override
     @TenantJob
@@ -83,7 +80,7 @@ public class ExamAnswerAutoSubmitJob implements JobHandler {
             for (ExamExaminationDO exam : exams) {
                 lastId = exam.getId();
                 try {
-                    resultService.handleExamEnded(exam);
+                    examService.handleExamEnded(exam);
                     count++;
                 } catch (Exception ex) {
                     log.error("[handleEndedExams][考试({}) 公布成绩失败]", exam.getId(), ex);

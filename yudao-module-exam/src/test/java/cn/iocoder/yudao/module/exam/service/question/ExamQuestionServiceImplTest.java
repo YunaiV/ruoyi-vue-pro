@@ -39,11 +39,8 @@ import cn.iocoder.yudao.module.exam.enums.paper.ExamPaperModeEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamPartialScoreModeEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionDifficultyEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionTypeEnum;
+import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerServiceImpl;
-import cn.iocoder.yudao.module.exam.service.answer.ExamPortalExamServiceImpl;
-import cn.iocoder.yudao.module.exam.service.answer.ExamScoreEvaluator;
-import cn.iocoder.yudao.module.exam.service.answer.ExamTakeService;
-import cn.iocoder.yudao.module.exam.service.answer.ExamTakeServiceImpl;
 import cn.iocoder.yudao.module.exam.service.bank.ExamBankServiceImpl;
 import cn.iocoder.yudao.module.exam.service.category.ExamCategoryServiceImpl;
 import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateService;
@@ -51,8 +48,6 @@ import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateTemplateS
 import cn.iocoder.yudao.module.exam.service.exam.ExamCandidateServiceImpl;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationServiceImpl;
-import cn.iocoder.yudao.module.exam.service.exam.ExamResultServiceImpl;
-import cn.iocoder.yudao.module.exam.service.mark.ExamMarkRecordService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperServiceImpl;
 import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionServiceImpl;
@@ -105,10 +100,9 @@ import static org.mockito.Mockito.lenient;
  * @author 芋道源码
  */
 @ImportAutoConfiguration(TransactionAutoConfiguration.class) // 开启事务，使 @Transactional 与 TransactionTemplate 生效
-@Import({ExamScoreEvaluator.class, ExamCategoryServiceImpl.class, ExamBankServiceImpl.class,
-        ExamQuestionServiceImpl.class, ExamPaperServiceImpl.class, ExamExaminationServiceImpl.class,
-        ExamCandidateServiceImpl.class, ExamResultServiceImpl.class, ExamAnswerServiceImpl.class,
-        ExamTakeServiceImpl.class, ExamPortalExamServiceImpl.class, ExamUserQuestionServiceImpl.class})
+@Import({ExamCategoryServiceImpl.class, ExamBankServiceImpl.class, ExamQuestionServiceImpl.class,
+        ExamPaperServiceImpl.class, ExamExaminationServiceImpl.class, ExamCandidateServiceImpl.class,
+        ExamAnswerServiceImpl.class, ExamUserQuestionServiceImpl.class})
 public class ExamQuestionServiceImplTest extends BaseDbUnitTest {
 
     private static final Long USER_ID_A = 101L;
@@ -122,7 +116,7 @@ public class ExamQuestionServiceImplTest extends BaseDbUnitTest {
     @Resource
     private ExamExaminationService examService;
     @Resource
-    private ExamTakeService takeService;
+    private ExamAnswerService answerService;
 
     @Resource
     private ExamBankMapper bankMapper;
@@ -141,8 +135,6 @@ public class ExamQuestionServiceImplTest extends BaseDbUnitTest {
     private ExamCertificateService certificateService;
     @MockitoBean
     private ExamCertificateTemplateService certificateTemplateService;
-    @MockitoBean
-    private ExamMarkRecordService markRecordService;
 
     /**
      * 单选、多选、填空、简答各 1 题；依次为 2、4、4、10 分
@@ -168,6 +160,9 @@ public class ExamQuestionServiceImplTest extends BaseDbUnitTest {
 
     @BeforeEach
     public void setUp() {
+        // mock 方法：部门；default 方法调用真实实现，基于 getChildDeptList 计算
+        lenient().when(deptApi.getSelfAndChildDeptIdList(anyCollection())).thenCallRealMethod();
+
         // mock 方法：用户
         Map<Long, AdminUserRespDTO> userMap = new HashMap<>();
         for (Long userId : Arrays.asList(ADMIN_USER_ID, USER_ID_A, USER_ID_B, MARKER_USER_ID)) {
@@ -729,13 +724,13 @@ public class ExamQuestionServiceImplTest extends BaseDbUnitTest {
     }
 
     private Long startAnswer(Long examinationId, Long userId) {
-        return takeService.startAnswer(userId, new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP);
+        return answerService.startAnswer(userId, new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP);
     }
 
     private String enterAnswer(Long answerId, Long userId) {
         ExamTakeEnterReqVO reqVO = new ExamTakeEnterReqVO();
         reqVO.setAnswerId(answerId);
-        return takeService.enterAnswer(userId, reqVO).getSessionToken();
+        return answerService.enterAnswer(userId, reqVO).getSessionToken();
     }
 
     private ExamTakeAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
@@ -776,9 +771,9 @@ public class ExamQuestionServiceImplTest extends BaseDbUnitTest {
         if (withEssay) {
             items.add(buildAnswer(answerId, essay, "我的作答"));
         }
-        takeService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
+        answerService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
                 items.toArray(new ExamTakeAnswerItemReqVO[0])));
-        takeService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
+        answerService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
         return answerId;
     }
 

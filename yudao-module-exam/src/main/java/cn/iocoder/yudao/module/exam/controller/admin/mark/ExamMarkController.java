@@ -15,7 +15,6 @@ import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkRecordRespV
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkScoreReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.mark.ExamMarkRecordDO;
 import cn.iocoder.yudao.module.exam.enums.ExamPermissionConstants;
-import cn.iocoder.yudao.module.exam.service.mark.ExamMarkRecordService;
 import cn.iocoder.yudao.module.exam.service.mark.ExamMarkService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
@@ -49,8 +48,6 @@ public class ExamMarkController {
 
     @Resource
     private ExamMarkService markService;
-    @Resource
-    private ExamMarkRecordService markRecordService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -117,7 +114,7 @@ public class ExamMarkController {
     @Parameter(name = "answerId", description = "答卷编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('exam:examination:query')")
     public CommonResult<List<ExamMarkRecordRespVO>> getMarkRecordList(@RequestParam("answerId") Long answerId) {
-        List<ExamMarkRecordDO> list = markRecordService.getMarkRecordListByAnswerId(answerId);
+        List<ExamMarkRecordDO> list = markService.getMarkRecordListByAnswerId(answerId);
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(
                 convertSet(list, ExamMarkRecordDO::getOperatorUserId));
         return success(BeanUtils.toBean(list, ExamMarkRecordRespVO.class, record ->

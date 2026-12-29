@@ -31,7 +31,6 @@ import java.util.Map;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
@@ -243,11 +242,11 @@ public class ExamBankServiceImpl implements ExamBankService {
     }
 
     @Override
-    public Map<Long, ExamBankDO> getBankMap(Collection<Long> ids) {
+    public List<ExamBankDO> getBankList(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
-            return Collections.emptyMap();
+            return Collections.emptyList();
         }
-        return convertMap(bankMapper.selectByIds(ids), ExamBankDO::getId);
+        return bankMapper.selectByIds(ids);
     }
 
     @Override

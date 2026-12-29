@@ -279,11 +279,11 @@ public class ExamCategoryServiceImpl implements ExamCategoryService {
     }
 
     @Override
-    public Map<Long, ExamCategoryDO> getCategoryMap(Collection<Long> ids) {
+    public List<ExamCategoryDO> getCategoryList(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
-            return Collections.emptyMap();
+            return Collections.emptyList();
         }
-        return convertMap(categoryMapper.selectByIds(ids), ExamCategoryDO::getId);
+        return categoryMapper.selectByIds(ids);
     }
 
     @Override

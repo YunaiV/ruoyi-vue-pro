@@ -96,7 +96,8 @@ public class ExamCertificateTemplateController {
     @GetMapping("/simple-list")
     @Operation(summary = "查询证书模板精简列表", description = "主要用于前端下拉，默认返回全部状态以便历史回显")
     public CommonResult<List<ExamCertificateTemplateRespVO>> getSimpleCertificateTemplateList() {
-        return success(convertList(certificateTemplateService.getCertificateTemplateList(null),
+        // TODO @AI：“(Integer) null”这个不对吧。。。
+        return success(convertList(certificateTemplateService.getCertificateTemplateList((Integer) null),
                 template -> new ExamCertificateTemplateRespVO().setId(template.getId()).setName(template.getName())
                         .setStatus(template.getStatus()).setValidDays(template.getValidDays())
                         .setBackgroundKey(template.getBackgroundKey())));

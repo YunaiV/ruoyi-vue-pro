@@ -35,18 +35,17 @@ import cn.iocoder.yudao.module.exam.enums.exam.ExamStandardAnswerVisibleTypeEnum
 import cn.iocoder.yudao.module.exam.enums.paper.ExamPaperModeEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamPartialScoreModeEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionTypeEnum;
+import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerServiceImpl;
-import cn.iocoder.yudao.module.exam.service.answer.ExamPortalExamServiceImpl;
-import cn.iocoder.yudao.module.exam.service.answer.ExamScoreEvaluator;
-import cn.iocoder.yudao.module.exam.service.answer.ExamTakeService;
-import cn.iocoder.yudao.module.exam.service.answer.ExamTakeServiceImpl;
 import cn.iocoder.yudao.module.exam.service.bank.ExamBankServiceImpl;
 import cn.iocoder.yudao.module.exam.service.category.ExamCategoryServiceImpl;
 import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateService;
 import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateTemplateService;
-import cn.iocoder.yudao.module.exam.service.mark.ExamMarkRecordService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperServiceImpl;
+import cn.iocoder.yudao.module.exam.job.ExamAnswerAutoSubmitJob;
+import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionService;
+import cn.iocoder.yudao.module.exam.dal.dataobject.practice.ExamUserQuestionDO;
 import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionServiceImpl;
 import cn.iocoder.yudao.module.exam.service.question.ExamQuestionServiceImpl;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
@@ -85,6 +84,8 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.anyCollection;
@@ -99,11 +100,11 @@ import static org.mockito.Mockito.when;
  * @author 芋道源码
  */
 @ImportAutoConfiguration(TransactionAutoConfiguration.class) // 开启事务，使 @Transactional 与 TransactionTemplate 生效
-@Import({ExamExaminationServiceImplTest.TenantTestConfiguration.class, ExamScoreEvaluator.class,
-        ExamCategoryServiceImpl.class, ExamBankServiceImpl.class, ExamQuestionServiceImpl.class,
-        ExamPaperServiceImpl.class, ExamExaminationServiceImpl.class, ExamCandidateServiceImpl.class,
-        ExamResultServiceImpl.class, ExamAnswerServiceImpl.class, ExamTakeServiceImpl.class,
-        ExamPortalExamServiceImpl.class, ExamUserQuestionServiceImpl.class, ExamStatisticsServiceImpl.class})
+@Import({ExamExaminationServiceImplTest.TenantTestConfiguration.class, ExamCategoryServiceImpl.class,
+        ExamBankServiceImpl.class, ExamQuestionServiceImpl.class, ExamPaperServiceImpl.class,
+        ExamExaminationServiceImpl.class, ExamCandidateServiceImpl.class, ExamAnswerServiceImpl.class,
+        ExamUserQuestionServiceImpl.class, ExamStatisticsServiceImpl.class,
+        ExamAnswerAutoSubmitJob.class})
 public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
 
     private static final Long USER_ID_A = 101L;
@@ -117,7 +118,7 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
     @Resource
     private ExamExaminationService examService;
     @Resource
-    private ExamTakeService takeService;
+    private ExamAnswerService answerService;
 
     @Resource
     private ExamBankMapper bankMapper;
@@ -140,8 +141,6 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
     private ExamCertificateService certificateService;
     @MockitoBean
     private ExamCertificateTemplateService certificateTemplateService;
-    @MockitoBean
-    private ExamMarkRecordService markRecordService;
 
     /**
      * 单选、多选、填空、简答各 1 题；依次为 2、4、4、10 分
@@ -154,7 +153,9 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
     @Resource
     private ExamStatisticsService statisticsService;
     @Resource
-    private ExamResultService resultService;
+    private ExamUserQuestionService userQuestionService;
+    @Resource
+    private ExamAnswerAutoSubmitJob autoSubmitJob;
 
     @Resource
     private ExamExaminationMapper examMapper;
@@ -165,6 +166,9 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
 
     @BeforeEach
     public void setUp() {
+        // mock 方法：部门；default 方法调用真实实现，基于 getChildDeptList 计算
+        lenient().when(deptApi.getSelfAndChildDeptIdList(anyCollection())).thenCallRealMethod();
+
         // mock 方法：用户
         Map<Long, AdminUserRespDTO> userMap = new HashMap<>();
         for (Long userId : Arrays.asList(ADMIN_USER_ID, USER_ID_A, USER_ID_B, MARKER_USER_ID)) {
@@ -358,7 +362,7 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> examService.archiveExam(examinationId), EXAM_ARCHIVE_SCORE_NOT_PUBLISHED);
 
         // 调用，并断言：定时任务公布成绩后，可以归档
-        resultService.handleExamEnded(examMapper.selectById(examinationId));
+        examService.handleExamEnded(examMapper.selectById(examinationId));
         examService.archiveExam(examinationId);
         ExamExaminationDO exam = examMapper.selectById(examinationId);
         assertNotNull(exam.getScorePublishTime());
@@ -481,6 +485,65 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
 
     }
 
+    // ========== 考试结束 ==========
+
+    @Test
+    public void testHandleExamEnded_scoreVisibleAfterExam() {
+        // 准备参数：考试结束后公布成绩
+        Long examinationId = createExam(false, exam -> exam.setScoreVisibleType(
+                ExamScoreVisibleTypeEnum.AFTER_EXAM.getType()));
+        submitAnswer(examinationId, USER_ID_A, false);
+        assertFalse(userQuestionService.isAnswerVisible(getUserQuestion()));
+        endExam(examinationId);
+
+        // 调用
+        autoSubmitJob.execute(null);
+        // 断言：公布成绩，且不再扫描
+        assertNotNull(examMapper.selectById(examinationId).getScorePublishTime());
+        assertTrue(userQuestionService.isAnswerVisible(getUserQuestion()));
+        assertTrue(getScoreUnpublishedExaminationIds(0L, 10).isEmpty());
+    }
+
+    @Test
+    public void testGetScoreUnpublishedEndedExamList() {
+        // 准备参数：即时出分、手动公布成绩、没有结束的考试，都不需要处理
+        createEndedExam(exam -> {});
+        createEndedExam(exam -> exam.setScoreVisibleType(ExamScoreVisibleTypeEnum.MANUAL.getType()));
+        createExam(false, exam -> exam.setScoreVisibleType(ExamScoreVisibleTypeEnum.AFTER_EXAM.getType()));
+        // 准备参数：两场需要公布成绩的考试
+        Consumer<ExamExaminationSaveReqVO> consumer = exam -> exam.setScoreVisibleType(
+                ExamScoreVisibleTypeEnum.AFTER_EXAM.getType());
+        Long examinationIdA = createEndedExam(consumer);
+        Long examinationIdB = createEndedExam(consumer);
+
+        // 调用，并断言：按编号分批查询
+        assertEquals(Collections.singletonList(examinationIdA), getScoreUnpublishedExaminationIds(0L, 1));
+        assertEquals(Collections.singletonList(examinationIdB), getScoreUnpublishedExaminationIds(examinationIdA, 1));
+        assertTrue(getScoreUnpublishedExaminationIds(examinationIdB, 1).isEmpty());
+    }
+
+    private Long createEndedExam(Consumer<ExamExaminationSaveReqVO> consumer) {
+        Long examinationId = createExam(false, consumer);
+        endExam(examinationId);
+        return examinationId;
+    }
+
+    private void endExam(Long examinationId) {
+        examMapper.updateById(new ExamExaminationDO().setId(examinationId)
+                .setEndTime(LocalDateTime.now().minusMinutes(1)));
+    }
+
+    private List<Long> getScoreUnpublishedExaminationIds(Long lastId, int limit) {
+        return convertList(examService.getScoreUnpublishedEndedExamList(lastId, limit), ExamExaminationDO::getId);
+    }
+
+    /**
+     * 填空题只答对第 1 空，因此会进入错题本
+     */
+    private ExamUserQuestionDO getUserQuestion() {
+        return userQuestionService.getUserQuestion(USER_ID_A, blank.getId());
+    }
+
     // ========== 构造数据 ==========
 
     private Long createBank(String name, boolean practiceEnabled) {
@@ -555,13 +618,13 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
     }
 
     private Long startAnswer(Long examinationId, Long userId) {
-        return takeService.startAnswer(userId, new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP);
+        return answerService.startAnswer(userId, new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP);
     }
 
     private String enterAnswer(Long answerId, Long userId) {
         ExamTakeEnterReqVO reqVO = new ExamTakeEnterReqVO();
         reqVO.setAnswerId(answerId);
-        return takeService.enterAnswer(userId, reqVO).getSessionToken();
+        return answerService.enterAnswer(userId, reqVO).getSessionToken();
     }
 
     private ExamTakeAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
@@ -602,9 +665,9 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
         if (withEssay) {
             items.add(buildAnswer(answerId, essay, "我的作答"));
         }
-        takeService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
+        answerService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
                 items.toArray(new ExamTakeAnswerItemReqVO[0])));
-        takeService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
+        answerService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
         return answerId;
     }
 

@@ -21,6 +21,7 @@ import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeSave
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.certificate.ExamCertificateDO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamCandidateDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.mysql.answer.ExamAnswerQuestionMapper;
@@ -33,25 +34,21 @@ import cn.iocoder.yudao.module.exam.enums.certificate.ExamCertificateIssueTypeEn
 import cn.iocoder.yudao.module.exam.enums.certificate.ExamCertificateStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScopeTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScoreStrategyEnum;
+import cn.iocoder.yudao.module.exam.enums.exam.ExamPassStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScoreVisibleTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamStandardAnswerVisibleTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.paper.ExamPaperModeEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamPartialScoreModeEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionTypeEnum;
 import cn.iocoder.yudao.module.exam.framework.pdf.core.ExamCertificatePdfRenderer;
+import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerServiceImpl;
-import cn.iocoder.yudao.module.exam.service.answer.ExamPortalExamServiceImpl;
-import cn.iocoder.yudao.module.exam.service.answer.ExamScoreEvaluator;
-import cn.iocoder.yudao.module.exam.service.answer.ExamTakeService;
-import cn.iocoder.yudao.module.exam.service.answer.ExamTakeServiceImpl;
 import cn.iocoder.yudao.module.exam.service.bank.ExamBankServiceImpl;
 import cn.iocoder.yudao.module.exam.service.category.ExamCategoryServiceImpl;
 import cn.iocoder.yudao.module.exam.service.exam.ExamCandidateService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamCandidateServiceImpl;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationServiceImpl;
-import cn.iocoder.yudao.module.exam.service.exam.ExamResultServiceImpl;
-import cn.iocoder.yudao.module.exam.service.mark.ExamMarkRecordServiceImpl;
 import cn.iocoder.yudao.module.exam.service.mark.ExamMarkService;
 import cn.iocoder.yudao.module.exam.service.mark.ExamMarkServiceImpl;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
@@ -115,12 +112,10 @@ import static org.mockito.Mockito.when;
  * @author 芋道源码
  */
 @ImportAutoConfiguration(TransactionAutoConfiguration.class) // 开启事务，使 @Transactional 与 TransactionTemplate 生效
-@Import({ExamScoreEvaluator.class, ExamCategoryServiceImpl.class, ExamBankServiceImpl.class,
-        ExamQuestionServiceImpl.class, ExamPaperServiceImpl.class, ExamExaminationServiceImpl.class,
-        ExamCandidateServiceImpl.class, ExamResultServiceImpl.class, ExamAnswerServiceImpl.class,
-        ExamTakeServiceImpl.class, ExamPortalExamServiceImpl.class, ExamUserQuestionServiceImpl.class,
-        ExamCertificateServiceImpl.class, ExamCertificateTemplateServiceImpl.class, ExamMarkServiceImpl.class,
-        ExamMarkRecordServiceImpl.class, ExamNoRedisDAO.class})
+@Import({ExamCategoryServiceImpl.class, ExamBankServiceImpl.class, ExamQuestionServiceImpl.class,
+        ExamPaperServiceImpl.class, ExamExaminationServiceImpl.class, ExamCandidateServiceImpl.class,
+        ExamAnswerServiceImpl.class, ExamUserQuestionServiceImpl.class, ExamCertificateServiceImpl.class,
+        ExamCertificateTemplateServiceImpl.class, ExamMarkServiceImpl.class, ExamNoRedisDAO.class})
 public class ExamCertificateServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static final Long USER_ID_A = 101L;
@@ -134,7 +129,7 @@ public class ExamCertificateServiceImplTest extends BaseDbAndRedisUnitTest {
     @Resource
     private ExamExaminationService examService;
     @Resource
-    private ExamTakeService takeService;
+    private ExamAnswerService answerService;
 
     @Resource
     private ExamBankMapper bankMapper;
@@ -178,6 +173,9 @@ public class ExamCertificateServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @BeforeEach
     public void setUp() {
+        // mock 方法：部门；default 方法调用真实实现，基于 getChildDeptList 计算
+        lenient().when(deptApi.getSelfAndChildDeptIdList(anyCollection())).thenCallRealMethod();
+
         // mock 方法：用户
         Map<Long, AdminUserRespDTO> userMap = new HashMap<>();
         for (Long userId : Arrays.asList(ADMIN_USER_ID, USER_ID_A, USER_ID_B, MARKER_USER_ID)) {
@@ -251,6 +249,39 @@ public class ExamCertificateServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用，并断言：重复颁发时跳过
         certificateService.createCertificateByAuto(examService.getExam(examinationId),
                 candidateService.getCandidateByExaminationIdAndUserId(examinationId, USER_ID_A));
+        assertEquals(1L, certificateMapper.selectCount());
+    }
+
+    @Test
+    public void testCreateCertificateByAuto_scoreNotVisible() {
+        // 准备参数：手动公布成绩
+        Long examinationId = createExam(false, exam -> exam.setCertificateTemplateId(templateId)
+                .setScoreVisibleType(ExamScoreVisibleTypeEnum.MANUAL.getType()));
+        submitAnswer(examinationId, USER_ID_A, false);
+        ExamCandidateDO candidate = candidateService.getCandidateByExaminationIdAndUserId(examinationId, USER_ID_A);
+        assertEquals(ExamPassStatusEnum.PASSED.getStatus(), candidate.getPassStatus());
+
+        // 调用，并断言：成绩未公布时跳过，不透露是否及格
+        certificateService.createCertificateByAuto(examService.getExam(examinationId), candidate);
+        assertEquals(0L, certificateMapper.selectCount());
+    }
+
+    @Test
+    public void testCreateCertificateListByExaminationId() {
+        // 准备参数：手动公布成绩；A 及格，B 没有参加考试
+        Long examinationId = createExam(false, exam -> exam.setCertificateTemplateId(templateId)
+                .setScoreVisibleType(ExamScoreVisibleTypeEnum.MANUAL.getType()));
+        submitAnswer(examinationId, USER_ID_A, false);
+        assertEquals(0L, certificateMapper.selectCount());
+
+        // 调用：公布成绩时，为已及格的考生批量颁发
+        examService.publishExamScore(examinationId);
+        // 断言：只给 A 颁发
+        assertNotNull(certificateMapper.selectByExaminationIdAndUserId(examinationId, USER_ID_A));
+        assertEquals(1L, certificateMapper.selectCount());
+
+        // 调用，并断言：重复执行时跳过
+        certificateService.createCertificateListByExaminationId(examinationId);
         assertEquals(1L, certificateMapper.selectCount());
     }
 
@@ -574,13 +605,13 @@ public class ExamCertificateServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     private Long startAnswer(Long examinationId, Long userId) {
-        return takeService.startAnswer(userId, new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP);
+        return answerService.startAnswer(userId, new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP);
     }
 
     private String enterAnswer(Long answerId, Long userId) {
         ExamTakeEnterReqVO reqVO = new ExamTakeEnterReqVO();
         reqVO.setAnswerId(answerId);
-        return takeService.enterAnswer(userId, reqVO).getSessionToken();
+        return answerService.enterAnswer(userId, reqVO).getSessionToken();
     }
 
     private ExamTakeAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
@@ -621,9 +652,9 @@ public class ExamCertificateServiceImplTest extends BaseDbAndRedisUnitTest {
         if (withEssay) {
             items.add(buildAnswer(answerId, essay, "我的作答"));
         }
-        takeService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
+        answerService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
                 items.toArray(new ExamTakeAnswerItemReqVO[0])));
-        takeService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
+        answerService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
         return answerId;
     }
 

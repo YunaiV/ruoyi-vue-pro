@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.exam.controller.admin.certificate.vo.certificate.ExamCertificatePendingUserPageReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidateAddReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidatePageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminationSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperComposeSaveReqVO;
@@ -21,6 +22,8 @@ import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.mysql.answer.ExamAnswerQuestionMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.bank.ExamBankMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.question.ExamQuestionMapper;
+import cn.iocoder.yudao.module.exam.enums.exam.ExamCandidateStatusEnum;
+import cn.iocoder.yudao.module.exam.enums.exam.ExamPassStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScopeTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScoreStrategyEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScoreVisibleTypeEnum;
@@ -28,16 +31,12 @@ import cn.iocoder.yudao.module.exam.enums.exam.ExamStandardAnswerVisibleTypeEnum
 import cn.iocoder.yudao.module.exam.enums.paper.ExamPaperModeEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamPartialScoreModeEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionTypeEnum;
+import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerServiceImpl;
-import cn.iocoder.yudao.module.exam.service.answer.ExamPortalExamServiceImpl;
-import cn.iocoder.yudao.module.exam.service.answer.ExamScoreEvaluator;
-import cn.iocoder.yudao.module.exam.service.answer.ExamTakeService;
-import cn.iocoder.yudao.module.exam.service.answer.ExamTakeServiceImpl;
 import cn.iocoder.yudao.module.exam.service.bank.ExamBankServiceImpl;
 import cn.iocoder.yudao.module.exam.service.category.ExamCategoryServiceImpl;
 import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateService;
 import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateTemplateService;
-import cn.iocoder.yudao.module.exam.service.mark.ExamMarkRecordService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperServiceImpl;
 import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionServiceImpl;
@@ -61,17 +60,24 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.USER_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -80,10 +86,9 @@ import static org.mockito.Mockito.when;
  * @author 芋道源码
  */
 @ImportAutoConfiguration(TransactionAutoConfiguration.class) // 开启事务，使 @Transactional 与 TransactionTemplate 生效
-@Import({ExamScoreEvaluator.class, ExamCategoryServiceImpl.class, ExamBankServiceImpl.class,
-        ExamQuestionServiceImpl.class, ExamPaperServiceImpl.class, ExamExaminationServiceImpl.class,
-        ExamCandidateServiceImpl.class, ExamResultServiceImpl.class, ExamAnswerServiceImpl.class,
-        ExamTakeServiceImpl.class, ExamPortalExamServiceImpl.class, ExamUserQuestionServiceImpl.class})
+@Import({ExamCategoryServiceImpl.class, ExamBankServiceImpl.class, ExamQuestionServiceImpl.class,
+        ExamPaperServiceImpl.class, ExamExaminationServiceImpl.class, ExamCandidateServiceImpl.class,
+        ExamAnswerServiceImpl.class, ExamUserQuestionServiceImpl.class})
 public class ExamCandidateServiceImplTest extends BaseDbUnitTest {
 
     private static final Long USER_ID_A = 101L;
@@ -97,7 +102,7 @@ public class ExamCandidateServiceImplTest extends BaseDbUnitTest {
     @Resource
     private ExamExaminationService examService;
     @Resource
-    private ExamTakeService takeService;
+    private ExamAnswerService answerService;
 
     @Resource
     private ExamBankMapper bankMapper;
@@ -116,8 +121,6 @@ public class ExamCandidateServiceImplTest extends BaseDbUnitTest {
     private ExamCertificateService certificateService;
     @MockitoBean
     private ExamCertificateTemplateService certificateTemplateService;
-    @MockitoBean
-    private ExamMarkRecordService markRecordService;
 
     /**
      * 单选、多选、填空、简答各 1 题；依次为 2、4、4、10 分
@@ -132,6 +135,9 @@ public class ExamCandidateServiceImplTest extends BaseDbUnitTest {
 
     @BeforeEach
     public void setUp() {
+        // mock 方法：部门；default 方法调用真实实现，基于 getChildDeptList 计算
+        lenient().when(deptApi.getSelfAndChildDeptIdList(anyCollection())).thenCallRealMethod();
+
         // mock 方法：用户
         Map<Long, AdminUserRespDTO> userMap = new HashMap<>();
         for (Long userId : Arrays.asList(ADMIN_USER_ID, USER_ID_A, USER_ID_B, MARKER_USER_ID)) {
@@ -250,6 +256,56 @@ public class ExamCandidateServiceImplTest extends BaseDbUnitTest {
         assertEquals(0L, candidateService.getCandidatePageByNoCertificate(reqVO.setNickname("不存在")).getTotal());
     }
 
+    @Test
+    public void testAddCandidateList_restore() {
+        // 准备参数：A 已移出，MARKER 不在名单中
+        Long examinationId = createExam(false, exam -> {});
+        ExamCandidateDO candidateA = candidateService.getCandidateByExaminationIdAndUserId(examinationId, USER_ID_A);
+        candidateService.removeCandidate(candidateA.getId(), "移出");
+        List<Long> userIds = Arrays.asList(USER_ID_A, USER_ID_B, MARKER_USER_ID);
+
+        // 调用：追加 A、B、MARKER
+        Integer count = candidateService.addCandidateList(new ExamCandidateAddReqVO().setExaminationId(examinationId)
+                .setUserIds(userIds));
+        // 断言：A 原地恢复，MARKER 新增，B 状态正常不处理
+        assertEquals(2, count);
+        verify(adminUserApi).validateUserList(new HashSet<>(userIds));
+        ExamCandidateDO newCandidateA = candidateService.getCandidateByExaminationIdAndUserId(examinationId, USER_ID_A);
+        assertEquals(candidateA.getId(), newCandidateA.getId());
+        assertEquals(ExamCandidateStatusEnum.NORMAL.getStatus(), newCandidateA.getStatus());
+        ExamCandidateDO marker = candidateService.getCandidateByExaminationIdAndUserId(examinationId, MARKER_USER_ID);
+        assertEquals(ExamCandidateStatusEnum.NORMAL.getStatus(), marker.getStatus());
+        assertEquals(ExamPassStatusEnum.PENDING.getStatus(), marker.getPassStatus());
+        assertEquals(0, marker.getAttemptCount());
+        assertEquals(3, candidateService.getCandidateListByExaminationId(examinationId).size());
+    }
+
+    @Test
+    public void testAddCandidateList_userInvalid() {
+        // 准备参数
+        Long examinationId = createExam(false, exam -> {});
+        // mock 方法：用户不存在
+        doThrow(exception(USER_NOT_EXISTS)).when(adminUserApi).validateUserList(anyCollection());
+
+        // 调用，并断言异常：不插入考生
+        assertServiceException(() -> candidateService.addCandidateList(new ExamCandidateAddReqVO()
+                .setExaminationId(examinationId).setUserIds(Collections.singletonList(MARKER_USER_ID))), USER_NOT_EXISTS);
+        assertNull(candidateService.getCandidateByExaminationIdAndUserId(examinationId, MARKER_USER_ID));
+    }
+
+    @Test
+    public void testSyncCandidateList_notRestoreRemoved() {
+        // 准备参数：A 已移出
+        Long examinationId = createExam(false, exam -> {});
+        ExamCandidateDO candidateA = candidateService.getCandidateByExaminationIdAndUserId(examinationId, USER_ID_A);
+        candidateService.removeCandidate(candidateA.getId(), "移出");
+
+        // 调用，并断言：已移出的考生是管理员的明确操作，同步时不自动恢复
+        assertEquals(0, candidateService.syncCandidateList(examinationId));
+        assertEquals(ExamCandidateStatusEnum.REMOVED.getStatus(),
+                candidateService.getCandidate(candidateA.getId()).getStatus());
+    }
+
     // ========== 构造数据 ==========
 
     private Long createBank(String name, boolean practiceEnabled) {
@@ -324,13 +380,13 @@ public class ExamCandidateServiceImplTest extends BaseDbUnitTest {
     }
 
     private Long startAnswer(Long examinationId, Long userId) {
-        return takeService.startAnswer(userId, new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP);
+        return answerService.startAnswer(userId, new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP);
     }
 
     private String enterAnswer(Long answerId, Long userId) {
         ExamTakeEnterReqVO reqVO = new ExamTakeEnterReqVO();
         reqVO.setAnswerId(answerId);
-        return takeService.enterAnswer(userId, reqVO).getSessionToken();
+        return answerService.enterAnswer(userId, reqVO).getSessionToken();
     }
 
     private ExamTakeAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
@@ -371,9 +427,9 @@ public class ExamCandidateServiceImplTest extends BaseDbUnitTest {
         if (withEssay) {
             items.add(buildAnswer(answerId, essay, "我的作答"));
         }
-        takeService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
+        answerService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
                 items.toArray(new ExamTakeAnswerItemReqVO[0])));
-        takeService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
+        answerService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
         return answerId;
     }
 
