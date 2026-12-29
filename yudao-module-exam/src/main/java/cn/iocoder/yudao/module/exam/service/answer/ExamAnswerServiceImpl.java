@@ -696,27 +696,30 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void extendAnswer(Long id, Integer minutes, String reason, Long operatorUserId) {
-        // 1. 锁定考生、答卷
-        Long candidateId = validateAnswerExists(id).getCandidateId();
-        ExamCandidateDO candidate = candidateService.getCandidateForUpdate(candidateId);
-        ExamAnswerDO answer = validateAnswerAnsweringForUpdate(id);
-        ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
+        // 1. 校验答卷存在；放在事务外，避免锁等待后仍读取到旧快照
+        ExamAnswerDO oldAnswer = validateAnswerExists(id);
 
-        // 2. 更新考生的个人加时；超过考试的截止时间时，同时延后个人截止时间，否则补时会被截断
-        LocalDateTime deadlineTime = answer.getDeadlineTime().plusMinutes(minutes);
-        candidate.setExtraMinutes(candidate.getExtraMinutes() + minutes).setAdjustReason(reason);
-        if (deadlineTime.isAfter(ExamAnswerUtils.getCandidateEndTime(exam, candidate))) {
-            candidate.setCustomEndTime(deadlineTime);
-        }
-        candidateService.updateCandidateAdjust(candidate);
+        transactionTemplate.executeWithoutResult(status -> {
+            // 2. 按 考生 -> 答卷 的顺序加锁后，再查询考试
+            ExamCandidateDO candidate = candidateService.getCandidateForUpdate(oldAnswer.getCandidateId());
+            ExamAnswerDO answer = validateAnswerAnsweringForUpdate(id);
+            ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
 
-        // 3. 更新答卷的截止时间，并通知考生
-        ExamAnswerDO updateObj = new ExamAnswerDO().setId(id).setDeadlineTime(deadlineTime);
-        answerMapper.updateById(updateObj);
-        createOperatorEvent(answer, ExamEventTypeEnum.EXTEND.getType(),
-                new ExamAnswerEventDO.Payload().setMessage(reason).setMinutes(minutes), operatorUserId);
+            // 3. 更新考生的个人加时；超过考试的截止时间时，同时延后个人截止时间，否则补时会被截断
+            LocalDateTime deadlineTime = answer.getDeadlineTime().plusMinutes(minutes);
+            candidate.setExtraMinutes(candidate.getExtraMinutes() + minutes).setAdjustReason(reason);
+            if (deadlineTime.isAfter(ExamAnswerUtils.getCandidateEndTime(exam, candidate))) {
+                candidate.setCustomEndTime(deadlineTime);
+            }
+            candidateService.updateCandidateAdjust(candidate);
+
+            // 4. 更新答卷的截止时间，并通知考生
+            ExamAnswerDO updateObj = new ExamAnswerDO().setId(id).setDeadlineTime(deadlineTime);
+            answerMapper.updateById(updateObj);
+            createOperatorEvent(answer, ExamEventTypeEnum.EXTEND.getType(),
+                    new ExamAnswerEventDO.Payload().setMessage(reason).setMinutes(minutes), operatorUserId);
+        });
     }
 
     @Override
