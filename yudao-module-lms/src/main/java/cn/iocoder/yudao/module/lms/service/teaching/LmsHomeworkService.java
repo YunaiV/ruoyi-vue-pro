@@ -18,7 +18,7 @@ import java.util.List;
 public interface LmsHomeworkService {
 
     /**
-     * 学员提交作业，只允许首次提交或退回后重交
+     * 学员提交作业：首次提交或退回后重交时新增一轮；待批改时原地改答；提交即完课的作业提交后置课时完成
      *
      * @param submitReqVO 提交信息
      * @param userId      学员用户编号
@@ -71,7 +71,7 @@ public interface LmsHomeworkService {
     void approveHomework(LmsTeachingHomeworkApproveReqVO approveReqVO, Long userId);
 
     /**
-     * 退回重交，提交后通知学员
+     * 退回重交，提交后通知学员；提交即完课的作业不允许退回
      *
      * @param rejectReqVO 退回信息
      * @param userId      批改人用户编号

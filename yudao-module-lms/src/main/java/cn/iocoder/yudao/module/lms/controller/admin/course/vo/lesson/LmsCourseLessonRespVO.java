@@ -40,6 +40,9 @@ public class LmsCourseLessonRespVO {
     @Schema(description = "是否允许未选课试看", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     private Boolean preview;
 
+    @Schema(description = "作业是否提交即完课：false 批改通过完课；true 提交即完课", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+    private Boolean completeOnSubmit;
+
     @Schema(description = "章内显示顺序", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer sort;
 

@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.lms.enums.teaching.LmsHomeworkStatusEnum;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
@@ -42,11 +43,19 @@ public interface LmsHomeworkRecordMapper extends BaseMapperX<LmsHomeworkRecordDO
         return selectOne(LmsHomeworkRecordDO::getLessonRecordId, lessonRecordId, LmsHomeworkRecordDO::getLatest, true);
     }
 
-    default int updateGradeByIdAndLatestAndPending(Long id, LmsHomeworkRecordDO updateObj) {
+    default int updateSubmitByIdAndLatestAndPending(Long id, LmsHomeworkRecordDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<LmsHomeworkRecordDO>()
                 .eq(LmsHomeworkRecordDO::getId, id)
                 .eq(LmsHomeworkRecordDO::getLatest, true)
                 .eq(LmsHomeworkRecordDO::getStatus, LmsHomeworkStatusEnum.PENDING.getStatus()));
+    }
+
+    default int updateGradeByIdAndLatestAndPending(Long id, LocalDateTime submitTime, LmsHomeworkRecordDO updateObj) {
+        return update(updateObj, new LambdaUpdateWrapper<LmsHomeworkRecordDO>()
+                .eq(LmsHomeworkRecordDO::getId, id)
+                .eq(LmsHomeworkRecordDO::getLatest, true)
+                .eq(LmsHomeworkRecordDO::getStatus, LmsHomeworkStatusEnum.PENDING.getStatus())
+                .eq(submitTime != null, LmsHomeworkRecordDO::getSubmitTime, submitTime));
     }
 
 }

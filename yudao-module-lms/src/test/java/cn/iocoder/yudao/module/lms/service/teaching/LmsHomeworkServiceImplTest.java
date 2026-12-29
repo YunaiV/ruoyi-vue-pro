@@ -51,8 +51,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 
@@ -63,6 +66,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -197,15 +201,67 @@ public class LmsHomeworkServiceImplTest extends BaseDbUnitTest {
     public void testSubmitHomework_pending() {
         // mock 数据：已提交，待批改
         Long id = homeworkService.submitHomework(buildSubmitReqVO("第一次作业"), STUDENT_ID);
+        LocalDateTime oldSubmitTime = LocalDateTime.now().minusMinutes(10);
+        homeworkRecordMapper.updateById(new LmsHomeworkRecordDO().setId(id).setSubmitTime(oldSubmitTime));
 
-        // 调用，并断言异常
-        assertServiceException(() -> homeworkService.submitHomework(buildSubmitReqVO("重复提交"), STUDENT_ID),
-                HOMEWORK_CANNOT_SUBMIT);
-        // 断言：没有新的提交，原提交仍是最新一轮
+        // 调用
+        Long newId = homeworkService.submitHomework(buildSubmitReqVO("修改后的作业"), STUDENT_ID);
+        // 断言：原地改答，不新增轮次
+        assertEquals(id, newId);
         assertEquals(1, homeworkRecordMapper.selectCount());
         LmsHomeworkRecordDO homework = homeworkRecordMapper.selectById(id);
-        assertEquals("第一次作业", homework.getContent());
+        assertEquals("修改后的作业", homework.getContent());
+        assertEquals(1, homework.getAttemptIndex());
         assertTrue(homework.getLatest());
+        assertTrue(homework.getSubmitTime().isAfter(oldSubmitTime));
+        assertHomeworkPending(id);
+    }
+
+    @Test
+    public void testSubmitHomework_pendingConcurrentGraded() {
+        // mock 数据：学员读到待批改后，讲师并发退回
+        Long id = homeworkService.submitHomework(buildSubmitReqVO("第一次作业"), STUDENT_ID);
+        LmsHomeworkRecordDO stale = homeworkRecordMapper.selectById(id);
+        homeworkService.rejectHomework(buildRejectReqVO(id), TEACHER_ID);
+        // mock 方法：最新一轮仍返回读到的待批改记录，条件更新走真实 SQL
+        LmsHomeworkRecordMapper staleMapper = mock(LmsHomeworkRecordMapper.class);
+        when(staleMapper.selectByLessonRecordIdAndLatest(eq(stale.getLessonRecordId()))).thenReturn(stale);
+        when(staleMapper.updateSubmitByIdAndLatestAndPending(eq(id), any())).thenAnswer(invocation ->
+                homeworkRecordMapper.updateSubmitByIdAndLatestAndPending(id, invocation.getArgument(1)));
+        LmsHomeworkServiceImpl target = AopTestUtils.getUltimateTargetObject(homeworkService);
+        ReflectionTestUtils.setField(target, "homeworkRecordMapper", staleMapper);
+
+        try {
+            // 调用，并断言异常
+            assertServiceException(() -> homeworkService.submitHomework(buildSubmitReqVO("修改后的作业"), STUDENT_ID),
+                    HOMEWORK_STATUS_NOT_PENDING);
+        } finally {
+            ReflectionTestUtils.setField(target, "homeworkRecordMapper", homeworkRecordMapper);
+        }
+        // 断言：退回结果与原答案未被覆盖
+        LmsHomeworkRecordDO homework = homeworkRecordMapper.selectById(id);
+        assertEquals(LmsHomeworkStatusEnum.REJECTED.getStatus(), homework.getStatus());
+        assertEquals("第一次作业", homework.getContent());
+    }
+
+    @Test
+    public void testSubmitHomework_completeOnSubmit() {
+        // mock 数据：提交即完课的作业
+        enableCompleteOnSubmit();
+
+        // 调用
+        Long id = homeworkService.submitHomework(buildSubmitReqVO("作业"), STUDENT_ID);
+        // 断言：提交后课时与选课完成，作业仍待批改
+        assertHomeworkPending(id);
+        assertTrue(lessonRecordMapper.selectByEnrollmentIdAndLessonId(enrollment.getId(), lesson.getId()).getFinished());
+        assertEquals(LmsEnrollmentStatusEnum.FINISHED.getStatus(), enrollmentMapper.selectById(enrollment.getId()).getStatus());
+
+        // 调用，并断言异常：课时已完成，不能再改答
+        assertServiceException(() -> homeworkService.submitHomework(buildSubmitReqVO("改答"), STUDENT_ID),
+                HOMEWORK_CANNOT_SUBMIT);
+        // 断言：答案未变，学员端不允许提交
+        assertEquals("作业", homeworkRecordMapper.selectById(id).getContent());
+        assertFalse(homeworkService.getMyHomework(enrollment.getId(), lesson.getId(), STUDENT_ID).getCanSubmit());
     }
 
     @Test
@@ -259,9 +315,9 @@ public class LmsHomeworkServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         LmsMyHomeworkRespBO respBO = homeworkService.getMyHomework(enrollment.getId(), lesson.getId(), STUDENT_ID);
-        // 断言：按轮次倒序返回，待批改时不能提交
+        // 断言：按轮次倒序返回，待批改时允许原地改答
         assertEquals(lesson.getId(), respBO.getLesson().getId());
-        assertFalse(respBO.getCanSubmit());
+        assertTrue(respBO.getCanSubmit());
         assertEquals(Arrays.asList(secondId, firstId), convertList(respBO.getHistories(), LmsHomeworkRecordDO::getId));
     }
 
@@ -312,6 +368,44 @@ public class LmsHomeworkServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testApproveHomework_submitTimeMismatch() {
+        // mock 数据
+        Long id = homeworkService.submitHomework(buildSubmitReqVO("作业"), STUDENT_ID);
+        LocalDateTime submitTime = homeworkRecordMapper.selectById(id).getSubmitTime();
+        // 准备参数：讲师看到的是学员改答前的提交时间
+        LmsTeachingHomeworkApproveReqVO approveReqVO = buildApproveReqVO(id).setSubmitTime(submitTime.minusSeconds(1));
+
+        // 调用，并断言异常
+        assertServiceException(() -> homeworkService.approveHomework(approveReqVO, TEACHER_ID), HOMEWORK_STATUS_NOT_PENDING);
+        // 断言：作业仍待批改，课时未完成
+        assertHomeworkPending(id);
+        assertFalse(lessonRecordMapper.selectByEnrollmentIdAndLessonId(enrollment.getId(), lesson.getId()).getFinished());
+
+        // 调用：提交时间一致
+        homeworkService.approveHomework(buildApproveReqVO(id).setSubmitTime(submitTime), TEACHER_ID);
+        // 断言：批改通过
+        assertEquals(LmsHomeworkStatusEnum.APPROVED.getStatus(), homeworkRecordMapper.selectById(id).getStatus());
+    }
+
+    @Test
+    public void testApproveHomework_completeOnSubmit() {
+        // mock 数据：提交即完课的作业，已提交
+        enableCompleteOnSubmit();
+        Long id = homeworkService.submitHomework(buildSubmitReqVO("作业"), STUDENT_ID);
+        // 准备参数
+        LmsTeachingHomeworkApproveReqVO approveReqVO = buildApproveReqVO(id).setComment("完成得很好");
+
+        // 调用
+        homeworkService.approveHomework(approveReqVO, TEACHER_ID);
+        // 断言：仍可批改打分，课时保持完成
+        LmsHomeworkRecordDO homework = homeworkRecordMapper.selectById(id);
+        assertEquals(LmsHomeworkStatusEnum.APPROVED.getStatus(), homework.getStatus());
+        assertEquals(90, homework.getScore());
+        assertEquals("完成得很好", homework.getComment());
+        assertTrue(lessonRecordMapper.selectByEnrollmentIdAndLessonId(enrollment.getId(), lesson.getId()).getFinished());
+    }
+
+    @Test
     public void testApproveHomework_notOwner() {
         // mock 数据
         Long id = homeworkService.submitHomework(buildSubmitReqVO("作业"), STUDENT_ID);
@@ -340,6 +434,36 @@ public class LmsHomeworkServiceImplTest extends BaseDbUnitTest {
         // 断言：通知学员
         verify(notifyMessageSendApi).sendSingleMessageToAdmin(argThat(reqDTO -> STUDENT_ID.equals(reqDTO.getUserId())
                 && LmsNotifyTemplateConstants.HOMEWORK_REJECT.equals(reqDTO.getTemplateCode())));
+    }
+
+    @Test
+    public void testRejectHomework_submitTimeMismatch() {
+        // mock 数据
+        Long id = homeworkService.submitHomework(buildSubmitReqVO("作业"), STUDENT_ID);
+        LocalDateTime submitTime = homeworkRecordMapper.selectById(id).getSubmitTime();
+        // 准备参数：讲师看到的是学员改答前的提交时间
+        LmsTeachingHomeworkRejectReqVO rejectReqVO = buildRejectReqVO(id).setSubmitTime(submitTime.minusSeconds(1));
+
+        // 调用，并断言异常
+        assertServiceException(() -> homeworkService.rejectHomework(rejectReqVO, TEACHER_ID), HOMEWORK_STATUS_NOT_PENDING);
+        // 断言：作业仍待批改，且没有通知学员
+        assertHomeworkPending(id);
+        verify(notifyMessageSendApi, never()).sendSingleMessageToAdmin(any());
+    }
+
+    @Test
+    public void testRejectHomework_completeOnSubmit() {
+        // mock 数据：提交即完课的作业，已提交
+        enableCompleteOnSubmit();
+        Long id = homeworkService.submitHomework(buildSubmitReqVO("作业"), STUDENT_ID);
+
+        // 调用，并断言异常
+        assertServiceException(() -> homeworkService.rejectHomework(buildRejectReqVO(id), TEACHER_ID),
+                HOMEWORK_COMPLETE_ON_SUBMIT_CANNOT_REJECT);
+        // 断言：作业仍待批改，课时保持完成，且没有通知学员
+        assertHomeworkPending(id);
+        assertTrue(lessonRecordMapper.selectByEnrollmentIdAndLessonId(enrollment.getId(), lesson.getId()).getFinished());
+        verify(notifyMessageSendApi, never()).sendSingleMessageToAdmin(any());
     }
 
     @Test
@@ -410,6 +534,10 @@ public class LmsHomeworkServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> homeworkService.getHomeworkPage(reqVO, OTHER_TEACHER_ID), TEACHING_QUERY_ALL_DENIED);
+    }
+
+    private void enableCompleteOnSubmit() {
+        lessonMapper.updateById(new LmsCourseLessonDO().setId(lesson.getId()).setCompleteOnSubmit(true));
     }
 
     private void assertHomeworkPending(Long id) {

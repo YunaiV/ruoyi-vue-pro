@@ -99,7 +99,8 @@ public class LmsCourseChapterController {
                 chapter.setLessons(convertList(lessonMap.get(chapter.getId()), lesson -> new LmsCourseLessonRespVO()
                         .setId(lesson.getId()).setChapterId(lesson.getChapterId()).setName(lesson.getName())
                         .setType(lesson.getType()).setDuration(lesson.getDuration()).setSort(lesson.getSort())
-                        .setPublished(lesson.getPublished()).setPreview(lesson.getPreview()))));
+                        .setPublished(lesson.getPublished()).setPreview(lesson.getPreview())
+                        .setCompleteOnSubmit(lesson.getCompleteOnSubmit()))));
     }
 
 }

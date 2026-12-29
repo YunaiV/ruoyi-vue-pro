@@ -69,6 +69,7 @@ CREATE TABLE IF NOT EXISTS `lms_course_lesson` (
     `instructor_notes` text NULL,
     `published` bit NOT NULL DEFAULT TRUE,
     `preview` bit NOT NULL DEFAULT FALSE,
+    `complete_on_submit` bit NOT NULL DEFAULT FALSE,
     `sort` int NOT NULL DEFAULT 0,
     `creator` varchar(64) DEFAULT '',
     `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,

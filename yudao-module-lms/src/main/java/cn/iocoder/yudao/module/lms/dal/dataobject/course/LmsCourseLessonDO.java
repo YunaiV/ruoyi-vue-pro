@@ -76,6 +76,10 @@ public class LmsCourseLessonDO extends TenantBaseDO {
      */
     private Boolean preview;
     /**
+     * 作业是否提交即完课；仅作业课时有效，false 批改通过完课，true 提交即完课
+     */
+    private Boolean completeOnSubmit;
+    /**
      * 章内显示顺序
      */
     private Integer sort;

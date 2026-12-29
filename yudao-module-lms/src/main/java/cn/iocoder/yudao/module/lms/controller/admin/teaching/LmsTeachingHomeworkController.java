@@ -80,9 +80,11 @@ public class LmsTeachingHomeworkController {
         LmsHomeworkRecordDO homework = homeworkService.getHomework(id, getLoginUserId());
         List<LmsHomeworkRecordDO> homeworks = homeworkService.getHomeworkListByLessonRecordId(homework.getLessonRecordId());
         List<LmsHomeworkRespVO> histories = buildHomeworkList(homeworks);
+        LmsCourseLessonDO lesson = courseLessonService.getLesson(homework.getLessonId());
         return success(new LmsTeachingHomeworkDetailRespVO()
                 .setHomework(findFirst(histories, history -> history.getId().equals(id)))
-                .setHistories(histories));
+                .setHistories(histories)
+                .setCompleteOnSubmit(lesson != null && Boolean.TRUE.equals(lesson.getCompleteOnSubmit())));
     }
 
     @PutMapping("/approve")

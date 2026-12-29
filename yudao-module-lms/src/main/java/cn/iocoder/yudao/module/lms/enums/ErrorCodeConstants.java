@@ -45,6 +45,7 @@ public interface ErrorCodeConstants {
     ErrorCode LESSON_HAS_RECORD_CANNOT_CHANGE_TYPE = new ErrorCode(1_081_001_202, "课时已有学习记录，无法修改课时类型");
     ErrorCode LESSON_DURATION_REQUIRED = new ErrorCode(1_081_001_204, "音视频课时【{}】必须填写时长");
     ErrorCode LESSON_NOT_PREVIEWABLE = new ErrorCode(1_081_001_205, "该课时未开放试看");
+    ErrorCode LESSON_HAS_RECORD_CANNOT_CHANGE_COMPLETE_POLICY = new ErrorCode(1_081_001_206, "课时已有学习记录，无法修改作业完课方式");
 
     // ========== 培训计划 1-081-002-000 ==========
     ErrorCode PLAN_NOT_EXISTS = new ErrorCode(1_081_002_000, "培训计划不存在");
@@ -76,13 +77,14 @@ public interface ErrorCodeConstants {
     // ========== 教学管理 1-081-003-000 ==========
     ErrorCode HOMEWORK_NOT_EXISTS = new ErrorCode(1_081_003_000, "作业提交记录不存在");
     ErrorCode HOMEWORK_STATUS_NOT_PENDING = new ErrorCode(1_081_003_001, "作业已批改或已有新的提交，请刷新后重试");
-    ErrorCode HOMEWORK_CANNOT_SUBMIT = new ErrorCode(1_081_003_002, "作业待批改或已通过，无法重复提交");
+    ErrorCode HOMEWORK_CANNOT_SUBMIT = new ErrorCode(1_081_003_002, "作业已通过或课时已完成，无法再次提交");
     ErrorCode QA_NOT_EXISTS = new ErrorCode(1_081_003_100, "答疑不存在");
     ErrorCode QA_NOT_QUESTION = new ErrorCode(1_081_003_101, "只能对提问执行该操作");
     ErrorCode QA_DELETE_REPLIED = new ErrorCode(1_081_003_103, "提问已有回复，无法删除");
     ErrorCode QA_HIDDEN = new ErrorCode(1_081_003_104, "该提问已被隐藏");
     ErrorCode TEACHING_QUERY_ALL_DENIED = new ErrorCode(1_081_003_200, "没有查看全部教学数据的权限");
     ErrorCode TEACHING_NOT_OWNER = new ErrorCode(1_081_003_201, "只能操作本人负责的课程或场次");
+    ErrorCode HOMEWORK_COMPLETE_ON_SUBMIT_CANNOT_REJECT = new ErrorCode(1_081_003_202, "该作业为提交即完课模式，不支持退回重交");
 
     // ========== 证书 1-081-004-000 ==========
     ErrorCode CERTIFICATE_TEMPLATE_NOT_EXISTS = new ErrorCode(1_081_004_000, "证书模板不存在");

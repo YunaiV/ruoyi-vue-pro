@@ -67,6 +67,7 @@ public class LmsPortalHomeworkController {
                         .setAttachments(BeanUtils.toBean(history.getAttachments(), LmsFileRespVO.class)));
         return new LmsPortalHomeworkRespVO().setQuestion(homework.getLesson().getContent())
                 .setCanSubmit(homework.getCanSubmit())
+                .setCompleteOnSubmit(Boolean.TRUE.equals(homework.getLesson().getCompleteOnSubmit()))
                 .setLatest(CollUtil.getFirst(histories)).setHistories(histories);
     }
 

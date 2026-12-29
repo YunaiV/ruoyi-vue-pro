@@ -87,26 +87,48 @@ public class LmsHomeworkServiceImpl implements LmsHomeworkService {
             throw exception(HOMEWORK_CANNOT_SUBMIT);
         }
 
-        // 3. 插入新一轮提交，旧记录不再是最新
-        if (latest != null) {
-            LmsHomeworkRecordDO updateObj = new LmsHomeworkRecordDO().setId(latest.getId()).setLatest(false);
-            homeworkRecordMapper.updateById(updateObj);
+        // 3. 提交作业
+        LmsCourseLessonDO lesson = access.getLesson();
+        Long homeworkId;
+        if (latest != null && LmsHomeworkStatusEnum.PENDING.getStatus().equals(latest.getStatus())) {
+            // 3.1 待批改时原地改答，不新增轮次；条件更新，避免与批改并发
+            LmsHomeworkRecordDO updateObj = new LmsHomeworkRecordDO().setQuestion(lesson.getContent())
+                    .setContent(StrUtil.nullToEmpty(submitReqVO.getContent()))
+                    .setAttachments(CollUtil.emptyIfNull(BeanUtils.toBean(submitReqVO.getAttachments(), LmsCourseDO.Attachment.class)))
+                    .setSubmitTime(LocalDateTime.now());
+            int updateCount = homeworkRecordMapper.updateSubmitByIdAndLatestAndPending(latest.getId(), updateObj);
+            if (updateCount == 0) {
+                throw exception(HOMEWORK_STATUS_NOT_PENDING);
+            }
+            homeworkId = latest.getId();
+        } else {
+            // 3.2 插入新一轮提交，旧记录不再是最新
+            if (latest != null) {
+                LmsHomeworkRecordDO updateObj = new LmsHomeworkRecordDO().setId(latest.getId()).setLatest(false);
+                homeworkRecordMapper.updateById(updateObj);
+            }
+            LmsHomeworkRecordDO homework = new LmsHomeworkRecordDO().setLessonRecordId(record.getId()).setUserId(userId)
+                    .setCourseId(enrollment.getCourseId()).setLessonId(lesson.getId())
+                    .setAttemptIndex(latest == null ? 1 : latest.getAttemptIndex() + 1).setLatest(true)
+                    .setQuestion(lesson.getContent()).setContent(submitReqVO.getContent())
+                    .setAttachments(BeanUtils.toBean(submitReqVO.getAttachments(), LmsCourseDO.Attachment.class))
+                    .setSubmitTime(LocalDateTime.now()).setStatus(LmsHomeworkStatusEnum.PENDING.getStatus());
+            homeworkRecordMapper.insert(homework);
+            homeworkId = homework.getId();
         }
-        LmsHomeworkRecordDO homework = new LmsHomeworkRecordDO().setLessonRecordId(record.getId()).setUserId(userId)
-                .setCourseId(enrollment.getCourseId()).setLessonId(access.getLesson().getId())
-                .setAttemptIndex(latest == null ? 1 : latest.getAttemptIndex() + 1).setLatest(true)
-                .setQuestion(access.getLesson().getContent()).setContent(submitReqVO.getContent())
-                .setAttachments(BeanUtils.toBean(submitReqVO.getAttachments(), LmsCourseDO.Attachment.class))
-                .setSubmitTime(LocalDateTime.now()).setStatus(LmsHomeworkStatusEnum.PENDING.getStatus());
-        homeworkRecordMapper.insert(homework);
 
-        // 4. 记录最近学习
-        enrollmentService.refreshEnrollmentProgress(enrollment.getId(), access.getLesson().getId());
-        return homework.getId();
+        // 4. 提交即完课时，置课时完成；讲师仍可批改打分，但不允许退回
+        if (Boolean.TRUE.equals(lesson.getCompleteOnSubmit()) && Boolean.FALSE.equals(record.getFinished())) {
+            learnService.finishLessonRecord(record);
+        }
+
+        // 5. 记录最近学习，并刷新选课进度
+        enrollmentService.refreshEnrollmentProgress(enrollment.getId(), lesson.getId());
+        return homeworkId;
     }
 
     /**
-     * 判断是否允许提交作业：课时未完成，且没有提交过或最新一轮被退回
+     * 判断是否允许提交作业：课时未完成，且没有提交过、最新一轮待批改（原地改答）或被退回
      *
      * @param record 课时学习记录，未学习时为空
      * @param latest 最新一轮提交，未提交时为空
@@ -116,7 +138,8 @@ public class LmsHomeworkServiceImpl implements LmsHomeworkService {
         if (record != null && Boolean.TRUE.equals(record.getFinished())) {
             return false;
         }
-        return latest == null || LmsHomeworkStatusEnum.REJECTED.getStatus().equals(latest.getStatus());
+        return latest == null || LmsHomeworkStatusEnum.PENDING.getStatus().equals(latest.getStatus())
+                || LmsHomeworkStatusEnum.REJECTED.getStatus().equals(latest.getStatus());
     }
 
     @VisibleForTesting
@@ -176,7 +199,7 @@ public class LmsHomeworkServiceImpl implements LmsHomeworkService {
         LmsHomeworkRecordDO updateObj = new LmsHomeworkRecordDO().setStatus(LmsHomeworkStatusEnum.APPROVED.getStatus())
                 .setScore(approveReqVO.getScore()).setComment(StrUtil.nullToEmpty(approveReqVO.getComment()))
                 .setGraderUserId(userId).setGradeTime(LocalDateTime.now());
-        updateHomeworkGrade(homework.getId(), updateObj);
+        updateHomeworkGrade(homework.getId(), approveReqVO.getSubmitTime(), updateObj);
 
         // 3. 置课时完成，并刷新选课进度
         if (Boolean.FALSE.equals(record.getFinished())) {
@@ -208,13 +231,14 @@ public class LmsHomeworkServiceImpl implements LmsHomeworkService {
     }
 
     /**
-     * 更新作业的批改结果；不是最新一轮或已批改时，抛出异常
+     * 更新作业的批改结果；不是最新一轮、已批改，或学员已改答（提交时间不一致）时，抛出异常
      *
-     * @param id        作业记录编号
-     * @param updateObj 批改结果
+     * @param id         作业记录编号
+     * @param submitTime 讲师批改时看到的学员提交时间，为空时不校验
+     * @param updateObj  批改结果
      */
-    private void updateHomeworkGrade(Long id, LmsHomeworkRecordDO updateObj) {
-        int updateCount = homeworkRecordMapper.updateGradeByIdAndLatestAndPending(id, updateObj);
+    private void updateHomeworkGrade(Long id, LocalDateTime submitTime, LmsHomeworkRecordDO updateObj) {
+        int updateCount = homeworkRecordMapper.updateGradeByIdAndLatestAndPending(id, submitTime, updateObj);
         if (updateCount == 0) {
             throw exception(HOMEWORK_STATUS_NOT_PENDING);
         }
@@ -223,14 +247,19 @@ public class LmsHomeworkServiceImpl implements LmsHomeworkService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void rejectHomework(LmsTeachingHomeworkRejectReqVO rejectReqVO, Long userId) {
-        // 1. 校验归属，以及课时学习记录与选课
+        // 1.1 校验归属，以及课时学习记录与选课
         LmsHomeworkRecordDO homework = getHomework(rejectReqVO.getId(), userId);
         validateHomeworkLessonRecord(homework);
+        // 1.2 提交即完课时，课时已完成并可能已结算学分、证书，不允许退回
+        LmsCourseLessonDO lesson = courseLessonService.getLesson(homework.getLessonId());
+        if (lesson != null && Boolean.TRUE.equals(lesson.getCompleteOnSubmit())) {
+            throw exception(HOMEWORK_COMPLETE_ON_SUBMIT_CANNOT_REJECT);
+        }
 
         // 2. 更新批改结果；只更新最新且待批改的一轮
         LmsHomeworkRecordDO updateObj = new LmsHomeworkRecordDO().setStatus(LmsHomeworkStatusEnum.REJECTED.getStatus())
                 .setComment(rejectReqVO.getComment()).setGraderUserId(userId).setGradeTime(LocalDateTime.now());
-        updateHomeworkGrade(homework.getId(), updateObj);
+        updateHomeworkGrade(homework.getId(), rejectReqVO.getSubmitTime(), updateObj);
 
         // 3. 提交后通知学员
         JdbcUtils.executeAfterCommit(() -> sendRejectMessage(homework, rejectReqVO.getComment()));

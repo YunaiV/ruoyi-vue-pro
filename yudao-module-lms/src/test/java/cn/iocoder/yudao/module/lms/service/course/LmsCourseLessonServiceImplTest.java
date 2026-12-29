@@ -87,6 +87,8 @@ public class LmsCourseLessonServiceImplTest extends BaseDbUnitTest {
         // 断言：排在章节最后，并增加课程的课时数
         assertEquals(lesson.getSort() + 1, lessonMapper.selectById(id).getSort());
         assertEquals(course.getLessonCount() + 1, courseMapper.selectById(course.getId()).getLessonCount());
+        // 断言：刷新课程下的选课进度
+        verify(enrollmentService).refreshEnrollmentListProgressByCourseId(eq(course.getId()));
     }
 
     @Test
@@ -99,9 +101,10 @@ public class LmsCourseLessonServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = courseLessonService.createLesson(reqVO);
-        // 断言：保存为草稿，不计入课程的课时数
+        // 断言：保存为草稿，不计入课程的课时数，也不刷新选课进度
         assertFalse(lessonMapper.selectById(id).getPublished());
         assertEquals(course.getLessonCount(), courseMapper.selectById(course.getId()).getLessonCount());
+        verify(enrollmentService, never()).refreshEnrollmentListProgressByCourseId(eq(course.getId()));
     }
 
     @Test
@@ -154,6 +157,27 @@ public class LmsCourseLessonServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateLesson_completeOnSubmit() {
+        // mock 数据
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO lesson = createLesson(course.getId(), 1);
+        // 准备参数：开启提交即完课的作业课时、图文课时，以及未传的作业课时
+        LmsCourseLessonSaveReqVO homeworkReqVO = buildSaveReqVO(lesson).setType(LmsLessonTypeEnum.HOMEWORK.getType())
+                .setCompleteOnSubmit(true);
+        LmsCourseLessonSaveReqVO articleReqVO = buildSaveReqVO(lesson).setCompleteOnSubmit(true);
+        LmsCourseLessonSaveReqVO defaultReqVO = buildSaveReqVO(lesson).setType(LmsLessonTypeEnum.HOMEWORK.getType());
+
+        // 调用
+        Long homeworkId = courseLessonService.createLesson(homeworkReqVO);
+        Long articleId = courseLessonService.createLesson(articleReqVO);
+        Long defaultId = courseLessonService.createLesson(defaultReqVO);
+        // 断言：作业课时保存提交即完课；非作业课时强制关闭；未传时默认关闭
+        assertTrue(lessonMapper.selectById(homeworkId).getCompleteOnSubmit());
+        assertFalse(lessonMapper.selectById(articleId).getCompleteOnSubmit());
+        assertFalse(lessonMapper.selectById(defaultId).getCompleteOnSubmit());
+    }
+
+    @Test
     public void testUpdateLesson_publish() {
         // mock 数据：草稿课时
         LmsCourseDO course = createCourse();
@@ -166,8 +190,8 @@ public class LmsCourseLessonServiceImplTest extends BaseDbUnitTest {
         // 断言：课时已发布，并增加课程的课时数
         assertTrue(lessonMapper.selectById(lesson.getId()).getPublished());
         assertEquals(course.getLessonCount() + 1, courseMapper.selectById(course.getId()).getLessonCount());
-        // 断言：不刷新选课进度
-        verify(enrollmentService, never()).refreshEnrollmentListProgressByCourseId(eq(course.getId()));
+        // 断言：刷新课程下的选课进度
+        verify(enrollmentService).refreshEnrollmentListProgressByCourseId(eq(course.getId()));
     }
 
     @Test
@@ -234,6 +258,43 @@ public class LmsCourseLessonServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> courseLessonService.updateLesson(reqVO), LESSON_HAS_RECORD_CANNOT_CHANGE_TYPE);
         // 断言：课时类型未变
         assertEquals(LmsLessonTypeEnum.ARTICLE.getType(), lessonMapper.selectById(lesson.getId()).getType());
+    }
+
+    @Test
+    public void testUpdateLesson_completeOnSubmit() {
+        // mock 数据：没有学习记录的作业课时
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO lesson = createHomeworkLesson(course.getId());
+        // 准备参数：开启提交即完课
+        LmsCourseLessonSaveReqVO reqVO = buildSaveReqVO(lesson).setId(lesson.getId()).setCompleteOnSubmit(true);
+
+        // 调用
+        courseLessonService.updateLesson(reqVO);
+        // 断言：没有学习记录时，允许修改作业完课方式
+        assertTrue(lessonMapper.selectById(lesson.getId()).getCompleteOnSubmit());
+    }
+
+    @Test
+    public void testUpdateLesson_hasRecordChangeCompletePolicy() {
+        // mock 数据：已有学习记录的作业课时
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO lesson = createHomeworkLesson(course.getId());
+        createLessonRecord(course, lesson);
+        // 准备参数：开启提交即完课
+        LmsCourseLessonSaveReqVO reqVO = buildSaveReqVO(lesson).setId(lesson.getId()).setCompleteOnSubmit(true);
+
+        // 调用，并断言异常
+        assertServiceException(() -> courseLessonService.updateLesson(reqVO), LESSON_HAS_RECORD_CANNOT_CHANGE_COMPLETE_POLICY);
+        // 断言：作业完课方式未变
+        assertFalse(lessonMapper.selectById(lesson.getId()).getCompleteOnSubmit());
+
+        // 准备参数：不修改作业完课方式，只修改名称
+        LmsCourseLessonSaveReqVO nameReqVO = buildSaveReqVO(lesson).setId(lesson.getId()).setName("新名称");
+
+        // 调用
+        courseLessonService.updateLesson(nameReqVO);
+        // 断言：其它字段仍可修改
+        assertEquals("新名称", lessonMapper.selectById(lesson.getId()).getName());
     }
 
     @Test
@@ -429,6 +490,12 @@ public class LmsCourseLessonServiceImplTest extends BaseDbUnitTest {
                 .setName("课时" + sort).setType(LmsLessonTypeEnum.ARTICLE.getType()).setContent("课时内容")
                 .setDuration(0).setPublished(published).setSort(sort);
         lessonMapper.insert(lesson);
+        return lesson;
+    }
+
+    private LmsCourseLessonDO createHomeworkLesson(Long courseId) {
+        LmsCourseLessonDO lesson = createLesson(courseId, 1).setType(LmsLessonTypeEnum.HOMEWORK.getType());
+        lessonMapper.updateById(lesson);
         return lesson;
     }
 

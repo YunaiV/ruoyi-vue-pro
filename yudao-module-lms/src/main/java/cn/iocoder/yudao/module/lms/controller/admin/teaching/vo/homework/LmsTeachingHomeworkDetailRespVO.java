@@ -15,4 +15,7 @@ public class LmsTeachingHomeworkDetailRespVO {
     @Schema(description = "全部提交轮次，按轮次倒序", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<LmsHomeworkRespVO> histories;
 
+    @Schema(description = "是否提交即完课", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+    private Boolean completeOnSubmit;
+
 }

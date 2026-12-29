@@ -59,6 +59,9 @@ public class LmsCourseLessonSaveReqVO {
     @Schema(description = "是否允许未选课试看，作业课时不支持试看。为空时默认 false", example = "false")
     private Boolean preview;
 
+    @Schema(description = "作业是否提交即完课：false 批改通过完课；true 提交即完课。仅作业课时有效，为空时默认 false；已有学习记录后不可修改", example = "false")
+    private Boolean completeOnSubmit;
+
     @AssertTrue(message = "该类型课时必须填写内容")
     @JsonIgnore
     public boolean isContentValid() {

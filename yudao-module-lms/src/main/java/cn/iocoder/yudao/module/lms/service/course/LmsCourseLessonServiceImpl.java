@@ -65,9 +65,10 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
         int sort = getNextLessonSort(createReqVO.getChapterId());
         LmsCourseLessonDO lesson = buildLesson(createReqVO).setSort(sort);
         lessonMapper.insert(lesson);
-        // 2.2 已发布时增加课时数；草稿课时学员不可见，不计入课时数
+        // 2.2 已发布时增加课时数，并在提交后分批刷新学习中的选课进度；草稿课时学员不可见，不计入课时数
         if (Boolean.TRUE.equals(lesson.getPublished())) {
             courseService.updateCourseLessonCountIncr(createReqVO.getCourseId(), 1);
+            JdbcUtils.executeAfterCommit(() -> enrollmentService.refreshEnrollmentListProgressByCourseId(createReqVO.getCourseId()));
         }
         return lesson.getId();
     }
@@ -95,20 +96,27 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
                 && learnService.getLessonRecordCountByLessonId(lesson.getId()) > 0) {
             throw exception(LESSON_HAS_RECORD_CANNOT_CHANGE_TYPE);
         }
+        // 1.3 已有学习记录时，不允许修改作业完课方式；避免已提交学员的完课口径不一致
+        LmsCourseLessonDO updateObj = buildLesson(updateReqVO);
+        if (ObjUtil.notEqual(Boolean.TRUE.equals(lesson.getCompleteOnSubmit()), Boolean.TRUE.equals(updateObj.getCompleteOnSubmit()))
+                && learnService.getLessonRecordCountByLessonId(lesson.getId()) > 0) {
+            throw exception(LESSON_HAS_RECORD_CANNOT_CHANGE_COMPLETE_POLICY);
+        }
 
         // 2. 更新课时，换章节时排到新章节最后
-        LmsCourseLessonDO updateObj = buildLesson(updateReqVO);
         if (ObjUtil.notEqual(lesson.getChapterId(), updateReqVO.getChapterId())) {
             int sort = getNextLessonSort(updateReqVO.getChapterId());
             updateObj.setSort(sort);
         }
         lessonMapper.updateById(updateObj);
 
-        // 3. 发布状态变化时，同步课时数
+        // 3. 发布状态变化时，同步课时数，并在提交后分批刷新学习中的选课进度
         boolean oldPublished = Boolean.TRUE.equals(lesson.getPublished());
         boolean newPublished = Boolean.TRUE.equals(updateObj.getPublished());
         if (!oldPublished && newPublished) {
             courseService.updateCourseLessonCountIncr(lesson.getCourseId(), 1);
+            // 新发布的课时计入分母，学习中的选课进度随之下降
+            JdbcUtils.executeAfterCommit(() -> enrollmentService.refreshEnrollmentListProgressByCourseId(lesson.getCourseId()));
         } else if (oldPublished && !newPublished) {
             courseService.updateCourseLessonCountDecr(lesson.getCourseId(), 1);
             // 提交后分批刷新学习中的选课进度；避免学员已学完其余课时，却因转为草稿的课时一直停留在学习中
@@ -136,7 +144,7 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
     }
 
     /**
-     * 构建课时，按类型只保留有效字段，避免切换类型后残留旧内容；作业课时不支持试看，也没有时长
+     * 构建课时，按类型只保留有效字段，避免切换类型后残留旧内容；作业课时不支持试看，也没有时长；仅作业课时可提交即完课
      *
      * @param reqVO 课时信息
      * @return 课时
@@ -151,7 +159,8 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
                 .setDuration(homework ? 0 : ObjUtil.defaultIfNull(reqVO.getDuration(), 0))
                 .setInstructorNotes(StrUtil.nullToEmpty(reqVO.getInstructorNotes()))
                 .setPublished(ObjUtil.defaultIfNull(reqVO.getPublished(), Boolean.TRUE))
-                .setPreview(reqVO.getPreview() == null || homework ? Boolean.FALSE : reqVO.getPreview()));
+                .setPreview(reqVO.getPreview() == null || homework ? Boolean.FALSE : reqVO.getPreview())
+                .setCompleteOnSubmit(homework ? ObjUtil.defaultIfNull(reqVO.getCompleteOnSubmit(), Boolean.FALSE) : Boolean.FALSE));
     }
 
     @Override
