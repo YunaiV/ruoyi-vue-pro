@@ -58,8 +58,9 @@ public class LmsCourseLessonDO extends TenantBaseDO {
      * 图文正文或作业要求（HTML 格式）；图文或作业课时使用
      */
     private String content;
+    // TODO @AI：agents md增加下。如果 0 不限制，并且代码里有使用，需要在当前类枚举下，避免 magic number 噢；
     /**
-     * 音视频时长，单位：秒
+     * 音视频时长或非视频最低停留时长，单位：秒；0 表示不限制
      */
     private Integer duration;
     /**

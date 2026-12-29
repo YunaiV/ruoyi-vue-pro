@@ -73,7 +73,7 @@ public class LmsPortalLearnController {
     }
 
     @PostMapping("/heartbeat")
-    @Operation(summary = "上报音视频学习进度")
+    @Operation(summary = "上报课时学习进度", description = "支持音视频与 PDF、图文、外链课时；PDF 的播放位置为页码")
     @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query')")
     public CommonResult<LmsPortalHeartbeatRespVO> heartbeat(@Valid @RequestBody LmsPortalHeartbeatReqVO heartbeatReqVO) {
         LmsLessonAccessRespBO access = learnService.heartbeat(heartbeatReqVO, getLoginUserId());
@@ -81,7 +81,7 @@ public class LmsPortalLearnController {
     }
 
     @PostMapping("/complete")
-    @Operation(summary = "申请课时完课", description = "只支持 PDF、图文与外链课时")
+    @Operation(summary = "申请课时完课", description = "只支持 PDF、图文与外链课时；设置了最低停留时长时，需累计停留达标")
     @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query')")
     public CommonResult<Boolean> completeLesson(@Valid @RequestBody LmsPortalLessonCompleteReqVO reqVO) {
         learnService.completeLesson(reqVO.getEnrollmentId(), reqVO.getLessonId(), getLoginUserId());
@@ -121,10 +121,12 @@ public class LmsPortalLearnController {
         LmsPortalLessonRespVO respVO = BeanUtils.toBean(access.getLesson(), LmsPortalLessonRespVO.class);
         LmsLessonRecordDO record = access.getRecord();
         if (record == null) {
-            respVO.setMaxWatchedPosition(0).setLastPosition(0).setProgress(BigDecimal.ZERO).setFinished(false);
+            respVO.setMaxWatchedPosition(0).setLastPosition(0).setEffectiveDuration(0)
+                    .setProgress(BigDecimal.ZERO).setFinished(false);
             return respVO;
         }
         respVO.setMaxWatchedPosition(record.getMaxWatchedPosition()).setLastPosition(record.getLastPosition())
+                .setEffectiveDuration(record.getEffectiveDuration())
                 .setProgress(record.getProgress()).setFinished(record.getFinished());
         return respVO;
     }

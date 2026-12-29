@@ -86,7 +86,7 @@ CREATE TABLE IF NOT EXISTS `lms_course_lesson` (
   `type`             tinyint       NOT NULL COMMENT '类型：1 视频，2 音频，3 PDF，4 图文，5 外链，6 作业',
   `url`              varchar(1024) NOT NULL DEFAULT '' COMMENT '原始对象路径或外链 URL（类型 1/2/3/5，禁止存短期签名）',
   `content`          mediumtext    NULL COMMENT '图文正文或作业要求（类型 4/6）',
-  `duration`         int           NOT NULL DEFAULT 0 COMMENT '音视频时长，单位：秒',
+  `duration`         int           NOT NULL DEFAULT 0 COMMENT '时长，单位：秒（音视频为时长；PDF/图文/外链为最低停留时长，0 不限制；作业固定 0）',
   `instructor_notes` mediumtext    NULL COMMENT '讲师备注（严禁进入学员端 VO）',
   `published`        bit(1)        NOT NULL DEFAULT b'1' COMMENT '是否发布（0 草稿仅管理端可见，1 已发布学员可见）',
   `preview`          bit(1)        NOT NULL DEFAULT b'0' COMMENT '是否允许未选课试看',

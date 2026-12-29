@@ -497,16 +497,101 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testHeartbeat_notMedia() {
-        // mock 数据：图文课时
+        // mock 数据：作业课时
         LmsCourseDO course = createCourse();
-        LmsCourseLessonDO article = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
+        LmsCourseLessonDO homework = createLesson(course.getId(), LmsLessonTypeEnum.HOMEWORK, 0, 1);
         LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
 
-        // 调用，并断言异常
-        assertServiceException(() -> learnService.heartbeat(buildHeartbeat(enrollment, article, 10, 10), STUDENT_ID),
+        // 调用，并断言异常：作业课时不支持上报学习进度
+        assertServiceException(() -> learnService.heartbeat(buildHeartbeat(enrollment, homework, 10, 10), STUDENT_ID),
                 LESSON_RECORD_TYPE_NOT_MEDIA);
         // 断言：没有生成学习记录
         assertEquals(0, lessonRecordMapper.selectCount());
+    }
+
+    @Test
+    public void testHeartbeat_dwell() {
+        // mock 数据：最低停留 100 秒的图文课时
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO article = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 100, 1);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+
+        // 调用：首次上报 30 秒
+        LmsLessonAccessRespBO respBO = learnService.heartbeat(buildHeartbeat(enrollment, article, 0, 30), STUDENT_ID);
+        // 断言：只启动计时，不累计停留时长，避免首次上报任意秒数绕过停留要求
+        assertFalse(respBO.getRecord().getFinished());
+        assertProgress("0", respBO.getRecord().getProgress());
+        assertRecord(enrollment, article, 0, 0, 0);
+        assertNotNull(getLessonRecord(enrollment, article).getLastHeartbeatTime());
+        assertEquals(LmsEnrollmentStatusEnum.LEARNING.getStatus(), respBO.getEnrollment().getStatus());
+
+        // mock 数据：距离上次心跳 120 秒
+        updateLastHeartbeatTime(120);
+
+        // 调用：上报 90 秒
+        respBO = learnService.heartbeat(buildHeartbeat(enrollment, article, 0, 90), STUDENT_ID);
+        // 断言：单次心跳最多累计 60 秒，固定 1 倍速
+        assertProgress("60", respBO.getRecord().getProgress());
+        assertRecord(enrollment, article, 60, 0, 0);
+
+        // mock 数据：距离上次心跳 60 秒
+        updateLastHeartbeatTime(60);
+
+        // 调用：上报 50 秒，累计停留超过最低停留时长
+        respBO = learnService.heartbeat(buildHeartbeat(enrollment, article, 0, 50), STUDENT_ID);
+        // 断言：停留时长按真实停留累计，学习进度最高 99%，不自动完课
+        assertProgress("99", respBO.getRecord().getProgress());
+        assertFalse(respBO.getRecord().getFinished());
+        assertRecord(enrollment, article, 110, 0, 0);
+        assertFalse(getLessonRecord(enrollment, article).getFinished());
+    }
+
+    @Test
+    public void testHeartbeat_pdfPosition() {
+        // mock 数据：不限制停留时长的 PDF 课时
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO pdf = createLesson(course.getId(), LmsLessonTypeEnum.PDF, 0, 1);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+
+        // 调用：阅读到第 5 页
+        learnService.heartbeat(buildHeartbeat(enrollment, pdf, 5, 0), STUDENT_ID);
+        // 断言：保存阅读页码
+        assertRecord(enrollment, pdf, 0, 5, 5);
+
+        // 调用：翻回第 3 页
+        learnService.heartbeat(buildHeartbeat(enrollment, pdf, 3, 0), STUDENT_ID);
+        // 断言：续读页码回退，最远页码不变
+        assertRecord(enrollment, pdf, 0, 5, 3);
+
+        // 调用：只上报停留时长，页码为 0
+        LmsLessonAccessRespBO respBO = learnService.heartbeat(buildHeartbeat(enrollment, pdf, 0, 0), STUDENT_ID);
+        // 断言：保留已有页码，未设置最低停留时长时学习进度不变
+        assertEquals(5, respBO.getRecord().getMaxWatchedPosition());
+        assertProgress("0", respBO.getRecord().getProgress());
+        assertRecord(enrollment, pdf, 0, 5, 3);
+    }
+
+    @Test
+    public void testHeartbeat_pageTurnKeepStart() {
+        // mock 数据：最低停留 60 秒的 PDF 课时，已启动计时 30 秒
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO pdf = createLesson(course.getId(), LmsLessonTypeEnum.PDF, 60, 1);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+        learnService.heartbeat(buildHeartbeat(enrollment, pdf, 1, 0), STUDENT_ID);
+        updateLastHeartbeatTime(30);
+        LocalDateTime startTime = getLessonRecord(enrollment, pdf).getLastHeartbeatTime();
+
+        // 调用：翻页触发 0 秒心跳
+        learnService.heartbeat(buildHeartbeat(enrollment, pdf, 2, 0), STUDENT_ID);
+        // 断言：只更新页码，不重置计时起点
+        assertEquals(startTime, getLessonRecord(enrollment, pdf).getLastHeartbeatTime());
+        assertRecord(enrollment, pdf, 0, 2, 2);
+
+        // 调用：上报停留 30 秒
+        learnService.heartbeat(buildHeartbeat(enrollment, pdf, 3, 30), STUDENT_ID);
+        // 断言：按原计时起点累计，翻页前的停留不丢失，并推进计时起点
+        assertRecord(enrollment, pdf, 30, 3, 3);
+        assertNotEquals(startTime, getLessonRecord(enrollment, pdf).getLastHeartbeatTime());
     }
 
     @Test
@@ -547,6 +632,52 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
         // 断言：不重复入账与发证
         assertEquals(1, creditRecordMapper.selectCount());
         assertEquals(1, certificateMapper.selectCount());
+    }
+
+    @Test
+    public void testCompleteLesson_dwellNotEnough() {
+        // mock 数据：最低停留 60 秒的 PDF 课时
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO pdf = createLesson(course.getId(), LmsLessonTypeEnum.PDF, 60, 1);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+
+        // 调用，并断言异常：尚未停留
+        assertServiceException(() -> learnService.completeLesson(enrollment.getId(), pdf.getId(), STUDENT_ID),
+                LESSON_RECORD_DWELL_NOT_ENOUGH, 60);
+
+        // mock 数据：启动计时后停留 40 秒
+        learnService.heartbeat(buildHeartbeat(enrollment, pdf, 1, 0), STUDENT_ID);
+        updateLastHeartbeatTime(40);
+        learnService.heartbeat(buildHeartbeat(enrollment, pdf, 2, 40), STUDENT_ID);
+
+        // 调用，并断言异常：还差 20 秒
+        assertServiceException(() -> learnService.completeLesson(enrollment.getId(), pdf.getId(), STUDENT_ID),
+                LESSON_RECORD_DWELL_NOT_ENOUGH, 20);
+        // 断言：课时未完成
+        assertFalse(getLessonRecord(enrollment, pdf).getFinished());
+
+        // mock 数据：再停留 30 秒
+        updateLastHeartbeatTime(30);
+        learnService.heartbeat(buildHeartbeat(enrollment, pdf, 3, 30), STUDENT_ID);
+
+        // 调用：停留已达标
+        learnService.completeLesson(enrollment.getId(), pdf.getId(), STUDENT_ID);
+        // 断言：课时完成，选课完成
+        assertTrue(getLessonRecord(enrollment, pdf).getFinished());
+        assertEquals(LmsEnrollmentStatusEnum.FINISHED.getStatus(), enrollmentMapper.selectById(enrollment.getId()).getStatus());
+    }
+
+    @Test
+    public void testCompleteLesson_noDwellLimit() {
+        // mock 数据：不限制停留时长的图文课时
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO article = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+
+        // 调用：没有停留，直接申请完课
+        learnService.completeLesson(enrollment.getId(), article.getId(), STUDENT_ID);
+        // 断言：课时完成
+        assertTrue(getLessonRecord(enrollment, article).getFinished());
     }
 
     @Test

@@ -28,7 +28,7 @@ public class LmsCourseLessonRespVO {
     @Schema(description = "图文正文或作业要求", example = "<p>正文</p>")
     private String content;
 
-    @Schema(description = "音视频时长，单位：秒", example = "600")
+    @Schema(description = "音视频时长或非视频最低停留时长，单位：秒；0 表示不限制停留", example = "600")
     private Integer duration;
 
     @Schema(description = "讲师备注", example = "重点讲解")

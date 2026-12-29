@@ -105,6 +105,32 @@ public class LmsCourseLessonServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateLesson_duration() {
+        // mock 数据
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO lesson = createLesson(course.getId(), 1);
+        // 准备参数：设置最低停留时长的 PDF、外链课时，未传时长的图文课时，以及设置时长的作业课时
+        LmsCourseLessonSaveReqVO pdfReqVO = buildSaveReqVO(lesson).setType(LmsLessonTypeEnum.PDF.getType())
+                .setUrl("lms/a.pdf").setDuration(120);
+        LmsCourseLessonSaveReqVO linkReqVO = buildSaveReqVO(lesson).setType(LmsLessonTypeEnum.LINK.getType())
+                .setUrl("https://www.iocoder.cn").setDuration(30);
+        LmsCourseLessonSaveReqVO articleReqVO = buildSaveReqVO(lesson).setDuration(null);
+        LmsCourseLessonSaveReqVO homeworkReqVO = buildSaveReqVO(lesson).setType(LmsLessonTypeEnum.HOMEWORK.getType())
+                .setDuration(60);
+
+        // 调用
+        Long pdfId = courseLessonService.createLesson(pdfReqVO);
+        Long linkId = courseLessonService.createLesson(linkReqVO);
+        Long articleId = courseLessonService.createLesson(articleReqVO);
+        Long homeworkId = courseLessonService.createLesson(homeworkReqVO);
+        // 断言：PDF、外链保存最低停留时长；图文未传时默认 0（不限制）；作业强制为 0
+        assertEquals(120, lessonMapper.selectById(pdfId).getDuration());
+        assertEquals(30, lessonMapper.selectById(linkId).getDuration());
+        assertEquals(0, lessonMapper.selectById(articleId).getDuration());
+        assertEquals(0, lessonMapper.selectById(homeworkId).getDuration());
+    }
+
+    @Test
     public void testCreateLesson_preview() {
         // mock 数据
         LmsCourseDO course = createCourse();

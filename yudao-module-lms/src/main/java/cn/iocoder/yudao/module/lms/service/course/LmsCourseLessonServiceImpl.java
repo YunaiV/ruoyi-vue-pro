@@ -136,7 +136,7 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
     }
 
     /**
-     * 构建课时，按类型只保留有效字段，避免切换类型后残留旧内容；作业课时不支持试看
+     * 构建课时，按类型只保留有效字段，避免切换类型后残留旧内容；作业课时不支持试看，也没有时长
      *
      * @param reqVO 课时信息
      * @return 课时
@@ -148,7 +148,7 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
         return BeanUtils.toBean(reqVO, LmsCourseLessonDO.class, lesson -> lesson
                 .setUrl(file || link ? reqVO.getUrl() : "")
                 .setContent(file || link ? "" : reqVO.getContent())
-                .setDuration(LmsLessonTypeEnum.isMedia(reqVO.getType()) ? reqVO.getDuration() : 0)
+                .setDuration(homework ? 0 : ObjUtil.defaultIfNull(reqVO.getDuration(), 0))
                 .setInstructorNotes(StrUtil.nullToEmpty(reqVO.getInstructorNotes()))
                 .setPublished(ObjUtil.defaultIfNull(reqVO.getPublished(), Boolean.TRUE))
                 .setPreview(reqVO.getPreview() == null || homework ? Boolean.FALSE : reqVO.getPreview()));

@@ -46,8 +46,8 @@ public class LmsCourseLessonSaveReqVO {
     @Schema(description = "图文正文或作业要求，类型为 ARTICLE、HOMEWORK 时必填", example = "<p>正文</p>")
     private String content;
 
-    @Schema(description = "音视频时长，单位：秒，类型为 VIDEO、AUDIO 时必填", example = "600")
-    @Min(value = 0, message = "音视频时长不能小于 0")
+    @Schema(description = "音视频时长或非视频最低停留时长，单位：秒；音视频必填且大于 0，PDF/图文/外链选填（0 表示不限制）", example = "600")
+    @Min(value = 0, message = "时长不能小于 0")
     private Integer duration;
 
     @Schema(description = "讲师备注，仅管理端可见", example = "重点讲解")

@@ -102,9 +102,10 @@ public interface ErrorCodeConstants {
     ErrorCode ENROLLMENT_ALREADY_EXISTS = new ErrorCode(1_081_005_004, "已选过该课程");
     ErrorCode LESSON_RECORD_LOCKED = new ErrorCode(1_081_005_100, "请先完成前面的课时");
     ErrorCode LESSON_RECORD_COURSE_LOCKED = new ErrorCode(1_081_005_101, "请先完成前面的必修课程");
-    ErrorCode LESSON_RECORD_TYPE_NOT_MEDIA = new ErrorCode(1_081_005_102, "只有音视频课时支持上报学习进度");
+    ErrorCode LESSON_RECORD_TYPE_NOT_MEDIA = new ErrorCode(1_081_005_102, "作业课时不支持上报学习进度");
     ErrorCode LESSON_RECORD_TYPE_CANNOT_COMPLETE = new ErrorCode(1_081_005_103, "该类型课时不能直接申请完课");
     ErrorCode LESSON_RECORD_ALREADY_FINISHED = new ErrorCode(1_081_005_105, "该课时已完成，无需核销");
+    ErrorCode LESSON_RECORD_DWELL_NOT_ENOUGH = new ErrorCode(1_081_005_106, "停留学习时长未达标，还需继续学习 {} 秒");
 
     // ========== 学习中心 1-081-006-000 ==========
     ErrorCode PORTAL_COURSE_NOT_OPEN = new ErrorCode(1_081_006_000, "该课程未开放自主选课");

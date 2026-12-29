@@ -221,16 +221,27 @@ public class LmsLearnServiceImpl implements LmsLearnService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public LmsLessonAccessRespBO heartbeat(LmsPortalHeartbeatReqVO heartbeatReqVO, Long userId) {
-        // 1.1 校验课时可访问，且为音视频
+        // 1.1 校验课时可访问，且不是作业
         LmsLessonAccessRespBO access = validateLessonAccess(heartbeatReqVO.getEnrollmentId(), heartbeatReqVO.getLessonId(), userId);
         LmsCourseDO course = access.getCourse();
         LmsCourseLessonDO lesson = access.getLesson();
-        if (!LmsLessonTypeEnum.isMedia(lesson.getType())) {
+        if (LmsLessonTypeEnum.HOMEWORK.getType().equals(lesson.getType())) {
             throw exception(LESSON_RECORD_TYPE_NOT_MEDIA);
         }
         // 1.2 获得课时记录
         LmsEnrollmentDO enrollment = access.getEnrollment();
         LmsLessonRecordDO record = getOrCreateLessonRecord(enrollment, lesson);
+        // 1.3 PDF、图文、外链课时：只累计停留时长并记录 PDF 页码，不自动完课，由学员申请完课
+        if (!LmsLessonTypeEnum.isMedia(lesson.getType())) {
+            LmsLessonRecordDO updateObj = buildDwellHeartbeatRecord(record, lesson, heartbeatReqVO, LocalDateTime.now());
+            lessonRecordMapper.updateById(updateObj);
+            enrollment = enrollmentService.updateEnrollmentLastStudy(enrollment, lesson.getId());
+            // 补齐未更新的字段，用于返回
+            updateObj.setMaxWatchedPosition(ObjUtil.defaultIfNull(updateObj.getMaxWatchedPosition(), record.getMaxWatchedPosition()))
+                    .setProgress(ObjUtil.defaultIfNull(updateObj.getProgress(), record.getProgress()))
+                    .setFinished(isFinished(record));
+            return new LmsLessonAccessRespBO(enrollment, course, lesson, updateObj);
+        }
 
         // 2. 更新课时记录，按本次允许推进的最大秒数截断
         LocalDateTime now = LocalDateTime.now();
@@ -313,21 +324,72 @@ public class LmsLearnServiceImpl implements LmsLearnService {
                 .setMaxWatchedPosition(maxWatchedPosition).setLastPosition(position).setProgress(progress);
     }
 
+    /**
+     * 构建 PDF、图文、外链课时心跳后的课时记录：按服务端墙钟累计停留时长，PDF 记录阅读页码
+     *
+     * @param record         当前课时记录
+     * @param lesson         课时，时长为最低停留时长，0 表示不限制
+     * @param heartbeatReqVO 心跳信息，PDF 的播放位置为页码
+     * @param now            当前时间
+     * @return 更新对象，只包含变化的字段
+     */
+    private static LmsLessonRecordDO buildDwellHeartbeatRecord(LmsLessonRecordDO record, LmsCourseLessonDO lesson,
+                                                               LmsPortalHeartbeatReqVO heartbeatReqVO, LocalDateTime now) {
+        // 1.1 计算本次允许累计的最大秒数：首次心跳只启动计时，避免首次上报任意秒数绕过停留要求；固定 1 倍速；时钟回拨时按 0 处理
+        int maxStep = 0;
+        if (record.getLastHeartbeatTime() != null) {
+            long wallDelta = Math.max(0L, Duration.between(record.getLastHeartbeatTime(), now).toMillis() / 1000L);
+            maxStep = (int) Math.min(wallDelta, HEARTBEAT_MAX_DELTA_SECONDS);
+        }
+        // 1.2 累加有效停留时长
+        int step = Math.min(Math.max(heartbeatReqVO.getWatchedSeconds(), 0), maxStep);
+        int effectiveDuration = ObjUtil.defaultIfNull(record.getEffectiveDuration(), 0) + step;
+        LmsLessonRecordDO updateObj = new LmsLessonRecordDO().setId(record.getId()).setEffectiveDuration(effectiveDuration);
+        // 1.3 首次心跳启动计时，或本次累计了停留时长时，才推进计时起点；
+        // 翻页等 0 秒心跳保留原起点，避免起点被重置后，多次向下取整丢失秒数
+        if (record.getLastHeartbeatTime() == null || step > 0) {
+            updateObj.setLastHeartbeatTime(now);
+        }
+
+        // 2. 计算学习进度：未完课时最高 99%，需要学员申请完课；已完课或未设置最低停留时长时，进度不变
+        int duration = ObjUtil.defaultIfNull(lesson.getDuration(), 0);
+        if (!isFinished(record) && duration > 0) {
+            updateObj.setProgress(BigDecimal.valueOf(Math.min(99L, effectiveDuration * 100L / duration)));
+        }
+
+        // 3. PDF 记录阅读页码；页码为 0 时保留原有页码，避免只上报停留时长的心跳覆盖已有页码
+        Integer position = heartbeatReqVO.getPosition();
+        if (LmsLessonTypeEnum.PDF.getType().equals(lesson.getType()) && position > 0) {
+            updateObj.setLastPosition(position)
+                    .setMaxWatchedPosition(Math.max(ObjUtil.defaultIfNull(record.getMaxWatchedPosition(), 0), position));
+        }
+        return updateObj;
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void completeLesson(Long enrollmentId, Long lessonId, Long userId) {
         // 1. 校验课时可访问，且为 PDF、图文或外链
         LmsLessonAccessRespBO access = validateLessonAccess(enrollmentId, lessonId, userId);
-        Integer type = access.getLesson().getType();
+        LmsCourseLessonDO lesson = access.getLesson();
+        Integer type = lesson.getType();
         if (LmsLessonTypeEnum.isMedia(type) || LmsLessonTypeEnum.HOMEWORK.getType().equals(type)) {
             throw exception(LESSON_RECORD_TYPE_CANNOT_COMPLETE);
         }
 
-        // 2. 更新课时记录；重复点击已完成的课时，直接幂等返回
-        LmsLessonRecordDO record = getOrCreateLessonRecord(access.getEnrollment(), access.getLesson());
+        // 2.1 获得课时记录；重复点击已完成的课时，直接幂等返回
+        LmsLessonRecordDO record = getOrCreateLessonRecord(access.getEnrollment(), lesson);
         if (isFinished(record)) {
             return;
         }
+        // 2.2 设置了最低停留时长时，校验累计停留已达标
+        if (lesson.getDuration() != null && lesson.getDuration() > 0) {
+            int effective = ObjUtil.defaultIfNull(record.getEffectiveDuration(), 0);
+            if (effective < lesson.getDuration()) {
+                throw exception(LESSON_RECORD_DWELL_NOT_ENOUGH, lesson.getDuration() - effective);
+            }
+        }
+        // 2.3 完成课时记录
         finishLessonRecord(record);
 
         // 3. 刷新选课进度

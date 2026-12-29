@@ -24,14 +24,17 @@ public class LmsPortalLessonRespVO {
     @Schema(description = "图文正文或作业要求", example = "<p>正文</p>")
     private String content;
 
-    @Schema(description = "音视频时长，单位：秒", example = "600")
+    @Schema(description = "音视频时长或非视频最低停留时长，单位：秒；0 表示不限制停留", example = "600")
     private Integer duration;
 
-    @Schema(description = "最远观看位置，单位：秒", example = "180")
+    @Schema(description = "最远观看位置；音视频单位为秒，PDF 为页码", example = "180")
     private Integer maxWatchedPosition;
 
-    @Schema(description = "续播位置，单位：秒", example = "120")
+    @Schema(description = "续播位置；音视频单位为秒，PDF 为页码", example = "120")
     private Integer lastPosition;
+
+    @Schema(description = "有效学习时长，单位：秒", example = "30")
+    private Integer effectiveDuration;
 
     @Schema(description = "学习进度百分比", requiredMode = Schema.RequiredMode.REQUIRED, example = "50.00")
     private BigDecimal progress;
