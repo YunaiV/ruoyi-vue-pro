@@ -106,7 +106,7 @@ public class LmsPortalCatalogController {
     @PostMapping("/join-course")
     @Operation(summary = "自主选课", description = "返回选课编号")
     @Parameter(name = "courseId", description = "课程编号", required = true, example = "1024")
-    @PreAuthorize("@ss.hasPermission('lms:portal-catalog:query')")
+    @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-favorite:query')")
     public CommonResult<Long> joinCourse(@RequestParam("courseId") Long courseId) {
         return success(enrollmentService.joinCourse(courseId, getLoginUserId()));
     }

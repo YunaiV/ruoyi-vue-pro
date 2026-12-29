@@ -547,8 +547,9 @@ INSERT IGNORE INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `p
 (31010, '选课报名', 'lms:portal-catalog:query', 2, 1, 31073, 'catalog', 'ep:compass', 'lms/portal/catalog/index', 'LmsPortalCatalog', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31011, '我的计划', 'lms:portal-plan:query', 2, 2, 31073, 'plan', 'ep:tickets', 'lms/portal/plan/index', 'LmsPortalPlan', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
 (31012, '我的课程', 'lms:portal-course:query', 2, 3, 31073, 'course', 'ep:notebook', 'lms/portal/course/index', 'LmsPortalCourse', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(31013, '我的证书', 'lms:portal-certificate:query', 2, 4, 31073, 'certificate', 'ep:trophy', 'lms/portal/certificate/index', 'LmsPortalCertificate', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
-(31076, '我的学分', 'lms:portal-credit:query', 2, 5, 31073, 'credit', 'ep:star', 'lms/portal/credit/index', 'LmsPortalCredit', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0');
+(31078, '我的收藏', 'lms:portal-favorite:query', 2, 4, 31073, 'favorite', 'ep:star', 'lms/portal/favorite/index', 'LmsPortalFavorite', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
+(31013, '我的证书', 'lms:portal-certificate:query', 2, 5, 31073, 'certificate', 'ep:trophy', 'lms/portal/certificate/index', 'LmsPortalCertificate', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'),
+(31076, '我的学分', 'lms:portal-credit:query', 2, 6, 31073, 'credit', 'ep:coin', 'lms/portal/credit/index', 'LmsPortalCredit', 0, b'1', b'1', b'1', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0');
 
 -- 字典：两张字典表没有业务唯一键，先写入临时表，再补齐缺少的字典
 DROP TEMPORARY TABLE IF EXISTS `tmp_lms_dict_type`;

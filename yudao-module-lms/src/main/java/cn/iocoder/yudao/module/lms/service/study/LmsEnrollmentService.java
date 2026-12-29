@@ -114,6 +114,17 @@ public interface LmsEnrollmentService {
     Map<Long, Long> getSelfEnrollmentIdMap(Long userId, Collection<Long> courseIds);
 
     /**
+     * 查询本人在指定课程中的有效选课编号，不包含已退课；包含自主选课与计划选课
+     *
+     * 同一课程同时有自主选课与计划选课时，优先返回自主选课
+     *
+     * @param userId    学员用户编号
+     * @param courseIds 课程编号列表
+     * @return 选课编号 Map，KEY 为课程编号
+     */
+    Map<Long, Long> getActiveEnrollmentIdMap(Long userId, Collection<Long> courseIds);
+
+    /**
      * 查询本人在多个计划内的选课
      *
      * @param userId  学员用户编号

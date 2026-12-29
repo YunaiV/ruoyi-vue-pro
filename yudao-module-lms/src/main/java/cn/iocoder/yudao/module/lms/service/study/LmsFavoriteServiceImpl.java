@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.lms.service.study;
 
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsFavoriteDO;
 import cn.iocoder.yudao.module.lms.dal.mysql.study.LmsFavoriteMapper;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
@@ -57,6 +59,11 @@ public class LmsFavoriteServiceImpl implements LmsFavoriteService {
     public Set<Long> getFavoriteCourseIds(Long userId) {
         List<LmsFavoriteDO> favorites = favoriteMapper.selectListByUserId(userId);
         return convertSet(favorites, LmsFavoriteDO::getCourseId);
+    }
+
+    @Override
+    public PageResult<LmsFavoriteDO> getFavoritePage(PageParam pageParam, Long userId) {
+        return favoriteMapper.selectPageByUserId(pageParam, userId);
     }
 
 }

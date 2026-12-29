@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.lms.service.study;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.course.LmsPortalMyCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
@@ -101,8 +100,6 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
     private LmsLecturerService lecturerService;
     @MockitoBean
     private LmsCertificateTemplateService certificateTemplateService;
-    @MockitoBean
-    private LmsFavoriteService favoriteService;
     @MockitoBean
     private LmsLearnService learnService;
     @MockitoBean
@@ -409,27 +406,42 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testGetActiveEnrollmentIdMap() {
+        // mock 数据：课程 1 同时有计划选课与自主选课；课程 2 只有计划选课；课程 3 已退课；课程 4 为他人的选课
+        createEnrollment(new LmsEnrollmentDO().setCourseId(1L).setPlanId(PLAN_ID));
+        LmsEnrollmentDO selfEnrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(1L));
+        LmsEnrollmentDO planEnrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(2L).setPlanId(PLAN_ID)
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()));
+        createEnrollment(new LmsEnrollmentDO().setCourseId(3L).setStatus(LmsEnrollmentStatusEnum.WITHDRAWN.getStatus()));
+        createEnrollment(new LmsEnrollmentDO().setUserId(OTHER_STUDENT_ID).setCourseId(4L));
+
+        // 调用
+        Map<Long, Long> enrollmentIdMap = enrollmentService.getActiveEnrollmentIdMap(STUDENT_ID, Arrays.asList(1L, 2L, 3L, 4L));
+        // 断言：自主选课优先，只有计划选课时返回计划选课，不包含已退课与他人的选课
+        assertEquals(2, enrollmentIdMap.size());
+        assertEquals(selfEnrollment.getId(), enrollmentIdMap.get(1L));
+        assertEquals(planEnrollment.getId(), enrollmentIdMap.get(2L));
+
+        // 调用，并断言：课程编号为空时返回空 Map
+        assertTrue(enrollmentService.getActiveEnrollmentIdMap(STUDENT_ID, Collections.emptyList()).isEmpty());
+    }
+
+    @Test
     public void testGetMyEnrollmentPage() {
         // mock 数据：一条满足全部条件的选课
         LmsCourseDO course = createCourse(new LmsCourseDO().setName("安全生产"));
-        LmsCourseDO unfavorite = createCourse(new LmsCourseDO().setName("安全培训"));
         LmsCourseDO otherName = createCourse(new LmsCourseDO().setName("新员工入职"));
         LmsCourseDO otherStatus = createCourse(new LmsCourseDO().setName("安全规范"));
         LmsEnrollmentDO enrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId()));
         // mock 数据：学员不匹配
         createEnrollment(new LmsEnrollmentDO().setUserId(OTHER_STUDENT_ID).setCourseId(course.getId()));
-        // mock 数据：没有收藏
-        createEnrollment(new LmsEnrollmentDO().setCourseId(unfavorite.getId()));
         // mock 数据：课程名称不匹配
         createEnrollment(new LmsEnrollmentDO().setCourseId(otherName.getId()));
         // mock 数据：状态不匹配
         createEnrollment(new LmsEnrollmentDO().setCourseId(otherStatus.getId())
                 .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
-        // mock 方法
-        when(favoriteService.getFavoriteCourseIds(eq(STUDENT_ID)))
-                .thenReturn(SetUtils.asSet(course.getId(), otherName.getId(), otherStatus.getId()));
         // 准备参数
-        LmsPortalMyCoursePageReqVO reqVO = new LmsPortalMyCoursePageReqVO().setOnlyFavorite(true).setName("安全")
+        LmsPortalMyCoursePageReqVO reqVO = new LmsPortalMyCoursePageReqVO().setName("安全")
                 .setStatus(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus());
 
         // 调用

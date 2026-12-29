@@ -43,6 +43,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
@@ -72,8 +73,6 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
     private LmsCourseService courseService;
     @Resource
     private LmsCourseLessonService courseLessonService;
-    @Resource
-    private LmsFavoriteService favoriteService;
     @Resource
     @Lazy // 延迟，避免循环依赖报错
     private LmsLearnService learnService;
@@ -361,6 +360,21 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
     }
 
     @Override
+    public Map<Long, Long> getActiveEnrollmentIdMap(Long userId, Collection<Long> courseIds) {
+        if (CollUtil.isEmpty(courseIds)) {
+            return Collections.emptyMap();
+        }
+        // 1. 查询有效选课，不包含已退课
+        List<LmsEnrollmentDO> enrollments = enrollmentMapper.selectListByUserIdAndCourseIds(userId, courseIds);
+        List<LmsEnrollmentDO> activeEnrollments = filterList(enrollments,
+                enrollment -> ObjUtil.notEqual(enrollment.getStatus(), LmsEnrollmentStatusEnum.WITHDRAWN.getStatus()));
+        // 2. 按课程归并；同一课程有多条选课时，优先取自主选课
+        Map<Long, LmsEnrollmentDO> enrollmentMap = convertMap(activeEnrollments, LmsEnrollmentDO::getCourseId, Function.identity(),
+                (first, second) -> LmsEnrollmentDO.PLAN_ID_NONE.equals(second.getPlanId()) ? second : first);
+        return convertMap(enrollmentMap.values(), LmsEnrollmentDO::getCourseId, LmsEnrollmentDO::getId);
+    }
+
+    @Override
     public List<LmsEnrollmentDO> getEnrollmentListByPlanIdAndUserIds(Long planId, Collection<Long> userIds) {
         if (CollUtil.isEmpty(userIds)) {
             return Collections.emptyList();
@@ -398,18 +412,14 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
 
     @Override
     public PageResult<LmsEnrollmentDO> getMyEnrollmentPage(LmsPortalMyCoursePageReqVO pageReqVO, Long userId) {
-        // 1. 按收藏、课程名称过滤课程
+        // 1. 按课程名称过滤课程
         Set<Long> courseIds = null;
-        if (Boolean.TRUE.equals(pageReqVO.getOnlyFavorite())) {
-            courseIds = favoriteService.getFavoriteCourseIds(userId);
-        }
         if (StrUtil.isNotBlank(pageReqVO.getName())) {
             List<LmsCourseDO> courses = courseService.getCourseListByName(pageReqVO.getName());
-            Set<Long> nameCourseIds = convertSet(courses, LmsCourseDO::getId);
-            courseIds = courseIds == null ? nameCourseIds : CollUtil.intersectionDistinct(courseIds, nameCourseIds);
-        }
-        if (courseIds != null && courseIds.isEmpty()) {
-            return PageResult.empty();
+            courseIds = convertSet(courses, LmsCourseDO::getId);
+            if (courseIds.isEmpty()) {
+                return PageResult.empty();
+            }
         }
 
         // 2. 查询本人选课

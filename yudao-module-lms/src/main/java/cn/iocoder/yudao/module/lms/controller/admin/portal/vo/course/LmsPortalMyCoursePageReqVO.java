@@ -17,7 +17,4 @@ public class LmsPortalMyCoursePageReqVO extends PageParam {
     @InEnum(value = LmsEnrollmentStatusEnum.class, message = "选课状态必须是 {value}")
     private Integer status;
 
-    @Schema(description = "是否仅看收藏", example = "false")
-    private Boolean onlyFavorite;
-
 }

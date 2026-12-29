@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.lms.service.study;
 
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsFavoriteDO;
@@ -15,8 +17,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.util.Arrays;
 import java.util.Collections;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.COURSE_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.*;
@@ -141,6 +145,23 @@ public class LmsFavoriteServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言：只返回本人的收藏
         assertEquals(Collections.singleton(1L), favoriteService.getFavoriteCourseIds(STUDENT_ID));
+    }
+
+    @Test
+    public void testGetFavoritePage() {
+        // mock 数据：本人收藏三门课程，以及他人的收藏
+        createFavorite(STUDENT_ID, 1L);
+        LmsFavoriteDO second = createFavorite(STUDENT_ID, 2L);
+        LmsFavoriteDO third = createFavorite(STUDENT_ID, 3L);
+        createFavorite(OTHER_STUDENT_ID, 4L);
+        // 准备参数
+        PageParam pageParam = new PageParam().setPageNo(1).setPageSize(2);
+
+        // 调用
+        PageResult<LmsFavoriteDO> pageResult = favoriteService.getFavoritePage(pageParam, STUDENT_ID);
+        // 断言：只返回本人的收藏，按编号倒序分页
+        assertEquals(3, pageResult.getTotal());
+        assertEquals(Arrays.asList(third.getId(), second.getId()), convertList(pageResult.getList(), LmsFavoriteDO::getId));
     }
 
     private LmsCourseDO createCourse() {

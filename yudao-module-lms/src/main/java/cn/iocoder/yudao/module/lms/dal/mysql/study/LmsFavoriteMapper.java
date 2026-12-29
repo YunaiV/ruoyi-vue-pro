@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.lms.dal.mysql.study;
 
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsFavoriteDO;
@@ -21,6 +23,12 @@ public interface LmsFavoriteMapper extends BaseMapperX<LmsFavoriteDO> {
 
     default List<LmsFavoriteDO> selectListByUserId(Long userId) {
         return selectList(LmsFavoriteDO::getUserId, userId);
+    }
+
+    default PageResult<LmsFavoriteDO> selectPageByUserId(PageParam pageParam, Long userId) {
+        return selectPage(pageParam, new LambdaQueryWrapperX<LmsFavoriteDO>()
+                .eq(LmsFavoriteDO::getUserId, userId)
+                .orderByDesc(LmsFavoriteDO::getId));
     }
 
     default void deleteListByUserIdAndCourseId(Long userId, Long courseId) {

@@ -1,5 +1,9 @@
 package cn.iocoder.yudao.module.lms.service.study;
 
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsFavoriteDO;
+
 import java.util.Set;
 
 /**
@@ -40,5 +44,14 @@ public interface LmsFavoriteService {
      * @return 课程编号
      */
     Set<Long> getFavoriteCourseIds(Long userId);
+
+    /**
+     * 查询用户的课程收藏分页，按收藏时间倒序
+     *
+     * @param pageParam 分页参数
+     * @param userId    用户编号
+     * @return 课程收藏分页
+     */
+    PageResult<LmsFavoriteDO> getFavoritePage(PageParam pageParam, Long userId);
 
 }

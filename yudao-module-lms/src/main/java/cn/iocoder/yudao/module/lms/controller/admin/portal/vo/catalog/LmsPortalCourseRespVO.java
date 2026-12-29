@@ -36,10 +36,16 @@ public class LmsPortalCourseRespVO {
     @Schema(description = "讲师姓名列表", example = "[\"张三\"]")
     private List<String> lecturerNames;
 
+    @Schema(description = "课程状态，参见 LmsCourseStatusEnum 枚举", example = "1")
+    private Integer status;
+
+    @Schema(description = "是否禁止自主选课", example = "false")
+    private Boolean disableSelfLearning;
+
     @Schema(description = "是否已收藏", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     private Boolean favorite;
 
-    @Schema(description = "本人自主选课编号，为空表示未选课", example = "1024")
+    @Schema(description = "本人有效选课编号，为空表示未选课", example = "1024")
     private Long enrollmentId;
 
     // ========== 仅详情返回 ==========
