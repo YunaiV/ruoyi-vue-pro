@@ -6,7 +6,6 @@ import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import org.apache.ibatis.annotations.Mapper;
 
-import java.util.Collection;
 import java.util.List;
 
 /**
@@ -18,7 +17,10 @@ import java.util.List;
 public interface SurveyVersionMapper extends BaseMapperX<SurveyVersionDO> {
 
     default SurveyVersionDO selectBySurveyIdAndVersion(Long surveyId, Integer version) {
-        return selectOne(SurveyVersionDO::getSurveyId, surveyId, SurveyVersionDO::getVersion, version);
+        return selectFirstOne(new LambdaQueryWrapperX<SurveyVersionDO>()
+                .eq(SurveyVersionDO::getSurveyId, surveyId)
+                .eq(SurveyVersionDO::getVersion, version)
+                .orderByDesc(SurveyVersionDO::getId));
     }
 
     /**
@@ -29,12 +31,6 @@ public interface SurveyVersionMapper extends BaseMapperX<SurveyVersionDO> {
                 .eq(SurveyVersionDO::getSurveyId, surveyId)
                 .orderByDesc(SurveyVersionDO::getVersion)
                 .select(SurveyVersionDO.class, field -> ObjUtil.notEqual(field.getProperty(), "content")));
-    }
-
-    default List<SurveyVersionDO> selectListBySurveyIdAndVersions(Long surveyId, Collection<Integer> versions) {
-        return selectList(new LambdaQueryWrapperX<SurveyVersionDO>()
-                .eq(SurveyVersionDO::getSurveyId, surveyId)
-                .in(SurveyVersionDO::getVersion, versions));
     }
 
     default Integer selectMaxVersionBySurveyId(Long surveyId) {

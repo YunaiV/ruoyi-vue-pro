@@ -10,6 +10,7 @@ import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.framework.idempotent.core.annotation.Idempotent;
 import cn.iocoder.yudao.framework.idempotent.core.keyresolver.impl.UserIdempotentKeyResolver;
+import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.*;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateChannelsReqVO;
@@ -30,6 +31,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -40,13 +42,17 @@ import java.util.Collections;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
+import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.FORBIDDEN;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
+import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.IMPORT_FILE_INVALID;
 
 @Tag(name = "管理后台 - 问卷")
 @RestController
 @RequestMapping("/survey/survey")
 @Validated
+@Slf4j
 public class SurveyController {
 
     @Resource
@@ -55,6 +61,9 @@ public class SurveyController {
     private SurveyVersionService versionService;
     @Resource
     private SurveyPermissionService permissionService;
+
+    @Resource
+    private SecurityFrameworkService securityFrameworkService;
 
     // ========== 问卷 ==========
 
@@ -201,7 +210,7 @@ public class SurveyController {
     @PostMapping("/publish-check")
     @Operation(summary = "发布前检查", description = "返回阻断发布的错误，为空表示可以发布")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
-    @PreAuthorize("@ss.hasPermission('survey:survey:query')")
+    @PreAuthorize("@ss.hasAnyPermissions('survey:survey:update', 'survey:survey:publish')")
     public CommonResult<List<SurveyPublishCheckRespVO>> checkPublish(@RequestParam("id") Long id) {
         return success(surveyService.checkPublish(id, getLoginUserId()));
     }
@@ -271,7 +280,7 @@ public class SurveyController {
     @GetMapping("/export-json")
     @Operation(summary = "导出问卷 JSON")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
-    @PreAuthorize("@ss.hasPermission('survey:survey:query')")
+    @PreAuthorize("@ss.hasPermission('survey:survey:update')")
     @ApiAccessLog(operateType = EXPORT)
     public void exportSurveyJson(@RequestParam("id") Long id, HttpServletResponse response) throws IOException {
         SurveyExportRespVO exportVO = surveyService.exportSurvey(id, getLoginUserId());
@@ -307,8 +316,12 @@ public class SurveyController {
     })
     @PreAuthorize("@ss.hasPermission('survey:survey:update')")
     public CommonResult<SurveyQuestionImportRespVO> importExcelQuestions(@RequestParam("id") Long id,
-                                                                         @RequestParam("file") MultipartFile file) throws IOException {
-        List<SurveyQuestionImportExcelVO> list = ExcelUtils.read(file, SurveyQuestionImportExcelVO.class);
+                                                                         @RequestParam("file") MultipartFile file) {
+        // 1. 先校验编辑权限，避免无权限的用户触发文件解析
+        permissionService.validateSurveyWritable(id, getLoginUserId());
+
+        // 2. 读取并解析
+        List<SurveyQuestionImportExcelVO> list = readQuestionExcel(file);
         return success(surveyService.parseQuestionExcel(id, list, getLoginUserId()));
     }
 
@@ -316,7 +329,25 @@ public class SurveyController {
     @Operation(summary = "AI 生成题目", description = "只返回生成结果，不保存")
     @PreAuthorize("@ss.hasAnyPermissions('survey:survey:create', 'survey:survey:update')")
     public CommonResult<SurveyAiGenerateRespVO> generateByAi(@Valid @RequestBody SurveyAiGenerateReqVO reqVO) {
+        // 新建问卷时没有编号，Service 无法按问卷校验，需要拥有创建权限
+        // TODO @AI：一般我们不校验 id 的呀，是不是去掉噢？
+        if (reqVO.getId() == null && !securityFrameworkService.hasPermission("survey:survey:create")) {
+            throw exception(FORBIDDEN);
+        }
         return success(surveyService.generateByAi(reqVO, getLoginUserId()));
+    }
+
+    /**
+     * 读取 Excel 题目；文件损坏、已加密等无法解析时，提示文件不合法
+     */
+    // TODO @AI：一般项目里，会做这样的 try catch 么？对齐下噢；
+    private List<SurveyQuestionImportExcelVO> readQuestionExcel(MultipartFile file) {
+        try {
+            return ExcelUtils.read(file, SurveyQuestionImportExcelVO.class);
+        } catch (IOException | RuntimeException ex) {
+            log.warn("[readQuestionExcel][文件({}) 解析失败]", file.getOriginalFilename(), ex);
+            throw exception(IMPORT_FILE_INVALID, "不是有效的 Excel 文件");
+        }
     }
 
     // ========== VO 拼装 ==========

@@ -108,8 +108,9 @@ public class SurveySettingUtils {
      * @return 新的收集设置
      */
     public static SurveyDO.Collect buildPortableCollect(SurveyDO.Collect collect) {
-        // 1. 没有收集设置时，只保留默认的感谢页
-        SurveyDO.Collect result = new SurveyDO.Collect().setResultType(SurveyResultTypeEnum.THANKS.getType());
+        // 1. 没有收集设置时，使用默认值：关闭验证码与负责人邮件，提交后展示感谢页
+        SurveyDO.Collect result = new SurveyDO.Collect().setCaptchaEnabled(false).setOwnerMailEnabled(false)
+                .setResultType(SurveyResultTypeEnum.THANKS.getType());
         if (collect == null) {
             return result;
         }

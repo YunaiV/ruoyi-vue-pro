@@ -41,6 +41,10 @@ public class SurveyDO extends TenantBaseDO {
      * 问卷标题的最大长度
      */
     public static final int TITLE_MAX_LENGTH = 200;
+    /**
+     * 问卷说明的最大长度
+     */
+    public static final int DESCRIPTION_MAX_LENGTH = 1000;
 
     /**
      * 问卷编号

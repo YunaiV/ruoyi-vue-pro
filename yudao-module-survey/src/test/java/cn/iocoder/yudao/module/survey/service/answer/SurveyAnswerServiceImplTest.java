@@ -1479,7 +1479,7 @@ public class SurveyAnswerServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals("survey_owner_new_response", reqDTO.getTemplateCode());
         assertEquals("满意度调查", reqDTO.getTemplateParams().get("title"));
         assertEquals(6, reqDTO.getTemplateParams().get("total"));
-        assertEquals("https://www.iocoder.cn/survey/workspace/" + survey.getId() + "?tab=data",
+        assertEquals("https://www.iocoder.cn/survey/survey/detail/" + survey.getId() + "?tab=data",
                 reqDTO.getTemplateParams().get("url"));
     }
 

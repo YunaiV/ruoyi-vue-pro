@@ -116,11 +116,11 @@ public class SurveyPublishCheckUtils {
      * 检查匿名问卷不支持的设置
      */
     private static void checkAnonymous(SurveyDO survey, List<SurveyCheckItem> items) {
-        if (Boolean.FALSE.equals(survey.getAnonymous())) {
+        if (!Boolean.TRUE.equals(survey.getAnonymous())) {
             return;
         }
         if (CollUtil.isNotEmpty(getEnabledPublicQueries(survey))) {
-            addItem(items, CODE_ANONYMOUS, TARGET_SETTING, "匿名问卷不能开启公开查询，请先停用");
+            addItem(items, CODE_ANONYMOUS, TARGET_QUERY, "匿名问卷不能开启公开查询，请先停用");
         }
         if (SurveyResultTypeEnum.VOTE.getType().equals(SurveySettingUtils.getCollect(survey).getResultType())) {
             addItem(items, CODE_ANONYMOUS, TARGET_SETTING, "匿名问卷不能公开投票结果，请更换提交后的展示内容");
@@ -137,13 +137,14 @@ public class SurveyPublishCheckUtils {
                 addItem(items, CODE_SETTING, TARGET_SETTING, "已选择密码访问，请设置访问密码");
             }
         } else if (SurveyAccessModeEnum.WHITELIST.getMode().equals(accessMode)) {
-            if (targetCount == 0) {
+            if (targetCount != null && targetCount == 0) {
                 addItem(items, CODE_SETTING, TARGET_TARGET, "已选择外部白名单，请先添加名单");
             }
         } else if (SurveyAccessModeEnum.PRIVATE.getMode().equals(accessMode)) {
             if (survey.getTargetScope() == null) {
                 addItem(items, CODE_SETTING, TARGET_SETTING, "已选择内部员工填写，请设置填写范围");
-            } else if (SurveyTargetScopeEnum.SPECIFIED.getScope().equals(survey.getTargetScope()) && targetCount == 0) {
+            } else if (SurveyTargetScopeEnum.SPECIFIED.getScope().equals(survey.getTargetScope())
+                    && targetCount != null && targetCount == 0) {
                 addItem(items, CODE_SETTING, TARGET_TARGET, "已选择指定员工填写，请先添加员工");
             }
         }

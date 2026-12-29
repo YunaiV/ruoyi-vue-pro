@@ -115,6 +115,18 @@ public class SurveyPermissionServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testGetPermissionLevel_duplicatePermission() {
+        // mock 数据：并发添加产生的重复协作记录
+        createPermission(USER_ID, SurveyPermissionLevelEnum.WRITE);
+        createPermission(USER_ID, SurveyPermissionLevelEnum.READ);
+
+        // 调用，并断言：单条与批量查询均以最新一条为准
+        assertEquals(SurveyPermissionLevelEnum.READ.getLevel(), permissionService.getPermissionLevel(survey, USER_ID));
+        assertEquals(Collections.singletonMap(survey.getId(), SurveyPermissionLevelEnum.READ.getLevel()),
+                permissionService.getPermissionLevelMap(Collections.singletonList(survey), USER_ID));
+    }
+
+    @Test
     public void testValidatePermission_stranger() {
         assertLevel(USER_ID, null, false, false, false);
     }

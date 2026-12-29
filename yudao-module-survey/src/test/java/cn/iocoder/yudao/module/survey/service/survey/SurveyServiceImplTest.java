@@ -100,6 +100,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import javax.sql.DataSource;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -211,8 +212,24 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertNotNull(survey.getContent().getStyle().getPrimaryColor());
         assertEquals(SurveyAccessModeEnum.PUBLIC.getMode(), survey.getAccessMode());
         assertEquals(SurveyResultTypeEnum.THANKS.getType(), survey.getCollect().getResultType());
+        assertFalse(survey.getCollect().getCaptchaEnabled());
+        assertFalse(survey.getCollect().getOwnerMailEnabled());
         assertTrue(survey.getWebhooks().isEmpty());
         assertTrue(survey.getPublicQueries().isEmpty());
+    }
+
+    @Test
+    public void testCreateSurvey_description() {
+        // 调用
+        Long id = surveyService.createSurvey(new SurveyCreateReqVO().setTitle("新问卷")
+                .setDescription("<b>说明</b><script>alert(1)</script>"), OWNER_ID);
+        // 断言：说明被清洗
+        assertEquals("<b>说明</b>", surveyMapper.selectById(id).getDescription());
+
+        // 调用，并断言异常：未超过入参的长度限制，但转义后超过字段长度
+        assertServiceException(() -> surveyService.createSurvey(new SurveyCreateReqVO().setTitle("新问卷")
+                        .setDescription("<b>说明</b>" + StrUtil.repeat('&', 900)), OWNER_ID),
+                SURVEY_CONTENT_TOO_LARGE, "问卷说明不能超过 1000 个字符");
     }
 
     @Test
@@ -867,11 +884,32 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         schema.getQuestions().get(0).setTitle("<b>是否参加</b><script>alert(1)</script>");
 
         // 调用
-        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("新标题").setContent(schema), OWNER_ID);
+        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("新标题")
+                .setDescription("<b>说明</b><script>alert(1)</script>").setContent(schema), OWNER_ID);
         // 断言
         SurveyDO survey = surveyMapper.selectById(id);
         assertEquals("新标题", survey.getTitle());
+        assertEquals("<b>说明</b>", survey.getDescription());
         assertEquals("<b>是否参加</b>", survey.getContent().getQuestions().get(0).getTitle());
+    }
+
+    @Test
+    public void testSaveDraft_nullElement() {
+        // mock 数据
+        Long id = createSurvey(buildSurvey());
+        // 准备参数：逻辑条件、计分题目中存在空元素
+        SurveySchema conditionSchema = buildSchema();
+        conditionSchema.getLogicRules().get(0).setConditions(Collections.singletonList(null));
+        SurveySchema itemSchema = buildSchema().setEvaluation(
+                new SurveyEvaluationConfig().setItems(Collections.singletonList(null)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("标题")
+                .setContent(conditionSchema), OWNER_ID), SURVEY_CONTENT_INVALID, "存在空的逻辑条件");
+        assertServiceException(() -> surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("标题")
+                .setContent(itemSchema), OWNER_ID), SURVEY_CONTENT_INVALID, "存在空的计分题目");
+        // 断言：草稿没有变化
+        assertEquals("满意度调查", surveyMapper.selectById(id).getTitle());
     }
 
     @Test
@@ -912,6 +950,91 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyVersionDO oldVersion = getVersion(id, first);
         assertEquals("满意度调查", oldVersion.getTitle());
         assertEquals(firstVersion.getContent(), oldVersion.getContent());
+    }
+
+    @Test
+    public void testPublish_concurrently() throws Exception {
+        // mock 数据：尚未发布的草稿
+        Long id = createSurvey(buildSurvey());
+
+        // 调用：同时发布 4 次
+        List<Throwable> errors = SurveySubmitTestData.runConcurrently(4, index -> surveyService.publish(id, OWNER_ID));
+        // 断言：只有 1 次成功，其余被拦截
+        assertEquals(3, errors.size());
+        errors.forEach(error -> assertTrue(SetUtils.asSet(SURVEY_STATUS_ERROR.getCode(), SURVEY_NO_UNPUBLISHED_CHANGE.getCode())
+                .contains(assertInstanceOf(ServiceException.class, error).getCode()), error::toString));
+        // 断言：没有产生重复的版本
+        assertEquals(1, versionMapper.selectCount(SurveyVersionDO::getSurveyId, id));
+        SurveyDO survey = surveyMapper.selectById(id);
+        assertEquals(1, survey.getVersion());
+        assertEquals(SurveyStatusEnum.COLLECTING.getStatus(), survey.getStatus());
+    }
+
+    @Test
+    public void testPublish_draftChanged() {
+        // mock 数据：读取问卷后，已被其它请求首次发布
+        Long id = createSurvey(buildSurvey());
+        SurveyDO oldSurvey = surveyMapper.selectById(id);
+        surveyService.publish(id, OWNER_ID);
+        // mock 方法：返回发布前读取的问卷
+        doReturn(oldSurvey).when(permissionService).validateSurveyWritable(id, OWNER_ID);
+
+        // 调用，并断言异常
+        assertServiceException(() -> surveyService.publish(id, OWNER_ID), SURVEY_STATUS_ERROR);
+        // 断言：写入的版本已回滚
+        assertEquals(1, versionMapper.selectCount(SurveyVersionDO::getSurveyId, id));
+        assertEquals(1, surveyMapper.selectById(id).getVersion());
+    }
+
+    @Test
+    public void testPublish_versionOrStatusChanged() {
+        // mock 数据：已发布，并修改了草稿
+        Long id = createSurvey(buildSurvey());
+        surveyService.publish(id, OWNER_ID);
+        surveyMapper.updateById(new SurveyDO().setId(id).setTitle("第二版"));
+        SurveyDO oldSurvey = surveyMapper.selectById(id);
+        // mock 方法：返回修改前读取的问卷
+        doReturn(oldSurvey).when(permissionService).validateSurveyWritable(id, OWNER_ID);
+
+        // 调用，并断言异常：读取之后被暂停
+        surveyMapper.updateById(new SurveyDO().setId(id).setStatus(SurveyStatusEnum.PAUSED.getStatus()));
+        assertServiceException(() -> surveyService.publish(id, OWNER_ID), SURVEY_STATUS_ERROR);
+        // 断言：写入的版本已回滚，保持暂停
+        assertEquals(1, versionMapper.selectCount(SurveyVersionDO::getSurveyId, id));
+        assertEquals(1, surveyMapper.selectById(id).getVersion());
+        assertEquals(SurveyStatusEnum.PAUSED.getStatus(), surveyMapper.selectById(id).getStatus());
+
+        // 调用，并断言异常：读取之后线上版本已变化
+        surveyMapper.updateById(new SurveyDO().setId(id).setStatus(SurveyStatusEnum.COLLECTING.getStatus()).setVersion(9));
+        assertServiceException(() -> surveyService.publish(id, OWNER_ID), SURVEY_STATUS_ERROR);
+        // 断言：写入的版本已回滚
+        assertEquals(1, versionMapper.selectCount(SurveyVersionDO::getSurveyId, id));
+        assertEquals(9, surveyMapper.selectById(id).getVersion());
+    }
+
+    @Test
+    public void testPublish_duplicateVersion() {
+        // mock 数据：历史并发产生的重复版本，以最新一条为准
+        Long id = createSurvey(buildSurvey());
+        createVersion(id);
+        SurveyVersionDO lastVersion = createVersion(id);
+        versionMapper.updateById(new SurveyVersionDO().setId(lastVersion.getId()).setTitle("最新版本"));
+        surveyMapper.updateById(new SurveyDO().setId(id).setVersion(1).setTitle("最新版本"));
+
+        // 调用，并断言异常：与最新一条一致，没有未发布的修改
+        assertServiceException(() -> surveyService.publish(id, OWNER_ID), SURVEY_NO_UNPUBLISHED_CHANGE);
+    }
+
+    @Test
+    public void testGetSurveyByCode() {
+        // mock 数据：短码重复的问卷，以及其它短码的问卷
+        createSurvey(buildSurvey().setCode("Ab12Cd34"));
+        Long lastId = createSurvey(buildSurvey().setCode("Ab12Cd34"));
+        createSurvey(buildSurvey());
+
+        // 调用，并断言：取最新一条
+        assertEquals(lastId, surveyService.getSurveyByCode("Ab12Cd34").getId());
+        assertNull(surveyService.getSurveyByCode("notExists"));
     }
 
     @Test
@@ -1115,12 +1238,13 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setPublicQueries(Collections.singletonList(buildPublicQuery("q_1")));
         survey.getCollect().setResultType(SurveyResultTypeEnum.VOTE.getType());
 
-        // 调用，并断言
-        assertEquals(Arrays.asList("E05", "E05"),
-                convertList(surveyService.checkSurvey(survey), SurveyPublishCheckRespVO::getCode));
+        // 调用，并断言：公开查询定位到公开查询设置，公开投票定位到收集设置
+        assertEquals(Arrays.asList("E05:query", "E05:setting"),
+                convertList(surveyService.checkSurvey(survey), item -> item.getCode() + ":" + item.getTarget()));
 
-        // 调用，并断言：实名问卷可以使用
+        // 调用，并断言：实名问卷可以使用，未设置匿名时视为实名
         assertTrue(surveyService.checkSurvey(survey.setAnonymous(false)).isEmpty());
+        assertTrue(surveyService.checkSurvey(survey.setAnonymous(null)).isEmpty());
     }
 
     @Test
@@ -1806,6 +1930,29 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(1, respVO.getQuestions().size());
         assertEquals("3:题型不支持：不存在;4:是否必填只能为「是」或「否」;5:最小值必须是数字;6:题型不支持",
                 StrUtil.join(";", convertList(respVO.getErrors(), error -> error.getRow() + ":" + error.getMessage())));
+    }
+
+    @Test
+    public void testParseQuestionExcel_number() {
+        // mock 数据
+        Long id = createSurvey(buildSurvey());
+        // 准备参数：普通十进制数字，首尾可以有空格
+        SurveyQuestionImportExcelVO valid = new SurveyQuestionImportExcelVO().setTypeName("数字").setTitle("体温")
+                .setMin(" -1.5 ").setMax("42");
+        // 准备参数：十六进制、带类型后缀、科学计数法
+        List<SurveyQuestionImportExcelVO> list = new ArrayList<>(Collections.singletonList(valid));
+        for (String text : Arrays.asList("0x10", "10L", "1.5D", "1e999999999")) {
+            list.add(new SurveyQuestionImportExcelVO().setTypeName("数字").setTitle("体温").setMax(text));
+        }
+
+        // 调用
+        SurveyQuestionImportRespVO respVO = surveyService.parseQuestionExcel(id, list, OWNER_ID);
+        // 断言：不合法的数字记录为行错误，不影响其它行
+        assertEquals(1, respVO.getQuestions().size());
+        assertEquals(new BigDecimal("-1.5"), respVO.getQuestions().get(0).getProps().get("min"));
+        assertEquals(new BigDecimal("42"), respVO.getQuestions().get(0).getProps().get("max"));
+        assertEquals(Arrays.asList(3, 4, 5, 6), convertList(respVO.getErrors(), SurveyQuestionImportRespVO.RowError::getRow));
+        respVO.getErrors().forEach(error -> assertEquals("最大值必须是数字", error.getMessage()));
     }
 
     @Test

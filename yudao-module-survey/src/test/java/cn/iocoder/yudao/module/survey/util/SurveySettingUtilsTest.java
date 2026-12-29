@@ -72,9 +72,12 @@ public class SurveySettingUtilsTest {
         assertNull(result.getRedirectUrl());
         assertEquals(SurveyResultTypeEnum.THANKS.getType(), result.getResultType());
 
-        // 调用，并断言：没有设置
-        assertEquals(SurveyResultTypeEnum.THANKS.getType(),
-                SurveySettingUtils.buildPortableCollect(null).getResultType());
+        // 调用
+        SurveyDO.Collect defaultCollect = SurveySettingUtils.buildPortableCollect(null);
+        // 断言：没有设置时，开关为关闭而不是空
+        assertEquals(SurveyResultTypeEnum.THANKS.getType(), defaultCollect.getResultType());
+        assertFalse(defaultCollect.getCaptchaEnabled());
+        assertFalse(defaultCollect.getOwnerMailEnabled());
     }
 
     private static SurveyDO.Channel buildChannel(String code, String name) {

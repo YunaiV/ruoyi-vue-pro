@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.survey.service.survey;
 
-import cn.hutool.core.collection.CollUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyVersionMapper;
@@ -71,14 +70,6 @@ public class SurveyVersionServiceImpl implements SurveyVersionService {
     @Override
     public List<SurveyVersionDO> getVersionListBySurveyId(Long surveyId) {
         return versionMapper.selectListBySurveyId(surveyId);
-    }
-
-    @Override
-    public List<SurveyVersionDO> getVersionList(Long surveyId, Collection<Integer> versions) {
-        if (CollUtil.isEmpty(versions)) {
-            return Collections.emptyList();
-        }
-        return versionMapper.selectListBySurveyIdAndVersions(surveyId, versions);
     }
 
     @Override

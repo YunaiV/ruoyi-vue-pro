@@ -5,7 +5,6 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionBO;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -86,15 +85,6 @@ public interface SurveyVersionService {
      * @return 版本列表
      */
     List<SurveyVersionDO> getVersionListBySurveyId(Long surveyId);
-
-    /**
-     * 获得指定的版本列表，包含 content
-     *
-     * @param surveyId 问卷编号
-     * @param versions 版本号列表
-     * @return 版本列表
-     */
-    List<SurveyVersionDO> getVersionList(Long surveyId, Collection<Integer> versions);
 
     /**
      * 创建版本，版本号在该问卷的最大版本号上加 1

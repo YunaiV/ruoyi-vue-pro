@@ -173,6 +173,9 @@ public class SurveyContentUtils {
             if (rule == null || StrUtil.isBlank(rule.getAction())) {
                 throw exception(SURVEY_CONTENT_INVALID, "存在无效的逻辑规则");
             }
+            if (CollUtil.contains(rule.getConditions(), Objects::isNull)) {
+                throw exception(SURVEY_CONTENT_INVALID, "存在空的逻辑条件");
+            }
         }
         // 3. 外观与测评
         cleanStyle(schema.getStyle());
@@ -315,6 +318,9 @@ public class SurveyContentUtils {
     private static void cleanEvaluation(SurveyEvaluationConfig evaluation) {
         if (evaluation == null) {
             return;
+        }
+        if (CollUtil.contains(evaluation.getItems(), Objects::isNull)) {
+            throw exception(SURVEY_CONTENT_INVALID, "存在空的计分题目");
         }
         cleanLevels(evaluation.getLevels());
         for (SurveyEvaluationDimension dimension : CollUtil.emptyIfNull(evaluation.getDimensions())) {

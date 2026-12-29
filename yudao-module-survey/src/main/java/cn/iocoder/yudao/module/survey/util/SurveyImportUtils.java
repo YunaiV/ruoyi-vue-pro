@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.survey.util;
 
-import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
@@ -9,6 +8,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyQue
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyExportRespVO;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils;
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyQuestionBuildReqBO;
 import lombok.experimental.UtilityClass;
 
@@ -120,17 +120,17 @@ public class SurveyImportUtils {
     }
 
     /**
-     * 解析数字，空白时返回空
+     * 解析普通十进制数字，空白时返回空；十六进制、带类型后缀与科学计数法的文本视为不是数字
      */
     private static BigDecimal parseNumber(String text, String name) {
         if (StrUtil.isBlank(text)) {
             return null;
         }
-        String value = text.trim();
-        if (!NumberUtil.isNumber(value)) {
+        BigDecimal number = SurveyValueUtils.toDecimal(text.trim());
+        if (number == null) {
             throw new IllegalArgumentException(name + "必须是数字");
         }
-        return NumberUtil.toBigDecimal(value);
+        return number;
     }
 
 }

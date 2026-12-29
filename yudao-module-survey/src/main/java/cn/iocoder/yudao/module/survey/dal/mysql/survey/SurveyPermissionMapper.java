@@ -17,7 +17,10 @@ import java.util.List;
 public interface SurveyPermissionMapper extends BaseMapperX<SurveyPermissionDO> {
 
     default SurveyPermissionDO selectBySurveyIdAndUserId(Long surveyId, Long userId) {
-        return selectOne(SurveyPermissionDO::getSurveyId, surveyId, SurveyPermissionDO::getUserId, userId);
+        return selectFirstOne(new LambdaQueryWrapperX<SurveyPermissionDO>()
+                .eq(SurveyPermissionDO::getSurveyId, surveyId)
+                .eq(SurveyPermissionDO::getUserId, userId)
+                .orderByDesc(SurveyPermissionDO::getId));
     }
 
     default List<SurveyPermissionDO> selectListBySurveyId(Long surveyId) {
@@ -33,7 +36,8 @@ public interface SurveyPermissionMapper extends BaseMapperX<SurveyPermissionDO> 
     default List<SurveyPermissionDO> selectListBySurveyIdsAndUserId(Collection<Long> surveyIds, Long userId) {
         return selectList(new LambdaQueryWrapperX<SurveyPermissionDO>()
                 .in(SurveyPermissionDO::getSurveyId, surveyIds)
-                .eq(SurveyPermissionDO::getUserId, userId));
+                .eq(SurveyPermissionDO::getUserId, userId)
+                .orderByDesc(SurveyPermissionDO::getId));
     }
 
     default Long selectCountBySurveyIdAndUserIds(Long surveyId, Collection<Long> userIds) {
@@ -42,9 +46,6 @@ public interface SurveyPermissionMapper extends BaseMapperX<SurveyPermissionDO> 
                 .in(SurveyPermissionDO::getUserId, userIds));
     }
 
-    // TODO DONE @AI：不要物理删除；已改为逻辑删除并去除唯一索引，移除协作者直接使用 deleteById
-
-    // TODO DONE @AI：不要物理删除；已改为逻辑删除并去除唯一索引
     default int deleteBySurveyIdAndUserId(Long surveyId, Long userId) {
         return delete(new LambdaQueryWrapperX<SurveyPermissionDO>()
                 .eq(SurveyPermissionDO::getSurveyId, surveyId)

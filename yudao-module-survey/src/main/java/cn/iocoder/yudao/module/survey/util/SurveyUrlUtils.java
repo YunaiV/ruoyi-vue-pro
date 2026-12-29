@@ -28,11 +28,11 @@ public class SurveyUrlUtils {
     /**
      * 员工填报页的地址模板，参数依次为管理后台地址、问卷编号
      */
-    private static final String FILL_URL_TEMPLATE = "{}/survey/my/fill/{}";
+    private static final String FILL_URL_TEMPLATE = "{}/survey/my/answer/{}";
     /**
      * 问卷工作区数据页的地址模板，参数依次为管理后台地址、问卷编号
      */
-    private static final String DATA_URL_TEMPLATE = "{}/survey/workspace/{}?tab=data";
+    private static final String DATA_URL_TEMPLATE = "{}/survey/survey/detail/{}?tab=data";
 
     /**
      * 构建公开填报页的地址

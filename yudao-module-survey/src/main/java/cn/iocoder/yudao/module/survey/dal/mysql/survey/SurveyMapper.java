@@ -7,6 +7,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
+import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.MPJLambdaWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.util.MyBatisUtils;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyPageReqVO;
@@ -113,6 +114,12 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
         wrapper.distinct().leftJoin(SurveyPermissionDO.class, on -> on
                 .eq(SurveyPermissionDO::getSurveyId, SurveyDO::getId)
                 .eq(SurveyPermissionDO::getUserId, userId));
+    }
+
+    default SurveyDO selectByCode(String code) {
+        return selectFirstOne(new LambdaQueryWrapperX<SurveyDO>()
+                .eq(SurveyDO::getCode, code)
+                .orderByDesc(SurveyDO::getId));
     }
 
     /**
@@ -248,6 +255,14 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
                 .eq(SurveyDO::getId, id)
                 .eq(SurveyDO::getOwnerId, ownerId)
                 .in(SurveyDO::getStatus, SurveyStatusEnum.ACTIVE_STATUSES));
+    }
+
+    default int updateByIdAndVersionAndStatus(Long id, Integer version, Integer status, SurveyDO updateObj) {
+        return update(updateObj, new LambdaUpdateWrapper<SurveyDO>()
+                .eq(SurveyDO::getId, id)
+                .eq(version != null, SurveyDO::getVersion, version)
+                .isNull(version == null, SurveyDO::getVersion) // 尚未发布
+                .eq(SurveyDO::getStatus, status));
     }
 
     default int updateGroupIdByIds(Collection<Long> ids, Long groupId) {

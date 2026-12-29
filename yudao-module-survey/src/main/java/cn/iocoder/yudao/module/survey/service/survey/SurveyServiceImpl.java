@@ -172,9 +172,7 @@ public class SurveyServiceImpl implements SurveyService {
 
         // 2. 插入
         survey.setOwnerId(userId).setCode(generateUniqueCode()).setStatus(SurveyStatusEnum.DRAFT.getStatus())
-                .setDescription(StrUtil.nullToEmpty(survey.getDescription()))
-                // TODO DONE @AI：“Boolean.TRUE.equals(survey.getAnonymous())”；一般前端会传递把？；已直接使用传入值，仅在为空时兜底
-                // TODO DONE @AI：“CollUtil.distinct(”一般不写噢；；已去掉
+                .setDescription(cleanDescription(survey.getDescription()))
                 .setTags(CollUtil.emptyIfNull(survey.getTags()))
                 .setAnonymous(ObjUtil.defaultIfNull(survey.getAnonymous(), false))
                 .setAccessMode(ObjUtil.defaultIfNull(survey.getAccessMode(), SurveyAccessModeEnum.PUBLIC.getMode()))
@@ -186,6 +184,17 @@ public class SurveyServiceImpl implements SurveyService {
                 .setAnswerCount(0).setViewCount(0);
         surveyMapper.insert(survey);
         return survey.getId();
+    }
+
+    /**
+     * 清洗问卷说明；清洗会转义字符、补充链接属性，因此需要重新校验长度
+     */
+    private String cleanDescription(String description) {
+        String result = StrUtil.nullToEmpty(SurveyContentUtils.cleanHtml(description));
+        if (result.length() > SurveyDO.DESCRIPTION_MAX_LENGTH) {
+            throw exception(SURVEY_CONTENT_TOO_LARGE, "问卷说明不能超过 " + SurveyDO.DESCRIPTION_MAX_LENGTH + " 个字符");
+        }
+        return result;
     }
 
     /**
@@ -247,7 +256,7 @@ public class SurveyServiceImpl implements SurveyService {
 
         // 2.1 更新；标题、说明与匿名随发布生效
         SurveyDO updateObj = BeanUtils.toBean(updateReqVO, SurveyDO.class)
-                .setDescription(StrUtil.nullToEmpty(updateReqVO.getDescription()))
+                .setDescription(cleanDescription(updateReqVO.getDescription()))
                 .setTags(CollUtil.emptyIfNull(updateReqVO.getTags()))
                 .setGroupId(null); // 分组可置空，由 2.2 单独更新
         surveyMapper.updateById(updateObj);
@@ -321,7 +330,8 @@ public class SurveyServiceImpl implements SurveyService {
         }
 
         // 2. 更新
-        surveyMapper.updateById(new SurveyDO().setId(id).setStatus(SurveyStatusEnum.PAUSED.getStatus()));
+        SurveyDO updateObj = new SurveyDO().setId(id).setStatus(SurveyStatusEnum.PAUSED.getStatus());
+        surveyMapper.updateById(updateObj);
     }
 
     @Override
@@ -342,7 +352,8 @@ public class SurveyServiceImpl implements SurveyService {
         }
 
         // 2. 更新
-        surveyMapper.updateById(new SurveyDO().setId(id).setStatus(SurveyStatusEnum.COLLECTING.getStatus()));
+        SurveyDO updateObj = new SurveyDO().setId(id).setStatus(SurveyStatusEnum.COLLECTING.getStatus());
+        surveyMapper.updateById(updateObj);
     }
 
     @Override
@@ -361,7 +372,8 @@ public class SurveyServiceImpl implements SurveyService {
         }
 
         // 2.1 更新负责人；负责人已变化时影响 0 行
-        int updateCount = surveyMapper.updateByIdAndOwnerId(survey.getId(), oldOwnerId, new SurveyDO().setOwnerId(newOwnerId));
+        SurveyDO updateObj = new SurveyDO().setOwnerId(newOwnerId);
+        int updateCount = surveyMapper.updateByIdAndOwnerId(survey.getId(), oldOwnerId, updateObj);
         if (updateCount == 0) {
             throw exception(SURVEY_STATUS_ERROR);
         }
@@ -381,7 +393,8 @@ public class SurveyServiceImpl implements SurveyService {
         }
 
         // 2. 移入回收站
-        surveyMapper.updateById(new SurveyDO().setId(id).setStatus(SurveyStatusEnum.RECYCLED.getStatus()));
+        SurveyDO updateObj = new SurveyDO().setId(id).setStatus(SurveyStatusEnum.RECYCLED.getStatus());
+        surveyMapper.updateById(updateObj);
     }
 
     @Override
@@ -391,7 +404,8 @@ public class SurveyServiceImpl implements SurveyService {
 
         // 2. 恢复；发布过的恢复为已暂停，由负责人决定是否继续收集
         SurveyStatusEnum status = survey.getVersion() == null ? SurveyStatusEnum.DRAFT : SurveyStatusEnum.PAUSED;
-        surveyMapper.updateById(new SurveyDO().setId(id).setStatus(status.getStatus()));
+        SurveyDO updateObj = new SurveyDO().setId(id).setStatus(status.getStatus());
+        surveyMapper.updateById(updateObj);
     }
 
     @Override
@@ -499,7 +513,7 @@ public class SurveyServiceImpl implements SurveyService {
         Set<Long> ids = convertSet(surveys, SurveyDO::getId);
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(surveys, SurveyDO::getOwnerId));
         Map<Long, Integer> levelMap = permissionService.getPermissionLevelMap(surveys, userId);
-        Set<Long> changedIds = getUnpublishedChangeSurveyIds(ids);
+        Set<Long> changedIds = getUnpublishedChangeSurveyIds(surveys);
         Set<Long> lockedIds = getAnonymousLockedSurveyIds(ids);
         // 2. 拼装
         return BeanUtils.toBean(surveys, SurveyRespVO.class, vo -> {
@@ -526,9 +540,10 @@ public class SurveyServiceImpl implements SurveyService {
         SurveyDO survey = permissionService.validateSurveyWritable(saveReqVO.getId(), userId);
 
         // 2. 更新
-        surveyMapper.updateById(new SurveyDO().setId(survey.getId()).setTitle(saveReqVO.getTitle())
-                .setDescription(StrUtil.nullToEmpty(saveReqVO.getDescription()))
-                .setContent(SurveyContentUtils.clean(saveReqVO.getContent())));
+        SurveyDO updateObj = new SurveyDO().setId(survey.getId()).setTitle(saveReqVO.getTitle())
+                .setDescription(cleanDescription(saveReqVO.getDescription()))
+                .setContent(SurveyContentUtils.clean(saveReqVO.getContent()));
+        surveyMapper.updateById(updateObj);
     }
 
     @Override
@@ -538,8 +553,9 @@ public class SurveyServiceImpl implements SurveyService {
         SurveyVersionDO versionDO = versionService.validateVersionExists(surveyId, version);
 
         // 2. 覆盖草稿
-        surveyMapper.updateById(new SurveyDO().setId(surveyId).setTitle(versionDO.getTitle())
-                .setDescription(versionDO.getDescription()).setContent(versionDO.getContent()));
+        SurveyDO updateObj = new SurveyDO().setId(surveyId).setTitle(versionDO.getTitle())
+                .setDescription(versionDO.getDescription()).setContent(versionDO.getContent());
+        surveyMapper.updateById(updateObj);
     }
 
     /**
@@ -551,6 +567,15 @@ public class SurveyServiceImpl implements SurveyService {
             return Collections.emptySet();
         }
         List<SurveyDO> surveys = surveyMapper.selectByIds(ids);
+        return getUnpublishedChangeSurveyIds(surveys);
+    }
+
+    /**
+     * 获得有未发布修改的问卷编号，尚未发布的问卷也算
+     *
+     * @param surveys 问卷列表，须包含 content
+     */
+    private Set<Long> getUnpublishedChangeSurveyIds(List<SurveyDO> surveys) {
         return convertSet(surveys, SurveyDO::getId, survey ->
                 SurveyContentUtils.hasUnpublishedChange(survey, survey.getVersion() == null ? null
                         : versionService.getVersionFromCache(survey.getId(), survey.getVersion())));
@@ -574,13 +599,11 @@ public class SurveyServiceImpl implements SurveyService {
         Set<String> bookingQuestionKeys = convertSet(optionQuotaService.getQuotaListBySurveyId(id),
                 SurveyOptionQuotaDO::getQuestionKey,
                 quota -> SurveyOptionQuotaTypeEnum.BOOKING.getType().equals(quota.getType()));
-        // 1.3 批量查询历史版本的内容，按版本号倒序；尚未发布过时没有历史版本
+        // 1.3 查询历史版本的内容，按版本号倒序；已发布的版本不可变，从缓存读取；尚未发布过时没有历史版本
         List<SurveyVersionDO> versions = Collections.emptyList();
         if (survey.getVersion() != null) {
-            List<Integer> versionNos = convertList(versionService.getVersionListBySurveyId(id), SurveyVersionDO::getVersion);
-            Map<Integer, SurveyVersionDO> versionMap = convertMap(versionService.getVersionList(id, versionNos),
-                    SurveyVersionDO::getVersion);
-            versions = convertList(versionNos, versionMap::get);
+            versions = convertList(versionService.getVersionListBySurveyId(id),
+                    version -> versionService.getVersionFromCache(id, version.getVersion()));
         }
 
         // 2. 检查
@@ -608,11 +631,15 @@ public class SurveyServiceImpl implements SurveyService {
                 .setDescription(survey.getDescription()).setAnonymous(survey.getAnonymous()).setContent(survey.getContent());
         versionService.createVersion(version);
         // 2.2 切换线上版本；草稿状态的问卷开始收集
-        SurveyDO updateObj = new SurveyDO().setId(id).setVersion(version.getVersion());
+        SurveyDO updateObj = new SurveyDO().setVersion(version.getVersion());
         if (SurveyStatusEnum.DRAFT.getStatus().equals(survey.getStatus())) {
             updateObj.setStatus(SurveyStatusEnum.COLLECTING.getStatus());
         }
-        surveyMapper.updateById(updateObj);
+        // 线上版本或状态已被其它请求修改时影响 0 行，抛出异常以回滚 2.1 写入的版本
+        int updateCount = surveyMapper.updateByIdAndVersionAndStatus(id, survey.getVersion(), survey.getStatus(), updateObj);
+        if (updateCount == 0) {
+            throw exception(SURVEY_STATUS_ERROR);
+        }
         return version.getVersion();
     }
 
@@ -670,7 +697,8 @@ public class SurveyServiceImpl implements SurveyService {
         }
 
         // 2. 测评随版本冻结，因此写入草稿
-        surveyMapper.updateById(new SurveyDO().setId(survey.getId()).setContent(content));
+        SurveyDO updateObj = new SurveyDO().setId(survey.getId()).setContent(content);
+        surveyMapper.updateById(updateObj);
     }
 
     @Override
@@ -680,8 +708,9 @@ public class SurveyServiceImpl implements SurveyService {
         permissionService.validateSurveyWritable(updateReqVO.getSurveyId(), userId);
 
         // 2. 更新
-        surveyMapper.updateById(new SurveyDO().setId(updateReqVO.getSurveyId()).setChannels(
-                convertList(updateReqVO.getChannels(), channel -> BeanUtils.toBean(channel, SurveyDO.Channel.class))));
+        SurveyDO updateObj = new SurveyDO().setId(updateReqVO.getSurveyId()).setChannels(
+                convertList(updateReqVO.getChannels(), channel -> BeanUtils.toBean(channel, SurveyDO.Channel.class)));
+        surveyMapper.updateById(updateObj);
     }
 
     @Override
@@ -706,7 +735,8 @@ public class SurveyServiceImpl implements SurveyService {
         }
 
         // 3. 更新
-        surveyMapper.updateById(new SurveyDO().setId(survey.getId()).setWebhooks(webhooks));
+        SurveyDO updateObj = new SurveyDO().setId(survey.getId()).setWebhooks(webhooks);
+        surveyMapper.updateById(updateObj);
         return new SurveySettingUpdateWebhooksRespVO(secrets);
     }
 
@@ -730,7 +760,8 @@ public class SurveyServiceImpl implements SurveyService {
         });
 
         // 3. 更新
-        surveyMapper.updateById(new SurveyDO().setId(survey.getId()).setPublicQueries(publicQueries));
+        SurveyDO updateObj = new SurveyDO().setId(survey.getId()).setPublicQueries(publicQueries);
+        surveyMapper.updateById(updateObj);
     }
 
     // ========== 导入导出 ==========
@@ -840,14 +871,13 @@ public class SurveyServiceImpl implements SurveyService {
 
     @Override
     public SurveyDO getActiveSurvey(Long id) {
-        // TODO DONE @AI：是不是简单点，字段都查噢？性能应该还好吧；然后，一些状态应该是 service 处理吧，不然 mapper 太乱了；；已改用 selectById，回收站在此排除
         SurveyDO survey = surveyMapper.selectById(id);
         return survey != null && SurveyStatusEnum.ACTIVE_STATUSES.contains(survey.getStatus()) ? survey : null;
     }
 
     @Override
     public SurveyDO getSurveyByCode(String code) {
-        return surveyMapper.selectOne(SurveyDO::getCode, code);
+        return surveyMapper.selectByCode(code);
     }
 
     @Override
