@@ -7,7 +7,7 @@ import java.util.List;
 
 @Schema(description = "管理后台 - 考生端的开始刷题 Response VO")
 @Data
-public class ExamPracticeStartRespVO {
+public class ExamPortalPracticeStartRespVO {
 
     @Schema(description = "刷题分组 UUID", requiredMode = Schema.RequiredMode.REQUIRED, example = "b2f1")
     private String groupUuid;

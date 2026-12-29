@@ -8,16 +8,16 @@ import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminatio
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperComposeSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalAnswerStartReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPracticeAnswerReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPracticeAnswerRespVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPracticeBankRespVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPracticeSelfJudgeReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPracticeStartReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamUserQuestionPageReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeAnswerItemReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeBaseReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeEnterReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeSaveReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeAnswerReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeAnswerRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeBankRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeSelfJudgeReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeStartReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalUserQuestionPageReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeAnswerItemReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeBaseReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeEnterReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeSaveReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
@@ -194,7 +194,7 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testStartPractice_orderContinue() {
         // 准备参数：已顺序练习第 1 题
-        ExamPracticeStartReqVO reqVO = new ExamPracticeStartReqVO().setMode(ExamPracticeModeEnum.ORDER.getMode())
+        ExamPortalPracticeStartReqVO reqVO = new ExamPortalPracticeStartReqVO().setMode(ExamPracticeModeEnum.ORDER.getMode())
                 .setBankId(single.getBankId());
         answer(ExamPracticeModeEnum.ORDER, newGroupUuid(), single, "A");
 
@@ -211,7 +211,7 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
         bankMapper.updateById(new ExamBankDO().setId(single.getBankId()).setPracticeEnabled(false));
 
         // 调用，并断言异常：开始、取题、作答都不能访问
-        assertServiceException(() -> practiceService.startPractice(USER_ID_A, new ExamPracticeStartReqVO()
+        assertServiceException(() -> practiceService.startPractice(USER_ID_A, new ExamPortalPracticeStartReqVO()
                 .setMode(ExamPracticeModeEnum.RANDOM.getMode()).setBankId(single.getBankId())), PRACTICE_BANK_NOT_OPEN);
         assertServiceException(() -> practiceService.getPracticeQuestion(USER_ID_A, single.getId(),
                 ExamPracticeModeEnum.ORDER.getMode()), PRACTICE_BANK_NOT_OPEN);
@@ -245,7 +245,7 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
                 answer(ExamPracticeModeEnum.ORDER, groupUuid, single, "B").getResult());
 
         // 调用：看到答案后，在同一会话重复提交
-        ExamPracticeAnswerRespVO respVO = answer(ExamPracticeModeEnum.ORDER, groupUuid, single, "A");
+        ExamPortalPracticeAnswerRespVO respVO = answer(ExamPracticeModeEnum.ORDER, groupUuid, single, "A");
         // 断言：返回首次的结果
         assertEquals(ExamAnswerResultEnum.WRONG.getResult(), respVO.getResult());
         assertEquals(Collections.singletonList("B"), respVO.getUserAnswer());
@@ -275,7 +275,7 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
         assertEquals(2, getUserQuestion(single).getWrongCount());
 
         // 调用，并断言异常：移出后没有错题
-        assertServiceException(() -> practiceService.startPractice(USER_ID_A, new ExamPracticeStartReqVO()
+        assertServiceException(() -> practiceService.startPractice(USER_ID_A, new ExamPortalPracticeStartReqVO()
                 .setMode(ExamPracticeModeEnum.WRONG.getMode())), PRACTICE_QUESTION_EMPTY);
     }
 
@@ -286,7 +286,7 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
         assertEquals(ExamAnswerResultEnum.NONE.getResult(),
                 answer(ExamPracticeModeEnum.ORDER, groupUuid, essay, "我的作答").getResult());
         assertNull(getUserQuestion(essay));
-        ExamPracticeSelfJudgeReqVO reqVO = new ExamPracticeSelfJudgeReqVO().setGroupUuid(groupUuid)
+        ExamPortalPracticeSelfJudgeReqVO reqVO = new ExamPortalPracticeSelfJudgeReqVO().setGroupUuid(groupUuid)
                 .setQuestionId(essay.getId()).setRight(false);
 
         // 调用，并断言异常：不能自评其他人的记录
@@ -309,7 +309,7 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
         answer(ExamPracticeModeEnum.ORDER, newGroupUuid(), multiple, "C");
 
         // 调用
-        ExamPracticeBankRespVO bank = practiceService.getPracticeBankList(USER_ID_A).stream()
+        ExamPortalPracticeBankRespVO bank = practiceService.getPracticeBankList(USER_ID_A).stream()
                 .filter(item -> item.getId().equals(single.getBankId())).findFirst().orElseThrow();
         // 断言：练习过的试题数按试题去重
         assertEquals(4L, bank.getQuestionCount());
@@ -329,11 +329,11 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
         assertEquals(3L, userQuestionMapper.selectCount());
 
         // 调用，并断言：按错题、收藏、题干关键字筛选
-        assertEquals(2L, getUserQuestionTotal(new ExamUserQuestionPageReqVO().setWrong(true)));
-        assertEquals(2L, getUserQuestionTotal(new ExamUserQuestionPageReqVO().setFavorite(true)));
-        assertEquals(1L, getUserQuestionTotal(new ExamUserQuestionPageReqVO().setWrong(true).setFavorite(true)));
-        assertEquals(1L, getUserQuestionTotal(new ExamUserQuestionPageReqVO().setFavorite(true).setKeyword("单选")));
-        assertEquals(0L, getUserQuestionTotal(new ExamUserQuestionPageReqVO().setFavorite(true).setKeyword("不存在")));
+        assertEquals(2L, getUserQuestionTotal(new ExamPortalUserQuestionPageReqVO().setWrong(true)));
+        assertEquals(2L, getUserQuestionTotal(new ExamPortalUserQuestionPageReqVO().setFavorite(true)));
+        assertEquals(1L, getUserQuestionTotal(new ExamPortalUserQuestionPageReqVO().setWrong(true).setFavorite(true)));
+        assertEquals(1L, getUserQuestionTotal(new ExamPortalUserQuestionPageReqVO().setFavorite(true).setKeyword("单选")));
+        assertEquals(0L, getUserQuestionTotal(new ExamPortalUserQuestionPageReqVO().setFavorite(true).setKeyword("不存在")));
 
         // 调用，并断言：移出错题本，不影响收藏
         userQuestionService.removeWrongQuestion(USER_ID_A, blank.getId());
@@ -394,7 +394,7 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testSelfJudgePractice_emptyEssay() {
         // 简答题不填直接看答案也应进入待自评 NONE
-        ExamPracticeAnswerRespVO respVO = answer(ExamPracticeModeEnum.ORDER, newGroupUuid(), essay);
+        ExamPortalPracticeAnswerRespVO respVO = answer(ExamPracticeModeEnum.ORDER, newGroupUuid(), essay);
         assertEquals(ExamAnswerResultEnum.NONE.getResult(), respVO.getResult());
     }
 
@@ -412,7 +412,7 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
         assertFalse(getUserQuestion(question).getFavorite());
     }
 
-    private Long getUserQuestionTotal(ExamUserQuestionPageReqVO pageReqVO) {
+    private Long getUserQuestionTotal(ExamPortalUserQuestionPageReqVO pageReqVO) {
         return userQuestionService.getUserQuestionPage(pageReqVO, USER_ID_A).getTotal();
     }
 
@@ -420,9 +420,9 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
         return userQuestionService.getUserQuestion(USER_ID_A, question.getId());
     }
 
-    private ExamPracticeAnswerRespVO answer(ExamPracticeModeEnum mode, String groupUuid, ExamQuestionDO question,
+    private ExamPortalPracticeAnswerRespVO answer(ExamPracticeModeEnum mode, String groupUuid, ExamQuestionDO question,
                                             String... userAnswer) {
-        return practiceService.answerPractice(USER_ID_A, new ExamPracticeAnswerReqVO().setGroupUuid(groupUuid)
+        return practiceService.answerPractice(USER_ID_A, new ExamPortalPracticeAnswerReqVO().setGroupUuid(groupUuid)
                 .setMode(mode.getMode()).setQuestionId(question.getId()).setUserAnswer(Arrays.asList(userAnswer)));
     }
 
@@ -508,13 +508,13 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
     }
 
     private String enterAnswer(Long answerId, Long userId) {
-        ExamTakeEnterReqVO reqVO = new ExamTakeEnterReqVO();
+        ExamPortalTakeEnterReqVO reqVO = new ExamPortalTakeEnterReqVO();
         reqVO.setAnswerId(answerId);
         return answerService.enterAnswer(userId, reqVO).getSessionToken();
     }
 
-    private ExamTakeAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
-        return new ExamTakeAnswerItemReqVO().setId(getAnswerQuestion(answerId, question).getId())
+    private ExamPortalTakeAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
+        return new ExamPortalTakeAnswerItemReqVO().setId(getAnswerQuestion(answerId, question).getId())
                 .setUserAnswer(Arrays.asList(userAnswer)).setFlagged(false);
     }
 
@@ -523,16 +523,16 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
                 ExamAnswerQuestionDO::getQuestionId).get(question.getId());
     }
 
-    private ExamTakeSaveReqVO buildSaveReqVO(Long answerId, String sessionToken, ExamTakeAnswerItemReqVO... items) {
-        ExamTakeSaveReqVO reqVO = new ExamTakeSaveReqVO();
+    private ExamPortalTakeSaveReqVO buildSaveReqVO(Long answerId, String sessionToken, ExamPortalTakeAnswerItemReqVO... items) {
+        ExamPortalTakeSaveReqVO reqVO = new ExamPortalTakeSaveReqVO();
         reqVO.setItems(Arrays.asList(items));
         reqVO.setAnswerId(answerId);
         reqVO.setSessionToken(sessionToken);
         return reqVO;
     }
 
-    private ExamTakeBaseReqVO buildBaseReqVO(Long answerId, String sessionToken) {
-        ExamTakeBaseReqVO reqVO = new ExamTakeBaseReqVO();
+    private ExamPortalTakeBaseReqVO buildBaseReqVO(Long answerId, String sessionToken) {
+        ExamPortalTakeBaseReqVO reqVO = new ExamPortalTakeBaseReqVO();
         reqVO.setAnswerId(answerId);
         reqVO.setSessionToken(sessionToken);
         return reqVO;
@@ -544,7 +544,7 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
     private Long submitAnswer(Long examinationId, Long userId, boolean withEssay) {
         Long answerId = startAnswer(examinationId, userId);
         String sessionToken = enterAnswer(answerId, userId);
-        List<ExamTakeAnswerItemReqVO> items = new ArrayList<>();
+        List<ExamPortalTakeAnswerItemReqVO> items = new ArrayList<>();
         items.add(buildAnswer(answerId, single, "A"));
         items.add(buildAnswer(answerId, multiple, "B", "A"));
         items.add(buildAnswer(answerId, blank, "甲", "错误"));
@@ -552,7 +552,7 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
             items.add(buildAnswer(answerId, essay, "我的作答"));
         }
         answerService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
-                items.toArray(new ExamTakeAnswerItemReqVO[0])));
+                items.toArray(new ExamPortalTakeAnswerItemReqVO[0])));
         answerService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
         return answerId;
     }

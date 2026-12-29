@@ -23,7 +23,6 @@ import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateService;
 import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateTemplateService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
 import cn.iocoder.yudao.module.exam.util.ExamAnswerUtils;
-import cn.iocoder.yudao.module.exam.util.ExamHtmlUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.google.common.annotations.VisibleForTesting;
@@ -60,8 +59,10 @@ import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
 @Validated
 public class ExamExaminationServiceImpl implements ExamExaminationService {
 
-    // TODO @AI：这种某个字段 max 的，都统一弄到 do 里，agents md 记录下；
-    private static final int NAME_MAX_LENGTH = 128;
+    // TODO DONE @AI：这种某个字段 max 的，都统一弄到 do 里，agents md 记录下；已移到 ExamExaminationDO.NAME_MAX_LENGTH，ExamPaperServiceImpl 的同类常量移到 ExamPaperDO.NAME_MAX_LENGTH，规则已写入 AGENTS.md
+    /**
+     * 复制考试时，名称追加的后缀
+     */
     private static final String COPY_NAME_SUFFIX = " - 副本";
 
     @Resource
@@ -160,20 +161,13 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
         // 只保留当前参考范围需要的配置，避免切换范围后留下旧数据
         boolean dept = ObjUtil.equal(reqVO.getScopeType(), ExamScopeTypeEnum.DEPT.getType());
         boolean user = ObjUtil.equal(reqVO.getScopeType(), ExamScopeTypeEnum.USER.getType());
-        exam.setCategoryId(ObjUtil.defaultIfNull(reqVO.getCategoryId(), 0L))
-                // TODO @AI：ExamHtmlUtils.clean(StrUtil.nullToEmpty(、CollUtil.distinct、distinctMarkerUserIds( 这种一般都交给前端，后端不弄这个。agents md 加下；
-                .setNotice(ExamHtmlUtils.clean(StrUtil.nullToEmpty(reqVO.getNotice()))).setAccessPassword(null)
-                .setScopeDeptIds(dept ? CollUtil.distinct(reqVO.getScopeDeptIds()) : new ArrayList<>())
-                .setScopeUserIds(user ? CollUtil.distinct(reqVO.getScopeUserIds()) : new ArrayList<>())
-                .setMarkerUserIds(distinctMarkerUserIds(reqVO.getMarkerUserIds()));
+        // TODO DONE @AI：ExamHtmlUtils.clean(StrUtil.nullToEmpty(、CollUtil.distinct、distinctMarkerUserIds( 这种一般都交给前端，后端不弄这个。agents md 加下；已去掉考前须知的 HTML 清洗、参考范围与阅卷人的去重（前端富文本用 v-dompurify-html 渲染、多选本身不重复），规则已写入 AGENTS.md；
+        // 阅卷人仅保留 null 转空列表：更新时会跳过 null，导致被移除的阅卷人仍有阅卷权限
+        exam.setCategoryId(ObjUtil.defaultIfNull(reqVO.getCategoryId(), 0L)).setAccessPassword(null)
+                .setScopeDeptIds(dept ? reqVO.getScopeDeptIds() : new ArrayList<>())
+                .setScopeUserIds(user ? reqVO.getScopeUserIds() : new ArrayList<>())
+                .setMarkerUserIds(CollUtil.emptyIfNull(reqVO.getMarkerUserIds()));
         return exam;
-    }
-
-    /**
-     * 阅卷人去重；为空时返回空列表，因为更新时会跳过 null，导致被移除的阅卷人仍有阅卷权限
-     */
-    private List<Long> distinctMarkerUserIds(List<Long> markerUserIds) {
-        return CollUtil.isEmpty(markerUserIds) ? Collections.emptyList() : CollUtil.distinct(markerUserIds);
     }
 
     @VisibleForTesting
@@ -186,58 +180,24 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
         boolean published = exam != null && ObjUtil.equal(exam.getStatus(), ExamExaminationStatusEnum.PUBLISHED.getStatus());
         ExamPaperDO paper = published ? paperService.getPaper(exam.getPaperId())
                 : paperService.validatePaperPublished(reqVO.getPaperId());
-        // 3. 校验时间与分数
-        validateExamTime(reqVO);
+        // 3. 校验及格分数；时间、参考范围只依赖请求自身字段，由 ExamExaminationSaveReqVO 的 @AssertTrue 校验
         if (reqVO.getPassScore().compareTo(paper.getTotalScore()) > 0) {
             throw exception(EXAM_PASS_SCORE_INVALID, paper.getTotalScore().stripTrailingZeros().toPlainString());
         }
-        // 4. 校验参考范围
-        validateExamScope(reqVO);
-        // 5. 校验口令
+        // 4. 校验口令
         boolean hasPassword = exam != null && StrUtil.isNotEmpty(exam.getAccessPassword());
         if (Boolean.TRUE.equals(reqVO.getPasswordRequired()) && !hasPassword
                 && StrUtil.isBlank(reqVO.getAccessPassword())) {
             throw exception(EXAM_PASSWORD_REQUIRED);
         }
-        // 6. 校验阅卷人
+        // 5. 校验阅卷人
         validateExamMarker(reqVO.getMarkerUserIds(), paper);
-        // 7. 校验证书模板
+        // 6. 校验证书模板
         if (reqVO.getCertificateTemplateId() != null && (exam == null
                 || ObjUtil.notEqual(exam.getCertificateTemplateId(), reqVO.getCertificateTemplateId()))) {
             certificateTemplateService.validateCertificateTemplateEnable(reqVO.getCertificateTemplateId());
         }
         return paper;
-    }
-
-    // TODO @AI：类似这种，看看 asserttrue 是不是可以校验掉，agents md 加下；
-    @VisibleForTesting
-    void validateExamTime(ExamExaminationSaveReqVO reqVO) {
-        if (LocalDateTimeUtils.isBeforeOrEqual(reqVO.getEndTime(), reqVO.getStartTime())) {
-            throw exception(EXAM_TIME_INVALID, "截止时间必须晚于开考时间");
-        }
-        long totalMinutes = Duration.between(reqVO.getStartTime(), reqVO.getEndTime()).toMinutes();
-        if (reqVO.getDurationMinutes() > totalMinutes) {
-            throw exception(EXAM_TIME_INVALID, "作答限时不能大于考试的开放时长");
-        }
-        long answerMinutes = ObjUtil.equal(reqVO.getDurationMinutes(), ExamExaminationDO.UNLIMITED)
-                ? totalMinutes : reqVO.getDurationMinutes();
-        if (reqVO.getMinSubmitMinutes() > answerMinutes) {
-            throw exception(EXAM_TIME_INVALID, "最短交卷时间不能大于作答限时");
-        }
-        if (reqVO.getLateLimitMinutes() > totalMinutes) {
-            throw exception(EXAM_TIME_INVALID, "允许迟到时间不能大于考试的开放时长");
-        }
-    }
-
-    // TODO @AI：类似这种，看看 asserttrue 是不是可以校验掉，agents md 加下；
-    @VisibleForTesting
-    void validateExamScope(ExamExaminationSaveReqVO reqVO) {
-        if ((ObjUtil.equal(reqVO.getScopeType(), ExamScopeTypeEnum.DEPT.getType())
-                && CollUtil.isEmpty(reqVO.getScopeDeptIds()))
-                || (ObjUtil.equal(reqVO.getScopeType(), ExamScopeTypeEnum.USER.getType())
-                && CollUtil.isEmpty(reqVO.getScopeUserIds()))) {
-            throw exception(EXAM_SCOPE_EMPTY);
-        }
     }
 
     @VisibleForTesting
@@ -258,7 +218,7 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
     /**
      * 校验发布后不能修改的字段；没有考生开考时，可以撤回后修改
      */
-    // TODO @AI：类似这种，看看 asserttrue 是不是可以校验掉，agents md 加下；
+    // TODO DONE @AI：类似这种，看看 asserttrue 是不是可以校验掉，agents md 加下；不能改为 @AssertTrue：锁定字段需要与数据库中的旧 ExamExaminationDO 逐项比对，VO 自身拿不到旧值，因此保留在 Service；纯 VO 跨字段校验已迁到 @AssertTrue，规则已写入 AGENTS.md
     @VisibleForTesting
     void validateExamLockedFields(ExamExaminationSaveReqVO reqVO, ExamExaminationDO exam) {
         validateExamLockedField(ObjUtil.equal(reqVO.getPaperId(), exam.getPaperId()), "试卷");
@@ -278,7 +238,15 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
                 || ObjUtil.equal(reqVO.getScoreVisibleType(), exam.getScoreVisibleType()), "成绩公布策略");
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 判断两场考试的参考范围是否相同
+     *
+     * 范围类型不同视为不同；全部人员时不比较名单；指定部门、指定人员时按编号列表比较（顺序敏感，null 视为空列表）
+     *
+     * @param left 考试一，通常为本次提交构建的考试
+     * @param right 考试二，通常为数据库中的考试
+     * @return 是否相同
+     */
     private boolean isSameScope(ExamExaminationDO left, ExamExaminationDO right) {
         if (ObjUtil.notEqual(left.getScopeType(), right.getScopeType())) {
             return false;
@@ -357,9 +325,9 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
         }
 
         // 2. 发布，并生成考生名单
-        if (examMapper.updateByIdAndStatus(id, ExamExaminationStatusEnum.DRAFT.getStatus(),
-                new ExamExaminationDO().setStatus(ExamExaminationStatusEnum.PUBLISHED.getStatus())
-                        .setPublishTime(LocalDateTime.now()).setFullScore(paper.getTotalScore())) == 0) {
+        ExamExaminationDO updateObj = new ExamExaminationDO().setStatus(ExamExaminationStatusEnum.PUBLISHED.getStatus())
+                .setPublishTime(LocalDateTime.now()).setFullScore(paper.getTotalScore());
+        if (examMapper.updateByIdAndStatus(id, ExamExaminationStatusEnum.DRAFT.getStatus(), updateObj) == 0) {
             throw exception(EXAM_NOT_DRAFT);
         }
         candidateService.createCandidateListByScope(id, users);
@@ -371,30 +339,34 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
     public void withdrawExam(Long id) {
         // 1. 先更新状态，与开考互斥
         validateExamPublished(id);
-        if (examMapper.updateByIdAndStatus(id, ExamExaminationStatusEnum.PUBLISHED.getStatus(),
-                new ExamExaminationDO().setStatus(ExamExaminationStatusEnum.DRAFT.getStatus())) == 0) {
+        ExamExaminationDO updateObj = new ExamExaminationDO().setStatus(ExamExaminationStatusEnum.DRAFT.getStatus());
+        if (examMapper.updateByIdAndStatus(id, ExamExaminationStatusEnum.PUBLISHED.getStatus(), updateObj) == 0) {
             throw exception(EXAM_NOT_PUBLISHED);
         }
         // 2. 移出全部考生；已有考生开考时，会抛出异常并回滚。再次发布时，按参考范围恢复
         candidateService.removeCandidateListByExaminationId(id);
     }
 
-    // TODO @AI：方法内注释；
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long copyExam(Long id) {
+        // 1. 校验考试存在
         ExamExaminationDO exam = validateExamExists(id);
 
-        // 复制考试；开考时间默认为明天的同一时刻，保持考试时长不变
+        // 2.1 计算新考试的时间与名称：开考时间默认为明天的整点，保持考试时长不变；名称追加后缀，超长时截断原名称
         LocalDateTime startTime = LocalDateTime.now().plusDays(1).withMinute(0).withSecond(0).withNano(0);
-        String name = StrUtil.subPre(exam.getName(), NAME_MAX_LENGTH - COPY_NAME_SUFFIX.length()) + COPY_NAME_SUFFIX;
+        LocalDateTime endTime = startTime.plus(Duration.between(exam.getStartTime(), exam.getEndTime()));
+        String name = StrUtil.subPre(exam.getName(), ExamExaminationDO.NAME_MAX_LENGTH - COPY_NAME_SUFFIX.length())
+                + COPY_NAME_SUFFIX;
+        // 2.2 复制为草稿：不复制口令、成绩公布、勘误与发布信息
         ExamExaminationDO newExam = BeanUtils.toBean(exam, ExamExaminationDO.class);
-        newExam.setId(null).setName(name).setStartTime(startTime)
-                .setEndTime(startTime.plus(Duration.between(exam.getStartTime(), exam.getEndTime())))
-                .setAccessPassword("").setMarkerUserIds(distinctMarkerUserIds(exam.getMarkerUserIds()))
+        newExam.setId(null).setName(name).setStartTime(startTime).setEndTime(endTime)
+                .setAccessPassword("").setMarkerUserIds(CollUtil.emptyIfNull(exam.getMarkerUserIds()))
                 .setScorePublishTime(null).setCorrections(new ArrayList<>())
                 .setStatus(ExamExaminationStatusEnum.DRAFT.getStatus()).setPublishTime(null);
         newExam.clean();
+
+        // 3. 插入新考试
         examMapper.insert(newExam);
         return newExam.getId();
     }
@@ -417,9 +389,8 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
         }
 
         // 2. 归档
-        // TODO @AI：update 对象，应该先 new 出来吧，，，agents md 记录下；
-        if (examMapper.updateByIdAndStatus(id, ExamExaminationStatusEnum.PUBLISHED.getStatus(),
-                new ExamExaminationDO().setStatus(ExamExaminationStatusEnum.ARCHIVED.getStatus())) == 0) {
+        ExamExaminationDO updateObj = new ExamExaminationDO().setStatus(ExamExaminationStatusEnum.ARCHIVED.getStatus());
+        if (examMapper.updateByIdAndStatus(id, ExamExaminationStatusEnum.PUBLISHED.getStatus(), updateObj) == 0) {
             throw exception(EXAM_NOT_PUBLISHED);
         }
     }
@@ -457,7 +428,8 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
         List<ExamExaminationDO.Correction> corrections = filterList(CollUtil.emptyIfNull(exam.getCorrections()),
                 item -> ObjUtil.notEqual(item.getQuestionId(), correction.getQuestionId()));
         corrections.add(correction);
-        examMapper.updateById(new ExamExaminationDO().setId(id).setCorrections(corrections));
+        ExamExaminationDO updateObj = new ExamExaminationDO().setId(id).setCorrections(corrections);
+        examMapper.updateById(updateObj);
     }
 
     // ========== 成绩公布 ==========

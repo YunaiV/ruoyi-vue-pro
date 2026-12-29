@@ -42,6 +42,10 @@ public class ExamExaminationDO extends TenantBaseDO {
      * 次数、时长等限制字段 - 不限
      */
     public static final Integer UNLIMITED = 0;
+    /**
+     * 考试名称的最大长度
+     */
+    public static final int NAME_MAX_LENGTH = 128;
 
     /**
      * 考试编号

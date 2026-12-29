@@ -8,7 +8,7 @@ import lombok.Data;
 
 @Schema(description = "管理后台 - 考生端的开始刷题 Request VO")
 @Data
-public class ExamPracticeStartReqVO {
+public class ExamPortalPracticeStartReqVO {
 
     @Schema(description = "模式，参见 ExamPracticeModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "模式不能为空")

@@ -9,7 +9,7 @@ import java.util.List;
 
 @Schema(description = "管理后台 - 考生端的个人题本 Response VO")
 @Data
-public class ExamUserQuestionRespVO {
+public class ExamPortalUserQuestionRespVO {
 
     @Schema(description = "试题编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long questionId;

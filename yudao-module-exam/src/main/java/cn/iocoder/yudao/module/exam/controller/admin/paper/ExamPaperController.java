@@ -139,7 +139,7 @@ public class ExamPaperController {
                 .setQuestionCount(paper.getQuestionCount()).setSuggestMinutes(paper.getSuggestMinutes())));
     }
 
-    @PostMapping("/get-rule-stock-list")
+    @PostMapping("/rule-stock-list")
     @Operation(summary = "查询抽题规则的可用余量", description = "只用于提示，以发布时的校验为准")
     @PreAuthorize("@ss.hasPermission('exam:paper:update')")
     public CommonResult<List<ExamPaperRuleStockRespVO>> getPaperRuleStockList(

@@ -6,7 +6,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.MPJLambdaWrapperX;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamUserQuestionPageReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalUserQuestionPageReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.practice.ExamUserQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -28,7 +28,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 @Mapper
 public interface ExamUserQuestionMapper extends BaseMapperX<ExamUserQuestionDO> {
 
-    default PageResult<ExamUserQuestionDO> selectPage(ExamUserQuestionPageReqVO reqVO, Long userId) {
+    default PageResult<ExamUserQuestionDO> selectPage(ExamPortalUserQuestionPageReqVO reqVO, Long userId) {
         MPJLambdaWrapperX<ExamUserQuestionDO> query = new MPJLambdaWrapperX<>();
         query.selectAll(ExamUserQuestionDO.class).eq(ExamUserQuestionDO::getUserId, userId);
         query.eqIfPresent(ExamUserQuestionDO::getWrong, reqVO.getWrong());

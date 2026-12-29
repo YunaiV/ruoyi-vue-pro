@@ -8,7 +8,7 @@ import java.util.List;
 
 @Schema(description = "管理后台 - 考生端的刷题判分 Response VO")
 @Data
-public class ExamPracticeAnswerRespVO {
+public class ExamPortalPracticeAnswerRespVO {
 
     @Schema(description = "试题编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long questionId;

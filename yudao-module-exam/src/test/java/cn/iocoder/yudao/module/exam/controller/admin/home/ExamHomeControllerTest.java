@@ -1,78 +1,60 @@
-package cn.iocoder.yudao.module.exam.service;
+package cn.iocoder.yudao.module.exam.controller.admin.home;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
-import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
+import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminationSaveReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.home.vo.ExamHomeRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperComposeSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalAnswerStartReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeAnswerItemReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeEnterReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeSaveReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeAnswerItemReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeBaseReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeEnterReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeSaveReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
-import cn.iocoder.yudao.module.exam.dal.mysql.answer.ExamAnswerMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.answer.ExamAnswerQuestionMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.bank.ExamBankMapper;
-import cn.iocoder.yudao.module.exam.dal.mysql.exam.ExamCandidateMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.question.ExamQuestionMapper;
-import cn.iocoder.yudao.module.exam.dal.redis.no.ExamNoRedisDAO;
-import cn.iocoder.yudao.module.exam.enums.exam.ExamStandardAnswerVisibleTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScopeTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScoreStrategyEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScoreVisibleTypeEnum;
+import cn.iocoder.yudao.module.exam.enums.exam.ExamStandardAnswerVisibleTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.paper.ExamPaperModeEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamPartialScoreModeEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionTypeEnum;
-import cn.iocoder.yudao.module.exam.framework.pdf.config.ExamPdfConfiguration;
-import cn.iocoder.yudao.module.exam.framework.pdf.core.ExamCertificatePdfRenderer;
-import cn.iocoder.yudao.module.exam.framework.system.ExamSystemAdapter;
+import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerServiceImpl;
-import cn.iocoder.yudao.module.exam.service.answer.ExamPortalExamServiceImpl;
-import cn.iocoder.yudao.module.exam.service.answer.ExamScoreEvaluator;
-import cn.iocoder.yudao.module.exam.service.answer.ExamTakeService;
-import cn.iocoder.yudao.module.exam.service.answer.ExamTakeServiceImpl;
 import cn.iocoder.yudao.module.exam.service.bank.ExamBankServiceImpl;
 import cn.iocoder.yudao.module.exam.service.category.ExamCategoryServiceImpl;
-import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateServiceImpl;
-import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateTemplateServiceImpl;
+import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateService;
+import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateTemplateService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamCandidateServiceImpl;
-import cn.iocoder.yudao.module.exam.service.exam.ExamCorrectionServiceImpl;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationServiceImpl;
-import cn.iocoder.yudao.module.exam.service.exam.ExamResultServiceImpl;
-import cn.iocoder.yudao.module.exam.service.exam.ExamStatisticsServiceImpl;
-import cn.iocoder.yudao.module.exam.service.home.ExamHomeServiceImpl;
-import cn.iocoder.yudao.module.exam.service.mark.ExamMarkRecordServiceImpl;
-import cn.iocoder.yudao.module.exam.service.mark.ExamMarkServiceImpl;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperServiceImpl;
-import cn.iocoder.yudao.module.exam.service.practice.ExamPracticeServiceImpl;
 import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionServiceImpl;
 import cn.iocoder.yudao.module.exam.service.question.ExamQuestionServiceImpl;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
-import com.github.yulichang.autoconfigure.MybatisPlusJoinAutoConfiguration;
 import jakarta.annotation.Resource;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
+import org.springframework.boot.autoconfigure.transaction.TransactionAutoConfiguration;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.annotation.EnableTransactionManagement;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -81,93 +63,82 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Consumer;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
 
-// TODO @AI：base 去掉；
 /**
- * 考试 Service 单元测试的基类：使用真实的 Service、H2 数据库与内嵌 Redis，只 mock 用户与 PDF
+ * {@link ExamHomeController} 的单元测试；首页数据由 Controller 直接拼装
  *
  * @author 芋道源码
  */
-@ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // BaseDbAndRedisUnitTest 没有引入联表查询的配置；它依赖 DataSource，需要延迟导入
-@Import({BaseExamServiceTest.TransactionTestConfiguration.class, ExamPdfConfiguration.class, ExamScoreEvaluator.class,
-        ExamCategoryServiceImpl.class, ExamBankServiceImpl.class, ExamQuestionServiceImpl.class,
+@ImportAutoConfiguration(TransactionAutoConfiguration.class) // 开启事务，使 @Transactional 与 TransactionTemplate 生效
+@Import({ExamCategoryServiceImpl.class, ExamBankServiceImpl.class, ExamQuestionServiceImpl.class,
         ExamPaperServiceImpl.class, ExamExaminationServiceImpl.class, ExamCandidateServiceImpl.class,
-        ExamResultServiceImpl.class, ExamCorrectionServiceImpl.class, ExamStatisticsServiceImpl.class,
-        ExamAnswerServiceImpl.class, ExamTakeServiceImpl.class, ExamPortalExamServiceImpl.class,
-        ExamMarkServiceImpl.class, ExamMarkRecordServiceImpl.class, ExamPracticeServiceImpl.class,
-        ExamUserQuestionServiceImpl.class, ExamCertificateServiceImpl.class,
-        ExamCertificateTemplateServiceImpl.class, ExamHomeServiceImpl.class,
-        ExamSystemAdapter.class, ExamNoRedisDAO.class})
-public abstract class BaseExamServiceTest extends BaseDbAndRedisUnitTest {
+        ExamAnswerServiceImpl.class, ExamUserQuestionServiceImpl.class, ExamHomeController.class})
+public class ExamHomeControllerTest extends BaseDbUnitTest {
 
-    /**
-     * 开启事务：使 {@code @Transactional} 与 {@link TransactionTemplate} 在单元测试中真实生效
-     */
-    @TestConfiguration(proxyBeanMethods = false)
-    @EnableTransactionManagement(proxyTargetClass = true)
-    static class TransactionTestConfiguration {
-
-        @Bean
-        TransactionTemplate transactionTemplate(PlatformTransactionManager transactionManager) {
-            return new TransactionTemplate(transactionManager);
-        }
-
-    }
-
-    protected static final Long USER_ID_A = 101L;
-    protected static final Long USER_ID_B = 102L;
-    protected static final Long MARKER_USER_ID = 201L;
-    protected static final Long ADMIN_USER_ID = 1L;
-    protected static final String USER_IP = "127.0.0.1";
+    private static final Long USER_ID_A = 101L;
+    private static final Long USER_ID_B = 102L;
+    private static final Long MARKER_USER_ID = 201L;
+    private static final Long ADMIN_USER_ID = 1L;
+    private static final String USER_IP = "127.0.0.1";
 
     @Resource
-    protected ExamPaperService paperService;
+    private ExamPaperService paperService;
     @Resource
-    protected ExamExaminationService examService;
-    @Resource
-    protected ExamTakeService takeService;
+    private ExamExaminationService examService;
 
     @Resource
-    protected ExamBankMapper bankMapper;
+    private ExamBankMapper bankMapper;
     @Resource
-    protected ExamQuestionMapper questionMapper;
+    private ExamQuestionMapper questionMapper;
     @Resource
-    protected ExamCandidateMapper candidateMapper;
-    @Resource
-    protected ExamAnswerMapper answerMapper;
-    @Resource
-    protected ExamAnswerQuestionMapper answerQuestionMapper;
+    private ExamAnswerQuestionMapper answerQuestionMapper;
 
     @MockitoBean
-    protected AdminUserApi adminUserApi;
+    private AdminUserApi adminUserApi;
     @MockitoBean
-    protected DeptApi deptApi;
+    private DeptApi deptApi;
     @MockitoBean
-    protected ExamCertificatePdfRenderer certificatePdfRenderer;
+    private PasswordEncoder passwordEncoder;
     @MockitoBean
-    protected PasswordEncoder passwordEncoder;
+    private ExamCertificateService certificateService;
     @MockitoBean
-    protected SecurityFrameworkService securityFrameworkService;
+    private ExamCertificateTemplateService certificateTemplateService;
+    @MockitoBean
+    private SecurityFrameworkService securityFrameworkService;
 
     /**
      * 单选、多选、填空、简答各 1 题；依次为 2、4、4、10 分
      */
-    protected ExamQuestionDO single;
-    protected ExamQuestionDO multiple;
-    protected ExamQuestionDO blank;
-    protected ExamQuestionDO essay;
+    private ExamQuestionDO single;
+    private ExamQuestionDO multiple;
+    private ExamQuestionDO blank;
+    private ExamQuestionDO essay;
+
+    @Resource
+    private ExamHomeController homeController;
+    @Resource
+    private ExamAnswerService answerService;
 
     @BeforeEach
-    public void setUpExam() {
+    public void setUp() {
+        // mock 方法：部门；default 方法调用真实实现，基于 getChildDeptList 计算
+        lenient().when(deptApi.getSelfAndChildDeptIdList(anyCollection())).thenCallRealMethod();
+
         // mock 方法：用户
         Map<Long, AdminUserRespDTO> userMap = new HashMap<>();
         for (Long userId : Arrays.asList(ADMIN_USER_ID, USER_ID_A, USER_ID_B, MARKER_USER_ID)) {
@@ -195,11 +166,6 @@ public abstract class BaseExamServiceTest extends BaseDbAndRedisUnitTest {
             String nickname = invocation.getArgument(0);
             return filterList(userMap.values(), user -> user.getNickname().contains(nickname));
         });
-        lenient().when(deptApi.getDeptMap(anyCollection())).thenReturn(Collections.emptyMap());
-        lenient().when(deptApi.getChildDeptList(anyCollection())).thenReturn(Collections.emptyList());
-        lenient().when(deptApi.getChildDeptList(anyLong())).thenReturn(Collections.emptyList());
-        // 证书编号按租户自增
-        TenantContextHolder.setTenantId(1L);
 
         // mock 数据：试题
         Long bankId = createBank("题库", true);
@@ -214,27 +180,81 @@ public abstract class BaseExamServiceTest extends BaseDbAndRedisUnitTest {
                 new ExamQuestionDO.StandardAnswer().setText("参考答案"), new ExamQuestionDO.ScoreRule());
     }
 
-    @Resource
-    protected StringRedisTemplate stringRedisTemplate;
+    @Test
+    public void testGetHome_markingOnly() {
+        // 准备参数：简答题待阅卷
+        submitAnswer(createExam(true, exam -> {}), USER_ID_A, true);
+        // mock 方法：没有任何权限
+        when(securityFrameworkService.hasPermission(anyString())).thenReturn(false);
 
-    @AfterEach
-    public void tearDownExam() {
-        TenantContextHolder.clear();
-        Set<String> keys = stringRedisTemplate.keys("exam:*");
-        if (keys != null && !keys.isEmpty()) {
-            stringRedisTemplate.delete(keys);
+        // 调用，并断言：只返回待阅卷；阅卷人只统计自己负责的考试
+        ExamHomeRespVO respVO = getHome(MARKER_USER_ID);
+        assertFalse(respVO.getMarkingQueryAll());
+        assertEquals(1L, respVO.getMarkingCount());
+        assertEquals(1, respVO.getMarkingExams().size());
+        assertNull(respVO.getOngoingExamCount());
+        assertNull(respVO.getTrends());
+        assertEquals(0L, getHome(USER_ID_B).getMarkingCount());
+
+        // 调用，并断言：有查询全部的权限时，统计全部考试
+        when(securityFrameworkService.hasPermission("exam:mark:query-all")).thenReturn(true);
+        respVO = getHome(USER_ID_B);
+        assertTrue(respVO.getMarkingQueryAll());
+        assertEquals(1L, respVO.getMarkingCount());
+    }
+
+    @Test
+    public void testGetHome_all() {
+        // 准备参数：A 交卷并出分，B 违纪作废
+        Long examinationId = createExam(false, exam -> {});
+        submitAnswer(examinationId, USER_ID_A, false);
+        Long invalidAnswerId = startAnswer(examinationId, USER_ID_B);
+        answerService.violateAnswer(invalidAnswerId, "作弊", ADMIN_USER_ID);
+        // mock 方法
+        when(securityFrameworkService.hasPermission("exam:examination:query")).thenReturn(true);
+
+        // 调用
+        ExamHomeRespVO respVO = getHome(ADMIN_USER_ID);
+        // 断言：进行中的考试，已交卷份数不包含作废的答卷
+        assertEquals(1, respVO.getOngoingExamCount());
+        assertEquals(0L, respVO.getAnsweringCount());
+        assertEquals(1, respVO.getOngoingExams().size());
+        assertEquals(1L, respVO.getOngoingExams().get(0).getSubmittedCount());
+        // 断言：题库与试题
+        assertEquals(1, respVO.getBankCount());
+        assertEquals(4L, respVO.getQuestionCount());
+        // 断言：趋势
+        assertEquals(30, respVO.getTrends().size());
+        ExamHomeRespVO.Trend today = respVO.getTrends().stream()
+                .filter(item -> LocalDate.now().toString().equals(item.getDate()))
+                .findFirst().orElse(null);
+        assertNotNull(today);
+        assertEquals(1L, today.getSubmitCount());
+        assertEquals(1L, today.getFinishedCount());
+        assertEquals(0, new BigDecimal("100.00").compareTo(today.getPassRate()));
+    }
+
+    /**
+     * 以指定用户登录，调用首页接口
+     */
+    private ExamHomeRespVO getHome(Long userId) {
+        try (MockedStatic<SecurityFrameworkUtils> mocked = mockStatic(SecurityFrameworkUtils.class)) {
+            mocked.when(SecurityFrameworkUtils::getLoginUserId).thenReturn(userId);
+            return homeController.getHome().getData();
         }
     }
 
-    protected Long createBank(String name, boolean practiceEnabled) {
+    // ========== 构造数据 ==========
+
+    private Long createBank(String name, boolean practiceEnabled) {
         ExamBankDO bank = new ExamBankDO().setCategoryId(0L).setName(name).setPracticeEnabled(practiceEnabled)
                 .setPracticeDeptIds(new ArrayList<>()).setStatus(CommonStatusEnum.ENABLE.getStatus());
         bankMapper.insert(bank);
         return bank.getId();
     }
 
-    protected ExamQuestionDO createQuestion(Long bankId, ExamQuestionTypeEnum type, ExamQuestionDO.StandardAnswer answer,
-                                            ExamQuestionDO.ScoreRule rule) {
+    private ExamQuestionDO createQuestion(Long bankId, ExamQuestionTypeEnum type, ExamQuestionDO.StandardAnswer answer,
+                                          ExamQuestionDO.ScoreRule rule) {
         boolean choice = type == ExamQuestionTypeEnum.SINGLE || type == ExamQuestionTypeEnum.MULTIPLE;
         ExamQuestionDO question = new ExamQuestionDO().setBankId(bankId).setKnowledgeId(0L).setType(type.getType())
                 .setDifficulty(2).setStem(type.getName() + "____和____").setStandardAnswer(answer).setScoreRule(rule)
@@ -246,7 +266,10 @@ public abstract class BaseExamServiceTest extends BaseDbAndRedisUnitTest {
         return question;
     }
 
-    protected Long createPaper(boolean withEssay) {
+    /**
+     * 新增并发布试卷：单选、多选、填空依次为 2、4、4 分，简答 10 分可选
+     */
+    private Long createPaper(boolean withEssay) {
         Long paperId = paperService.createPaper(new ExamPaperSaveReqVO().setName("试卷").setSuggestMinutes(60));
         List<ExamPaperComposeSaveReqVO.Question> questions = new ArrayList<>();
         questions.add(buildPaperQuestion(single, "2"));
@@ -263,7 +286,7 @@ public abstract class BaseExamServiceTest extends BaseDbAndRedisUnitTest {
         return paperId;
     }
 
-    protected ExamPaperComposeSaveReqVO.Question buildPaperQuestion(ExamQuestionDO question, String score) {
+    private ExamPaperComposeSaveReqVO.Question buildPaperQuestion(ExamQuestionDO question, String score) {
         return new ExamPaperComposeSaveReqVO.Question().setSectionKey("s1").setQuestionId(question.getId())
                 .setScore(new BigDecimal(score));
     }
@@ -271,7 +294,7 @@ public abstract class BaseExamServiceTest extends BaseDbAndRedisUnitTest {
     /**
      * 新增并发布考试；考生为 A、B，默认进行中、出分即显、答案出分后可见
      */
-    protected Long createExam(boolean withEssay, Consumer<ExamExaminationSaveReqVO> consumer) {
+    private Long createExam(boolean withEssay, Consumer<ExamExaminationSaveReqVO> consumer) {
         ExamExaminationSaveReqVO reqVO = buildExamSaveReqVO(createPaper(withEssay), withEssay);
         consumer.accept(reqVO);
         Long examinationId = examService.createExam(reqVO);
@@ -279,7 +302,7 @@ public abstract class BaseExamServiceTest extends BaseDbAndRedisUnitTest {
         return examinationId;
     }
 
-    protected ExamExaminationSaveReqVO buildExamSaveReqVO(Long paperId, boolean withEssay) {
+    private ExamExaminationSaveReqVO buildExamSaveReqVO(Long paperId, boolean withEssay) {
         LocalDateTime now = LocalDateTime.now().withNano(0);
         return new ExamExaminationSaveReqVO().setName("考试").setCategoryId(0L).setPaperId(paperId)
                 .setStartTime(now.minusMinutes(10)).setEndTime(now.plusHours(2)).setDurationMinutes(60)
@@ -294,30 +317,36 @@ public abstract class BaseExamServiceTest extends BaseDbAndRedisUnitTest {
                 .setStandardAnswerVisibleType(ExamStandardAnswerVisibleTypeEnum.AFTER_SCORE.getType());
     }
 
-    protected Long startAnswer(Long examinationId, Long userId) {
-        return takeService.startAnswer(userId, new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP);
+    private Long startAnswer(Long examinationId, Long userId) {
+        return answerService.startAnswer(userId, new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP);
     }
 
-    protected String enterAnswer(Long answerId, Long userId) {
-        ExamTakeEnterReqVO reqVO = new ExamTakeEnterReqVO();
+    private String enterAnswer(Long answerId, Long userId) {
+        ExamPortalTakeEnterReqVO reqVO = new ExamPortalTakeEnterReqVO();
         reqVO.setAnswerId(answerId);
-        return takeService.enterAnswer(userId, reqVO, USER_IP).getSessionToken();
+        return answerService.enterAnswer(userId, reqVO).getSessionToken();
     }
 
-    protected ExamTakeAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, long revision,
-                                               String... userAnswer) {
-        return new ExamTakeAnswerItemReqVO().setId(getAnswerQuestion(answerId, question).getId()).setRevision(revision)
+    private ExamPortalTakeAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
+        return new ExamPortalTakeAnswerItemReqVO().setId(getAnswerQuestion(answerId, question).getId())
                 .setUserAnswer(Arrays.asList(userAnswer)).setFlagged(false);
     }
 
-    protected ExamAnswerQuestionDO getAnswerQuestion(Long answerId, ExamQuestionDO question) {
+    private ExamAnswerQuestionDO getAnswerQuestion(Long answerId, ExamQuestionDO question) {
         return convertMap(answerQuestionMapper.selectListByAnswerId(answerId),
                 ExamAnswerQuestionDO::getQuestionId).get(question.getId());
     }
 
-    protected ExamTakeSaveReqVO buildSaveReqVO(Long answerId, String sessionToken, ExamTakeAnswerItemReqVO... items) {
-        ExamTakeSaveReqVO reqVO = new ExamTakeSaveReqVO();
+    private ExamPortalTakeSaveReqVO buildSaveReqVO(Long answerId, String sessionToken, ExamPortalTakeAnswerItemReqVO... items) {
+        ExamPortalTakeSaveReqVO reqVO = new ExamPortalTakeSaveReqVO();
         reqVO.setItems(Arrays.asList(items));
+        reqVO.setAnswerId(answerId);
+        reqVO.setSessionToken(sessionToken);
+        return reqVO;
+    }
+
+    private ExamPortalTakeBaseReqVO buildBaseReqVO(Long answerId, String sessionToken) {
+        ExamPortalTakeBaseReqVO reqVO = new ExamPortalTakeBaseReqVO();
         reqVO.setAnswerId(answerId);
         reqVO.setSessionToken(sessionToken);
         return reqVO;
@@ -326,18 +355,19 @@ public abstract class BaseExamServiceTest extends BaseDbAndRedisUnitTest {
     /**
      * 开考、作答并交卷：单选、多选答对，填空只答对第 1 空，客观题得 8 分
      */
-    protected Long submitAnswer(Long examinationId, Long userId, boolean withEssay) {
+    private Long submitAnswer(Long examinationId, Long userId, boolean withEssay) {
         Long answerId = startAnswer(examinationId, userId);
         String sessionToken = enterAnswer(answerId, userId);
-        List<ExamTakeAnswerItemReqVO> items = new ArrayList<>();
-        items.add(buildAnswer(answerId, single, 1, "A"));
-        items.add(buildAnswer(answerId, multiple, 1, "B", "A"));
-        items.add(buildAnswer(answerId, blank, 1, "甲", "错误"));
+        List<ExamPortalTakeAnswerItemReqVO> items = new ArrayList<>();
+        items.add(buildAnswer(answerId, single, "A"));
+        items.add(buildAnswer(answerId, multiple, "B", "A"));
+        items.add(buildAnswer(answerId, blank, "甲", "错误"));
         if (withEssay) {
-            items.add(buildAnswer(answerId, essay, 1, "我的作答"));
+            items.add(buildAnswer(answerId, essay, "我的作答"));
         }
-        takeService.submitAnswer(userId, buildSaveReqVO(answerId, sessionToken,
-                items.toArray(new ExamTakeAnswerItemReqVO[0])));
+        answerService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
+                items.toArray(new ExamPortalTakeAnswerItemReqVO[0])));
+        answerService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
         return answerId;
     }
 

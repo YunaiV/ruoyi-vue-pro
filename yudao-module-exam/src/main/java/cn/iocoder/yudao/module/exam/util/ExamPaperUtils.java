@@ -83,7 +83,8 @@ public final class ExamPaperUtils {
         Random random = new Random(seed);
         Set<Long> usedIds = new HashSet<>(excludeIds);
         List<List<Long>> result = new ArrayList<>(Collections.nCopies(pools.size(), null));
-        for (Integer index : getDrawOrders(pools)) {
+        List<Integer> drawOrders = getDrawOrders(pools);
+        for (Integer index : drawOrders) {
             // 先排序再打乱，避免题池的遍历顺序影响结果
             List<Long> pool = new ArrayList<>(pools.get(index));
             pool.removeIf(usedIds::contains);

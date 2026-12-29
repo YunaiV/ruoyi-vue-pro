@@ -8,7 +8,7 @@ import lombok.Data;
 
 @Schema(description = "管理后台 - 考生端的个人题本分页 Request VO")
 @Data
-public class ExamUserQuestionPageReqVO extends PageParam {
+public class ExamPortalUserQuestionPageReqVO extends PageParam {
 
     @Schema(description = "是否错题", example = "true")
     private Boolean wrong;

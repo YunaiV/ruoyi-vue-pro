@@ -4,8 +4,8 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamUserQuestionPageReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamUserQuestionRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalUserQuestionPageReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalUserQuestionRespVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.practice.ExamUserQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
@@ -50,8 +50,8 @@ public class ExamPortalUserQuestionController {
     @GetMapping("/page")
     @Operation(summary = "查询个人题本分页", description = "按错题、收藏筛选；包含题干、答案与解析")
     @PreAuthorize("@ss.hasPermission('exam:portal-practice:query')")
-    public CommonResult<PageResult<ExamUserQuestionRespVO>> getUserQuestionPage(
-            @Valid ExamUserQuestionPageReqVO pageReqVO) {
+    public CommonResult<PageResult<ExamPortalUserQuestionRespVO>> getUserQuestionPage(
+            @Valid ExamPortalUserQuestionPageReqVO pageReqVO) {
         PageResult<ExamUserQuestionDO> pageResult = userQuestionService.getUserQuestionPage(
                 pageReqVO, getLoginUserId());
         return success(new PageResult<>(buildUserQuestionList(pageResult.getList()), pageResult.getTotal()));
@@ -79,12 +79,12 @@ public class ExamPortalUserQuestionController {
 
     // ========== VO 拼装 ==========
 
-    private List<ExamUserQuestionRespVO> buildUserQuestionList(List<ExamUserQuestionDO> list) {
+    private List<ExamPortalUserQuestionRespVO> buildUserQuestionList(List<ExamUserQuestionDO> list) {
         Map<Long, ExamQuestionDO> questionMap = questionService.getQuestionMap(
                 convertSet(list, ExamUserQuestionDO::getQuestionId));
         Map<Long, ExamBankDO> bankMap = bankService.getBankMap(convertSet(list, ExamUserQuestionDO::getBankId));
         return convertList(list, userQuestion -> {
-            ExamUserQuestionRespVO respVO = BeanUtils.toBean(userQuestion, ExamUserQuestionRespVO.class);
+            ExamPortalUserQuestionRespVO respVO = BeanUtils.toBean(userQuestion, ExamPortalUserQuestionRespVO.class);
             MapUtils.findAndThen(bankMap, userQuestion.getBankId(), bank -> respVO.setBankName(bank.getName()));
             ExamQuestionDO question = questionMap.get(userQuestion.getQuestionId());
             if (question == null) {

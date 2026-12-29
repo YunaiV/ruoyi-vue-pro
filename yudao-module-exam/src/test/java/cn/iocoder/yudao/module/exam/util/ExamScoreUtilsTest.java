@@ -1,5 +1,7 @@
-package cn.iocoder.yudao.module.exam.service.answer;
+package cn.iocoder.yudao.module.exam.util;
 
+import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerResultEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamPartialScoreModeEnum;
@@ -17,13 +19,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * {@link ExamScoreEvaluator} 的单元测试
+ * {@link ExamScoreUtils} 的单元测试
  *
  * @author 芋道源码
  */
-public class ExamScoreEvaluatorTest {
-
-    private final ExamScoreEvaluator evaluator = new ExamScoreEvaluator();
+public class ExamScoreUtilsTest {
 
     @Test
     public void testEvaluate_empty() {
@@ -234,25 +234,45 @@ public class ExamScoreEvaluatorTest {
 
         // 调用，并断言
         assertEquals(ExamAnswerResultEnum.WRONG.getResult(),
-                ExamScoreEvaluator.getResultByScore(new BigDecimal("0.00"), fullScore));
+                ExamScoreUtils.getResultByScore(new BigDecimal("0.00"), fullScore));
         assertEquals(ExamAnswerResultEnum.PARTIAL.getResult(),
-                ExamScoreEvaluator.getResultByScore(new BigDecimal("9.99"), fullScore));
+                ExamScoreUtils.getResultByScore(new BigDecimal("9.99"), fullScore));
         assertEquals(ExamAnswerResultEnum.RIGHT.getResult(),
-                ExamScoreEvaluator.getResultByScore(BigDecimal.TEN, fullScore));
+                ExamScoreUtils.getResultByScore(BigDecimal.TEN, fullScore));
     }
 
     @Test
     public void testNormalizeAnswer() {
         // 调用，并断言：选择题去重、排序
-        assertEquals(answer("A", "C"), ExamScoreEvaluator.normalizeAnswer(
+        assertEquals(answer("A", "C"), ExamScoreUtils.normalizeAnswer(
                 ExamQuestionTypeEnum.MULTIPLE.getType(), answer("C", "", "A", "C")));
 
         // 调用，并断言：填空题保留空位的位置
-        assertEquals(answer("", "乙"), ExamScoreEvaluator.normalizeAnswer(
+        assertEquals(answer("", "乙"), ExamScoreUtils.normalizeAnswer(
                 ExamQuestionTypeEnum.BLANK.getType(), Arrays.asList(null, "乙")));
 
         // 调用，并断言：未作答
-        assertTrue(ExamScoreEvaluator.normalizeAnswer(ExamQuestionTypeEnum.BLANK.getType(), answer("", "")).isEmpty());
+        assertTrue(ExamScoreUtils.normalizeAnswer(ExamQuestionTypeEnum.BLANK.getType(), answer("", "")).isEmpty());
+    }
+
+    @Test
+    public void testEvaluateQuestion_correction() {
+        // 准备参数：单选题原答案为 A，考生选择 B
+        ExamAnswerQuestionDO question = new ExamAnswerQuestionDO().setFullScore(new BigDecimal("2"))
+                .setUserAnswer(answer("B")).setSnapshot(new ExamQuestionDO.Snapshot()
+                        .setType(ExamQuestionTypeEnum.SINGLE.getType()).setStandardAnswer(values("A")));
+
+        // 调用，并断言：没有勘误时，按原答案判分
+        assertResult(ExamScoreUtils.evaluateQuestion(question, null), ExamAnswerResultEnum.WRONG, "0");
+        // 调用，并断言：勘误为 B 后，按新答案判分，并写回快照
+        assertResult(ExamScoreUtils.evaluateQuestion(question, new ExamExaminationDO.Correction()
+                .setStandardAnswer(values("B"))), ExamAnswerResultEnum.RIGHT, "2");
+        assertEquals(answer("B"), question.getSnapshot().getStandardAnswer().getValues());
+        // 调用，并断言：全员满分时，不看作答
+        ExamScoreResultRespBO result = ExamScoreUtils.evaluateQuestion(question.setUserAnswer(answer("C")),
+                new ExamExaminationDO.Correction().setFullScore(true));
+        assertResult(result, ExamAnswerResultEnum.RIGHT, "2");
+        assertFalse(result.getManual());
     }
 
     private ExamScoreResultRespBO evaluateMultiple(ExamPartialScoreModeEnum mode, String fullScore, String... userAnswer) {
@@ -264,7 +284,7 @@ public class ExamScoreEvaluatorTest {
                                        String fullScore, List<String> userAnswer) {
         ExamQuestionDO.Snapshot snapshot = new ExamQuestionDO.Snapshot().setType(type.getType()).setStandardAnswer(answer)
                 .setScoreRule(rule);
-        return evaluator.evaluate(snapshot, userAnswer, new BigDecimal(fullScore));
+        return ExamScoreUtils.evaluate(snapshot, userAnswer, new BigDecimal(fullScore));
     }
 
     private void assertResult(ExamScoreResultRespBO result, ExamAnswerResultEnum resultEnum, String score) {

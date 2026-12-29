@@ -7,6 +7,7 @@ import cn.hutool.core.util.StrUtil;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Collection;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -157,6 +158,57 @@ public class NumberUtils {
         return BigDecimal.valueOf(dividend == null ? 0L : dividend)
                 .divide(BigDecimal.valueOf(divisor), 2, RoundingMode.HALF_UP)
                 .doubleValue();
+    }
+
+    /**
+     * 计算平均值，结果保留两位小数并四舍五入
+     *
+     * @param values 数值集合，不能包含 null
+     * @return 平均值；集合为空时返回 null
+     */
+    public static BigDecimal average(Collection<BigDecimal> values) {
+        if (CollUtil.isEmpty(values)) {
+            return null;
+        }
+        BigDecimal sum = values.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        return sum.divide(BigDecimal.valueOf(values.size()), 2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * 计算百分比，结果保留两位小数并四舍五入，例如 1 / 3 返回 33.33
+     *
+     * @param value 数值
+     * @param total 总数
+     * @return 百分比；总数为 0 时返回 null，和 0% 区分
+     */
+    public static BigDecimal percent(long value, long total) {
+        return percent(BigDecimal.valueOf(value), BigDecimal.valueOf(total));
+    }
+
+    /**
+     * 计算百分比，结果保留两位小数并四舍五入，例如 1 / 3 返回 33.33
+     *
+     * @param value 数值，不能为 null
+     * @param total 总数，不能为 null
+     * @return 百分比；总数为 0 时返回 null，和 0% 区分
+     */
+    public static BigDecimal percent(BigDecimal value, BigDecimal total) {
+        return percent(value, total, 2);
+    }
+
+    /**
+     * 计算百分比，结果按指定小数位数四舍五入
+     *
+     * @param value 数值，不能为 null
+     * @param total 总数，不能为 null
+     * @param scale 小数位数
+     * @return 百分比；总数为 0 时返回 null，和 0% 区分
+     */
+    public static BigDecimal percent(BigDecimal value, BigDecimal total, int scale) {
+        if (total.signum() == 0) {
+            return null;
+        }
+        return value.multiply(ONE_HUNDRED).divide(total, scale, RoundingMode.HALF_UP);
     }
 
     /**

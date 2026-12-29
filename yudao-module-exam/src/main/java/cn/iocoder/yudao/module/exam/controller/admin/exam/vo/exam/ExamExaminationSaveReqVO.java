@@ -1,12 +1,16 @@
 package cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam;
 
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamStandardAnswerVisibleTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScopeTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScoreStrategyEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScoreVisibleTypeEnum;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
@@ -17,6 +21,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -127,5 +132,70 @@ public class ExamExaminationSaveReqVO {
 
     @Schema(description = "证书模板编号，为空表示不颁证", example = "1024")
     private Long certificateTemplateId;
+
+    @AssertTrue(message = "截止时间必须晚于开考时间")
+    @JsonIgnore
+    public boolean isEndTimeValid() {
+        if (startTime == null || endTime == null) {
+            return true;
+        }
+        return endTime.isAfter(startTime);
+    }
+
+    @AssertTrue(message = "作答限时不能大于考试的开放时长")
+    @JsonIgnore
+    public boolean isDurationMinutesValid() {
+        if (!isTimeRangeValid() || durationMinutes == null) {
+            return true;
+        }
+        return durationMinutes <= calculateOpenMinutes();
+    }
+
+    @AssertTrue(message = "最短交卷时间不能大于作答限时")
+    @JsonIgnore
+    public boolean isMinSubmitMinutesValid() {
+        if (!isTimeRangeValid() || durationMinutes == null || minSubmitMinutes == null) {
+            return true;
+        }
+        // 作答不限时，以考试的开放时长为准
+        long answerMinutes = ObjUtil.equal(durationMinutes, ExamExaminationDO.UNLIMITED)
+                ? calculateOpenMinutes() : durationMinutes;
+        return minSubmitMinutes <= answerMinutes;
+    }
+
+    @AssertTrue(message = "允许迟到时间不能大于考试的开放时长")
+    @JsonIgnore
+    public boolean isLateLimitMinutesValid() {
+        if (!isTimeRangeValid() || lateLimitMinutes == null) {
+            return true;
+        }
+        return lateLimitMinutes <= calculateOpenMinutes();
+    }
+
+    @AssertTrue(message = "参考范围为指定部门或指定人员时，部门或人员不能为空")
+    @JsonIgnore
+    public boolean isScopeValid() {
+        if (ObjUtil.equal(scopeType, ExamScopeTypeEnum.DEPT.getType())) {
+            return CollUtil.isNotEmpty(scopeDeptIds);
+        }
+        if (ObjUtil.equal(scopeType, ExamScopeTypeEnum.USER.getType())) {
+            return CollUtil.isNotEmpty(scopeUserIds);
+        }
+        return true;
+    }
+
+    /**
+     * 开考、截止时间都已填写，且截止时间晚于开考时间；否则由 {@link #isEndTimeValid()} 或 @NotNull 提示，时长类校验跳过
+     */
+    private boolean isTimeRangeValid() {
+        return startTime != null && endTime != null && endTime.isAfter(startTime);
+    }
+
+    /**
+     * 计算考试的开放时长，单位：分钟
+     */
+    private long calculateOpenMinutes() {
+        return Duration.between(startTime, endTime).toMinutes();
+    }
 
 }

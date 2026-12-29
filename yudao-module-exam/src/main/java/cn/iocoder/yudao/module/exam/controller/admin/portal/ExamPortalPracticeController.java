@@ -1,13 +1,13 @@
 package cn.iocoder.yudao.module.exam.controller.admin.portal;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPracticeAnswerReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPracticeAnswerRespVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPracticeBankRespVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPracticeQuestionRespVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPracticeSelfJudgeReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPracticeStartReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPracticeStartRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeAnswerReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeAnswerRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeBankRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeQuestionRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeSelfJudgeReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeStartReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeStartRespVO;
 import cn.iocoder.yudao.module.exam.service.practice.ExamPracticeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -41,14 +41,14 @@ public class ExamPortalPracticeController {
     @GetMapping("/bank-list")
     @Operation(summary = "查询对本人开放刷题的题库列表")
     @PreAuthorize("@ss.hasPermission('exam:portal-practice:query')")
-    public CommonResult<List<ExamPracticeBankRespVO>> getPracticeBankList() {
+    public CommonResult<List<ExamPortalPracticeBankRespVO>> getPracticeBankList() {
         return success(practiceService.getPracticeBankList(getLoginUserId()));
     }
 
     @PostMapping("/start")
     @Operation(summary = "开始刷题")
     @PreAuthorize("@ss.hasPermission('exam:portal-practice:query')")
-    public CommonResult<ExamPracticeStartRespVO> startPractice(@Valid @RequestBody ExamPracticeStartReqVO startReqVO) {
+    public CommonResult<ExamPortalPracticeStartRespVO> startPractice(@Valid @RequestBody ExamPortalPracticeStartReqVO startReqVO) {
         return success(practiceService.startPractice(getLoginUserId(), startReqVO));
     }
 
@@ -57,7 +57,7 @@ public class ExamPortalPracticeController {
     @Parameter(name = "questionId", description = "试题编号", required = true, example = "1024")
     @Parameter(name = "mode", description = "模式，参见 ExamPracticeModeEnum 枚举", required = true, example = "1")
     @PreAuthorize("@ss.hasPermission('exam:portal-practice:query')")
-    public CommonResult<ExamPracticeQuestionRespVO> getPracticeQuestion(
+    public CommonResult<ExamPortalPracticeQuestionRespVO> getPracticeQuestion(
             @RequestParam("questionId") Long questionId, @RequestParam("mode") Integer mode) {
         return success(practiceService.getPracticeQuestion(getLoginUserId(), questionId, mode));
     }
@@ -65,16 +65,16 @@ public class ExamPortalPracticeController {
     @PostMapping("/answer")
     @Operation(summary = "刷题作答", description = "返回判分结果、答案与解析")
     @PreAuthorize("@ss.hasPermission('exam:portal-practice:query')")
-    public CommonResult<ExamPracticeAnswerRespVO> answerPractice(
-            @Valid @RequestBody ExamPracticeAnswerReqVO answerReqVO) {
+    public CommonResult<ExamPortalPracticeAnswerRespVO> answerPractice(
+            @Valid @RequestBody ExamPortalPracticeAnswerReqVO answerReqVO) {
         return success(practiceService.answerPractice(getLoginUserId(), answerReqVO));
     }
 
     @PutMapping("/self-judge")
     @Operation(summary = "简答题自评")
     @PreAuthorize("@ss.hasPermission('exam:portal-practice:query')")
-    public CommonResult<ExamPracticeAnswerRespVO> selfJudgePractice(
-            @Valid @RequestBody ExamPracticeSelfJudgeReqVO judgeReqVO) {
+    public CommonResult<ExamPortalPracticeAnswerRespVO> selfJudgePractice(
+            @Valid @RequestBody ExamPortalPracticeSelfJudgeReqVO judgeReqVO) {
         return success(practiceService.selfJudgePractice(getLoginUserId(), judgeReqVO));
     }
 

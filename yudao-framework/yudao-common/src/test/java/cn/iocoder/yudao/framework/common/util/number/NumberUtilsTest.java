@@ -41,6 +41,33 @@ class NumberUtilsTest {
     }
 
     @Test
+    void testAverage() {
+        assertEquals(new BigDecimal("2.00"), NumberUtils.average(List.of(BigDecimal.ONE, new BigDecimal("3"))));
+        assertEquals(new BigDecimal("0.67"), NumberUtils.average(List.of(BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ZERO)));
+    }
+
+    @Test
+    void testAverage_empty() {
+        assertNull(NumberUtils.average(null));
+        assertNull(NumberUtils.average(List.of()));
+    }
+
+    @Test
+    void testPercent() {
+        assertEquals(new BigDecimal("33.33"), NumberUtils.percent(1, 3));
+        assertEquals(new BigDecimal("0.00"), NumberUtils.percent(0, 3));
+        assertEquals(new BigDecimal("75.00"), NumberUtils.percent(new BigDecimal("1.5"), new BigDecimal("2")));
+        assertEquals(new BigDecimal("66.7"), NumberUtils.percent(BigDecimal.valueOf(2), BigDecimal.valueOf(3), 1));
+    }
+
+    @Test
+    void testPercent_zeroTotal() {
+        assertNull(NumberUtils.percent(0, 0));
+        assertNull(NumberUtils.percent(BigDecimal.ONE, BigDecimal.ZERO));
+        assertNull(NumberUtils.percent(BigDecimal.ONE, new BigDecimal("0.00"), 1));
+    }
+
+    @Test
     void testParsePositiveLong() {
         // 整数类型的正数
         assertEquals(12L, NumberUtils.parsePositiveLong(12));

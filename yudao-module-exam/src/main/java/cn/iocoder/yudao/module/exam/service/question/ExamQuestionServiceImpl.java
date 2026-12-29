@@ -163,7 +163,8 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
         if (CollUtil.isEmpty(ids)) {
             return;
         }
-        questionMapper.updateByIds(ids, new ExamQuestionDO().setStatus(status));
+        ExamQuestionDO updateObj = new ExamQuestionDO().setStatus(status);
+        questionMapper.updateByIds(ids, updateObj);
     }
 
     @Override
@@ -173,7 +174,8 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
         bankService.validateBank(updateReqVO.getBankId());
 
         // 更新
-        questionMapper.updateByIds(updateReqVO.getIds(), new ExamQuestionDO().setBankId(updateReqVO.getBankId()));
+        ExamQuestionDO updateObj = new ExamQuestionDO().setBankId(updateReqVO.getBankId());
+        questionMapper.updateByIds(updateReqVO.getIds(), updateObj);
         userQuestionService.updateQuestionBankList(updateReqVO.getIds(), updateReqVO.getBankId());
     }
 

@@ -65,10 +65,6 @@ import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
 public class ExamPaperServiceImpl implements ExamPaperService {
 
     /**
-     * 试卷名称的最大长度
-     */
-    private static final int NAME_MAX_LENGTH = 128;
-    /**
      * 复制试卷时，名称追加的后缀
      */
     private static final String COPY_NAME_SUFFIX = " - 副本";
@@ -130,7 +126,8 @@ public class ExamPaperServiceImpl implements ExamPaperService {
         }
 
         // 2. 更新
-        paperMapper.updateById(new ExamPaperDO().setId(id).setStatus(status));
+        ExamPaperDO updateObj = new ExamPaperDO().setId(id).setStatus(status);
+        paperMapper.updateById(updateObj);
     }
 
     @Override
@@ -477,8 +474,9 @@ public class ExamPaperServiceImpl implements ExamPaperService {
         questions.forEach(question -> question.setSnapshot(
                 buildSnapshot(questionMap.get(question.getQuestionId()), question.getScoreRule())));
         if (CollUtil.isNotEmpty(questions)) {
-            paperQuestionMapper.updateBatch(convertList(questions, question -> new ExamPaperQuestionDO()
-                    .setId(question.getId()).setSnapshot(question.getSnapshot())));
+            List<ExamPaperQuestionDO> updateList = convertList(questions, question -> new ExamPaperQuestionDO()
+                    .setId(question.getId()).setSnapshot(question.getSnapshot()));
+            paperQuestionMapper.updateBatch(updateList);
         }
 
         // 3. 发布，并重新计算题数与分值；试题可能在组卷之后被修改
@@ -600,7 +598,8 @@ public class ExamPaperServiceImpl implements ExamPaperService {
         List<ExamPaperQuestionDO> questions = paperQuestionMapper.selectListByPaperIdAndRuleId(id, RULE_ID_FIXED);
 
         // 2. 复制试卷
-        String name = StrUtil.subPre(paper.getName(), NAME_MAX_LENGTH - COPY_NAME_SUFFIX.length()) + COPY_NAME_SUFFIX;
+        String name = StrUtil.subPre(paper.getName(), ExamPaperDO.NAME_MAX_LENGTH - COPY_NAME_SUFFIX.length())
+                + COPY_NAME_SUFFIX;
         ExamPaperDO newPaper = new ExamPaperDO().setCategoryId(paper.getCategoryId()).setName(name)
                 .setMode(paper.getMode()).setTotalScore(paper.getTotalScore())
                 .setObjectiveScore(paper.getObjectiveScore()).setQuestionCount(paper.getQuestionCount())

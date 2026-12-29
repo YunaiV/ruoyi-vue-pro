@@ -8,7 +8,7 @@ import java.util.Map;
 
 @Schema(description = "管理后台 - 考生端的刷题题库 Response VO")
 @Data
-public class ExamPracticeBankRespVO {
+public class ExamPortalPracticeBankRespVO {
 
     @Schema(description = "题库编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long id;

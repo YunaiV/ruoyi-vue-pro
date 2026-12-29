@@ -157,7 +157,8 @@ public class ExamCategoryServiceImpl implements ExamCategoryService {
         validateCategoryExists(id);
 
         // 更新
-        categoryMapper.updateById(new ExamCategoryDO().setId(id).setStatus(status));
+        ExamCategoryDO updateObj = new ExamCategoryDO().setId(id).setStatus(status);
+        categoryMapper.updateById(updateObj);
     }
 
     @Override

@@ -12,12 +12,12 @@ import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperComposeSa
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalAnswerDetailRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalAnswerStartReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeAnswerItemReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeBaseReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeEnterReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeEnterRespVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeSaveReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeStateRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeAnswerItemReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeBaseReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeEnterReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeEnterRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeSaveReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeStateRespVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
@@ -545,11 +545,11 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long examinationId = createExam(true, exam -> {});
         Long answerId = startAnswer(examinationId, USER_ID_A);
-        ExamTakeEnterReqVO reqVO = new ExamTakeEnterReqVO();
+        ExamPortalTakeEnterReqVO reqVO = new ExamPortalTakeEnterReqVO();
         reqVO.setAnswerId(answerId);
 
         // 调用
-        ExamTakeEnterRespVO respVO = answerService.enterAnswer(USER_ID_A, reqVO);
+        ExamPortalTakeEnterRespVO respVO = answerService.enterAnswer(USER_ID_A, reqVO);
         // 断言：不能包含答案、解析、判分规则
         assertEquals(ExamTakeResultEnum.OK.getResult(), respVO.getResult());
         assertEquals(4, respVO.getQuestions().size());
@@ -589,7 +589,7 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         assertNotEquals(oldToken, newToken);
 
         // 断言：原设备被踢下线，且不能保存作答
-        ExamTakeStateRespVO saveRespVO = answerService.saveAnswerList(USER_ID_A, buildSaveReqVO(
+        ExamPortalTakeStateRespVO saveRespVO = answerService.saveAnswerList(USER_ID_A, buildSaveReqVO(
                 answerId, oldToken, buildAnswer(answerId, single, "A")));
         assertEquals(ExamTakeResultEnum.KICKED.getResult(), saveRespVO.getResult());
         assertEquals(ExamTakeResultEnum.KICKED.getResult(),
@@ -647,7 +647,7 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言：每次心跳都返回最近的监考通知，由前端去重
         for (int i = 0; i < 2; i++) {
-            ExamTakeStateRespVO respVO = answerService.heartbeat(USER_ID_A, buildBaseReqVO(answerId, token));
+            ExamPortalTakeStateRespVO respVO = answerService.heartbeat(USER_ID_A, buildBaseReqVO(answerId, token));
             assertEquals(ExamTakeResultEnum.OK.getResult(), respVO.getResult());
             assertEquals(2, respVO.getNotices().size());
             assertEquals(ExamEventTypeEnum.WARN.getType(), respVO.getNotices().get(0).getEventType());
@@ -667,7 +667,7 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         answerService.saveAnswerList(USER_ID_A, buildSaveReqVO(answerId, token, buildAnswer(answerId, single, "A")));
 
         // 调用，并断言：第 1 次
-        ExamTakeStateRespVO respVO = answerService.reportSwitch(USER_ID_A, buildBaseReqVO(answerId, token), USER_IP);
+        ExamPortalTakeStateRespVO respVO = answerService.reportSwitch(USER_ID_A, buildBaseReqVO(answerId, token), USER_IP);
         assertEquals(ExamTakeResultEnum.OK.getResult(), respVO.getResult());
         assertEquals(1, respVO.getSwitchCount());
 
@@ -879,13 +879,13 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
     }
 
     private String enterAnswer(Long answerId, Long userId) {
-        ExamTakeEnterReqVO reqVO = new ExamTakeEnterReqVO();
+        ExamPortalTakeEnterReqVO reqVO = new ExamPortalTakeEnterReqVO();
         reqVO.setAnswerId(answerId);
         return answerService.enterAnswer(userId, reqVO).getSessionToken();
     }
 
-    private ExamTakeAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
-        return new ExamTakeAnswerItemReqVO().setId(getAnswerQuestion(answerId, question).getId())
+    private ExamPortalTakeAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
+        return new ExamPortalTakeAnswerItemReqVO().setId(getAnswerQuestion(answerId, question).getId())
                 .setUserAnswer(Arrays.asList(userAnswer)).setFlagged(false);
     }
 
@@ -894,16 +894,16 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
                 ExamAnswerQuestionDO::getQuestionId).get(question.getId());
     }
 
-    private ExamTakeSaveReqVO buildSaveReqVO(Long answerId, String sessionToken, ExamTakeAnswerItemReqVO... items) {
-        ExamTakeSaveReqVO reqVO = new ExamTakeSaveReqVO();
+    private ExamPortalTakeSaveReqVO buildSaveReqVO(Long answerId, String sessionToken, ExamPortalTakeAnswerItemReqVO... items) {
+        ExamPortalTakeSaveReqVO reqVO = new ExamPortalTakeSaveReqVO();
         reqVO.setItems(Arrays.asList(items));
         reqVO.setAnswerId(answerId);
         reqVO.setSessionToken(sessionToken);
         return reqVO;
     }
 
-    private ExamTakeBaseReqVO buildBaseReqVO(Long answerId, String sessionToken) {
-        ExamTakeBaseReqVO reqVO = new ExamTakeBaseReqVO();
+    private ExamPortalTakeBaseReqVO buildBaseReqVO(Long answerId, String sessionToken) {
+        ExamPortalTakeBaseReqVO reqVO = new ExamPortalTakeBaseReqVO();
         reqVO.setAnswerId(answerId);
         reqVO.setSessionToken(sessionToken);
         return reqVO;
@@ -915,7 +915,7 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
     private Long submitAnswer(Long examinationId, Long userId, boolean withEssay) {
         Long answerId = startAnswer(examinationId, userId);
         String sessionToken = enterAnswer(answerId, userId);
-        List<ExamTakeAnswerItemReqVO> items = new ArrayList<>();
+        List<ExamPortalTakeAnswerItemReqVO> items = new ArrayList<>();
         items.add(buildAnswer(answerId, single, "A"));
         items.add(buildAnswer(answerId, multiple, "B", "A"));
         items.add(buildAnswer(answerId, blank, "甲", "错误"));
@@ -923,7 +923,7 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
             items.add(buildAnswer(answerId, essay, "我的作答"));
         }
         answerService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
-                items.toArray(new ExamTakeAnswerItemReqVO[0])));
+                items.toArray(new ExamPortalTakeAnswerItemReqVO[0])));
         answerService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
         return answerId;
     }

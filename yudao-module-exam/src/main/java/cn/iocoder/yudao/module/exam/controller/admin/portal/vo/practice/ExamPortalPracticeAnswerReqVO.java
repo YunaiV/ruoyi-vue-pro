@@ -12,7 +12,7 @@ import java.util.List;
 
 @Schema(description = "管理后台 - 考生端的刷题作答 Request VO")
 @Data
-public class ExamPracticeAnswerReqVO {
+public class ExamPortalPracticeAnswerReqVO {
 
     @Schema(description = "刷题分组 UUID", requiredMode = Schema.RequiredMode.REQUIRED, example = "b2f1")
     @NotNull(message = "刷题分组 UUID 不能为空")

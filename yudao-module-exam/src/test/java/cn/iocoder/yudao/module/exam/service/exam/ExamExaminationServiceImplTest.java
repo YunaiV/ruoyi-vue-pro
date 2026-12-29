@@ -11,10 +11,10 @@ import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamStat
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperComposeSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalAnswerStartReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeAnswerItemReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeBaseReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeEnterReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeSaveReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeAnswerItemReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeBaseReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeEnterReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeSaveReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamCandidateDO;
@@ -54,6 +54,9 @@ import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerInterceptor;
 import jakarta.annotation.Resource;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -75,11 +78,13 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import javax.sql.DataSource;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
@@ -92,7 +97,6 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.when;
 
 /**
  * {@link ExamExaminationServiceImpl} 的单元测试；包含考试统计与首页
@@ -112,6 +116,7 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
     private static final Long MARKER_USER_ID = 201L;
     private static final Long ADMIN_USER_ID = 1L;
     private static final String USER_IP = "127.0.0.1";
+    private static final Validator VALIDATOR = Validation.buildDefaultValidatorFactory().getValidator();
 
     @Resource
     private ExamPaperService paperService;
@@ -245,29 +250,32 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
                 .setMarkerUserIds(Collections.emptyList())), EXAM_MARKER_REQUIRED);
         assertServiceException(() -> examService.createExam(buildExamSaveReqVO(paperId, true)
                 .setPasswordRequired(true)), EXAM_PASSWORD_REQUIRED);
-        assertServiceException(() -> examService.createExam(buildExamSaveReqVO(paperId, true)
-                .setDurationMinutes(1000)), EXAM_TIME_INVALID, "作答限时不能大于考试的开放时长");
     }
 
     @Test
-    public void testCreateExam_markerUserIdsDistinct() {
-        // 准备参数
-        Long paperId = createPaper(true);
-        // mock 方法：用户
-        List<AdminUserRespDTO> users = convertList(Arrays.asList(2L, 5L), userId -> {
-            AdminUserRespDTO user = new AdminUserRespDTO();
-            user.setId(userId);
-            user.setStatus(CommonStatusEnum.ENABLE.getStatus());
-            return user;
-        });
-        when(adminUserApi.getUserList(anyCollection())).thenReturn(users);
+    public void testCreateExam_reqVOInvalid() {
+        // 准备参数：开放时长为 130 分钟
+        Long paperId = 1L;
 
-        // 调用
-        Long examinationId = examService.createExam(buildExamSaveReqVO(paperId, true)
-                .setMarkerUserIds(Arrays.asList(2L, 5L, 2L)));
-        // 断言：去重，并保持顺序
-        assertEquals("2,5", selectMarkerUserIds(examinationId));
-        assertEquals(Arrays.asList(2L, 5L), examMapper.selectById(examinationId).getMarkerUserIds());
+        // 调用，并断言：时间、参考范围只依赖请求自身字段，由 ExamExaminationSaveReqVO 的 @AssertTrue 校验
+        assertEquals(Collections.emptySet(), validateReqVO(buildExamSaveReqVO(paperId, false)));
+        ExamExaminationSaveReqVO reqVO = buildExamSaveReqVO(paperId, false);
+        assertEquals(Collections.singleton("截止时间必须晚于开考时间"),
+                validateReqVO(reqVO.setEndTime(reqVO.getStartTime())));
+        assertEquals(Collections.singleton("作答限时不能大于考试的开放时长"),
+                validateReqVO(buildExamSaveReqVO(paperId, false).setDurationMinutes(131)));
+        assertEquals(Collections.singleton("最短交卷时间不能大于作答限时"),
+                validateReqVO(buildExamSaveReqVO(paperId, false).setDurationMinutes(30).setMinSubmitMinutes(31)));
+        assertEquals(Collections.emptySet(),
+                validateReqVO(buildExamSaveReqVO(paperId, false).setDurationMinutes(0).setMinSubmitMinutes(130)));
+        assertEquals(Collections.singleton("最短交卷时间不能大于作答限时"),
+                validateReqVO(buildExamSaveReqVO(paperId, false).setDurationMinutes(0).setMinSubmitMinutes(131)));
+        assertEquals(Collections.singleton("允许迟到时间不能大于考试的开放时长"),
+                validateReqVO(buildExamSaveReqVO(paperId, false).setLateLimitMinutes(131)));
+        assertEquals(Collections.singleton("参考范围为指定部门或指定人员时，部门或人员不能为空"),
+                validateReqVO(buildExamSaveReqVO(paperId, false).setScopeUserIds(Collections.emptyList())));
+        assertEquals(Collections.singleton("参考范围为指定部门或指定人员时，部门或人员不能为空"),
+                validateReqVO(buildExamSaveReqVO(paperId, false).setScopeType(ExamScopeTypeEnum.DEPT.getType())));
     }
 
     @Test
@@ -602,6 +610,10 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
         return examinationId;
     }
 
+    private Set<String> validateReqVO(ExamExaminationSaveReqVO reqVO) {
+        return convertSet(VALIDATOR.validate(reqVO), ConstraintViolation::getMessage);
+    }
+
     private ExamExaminationSaveReqVO buildExamSaveReqVO(Long paperId, boolean withEssay) {
         LocalDateTime now = LocalDateTime.now().withNano(0);
         return new ExamExaminationSaveReqVO().setName("考试").setCategoryId(0L).setPaperId(paperId)
@@ -622,13 +634,13 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
     }
 
     private String enterAnswer(Long answerId, Long userId) {
-        ExamTakeEnterReqVO reqVO = new ExamTakeEnterReqVO();
+        ExamPortalTakeEnterReqVO reqVO = new ExamPortalTakeEnterReqVO();
         reqVO.setAnswerId(answerId);
         return answerService.enterAnswer(userId, reqVO).getSessionToken();
     }
 
-    private ExamTakeAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
-        return new ExamTakeAnswerItemReqVO().setId(getAnswerQuestion(answerId, question).getId())
+    private ExamPortalTakeAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
+        return new ExamPortalTakeAnswerItemReqVO().setId(getAnswerQuestion(answerId, question).getId())
                 .setUserAnswer(Arrays.asList(userAnswer)).setFlagged(false);
     }
 
@@ -637,16 +649,16 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
                 ExamAnswerQuestionDO::getQuestionId).get(question.getId());
     }
 
-    private ExamTakeSaveReqVO buildSaveReqVO(Long answerId, String sessionToken, ExamTakeAnswerItemReqVO... items) {
-        ExamTakeSaveReqVO reqVO = new ExamTakeSaveReqVO();
+    private ExamPortalTakeSaveReqVO buildSaveReqVO(Long answerId, String sessionToken, ExamPortalTakeAnswerItemReqVO... items) {
+        ExamPortalTakeSaveReqVO reqVO = new ExamPortalTakeSaveReqVO();
         reqVO.setItems(Arrays.asList(items));
         reqVO.setAnswerId(answerId);
         reqVO.setSessionToken(sessionToken);
         return reqVO;
     }
 
-    private ExamTakeBaseReqVO buildBaseReqVO(Long answerId, String sessionToken) {
-        ExamTakeBaseReqVO reqVO = new ExamTakeBaseReqVO();
+    private ExamPortalTakeBaseReqVO buildBaseReqVO(Long answerId, String sessionToken) {
+        ExamPortalTakeBaseReqVO reqVO = new ExamPortalTakeBaseReqVO();
         reqVO.setAnswerId(answerId);
         reqVO.setSessionToken(sessionToken);
         return reqVO;
@@ -658,7 +670,7 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
     private Long submitAnswer(Long examinationId, Long userId, boolean withEssay) {
         Long answerId = startAnswer(examinationId, userId);
         String sessionToken = enterAnswer(answerId, userId);
-        List<ExamTakeAnswerItemReqVO> items = new ArrayList<>();
+        List<ExamPortalTakeAnswerItemReqVO> items = new ArrayList<>();
         items.add(buildAnswer(answerId, single, "A"));
         items.add(buildAnswer(answerId, multiple, "B", "A"));
         items.add(buildAnswer(answerId, blank, "甲", "错误"));
@@ -666,7 +678,7 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
             items.add(buildAnswer(answerId, essay, "我的作答"));
         }
         answerService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
-                items.toArray(new ExamTakeAnswerItemReqVO[0])));
+                items.toArray(new ExamPortalTakeAnswerItemReqVO[0])));
         answerService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
         return answerId;
     }

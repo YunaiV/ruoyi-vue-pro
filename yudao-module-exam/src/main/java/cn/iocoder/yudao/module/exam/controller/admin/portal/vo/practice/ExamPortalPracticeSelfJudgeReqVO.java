@@ -7,7 +7,7 @@ import lombok.Data;
 
 @Schema(description = "管理后台 - 考生端的简答题自评 Request VO")
 @Data
-public class ExamPracticeSelfJudgeReqVO {
+public class ExamPortalPracticeSelfJudgeReqVO {
 
     @Schema(description = "刷题分组 UUID", requiredMode = Schema.RequiredMode.REQUIRED, example = "b2f1")
     @NotEmpty(message = "刷题分组 UUID 不能为空")

@@ -509,7 +509,8 @@ public final class ExamQuestionUtils {
             return;
         }
         draft.setPart(Part.OPTION);
-        for (String text : OPTION_SPLIT_PATTERN.split(line)) {
+        String[] texts = OPTION_SPLIT_PATTERN.split(line);
+        for (String text : texts) {
             Matcher option = OPTION_PATTERN.matcher(text.trim());
             if (option.matches()) {
                 draft.options.add(new ExamQuestionDO.Option(
@@ -623,7 +624,8 @@ public final class ExamQuestionUtils {
         List<String> errors = new ArrayList<>();
         // 关键词单独成段：它的内容可能包含逗号
         List<String> rules = new ArrayList<>();
-        for (String part : StrUtil.splitTrim(StrUtil.nullToEmpty(text).replace('；', ';'), ';')) {
+        List<String> parts = StrUtil.splitTrim(StrUtil.nullToEmpty(text).replace('；', ';'), ';');
+        for (String part : parts) {
             if (part.startsWith("关键词")) {
                 String keywords = StrUtil.removePrefix(part, "关键词").replaceAll("^[:：]", "");
                 draft.keywords.addAll(StrUtil.splitTrim(keywords.replaceAll("[，、]", ","), ','));
@@ -644,7 +646,8 @@ public final class ExamQuestionUtils {
     }
 
     private static void parseRules(String text, ExamQuestionDO.ScoreRule rule, List<String> errors, Draft draft) {
-        for (String name : StrUtil.splitTrim(text.replaceAll("[，、;；\\s]+", ","), ',')) {
+        List<String> names = StrUtil.splitTrim(text.replaceAll("[，、;；\\s]+", ","), ',');
+        for (String name : names) {
             if (!applyRule(name, rule, draft)) {
                 errors.add(StrUtil.format("无法识别判分规则“{}”", name));
             }
@@ -720,7 +723,8 @@ public final class ExamQuestionUtils {
      * @return 难度；不能识别时返回 null
      */
     public static Integer parseDifficulty(String name) {
-        for (ExamQuestionDifficultyEnum difficulty : ExamQuestionDifficultyEnum.values()) {
+        ExamQuestionDifficultyEnum[] difficulties = ExamQuestionDifficultyEnum.values();
+        for (ExamQuestionDifficultyEnum difficulty : difficulties) {
             if (difficulty.getName().equals(StrUtil.trim(name))) {
                 return difficulty.getDifficulty();
             }
@@ -764,30 +768,35 @@ public final class ExamQuestionUtils {
                 errors.add(StrUtil.format("无法识别判断题答案“{}”", StrUtil.maxLength(text, 20)));
                 return answer;
             }
-            return answer.setValues(CollUtil.newArrayList(value));
+            answer.setValues(CollUtil.newArrayList(value));
+            return answer;
         }
         // 情况二：填空；; 分隔多个空，| 分隔同一个空的多个等价答案
         if (ObjUtil.equal(type, ExamQuestionTypeEnum.BLANK.getType())) {
             List<List<String>> blanks = new ArrayList<>();
-            for (String blank : text.replace('；', ';').replace('\n', ';').split(";", -1)) {
+            String[] blankTexts = text.replace('；', ';').replace('\n', ';').split(";", -1);
+            for (String blank : blankTexts) {
                 blanks.add(StrUtil.splitTrim(blank.replace('｜', '|'), '|'));
             }
             // 去掉结尾多余的分隔符
             while (blanks.size() > 1 && CollUtil.getLast(blanks).isEmpty()) {
                 blanks.remove(blanks.size() - 1);
             }
-            return answer.setBlanks(blanks);
+            answer.setBlanks(blanks);
+            return answer;
         }
         // 情况三：简答（前后端统一纯文本语义，保留真实换行与特殊字符）
         if (ObjUtil.equal(type, ExamQuestionTypeEnum.ESSAY.getType())) {
-            return answer.setText(StrUtil.trimToEmpty(text));
+            answer.setText(StrUtil.trimToEmpty(text));
+            return answer;
         }
         // 情况四：单选、多选
         List<String> values = parseChoiceValues(text);
         if (values.isEmpty()) {
             errors.add(StrUtil.format("无法识别选择题答案“{}”", StrUtil.maxLength(text, 20)));
         }
-        return answer.setValues(values);
+        answer.setValues(values);
+        return answer;
     }
 
     private static List<String> parseChoiceValues(String text) {
@@ -811,7 +820,8 @@ public final class ExamQuestionUtils {
      */
     private static String normalizeLine(String line) {
         StringBuilder result = new StringBuilder(line.length());
-        for (char c : line.toCharArray()) {
+        char[] chars = line.toCharArray();
+        for (char c : chars) {
             if (c == '\u3000' || c == '\u00A0') {
                 result.append(' ');
             } else if (c == '\uFEFF' || c == '\u200B') {

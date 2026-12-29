@@ -35,6 +35,10 @@ public class ExamPaperDO extends TenantBaseDO {
      * 分类编号 - 未分类
      */
     public static final Long CATEGORY_ID_NONE = 0L;
+    /**
+     * 试卷名称的最大长度
+     */
+    public static final int NAME_MAX_LENGTH = 128;
 
     /**
      * 试卷编号

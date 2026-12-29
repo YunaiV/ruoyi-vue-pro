@@ -1,17 +1,20 @@
-package cn.iocoder.yudao.module.exam.service.home;
+package cn.iocoder.yudao.module.exam.controller.admin.portal;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
-import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminationSaveReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.home.vo.ExamHomeRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperComposeSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperSaveReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalAnswerDetailRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalAnswerRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalAnswerStartReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeAnswerItemReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeBaseReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeEnterReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamTakeSaveReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalExamOverviewRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeAnswerItemReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeBaseReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeEnterReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeSaveReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
@@ -28,10 +31,6 @@ import cn.iocoder.yudao.module.exam.enums.question.ExamPartialScoreModeEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionTypeEnum;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerServiceImpl;
-import cn.iocoder.yudao.module.exam.service.answer.ExamPortalExamServiceImpl;
-import cn.iocoder.yudao.module.exam.service.answer.ExamScoreEvaluator;
-import cn.iocoder.yudao.module.exam.service.answer.ExamTakeService;
-import cn.iocoder.yudao.module.exam.service.answer.ExamTakeServiceImpl;
 import cn.iocoder.yudao.module.exam.service.bank.ExamBankServiceImpl;
 import cn.iocoder.yudao.module.exam.service.category.ExamCategoryServiceImpl;
 import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateService;
@@ -39,8 +38,7 @@ import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateTemplateS
 import cn.iocoder.yudao.module.exam.service.exam.ExamCandidateServiceImpl;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationServiceImpl;
-import cn.iocoder.yudao.module.exam.service.exam.ExamResultServiceImpl;
-import cn.iocoder.yudao.module.exam.service.mark.ExamMarkRecordService;
+import cn.iocoder.yudao.module.exam.service.mark.ExamMarkServiceImpl;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperServiceImpl;
 import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionServiceImpl;
@@ -51,6 +49,7 @@ import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.transaction.TransactionAutoConfiguration;
 import org.springframework.context.annotation.Import;
@@ -58,7 +57,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -68,9 +66,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.ANSWER_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -80,20 +81,19 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mockStatic;
 
 /**
- * {@link ExamHomeServiceImpl} 的单元测试
+ * {@link ExamPortalExamController} 的单元测试；考生端的 VO 由 Controller 直接拼装
  *
  * @author 芋道源码
  */
 @ImportAutoConfiguration(TransactionAutoConfiguration.class) // 开启事务，使 @Transactional 与 TransactionTemplate 生效
-@Import({ExamScoreEvaluator.class, ExamCategoryServiceImpl.class, ExamBankServiceImpl.class,
-        ExamQuestionServiceImpl.class, ExamPaperServiceImpl.class, ExamExaminationServiceImpl.class,
-        ExamCandidateServiceImpl.class, ExamResultServiceImpl.class, ExamAnswerServiceImpl.class,
-        ExamTakeServiceImpl.class, ExamPortalExamServiceImpl.class, ExamUserQuestionServiceImpl.class,
-        ExamHomeServiceImpl.class})
-public class ExamHomeServiceImplTest extends BaseDbUnitTest {
+@Import({ExamCategoryServiceImpl.class, ExamBankServiceImpl.class, ExamQuestionServiceImpl.class,
+        ExamPaperServiceImpl.class, ExamExaminationServiceImpl.class, ExamCandidateServiceImpl.class,
+        ExamAnswerServiceImpl.class, ExamUserQuestionServiceImpl.class, ExamMarkServiceImpl.class,
+        ExamPortalExamController.class})
+public class ExamPortalExamControllerTest extends BaseDbUnitTest {
 
     private static final Long USER_ID_A = 101L;
     private static final Long USER_ID_B = 102L;
@@ -105,8 +105,6 @@ public class ExamHomeServiceImplTest extends BaseDbUnitTest {
     private ExamPaperService paperService;
     @Resource
     private ExamExaminationService examService;
-    @Resource
-    private ExamTakeService takeService;
 
     @Resource
     private ExamBankMapper bankMapper;
@@ -125,10 +123,6 @@ public class ExamHomeServiceImplTest extends BaseDbUnitTest {
     private ExamCertificateService certificateService;
     @MockitoBean
     private ExamCertificateTemplateService certificateTemplateService;
-    @MockitoBean
-    private ExamMarkRecordService markRecordService;
-    @MockitoBean
-    private SecurityFrameworkService securityFrameworkService;
 
     /**
      * 单选、多选、填空、简答各 1 题；依次为 2、4、4、10 分
@@ -139,12 +133,15 @@ public class ExamHomeServiceImplTest extends BaseDbUnitTest {
     private ExamQuestionDO essay;
 
     @Resource
-    private ExamHomeService homeService;
+    private ExamPortalExamController portalExamController;
     @Resource
     private ExamAnswerService answerService;
 
     @BeforeEach
     public void setUp() {
+        // mock 方法：部门；default 方法调用真实实现，基于 getChildDeptList 计算
+        lenient().when(deptApi.getSelfAndChildDeptIdList(anyCollection())).thenCallRealMethod();
+
         // mock 方法：用户
         Map<Long, AdminUserRespDTO> userMap = new HashMap<>();
         for (Long userId : Arrays.asList(ADMIN_USER_ID, USER_ID_A, USER_ID_B, MARKER_USER_ID)) {
@@ -187,57 +184,79 @@ public class ExamHomeServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testGetHome_markingOnly() {
-        // 准备参数：简答题待阅卷
-        submitAnswer(createExam(true, exam -> {}), USER_ID_A, true);
-        // mock 方法：没有任何权限
-        when(securityFrameworkService.hasPermission(anyString())).thenReturn(false);
+    public void testGetExamOverview() {
+        // 准备参数：A 交卷并及格，B 未作答
+        Long examinationId = createExam(false, exam -> {});
+        submitAnswer(examinationId, USER_ID_A, false);
 
-        // 调用，并断言：只返回待阅卷；阅卷人只统计自己负责的考试
-        ExamHomeRespVO respVO = homeService.getHome(MARKER_USER_ID);
-        assertFalse(respVO.getMarkingQueryAll());
-        assertEquals(1L, respVO.getMarkingCount());
-        assertEquals(1, respVO.getMarkingExams().size());
-        assertNull(respVO.getOngoingExamCount());
-        assertNull(respVO.getTrends());
-        assertEquals(0L, homeService.getHome(USER_ID_B).getMarkingCount());
-
-        // 调用，并断言：有查询全部的权限时，统计全部考试
-        when(securityFrameworkService.hasPermission("exam:mark:query-all")).thenReturn(true);
-        respVO = homeService.getHome(USER_ID_B);
-        assertTrue(respVO.getMarkingQueryAll());
-        assertEquals(1L, respVO.getMarkingCount());
+        // 调用，并断言：A 已完成且及格，卡片不展示已完成的考试
+        ExamPortalExamOverviewRespVO overviewA = loginAndCall(USER_ID_A,
+                () -> portalExamController.getExamOverview().getData());
+        assertEquals(1, overviewA.getFinishedCount());
+        assertEquals(1, overviewA.getPassedCount());
+        assertTrue(overviewA.getExams().isEmpty());
+        // 调用，并断言：B 待考
+        ExamPortalExamOverviewRespVO overviewB = loginAndCall(USER_ID_B,
+                () -> portalExamController.getExamOverview().getData());
+        assertEquals(1, overviewB.getPendingCount());
+        assertEquals(examinationId, overviewB.getExams().get(0).getId());
+        assertNull(overviewB.getExams().get(0).getFinalScore());
     }
 
     @Test
-    public void testGetHome_all() {
-        // 准备参数：A 交卷并出分，B 违纪作废
-        Long examinationId = createExam(false, exam -> {});
+    public void testGetAnswerPage_scoreNotVisible() {
+        // 准备参数：手动公布成绩
+        Long examinationId = createExam(false, exam -> exam.setScoreVisibleType(ExamScoreVisibleTypeEnum.MANUAL.getType()));
         submitAnswer(examinationId, USER_ID_A, false);
-        Long invalidAnswerId = startAnswer(examinationId, USER_ID_B);
-        answerService.violateAnswer(invalidAnswerId, "作弊", ADMIN_USER_ID);
-        // mock 方法
-        when(securityFrameworkService.hasPermission("exam:examination:query")).thenReturn(true);
+
+        // 调用，并断言：未公布时，不返回成绩
+        ExamPortalAnswerRespVO answer = loginAndCall(USER_ID_A,
+                () -> portalExamController.getAnswerPage(new PageParam()).getData().getList().get(0));
+        assertFalse(answer.getScoreVisible());
+        assertNull(answer.getTotalScore());
+        assertNull(answer.getPassed());
+
+        // 调用，并断言：公布后返回成绩
+        examService.publishExamScore(examinationId);
+        answer = loginAndCall(USER_ID_A,
+                () -> portalExamController.getAnswerPage(new PageParam()).getData().getList().get(0));
+        assertTrue(answer.getScoreVisible());
+        assertNotNull(answer.getTotalScore());
+    }
+
+    @Test
+    public void testGetAnswerDetail_answerNotVisible() {
+        // 准备参数：答案不可见
+        Long answerId = submitAnswer(createExam(false, exam -> exam.setStandardAnswerVisibleType(
+                ExamStandardAnswerVisibleTypeEnum.NEVER.getType())), USER_ID_A, false);
 
         // 调用
-        ExamHomeRespVO respVO = homeService.getHome(ADMIN_USER_ID);
-        // 断言：进行中的考试，已交卷份数不包含作废的答卷
-        assertEquals(1, respVO.getOngoingExamCount());
-        assertEquals(0L, respVO.getAnsweringCount());
-        assertEquals(1, respVO.getOngoingExams().size());
-        assertEquals(1L, respVO.getOngoingExams().get(0).getSubmittedCount());
-        // 断言：题库与试题
-        assertEquals(1, respVO.getBankCount());
-        assertEquals(4L, respVO.getQuestionCount());
-        // 断言：趋势
-        assertEquals(30, respVO.getTrends().size());
-        ExamHomeRespVO.Trend today = respVO.getTrends().stream()
-                .filter(item -> LocalDate.now().toString().equals(item.getDate()))
-                .findFirst().orElse(null);
-        assertNotNull(today);
-        assertEquals(1L, today.getSubmitCount());
-        assertEquals(1L, today.getFinishedCount());
-        assertEquals(0, new BigDecimal("100.00").compareTo(today.getPassRate()));
+        ExamPortalAnswerDetailRespVO respVO = loginAndCall(USER_ID_A,
+                () -> portalExamController.getAnswerDetail(answerId).getData());
+        // 断言：返回总分，不返回逐题的对错与答案
+        assertNotNull(respVO.getTotalScore());
+        assertFalse(respVO.getAnswerVisible());
+        assertFalse(respVO.getAdjusted());
+        respVO.getQuestions().forEach(question -> {
+            assertNull(question.getStandardAnswer());
+            assertNull(question.getAnalysis());
+            assertNull(question.getResult());
+            assertNull(question.getFinalScore());
+        });
+
+        // 调用，并断言异常：用户 B 不能查看用户 A 的答卷
+        assertServiceException(() -> loginAndCall(USER_ID_B,
+                () -> portalExamController.getAnswerDetail(answerId).getData()), ANSWER_NOT_EXISTS);
+    }
+
+    /**
+     * 以指定用户登录，调用考生端接口
+     */
+    private <T> T loginAndCall(Long userId, Supplier<T> supplier) {
+        try (MockedStatic<SecurityFrameworkUtils> mocked = mockStatic(SecurityFrameworkUtils.class)) {
+            mocked.when(SecurityFrameworkUtils::getLoginUserId).thenReturn(userId);
+            return supplier.get();
+        }
     }
 
     // ========== 构造数据 ==========
@@ -314,17 +333,17 @@ public class ExamHomeServiceImplTest extends BaseDbUnitTest {
     }
 
     private Long startAnswer(Long examinationId, Long userId) {
-        return takeService.startAnswer(userId, new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP);
+        return answerService.startAnswer(userId, new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP);
     }
 
     private String enterAnswer(Long answerId, Long userId) {
-        ExamTakeEnterReqVO reqVO = new ExamTakeEnterReqVO();
+        ExamPortalTakeEnterReqVO reqVO = new ExamPortalTakeEnterReqVO();
         reqVO.setAnswerId(answerId);
-        return takeService.enterAnswer(userId, reqVO).getSessionToken();
+        return answerService.enterAnswer(userId, reqVO).getSessionToken();
     }
 
-    private ExamTakeAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
-        return new ExamTakeAnswerItemReqVO().setId(getAnswerQuestion(answerId, question).getId())
+    private ExamPortalTakeAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
+        return new ExamPortalTakeAnswerItemReqVO().setId(getAnswerQuestion(answerId, question).getId())
                 .setUserAnswer(Arrays.asList(userAnswer)).setFlagged(false);
     }
 
@@ -333,16 +352,16 @@ public class ExamHomeServiceImplTest extends BaseDbUnitTest {
                 ExamAnswerQuestionDO::getQuestionId).get(question.getId());
     }
 
-    private ExamTakeSaveReqVO buildSaveReqVO(Long answerId, String sessionToken, ExamTakeAnswerItemReqVO... items) {
-        ExamTakeSaveReqVO reqVO = new ExamTakeSaveReqVO();
+    private ExamPortalTakeSaveReqVO buildSaveReqVO(Long answerId, String sessionToken, ExamPortalTakeAnswerItemReqVO... items) {
+        ExamPortalTakeSaveReqVO reqVO = new ExamPortalTakeSaveReqVO();
         reqVO.setItems(Arrays.asList(items));
         reqVO.setAnswerId(answerId);
         reqVO.setSessionToken(sessionToken);
         return reqVO;
     }
 
-    private ExamTakeBaseReqVO buildBaseReqVO(Long answerId, String sessionToken) {
-        ExamTakeBaseReqVO reqVO = new ExamTakeBaseReqVO();
+    private ExamPortalTakeBaseReqVO buildBaseReqVO(Long answerId, String sessionToken) {
+        ExamPortalTakeBaseReqVO reqVO = new ExamPortalTakeBaseReqVO();
         reqVO.setAnswerId(answerId);
         reqVO.setSessionToken(sessionToken);
         return reqVO;
@@ -354,16 +373,16 @@ public class ExamHomeServiceImplTest extends BaseDbUnitTest {
     private Long submitAnswer(Long examinationId, Long userId, boolean withEssay) {
         Long answerId = startAnswer(examinationId, userId);
         String sessionToken = enterAnswer(answerId, userId);
-        List<ExamTakeAnswerItemReqVO> items = new ArrayList<>();
+        List<ExamPortalTakeAnswerItemReqVO> items = new ArrayList<>();
         items.add(buildAnswer(answerId, single, "A"));
         items.add(buildAnswer(answerId, multiple, "B", "A"));
         items.add(buildAnswer(answerId, blank, "甲", "错误"));
         if (withEssay) {
             items.add(buildAnswer(answerId, essay, "我的作答"));
         }
-        takeService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
-                items.toArray(new ExamTakeAnswerItemReqVO[0])));
-        takeService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
+        answerService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
+                items.toArray(new ExamPortalTakeAnswerItemReqVO[0])));
+        answerService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
         return answerId;
     }
 

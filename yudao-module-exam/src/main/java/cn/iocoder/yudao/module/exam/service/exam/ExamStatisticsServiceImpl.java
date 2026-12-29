@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.exam.service.exam;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.monitor.ExamMonitorSummaryRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamQuestionOptionStatRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamStatisticsRespVO;
@@ -31,7 +32,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -58,8 +58,7 @@ import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.EXAM_QUESTIO
 @Validated
 public class ExamStatisticsServiceImpl implements ExamStatisticsService {
 
-    // TODO @AI：这个 mathutils 是不是就可以了。。。里面枚举下？！
-    private static final BigDecimal HUNDRED = new BigDecimal("100");
+    // TODO DONE @AI：这个 mathutils 是不是就可以了。。。里面枚举下？！；删除私有 HUNDRED，统一复用 yudao-common 的 NumberUtils.ONE_HUNDRED（由 NumberUtils.percent 内部使用）
     /**
      * 切屏达到该次数时，需要监考重点关注
      */
@@ -72,7 +71,10 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
      * 得分率分段的下限；使用得分率，不同满分的考试可以比较
      */
     private static final int[] SCORE_RANGE_MINS = {0, 60, 70, 80, 90};
-    // TODO @AI：属性注释；
+    // TODO DONE @AI：属性注释；已补充 Javadoc
+    /**
+     * 得分率分段的名称；与 {@link #SCORE_RANGE_MINS} 按下标一一对应，用于成绩分布图的横轴
+     */
     private static final String[] SCORE_RANGE_NAMES = {"60% 以下", "60% ~ 70%", "70% ~ 80%", "80% ~ 90%", "90% 及以上"};
 
     @Resource
@@ -133,18 +135,27 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
                 .setAbsentCount(filterList(candidates, candidate -> candidate.getAttemptCount() == 0
                         && now.isAfter(ExamAnswerUtils.getEntryEndTime(exam, candidate))).size())
                 .setPassCount(passCount).setFailCount(failCount).setViolationCount(violationCount)
-                .setPassRate(getRate(passCount, passCount + failCount + violationCount))
-                .setAvgScore(getAverage(scores)).setMaxScore(CollUtil.isEmpty(scores) ? null : Collections.max(scores))
+                .setPassRate(NumberUtils.percent(passCount, passCount + failCount + violationCount))
+                .setAvgScore(NumberUtils.average(scores)).setMaxScore(CollUtil.isEmpty(scores) ? null : Collections.max(scores))
                 .setMinScore(CollUtil.isEmpty(scores) ? null : Collections.min(scores));
     }
 
-    // TODO @AI：方法注释；
+    // TODO DONE @AI：方法注释；已补充 Javadoc
+    /**
+     * 构建成绩分布：按得分率（得分 / 考试满分）落入 {@link #SCORE_RANGE_MINS} 分段计数
+     *
+     * 只统计已出分、非违纪考生的成绩；满分为 0 时得分率无法计算，归入最高分段
+     *
+     * @param exam 考试
+     * @param candidates 考生列表
+     * @return 各分段的人数，顺序与 {@link #SCORE_RANGE_NAMES} 一致
+     */
     private List<ExamStatisticsRespVO.ScoreRange> buildScoreRangeList(ExamExaminationDO exam,
                                                                       List<ExamCandidateDO> candidates) {
         int[] counts = new int[SCORE_RANGE_MINS.length];
         List<BigDecimal> scores = getScoreList(candidates);
         for (BigDecimal score : scores) {
-            BigDecimal rate = getRate(score, exam.getFullScore());
+            BigDecimal rate = NumberUtils.percent(score, exam.getFullScore());
             for (int i = SCORE_RANGE_MINS.length - 1; i >= 0; i--) {
                 if (rate == null || rate.compareTo(BigDecimal.valueOf(SCORE_RANGE_MINS[i])) >= 0) {
                     counts[i]++;
@@ -159,7 +170,14 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
         return result;
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 构建部门统计：按考生当前所在部门汇总参考、及格人数，及格率与平均分
+     *
+     * 部门取用户实时所属部门，不使用快照；没有部门的考生归入 {@link #DEPT_ID_NONE}。及格率的分母为已出分（及格、不及格、违纪）的人数
+     *
+     * @param candidates 考生列表
+     * @return 部门统计列表，按考生人数倒序
+     */
     private List<ExamStatisticsRespVO.Dept> buildDeptList(List<ExamCandidateDO> candidates) {
         // 1. 查询考生当前的部门；用户没有部门时，归到未分配部门
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(
@@ -177,8 +195,8 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
                     result.add(new ExamStatisticsRespVO.Dept().setDeptId(deptId)
                             .setDeptName(dept != null ? dept.getName() : null).setCandidateCount(deptCandidates.size())
                             .setAttendCount(countAttend(deptCandidates)).setPassCount(passCount)
-                            .setPassRate(getRate(passCount, finishCount))
-                            .setAvgScore(getAverage(getScoreList(deptCandidates))));
+                            .setPassRate(NumberUtils.percent(passCount, finishCount))
+                            .setAvgScore(NumberUtils.average(getScoreList(deptCandidates))));
                 });
         result.sort((dept1, dept2) -> dept2.getCandidateCount().compareTo(dept1.getCandidateCount()));
         return result;
@@ -188,7 +206,14 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
         return user != null && user.getDeptId() != null ? user.getDeptId() : DEPT_ID_NONE;
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 构建试题统计：按试题汇总作答人数、正确人数、正确率与得分率，并标记是否已勘误
+     *
+     * 固定试题的题干取试卷中冻结的快照；随机试题只存在于答卷中，题干取题库中的最新内容
+     *
+     * @param exam 考试
+     * @return 试题统计列表，按正确率升序，便于发现错题
+     */
     private List<ExamStatisticsRespVO.Question> buildQuestionList(ExamExaminationDO exam) {
         // 1. 按试题汇总；数据库已按试题、判分结果分组
         Map<Long, List<ExamQuestionScoreStatRespBO>> statMap = convertMultiMap(
@@ -219,8 +244,8 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
                     .setQuestionType(stats.get(0).getQuestionType())
                     .setStemText(stem != null ? ExamHtmlUtils.toSummary(stem) : null)
                     .setAnswerCount(answerCount).setRightCount(rightCount)
-                    .setRightRate(getRate(BigDecimal.valueOf(rightCount), BigDecimal.valueOf(answerCount)))
-                    .setScoreRate(getRate(finalScore, fullScore))
+                    .setRightRate(NumberUtils.percent(rightCount, answerCount))
+                    .setScoreRate(NumberUtils.percent(finalScore, fullScore))
                     .setCorrected(correctedQuestionIds.contains(questionId)));
         });
         result.sort((question1, question2) -> question1.getRightRate().compareTo(question2.getRightRate()));
@@ -235,7 +260,8 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
         if (snapshot == null) {
             throw exception(EXAM_QUESTION_NOT_EXISTS);
         }
-        for (ExamExaminationDO.Correction correction : CollUtil.emptyIfNull(exam.getCorrections())) {
+        List<ExamExaminationDO.Correction> corrections = CollUtil.emptyIfNull(exam.getCorrections());
+        for (ExamExaminationDO.Correction correction : corrections) {
             if (questionId.equals(correction.getQuestionId()) && correction.getStandardAnswer() != null) {
                 snapshot.setStandardAnswer(correction.getStandardAnswer());
             }
@@ -262,7 +288,15 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
                         ExamScoreUtils.isEmptyAnswer(question.getUserAnswer())).size());
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 获得考试中某道试题的快照
+     *
+     * 优先取试卷中冻结的固定试题快照；查不到时说明是随机抽取的试题，取任一答卷中的快照
+     *
+     * @param exam 考试
+     * @param questionId 试题编号
+     * @return 试题快照；试卷与答卷中都不存在时返回 null
+     */
     private ExamQuestionDO.Snapshot getQuestionSnapshot(ExamExaminationDO exam, Long questionId) {
         List<ExamPaperQuestionDO> paperQuestions = paperService.getPaperQuestionList(
                 exam.getPaperId(), Collections.singleton(questionId));
@@ -297,28 +331,6 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
             }
         }
         return scores;
-    }
-
-    // TODO @AI：amthutils？
-    private BigDecimal getAverage(List<BigDecimal> scores) {
-        if (CollUtil.isEmpty(scores)) {
-            return null;
-        }
-        return scores.stream().reduce(BigDecimal.ZERO, BigDecimal::add)
-                .divide(BigDecimal.valueOf(scores.size()), 2, RoundingMode.HALF_UP);
-    }
-
-    // TODO @AI：amthutils？
-    private BigDecimal getRate(int value, int total) {
-        return getRate(BigDecimal.valueOf(value), BigDecimal.valueOf(total));
-    }
-
-    /**
-     * 计算百分比；总数为 0 时返回 null，和 0% 区分
-     */
-    // TODO @AI：amthutils？
-    private BigDecimal getRate(BigDecimal value, BigDecimal total) {
-        return total.signum() == 0 ? null : value.multiply(HUNDRED).divide(total, 2, RoundingMode.HALF_UP);
     }
 
 }
