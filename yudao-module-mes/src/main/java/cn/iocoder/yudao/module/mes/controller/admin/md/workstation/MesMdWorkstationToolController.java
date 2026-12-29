@@ -72,7 +72,7 @@ public class MesMdWorkstationToolController {
     @Operation(summary = "查询工装夹具资源列表")
     @Parameter(name = "workstationId", description = "工作站编号", required = true)
     @PreAuthorize("@ss.hasPermission('mes:md-workstation:query')")
-    public CommonResult<List<MesMdWorkstationToolRespVO>> getWorkstationToolList(
+    public CommonResult<List<MesMdWorkstationToolRespVO>> getWorkstationToolListByWorkstation(
             @RequestParam("workstationId") Long workstationId) {
         List<MesMdWorkstationToolDO> list = workstationToolService.getWorkstationToolListByWorkstationId(workstationId);
         return success(buildWorkstationToolRespVOList(list));

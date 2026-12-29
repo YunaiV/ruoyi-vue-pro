@@ -348,7 +348,7 @@ public class FmsVoucherTemplateServiceImpl implements FmsVoucherTemplateService 
                         || ObjUtil.notEqual(auxiliaryItem.getAuxiliaryTypeId(), itemSource.getTypeId())) {
                     throw exception(AUXILIARY_ITEM_NOT_EXISTS);
                 }
-                if (ObjUtil.notEqual(auxiliaryItem.getStatus(), CommonStatusEnum.ENABLE.getStatus())) {
+                if (CommonStatusEnum.isDisable(auxiliaryItem.getStatus())) {
                     throw exception(VOUCHER_AUXILIARY_REQUIRED);
                 }
                 return BeanUtils.toBean(itemSource, FmsVoucherEntryDO.AuxiliaryItem.class)

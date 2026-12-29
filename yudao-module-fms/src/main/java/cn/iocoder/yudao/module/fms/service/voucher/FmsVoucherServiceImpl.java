@@ -736,7 +736,7 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
             FmsAuxiliaryItemDO item = auxiliaryItemMap.get(buildAuxiliaryItemKey(auxiliaryTypeId, code));
             String typeName = auxiliaryTypeMap.get(auxiliaryTypeId).getName();
             if (StrUtil.isBlank(code) || item == null
-                    || ObjUtil.notEqual(item.getStatus(), CommonStatusEnum.ENABLE.getStatus())) {
+                    || CommonStatusEnum.isDisable(item.getStatus())) {
                 row.addError(typeName + "辅助核算项目不存在或未填写");
             }
         }
