@@ -13,8 +13,12 @@ import cn.iocoder.yudao.module.exam.controller.admin.question.vo.*;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.category.ExamCategoryDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
+import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerResultEnum;
+import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.bank.ExamBankService;
 import cn.iocoder.yudao.module.exam.service.category.ExamCategoryService;
+import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
+import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionService;
 import cn.iocoder.yudao.module.exam.service.question.ExamQuestionService;
 import cn.iocoder.yudao.module.exam.util.ExamHtmlUtils;
 import cn.iocoder.yudao.module.exam.util.ExamQuestionUtils;
@@ -61,6 +65,12 @@ public class ExamQuestionController {
     private ExamBankService bankService;
     @Resource
     private ExamCategoryService categoryService;
+    @Resource
+    private ExamPaperService paperService;
+    @Resource
+    private ExamAnswerService answerService;
+    @Resource
+    private ExamUserQuestionService userQuestionService;
 
     @PostMapping("/create")
     @Operation(summary = "新增试题")
@@ -116,7 +126,7 @@ public class ExamQuestionController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('exam:question:query')")
     public CommonResult<ExamQuestionStatRespVO> getQuestionStat(@RequestParam("id") Long id) {
-        return success(questionService.getQuestionStat(id));
+        return success(buildQuestionStat(id));
     }
 
     @GetMapping("/page")
@@ -237,6 +247,24 @@ public class ExamQuestionController {
         List<ExamQuestionRespVO> result = buildQuestionList(list);
         result.forEach(question -> question.setStem(null).setOptions(null).setStandardAnswer(null).setAnalysis(null));
         return result;
+    }
+
+    /**
+     * 构建试题的使用与作答统计：汇总引用试卷数、判分结果数与答错人数
+     */
+    private ExamQuestionStatRespVO buildQuestionStat(Long id) {
+        // 1. 查询统计数据
+        Long paperCount = paperService.getPaperCountByQuestionId(id);
+        Map<Integer, Long> resultCountMap = answerService.getAnswerQuestionResultCountMapByQuestionId(id);
+        Long wrongUserCount = userQuestionService.getWrongUserCountByQuestionId(id);
+
+        // 2. 拼接数据
+        Long rightCount = resultCountMap.getOrDefault(ExamAnswerResultEnum.RIGHT.getResult(), 0L);
+        Long partialCount = resultCountMap.getOrDefault(ExamAnswerResultEnum.PARTIAL.getResult(), 0L);
+        Long wrongCount = resultCountMap.getOrDefault(ExamAnswerResultEnum.WRONG.getResult(), 0L);
+        return new ExamQuestionStatRespVO().setPaperCount(paperCount)
+                .setAnswerCount(rightCount + partialCount + wrongCount)
+                .setRightCount(rightCount).setPartialCount(partialCount).setWrongUserCount(wrongUserCount);
     }
 
 }

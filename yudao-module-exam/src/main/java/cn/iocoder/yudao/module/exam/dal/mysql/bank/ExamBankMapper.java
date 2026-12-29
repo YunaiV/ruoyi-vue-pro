@@ -4,10 +4,10 @@ import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.framework.mybatis.core.query.LambdaUpdateWrapperX;
 import cn.iocoder.yudao.module.exam.controller.admin.bank.vo.ExamBankPageReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.Collection;
@@ -52,12 +52,9 @@ public interface ExamBankMapper extends BaseMapperX<ExamBankDO> {
     }
 
     default int updateForSave(ExamBankDO updateObj) {
-        LambdaUpdateWrapper<ExamBankDO> wrapper = new LambdaUpdateWrapper<ExamBankDO>()
-                .eq(ExamBankDO::getId, updateObj.getId());
-        if (updateObj.getDeptId() == null) {
-            wrapper.set(ExamBankDO::getDeptId, null, JDBC_TYPE_BIGINT);
-        }
-        return update(updateObj, wrapper);
+        return update(updateObj, new LambdaUpdateWrapperX<ExamBankDO>()
+                .eq(ExamBankDO::getId, updateObj.getId())
+                .setNullIfAbsent(ExamBankDO::getDeptId, updateObj.getDeptId()));
     }
 
     default Map<Long, Long> selectCountMapGroupByCategoryId(Collection<Long> categoryIds) {

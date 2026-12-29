@@ -152,6 +152,22 @@ public class ExamPaperServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testUpdatePaper_clearRemark() {
+        // mock 数据：设置了备注的草稿
+        Long paperId = createDraftPaper();
+        paperService.updatePaper(new ExamPaperSaveReqVO().setId(paperId).setName("试卷")
+                .setSuggestMinutes(60).setRemark("备注"));
+        assertEquals("备注", paperMapper.selectById(paperId).getRemark());
+
+        // 调用：清空备注
+        paperService.updatePaper(new ExamPaperSaveReqVO().setId(paperId).setName("试卷").setSuggestMinutes(90));
+        // 断言
+        ExamPaperDO paper = paperMapper.selectById(paperId);
+        assertEquals(90, paper.getSuggestMinutes());
+        assertNull(paper.getRemark());
+    }
+
+    @Test
     public void testUpdatePaperCompose_rebuild() {
         // mock 数据：组卷 1 次
         Long paperId = createDraftPaper();
@@ -406,6 +422,17 @@ public class ExamPaperServiceImplTest extends BaseDbUnitTest {
                 ExamPaperStatusEnum.DRAFT.getStatus()), PAPER_STATUS_ERROR);
         // 断言：仍为草稿
         assertEquals(ExamPaperStatusEnum.DRAFT.getStatus(), paperMapper.selectById(paperId).getStatus());
+    }
+
+    @Test
+    public void testUpdatePaperStatus_invalid() {
+        // mock 数据
+        Long paperId = createFixedPaper();
+
+        // 调用，并断言异常：状态不在枚举中
+        assertServiceException(() -> paperService.updatePaperStatus(paperId, 9), PAPER_STATUS_ERROR);
+        // 断言：仍为已发布
+        assertEquals(ExamPaperStatusEnum.PUBLISHED.getStatus(), paperMapper.selectById(paperId).getStatus());
     }
 
     @Test

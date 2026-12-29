@@ -1,8 +1,11 @@
 package cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.exam.enums.practice.ExamPracticeModeEnum;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
@@ -20,5 +23,11 @@ public class ExamPortalPracticeStartReqVO {
 
     @Schema(description = "顺序练习时，是否从第 1 题重新开始", example = "false")
     private Boolean restart;
+
+    @AssertTrue(message = "题库编号不能为空")
+    @JsonIgnore
+    public boolean isBankIdValid() {
+        return mode == null || ObjUtil.equal(mode, ExamPracticeModeEnum.WRONG.getMode()) || bankId != null;
+    }
 
 }

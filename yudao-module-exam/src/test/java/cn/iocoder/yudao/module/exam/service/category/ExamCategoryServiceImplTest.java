@@ -134,7 +134,8 @@ public class ExamCategoryServiceImplTest extends BaseDbUnitTest {
         Long parentId = categoryService.createCategory(buildCategory("父级", 0L));
         Long childId = categoryService.createCategory(buildCategory("子级", parentId));
         Long bankId = createBank("使用分类的题库", false);
-        bankMapper.updateById(new ExamBankDO().setId(bankId).setCategoryId(childId));
+        ExamBankDO updateObj = new ExamBankDO().setId(bankId).setCategoryId(childId);
+        bankMapper.updateById(updateObj);
 
         // 调用，并断言异常：有下级、被使用
         assertServiceException(() -> categoryService.deleteCategory(parentId), CATEGORY_HAS_CHILDREN);

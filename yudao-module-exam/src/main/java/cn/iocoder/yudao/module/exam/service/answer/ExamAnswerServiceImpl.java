@@ -8,6 +8,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
+import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.monitor.ExamMonitorAnswerPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.home.vo.ExamHomeRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkPageReqVO;
@@ -51,8 +52,6 @@ import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionService;
 import cn.iocoder.yudao.module.exam.util.ExamAnswerUtils;
 import cn.iocoder.yudao.module.exam.util.ExamQuestionUtils;
 import cn.iocoder.yudao.module.exam.util.ExamScoreUtils;
-import cn.iocoder.yudao.module.system.api.dept.DeptApi;
-import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.google.common.annotations.VisibleForTesting;
@@ -66,7 +65,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -136,13 +134,12 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
 
     @Resource
     private AdminUserApi adminUserApi;
-    @Resource
-    private DeptApi deptApi;
 
     @Resource
     private PasswordEncoder passwordEncoder;
     /**
-     * 仅用于需要在事务外继续处理的场景：开考在事务外抽题洗牌，收卷与交卷在事务提交后才同步错题、颁发证书，失败时不影响成绩
+     * 仅用于需要在事务外继续处理的场景：开考在事务外抽题洗牌；收卷与交卷在事务提交后才同步错题、颁发证书，失败时不影响成绩；
+     * 收卷、交卷与违纪作废在事务外查询考生编号，使事务的首个查询就是加锁，避免锁等待后仍读取到旧快照
      */
     @Resource
     private TransactionTemplate transactionTemplate;
@@ -174,8 +171,9 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
         // 2. 在事务外抽题与洗牌，避免事务持锁期间执行题库查询与 CPU 洗牌
         long sortSeed = RandomUtil.getSecureRandom().nextLong();
         ExamPaperDO paper = paperService.getPaper(exam.getPaperId());
+        List<ExamPaperQuestionDO> drawQuestions = paperService.drawPaperQuestionList(paper, sortSeed);
         List<ExamPaperQuestionDO> paperQuestions = ExamAnswerUtils.shuffleQuestionList(
-                paperService.drawPaperQuestionList(paper, sortSeed), exam.getAntiCheatConfig(), sortSeed);
+                drawQuestions, exam.getAntiCheatConfig(), sortSeed);
 
         // 3. 开考；并发时，由考生行锁串行处理
         Long candidateId = candidate.getId();
@@ -243,8 +241,8 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
         // 1.2 抽题后考试更换了试卷，按新试卷重新抽题
         if (ObjUtil.notEqual(paper.getId(), exam.getPaperId())) {
             paper = paperService.getPaper(exam.getPaperId());
-            paperQuestions = ExamAnswerUtils.shuffleQuestionList(
-                    paperService.drawPaperQuestionList(paper, sortSeed), exam.getAntiCheatConfig(), sortSeed);
+            List<ExamPaperQuestionDO> drawQuestions = paperService.drawPaperQuestionList(paper, sortSeed);
+            paperQuestions = ExamAnswerUtils.shuffleQuestionList(drawQuestions, exam.getAntiCheatConfig(), sortSeed);
         }
 
         // 2.1 插入答卷
@@ -294,8 +292,9 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
                 ? IdUtil.fastSimpleUUID() : answer.getSessionToken();
         LocalDateTime now = LocalDateTime.now();
         ExamAnswerDO updateObj = new ExamAnswerDO().setSessionToken(sessionToken).setLastHeartbeatTime(now);
-        if (!isAnswering(answer) || answerMapper.updateByIdAndStatus(answer.getId(),
-                ExamAnswerStatusEnum.ANSWERING.getStatus(), updateObj) == 0) {
+        int updateCount = isAnswering(answer) ? answerMapper.updateByIdAndStatus(answer.getId(),
+                ExamAnswerStatusEnum.ANSWERING.getStatus(), updateObj) : 0;
+        if (updateCount == 0) {
             respVO.setResult(ExamPortalAnswerResultEnum.SUBMITTED.getResult());
             fillState(respVO, answer, exam);
             return respVO;
@@ -305,13 +304,9 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
         fillState(respVO, answer, exam);
 
         // 3. 拼接试题
-        AdminUserRespDTO user = adminUserApi.getUser(userId);
-        DeptRespDTO dept = user != null && user.getDeptId() != null
-                ? deptApi.getDept(user.getDeptId()) : null;
         ExamPaperDO paper = paperService.getPaper(answer.getPaperId());
         List<ExamAnswerQuestionDO> questions = answerQuestionMapper.selectListByAnswerId(answer.getId());
         respVO.setSessionToken(sessionToken).setExaminationId(exam.getId()).setExamName(exam.getName())
-                .setNickname(user != null ? user.getNickname() : null).setDeptName(dept != null ? dept.getName() : null)
                 .setFullScore(answer.getFullScore())
                 .setMinSubmitTime(answer.getStartTime().plusMinutes(exam.getMinSubmitMinutes()))
                 .setSections(convertList(paper.getSections(), section -> new ExamPortalAnswerEnterRespVO.Section()
@@ -514,8 +509,9 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
             return;
         }
         // 只返回最近的监考通知，按发送时间正序；前端按事件编号去重
-        List<ExamAnswerEventDO> events = CollUtil.reverseNew(answerEventMapper.selectListByAnswerIdAndEventTypes(
-                answer.getId(), NOTICE_EVENT_TYPES, NOTICE_MAX_COUNT));
+        List<ExamAnswerEventDO> events = answerEventMapper.selectListByAnswerIdAndEventTypes(
+                answer.getId(), NOTICE_EVENT_TYPES, NOTICE_MAX_COUNT);
+        events = CollUtil.reverseNew(events);
         respVO.setMaxSwitchCount(ExamAnswerUtils.getMaxSwitchCount(exam))
                 .setNotices(convertList(events, event -> new ExamPortalAnswerNoticeRespVO().setId(event.getId())
                         .setEventType(event.getEventType()).setMessage(event.getPayload().getMessage())
@@ -688,10 +684,13 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
 
     @Override
     public void warnAnswer(Long id, String message, Long operatorUserId) {
+        // 1. 校验答卷存在，且答题中
         ExamAnswerDO answer = validateAnswerExists(id);
         if (!isAnswering(answer)) {
             throw exception(ANSWER_NOT_ANSWERING);
         }
+
+        // 2. 记录警告事件，由考场状态通知考生
         createOperatorEvent(answer, ExamEventTypeEnum.WARN.getType(),
                 new ExamAnswerEventDO.Payload().setMessage(message), operatorUserId);
     }
@@ -722,42 +721,47 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
 
     @Override
     public void forceSubmitAnswer(Long id, Long operatorUserId) {
+        // 1. 校验答卷存在
         ExamAnswerDO answer = validateAnswerExists(id);
+        // 2. 收卷；答卷不在答题中时，提示错误
         if (!submitAnswer(id, ExamSubmitTypeEnum.FORCE.getType())) {
             throw exception(ANSWER_NOT_ANSWERING);
         }
+        // 3. 记录强制收卷事件
         createOperatorEvent(answer, ExamEventTypeEnum.FORCE_SUBMIT.getType(), null, operatorUserId);
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void violateAnswer(Long id, String reason, Long operatorUserId) {
-        // 1.1 校验答卷存在，且考试已发布
+        // 1. 校验答卷存在，且考试已发布；放在事务外，避免锁等待后仍读取到旧快照
         ExamAnswerDO oldAnswer = validateAnswerExists(id);
         examService.validateExamPublished(oldAnswer.getExaminationId());
-        // 1.2 锁定考生、答卷
-        ExamCandidateDO candidate = candidateService.getCandidateForUpdate(oldAnswer.getCandidateId());
-        ExamAnswerDO answer = answerMapper.selectByIdForUpdate(id);
-        if (ObjUtil.equal(answer.getStatus(), ExamAnswerStatusEnum.INVALID.getStatus())) {
-            throw exception(ANSWER_NOT_ANSWERING);
-        }
-        ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
 
-        // 2.1 答题中的答卷，先收卷判分；保留成绩，解除违纪时按阅卷状态恢复
-        if (isAnswering(answer)) {
-            judgeAnswer(exam, candidate, answer, ExamSubmitTypeEnum.FORCE.getType(), LocalDateTime.now(),
-                    new ArrayList<>());
-        }
-        // 2.2 答卷作废
-        ExamAnswerDO updateObj = new ExamAnswerDO().setId(id).setStatus(ExamAnswerStatusEnum.INVALID.getStatus());
-        answerMapper.updateById(updateObj);
+        transactionTemplate.executeWithoutResult(status -> {
+            // 2. 按 考生 -> 答卷 的顺序加锁后，重新查询考试，使用最新的作答与勘误
+            ExamCandidateDO candidate = candidateService.getCandidateForUpdate(oldAnswer.getCandidateId());
+            ExamAnswerDO answer = answerMapper.selectByIdForUpdate(id);
+            if (ObjUtil.equal(answer.getStatus(), ExamAnswerStatusEnum.INVALID.getStatus())) {
+                throw exception(ANSWER_NOT_ANSWERING);
+            }
+            ExamExaminationDO exam = examService.validateExamPublished(answer.getExaminationId());
 
-        // 3. 锁定考生的成绩，并吊销已颁发的证书
-        candidateService.updateCandidateViolation(answer.getCandidateId());
-        certificateService.revokeCertificateByExaminationIdAndUserId(exam.getId(), answer.getUserId(),
-                VIOLATION_REVOKE_REASON);
-        createOperatorEvent(answer, ExamEventTypeEnum.VIOLATION.getType(),
-                new ExamAnswerEventDO.Payload().setMessage(reason), operatorUserId);
+            // 3.1 答题中的答卷，先收卷判分；保留成绩，解除违纪时按阅卷状态恢复
+            if (isAnswering(answer)) {
+                judgeAnswer(exam, candidate, answer, ExamSubmitTypeEnum.FORCE.getType(), LocalDateTime.now(),
+                        new ArrayList<>());
+            }
+            // 3.2 答卷作废
+            ExamAnswerDO updateObj = new ExamAnswerDO().setId(id).setStatus(ExamAnswerStatusEnum.INVALID.getStatus());
+            answerMapper.updateById(updateObj);
+
+            // 4. 锁定考生的成绩，并吊销已颁发的证书
+            candidateService.updateCandidateViolation(answer.getCandidateId());
+            certificateService.revokeCertificateByExaminationIdAndUserId(exam.getId(), answer.getUserId(),
+                    VIOLATION_REVOKE_REASON);
+            createOperatorEvent(answer, ExamEventTypeEnum.VIOLATION.getType(),
+                    new ExamAnswerEventDO.Payload().setMessage(reason), operatorUserId);
+        });
     }
 
     @Override
@@ -788,9 +792,10 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
 
     private void createOperatorEvent(ExamAnswerDO answer, Integer eventType, ExamAnswerEventDO.Payload payload,
                                      Long operatorUserId) {
-        answerEventMapper.insert(new ExamAnswerEventDO().setExaminationId(answer.getExaminationId()).setAnswerId(answer.getId())
-                .setEventType(eventType).setPayload(payload)
-                .setOperatorUserId(operatorUserId));
+        ExamAnswerEventDO event = new ExamAnswerEventDO().setExaminationId(answer.getExaminationId())
+                .setAnswerId(answer.getId()).setEventType(eventType).setPayload(payload)
+                .setOperatorUserId(operatorUserId);
+        answerEventMapper.insert(event);
     }
 
     @Override
@@ -916,7 +921,8 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
         if (CollUtil.isEmpty(candidateIds)) {
             return Collections.emptyMap();
         }
-        return convertMultiMap(answerMapper.selectListByCandidateIds(candidateIds), ExamAnswerDO::getCandidateId);
+        List<ExamAnswerDO> answers = answerMapper.selectListByCandidateIds(candidateIds);
+        return convertMultiMap(answers, ExamAnswerDO::getCandidateId);
     }
 
     @Override
@@ -1003,8 +1009,7 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
             // 当天没有出分时，及格率为空，和 0% 区分
             result.put(date, new ExamHomeRespVO.Trend().setDate(date.toString())
                     .setSubmitCount((long) dateAnswers.size()).setFinishedCount((long) finishedAnswers.size())
-                    .setPassRate(finishedAnswers.isEmpty() ? null : BigDecimal.valueOf(passedCount * 100)
-                            .divide(BigDecimal.valueOf(finishedAnswers.size()), 2, RoundingMode.HALF_UP)));
+                    .setPassRate(NumberUtils.percent(passedCount, finishedAnswers.size())));
         });
         return result;
     }

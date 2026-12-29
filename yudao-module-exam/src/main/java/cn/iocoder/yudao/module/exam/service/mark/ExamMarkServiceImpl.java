@@ -38,6 +38,8 @@ import cn.iocoder.yudao.module.exam.util.ExamQuestionUtils;
 import cn.iocoder.yudao.module.exam.util.ExamScoreUtils;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
+import lombok.AllArgsConstructor;
+import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -94,7 +96,7 @@ public class ExamMarkServiceImpl implements ExamMarkService {
     // ========== 列表 ==========
 
     @Override
-    public List<ExamExaminationDO> getMarkExamList(Long userId, boolean queryAll) {
+    public List<ExamExaminationDO> getMarkExamList(boolean queryAll, Long userId) {
         List<ExamExaminationDO> exams = examService.getPublishedExamList();
         return queryAll ? exams : filterList(exams, exam -> CollUtil.contains(exam.getMarkerUserIds(), userId));
     }
@@ -160,9 +162,10 @@ public class ExamMarkServiceImpl implements ExamMarkService {
 
     @Override
     public void finishAnswer(Long answerId, Long userId, boolean queryAll) {
+        // 1. 校验答卷存在
         Long candidateId = answerService.validateAnswerExists(answerId).getCandidateId();
         transactionTemplate.executeWithoutResult(status -> {
-            // 1. 锁定考生、答卷，校验仍有阅卷权限且全部已打分
+            // 2. 锁定考生、答卷，校验仍有阅卷权限且全部已打分
             candidateService.getCandidateForUpdate(candidateId);
             ExamAnswerDO answer = validateAnswerMarkingForUpdate(answerId, userId, queryAll);
             List<ExamAnswerQuestionDO> questions = answerService.getAnswerQuestionList(answerId);
@@ -172,36 +175,37 @@ public class ExamMarkServiceImpl implements ExamMarkService {
                 throw exception(MARK_QUESTION_PENDING, pendingCount);
             }
 
-            // 2. 更新答卷、考生的成绩
+            // 3. 更新答卷、考生的成绩
             answerService.updateAnswerMarkFinished(answerId, userId);
             ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
             answerService.refreshAnswerScore(exam, answerId);
             candidateService.refreshCandidateScore(exam, candidateId);
         });
 
-        // 3. 颁发证书、同步错题；在事务提交后执行，避免失败时影响成绩
+        // 4. 颁发证书、同步错题；在事务提交后执行，避免失败时影响成绩
         answerService.handleAnswerFinished(answerId);
     }
 
     @Override
     public ExamMarkAdjustRespVO adjustScore(ExamMarkAdjustReqVO adjustReqVO, Long userId) {
+        // 1. 校验答卷存在，且考试已发布
         ExamAnswerDO oldAnswer = answerService.validateAnswerExists(adjustReqVO.getAnswerId());
         ExamExaminationDO exam = examService.validateExamPublished(oldAnswer.getExaminationId());
         ExamMarkAdjustRespVO respVO = transactionTemplate.execute(status -> {
-            // 1.1 锁定考生、答卷，校验已完成
+            // 2.1 锁定考生、答卷，校验已完成
             ExamCandidateDO oldCandidate = candidateService.getCandidateForUpdate(oldAnswer.getCandidateId());
             ExamAnswerDO answer = answerService.getAnswerForUpdate(oldAnswer.getId());
             if (ObjUtil.notEqual(answer.getStatus(), ExamAnswerStatusEnum.FINISHED.getStatus())) {
                 throw exception(MARK_ADJUST_NOT_FINISHED);
             }
-            // 1.2 校验分数有变化
+            // 2.2 校验分数有变化
             ExamAnswerQuestionDO question = validateQuestion(adjustReqVO.getId(), answer.getId(),
                     adjustReqVO.getScore());
             if (question.getFinalScore().compareTo(adjustReqVO.getScore()) == 0) {
                 throw exception(MARK_SCORE_NOT_CHANGED);
             }
 
-            // 2. 更新得分，并记录流水
+            // 3. 更新得分，并记录流水
             updateQuestionScore(question, adjustReqVO.getScore(), null, userId);
             ExamMarkRecordDO record = buildMarkRecord(answer, question, ExamMarkActionTypeEnum.ADJUST.getType(), userId)
                     .setOldScore(question.getFinalScore()).setNewScore(adjustReqVO.getScore())
@@ -212,7 +216,7 @@ public class ExamMarkServiceImpl implements ExamMarkService {
                         answer.getUserId(), question.getQuestionId(), answer.getId());
             }
 
-            // 3. 更新答卷、考生的成绩
+            // 4. 更新答卷、考生的成绩
             ExamAnswerDO newAnswer = answerService.refreshAnswerScore(exam, answer.getId());
             ExamCandidateDO newCandidate = candidateService.refreshCandidateScore(exam, answer.getCandidateId());
             return new ExamMarkAdjustRespVO().setOldTotalScore(answer.getTotalScore())
@@ -220,10 +224,11 @@ public class ExamMarkServiceImpl implements ExamMarkService {
                     .setNewPassStatus(newCandidate.getPassStatus());
         });
 
-        // 4. 改分后及格的，自动颁发证书；在事务提交后执行，避免失败时影响成绩
+        // 5. 改分后及格的，自动颁发证书；在事务提交后执行，避免失败时影响成绩
         if (ObjUtil.notEqual(respVO.getOldPassStatus(), ExamPassStatusEnum.PASSED.getStatus())
                 && ObjUtil.equal(respVO.getNewPassStatus(), ExamPassStatusEnum.PASSED.getStatus())) {
-            certificateService.createCertificateByAuto(exam, candidateService.getCandidate(oldAnswer.getCandidateId()));
+            ExamCandidateDO candidate = candidateService.getCandidate(oldAnswer.getCandidateId());
+            certificateService.createCertificateByAuto(exam, candidate);
         }
         return respVO;
     }
@@ -305,31 +310,61 @@ public class ExamMarkServiceImpl implements ExamMarkService {
                 convertSet(questions, ExamAnswerQuestionDO::getAnswerId));
         for (ExamAnswerQuestionDO question : questions) {
             ExamAnswerDO answer = answerMap.get(question.getAnswerId());
-            try {
-                List<ExamAnswerQuestionDO> wrongQuestions = new ArrayList<>();
-                ExamAnswerDO newAnswer = transactionTemplate.execute(status -> correctQuestion(
-                        exam, answer, question.getId(), correction, reqVO.getReason(), userId, respVO, wrongQuestions));
-                // 3. 已出分的答卷：新答错的试题加入错题本，及格后自动颁发证书
-                if (newAnswer != null && ObjUtil.equal(newAnswer.getStatus(), ExamAnswerStatusEnum.FINISHED.getStatus())) {
-                    answerService.handleAnswerFinished(exam, newAnswer, wrongQuestions);
-                }
-            } catch (Exception ex) {
-                log.error("[createCorrection][考试({}) 答卷({}) 重新判分失败]", exam.getId(), answer.getId(), ex);
-                respVO.setFailCount(respVO.getFailCount() + 1);
+            if (answer == null) {
+                log.warn("[createCorrection][考试({}) 答卷({}) 不存在，跳过重新判分]", exam.getId(), question.getAnswerId());
+                continue;
             }
+            // 2.1 重新判分
+            CorrectResult result;
+            try {
+                result = transactionTemplate.execute(status -> correctQuestion(
+                        exam, answer, question.getId(), correction, reqVO.getReason(), userId));
+            } catch (Exception ex) {
+                log.error("[createCorrection][考试({}) 答卷({}) 重新判分失败]", exam.getId(), question.getAnswerId(), ex);
+                respVO.setFailCount(respVO.getFailCount() + 1);
+                continue;
+            }
+            if (result == null) {
+                continue;
+            }
+            // 2.2 事务提交后才统计，避免回滚的答卷同时计入成功与失败
+            respVO.setTotalCount(respVO.getTotalCount() + 1);
+            if (result.getScoreChange() > 0) {
+                respVO.setUpCount(respVO.getUpCount() + 1);
+            } else if (result.getScoreChange() < 0) {
+                respVO.setDownCount(respVO.getDownCount() + 1);
+            }
+            // 2.3 已出分的答卷：新答错的试题加入错题本，及格后自动颁发证书
+            handleCorrectFinished(exam, result);
         }
         return respVO;
     }
 
     /**
+     * 处理重新判分后已出分的答卷；失败时只记录日志，不影响已提交的成绩与其它答卷
+     *
+     * @param exam 考试
+     * @param result 重新判分的结果
+     */
+    private void handleCorrectFinished(ExamExaminationDO exam, CorrectResult result) {
+        ExamAnswerDO answer = result.getAnswer();
+        if (ObjUtil.notEqual(answer.getStatus(), ExamAnswerStatusEnum.FINISHED.getStatus())) {
+            return;
+        }
+        try {
+            answerService.handleAnswerFinished(exam, answer, result.getWrongQuestions());
+        } catch (Exception ex) {
+            log.error("[handleCorrectFinished][考试({}) 答卷({}) 同步错题、颁发证书失败]", exam.getId(), answer.getId(), ex);
+        }
+    }
+
+    /**
      * 重新判分单份答卷
      *
-     * @param wrongQuestions 输出参数，勘误后新答错的试题
-     * @return 重新判分的答卷；跳过时返回 null
+     * @return 重新判分的结果；跳过时返回 null
      */
-    private ExamAnswerDO correctQuestion(ExamExaminationDO exam, ExamAnswerDO answer, Long answerQuestionId,
-                                         ExamExaminationDO.Correction correction, String reason, Long userId,
-                                         ExamCorrectionResultRespVO respVO, List<ExamAnswerQuestionDO> wrongQuestions) {
+    private CorrectResult correctQuestion(ExamExaminationDO exam, ExamAnswerDO answer, Long answerQuestionId,
+                                          ExamExaminationDO.Correction correction, String reason, Long userId) {
         // 1. 锁定考生、答卷后，重新查询作答，避免与交卷、阅卷、改分互相覆盖
         candidateService.getCandidateForUpdate(answer.getCandidateId());
         ExamAnswerDO lockedAnswer = answerService.getAnswerForUpdate(answer.getId());
@@ -350,6 +385,7 @@ public class ExamMarkServiceImpl implements ExamMarkService {
                 .setScoreRemark(result.getScoreRemark()).setAutoScore(result.getScore()).setFinalScore(result.getScore());
         answerService.updateAnswerQuestion(updateObj);
         // 勘误后答对的试题，移出由这份答卷产生的错题；新答错的试题，出分后加入错题本
+        List<ExamAnswerQuestionDO> wrongQuestions = new ArrayList<>();
         if (ObjUtil.equal(result.getResult(), ExamAnswerResultEnum.RIGHT.getResult())) {
             userQuestionService.removeWrongQuestionByAnswer(
                     answer.getUserId(), question.getQuestionId(), answer.getId());
@@ -357,10 +393,9 @@ public class ExamMarkServiceImpl implements ExamMarkService {
             wrongQuestions.add(new ExamAnswerQuestionDO().setId(question.getId())
                     .setQuestionId(question.getQuestionId()).setResult(result.getResult()));
         }
-        int change = result.getScore().compareTo(question.getFinalScore());
-        respVO.setTotalCount(respVO.getTotalCount() + 1);
-        if (change == 0) {
-            return lockedAnswer;
+        int scoreChange = result.getScore().compareTo(question.getFinalScore());
+        if (scoreChange == 0) {
+            return new CorrectResult(lockedAnswer, scoreChange, wrongQuestions);
         }
 
         // 3. 记录流水，并更新答卷、考生的成绩
@@ -369,12 +404,29 @@ public class ExamMarkServiceImpl implements ExamMarkService {
         markRecordMapper.insert(record);
         answerService.refreshAnswerScore(exam, answer.getId());
         candidateService.refreshCandidateScore(exam, answer.getCandidateId());
-        if (change > 0) {
-            respVO.setUpCount(respVO.getUpCount() + 1);
-        } else {
-            respVO.setDownCount(respVO.getDownCount() + 1);
-        }
-        return lockedAnswer;
+        return new CorrectResult(lockedAnswer, scoreChange, wrongQuestions);
+    }
+
+    /**
+     * 单份答卷重新判分的结果
+     */
+    @Data
+    @AllArgsConstructor
+    private static class CorrectResult {
+
+        /**
+         * 重新判分的答卷
+         */
+        private ExamAnswerDO answer;
+        /**
+         * 得分变化：大于 0 表示提高，小于 0 表示降低，等于 0 表示不变
+         */
+        private Integer scoreChange;
+        /**
+         * 勘误后新答错的试题
+         */
+        private List<ExamAnswerQuestionDO> wrongQuestions;
+
     }
 
     @VisibleForTesting
@@ -392,9 +444,6 @@ public class ExamMarkServiceImpl implements ExamMarkService {
         }
 
         // 2. 校验修正后的答案，和录题使用同一规则
-        if (reqVO.getStandardAnswer() == null) {
-            throw exception(EXAM_CORRECT_ANSWER_REQUIRED);
-        }
         correction.setStandardAnswer(validateStandardAnswer(paperQuestion, reqVO.getStandardAnswer()));
         return correction;
     }

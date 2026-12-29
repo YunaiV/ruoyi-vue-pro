@@ -140,16 +140,15 @@ public final class ExamQuestionUtils {
     private static final String[] ALLOW_ATTACHMENT_FALSE_WORDS = {"否", "不允许", "false", "0", "no", "n"};
 
     /**
-     * 规范化试题内容：清洗题干与解析的富文本、补齐默认值，并清空与题型无关的字段
+     * 规范化试题内容：补齐默认值，并清空与题型无关的字段
      *
-     * 选项内容按纯文本存储，只去掉首尾空白，避免 {@code List<String>}、{@code a < 10} 等内容被富文本清洗误删或转义
+     * 选项内容按纯文本存储，只去掉首尾空白
      *
      * @param reqVO 试题
      */
     public static void normalize(ExamQuestionSaveReqVO reqVO) {
         // 1. 通用字段；解析为空时归一为空字符串，保证更新时可以清空
-        reqVO.setStem(ExamHtmlUtils.clean(reqVO.getStem()))
-                .setAnalysis(StrUtil.blankToDefault(ExamHtmlUtils.clean(reqVO.getAnalysis()), StrUtil.EMPTY))
+        reqVO.setAnalysis(StrUtil.blankToDefault(reqVO.getAnalysis(), StrUtil.EMPTY))
                 .setKnowledgeId(ObjUtil.defaultIfNull(reqVO.getKnowledgeId(), ExamQuestionDO.KNOWLEDGE_ID_NONE))
                 .setDifficulty(ObjUtil.defaultIfNull(reqVO.getDifficulty(), ExamQuestionDifficultyEnum.MEDIUM.getDifficulty()))
                 .setDefaultScore(ObjUtil.defaultIfNull(reqVO.getDefaultScore(), DEFAULT_SCORE))

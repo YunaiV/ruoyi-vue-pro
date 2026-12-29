@@ -8,7 +8,6 @@ import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperPreviewRe
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperRuleStockReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperRuleStockRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperSaveReqVO;
-import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.paper.ExamPaperDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.paper.ExamPaperQuestionDO;
 import jakarta.validation.Valid;

@@ -5,7 +5,7 @@ package cn.iocoder.yudao.module.exam.enums;
  *
  * 只收录业务代码中动态校验的权限标识，与菜单配置的权限标识保持一致；接口上的 {@code @PreAuthorize} 仍直接书写权限标识
  *
- * @author HUIHUI
+ * @author 芋道源码
  */
 public interface ExamPermissionConstants {
 

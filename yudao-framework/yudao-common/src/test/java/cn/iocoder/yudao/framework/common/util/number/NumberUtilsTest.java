@@ -4,7 +4,8 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.util.List;
+import java.util.Arrays;
+import java.util.Collections;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -42,14 +43,14 @@ class NumberUtilsTest {
 
     @Test
     void testAverage() {
-        assertEquals(new BigDecimal("2.00"), NumberUtils.average(List.of(BigDecimal.ONE, new BigDecimal("3"))));
-        assertEquals(new BigDecimal("0.67"), NumberUtils.average(List.of(BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ZERO)));
+        assertEquals(new BigDecimal("2.00"), NumberUtils.average(Arrays.asList(BigDecimal.ONE, new BigDecimal("3"))));
+        assertEquals(new BigDecimal("0.67"), NumberUtils.average(Arrays.asList(BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ZERO)));
     }
 
     @Test
     void testAverage_empty() {
         assertNull(NumberUtils.average(null));
-        assertNull(NumberUtils.average(List.of()));
+        assertNull(NumberUtils.average(Collections.emptyList()));
     }
 
     @Test
@@ -102,7 +103,7 @@ class NumberUtilsTest {
     @Test
     void testGetPlainStringLength() {
         // 普通数字：与去掉末尾 0 后 toPlainString 的长度一致
-        for (String value : List.of("123", "-123", "0", "-0", "0.000", "12.3400", "-0.05", "123.45", "100", "1.5E+3",
+        for (String value : Arrays.asList("123", "-123", "0", "-0", "0.000", "12.3400", "-0.05", "123.45", "100", "1.5E+3",
                 "-9223372036854775808", "0.00000000001")) {
             BigDecimal number = new BigDecimal(value);
             assertEquals(number.stripTrailingZeros().toPlainString().length(), NumberUtils.getPlainStringLength(number), value);

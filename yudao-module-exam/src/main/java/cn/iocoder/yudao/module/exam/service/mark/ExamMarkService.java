@@ -24,11 +24,11 @@ public interface ExamMarkService {
     /**
      * 查询可以阅卷的考试列表
      *
-     * @param userId 用户编号
      * @param queryAll 是否查看全部
+     * @param userId 用户编号
      * @return 考试列表
      */
-    List<ExamExaminationDO> getMarkExamList(Long userId, boolean queryAll);
+    List<ExamExaminationDO> getMarkExamList(boolean queryAll, Long userId);
 
     /**
      * 查询阅卷的答卷分页

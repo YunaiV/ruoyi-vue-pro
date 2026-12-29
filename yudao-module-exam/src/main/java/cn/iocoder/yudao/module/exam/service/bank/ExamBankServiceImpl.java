@@ -26,12 +26,14 @@ import org.springframework.validation.annotation.Validated;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSetByFlatMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
 
@@ -172,8 +174,14 @@ public class ExamBankServiceImpl implements ExamBankService {
 
     @Override
     public ExamBankDO validateBankPractice(Long id, Long userId) {
+        // 1. 校验存在
         ExamBankDO bank = bankMapper.selectById(id);
-        if (bank == null || !isPracticeOpen(bank, getUserDeptId(userId))) {
+        if (bank == null) {
+            throw exception(PRACTICE_BANK_NOT_OPEN);
+        }
+        // 2. 校验对用户开放
+        Set<Long> userDeptIds = getUserPracticeDeptIds(Collections.singletonList(bank), userId);
+        if (!isPracticeOpen(bank, userDeptIds)) {
             throw exception(PRACTICE_BANK_NOT_OPEN);
         }
         return bank;
@@ -208,37 +216,55 @@ public class ExamBankServiceImpl implements ExamBankService {
         if (CollUtil.isEmpty(banks)) {
             return Collections.emptyList();
         }
-        Long deptId = getUserDeptId(userId);
-        return filterList(banks, bank -> isPracticeOpen(bank, deptId));
+        Set<Long> userDeptIds = getUserPracticeDeptIds(banks, userId);
+        return filterList(banks, bank -> isPracticeOpen(bank, userDeptIds));
     }
 
     /**
-     * 查询用户的所属部门编号
+     * 查询用户命中的刷题部门编号：用户的所属部门，以及它在题库开放部门内的各级上级部门
      *
+     * 所有题库的开放部门只批量查询 1 次，之后在内存中按上级部门回溯，避免逐个题库查询
+     *
+     * @param banks 题库列表
      * @param userId 用户编号
-     * @return 部门编号；用户为空、不存在或未分配部门时为空
+     * @return 部门编号集合；题库都对全员开放，或用户为空、不存在、未分配部门时为空
      */
-    private Long getUserDeptId(Long userId) {
-        AdminUserRespDTO user = userId == null ? null : adminUserApi.getUser(userId);
-        return user != null ? user.getDeptId() : null;
+    private Set<Long> getUserPracticeDeptIds(Collection<ExamBankDO> banks, Long userId) {
+        // 1. 查询开放部门，以及用户的所属部门
+        Set<Long> practiceDeptIds = convertSetByFlatMap(banks, ExamBankDO::getPracticeDeptIds, List::stream);
+        if (CollUtil.isEmpty(practiceDeptIds) || userId == null) {
+            return Collections.emptySet();
+        }
+        AdminUserRespDTO user = adminUserApi.getUser(userId);
+        if (user == null || user.getDeptId() == null) {
+            return Collections.emptySet();
+        }
+
+        // 2. 从所属部门开始，逐级回溯上级部门；只在开放部门的下级部门内回溯
+        List<DeptRespDTO> childDepts = deptApi.getChildDeptList(practiceDeptIds);
+        Map<Long, DeptRespDTO> childDeptMap = convertMap(childDepts, DeptRespDTO::getId);
+        Set<Long> userDeptIds = new HashSet<>();
+        Long deptId = user.getDeptId();
+        while (deptId != null && userDeptIds.add(deptId)) {
+            DeptRespDTO dept = childDeptMap.get(deptId);
+            deptId = dept != null ? dept.getParentId() : null;
+        }
+        return userDeptIds;
     }
 
     /**
-     * 判断题库是否对指定部门开放刷题：开放范围为空表示全员，否则包含所选部门的下级部门
+     * 判断题库是否对用户开放刷题：开放范围为空表示全员，否则包含所选部门的下级部门
+     *
+     * @param bank 题库
+     * @param userDeptIds 用户命中的刷题部门编号，参见 {@link #getUserPracticeDeptIds(Collection, Long)}
+     * @return 是否开放
      */
-    private boolean isPracticeOpen(ExamBankDO bank, Long deptId) {
+    private boolean isPracticeOpen(ExamBankDO bank, Set<Long> userDeptIds) {
         if (CommonStatusEnum.isDisable(bank.getStatus()) || !bank.getPracticeEnabled()) {
             return false;
         }
-        if (CollUtil.isEmpty(bank.getPracticeDeptIds())) {
-            return true;
-        }
-        if (deptId == null) {
-            return false;
-        }
-        List<DeptRespDTO> children = deptApi.getChildDeptList(bank.getPracticeDeptIds());
-        return bank.getPracticeDeptIds().contains(deptId)
-                || CollUtil.contains(convertSet(children, DeptRespDTO::getId), deptId);
+        return CollUtil.isEmpty(bank.getPracticeDeptIds())
+                || CollUtil.containsAny(userDeptIds, bank.getPracticeDeptIds());
     }
 
     @Override

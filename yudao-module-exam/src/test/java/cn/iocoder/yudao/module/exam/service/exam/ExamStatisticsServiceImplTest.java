@@ -37,7 +37,6 @@ import cn.iocoder.yudao.module.exam.service.paper.ExamPaperServiceImpl;
 import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionServiceImpl;
 import cn.iocoder.yudao.module.exam.service.question.ExamQuestionServiceImpl;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
-import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
@@ -63,7 +62,6 @@ import java.util.function.Consumer;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -199,20 +197,14 @@ public class ExamStatisticsServiceImplTest extends BaseDbUnitTest {
         // mock 方法：A、B 在部门 10；管理员没有部门，阅卷人已删除
         when(adminUserApi.getUserMap(anyCollection())).thenReturn(Map.of(ADMIN_USER_ID, buildUser(ADMIN_USER_ID, null),
                 USER_ID_A, buildUser(USER_ID_A, 10L), USER_ID_B, buildUser(USER_ID_B, 10L)));
-        DeptRespDTO dept = new DeptRespDTO();
-        dept.setId(10L);
-        dept.setName("研发部");
-        when(deptApi.getDeptMap(Collections.singleton(10L))).thenReturn(Collections.singletonMap(10L, dept));
 
         // 调用
         Map<Long, ExamStatisticsRespVO.Dept> deptMap = convertMap(
                 statisticsService.getExamStatistics(examinationId).getDepts(), ExamStatisticsRespVO.Dept::getDeptId);
         // 断言：没有部门、已删除的用户，都归到未分配部门
         assertEquals(2, deptMap.size());
-        assertEquals("研发部", deptMap.get(10L).getDeptName());
         assertEquals(2, deptMap.get(10L).getCandidateCount());
         assertEquals(1, deptMap.get(10L).getPassCount());
-        assertNull(deptMap.get(0L).getDeptName());
         assertEquals(2, deptMap.get(0L).getCandidateCount());
     }
 

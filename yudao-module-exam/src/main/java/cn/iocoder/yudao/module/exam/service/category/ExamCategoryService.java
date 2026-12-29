@@ -58,6 +58,14 @@ public interface ExamCategoryService {
     void validateCategory(Long id, Integer type);
 
     /**
+     * 批量校验考试分类存在、类型一致，且自身与全部上级都启用
+     *
+     * @param ids 编号数组；其中为空或 0 的表示未分类，不校验
+     * @param type 类型
+     */
+    void validateCategoryList(Collection<Long> ids, Integer type);
+
+    /**
      * 查询考试分类
      *
      * @param id 编号

@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.exam.controller.admin.certificate;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
@@ -80,29 +81,13 @@ public class ExamCertificateController {
         ExcelUtils.write(response, "证书记录.xls", "数据", ExamCertificateRespVO.class, buildCertificateList(list));
     }
 
-    @GetMapping("/get")
-    @Operation(summary = "查询证书")
-    @Parameter(name = "id", description = "编号", required = true, example = "1024")
-    @PreAuthorize("@ss.hasPermission('exam:certificate:query')")
-    public CommonResult<ExamCertificateRespVO> getCertificate(@RequestParam("id") Long id) {
-        ExamCertificateDO certificate = certificateService.getCertificate(id);
-        return success(buildCertificate(certificate));
-    }
-
     @GetMapping("/pending-user-page")
     @Operation(summary = "查询已及格、未持证的考生分页")
     @PreAuthorize("@ss.hasPermission('exam:certificate:issue')")
     public CommonResult<PageResult<ExamCertificatePendingUserRespVO>> getPendingUserPage(
             @Valid ExamCertificatePendingUserPageReqVO pageReqVO) {
         PageResult<ExamCandidateDO> pageResult = certificateService.getPendingUserPage(pageReqVO);
-        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(
-                convertSet(pageResult.getList(), ExamCandidateDO::getUserId));
-        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(userMap.values(), AdminUserRespDTO::getDeptId));
-        return success(BeanUtils.toBean(pageResult, ExamCertificatePendingUserRespVO.class, candidate ->
-                MapUtils.findAndThen(userMap, candidate.getUserId(), user -> {
-                    candidate.setNickname(user.getNickname());
-                    MapUtils.findAndThen(deptMap, user.getDeptId(), dept -> candidate.setDeptName(dept.getName()));
-                })));
+        return success(new PageResult<>(buildPendingUserList(pageResult.getList()), pageResult.getTotal()));
     }
 
     @PostMapping("/issue")
@@ -153,18 +138,27 @@ public class ExamCertificateController {
 
     // ========== VO 拼装 ==========
 
-    private ExamCertificateRespVO buildCertificate(ExamCertificateDO certificate) {
-        if (certificate == null) {
-            return null;
-        }
-        return buildCertificateList(Collections.singletonList(certificate)).get(0);
-    }
-
     private List<ExamCertificateRespVO> buildCertificateList(List<ExamCertificateDO> list) {
+        if (CollUtil.isEmpty(list)) {
+            return Collections.emptyList();
+        }
         Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(list, ExamCertificateDO::getDeptId));
         return BeanUtils.toBean(list, ExamCertificateRespVO.class, certificate ->
                 MapUtils.findAndThen(deptMap, certificate.getDeptId(),
                         dept -> certificate.setDeptName(dept.getName())));
+    }
+
+    private List<ExamCertificatePendingUserRespVO> buildPendingUserList(List<ExamCandidateDO> list) {
+        if (CollUtil.isEmpty(list)) {
+            return Collections.emptyList();
+        }
+        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(list, ExamCandidateDO::getUserId));
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(userMap.values(), AdminUserRespDTO::getDeptId));
+        return BeanUtils.toBean(list, ExamCertificatePendingUserRespVO.class, candidate ->
+                MapUtils.findAndThen(userMap, candidate.getUserId(), user -> {
+                    candidate.setNickname(user.getNickname());
+                    MapUtils.findAndThen(deptMap, user.getDeptId(), dept -> candidate.setDeptName(dept.getName()));
+                }));
     }
 
 }

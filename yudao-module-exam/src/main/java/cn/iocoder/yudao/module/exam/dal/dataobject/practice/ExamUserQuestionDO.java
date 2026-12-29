@@ -83,8 +83,8 @@ public class ExamUserQuestionDO extends TenantBaseDO {
     /**
      * 最近答错来源编号
      *
-     * {@link ExamWrongSourceTypeEnum#EXAM} 时，关联 {@link ExamAnswerDO#getId()}
-     * {@link ExamWrongSourceTypeEnum#PRACTICE} 时，关联 {@link ExamPracticeRecordDO#getId()}
+     * 1. {@link ExamWrongSourceTypeEnum#EXAM} 时，关联 {@link ExamAnswerDO#getId()}
+     * 2. {@link ExamWrongSourceTypeEnum#PRACTICE} 时，关联 {@link ExamPracticeRecordDO#getId()}
      */
     private Long lastWrongSourceId;
     /**

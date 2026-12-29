@@ -89,8 +89,9 @@ public class ExamHomeController {
         // 2. 进行中的考试；个人延期的考生也可能在答题，因此答题人数按答卷状态统计
         List<ExamExaminationDO> ongoingExams = examService.getExamListByDisplayStatus(
                 ExamExaminationDisplayStatusEnum.ONGOING.getStatus());
+        Long answeringCount = answerService.getAnswerCountByStatus(ExamAnswerStatusEnum.ANSWERING.getStatus());
         respVO.setOngoingExamCount(ongoingExams.size()).setOngoingExams(buildOngoingExamList(ongoingExams))
-                .setAnsweringCount(answerService.getAnswerCountByStatus(ExamAnswerStatusEnum.ANSWERING.getStatus()));
+                .setAnsweringCount(answeringCount);
         // 3. 试题
         List<ExamBankDO> banks = bankService.getEnableBankList();
         Map<Long, Long> questionCountMap = questionService.getEnableQuestionCountMapByBankIds(
@@ -99,9 +100,10 @@ public class ExamHomeController {
                 .setQuestionCount(questionCountMap.values().stream().mapToLong(Long::longValue).sum());
         // 4. 证书
         LocalDateTime monthTime = LocalDate.now().withDayOfMonth(1).atStartOfDay();
-        respVO.setMonthCertificateCount(certificateService.getValidCertificateCountByIssueTime(
-                        monthTime, monthTime.plusMonths(1)))
-                .setExpiringCertificateCount(certificateService.getExpiringCertificateCount());
+        Long monthCertificateCount = certificateService.getValidCertificateCountByIssueTime(
+                monthTime, monthTime.plusMonths(1));
+        Long expiringCertificateCount = certificateService.getExpiringCertificateCount();
+        respVO.setMonthCertificateCount(monthCertificateCount).setExpiringCertificateCount(expiringCertificateCount);
         // 5. 趋势
         respVO.setTrends(buildTrendList());
         return success(respVO);

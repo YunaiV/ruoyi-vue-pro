@@ -22,11 +22,16 @@ import cn.iocoder.yudao.module.exam.dal.dataobject.mark.ExamMarkRecordDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.paper.ExamPaperDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerStatusEnum;
+import cn.iocoder.yudao.module.exam.enums.answer.ExamPortalAnswerResultEnum;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
 import cn.iocoder.yudao.module.exam.service.mark.ExamMarkService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
 import cn.iocoder.yudao.module.exam.util.ExamAnswerUtils;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -69,6 +74,11 @@ public class ExamPortalAnswerController {
     @Resource
     private ExamMarkService markService;
 
+    @Resource
+    private AdminUserApi adminUserApi;
+    @Resource
+    private DeptApi deptApi;
+
     @PostMapping("/start")
     @Operation(summary = "开考", description = "返回答卷编号；已有答题中的答卷时，直接返回")
     @PreAuthorize("@ss.hasPermission('exam:portal-exam:query')")
@@ -81,7 +91,10 @@ public class ExamPortalAnswerController {
     @Operation(summary = "进入考场", description = "返回试题与已保存的作答，不包含答案与解析")
     @PreAuthorize("@ss.hasPermission('exam:portal-exam:query')")
     public CommonResult<ExamPortalAnswerEnterRespVO> enterAnswer(@Valid @RequestBody ExamPortalAnswerEnterReqVO enterReqVO) {
-        return success(answerService.enterAnswer(enterReqVO, getLoginUserId()));
+        Long userId = getLoginUserId();
+        ExamPortalAnswerEnterRespVO respVO = answerService.enterAnswer(enterReqVO, userId);
+        fillCandidate(respVO, userId);
+        return success(respVO);
     }
 
     @PutMapping("/save-answer-list")
@@ -148,6 +161,24 @@ public class ExamPortalAnswerController {
 
     // ========== VO 拼装 ==========
 
+    /**
+     * 填充考生的姓名与部门；未能进入考场时不填充，用户或部门已删除时留空
+     */
+    private void fillCandidate(ExamPortalAnswerEnterRespVO respVO, Long userId) {
+        if (ObjUtil.notEqual(respVO.getResult(), ExamPortalAnswerResultEnum.OK.getResult())) {
+            return;
+        }
+        AdminUserRespDTO user = adminUserApi.getUser(userId);
+        if (user == null) {
+            return;
+        }
+        respVO.setNickname(user.getNickname());
+        if (user.getDeptId() != null) {
+            DeptRespDTO dept = deptApi.getDept(user.getDeptId());
+            respVO.setDeptName(dept != null ? dept.getName() : null);
+        }
+    }
+
     private ExamPortalAnswerRespVO buildAnswer(ExamAnswerDO answer, ExamExaminationDO exam) {
         boolean scoreVisible = exam != null && ExamAnswerUtils.isFinished(answer) && ExamAnswerUtils.isScoreVisible(exam);
         ExamPortalAnswerRespVO respVO = new ExamPortalAnswerRespVO().setId(answer.getId())
@@ -169,7 +200,8 @@ public class ExamPortalAnswerController {
         ExamPaperDO paper = paperService.getPaper(answer.getPaperId());
         Map<String, List<ExamAnswerQuestionDO>> questionMap = convertMultiMap(
                 questions, ExamAnswerQuestionDO::getSectionKey);
-        return convertList(paper.getSections(), section -> {
+        List<ExamPaperDO.Section> sections = paper != null ? paper.getSections() : Collections.emptyList();
+        return convertList(sections, section -> {
             List<ExamAnswerQuestionDO> sectionQuestions = questionMap.getOrDefault(
                     section.getKey(), Collections.emptyList());
             ExamPortalAnswerDetailRespVO.Section respVO = new ExamPortalAnswerDetailRespVO.Section()

@@ -1,12 +1,16 @@
 package cn.iocoder.yudao.module.exam.dal.mysql.paper;
 
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.exam.dal.dataobject.paper.ExamPaperQuestionDO;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 试卷试题 Mapper
@@ -24,8 +28,14 @@ public interface ExamPaperQuestionMapper extends BaseMapperX<ExamPaperQuestionDO
                 .orderByAsc(ExamPaperQuestionDO::getId));
     }
 
-    default List<ExamPaperQuestionDO> selectListByQuestionIds(Collection<Long> questionIds) {
-        return selectList(ExamPaperQuestionDO::getQuestionId, questionIds);
+    /**
+     * 查询使用指定试题的试卷数；同一份试卷只计 1 次
+     */
+    default Long selectPaperCountByQuestionId(Long questionId) {
+        List<Map<String, Object>> result = selectMaps(new QueryWrapper<ExamPaperQuestionDO>()
+                .select("COUNT(DISTINCT paper_id) AS total_count")
+                .eq("question_id", questionId));
+        return MapUtil.getLong(CollUtil.getFirst(result), "total_count", 0L);
     }
 
     default List<ExamPaperQuestionDO> selectListByPaperIdAndQuestionIds(Long paperId,

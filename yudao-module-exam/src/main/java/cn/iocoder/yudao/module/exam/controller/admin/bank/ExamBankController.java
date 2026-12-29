@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.exam.controller.admin.bank;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
@@ -149,6 +150,9 @@ public class ExamBankController {
      * @return 题库响应列表
      */
     private List<ExamBankRespVO> buildBankList(List<ExamBankDO> list) {
+        if (CollUtil.isEmpty(list)) {
+            return Collections.emptyList();
+        }
         Map<Long, ExamCategoryDO> categoryMap = categoryService.getCategoryMap(
                 convertSet(list, ExamBankDO::getCategoryId));
         Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(list, ExamBankDO::getDeptId));

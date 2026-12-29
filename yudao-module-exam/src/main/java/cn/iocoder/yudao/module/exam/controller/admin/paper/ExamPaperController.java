@@ -6,9 +6,11 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.*;
+import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.category.ExamCategoryDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.paper.ExamPaperDO;
 import cn.iocoder.yudao.module.exam.enums.paper.ExamPaperStatusEnum;
+import cn.iocoder.yudao.module.exam.service.bank.ExamBankService;
 import cn.iocoder.yudao.module.exam.service.category.ExamCategoryService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
@@ -46,6 +48,8 @@ public class ExamPaperController {
     private ExamPaperService paperService;
     @Resource
     private ExamCategoryService categoryService;
+    @Resource
+    private ExamBankService bankService;
     @Resource
     private ExamExaminationService examService;
 
@@ -120,7 +124,9 @@ public class ExamPaperController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('exam:paper:query')")
     public CommonResult<ExamPaperComposeRespVO> getPaperCompose(@RequestParam("id") Long id) {
-        return success(paperService.getPaperCompose(id));
+        ExamPaperComposeRespVO compose = paperService.getPaperCompose(id);
+        fillPaperComposeRules(compose);
+        return success(compose);
     }
 
     @GetMapping("/page")
@@ -188,6 +194,27 @@ public class ExamPaperController {
             MapUtils.findAndThen(categoryMap, paper.getCategoryId(),
                     category -> paper.setCategoryName(category.getName()));
             paper.setExamCount(examCountMap.getOrDefault(paper.getId(), 0L));
+        });
+    }
+
+    /**
+     * 填充抽题规则的题库名称与知识点名称
+     *
+     * @param compose 组卷信息；试卷不存在时为空
+     */
+    private void fillPaperComposeRules(ExamPaperComposeRespVO compose) {
+        if (compose == null || CollUtil.isEmpty(compose.getRules())) {
+            return;
+        }
+        List<ExamPaperComposeRespVO.Rule> rules = compose.getRules();
+        Map<Long, ExamBankDO> bankMap = bankService.getBankMap(
+                convertSet(rules, ExamPaperComposeRespVO.Rule::getBankId));
+        Map<Long, ExamCategoryDO> knowledgeMap = categoryService.getCategoryMap(
+                convertSet(rules, ExamPaperComposeRespVO.Rule::getKnowledgeId));
+        rules.forEach(rule -> {
+            MapUtils.findAndThen(bankMap, rule.getBankId(), bank -> rule.setBankName(bank.getName()));
+            MapUtils.findAndThen(knowledgeMap, rule.getKnowledgeId(),
+                    knowledge -> rule.setKnowledgeName(knowledge.getName()));
         });
     }
 

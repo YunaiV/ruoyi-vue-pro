@@ -80,7 +80,7 @@ public interface ExamCandidateService {
     void removeCandidateListByExaminationId(Long examinationId);
 
     /**
-     * 解除考生的违纪标记，并重新计算最终成绩；已作废的答卷不恢复
+     * 解除考生的违纪标记：恢复作废的答卷，并重新计算最终成绩
      *
      * @param id 编号
      */
@@ -200,6 +200,28 @@ public interface ExamCandidateService {
      * @return 考生列表
      */
     List<ExamCandidateDO> getCandidateListByExaminationIdAndPassStatus(Long examinationId, Integer passStatus);
+
+    /**
+     * 查询考试中指定用户的考生列表
+     *
+     * @param examinationId 考试编号
+     * @param userIds 用户编号数组
+     * @return 考生列表
+     */
+    List<ExamCandidateDO> getCandidateListByExaminationIdAndUserIds(Long examinationId, Collection<Long> userIds);
+
+    /**
+     * 查询考试中指定用户的考生 Map
+     *
+     * @param examinationId 考试编号
+     * @param userIds 用户编号数组
+     * @return 用户编号与考生的映射
+     */
+    default Map<Long, ExamCandidateDO> getCandidateMapByExaminationIdAndUserIds(Long examinationId,
+                                                                                Collection<Long> userIds) {
+        List<ExamCandidateDO> list = getCandidateListByExaminationIdAndUserIds(examinationId, userIds);
+        return convertMap(list, ExamCandidateDO::getUserId);
+    }
 
     /**
      * 查询用户的正常考生列表

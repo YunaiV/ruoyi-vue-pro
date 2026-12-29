@@ -5,7 +5,6 @@ import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionImp
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionImportRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionSaveReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionStatRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionTextImportReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionUpdateBankReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
@@ -121,14 +120,6 @@ public interface ExamQuestionService {
      * @return 试题编号列表
      */
     List<Long> getEnableQuestionIdListByRule(Long bankId, Integer type, Long knowledgeId, Integer difficulty);
-
-    /**
-     * 查询试题的使用与作答统计
-     *
-     * @param id 编号
-     * @return 统计
-     */
-    ExamQuestionStatRespVO getQuestionStat(Long id);
 
     /**
      * 查询题库下的试题数量，包含已停用的试题

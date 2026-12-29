@@ -73,8 +73,8 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
         // 1. 筛选答错、部分正确的试题；已删除的试题无法重练，因此不同步
         Long answerId = answer.getId();
         if (wrongQuestions == null) {
-            wrongQuestions = filterList(answerService.getAnswerQuestionList(answerId),
-                    question -> ExamAnswerResultEnum.isWrong(question.getResult()));
+            List<ExamAnswerQuestionDO> questions = answerService.getAnswerQuestionList(answerId);
+            wrongQuestions = filterList(questions, question -> ExamAnswerResultEnum.isWrong(question.getResult()));
         }
         if (CollUtil.isEmpty(wrongQuestions)) {
             return;
@@ -87,9 +87,9 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
 
         // 2. 已有记录的批量更新，没有记录的批量插入
         Long userId = answer.getUserId();
-        Map<Long, ExamUserQuestionDO> existMap = convertMap(
-                userQuestionMapper.selectListByUserIdAndQuestionIds(userId, questionMap.keySet()),
-                ExamUserQuestionDO::getQuestionId);
+        List<ExamUserQuestionDO> existList = userQuestionMapper.selectListByUserIdAndQuestionIds(
+                userId, questionMap.keySet());
+        Map<Long, ExamUserQuestionDO> existMap = convertMap(existList, ExamUserQuestionDO::getQuestionId);
         LocalDateTime now = LocalDateTime.now();
         List<Long> existIds = new ArrayList<>();
         List<ExamUserQuestionDO> createList = new ArrayList<>();
@@ -115,15 +115,15 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
     @Override
     public void createWrongQuestion(Long userId, ExamQuestionDO question, Integer sourceType, Long sourceId) {
         LocalDateTime now = LocalDateTime.now();
+        ExamUserQuestionDO createObj = buildUserQuestion(userId, question).setWrong(true).setWrongCount(1)
+                .setLastWrongTime(now).setLastWrongSourceType(sourceType).setLastWrongSourceId(sourceId);
         saveUserQuestion(userId, question.getId(),
-                id -> userQuestionMapper.updateWrongById(id, sourceType, sourceId, now),
-                buildUserQuestion(userId, question).setWrong(true).setWrongCount(1).setLastWrongTime(now)
-                        .setLastWrongSourceType(sourceType).setLastWrongSourceId(sourceId));
+                id -> userQuestionMapper.updateWrongById(id, sourceType, sourceId, now), createObj);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateWrongQuestionRight(Long userId, Long questionId) {
+    public void updateWrongQuestionRight(Long questionId, Long userId) {
         userQuestionMapper.updateRightStreakIncr(userId, questionId);
         userQuestionMapper.updateWrongRemoveByRightStreakGe(userId, questionId, WRONG_REMOVE_RIGHT_STREAK);
     }
@@ -136,7 +136,8 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
 
     @Override
     public void removeWrongQuestion(Long questionId, Long userId) {
-        if (userQuestionMapper.updateWrongRemove(userId, questionId) == 0) {
+        int updateCount = userQuestionMapper.updateWrongRemove(userId, questionId);
+        if (updateCount == 0) {
             throw exception(PRACTICE_QUESTION_NOT_ACCESSIBLE);
         }
     }
@@ -152,13 +153,13 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
             userQuestionMapper.updateFavoriteById(exist.getId(), favorite, now);
             return;
         }
-        if (!favorite) {
+        if (!Boolean.TRUE.equals(favorite)) {
             return;
         }
         ExamQuestionDO question = validateQuestionAccessible(userId, questionId);
+        ExamUserQuestionDO createObj = buildUserQuestion(userId, question).setFavorite(true).setFavoriteTime(now);
         saveUserQuestion(userId, questionId,
-                id -> userQuestionMapper.updateFavoriteById(id, favorite, now),
-                buildUserQuestion(userId, question).setFavorite(favorite).setFavoriteTime(now));
+                id -> userQuestionMapper.updateFavoriteById(id, true, now), createObj);
     }
 
     /**
@@ -175,7 +176,8 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
             return question;
         }
         // 情况二：试题启用且所在的题库对本人开放刷题
-        List<Long> bankIds = convertList(bankService.getPracticeBankList(userId), ExamBankDO::getId);
+        List<ExamBankDO> banks = bankService.getPracticeBankList(userId);
+        List<Long> bankIds = convertList(banks, ExamBankDO::getId);
         if (CommonStatusEnum.isEnable(question.getStatus()) && bankIds.contains(question.getBankId())) {
             return question;
         }
@@ -226,7 +228,7 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
     // ========== 查询 ==========
 
     @Override
-    public ExamUserQuestionDO getUserQuestion(Long userId, Long questionId) {
+    public ExamUserQuestionDO getUserQuestion(Long questionId, Long userId) {
         return userQuestionMapper.selectByUserIdAndQuestionId(userId, questionId);
     }
 
@@ -242,6 +244,9 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
             return true;
         }
         ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
+        if (exam == null) {
+            return true;
+        }
         return examService.isAnswerVisible(exam);
     }
 
@@ -278,11 +283,11 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
     }
 
     @Override
-    public List<Long> getWrongQuestionIdList(Long userId, Long bankId) {
+    public List<Long> getWrongQuestionIdList(Long bankId, Long userId) {
         List<ExamUserQuestionDO> wrongList = userQuestionMapper.selectListByWrong(userId, bankId);
         List<Long> questionIds = convertList(wrongList, ExamUserQuestionDO::getQuestionId);
         // 过滤已删除的试题
-        Map<Long, ExamQuestionDO> questionMap = questionService.getQuestionMap(questionIds);
+        Map<Long, ExamQuestionDO> questionMap = questionService.getQuestionSimpleMap(questionIds);
         return filterList(questionIds, questionId -> ObjUtil.isNotNull(questionMap.get(questionId)));
     }
 

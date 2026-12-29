@@ -64,7 +64,7 @@ public class ExamPortalAnswerDetailRespVO {
         @Schema(description = "大题标题", requiredMode = Schema.RequiredMode.REQUIRED, example = "一、单选题")
         private String title;
 
-        @Schema(description = "得分", requiredMode = Schema.RequiredMode.REQUIRED, example = "28")
+        @Schema(description = "得分；答案不可见时为空", example = "28")
         private BigDecimal score;
 
         @Schema(description = "满分", requiredMode = Schema.RequiredMode.REQUIRED, example = "30")

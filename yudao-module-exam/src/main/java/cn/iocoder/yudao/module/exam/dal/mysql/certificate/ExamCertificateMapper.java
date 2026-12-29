@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.exam.dal.mysql.certificate;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.framework.mybatis.core.query.LambdaUpdateWrapperX;
 import cn.iocoder.yudao.module.exam.controller.admin.certificate.vo.certificate.ExamCertificatePageReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.certificate.ExamCertificateDO;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -34,6 +35,12 @@ public interface ExamCertificateMapper extends BaseMapperX<ExamCertificateDO> {
 
     default ExamCertificateDO selectByExaminationIdAndUserId(Long examinationId, Long userId) {
         return selectOne(ExamCertificateDO::getExaminationId, examinationId, ExamCertificateDO::getUserId, userId);
+    }
+
+    default List<ExamCertificateDO> selectListByExaminationIdAndUserIds(Long examinationId, Collection<Long> userIds) {
+        return selectList(new LambdaQueryWrapperX<ExamCertificateDO>()
+                .eq(ExamCertificateDO::getExaminationId, examinationId)
+                .in(ExamCertificateDO::getUserId, userIds));
     }
 
     default ExamCertificateDO selectByIdAndUserId(Long id, Long userId) {
@@ -78,10 +85,9 @@ public interface ExamCertificateMapper extends BaseMapperX<ExamCertificateDO> {
      * 补发：在原记录恢复；改为永久有效时，需要清空到期时间
      */
     default int updateReissueByIdAndStatus(Long id, Integer status, ExamCertificateDO updateObj) {
-        LocalDateTime expireTime = updateObj.getExpireTime();
-        return update(updateObj.setExpireTime(null), new LambdaUpdateWrapper<ExamCertificateDO>()
+        return update(updateObj, new LambdaUpdateWrapperX<ExamCertificateDO>()
                 .eq(ExamCertificateDO::getId, id).eq(ExamCertificateDO::getStatus, status)
-                .set(ExamCertificateDO::getExpireTime, expireTime, JDBC_TYPE_TIMESTAMP));
+                .setNullIfAbsent(ExamCertificateDO::getExpireTime, updateObj.getExpireTime()));
     }
 
 }

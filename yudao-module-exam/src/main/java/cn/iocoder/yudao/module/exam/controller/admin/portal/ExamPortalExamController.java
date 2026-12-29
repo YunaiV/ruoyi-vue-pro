@@ -134,10 +134,11 @@ public class ExamPortalExamController {
             ExamAnswerDO answer = ExamAnswerUtils.getAnsweringAnswer(answers);
             respVO.setAnsweringAnswerId(answer.getId()).setDeadlineTime(answer.getDeadlineTime());
         }
-        // 违纪由管理员明确处理，不受公布策略限制
-        boolean violation = ObjUtil.equal(candidate.getPassStatus(), ExamPassStatusEnum.VIOLATION.getStatus());
-        if (violation || ExamAnswerUtils.isScoreVisible(exam)) {
+        // 成绩公布后，返回及格状态与最终成绩；违纪由管理员明确处理，未公布时也返回及格状态，但不返回成绩
+        if (ExamAnswerUtils.isScoreVisible(exam)) {
             respVO.setPassStatus(candidate.getPassStatus()).setFinalScore(candidate.getFinalScore());
+        } else if (ObjUtil.equal(candidate.getPassStatus(), ExamPassStatusEnum.VIOLATION.getStatus())) {
+            respVO.setPassStatus(candidate.getPassStatus());
         }
         return respVO;
     }

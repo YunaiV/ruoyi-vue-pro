@@ -33,6 +33,11 @@ public enum ExamAnswerStatusEnum implements ArrayValuable<Integer> {
             MARKING.getStatus(), FINISHED.getStatus());
 
     /**
+     * 已交卷的状态：待阅卷、已完成
+     */
+    public static final List<Integer> SUBMITTED_STATUSES = Arrays.asList(MARKING.getStatus(), FINISHED.getStatus());
+
+    /**
      * 状态
      */
     private final Integer status;

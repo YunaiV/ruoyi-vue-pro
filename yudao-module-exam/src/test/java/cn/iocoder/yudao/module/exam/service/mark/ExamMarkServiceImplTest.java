@@ -53,6 +53,9 @@ import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -60,6 +63,7 @@ import org.springframework.boot.autoconfigure.transaction.TransactionAutoConfigu
 import org.springframework.context.annotation.Import;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -73,6 +77,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
@@ -80,9 +85,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 
 /**
@@ -101,12 +110,13 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
     private static final Long MARKER_USER_ID = 201L;
     private static final Long ADMIN_USER_ID = 1L;
     private static final String USER_IP = "127.0.0.1";
+    private static final Validator VALIDATOR = Validation.buildDefaultValidatorFactory().getValidator();
 
     @Resource
     private ExamPaperService paperService;
     @Resource
     private ExamExaminationService examService;
-    @Resource
+    @MockitoSpyBean
     private ExamAnswerService answerService;
 
     @Resource
@@ -191,11 +201,11 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
         createExam(true, exam -> exam.setMarkerUserIds(Collections.singletonList(ADMIN_USER_ID)));
 
         // 调用，并断言：没有“查看全部”权限时，只返回本人负责的考试
-        List<ExamExaminationDO> list = markService.getMarkExamList(MARKER_USER_ID, false);
+        List<ExamExaminationDO> list = markService.getMarkExamList(false, MARKER_USER_ID);
         assertEquals(1, list.size());
         assertEquals(examinationId, list.get(0).getId());
-        assertTrue(markService.getMarkExamList(USER_ID_B, false).isEmpty());
-        assertEquals(2, markService.getMarkExamList(USER_ID_B, true).size());
+        assertTrue(markService.getMarkExamList(false, USER_ID_B).isEmpty());
+        assertEquals(2, markService.getMarkExamList(true, USER_ID_B).size());
     }
 
     @Test
@@ -383,7 +393,7 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testCreateCorrection_invalid() {
+    public void testCreateCorrection_essayNotSupported() {
         // 准备参数
         Long examinationId = createExam(true, exam -> {});
         ExamCorrectionSaveReqVO reqVO = new ExamCorrectionSaveReqVO().setExaminationId(examinationId)
@@ -392,14 +402,73 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：简答题不支持勘误
         assertServiceException(() -> markService.createCorrection(reqVO, ADMIN_USER_ID),
                 EXAM_QUESTION_NOT_EXISTS);
+    }
 
-        // 调用，并断言异常：没有填写答案
-        assertServiceException(() -> markService.createCorrection(reqVO.setQuestionId(single.getId())
-                .setFullScore(false), ADMIN_USER_ID), EXAM_CORRECT_ANSWER_REQUIRED);
+    @Test
+    public void testCreateCorrection_standardAnswerRequired() {
+        // 准备参数：不是全员满分，且没有填写答案
+        ExamCorrectionSaveReqVO reqVO = new ExamCorrectionSaveReqVO().setExaminationId(1L)
+                .setQuestionId(single.getId()).setFullScore(false).setReason("原因");
+
+        // 调用，并断言：答案是否必填只依赖请求自身字段，由 ExamCorrectionSaveReqVO 的 @AssertTrue 校验
+        assertEquals(Collections.singleton("请填写修正后的答案"),
+                convertSet(VALIDATOR.validate(reqVO), ConstraintViolation::getMessage));
+        assertTrue(VALIDATOR.validate(reqVO.setFullScore(true)).isEmpty());
+    }
+
+    @Test
+    public void testCreateCorrection_standardAnswerNotInOptions() {
+        // 准备参数
+        Long examinationId = createExam(true, exam -> {});
+        ExamCorrectionSaveReqVO reqVO = new ExamCorrectionSaveReqVO().setExaminationId(examinationId)
+                .setQuestionId(single.getId()).setFullScore(false).setReason("原因")
+                .setStandardAnswer(new ExamQuestionDO.StandardAnswer().setValues(Collections.singletonList("D")));
 
         // 调用，并断言异常：答案不在选项中
-        assertServiceException(() -> markService.createCorrection(reqVO.setStandardAnswer(new ExamQuestionDO.StandardAnswer()
-                .setValues(Collections.singletonList("D"))), ADMIN_USER_ID), QUESTION_INVALID, "标准答案 D 不在选项中");
+        assertServiceException(() -> markService.createCorrection(reqVO, ADMIN_USER_ID),
+                QUESTION_INVALID, "标准答案 D 不在选项中");
+    }
+
+    @Test
+    public void testCreateCorrection_rollbackNotCounted() {
+        // 准备参数：A、B 的填空题都只答对 1 空，全员满分时都应加分
+        Long examinationId = createExam(false, exam -> {});
+        Long answerIdA = submitAnswer(examinationId, USER_ID_A, false);
+        Long answerIdB = submitAnswer(examinationId, USER_ID_B, false);
+        // mock 方法：A 重新判分后，刷新总分失败
+        doThrow(new IllegalStateException("模拟失败")).when(answerService).refreshAnswerScore(any(), eq(answerIdA));
+
+        // 调用
+        ExamCorrectionResultRespVO respVO = markService.createCorrection(new ExamCorrectionSaveReqVO()
+                .setExaminationId(examinationId).setQuestionId(blank.getId()).setFullScore(true)
+                .setReason("题目有误"), ADMIN_USER_ID);
+        // 断言：失败的答卷回滚，且只计入失败，不影响后续答卷
+        assertEquals(1, respVO.getFailCount());
+        assertEquals(1, respVO.getTotalCount());
+        assertEquals(1, respVO.getUpCount());
+        assertTrue(markService.getMarkRecordListByAnswerId(answerIdA).isEmpty());
+        assertEquals(0, new BigDecimal("8").compareTo(answerService.validateAnswerExists(answerIdA).getTotalScore()));
+        assertEquals(0, new BigDecimal("10").compareTo(answerService.validateAnswerExists(answerIdB).getTotalScore()));
+    }
+
+    @Test
+    public void testCreateCorrection_answerNotExists() {
+        // 准备参数
+        Long examinationId = createExam(false, exam -> {});
+        submitAnswer(examinationId, USER_ID_A, false);
+        Long answerIdB = submitAnswer(examinationId, USER_ID_B, false);
+        // mock 方法：A 的答卷查询不到
+        ExamAnswerDO answerB = answerService.validateAnswerExists(answerIdB);
+        doReturn(Collections.singletonMap(answerIdB, answerB)).when(answerService).getAnswerMap(anyCollection());
+
+        // 调用
+        ExamCorrectionResultRespVO respVO = markService.createCorrection(new ExamCorrectionSaveReqVO()
+                .setExaminationId(examinationId).setQuestionId(blank.getId()).setFullScore(true)
+                .setReason("题目有误"), ADMIN_USER_ID);
+        // 断言：跳过不存在的答卷，继续处理后续答卷
+        assertEquals(1, respVO.getTotalCount());
+        assertEquals(1, respVO.getUpCount());
+        assertEquals(0, respVO.getFailCount());
     }
 
     @Test

@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -92,8 +93,10 @@ public class ExamAnswerUtilsTest {
 
     @Test
     public void testGetDisplayStatus_finished() {
+        // 准备参数
         List<ExamAnswerDO> answers = Collections.singletonList(
                 new ExamAnswerDO().setStatus(ExamAnswerStatusEnum.FINISHED.getStatus()));
+
         // 调用，并断言：违纪
         assertEquals(ExamPortalExamStatusEnum.FINISHED.getStatus(), ExamAnswerUtils.getDisplayStatus(
                 buildExam(), buildCandidate(1).setPassStatus(ExamPassStatusEnum.VIOLATION.getStatus()), answers));
@@ -161,7 +164,7 @@ public class ExamAnswerUtilsTest {
         // 调用，并断言：打乱后仍然是相同的选项
         List<String> keys = ExamAnswerUtils.getOptionOrder(question,
                 new ExamExaminationDO.AntiCheatConfig().setShuffleOption(true), 1L);
-        assertEquals(Arrays.asList("A", "B", "C", "D"), keys.stream().sorted().toList());
+        assertEquals(Arrays.asList("A", "B", "C", "D"), keys.stream().sorted().collect(Collectors.toList()));
     }
 
     @Test

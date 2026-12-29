@@ -1,7 +1,9 @@
 package cn.iocoder.yudao.module.exam.controller.admin.mark.vo;
 
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -30,5 +32,11 @@ public class ExamCorrectionSaveReqVO {
     @NotBlank(message = "勘误原因不能为空")
     @Size(max = 200, message = "勘误原因长度不能超过 200 个字符")
     private String reason;
+
+    @AssertTrue(message = "请填写修正后的答案")
+    @JsonIgnore
+    public boolean isStandardAnswerValid() {
+        return !Boolean.FALSE.equals(fullScore) || standardAnswer != null;
+    }
 
 }

@@ -6,7 +6,6 @@ import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
-import org.jsoup.safety.Safelist;
 
 import java.util.Locale;
 
@@ -22,27 +21,6 @@ public final class ExamHtmlUtils {
      * 摘要的最大长度
      */
     private static final int SUMMARY_MAX_LENGTH = 80;
-    /**
-     * 富文本白名单：图片只允许 http、https 地址
-     */
-    private static final Safelist SAFELIST = Safelist.relaxed();
-    /**
-     * 不格式化输出，避免清洗后多出换行
-     */
-    private static final Document.OutputSettings OUTPUT_SETTINGS = new Document.OutputSettings().prettyPrint(false);
-
-    /**
-     * 清洗富文本，去掉脚本、事件等不安全内容
-     *
-     * @param html 富文本
-     * @return 清洗后的富文本
-     */
-    public static String clean(String html) {
-        if (StrUtil.isBlank(html)) {
-            return html;
-        }
-        return Jsoup.clean(html, "", SAFELIST, OUTPUT_SETTINGS).trim();
-    }
 
     /**
      * 纯文本转换成富文本：转义特殊字符，换行转换成 br 标签
@@ -55,7 +33,7 @@ public final class ExamHtmlUtils {
             return StrUtil.EMPTY;
         }
         String normalized = text.trim().replace("\r\n", "\n").replace("\r", "\n");
-        return clean(HtmlUtil.escape(normalized).replace("\n", "<br>"));
+        return HtmlUtil.escape(normalized).replace("\n", "<br>");
     }
 
     /**

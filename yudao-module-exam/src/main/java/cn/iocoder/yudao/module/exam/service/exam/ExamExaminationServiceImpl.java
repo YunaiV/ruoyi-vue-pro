@@ -37,7 +37,6 @@ import org.springframework.validation.annotation.Validated;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
@@ -149,7 +148,8 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
         } else if (StrUtil.isNotEmpty(updateReqVO.getAccessPassword())) {
             updateObj.setAccessPassword(passwordEncoder.encode(updateReqVO.getAccessPassword()));
         }
-        if (examMapper.updateExamByIdAndStatus(id, exam.getStatus(), updateObj) == 0) {
+        int updateCount = examMapper.updateExamByIdAndStatus(id, exam.getStatus(), updateObj);
+        if (updateCount == 0) {
             throw exception(EXAM_STATUS_CHANGED);
         }
 
@@ -213,8 +213,9 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
             return;
         }
         Set<Long> userIds = new HashSet<>(markerUserIds);
-        if (filterList(adminUserApi.getUserList(userIds),
-                user -> CommonStatusEnum.isEnable(user.getStatus())).size() != userIds.size()) {
+        List<AdminUserRespDTO> users = adminUserApi.getUserList(userIds);
+        List<AdminUserRespDTO> enableUsers = filterList(users, user -> CommonStatusEnum.isEnable(user.getStatus()));
+        if (enableUsers.size() != userIds.size()) {
             throw exception(CANDIDATE_USER_INVALID);
         }
     }
@@ -222,7 +223,6 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
     /**
      * 校验发布后不能修改的字段；没有考生开考时，可以撤回后修改
      */
-    // TODO DONE @AI：类似这种，看看 asserttrue 是不是可以校验掉，agents md 加下；不能改为 @AssertTrue：锁定字段需要与数据库中的旧 ExamExaminationDO 逐项比对，VO 自身拿不到旧值，因此保留在 Service；纯 VO 跨字段校验已迁到 @AssertTrue，规则已写入 AGENTS.md
     @VisibleForTesting
     void validateExamLockedFields(ExamExaminationSaveReqVO reqVO, ExamExaminationDO exam) {
         validateExamLockedField(ObjUtil.equal(reqVO.getPaperId(), exam.getPaperId()), "试卷");
@@ -331,7 +331,8 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
         // 2. 发布，并生成考生名单
         ExamExaminationDO updateObj = new ExamExaminationDO().setStatus(ExamExaminationStatusEnum.PUBLISHED.getStatus())
                 .setPublishTime(LocalDateTime.now()).setFullScore(paper.getTotalScore());
-        if (examMapper.updateByIdAndStatus(id, ExamExaminationStatusEnum.DRAFT.getStatus(), updateObj) == 0) {
+        int updateCount = examMapper.updateByIdAndStatus(id, ExamExaminationStatusEnum.DRAFT.getStatus(), updateObj);
+        if (updateCount == 0) {
             throw exception(EXAM_NOT_DRAFT);
         }
         candidateService.createCandidateListByScope(id, users);
@@ -344,7 +345,8 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
         // 1. 先更新状态，与开考互斥
         validateExamPublished(id);
         ExamExaminationDO updateObj = new ExamExaminationDO().setStatus(ExamExaminationStatusEnum.DRAFT.getStatus());
-        if (examMapper.updateByIdAndStatus(id, ExamExaminationStatusEnum.PUBLISHED.getStatus(), updateObj) == 0) {
+        int updateCount = examMapper.updateByIdAndStatus(id, ExamExaminationStatusEnum.PUBLISHED.getStatus(), updateObj);
+        if (updateCount == 0) {
             throw exception(EXAM_NOT_PUBLISHED);
         }
         // 2. 移出全部考生；已有考生开考时，会抛出异常并回滚。再次发布时，按参考范围恢复
@@ -394,7 +396,8 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
 
         // 2. 归档
         ExamExaminationDO updateObj = new ExamExaminationDO().setStatus(ExamExaminationStatusEnum.ARCHIVED.getStatus());
-        if (examMapper.updateByIdAndStatus(id, ExamExaminationStatusEnum.PUBLISHED.getStatus(), updateObj) == 0) {
+        int updateCount = examMapper.updateByIdAndStatus(id, ExamExaminationStatusEnum.PUBLISHED.getStatus(), updateObj);
+        if (updateCount == 0) {
             throw exception(EXAM_NOT_PUBLISHED);
         }
     }
@@ -427,8 +430,13 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void createExamCorrection(Long id, ExamExaminationDO.Correction correction) {
-        // 锁定考试，避免多人同时勘误时互相覆盖；同一道题勘误多次时，覆盖原来的勘误
+        // 1. 锁定考试，避免多人同时勘误时互相覆盖
         ExamExaminationDO exam = examMapper.selectByIdForUpdate(id);
+        if (exam == null) {
+            throw exception(EXAM_NOT_EXISTS);
+        }
+
+        // 2. 更新勘误；同一道题勘误多次时，覆盖原来的勘误
         List<ExamExaminationDO.Correction> corrections = filterList(CollUtil.emptyIfNull(exam.getCorrections()),
                 item -> ObjUtil.notEqual(item.getQuestionId(), correction.getQuestionId()));
         corrections.add(correction);
@@ -495,8 +503,7 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
 
     @Override
     public List<ExamExaminationDO> getPublishedExamList() {
-        return examMapper.selectListByStatuses(Arrays.asList(ExamExaminationStatusEnum.PUBLISHED.getStatus(),
-                ExamExaminationStatusEnum.ARCHIVED.getStatus()));
+        return examMapper.selectListByStatuses(ExamExaminationStatusEnum.RELEASED_STATUSES);
     }
 
     @Override
@@ -526,7 +533,8 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
 
     @Override
     public Set<Long> getExaminationIdsByMarkerUserId(Long userId) {
-        return convertSet(examMapper.selectListByMarkerUserId(userId), ExamExaminationDO::getId);
+        List<ExamExaminationDO> exams = examMapper.selectListByMarkerUserId(userId);
+        return convertSet(exams, ExamExaminationDO::getId);
     }
 
     @Override

@@ -156,7 +156,8 @@ public class ExamExaminationController {
     @GetMapping("/simple-list")
     @Operation(summary = "查询考试精简列表", description = "只包含已发布、已归档的考试，主要用于前端下拉")
     public CommonResult<List<ExamExaminationRespVO>> getSimpleExamList() {
-        return success(convertList(examService.getPublishedExamList(), exam -> new ExamExaminationRespVO()
+        List<ExamExaminationDO> exams = examService.getPublishedExamList();
+        return success(convertList(exams, exam -> new ExamExaminationRespVO()
                 .setId(exam.getId()).setName(exam.getName()).setStatus(exam.getStatus())
                 .setCertificateTemplateId(exam.getCertificateTemplateId())));
     }

@@ -15,7 +15,6 @@ import jakarta.validation.Valid;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Set;
 
 /**
  * 证书 Service 接口
@@ -71,14 +70,6 @@ public interface ExamCertificateService {
      * @param id 编号
      */
     void reissueCertificate(Long id);
-
-    /**
-     * 查询证书
-     *
-     * @param id 编号
-     * @return 证书
-     */
-    ExamCertificateDO getCertificate(Long id);
 
     /**
      * 查询已及格、成绩已公布且未持证的考生分页
@@ -140,7 +131,7 @@ public interface ExamCertificateService {
     void downloadUserCertificatePdf(Long id, Long userId, HttpServletResponse response) throws IOException;
 
     /**
-     * 打包下载考试的证书 PDF，只包含生效的证书；单次最多 200 张
+     * 打包下载考试的证书 PDF，只包含生效的证书
      *
      * @param examinationId 考试编号
      * @param deptId 部门编号，包含下级部门；为空表示全部

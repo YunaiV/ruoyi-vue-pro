@@ -4,6 +4,7 @@ import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.framework.mybatis.core.query.LambdaUpdateWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.util.MyBatisUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminationPageReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
@@ -113,17 +114,15 @@ public interface ExamExaminationMapper extends BaseMapperX<ExamExaminationDO> {
      * 按状态更新考试的配置；允许清空证书模板
      */
     default int updateExamByIdAndStatus(Long id, Integer status, ExamExaminationDO updateObj) {
-        LambdaUpdateWrapper<ExamExaminationDO> update = new LambdaUpdateWrapper<ExamExaminationDO>()
+        return update(updateObj, new LambdaUpdateWrapperX<ExamExaminationDO>()
                 .eq(ExamExaminationDO::getId, id)
-                .eq(ExamExaminationDO::getStatus, status);
-        if (updateObj.getCertificateTemplateId() == null) {
-            update.set(ExamExaminationDO::getCertificateTemplateId, null, JDBC_TYPE_BIGINT);
-        }
-        return update(updateObj, update);
+                .eq(ExamExaminationDO::getStatus, status)
+                .setNullIfAbsent(ExamExaminationDO::getCertificateTemplateId, updateObj.getCertificateTemplateId()));
     }
 
     default int updateScorePublishTimeIfNull(Long id, LocalDateTime scorePublishTime) {
-        return update(new ExamExaminationDO().setScorePublishTime(scorePublishTime), new LambdaUpdateWrapper<ExamExaminationDO>()
+        ExamExaminationDO updateObj = new ExamExaminationDO().setScorePublishTime(scorePublishTime);
+        return update(updateObj, new LambdaUpdateWrapper<ExamExaminationDO>()
                 .eq(ExamExaminationDO::getId, id)
                 .eq(ExamExaminationDO::getStatus, ExamExaminationStatusEnum.PUBLISHED.getStatus())
                 .isNull(ExamExaminationDO::getScorePublishTime));

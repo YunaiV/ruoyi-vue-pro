@@ -28,15 +28,15 @@ public class ExamQuestionUtilsTest {
 
     @Test
     public void testNormalize() {
-        // 准备参数：判断题携带了无关的选项，题干包含脚本
+        // 准备参数：判断题携带了无关的选项，题干为富文本
         ExamQuestionSaveReqVO reqVO = new ExamQuestionSaveReqVO().setType(ExamQuestionTypeEnum.JUDGE.getType())
-                .setStem("<p onclick=\"x()\">题干</p><script>alert(1)</script>").setOptions(buildOptions("A", "B"))
+                .setStem("<p style=\"color: red\">题干</p>").setOptions(buildOptions("A", "B"))
                 .setStandardAnswer(new ExamQuestionDO.StandardAnswer().setValues(Arrays.asList(" TRUE ", "")).setText("无关"));
 
         // 调用
         ExamQuestionUtils.normalize(reqVO);
         // 断言
-        assertEquals("<p>题干</p>", reqVO.getStem());
+        assertEquals("<p style=\"color: red\">题干</p>", reqVO.getStem());
         assertNull(reqVO.getOptions());
         assertNull(reqVO.getStandardAnswer().getText());
         assertEquals(Collections.singletonList("TRUE"), reqVO.getStandardAnswer().getValues());
@@ -96,7 +96,7 @@ public class ExamQuestionUtilsTest {
 
         // 调用
         List<String> errors = validate(reqVO);
-        // 断言：选项按纯文本保留，不被清洗或转义
+        // 断言：选项按纯文本保留，不被转义
         assertTrue(errors.isEmpty(), errors.toString());
         assertEquals("List<String>", reqVO.getOptions().get(0).getContent());
         assertEquals("a < 10", reqVO.getOptions().get(1).getContent());

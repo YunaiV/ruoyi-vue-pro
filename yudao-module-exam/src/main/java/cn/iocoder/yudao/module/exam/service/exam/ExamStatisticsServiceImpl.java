@@ -24,8 +24,6 @@ import cn.iocoder.yudao.module.exam.util.ExamHtmlUtils;
 import cn.iocoder.yudao.module.exam.util.ExamQuestionUtils;
 import cn.iocoder.yudao.module.exam.util.ExamScoreUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
-import cn.iocoder.yudao.module.system.api.dept.DeptApi;
-import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -90,8 +88,6 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
 
     @Resource
     private AdminUserApi adminUserApi;
-    @Resource
-    private DeptApi deptApi;
 
     // ========== 在考监控 ==========
 
@@ -103,9 +99,10 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
                 .getOrDefault(examinationId, 0L);
         long notStartedCount = candidateService.getNotAttemptedCandidateCount(examinationId);
         long answeringCount = answerService.getAnswerCountByExaminationIdAndStatus(examinationId, answering, null, null);
+        // 每个考生最多有 1 份答题中的答卷；按人数统计，避免多次考试的考生被重复计算。各项分别查询，并发开考时可能瞬时为负数，最小取 0
+        long submittedCount = Math.max(0L, candidateCount - notStartedCount - answeringCount);
         return new ExamMonitorSummaryRespVO().setCandidateCount(candidateCount).setNotStartedCount(notStartedCount)
-                // 每个考生最多有 1 份答题中的答卷；按人数统计，避免多次考试的考生被重复计算
-                .setAnsweringCount(answeringCount).setSubmittedCount(candidateCount - notStartedCount - answeringCount)
+                .setAnsweringCount(answeringCount).setSubmittedCount(submittedCount)
                 .setOnlineCount(answerService.getAnswerCountByExaminationIdAndStatus(examinationId, answering,
                         LocalDateTime.now().minusSeconds(ExamAnswerUtils.ONLINE_SECONDS), null))
                 .setWarnCount(answerService.getAnswerCountByExaminationIdAndStatus(examinationId, answering,
@@ -175,24 +172,22 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
      * 部门取用户实时所属部门，不使用快照；没有部门的考生归入 {@link #DEPT_ID_NONE}。及格率的分母为已出分（及格、不及格、违纪）的人数
      *
      * @param candidates 考生列表
-     * @return 部门统计列表，按考生人数倒序
+     * @return 部门统计列表，按考生人数倒序；部门名称由 Controller 拼接
      */
     private List<ExamStatisticsRespVO.Dept> buildDeptList(List<ExamCandidateDO> candidates) {
         // 1. 查询考生当前的部门；用户没有部门时，归到未分配部门
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(
                 convertSet(candidates, ExamCandidateDO::getUserId));
-        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(userMap.values(), AdminUserRespDTO::getDeptId));
 
         // 2. 按部门汇总
         List<ExamStatisticsRespVO.Dept> result = new ArrayList<>();
         convertMultiMap(candidates, candidate -> getDeptId(userMap.get(candidate.getUserId())))
                 .forEach((deptId, deptCandidates) -> {
-                    DeptRespDTO dept = deptMap.get(deptId);
                     int passCount = countByPassStatus(deptCandidates, ExamPassStatusEnum.PASSED);
                     int finishCount = passCount + countByPassStatus(deptCandidates, ExamPassStatusEnum.FAILED)
                             + countByPassStatus(deptCandidates, ExamPassStatusEnum.VIOLATION);
                     result.add(new ExamStatisticsRespVO.Dept().setDeptId(deptId)
-                            .setDeptName(dept != null ? dept.getName() : null).setCandidateCount(deptCandidates.size())
+                            .setCandidateCount(deptCandidates.size())
                             .setAttendCount(countAttend(deptCandidates)).setPassCount(passCount)
                             .setPassRate(NumberUtils.percent(passCount, finishCount))
                             .setAvgScore(NumberUtils.average(getScoreList(deptCandidates))));
@@ -215,10 +210,11 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
      */
     private List<ExamStatisticsRespVO.Question> buildQuestionList(ExamExaminationDO exam) {
         // 1. 按试题汇总；数据库已按试题、判分结果分组
+        List<ExamQuestionScoreStatRespBO> scoreStats = answerService.getQuestionScoreStatList(exam.getId());
         Map<Long, List<ExamQuestionScoreStatRespBO>> statMap = convertMultiMap(
-                answerService.getQuestionScoreStatList(exam.getId()), ExamQuestionScoreStatRespBO::getQuestionId);
-        Map<Long, ExamPaperQuestionDO> paperQuestionMap = convertMap(paperService.getPaperQuestionList(
-                exam.getPaperId(), statMap.keySet()), ExamPaperQuestionDO::getQuestionId);
+                scoreStats, ExamQuestionScoreStatRespBO::getQuestionId);
+        List<ExamPaperQuestionDO> paperQuestions = paperService.getPaperQuestionList(exam.getPaperId(), statMap.keySet());
+        Map<Long, ExamPaperQuestionDO> paperQuestionMap = convertMap(paperQuestions, ExamPaperQuestionDO::getQuestionId);
         // 随机试题只存在于答卷中，题干取题库中的最新内容
         Map<Long, ExamQuestionDO> questionMap = questionService.getQuestionMap(
                 CollUtil.subtract(statMap.keySet(), paperQuestionMap.keySet()));

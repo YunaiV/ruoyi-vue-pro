@@ -42,6 +42,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -137,6 +138,9 @@ public class ExamCandidateController {
 
     private List<ExamCandidateRespVO> buildCandidateList(Long examinationId, List<ExamCandidateDO> list) {
         ExamExaminationDO exam = examService.validateExamExists(examinationId);
+        if (CollUtil.isEmpty(list)) {
+            return Collections.emptyList();
+        }
         Map<Long, List<ExamAnswerDO>> answerMap = answerService.getAnswerListMapByCandidateIds(
                 convertSet(list, ExamCandidateDO::getId));
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(list, ExamCandidateDO::getUserId));

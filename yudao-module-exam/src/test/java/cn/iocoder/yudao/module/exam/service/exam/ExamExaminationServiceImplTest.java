@@ -99,7 +99,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
 
 /**
- * {@link ExamExaminationServiceImpl} 的单元测试；包含考试统计与首页
+ * {@link ExamExaminationServiceImpl} 的单元测试；包含考试统计
  *
  * @author 芋道源码
  */
@@ -353,7 +353,7 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> examService.archiveExam(examinationId), EXAM_TIME_INVALID, "考试未结束，无法归档");
 
         // 调用，并断言异常：有待阅卷的答卷
-        examMapper.updateById(new ExamExaminationDO().setId(examinationId).setEndTime(LocalDateTime.now().minusMinutes(1)));
+        endExam(examinationId);
         assertServiceException(() -> examService.archiveExam(examinationId), EXAM_ARCHIVE_MARKING, 1L);
         assertServiceException(() -> examService.publishExamScore(examinationId), EXAM_SCORE_PUBLISH_MARKING, 1L);
     }
@@ -364,7 +364,7 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
         Long examinationId = createExam(false, exam -> exam.setScoreVisibleType(
                 ExamScoreVisibleTypeEnum.AFTER_EXAM.getType()));
         submitAnswer(examinationId, USER_ID_A, false);
-        examMapper.updateById(new ExamExaminationDO().setId(examinationId).setEndTime(LocalDateTime.now().minusMinutes(1)));
+        endExam(examinationId);
 
         // 调用，并断言异常：归档不兜底公布成绩
         assertServiceException(() -> examService.archiveExam(examinationId), EXAM_ARCHIVE_SCORE_NOT_PUBLISHED);
@@ -437,7 +437,8 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
     public void testGetExaminationIdsByMarkerUserId_tenantIsolation() {
         // 准备参数：两个租户的考试，阅卷人编号相同
         Long examinationId = createExam(false, exam -> {});
-        ExamExaminationDO otherExam = examMapper.selectById(examinationId).setId(null);
+        ExamExaminationDO otherExam = examMapper.selectById(examinationId);
+        otherExam.setId(null);
         otherExam.setTenantId(2L);
         TenantContextHolder.setTenantId(2L);
         examMapper.insert(otherExam);
@@ -536,8 +537,9 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
     }
 
     private void endExam(Long examinationId) {
-        examMapper.updateById(new ExamExaminationDO().setId(examinationId)
-                .setEndTime(LocalDateTime.now().minusMinutes(1)));
+        ExamExaminationDO updateObj = new ExamExaminationDO().setId(examinationId)
+                .setEndTime(LocalDateTime.now().minusMinutes(1));
+        examMapper.updateById(updateObj);
     }
 
     private List<Long> getScoreUnpublishedExaminationIds(Long lastId, int limit) {
@@ -548,7 +550,7 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
      * 填空题只答对第 1 空，因此会进入错题本
      */
     private ExamUserQuestionDO getUserQuestion() {
-        return userQuestionService.getUserQuestion(USER_ID_A, blank.getId());
+        return userQuestionService.getUserQuestion(blank.getId(), USER_ID_A);
     }
 
     private Long createBank(String name, boolean practiceEnabled) {

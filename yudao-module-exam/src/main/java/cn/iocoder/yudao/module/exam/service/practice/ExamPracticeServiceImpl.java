@@ -4,11 +4,9 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
-import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeAnswerReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeAnswerRespVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeBankRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeQuestionRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeSelfJudgeReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeStartReqVO;
@@ -33,15 +31,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
 
 /**
@@ -68,40 +63,13 @@ public class ExamPracticeServiceImpl implements ExamPracticeService {
     // ========== 统计 ==========
 
     @Override
-    public List<ExamPortalPracticeBankRespVO> getPracticeBankList(Long userId) {
-        List<ExamBankDO> banks = bankService.getPracticeBankList(userId);
-        if (CollUtil.isEmpty(banks)) {
-            return Collections.emptyList();
-        }
-        // 1. 查询题库的试题数，以及本人的刷题统计
-        Map<Long, Map<Integer, Long>> typeCountMap = questionService.getEnableQuestionTypeCountMapByBankIds(
-                convertSet(banks, ExamBankDO::getId));
-        Map<Long, Long> practicedCountMap = practiceRecordMapper.selectQuestionCountMapGroupByBankId(
-                userId, CommonStatusEnum.ENABLE.getStatus());
-        Map<Long, Map<Integer, Long>> resultCountMap = practiceRecordMapper.selectCountMapGroupByBankIdAndResult(userId);
-        Map<Long, Long> wrongCountMap = userQuestionService.getWrongCountMapByBankId(userId);
-
-        // 2. 拼接数据
-        return convertList(banks, bank -> {
-            Map<Integer, Long> typeCounts = typeCountMap.getOrDefault(bank.getId(), Collections.emptyMap());
-            return new ExamPortalPracticeBankRespVO().setId(bank.getId()).setName(bank.getName())
-                    .setAllDept(CollUtil.isEmpty(bank.getPracticeDeptIds()))
-                    .setQuestionCount(typeCounts.values().stream().mapToLong(Long::longValue).sum())
-                    .setTypeCounts(typeCounts)
-                    .setPracticedCount(practicedCountMap.getOrDefault(bank.getId(), 0L))
-                    .setRightRate(getRightRate(resultCountMap.getOrDefault(bank.getId(), Collections.emptyMap())))
-                    .setWrongCount(wrongCountMap.getOrDefault(bank.getId(), 0L));
-        });
+    public Map<Long, Long> getPracticedQuestionCountMap(Long userId) {
+        return practiceRecordMapper.selectQuestionCountMapGroupByBankId(userId, CommonStatusEnum.ENABLE.getStatus());
     }
 
-    /**
-     * 计算正确率；待自评的不参与计算
-     */
-    private BigDecimal getRightRate(Map<Integer, Long> resultCountMap) {
-        long totalCount = resultCountMap.entrySet().stream().filter(entry -> ObjUtil.notEqual(
-                entry.getKey(), ExamAnswerResultEnum.NONE.getResult())).mapToLong(Map.Entry::getValue).sum();
-        long rightCount = resultCountMap.getOrDefault(ExamAnswerResultEnum.RIGHT.getResult(), 0L);
-        return NumberUtils.percent(BigDecimal.valueOf(rightCount), BigDecimal.valueOf(totalCount), 1);
+    @Override
+    public Map<Long, Map<Integer, Long>> getPracticeResultCountMap(Long userId) {
+        return practiceRecordMapper.selectCountMapGroupByBankIdAndResult(userId);
     }
 
     // ========== 刷题 ==========
@@ -112,7 +80,7 @@ public class ExamPracticeServiceImpl implements ExamPracticeService {
                 .setGroupUuid(IdUtil.fastSimpleUUID()).setStartIndex(0);
         // 情况一：错题重练；试题来自本人的错题，不要求题库开放刷题。有错题时才返回题库名，避免泄露未开放的题库
         if (isWrongMode(startReqVO.getMode())) {
-            List<Long> wrongQuestionIds = userQuestionService.getWrongQuestionIdList(userId, startReqVO.getBankId());
+            List<Long> wrongQuestionIds = userQuestionService.getWrongQuestionIdList(startReqVO.getBankId(), userId);
             fillQuestionIds(respVO, wrongQuestionIds);
             ExamBankDO bank = startReqVO.getBankId() != null ? bankService.getBank(startReqVO.getBankId()) : null;
             respVO.setBankName(bank != null ? bank.getName() : null);
@@ -163,7 +131,7 @@ public class ExamPracticeServiceImpl implements ExamPracticeService {
     @Override
     public ExamPortalPracticeQuestionRespVO getPracticeQuestion(Long questionId, Integer mode, Long userId) {
         ExamQuestionDO question = validateQuestionPractice(userId, questionId, mode);
-        ExamUserQuestionDO userQuestion = userQuestionService.getUserQuestion(userId, questionId);
+        ExamUserQuestionDO userQuestion = userQuestionService.getUserQuestion(questionId, userId);
         // 逐个设置字段，避免返回答案与解析
         return new ExamPortalPracticeQuestionRespVO().setId(question.getId()).setType(question.getType())
                 .setDifficulty(question.getDifficulty()).setStem(question.getStem()).setOptions(question.getOptions())
@@ -225,8 +193,9 @@ public class ExamPracticeServiceImpl implements ExamPracticeService {
         // 2. 更新结果；只有首次自评有效
         Integer result = Boolean.TRUE.equals(judgeReqVO.getRight()) ? ExamAnswerResultEnum.RIGHT.getResult()
                 : ExamAnswerResultEnum.WRONG.getResult();
-        if (practiceRecordMapper.updateResultByIdAndResult(
-                record.getId(), ExamAnswerResultEnum.NONE.getResult(), result) == 0) {
+        int updateCount = practiceRecordMapper.updateResultByIdAndResult(
+                record.getId(), ExamAnswerResultEnum.NONE.getResult(), result);
+        if (updateCount == 0) {
             throw exception(PRACTICE_RECORD_NOT_EXISTS);
         }
         record.setResult(result);
@@ -244,7 +213,7 @@ public class ExamPracticeServiceImpl implements ExamPracticeService {
         if (ObjUtil.notEqual(record.getResult(), ExamAnswerResultEnum.RIGHT.getResult())) {
             // 错题重练答错时，保留最近答错来源，避免提前看到考试未公布的答案
             ExamUserQuestionDO userQuestion = isWrongMode(record.getMode())
-                    ? userQuestionService.getUserQuestion(record.getUserId(), question.getId()) : null;
+                    ? userQuestionService.getUserQuestion(question.getId(), record.getUserId()) : null;
             if (userQuestion != null) {
                 userQuestionService.createWrongQuestion(record.getUserId(), question,
                         userQuestion.getLastWrongSourceType(), userQuestion.getLastWrongSourceId());
@@ -253,14 +222,14 @@ public class ExamPracticeServiceImpl implements ExamPracticeService {
                         ExamWrongSourceTypeEnum.PRACTICE.getType(), record.getId());
             }
         } else if (isWrongMode(record.getMode())) {
-            userQuestionService.updateWrongQuestionRight(record.getUserId(), question.getId());
+            userQuestionService.updateWrongQuestionRight(question.getId(), record.getUserId());
         }
     }
 
     private ExamPortalPracticeAnswerRespVO buildAnswer(ExamPracticeRecordDO record) {
         ExamQuestionDO question = questionService.getQuestion(record.getQuestionId());
         ExamUserQuestionDO userQuestion = userQuestionService.getUserQuestion(
-                record.getUserId(), record.getQuestionId());
+                record.getQuestionId(), record.getUserId());
         // 错题重练时，错题来自考试、且考试答案未公布的，不返回答案与解析
         boolean answerVisible = question != null
                 && (!isWrongMode(record.getMode()) || userQuestionService.isAnswerVisible(userQuestion));
@@ -278,7 +247,7 @@ public class ExamPracticeServiceImpl implements ExamPracticeService {
             throw exception(PRACTICE_QUESTION_NOT_ACCESSIBLE);
         }
         if (isWrongMode(mode)) {
-            ExamUserQuestionDO userQuestion = userQuestionService.getUserQuestion(userId, questionId);
+            ExamUserQuestionDO userQuestion = userQuestionService.getUserQuestion(questionId, userId);
             if (userQuestion == null || !userQuestion.getWrong()) {
                 throw exception(PRACTICE_QUESTION_NOT_ACCESSIBLE);
             }

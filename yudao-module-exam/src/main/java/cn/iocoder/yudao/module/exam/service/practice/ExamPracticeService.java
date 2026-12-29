@@ -2,14 +2,13 @@ package cn.iocoder.yudao.module.exam.service.practice;
 
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeAnswerReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeAnswerRespVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeBankRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeQuestionRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeSelfJudgeReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeStartReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeStartRespVO;
 import jakarta.validation.Valid;
 
-import java.util.List;
+import java.util.Map;
 
 /**
  * 刷题 Service 接口
@@ -19,12 +18,20 @@ import java.util.List;
 public interface ExamPracticeService {
 
     /**
-     * 查询对本人开放刷题的题库列表
+     * 查询用户在每个题库中，练习过的启用试题数；重复练习只计 1 次
      *
      * @param userId 用户编号
-     * @return 题库列表
+     * @return 题库编号与试题数的映射
      */
-    List<ExamPortalPracticeBankRespVO> getPracticeBankList(Long userId);
+    Map<Long, Long> getPracticedQuestionCountMap(Long userId);
+
+    /**
+     * 查询用户在每个题库中，各判分结果的刷题次数
+     *
+     * @param userId 用户编号
+     * @return 题库编号、判分结果与次数的映射
+     */
+    Map<Long, Map<Integer, Long>> getPracticeResultCountMap(Long userId);
 
     /**
      * 开始刷题

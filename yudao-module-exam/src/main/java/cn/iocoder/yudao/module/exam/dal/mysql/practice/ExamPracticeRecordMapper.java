@@ -67,9 +67,9 @@ public interface ExamPracticeRecordMapper extends BaseMapperX<ExamPracticeRecord
     }
 
     default int updateResultByIdAndResult(Long id, Integer oldResult, Integer newResult) {
-        return update(new ExamPracticeRecordDO().setResult(newResult),
-                new LambdaUpdateWrapper<ExamPracticeRecordDO>()
-                        .eq(ExamPracticeRecordDO::getId, id).eq(ExamPracticeRecordDO::getResult, oldResult));
+        ExamPracticeRecordDO updateObj = new ExamPracticeRecordDO().setResult(newResult);
+        return update(updateObj, new LambdaUpdateWrapper<ExamPracticeRecordDO>()
+                .eq(ExamPracticeRecordDO::getId, id).eq(ExamPracticeRecordDO::getResult, oldResult));
     }
 
 }

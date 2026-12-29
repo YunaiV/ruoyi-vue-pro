@@ -11,7 +11,6 @@ import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.monitor.ExamMonitor
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperComposeSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerBaseReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerDetailRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerEnterReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerEnterRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerItemReqVO;
@@ -90,7 +89,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -320,6 +318,8 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         answerService.forceSubmitAnswer(answerId, ADMIN_USER_ID);
         // 断言
         assertEquals(ExamSubmitTypeEnum.FORCE.getType(), answerMapper.selectById(answerId).getSubmitType());
+
+        // 调用，并断言异常：已交卷的答卷，不能再次收卷
         assertServiceException(() -> answerService.forceSubmitAnswer(answerId, ADMIN_USER_ID),
                 ANSWER_NOT_ANSWERING);
     }
@@ -331,8 +331,10 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         Long answerIdA = startAnswer(examinationId, USER_ID_A);
         Long answerIdB = startAnswer(examinationId, USER_ID_B);
         LocalDateTime now = LocalDateTime.now();
-        answerMapper.updateById(new ExamAnswerDO().setId(answerIdA).setDeadlineTime(now.minusSeconds(5)));
-        answerMapper.updateById(new ExamAnswerDO().setId(answerIdB).setDeadlineTime(now.minusSeconds(60)));
+        ExamAnswerDO updateObjA = new ExamAnswerDO().setId(answerIdA).setDeadlineTime(now.minusSeconds(5));
+        answerMapper.updateById(updateObjA);
+        ExamAnswerDO updateObjB = new ExamAnswerDO().setId(answerIdB).setDeadlineTime(now.minusSeconds(60));
+        answerMapper.updateById(updateObjB);
 
         // 调用，并断言
         assertEquals(Collections.singletonList(answerIdB), answerService.getTimeoutAnswerIdList(10));
@@ -440,7 +442,7 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         ExamAnswerDO answer = answerMapper.selectById(answerId);
         assertEquals(ExamAnswerStatusEnum.FINISHED.getStatus(), answer.getStatus());
         assertEquals(0, new BigDecimal("2").compareTo(answer.getTotalScore()));
-        assertEquals(1, userQuestionService.getUserQuestion(USER_ID_A, blank.getId()).getWrongCount());
+        assertEquals(1, userQuestionService.getUserQuestion(blank.getId(), USER_ID_A).getWrongCount());
         assertEquals(answerId, candidateMapper.selectByExaminationIdAndUserId(
                 examinationId, USER_ID_A).getValidAnswerId());
     }
@@ -481,8 +483,9 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常：已移出名单
         ExamCandidateDO candidate = candidateMapper.selectByExaminationIdAndUserId(examinationId, USER_ID_A);
-        candidateMapper.updateById(new ExamCandidateDO().setId(candidate.getId())
-                .setStatus(ExamCandidateStatusEnum.REMOVED.getStatus()));
+        ExamCandidateDO updateObj = new ExamCandidateDO().setId(candidate.getId())
+                .setStatus(ExamCandidateStatusEnum.REMOVED.getStatus());
+        candidateMapper.updateById(updateObj);
         assertServiceException(() -> startAnswer(examinationId, USER_ID_A), CANDIDATE_NOT_EXISTS);
     }
 
@@ -661,7 +664,6 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         Long examinationId = createExam(false, exam -> exam.getAntiCheatConfig().setMaxSwitchCount(2));
         Long answerId = startAnswer(examinationId, USER_ID_A);
         String token = enterAnswer(answerId, USER_ID_A);
-
         answerService.saveAnswerList(buildSaveReqVO(answerId, token, buildAnswer(answerId, single, "A")), USER_ID_A);
 
         // 调用，并断言：第 1 次
@@ -743,7 +745,7 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testSubmitAnswer_scoreStrategyFirst() {
         // 准备参数：首次分；第 1 次未作答得 0 分，第 2 次 8 分
-        Long examinationId = createExam(false, exam -> exam.setMaxAttempts(2).setScoreStrategy(3));
+        Long examinationId = createExam(false, exam -> exam.setMaxAttempts(2).setScoreStrategy(ExamScoreStrategyEnum.FIRST.getStrategy()));
         Long firstAnswerId = startAnswer(examinationId, USER_ID_A);
         answerService.submitAnswer(buildBaseReqVO(firstAnswerId, enterAnswer(firstAnswerId, USER_ID_A)), USER_ID_A);
 
@@ -810,7 +812,7 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
      * 填空题只答对第 1 空，因此会进入错题本
      */
     private ExamUserQuestionDO getUserQuestion() {
-        return userQuestionService.getUserQuestion(USER_ID_A, blank.getId());
+        return userQuestionService.getUserQuestion(blank.getId(), USER_ID_A);
     }
 
     private Long createBank(String name, boolean practiceEnabled) {

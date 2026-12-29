@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 个人题本 Service 接口：错题与收藏
+ * 个人题本 Service 接口
  *
  * @author 芋道源码
  */
@@ -39,10 +39,10 @@ public interface ExamUserQuestionService {
     /**
      * 错题重练答对后，增加连对次数；连对 3 次时移出错题
      *
-     * @param userId 用户编号
      * @param questionId 试题编号
+     * @param userId 用户编号
      */
-    void updateWrongQuestionRight(Long userId, Long questionId);
+    void updateWrongQuestionRight(Long questionId, Long userId);
 
     /**
      * 改分、勘误后答对的试题，移出由该答卷产生的错题
@@ -90,11 +90,11 @@ public interface ExamUserQuestionService {
     /**
      * 查询个人题本
      *
-     * @param userId 用户编号
      * @param questionId 试题编号
+     * @param userId 用户编号
      * @return 个人题本；不存在时返回 null
      */
-    ExamUserQuestionDO getUserQuestion(Long userId, Long questionId);
+    ExamUserQuestionDO getUserQuestion(Long questionId, Long userId);
 
     /**
      * 判断个人题本的答案与解析是否可见：最近答错来源为考试时，需要该考试的答案已可见
@@ -124,11 +124,11 @@ public interface ExamUserQuestionService {
     /**
      * 查询错题的试题编号，最近答错的排在前面
      *
-     * @param userId 用户编号
      * @param bankId 题库编号，为空表示全部
+     * @param userId 用户编号
      * @return 试题编号列表
      */
-    List<Long> getWrongQuestionIdList(Long userId, Long bankId);
+    List<Long> getWrongQuestionIdList(Long bankId, Long userId);
 
     /**
      * 查询用户在每个题库的错题数

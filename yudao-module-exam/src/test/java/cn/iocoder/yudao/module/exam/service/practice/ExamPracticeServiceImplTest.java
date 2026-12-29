@@ -14,7 +14,6 @@ import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortal
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerStartReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeAnswerReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeAnswerRespVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeBankRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeSelfJudgeReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeStartReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalUserQuestionPageReqVO;
@@ -302,21 +301,24 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testGetPracticeBankList() {
+    public void testGetPracticeCountMap() {
         // 准备参数：单选题答对 2 次，多选题答错 1 次
         answer(ExamPracticeModeEnum.ORDER, newGroupUuid(), single, "A");
         answer(ExamPracticeModeEnum.RANDOM, newGroupUuid(), single, "A");
         answer(ExamPracticeModeEnum.ORDER, newGroupUuid(), multiple, "C");
 
         // 调用
-        ExamPortalPracticeBankRespVO bank = practiceService.getPracticeBankList(USER_ID_A).stream()
-                .filter(item -> item.getId().equals(single.getBankId())).findFirst().orElseThrow();
-        // 断言：练习过的试题数按试题去重
-        assertEquals(4L, bank.getQuestionCount());
-        assertEquals(1L, bank.getTypeCounts().get(ExamQuestionTypeEnum.SINGLE.getType()));
-        assertEquals(2L, bank.getPracticedCount());
-        assertEquals("66.7", bank.getRightRate().toString());
-        assertEquals(1L, bank.getWrongCount());
+        Map<Long, Long> practicedCountMap = practiceService.getPracticedQuestionCountMap(USER_ID_A);
+        Map<Integer, Long> resultCountMap = practiceService.getPracticeResultCountMap(USER_ID_A).get(single.getBankId());
+        // 断言：练习过的试题数按试题去重，判分结果按次数统计
+        assertEquals(2L, practicedCountMap.get(single.getBankId()));
+        assertEquals(2L, resultCountMap.get(ExamAnswerResultEnum.RIGHT.getResult()));
+        assertEquals(1L, resultCountMap.get(ExamAnswerResultEnum.WRONG.getResult()));
+        assertEquals(1L, userQuestionService.getWrongCountMapByBankId(USER_ID_A).get(single.getBankId()));
+
+        // 调用，并断言：其他人没有刷题记录
+        assertTrue(practiceService.getPracticedQuestionCountMap(USER_ID_B).isEmpty());
+        assertTrue(practiceService.getPracticeResultCountMap(USER_ID_B).isEmpty());
     }
 
     @Test
@@ -377,24 +379,30 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testWrongPractice_disabledQuestion() {
-        // 准备参数：答错后，试题被删除
+        // 准备参数：答错后，试题被停用
         ExamQuestionDO question = createQuestion(single.getBankId(), ExamQuestionTypeEnum.JUDGE,
                 new ExamQuestionDO.StandardAnswer().setValues(Collections.singletonList("TRUE")), new ExamQuestionDO.ScoreRule());
         answer(ExamPracticeModeEnum.ORDER, newGroupUuid(), question, "FALSE");
         questionMapper.updateById(new ExamQuestionDO().setId(question.getId())
                 .setStatus(CommonStatusEnum.DISABLE.getStatus()));
-        questionMapper.deleteById(question.getId());
+
+        // 调用，并断言：仅停用、未删除的试题，仍然可以重练，且计入错题数
+        assertEquals(Collections.singletonList(question.getId()),
+                userQuestionService.getWrongQuestionIdList(null, USER_ID_A));
+        assertEquals(1L, userQuestionService.getWrongCountMapByBankId(USER_ID_A).get(single.getBankId()));
 
         // 调用，并断言：已删除的试题，不能重练，且错题计数为 0
-        assertTrue(userQuestionService.getWrongQuestionIdList(USER_ID_A, null).isEmpty());
+        questionMapper.deleteById(question.getId());
+        assertTrue(userQuestionService.getWrongQuestionIdList(null, USER_ID_A).isEmpty());
         assertEquals(0L, userQuestionService.getWrongCountMapByBankId(USER_ID_A)
                 .getOrDefault(single.getBankId(), 0L));
     }
 
     @Test
     public void testSelfJudgePractice_emptyEssay() {
-        // 简答题不填直接看答案也应进入待自评 NONE
+        // 调用：简答题不作答，直接看答案
         ExamPortalPracticeAnswerRespVO respVO = answer(ExamPracticeModeEnum.ORDER, newGroupUuid(), essay);
+        // 断言：进入待自评
         assertEquals(ExamAnswerResultEnum.NONE.getResult(), respVO.getResult());
     }
 
@@ -417,7 +425,7 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
     }
 
     private ExamUserQuestionDO getUserQuestion(ExamQuestionDO question) {
-        return userQuestionService.getUserQuestion(USER_ID_A, question.getId());
+        return userQuestionService.getUserQuestion(question.getId(), USER_ID_A);
     }
 
     private ExamPortalPracticeAnswerRespVO answer(ExamPracticeModeEnum mode, String groupUuid, ExamQuestionDO question,

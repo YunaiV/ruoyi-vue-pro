@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.mybatis.core.type.LongListTypeHandler;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.category.ExamCategoryDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.certificate.ExamCertificateTemplateDO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.mark.ExamMarkRecordDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.paper.ExamPaperDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamExaminationStatusEnum;
@@ -173,7 +174,7 @@ public class ExamExaminationDO extends TenantBaseDO {
     /**
      * 试题勘误列表；同一道题只保留最后一次，交卷判分时使用
      *
-     * 勘误的操作流水，记录在 {@link cn.iocoder.yudao.module.exam.dal.dataobject.mark.ExamMarkRecordDO}
+     * 勘误的操作流水，记录在 {@link ExamMarkRecordDO}
      */
     @TableField(typeHandler = JacksonTypeHandler.class)
     private List<Correction> corrections;

@@ -6,11 +6,9 @@ import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.*;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
-import cn.iocoder.yudao.module.exam.dal.dataobject.category.ExamCategoryDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.paper.ExamPaperDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.paper.ExamPaperQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.paper.ExamPaperRuleDO;
@@ -113,15 +111,15 @@ public class ExamPaperServiceImpl implements ExamPaperService {
         // 2. 更新
         ExamPaperDO updateObj = BeanUtils.toBean(updateReqVO, ExamPaperDO.class);
         updateObj.setCategoryId(ObjUtil.defaultIfNull(updateReqVO.getCategoryId(), ExamPaperDO.CATEGORY_ID_NONE));
-        paperMapper.updateById(updateObj);
+        paperMapper.updateForSave(updateObj);
     }
 
     @Override
     public void updatePaperStatus(Long id, Integer status) {
-        // 1. 校验状态：草稿只能通过发布变更状态，也不能切换回草稿
+        // 1. 校验状态：只支持已发布与已停用之间的切换；草稿只能通过发布变更状态，也不能切换回草稿
         ExamPaperDO paper = validatePaperExists(id);
-        Integer draft = ExamPaperStatusEnum.DRAFT.getStatus();
-        if (ObjUtil.equal(paper.getStatus(), draft) || ObjUtil.equal(status, draft)) {
+        if (ObjUtil.equal(paper.getStatus(), ExamPaperStatusEnum.DRAFT.getStatus())
+                || !CollUtil.contains(ExamPaperStatusEnum.RELEASED_STATUSES, status)) {
             throw exception(PAPER_STATUS_ERROR);
         }
 
@@ -252,13 +250,9 @@ public class ExamPaperServiceImpl implements ExamPaperService {
                 throw exception(PAPER_QUESTION_INVALID, "抽题规则关联的题库不存在或已停用");
             }
         }
-        // 3. 规则的知识点存在并启用；同一知识点只校验一次
+        // 3. 规则的知识点存在并启用；为空或 0 表示不限，不校验
         Set<Long> knowledgeIds = convertSet(reqVO.getRules(), ExamPaperComposeSaveReqVO.Rule::getKnowledgeId);
-        for (Long knowledgeId : knowledgeIds) {
-            if (knowledgeId != null && ObjUtil.notEqual(knowledgeId, ExamQuestionDO.KNOWLEDGE_ID_NONE)) {
-                categoryService.validateCategory(knowledgeId, ExamCategoryTypeEnum.KNOWLEDGE.getType());
-            }
-        }
+        categoryService.validateCategoryList(knowledgeIds, ExamCategoryTypeEnum.KNOWLEDGE.getType());
         // 4. 试题必须在固定大题下，存在且不重复
         Set<Long> questionIds = new HashSet<>();
         for (ExamPaperComposeSaveReqVO.Question question : reqVO.getQuestions()) {
@@ -374,14 +368,7 @@ public class ExamPaperServiceImpl implements ExamPaperService {
         }
         // 1. 抽题规则
         List<ExamPaperRuleDO> rules = paperRuleMapper.selectListByPaperId(id);
-        Map<Long, ExamBankDO> bankMap = bankService.getBankMap(convertSet(rules, ExamPaperRuleDO::getBankId));
-        Map<Long, ExamCategoryDO> knowledgeMap = categoryService.getCategoryMap(
-                convertSet(rules, ExamPaperRuleDO::getKnowledgeId));
-        List<ExamPaperComposeRespVO.Rule> ruleVOs = BeanUtils.toBean(rules, ExamPaperComposeRespVO.Rule.class, rule -> {
-            MapUtils.findAndThen(bankMap, rule.getBankId(), bank -> rule.setBankName(bank.getName()));
-            MapUtils.findAndThen(knowledgeMap, rule.getKnowledgeId(),
-                    knowledge -> rule.setKnowledgeName(knowledge.getName()));
-        });
+        List<ExamPaperComposeRespVO.Rule> ruleVOs = BeanUtils.toBean(rules, ExamPaperComposeRespVO.Rule.class);
         // 2. 固定试题；已发布的试卷，展示冻结的题干
         List<ExamPaperQuestionDO> questions = paperQuestionMapper.selectListByPaperIdAndRuleId(id, RULE_ID_FIXED);
         Map<Long, ExamQuestionDO> questionMap = questionService.getQuestionMap(
@@ -469,7 +456,8 @@ public class ExamPaperServiceImpl implements ExamPaperService {
                 convertSet(questions, ExamPaperQuestionDO::getQuestionId));
         validateFixedQuestions(questions, questionMap);
         validateRuleBanks(convertSet(rules, ExamPaperRuleDO::getBankId));
-        validateRules(rules, getRulePools(rules, convertSet(questions, ExamPaperQuestionDO::getQuestionId)));
+        List<Set<Long>> pools = getRulePools(rules, convertSet(questions, ExamPaperQuestionDO::getQuestionId));
+        validateRules(rules, pools);
 
         // 2. 冻结固定试题的快照
         questions.forEach(question -> question.setSnapshot(
@@ -610,17 +598,19 @@ public class ExamPaperServiceImpl implements ExamPaperService {
 
         // 3. 复制规则与固定试题；不复制快照，新的草稿使用题库中最新的内容
         if (CollUtil.isNotEmpty(rules)) {
-            paperRuleMapper.insertBatch(convertList(rules, rule -> new ExamPaperRuleDO().setPaperId(newPaper.getId())
-                    .setSectionKey(rule.getSectionKey()).setBankId(rule.getBankId())
+            List<ExamPaperRuleDO> createRules = convertList(rules, rule -> new ExamPaperRuleDO()
+                    .setPaperId(newPaper.getId()).setSectionKey(rule.getSectionKey()).setBankId(rule.getBankId())
                     .setKnowledgeId(rule.getKnowledgeId()).setQuestionType(rule.getQuestionType())
                     .setDifficulty(rule.getDifficulty()).setQuestionCount(rule.getQuestionCount())
-                    .setScore(rule.getScore()).setSort(rule.getSort())));
+                    .setScore(rule.getScore()).setSort(rule.getSort()));
+            paperRuleMapper.insertBatch(createRules);
         }
         if (CollUtil.isNotEmpty(questions)) {
-            paperQuestionMapper.insertBatch(convertList(questions, question -> new ExamPaperQuestionDO()
+            List<ExamPaperQuestionDO> createQuestions = convertList(questions, question -> new ExamPaperQuestionDO()
                     .setPaperId(newPaper.getId()).setSectionKey(question.getSectionKey()).setRuleId(RULE_ID_FIXED)
                     .setQuestionId(question.getQuestionId()).setQuestionType(question.getQuestionType())
-                    .setScore(question.getScore()).setScoreRule(question.getScoreRule()).setSort(question.getSort())));
+                    .setScore(question.getScore()).setScoreRule(question.getScoreRule()).setSort(question.getSort()));
+            paperQuestionMapper.insertBatch(createQuestions);
         }
         return newPaper.getId();
     }
@@ -631,8 +621,9 @@ public class ExamPaperServiceImpl implements ExamPaperService {
     public ExamPaperPreviewRespVO getPaperPreview(Long id) {
         // 1. 校验存在，并随机抽题
         ExamPaperDO paper = validatePaperExists(id);
+        List<ExamPaperQuestionDO> paperQuestions = drawPaperQuestionList(paper, RandomUtil.randomLong());
         Map<String, List<ExamPaperQuestionDO>> questionMap = convertMultiMap(
-                drawPaperQuestionList(paper, RandomUtil.randomLong()), ExamPaperQuestionDO::getSectionKey);
+                paperQuestions, ExamPaperQuestionDO::getSectionKey);
 
         // 2. 按大题顺序拼接
         List<ExamPaperPreviewRespVO.Section> sections = new ArrayList<>();
@@ -710,7 +701,8 @@ public class ExamPaperServiceImpl implements ExamPaperService {
     private List<ExamPaperQuestionDO> drawRuleQuestionList(Long paperId, List<ExamPaperRuleDO> rules,
                                                            Set<Long> fixedIds, long seed) {
         // 1. 抽题；题量不足时抛出异常
-        List<List<Long>> drawIds = ExamPaperUtils.draw(getRulePools(rules, fixedIds),
+        List<Set<Long>> pools = getRulePools(rules, fixedIds);
+        List<List<Long>> drawIds = ExamPaperUtils.draw(pools,
                 convertList(rules, ExamPaperRuleDO::getQuestionCount), fixedIds, seed);
         if (drawIds == null) {
             throw exception(PAPER_RULE_NOT_ENOUGH, "请调整抽题规则或补充试题");
@@ -772,9 +764,7 @@ public class ExamPaperServiceImpl implements ExamPaperService {
 
     @Override
     public Long getPaperCountByQuestionId(Long questionId) {
-        List<ExamPaperQuestionDO> list = paperQuestionMapper.selectListByQuestionIds(
-                Collections.singleton(questionId));
-        return (long) convertSet(list, ExamPaperQuestionDO::getPaperId).size();
+        return paperQuestionMapper.selectPaperCountByQuestionId(questionId);
     }
 
     @Override

@@ -62,6 +62,12 @@ public interface ExamCandidateMapper extends BaseMapperX<ExamCandidateDO> {
         return selectList(ExamCandidateDO::getExaminationId, examinationId, ExamCandidateDO::getStatus, status);
     }
 
+    default List<ExamCandidateDO> selectListByExaminationIdAndUserIds(Long examinationId, Collection<Long> userIds) {
+        return selectList(new LambdaQueryWrapperX<ExamCandidateDO>()
+                .eq(ExamCandidateDO::getExaminationId, examinationId)
+                .in(ExamCandidateDO::getUserId, userIds));
+    }
+
     default List<ExamCandidateDO> selectListByUserIdAndStatus(Long userId, Integer status) {
         return selectList(ExamCandidateDO::getUserId, userId, ExamCandidateDO::getStatus, status);
     }
@@ -91,20 +97,21 @@ public interface ExamCandidateMapper extends BaseMapperX<ExamCandidateDO> {
                 .eq(ExamCandidateDO::getAttemptCount, attemptCount));
     }
 
-    default int updateStatusByExaminationId(Long examinationId, Integer status) {
-        return update(new ExamCandidateDO().setStatus(status), new LambdaUpdateWrapper<ExamCandidateDO>()
+    default int updateListStatusByExaminationId(Long examinationId, Integer status) {
+        ExamCandidateDO updateObj = new ExamCandidateDO().setStatus(status);
+        return update(updateObj, new LambdaUpdateWrapper<ExamCandidateDO>()
                 .eq(ExamCandidateDO::getExaminationId, examinationId));
     }
 
     /**
-     * 移出未开考且正常状态的考生；并发开考或重复移出时，更新 0 行
+     * 移出未开考且正常状态的考生
      */
     default int updateStatusByIdAndNotAttempted(Long id, Integer status, String reason) {
-        return update(new ExamCandidateDO().setStatus(status).setAdjustReason(reason),
-                new LambdaUpdateWrapper<ExamCandidateDO>()
-                        .eq(ExamCandidateDO::getId, id)
-                        .eq(ExamCandidateDO::getStatus, ExamCandidateStatusEnum.NORMAL.getStatus())
-                        .eq(ExamCandidateDO::getAttemptCount, 0));
+        ExamCandidateDO updateObj = new ExamCandidateDO().setStatus(status).setAdjustReason(reason);
+        return update(updateObj, new LambdaUpdateWrapper<ExamCandidateDO>()
+                .eq(ExamCandidateDO::getId, id)
+                .eq(ExamCandidateDO::getStatus, ExamCandidateStatusEnum.NORMAL.getStatus())
+                .eq(ExamCandidateDO::getAttemptCount, 0));
     }
 
     default int updateAttemptCountIncr(Long id) {

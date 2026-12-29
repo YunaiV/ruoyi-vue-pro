@@ -4,6 +4,7 @@ import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.framework.mybatis.core.query.LambdaUpdateWrapperX;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperPageReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.paper.ExamPaperDO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -36,6 +37,15 @@ public interface ExamPaperMapper extends BaseMapperX<ExamPaperDO> {
         return selectList(new LambdaQueryWrapperX<ExamPaperDO>()
                 .in(ExamPaperDO::getStatus, statuses)
                 .orderByDesc(ExamPaperDO::getId));
+    }
+
+    /**
+     * 保存试卷；允许清空备注
+     */
+    default int updateForSave(ExamPaperDO updateObj) {
+        return update(updateObj, new LambdaUpdateWrapperX<ExamPaperDO>()
+                .eq(ExamPaperDO::getId, updateObj.getId())
+                .setNullIfAbsent(ExamPaperDO::getRemark, updateObj.getRemark()));
     }
 
     default Map<Long, Long> selectCountMapGroupByCategoryId(Collection<Long> categoryIds) {

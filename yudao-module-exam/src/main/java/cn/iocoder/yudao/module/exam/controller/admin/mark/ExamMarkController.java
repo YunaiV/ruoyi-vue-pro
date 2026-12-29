@@ -89,8 +89,9 @@ public class ExamMarkController {
     @Operation(summary = "查询可以阅卷的考试精简列表")
     @PreAuthorize("@ss.hasPermission('exam:mark:query')")
     public CommonResult<List<ExamExaminationRespVO>> getMarkExamSimpleList() {
-        return success(convertList(markService.getMarkExamList(getLoginUserId(), isQueryAll()),
-                exam -> new ExamExaminationRespVO().setId(exam.getId()).setName(exam.getName())));
+        List<ExamExaminationDO> exams = markService.getMarkExamList(isQueryAll(), getLoginUserId());
+        return success(convertList(exams, exam ->
+                new ExamExaminationRespVO().setId(exam.getId()).setName(exam.getName())));
     }
 
     @GetMapping("/answer-page")
@@ -220,15 +221,16 @@ public class ExamMarkController {
      * @return 答卷详情
      */
     private ExamAnswerDetailRespVO buildMarkAnswerDetail(ExamAnswerDO answer) {
-        // 1. 答卷信息；只有待阅卷时，才可以批改
+        // 1. 答卷信息；只有待阅卷时，才可以批改；考试已删除时，按匿名处理
         ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
+        boolean anonymous = exam == null || Boolean.TRUE.equals(exam.getAnonymousMark());
         ExamAnswerDetailRespVO respVO = new ExamAnswerDetailRespVO().setId(answer.getId())
                 .setStartTime(answer.getStartTime()).setSubmitTime(answer.getSubmitTime())
                 .setSubmitType(answer.getSubmitType()).setStatus(answer.getStatus())
-                .setFullScore(answer.getFullScore()).setAnonymous(exam.getAnonymousMark())
+                .setFullScore(answer.getFullScore()).setAnonymous(anonymous)
                 .setEditable(ObjUtil.equal(answer.getStatus(), ExamAnswerStatusEnum.MARKING.getStatus()));
         // 2. 考生信息；匿名阅卷时不返回
-        if (!exam.getAnonymousMark()) {
+        if (!anonymous) {
             fillCandidate(respVO, answer);
         }
         // 3. 大题与试题
@@ -248,10 +250,11 @@ public class ExamMarkController {
         }
         // 1. 答卷信息与是否可以改分
         ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
-        boolean editable = ObjUtil.equal(exam.getStatus(), ExamExaminationStatusEnum.PUBLISHED.getStatus())
+        boolean editable = exam != null && ObjUtil.equal(exam.getStatus(), ExamExaminationStatusEnum.PUBLISHED.getStatus())
                 && ObjUtil.equal(answer.getStatus(), ExamAnswerStatusEnum.FINISHED.getStatus());
         ExamAnswerDetailRespVO respVO = BeanUtils.toBean(answer, ExamAnswerDetailRespVO.class)
-                .setAnonymous(false).setEditable(editable).setPassScore(exam.getPassScore());
+                .setAnonymous(false).setEditable(editable)
+                .setPassScore(exam != null ? exam.getPassScore() : null);
         // 2. 考生信息、大题与试题
         fillCandidate(respVO, answer);
         fillQuestions(respVO, exam, answer);
@@ -281,14 +284,15 @@ public class ExamMarkController {
      * 填充考试、大题与试题：大题取试卷的大题结构，试题取答卷中冻结的快照与作答
      *
      * @param respVO 答卷详情
-     * @param exam 考试
+     * @param exam 考试；已删除时为空
      * @param answer 答卷
      */
     private void fillQuestions(ExamAnswerDetailRespVO respVO, ExamExaminationDO exam, ExamAnswerDO answer) {
         ExamPaperDO paper = paperService.getPaper(answer.getPaperId());
         List<ExamAnswerQuestionDO> questions = answerService.getAnswerQuestionList(answer.getId());
-        respVO.setExaminationId(exam.getId()).setExamName(exam.getName())
-                .setSections(BeanUtils.toBean(paper.getSections(), ExamAnswerDetailRespVO.Section.class))
+        List<ExamPaperDO.Section> sections = paper != null ? paper.getSections() : Collections.emptyList();
+        respVO.setExaminationId(answer.getExaminationId()).setExamName(exam != null ? exam.getName() : null)
+                .setSections(BeanUtils.toBean(sections, ExamAnswerDetailRespVO.Section.class))
                 .setQuestions(convertList(questions, this::buildQuestion));
     }
 

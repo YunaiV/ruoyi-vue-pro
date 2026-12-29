@@ -17,7 +17,6 @@ import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionImp
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionImportRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionSaveReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionStatRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionTextImportReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionUpdateBankReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
@@ -31,6 +30,7 @@ import cn.iocoder.yudao.module.exam.dal.mysql.bank.ExamBankMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.category.ExamCategoryMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.practice.ExamUserQuestionMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.question.ExamQuestionMapper;
+import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerResultEnum;
 import cn.iocoder.yudao.module.exam.enums.category.ExamCategoryTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScopeTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScoreStrategyEnum;
@@ -51,6 +51,7 @@ import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationServiceImpl;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperServiceImpl;
+import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionService;
 import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionServiceImpl;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -118,6 +119,8 @@ public class ExamQuestionServiceImplTest extends BaseDbUnitTest {
     private ExamExaminationService examService;
     @Resource
     private ExamAnswerService answerService;
+    @Resource
+    private ExamUserQuestionService userQuestionService;
 
     @Resource
     private ExamBankMapper bankMapper;
@@ -427,21 +430,27 @@ public class ExamQuestionServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testGetQuestionStat() {
+    public void testUpdateQuestionStatusList_statusInvalid() {
+        // 调用，并断言异常：状态不在枚举中
+        assertServiceException(() -> questionService.updateQuestionStatusList(
+                Collections.singletonList(single.getId()), 9), QUESTION_INVALID, "状态不正确");
+        // 断言：状态没有变化
+        assertEquals(CommonStatusEnum.ENABLE.getStatus(), questionMapper.selectById(single.getId()).getStatus());
+    }
+
+    @Test
+    public void testGetQuestionUseCount() {
         // mock 数据：单选题被 1 份试卷使用，考生 A 作答正确；考生 B 的错题本中有该题
         Long examinationId = createExam(false, reqVO -> {
         });
         submitAnswer(examinationId, USER_ID_A, false);
         createUserQuestion(USER_ID_B, single, true);
 
-        // 调用
-        ExamQuestionStatRespVO stat = questionService.getQuestionStat(single.getId());
-        // 断言
-        assertEquals(1L, stat.getPaperCount());
-        assertEquals(1L, stat.getAnswerCount());
-        assertEquals(1L, stat.getRightCount());
-        assertEquals(0L, stat.getPartialCount());
-        assertEquals(1L, stat.getWrongUserCount());
+        // 调用，并断言：引用试卷数、判分结果数、答错人数，用于 Controller 拼装试题统计
+        assertEquals(1L, paperService.getPaperCountByQuestionId(single.getId()));
+        assertEquals(Collections.singletonMap(ExamAnswerResultEnum.RIGHT.getResult(), 1L),
+                answerService.getAnswerQuestionResultCountMapByQuestionId(single.getId()));
+        assertEquals(1L, userQuestionService.getWrongUserCountByQuestionId(single.getId()));
     }
 
     @Test

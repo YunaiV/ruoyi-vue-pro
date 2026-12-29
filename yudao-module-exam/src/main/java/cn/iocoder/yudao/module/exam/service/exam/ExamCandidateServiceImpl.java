@@ -34,7 +34,6 @@ import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -78,7 +77,6 @@ public class ExamCandidateServiceImpl implements ExamCandidateService {
 
     // ========== 名单维护 ==========
 
-    // TODO DONE @AI：DataPermissionUtils.executeIgnore 项目里先都去掉，exam 模块，我已经加了一些过滤了；类似这种先不搞；exam 模块已全部去掉 DataPermissionUtils.executeIgnore
     @Override
     public List<AdminUserRespDTO> getScopeUserList(ExamExaminationDO exam) {
         if (ObjUtil.equal(exam.getScopeType(), ExamScopeTypeEnum.DEPT.getType())) {
@@ -93,8 +91,8 @@ public class ExamCandidateServiceImpl implements ExamCandidateService {
             if (CollUtil.isEmpty(exam.getScopeUserIds())) {
                 return Collections.emptyList();
             }
-            return filterList(adminUserApi.getUserList(exam.getScopeUserIds()),
-                    user -> CommonStatusEnum.isEnable(user.getStatus()));
+            List<AdminUserRespDTO> users = adminUserApi.getUserList(exam.getScopeUserIds());
+            return filterList(users, user -> CommonStatusEnum.isEnable(user.getStatus()));
         }
         return adminUserApi.getUserListByStatus(CommonStatusEnum.ENABLE.getStatus());
     }
@@ -108,11 +106,9 @@ public class ExamCandidateServiceImpl implements ExamCandidateService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Integer addCandidateList(ExamCandidateAddReqVO addReqVO) {
-        // TODO DONE @AI：方法注释；已补充步骤注释
         // 1.1 校验考试已发布
         examService.validateExamPublished(addReqVO.getExaminationId());
         // 1.2 校验用户都存在，且已启用
-        // TODO DONE @AI：是不是validate userlist 接口就够了噢？我记得有的呀。；已核对 AdminUserServiceImpl#validateUserList 会校验存在且启用，改为直接复用
         Set<Long> userIds = new HashSet<>(addReqVO.getUserIds());
         adminUserApi.validateUserList(userIds);
 
@@ -123,14 +119,14 @@ public class ExamCandidateServiceImpl implements ExamCandidateService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Integer syncCandidateList(Long examinationId) {
-        // TODO DONE @AI：方法注释；已补充步骤注释
         // 1. 校验考试已发布
         ExamExaminationDO exam = examService.validateExamPublished(examinationId);
 
         // 2. 查询参考范围内、不在名单中的用户；已移出的考生是管理员的明确操作，不自动恢复
-        Set<Long> existUserIds = convertSet(candidateMapper.selectListByExaminationId(examinationId), ExamCandidateDO::getUserId);
-        List<AdminUserRespDTO> users = filterList(getScopeUserList(exam),
-                user -> !existUserIds.contains(user.getId()));
+        List<ExamCandidateDO> candidates = candidateMapper.selectListByExaminationId(examinationId);
+        Set<Long> existUserIds = convertSet(candidates, ExamCandidateDO::getUserId);
+        List<AdminUserRespDTO> scopeUsers = getScopeUserList(exam);
+        List<AdminUserRespDTO> users = filterList(scopeUsers, user -> !existUserIds.contains(user.getId()));
 
         // 3. 追加到名单
         return saveCandidateList(examinationId, convertSet(users, AdminUserRespDTO::getId));
@@ -177,17 +173,14 @@ public class ExamCandidateServiceImpl implements ExamCandidateService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void adjustCandidateList(ExamCandidateAdjustReqVO adjustReqVO) {
-        // TODO DONE @AI：方法 注释；已补充步骤注释
         // 1. 校验考试已发布，且个人截止时间晚于开考时间
         ExamExaminationDO exam = examService.validateExamPublished(adjustReqVO.getExaminationId());
-        // TODO DONE @AI：是不是应该 before 或者怎么样？减少取反。agents md；已改用 LocalDateTimeUtils.isBeforeOrEqual，并写入 AGENTS.md
         if (adjustReqVO.getCustomEndTime() != null
                 && LocalDateTimeUtils.isBeforeOrEqual(adjustReqVO.getCustomEndTime(), exam.getStartTime())) {
             throw exception(CANDIDATE_END_TIME_INVALID);
         }
 
         // 2. 按编号顺序锁定并逐个调整考生，避免死锁
-        // TODO DONE @AI：是不是先搞成变量，再 for 循环。agents md 加下；已先提取排序后的 ids 变量再循环，并写入 AGENTS.md
         List<Long> ids = CollUtil.sort(new HashSet<>(adjustReqVO.getIds()), Long::compareTo);
         for (Long id : ids) {
             // 2.1 校验考生
@@ -230,8 +223,9 @@ public class ExamCandidateServiceImpl implements ExamCandidateService {
         examService.validateExamPublished(candidate.getExaminationId());
 
         // 移出
-        if (candidateMapper.updateStatusByIdAndNotAttempted(id,
-                ExamCandidateStatusEnum.REMOVED.getStatus(), reason) == 0) {
+        int updateCount = candidateMapper.updateStatusByIdAndNotAttempted(id,
+                ExamCandidateStatusEnum.REMOVED.getStatus(), reason);
+        if (updateCount == 0) {
             throw exception(CANDIDATE_HAS_ANSWER);
         }
     }
@@ -246,16 +240,14 @@ public class ExamCandidateServiceImpl implements ExamCandidateService {
         }
 
         // 移出
-        candidateMapper.updateStatusByExaminationId(examinationId, ExamCandidateStatusEnum.REMOVED.getStatus());
+        candidateMapper.updateListStatusByExaminationId(examinationId, ExamCandidateStatusEnum.REMOVED.getStatus());
     }
 
     // ========== 成绩 ==========
 
-    // TODO DONE @AI：为什么不放在一个事务里呀。；已改为单个 @Transactional 事务；自动发证由 ExamCertificateService 内部记录日志兜底，失败不影响解除违纪
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void cancelCandidateViolation(Long id) {
-        // TODO DONE @AI：这这里少个注释？；已补充步骤注释
         // 1.1 校验考生存在，且考试已发布
         ExamCandidateDO oldCandidate = candidateMapper.selectById(id);
         if (oldCandidate == null) {
@@ -279,10 +271,10 @@ public class ExamCandidateServiceImpl implements ExamCandidateService {
 
     @Override
     public ExamCandidateDO refreshCandidateScore(ExamExaminationDO exam, Long id) {
-        return refreshCandidateScore(exam, candidateMapper.selectById(id), null);
+        ExamCandidateDO candidate = candidateMapper.selectById(id);
+        return refreshCandidateScore(exam, candidate, null);
     }
 
-    // TODO DONE @AI：方法内注释？！；已补充步骤注释
     @Override
     public ExamCandidateDO refreshCandidateScore(ExamExaminationDO exam, ExamCandidateDO candidate,
                                                  ExamAnswerDO finishedAnswer) {
@@ -297,7 +289,8 @@ public class ExamCandidateServiceImpl implements ExamCandidateService {
                 && ExamAnswerUtils.isFinished(finishedAnswer)) {
             answer = finishedAnswer;
         } else {
-            answer = getValidAnswer(exam, answerService.getAnswerListByCandidateId(candidate.getId()));
+            List<ExamAnswerDO> answers = answerService.getAnswerListByCandidateId(candidate.getId());
+            answer = getValidAnswer(exam, answers);
         }
 
         // 3. 按有效答卷计算考核结果，并更新考生的成绩；没有有效答卷时为待考核
@@ -307,7 +300,6 @@ public class ExamCandidateServiceImpl implements ExamCandidateService {
         Long validAnswerId = answer != null ? answer.getId() : null;
         BigDecimal finalScore = answer != null ? answer.getTotalScore() : null;
         candidateMapper.updateScore(candidate.getId(), validAnswerId, finalScore, passStatus);
-        // TODO DONE @AI：agents md，不要链式调用，然后返回；有点怪。；已改为先设值、再单独 return，并写入 AGENTS.md
         candidate.setValidAnswerId(validAnswerId).setFinalScore(finalScore).setPassStatus(passStatus);
         return candidate;
     }
@@ -317,13 +309,10 @@ public class ExamCandidateServiceImpl implements ExamCandidateService {
      *
      * 首次分、末次分：只看对应的那份答卷，未出分时返回 null，避免先使用其它答卷的成绩
      */
-    // TODO DONE @AI：方法内注释；已补充步骤注释
     private ExamAnswerDO getValidAnswer(ExamExaminationDO exam, List<ExamAnswerDO> answers) {
         // 1. 筛选已交卷的答卷，按作答次数正序
-        List<Integer> submitStatuses = Arrays.asList(ExamAnswerStatusEnum.MARKING.getStatus(),
-                ExamAnswerStatusEnum.FINISHED.getStatus());
         List<ExamAnswerDO> submitAnswers = filterList(answers,
-                answer -> submitStatuses.contains(answer.getStatus()));
+                answer -> ExamAnswerStatusEnum.SUBMITTED_STATUSES.contains(answer.getStatus()));
         if (CollUtil.isEmpty(submitAnswers)) {
             return null;
         }
@@ -394,7 +383,6 @@ public class ExamCandidateServiceImpl implements ExamCandidateService {
     @Override
     public PageResult<ExamCandidateDO> getCandidatePage(ExamCandidatePageReqVO pageReqVO) {
         Set<Long> userIds = getUserIds(pageReqVO.getNickname(), pageReqVO.getDeptId());
-        // TODO DONE @AI：CollUtil 判断；已改用 CollUtil.isEmpty；null 表示无筛选条件，空集合表示无匹配
         if (userIds != null && CollUtil.isEmpty(userIds)) {
             return PageResult.empty();
         }
@@ -437,6 +425,14 @@ public class ExamCandidateServiceImpl implements ExamCandidateService {
     @Override
     public List<ExamCandidateDO> getCandidateListByExaminationIdAndPassStatus(Long examinationId, Integer passStatus) {
         return candidateMapper.selectListByExaminationIdAndPassStatus(examinationId, passStatus);
+    }
+
+    @Override
+    public List<ExamCandidateDO> getCandidateListByExaminationIdAndUserIds(Long examinationId, Collection<Long> userIds) {
+        if (CollUtil.isEmpty(userIds)) {
+            return Collections.emptyList();
+        }
+        return candidateMapper.selectListByExaminationIdAndUserIds(examinationId, userIds);
     }
 
     @Override

@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.exam.service.question;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
@@ -11,15 +12,12 @@ import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionImp
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionImportRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionSaveReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionStatRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionTextImportReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionUpdateBankReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.category.ExamCategoryDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.mysql.question.ExamQuestionMapper;
-import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerResultEnum;
 import cn.iocoder.yudao.module.exam.enums.category.ExamCategoryTypeEnum;
-import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.bank.ExamBankService;
 import cn.iocoder.yudao.module.exam.service.category.ExamCategoryService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
@@ -75,9 +73,6 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private ExamPaperService paperService;
-    @Resource
-    @Lazy // 延迟加载，避免循环依赖
-    private ExamAnswerService answerService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private ExamUserQuestionService userQuestionService;
@@ -156,6 +151,12 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
         if (CollUtil.isEmpty(ids)) {
             return;
         }
+        // 1. 校验状态合法
+        if (!ArrayUtil.contains(CommonStatusEnum.ARRAYS, status)) {
+            throw exception(QUESTION_INVALID, "状态不正确");
+        }
+
+        // 2. 更新
         ExamQuestionDO updateObj = new ExamQuestionDO().setStatus(status);
         questionMapper.updateByIds(ids, updateObj);
     }
@@ -242,27 +243,17 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
 
     @Override
     public List<Long> getEnableQuestionIdListByBankId(Long bankId) {
-        return convertList(questionMapper.selectIdListByBankIdAndStatus(bankId, CommonStatusEnum.ENABLE.getStatus()),
-                ExamQuestionDO::getId);
+        List<ExamQuestionDO> questions = questionMapper.selectIdListByBankIdAndStatus(
+                bankId, CommonStatusEnum.ENABLE.getStatus());
+        return convertList(questions, ExamQuestionDO::getId);
     }
 
     @Override
     public List<Long> getEnableQuestionIdListByRule(Long bankId, Integer type, Long knowledgeId, Integer difficulty) {
         Integer queryDifficulty = ObjUtil.equal(difficulty, 0) ? null : difficulty;
-        return convertList(questionMapper.selectIdListByRule(bankId, type, getKnowledgeIds(knowledgeId),
-                queryDifficulty), ExamQuestionDO::getId);
-    }
-
-    @Override
-    public ExamQuestionStatRespVO getQuestionStat(Long id) {
-        Map<Integer, Long> resultCountMap = answerService.getAnswerQuestionResultCountMapByQuestionId(id);
-        Long rightCount = resultCountMap.getOrDefault(ExamAnswerResultEnum.RIGHT.getResult(), 0L);
-        Long partialCount = resultCountMap.getOrDefault(ExamAnswerResultEnum.PARTIAL.getResult(), 0L);
-        Long wrongCount = resultCountMap.getOrDefault(ExamAnswerResultEnum.WRONG.getResult(), 0L);
-        return new ExamQuestionStatRespVO().setPaperCount(paperService.getPaperCountByQuestionId(id))
-                .setAnswerCount(rightCount + partialCount + wrongCount)
-                .setRightCount(rightCount).setPartialCount(partialCount)
-                .setWrongUserCount(userQuestionService.getWrongUserCountByQuestionId(id));
+        Set<Long> knowledgeIds = getKnowledgeIds(knowledgeId);
+        List<ExamQuestionDO> questions = questionMapper.selectIdListByRule(bankId, type, knowledgeIds, queryDifficulty);
+        return convertList(questions, ExamQuestionDO::getId);
     }
 
     @Override
@@ -467,12 +458,14 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
      */
     @VisibleForTesting
     void validateItems(Long bankId, List<ExamQuestionImportItemRespVO> items) {
-        // 1. 准备数据：启用的知识点、题库已有的题干
+        // 1. 准备数据：启用的知识点、题库已有的题干；未选择题库时，不与题库比较
+        List<ExamCategoryDO> knowledges = categoryService.getEnableCategoryList(
+                ExamCategoryTypeEnum.KNOWLEDGE.getType());
         Map<String, List<Long>> knowledgeMap = convertMultiMap(
-                categoryService.getEnableCategoryList(ExamCategoryTypeEnum.KNOWLEDGE.getType()),
-                ExamCategoryDO::getName, ExamCategoryDO::getId);
-        Set<String> stems = convertSet(questionMapper.selectStemListByBankId(bankId),
-                question -> ExamHtmlUtils.toCompareText(question.getStem()));
+                knowledges, ExamCategoryDO::getName, ExamCategoryDO::getId);
+        List<ExamQuestionDO> bankQuestions = bankId != null ? questionMapper.selectStemListByBankId(bankId)
+                : Collections.emptyList();
+        Set<String> stems = convertSet(bankQuestions, question -> ExamHtmlUtils.toCompareText(question.getStem()));
         Map<String, Integer> itemStems = new HashMap<>();
 
         // 2. 逐个校验
@@ -518,8 +511,8 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
 
         // 2. 批量插入
         if (CollUtil.isNotEmpty(importItems)) {
-            questionMapper.insertBatch(convertList(importItems, item -> buildQuestion(item.getQuestion())),
-                    INSERT_BATCH_SIZE);
+            List<ExamQuestionDO> createList = convertList(importItems, item -> buildQuestion(item.getQuestion()));
+            questionMapper.insertBatch(createList, INSERT_BATCH_SIZE);
         }
         return buildImportResult(items, importItems.size());
     }

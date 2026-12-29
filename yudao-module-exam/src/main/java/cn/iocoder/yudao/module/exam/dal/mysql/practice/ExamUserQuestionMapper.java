@@ -21,7 +21,7 @@ import java.util.Map;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
 /**
- * 个人题本 Mapper；错题、收藏各自只更新自己的字段，避免互相覆盖
+ * 个人题本 Mapper
  *
  * @author 芋道源码
  */
@@ -119,49 +119,51 @@ public interface ExamUserQuestionMapper extends BaseMapperX<ExamUserQuestionDO> 
      * 连对次数达到要求后，移出错题
      */
     default int updateWrongRemoveByRightStreakGe(Long userId, Long questionId, Integer rightStreak) {
-        return update(new ExamUserQuestionDO().setWrong(false).setRightStreak(0),
-                new LambdaUpdateWrapper<ExamUserQuestionDO>()
-                        .eq(ExamUserQuestionDO::getUserId, userId)
-                        .eq(ExamUserQuestionDO::getQuestionId, questionId)
-                        .eq(ExamUserQuestionDO::getWrong, true)
-                        .ge(ExamUserQuestionDO::getRightStreak, rightStreak));
+        ExamUserQuestionDO updateObj = new ExamUserQuestionDO().setWrong(false).setRightStreak(0);
+        return update(updateObj, new LambdaUpdateWrapper<ExamUserQuestionDO>()
+                .eq(ExamUserQuestionDO::getUserId, userId)
+                .eq(ExamUserQuestionDO::getQuestionId, questionId)
+                .eq(ExamUserQuestionDO::getWrong, true)
+                .ge(ExamUserQuestionDO::getRightStreak, rightStreak));
     }
 
     default int updateWrongRemove(Long userId, Long questionId) {
-        return update(new ExamUserQuestionDO().setWrong(false).setRightStreak(0),
-                new LambdaUpdateWrapper<ExamUserQuestionDO>()
-                        .eq(ExamUserQuestionDO::getUserId, userId)
-                        .eq(ExamUserQuestionDO::getQuestionId, questionId)
-                        .eq(ExamUserQuestionDO::getWrong, true));
+        ExamUserQuestionDO updateObj = new ExamUserQuestionDO().setWrong(false).setRightStreak(0);
+        return update(updateObj, new LambdaUpdateWrapper<ExamUserQuestionDO>()
+                .eq(ExamUserQuestionDO::getUserId, userId)
+                .eq(ExamUserQuestionDO::getQuestionId, questionId)
+                .eq(ExamUserQuestionDO::getWrong, true));
     }
 
     /**
      * 移出由指定来源产生的错题；之后又在其它地方答错时，不移出
      */
     default int updateWrongRemoveBySource(Long userId, Long questionId, Integer sourceType, Long sourceId) {
-        return update(new ExamUserQuestionDO().setWrong(false).setRightStreak(0),
-                new LambdaUpdateWrapper<ExamUserQuestionDO>()
-                        .eq(ExamUserQuestionDO::getUserId, userId)
-                        .eq(ExamUserQuestionDO::getQuestionId, questionId)
-                        .eq(ExamUserQuestionDO::getWrong, true)
-                        .eq(ExamUserQuestionDO::getLastWrongSourceType, sourceType)
-                        .eq(ExamUserQuestionDO::getLastWrongSourceId, sourceId));
+        ExamUserQuestionDO updateObj = new ExamUserQuestionDO().setWrong(false).setRightStreak(0);
+        return update(updateObj, new LambdaUpdateWrapper<ExamUserQuestionDO>()
+                .eq(ExamUserQuestionDO::getUserId, userId)
+                .eq(ExamUserQuestionDO::getQuestionId, questionId)
+                .eq(ExamUserQuestionDO::getWrong, true)
+                .eq(ExamUserQuestionDO::getLastWrongSourceType, sourceType)
+                .eq(ExamUserQuestionDO::getLastWrongSourceId, sourceId));
     }
 
     default int updateFavoriteById(Long id, Boolean favorite, LocalDateTime favoriteTime) {
-        return update(new ExamUserQuestionDO().setFavorite(favorite).setFavoriteTime(favoriteTime),
-                new LambdaUpdateWrapper<ExamUserQuestionDO>()
-                        .eq(ExamUserQuestionDO::getId, id));
+        ExamUserQuestionDO updateObj = new ExamUserQuestionDO().setFavorite(favorite).setFavoriteTime(favoriteTime);
+        return update(updateObj, new LambdaUpdateWrapper<ExamUserQuestionDO>()
+                .eq(ExamUserQuestionDO::getId, id));
     }
 
     default int updateBankIdAndTypeByQuestionId(Long questionId, Long bankId, Integer questionType) {
-        return update(new ExamUserQuestionDO().setBankId(bankId).setQuestionType(questionType),
-                new LambdaUpdateWrapper<ExamUserQuestionDO>().eq(ExamUserQuestionDO::getQuestionId, questionId));
+        ExamUserQuestionDO updateObj = new ExamUserQuestionDO().setBankId(bankId).setQuestionType(questionType);
+        return update(updateObj, new LambdaUpdateWrapper<ExamUserQuestionDO>()
+                .eq(ExamUserQuestionDO::getQuestionId, questionId));
     }
 
     default int updateBankIdByQuestionIds(Collection<Long> questionIds, Long bankId) {
-        return update(new ExamUserQuestionDO().setBankId(bankId),
-                new LambdaUpdateWrapper<ExamUserQuestionDO>().in(ExamUserQuestionDO::getQuestionId, questionIds));
+        ExamUserQuestionDO updateObj = new ExamUserQuestionDO().setBankId(bankId);
+        return update(updateObj, new LambdaUpdateWrapper<ExamUserQuestionDO>()
+                .in(ExamUserQuestionDO::getQuestionId, questionIds));
     }
 
 }

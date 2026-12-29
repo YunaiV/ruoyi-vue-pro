@@ -14,7 +14,7 @@ import java.util.List;
 @Data
 public class ExamPortalPracticeAnswerReqVO {
 
-    @Schema(description = "刷题分组 UUID", requiredMode = Schema.RequiredMode.REQUIRED, example = "b2f1")
+    @Schema(description = "刷题分组 UUID", requiredMode = Schema.RequiredMode.REQUIRED, example = "9f0c2d4e6a8b4c1d9e3f5a7b1c2d3e4f")
     @NotNull(message = "刷题分组 UUID 不能为空")
     @Pattern(regexp = "[0-9a-f]{32}", message = "刷题分组 UUID 格式不正确")
     private String groupUuid;

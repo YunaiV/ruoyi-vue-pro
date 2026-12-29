@@ -454,7 +454,8 @@ public class ExamCertificateServiceImplTest extends BaseDbAndRedisUnitTest {
         submitAnswer(examinationId, USER_ID_A, false);
         submitAnswer(examinationId, USER_ID_B, false);
         ExamCertificateDO certificate = certificateMapper.selectByExaminationIdAndUserId(examinationId, USER_ID_A);
-        certificateMapper.updateById(new ExamCertificateDO().setId(certificate.getId()).setUserName("张/三..\\"));
+        ExamCertificateDO updateObj = new ExamCertificateDO().setId(certificate.getId()).setUserName("张/三..\\");
+        certificateMapper.updateById(updateObj);
         // mock 方法
         when(certificatePdfRenderer.render(any(), any())).thenReturn(new byte[]{1});
 
@@ -494,10 +495,14 @@ public class ExamCertificateServiceImplTest extends BaseDbAndRedisUnitTest {
         Long examinationId = createExam(false, exam -> exam.setCertificateTemplateId(templateId));
         submitAnswer(examinationId, USER_ID_A, false);
         submitAnswer(examinationId, USER_ID_B, false);
-        certificateMapper.updateById(new ExamCertificateDO().setExpireTime(LocalDateTime.now().minusDays(1))
-                .setId(certificateMapper.selectByExaminationIdAndUserId(examinationId, USER_ID_A).getId()));
-        certificateMapper.updateById(new ExamCertificateDO().setExpireTime(LocalDateTime.now().plusDays(5))
-                .setId(certificateMapper.selectByExaminationIdAndUserId(examinationId, USER_ID_B).getId()));
+        ExamCertificateDO certificateA = certificateMapper.selectByExaminationIdAndUserId(examinationId, USER_ID_A);
+        ExamCertificateDO updateObjA = new ExamCertificateDO().setId(certificateA.getId())
+                .setExpireTime(LocalDateTime.now().minusDays(1));
+        certificateMapper.updateById(updateObjA);
+        ExamCertificateDO certificateB = certificateMapper.selectByExaminationIdAndUserId(examinationId, USER_ID_B);
+        ExamCertificateDO updateObjB = new ExamCertificateDO().setId(certificateB.getId())
+                .setExpireTime(LocalDateTime.now().plusDays(5));
+        certificateMapper.updateById(updateObjB);
 
         // 调用，并断言：按到期时间的范围筛选
         LocalDateTime now = LocalDateTime.now();
@@ -509,10 +514,10 @@ public class ExamCertificateServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(Collections.singletonList(USER_ID_A), convertList(certificates, ExamCertificateDO::getUserId));
         assertEquals(1L, certificateService.getExpiringCertificateCount());
 
-        // 调用，并断言：30 天边界当日刚颁发的 validDays=30 证书应命中 30 天内到期
-        ExamCertificateDO certB = certificateMapper.selectByExaminationIdAndUserId(examinationId, USER_ID_B);
-        certificateMapper.updateById(new ExamCertificateDO().setId(certB.getId())
-                .setExpireTime(LocalDateTime.now().toLocalDate().plusDays(30).atTime(23, 59, 59)));
+        // 调用，并断言：30 天边界当日刚颁发的 validDays = 30 证书应命中 30 天内到期
+        updateObjB = new ExamCertificateDO().setId(certificateB.getId())
+                .setExpireTime(LocalDateTime.now().toLocalDate().plusDays(30).atTime(23, 59, 59));
+        certificateMapper.updateById(updateObjB);
         assertEquals(1L, certificateService.getExpiringCertificateCount());
     }
 

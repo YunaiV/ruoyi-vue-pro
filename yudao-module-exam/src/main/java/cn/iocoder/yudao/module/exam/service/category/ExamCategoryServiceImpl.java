@@ -22,14 +22,15 @@ import org.springframework.validation.annotation.Validated;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.anyMatch;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
 
@@ -192,15 +193,30 @@ public class ExamCategoryServiceImpl implements ExamCategoryService {
 
     @Override
     public void validateCategory(Long id, Integer type) {
-        if (id == null || ObjUtil.equal(id, ExamCategoryDO.PARENT_ID_ROOT)) {
+        validateCategoryList(Collections.singleton(id), type);
+    }
+
+    @Override
+    public void validateCategoryList(Collection<Long> ids, Integer type) {
+        // 1. 过滤未分类
+        Set<Long> categoryIds = convertSet(ids, id -> id,
+                id -> id != null && ObjUtil.notEqual(id, ExamCategoryDO.PARENT_ID_ROOT));
+        if (CollUtil.isEmpty(categoryIds)) {
             return;
         }
-        ExamCategoryDO category = validateCategoryExists(id);
-        if (ObjUtil.notEqual(category.getType(), type)) {
-            throw exception(CATEGORY_NOT_EXISTS);
-        }
-        if (!anyMatch(getEnableCategoryList(type), item -> ObjUtil.equal(item.getId(), id))) {
-            throw exception(CATEGORY_DISABLED, category.getName());
+
+        // 2. 批量查询后，逐个校验存在、类型一致，且自身与全部上级都启用
+        Map<Long, ExamCategoryDO> categoryMap = getCategoryMap(categoryIds);
+        List<ExamCategoryDO> enableCategories = getEnableCategoryList(type);
+        Set<Long> enableCategoryIds = convertSet(enableCategories, ExamCategoryDO::getId);
+        for (Long categoryId : categoryIds) {
+            ExamCategoryDO category = categoryMap.get(categoryId);
+            if (category == null || ObjUtil.notEqual(category.getType(), type)) {
+                throw exception(CATEGORY_NOT_EXISTS);
+            }
+            if (!enableCategoryIds.contains(categoryId)) {
+                throw exception(CATEGORY_DISABLED, category.getName());
+            }
         }
     }
 
@@ -294,7 +310,8 @@ public class ExamCategoryServiceImpl implements ExamCategoryService {
         if (category == null) {
             return Collections.singleton(id);
         }
-        return getChildIds(categoryMapper.selectListByType(category.getType()), id);
+        List<ExamCategoryDO> categories = categoryMapper.selectListByType(category.getType());
+        return getChildIds(categories, id);
     }
 
     @Override
@@ -311,10 +328,11 @@ public class ExamCategoryServiceImpl implements ExamCategoryService {
         if (ObjUtil.equal(type, ExamCategoryTypeEnum.EXAM.getType())) {
             return examService.getExamCountMapByCategoryIds(ids);
         }
-        // 知识点：被试题使用，或被试卷的抽题规则使用
-        Map<Long, Long> countMap = questionService.getQuestionCountMapByKnowledgeIds(ids);
-        paperService.getPaperRuleCountMapByKnowledgeIds(ids)
-                .forEach((id, count) -> countMap.merge(id, count, Long::sum));
+        // 知识点：被试题使用，或被试卷的抽题规则使用；查询结果可能是不可变 Map，因此复制后再合并
+        Map<Long, Long> questionCountMap = questionService.getQuestionCountMapByKnowledgeIds(ids);
+        Map<Long, Long> ruleCountMap = paperService.getPaperRuleCountMapByKnowledgeIds(ids);
+        Map<Long, Long> countMap = new HashMap<>(questionCountMap);
+        ruleCountMap.forEach((id, count) -> countMap.merge(id, count, Long::sum));
         return countMap;
     }
 

@@ -45,6 +45,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -139,8 +141,9 @@ public class ExamBankServiceImplTest extends BaseDbUnitTest {
                 .setCategoryId(category.getId()).setStatus(CommonStatusEnum.ENABLE.getStatus())
                 .setPracticeEnabled(false));
         // mock 数据：停用分类
-        categoryMapper.updateById(new ExamCategoryDO().setId(category.getId())
-                .setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        ExamCategoryDO updateObj = new ExamCategoryDO().setId(category.getId())
+                .setStatus(CommonStatusEnum.DISABLE.getStatus());
+        categoryMapper.updateById(updateObj);
         // 准备参数：分类没有变化
         ExamBankSaveReqVO updateReqVO = new ExamBankSaveReqVO().setId(bankId).setName("安全题库")
                 .setCategoryId(category.getId()).setStatus(CommonStatusEnum.ENABLE.getStatus())
@@ -239,6 +242,7 @@ public class ExamBankServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         DeptRespDTO child = new DeptRespDTO();
         child.setId(10L);
+        child.setParentId(5L);
         when(deptApi.getChildDeptList(anyCollection())).thenReturn(Collections.singletonList(child));
 
         // 调用
@@ -246,6 +250,26 @@ public class ExamBankServiceImplTest extends BaseDbUnitTest {
         // 断言
         assertEquals(bankId, bank.getId());
         assertTrue(convertSet(bankService.getPracticeBankList(USER_ID_A), ExamBankDO::getId).contains(bankId));
+    }
+
+    @Test
+    public void testGetPracticeBankList_multipleDept() {
+        // mock 数据：两个题库分别对部门 5、部门 20 开放；用户所在的部门 10，只是部门 5 的下级
+        Long openBankId = createPracticeBank("上级部门题库", true, Collections.singletonList(5L));
+        Long otherBankId = createPracticeBank("其他部门题库", true, Collections.singletonList(20L));
+        // mock 方法
+        DeptRespDTO child = new DeptRespDTO();
+        child.setId(10L);
+        child.setParentId(5L);
+        when(deptApi.getChildDeptList(anyCollection())).thenReturn(Collections.singletonList(child));
+
+        // 调用
+        List<ExamBankDO> list = bankService.getPracticeBankList(USER_ID_A);
+        // 断言：部门只查询 1 次，且不会串到其他部门的题库
+        Set<Long> bankIds = convertSet(list, ExamBankDO::getId);
+        assertTrue(bankIds.contains(openBankId));
+        assertFalse(bankIds.contains(otherBankId));
+        verify(deptApi, times(1)).getChildDeptList(anyCollection());
     }
 
     @Test

@@ -1,6 +1,9 @@
 package cn.iocoder.yudao.module.exam.controller.admin.portal;
 
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeAnswerReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeAnswerRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeBankRespVO;
@@ -8,7 +11,12 @@ import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPort
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeSelfJudgeReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeStartReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeStartRespVO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
+import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerResultEnum;
+import cn.iocoder.yudao.module.exam.service.bank.ExamBankService;
 import cn.iocoder.yudao.module.exam.service.practice.ExamPracticeService;
+import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionService;
+import cn.iocoder.yudao.module.exam.service.question.ExamQuestionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -24,9 +32,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 @Tag(name = "管理后台 - EXAM 考试中心 - 刷题")
@@ -37,12 +51,20 @@ public class ExamPortalPracticeController {
 
     @Resource
     private ExamPracticeService practiceService;
+    @Resource
+    private ExamUserQuestionService userQuestionService;
+    @Resource
+    private ExamBankService bankService;
+    @Resource
+    private ExamQuestionService questionService;
 
     @GetMapping("/bank-list")
     @Operation(summary = "查询对本人开放刷题的题库列表")
     @PreAuthorize("@ss.hasAnyPermissions('exam:portal-practice:query', 'exam:portal-user-question:query')")
     public CommonResult<List<ExamPortalPracticeBankRespVO>> getPracticeBankList() {
-        return success(practiceService.getPracticeBankList(getLoginUserId()));
+        Long userId = getLoginUserId();
+        List<ExamBankDO> banks = bankService.getPracticeBankList(userId);
+        return success(buildPracticeBankList(banks, userId));
     }
 
     @PostMapping("/start")
@@ -76,6 +98,42 @@ public class ExamPortalPracticeController {
     public CommonResult<ExamPortalPracticeAnswerRespVO> selfJudgePractice(
             @Valid @RequestBody ExamPortalPracticeSelfJudgeReqVO judgeReqVO) {
         return success(practiceService.selfJudgePractice(judgeReqVO, getLoginUserId()));
+    }
+
+    // ========== VO 拼装 ==========
+
+    private List<ExamPortalPracticeBankRespVO> buildPracticeBankList(List<ExamBankDO> banks, Long userId) {
+        if (CollUtil.isEmpty(banks)) {
+            return Collections.emptyList();
+        }
+        // 1. 查询题库的试题数，以及本人的刷题统计
+        Set<Long> bankIds = convertSet(banks, ExamBankDO::getId);
+        Map<Long, Map<Integer, Long>> typeCountMap = questionService.getEnableQuestionTypeCountMapByBankIds(bankIds);
+        Map<Long, Long> practicedCountMap = practiceService.getPracticedQuestionCountMap(userId);
+        Map<Long, Map<Integer, Long>> resultCountMap = practiceService.getPracticeResultCountMap(userId);
+        Map<Long, Long> wrongCountMap = userQuestionService.getWrongCountMapByBankId(userId);
+
+        // 2. 拼接数据
+        return convertList(banks, bank -> {
+            Map<Integer, Long> typeCounts = typeCountMap.getOrDefault(bank.getId(), Collections.emptyMap());
+            return new ExamPortalPracticeBankRespVO().setId(bank.getId()).setName(bank.getName())
+                    .setAllDept(CollUtil.isEmpty(bank.getPracticeDeptIds()))
+                    .setQuestionCount(typeCounts.values().stream().mapToLong(Long::longValue).sum())
+                    .setTypeCounts(typeCounts)
+                    .setPracticedCount(practicedCountMap.getOrDefault(bank.getId(), 0L))
+                    .setRightRate(getRightRate(resultCountMap.getOrDefault(bank.getId(), Collections.emptyMap())))
+                    .setWrongCount(wrongCountMap.getOrDefault(bank.getId(), 0L));
+        });
+    }
+
+    /**
+     * 计算正确率；待自评的不参与计算
+     */
+    private BigDecimal getRightRate(Map<Integer, Long> resultCountMap) {
+        long totalCount = resultCountMap.entrySet().stream().filter(entry -> ObjUtil.notEqual(
+                entry.getKey(), ExamAnswerResultEnum.NONE.getResult())).mapToLong(Map.Entry::getValue).sum();
+        long rightCount = resultCountMap.getOrDefault(ExamAnswerResultEnum.RIGHT.getResult(), 0L);
+        return NumberUtils.percent(BigDecimal.valueOf(rightCount), BigDecimal.valueOf(totalCount), 1);
     }
 
 }

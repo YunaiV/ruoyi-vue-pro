@@ -86,7 +86,8 @@ public interface DeptApi {
             return new HashSet<>();
         }
         Set<Long> deptIds = new HashSet<>(ids);
-        deptIds.addAll(CollectionUtils.convertSet(getChildDeptList(ids), DeptRespDTO::getId));
+        List<DeptRespDTO> children = getChildDeptList(ids);
+        deptIds.addAll(CollectionUtils.convertSet(children, DeptRespDTO::getId));
         return deptIds;
     }
 

@@ -42,6 +42,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +52,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
 
 /**
@@ -108,9 +110,16 @@ public class ExamCertificateServiceImpl implements ExamCertificateService {
                 || ObjUtil.notEqual(candidate.getPassStatus(), ExamPassStatusEnum.PASSED.getStatus())) {
             return;
         }
-        // 2. 颁发证书；失败时只记录日志，不影响调用方的成绩处理
+        // 2. 颁发证书；已有证书的跳过，包含已吊销的证书。失败时只记录日志，不影响调用方的成绩处理
         try {
-            createCertificate(exam, candidate, ExamCertificateIssueTypeEnum.AUTO.getType());
+            ExamCertificateDO certificate = certificateMapper.selectByExaminationIdAndUserId(
+                    exam.getId(), candidate.getUserId());
+            if (certificate != null) {
+                return;
+            }
+            ExamCertificateTemplateDO template = validateExamTemplate(exam);
+            AdminUserRespDTO user = adminUserApi.getUser(candidate.getUserId());
+            createCertificate(exam, candidate, template, user, ExamCertificateIssueTypeEnum.AUTO.getType());
         } catch (Exception ex) {
             log.error("[createCertificateByAuto][考试({}) 考生({}) 自动颁发证书失败]", exam.getId(), candidate.getId(), ex);
         }
@@ -118,8 +127,8 @@ public class ExamCertificateServiceImpl implements ExamCertificateService {
 
     @Override
     public void createCertificateListByExaminationId(Long examinationId) {
-        // 1. 查询考试的及格考生
-        ExamExaminationDO exam = examService.getExam(examinationId);
+        // 1. 校验考试存在，并查询及格考生
+        ExamExaminationDO exam = examService.validateExamExists(examinationId);
         List<ExamCandidateDO> candidates = candidateService.getCandidateListByExaminationIdAndPassStatus(
                 examinationId, ExamPassStatusEnum.PASSED.getStatus());
         // 2. 逐个自动颁发；单个失败只记录日志，不影响其它考生
@@ -132,22 +141,31 @@ public class ExamCertificateServiceImpl implements ExamCertificateService {
     public ExamCertificateIssueRespVO issueCertificateList(ExamCertificateIssueReqVO issueReqVO) {
         // 1. 校验考试存在，且配置了证书模板
         ExamExaminationDO exam = examService.validateExamExists(issueReqVO.getExaminationId());
-        validateExamTemplate(exam);
+        ExamCertificateTemplateDO template = validateExamTemplate(exam);
 
-        // 2. 逐个颁发；已有证书的跳过，校验失败的记录原因，不影响其它考生
+        // 2. 批量查询考生、用户与已有证书
         Set<Long> userIds = new LinkedHashSet<>(issueReqVO.getUserIds());
+        Map<Long, ExamCandidateDO> candidateMap = candidateService.getCandidateMapByExaminationIdAndUserIds(
+                exam.getId(), userIds);
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(userIds);
+        List<ExamCertificateDO> certificates = certificateMapper.selectListByExaminationIdAndUserIds(
+                exam.getId(), userIds);
+        Set<Long> issuedUserIds = convertSet(certificates, ExamCertificateDO::getUserId);
+
+        // 3. 逐个颁发；已有证书的跳过，校验失败的记录原因，不影响其它考生
         ExamCertificateIssueRespVO respVO = new ExamCertificateIssueRespVO();
         for (Long userId : userIds) {
-            ExamCandidateDO candidate = candidateService.getCandidateByExaminationIdAndUserId(exam.getId(), userId);
+            ExamCandidateDO candidate = candidateMap.get(userId);
+            AdminUserRespDTO user = userMap.get(userId);
             try {
-                if (createCertificate(exam, candidate, ExamCertificateIssueTypeEnum.MANUAL.getType())) {
-                    respVO.setSuccessCount(respVO.getSuccessCount() + 1);
-                } else {
+                validateCandidatePassed(exam, candidate);
+                if (issuedUserIds.contains(userId)) {
                     respVO.setSkipCount(respVO.getSkipCount() + 1);
+                    continue;
                 }
+                createCertificate(exam, candidate, template, user, ExamCertificateIssueTypeEnum.MANUAL.getType());
+                respVO.setSuccessCount(respVO.getSuccessCount() + 1);
             } catch (ServiceException ex) {
-                AdminUserRespDTO user = userMap.get(userId);
                 respVO.getFailures().add(StrUtil.format("{}：{}",
                         user != null ? user.getNickname() : userId, ex.getMessage()));
             }
@@ -156,31 +174,26 @@ public class ExamCertificateServiceImpl implements ExamCertificateService {
     }
 
     /**
-     * 颁发证书
+     * 颁发证书；调用方需要先校验考生及格、且没有证书
      *
-     * @return 是否颁发；考生已有证书时返回 false，包含已吊销的证书
+     * @param exam 考试
+     * @param candidate 考生
+     * @param template 证书模板
+     * @param user 考生对应的用户；不存在时抛出异常
+     * @param issueType 颁发方式，参见 {@link ExamCertificateIssueTypeEnum}
      */
-    private boolean createCertificate(ExamExaminationDO exam, ExamCandidateDO candidate, Integer issueType) {
-        // 1. 校验成绩，以及没有证书
-        validateCandidatePassed(exam, candidate);
-        if (certificateMapper.selectByExaminationIdAndUserId(exam.getId(), candidate.getUserId()) != null) {
-            return false;
-        }
-
-        // 2. 插入证书
-        ExamCertificateTemplateDO template = validateExamTemplate(exam);
-        ExamCertificateDO certificate = buildCertificate(exam, candidate, template).setIssueType(issueType)
+    private void createCertificate(ExamExaminationDO exam, ExamCandidateDO candidate,
+                                   ExamCertificateTemplateDO template, AdminUserRespDTO user, Integer issueType) {
+        ExamCertificateDO certificate = buildCertificate(exam, candidate, template, user).setIssueType(issueType)
                 .setCertificateNo(noRedisDAO.generateCertificateNo(template.getNoPrefix()));
         certificateMapper.insert(certificate);
-        return true;
     }
 
     /**
      * 构建证书：使用最新的用户姓名与部门、考生成绩与模板，有效期从当前时间起算
      */
     private ExamCertificateDO buildCertificate(ExamExaminationDO exam, ExamCandidateDO candidate,
-                                               ExamCertificateTemplateDO template) {
-        AdminUserRespDTO user = adminUserApi.getUser(candidate.getUserId());
+                                               ExamCertificateTemplateDO template, AdminUserRespDTO user) {
         if (user == null) {
             throw exception(CANDIDATE_USER_INVALID);
         }
@@ -258,7 +271,8 @@ public class ExamCertificateServiceImpl implements ExamCertificateService {
         ExamCertificateTemplateDO template = validateExamTemplate(exam);
 
         // 2. 在原记录恢复，编号不变；保留最近一次的吊销原因与时间
-        ExamCertificateDO updateObj = buildCertificate(exam, candidate, template)
+        AdminUserRespDTO user = adminUserApi.getUser(candidate.getUserId());
+        ExamCertificateDO updateObj = buildCertificate(exam, candidate, template, user)
                 .setIssueType(ExamCertificateIssueTypeEnum.MANUAL.getType());
         int updateCount = certificateMapper.updateReissueByIdAndStatus(id,
                 ExamCertificateStatusEnum.REVOKED.getStatus(), updateObj);
@@ -285,11 +299,6 @@ public class ExamCertificateServiceImpl implements ExamCertificateService {
             return PageResult.empty();
         }
         return candidateService.getCandidatePageByNoCertificate(pageReqVO);
-    }
-
-    @Override
-    public ExamCertificateDO getCertificate(Long id) {
-        return certificateMapper.selectById(id);
     }
 
     @Override
@@ -330,7 +339,8 @@ public class ExamCertificateServiceImpl implements ExamCertificateService {
 
     @Override
     public void downloadCertificatePdf(Long id, HttpServletResponse response) throws IOException {
-        writePdf(validateCertificateExists(id), response);
+        ExamCertificateDO certificate = validateCertificateExists(id);
+        writePdf(certificate, response);
     }
 
     @Override
@@ -353,19 +363,10 @@ public class ExamCertificateServiceImpl implements ExamCertificateService {
         if (ObjUtil.equal(certificate.getStatus(), ExamCertificateStatusEnum.REVOKED.getStatus())) {
             throw exception(CERTIFICATE_REVOKED);
         }
-        ServletUtils.writeAttachment(response, buildFileName(certificate), MediaType.APPLICATION_PDF_VALUE,
-                renderPdf(certificate));
-    }
-
-    /**
-     * 渲染证书 PDF：使用颁发时冻结的模板快照，印章图片按快照中的地址读取
-     *
-     * @param certificate 证书
-     * @return PDF 内容
-     */
-    private byte[] renderPdf(ExamCertificateDO certificate) {
-        return certificatePdfRenderer.render(certificate,
-                certificatePdfRenderer.getSealContent(certificate.getTemplateSnapshot().getSealUrl()));
+        // 使用颁发时冻结的模板快照，印章图片按快照中的地址读取
+        byte[] sealContent = certificatePdfRenderer.getSealContent(certificate.getTemplateSnapshot().getSealUrl());
+        byte[] content = certificatePdfRenderer.render(certificate, sealContent);
+        ServletUtils.writeAttachment(response, buildFileName(certificate), MediaType.APPLICATION_PDF_VALUE, content);
     }
 
     /**
@@ -389,9 +390,16 @@ public class ExamCertificateServiceImpl implements ExamCertificateService {
             throw exception(CERTIFICATE_ZIP_EMPTY);
         }
 
-        // 2. 先全部渲染，失败时直接返回业务异常，避免写出残缺的 ZIP
+        // 2. 先全部渲染，失败时直接返回业务异常，避免写出残缺的 ZIP；相同地址的印章只读取 1 次，读取失败的也不重复读取
         List<byte[]> contents = new ArrayList<>(certificates.size());
-        certificates.forEach(certificate -> contents.add(renderPdf(certificate)));
+        Map<String, byte[]> sealContentMap = new HashMap<>();
+        for (ExamCertificateDO certificate : certificates) {
+            String sealUrl = certificate.getTemplateSnapshot().getSealUrl();
+            if (!sealContentMap.containsKey(sealUrl)) {
+                sealContentMap.put(sealUrl, certificatePdfRenderer.getSealContent(sealUrl));
+            }
+            contents.add(certificatePdfRenderer.render(certificate, sealContentMap.get(sealUrl)));
+        }
 
         // 3. 一次性写入 ZIP
         try (ZipOutputStream zip = new ZipOutputStream(ServletUtils.getAttachmentOutputStream(

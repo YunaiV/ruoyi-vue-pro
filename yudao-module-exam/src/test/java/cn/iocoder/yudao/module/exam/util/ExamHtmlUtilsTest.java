@@ -3,8 +3,6 @@ package cn.iocoder.yudao.module.exam.util;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * {@link ExamHtmlUtils} 的单元测试
@@ -12,20 +10,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @author 芋道源码
  */
 public class ExamHtmlUtilsTest {
-
-    @Test
-    public void testClean_stripUnsafeTagsAndEvents() {
-        // 准备参数
-        String html = "<p onclick=\"alert(1)\">安全文本</p><script>alert(2)</script><img src=\"javascript:alert(3)\">";
-
-        // 调用
-        String cleaned = ExamHtmlUtils.clean(html);
-        // 断言
-        assertTrue(cleaned.contains("安全文本"));
-        assertFalse(cleaned.contains("script"));
-        assertFalse(cleaned.contains("onclick"));
-        assertFalse(cleaned.contains("javascript:"));
-    }
 
     @Test
     public void testFromText_escapeAndNormalizeNewlines() {

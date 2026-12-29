@@ -63,7 +63,6 @@ public interface ErrorCodeConstants {
     ErrorCode EXAM_SCORE_PUBLISH_NOT_MANUAL = new ErrorCode(1_075_004_013, "考试不是手动公布成绩");
     ErrorCode EXAM_SCORE_PUBLISH_MARKING = new ErrorCode(1_075_004_014, "还有 {} 份答卷未完成，无法公布成绩");
     ErrorCode EXAM_QUESTION_NOT_EXISTS = new ErrorCode(1_075_004_015, "考试中不存在该试题");
-    ErrorCode EXAM_CORRECT_ANSWER_REQUIRED = new ErrorCode(1_075_004_016, "请填写修正后的答案");
     ErrorCode EXAM_PASSWORD_REQUIRED = new ErrorCode(1_075_004_017, "请填写考场口令");
 
     // ========== 考生名单 1-075-005-000 ==========

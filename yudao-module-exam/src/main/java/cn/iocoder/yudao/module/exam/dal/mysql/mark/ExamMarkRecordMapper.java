@@ -8,7 +8,7 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.List;
 
 /**
- * 阅卷流水 Mapper；只新增与查询，不能更新、删除
+ * 阅卷流水 Mapper
  *
  * @author 芋道源码
  */

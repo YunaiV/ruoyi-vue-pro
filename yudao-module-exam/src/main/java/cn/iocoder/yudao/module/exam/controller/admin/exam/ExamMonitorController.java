@@ -41,6 +41,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -89,6 +90,9 @@ public class ExamMonitorController {
     @PreAuthorize("@ss.hasPermission('exam:examination:query')")
     public CommonResult<List<ExamAnswerEventRespVO>> getAnswerEventList(@RequestParam("answerId") Long answerId) {
         List<ExamAnswerEventDO> events = answerService.getAnswerEventList(answerId);
+        if (CollUtil.isEmpty(events)) {
+            return success(Collections.emptyList());
+        }
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(
                 convertSet(events, ExamAnswerEventDO::getOperatorUserId));
         return success(BeanUtils.toBean(events, ExamAnswerEventRespVO.class, event ->

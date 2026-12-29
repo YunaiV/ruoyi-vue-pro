@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * 考试生命周期状态枚举
@@ -21,6 +22,11 @@ public enum ExamExaminationStatusEnum implements ArrayValuable<Integer> {
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(ExamExaminationStatusEnum::getStatus)
             .toArray(Integer[]::new);
+
+    /**
+     * 已发布过的状态：已发布、已归档；用于下拉选择时回显已归档的考试
+     */
+    public static final List<Integer> RELEASED_STATUSES = Arrays.asList(PUBLISHED.getStatus(), ARCHIVED.getStatus());
 
     /**
      * 状态
