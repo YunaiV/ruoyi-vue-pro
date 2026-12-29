@@ -28,7 +28,7 @@ public class SurveyStatisticsOverviewRespVO {
     private BigDecimal recoveryRate;
 
     @Schema(description = "名单人数；非名单问卷为空", example = "50")
-    private Long targetCount;
+    private Long respondentCount;
 
     @Schema(description = "名单中已提交的人数；非名单问卷为空", example = "25")
     private Long filledCount;

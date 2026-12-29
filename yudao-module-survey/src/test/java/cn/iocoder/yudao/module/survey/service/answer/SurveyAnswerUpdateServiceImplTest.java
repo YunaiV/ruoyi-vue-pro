@@ -1,0 +1,1448 @@
+package cn.iocoder.yudao.module.survey.service.answer;
+
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
+import cn.iocoder.yudao.framework.web.config.WebProperties;
+import cn.iocoder.yudao.module.infra.api.file.FileApi;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateStatusReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateStatusRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveySubmitRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyUploadRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyQuestionStatRespVO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyOptionQuotaDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
+import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
+import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
+import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyOptionQuotaMapper;
+import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyRespondentMapper;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveySubmitOutcomeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyIpLimitPeriodEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentScopeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentSourceEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
+import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookEventEnum;
+import cn.iocoder.yudao.module.survey.framework.ai.core.SurveyAiClient;
+import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
+import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlot;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUtils;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerSubmitBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
+import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
+import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaServiceImpl;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyRespondentServiceImpl;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyServiceImpl;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyTestData;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
+import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
+import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
+import cn.iocoder.yudao.module.survey.util.SurveyPrivacyUtils;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
+import cn.iocoder.yudao.module.system.api.mail.dto.MailSendSingleToUserReqDTO;
+import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import jakarta.annotation.Resource;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.mockito.MockedStatic;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
+import static cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerTestData.*;
+import static cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerTestData.VERSION;
+import static cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerTestData.choice;
+import static cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerTestData.map;
+import static cn.iocoder.yudao.module.survey.service.answer.SurveySubmitTestData.*;
+import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.OWNER_ID;
+import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.TENANT_ID;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.*;
+
+/**
+ * {@link SurveyAnswerUpdateServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
+@ExtendWith(OutputCaptureExtension.class)
+@Import({SurveyAnswerUpdateServiceImpl.class, SurveyAnswerQueryServiceImpl.class, SurveyServiceImpl.class,
+        SurveyRespondentServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyIpLimitRedisDAO.class,
+        SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
+@MockitoBean(types = {SurveyGroupService.class, SurveyTemplateService.class, SurveyAiClient.class,
+        DeptApi.class, NotifyMessageSendApi.class})
+public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
+
+    private static final Long USER_ID = 1L;
+    private static final SurveySlot SLOT_A = SurveySlotKeyUtils.option("q_radio", "a");
+    private static final SurveySlot SLOT_B = SurveySlotKeyUtils.option("q_radio", "b");
+
+    @MockitoSpyBean
+    private SurveyAnswerUpdateServiceImpl answerUpdateService;
+    @Resource
+    private SurveyOptionQuotaServiceImpl optionQuotaService;
+
+    @Resource
+    private SurveyMapper surveyMapper;
+    @Resource
+    private SurveyAnswerMapper answerMapper;
+    @Resource
+    private SurveyOptionQuotaMapper optionQuotaMapper;
+    @Resource
+    private SurveyRespondentMapper respondentMapper;
+
+    @MockitoBean
+    private SurveyPermissionService permissionService;
+    @MockitoBean
+    private SurveyVersionService versionService;
+    @MockitoBean
+    private SurveyStatisticsService statisticsService;
+    @MockitoBean
+    private SurveyWebhookLogService webhookLogService;
+    @MockitoBean
+    private AdminUserApi adminUserApi;
+    @MockitoBean
+    private FileApi fileApi;
+    @MockitoBean
+    private MailSendApi mailSendApi;
+    @MockitoBean
+    private WebProperties webProperties;
+
+    /**
+     * 已提交的答卷，及其占用的名额与填报对象；由 {@link #createSubmittedAnswer()} 准备
+     */
+    private SurveyDO submittedSurvey;
+    private SurveyOptionQuotaDO quotaA;
+    private SurveyOptionQuotaDO quotaB;
+    private SurveyRespondentDO submittedRespondent;
+    private SurveyAnswerDO submittedAnswer;
+
+    @BeforeEach
+    public void setUp() {
+        TenantContextHolder.setTenantId(TENANT_ID);
+        when(versionService.getSchema(any(), any())).thenAnswer(invocation -> buildSchema());
+    }
+
+    @AfterEach
+    public void tearDown() {
+        TenantContextHolder.clear();
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    public void testUpdateAnswerStatusList_invalid() {
+        // mock 数据
+        SurveyAnswerDO success = insertAnswer(buildAnswer(VERSION));
+        SurveyAnswerDO skipped = insertAnswer(buildAnswer(VERSION));
+        SurveyAnswerDO rejected = insertAnswer(buildAnswer(VERSION));
+        SurveyAnswerDO error = insertAnswer(buildAnswer(VERSION));
+        // mock 方法
+        doReturn(true).when(answerUpdateService).invalidAnswer(eq(success.getId()), eq("重复"));
+        doReturn(false).when(answerUpdateService).invalidAnswer(eq(skipped.getId()), eq("重复"));
+        doThrow(exception(ANSWER_NOT_EXISTS)).when(answerUpdateService).invalidAnswer(eq(rejected.getId()), eq("重复"));
+        doThrow(new IllegalStateException("数据库异常")).when(answerUpdateService)
+                .invalidAnswer(eq(error.getId()), eq("重复"));
+
+        // 调用：入参乱序
+        SurveyAnswerUpdateStatusRespVO respVO = updateStatus(SurveyAnswerStatusEnum.INVALID, "重复",
+                error.getId(), rejected.getId(), skipped.getId(), success.getId());
+        // 断言：单份失败不影响其它，失败条目按编号升序，内部错误不外泄
+        assertEquals(1, respVO.getSuccess());
+        assertEquals(1, respVO.getSkipped());
+        assertEquals(Arrays.asList(rejected.getId(), error.getId()),
+                convertList(respVO.getFailures(), SurveyAnswerUpdateStatusRespVO.Failure::getId));
+        assertEquals(ANSWER_NOT_EXISTS.getMsg(), respVO.getFailures().get(0).getMessage());
+        assertFalse(JsonUtils.toJsonString(respVO).contains("数据库异常"));
+        verify(permissionService).validateSurveyWritable(eq(SURVEY_ID), eq(USER_ID));
+    }
+
+    @Test
+    public void testUpdateAnswerStatusList_orderById() {
+        // mock 数据
+        SurveyAnswerDO first = insertAnswer(buildAnswer(VERSION));
+        SurveyAnswerDO second = insertAnswer(buildAnswer(VERSION));
+        SurveyAnswerDO third = insertAnswer(buildAnswer(VERSION));
+        // mock 方法
+        doReturn(true).when(answerUpdateService).invalidAnswer(anyLong(), eq("重复"));
+
+        // 调用：编号乱序且有重复
+        SurveyAnswerUpdateStatusRespVO respVO = updateStatus(SurveyAnswerStatusEnum.INVALID, "重复",
+                third.getId(), first.getId(), second.getId(), third.getId());
+        // 断言：每份只处理一次，按编号升序
+        assertEquals(3, respVO.getSuccess());
+        InOrder inOrder = inOrder(answerUpdateService);
+        inOrder.verify(answerUpdateService).invalidAnswer(eq(first.getId()), eq("重复"));
+        inOrder.verify(answerUpdateService).invalidAnswer(eq(second.getId()), eq("重复"));
+        inOrder.verify(answerUpdateService).invalidAnswer(eq(third.getId()), eq("重复"));
+        verify(answerUpdateService, times(3)).invalidAnswer(anyLong(), any());
+    }
+
+    @Test
+    public void testUpdateAnswerStatusList_restoreScreened() {
+        // mock 数据
+        SurveyAnswerDO screened = insertAnswer(buildAnswer(VERSION)
+                .setStatus(SurveyAnswerStatusEnum.SCREENED.getStatus()));
+        SurveyAnswerDO invalid = insertAnswer(buildAnswer(VERSION)
+                .setStatus(SurveyAnswerStatusEnum.INVALID.getStatus()));
+        // mock 方法
+        doThrow(exception(ANSWER_SCREENED_CANNOT_RESTORE)).when(answerUpdateService)
+                .restoreAnswer(eq(screened.getId()), any());
+        doReturn(true).when(answerUpdateService).restoreAnswer(eq(invalid.getId()), any());
+
+        // 调用
+        SurveyAnswerUpdateStatusRespVO respVO = updateStatus(SurveyAnswerStatusEnum.VALID, null,
+                screened.getId(), invalid.getId());
+        // 断言
+        assertEquals(1, respVO.getSuccess());
+        assertEquals(1, respVO.getFailures().size());
+        assertEquals(ANSWER_SCREENED_CANNOT_RESTORE.getMsg(), respVO.getFailures().get(0).getMessage());
+    }
+
+    @Test
+    public void testUpdateAnswerStatusList_noPermission() {
+        // mock 数据
+        SurveyAnswerDO answer = insertAnswer(buildAnswer(VERSION));
+        SurveyAnswerDO otherAnswer = insertAnswer(buildAnswer(VERSION).setSurveyId(2048L));
+        // mock 方法
+        when(permissionService.validateSurveyWritable(eq(2048L), eq(USER_ID)))
+                .thenThrow(exception(SURVEY_NO_PERMISSION));
+
+        // 调用，并断言异常：混入无权限的问卷时整批拒绝
+        assertServiceException(() -> updateStatus(SurveyAnswerStatusEnum.INVALID, "重复",
+                answer.getId(), otherAnswer.getId()), SURVEY_NO_PERMISSION);
+        verify(answerUpdateService, never()).invalidAnswer(anyLong(), any());
+    }
+
+    @Test
+    public void testDeleteAnswer_success() {
+        // mock 数据
+        SurveyAnswerDO answer = insertAnswer(buildAnswer(VERSION));
+
+        // mock 方法
+        doNothing().when(answerUpdateService).deleteAnswerAndRelease(eq(answer.getId()));
+
+        // 调用
+        answerUpdateService.deleteAnswer(answer.getId(), USER_ID);
+        // 断言
+        verify(permissionService).validateSurveyOwner(eq(SURVEY_ID), eq(USER_ID));
+        verify(answerUpdateService).deleteAnswerAndRelease(eq(answer.getId()));
+    }
+
+    @Test
+    public void testDeleteAnswer_noPermission() {
+        // mock 数据
+        SurveyAnswerDO answer = insertAnswer(buildAnswer(VERSION));
+        // mock 方法
+        when(permissionService.validateSurveyOwner(eq(SURVEY_ID), eq(USER_ID)))
+                .thenThrow(exception(SURVEY_NO_PERMISSION));
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.deleteAnswer(answer.getId(), USER_ID), SURVEY_NO_PERMISSION);
+        verify(answerUpdateService, never()).deleteAnswerAndRelease(anyLong());
+    }
+
+    @Test
+    public void testDeleteAnswer_notExists() {
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.deleteAnswer(1L, USER_ID), ANSWER_NOT_EXISTS);
+    }
+
+    @Test
+    public void testSubmitAnswer_respondentUpdateTimeUnchanged() {
+        // mock 数据：已有 1 份选了甲的有效答卷
+        createSubmittedAnswer();
+        // mock 数据：未提交过的填报对象
+        LocalDateTime updateTime = LocalDateTime.of(2026, 1, 1, 0, 0);
+        SurveyRespondentDO updateObj = new SurveyRespondentDO().setId(submittedRespondent.getId()).setSubmitCount(0);
+        updateObj.setUpdateTime(updateTime);
+        respondentMapper.updateById(updateObj);
+        // 准备参数
+        SurveyAnswerSubmitBO submitBO = buildAnswerSubmitBO("b", SLOT_B);
+        submitBO.getAnswer().setRespondentId(submittedRespondent.getId());
+
+        // 调用
+        answerUpdateService.submitAnswer(submitBO);
+        // 断言：次数与最后提交时间已登记，更新时间不变，不会暴露匿名问卷的提交时间
+        SurveyRespondentDO dbRespondent = respondentMapper.selectById(submittedRespondent.getId());
+        assertEquals(1, dbRespondent.getSubmitCount());
+        assertNotNull(dbRespondent.getLastSubmitTime());
+        assertEquals(updateTime, dbRespondent.getUpdateTime());
+    }
+
+    @Test
+    public void testInvalidAndRestoreAnswer_success() {
+        // mock 数据：已有 1 份选了甲的有效答卷
+        createSubmittedAnswer();
+
+        // 调用：作废
+        assertTrue(answerUpdateService.invalidAnswer(submittedAnswer.getId(), "重复"));
+        // 断言
+        SurveyAnswerDO dbAnswer = answerMapper.selectById(submittedAnswer.getId());
+        assertEquals(SurveyAnswerStatusEnum.INVALID.getStatus(), dbAnswer.getStatus());
+        assertEquals("重复", dbAnswer.getReviewRemark());
+        assertUsed(0, 0, 0, 0);
+        verify(webhookLogService).createWebhookLogList(any(), any(),
+                eq(SurveyWebhookEventEnum.ANSWER_STATUS_CHANGE), eq("invalid"));
+
+        // 调用，并断言：重复作废不再扣减
+        assertFalse(answerUpdateService.invalidAnswer(submittedAnswer.getId(), "重复"));
+        assertUsed(0, 0, 0, 0);
+
+        // 调用：恢复
+        assertTrue(answerUpdateService.restoreAnswer(submittedAnswer.getId(), null));
+        // 断言
+        dbAnswer = answerMapper.selectById(submittedAnswer.getId());
+        assertEquals(SurveyAnswerStatusEnum.VALID.getStatus(), dbAnswer.getStatus());
+        assertNull(dbAnswer.getReviewRemark());
+        assertUsed(1, 0, 1, 1);
+        verify(webhookLogService).createWebhookLogList(any(), any(),
+                eq(SurveyWebhookEventEnum.ANSWER_STATUS_CHANGE), eq("restore"));
+    }
+
+    @Test
+    public void testRestoreAnswer_full() {
+        // mock 数据：已有 1 份选了甲的有效答卷
+        createSubmittedAnswer();
+        // mock 数据：作废后名额被他人占用
+        answerUpdateService.invalidAnswer(submittedAnswer.getId(), "重复");
+        optionQuotaMapper.updateById(new SurveyOptionQuotaDO().setId(quotaA.getId()).setUsedCount(1));
+
+        // 调用，并断言异常：名额不足时整体回滚
+        assertServiceException(() -> answerUpdateService.restoreAnswer(submittedAnswer.getId(), null),
+                QUOTA_FULL, "1", "甲");
+        // 断言：占用与状态都没有变化
+        assertUsed(1, 0, 0, 0);
+        assertEquals(SurveyAnswerStatusEnum.INVALID.getStatus(),
+                answerMapper.selectById(submittedAnswer.getId()).getStatus());
+
+        // mock 数据：总量已满
+        optionQuotaMapper.updateById(new SurveyOptionQuotaDO().setId(quotaA.getId()).setUsedCount(0));
+        surveyMapper.updateById(new SurveyDO().setId(submittedSurvey.getId()).setAnswerCount(2));
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.restoreAnswer(submittedAnswer.getId(), null),
+                ANSWER_RESTORE_TOTAL_FULL);
+        // 断言：占用没有变化
+        assertUsed(0, 0, 0, 2);
+
+        // mock 数据：填报次数已用完
+        surveyMapper.updateById(new SurveyDO().setId(submittedSurvey.getId()).setAnswerCount(0));
+        respondentMapper.updateById(new SurveyRespondentDO().setId(submittedRespondent.getId()).setSubmitCount(1));
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.restoreAnswer(submittedAnswer.getId(), null),
+                RESPONDENT_RESTORE_LIMIT_EXCEEDED);
+        // 断言：占用没有变化
+        assertUsed(0, 0, 1, 0);
+    }
+
+    @Test
+    public void testRestoreAnswer_respondentReAdded() {
+        // mock 数据：已有 1 份选了甲的有效答卷
+        createSubmittedAnswer();
+        // mock 数据：作废后移除员工，重新加入名单并再次提交
+        answerMapper.updateById(new SurveyAnswerDO().setId(submittedAnswer.getId()).setUserId(USER_ID));
+        answerUpdateService.invalidAnswer(submittedAnswer.getId(), "重复");
+        removeRespondent();
+        submittedRespondent = createRespondent(1);
+
+        // 调用，并断言异常：新对象已达到限次
+        assertServiceException(() -> answerUpdateService.restoreAnswer(submittedAnswer.getId(), null),
+                RESPONDENT_RESTORE_LIMIT_EXCEEDED);
+        // 断言：占用与状态都没有变化
+        assertUsed(0, 0, 1, 0);
+        assertEquals(SurveyAnswerStatusEnum.INVALID.getStatus(),
+                answerMapper.selectById(submittedAnswer.getId()).getStatus());
+
+        // mock 数据：新对象还没有提交
+        respondentMapper.updateById(new SurveyRespondentDO().setId(submittedRespondent.getId()).setSubmitCount(0));
+
+        // 调用：恢复
+        assertTrue(answerUpdateService.restoreAnswer(submittedAnswer.getId(), null));
+        // 断言：答卷关联到新对象，并登记次数
+        assertEquals(submittedRespondent.getId(), answerMapper.selectById(submittedAnswer.getId()).getRespondentId());
+        assertUsed(1, 0, 1, 1);
+    }
+
+    @Test
+    public void testRestoreAnswer_respondentRemoved() {
+        // mock 数据：已有 1 份选了甲的有效答卷
+        createSubmittedAnswer();
+        // mock 数据：作废后移除员工，没有重新加入
+        answerMapper.updateById(new SurveyAnswerDO().setId(submittedAnswer.getId()).setUserId(USER_ID));
+        answerUpdateService.invalidAnswer(submittedAnswer.getId(), "重复");
+        removeRespondent();
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.restoreAnswer(submittedAnswer.getId(), null),
+                RESPONDENT_NOT_EXISTS);
+        // 断言：占用与状态都没有变化
+        assertEquals(SurveyAnswerStatusEnum.INVALID.getStatus(),
+                answerMapper.selectById(submittedAnswer.getId()).getStatus());
+        assertEquals(0, optionQuotaMapper.selectById(quotaA.getId()).getUsedCount());
+        assertEquals(0, surveyMapper.selectById(submittedSurvey.getId()).getAnswerCount());
+    }
+
+    @Test
+    public void testRestoreAnswer_screened() {
+        // mock 数据：已有 1 份选了甲的有效答卷
+        createSubmittedAnswer();
+        // mock 数据
+        SurveyAnswerDO screened = buildAnswer(submittedSurvey.getId(), "q_radio", choice("c"))
+                .setStatus(SurveyAnswerStatusEnum.SCREENED.getStatus());
+        answerMapper.insert(screened);
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.restoreAnswer(screened.getId(), null),
+                ANSWER_SCREENED_CANNOT_RESTORE);
+    }
+
+    @Test
+    public void testDeleteAnswerAndRelease_success() {
+        // mock 数据：已有 1 份选了甲的有效答卷
+        createSubmittedAnswer();
+
+        // 调用
+        answerUpdateService.deleteAnswerAndRelease(submittedAnswer.getId());
+        // 断言：有效答卷删除后释放占用
+        assertNull(answerMapper.selectById(submittedAnswer.getId()));
+        assertUsed(0, 0, 0, 0);
+        verify(webhookLogService).clearRequestBodyByAnswerId(eq(submittedAnswer.getId()));
+    }
+
+    @Test
+    public void testDeleteAnswerAndRelease_invalid() {
+        // mock 数据：已有 1 份选了甲的有效答卷
+        createSubmittedAnswer();
+        // mock 数据：作废时已释放过
+        answerUpdateService.invalidAnswer(submittedAnswer.getId(), "重复");
+        optionQuotaMapper.updateById(new SurveyOptionQuotaDO().setId(quotaA.getId()).setUsedCount(1));
+
+        // 调用
+        answerUpdateService.deleteAnswerAndRelease(submittedAnswer.getId());
+        // 断言：不重复释放
+        assertNull(answerMapper.selectById(submittedAnswer.getId()));
+        assertUsed(1, 0, 0, 0);
+    }
+
+    @Test
+    public void testUpdateAnswer_success() {
+        // mock 数据：已有 1 份选了甲的有效答卷
+        createSubmittedAnswer();
+
+        // 调用：由甲改为乙
+        updateAnswer("b");
+        // 断言
+        SurveyAnswerDO dbAnswer = answerMapper.selectById(submittedAnswer.getId());
+        assertEquals(map("q_radio", choice("b")), dbAnswer.getAnswers());
+        assertEquals("", dbAnswer.getUpdater());
+        assertUsed(0, 1, 1, 1);
+        verify(webhookLogService).createWebhookLogList(any(),
+                argThat(log -> map("q_radio", choice("b")).equals(log.getAnswers())),
+                eq(SurveyWebhookEventEnum.ANSWER_SUBMIT), eq("update"));
+
+        // 调用：答案没有变化
+        updateAnswer("b");
+        // 断言：占用没有变化
+        assertUsed(0, 1, 1, 1);
+    }
+
+    @Test
+    public void testUpdateAnswer_quotaFull() {
+        // mock 数据：已有 1 份选了甲的有效答卷
+        createSubmittedAnswer();
+        // mock 数据
+        optionQuotaMapper.updateById(new SurveyOptionQuotaDO().setId(quotaB.getId()).setUsedCount(1));
+
+        // 调用，并断言异常
+        assertServiceException(() -> updateAnswer("b"), QUOTA_FULL, "1", "乙");
+        // 断言：回滚，原名额仍占用
+        assertEquals(submittedAnswer.getAnswers(), answerMapper.selectById(submittedAnswer.getId()).getAnswers());
+        assertUsed(1, 1, 1, 1);
+    }
+
+    @Test
+    public void testInvalidAndDeleteAnswer_concurrently() throws Exception {
+        // mock 数据：已有 1 份选了甲的有效答卷
+        createSubmittedAnswer();
+        // mock 数据：各项占用均为 5，避免重复释放时因减到 0 而无法发现
+        optionQuotaMapper.updateById(new SurveyOptionQuotaDO().setId(quotaA.getId()).setLimitCount(100).setUsedCount(5));
+        respondentMapper.updateById(new SurveyRespondentDO().setId(submittedRespondent.getId()).setSubmitCount(5));
+        surveyMapper.updateById(new SurveyDO().setId(submittedSurvey.getId()).setAnswerCount(5));
+
+        // 调用：同时作废同一份答卷
+        AtomicInteger successCount = new AtomicInteger();
+        List<Throwable> errors = runConcurrently(5, index -> {
+            if (answerUpdateService.invalidAnswer(submittedAnswer.getId(), "重复")) {
+                successCount.incrementAndGet();
+            }
+        });
+        // 断言：只释放一次
+        assertTrue(errors.isEmpty(), errors::toString);
+        assertEquals(1, successCount.get());
+        assertUsed(4, 0, 4, 4);
+
+        // mock 数据：还原为有效
+        answerMapper.updateById(new SurveyAnswerDO().setId(submittedAnswer.getId())
+                .setStatus(SurveyAnswerStatusEnum.VALID.getStatus()));
+
+        // 调用：同时删除同一份答卷
+        errors = runConcurrently(5, index -> answerUpdateService.deleteAnswerAndRelease(submittedAnswer.getId()));
+        // 断言：只有一次成功，只释放一次
+        assertEquals(4, errors.size(), errors::toString);
+        errors.forEach(error -> assertEquals(ANSWER_NOT_EXISTS.getCode(),
+                assertInstanceOf(ServiceException.class, error).getCode()));
+        assertUsed(3, 0, 3, 3);
+    }
+
+    @Test
+    public void testSubmitAnswer_paused() {
+        // mock 数据：已有 1 份选了甲的有效答卷
+        createSubmittedAnswer();
+        // mock 数据：已暂停，总量也已满
+        surveyMapper.updateById(new SurveyDO().setId(submittedSurvey.getId()).setAnswerCount(2)
+                .setStatus(SurveyStatusEnum.PAUSED.getStatus()));
+
+        // 调用，并断言异常：不能误报为已达到回收上限
+        assertServiceException(() -> answerUpdateService.submitAnswer(buildAnswerSubmitBO()),
+                PUBLIC_NOT_OPEN, "问卷已停止收集");
+        assertServiceException(() -> answerUpdateService.submitAnswer(buildScreenedSubmitBO()),
+                PUBLIC_NOT_OPEN, "问卷已停止收集");
+        // 断言：没有写入
+        assertEquals(1L, answerMapper.selectCount());
+        assertUsed(1, 0, 1, 2);
+    }
+
+    @Test
+    public void testSubmitAnswer_anonymousChanged() {
+        // mock 数据：已有 1 份选了甲的有效答卷
+        createSubmittedAnswer();
+        // mock 数据：问卷已改为匿名，答卷仍按实名提交
+        optionQuotaMapper.updateById(new SurveyOptionQuotaDO().setId(quotaA.getId()).setLimitCount(100));
+        surveyMapper.updateById(new SurveyDO().setId(submittedSurvey.getId()).setAnonymous(true));
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.submitAnswer(buildAnswerSubmitBO()), PUBLIC_VERSION_OUTDATED);
+        // 断言：占用没有变化
+        assertUsed(1, 0, 1, 1);
+    }
+
+    @Test
+    public void testSubmitAnswer_totalFull() {
+        // mock 数据：已有 1 份选了甲的有效答卷
+        createSubmittedAnswer();
+        // mock 数据：仍在收集，总量已满
+        optionQuotaMapper.updateById(new SurveyOptionQuotaDO().setId(quotaA.getId()).setLimitCount(100));
+        surveyMapper.updateById(new SurveyDO().setId(submittedSurvey.getId()).setAnswerCount(2));
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.submitAnswer(buildAnswerSubmitBO()), ANSWER_TOTAL_FULL);
+        // 断言：占用没有变化
+        assertUsed(1, 0, 1, 2);
+    }
+
+    @Test
+    public void testSubmitAnswer_olderVersion() {
+        // mock 数据：已有 1 份选了甲的有效答卷
+        createSubmittedAnswer();
+        // mock 数据：线上为版本 2
+        surveyMapper.updateById(new SurveyDO().setId(submittedSurvey.getId()).setVersion(SurveySubmitTestData.VERSION + 1));
+        optionQuotaMapper.updateById(new SurveyOptionQuotaDO().setId(quotaA.getId()).setLimitCount(100));
+
+        // 调用：按版本 1 提交有效答卷
+        answerUpdateService.submitAnswer(buildAnswerSubmitBO());
+        // 断言
+        assertUsed(2, 0, 1, 2);
+
+        // 调用：按版本 1 提交甄别淘汰的答卷
+        answerUpdateService.submitAnswer(buildScreenedSubmitBO());
+        // 断言：答卷已写入，不占名额与总量
+        assertEquals(3L, answerMapper.selectCount());
+        assertUsed(2, 0, 1, 2);
+    }
+
+    @Test
+    public void testSubmit_success() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setResultType(SurveyResultTypeEnum.EVALUATION.getType())));
+        SurveyOptionQuotaDO quota = createQuota(survey, "a", 5);
+        // 准备参数
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a"), "q_name", " 芋艿 ", "q_secret", "  ")
+                .setChannelCode("unknown").setExt("order-1");
+
+        // 调用
+        SurveySubmitRespVO respVO = answerUpdateService.submit(submitBO);
+        // 断言：返回结果
+        assertEquals(SurveySubmitOutcomeEnum.SUBMITTED.getOutcome(), respVO.getOutcome());
+        assertEquals(SurveyResultTypeEnum.EVALUATION.getType(), respVO.getResultType());
+        assertEquals("提交成功，感谢您的参与", respVO.getMessage());
+        assertEquals(0, BigDecimal.TEN.compareTo(respVO.getEvaluation().getTotal()));
+        // 断言：答卷
+        SurveyAnswerDO answer = getAnswer(submitBO);
+        assertEquals(SurveyAnswerStatusEnum.VALID.getStatus(), answer.getStatus());
+        assertEquals("default", answer.getChannelCode());
+        assertEquals("order-1", answer.getExtValue());
+        assertEquals(submitBO.getUserIp(), answer.getUserIp());
+        assertEquals(SurveySubmitTestData.VERSION, answer.getVersion());
+        assertEquals("", answer.getCreator());
+        assertEquals(0, BigDecimal.TEN.compareTo(answer.getTotalScore()));
+        assertNotNull(answer.getDimensionScores());
+        assertEquals(60, answer.getDuration());
+        assertEquals(answer.getEndTime().minusSeconds(60), answer.getStartTime());
+        // 断言：普通文本保留原文，仅含空白的视为未答
+        assertEquals(map("q_radio", choice("a"), "q_name", " 芋艿 "), answer.getAnswers());
+        // 断言：计数、名额与推送
+        assertEquals(1, surveyMapper.selectById(survey.getId()).getAnswerCount());
+        assertEquals(1, optionQuotaMapper.selectById(quota.getId()).getUsedCount());
+        verify(webhookLogService).createWebhookLogList(any(), any(),
+                eq(SurveyWebhookEventEnum.ANSWER_SUBMIT), eq("create"));
+    }
+
+    @Test
+    public void testSubmit_duplicated() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setResultType(SurveyResultTypeEnum.EVALUATION.getType())));
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a"));
+        answerUpdateService.submit(submitBO);
+        // mock 数据：重试时问卷已暂停
+        surveyMapper.updateById(new SurveyDO().setId(survey.getId())
+                .setStatus(SurveyStatusEnum.PAUSED.getStatus()));
+        submitBO.setSurvey(surveyMapper.selectById(survey.getId()));
+
+        // 调用
+        SurveySubmitRespVO respVO = answerUpdateService.submit(submitBO);
+        // 断言
+        assertEquals(SurveySubmitOutcomeEnum.DUPLICATED.getOutcome(), respVO.getOutcome());
+        assertNull(respVO.getEvaluation());
+        assertEquals(1L, answerMapper.selectCount());
+        assertEquals(1, surveyMapper.selectById(survey.getId()).getAnswerCount());
+    }
+
+    @Test
+    public void testSubmit_duplicatedMinimalAnswer() {
+        // mock 数据：该提交标识已有答卷
+        String clientAnswerId = "0f8fad5bd9cb469fa16570867728950e";
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        answerMapper.insert(buildAnswer(survey.getId(), "q_radio", choice("a")).setClientAnswerId(clientAnswerId));
+        // 准备参数：只带问卷与提交标识，重复提交不依赖其它参数
+        SurveySubmitReqBO submitBO = new SurveySubmitReqBO().setSurvey(survey).setClientAnswerId(clientAnswerId);
+
+        // 调用
+        SurveySubmitRespVO respVO = answerUpdateService.submit(submitBO);
+        // 断言：服务端仍可识别提交结果
+        assertEquals(SurveySubmitOutcomeEnum.DUPLICATED.getOutcome(), respVO.getOutcome());
+        // 断言：对外只有重复标记，值为空的字段也不输出
+        assertEquals(map("outcome", SurveySubmitOutcomeEnum.DUPLICATED.getOutcome()),
+                JsonUtils.parseMap(JsonUtils.toJsonString(respVO)));
+        // 断言：没有新增答卷
+        assertEquals(1L, answerMapper.selectCount());
+    }
+
+    @Test
+    public void testSubmit_duplicatedConcurrently() throws Exception {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a"));
+
+        // 调用
+        List<Throwable> errors = runConcurrently(5, index -> answerUpdateService.submit(submitBO));
+        // 断言
+        assertTrue(errors.isEmpty(), () -> errors.toString());
+        assertEquals(1L, answerMapper.selectCount());
+        assertEquals(1, surveyMapper.selectById(survey.getId()).getAnswerCount());
+    }
+
+    @Test
+    public void testSubmit_clientAnswerIdUsedByOtherSurvey() {
+        // mock 数据
+        SurveyDO otherSurvey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        SurveySubmitReqBO otherSubmitBO = buildSubmitBO(otherSurvey, "q_radio", choice("a"));
+        answerUpdateService.submit(otherSubmitBO);
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        // 准备参数
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a"))
+                .setClientAnswerId(otherSubmitBO.getClientAnswerId());
+
+        // 调用
+        SurveySubmitRespVO respVO = answerUpdateService.submit(submitBO);
+        // 断言：提交标识只在同一份问卷内唯一，互不影响
+        assertEquals(SurveySubmitOutcomeEnum.SUBMITTED.getOutcome(), respVO.getOutcome());
+        assertEquals(2L, answerMapper.selectCount());
+    }
+
+    @Test
+    public void testSubmit_quotaFull() {
+        // mock 数据：IP 限 1 次，名额已满
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setIpLimitPeriod(SurveyIpLimitPeriodEnum.TOTAL.getPeriod()).setIpLimitCount(1)));
+        SurveyOptionQuotaDO quota = createQuota(survey, "a", 1);
+        answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a")));
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a"));
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.submit(submitBO), QUOTA_FULL, "1", "甲");
+        // 断言：整体回滚
+        assertNull(getAnswer(submitBO));
+        assertEquals(1, optionQuotaMapper.selectById(quota.getId()).getUsedCount());
+        assertEquals(1, surveyMapper.selectById(survey.getId()).getAnswerCount());
+
+        // 调用，并断言：IP 次数已退回，改选后可以提交
+        assertEquals(SurveySubmitOutcomeEnum.SUBMITTED.getOutcome(),
+                answerUpdateService.submit(submitBO.setAnswers(map("q_radio", choice("b")))).getOutcome());
+    }
+
+    @Test
+    public void testSubmit_bookingWithoutQuota() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("b"),
+                "q_booking", map("date", "20990101", "slot", "0900-1000"));
+
+        // 调用，并断言异常：未生成的时段不能预约
+        ServiceException exception = assertThrows(ServiceException.class, () -> answerUpdateService.submit(submitBO));
+        // 断言：提示名额已满，且没有写入答卷
+        assertEquals(QUOTA_FULL.getCode(), exception.getCode());
+        assertEquals(0L, answerMapper.selectCount());
+    }
+
+    @Test
+    public void testSubmit_totalFullConcurrently() throws Exception {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()).setMaxAnswerCount(3));
+        SurveyOptionQuotaDO quota = createQuota(survey, "a", 100);
+
+        // 调用：10 个请求都读到未满的问卷
+        List<Throwable> errors = runConcurrently(10, index ->
+                answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a"))));
+        // 断言
+        assertEquals(7, errors.size());
+        errors.forEach(error -> assertEquals(ANSWER_TOTAL_FULL.getCode(),
+                assertInstanceOf(ServiceException.class, error).getCode()));
+        assertEquals(3L, answerMapper.selectCount());
+        assertEquals(3, surveyMapper.selectById(survey.getId()).getAnswerCount());
+        assertEquals(3, optionQuotaMapper.selectById(quota.getId()).getUsedCount());
+    }
+
+    @Test
+    public void testSubmit_concurrentWithReconcile() throws Exception {
+        // mock 数据：名额计数有偏差
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        SurveyOptionQuotaDO quota = createQuota(survey, "a", 100);
+        optionQuotaMapper.updateById(new SurveyOptionQuotaDO().setId(quota.getId()).setUsedCount(50));
+        when(permissionService.validateSurveyWritable(any(), any())).thenAnswer(invocation ->
+                surveyMapper.selectById(survey.getId()));
+
+        // 调用：提交的同时，暂停收集并校准名额
+        List<Throwable> errors = runConcurrently(8, index -> {
+            if (index > 0) {
+                answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a")));
+                return;
+            }
+            surveyMapper.updateById(new SurveyDO().setId(survey.getId())
+                    .setStatus(SurveyStatusEnum.PAUSED.getStatus()));
+            optionQuotaService.reconcileQuotaList(survey.getId(), USER_ID);
+        });
+        // 断言：暂停后的提交全部回滚，校准后的占用数与有效答卷数一致
+        errors.forEach(error -> assertEquals(PUBLIC_NOT_OPEN.getCode(),
+                assertInstanceOf(ServiceException.class, error).getCode()));
+        int count = 7 - errors.size();
+        assertEquals((long) count, answerMapper.selectCount());
+        assertEquals(count, surveyMapper.selectById(survey.getId()).getAnswerCount());
+        assertEquals(count, optionQuotaMapper.selectById(quota.getId()).getUsedCount());
+    }
+
+    @Test
+    public void testSubmit_ipLimit() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()
+                .setIpLimitPeriod(SurveyIpLimitPeriodEnum.TOTAL.getPeriod()).setIpLimitCount(2)));
+        String ip = randomIp();
+
+        // 调用
+        answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a")).setUserIp(ip));
+        answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a")).setUserIp(ip));
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.submit(
+                buildSubmitBO(survey, "q_radio", choice("a")).setUserIp(ip)),
+                PUBLIC_IP_LIMIT_EXCEEDED);
+        // 断言：没有写入第 3 份
+        assertEquals(2L, answerMapper.selectCount());
+    }
+
+    @Test
+    public void testSubmit_ipLimit_coldStart() {
+        // mock 数据：计数键不存在，库中已有 1 份
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setIpLimitPeriod(SurveyIpLimitPeriodEnum.TOTAL.getPeriod()).setIpLimitCount(1)));
+        String ip = randomIp();
+        answerMapper.insert(buildAnswer(survey.getId(), "q_radio", choice("a")).setUserIp(ip));
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.submit(
+                buildSubmitBO(survey, "q_radio", choice("a")).setUserIp(ip)),
+                PUBLIC_IP_LIMIT_EXCEEDED);
+    }
+
+    @Test
+    public void testSubmit_ipLimit_internal() {
+        // mock 数据：旧设置残留了 IP 限 1 次
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()
+                .setIpLimitPeriod(SurveyIpLimitPeriodEnum.TOTAL.getPeriod()).setIpLimitCount(1))
+                .setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode()).setPerRespondentLimit(1)
+                .setRespondentScope(SurveyRespondentScopeEnum.ALL.getScope()));
+        // 准备参数：两名员工使用同一出口 IP
+        String ip = randomIp();
+        Long otherUserId = 101L;
+        // mock 方法
+        when(adminUserApi.getUser(any())).thenReturn(new AdminUserRespDTO().setDeptId(10L));
+
+        // 调用
+        SurveySubmitRespVO respVO = answerUpdateService.submit(
+                buildSubmitBO(survey, "q_radio", choice("a")).setUserId(USER_ID).setUserIp(ip));
+        SurveySubmitRespVO otherRespVO = answerUpdateService.submit(
+                buildSubmitBO(survey, "q_radio", choice("a")).setUserId(otherUserId).setUserIp(ip));
+        // 断言：互不影响
+        assertEquals(SurveySubmitOutcomeEnum.SUBMITTED.getOutcome(), respVO.getOutcome());
+        assertEquals(SurveySubmitOutcomeEnum.SUBMITTED.getOutcome(), otherRespVO.getOutcome());
+        assertEquals(2L, answerMapper.selectCount());
+
+        // 调用，并断言异常：仍按账号限次
+        assertServiceException(() -> answerUpdateService.submit(
+                buildSubmitBO(survey, "q_radio", choice("a")).setUserId(USER_ID).setUserIp(ip)), PUBLIC_LIMIT_EXCEEDED);
+    }
+
+    @Test
+    public void testSubmit_ipLimit_anonymous() {
+        // mock 数据：匿名的公开问卷，IP 限 1 次
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()
+                .setIpLimitPeriod(SurveyIpLimitPeriodEnum.TOTAL.getPeriod()).setIpLimitCount(1)).setAnonymous(true));
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a"));
+
+        // 调用
+        answerUpdateService.submit(submitBO);
+        // 断言：IP 照常落库，用于限次；对外展示时再隐藏
+        assertEquals(submitBO.getUserIp(), getAnswer(submitBO).getUserIp());
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.submit(
+                buildSubmitBO(survey, "q_radio", choice("a")).setUserIp(submitBO.getUserIp())), PUBLIC_IP_LIMIT_EXCEEDED);
+    }
+
+    @Test
+    public void testSubmit_anonymous() {
+        // mock 数据：匿名的内部全员问卷
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setIpLimitPeriod(SurveyIpLimitPeriodEnum.TOTAL.getPeriod()).setIpLimitCount(1))
+                .setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode()).setPerRespondentLimit(1)
+                .setRespondentScope(SurveyRespondentScopeEnum.ALL.getScope()).setAnonymous(true));
+        // 准备参数
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a")).setUserId(USER_ID).setExt("ext");
+        // mock 方法
+        when(adminUserApi.getUser(eq(USER_ID))).thenReturn(new AdminUserRespDTO().setId(USER_ID).setDeptId(10L));
+
+        // 调用
+        SurveySubmitRespVO respVO = answerUpdateService.submit(submitBO);
+        // 断言：身份照常落库，并标记为匿名
+        assertEquals(SurveySubmitOutcomeEnum.SUBMITTED.getOutcome(), respVO.getOutcome());
+        SurveyAnswerDO answer = getAnswer(submitBO);
+        SurveyRespondentDO respondent = respondentMapper.selectBySurveyIdAndUserId(survey.getId(), USER_ID);
+        assertTrue(answer.getAnonymous());
+        assertEquals(USER_ID, answer.getUserId());
+        assertEquals(10L, answer.getDeptId());
+        assertEquals(respondent.getId(), answer.getRespondentId());
+        assertEquals(1, respondent.getSubmitCount());
+        // 断言：对外展示的答卷不含任何身份信息
+        SurveyAnswerDO hidden = SurveyPrivacyUtils.hideIdentity(answer);
+        assertNull(hidden.getUserId());
+        assertNull(hidden.getDeptId());
+        assertNull(hidden.getRespondentId());
+        assertNull(hidden.getUserIp());
+        assertNull(hidden.getUserAgent());
+        assertNull(hidden.getExtValue());
+        assertNull(hidden.getCreator());
+        assertEquals(answer.getEndTime().toLocalDate().atStartOfDay(), hidden.getEndTime());
+    }
+
+    @Test
+    public void testSubmit_resultException(CapturedOutput output) {
+        // mock 数据：匿名的公开测评问卷
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()
+                .setResultType(SurveyResultTypeEnum.EVALUATION.getType()).setResultMessage("感谢填写")).setAnonymous(true));
+        // 准备参数
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a"));
+
+        // mock 方法：提交时正常计分，答卷落库且事务结束后，组装结果页时计分出错
+        try (MockedStatic<SurveyScoreEngine> ignored = mockStatic(SurveyScoreEngine.class, invocation -> {
+            if (!TransactionSynchronizationManager.isActualTransactionActive() && answerMapper.selectCount() > 0) {
+                throw new IllegalStateException("计分出错");
+            }
+            return invocation.callRealMethod();
+        })) {
+            // 调用
+            SurveySubmitRespVO respVO = answerUpdateService.submit(submitBO);
+            // 断言：提交成功，退回感谢语
+            assertEquals(SurveySubmitOutcomeEnum.SUBMITTED.getOutcome(), respVO.getOutcome());
+            assertEquals(SurveyResultTypeEnum.THANKS.getType(), respVO.getResultType());
+            assertEquals("感谢填写", respVO.getMessage());
+            assertNull(respVO.getEvaluation());
+        }
+        // 断言：答卷已落库
+        assertNotNull(getAnswer(submitBO).getTotalScore());
+        assertEquals(1, surveyMapper.selectById(survey.getId()).getAnswerCount());
+        // 断言：打印了异常
+        assertTrue(output.getAll().contains("[buildResult]"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"team01,team01", "mail,mail", "unknown,default"})
+    public void testSubmit_channel(String channelCode, String expectedChannelCode) {
+        // mock 数据：已配置渠道 team01
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()).setChannels(
+                Collections.singletonList(new SurveyDO.Channel().setCode("team01").setName("一组"))));
+        // 准备参数
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a")).setChannelCode(channelCode);
+
+        // 调用
+        answerUpdateService.submit(submitBO);
+        // 断言：保留已配置的渠道与邮件渠道，其余归为默认渠道
+        assertEquals(expectedChannelCode, getAnswer(submitBO).getChannelCode());
+        verify(webhookLogService).createWebhookLogList(any(),
+                argThat(answer -> expectedChannelCode.equals(answer.getChannelCode())),
+                eq(SurveyWebhookEventEnum.ANSWER_SUBMIT), eq("create"));
+    }
+
+    @Test
+    public void testSubmit_internalRespondent() {
+        // mock 数据：全员问卷，每人 1 次
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect())
+                .setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode()).setPerRespondentLimit(1)
+                .setRespondentScope(SurveyRespondentScopeEnum.ALL.getScope()));
+        when(adminUserApi.getUser(eq(USER_ID))).thenReturn(new AdminUserRespDTO().setId(USER_ID).setDeptId(10L));
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a")).setUserId(USER_ID);
+
+        // 调用
+        answerUpdateService.submit(submitBO);
+        // 断言：自动登记填报对象
+        SurveyRespondentDO respondent = respondentMapper.selectBySurveyIdAndUserId(survey.getId(), USER_ID);
+        assertEquals(SurveyRespondentSourceEnum.AUTO.getSource(), respondent.getSource());
+        assertEquals(1, respondent.getSubmitCount());
+        SurveyAnswerDO answer = getAnswer(submitBO);
+        assertEquals(USER_ID, answer.getUserId());
+        assertEquals(10L, answer.getDeptId());
+        assertEquals(respondent.getId(), answer.getRespondentId());
+
+        // 调用，并断言异常：首次读取时还没有登记，由事务内的条件更新拦截
+        assertServiceException(() -> answerUpdateService.submit(
+                buildSubmitBO(survey, "q_radio", choice("a")).setUserId(USER_ID)), PUBLIC_LIMIT_EXCEEDED);
+        // 断言：答卷数与计数没有变化
+        assertEquals(1L, answerMapper.selectCount());
+        assertEquals(1, surveyMapper.selectById(survey.getId()).getAnswerCount());
+    }
+
+    @Test
+    public void testSubmit_screened() {
+        // mock 数据：IP 限 1 次
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()
+                .setIpLimitPeriod(SurveyIpLimitPeriodEnum.TOTAL.getPeriod()).setIpLimitCount(1)));
+        SurveyOptionQuotaDO quota = createQuota(survey, "c", 5);
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("c"));
+
+        // 调用
+        SurveySubmitRespVO respVO = answerUpdateService.submit(submitBO);
+        // 断言
+        assertEquals(SurveySubmitOutcomeEnum.SCREENED_OUT.getOutcome(), respVO.getOutcome());
+        assertEquals("感谢参与，您不符合本次调查的条件", respVO.getMessage());
+        SurveyAnswerDO answer = getAnswer(submitBO);
+        assertEquals(SurveyAnswerStatusEnum.SCREENED.getStatus(), answer.getStatus());
+        assertNull(answer.getTotalScore());
+        assertEquals(0, surveyMapper.selectById(survey.getId()).getAnswerCount());
+        assertEquals(0, optionQuotaMapper.selectById(quota.getId()).getUsedCount());
+        verifyNoInteractions(webhookLogService);
+        verify(answerUpdateService, never()).sendOwnerMailAsync(any());
+
+        // 调用，并断言异常：甄别淘汰同样占用 IP 次数，不能反复试填
+        assertServiceException(() -> answerUpdateService.submit(
+                buildSubmitBO(survey, "q_radio", choice("a")).setUserIp(submitBO.getUserIp())), PUBLIC_IP_LIMIT_EXCEEDED);
+    }
+
+    @Test
+    public void testSubmit_ownerMail() {
+        // mock 数据：开启了提醒负责人
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setOwnerMailEnabled(true)));
+        // mock 方法：提醒失败
+        doThrow(new IllegalStateException("线程池已满")).when(answerUpdateService).sendOwnerMailAsync(survey.getId());
+
+        // 调用
+        SurveySubmitRespVO respVO = answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a")));
+        // 断言：不影响提交结果
+        assertEquals(SurveySubmitOutcomeEnum.SUBMITTED.getOutcome(), respVO.getOutcome());
+        assertEquals(1L, answerMapper.selectCount());
+        verify(answerUpdateService).sendOwnerMailAsync(survey.getId());
+
+        // mock 数据：没有开启
+        SurveyDO otherSurvey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+
+        // 调用
+        answerUpdateService.submit(buildSubmitBO(otherSurvey, "q_radio", choice("a")));
+        // 断言
+        verify(answerUpdateService, never()).sendOwnerMailAsync(otherSurvey.getId());
+    }
+
+    @Test
+    public void testSubmit_vote() {
+        // mock 数据
+        SurveyDO.Collect collect = new SurveyDO.Collect().setResultType(SurveyResultTypeEnum.VOTE.getType());
+        SurveyDO survey = createSurvey(buildSurvey(collect));
+        SurveyDO anonymousSurvey = createSurvey(buildSurvey(collect).setAnonymous(true));
+        // mock 方法
+        List<SurveyQuestionStatRespVO> votes = Collections.singletonList(new SurveyQuestionStatRespVO());
+        when(statisticsService.getVoteStatList(eq(survey.getId()), eq(Collections.singletonList("q_radio"))))
+                .thenReturn(votes);
+
+        // 调用
+        SurveySubmitRespVO respVO = answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a")));
+        // 断言：只展示可投票的题目
+        assertEquals(SurveyResultTypeEnum.VOTE.getType(), respVO.getResultType());
+        assertEquals(votes, respVO.getVotes());
+
+        // 调用：匿名问卷
+        SurveySubmitRespVO anonymousRespVO = answerUpdateService.submit(
+                buildSubmitBO(anonymousSurvey, "q_radio", choice("a")));
+        // 断言：不公开投票结果，退回感谢语
+        assertEquals(SurveyResultTypeEnum.THANKS.getType(), anonymousRespVO.getResultType());
+        assertNull(anonymousRespVO.getVotes());
+    }
+
+    @Test
+    public void testSubmit_captcha() {
+        // mock 数据：开启了人机验证
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setCaptchaEnabled(true)));
+        // 准备参数
+        Runnable captchaValidator = mock(Runnable.class);
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a")).setCaptchaValidator(captchaValidator);
+
+        // 调用
+        answerUpdateService.submit(submitBO);
+        // 断言
+        verify(captchaValidator).run();
+
+        // 调用：断网后重试
+        answerUpdateService.submit(submitBO);
+        // 断言：重复提交不再校验，避免误报验证码失效
+        verify(captchaValidator).run();
+    }
+
+    @Test
+    public void testSubmit_captchaFail() {
+        // mock 数据：开启了人机验证
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setCaptchaEnabled(true)));
+        // 准备参数
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a"));
+
+        // 调用，并断言异常：未传入校验逻辑时拒绝提交
+        assertServiceException(() -> answerUpdateService.submit(submitBO), PUBLIC_CAPTCHA_ERROR);
+
+        // 调用，并断言异常：验证不通过
+        submitBO.setCaptchaValidator(() -> {
+            throw exception(PUBLIC_CAPTCHA_ERROR);
+        });
+        assertServiceException(() -> answerUpdateService.submit(submitBO), PUBLIC_CAPTCHA_ERROR);
+        // 断言：没有写入答卷
+        assertEquals(0, answerMapper.selectCount(SurveyAnswerDO::getSurveyId, survey.getId()));
+    }
+
+    @Test
+    public void testSubmit_captchaAfterValidate() {
+        // mock 数据：开启了人机验证，已截止
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setCaptchaEnabled(true))
+                .setEndTime(LocalDateTime.now().minusMinutes(1)));
+        // 准备参数
+        Runnable captchaValidator = mock(Runnable.class);
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a")).setCaptchaValidator(captchaValidator);
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.submit(submitBO), PUBLIC_NOT_OPEN, "问卷已结束收集");
+        // 断言：没有核销凭证
+        verifyNoInteractions(captchaValidator);
+    }
+
+    @Test
+    public void testSubmit_notOpen() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setClosedMessage("<p>已截止</p>"))
+                .setEndTime(LocalDateTime.now().minusMinutes(1)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a"))),
+                PUBLIC_NOT_OPEN, "已截止");
+    }
+
+    @Test
+    public void testSubmit_pausedAfterRead() {
+        // mock 数据：读取后、写入前被暂停
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        surveyMapper.updateById(new SurveyDO().setId(survey.getId())
+                .setStatus(SurveyStatusEnum.PAUSED.getStatus()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a"))),
+                PUBLIC_NOT_OPEN, "问卷已停止收集");
+        // 断言：没有写入答卷
+        assertEquals(0L, answerMapper.selectCount());
+    }
+
+    @Test
+    public void testSubmit_pausedReleaseIpLimit() {
+        // mock 数据：未设回收上限，IP 限 1 次；读取后、写入前被暂停
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setIpLimitPeriod(SurveyIpLimitPeriodEnum.TOTAL.getPeriod()).setIpLimitCount(1)));
+        SurveyOptionQuotaDO quota = createQuota(survey, "a", 5);
+        surveyMapper.updateById(new SurveyDO().setId(survey.getId())
+                .setStatus(SurveyStatusEnum.PAUSED.getStatus()));
+        // 准备参数
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a"));
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.submit(submitBO), PUBLIC_NOT_OPEN, "问卷已停止收集");
+        // 断言：没有写入
+        assertNull(getAnswer(submitBO));
+        assertEquals(0, optionQuotaMapper.selectById(quota.getId()).getUsedCount());
+        assertEquals(0, surveyMapper.selectById(survey.getId()).getAnswerCount());
+
+        // mock 数据：恢复收集
+        surveyMapper.updateById(new SurveyDO().setId(survey.getId())
+                .setStatus(SurveyStatusEnum.COLLECTING.getStatus()));
+
+        // 调用，并断言：IP 次数已退回，可以重新提交
+        assertEquals(SurveySubmitOutcomeEnum.SUBMITTED.getOutcome(), answerUpdateService.submit(submitBO).getOutcome());
+    }
+
+    @Test
+    public void testSubmit_versionOutdated() {
+        // mock 数据：重新发布时改为匿名
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        when(versionService.getVersion(any(), any())).thenReturn(buildVersion(survey).setAnonymous(true));
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a"))),
+                PUBLIC_VERSION_OUTDATED);
+
+        // mock 方法：版本不存在
+        when(versionService.getVersion(any(), any())).thenReturn(null);
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a"))),
+                PUBLIC_VERSION_OUTDATED);
+    }
+
+    @Test
+    public void testSubmit_answerInvalid() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+
+        // 调用，并断言异常：必填、无效选项、附件地址不是 http(s)
+        assertAnswerInvalid(buildSubmitBO(survey, "q_name", "芋艿"));
+        assertAnswerInvalid(buildSubmitBO(survey, "q_radio", choice("x")));
+        assertAnswerInvalid(buildSubmitBO(survey, "q_radio", choice("b"), "q_upload", Collections.singletonList(
+                map("name", "a.png", "url", "javascript:alert(1)//a.png", "size", 1))));
+        // 断言：没有写入答卷
+        assertEquals(0L, answerMapper.selectCount());
+    }
+
+    @Test
+    public void testSendOwnerMailAsync_success() {
+        // mock 数据
+        mockAdminUi();
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()).setAnswerCount(6));
+
+        // 调用
+        answerUpdateService.sendOwnerMailAsync(survey.getId());
+        // 断言
+        ArgumentCaptor<MailSendSingleToUserReqDTO> captor = ArgumentCaptor.forClass(MailSendSingleToUserReqDTO.class);
+        verify(mailSendApi).sendSingleMailToAdmin(captor.capture());
+        MailSendSingleToUserReqDTO reqDTO = captor.getValue();
+        assertEquals(OWNER_ID, reqDTO.getUserId());
+        assertEquals("survey_owner_new_response", reqDTO.getTemplateCode());
+        assertEquals("满意度调查", reqDTO.getTemplateParams().get("title"));
+        assertEquals(6, reqDTO.getTemplateParams().get("total"));
+        assertEquals("https://www.iocoder.cn/survey/survey/detail?id=" + survey.getId() + "&tab=data",
+                reqDTO.getTemplateParams().get("url"));
+    }
+
+    @Test
+    public void testSendOwnerMailAsync_surveyDeleted() {
+        // 调用
+        answerUpdateService.sendOwnerMailAsync(-1L);
+        // 断言：不发送
+        verifyNoInteractions(mailSendApi);
+    }
+
+    @Test
+    public void testSendOwnerMailAsync_failure() {
+        // mock 数据
+        mockAdminUi();
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()).setAnswerCount(6));
+        // mock 方法
+        when(mailSendApi.sendSingleMailToAdmin(any())).thenThrow(new IllegalStateException("提交失败"));
+
+        // 调用，并断言：只记录日志，不抛出异常
+        assertDoesNotThrow(() -> answerUpdateService.sendOwnerMailAsync(survey.getId()));
+    }
+
+    @Test
+    public void testUploadFile_success() {
+        // mock 数据
+        SurveyDO survey = createUploadSurvey();
+        // mock 方法：不指定存储目录
+        when(fileApi.createFile(any(), any(), isNull(), any())).thenAnswer(invocation -> {
+            assertNotNull(SecurityContextHolder.getContext().getAuthentication());
+            return "https://www.iocoder.cn/" + invocation.getArgument(1);
+        });
+
+        // 调用
+        SurveyUploadRespVO respVO = answerUpdateService.uploadFile(survey, null, "q_upload", buildFile("简历.PDF", 10));
+        // 断言：保留原名，存储名由后端生成
+        assertEquals("简历.PDF", respVO.getName());
+        assertEquals(10L, respVO.getSize());
+        assertTrue(respVO.getUrl().matches("https://www\\.iocoder\\.cn/[0-9a-f]{32}\\.pdf"));
+    }
+
+    @Test
+    public void testUploadFile_anonymous() {
+        // mock 数据
+        SurveyDO survey = createUploadSurvey().setAnonymous(true);
+        // mock 方法：存储时不能带有登录身份，租户保持不变
+        when(fileApi.createFile(any(), any(), any(), any())).thenAnswer(invocation -> {
+            assertNull(SecurityContextHolder.getContext().getAuthentication());
+            assertEquals(TENANT_ID, TenantContextHolder.getTenantId());
+            return "https://www.iocoder.cn/" + invocation.getArgument(1);
+        });
+
+        // 调用
+        SurveyUploadRespVO respVO = answerUpdateService.uploadFile(survey, null, "q_upload",
+                buildFile("张三的简历.pdf", 10));
+        // 断言：抹去原名，登录身份已还原
+        assertTrue(respVO.getName().matches("[0-9a-f]{32}\\.pdf"));
+        assertNotNull(SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    @Test
+    public void testUploadFile_oldVersion() {
+        // mock 数据
+        SurveyDO survey = createUploadSurvey();
+        // mock 方法：题目只存在于打开时的旧版本，当前线上版本已删除
+        Integer oldVersion = SurveySubmitTestData.VERSION + 1;
+        when(versionService.getSchema(eq(survey.getId()), eq(SurveySubmitTestData.VERSION))).thenReturn(new SurveySchema());
+        when(versionService.getVersion(eq(survey.getId()), eq(oldVersion))).thenReturn(buildUploadVersion(survey, oldVersion));
+
+        // 调用：带上旧版本号
+        SurveyUploadRespVO respVO = answerUpdateService.uploadFile(survey, oldVersion, "q_upload",
+                buildFile("a.pdf", 10));
+        // 断言
+        assertEquals("a.pdf", respVO.getName());
+        verify(fileApi).createFile(any(), any(), any(), any());
+
+        // 调用，并断言异常：不带版本号时，仍按当前线上版本校验
+        assertServiceException(() -> answerUpdateService.uploadFile(survey, null, "q_upload", buildFile("a.pdf", 10)),
+                PUBLIC_UPLOAD_INVALID, "题目不支持上传");
+    }
+
+    @Test
+    public void testUploadFile_versionOutdated() {
+        // mock 数据
+        SurveyDO survey = createUploadSurvey();
+        // 准备参数
+        Integer oldVersion = SurveySubmitTestData.VERSION + 1;
+
+        // 调用，并断言异常：版本不存在
+        assertVersionOutdated(survey, oldVersion);
+
+        // mock 方法：匿名口径已变化
+        when(versionService.getVersion(eq(survey.getId()), eq(oldVersion)))
+                .thenReturn(buildUploadVersion(survey, oldVersion).setAnonymous(true));
+
+        // 调用，并断言异常
+        assertVersionOutdated(survey, oldVersion);
+        // 断言：没有存储文件
+        verifyNoInteractions(fileApi);
+    }
+
+    @Test
+    public void testUploadFile_invalid() {
+        // mock 数据
+        SurveyDO survey = createUploadSurvey();
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.uploadFile(survey, null, "q_name", buildFile("a.pdf", 10)),
+                PUBLIC_UPLOAD_INVALID, "题目不支持上传");
+        for (String name : new String[]{"a.html", "a.svg", "a.js", "a.jsp", "a.pdf.htm", "a"}) {
+            assertServiceException(() -> answerUpdateService.uploadFile(survey, null, "q_upload", buildFile(name, 10)),
+                    PUBLIC_UPLOAD_INVALID, "不支持该文件类型");
+        }
+        assertServiceException(() -> answerUpdateService.uploadFile(survey, null, "q_upload", buildFile("a.pdf", 0)),
+                PUBLIC_UPLOAD_INVALID, "文件内容为空");
+        assertServiceException(() -> answerUpdateService.uploadFile(survey, null, "q_upload",
+                        buildFile("a.pdf", 1024 * 1024 + 1)),
+                PUBLIC_UPLOAD_INVALID, "单个文件不能超过 1 MB");
+        verifyNoInteractions(fileApi);
+    }
+
+    private SurveyAnswerDO insertAnswer(SurveyAnswerDO answer) {
+        answerMapper.insert(answer);
+        return answer;
+    }
+
+    private SurveyAnswerUpdateStatusRespVO updateStatus(SurveyAnswerStatusEnum status, String remark, Long... ids) {
+        return answerUpdateService.updateAnswerStatusList(new SurveyAnswerUpdateStatusReqVO().setIds(Arrays.asList(ids))
+                .setStatus(status.getStatus()).setRemark(remark), USER_ID);
+    }
+
+    /**
+     * 准备 1 份选了甲的有效答卷，并占用甲的名额与填报次数
+     */
+    private void createSubmittedAnswer() {
+        submittedSurvey = buildSurvey(new SurveyDO.Collect()).setAnswerCount(1).setMaxAnswerCount(2).setPerRespondentLimit(1);
+        surveyMapper.insert(submittedSurvey);
+        when(versionService.getVersion(any(), any())).thenReturn(buildVersion(submittedSurvey));
+        quotaA = buildQuota(submittedSurvey.getId(), SLOT_A, 1, 1);
+        quotaB = buildQuota(submittedSurvey.getId(), SLOT_B, 1, 0);
+        optionQuotaMapper.insertBatch(Arrays.asList(quotaA, quotaB));
+        submittedRespondent = createRespondent(1);
+        submittedAnswer = buildAnswer(submittedSurvey.getId(), "q_radio", choice("a")).setRespondentId(submittedRespondent.getId());
+        answerMapper.insert(submittedAnswer);
+    }
+
+    private SurveyRespondentDO createRespondent(Integer submitCount) {
+        SurveyRespondentDO newRespondent = new SurveyRespondentDO().setSurveyId(submittedSurvey.getId()).setType(1).setSource(1)
+                .setUserId(USER_ID).setSubmitCount(submitCount);
+        newRespondent.setCreator("");
+        respondentMapper.insert(newRespondent);
+        return newRespondent;
+    }
+
+    private void removeRespondent() {
+        assertEquals(1, respondentMapper.deleteListBySurveyIdAndIdsAndSubmitCountZero(submittedSurvey.getId(),
+                Collections.singletonList(submittedRespondent.getId())));
+    }
+
+    private SurveyAnswerSubmitBO buildAnswerSubmitBO() {
+        return buildAnswerSubmitBO("a", SLOT_A);
+    }
+
+    private SurveyAnswerSubmitBO buildAnswerSubmitBO(String optionKey, SurveySlot slot) {
+        return new SurveyAnswerSubmitBO().setSurvey(submittedSurvey).setSchema(buildSchema())
+                .setAnswer(buildAnswer(submittedSurvey.getId(), "q_radio", choice(optionKey)))
+                .setSlots(Collections.singletonList(slot));
+    }
+
+    private SurveyAnswerSubmitBO buildScreenedSubmitBO() {
+        SurveyAnswerSubmitBO submitBO = buildAnswerSubmitBO("c", null).setSlots(null);
+        submitBO.getAnswer().setStatus(SurveyAnswerStatusEnum.SCREENED.getStatus());
+        return submitBO;
+    }
+
+    /**
+     * 模拟公开查询修改答案：已作废的答卷不允许修改
+     */
+    private void updateAnswer(String optionKey) {
+        answerUpdateService.updateAnswer(submittedSurvey.getId(), submittedAnswer.getId(), dbAnswer -> {
+            if (!SurveyAnswerStatusEnum.VALID.getStatus().equals(dbAnswer.getStatus())) {
+                throw exception(ANSWER_NOT_EXISTS);
+            }
+            return new SurveyAnswerDO().setAnswers(map("q_radio", choice(optionKey)));
+        });
+    }
+
+    private void assertUsed(int usedA, int usedB, int submitCount, int answerCount) {
+        assertEquals(usedA, optionQuotaMapper.selectById(quotaA.getId()).getUsedCount());
+        assertEquals(usedB, optionQuotaMapper.selectById(quotaB.getId()).getUsedCount());
+        assertEquals(submitCount, respondentMapper.selectById(submittedRespondent.getId()).getSubmitCount());
+        assertEquals(answerCount, surveyMapper.selectById(submittedSurvey.getId()).getAnswerCount());
+    }
+
+    private void assertAnswerInvalid(SurveySubmitReqBO submitBO) {
+        ServiceException exception = assertThrows(ServiceException.class, () -> answerUpdateService.submit(submitBO));
+        assertEquals(ANSWER_INVALID.getCode(), exception.getCode());
+    }
+
+    private SurveyDO createSurvey(SurveyDO survey) {
+        surveyMapper.insert(survey);
+        when(versionService.getVersion(survey.getId(), SurveySubmitTestData.VERSION)).thenReturn(buildVersion(survey));
+        return survey;
+    }
+
+    private SurveyOptionQuotaDO createQuota(SurveyDO survey, String optionKey, int limitCount) {
+        SurveyOptionQuotaDO quota = buildQuota(survey.getId(), SurveySlotKeyUtils.option("q_radio", optionKey),
+                limitCount, 0);
+        optionQuotaMapper.insert(quota);
+        return quota;
+    }
+
+    private SurveyAnswerDO getAnswer(SurveySubmitReqBO submitBO) {
+        return answerMapper.selectOne(SurveyAnswerDO::getClientAnswerId, submitBO.getClientAnswerId());
+    }
+
+    private void mockAdminUi() {
+        WebProperties.Ui ui = new WebProperties.Ui();
+        ui.setUrl("https://www.iocoder.cn");
+        when(webProperties.getAdminUi()).thenReturn(ui);
+    }
+
+    /**
+     * 创建可上传附件的问卷，并设置登录用户
+     */
+    private SurveyDO createUploadSurvey() {
+        setLoginUser(OWNER_ID);
+        return createSurvey(buildSurvey(new SurveyDO.Collect()));
+    }
+
+    private void assertVersionOutdated(SurveyDO survey, Integer version) {
+        assertServiceException(() -> answerUpdateService.uploadFile(survey, version, "q_upload",
+                        buildFile("a.pdf", 10)),
+                PUBLIC_VERSION_OUTDATED);
+    }
+
+    private SurveyVersionDO buildUploadVersion(SurveyDO survey, Integer version) {
+        return new SurveyVersionDO().setSurveyId(survey.getId()).setVersion(version).setAnonymous(false);
+    }
+
+    private static MockMultipartFile buildFile(String name, int size) {
+        return new MockMultipartFile("file", name, "application/octet-stream", new byte[size]);
+    }
+
+}

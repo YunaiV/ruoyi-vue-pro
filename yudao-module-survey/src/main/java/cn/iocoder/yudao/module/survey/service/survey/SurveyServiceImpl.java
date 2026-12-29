@@ -59,9 +59,9 @@ import cn.iocoder.yudao.module.survey.util.SurveyAiUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyContentUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyImportUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyPublishCheckUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyRespondentUtils;
 import cn.iocoder.yudao.module.survey.util.SurveySettingUtils;
 import cn.iocoder.yudao.module.survey.util.SurveySlotUtils;
-import cn.iocoder.yudao.module.survey.util.SurveyTargetUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.google.common.annotations.VisibleForTesting;
@@ -128,7 +128,7 @@ public class SurveyServiceImpl implements SurveyService {
     @Resource
     private SurveyOptionQuotaService optionQuotaService;
     @Resource
-    private SurveyTargetService targetService;
+    private SurveyRespondentService respondentService;
     @Resource
     private SurveyAnswerUpdateService answerUpdateService;
     @Resource
@@ -422,7 +422,7 @@ public class SurveyServiceImpl implements SurveyService {
         answerUpdateService.deleteAnswerListBySurveyId(id);
         webhookLogService.deleteWebhookLogListBySurveyId(id);
         optionQuotaService.deleteQuotaListBySurveyId(id);
-        targetService.deleteTargetListBySurveyId(id);
+        respondentService.deleteRespondentListBySurveyId(id);
         permissionService.deletePermissionListBySurveyId(id);
         versionService.deleteVersionListBySurveyId(id);
     }
@@ -592,8 +592,9 @@ public class SurveyServiceImpl implements SurveyService {
     List<SurveyPublishCheckRespVO> checkSurvey(SurveyDO survey) {
         // 1.1 查询名单人数；没有固定名单的问卷不需要
         Long id = survey.getId();
-        Integer targetType = SurveyTargetUtils.getAssignedTargetType(survey);
-        Long targetCount = targetType != null ? targetService.getAssignedTargetCount(id, targetType) : null;
+        Integer respondentType = SurveyRespondentUtils.getAssignedRespondentType(survey);
+        Long respondentCount = respondentType != null
+                ? respondentService.getAssignedRespondentCount(id, respondentType) : null;
         // 1.2 查询已设置时段的预约题
         Set<String> bookingQuestionKeys = convertSet(optionQuotaService.getQuotaListBySurveyId(id),
                 SurveyOptionQuotaDO::getQuestionKey,
@@ -606,7 +607,7 @@ public class SurveyServiceImpl implements SurveyService {
         }
 
         // 2. 检查
-        return BeanUtils.toBean(SurveyPublishCheckUtils.check(survey, targetCount, bookingQuestionKeys, versions),
+        return BeanUtils.toBean(SurveyPublishCheckUtils.check(survey, respondentCount, bookingQuestionKeys, versions),
                 SurveyPublishCheckRespVO.class);
     }
 
@@ -675,9 +676,9 @@ public class SurveyServiceImpl implements SurveyService {
         // 3. 更新；不适用的字段清空，避免切换模式后残留
         boolean identified = internal || SurveyAccessModeEnum.WHITELIST.getMode().equals(accessMode);
         surveyMapper.updateCollectById(survey.setCollect(collect).setAccessMode(accessMode)
-                .setTargetScope(internal ? updateReqVO.getTargetScope() : null)
+                .setRespondentScope(internal ? updateReqVO.getRespondentScope() : null)
                 // 公开与密码访问无法识别填写人，只能按 IP 限次
-                .setPerTargetLimit(identified ? updateReqVO.getPerTargetLimit() : null)
+                .setPerRespondentLimit(identified ? updateReqVO.getPerRespondentLimit() : null)
                 .setStartTime(updateReqVO.getStartTime()).setEndTime(updateReqVO.getEndTime())
                 .setMaxAnswerCount(maxAnswerCount));
     }

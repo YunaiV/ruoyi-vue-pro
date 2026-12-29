@@ -64,15 +64,15 @@ public interface ErrorCodeConstants {
     ErrorCode QUOTA_BOOKING_REQUEST_EXCEEDED = new ErrorCode(1_061_006_009, "单次最多生成 {} 个预约时段，请缩短日期范围");
 
     // ========== 填报对象 1-061-007-000 ==========
-    ErrorCode TARGET_NOT_EXISTS = new ErrorCode(1_061_007_000, "填报对象不存在");
-    ErrorCode TARGET_KEY_DUPLICATE = new ErrorCode(1_061_007_001, "凭证已存在：{}");
-    ErrorCode TARGET_IMPORT_EMPTY = new ErrorCode(1_061_007_002, "导入数据为空");
-    ErrorCode TARGET_KEY_INVALID = new ErrorCode(1_061_007_003, "凭证格式不正确：{}");
-    ErrorCode TARGET_ANONYMOUS_NOT_ALLOWED = new ErrorCode(1_061_007_004, "匿名问卷不支持{}");
-    ErrorCode TARGET_REMIND_EMPTY = new ErrorCode(1_061_007_005, "没有可催填的对象");
-    ErrorCode TARGET_RESTORE_LIMIT_EXCEEDED = new ErrorCode(1_061_007_008, "填报对象已达到每人限填次数，不能恢复");
-    ErrorCode TARGET_TOO_MANY = new ErrorCode(1_061_007_009, "单次最多处理 {} 个填报对象");
-    ErrorCode TARGET_EMAIL_INVALID = new ErrorCode(1_061_007_011, "邮箱格式不正确：{}");
+    ErrorCode RESPONDENT_NOT_EXISTS = new ErrorCode(1_061_007_000, "填报对象不存在");
+    ErrorCode RESPONDENT_KEY_DUPLICATE = new ErrorCode(1_061_007_001, "凭证已存在：{}");
+    ErrorCode RESPONDENT_IMPORT_EMPTY = new ErrorCode(1_061_007_002, "导入数据为空");
+    ErrorCode RESPONDENT_KEY_INVALID = new ErrorCode(1_061_007_003, "凭证格式不正确：{}");
+    ErrorCode RESPONDENT_ANONYMOUS_NOT_ALLOWED = new ErrorCode(1_061_007_004, "匿名问卷不支持{}");
+    ErrorCode RESPONDENT_REMIND_EMPTY = new ErrorCode(1_061_007_005, "没有可催填的对象");
+    ErrorCode RESPONDENT_RESTORE_LIMIT_EXCEEDED = new ErrorCode(1_061_007_008, "填报对象已达到每人限填次数，不能恢复");
+    ErrorCode RESPONDENT_TOO_MANY = new ErrorCode(1_061_007_009, "单次最多处理 {} 个填报对象");
+    ErrorCode RESPONDENT_EMAIL_INVALID = new ErrorCode(1_061_007_011, "邮箱格式不正确：{}");
 
     // ========== Webhook 1-061-008-000 ==========
     ErrorCode WEBHOOK_NOT_EXISTS = new ErrorCode(1_061_008_000, "Webhook 不存在");
@@ -116,7 +116,7 @@ public interface ErrorCodeConstants {
     ErrorCode ANSWER_INVALID = new ErrorCode(1_061_013_010, "{}");
     ErrorCode ANSWER_TOTAL_FULL = new ErrorCode(1_061_013_011, "问卷已达到回收上限");
     ErrorCode PUBLIC_UPLOAD_INVALID = new ErrorCode(1_061_013_012, "文件不符合要求：{}");
-    ErrorCode INTERNAL_NOT_TARGET = new ErrorCode(1_061_013_014, "您不在该问卷的填报范围内");
+    ErrorCode INTERNAL_NOT_RESPONDENT = new ErrorCode(1_061_013_014, "您不在该问卷的填报范围内");
     ErrorCode PUBLIC_RATE_LIMITED = new ErrorCode(1_061_013_015, "请求过于频繁，请稍后重试");
 
     // ========== 公开查询 1-061-014-000 ==========

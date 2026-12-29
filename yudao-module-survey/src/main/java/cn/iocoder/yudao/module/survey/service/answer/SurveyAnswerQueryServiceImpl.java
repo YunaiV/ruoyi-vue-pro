@@ -1,0 +1,743 @@
+package cn.iocoder.yudao.module.survey.service.answer;
+
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.collection.ListUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.infra.api.file.FileApi;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerColumnRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerDetailRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerExportReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerPageReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyFormQuotaRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyFormRespVO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
+import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveySystemKeyEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyCollectStateEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
+import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
+import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyLogicEngine;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationLevel;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
+import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
+import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreResult;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerFilterReqBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyCollectStateRespBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportFileRespBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
+import cn.iocoder.yudao.module.survey.util.SurveyAnswerExportUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyAnswerUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyItemUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyPrivacyUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyQuestionUtils;
+import cn.iocoder.yudao.module.survey.util.SurveySettingUtils;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.google.common.annotations.VisibleForTesting;
+import jakarta.annotation.Resource;
+import lombok.SneakyThrows;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.fesod.sheet.ExcelWriter;
+import org.apache.fesod.sheet.FesodSheet;
+import org.apache.fesod.sheet.write.metadata.WriteSheet;
+import org.apache.fesod.sheet.write.style.column.SimpleColumnWidthStyleStrategy;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.util.unit.DataSize;
+import org.springframework.validation.annotation.Validated;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+import static cn.hutool.core.date.DatePattern.NORM_DATETIME_MINUTE_FORMATTER;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
+import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
+
+/**
+ * 答卷【读】Service 实现类
+ *
+ * @author 芋道源码
+ */
+@Service
+@Validated
+@Slf4j
+public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
+
+    /**
+     * 导出时单次读取的答卷数
+     */
+    // TODO @AI：去掉限制这个逻辑先，有点过度了；
+    private static final int EXPORT_BATCH_SIZE = 500;
+    /**
+     * 单次导出的最大答卷数
+     */
+    // TODO @AI：去掉限制这个逻辑先，有点过度了；
+    private static final int EXCEL_MAX_ROWS = 100000;
+    /**
+     * 导出 Excel 的最大列数
+     */
+    // TODO @AI：去掉限制这个逻辑先，有点过度了；
+    private static final int EXCEL_MAX_COLUMNS = 2000;
+    /**
+     * 单元格总数上限，防止行数、列数都接近上限时写满磁盘
+     */
+    // TODO @AI：去掉限制这个逻辑先，有点过度了；
+    private static final long EXCEL_MAX_CELLS = 20000000L;
+    /**
+     * 导出 Excel 的列宽，单位：字符
+     */
+    // TODO @AI：去掉限制这个逻辑先，有点过度了；
+    private static final int EXCEL_COLUMN_WIDTH = 20;
+
+    /**
+     * 单次导出的最大附件数
+     */
+    // TODO @AI：去掉限制这个逻辑先，有点过度了；
+    private static final int ATTACHMENT_MAX_COUNT = 500;
+    /**
+     * 单次导出的附件总大小上限，单位：字节
+     */
+    // TODO @AI：去掉限制这个逻辑先，有点过度了；
+    private static final long ATTACHMENT_MAX_TOTAL_BYTES = 200L * 1024 * 1024;
+    /**
+     * 导出时单个附件的大小上限，单位：字节
+     */
+    // TODO @AI：去掉限制这个逻辑先，有点过度了；
+    private static final long ATTACHMENT_MAX_FILE_BYTES = 16L * 1024 * 1024;
+
+    /**
+     * 服务端允许的单文件大小，小于 0 表示不限制
+     */
+    // TODO @AI：去掉限制这个逻辑先，有点过度了；
+    @Value("${spring.servlet.multipart.max-file-size:1MB}")
+    private DataSize maxFileSize;
+
+    @Resource
+    private SurveyAnswerMapper answerMapper;
+
+    @Resource
+    private SurveyPermissionService permissionService;
+    @Resource
+    private SurveyVersionService versionService;
+    @Resource
+    private SurveyOptionQuotaService optionQuotaService;
+
+    @Resource
+    private AdminUserApi adminUserApi;
+    @Resource
+    private DeptApi deptApi;
+    @Resource
+    private FileApi fileApi;
+
+    @Resource
+    private SurveyProperties surveyProperties;
+
+    // ========== 答卷查询 ==========
+
+    @Override
+    public PageResult<SurveyAnswerRespVO> getAnswerPage(SurveyAnswerPageReqVO pageReqVO, Long userId) {
+        permissionService.validateSurveyReadable(pageReqVO.getSurveyId(), userId);
+        // 1. 先查编号
+        // TODO @AI：为什么要这么过滤，有点怪。
+        SurveyAnswerQueryBO query = buildQuery(pageReqVO);
+        if (query == null) {
+            return PageResult.empty();
+        }
+        List<Long> ids;
+        Long total;
+        if (CollUtil.isEmpty(query.getFilters())) {
+            PageResult<SurveyAnswerDO> pageResult = answerMapper.selectIdPage(pageReqVO, query);
+            ids = convertList(pageResult.getList(), SurveyAnswerDO::getId);
+            total = pageResult.getTotal();
+        } else {
+            List<Long> allIds = getFilteredAnswerIdList(query);
+            ids = CollUtil.page(pageReqVO.getPageNo() - 1, pageReqVO.getPageSize(), allIds);
+            total = (long) allIds.size();
+        }
+        if (CollUtil.isEmpty(ids)) {
+            return PageResult.empty(total);
+        }
+        // 2. 再按编号取大字段
+        return new PageResult<>(getAnswerList(ids), total);
+    }
+
+    /**
+     * 按查询条件获得答卷编号列表，顺序同分页；不校验权限，由调用方负责
+     *
+     * @param pageReqVO 查询条件，忽略分页参数
+     * @param limit 数量上限
+     * @return 答卷编号列表
+     */
+    @VisibleForTesting
+    List<Long> getAnswerIdList(SurveyAnswerPageReqVO pageReqVO, int limit) {
+        SurveyAnswerQueryBO query = buildQuery(pageReqVO);
+        if (query == null) {
+            return Collections.emptyList();
+        }
+        return CollUtil.isEmpty(query.getFilters())
+                ? convertList(answerMapper.selectIdList(query, limit), SurveyAnswerDO::getId)
+                : CollUtil.sub(getFilteredAnswerIdList(query), 0, limit);
+    }
+
+    /**
+     * 组装查询条件
+     *
+     * @return 查询条件；带题目条件又指定了非有效状态时没有结果，返回 null
+     */
+    private SurveyAnswerQueryBO buildQuery(SurveyAnswerPageReqVO reqVO) {
+        // 1. 基础条件；匿名问卷不按渠道筛选，时间按天取整，避免借筛选条件推断填写人
+        boolean anonymous = isAnonymousSurvey(reqVO.getSurveyId());
+        SurveyAnswerQueryBO query = new SurveyAnswerQueryBO().setSurveyId(reqVO.getSurveyId())
+                .setAnonymous(anonymous).setStatus(reqVO.getStatus())
+                .setChannelCode(anonymous ? null : StrUtil.emptyToNull(reqVO.getChannelCode()));
+        if (ArrayUtil.isNotEmpty(reqVO.getEndTime())) {
+            LocalDateTime beginTime = reqVO.getEndTime()[0];
+            LocalDateTime endTime = reqVO.getEndTime()[1];
+            query.setBeginEndTime(anonymous ? LocalDateTimeUtil.beginOfDay(beginTime) : beginTime)
+                    .setEndEndTime(anonymous ? LocalDateTimeUtil.endOfDay(endTime, true) : endTime);
+        }
+        // 2. 题目条件，只查有效答卷
+        List<SurveyAnswerFilterReqBO> filters = StrUtil.isBlank(reqVO.getFilters()) ? Collections.emptyList()
+                : SurveyAnswerUtils.parseFilters(reqVO.getFilters(),
+                        versionService.getMergedQuestionMap(reqVO.getSurveyId()));
+        if (CollUtil.isEmpty(filters)) {
+            return query;
+        }
+        Integer validStatus = SurveyAnswerStatusEnum.VALID.getStatus();
+        if (query.getStatus() != null && ObjUtil.notEqual(query.getStatus(), validStatus)) {
+            return null;
+        }
+        return query.setStatus(validStatus).setFilters(filters);
+    }
+
+    /**
+     * 分批读取答卷，在内存中匹配题目条件
+     *
+     * @return 符合条件的答卷编号，顺序同分页
+     */
+    // TODO @AI：为什么不在 mysql 里筛选噢？会不会量过大？
+    private List<Long> getFilteredAnswerIdList(SurveyAnswerQueryBO query) {
+        // 1. 匹配；只保留排序用到的字段，避免全部答案同时留在内存；只有按总分、维度筛选时才需要计分
+        boolean needScore = anyMatch(query.getFilters(), filter -> StrUtil.equalsAny(filter.getQuestionKey(),
+                SurveySystemKeyEnum.TOTAL.getKey(), SurveySystemKeyEnum.DIM.getKey()));
+        List<SurveyAnswerDO> matchedAnswers = new ArrayList<>();
+        Map<Integer, SurveySchema> schemaMap = new HashMap<>();
+        answerMapper.forEachBatch(query, answers -> answers.forEach(answer -> {
+            SurveySchema schema = schemaMap.computeIfAbsent(answer.getVersion(),
+                    version -> versionService.getSchema(query.getSurveyId(), version));
+            if (SurveyAnswerUtils.matchFilters(query.getFilters(),
+                    SurveyItemUtils.buildItemList(answer, schema, needScore))) {
+                matchedAnswers.add(new SurveyAnswerDO().setId(answer.getId())
+                        .setClientAnswerId(answer.getClientAnswerId()).setEndTime(answer.getEndTime()));
+            }
+        }));
+        // 2. 排序；实名问卷已按编号倒序
+        if (Boolean.TRUE.equals(query.getAnonymous())) {
+            matchedAnswers.sort(Comparator.comparing((SurveyAnswerDO answer) -> answer.getEndTime().toLocalDate())
+                    .thenComparing(SurveyAnswerDO::getClientAnswerId).reversed());
+        }
+        return convertList(matchedAnswers, SurveyAnswerDO::getId);
+    }
+
+    /**
+     * 按编号获得答卷列表，顺序同 ids，不存在的忽略；不校验权限，由调用方负责
+     *
+     * @param ids 答卷编号列表
+     * @return 答卷列表
+     */
+    @VisibleForTesting
+    List<SurveyAnswerRespVO> getAnswerList(Collection<Long> ids) {
+        return buildAnswerList(selectListInOrder(ids), SurveyAnswerRespVO.class);
+    }
+
+    /**
+     * 按编号查询完整答卷，保持编号的顺序，不存在的忽略
+     */
+    private List<SurveyAnswerDO> selectListInOrder(Collection<Long> ids) {
+        if (CollUtil.isEmpty(ids)) {
+            return Collections.emptyList();
+        }
+        Map<Long, SurveyAnswerDO> answerMap = convertMap(answerMapper.selectByIds(ids), SurveyAnswerDO::getId);
+        return convertList(ids, answerMap::get);
+    }
+
+    @Override
+    public SurveyAnswerDetailRespVO getAnswer(Long id, Long userId) {
+        SurveyAnswerDO answer = answerMapper.selectById(id);
+        if (answer == null) {
+            return null;
+        }
+        permissionService.validateSurveyReadable(answer.getSurveyId(), userId);
+        SurveyAnswerDO prev = answerMapper.selectPrev(answer);
+        SurveyAnswerDO next = answerMapper.selectNext(answer);
+        return buildDetailList(Collections.singletonList(answer)).get(0)
+                .setPrevId(prev != null ? prev.getId() : null)
+                .setNextId(next != null ? next.getId() : null);
+    }
+
+    @Override
+    public List<SurveyAnswerDetailRespVO> getAnswerDetailList(Long surveyId, Collection<Long> ids, Long userId) {
+        permissionService.validateSurveyReadable(surveyId, userId);
+        return buildDetailList(filterList(selectListInOrder(new LinkedHashSet<>(ids)),
+                answer -> surveyId.equals(answer.getSurveyId())));
+    }
+
+    @Override
+    public List<SurveyAnswerColumnRespVO> getAnswerColumnList(Long surveyId, Long userId) {
+        permissionService.validateSurveyReadable(surveyId, userId);
+        // 1. 每道题一列，矩阵按行拆成多列
+        List<SurveyAnswerColumnRespVO> columns = new ArrayList<>();
+        for (SurveyMergedQuestionRespBO merged : versionService.getMergedQuestionMap(surveyId).values()) {
+            SurveyQuestion question = merged.getQuestion();
+            String title = SurveyAnswerUtils.toSingleLineText(question.getTitle());
+            int firstIndex = columns.size();
+            if (CollUtil.isEmpty(question.getRows())) {
+                columns.add(buildColumn(merged, title));
+            } else {
+                for (SurveyAxis row : question.getRows()) {
+                    columns.add(buildColumn(merged, title + " - " + SurveyAnswerUtils.toSingleLineText(row.getLabel()))
+                            .setRowKey(row.getKey())
+                            .setRemoved(merged.getRemoved() || merged.getRemovedRowKeys().contains(row.getKey())));
+                }
+            }
+            // 列标题用原文案，因此最后再标注已删除的选项、行与列
+            SurveyQuestionUtils.markRemoved(merged);
+            columns.get(firstIndex).setQuestion(question);
+        }
+        // 2. 是否开启测评
+        boolean evaluationEnabled = isEvaluationEnabled(surveyId);
+        columns.forEach(column -> column.setEvaluationEnabled(evaluationEnabled));
+        return columns;
+    }
+
+    /**
+     * 是否有版本开启了测评
+     */
+    private boolean isEvaluationEnabled(Long surveyId) {
+        return CollUtil.contains(versionService.getSchemaList(surveyId),
+                schema -> schema.getEvaluation() != null && Boolean.TRUE.equals(schema.getEvaluation().getEnabled()));
+    }
+
+    /**
+     * 构建答卷列表的题目列
+     */
+    private static SurveyAnswerColumnRespVO buildColumn(SurveyMergedQuestionRespBO merged, String title) {
+        return new SurveyAnswerColumnRespVO().setKey(merged.getQuestion().getKey()).setTitle(title)
+                .setType(merged.getQuestion().getType()).setRemoved(merged.getRemoved())
+                .setVersion(merged.getVersion());
+    }
+
+    /**
+     * 组装答卷列表；匿名答卷先隐藏身份，再拷贝与关联查询
+     */
+    private <T extends SurveyAnswerRespVO> List<T> buildAnswerList(List<SurveyAnswerDO> answerList, Class<T> clazz) {
+        if (CollUtil.isEmpty(answerList)) {
+            return Collections.emptyList();
+        }
+        List<SurveyAnswerDO> hiddenAnswerList = SurveyPrivacyUtils.hideIdentity(answerList);
+        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(
+                convertSet(hiddenAnswerList, SurveyAnswerDO::getUserId));
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(hiddenAnswerList, SurveyAnswerDO::getDeptId));
+        Map<Integer, SurveySchema> schemaMap = getSchemaMap(answerList);
+        return BeanUtils.toBean(hiddenAnswerList, clazz, respVO -> {
+            respVO.setLevelName(getLevelName(schemaMap.get(respVO.getVersion()), respVO.getTotalScore()));
+            MapUtils.findAndThen(userMap, respVO.getUserId(), user -> respVO.setUserName(user.getNickname()));
+            MapUtils.findAndThen(deptMap, respVO.getDeptId(), dept -> respVO.setDeptName(dept.getName()));
+        });
+    }
+
+    /**
+     * 组装答卷详情：补充所属版本的内容与测评结果
+     */
+    private List<SurveyAnswerDetailRespVO> buildDetailList(List<SurveyAnswerDO> answerList) {
+        List<SurveyAnswerDetailRespVO> details = buildAnswerList(answerList, SurveyAnswerDetailRespVO.class);
+        Map<Integer, SurveySchema> schemaMap = getSchemaMap(answerList);
+        details.forEach(detail -> {
+            SurveySchema schema = schemaMap.get(detail.getVersion());
+            detail.setSchema(schema).setEvaluation(buildEvaluation(detail, schema));
+        });
+        return details;
+    }
+
+    /**
+     * 组装测评结果；版本不可变，按版本规则重算即可还原最高分与各维度的等级
+     */
+    private static SurveyAnswerDetailRespVO.Evaluation buildEvaluation(SurveyAnswerDetailRespVO detail, SurveySchema schema) {
+        SurveyScoreResult score = detail.getTotalScore() != null ? SurveyScoreEngine.score(schema,
+                SurveyLogicEngine.evaluate(schema, detail.getAnswers()), detail.getAnswers()) : null;
+        if (score == null) {
+            return null;
+        }
+        return new SurveyAnswerDetailRespVO.Evaluation().setTotal(detail.getTotalScore()).setMax(score.getMax())
+                .setLevelName(detail.getLevelName())
+                .setDimensions(BeanUtils.toBean(score.getDimensions(), SurveyAnswerDetailRespVO.Dimension.class));
+    }
+
+    /**
+     * 获得答卷所属版本的问卷内容，同一批答卷属于同一问卷
+     */
+    private Map<Integer, SurveySchema> getSchemaMap(List<SurveyAnswerDO> answerList) {
+        return convertMap(convertSet(answerList, SurveyAnswerDO::getVersion), version -> version,
+                version -> versionService.getSchema(answerList.get(0).getSurveyId(), version));
+    }
+
+    /**
+     * 按总分获得等级名，区间左闭右开，上限为空表示不限
+     */
+    private static String getLevelName(SurveySchema schema, BigDecimal totalScore) {
+        if (totalScore == null || schema.getEvaluation() == null) {
+            return null;
+        }
+        SurveyEvaluationLevel level = CollUtil.findOne(CollUtil.emptyIfNull(schema.getEvaluation().getLevels()),
+                item -> totalScore.compareTo(item.getMin()) >= 0
+                        && (item.getMax() == null || totalScore.compareTo(item.getMax()) < 0));
+        return level != null ? level.getName() : null;
+    }
+
+    // ========== 答卷导出 ==========
+
+    // TODO @AI：导出，是不是对齐别的模块，不做的过度噢？
+    @Override
+    @SneakyThrows
+    public SurveyExportFileRespBO exportAnswerExcel(SurveyAnswerExportReqVO reqVO, Long userId) {
+        Long surveyId = reqVO.getSurveyId();
+        SurveyDO survey = permissionService.validateSurveyReadable(surveyId, userId);
+        // 1. 确定行与列，超限时不生成文件
+        List<Long> ids = getAnswerIdList(reqVO, EXCEL_MAX_ROWS + 1);
+        List<SurveyAnswerExportUtils.BaseColumn> baseColumns = SurveyAnswerExportUtils.buildBaseColumns(survey,
+                isAnonymousSurvey(surveyId), isEvaluationEnabled(surveyId));
+        List<SurveyAnswerExportUtils.QuestionColumn> questionColumns = SurveyAnswerExportUtils.buildQuestionColumns(
+                versionService.getMergedQuestionMap(surveyId).values(), Boolean.TRUE.equals(reqVO.getExpandMultiple()));
+        int columnCount = baseColumns.size() + questionColumns.size();
+        if (ids.size() > EXCEL_MAX_ROWS || columnCount > EXCEL_MAX_COLUMNS
+                || (long) ids.size() * columnCount > EXCEL_MAX_CELLS) {
+            throw exception(EXPORT_TOO_LARGE);
+        }
+
+        // 2. 分批写入临时文件
+        File file = Files.createTempFile("survey-answer-", ".xlsx").toFile();
+        try {
+            writeExcel(file, surveyId, ids, baseColumns, questionColumns);
+        } catch (Throwable e) {
+            FileUtil.del(file);
+            throw e;
+        }
+        return new SurveyExportFileRespBO(file, SurveyAnswerExportUtils.buildFilename(survey, "答卷", ".xlsx"));
+    }
+
+    /**
+     * 分批查询答卷并写入 Excel
+     */
+    // TODO @AI：导出，是不是对齐别的模块，不做的过度噢？
+    private void writeExcel(File file, Long surveyId, List<Long> ids, List<SurveyAnswerExportUtils.BaseColumn> baseColumns,
+                            List<SurveyAnswerExportUtils.QuestionColumn> questionColumns) {
+        List<List<String>> heads = SurveyAnswerExportUtils.buildHeads(baseColumns, questionColumns);
+        Map<Integer, Map<String, SurveyQuestion>> versionQuestionMap = new HashMap<>();
+        try (ExcelWriter writer = FesodSheet.write(file).head(heads)
+                .registerWriteHandler(new SimpleColumnWidthStyleStrategy(EXCEL_COLUMN_WIDTH)).build()) {
+            WriteSheet sheet = FesodSheet.writerSheet("答卷").build();
+            if (CollUtil.isEmpty(ids)) {
+                writer.write(Collections.emptyList(), sheet); // 没有答卷时也要输出表头
+            }
+            for (List<Long> batchIds : ListUtil.partition(ids, EXPORT_BATCH_SIZE)) {
+                writer.write(convertList(getAnswerList(batchIds), answer ->
+                        SurveyAnswerExportUtils.buildRow(answer, baseColumns, questionColumns,
+                                versionQuestionMap.computeIfAbsent(answer.getVersion(),
+                                        version -> getQuestionMap(surveyId, version)))), sheet);
+            }
+        }
+    }
+
+    /**
+     * 获得指定版本的题目
+     */
+    private Map<String, SurveyQuestion> getQuestionMap(Long surveyId, Integer version) {
+        return SurveySchemaUtils.getQuestionMap(versionService.getSchema(surveyId, version));
+    }
+
+    @Override
+    @SneakyThrows
+    public SurveyExportFileRespBO exportAnswerAttachment(Long surveyId, Collection<Long> ids, Long userId) {
+        SurveyDO survey = permissionService.validateSurveyReadable(surveyId, userId);
+        // 1. 收集附件，超限或没有时不生成文件
+        List<SurveyAnswerExportUtils.Attachment> attachments = getAttachmentList(surveyId, ids);
+        if (CollUtil.isEmpty(attachments)) {
+            throw exception(EXPORT_ATTACHMENT_EMPTY);
+        }
+
+        // 2. 逐个读取并写入临时文件，内存里最多只有一个附件
+        File file = Files.createTempFile("survey-attachment-", ".zip").toFile();
+        try {
+            writeZip(file, attachments);
+        } catch (Throwable e) {
+            FileUtil.del(file);
+            throw e;
+        }
+        return new SurveyExportFileRespBO(file, SurveyAnswerExportUtils.buildFilename(survey, "附件", ".zip"));
+    }
+
+    /**
+     * 将附件写入压缩包，并记录下载失败的文件
+     */
+    // TODO @AI：导出，是不是对齐别的模块，不做的过度噢？
+    private void writeZip(File file, List<SurveyAnswerExportUtils.Attachment> attachments) throws IOException {
+        long totalBytes = 0;
+        List<String> failedNames = new ArrayList<>();
+        try (OutputStream outputStream = Files.newOutputStream(file.toPath());
+             ZipOutputStream zip = new ZipOutputStream(outputStream, StandardCharsets.UTF_8)) {
+            for (SurveyAnswerExportUtils.Attachment attachment : attachments) {
+                byte[] content = fileApi.getFileContentByUrl(attachment.getUrl(), ATTACHMENT_MAX_FILE_BYTES);
+                if (ArrayUtil.isEmpty(content)) {
+                    failedNames.add(attachment.getEntryName());
+                    continue;
+                }
+                totalBytes += content.length;
+                if (totalBytes > ATTACHMENT_MAX_TOTAL_BYTES) {
+                    throw exception(EXPORT_TOO_LARGE);
+                }
+                zip.putNextEntry(new ZipEntry(attachment.getEntryName()));
+                zip.write(content);
+                zip.closeEntry();
+            }
+            if (totalBytes == 0) {
+                throw exception(EXPORT_ATTACHMENT_EMPTY);
+            }
+            if (CollUtil.isNotEmpty(failedNames)) {
+                log.warn("[writeZip][附件读取失败，已跳过 count({})]", failedNames.size());
+                zip.putNextEntry(new ZipEntry("未能导出的附件.txt"));
+                zip.write(StrUtil.join("\r\n", failedNames).getBytes(StandardCharsets.UTF_8));
+                zip.closeEntry();
+            }
+        }
+    }
+
+    /**
+     * 收集附件，数量超限时抛出异常
+     */
+    // TODO @AI：导出，是不是对齐别的模块，不做的过度噢？
+    private List<SurveyAnswerExportUtils.Attachment> getAttachmentList(Long surveyId, Collection<Long> ids) {
+        // 1. 获得附件类题目与答卷编号
+        Map<String, String> questionNames = SurveyAnswerExportUtils.getAttachmentQuestionNameMap(
+                versionService.getMergedQuestionMap(surveyId).values());
+        if (CollUtil.isEmpty(questionNames)) {
+            return Collections.emptyList();
+        }
+        List<Long> answerIds = getAttachmentAnswerIdList(surveyId, ids);
+        boolean anonymous = isAnonymousSurvey(surveyId);
+
+        // 2. 逐批读取答卷
+        List<SurveyAnswerExportUtils.Attachment> attachments = new ArrayList<>();
+        Set<String> entryNames = new HashSet<>();
+        Map<Integer, Map<String, SurveyQuestion>> versionQuestionMap = new HashMap<>();
+        int no = 0;
+        for (List<Long> batchIds : ListUtil.partition(answerIds, EXPORT_BATCH_SIZE)) {
+            for (SurveyAnswerRespVO answer : getAnswerList(batchIds)) {
+                no++;
+                // 匿名时用导出序号，原始文件名也可能含姓名，均不输出
+                String folder = "答卷" + (anonymous ? no : answer.getId());
+                Map<String, SurveyQuestion> questionMap = versionQuestionMap.computeIfAbsent(answer.getVersion(),
+                        version -> getQuestionMap(surveyId, version));
+                questionNames.forEach((questionKey, questionName) -> SurveyAnswerExportUtils.addAttachments(
+                        attachments, entryNames, surveyId, questionMap.get(questionKey), answer.getAnswers().get(questionKey),
+                        folder + "/" + questionName, anonymous));
+                if (attachments.size() > ATTACHMENT_MAX_COUNT) {
+                    throw exception(EXPORT_TOO_LARGE);
+                }
+            }
+        }
+        return attachments;
+    }
+
+    /**
+     * 获得要导出附件的答卷编号；指定编号时只保留属于该问卷的
+     */
+    // TODO @AI：导出，是不是对齐别的模块，不做的过度噢？
+    private List<Long> getAttachmentAnswerIdList(Long surveyId, Collection<Long> ids) {
+        if (CollUtil.isNotEmpty(ids)) {
+            Set<Long> surveyAnswerIds = convertSet(answerMapper.selectSimpleListByIds(ids),
+                    SurveyAnswerDO::getId, answer -> surveyId.equals(answer.getSurveyId()));
+            return filterList(new LinkedHashSet<>(ids), surveyAnswerIds::contains);
+        }
+        SurveyAnswerPageReqVO reqVO = new SurveyAnswerPageReqVO().setSurveyId(surveyId)
+                .setStatus(SurveyAnswerStatusEnum.VALID.getStatus());
+        List<Long> answerIds = getAnswerIdList(reqVO, EXCEL_MAX_ROWS + 1);
+        if (answerIds.size() > EXCEL_MAX_ROWS) {
+            throw exception(EXPORT_TOO_LARGE);
+        }
+        return answerIds;
+    }
+
+    // ========== 填报表单 ==========
+
+    @Override
+    public SurveyCollectStateRespBO getCollectState(SurveyDO survey) {
+        LocalDateTime now = LocalDateTime.now();
+        if (!SurveyStatusEnum.COLLECTING.getStatus().equals(survey.getStatus())) {
+            return buildClosedState(survey, SurveyCollectStateEnum.PAUSED, "问卷已暂停收集");
+        }
+        if (survey.getStartTime() != null && survey.getStartTime().isAfter(now)) {
+            return new SurveyCollectStateRespBO(SurveyCollectStateEnum.NOT_STARTED,
+                    "问卷将于 " + survey.getStartTime().format(NORM_DATETIME_MINUTE_FORMATTER) + " 开始收集");
+        }
+        if (survey.getEndTime() != null && !survey.getEndTime().isAfter(now)) {
+            return buildClosedState(survey, SurveyCollectStateEnum.ENDED, "问卷已结束收集");
+        }
+        boolean full = survey.getMaxAnswerCount() > 0 && survey.getAnswerCount() >= survey.getMaxAnswerCount();
+        if (full || optionQuotaService.isCollectStopped(survey.getId(),
+                versionService.getSchema(survey.getId(), survey.getVersion()))) {
+            return buildClosedState(survey, SurveyCollectStateEnum.FULL, "问卷名额已满");
+        }
+        return new SurveyCollectStateRespBO(SurveyCollectStateEnum.OPEN, null);
+    }
+
+    /**
+     * 构建不可填写的状态，优先使用问卷设置的关闭提示
+     */
+    private static SurveyCollectStateRespBO buildClosedState(SurveyDO survey, SurveyCollectStateEnum state,
+                                                            String defaultMessage) {
+        return new SurveyCollectStateRespBO(state, StrUtil.blankToDefault(
+                SurveySettingUtils.getCollect(survey).getClosedMessage(), defaultMessage));
+    }
+
+    @Override
+    public void validateOpen(SurveyDO survey) {
+        SurveyCollectStateRespBO state = getCollectState(survey);
+        if (state.getState() != SurveyCollectStateEnum.OPEN) {
+            throw exception(PUBLIC_NOT_OPEN, SurveyTextUtils.toPlainText(state.getMessage()));
+        }
+    }
+
+    @Override
+    public SurveyFormRespVO getForm(SurveyDO survey) {
+        SurveyVersionDO version = versionService.getVersion(survey.getId(), survey.getVersion());
+        SurveySchema schema = versionService.getSchema(survey.getId(), survey.getVersion());
+        return new SurveyFormRespVO().setCode(survey.getCode()).setVersion(version.getVersion())
+                .setTitle(version.getTitle()).setDescription(version.getDescription()).setAnonymous(version.getAnonymous())
+                .setQuotas(optionQuotaService.getPublicQuotaList(survey.getId(), schema))
+                .setSchema(SurveySchemaUtils.stripForPublic(schema))
+                .setMaxUploadMb(getMaxUploadMb()).setServerTime(LocalDateTime.now());
+    }
+
+    @Override
+    public SurveyFormQuotaRespVO getFormQuota(SurveyDO survey) {
+        return new SurveyFormQuotaRespVO(survey.getVersion(), LocalDateTime.now(), optionQuotaService.getPublicQuotaList(
+                survey.getId(), versionService.getSchema(survey.getId(), survey.getVersion())));
+    }
+
+    @Override
+    public Integer getMaxUploadMb() {
+        return maxFileSize.isNegative() ? surveyProperties.getMaxUploadMb()
+                : (int) Math.min(surveyProperties.getMaxUploadMb(), maxFileSize.toMegabytes());
+    }
+
+    // ========== 供模块内其它 Service 查询，不校验权限 ==========
+
+    @Override
+    public boolean isAnonymousSurvey(Long surveyId) {
+        List<SurveyVersionDO> versions = versionService.getVersionListBySurveyId(surveyId);
+        if (CollUtil.isEmpty(versions)) {
+            return false;
+        }
+        if (Boolean.TRUE.equals(versions.get(0).getAnonymous())) {
+            return true;
+        }
+        // 匿名开关在有答卷后不能修改；只有历史版本匿名时，再确认是否真的收过匿名答卷
+        return CollUtil.contains(versions, version -> Boolean.TRUE.equals(version.getAnonymous()))
+                && answerMapper.selectCountBySurveyIdAndAnonymous(surveyId, true) > 0;
+    }
+
+    @Override
+    public SurveyAnswerDO validateAnswerExists(Long id) {
+        SurveyAnswerDO answer = answerMapper.selectById(id);
+        if (answer == null) {
+            throw exception(ANSWER_NOT_EXISTS);
+        }
+        return answer;
+    }
+
+    @Override
+    public List<SurveyAnswerDO> getAnswerListBySurveyIdAndUserId(Long surveyId, Long userId) {
+        return answerMapper.selectListBySurveyIdAndUserId(surveyId, userId);
+    }
+
+    @Override
+    public SurveyAnswerDO getAnswerByClientAnswerId(Long surveyId, String clientAnswerId, Long userId) {
+        return answerMapper.selectBySurveyIdAndClientAnswerIdAndUserId(surveyId, clientAnswerId, userId);
+    }
+
+    // TODO @AI：方法内注释；
+    @Override
+    public List<SurveyAnswerDO> getMatchedAnswerList(SurveyAnswerQueryBO query,
+                                                     BiPredicate<SurveyAnswerDO, SurveySchema> predicate, int limit) {
+        Map<Integer, SurveySchema> schemaMap = new HashMap<>();
+        List<SurveyAnswerDO> result = new ArrayList<>();
+        Long lastId = null;
+        while (true) {
+            List<SurveyAnswerDO> answers = answerMapper.selectBatchList(query, false, lastId, SurveyAnswerMapper.BATCH_SIZE);
+            for (SurveyAnswerDO answer : answers) {
+                SurveySchema schema = schemaMap.computeIfAbsent(answer.getVersion(),
+                        version -> versionService.getSchema(query.getSurveyId(), version));
+                if (!predicate.test(answer, schema)) {
+                    continue;
+                }
+                result.add(answer);
+                if (result.size() >= limit) {
+                    return result;
+                }
+            }
+            if (answers.size() < SurveyAnswerMapper.BATCH_SIZE) {
+                return result;
+            }
+            lastId = CollUtil.getLast(answers).getId();
+        }
+    }
+
+    @Override
+    public void forEachValidAnswer(Long surveyId, BiConsumer<SurveyAnswerDO, SurveySchema> consumer) {
+        SurveyAnswerQueryBO query = new SurveyAnswerQueryBO().setSurveyId(surveyId)
+                .setStatus(SurveyAnswerStatusEnum.VALID.getStatus());
+        Map<Integer, SurveySchema> schemaMap = new HashMap<>();
+        answerMapper.forEachBatch(query, answers -> answers.forEach(answer ->
+                consumer.accept(answer, schemaMap.computeIfAbsent(answer.getVersion(),
+                        version -> versionService.getSchema(surveyId, version)))));
+    }
+
+    @Override
+    public Set<Long> getAnsweredRespondentIds(Long surveyId, Collection<Long> respondentIds) {
+        return convertSet(answerMapper.selectRespondentListBySurveyIdAndRespondentIds(surveyId, respondentIds),
+                SurveyAnswerDO::getRespondentId);
+    }
+
+}

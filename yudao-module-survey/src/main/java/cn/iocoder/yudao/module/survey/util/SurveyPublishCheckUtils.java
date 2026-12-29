@@ -7,8 +7,8 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentScopeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
-import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetScopeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.check.SurveyCheckItem;
 import cn.iocoder.yudao.module.survey.framework.engine.core.check.SurveySchemaChecker;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
@@ -65,7 +65,7 @@ public class SurveyPublishCheckUtils {
     /**
      * 定位目标：填报对象
      */
-    private static final String TARGET_TARGET = "target";
+    private static final String TARGET_RESPONDENT = "respondent";
     /**
      * 定位目标：公开查询
      */
@@ -75,12 +75,12 @@ public class SurveyPublishCheckUtils {
      * 检查问卷草稿与投放设置是否可以发布
      *
      * @param survey 问卷，须包含 content 与投放设置
-     * @param targetCount 名单人数；没有固定名单的问卷为空
+     * @param respondentCount 名单人数；没有固定名单的问卷为空
      * @param bookingQuestionKeys 已设置时段的预约题 Key
      * @param versions 历史版本列表，按版本号倒序，须包含 content；尚未发布过时为空列表
      * @return 阻断发布的错误，为空表示可以发布
      */
-    public static List<SurveyCheckItem> check(SurveyDO survey, Long targetCount, Set<String> bookingQuestionKeys,
+    public static List<SurveyCheckItem> check(SurveyDO survey, Long respondentCount, Set<String> bookingQuestionKeys,
                                               List<SurveyVersionDO> versions) {
         // 1. 检查问卷内容自身
         SurveySchema schema = survey.getContent();
@@ -88,7 +88,7 @@ public class SurveyPublishCheckUtils {
 
         // 2.1 检查投放设置：匿名、填写身份、公开查询
         checkAnonymous(survey, items);
-        checkAccess(survey, targetCount, items);
+        checkAccess(survey, respondentCount, items);
         checkPublicQueries(survey, items);
         // 2.2 检查预约时段
         Map<String, String> labels = buildQuestionLabels(schema);
@@ -130,22 +130,22 @@ public class SurveyPublishCheckUtils {
     /**
      * 检查填写身份所需的密码与名单；复制、导入的问卷不带密码与名单
      */
-    private static void checkAccess(SurveyDO survey, Long targetCount, List<SurveyCheckItem> items) {
+    private static void checkAccess(SurveyDO survey, Long respondentCount, List<SurveyCheckItem> items) {
         Integer accessMode = survey.getAccessMode();
         if (SurveyAccessModeEnum.PASSWORD.getMode().equals(accessMode)) {
             if (StrUtil.isEmpty(SurveySettingUtils.getCollect(survey).getPassword())) {
                 addItem(items, CODE_SETTING, TARGET_SETTING, "已选择密码访问，请设置访问密码");
             }
         } else if (SurveyAccessModeEnum.WHITELIST.getMode().equals(accessMode)) {
-            if (targetCount != null && targetCount == 0) {
-                addItem(items, CODE_SETTING, TARGET_TARGET, "已选择外部白名单，请先添加名单");
+            if (respondentCount != null && respondentCount == 0) {
+                addItem(items, CODE_SETTING, TARGET_RESPONDENT, "已选择外部白名单，请先添加名单");
             }
         } else if (SurveyAccessModeEnum.PRIVATE.getMode().equals(accessMode)) {
-            if (survey.getTargetScope() == null) {
+            if (survey.getRespondentScope() == null) {
                 addItem(items, CODE_SETTING, TARGET_SETTING, "已选择内部员工填写，请设置填写范围");
-            } else if (SurveyTargetScopeEnum.SPECIFIED.getScope().equals(survey.getTargetScope())
-                    && targetCount != null && targetCount == 0) {
-                addItem(items, CODE_SETTING, TARGET_TARGET, "已选择指定员工填写，请先添加员工");
+            } else if (SurveyRespondentScopeEnum.SPECIFIED.getScope().equals(survey.getRespondentScope())
+                    && respondentCount != null && respondentCount == 0) {
+                addItem(items, CODE_SETTING, TARGET_RESPONDENT, "已选择指定员工填写，请先添加员工");
             }
         }
     }

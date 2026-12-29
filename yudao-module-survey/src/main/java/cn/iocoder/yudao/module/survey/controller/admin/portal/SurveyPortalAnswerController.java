@@ -1,0 +1,198 @@
+package cn.iocoder.yudao.module.survey.controller.admin.portal;
+
+import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
+import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyFormQuotaRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyFormRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveySubmitRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyUploadRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalAnswerDetailRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalAnswerRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalSubmitReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalUploadReqVO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
+import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyLogicEngine;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
+import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
+import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryService;
+import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateService;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyRespondentService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
+import cn.iocoder.yudao.module.survey.util.SurveyRespondentUtils;
+import cn.iocoder.yudao.module.survey.util.SurveySettingUtils;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.Parameters;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.Resource;
+import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.servlet.ServletUtils.getClientIP;
+import static cn.iocoder.yudao.framework.common.util.servlet.ServletUtils.getUserAgent;
+import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
+import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.ANSWER_NOT_EXISTS;
+
+@Tag(name = "管理后台 - SURVEY 员工自助 - 问卷填答")
+@RestController
+@RequestMapping("/survey/portal/answer")
+@Validated
+public class SurveyPortalAnswerController {
+
+    @Resource
+    private SurveyAnswerQueryService answerQueryService;
+    @Resource
+    private SurveyAnswerUpdateService answerUpdateService;
+    @Resource
+    private SurveyService surveyService;
+    @Resource
+    private SurveyRespondentService respondentService;
+    @Resource
+    private SurveyVersionService versionService;
+
+    @GetMapping("/get-form")
+    @Operation(summary = "查询内部问卷填报表单", description = "同时累计浏览数")
+    @Parameter(name = "id", description = "问卷编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('survey:portal-survey:query')")
+    @ApiAccessLog(enable = false)
+    public CommonResult<SurveyFormRespVO> getForm(@RequestParam("id") Long id) {
+        // 1. 校验
+        SurveyDO survey = surveyService.validateInternalSurvey(id);
+        surveyService.increaseViewCount(id);
+        SurveyRespondentDO respondent = respondentService.validateUserRespondent(survey, getLoginUserId());
+        answerQueryService.validateOpen(survey);
+        SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
+
+        // 2. 获得表单
+        return success(answerQueryService.getForm(survey).setSurveyId(id));
+    }
+
+    @GetMapping("/get-quota")
+    @Operation(summary = "查询内部问卷名额余量", description = "不累计浏览数；版本号变化时，需重新查询填报表单")
+    @Parameter(name = "id", description = "问卷编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('survey:portal-survey:query')")
+    @ApiAccessLog(enable = false)
+    public CommonResult<SurveyFormQuotaRespVO> getQuota(@RequestParam("id") Long id) {
+        SurveyDO survey = surveyService.validateInternalSurvey(id);
+        respondentService.validateUserRespondent(survey, getLoginUserId());
+        return success(answerQueryService.getFormQuota(survey));
+    }
+
+    // TODO @AI：为什么上传文件噢？！
+    @PostMapping("/upload")
+    @Operation(summary = "上传内部问卷文件")
+    @PreAuthorize("@ss.hasPermission('survey:portal-survey:query')")
+    @ApiAccessLog(enable = false)
+    public CommonResult<SurveyUploadRespVO> uploadFile(@Valid SurveyPortalUploadReqVO reqVO) {
+        // 1. 校验
+        SurveyDO survey = surveyService.validateInternalSurvey(reqVO.getSurveyId());
+        SurveyRespondentDO respondent = respondentService.validateUserRespondent(survey, getLoginUserId());
+        answerQueryService.validateOpen(survey);
+        SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
+
+        // 2. 上传
+        return success(answerUpdateService.uploadFile(survey, reqVO.getVersion(), reqVO.getQuestionKey(),
+                reqVO.getFile()));
+    }
+
+    @PostMapping("/submit")
+    @Operation(summary = "提交内部问卷")
+    @PreAuthorize("@ss.hasPermission('survey:portal-survey:query')")
+    @ApiAccessLog(enable = false, sanitizeKeys = {"clientAnswerId", "answers", "ext"}) // 关闭入库后，控制台仍会打印请求参数
+    public CommonResult<SurveySubmitRespVO> submit(@Valid @RequestBody SurveyPortalSubmitReqVO reqVO) {
+        // 1. 校验；开放状态与限次由提交逻辑在幂等之后校验
+        SurveyDO survey = surveyService.validateInternalSurvey(reqVO.getSurveyId());
+        SurveyRespondentDO respondent = respondentService.validateUserRespondent(survey, getLoginUserId());
+
+        // 2. 提交
+        return success(answerUpdateService.submit(new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
+                .setUserId(getLoginUserId()).setClientAnswerId(reqVO.getClientAnswerId())
+                .setVersion(reqVO.getVersion()).setAnswers(reqVO.getAnswers()).setExt(reqVO.getExt())
+                .setDuration(reqVO.getDuration()).setUserIp(getClientIP()).setUserAgent(getUserAgent())));
+    }
+
+    @GetMapping("/list")
+    @Operation(summary = "查询我在某问卷的答卷列表", description = "匿名问卷返回空列表")
+    @Parameter(name = "surveyId", description = "问卷编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('survey:portal-survey:query')")
+    @ApiAccessLog(enable = false)
+    public CommonResult<List<SurveyPortalAnswerRespVO>> getAnswerList(@RequestParam("surveyId") Long surveyId) {
+        SurveyDO survey = surveyService.getActiveSurvey(surveyId);
+        if (survey == null || Boolean.TRUE.equals(survey.getAnonymous())) {
+            return success(Collections.emptyList());
+        }
+        List<SurveyAnswerDO> answers = answerQueryService.getAnswerListBySurveyIdAndUserId(surveyId, getLoginUserId());
+        return success(buildAnswerVOList(answers, survey));
+    }
+
+    @GetMapping("/get")
+    @Operation(summary = "查询我的答卷详情", description = "匿名答卷按不存在处理")
+    @Parameters({
+            @Parameter(name = "surveyId", description = "问卷编号", required = true, example = "1024"),
+            @Parameter(name = "clientAnswerId", description = "提交标识", required = true, example = "3f2504e0-4f89-41d3-9a0c-0305e82c3301")
+    })
+    @PreAuthorize("@ss.hasPermission('survey:portal-survey:query')")
+    @ApiAccessLog(enable = false)
+    public CommonResult<SurveyPortalAnswerDetailRespVO> getAnswer(@RequestParam("surveyId") Long surveyId,
+                                                                  @RequestParam("clientAnswerId") String clientAnswerId) {
+        // 1. 校验
+        SurveyAnswerDO answer = answerQueryService.getAnswerByClientAnswerId(surveyId, clientAnswerId,
+                getLoginUserId());
+        if (answer == null || Boolean.TRUE.equals(answer.getAnonymous())) {
+            throw exception(ANSWER_NOT_EXISTS);
+        }
+        SurveyDO survey = surveyService.getActiveSurvey(surveyId);
+        if (survey == null) {
+            throw exception(ANSWER_NOT_EXISTS);
+        }
+
+        // 2. 拼装详情
+        return success(buildAnswerDetailVO(answer, survey, versionService.getSchema(surveyId, answer.getVersion())));
+    }
+
+    // ========== VO 拼装 ==========
+
+    private static List<SurveyPortalAnswerRespVO> buildAnswerVOList(List<SurveyAnswerDO> answers, SurveyDO survey) {
+        boolean scoreVisible = isScoreVisible(survey);
+        return convertList(answers, answer -> {
+            SurveyPortalAnswerRespVO respVO = BeanUtils.toBean(answer, SurveyPortalAnswerRespVO.class);
+            return scoreVisible ? respVO : respVO.setTotalScore(null);
+        });
+    }
+
+    private static SurveyPortalAnswerDetailRespVO buildAnswerDetailVO(SurveyAnswerDO answer, SurveyDO survey,
+                                                                      SurveySchema schema) {
+        Map<String, Object> answers = answer.getAnswers();
+        SurveyPortalAnswerDetailRespVO respVO = new SurveyPortalAnswerDetailRespVO().setAnswers(answers)
+                .setEndTime(answer.getEndTime());
+        if (SurveyAnswerStatusEnum.VALID.getStatus().equals(answer.getStatus()) && isScoreVisible(survey)) {
+            respVO.setEvaluation(SurveyScoreEngine.score(schema, SurveyLogicEngine.evaluate(schema, answers), answers));
+        }
+        return respVO.setSchema(SurveySchemaUtils.stripForPublic(schema));
+    }
+
+    /**
+     * 得分是否对填写人可见，与提交后的结果页保持一致
+     */
+    private static boolean isScoreVisible(SurveyDO survey) {
+        return SurveyResultTypeEnum.EVALUATION.getType().equals(SurveySettingUtils.getCollect(survey).getResultType());
+    }
+
+}

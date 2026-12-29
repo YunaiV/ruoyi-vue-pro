@@ -7,15 +7,15 @@ import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyOptionQuotaDO;
-import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyTargetDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuotaFullStrategyEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentScopeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentSourceEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
-import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetScopeEnum;
-import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetSourceEnum;
-import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.*;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
@@ -98,17 +98,17 @@ public class SurveySubmitTestData {
     /**
      * 构建收集中的内部问卷，每人限填 1 次
      */
-    public static SurveyDO buildInternalSurvey(SurveyTargetScopeEnum targetScope, LocalDateTime endTime) {
-        return buildSurvey(new SurveyDO.Collect()).setTargetScope(targetScope.getScope())
-                .setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode()).setPerTargetLimit(1).setEndTime(endTime);
+    public static SurveyDO buildInternalSurvey(SurveyRespondentScopeEnum respondentScope, LocalDateTime endTime) {
+        return buildSurvey(new SurveyDO.Collect()).setRespondentScope(respondentScope.getScope())
+                .setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode()).setPerRespondentLimit(1).setEndTime(endTime);
     }
 
-    public static SurveyTargetDO buildUserTarget(Long surveyId, Long userId, SurveyTargetSourceEnum source, int submitCount) {
-        SurveyTargetDO target = new SurveyTargetDO().setSurveyId(surveyId).setUserId(userId)
-                .setTargetType(SurveyTargetTypeEnum.INTERNAL.getType()).setSource(source.getSource())
+    public static SurveyRespondentDO buildUserRespondent(Long surveyId, Long userId, SurveyRespondentSourceEnum source, int submitCount) {
+        SurveyRespondentDO respondent = new SurveyRespondentDO().setSurveyId(surveyId).setUserId(userId)
+                .setType(SurveyRespondentTypeEnum.INTERNAL.getType()).setSource(source.getSource())
                 .setSubmitCount(submitCount).setLastSubmitTime(submitCount > 0 ? LocalDateTime.now() : null);
-        target.setCreator("");
-        return target;
+        respondent.setCreator("");
+        return respondent;
     }
 
     public static SurveyVersionDO buildVersion(SurveyDO survey) {

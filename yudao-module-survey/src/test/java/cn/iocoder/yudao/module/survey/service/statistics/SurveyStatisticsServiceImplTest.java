@@ -20,19 +20,19 @@ import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyTextS
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyPermissionDO;
-import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyTargetDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyPermissionMapper;
-import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyTargetMapper;
+import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyRespondentMapper;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyPermissionLevelEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentScopeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentSourceEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
-import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetScopeEnum;
-import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetSourceEnum;
-import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryServiceImpl;
@@ -85,7 +85,7 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
     @Resource
     private SurveyAnswerMapper answerMapper;
     @Resource
-    private SurveyTargetMapper targetMapper;
+    private SurveyRespondentMapper respondentMapper;
     @Resource
     private SurveyMapper surveyMapper;
     @Resource
@@ -189,16 +189,16 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testGetOverview_recoveryRateWhitelist() {
         // mock 数据：名单 4 人，1 人已提交 2 次
-        insertTarget(SURVEY_ID, SurveyTargetTypeEnum.EXTERNAL, SurveyTargetSourceEnum.ASSIGNED, 2);
+        insertRespondent(SURVEY_ID, SurveyRespondentTypeEnum.EXTERNAL, SurveyRespondentSourceEnum.ASSIGNED, 2);
         for (int i = 0; i < 3; i++) {
-            insertTarget(SURVEY_ID, SurveyTargetTypeEnum.EXTERNAL, SurveyTargetSourceEnum.ASSIGNED, 0);
+            insertRespondent(SURVEY_ID, SurveyRespondentTypeEnum.EXTERNAL, SurveyRespondentSourceEnum.ASSIGNED, 0);
         }
         // mock 数据：已移出名单、内部员工、其它问卷、其它租户的对象
-        insertTarget(SURVEY_ID, SurveyTargetTypeEnum.EXTERNAL, SurveyTargetSourceEnum.AUTO, 1);
-        insertTarget(SURVEY_ID, SurveyTargetTypeEnum.INTERNAL, SurveyTargetSourceEnum.ASSIGNED, 1);
-        insertTarget(SURVEY_ID + 1, SurveyTargetTypeEnum.EXTERNAL, SurveyTargetSourceEnum.ASSIGNED, 1);
+        insertRespondent(SURVEY_ID, SurveyRespondentTypeEnum.EXTERNAL, SurveyRespondentSourceEnum.AUTO, 1);
+        insertRespondent(SURVEY_ID, SurveyRespondentTypeEnum.INTERNAL, SurveyRespondentSourceEnum.ASSIGNED, 1);
+        insertRespondent(SURVEY_ID + 1, SurveyRespondentTypeEnum.EXTERNAL, SurveyRespondentSourceEnum.ASSIGNED, 1);
         TenantContextHolder.setTenantId(OTHER_TENANT_ID);
-        insertTarget(SURVEY_ID, SurveyTargetTypeEnum.EXTERNAL, SurveyTargetSourceEnum.ASSIGNED, 1);
+        insertRespondent(SURVEY_ID, SurveyRespondentTypeEnum.EXTERNAL, SurveyRespondentSourceEnum.ASSIGNED, 1);
         TenantContextHolder.setTenantId(TENANT_ID);
         // mock 方法
         mockSurvey(SurveyAccessModeEnum.WHITELIST, null, 6);
@@ -206,7 +206,7 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
         // 调用
         SurveyStatisticsOverviewRespVO overview = statisticsService.getOverview(SURVEY_ID, USER_ID);
         // 断言：按人数计算，不受提交次数、浏览数影响
-        assertEquals(4L, overview.getTargetCount());
+        assertEquals(4L, overview.getRespondentCount());
         assertEquals(1L, overview.getFilledCount());
         assertDecimal("0.25", overview.getRecoveryRate());
     }
@@ -215,18 +215,19 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
     public void testGetOverview_recoveryRateSpecifiedAnonymous() {
         // mock 数据：名单 4 人，3 人已提交；另有自动登记的员工与外部对象
         for (int i = 0; i < 4; i++) {
-            insertTarget(SURVEY_ID, SurveyTargetTypeEnum.INTERNAL, SurveyTargetSourceEnum.ASSIGNED, i < 3 ? 1 : 0);
+            insertRespondent(SURVEY_ID, SurveyRespondentTypeEnum.INTERNAL, SurveyRespondentSourceEnum.ASSIGNED,
+                    i < 3 ? 1 : 0);
         }
-        insertTarget(SURVEY_ID, SurveyTargetTypeEnum.INTERNAL, SurveyTargetSourceEnum.AUTO, 1);
-        insertTarget(SURVEY_ID, SurveyTargetTypeEnum.EXTERNAL, SurveyTargetSourceEnum.ASSIGNED, 0);
+        insertRespondent(SURVEY_ID, SurveyRespondentTypeEnum.INTERNAL, SurveyRespondentSourceEnum.AUTO, 1);
+        insertRespondent(SURVEY_ID, SurveyRespondentTypeEnum.EXTERNAL, SurveyRespondentSourceEnum.ASSIGNED, 0);
         // mock 方法
-        mockSurvey(SurveyAccessModeEnum.PRIVATE, SurveyTargetScopeEnum.SPECIFIED, 6);
+        mockSurvey(SurveyAccessModeEnum.PRIVATE, SurveyRespondentScopeEnum.SPECIFIED, 6);
         when(versionService.getVersionListBySurveyId(eq(SURVEY_ID))).thenReturn(buildVersions(true));
 
         // 调用
         SurveyStatisticsOverviewRespVO overview = statisticsService.getOverview(SURVEY_ID, USER_ID);
         // 断言：匿名问卷只提供汇总人数
-        assertEquals(4L, overview.getTargetCount());
+        assertEquals(4L, overview.getRespondentCount());
         assertEquals(3L, overview.getFilledCount());
         assertDecimal("0.75", overview.getRecoveryRate());
     }
@@ -235,15 +236,15 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
     public void testGetOverview_recoveryRateInternalAll() {
         // mock 数据：答卷 4 份，浏览 8 次；切换范围前留下的名单不参与计算
         insertSamples();
-        insertTarget(SURVEY_ID, SurveyTargetTypeEnum.INTERNAL, SurveyTargetSourceEnum.ASSIGNED, 0);
-        insertTarget(SURVEY_ID, SurveyTargetTypeEnum.INTERNAL, SurveyTargetSourceEnum.AUTO, 1);
+        insertRespondent(SURVEY_ID, SurveyRespondentTypeEnum.INTERNAL, SurveyRespondentSourceEnum.ASSIGNED, 0);
+        insertRespondent(SURVEY_ID, SurveyRespondentTypeEnum.INTERNAL, SurveyRespondentSourceEnum.AUTO, 1);
         // mock 方法
-        mockSurvey(SurveyAccessModeEnum.PRIVATE, SurveyTargetScopeEnum.ALL, 8);
+        mockSurvey(SurveyAccessModeEnum.PRIVATE, SurveyRespondentScopeEnum.ALL, 8);
 
         // 调用
         SurveyStatisticsOverviewRespVO overview = statisticsService.getOverview(SURVEY_ID, USER_ID);
         // 断言
-        assertNull(overview.getTargetCount());
+        assertNull(overview.getRespondentCount());
         assertNull(overview.getFilledCount());
         assertDecimal("0.5", overview.getRecoveryRate());
     }
@@ -252,14 +253,14 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
     public void testGetOverview_recoveryRateZeroDenominator() {
         // mock 数据：有答卷，但名单中只剩已移除的对象
         insertSamples();
-        insertTarget(SURVEY_ID, SurveyTargetTypeEnum.EXTERNAL, SurveyTargetSourceEnum.AUTO, 1);
+        insertRespondent(SURVEY_ID, SurveyRespondentTypeEnum.EXTERNAL, SurveyRespondentSourceEnum.AUTO, 1);
         // mock 方法
         mockSurvey(SurveyAccessModeEnum.WHITELIST, null, 6);
 
         // 调用：名单为空
         SurveyStatisticsOverviewRespVO overview = statisticsService.getOverview(SURVEY_ID, USER_ID);
         // 断言：不退回按浏览数计算
-        assertEquals(0L, overview.getTargetCount());
+        assertEquals(0L, overview.getRespondentCount());
         assertEquals(0L, overview.getFilledCount());
         assertNull(overview.getRecoveryRate());
 
@@ -269,7 +270,7 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
         // 调用：浏览数为 0
         overview = statisticsService.getOverview(SURVEY_ID, USER_ID);
         // 断言
-        assertNull(overview.getTargetCount());
+        assertNull(overview.getRespondentCount());
         assertNull(overview.getRecoveryRate());
     }
 
@@ -884,26 +885,26 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
         });
     }
 
-    private void mockSurvey(SurveyAccessModeEnum accessMode, SurveyTargetScopeEnum targetScope, int viewCount) {
+    private void mockSurvey(SurveyAccessModeEnum accessMode, SurveyRespondentScopeEnum respondentScope, int viewCount) {
         when(permissionService.validateSurveyReadable(eq(SURVEY_ID), eq(USER_ID)))
                 .thenReturn(new SurveyDO().setId(SURVEY_ID).setViewCount(viewCount).setAnswerCount(0)
                         .setAccessMode(accessMode.getMode())
-                        .setTargetScope(targetScope != null ? targetScope.getScope() : null)
+                        .setRespondentScope(respondentScope != null ? respondentScope.getScope() : null)
                         .setChannels(Collections.singletonList(
                                 new SurveyDO.Channel().setCode("wechat").setName("公众号"))));
     }
 
-    private void insertTarget(Long surveyId, SurveyTargetTypeEnum targetType, SurveyTargetSourceEnum source,
-                              int submitCount) {
-        SurveyTargetDO target = new SurveyTargetDO().setSurveyId(surveyId).setTargetType(targetType.getType())
+    private void insertRespondent(Long surveyId, SurveyRespondentTypeEnum respondentType,
+                                  SurveyRespondentSourceEnum source, int submitCount) {
+        SurveyRespondentDO respondent = new SurveyRespondentDO().setSurveyId(surveyId).setType(respondentType.getType())
                 .setSource(source.getSource()).setSubmitCount(submitCount);
-        if (targetType == SurveyTargetTypeEnum.INTERNAL) {
-            target.setUserId(RandomUtil.randomLong(1, Integer.MAX_VALUE));
+        if (respondentType == SurveyRespondentTypeEnum.INTERNAL) {
+            respondent.setUserId(RandomUtil.randomLong(1, Integer.MAX_VALUE));
         } else {
-            target.setExtKey(RandomUtil.randomString(16));
+            respondent.setExtKey(RandomUtil.randomString(16));
         }
-        target.setCreator("");
-        targetMapper.insert(target);
+        respondent.setCreator("");
+        respondentMapper.insert(respondent);
     }
 
     /**

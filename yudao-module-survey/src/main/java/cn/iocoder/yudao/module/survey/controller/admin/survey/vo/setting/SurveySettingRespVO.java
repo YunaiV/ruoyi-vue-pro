@@ -1,0 +1,166 @@
+package cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting;
+
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyPermissionLevelEnum;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationConfig;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+@Schema(description = "管理后台 - 问卷投放设置 Response VO")
+@Data
+public class SurveySettingRespVO {
+
+    @Schema(description = "问卷编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    private Long surveyId;
+
+    @Schema(description = "访问模式，参见 SurveyAccessModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    private Integer accessMode;
+
+    @Schema(description = "内部投放范围，参见 SurveyRespondentScopeEnum 枚举；非内部员工模式为空", example = "1")
+    private Integer respondentScope;
+
+    @Schema(description = "每人限填次数，为空表示不限", example = "1")
+    private Integer perRespondentLimit;
+
+    @Schema(description = "收集开始时间")
+    private LocalDateTime startTime;
+
+    @Schema(description = "收集截止时间")
+    private LocalDateTime endTime;
+
+    @Schema(description = "回收上限，0 表示不限", requiredMode = Schema.RequiredMode.REQUIRED, example = "1000")
+    private Integer maxAnswerCount;
+
+    @Schema(description = "是否匿名", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+    private Boolean anonymous;
+
+    @Schema(description = "收集设置", requiredMode = Schema.RequiredMode.REQUIRED)
+    private Collect collect;
+
+    @Schema(description = "投放渠道", requiredMode = Schema.RequiredMode.REQUIRED)
+    private List<Channel> channels;
+
+    @Schema(description = "Webhook 列表，只读权限时为空")
+    private List<Webhook> webhooks;
+
+    @Schema(description = "公开查询列表，只读权限时为空")
+    private List<PublicQuery> publicQueries;
+
+    @Schema(description = "测评设置")
+    private SurveyEvaluationConfig evaluation;
+
+    /**
+     * 枚举 {@link SurveyPermissionLevelEnum}
+     */
+    @Schema(description = "当前用户的权限级别，参见 SurveyPermissionLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    private Integer permissionLevel;
+
+    @Schema(description = "收集设置")
+    @Data
+    public static class Collect {
+
+        @Schema(description = "是否已设置访问密码", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+        private Boolean hasPassword;
+
+        @Schema(description = "IP 限次周期，参见 SurveyIpLimitPeriodEnum 枚举；不限次时为空", example = "3")
+        private Integer ipLimitPeriod;
+
+        @Schema(description = "IP 限次次数，为空表示不限次", example = "1")
+        private Integer ipLimitCount;
+
+        @Schema(description = "是否开启滑块验证", example = "false")
+        private Boolean captchaEnabled;
+
+        @Schema(description = "停止收集提示", example = "问卷已停止收集")
+        private String closedMessage;
+
+        @Schema(description = "结果页类型，参见 SurveyResultTypeEnum 枚举", example = "0")
+        private Integer resultType;
+
+        @Schema(description = "感谢语", example = "感谢您的参与")
+        private String resultMessage;
+
+        @Schema(description = "跳转地址", example = "https://www.iocoder.cn")
+        private String redirectUrl;
+
+        @Schema(description = "是否邮件通知负责人", example = "true")
+        private Boolean ownerMailEnabled;
+
+    }
+
+    @Schema(description = "投放渠道")
+    @Data
+    public static class Channel {
+
+        @Schema(description = "渠道码", requiredMode = Schema.RequiredMode.REQUIRED, example = "wechat")
+        private String code;
+
+        @Schema(description = "渠道名", requiredMode = Schema.RequiredMode.REQUIRED, example = "公众号")
+        private String name;
+
+    }
+
+    @Schema(description = "Webhook")
+    @Data
+    public static class Webhook {
+
+        @Schema(description = "Webhook 编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "a1b2c3")
+        private String id;
+
+        @Schema(description = "名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "推送到 CRM")
+        private String name;
+
+        @Schema(description = "渠道预设，参见 SurveyWebhookPresetEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+        private Integer preset;
+
+        @Schema(description = "是否启用", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+        private Boolean enabled;
+
+        @Schema(description = "订阅事件，参见 SurveyWebhookEventEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "[0]")
+        private List<Integer> events;
+
+        @Schema(description = "打码后的推送地址", requiredMode = Schema.RequiredMode.REQUIRED, example = "https://www.iocoder.cn/******")
+        private String urlMask;
+
+        @Schema(description = "签名密钥后四位", example = "8a6f")
+        private String secretTail;
+
+    }
+
+    @Schema(description = "公开查询")
+    @Data
+    public static class PublicQuery {
+
+        @Schema(description = "查询码", requiredMode = Schema.RequiredMode.REQUIRED, example = "aB3dE6gH_a1b2c3d4e5")
+        private String queryCode;
+
+        @Schema(description = "名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "报名查询")
+        private String name;
+
+        @Schema(description = "是否启用", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+        private Boolean enabled;
+
+        @Schema(description = "是否已设置查询密码", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+        private Boolean hasPassword;
+
+        @Schema(description = "开始时间")
+        private LocalDateTime startTime;
+
+        @Schema(description = "结束时间")
+        private LocalDateTime endTime;
+
+        @Schema(description = "查询条件题", requiredMode = Schema.RequiredMode.REQUIRED, example = "[\"q1\"]")
+        private List<String> conditionKeys;
+
+        @Schema(description = "字段权限，Key 为题目 Key，Value 参见 SurveyPublicQueryFieldPermissionEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "{\"q1\":1}")
+        private Map<String, Integer> fields;
+
+        @Schema(description = "是否允许自助修改", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+        private Boolean allowUpdate;
+
+    }
+
+}

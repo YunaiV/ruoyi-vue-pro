@@ -158,8 +158,8 @@ public class SurveySettingUtils {
         // 1. 收集设置与投放渠道
         SurveyDO.Collect collect = SurveySettingUtils.getCollect(survey);
         SurveySettingRespVO respVO = new SurveySettingRespVO().setSurveyId(survey.getId())
-                .setAccessMode(survey.getAccessMode()).setTargetScope(survey.getTargetScope())
-                .setPerTargetLimit(survey.getPerTargetLimit()).setStartTime(survey.getStartTime())
+                .setAccessMode(survey.getAccessMode()).setRespondentScope(survey.getRespondentScope())
+                .setPerRespondentLimit(survey.getPerRespondentLimit()).setStartTime(survey.getStartTime())
                 .setEndTime(survey.getEndTime()).setMaxAnswerCount(survey.getMaxAnswerCount())
                 .setAnonymous(survey.getAnonymous())
                 .setCollect(BeanUtils.toBean(collect, SurveySettingRespVO.Collect.class)
@@ -192,7 +192,7 @@ public class SurveySettingUtils {
         if (SurveyAccessModeEnum.PASSWORD.getMode().equals(accessMode) && StrUtil.isEmpty(collect.getPassword())) {
             throw exception(SETTING_PASSWORD_REQUIRED);
         }
-        if (SurveyAccessModeEnum.PRIVATE.getMode().equals(accessMode) && updateReqVO.getTargetScope() == null) {
+        if (SurveyAccessModeEnum.PRIVATE.getMode().equals(accessMode) && updateReqVO.getRespondentScope() == null) {
             throw exception(SETTING_INVALID, "请选择内部员工的填写范围");
         }
     }

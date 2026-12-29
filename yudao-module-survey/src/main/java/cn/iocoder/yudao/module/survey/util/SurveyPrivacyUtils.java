@@ -32,7 +32,7 @@ public class SurveyPrivacyUtils {
             return answer;
         }
         SurveyAnswerDO result = BeanUtils.toBean(answer, SurveyAnswerDO.class)
-                .setUserId(null).setDeptId(null).setTargetId(null).setUserIp(null).setUserAgent(null)
+                .setUserId(null).setDeptId(null).setRespondentId(null).setUserIp(null).setUserAgent(null)
                 .setExtValue(null).setChannelCode(null).setStartTime(null)
                 .setEndTime(LocalDateTimeUtils.getDayBeginTime(answer.getEndTime()));
         result.setCreator(null).setUpdater(null).setCreateTime(null).setUpdateTime(null);

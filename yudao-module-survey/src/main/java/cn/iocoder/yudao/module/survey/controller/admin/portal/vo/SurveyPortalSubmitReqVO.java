@@ -1,0 +1,40 @@
+package cn.iocoder.yudao.module.survey.controller.admin.portal.vo;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import lombok.Data;
+
+import java.util.Map;
+
+@Schema(description = "管理后台 - 内部问卷提交 Request VO")
+@Data
+public class SurveyPortalSubmitReqVO {
+
+    @Schema(description = "问卷编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @NotNull(message = "问卷编号不能为空")
+    private Long surveyId;
+
+    @Schema(description = "提交标识，重试时保持不变", requiredMode = Schema.RequiredMode.REQUIRED, example = "3f2504e0-4f89-41d3-9a0c-0305e82c3301")
+    @NotNull(message = "提交标识不能为空")
+    @Pattern(regexp = "^[0-9a-zA-Z-]{32,36}$", message = "提交标识格式不正确")
+    private String clientAnswerId;
+
+    @Schema(description = "打开表单时的版本号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @NotNull(message = "版本号不能为空")
+    private Integer version;
+
+    @Schema(description = "答案", requiredMode = Schema.RequiredMode.REQUIRED, example = "{\"q1\":\"张三\"}")
+    @NotNull(message = "答案不能为空")
+    private Map<String, Object> answers;
+
+    @Schema(description = "外部透传参数", example = "order-1024")
+    private String ext;
+
+    @Schema(description = "作答用时，单位：秒", requiredMode = Schema.RequiredMode.REQUIRED, example = "120")
+    @NotNull(message = "作答用时不能为空")
+    @Min(value = 0, message = "作答用时不能小于 0")
+    private Integer duration;
+
+}

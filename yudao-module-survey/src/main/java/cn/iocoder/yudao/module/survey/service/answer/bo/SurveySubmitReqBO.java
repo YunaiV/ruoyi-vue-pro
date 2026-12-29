@@ -1,0 +1,66 @@
+package cn.iocoder.yudao.module.survey.service.answer.bo;
+
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
+import lombok.Data;
+
+import java.util.Map;
+
+/**
+ * 答卷提交请求，已通过身份校验
+ *
+ * @author 芋道源码
+ */
+@Data
+public class SurveySubmitReqBO {
+
+    /**
+     * 问卷
+     */
+    private SurveyDO survey;
+    /**
+     * 填报对象；公开、密码访问，以及全员问卷中尚未登记的员工为空
+     */
+    private SurveyRespondentDO respondent;
+    /**
+     * 内部员工编号，公开填报为空
+     */
+    private Long userId;
+    /**
+     * 提交标识
+     */
+    private String clientAnswerId;
+    /**
+     * 版本号
+     */
+    private Integer version;
+    /**
+     * 原始答案
+     */
+    private Map<String, Object> answers;
+    /**
+     * 渠道码
+     */
+    private String channelCode;
+    /**
+     * 外部透传参数
+     */
+    private String ext;
+    /**
+     * 前端上报的作答用时，单位：秒
+     */
+    private Integer duration;
+    /**
+     * 滑块验证的校验逻辑，不通过时抛出异常；仅公开填报且问卷开启滑块验证时传入
+     */
+    private Runnable captchaValidator;
+    /**
+     * 用户 IP
+     */
+    private String userIp;
+    /**
+     * 浏览器 UA
+     */
+    private String userAgent;
+
+}

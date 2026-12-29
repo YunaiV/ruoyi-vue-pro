@@ -49,7 +49,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @Import({SurveyServiceImpl.class, SurveyPermissionServiceImpl.class, SurveyAnswerQueryServiceImpl.class,
         SurveyAnswerUpdateServiceImpl.class, SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
 @MockitoBean(types = {SurveyVersionService.class, SurveyGroupService.class, SurveyTemplateService.class,
-        SurveyOptionQuotaService.class, SurveyWebhookLogService.class, SurveyTargetService.class,
+        SurveyOptionQuotaService.class, SurveyWebhookLogService.class, SurveyRespondentService.class,
         SurveyStatisticsService.class, SurveyAiClient.class, PermissionApi.class,
         AdminUserApi.class, DeptApi.class, FileApi.class, MailSendApi.class, NotifyMessageSendApi.class,
         WebProperties.class})

@@ -26,7 +26,7 @@ public class SurveyPrivacyUtilsTest {
         // 断言：身份字段全部清空，提交时间只保留日期
         assertNull(result.getUserId());
         assertNull(result.getDeptId());
-        assertNull(result.getTargetId());
+        assertNull(result.getRespondentId());
         assertNull(result.getUserIp());
         assertNull(result.getUserAgent());
         assertNull(result.getExtValue());

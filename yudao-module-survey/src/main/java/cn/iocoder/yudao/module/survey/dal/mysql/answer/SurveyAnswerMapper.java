@@ -72,12 +72,13 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
     /**
      * 查询被答卷引用的填报对象，只返回对象编号；包含作废的答卷，它们还可以恢复
      */
-    default List<SurveyAnswerDO> selectTargetListBySurveyIdAndTargetIds(Long surveyId, Collection<Long> targetIds) {
+    default List<SurveyAnswerDO> selectRespondentListBySurveyIdAndRespondentIds(Long surveyId,
+                                                                                Collection<Long> respondentIds) {
         LambdaQueryWrapperX<SurveyAnswerDO> wrapper = new LambdaQueryWrapperX<>();
-        wrapper.select(SurveyAnswerDO::getTargetId);
+        wrapper.select(SurveyAnswerDO::getRespondentId);
         wrapper.eq(SurveyAnswerDO::getSurveyId, surveyId)
-                .in(SurveyAnswerDO::getTargetId, targetIds)
-                .groupBy(SurveyAnswerDO::getTargetId);
+                .in(SurveyAnswerDO::getRespondentId, respondentIds)
+                .groupBy(SurveyAnswerDO::getRespondentId);
         return selectList(wrapper);
     }
 

@@ -14,12 +14,12 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyPa
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyPermissionDO;
-import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyTargetDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentScopeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
-import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetScopeEnum;
-import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyViewTypeEnum;
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyMyRespBO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -193,21 +193,21 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
      */
     default PageResult<SurveyMyRespBO> selectTodoPage(PageParam pageParam, Long userId, LocalDateTime now) {
         return selectJoinPage(pageParam, SurveyMyRespBO.class, buildMyWrapper()
-                .leftJoin(SurveyTargetDO.class, on -> on
-                        .eq(SurveyTargetDO::getSurveyId, SurveyDO::getId)
-                        .eq(SurveyTargetDO::getUserId, userId))
+                .leftJoin(SurveyRespondentDO.class, on -> on
+                        .eq(SurveyRespondentDO::getSurveyId, SurveyDO::getId)
+                        .eq(SurveyRespondentDO::getUserId, userId))
                 .eq(SurveyDO::getStatus, SurveyStatusEnum.COLLECTING.getStatus())
                 .eq(SurveyDO::getAccessMode, SurveyAccessModeEnum.PRIVATE.getMode())
                 // 投放给全体员工，或指定了该员工
-                .and(w -> w.eq(SurveyDO::getTargetScope, SurveyTargetScopeEnum.ALL.getScope())
-                        .or(o -> o.eq(SurveyDO::getTargetScope, SurveyTargetScopeEnum.SPECIFIED.getScope())
-                                .eq(SurveyTargetDO::getSource, SurveyTargetSourceEnum.ASSIGNED.getSource())))
+                .and(w -> w.eq(SurveyDO::getRespondentScope, SurveyRespondentScopeEnum.ALL.getScope())
+                        .or(o -> o.eq(SurveyDO::getRespondentScope, SurveyRespondentScopeEnum.SPECIFIED.getScope())
+                                .eq(SurveyRespondentDO::getSource, SurveyRespondentSourceEnum.ASSIGNED.getSource())))
                 // 在收集时间内
                 .and(w -> w.isNull(SurveyDO::getStartTime).or().le(SurveyDO::getStartTime, now))
                 .and(w -> w.isNull(SurveyDO::getEndTime).or().gt(SurveyDO::getEndTime, now))
                 // 未达到每人限填次数；没有填报对象时，表示尚未提交
-                .and(w -> w.isNull(SurveyDO::getPerTargetLimit).or().isNull(SurveyTargetDO::getSubmitCount)
-                        .or().lt(SurveyTargetDO::getSubmitCount, SurveyDO::getPerTargetLimit))
+                .and(w -> w.isNull(SurveyDO::getPerRespondentLimit).or().isNull(SurveyRespondentDO::getSubmitCount)
+                        .or().lt(SurveyRespondentDO::getSubmitCount, SurveyDO::getPerRespondentLimit))
                 // 未达到回收上限
                 .and(w -> w.eq(SurveyDO::getMaxAnswerCount, 0)
                         .or().lt(SurveyDO::getAnswerCount, SurveyDO::getMaxAnswerCount))
@@ -222,29 +222,29 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
      */
     default PageResult<SurveyMyRespBO> selectDonePage(PageParam pageParam, Long userId) {
         return selectJoinPage(pageParam, SurveyMyRespBO.class, buildMyWrapper()
-                .innerJoin(SurveyTargetDO.class, on -> on
-                        .eq(SurveyTargetDO::getSurveyId, SurveyDO::getId)
-                        .eq(SurveyTargetDO::getUserId, userId))
+                .innerJoin(SurveyRespondentDO.class, on -> on
+                        .eq(SurveyRespondentDO::getSurveyId, SurveyDO::getId)
+                        .eq(SurveyRespondentDO::getUserId, userId))
                 .in(SurveyDO::getStatus, Arrays.asList(
                         SurveyStatusEnum.COLLECTING.getStatus(), SurveyStatusEnum.PAUSED.getStatus()))
-                .gt(SurveyTargetDO::getSubmitCount, 0)
+                .gt(SurveyRespondentDO::getSubmitCount, 0)
                 .orderByDesc(SurveyDO::getId));
     }
 
     /**
-     * 构建员工问卷列表的查询列，由调用方关联 {@link SurveyTargetDO}；标题取当前发布版本，缺少发布版本的旧问卷取主档标题
+     * 构建员工问卷列表的查询列，由调用方关联 {@link SurveyRespondentDO}；标题取当前发布版本，缺少发布版本的旧问卷取主档标题
      */
     static MPJLambdaWrapper<SurveyDO> buildMyWrapper() {
         return new MPJLambdaWrapper<SurveyDO>()
                 .selectAs(SurveyDO::getId, SurveyMyRespBO::getSurveyId)
                 .selectFunc("COALESCE(%s, %s)", arg -> arg.accept(SurveyVersionDO::getTitle, SurveyDO::getTitle),
                         SurveyMyRespBO::getTitle)
-                .select(SurveyDO::getAnonymous, SurveyDO::getStatus, SurveyDO::getAccessMode, SurveyDO::getTargetScope,
-                        SurveyDO::getStartTime, SurveyDO::getEndTime, SurveyDO::getPerTargetLimit,
+                .select(SurveyDO::getAnonymous, SurveyDO::getStatus, SurveyDO::getAccessMode,
+                        SurveyDO::getRespondentScope, SurveyDO::getStartTime, SurveyDO::getEndTime, SurveyDO::getPerRespondentLimit,
                         SurveyDO::getMaxAnswerCount, SurveyDO::getAnswerCount)
-                .selectFunc("COALESCE(%s, 0)", arg -> arg.accept(SurveyTargetDO::getSubmitCount),
+                .selectFunc("COALESCE(%s, 0)", arg -> arg.accept(SurveyRespondentDO::getSubmitCount),
                         SurveyMyRespBO::getSubmitCount)
-                .select(SurveyTargetDO::getLastSubmitTime, SurveyTargetDO::getSource)
+                .select(SurveyRespondentDO::getLastSubmitTime, SurveyRespondentDO::getSource)
                 .leftJoin(SurveyVersionDO.class, on -> on
                         .eq(SurveyVersionDO::getSurveyId, SurveyDO::getId)
                         .eq(SurveyVersionDO::getVersion, SurveyDO::getVersion));
@@ -332,8 +332,8 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
     default int updateCollectById(SurveyDO survey) {
         return update(new SurveyDO().setCollect(survey.getCollect()), new LambdaUpdateWrapper<SurveyDO>()
                 .set(SurveyDO::getAccessMode, survey.getAccessMode())
-                .set(SurveyDO::getTargetScope, survey.getTargetScope(), JDBC_TYPE_INTEGER)
-                .set(SurveyDO::getPerTargetLimit, survey.getPerTargetLimit(), JDBC_TYPE_INTEGER)
+                .set(SurveyDO::getRespondentScope, survey.getRespondentScope(), JDBC_TYPE_INTEGER)
+                .set(SurveyDO::getPerRespondentLimit, survey.getPerRespondentLimit(), JDBC_TYPE_INTEGER)
                 .set(SurveyDO::getStartTime, survey.getStartTime(), JDBC_TYPE_TIMESTAMP)
                 .set(SurveyDO::getEndTime, survey.getEndTime(), JDBC_TYPE_TIMESTAMP)
                 .set(SurveyDO::getMaxAnswerCount, survey.getMaxAnswerCount())

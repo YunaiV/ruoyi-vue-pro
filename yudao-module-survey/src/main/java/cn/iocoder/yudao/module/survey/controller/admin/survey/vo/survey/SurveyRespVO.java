@@ -38,11 +38,11 @@ public class SurveyRespVO {
     @Schema(description = "访问模式，参见 SurveyAccessModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer accessMode;
 
-    @Schema(description = "内部投放范围，参见 SurveyTargetScopeEnum 枚举；非内部员工模式为空", example = "1")
-    private Integer targetScope;
+    @Schema(description = "内部投放范围，参见 SurveyRespondentScopeEnum 枚举；非内部员工模式为空", example = "1")
+    private Integer respondentScope;
 
     @Schema(description = "每人限填次数，为空表示不限", example = "1")
-    private Integer perTargetLimit;
+    private Integer perRespondentLimit;
 
     @Schema(description = "收集开始时间")
     private LocalDateTime startTime;

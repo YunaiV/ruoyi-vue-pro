@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.survey.dal.dataobject.answer;
 
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
-import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyTargetDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreResult;
@@ -97,9 +97,9 @@ public class SurveyAnswerDO extends TenantBaseDO {
     /**
      * 填报对象编号
      *
-     * 关联 {@link SurveyTargetDO#getId()}
+     * 关联 {@link SurveyRespondentDO#getId()}
      */
-    private Long targetId;
+    private Long respondentId;
     /**
      * 开始作答时间
      */

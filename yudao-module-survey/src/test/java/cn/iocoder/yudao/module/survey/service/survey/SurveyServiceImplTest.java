@@ -35,7 +35,7 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.group.SurveyGroupDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyOptionQuotaDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyPermissionDO;
-import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyTargetDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.webhook.SurveyWebhookLogDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
@@ -43,7 +43,7 @@ import cn.iocoder.yudao.module.survey.dal.mysql.group.SurveyGroupMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyOptionQuotaMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyPermissionMapper;
-import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyTargetMapper;
+import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyRespondentMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyVersionMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.webhook.SurveyWebhookLogMapper;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
@@ -54,11 +54,11 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyOptionQuotaTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyPermissionLevelEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuotaFullStrategyEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentScopeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentSourceEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
-import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetScopeEnum;
-import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetSourceEnum;
-import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyViewTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookEventEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookLogStatusEnum;
@@ -125,7 +125,7 @@ import static org.mockito.Mockito.*;
  * @author 芋道源码
  */
 @Import({SurveyServiceImpl.class, SurveyPermissionServiceImpl.class, SurveyGroupServiceImpl.class,
-        SurveyVersionServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyTargetServiceImpl.class,
+        SurveyVersionServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyRespondentServiceImpl.class,
         SurveyAnswerQueryServiceImpl.class, SurveyAnswerUpdateServiceImpl.class, SurveyWebhookLogServiceImpl.class,
         SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
 @ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，连表查询按返回类型映射时需要
@@ -161,7 +161,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     @Resource
     private SurveyWebhookLogMapper webhookLogMapper;
     @Resource
-    private SurveyTargetMapper targetMapper;
+    private SurveyRespondentMapper respondentMapper;
 
     @Resource
     private DataSource dataSource;
@@ -1209,15 +1209,15 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         // 准备参数
         SurveyDO survey = buildCheckSurvey().setAccessMode(SurveyAccessModeEnum.WHITELIST.getMode());
         // mock 数据：其它来源、内部员工与其它问卷不计入
-        createExternalTarget(SURVEY_ID, SurveyTargetSourceEnum.AUTO, "E01");
-        createInternalTarget(SURVEY_ID, SurveyTargetSourceEnum.ASSIGNED, 1L);
-        createExternalTarget(OTHER_SURVEY_ID, SurveyTargetSourceEnum.ASSIGNED, "E02");
+        createExternalRespondent(SURVEY_ID, SurveyRespondentSourceEnum.AUTO, "E01");
+        createInternalRespondent(SURVEY_ID, SurveyRespondentSourceEnum.ASSIGNED, 1L);
+        createExternalRespondent(OTHER_SURVEY_ID, SurveyRespondentSourceEnum.ASSIGNED, "E02");
 
         // 调用，并断言：没有指定对象
-        assertItem(survey, "E10", "target", "已选择外部白名单，请先添加名单");
+        assertItem(survey, "E10", "respondent", "已选择外部白名单，请先添加名单");
 
         // mock 数据：添加指定对象
-        createExternalTarget(SURVEY_ID, SurveyTargetSourceEnum.ASSIGNED, "E03");
+        createExternalRespondent(SURVEY_ID, SurveyRespondentSourceEnum.ASSIGNED, "E03");
 
         // 调用，并断言
         assertTrue(surveyService.checkSurvey(survey).isEmpty());
@@ -1228,22 +1228,22 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         // 准备参数
         SurveyDO survey = buildCheckSurvey().setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode());
         // mock 数据：其它来源与其它问卷不计入
-        createInternalTarget(SURVEY_ID, SurveyTargetSourceEnum.AUTO, 1L);
-        createInternalTarget(OTHER_SURVEY_ID, SurveyTargetSourceEnum.ASSIGNED, 2L);
+        createInternalRespondent(SURVEY_ID, SurveyRespondentSourceEnum.AUTO, 1L);
+        createInternalRespondent(OTHER_SURVEY_ID, SurveyRespondentSourceEnum.ASSIGNED, 2L);
 
         // 调用，并断言：未设置填写范围
         assertItem(survey, "E10", "setting", "已选择内部员工填写，请设置填写范围");
 
         // 调用，并断言：全员填写不需要名单
-        survey.setTargetScope(SurveyTargetScopeEnum.ALL.getScope());
+        survey.setRespondentScope(SurveyRespondentScopeEnum.ALL.getScope());
         assertTrue(surveyService.checkSurvey(survey).isEmpty());
 
         // 调用，并断言：没有指定员工
-        survey.setTargetScope(SurveyTargetScopeEnum.SPECIFIED.getScope());
-        assertItem(survey, "E10", "target", "已选择指定员工填写，请先添加员工");
+        survey.setRespondentScope(SurveyRespondentScopeEnum.SPECIFIED.getScope());
+        assertItem(survey, "E10", "respondent", "已选择指定员工填写，请先添加员工");
 
         // mock 数据：添加指定员工
-        createInternalTarget(SURVEY_ID, SurveyTargetSourceEnum.ASSIGNED, 3L);
+        createInternalRespondent(SURVEY_ID, SurveyRespondentSourceEnum.ASSIGNED, 3L);
 
         // 调用，并断言
         assertTrue(surveyService.checkSurvey(survey).isEmpty());
@@ -1442,18 +1442,18 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         // 准备参数：内部员工
         SurveySettingUpdateCollectReqVO reqVO = buildCollectReqVO(new SurveyDO.Collect()
                 .setIpLimitPeriod(SurveyIpLimitPeriodEnum.TOTAL.getPeriod()).setIpLimitCount(1))
-                .setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode()).setPerTargetLimit(1);
+                .setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode()).setPerRespondentLimit(1);
 
         // 调用，并断言异常：没有选择填写范围
         assertServiceException(() -> surveyService.updateCollect(reqVO, OWNER_ID),
                 SETTING_INVALID, "请选择内部员工的填写范围");
 
         // 调用
-        surveyService.updateCollect(reqVO.setTargetScope(SurveyTargetScopeEnum.ALL.getScope()), OWNER_ID);
+        surveyService.updateCollect(reqVO.setRespondentScope(SurveyRespondentScopeEnum.ALL.getScope()), OWNER_ID);
         // 断言：不按 IP 限次
         SurveyDO dbSurvey = getSurvey();
-        assertEquals(SurveyTargetScopeEnum.ALL.getScope(), dbSurvey.getTargetScope());
-        assertEquals(1, dbSurvey.getPerTargetLimit());
+        assertEquals(SurveyRespondentScopeEnum.ALL.getScope(), dbSurvey.getRespondentScope());
+        assertEquals(1, dbSurvey.getPerRespondentLimit());
         assertNull(dbSurvey.getCollect().getIpLimitPeriod());
         assertNull(dbSurvey.getCollect().getIpLimitCount());
 
@@ -1461,8 +1461,8 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         surveyService.updateCollect(reqVO.setAccessMode(SurveyAccessModeEnum.PUBLIC.getMode()), OWNER_ID);
         // 断言：无法识别填写人，只按 IP 限次
         dbSurvey = getSurvey();
-        assertNull(dbSurvey.getTargetScope());
-        assertNull(dbSurvey.getPerTargetLimit());
+        assertNull(dbSurvey.getRespondentScope());
+        assertNull(dbSurvey.getPerRespondentLimit());
         assertEquals(1, dbSurvey.getCollect().getIpLimitCount());
     }
 
@@ -2141,8 +2141,9 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setLevel(SurveyPermissionLevelEnum.WRITE.getLevel()));
         SurveyAnswerDO answer = buildAnswer(id, SurveyAnswerStatusEnum.VALID);
         answerMapper.insert(answer);
-        targetMapper.insert(new SurveyTargetDO().setSurveyId(id).setTargetType(SurveyTargetTypeEnum.INTERNAL.getType())
-                .setSource(SurveyTargetSourceEnum.AUTO.getSource()).setUserId(OTHER_USER_ID).setSubmitCount(1));
+        respondentMapper.insert(new SurveyRespondentDO().setSurveyId(id)
+                .setType(SurveyRespondentTypeEnum.INTERNAL.getType())
+                .setSource(SurveyRespondentSourceEnum.AUTO.getSource()).setUserId(OTHER_USER_ID).setSubmitCount(1));
         webhookLogMapper.insert(new SurveyWebhookLogDO().setSurveyId(id).setWebhookId("w_1")
                 .setPreset(SurveyWebhookPresetEnum.GENERIC.getPreset())
                 .setEventType(SurveyWebhookEventEnum.ANSWER_SUBMIT.getType()).setAnswerId(answer.getId())
@@ -2156,7 +2157,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(expected, optionQuotaMapper.selectCount(SurveyOptionQuotaDO::getSurveyId, surveyId));
         assertEquals(expected, permissionMapper.selectCount(SurveyPermissionDO::getSurveyId, surveyId));
         assertEquals(expected, answerMapper.selectCount(SurveyAnswerDO::getSurveyId, surveyId));
-        assertEquals(expected, targetMapper.selectCount(SurveyTargetDO::getSurveyId, surveyId));
+        assertEquals(expected, respondentMapper.selectCount(SurveyRespondentDO::getSurveyId, surveyId));
         assertEquals(expected, webhookLogMapper.selectCount(SurveyWebhookLogDO::getSurveyId, surveyId));
     }
 
@@ -2167,7 +2168,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
         assertEquals(1L, jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM survey_survey WHERE id = ? AND deleted = 1", Long.class, surveyId));
-        for (String table : Arrays.asList("survey_target", "survey_answer", "survey_webhook_log",
+        for (String table : Arrays.asList("survey_respondent", "survey_answer", "survey_webhook_log",
                 "survey_option_quota", "survey_permission", "survey_version")) {
             assertEquals(1L, jdbcTemplate.queryForObject(
                     "SELECT COUNT(*) FROM " + table + " WHERE survey_id = ? AND deleted = 1", Long.class, surveyId), table);
@@ -2225,14 +2226,14 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setConditionKeys(Collections.singletonList(conditionKey));
     }
 
-    private void createExternalTarget(Long surveyId, SurveyTargetSourceEnum source, String extKey) {
-        targetMapper.insert(new SurveyTargetDO().setSurveyId(surveyId).setSource(source.getSource())
-                .setTargetType(SurveyTargetTypeEnum.EXTERNAL.getType()).setExtKey(extKey).setSubmitCount(0));
+    private void createExternalRespondent(Long surveyId, SurveyRespondentSourceEnum source, String extKey) {
+        respondentMapper.insert(new SurveyRespondentDO().setSurveyId(surveyId).setSource(source.getSource())
+                .setType(SurveyRespondentTypeEnum.EXTERNAL.getType()).setExtKey(extKey).setSubmitCount(0));
     }
 
-    private void createInternalTarget(Long surveyId, SurveyTargetSourceEnum source, Long userId) {
-        targetMapper.insert(new SurveyTargetDO().setSurveyId(surveyId).setSource(source.getSource())
-                .setTargetType(SurveyTargetTypeEnum.INTERNAL.getType()).setUserId(userId).setSubmitCount(0));
+    private void createInternalRespondent(Long surveyId, SurveyRespondentSourceEnum source, Long userId) {
+        respondentMapper.insert(new SurveyRespondentDO().setSurveyId(surveyId).setSource(source.getSource())
+                .setType(SurveyRespondentTypeEnum.INTERNAL.getType()).setUserId(userId).setSubmitCount(0));
     }
 
     private void createSettingSurvey() {

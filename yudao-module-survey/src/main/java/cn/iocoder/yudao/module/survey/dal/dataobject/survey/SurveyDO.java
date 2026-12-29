@@ -7,9 +7,9 @@ import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyIpLimitPeriodEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyPublicQueryFieldPermissionEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentScopeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
-import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetScopeEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookEventEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookPresetEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
@@ -92,13 +92,13 @@ public class SurveyDO extends TenantBaseDO {
     /**
      * 内部投放范围；NULL 表示不适用
      *
-     * 枚举 {@link SurveyTargetScopeEnum}
+     * 枚举 {@link SurveyRespondentScopeEnum}
      */
-    private Integer targetScope;
+    private Integer respondentScope;
     /**
      * 每人限填次数；NULL 表示不限次
      */
-    private Integer perTargetLimit;
+    private Integer perRespondentLimit;
     /**
      * 收集开始时间；NULL 表示立即开始
      */
