@@ -76,8 +76,6 @@ public class ExamCandidateServiceImpl implements ExamCandidateService {
     @Resource
     private DeptApi deptApi;
 
-    // TODO DONE @AI：非必要的情况下，不要使用 transactionTemplate；尽量使用 注解 解决，减少复杂性。agents md加下；已删除 TransactionTemplate，统一改用 @Transactional(rollbackFor = Exception.class)，并写入 AGENTS.md
-
     // ========== 名单维护 ==========
 
     // TODO DONE @AI：DataPermissionUtils.executeIgnore 项目里先都去掉，exam 模块，我已经加了一些过滤了；类似这种先不搞；exam 模块已全部去掉 DataPermissionUtils.executeIgnore
@@ -138,7 +136,6 @@ public class ExamCandidateServiceImpl implements ExamCandidateService {
         return saveCandidateList(examinationId, convertSet(users, AdminUserRespDTO::getId));
     }
 
-    // TODO DONE @AI：这个方法有点长，需要写下方法内注释；agents md 也总结下这种情况；已补充步骤注释，并写入 AGENTS.md
     /**
      * 保存考生名单：不存在时插入，已移出时原地恢复，正常时忽略
      */
@@ -147,7 +144,6 @@ public class ExamCandidateServiceImpl implements ExamCandidateService {
             return 0;
         }
         // 1. 按用户对比已有名单：不在名单中的为新增，已在名单中的待恢复
-        // TODO DONE @AI：是不是使用 diffList 噢，更符合项目的风格噢。agents md 加下；已改用 CollectionUtils.diffList，并写入 AGENTS.md
         List<ExamCandidateDO> oldList = candidateMapper.selectListByExaminationId(examinationId);
         List<ExamCandidateDO> newList = convertList(userIds, userId -> new ExamCandidateDO()
                 .setExaminationId(examinationId).setUserId(userId));
@@ -405,8 +401,6 @@ public class ExamCandidateServiceImpl implements ExamCandidateService {
         return candidateMapper.selectPage(pageReqVO, userIds);
     }
 
-    // TODO DONE @AI：数据权限，简化掉；已去掉 DataPermissionUtils.executeIgnore
-    // TODO DONE @AI：如果这个比较多，是不是 getChildDeptList 也提供一个类似的 default 方法？这样复用貌似更好？！；已在 DeptApi 新增 default 方法 getSelfAndChildDeptIdList，删除本类与证书 Service 中重复的私有方法
     /**
      * 按昵称、部门（包含下级部门），查询用户编号集合；没有筛选条件时返回 null，和没有匹配的用户区分
      */

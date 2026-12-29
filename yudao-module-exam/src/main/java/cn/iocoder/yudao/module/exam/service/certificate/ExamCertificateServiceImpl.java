@@ -1,11 +1,11 @@
 package cn.iocoder.yudao.module.exam.service.certificate;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.io.file.FileNameUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.common.util.io.FileUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.certificate.vo.certificate.ExamCertificateIssueReqVO;
@@ -375,7 +375,7 @@ public class ExamCertificateServiceImpl implements ExamCertificateService {
      * @return 文件名
      */
     private String buildFileName(ExamCertificateDO certificate) {
-        String userName = FileUtils.cleanInvalidFileName(certificate.getUserName());
+        String userName = FileNameUtil.cleanInvalid(certificate.getUserName());
         return StrUtil.subPre(userName, FILE_NAME_MAX_LENGTH) + "_" + certificate.getCertificateNo() + ".pdf";
     }
 

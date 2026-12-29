@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam;
+package cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;

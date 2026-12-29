@@ -54,7 +54,6 @@ public interface ExamPracticeRecordMapper extends BaseMapperX<ExamPracticeRecord
     /**
      * 查询用户在每个题库中，练习过的指定状态的试题数；重复练习只计 1 次
      */
-    // TODO DONE @AI：尽量不写这种注解 sql；
     default Map<Long, Long> selectQuestionCountMapGroupByBankId(Long userId, Integer questionStatus) {
         List<Map<String, Object>> result = selectJoinMaps(new MPJLambdaWrapper<ExamPracticeRecordDO>()
                 .selectAs(ExamQuestionDO::getBankId, "bank_id")

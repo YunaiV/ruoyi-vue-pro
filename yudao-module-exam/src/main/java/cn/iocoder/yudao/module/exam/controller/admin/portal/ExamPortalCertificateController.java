@@ -22,7 +22,6 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-// TODO DONE @AI：这个到底 portal/ 还是 portal-
 @Tag(name = "管理后台 - 考生端的我的证书")
 @RestController
 @RequestMapping("/exam/portal/certificate")

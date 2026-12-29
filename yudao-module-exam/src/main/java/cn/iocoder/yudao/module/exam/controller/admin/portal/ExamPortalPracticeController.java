@@ -40,14 +40,14 @@ public class ExamPortalPracticeController {
 
     @GetMapping("/bank-list")
     @Operation(summary = "查询对本人开放刷题的题库列表")
-    @PreAuthorize("@ss.hasPermission('exam:portal-practice:query')")
+    @PreAuthorize("@ss.hasAnyPermissions('exam:portal-practice:query', 'exam:portal-user-question:query')")
     public CommonResult<List<ExamPortalPracticeBankRespVO>> getPracticeBankList() {
         return success(practiceService.getPracticeBankList(getLoginUserId()));
     }
 
     @PostMapping("/start")
     @Operation(summary = "开始刷题")
-    @PreAuthorize("@ss.hasPermission('exam:portal-practice:query')")
+    @PreAuthorize("@ss.hasAnyPermissions('exam:portal-practice:query', 'exam:portal-user-question:query')")
     public CommonResult<ExamPortalPracticeStartRespVO> startPractice(@Valid @RequestBody ExamPortalPracticeStartReqVO startReqVO) {
         return success(practiceService.startPractice(getLoginUserId(), startReqVO));
     }
@@ -56,7 +56,7 @@ public class ExamPortalPracticeController {
     @Operation(summary = "查询刷题的试题", description = "不包含答案与解析")
     @Parameter(name = "questionId", description = "试题编号", required = true, example = "1024")
     @Parameter(name = "mode", description = "模式，参见 ExamPracticeModeEnum 枚举", required = true, example = "1")
-    @PreAuthorize("@ss.hasPermission('exam:portal-practice:query')")
+    @PreAuthorize("@ss.hasAnyPermissions('exam:portal-practice:query', 'exam:portal-user-question:query')")
     public CommonResult<ExamPortalPracticeQuestionRespVO> getPracticeQuestion(
             @RequestParam("questionId") Long questionId, @RequestParam("mode") Integer mode) {
         return success(practiceService.getPracticeQuestion(getLoginUserId(), questionId, mode));
@@ -64,7 +64,7 @@ public class ExamPortalPracticeController {
 
     @PostMapping("/answer")
     @Operation(summary = "刷题作答", description = "返回判分结果、答案与解析")
-    @PreAuthorize("@ss.hasPermission('exam:portal-practice:query')")
+    @PreAuthorize("@ss.hasAnyPermissions('exam:portal-practice:query', 'exam:portal-user-question:query')")
     public CommonResult<ExamPortalPracticeAnswerRespVO> answerPractice(
             @Valid @RequestBody ExamPortalPracticeAnswerReqVO answerReqVO) {
         return success(practiceService.answerPractice(getLoginUserId(), answerReqVO));
@@ -72,7 +72,7 @@ public class ExamPortalPracticeController {
 
     @PutMapping("/self-judge")
     @Operation(summary = "简答题自评")
-    @PreAuthorize("@ss.hasPermission('exam:portal-practice:query')")
+    @PreAuthorize("@ss.hasAnyPermissions('exam:portal-practice:query', 'exam:portal-user-question:query')")
     public CommonResult<ExamPortalPracticeAnswerRespVO> selfJudgePractice(
             @Valid @RequestBody ExamPortalPracticeSelfJudgeReqVO judgeReqVO) {
         return success(practiceService.selfJudgePractice(getLoginUserId(), judgeReqVO));

@@ -6,12 +6,11 @@ import lombok.Data;
 import java.time.LocalDateTime;
 import java.util.List;
 
-// TODO DONE @AI：take 好像不是个表？（先讨论）；已按表名 exam_answer 对齐为 ExamPortalAnswerController（/exam/portal/answer）与 ExamPortalAnswer*VO，前端 API 同步更新
 @Schema(description = "管理后台 - 考场状态 Response VO")
 @Data
 public class ExamPortalAnswerStateRespVO {
 
-    @Schema(description = "结果，参见 ExamTakeResultEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "结果，参见 ExamPortalAnswerResultEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer result;
 
     @Schema(description = "服务器时间，用于校准倒计时", requiredMode = Schema.RequiredMode.REQUIRED)

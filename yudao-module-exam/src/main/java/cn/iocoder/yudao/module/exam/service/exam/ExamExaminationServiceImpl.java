@@ -59,7 +59,6 @@ import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
 @Validated
 public class ExamExaminationServiceImpl implements ExamExaminationService {
 
-    // TODO DONE @AI：这种某个字段 max 的，都统一弄到 do 里，agents md 记录下；已移到 ExamExaminationDO.NAME_MAX_LENGTH，ExamPaperServiceImpl 的同类常量移到 ExamPaperDO.NAME_MAX_LENGTH，规则已写入 AGENTS.md
     /**
      * 复制考试时，名称追加的后缀
      */
@@ -161,7 +160,6 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
         // 只保留当前参考范围需要的配置，避免切换范围后留下旧数据
         boolean dept = ObjUtil.equal(reqVO.getScopeType(), ExamScopeTypeEnum.DEPT.getType());
         boolean user = ObjUtil.equal(reqVO.getScopeType(), ExamScopeTypeEnum.USER.getType());
-        // TODO DONE @AI：ExamHtmlUtils.clean(StrUtil.nullToEmpty(、CollUtil.distinct、distinctMarkerUserIds( 这种一般都交给前端，后端不弄这个。agents md 加下；已去掉考前须知的 HTML 清洗、参考范围与阅卷人的去重（前端富文本用 v-dompurify-html 渲染、多选本身不重复），规则已写入 AGENTS.md；
         // 阅卷人仅保留 null 转空列表：更新时会跳过 null，导致被移除的阅卷人仍有阅卷权限
         exam.setCategoryId(ObjUtil.defaultIfNull(reqVO.getCategoryId(), 0L)).setAccessPassword(null)
                 .setScopeDeptIds(dept ? reqVO.getScopeDeptIds() : new ArrayList<>())

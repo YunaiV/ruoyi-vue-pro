@@ -223,7 +223,6 @@ public interface ExamCandidateService {
      * @param ids 编号数组
      * @return 考生 Map
      */
-    // TODO DONE @AI：类似这种，是不是应该 default；agents md 加下；已改为 default 方法，委托 getCandidateList + convertMap，模块内其它 getXxxMap 一并调整，并写入 AGENTS.md
     default Map<Long, ExamCandidateDO> getCandidateMap(Collection<Long> ids) {
         return convertMap(getCandidateList(ids), ExamCandidateDO::getId);
     }

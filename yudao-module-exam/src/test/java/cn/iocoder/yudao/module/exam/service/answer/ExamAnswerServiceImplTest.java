@@ -10,13 +10,13 @@ import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminatio
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.monitor.ExamMonitorAnswerPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperComposeSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperSaveReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalAnswerDetailRespVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalAnswerStartReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerItemReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerBaseReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerDetailRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerEnterReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerEnterRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerItemReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerSaveReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerStartReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerStateRespVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
@@ -35,7 +35,7 @@ import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamEventTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamPortalExamStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamSubmitTypeEnum;
-import cn.iocoder.yudao.module.exam.enums.answer.ExamTakeResultEnum;
+import cn.iocoder.yudao.module.exam.enums.answer.ExamPortalAnswerResultEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamCandidateStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamPassStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScopeTypeEnum;
@@ -551,7 +551,7 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         // 调用
         ExamPortalAnswerEnterRespVO respVO = answerService.enterAnswer(USER_ID_A, reqVO);
         // 断言：不能包含答案、解析、判分规则
-        assertEquals(ExamTakeResultEnum.OK.getResult(), respVO.getResult());
+        assertEquals(ExamPortalAnswerResultEnum.OK.getResult(), respVO.getResult());
         assertEquals(4, respVO.getQuestions().size());
         assertEquals(2, respVO.getQuestions().get(2).getBlankCount());
         String json = JsonUtils.toJsonString(respVO);
@@ -591,8 +591,8 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         // 断言：原设备被踢下线，且不能保存作答
         ExamPortalAnswerStateRespVO saveRespVO = answerService.saveAnswerList(USER_ID_A, buildSaveReqVO(
                 answerId, oldToken, buildAnswer(answerId, single, "A")));
-        assertEquals(ExamTakeResultEnum.KICKED.getResult(), saveRespVO.getResult());
-        assertEquals(ExamTakeResultEnum.KICKED.getResult(),
+        assertEquals(ExamPortalAnswerResultEnum.KICKED.getResult(), saveRespVO.getResult());
+        assertEquals(ExamPortalAnswerResultEnum.KICKED.getResult(),
                 answerService.heartbeat(USER_ID_A, buildBaseReqVO(answerId, oldToken)).getResult());
         assertTrue(getAnswerQuestion(answerId, single).getUserAnswer().isEmpty());
     }
@@ -604,7 +604,7 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         String token = enterAnswer(answerId, USER_ID_A);
 
         // 调用，并断言：同一请求内重复提交时，以最后一次为准
-        assertEquals(ExamTakeResultEnum.OK.getResult(), answerService.saveAnswerList(USER_ID_A, buildSaveReqVO(
+        assertEquals(ExamPortalAnswerResultEnum.OK.getResult(), answerService.saveAnswerList(USER_ID_A, buildSaveReqVO(
                 answerId, token, buildAnswer(answerId, single, "B"), buildAnswer(answerId, single, "C"))).getResult());
         assertEquals(Collections.singletonList("C"), getAnswerQuestion(answerId, single).getUserAnswer());
 
@@ -648,7 +648,7 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言：每次心跳都返回最近的监考通知，由前端去重
         for (int i = 0; i < 2; i++) {
             ExamPortalAnswerStateRespVO respVO = answerService.heartbeat(USER_ID_A, buildBaseReqVO(answerId, token));
-            assertEquals(ExamTakeResultEnum.OK.getResult(), respVO.getResult());
+            assertEquals(ExamPortalAnswerResultEnum.OK.getResult(), respVO.getResult());
             assertEquals(2, respVO.getNotices().size());
             assertEquals(ExamEventTypeEnum.WARN.getType(), respVO.getNotices().get(0).getEventType());
             assertEquals("请勿交头接耳", respVO.getNotices().get(0).getMessage());
@@ -668,12 +668,12 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言：第 1 次
         ExamPortalAnswerStateRespVO respVO = answerService.reportSwitch(USER_ID_A, buildBaseReqVO(answerId, token), USER_IP);
-        assertEquals(ExamTakeResultEnum.OK.getResult(), respVO.getResult());
+        assertEquals(ExamPortalAnswerResultEnum.OK.getResult(), respVO.getResult());
         assertEquals(1, respVO.getSwitchCount());
 
         // 调用，并断言：达到上限，自动收卷，已保存的作答参与判分
         respVO = answerService.reportSwitch(USER_ID_A, buildBaseReqVO(answerId, token), USER_IP);
-        assertEquals(ExamTakeResultEnum.SUBMITTED.getResult(), respVO.getResult());
+        assertEquals(ExamPortalAnswerResultEnum.SUBMITTED.getResult(), respVO.getResult());
         ExamAnswerDO answer = answerMapper.selectById(answerId);
         assertEquals(ExamSubmitTypeEnum.SWITCH.getType(), answer.getSubmitType());
         assertEquals(0, new BigDecimal("2").compareTo(answer.getTotalScore()));
@@ -688,7 +688,7 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         answerMapper.updateById(new ExamAnswerDO().setId(answerId).setSwitchCount(2));
 
         // 调用，并断言：心跳时补查上限，自动收卷
-        assertEquals(ExamTakeResultEnum.SUBMITTED.getResult(),
+        assertEquals(ExamPortalAnswerResultEnum.SUBMITTED.getResult(),
                 answerService.heartbeat(USER_ID_A, buildBaseReqVO(answerId, token)).getResult());
         assertEquals(ExamSubmitTypeEnum.SWITCH.getType(), answerMapper.selectById(answerId).getSubmitType());
     }
@@ -731,9 +731,9 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         answerMapper.updateById(new ExamAnswerDO().setId(answerId).setDeadlineTime(deadlineTime));
 
         // 调用，并断言：超时后的作答不能保存，按截止时间收卷
-        assertEquals(ExamTakeResultEnum.SUBMITTED.getResult(), answerService.saveAnswerList(USER_ID_A,
+        assertEquals(ExamPortalAnswerResultEnum.SUBMITTED.getResult(), answerService.saveAnswerList(USER_ID_A,
                 buildSaveReqVO(answerId, token, buildAnswer(answerId, single, "A"))).getResult());
-        assertEquals(ExamTakeResultEnum.SUBMITTED.getResult(), answerService.submitAnswer(USER_ID_A,
+        assertEquals(ExamPortalAnswerResultEnum.SUBMITTED.getResult(), answerService.submitAnswer(USER_ID_A,
                 buildBaseReqVO(answerId, token)).getResult());
         ExamAnswerDO answer = answerMapper.selectById(answerId);
         assertEquals(ExamSubmitTypeEnum.TIMEOUT.getType(), answer.getSubmitType());

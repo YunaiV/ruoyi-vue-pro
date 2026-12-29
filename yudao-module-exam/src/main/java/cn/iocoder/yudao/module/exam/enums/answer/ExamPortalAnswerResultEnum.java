@@ -15,14 +15,14 @@ import java.util.Arrays;
  */
 @Getter
 @AllArgsConstructor
-public enum ExamTakeResultEnum implements ArrayValuable<Integer> {
+public enum ExamPortalAnswerResultEnum implements ArrayValuable<Integer> {
 
     OK(0, "成功"),
     KICKED(1, "已被其它设备接管"),
     SUBMITTED(2, "已收卷");
 
     public static final Integer[] ARRAYS = Arrays.stream(values())
-            .map(ExamTakeResultEnum::getResult).toArray(Integer[]::new);
+            .map(ExamPortalAnswerResultEnum::getResult).toArray(Integer[]::new);
 
     /**
      * 结果

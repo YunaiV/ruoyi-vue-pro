@@ -58,7 +58,6 @@ import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.EXAM_QUESTIO
 @Validated
 public class ExamStatisticsServiceImpl implements ExamStatisticsService {
 
-    // TODO DONE @AI：这个 mathutils 是不是就可以了。。。里面枚举下？！；删除私有 HUNDRED，统一复用 yudao-common 的 NumberUtils.ONE_HUNDRED（由 NumberUtils.percent 内部使用）
     /**
      * 切屏达到该次数时，需要监考重点关注
      */
@@ -71,7 +70,6 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
      * 得分率分段的下限；使用得分率，不同满分的考试可以比较
      */
     private static final int[] SCORE_RANGE_MINS = {0, 60, 70, 80, 90};
-    // TODO DONE @AI：属性注释；已补充 Javadoc
     /**
      * 得分率分段的名称；与 {@link #SCORE_RANGE_MINS} 按下标一一对应，用于成绩分布图的横轴
      */
@@ -140,7 +138,6 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
                 .setMinScore(CollUtil.isEmpty(scores) ? null : Collections.min(scores));
     }
 
-    // TODO DONE @AI：方法注释；已补充 Javadoc
     /**
      * 构建成绩分布：按得分率（得分 / 考试满分）落入 {@link #SCORE_RANGE_MINS} 分段计数
      *

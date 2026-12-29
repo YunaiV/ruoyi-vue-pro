@@ -11,13 +11,13 @@ import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.monitor.ExamMonitorAnswerPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.home.vo.ExamHomeRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkPageReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalAnswerStartReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerItemReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerBaseReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerEnterReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerEnterRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerItemReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerNoticeRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerSaveReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerStartReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerStateRespVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerEventDO;
@@ -37,7 +37,7 @@ import cn.iocoder.yudao.module.exam.enums.answer.ExamEventTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamPortalExamStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamQuestionMarkStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamSubmitTypeEnum;
-import cn.iocoder.yudao.module.exam.enums.answer.ExamTakeResultEnum;
+import cn.iocoder.yudao.module.exam.enums.answer.ExamPortalAnswerResultEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamPassStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamStandardAnswerVisibleTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionTypeEnum;
@@ -90,6 +90,8 @@ import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
 
 /**
  * 考生答卷 Service 实现类
+ *
+ * 加锁顺序统一为：考生、答卷、答卷试题
  *
  * @author 芋道源码
  */
@@ -294,12 +296,12 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
         ExamAnswerDO updateObj = new ExamAnswerDO().setSessionToken(sessionToken).setLastHeartbeatTime(now);
         if (!isAnswering(answer) || answerMapper.updateByIdAndStatus(answer.getId(),
                 ExamAnswerStatusEnum.ANSWERING.getStatus(), updateObj) == 0) {
-            respVO.setResult(ExamTakeResultEnum.SUBMITTED.getResult());
+            respVO.setResult(ExamPortalAnswerResultEnum.SUBMITTED.getResult());
             fillState(respVO, answer, exam);
             return respVO;
         }
         answer.setSessionToken(sessionToken).setLastHeartbeatTime(now);
-        respVO.setResult(ExamTakeResultEnum.OK.getResult());
+        respVO.setResult(ExamPortalAnswerResultEnum.OK.getResult());
         fillState(respVO, answer, exam);
 
         // 3. 拼接试题
@@ -314,11 +316,11 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
                 .setMinSubmitTime(answer.getStartTime().plusMinutes(exam.getMinSubmitMinutes()))
                 .setSections(convertList(paper.getSections(), section -> new ExamPortalAnswerEnterRespVO.Section()
                         .setKey(section.getKey()).setTitle(section.getTitle())))
-                .setQuestions(convertList(questions, this::buildTakeQuestion));
+                .setQuestions(convertList(questions, this::buildPortalAnswerQuestion));
         return respVO;
     }
 
-    private ExamPortalAnswerEnterRespVO.Question buildTakeQuestion(ExamAnswerQuestionDO question) {
+    private ExamPortalAnswerEnterRespVO.Question buildPortalAnswerQuestion(ExamAnswerQuestionDO question) {
         ExamQuestionDO.Snapshot snapshot = question.getSnapshot();
         Map<String, ExamQuestionDO.Option> optionMap = convertMap(snapshot.getOptions(), ExamQuestionDO.Option::getKey);
         boolean blank = ObjUtil.equal(question.getQuestionType(), ExamQuestionTypeEnum.BLANK.getType());
@@ -341,7 +343,7 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
         ExamPortalAnswerStateRespVO respVO = new ExamPortalAnswerStateRespVO()
                 .setResult(getSessionResult(answer, saveReqVO.getSessionToken()));
         fillState(respVO, answer, null);
-        if (!ExamTakeResultEnum.OK.getResult().equals(respVO.getResult())) {
+        if (!ExamPortalAnswerResultEnum.OK.getResult().equals(respVO.getResult())) {
             return respVO;
         }
 
@@ -366,16 +368,16 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
         ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
         Integer result = getSessionResult(answer, reqVO.getSessionToken());
         // 2.1 已超时：定时任务没有启用时，也能及时收卷；若刚好被补时导致未收卷，则重新读取并按最新状态返回
-        if (isAnswering(answer) && ExamTakeResultEnum.SUBMITTED.getResult().equals(result)) {
+        if (isAnswering(answer) && ExamPortalAnswerResultEnum.SUBMITTED.getResult().equals(result)) {
             if (!submitAnswer(answer.getId(), ExamSubmitTypeEnum.TIMEOUT.getType())) {
                 answer = validateAnswer(reqVO.getAnswerId(), userId);
                 result = getSessionResult(answer, reqVO.getSessionToken());
             }
         }
         // 2.2 正常：补查切屏上限，未达到时更新心跳时间
-        if (ExamTakeResultEnum.OK.getResult().equals(result)) {
+        if (ExamPortalAnswerResultEnum.OK.getResult().equals(result)) {
             if (submitIfSwitchExceeded(exam, answer)) {
-                result = ExamTakeResultEnum.SUBMITTED.getResult();
+                result = ExamPortalAnswerResultEnum.SUBMITTED.getResult();
             } else {
                 ExamAnswerDO updateObj = new ExamAnswerDO().setLastHeartbeatTime(LocalDateTime.now());
                 answerMapper.updateByIdAndStatus(answer.getId(), ExamAnswerStatusEnum.ANSWERING.getStatus(), updateObj);
@@ -393,7 +395,7 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
         ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
         ExamPortalAnswerStateRespVO respVO = new ExamPortalAnswerStateRespVO()
                 .setResult(getSessionResult(answer, reqVO.getSessionToken()));
-        if (ExamTakeResultEnum.OK.getResult().equals(respVO.getResult())) {
+        if (ExamPortalAnswerResultEnum.OK.getResult().equals(respVO.getResult())) {
             // 2. 记录切屏事件，并增加切屏次数；达到上限时的收卷需要在事务外执行
             Long answerId = answer.getId();
             transactionTemplate.executeWithoutResult(status -> {
@@ -404,7 +406,7 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
             // 3. 达到上限，自动收卷
             answer = validateAnswer(answerId, userId);
             if (submitIfSwitchExceeded(exam, answer)) {
-                respVO.setResult(ExamTakeResultEnum.SUBMITTED.getResult());
+                respVO.setResult(ExamPortalAnswerResultEnum.SUBMITTED.getResult());
             }
         }
         fillState(respVO, answer, exam);
@@ -441,10 +443,10 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
             ExamExaminationDO exam = examService.getExam(lockedAnswer.getExaminationId());
             examHolder[0] = exam;
             respVO.setResult(getSessionResult(lockedAnswer, reqVO.getSessionToken()));
-            if (ExamTakeResultEnum.OK.getResult().equals(respVO.getResult())) {
+            if (ExamPortalAnswerResultEnum.OK.getResult().equals(respVO.getResult())) {
                 validateMinSubmitTime(exam, lockedAnswer);
             }
-            if (isAnswering(lockedAnswer) && !ExamTakeResultEnum.KICKED.getResult().equals(respVO.getResult())) {
+            if (isAnswering(lockedAnswer) && !ExamPortalAnswerResultEnum.KICKED.getResult().equals(respVO.getResult())) {
                 LocalDateTime now = LocalDateTime.now();
                 boolean timeout = LocalDateTimeUtils.isAfterOrEqual(now, lockedAnswer.getDeadlineTime());
                 finished[0] = judgeAnswer(exam, candidate, lockedAnswer,
@@ -494,10 +496,10 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
     private Integer getSessionResult(ExamAnswerDO answer, String sessionToken) {
         if (!isAnswering(answer)
                 || ExamAnswerUtils.isTimeout(answer.getDeadlineTime(), LocalDateTime.now())) {
-            return ExamTakeResultEnum.SUBMITTED.getResult();
+            return ExamPortalAnswerResultEnum.SUBMITTED.getResult();
         }
         return StrUtil.isNotEmpty(sessionToken) && sessionToken.equals(answer.getSessionToken())
-                ? ExamTakeResultEnum.OK.getResult() : ExamTakeResultEnum.KICKED.getResult();
+                ? ExamPortalAnswerResultEnum.OK.getResult() : ExamPortalAnswerResultEnum.KICKED.getResult();
     }
 
     /**

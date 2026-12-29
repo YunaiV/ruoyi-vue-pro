@@ -9,6 +9,8 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminationRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamAnswerDetailRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamCorrectionResultRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamCorrectionSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkAdjustReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkAdjustRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkAnswerRespVO;
@@ -41,6 +43,7 @@ import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -138,6 +141,14 @@ public class ExamMarkController {
     @PreAuthorize("@ss.hasPermission('exam:mark:adjust')")
     public CommonResult<ExamMarkAdjustRespVO> adjustScore(@Valid @RequestBody ExamMarkAdjustReqVO adjustReqVO) {
         return success(markService.adjustScore(adjustReqVO, getLoginUserId()));
+    }
+
+    @PostMapping("/create-correction")
+    @Operation(summary = "执行勘误", description = "对已交卷的答卷重新判分")
+    @PreAuthorize("@ss.hasPermission('exam:examination:correct')")
+    public CommonResult<ExamCorrectionResultRespVO> createCorrection(
+            @Valid @RequestBody ExamCorrectionSaveReqVO reqVO) {
+        return success(markService.createCorrection(reqVO, getLoginUserId()));
     }
 
     @GetMapping("/record-list")
@@ -244,7 +255,6 @@ public class ExamMarkController {
         return respVO;
     }
 
-    // TODO DONE @AI：方法注释；已随 VO 拼装从 ExamMarkServiceImpl 迁入 Controller，并补充方法 Javadoc
     /**
      * 填充考生信息：第几次作答、姓名与部门；用户或部门已删除时，只留空对应字段，不影响查看答卷
      *
@@ -264,7 +274,6 @@ public class ExamMarkController {
         }
     }
 
-    // TODO DONE @AI：方法注释；已随 VO 拼装从 ExamMarkServiceImpl 迁入 Controller，并补充方法 Javadoc
     /**
      * 填充考试、大题与试题：大题取试卷的大题结构，试题取答卷中冻结的快照与作答
      *
