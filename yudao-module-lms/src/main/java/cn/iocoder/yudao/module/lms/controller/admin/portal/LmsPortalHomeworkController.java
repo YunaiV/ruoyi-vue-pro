@@ -40,7 +40,7 @@ public class LmsPortalHomeworkController {
     private LmsHomeworkService homeworkService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得课时作业与历史提交")
+    @Operation(summary = "查询课时作业与历史提交")
     @Parameters({
             @Parameter(name = "id", description = "作业课时编号", required = true, example = "1024"),
             @Parameter(name = "enrollmentId", description = "选课编号", required = true, example = "1024")

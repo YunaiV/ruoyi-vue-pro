@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 
 @Tag(name = "管理后台 - LMS 证书模板")
 @RestController
@@ -37,7 +38,7 @@ public class LmsCertificateTemplateController {
     private LmsCertificateTemplateService certificateTemplateService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建证书模板")
+    @Operation(summary = "新增证书模板")
     @PreAuthorize("@ss.hasPermission('lms:certificate-template:create')")
     public CommonResult<Long> createCertificateTemplate(@Valid @RequestBody LmsCertificateTemplateSaveReqVO createReqVO) {
         return success(certificateTemplateService.createCertificateTemplate(createReqVO));
@@ -61,7 +62,7 @@ public class LmsCertificateTemplateController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得证书模板")
+    @Operation(summary = "查询证书模板")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:certificate-template:query')")
     public CommonResult<LmsCertificateTemplateRespVO> getCertificateTemplate(@RequestParam("id") Long id) {
@@ -70,11 +71,19 @@ public class LmsCertificateTemplateController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得证书模板列表")
+    @Operation(summary = "查询证书模板列表")
     @PreAuthorize("@ss.hasPermission('lms:certificate-template:query')")
     public CommonResult<List<LmsCertificateTemplateRespVO>> getCertificateTemplateList(@Valid LmsCertificateTemplateListReqVO listReqVO) {
         List<LmsCertificateTemplateDO> list = certificateTemplateService.getCertificateTemplateList(listReqVO);
         return success(BeanUtils.toBean(list, LmsCertificateTemplateRespVO.class));
+    }
+
+    @GetMapping("/simple-list")
+    @Operation(summary = "查询证书模板精简列表", description = "主要用于前端下拉")
+    public CommonResult<List<LmsCertificateTemplateRespVO>> getSimpleCertificateTemplateList() {
+        List<LmsCertificateTemplateDO> list = certificateTemplateService.getCertificateTemplateList(new LmsCertificateTemplateListReqVO());
+        return success(convertList(list, template -> new LmsCertificateTemplateRespVO()
+                .setId(template.getId()).setName(template.getName())));
     }
 
 }

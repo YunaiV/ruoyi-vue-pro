@@ -32,7 +32,7 @@ public interface LmsPlanService {
     Long createPlan(LmsPlanSaveReqVO createReqVO, Long userId);
 
     /**
-     * 修改培训计划；发布后只允许修改展示、公告、时间延长与名额等字段
+     * 更新培训计划；发布后只允许修改展示、公告、时间延长与名额等字段
      *
      * @param updateReqVO 修改信息
      */
@@ -76,7 +76,7 @@ public interface LmsPlanService {
     void deletePlan(Long id);
 
     /**
-     * 修改计划的课程列表，数组顺序即学习顺序
+     * 更新计划的课程列表，数组顺序即学习顺序
      *
      * @param updateReqVO 课程信息
      */

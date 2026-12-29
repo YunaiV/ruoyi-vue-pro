@@ -28,14 +28,14 @@ public interface LmsCourseService {
     Long createCourse(LmsCourseSaveReqVO createReqVO);
 
     /**
-     * 修改课程，不修改状态和课时数
+     * 更新课程，不修改状态和课时数
      *
      * @param updateReqVO 修改信息
      */
     void updateCourse(LmsCourseSaveReqVO updateReqVO);
 
     /**
-     * 修改课程状态：草稿或已下架可发布，已发布可下架
+     * 更新课程状态：草稿或已下架可发布，已发布可下架
      *
      * @param id     课程编号
      * @param status 目标状态

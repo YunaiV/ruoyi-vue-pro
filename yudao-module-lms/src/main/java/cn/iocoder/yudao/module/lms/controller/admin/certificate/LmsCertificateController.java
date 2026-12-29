@@ -65,7 +65,7 @@ public class LmsCertificateController {
     private DeptApi deptApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得证书分页")
+    @Operation(summary = "查询证书分页")
     @PreAuthorize("@ss.hasPermission('lms:certificate:query')")
     public CommonResult<PageResult<LmsCertificateRespVO>> getCertificatePage(@Valid LmsCertificatePageReqVO pageReqVO) {
         PageResult<LmsCertificateDO> pageResult = certificateService.getCertificatePage(pageReqVO);

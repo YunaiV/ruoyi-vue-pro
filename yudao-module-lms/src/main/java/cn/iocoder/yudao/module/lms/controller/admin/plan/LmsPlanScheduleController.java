@@ -44,7 +44,7 @@ public class LmsPlanScheduleController {
     private LmsCourseService courseService;
 
     @GetMapping("/list")
-    @Operation(summary = "获得排课列表")
+    @Operation(summary = "查询排课列表")
     @PreAuthorize("@ss.hasPermission('lms:plan:query')")
     public CommonResult<List<LmsPlanScheduleRespVO>> getScheduleList(@Valid LmsPlanScheduleListReqVO listReqVO) {
         List<LmsPlanScheduleDO> list = scheduleService.getScheduleListByPlanId(listReqVO.getPlanId());
@@ -54,7 +54,7 @@ public class LmsPlanScheduleController {
     }
 
     @PostMapping("/create")
-    @Operation(summary = "创建排课")
+    @Operation(summary = "新增排课")
     @PreAuthorize("@ss.hasPermission('lms:plan:update')")
     public CommonResult<Long> createSchedule(@Valid @RequestBody LmsPlanScheduleSaveReqVO createReqVO) {
         return success(scheduleService.createSchedule(createReqVO));

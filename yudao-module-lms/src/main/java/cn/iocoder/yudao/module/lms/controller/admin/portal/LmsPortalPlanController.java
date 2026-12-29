@@ -68,7 +68,7 @@ public class LmsPortalPlanController {
     private LmsEnrollmentService enrollmentService;
 
     @GetMapping("/page")
-    @Operation(summary = "获得我的计划分页")
+    @Operation(summary = "查询我的计划分页")
     @PreAuthorize("@ss.hasPermission('lms:portal-plan:query')")
     public CommonResult<PageResult<LmsPortalPlanRespVO>> getMyPlanPage(@Valid LmsPortalPlanPageReqVO pageReqVO) {
         PageResult<LmsPlanUserDO> pageResult = planUserService.getMyPlanUserPage(pageReqVO, getLoginUserId());

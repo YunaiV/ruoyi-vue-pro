@@ -44,7 +44,7 @@ public class LmsCourseChapterController {
     private LmsCourseLessonService courseLessonService;
 
     @GetMapping("/list")
-    @Operation(summary = "获得课程大纲", description = "包含章节与课时摘要，不包含讲师备注")
+    @Operation(summary = "查询课程大纲", description = "包含章节与课时摘要，不包含讲师备注")
     @PreAuthorize("@ss.hasPermission('lms:course:query')")
     public CommonResult<List<LmsCourseChapterRespVO>> getChapterList(@Valid LmsCourseChapterListReqVO listReqVO) {
         Long courseId = listReqVO.getCourseId();
@@ -59,7 +59,7 @@ public class LmsCourseChapterController {
     }
 
     @PostMapping("/create")
-    @Operation(summary = "创建课程章节")
+    @Operation(summary = "新增课程章节")
     @PreAuthorize("@ss.hasPermission('lms:course:update')")
     public CommonResult<Long> createChapter(@Valid @RequestBody LmsCourseChapterSaveReqVO createReqVO) {
         return success(courseChapterService.createChapter(createReqVO));

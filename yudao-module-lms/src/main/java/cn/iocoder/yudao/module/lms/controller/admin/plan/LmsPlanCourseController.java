@@ -40,7 +40,7 @@ public class LmsPlanCourseController {
     private LmsCourseService courseService;
 
     @GetMapping("/list")
-    @Operation(summary = "获得培训计划课程列表")
+    @Operation(summary = "查询培训计划课程列表")
     @PreAuthorize("@ss.hasPermission('lms:plan:query')")
     public CommonResult<List<LmsPlanCourseRespVO>> getPlanCourseList(@Valid LmsPlanCourseListReqVO listReqVO) {
         List<LmsPlanCourseDO> list = planService.getPlanCourseListByPlanId(listReqVO.getPlanId());
@@ -53,7 +53,7 @@ public class LmsPlanCourseController {
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改培训计划课程列表")
+    @Operation(summary = "更新培训计划课程列表")
     @PreAuthorize("@ss.hasPermission('lms:plan:update')")
     public CommonResult<Boolean> updatePlanCourseList(@Valid @RequestBody LmsPlanCourseSaveReqVO updateReqVO) {
         planService.updatePlanCourseList(updateReqVO);

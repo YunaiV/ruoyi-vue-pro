@@ -65,7 +65,7 @@ public class LmsTeachingHomeworkController {
     private DeptApi deptApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得作业批改分页", description = "默认只查询本人课程的最新一轮提交")
+    @Operation(summary = "查询作业批改分页", description = "默认只查询本人课程的最新一轮提交")
     @PreAuthorize("@ss.hasPermission('lms:teaching-homework:query')")
     public CommonResult<PageResult<LmsHomeworkRespVO>> getHomeworkPage(@Valid LmsTeachingHomeworkPageReqVO pageReqVO) {
         PageResult<LmsHomeworkRecordDO> pageResult = homeworkService.getHomeworkPage(pageReqVO, getLoginUserId());
@@ -73,7 +73,7 @@ public class LmsTeachingHomeworkController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得作业详情与历史提交")
+    @Operation(summary = "查询作业详情与历史提交")
     @Parameter(name = "id", description = "作业记录编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:teaching-homework:query')")
     public CommonResult<LmsTeachingHomeworkDetailRespVO> getHomework(@RequestParam("id") Long id) {

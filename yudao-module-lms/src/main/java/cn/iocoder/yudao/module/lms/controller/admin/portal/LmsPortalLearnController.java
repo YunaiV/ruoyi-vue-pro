@@ -52,7 +52,7 @@ public class LmsPortalLearnController {
     private LmsLearnService learnService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得选课的学习信息")
+    @Operation(summary = "查询选课的学习信息")
     @Parameter(name = "id", description = "选课编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query')")
     public CommonResult<LmsPortalLearnRespVO> getLearn(@RequestParam("id") Long id) {
@@ -61,7 +61,7 @@ public class LmsPortalLearnController {
     }
 
     @GetMapping("/get-lesson")
-    @Operation(summary = "获得课时详情")
+    @Operation(summary = "查询课时详情")
     @Parameters({
             @Parameter(name = "enrollmentId", description = "选课编号", required = true, example = "1024"),
             @Parameter(name = "lessonId", description = "课时编号", required = true, example = "1024")

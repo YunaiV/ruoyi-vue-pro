@@ -24,7 +24,7 @@ public interface LmsPlanScheduleService {
     Long createSchedule(LmsPlanScheduleSaveReqVO createReqVO);
 
     /**
-     * 修改排课；必到场次变化时重算结业
+     * 更新排课；必到场次变化时重算结业
      *
      * @param updateReqVO 修改信息
      */

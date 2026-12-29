@@ -43,7 +43,7 @@ public class LmsPortalCreditController {
     private LmsCourseService courseService;
 
     @GetMapping("/get-summary")
-    @Operation(summary = "获得我的年度学分与流水")
+    @Operation(summary = "查询我的年度学分与流水")
     @Parameter(name = "creditYear", description = "归属年度，为空时使用当前年度", example = "2026")
     @PreAuthorize("@ss.hasPermission('lms:portal-credit:query')")
     public CommonResult<LmsPortalCreditSummaryRespVO> getMyCreditSummary(

@@ -29,7 +29,7 @@ public interface LmsCourseChapterService {
     void createChapterList(List<LmsCourseChapterDO> chapters);
 
     /**
-     * 修改章节
+     * 更新章节
      *
      * @param updateReqVO 修改信息
      */

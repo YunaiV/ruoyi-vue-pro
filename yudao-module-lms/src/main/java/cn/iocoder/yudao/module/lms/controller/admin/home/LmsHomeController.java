@@ -74,7 +74,7 @@ public class LmsHomeController {
     private DeptApi deptApi;
 
     @GetMapping("/get-summary")
-    @Operation(summary = "获得培训首页汇总")
+    @Operation(summary = "查询培训首页汇总")
     @PreAuthorize("@ss.hasPermission('lms:home:query')")
     public CommonResult<LmsHomeSummaryRespVO> getHomeSummary() {
         return success(buildHomeSummary(LocalDateTime.now()));

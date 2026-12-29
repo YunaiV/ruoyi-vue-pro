@@ -48,7 +48,7 @@ public class LmsPlanUserController {
     private DeptApi deptApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得培训计划学员分页")
+    @Operation(summary = "查询培训计划学员分页")
     @PreAuthorize("@ss.hasPermission('lms:plan:query')")
     public CommonResult<PageResult<LmsPlanUserRespVO>> getPlanUserPage(@Valid LmsPlanUserPageReqVO pageReqVO) {
         PageResult<LmsPlanUserDO> pageResult = planUserService.getPlanUserPage(pageReqVO);

@@ -87,7 +87,7 @@ public class LmsPortalCatalogController {
     private LmsPlanScheduleService scheduleService;
 
     @GetMapping("/course-page")
-    @Operation(summary = "获得开放选课的课程分页")
+    @Operation(summary = "查询开放选课的课程分页")
     @PreAuthorize("@ss.hasPermission('lms:portal-catalog:query')")
     public CommonResult<PageResult<LmsPortalCourseRespVO>> getCoursePage(@Valid LmsPortalCoursePageReqVO pageReqVO) {
         PageResult<LmsCourseDO> pageResult = courseService.getCatalogCoursePage(pageReqVO);
@@ -95,7 +95,7 @@ public class LmsPortalCatalogController {
     }
 
     @GetMapping("/get-course")
-    @Operation(summary = "获得开放选课的课程详情", description = "用于选课前预览，不包含讲师备注与课时内容")
+    @Operation(summary = "查询开放选课的课程详情", description = "用于选课前预览，不包含讲师备注与课时内容")
     @Parameter(name = "id", description = "课程编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:portal-catalog:query')")
     public CommonResult<LmsPortalCourseRespVO> getCourse(@RequestParam("id") Long id) {
@@ -112,7 +112,7 @@ public class LmsPortalCatalogController {
     }
 
     @GetMapping("/plan-page")
-    @Operation(summary = "获得开放报名的计划分页")
+    @Operation(summary = "查询开放报名的计划分页")
     @PreAuthorize("@ss.hasPermission('lms:portal-catalog:query')")
     public CommonResult<PageResult<LmsPortalPlanCatalogRespVO>> getPlanPage(@Valid LmsPortalPlanCatalogPageReqVO pageReqVO) {
         PageResult<LmsPlanDO> pageResult = planUserService.getCatalogPlanPage(pageReqVO, getLoginUserId());
@@ -120,7 +120,7 @@ public class LmsPortalCatalogController {
     }
 
     @GetMapping("/get-plan")
-    @Operation(summary = "获得开放报名的计划详情", description = "用于报名前预览，不包含参会链接")
+    @Operation(summary = "查询开放报名的计划详情", description = "用于报名前预览，不包含参会链接")
     @Parameter(name = "id", description = "计划编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:portal-catalog:query')")
     public CommonResult<LmsPortalPlanCatalogRespVO> getPlan(@RequestParam("id") Long id) {

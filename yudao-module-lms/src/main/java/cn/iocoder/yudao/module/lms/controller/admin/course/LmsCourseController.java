@@ -58,7 +58,7 @@ public class LmsCourseController {
     private LmsLecturerService lecturerService;
 
     @GetMapping("/page")
-    @Operation(summary = "获得课程分页")
+    @Operation(summary = "查询课程分页")
     @PreAuthorize("@ss.hasPermission('lms:course:query')")
     public CommonResult<PageResult<LmsCourseRespVO>> getCoursePage(@Valid LmsCoursePageReqVO pageReqVO) {
         PageResult<LmsCourseDO> pageResult = courseService.getCoursePage(pageReqVO);
@@ -66,7 +66,7 @@ public class LmsCourseController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得课程")
+    @Operation(summary = "查询课程")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:course:query')")
     public CommonResult<LmsCourseRespVO> getCourse(@RequestParam("id") Long id) {
@@ -75,7 +75,7 @@ public class LmsCourseController {
     }
 
     @PostMapping("/create")
-    @Operation(summary = "创建课程")
+    @Operation(summary = "新增课程")
     @PreAuthorize("@ss.hasPermission('lms:course:create')")
     public CommonResult<Long> createCourse(@Valid @RequestBody LmsCourseSaveReqVO createReqVO) {
         return success(courseService.createCourse(createReqVO));

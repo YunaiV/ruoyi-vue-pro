@@ -81,7 +81,7 @@ public class LmsPlanController {
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改培训计划")
+    @Operation(summary = "更新培训计划")
     @PreAuthorize("@ss.hasPermission('lms:plan:update')")
     public CommonResult<Boolean> updatePlan(@Valid @RequestBody LmsPlanSaveReqVO reqVO) {
         planService.updatePlan(reqVO);

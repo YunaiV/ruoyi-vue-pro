@@ -33,7 +33,7 @@ public interface LmsCourseLessonService {
     void createLessonList(List<LmsCourseLessonDO> lessons);
 
     /**
-     * 修改课时；已有学习记录时不允许修改类型
+     * 更新课时；已有学习记录时不允许修改类型
      *
      * @param updateReqVO 修改信息
      */

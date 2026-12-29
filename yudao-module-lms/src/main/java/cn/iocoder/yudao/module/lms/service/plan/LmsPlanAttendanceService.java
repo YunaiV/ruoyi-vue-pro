@@ -112,7 +112,7 @@ public interface LmsPlanAttendanceService {
     Long getAttendanceCountByScheduleId(Long scheduleId);
 
     /**
-     * 手动修改考勤，并重算学员结业；支持批量，任一学员不在班时全部不修改
+     * 手动更新考勤，并重算学员结业；支持批量，任一学员不在班时全部不修改
      *
      * @param updateReqVO 考勤信息
      * @param userId      操作人用户编号
@@ -120,7 +120,7 @@ public interface LmsPlanAttendanceService {
     void updateAttendance(LmsTeachingAttendanceUpdateReqVO updateReqVO, Long userId);
 
     /**
-     * 修改直播回放地址
+     * 更新直播回放地址
      *
      * @param updateReqVO 回放信息
      * @param userId      操作人用户编号

@@ -34,7 +34,7 @@ public class LmsCourseLessonController {
     private LmsCourseLessonService courseLessonService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得课时", description = "用于编辑回显，包含讲师备注")
+    @Operation(summary = "查询课时", description = "用于编辑回显，包含讲师备注")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:course:update')")
     public CommonResult<LmsCourseLessonRespVO> getLesson(@RequestParam("id") Long id) {
@@ -43,7 +43,7 @@ public class LmsCourseLessonController {
     }
 
     @PostMapping("/create")
-    @Operation(summary = "创建课时")
+    @Operation(summary = "新增课时")
     @PreAuthorize("@ss.hasPermission('lms:course:update')")
     public CommonResult<Long> createLesson(@Valid @RequestBody LmsCourseLessonSaveReqVO createReqVO) {
         return success(courseLessonService.createLesson(createReqVO));

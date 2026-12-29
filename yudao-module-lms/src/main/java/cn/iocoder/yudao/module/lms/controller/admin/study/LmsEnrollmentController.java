@@ -63,7 +63,7 @@ public class LmsEnrollmentController {
     private DeptApi deptApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得选课分页")
+    @Operation(summary = "查询选课分页")
     @PreAuthorize("@ss.hasPermission('lms:study-archive:query')")
     public CommonResult<PageResult<LmsEnrollmentRespVO>> getEnrollmentPage(@Valid LmsEnrollmentPageReqVO pageReqVO) {
         PageResult<LmsEnrollmentDO> pageResult = enrollmentService.getEnrollmentPage(pageReqVO);

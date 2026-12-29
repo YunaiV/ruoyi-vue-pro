@@ -51,7 +51,7 @@ public class LmsPortalQaController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得课程答疑分页", description = "不包含已隐藏的提问")
+    @Operation(summary = "查询课程答疑分页", description = "不包含已隐藏的提问")
     @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query')")
     public CommonResult<PageResult<LmsCourseQaRespVO>> getQaPage(@Valid LmsPortalQaPageReqVO pageReqVO) {
         PageResult<LmsCourseQaDO> pageResult = courseQaService.getPortalQaPage(pageReqVO, getLoginUserId());

@@ -74,7 +74,7 @@ public class LmsTeachingScheduleController {
     private DeptApi deptApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得授课安排分页", description = "默认只查询本人的场次")
+    @Operation(summary = "查询授课安排分页", description = "默认只查询本人的场次")
     @PreAuthorize("@ss.hasPermission('lms:teaching-schedule:query')")
     public CommonResult<PageResult<LmsTeachingScheduleRespVO>> getTeachingSchedulePage(@Valid LmsTeachingSchedulePageReqVO pageReqVO) {
         PageResult<LmsPlanScheduleDO> pageResult = attendanceService.getTeachingSchedulePage(pageReqVO, getLoginUserId());
@@ -91,7 +91,7 @@ public class LmsTeachingScheduleController {
     }
 
     @GetMapping("/attendance-page")
-    @Operation(summary = "获得场次考勤分页", description = "包含未签到的学员")
+    @Operation(summary = "查询场次考勤分页", description = "包含未签到的学员")
     @PreAuthorize("@ss.hasPermission('lms:teaching-schedule:query')")
     public CommonResult<PageResult<LmsTeachingAttendanceRespVO>> getAttendancePage(@Valid LmsTeachingAttendancePageReqVO pageReqVO) {
         PageResult<LmsPlanUserDO> pageResult = attendanceService.getAttendancePage(pageReqVO, getLoginUserId());
@@ -99,7 +99,7 @@ public class LmsTeachingScheduleController {
     }
 
     @PutMapping("/update-attendance")
-    @Operation(summary = "修改考勤")
+    @Operation(summary = "更新考勤")
     @PreAuthorize("@ss.hasPermission('lms:teaching-schedule:attendance')")
     public CommonResult<Boolean> updateAttendance(@Valid @RequestBody LmsTeachingAttendanceUpdateReqVO updateReqVO) {
         attendanceService.updateAttendance(updateReqVO, getLoginUserId());
@@ -107,7 +107,7 @@ public class LmsTeachingScheduleController {
     }
 
     @PutMapping("/update-replay")
-    @Operation(summary = "修改直播回放地址")
+    @Operation(summary = "更新直播回放地址")
     @PreAuthorize("@ss.hasPermission('lms:teaching-schedule:playback')")
     public CommonResult<Boolean> updateReplay(@Valid @RequestBody LmsTeachingReplayUpdateReqVO updateReqVO) {
         attendanceService.updateReplay(updateReqVO, getLoginUserId());

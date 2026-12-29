@@ -47,7 +47,7 @@ public class LmsLessonRecordController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/list")
-    @Operation(summary = "获得选课的课时学习明细", description = "包含还没有学习的课时")
+    @Operation(summary = "查询选课的课时学习明细", description = "包含还没有学习的课时")
     @PreAuthorize("@ss.hasPermission('lms:study-archive:query')")
     public CommonResult<List<LmsLessonRecordRespVO>> getLessonRecordList(@Valid LmsLessonRecordListReqVO listReqVO) {
         List<LmsCourseLessonDO> lessons = learnService.getLessonListByEnrollmentId(listReqVO.getEnrollmentId());

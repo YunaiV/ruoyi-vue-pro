@@ -14,7 +14,7 @@ import java.util.List;
 public interface LmsCertificateTemplateService {
 
     /**
-     * 创建证书模板
+     * 新增证书模板
      *
      * @param createReqVO 创建信息
      * @return 模板编号
@@ -43,7 +43,7 @@ public interface LmsCertificateTemplateService {
     void validateCertificateTemplate(Long id);
 
     /**
-     * 获得证书模板
+     * 查询证书模板
      *
      * @param id 模板编号
      * @return 证书模板
@@ -51,7 +51,7 @@ public interface LmsCertificateTemplateService {
     LmsCertificateTemplateDO getCertificateTemplate(Long id);
 
     /**
-     * 获得证书模板列表
+     * 查询证书模板列表
      *
      * @param listReqVO 查询条件
      * @return 证书模板列表

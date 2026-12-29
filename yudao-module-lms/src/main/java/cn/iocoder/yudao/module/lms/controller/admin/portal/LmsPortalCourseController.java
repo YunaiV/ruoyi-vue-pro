@@ -51,7 +51,7 @@ public class LmsPortalCourseController {
     private LmsFavoriteService favoriteService;
 
     @GetMapping("/page")
-    @Operation(summary = "获得我的课程分页")
+    @Operation(summary = "查询我的课程分页")
     @PreAuthorize("@ss.hasPermission('lms:portal-course:query')")
     public CommonResult<PageResult<LmsPortalMyCourseRespVO>> getMyCoursePage(@Valid LmsPortalMyCoursePageReqVO pageReqVO) {
         PageResult<LmsEnrollmentDO> pageResult = enrollmentService.getMyEnrollmentPage(pageReqVO, getLoginUserId());

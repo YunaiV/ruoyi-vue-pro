@@ -59,7 +59,7 @@ public class LmsTeachingQaController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得学员答疑分页", description = "默认只查询本人课程")
+    @Operation(summary = "查询学员答疑分页", description = "默认只查询本人课程")
     @PreAuthorize("@ss.hasPermission('lms:teaching-qa:query')")
     public CommonResult<PageResult<LmsCourseQaRespVO>> getQaPage(@Valid LmsTeachingQaPageReqVO pageReqVO) {
         PageResult<LmsCourseQaDO> pageResult = courseQaService.getTeachingQaPage(pageReqVO, getLoginUserId());

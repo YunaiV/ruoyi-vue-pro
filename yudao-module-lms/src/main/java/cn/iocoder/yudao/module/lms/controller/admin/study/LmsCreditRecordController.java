@@ -62,7 +62,7 @@ public class LmsCreditRecordController {
     private DeptApi deptApi;
 
     @GetMapping("/summary-page")
-    @Operation(summary = "获得年度学分汇总分页")
+    @Operation(summary = "查询年度学分汇总分页")
     @PreAuthorize("@ss.hasPermission('lms:credit-record:query')")
     public CommonResult<PageResult<LmsCreditSummaryRespVO>> getCreditSummaryPage(@Valid LmsCreditSummaryPageReqVO pageReqVO) {
         PageResult<LmsCreditRecordDO> pageResult = creditRecordService.getCreditSummaryPage(pageReqVO);
@@ -70,7 +70,7 @@ public class LmsCreditRecordController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得学分流水分页")
+    @Operation(summary = "查询学分流水分页")
     @PreAuthorize("@ss.hasPermission('lms:credit-record:query')")
     public CommonResult<PageResult<LmsCreditRecordRespVO>> getCreditRecordPage(@Valid LmsCreditRecordPageReqVO pageReqVO) {
         PageResult<LmsCreditRecordDO> pageResult = creditRecordService.getCreditRecordPage(pageReqVO);
