@@ -67,7 +67,7 @@ public class ExamCategoryServiceImpl implements ExamCategoryService {
         validateCategoryNameUnique(null, createReqVO.getType(), createReqVO.getParentId(), createReqVO.getName());
 
         // 2. 插入
-        ExamCategoryDO category = BeanUtils.toBean(createReqVO, ExamCategoryDO.class).setId(null);
+        ExamCategoryDO category = BeanUtils.toBean(createReqVO, ExamCategoryDO.class);
         categoryMapper.insert(category);
         return category.getId();
     }
@@ -84,7 +84,8 @@ public class ExamCategoryServiceImpl implements ExamCategoryService {
                 updateReqVO.getName());
 
         // 2. 更新
-        categoryMapper.updateById(BeanUtils.toBean(updateReqVO, ExamCategoryDO.class));
+        ExamCategoryDO updateObj = BeanUtils.toBean(updateReqVO, ExamCategoryDO.class);
+        categoryMapper.updateById(updateObj);
     }
 
     /**

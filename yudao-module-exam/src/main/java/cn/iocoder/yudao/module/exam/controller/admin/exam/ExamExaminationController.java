@@ -48,7 +48,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 
-@Tag(name = "管理后台 - 考试场次")
+@Tag(name = "管理后台 - EXAM 考试场次")
 @RestController
 @RequestMapping("/exam/examination")
 @Validated
@@ -196,12 +196,14 @@ public class ExamExaminationController {
             Map<Integer, Long> countMap = answerCountMap.getOrDefault(exam.getId(), Collections.emptyMap());
             long answeringCount = countMap.getOrDefault(ExamAnswerStatusEnum.ANSWERING.getStatus(), 0L);
             long totalCount = countMap.values().stream().mapToLong(Long::longValue).sum();
-            return respVO.setPasswordRequired(StrUtil.isNotEmpty(exam.getAccessPassword()))
-                    .setMarkerUserIds(CollUtil.emptyIfNull(exam.getMarkerUserIds()))
-                    .setDisplayStatus(ExamExaminationDisplayStatusEnum.valueOf(exam.getStatus(), exam.getStartTime(), exam.getEndTime(), now).getStatus())
+            Integer displayStatus = ExamExaminationDisplayStatusEnum.valueOf(exam.getStatus(), exam.getStartTime(),
+                    exam.getEndTime(), now).getStatus();
+            respVO.setPasswordRequired(StrUtil.isNotEmpty(exam.getAccessPassword()))
+                    .setMarkerUserIds(CollUtil.emptyIfNull(exam.getMarkerUserIds())).setDisplayStatus(displayStatus)
                     .setCandidateCount(candidateCountMap.getOrDefault(exam.getId(), 0L))
                     .setAnsweringCount(answeringCount).setSubmittedCount(totalCount - answeringCount)
                     .setMarkingCount(countMap.getOrDefault(ExamAnswerStatusEnum.MARKING.getStatus(), 0L));
+            return respVO;
         });
     }
 

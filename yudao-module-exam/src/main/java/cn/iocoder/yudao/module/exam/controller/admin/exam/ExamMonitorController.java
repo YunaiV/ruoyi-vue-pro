@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.exam.controller.admin.exam;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
@@ -47,7 +48,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "管理后台 - 在考监控")
+@Tag(name = "管理后台 - EXAM 在考监控")
 @RestController
 @RequestMapping("/exam/monitor")
 @Validated
@@ -79,26 +80,7 @@ public class ExamMonitorController {
     public CommonResult<PageResult<ExamMonitorAnswerRespVO>> getMonitorAnswerPage(
             @Valid ExamMonitorAnswerPageReqVO pageReqVO) {
         PageResult<ExamAnswerDO> pageResult = answerService.getMonitorAnswerPage(pageReqVO);
-        Map<Long, ExamCandidateDO> candidateMap = candidateService.getCandidateMap(
-                convertSet(pageResult.getList(), ExamAnswerDO::getCandidateId));
-        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(
-                convertSet(pageResult.getList(), ExamAnswerDO::getUserId));
-        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(userMap.values(), AdminUserRespDTO::getDeptId));
-        Map<Long, Long> answeredCountMap = answerService.getAnsweredCountMap(
-                convertSet(pageResult.getList(), ExamAnswerDO::getId));
-        LocalDateTime now = LocalDateTime.now();
-        return success(BeanUtils.toBean(pageResult, ExamMonitorAnswerRespVO.class, answer -> {
-            MapUtils.findAndThen(candidateMap, answer.getCandidateId(), candidate -> {
-                answer.setExtraMinutes(candidate.getExtraMinutes());
-                MapUtils.findAndThen(userMap, candidate.getUserId(), user -> {
-                    answer.setNickname(user.getNickname());
-                    MapUtils.findAndThen(deptMap, user.getDeptId(), dept -> answer.setDeptName(dept.getName()));
-                });
-            });
-            answer.setAnsweredCount(answeredCountMap.getOrDefault(answer.getId(), 0L))
-                    .setOnline(ObjUtil.equal(answer.getStatus(), ExamAnswerStatusEnum.ANSWERING.getStatus())
-                            && ExamAnswerUtils.isOnline(answer.getLastHeartbeatTime(), now));
-        }));
+        return success(buildMonitorAnswerPage(pageResult));
     }
 
     @GetMapping("/event-list")
@@ -145,6 +127,42 @@ public class ExamMonitorController {
     public CommonResult<Boolean> violateAnswer(@Valid @RequestBody ExamMonitorViolateReqVO reqVO) {
         answerService.violateAnswer(reqVO.getAnswerId(), reqVO.getReason(), getLoginUserId());
         return success(true);
+    }
+
+    // ========== VO 拼装 ==========
+
+    /**
+     * 拼装在考监控的答卷分页：补充考生姓名、部门、个人加时、已答题数与是否在线
+     *
+     * @param pageResult 答卷分页
+     * @return 在考监控的答卷分页
+     */
+    private PageResult<ExamMonitorAnswerRespVO> buildMonitorAnswerPage(PageResult<ExamAnswerDO> pageResult) {
+        if (CollUtil.isEmpty(pageResult.getList())) {
+            return PageResult.empty(pageResult.getTotal());
+        }
+        // 1. 查询考生、用户与部门，以及已答题数
+        List<ExamAnswerDO> answers = pageResult.getList();
+        Map<Long, ExamCandidateDO> candidateMap = candidateService.getCandidateMap(
+                convertSet(answers, ExamAnswerDO::getCandidateId));
+        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(answers, ExamAnswerDO::getUserId));
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(userMap.values(), AdminUserRespDTO::getDeptId));
+        Map<Long, Long> answeredCountMap = answerService.getAnsweredCountMap(convertSet(answers, ExamAnswerDO::getId));
+
+        // 2. 拼装 VO
+        LocalDateTime now = LocalDateTime.now();
+        return BeanUtils.toBean(pageResult, ExamMonitorAnswerRespVO.class, answer -> {
+            MapUtils.findAndThen(candidateMap, answer.getCandidateId(), candidate -> {
+                answer.setExtraMinutes(candidate.getExtraMinutes());
+                MapUtils.findAndThen(userMap, candidate.getUserId(), user -> {
+                    answer.setNickname(user.getNickname());
+                    MapUtils.findAndThen(deptMap, user.getDeptId(), dept -> answer.setDeptName(dept.getName()));
+                });
+            });
+            answer.setAnsweredCount(answeredCountMap.getOrDefault(answer.getId(), 0L))
+                    .setOnline(ObjUtil.equal(answer.getStatus(), ExamAnswerStatusEnum.ANSWERING.getStatus())
+                            && ExamAnswerUtils.isOnline(answer.getLastHeartbeatTime(), now));
+        });
     }
 
 }

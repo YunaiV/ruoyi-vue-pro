@@ -27,6 +27,7 @@ import org.springframework.validation.annotation.Validated;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.function.LongFunction;
@@ -124,7 +125,7 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
     @Transactional(rollbackFor = Exception.class)
     public void updateWrongQuestionRight(Long userId, Long questionId) {
         userQuestionMapper.updateRightStreakIncr(userId, questionId);
-        userQuestionMapper.updateWrongRemoveByRightStreak(userId, questionId, WRONG_REMOVE_RIGHT_STREAK);
+        userQuestionMapper.updateWrongRemoveByRightStreakGe(userId, questionId, WRONG_REMOVE_RIGHT_STREAK);
     }
 
     @Override
@@ -134,7 +135,7 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
     }
 
     @Override
-    public void removeWrongQuestion(Long userId, Long questionId) {
+    public void removeWrongQuestion(Long questionId, Long userId) {
         if (userQuestionMapper.updateWrongRemove(userId, questionId) == 0) {
             throw exception(PRACTICE_QUESTION_NOT_ACCESSIBLE);
         }
@@ -143,7 +144,7 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
     // ========== 收藏 ==========
 
     @Override
-    public void updateFavorite(Long userId, Long questionId, Boolean favorite) {
+    public void updateFavorite(Long questionId, Boolean favorite, Long userId) {
         LocalDateTime now = LocalDateTime.now();
         // 已存在记录时直接按主键更新，允许取消收藏已被软删除的试题
         ExamUserQuestionDO exist = userQuestionMapper.selectByUserIdAndQuestionId(userId, questionId);
@@ -151,7 +152,7 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
             userQuestionMapper.updateFavoriteById(exist.getId(), favorite, now);
             return;
         }
-        if (!Boolean.TRUE.equals(favorite)) {
+        if (!favorite) {
             return;
         }
         ExamQuestionDO question = validateQuestionAccessible(userId, questionId);
@@ -180,7 +181,9 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
         }
         // 情况三：在本人的答卷中，且答案已可见
         List<ExamAnswerDO> answers = answerService.getFinishedAnswerListByUserIdAndQuestionId(userId, questionId);
-        for (ExamExaminationDO exam : examService.getExamMap(convertSet(answers, ExamAnswerDO::getExaminationId)).values()) {
+        Collection<ExamExaminationDO> exams = examService.getExamMap(
+                convertSet(answers, ExamAnswerDO::getExaminationId)).values();
+        for (ExamExaminationDO exam : exams) {
             if (examService.isAnswerVisible(exam)) {
                 return question;
             }
@@ -235,7 +238,38 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
         }
         ExamAnswerDO answer = answerService.getAnswerByIdAndUserId(
                 userQuestion.getLastWrongSourceId(), userQuestion.getUserId());
-        return answer == null || examService.isAnswerVisible(examService.getExam(answer.getExaminationId()));
+        if (answer == null) {
+            return true;
+        }
+        ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
+        return examService.isAnswerVisible(exam);
+    }
+
+    @Override
+    public Map<Long, Boolean> getAnswerVisibleMap(List<ExamUserQuestionDO> userQuestions) {
+        if (CollUtil.isEmpty(userQuestions)) {
+            return Collections.emptyMap();
+        }
+        // 1. 批量查询最近答错来源为考试的答卷
+        List<ExamUserQuestionDO> examSourceList = filterList(userQuestions, userQuestion -> ObjUtil.equal(
+                userQuestion.getLastWrongSourceType(), ExamWrongSourceTypeEnum.EXAM.getType()));
+        Map<Long, ExamAnswerDO> answerMap = answerService.getAnswerMap(
+                convertSet(examSourceList, ExamUserQuestionDO::getLastWrongSourceId));
+        // 2. 按考试维度，一次算完答案是否可见
+        Collection<ExamExaminationDO> exams = examService.getExamMap(
+                convertSet(answerMap.values(), ExamAnswerDO::getExaminationId)).values();
+        Map<Long, Boolean> examVisibleMap = convertMap(exams, ExamExaminationDO::getId, examService::isAnswerVisible);
+        // 3. 逐条判断：来源不是考试、答卷不存在或不是本人、考试已删除时，均可见
+        return convertMap(userQuestions, ExamUserQuestionDO::getId, userQuestion -> {
+            if (ObjUtil.notEqual(userQuestion.getLastWrongSourceType(), ExamWrongSourceTypeEnum.EXAM.getType())) {
+                return true;
+            }
+            ExamAnswerDO answer = answerMap.get(userQuestion.getLastWrongSourceId());
+            if (answer == null || ObjUtil.notEqual(answer.getUserId(), userQuestion.getUserId())) {
+                return true;
+            }
+            return examVisibleMap.getOrDefault(answer.getExaminationId(), true);
+        });
     }
 
     @Override
@@ -245,8 +279,8 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
 
     @Override
     public List<Long> getWrongQuestionIdList(Long userId, Long bankId) {
-        List<Long> questionIds = convertList(userQuestionMapper.selectListByWrong(userId, bankId),
-                ExamUserQuestionDO::getQuestionId);
+        List<ExamUserQuestionDO> wrongList = userQuestionMapper.selectListByWrong(userId, bankId);
+        List<Long> questionIds = convertList(wrongList, ExamUserQuestionDO::getQuestionId);
         // 过滤已删除的试题
         Map<Long, ExamQuestionDO> questionMap = questionService.getQuestionMap(questionIds);
         return filterList(questionIds, questionId -> ObjUtil.isNotNull(questionMap.get(questionId)));

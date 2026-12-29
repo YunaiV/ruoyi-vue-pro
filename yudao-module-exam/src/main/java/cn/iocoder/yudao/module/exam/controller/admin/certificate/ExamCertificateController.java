@@ -17,7 +17,6 @@ import cn.iocoder.yudao.module.exam.controller.admin.certificate.vo.certificate.
 import cn.iocoder.yudao.module.exam.dal.dataobject.certificate.ExamCertificateDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamCandidateDO;
 import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateService;
-import cn.iocoder.yudao.module.exam.service.exam.ExamCandidateService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
@@ -47,7 +46,7 @@ import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPOR
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 
-@Tag(name = "管理后台 - 证书")
+@Tag(name = "管理后台 - EXAM 证书")
 @RestController
 @RequestMapping("/exam/certificate")
 @Validated
@@ -55,8 +54,6 @@ public class ExamCertificateController {
 
     @Resource
     private ExamCertificateService certificateService;
-    @Resource
-    private ExamCandidateService candidateService;
 
     @Resource
     private AdminUserApi adminUserApi;

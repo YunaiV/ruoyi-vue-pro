@@ -253,7 +253,8 @@ public class ExamPaperServiceImpl implements ExamPaperService {
             }
         }
         // 3. 规则的知识点存在并启用；同一知识点只校验一次
-        for (Long knowledgeId : convertSet(reqVO.getRules(), ExamPaperComposeSaveReqVO.Rule::getKnowledgeId)) {
+        Set<Long> knowledgeIds = convertSet(reqVO.getRules(), ExamPaperComposeSaveReqVO.Rule::getKnowledgeId);
+        for (Long knowledgeId : knowledgeIds) {
             if (knowledgeId != null && ObjUtil.notEqual(knowledgeId, ExamQuestionDO.KNOWLEDGE_ID_NONE)) {
                 categoryService.validateCategory(knowledgeId, ExamCategoryTypeEnum.KNOWLEDGE.getType());
             }
@@ -636,9 +637,11 @@ public class ExamPaperServiceImpl implements ExamPaperService {
         // 2. 按大题顺序拼接
         List<ExamPaperPreviewRespVO.Section> sections = new ArrayList<>();
         int sort = 0;
-        for (ExamPaperDO.Section section : CollUtil.emptyIfNull(paper.getSections())) {
+        List<ExamPaperDO.Section> paperSections = CollUtil.emptyIfNull(paper.getSections());
+        for (ExamPaperDO.Section section : paperSections) {
             List<ExamPaperPreviewRespVO.Question> questions = new ArrayList<>();
-            for (ExamPaperQuestionDO item : questionMap.getOrDefault(section.getKey(), Collections.emptyList())) {
+            List<ExamPaperQuestionDO> sectionQuestions = questionMap.getOrDefault(section.getKey(), Collections.emptyList());
+            for (ExamPaperQuestionDO item : sectionQuestions) {
                 questions.add(buildPreviewQuestion(item, ++sort));
             }
             sections.add(new ExamPaperPreviewRespVO.Section().setTitle(section.getTitle()).setQuestions(questions));
@@ -688,7 +691,8 @@ public class ExamPaperServiceImpl implements ExamPaperService {
         Map<String, List<ExamPaperQuestionDO>> questionMap = convertMultiMap(
                 questions, ExamPaperQuestionDO::getSectionKey);
         List<ExamPaperQuestionDO> result = new ArrayList<>();
-        for (ExamPaperDO.Section section : CollUtil.emptyIfNull(paper.getSections())) {
+        List<ExamPaperDO.Section> sections = CollUtil.emptyIfNull(paper.getSections());
+        for (ExamPaperDO.Section section : sections) {
             result.addAll(questionMap.getOrDefault(section.getKey(), Collections.emptyList()));
         }
         return result;
@@ -746,8 +750,8 @@ public class ExamPaperServiceImpl implements ExamPaperService {
     }
 
     @Override
-    public List<ExamPaperDO> getPublishedPaperList() {
-        return paperMapper.selectListByStatus(ExamPaperStatusEnum.PUBLISHED.getStatus());
+    public List<ExamPaperDO> getPaperListByStatuses(Collection<Integer> statuses) {
+        return paperMapper.selectListByStatuses(statuses);
     }
 
     @Override

@@ -40,58 +40,58 @@ public interface ExamAnswerService {
     /**
      * 开考；已有答题中的答卷时，直接返回它的编号
      *
-     * @param userId 用户编号
      * @param startReqVO 开考信息
      * @param userIp 用户 IP
+     * @param userId 用户编号
      * @return 答卷编号
      */
-    Long startAnswer(Long userId, @Valid ExamPortalAnswerStartReqVO startReqVO, String userIp);
+    Long startAnswer(@Valid ExamPortalAnswerStartReqVO startReqVO, String userIp, Long userId);
 
     /**
      * 进入考场，返回试题与已保存的作答；单设备作答时生成新的会话令牌，原设备被踢下线
      *
-     * @param userId 用户编号
      * @param enterReqVO 进入信息
+     * @param userId 用户编号
      * @return 考场信息
      */
-    ExamPortalAnswerEnterRespVO enterAnswer(Long userId, @Valid ExamPortalAnswerEnterReqVO enterReqVO);
+    ExamPortalAnswerEnterRespVO enterAnswer(@Valid ExamPortalAnswerEnterReqVO enterReqVO, Long userId);
 
     /**
      * 保存作答
      *
-     * @param userId 用户编号
      * @param saveReqVO 作答信息
+     * @param userId 用户编号
      * @return 考场状态
      */
-    ExamPortalAnswerStateRespVO saveAnswerList(Long userId, @Valid ExamPortalAnswerSaveReqVO saveReqVO);
+    ExamPortalAnswerStateRespVO saveAnswerList(@Valid ExamPortalAnswerSaveReqVO saveReqVO, Long userId);
 
     /**
      * 心跳，返回最新的截止时间与监考通知；切屏达到上限时自动收卷
      *
-     * @param userId 用户编号
      * @param reqVO 请求信息
+     * @param userId 用户编号
      * @return 考场状态
      */
-    ExamPortalAnswerStateRespVO heartbeat(Long userId, @Valid ExamPortalAnswerBaseReqVO reqVO);
+    ExamPortalAnswerStateRespVO heartbeat(@Valid ExamPortalAnswerBaseReqVO reqVO, Long userId);
 
     /**
      * 上报切屏；达到上限时自动收卷
      *
-     * @param userId 用户编号
      * @param reqVO 请求信息
      * @param userIp 用户 IP
+     * @param userId 用户编号
      * @return 考场状态
      */
-    ExamPortalAnswerStateRespVO reportSwitch(Long userId, @Valid ExamPortalAnswerBaseReqVO reqVO, String userIp);
+    ExamPortalAnswerStateRespVO reportSwitch(@Valid ExamPortalAnswerBaseReqVO reqVO, String userIp, Long userId);
 
     /**
      * 考生主动交卷
      *
-     * @param userId 用户编号
      * @param reqVO 请求信息；交卷前，前端需要先保存全部作答
+     * @param userId 用户编号
      * @return 考场状态
      */
-    ExamPortalAnswerStateRespVO submitAnswer(Long userId, @Valid ExamPortalAnswerBaseReqVO reqVO);
+    ExamPortalAnswerStateRespVO submitAnswer(@Valid ExamPortalAnswerBaseReqVO reqVO, Long userId);
 
     // ========== 收卷与判分 ==========
 
@@ -245,6 +245,14 @@ public interface ExamAnswerService {
     ExamAnswerDO validateAnswerVisible(Long id, Long userId);
 
     // ========== 答卷查询 ==========
+
+    /**
+     * 查询答卷
+     *
+     * @param id 编号
+     * @return 答卷
+     */
+    ExamAnswerDO getAnswer(Long id);
 
     /**
      * 查询答卷，并锁定

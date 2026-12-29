@@ -19,6 +19,9 @@ import static cn.iocoder.yudao.module.exam.dal.redis.RedisKeyConstants.CERTIFICA
 @Repository
 public class ExamNoRedisDAO {
 
+    /**
+     * 序号的过期时间；序号按天自增，保留 2 天即可覆盖跨零点的并发生成
+     */
     private static final Duration NO_TIMEOUT = Duration.ofDays(2);
 
     @Resource

@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
-@Schema(description = "管理后台 - 考生端的答卷详情 Response VO")
+@Schema(description = "管理后台 - 考试中心的答卷详情 Response VO")
 @Data
 public class ExamPortalAnswerDetailRespVO {
 

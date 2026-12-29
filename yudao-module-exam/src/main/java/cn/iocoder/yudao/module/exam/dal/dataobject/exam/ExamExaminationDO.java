@@ -89,7 +89,9 @@ public class ExamExaminationDO extends TenantBaseDO {
      */
     private Integer minSubmitMinutes;
     /**
-     * 试卷满分快照
+     * 试卷满分
+     *
+     * 冗余 {@link ExamPaperDO#getTotalScore()}
      */
     private BigDecimal fullScore;
     /**

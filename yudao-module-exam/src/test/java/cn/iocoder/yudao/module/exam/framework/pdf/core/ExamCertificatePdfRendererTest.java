@@ -157,6 +157,7 @@ public class ExamCertificatePdfRendererTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常：直接报错，不会改用其它字体
         ServiceException ex = assertThrows(ServiceException.class, () -> renderer.render(buildCertificate(), null));
+        // 断言：错误码
         assertEquals(CERTIFICATE_PDF_FONT_INVALID.getCode(), ex.getCode());
     }
 

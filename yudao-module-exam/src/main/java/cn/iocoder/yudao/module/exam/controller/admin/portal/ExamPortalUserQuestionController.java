@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.exam.controller.admin.portal;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -34,7 +36,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "管理后台 - 考生端的个人题本")
+@Tag(name = "管理后台 - EXAM 考试中心 - 个人题本")
 @RestController
 @RequestMapping("/exam/portal/user-question")
 @Validated
@@ -64,7 +66,7 @@ public class ExamPortalUserQuestionController {
     @PreAuthorize("@ss.hasAnyPermissions('exam:portal-practice:query', 'exam:portal-user-question:query')")
     public CommonResult<Boolean> updateFavorite(@RequestParam("questionId") Long questionId,
                                                 @RequestParam("favorite") Boolean favorite) {
-        userQuestionService.updateFavorite(getLoginUserId(), questionId, favorite);
+        userQuestionService.updateFavorite(questionId, favorite, getLoginUserId());
         return success(true);
     }
 
@@ -73,16 +75,21 @@ public class ExamPortalUserQuestionController {
     @Parameter(name = "questionId", description = "试题编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('exam:portal-user-question:query')")
     public CommonResult<Boolean> removeWrongQuestion(@RequestParam("questionId") Long questionId) {
-        userQuestionService.removeWrongQuestion(getLoginUserId(), questionId);
+        userQuestionService.removeWrongQuestion(questionId, getLoginUserId());
         return success(true);
     }
 
     // ========== VO 拼装 ==========
 
     private List<ExamPortalUserQuestionRespVO> buildUserQuestionList(List<ExamUserQuestionDO> list) {
+        if (CollUtil.isEmpty(list)) {
+            return Collections.emptyList();
+        }
         Map<Long, ExamQuestionDO> questionMap = questionService.getQuestionMap(
                 convertSet(list, ExamUserQuestionDO::getQuestionId));
         Map<Long, ExamBankDO> bankMap = bankService.getBankMap(convertSet(list, ExamUserQuestionDO::getBankId));
+        // 错题来自考试、且考试答案未公布时，不返回答案与解析
+        Map<Long, Boolean> answerVisibleMap = userQuestionService.getAnswerVisibleMap(list);
         return convertList(list, userQuestion -> {
             ExamPortalUserQuestionRespVO respVO = BeanUtils.toBean(userQuestion, ExamPortalUserQuestionRespVO.class);
             MapUtils.findAndThen(bankMap, userQuestion.getBankId(), bank -> respVO.setBankName(bank.getName()));
@@ -92,8 +99,7 @@ public class ExamPortalUserQuestionController {
             }
             respVO.setStemText(ExamHtmlUtils.toSummary(question.getStem()))
                     .setStem(question.getStem()).setOptions(question.getOptions());
-            // 错题来自考试、且考试答案未公布时，不返回答案与解析
-            if (userQuestionService.isAnswerVisible(userQuestion)) {
+            if (answerVisibleMap.getOrDefault(userQuestion.getId(), false)) {
                 respVO.setStandardAnswer(question.getStandardAnswer()).setAnalysis(question.getAnalysis());
             }
             return respVO;

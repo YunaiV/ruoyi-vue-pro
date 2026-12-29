@@ -161,7 +161,7 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
     private ExamQuestionDO essay;
 
     @Resource
-    private ExamAnswerService answerService;
+    private ExamAnswerServiceImpl answerService;
     @Resource
     private ExamCandidateService candidateService;
     @Resource
@@ -396,8 +396,6 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> answerService.validateAnswerVisible(answerId, USER_ID_B), ANSWER_NOT_EXISTS);
     }
 
-    // ========== 考生作答 ==========
-
     @Test
     public void testStartAnswer_success() {
         // 准备参数
@@ -433,11 +431,11 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         Long examinationId = createExam(false, exam -> {});
         Long answerId = startAnswer(examinationId, USER_ID_A);
         String token = enterAnswer(answerId, USER_ID_A);
-        answerService.saveAnswerList(USER_ID_A, buildSaveReqVO(answerId, token, buildAnswer(answerId, single, "A"),
-                buildAnswer(answerId, blank, "错误", "错误")));
+        answerService.saveAnswerList(buildSaveReqVO(answerId, token, buildAnswer(answerId, single, "A"),
+                buildAnswer(answerId, blank, "错误", "错误")), USER_ID_A);
 
         // 调用：同一答卷同时交卷
-        executeConcurrently(() -> answerService.submitAnswer(USER_ID_A, buildBaseReqVO(answerId, token)));
+        executeConcurrently(() -> answerService.submitAnswer(buildBaseReqVO(answerId, token), USER_ID_A));
         // 断言：只判分、同步错题 1 次
         ExamAnswerDO answer = answerMapper.selectById(answerId);
         assertEquals(ExamAnswerStatusEnum.FINISHED.getStatus(), answer.getStatus());
@@ -533,11 +531,11 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         ExamPortalAnswerStartReqVO reqVO = new ExamPortalAnswerStartReqVO().setExaminationId(examinationId).setPassword("1");
 
         // 调用，并断言异常：口令错误
-        assertServiceException(() -> answerService.startAnswer(USER_ID_A, reqVO, USER_IP), ANSWER_PASSWORD_ERROR);
+        assertServiceException(() -> answerService.startAnswer(reqVO, USER_IP, USER_ID_A), ANSWER_PASSWORD_ERROR);
 
         // 调用，并断言：口令正确
         reqVO.setPassword("1024");
-        assertTrue(answerService.startAnswer(USER_ID_A, reqVO, USER_IP) > 0);
+        assertTrue(answerService.startAnswer(reqVO, USER_IP, USER_ID_A) > 0);
     }
 
     @Test
@@ -549,7 +547,7 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         reqVO.setAnswerId(answerId);
 
         // 调用
-        ExamPortalAnswerEnterRespVO respVO = answerService.enterAnswer(USER_ID_A, reqVO);
+        ExamPortalAnswerEnterRespVO respVO = answerService.enterAnswer(reqVO, USER_ID_A);
         // 断言：不能包含答案、解析、判分规则
         assertEquals(ExamPortalAnswerResultEnum.OK.getResult(), respVO.getResult());
         assertEquals(4, respVO.getQuestions().size());
@@ -569,11 +567,11 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常：用户 B 不能访问用户 A 的答卷，即使拿到了令牌
         assertServiceException(() -> enterAnswer(answerId, USER_ID_B), ANSWER_NOT_EXISTS);
-        assertServiceException(() -> answerService.saveAnswerList(USER_ID_B, buildSaveReqVO(answerId, sessionToken)),
+        assertServiceException(() -> answerService.saveAnswerList(buildSaveReqVO(answerId, sessionToken), USER_ID_B),
                 ANSWER_NOT_EXISTS);
-        assertServiceException(() -> answerService.heartbeat(USER_ID_B, buildBaseReqVO(answerId, sessionToken)),
+        assertServiceException(() -> answerService.heartbeat(buildBaseReqVO(answerId, sessionToken), USER_ID_B),
                 ANSWER_NOT_EXISTS);
-        assertServiceException(() -> answerService.submitAnswer(USER_ID_B, buildBaseReqVO(answerId, sessionToken)),
+        assertServiceException(() -> answerService.submitAnswer(buildBaseReqVO(answerId, sessionToken), USER_ID_B),
                 ANSWER_NOT_EXISTS);
     }
 
@@ -588,12 +586,12 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         String newToken = enterAnswer(answerId, USER_ID_A);
         assertNotEquals(oldToken, newToken);
 
-        // 断言：原设备被踢下线，且不能保存作答
-        ExamPortalAnswerStateRespVO saveRespVO = answerService.saveAnswerList(USER_ID_A, buildSaveReqVO(
-                answerId, oldToken, buildAnswer(answerId, single, "A")));
+        // 调用，并断言：原设备被踢下线，且不能保存作答
+        ExamPortalAnswerStateRespVO saveRespVO = answerService.saveAnswerList(buildSaveReqVO(
+                answerId, oldToken, buildAnswer(answerId, single, "A")), USER_ID_A);
         assertEquals(ExamPortalAnswerResultEnum.KICKED.getResult(), saveRespVO.getResult());
         assertEquals(ExamPortalAnswerResultEnum.KICKED.getResult(),
-                answerService.heartbeat(USER_ID_A, buildBaseReqVO(answerId, oldToken)).getResult());
+                answerService.heartbeat(buildBaseReqVO(answerId, oldToken), USER_ID_A).getResult());
         assertTrue(getAnswerQuestion(answerId, single).getUserAnswer().isEmpty());
     }
 
@@ -604,12 +602,12 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         String token = enterAnswer(answerId, USER_ID_A);
 
         // 调用，并断言：同一请求内重复提交时，以最后一次为准
-        assertEquals(ExamPortalAnswerResultEnum.OK.getResult(), answerService.saveAnswerList(USER_ID_A, buildSaveReqVO(
-                answerId, token, buildAnswer(answerId, single, "B"), buildAnswer(answerId, single, "C"))).getResult());
+        assertEquals(ExamPortalAnswerResultEnum.OK.getResult(), answerService.saveAnswerList(buildSaveReqVO(
+                answerId, token, buildAnswer(answerId, single, "B"), buildAnswer(answerId, single, "C")), USER_ID_A).getResult());
         assertEquals(Collections.singletonList("C"), getAnswerQuestion(answerId, single).getUserAnswer());
 
         // 调用，并断言：后到达的作答覆盖之前的作答
-        answerService.saveAnswerList(USER_ID_A, buildSaveReqVO(answerId, token, buildAnswer(answerId, single, "A")));
+        answerService.saveAnswerList(buildSaveReqVO(answerId, token, buildAnswer(answerId, single, "A")), USER_ID_A);
         assertEquals(Collections.singletonList("A"), getAnswerQuestion(answerId, single).getUserAnswer());
     }
 
@@ -621,20 +619,20 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         Long otherAnswerId = startAnswer(createExam(false, exam -> {}), USER_ID_B);
 
         // 调用，并断言异常：单选题提交多个选项
-        assertServiceException(() -> answerService.saveAnswerList(USER_ID_A, buildSaveReqVO(answerId, token,
-                buildAnswer(answerId, single, "A", "B"))), ANSWER_CONTENT_INVALID);
+        assertServiceException(() -> answerService.saveAnswerList(buildSaveReqVO(answerId, token,
+                buildAnswer(answerId, single, "A", "B")), USER_ID_A), ANSWER_CONTENT_INVALID);
 
         // 调用，并断言异常：选项标识不正确
-        assertServiceException(() -> answerService.saveAnswerList(USER_ID_A, buildSaveReqVO(answerId, token,
-                buildAnswer(answerId, multiple, "<script>"))), ANSWER_CONTENT_INVALID);
+        assertServiceException(() -> answerService.saveAnswerList(buildSaveReqVO(answerId, token,
+                buildAnswer(answerId, multiple, "<script>")), USER_ID_A), ANSWER_CONTENT_INVALID);
 
         // 调用，并断言异常：附件地址不正确
-        assertServiceException(() -> answerService.saveAnswerList(USER_ID_A, buildSaveReqVO(answerId, token,
-                buildAnswer(answerId, essay, "作答", "javascript:alert(1)"))), ANSWER_ATTACHMENT_INVALID);
+        assertServiceException(() -> answerService.saveAnswerList(buildSaveReqVO(answerId, token,
+                buildAnswer(answerId, essay, "作答", "javascript:alert(1)")), USER_ID_A), ANSWER_ATTACHMENT_INVALID);
 
         // 调用，并断言异常：提交其他人答卷的试题
-        assertServiceException(() -> answerService.saveAnswerList(USER_ID_A, buildSaveReqVO(answerId, token,
-                buildAnswer(otherAnswerId, single, "A"))), ANSWER_CONTENT_INVALID);
+        assertServiceException(() -> answerService.saveAnswerList(buildSaveReqVO(answerId, token,
+                buildAnswer(otherAnswerId, single, "A")), USER_ID_A), ANSWER_CONTENT_INVALID);
     }
 
     @Test
@@ -647,7 +645,7 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言：每次心跳都返回最近的监考通知，由前端去重
         for (int i = 0; i < 2; i++) {
-            ExamPortalAnswerStateRespVO respVO = answerService.heartbeat(USER_ID_A, buildBaseReqVO(answerId, token));
+            ExamPortalAnswerStateRespVO respVO = answerService.heartbeat(buildBaseReqVO(answerId, token), USER_ID_A);
             assertEquals(ExamPortalAnswerResultEnum.OK.getResult(), respVO.getResult());
             assertEquals(2, respVO.getNotices().size());
             assertEquals(ExamEventTypeEnum.WARN.getType(), respVO.getNotices().get(0).getEventType());
@@ -664,15 +662,15 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         Long answerId = startAnswer(examinationId, USER_ID_A);
         String token = enterAnswer(answerId, USER_ID_A);
 
-        answerService.saveAnswerList(USER_ID_A, buildSaveReqVO(answerId, token, buildAnswer(answerId, single, "A")));
+        answerService.saveAnswerList(buildSaveReqVO(answerId, token, buildAnswer(answerId, single, "A")), USER_ID_A);
 
         // 调用，并断言：第 1 次
-        ExamPortalAnswerStateRespVO respVO = answerService.reportSwitch(USER_ID_A, buildBaseReqVO(answerId, token), USER_IP);
+        ExamPortalAnswerStateRespVO respVO = answerService.reportSwitch(buildBaseReqVO(answerId, token), USER_IP, USER_ID_A);
         assertEquals(ExamPortalAnswerResultEnum.OK.getResult(), respVO.getResult());
         assertEquals(1, respVO.getSwitchCount());
 
         // 调用，并断言：达到上限，自动收卷，已保存的作答参与判分
-        respVO = answerService.reportSwitch(USER_ID_A, buildBaseReqVO(answerId, token), USER_IP);
+        respVO = answerService.reportSwitch(buildBaseReqVO(answerId, token), USER_IP, USER_ID_A);
         assertEquals(ExamPortalAnswerResultEnum.SUBMITTED.getResult(), respVO.getResult());
         ExamAnswerDO answer = answerMapper.selectById(answerId);
         assertEquals(ExamSubmitTypeEnum.SWITCH.getType(), answer.getSubmitType());
@@ -689,7 +687,7 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言：心跳时补查上限，自动收卷
         assertEquals(ExamPortalAnswerResultEnum.SUBMITTED.getResult(),
-                answerService.heartbeat(USER_ID_A, buildBaseReqVO(answerId, token)).getResult());
+                answerService.heartbeat(buildBaseReqVO(answerId, token), USER_ID_A).getResult());
         assertEquals(ExamSubmitTypeEnum.SWITCH.getType(), answerMapper.selectById(answerId).getSubmitType());
     }
 
@@ -718,7 +716,7 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         String token = enterAnswer(answerId, USER_ID_A);
 
         // 调用，并断言异常
-        assertServiceException(() -> answerService.submitAnswer(USER_ID_A, buildBaseReqVO(answerId, token)),
+        assertServiceException(() -> answerService.submitAnswer(buildBaseReqVO(answerId, token), USER_ID_A),
                 ANSWER_MIN_SUBMIT, 10);
     }
 
@@ -731,10 +729,10 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         answerMapper.updateById(new ExamAnswerDO().setId(answerId).setDeadlineTime(deadlineTime));
 
         // 调用，并断言：超时后的作答不能保存，按截止时间收卷
-        assertEquals(ExamPortalAnswerResultEnum.SUBMITTED.getResult(), answerService.saveAnswerList(USER_ID_A,
-                buildSaveReqVO(answerId, token, buildAnswer(answerId, single, "A"))).getResult());
-        assertEquals(ExamPortalAnswerResultEnum.SUBMITTED.getResult(), answerService.submitAnswer(USER_ID_A,
-                buildBaseReqVO(answerId, token)).getResult());
+        assertEquals(ExamPortalAnswerResultEnum.SUBMITTED.getResult(), answerService.saveAnswerList(buildSaveReqVO(answerId, token, buildAnswer(answerId, single, "A")),
+                USER_ID_A).getResult());
+        assertEquals(ExamPortalAnswerResultEnum.SUBMITTED.getResult(), answerService.submitAnswer(buildBaseReqVO(answerId, token),
+                USER_ID_A).getResult());
         ExamAnswerDO answer = answerMapper.selectById(answerId);
         assertEquals(ExamSubmitTypeEnum.TIMEOUT.getType(), answer.getSubmitType());
         assertEquals(deadlineTime, answer.getSubmitTime());
@@ -747,7 +745,7 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         // 准备参数：首次分；第 1 次未作答得 0 分，第 2 次 8 分
         Long examinationId = createExam(false, exam -> exam.setMaxAttempts(2).setScoreStrategy(3));
         Long firstAnswerId = startAnswer(examinationId, USER_ID_A);
-        answerService.submitAnswer(USER_ID_A, buildBaseReqVO(firstAnswerId, enterAnswer(firstAnswerId, USER_ID_A)));
+        answerService.submitAnswer(buildBaseReqVO(firstAnswerId, enterAnswer(firstAnswerId, USER_ID_A)), USER_ID_A);
 
         // 调用
         submitAnswer(examinationId, USER_ID_A, false);
@@ -756,8 +754,6 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         assertEquals(firstAnswerId, candidate.getValidAnswerId());
         assertEquals(ExamPassStatusEnum.FAILED.getStatus(), candidate.getPassStatus());
     }
-
-    // ========== 出分后处理 ==========
 
     @Test
     public void testHandleAnswerFinished_answerVisibleAfterExam() {
@@ -769,12 +765,28 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         submitAnswer(examinationId, USER_ID_A, false);
         assertEquals(1, getUserQuestion().getWrongCount());
         assertFalse(userQuestionService.isAnswerVisible(getUserQuestion()));
+        assertFalse(getAnswerVisibleByMap(getUserQuestion()));
 
         // 调用，并断言：考试结束后答案可见，考试结束的处理也不会重复累加
         endExam(examinationId);
         examService.handleExamEnded(examService.getExam(examinationId));
         assertTrue(userQuestionService.isAnswerVisible(getUserQuestion()));
+        assertTrue(getAnswerVisibleByMap(getUserQuestion()));
         assertEquals(1, getUserQuestion().getWrongCount());
+    }
+
+    @Test
+    public void testGetAnswerVisibleMap_empty() {
+        // 调用，并断言：空列表直接返回空 Map
+        assertTrue(userQuestionService.getAnswerVisibleMap(Collections.emptyList()).isEmpty());
+    }
+
+    /**
+     * 批量判断单条个人题本的答案是否可见，与 isAnswerVisible 的结果比对
+     */
+    private boolean getAnswerVisibleByMap(ExamUserQuestionDO userQuestion) {
+        return userQuestionService.getAnswerVisibleMap(Collections.singletonList(userQuestion))
+                .get(userQuestion.getId());
     }
 
     @Test
@@ -800,8 +812,6 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
     private ExamUserQuestionDO getUserQuestion() {
         return userQuestionService.getUserQuestion(USER_ID_A, blank.getId());
     }
-
-    // ========== 构造数据 ==========
 
     private Long createBank(String name, boolean practiceEnabled) {
         ExamBankDO bank = new ExamBankDO().setCategoryId(0L).setName(name).setPracticeEnabled(practiceEnabled)
@@ -875,13 +885,13 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
     }
 
     private Long startAnswer(Long examinationId, Long userId) {
-        return answerService.startAnswer(userId, new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP);
+        return answerService.startAnswer(new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP, userId);
     }
 
     private String enterAnswer(Long answerId, Long userId) {
         ExamPortalAnswerEnterReqVO reqVO = new ExamPortalAnswerEnterReqVO();
         reqVO.setAnswerId(answerId);
-        return answerService.enterAnswer(userId, reqVO).getSessionToken();
+        return answerService.enterAnswer(reqVO, userId).getSessionToken();
     }
 
     private ExamPortalAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
@@ -922,9 +932,9 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         if (withEssay) {
             items.add(buildAnswer(answerId, essay, "我的作答"));
         }
-        answerService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
-                items.toArray(new ExamPortalAnswerItemReqVO[0])));
-        answerService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
+        answerService.saveAnswerList(buildSaveReqVO(answerId, sessionToken,
+                items.toArray(new ExamPortalAnswerItemReqVO[0])), userId);
+        answerService.submitAnswer(buildBaseReqVO(answerId, sessionToken), userId);
         return answerId;
     }
 

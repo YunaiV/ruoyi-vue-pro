@@ -7,7 +7,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 import java.util.List;
 
-@Schema(description = "管理后台 - 考生端的个人题本 Response VO")
+@Schema(description = "管理后台 - 考试中心的个人题本 Response VO")
 @Data
 public class ExamPortalUserQuestionRespVO {
 

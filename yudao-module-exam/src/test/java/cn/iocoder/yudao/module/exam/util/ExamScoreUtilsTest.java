@@ -264,10 +264,12 @@ public class ExamScoreUtilsTest {
 
         // 调用，并断言：没有勘误时，按原答案判分
         assertResult(ExamScoreUtils.evaluateQuestion(question, null), ExamAnswerResultEnum.WRONG, "0");
+
         // 调用，并断言：勘误为 B 后，按新答案判分，并写回快照
         assertResult(ExamScoreUtils.evaluateQuestion(question, new ExamExaminationDO.Correction()
                 .setStandardAnswer(values("B"))), ExamAnswerResultEnum.RIGHT, "2");
         assertEquals(answer("B"), question.getSnapshot().getStandardAnswer().getValues());
+
         // 调用，并断言：全员满分时，不看作答
         ExamScoreResultRespBO result = ExamScoreUtils.evaluateQuestion(question.setUserAnswer(answer("C")),
                 new ExamExaminationDO.Correction().setFullScore(true));

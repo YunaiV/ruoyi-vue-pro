@@ -39,6 +39,10 @@ public class ExamQuestionDO extends TenantBaseDO {
      * 知识点编号 - 未设置
      */
     public static final Long KNOWLEDGE_ID_NONE = 0L;
+    /**
+     * Excel 导入的行数上限
+     */
+    public static final int EXCEL_IMPORT_MAX_COUNT = 1000;
 
     /**
      * 试题编号

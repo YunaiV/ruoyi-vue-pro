@@ -150,7 +150,7 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
     // ========== 考生作答：开考 ==========
 
     @Override
-    public Long startAnswer(Long userId, ExamPortalAnswerStartReqVO startReqVO, String userIp) {
+    public Long startAnswer(ExamPortalAnswerStartReqVO startReqVO, String userIp, Long userId) {
         // 1.1 校验考试、考生
         ExamExaminationDO exam = examService.validateExamPublished(startReqVO.getExaminationId());
         ExamCandidateDO candidate = candidateService.validateCandidate(exam.getId(), userId);
@@ -177,7 +177,7 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
         List<ExamPaperQuestionDO> paperQuestions = ExamAnswerUtils.shuffleQuestionList(
                 paperService.drawPaperQuestionList(paper, sortSeed), exam.getAntiCheatConfig(), sortSeed);
 
-        // 3. 开考；并发时，由考生行锁串行处理，并由唯一索引兜底
+        // 3. 开考；并发时，由考生行锁串行处理
         Long candidateId = candidate.getId();
         return transactionTemplate.execute(status -> createAnswer(
                 exam.getId(), candidateId, paper, sortSeed, paperQuestions, userIp));
@@ -279,7 +279,7 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
     // ========== 考生作答：进入考场 ==========
 
     @Override
-    public ExamPortalAnswerEnterRespVO enterAnswer(Long userId, ExamPortalAnswerEnterReqVO enterReqVO) {
+    public ExamPortalAnswerEnterRespVO enterAnswer(ExamPortalAnswerEnterReqVO enterReqVO, Long userId) {
         // 1. 校验本人的答卷；已超时的答卷，先收卷
         ExamAnswerDO answer = validateAnswer(enterReqVO.getAnswerId(), userId);
         if (isAnswering(answer) && ExamAnswerUtils.isTimeout(answer.getDeadlineTime(), LocalDateTime.now())) {
@@ -337,7 +337,7 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public ExamPortalAnswerStateRespVO saveAnswerList(Long userId, ExamPortalAnswerSaveReqVO saveReqVO) {
+    public ExamPortalAnswerStateRespVO saveAnswerList(ExamPortalAnswerSaveReqVO saveReqVO, Long userId) {
         // 1. 锁定答卷，与收卷互斥，避免判分后答案仍被修改
         ExamAnswerDO answer = validateAnswerForUpdate(saveReqVO.getAnswerId(), userId);
         ExamPortalAnswerStateRespVO respVO = new ExamPortalAnswerStateRespVO()
@@ -362,7 +362,7 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
     }
 
     @Override
-    public ExamPortalAnswerStateRespVO heartbeat(Long userId, ExamPortalAnswerBaseReqVO reqVO) {
+    public ExamPortalAnswerStateRespVO heartbeat(ExamPortalAnswerBaseReqVO reqVO, Long userId) {
         // 1. 校验会话
         ExamAnswerDO answer = validateAnswer(reqVO.getAnswerId(), userId);
         ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
@@ -389,7 +389,7 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
     }
 
     @Override
-    public ExamPortalAnswerStateRespVO reportSwitch(Long userId, ExamPortalAnswerBaseReqVO reqVO, String userIp) {
+    public ExamPortalAnswerStateRespVO reportSwitch(ExamPortalAnswerBaseReqVO reqVO, String userIp, Long userId) {
         // 1. 校验会话
         ExamAnswerDO answer = validateAnswer(reqVO.getAnswerId(), userId);
         ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
@@ -430,7 +430,7 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
     // ========== 考生作答：交卷 ==========
 
     @Override
-    public ExamPortalAnswerStateRespVO submitAnswer(Long userId, ExamPortalAnswerBaseReqVO reqVO) {
+    public ExamPortalAnswerStateRespVO submitAnswer(ExamPortalAnswerBaseReqVO reqVO, Long userId) {
         Long candidateId = validateAnswer(reqVO.getAnswerId(), userId).getCandidateId();
         ExamPortalAnswerStateRespVO respVO = new ExamPortalAnswerStateRespVO();
         ExamExaminationDO[] examHolder = new ExamExaminationDO[1];
@@ -882,6 +882,11 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
     }
 
     // ========== 答卷查询 ==========
+
+    @Override
+    public ExamAnswerDO getAnswer(Long id) {
+        return answerMapper.selectById(id);
+    }
 
     @Override
     public ExamAnswerDO getAnswerForUpdate(Long id) {

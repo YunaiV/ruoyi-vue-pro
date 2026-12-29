@@ -16,7 +16,6 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
 import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -42,7 +41,7 @@ public interface ExamAnswerMapper extends BaseMapperX<ExamAnswerDO> {
     }
 
     default ExamAnswerDO selectByCandidateIdAndStatus(Long candidateId, Integer status) {
-        return selectFirstOne(ExamAnswerDO::getCandidateId, candidateId, ExamAnswerDO::getStatus, status);
+        return selectOne(ExamAnswerDO::getCandidateId, candidateId, ExamAnswerDO::getStatus, status);
     }
 
     default ExamAnswerDO selectByCandidateIdAndStatusForUpdate(Long candidateId, Integer status) {

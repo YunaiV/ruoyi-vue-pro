@@ -6,7 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
-@Schema(description = "管理后台 - 考生端的开始刷题 Request VO")
+@Schema(description = "管理后台 - 考试中心的开始刷题 Request VO")
 @Data
 public class ExamPortalPracticeStartReqVO {
 

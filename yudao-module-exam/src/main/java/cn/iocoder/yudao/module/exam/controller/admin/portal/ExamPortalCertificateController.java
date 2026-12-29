@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.exam.controller.admin.portal;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.certificate.vo.certificate.ExamCertificateRespVO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.certificate.ExamCertificateDO;
 import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -22,7 +23,7 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "管理后台 - 考生端的我的证书")
+@Tag(name = "管理后台 - EXAM 考试中心 - 我的证书")
 @RestController
 @RequestMapping("/exam/portal/certificate")
 @Validated
@@ -35,8 +36,8 @@ public class ExamPortalCertificateController {
     @Operation(summary = "查询我的证书列表")
     @PreAuthorize("@ss.hasPermission('exam:portal-certificate:query')")
     public CommonResult<List<ExamCertificateRespVO>> getMyCertificateList() {
-        return success(BeanUtils.toBean(certificateService.getCertificateListByUserId(getLoginUserId()),
-                ExamCertificateRespVO.class));
+        List<ExamCertificateDO> list = certificateService.getCertificateListByUserId(getLoginUserId());
+        return success(BeanUtils.toBean(list, ExamCertificateRespVO.class));
     }
 
     @GetMapping("/download-pdf")

@@ -6,7 +6,7 @@ import lombok.Data;
 
 import java.util.List;
 
-@Schema(description = "管理后台 - 考生端的刷题试题 Response VO；不包含答案与解析")
+@Schema(description = "管理后台 - 考试中心的刷题试题 Response VO；不包含答案与解析")
 @Data
 public class ExamPortalPracticeQuestionRespVO {
 

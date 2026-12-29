@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
-@Tag(name = "管理后台 - 考情统计")
+@Tag(name = "管理后台 - EXAM 考情统计")
 @RestController
 @RequestMapping("/exam/statistics")
 @Validated
@@ -26,11 +26,11 @@ public class ExamStatisticsController {
     @Resource
     private ExamStatisticsService statisticsService;
 
-    @GetMapping("/get")
-    @Operation(summary = "查询考情统计")
+    @GetMapping("/get-summary")
+    @Operation(summary = "查询考情统计汇总")
     @Parameter(name = "examinationId", description = "考试编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('exam:examination:query')")
-    public CommonResult<ExamStatisticsRespVO> getExamStatistics(@RequestParam("examinationId") Long examinationId) {
+    public CommonResult<ExamStatisticsRespVO> getStatisticsSummary(@RequestParam("examinationId") Long examinationId) {
         return success(statisticsService.getExamStatistics(examinationId));
     }
 

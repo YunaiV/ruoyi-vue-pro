@@ -30,7 +30,7 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 
-@Tag(name = "管理后台 - 证书模板")
+@Tag(name = "管理后台 - EXAM 证书模板")
 @RestController
 @RequestMapping("/exam/certificate-template")
 @Validated

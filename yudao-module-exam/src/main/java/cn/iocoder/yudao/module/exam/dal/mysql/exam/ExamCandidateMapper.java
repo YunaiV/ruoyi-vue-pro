@@ -117,36 +117,33 @@ public interface ExamCandidateMapper extends BaseMapperX<ExamCandidateDO> {
      * 原地恢复已移出的未开考考生，清空旧的移出原因与个人调整
      */
     default int updateRestore(ExamCandidateDO updateObj) {
-        return update(null, new LambdaUpdateWrapper<ExamCandidateDO>()
+        ExamCandidateDO restoreObj = new ExamCandidateDO().setStatus(updateObj.getStatus())
+                .setExtraMinutes(0).setExtraAttempts(0).setAdjustReason("");
+        return update(restoreObj, new LambdaUpdateWrapper<ExamCandidateDO>()
                 .eq(ExamCandidateDO::getId, updateObj.getId())
-                .set(ExamCandidateDO::getStatus, updateObj.getStatus())
-                .set(ExamCandidateDO::getExtraMinutes, 0)
-                .set(ExamCandidateDO::getExtraAttempts, 0)
-                .set(ExamCandidateDO::getCustomEndTime, null, JDBC_TYPE_TIMESTAMP)
-                .set(ExamCandidateDO::getAdjustReason, ""));
+                .set(ExamCandidateDO::getCustomEndTime, null, JDBC_TYPE_TIMESTAMP));
     }
 
     /**
      * 更新个人调整；个人截止时间允许清空
      */
     default int updateAdjust(ExamCandidateDO updateObj) {
-        return update(null, new LambdaUpdateWrapper<ExamCandidateDO>()
+        ExamCandidateDO adjustObj = new ExamCandidateDO().setExtraMinutes(updateObj.getExtraMinutes())
+                .setExtraAttempts(updateObj.getExtraAttempts()).setAdjustReason(updateObj.getAdjustReason());
+        return update(adjustObj, new LambdaUpdateWrapper<ExamCandidateDO>()
                 .eq(ExamCandidateDO::getId, updateObj.getId())
-                .set(ExamCandidateDO::getExtraMinutes, updateObj.getExtraMinutes())
-                .set(ExamCandidateDO::getExtraAttempts, updateObj.getExtraAttempts())
-                .set(ExamCandidateDO::getCustomEndTime, updateObj.getCustomEndTime(), JDBC_TYPE_TIMESTAMP)
-                .set(ExamCandidateDO::getAdjustReason, updateObj.getAdjustReason()));
+                .set(ExamCandidateDO::getCustomEndTime, updateObj.getCustomEndTime(), JDBC_TYPE_TIMESTAMP));
     }
 
     /**
      * 更新最终成绩；没有出分时，有效答卷与成绩为空
      */
     default int updateScore(Long id, Long validAnswerId, BigDecimal finalScore, Integer passStatus) {
-        return update(null, new LambdaUpdateWrapper<ExamCandidateDO>()
+        ExamCandidateDO updateObj = new ExamCandidateDO().setPassStatus(passStatus);
+        return update(updateObj, new LambdaUpdateWrapper<ExamCandidateDO>()
                 .eq(ExamCandidateDO::getId, id)
                 .set(ExamCandidateDO::getValidAnswerId, validAnswerId, JDBC_TYPE_BIGINT)
-                .set(ExamCandidateDO::getFinalScore, finalScore, JDBC_TYPE_DECIMAL)
-                .set(ExamCandidateDO::getPassStatus, passStatus));
+                .set(ExamCandidateDO::getFinalScore, finalScore, JDBC_TYPE_DECIMAL));
     }
 
     default List<ExamCandidateDO> selectListByExaminationIdAndPassStatus(Long examinationId, Integer passStatus) {

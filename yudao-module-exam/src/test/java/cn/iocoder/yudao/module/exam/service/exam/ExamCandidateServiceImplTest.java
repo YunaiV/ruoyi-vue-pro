@@ -131,7 +131,7 @@ public class ExamCandidateServiceImplTest extends BaseDbUnitTest {
     private ExamQuestionDO essay;
 
     @Resource
-    private ExamCandidateService candidateService;
+    private ExamCandidateServiceImpl candidateService;
 
     @BeforeEach
     public void setUp() {
@@ -290,6 +290,7 @@ public class ExamCandidateServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：不插入考生
         assertServiceException(() -> candidateService.addCandidateList(new ExamCandidateAddReqVO()
                 .setExaminationId(examinationId).setUserIds(Collections.singletonList(MARKER_USER_ID))), USER_NOT_EXISTS);
+        // 断言：未插入考生
         assertNull(candidateService.getCandidateByExaminationIdAndUserId(examinationId, MARKER_USER_ID));
     }
 
@@ -305,8 +306,6 @@ public class ExamCandidateServiceImplTest extends BaseDbUnitTest {
         assertEquals(ExamCandidateStatusEnum.REMOVED.getStatus(),
                 candidateService.getCandidate(candidateA.getId()).getStatus());
     }
-
-    // ========== 构造数据 ==========
 
     private Long createBank(String name, boolean practiceEnabled) {
         ExamBankDO bank = new ExamBankDO().setCategoryId(0L).setName(name).setPracticeEnabled(practiceEnabled)
@@ -380,13 +379,13 @@ public class ExamCandidateServiceImplTest extends BaseDbUnitTest {
     }
 
     private Long startAnswer(Long examinationId, Long userId) {
-        return answerService.startAnswer(userId, new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP);
+        return answerService.startAnswer(new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP, userId);
     }
 
     private String enterAnswer(Long answerId, Long userId) {
         ExamPortalAnswerEnterReqVO reqVO = new ExamPortalAnswerEnterReqVO();
         reqVO.setAnswerId(answerId);
-        return answerService.enterAnswer(userId, reqVO).getSessionToken();
+        return answerService.enterAnswer(reqVO, userId).getSessionToken();
     }
 
     private ExamPortalAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
@@ -427,9 +426,9 @@ public class ExamCandidateServiceImplTest extends BaseDbUnitTest {
         if (withEssay) {
             items.add(buildAnswer(answerId, essay, "我的作答"));
         }
-        answerService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
-                items.toArray(new ExamPortalAnswerItemReqVO[0])));
-        answerService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
+        answerService.saveAnswerList(buildSaveReqVO(answerId, sessionToken,
+                items.toArray(new ExamPortalAnswerItemReqVO[0])), userId);
+        answerService.submitAnswer(buildBaseReqVO(answerId, sessionToken), userId);
         return answerId;
     }
 

@@ -24,6 +24,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -42,13 +43,16 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
+import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.QUESTION_IMPORT_FILE_INVALID;
 
-@Tag(name = "管理后台 - 考试试题")
+@Tag(name = "管理后台 - EXAM 考试试题")
 @RestController
 @RequestMapping("/exam/question")
 @Validated
+@Slf4j
 public class ExamQuestionController {
 
     @Resource
@@ -169,7 +173,8 @@ public class ExamQuestionController {
     @PreAuthorize("@ss.hasPermission('exam:question:import')")
     public CommonResult<ExamQuestionImportRespVO> parseQuestionExcel(@RequestParam("file") MultipartFile file,
                                                                      @RequestParam("bankId") Long bankId) {
-        return success(questionService.parseQuestionExcel(bankId, file));
+        List<ExamQuestionImportExcelVO> rows = readQuestionExcel(file);
+        return success(questionService.parseQuestionExcel(bankId, rows));
     }
 
     @PostMapping("/import")
@@ -181,7 +186,20 @@ public class ExamQuestionController {
     public CommonResult<ExamQuestionImportRespVO> importExcel(
             @RequestParam("file") MultipartFile file, @RequestParam("bankId") Long bankId,
             @RequestParam(value = "skipDuplicate", required = false, defaultValue = "true") Boolean skipDuplicate) {
-        return success(questionService.importQuestionExcel(bankId, file, skipDuplicate));
+        List<ExamQuestionImportExcelVO> rows = readQuestionExcel(file);
+        return success(questionService.importQuestionExcel(bankId, rows, skipDuplicate));
+    }
+
+    /**
+     * 读取 Excel 中的试题行；多读 1 行，交给 Service 判断是否超过上限
+     */
+    private List<ExamQuestionImportExcelVO> readQuestionExcel(MultipartFile file) {
+        try {
+            return ExcelUtils.read(file, ExamQuestionImportExcelVO.class, ExamQuestionDO.EXCEL_IMPORT_MAX_COUNT + 1);
+        } catch (Exception ex) {
+            log.warn("[readQuestionExcel][文件({}) 解析失败]", file.getOriginalFilename(), ex);
+            throw exception(QUESTION_IMPORT_FILE_INVALID);
+        }
     }
 
     // ========== VO 拼装 ==========

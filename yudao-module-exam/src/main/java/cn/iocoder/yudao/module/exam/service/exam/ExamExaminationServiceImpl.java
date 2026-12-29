@@ -106,7 +106,7 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
         // 2. 插入考试
         ExamExaminationDO exam = buildExam(createReqVO).setFullScore(paper.getTotalScore())
                 .setStatus(ExamExaminationStatusEnum.DRAFT.getStatus()).setCorrections(new ArrayList<>());
-        exam.setId(null).setAccessPassword(Boolean.TRUE.equals(createReqVO.getPasswordRequired())
+        exam.setAccessPassword(createReqVO.getPasswordRequired()
                 ? passwordEncoder.encode(createReqVO.getAccessPassword()) : "");
         examMapper.insert(exam);
         return exam.getId();
@@ -122,6 +122,12 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
         }
     }
 
+    /**
+     * 在事务中更新考试：校验数据与发布后锁定的字段，按状态更新，并按需重新计算答题中答卷的截止时间
+     *
+     * @param updateReqVO 更新信息
+     * @return 是否由已发布、成绩未公布的考试改为出分即显；为 true 时，需要在事务提交后颁发证书
+     */
     private boolean updateExam0(ExamExaminationSaveReqVO updateReqVO) {
         // 1.1 校验存在，且没有归档
         Long id = updateReqVO.getId();
@@ -138,7 +144,7 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
 
         // 2. 更新考试；按状态更新，避免与发布、撤回、归档互相覆盖
         ExamExaminationDO updateObj = buildExam(updateReqVO).setFullScore(paper.getTotalScore());
-        if (!Boolean.TRUE.equals(updateReqVO.getPasswordRequired())) {
+        if (!updateReqVO.getPasswordRequired()) {
             updateObj.setAccessPassword("");
         } else if (StrUtil.isNotEmpty(updateReqVO.getAccessPassword())) {
             updateObj.setAccessPassword(passwordEncoder.encode(updateReqVO.getAccessPassword()));
@@ -170,12 +176,12 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
 
     @VisibleForTesting
     ExamPaperDO validateExamSaveData(ExamExaminationSaveReqVO reqVO, ExamExaminationDO exam) {
-        // 1. 校验分类
-        if (exam == null || ObjUtil.notEqual(exam.getCategoryId(), reqVO.getCategoryId())) {
+        // 1. 校验分类；已发布的考试未更换分类时，允许分类已停用
+        boolean published = exam != null && ObjUtil.equal(exam.getStatus(), ExamExaminationStatusEnum.PUBLISHED.getStatus());
+        if (!published || ObjUtil.notEqual(exam.getCategoryId(), reqVO.getCategoryId())) {
             categoryService.validateCategory(reqVO.getCategoryId(), ExamCategoryTypeEnum.EXAM.getType());
         }
         // 2. 校验试卷；已发布的考试不能更换试卷，因此允许试卷已停用
-        boolean published = exam != null && ObjUtil.equal(exam.getStatus(), ExamExaminationStatusEnum.PUBLISHED.getStatus());
         ExamPaperDO paper = published ? paperService.getPaper(exam.getPaperId())
                 : paperService.validatePaperPublished(reqVO.getPaperId());
         // 3. 校验及格分数；时间、参考范围只依赖请求自身字段，由 ExamExaminationSaveReqVO 的 @AssertTrue 校验
@@ -184,14 +190,14 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
         }
         // 4. 校验口令
         boolean hasPassword = exam != null && StrUtil.isNotEmpty(exam.getAccessPassword());
-        if (Boolean.TRUE.equals(reqVO.getPasswordRequired()) && !hasPassword
+        if (reqVO.getPasswordRequired() && !hasPassword
                 && StrUtil.isBlank(reqVO.getAccessPassword())) {
             throw exception(EXAM_PASSWORD_REQUIRED);
         }
         // 5. 校验阅卷人
         validateExamMarker(reqVO.getMarkerUserIds(), paper);
-        // 6. 校验证书模板
-        if (reqVO.getCertificateTemplateId() != null && (exam == null
+        // 6. 校验证书模板；已发布的考试未更换证书模板时，允许模板已停用
+        if (reqVO.getCertificateTemplateId() != null && (!published
                 || ObjUtil.notEqual(exam.getCertificateTemplateId(), reqVO.getCertificateTemplateId()))) {
             certificateTemplateService.validateCertificateTemplateEnable(reqVO.getCertificateTemplateId());
         }
@@ -373,7 +379,7 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
     public void archiveExam(Long id) {
         // 1.1 校验考试已结束
         ExamExaminationDO exam = validateExamPublished(id);
-        if (LocalDateTime.now().isBefore(getExamEffectiveEndTime(exam))) {
+        if (LocalDateTimeUtils.afterNow(getExamEffectiveEndTime(exam))) {
             throw exception(EXAM_TIME_INVALID, "考试未结束，无法归档");
         }
         // 1.2 校验答卷都已完成
@@ -459,16 +465,18 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
     }
 
     @Override
-    public void handleExamEnded(ExamExaminationDO exam) {
+    public boolean handleExamEnded(ExamExaminationDO exam) {
         // 1. 校验考试已结束
-        if (LocalDateTime.now().isBefore(getExamEffectiveEndTime(exam))) {
-            return;
+        if (LocalDateTimeUtils.afterNow(getExamEffectiveEndTime(exam))) {
+            return false;
         }
         // 2. 考试结束后公布的成绩：记录公布时间，并颁发证书；只有未公布时才会更新，因此可以重复调用
-        if (ObjUtil.equal(exam.getScoreVisibleType(), ExamScoreVisibleTypeEnum.AFTER_EXAM.getType())
-                && updateExamScorePublishTime(exam.getId(), LocalDateTime.now())) {
-            certificateService.createCertificateListByExaminationId(exam.getId());
+        if (ObjUtil.notEqual(exam.getScoreVisibleType(), ExamScoreVisibleTypeEnum.AFTER_EXAM.getType())
+                || !updateExamScorePublishTime(exam.getId(), LocalDateTime.now())) {
+            return false;
         }
+        certificateService.createCertificateListByExaminationId(exam.getId());
+        return true;
     }
 
     // ========== 查询 ==========

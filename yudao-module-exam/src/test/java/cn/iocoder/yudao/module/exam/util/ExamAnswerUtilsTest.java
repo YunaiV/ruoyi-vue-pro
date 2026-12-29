@@ -40,6 +40,7 @@ public class ExamAnswerUtilsTest {
         // 调用，并断言：即时出分
         assertTrue(ExamAnswerUtils.isScoreVisible(new ExamExaminationDO()
                 .setScoreVisibleType(ExamScoreVisibleTypeEnum.IMMEDIATE.getType())));
+
         // 调用，并断言：手动公布，未公布、已公布
         ExamExaminationDO exam = new ExamExaminationDO().setScoreVisibleType(ExamScoreVisibleTypeEnum.MANUAL.getType());
         assertFalse(ExamAnswerUtils.isScoreVisible(exam));
@@ -63,9 +64,11 @@ public class ExamAnswerUtilsTest {
         ExamExaminationDO exam = buildExam().setStartTime(LocalDateTime.now().plusHours(1));
         assertEquals(ExamPortalExamStatusEnum.NOT_STARTED.getStatus(), ExamAnswerUtils.getDisplayStatus(
                 exam, buildCandidate(0), Collections.emptyList()));
+
         // 调用，并断言：已开始，从未作答
         assertEquals(ExamPortalExamStatusEnum.READY.getStatus(), ExamAnswerUtils.getDisplayStatus(
                 buildExam(), buildCandidate(0), Collections.emptyList()));
+
         // 调用，并断言：超过最晚进场时间，从未作答
         assertEquals(ExamPortalExamStatusEnum.ENDED.getStatus(), ExamAnswerUtils.getDisplayStatus(
                 buildExam().setLateLimitMinutes(1), buildCandidate(0), Collections.emptyList()));
@@ -81,6 +84,7 @@ public class ExamAnswerUtilsTest {
         // 调用，并断言：未公布时等待出分，不能通过“可补考”推断是否及格
         assertEquals(ExamPortalExamStatusEnum.WAIT_SCORE.getStatus(), ExamAnswerUtils.getDisplayStatus(
                 exam, buildCandidate(1), answers));
+
         // 调用，并断言：公布后可补考
         assertEquals(ExamPortalExamStatusEnum.RETAKE.getStatus(), ExamAnswerUtils.getDisplayStatus(
                 exam.setScorePublishTime(LocalDateTime.now()), buildCandidate(1), answers));
@@ -93,9 +97,11 @@ public class ExamAnswerUtilsTest {
         // 调用，并断言：违纪
         assertEquals(ExamPortalExamStatusEnum.FINISHED.getStatus(), ExamAnswerUtils.getDisplayStatus(
                 buildExam(), buildCandidate(1).setPassStatus(ExamPassStatusEnum.VIOLATION.getStatus()), answers));
+
         // 调用，并断言：已通过
         assertEquals(ExamPortalExamStatusEnum.FINISHED.getStatus(), ExamAnswerUtils.getDisplayStatus(
                 buildExam(), buildCandidate(1).setPassStatus(ExamPassStatusEnum.PASSED.getStatus()), answers));
+
         // 调用，并断言：次数用完
         assertEquals(ExamPortalExamStatusEnum.FINISHED.getStatus(), ExamAnswerUtils.getDisplayStatus(
                 buildExam(), buildCandidate(2), answers));
@@ -105,8 +111,10 @@ public class ExamAnswerUtilsTest {
     public void testGetRemainingCount() {
         // 调用，并断言：考试 2 次 + 加考 1 次 - 已考 1 次
         assertEquals(2, ExamAnswerUtils.getRemainingCount(buildExam(), buildCandidate(1).setExtraAttempts(1)));
+
         // 调用，并断言：不小于 0
         assertEquals(0, ExamAnswerUtils.getRemainingCount(buildExam(), buildCandidate(5)));
+
         // 调用，并断言：不限次数
         assertNull(ExamAnswerUtils.getRemainingCount(buildExam().setMaxAttempts(ExamExaminationDO.UNLIMITED),
                 buildCandidate(5)));
@@ -118,6 +126,7 @@ public class ExamAnswerUtilsTest {
         ExamExaminationDO exam = buildExam();
         assertEquals(ExamExaminationDO.UNLIMITED, ExamAnswerUtils.getMaxSwitchCount(exam));
         assertFalse(ExamAnswerUtils.isSingleSession(exam));
+
         // 调用，并断言：有配置
         exam.setAntiCheatConfig(new ExamExaminationDO.AntiCheatConfig().setMaxSwitchCount(3).setSingleSession(true));
         assertEquals(3, ExamAnswerUtils.getMaxSwitchCount(exam));
@@ -132,6 +141,7 @@ public class ExamAnswerUtilsTest {
 
         // 调用，并断言：没有开启时原样返回
         assertSame(questions, ExamAnswerUtils.shuffleQuestionList(questions, null, 1L));
+
         // 调用，并断言：只在大题内打乱；相同种子结果一致
         ExamExaminationDO.AntiCheatConfig config = new ExamExaminationDO.AntiCheatConfig().setShuffleQuestion(true);
         List<ExamPaperQuestionDO> result = ExamAnswerUtils.shuffleQuestionList(questions, config, 1L);
@@ -147,6 +157,7 @@ public class ExamAnswerUtilsTest {
 
         // 调用，并断言：没有开启时按原顺序
         assertEquals(Arrays.asList("A", "B", "C", "D"), ExamAnswerUtils.getOptionOrder(question, null, 1L));
+
         // 调用，并断言：打乱后仍然是相同的选项
         List<String> keys = ExamAnswerUtils.getOptionOrder(question,
                 new ExamExaminationDO.AntiCheatConfig().setShuffleOption(true), 1L);
@@ -159,6 +170,7 @@ public class ExamAnswerUtilsTest {
         assertEquals("按空给分，不要求顺序", ExamAnswerUtils.getRuleText(new ExamQuestionDO.Snapshot()
                 .setType(ExamQuestionTypeEnum.BLANK.getType())
                 .setScoreRule(new ExamQuestionDO.ScoreRule().setBlankOrdered(false))));
+
         // 调用，并断言：没有规则
         assertNull(ExamAnswerUtils.getRuleText(new ExamQuestionDO.Snapshot()
                 .setType(ExamQuestionTypeEnum.SINGLE.getType())));
@@ -169,20 +181,21 @@ public class ExamAnswerUtilsTest {
         // 调用，并断言：多选题去重、排序
         assertEquals(Arrays.asList("A", "C"), ExamAnswerUtils.validateUserAnswer(
                 buildAnswerQuestion(ExamQuestionTypeEnum.MULTIPLE), Arrays.asList("C", "A", "C")));
+
         // 调用，并断言异常：不是本答卷的试题
         assertServiceException(() -> ExamAnswerUtils.validateUserAnswer(null, Collections.singletonList("A")),
                 ANSWER_CONTENT_INVALID);
+
         // 调用，并断言异常：单选题提交多个选项、非法选项
         assertServiceException(() -> ExamAnswerUtils.validateUserAnswer(
                 buildAnswerQuestion(ExamQuestionTypeEnum.SINGLE), Arrays.asList("A", "B")), ANSWER_CONTENT_INVALID);
         assertServiceException(() -> ExamAnswerUtils.validateUserAnswer(
                 buildAnswerQuestion(ExamQuestionTypeEnum.SINGLE), Collections.singletonList("<a>")), ANSWER_CONTENT_INVALID);
+
         // 调用，并断言异常：简答题附件不是链接
         assertServiceException(() -> ExamAnswerUtils.validateUserAnswer(buildAnswerQuestion(ExamQuestionTypeEnum.ESSAY),
                 Arrays.asList("正文", "javascript:alert(1)")), ANSWER_ATTACHMENT_INVALID);
     }
-
-    // ========== 构造数据 ==========
 
     /**
      * 构建已开始 1 小时、还有 1 小时结束的考试：即时出分，最多考 2 次，不限迟到

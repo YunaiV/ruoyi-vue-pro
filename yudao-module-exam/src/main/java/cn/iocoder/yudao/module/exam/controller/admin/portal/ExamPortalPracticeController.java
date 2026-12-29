@@ -29,7 +29,7 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "管理后台 - 考生端的刷题")
+@Tag(name = "管理后台 - EXAM 考试中心 - 刷题")
 @RestController
 @RequestMapping("/exam/portal/practice")
 @Validated
@@ -49,7 +49,7 @@ public class ExamPortalPracticeController {
     @Operation(summary = "开始刷题")
     @PreAuthorize("@ss.hasAnyPermissions('exam:portal-practice:query', 'exam:portal-user-question:query')")
     public CommonResult<ExamPortalPracticeStartRespVO> startPractice(@Valid @RequestBody ExamPortalPracticeStartReqVO startReqVO) {
-        return success(practiceService.startPractice(getLoginUserId(), startReqVO));
+        return success(practiceService.startPractice(startReqVO, getLoginUserId()));
     }
 
     @GetMapping("/get-question")
@@ -59,7 +59,7 @@ public class ExamPortalPracticeController {
     @PreAuthorize("@ss.hasAnyPermissions('exam:portal-practice:query', 'exam:portal-user-question:query')")
     public CommonResult<ExamPortalPracticeQuestionRespVO> getPracticeQuestion(
             @RequestParam("questionId") Long questionId, @RequestParam("mode") Integer mode) {
-        return success(practiceService.getPracticeQuestion(getLoginUserId(), questionId, mode));
+        return success(practiceService.getPracticeQuestion(questionId, mode, getLoginUserId()));
     }
 
     @PostMapping("/answer")
@@ -67,7 +67,7 @@ public class ExamPortalPracticeController {
     @PreAuthorize("@ss.hasAnyPermissions('exam:portal-practice:query', 'exam:portal-user-question:query')")
     public CommonResult<ExamPortalPracticeAnswerRespVO> answerPractice(
             @Valid @RequestBody ExamPortalPracticeAnswerReqVO answerReqVO) {
-        return success(practiceService.answerPractice(getLoginUserId(), answerReqVO));
+        return success(practiceService.answerPractice(answerReqVO, getLoginUserId()));
     }
 
     @PutMapping("/self-judge")
@@ -75,7 +75,7 @@ public class ExamPortalPracticeController {
     @PreAuthorize("@ss.hasAnyPermissions('exam:portal-practice:query', 'exam:portal-user-question:query')")
     public CommonResult<ExamPortalPracticeAnswerRespVO> selfJudgePractice(
             @Valid @RequestBody ExamPortalPracticeSelfJudgeReqVO judgeReqVO) {
-        return success(practiceService.selfJudgePractice(getLoginUserId(), judgeReqVO));
+        return success(practiceService.selfJudgePractice(judgeReqVO, getLoginUserId()));
     }
 
 }

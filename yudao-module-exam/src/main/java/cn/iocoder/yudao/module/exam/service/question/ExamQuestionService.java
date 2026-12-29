@@ -10,7 +10,6 @@ import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionTex
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionUpdateBankReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
 import jakarta.validation.Valid;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Collection;
 import java.util.List;
@@ -185,20 +184,21 @@ public interface ExamQuestionService {
      * 预检 Excel 中的试题，不写入数据
      *
      * @param bankId 题库编号
-     * @param file Excel 文件
+     * @param rows Excel 中的试题行
      * @return 预检结果
      */
-    ExamQuestionImportRespVO parseQuestionExcel(Long bankId, MultipartFile file);
+    ExamQuestionImportRespVO parseQuestionExcel(Long bankId, List<ExamQuestionImportExcelVO> rows);
 
     /**
      * 导入 Excel 中预检通过的试题
      *
      * @param bankId 题库编号
-     * @param file Excel 文件
+     * @param rows Excel 中的试题行
      * @param skipDuplicate 是否跳过疑似重复的试题
      * @return 导入结果
      */
-    ExamQuestionImportRespVO importQuestionExcel(Long bankId, MultipartFile file, Boolean skipDuplicate);
+    ExamQuestionImportRespVO importQuestionExcel(Long bankId, List<ExamQuestionImportExcelVO> rows,
+                                                 Boolean skipDuplicate);
 
     /**
      * 查询导入模板的示例数据，每种题型 1 行

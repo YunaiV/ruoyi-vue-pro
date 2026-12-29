@@ -6,7 +6,7 @@ import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-@Schema(description = "管理后台 - 考生端的个人题本分页 Request VO")
+@Schema(description = "管理后台 - 考试中心的个人题本分页 Request VO")
 @Data
 public class ExamPortalUserQuestionPageReqVO extends PageParam {
 

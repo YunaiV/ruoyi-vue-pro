@@ -38,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 public class ExamCategoryServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private ExamCategoryService categoryService;
+    private ExamCategoryServiceImpl categoryService;
 
     @Resource
     private ExamBankMapper bankMapper;
@@ -78,6 +78,7 @@ public class ExamCategoryServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：父级不存在
         assertServiceException(() -> categoryService.createCategory(buildCategory("子级", -1L)),
                 CATEGORY_PARENT_NOT_EXISTS);
+
         // 调用，并断言异常：父级的类型不同
         assertServiceException(() -> categoryService.createCategory(buildCategory("子级", paperCategoryId)),
                 CATEGORY_PARENT_NOT_EXISTS);
@@ -93,6 +94,7 @@ public class ExamCategoryServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：父级不能是自己
         assertServiceException(() -> categoryService.updateCategory(buildCategory("A", aId).setId(aId)),
                 CATEGORY_PARENT_ERROR);
+
         // 调用，并断言异常：父级不能是自己的直接下级、间接下级，避免成环
         assertServiceException(() -> categoryService.updateCategory(buildCategory("A", bId).setId(aId)),
                 CATEGORY_PARENT_ERROR);
@@ -114,6 +116,7 @@ public class ExamCategoryServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：新增时同级重名
         assertServiceException(() -> categoryService.createCategory(buildCategory("父级", 0L)),
                 CATEGORY_NAME_DUPLICATE, "父级");
+
         // 调用，并断言异常：修改时同级重名
         assertServiceException(() -> categoryService.updateCategory(buildCategory("子级", parentId).setId(siblingId)),
                 CATEGORY_NAME_DUPLICATE, "子级");
@@ -185,6 +188,7 @@ public class ExamCategoryServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言：不传状态时，包含停用分类
         assertEquals(Set.of(parentId, childId, enableId),
                 convertSet(categoryService.getSimpleCategoryList(type, null), ExamCategoryDO::getId));
+
         // 调用，并断言：传启用时，过滤停用分类及它的下级
         assertEquals(Set.of(enableId), convertSet(categoryService.getSimpleCategoryList(
                 type, CommonStatusEnum.ENABLE.getStatus()), ExamCategoryDO::getId));

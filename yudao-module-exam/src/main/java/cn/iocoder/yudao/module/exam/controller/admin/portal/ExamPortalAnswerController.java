@@ -54,7 +54,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.sumBigDecimal;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "管理后台 - 考生端的答卷")
+@Tag(name = "管理后台 - EXAM 考试中心 - 答卷")
 @RestController
 @RequestMapping("/exam/portal/answer")
 @Validated
@@ -74,14 +74,14 @@ public class ExamPortalAnswerController {
     @PreAuthorize("@ss.hasPermission('exam:portal-exam:query')")
     @ApiAccessLog(requestEnable = false) // 请求包含考场口令，不记录日志
     public CommonResult<Long> startAnswer(@Valid @RequestBody ExamPortalAnswerStartReqVO startReqVO) {
-        return success(answerService.startAnswer(getLoginUserId(), startReqVO, ServletUtils.getClientIP()));
+        return success(answerService.startAnswer(startReqVO, ServletUtils.getClientIP(), getLoginUserId()));
     }
 
     @PostMapping("/enter")
     @Operation(summary = "进入考场", description = "返回试题与已保存的作答，不包含答案与解析")
     @PreAuthorize("@ss.hasPermission('exam:portal-exam:query')")
     public CommonResult<ExamPortalAnswerEnterRespVO> enterAnswer(@Valid @RequestBody ExamPortalAnswerEnterReqVO enterReqVO) {
-        return success(answerService.enterAnswer(getLoginUserId(), enterReqVO));
+        return success(answerService.enterAnswer(enterReqVO, getLoginUserId()));
     }
 
     @PutMapping("/save-answer-list")
@@ -89,7 +89,7 @@ public class ExamPortalAnswerController {
     @PreAuthorize("@ss.hasPermission('exam:portal-exam:query')")
     @ApiAccessLog(enable = false) // 答题时频繁调用，且包含作答内容，不记录日志
     public CommonResult<ExamPortalAnswerStateRespVO> saveAnswerList(@Valid @RequestBody ExamPortalAnswerSaveReqVO saveReqVO) {
-        return success(answerService.saveAnswerList(getLoginUserId(), saveReqVO));
+        return success(answerService.saveAnswerList(saveReqVO, getLoginUserId()));
     }
 
     @PutMapping("/heartbeat")
@@ -97,21 +97,21 @@ public class ExamPortalAnswerController {
     @PreAuthorize("@ss.hasPermission('exam:portal-exam:query')")
     @ApiAccessLog(enable = false) // 前端会不断轮询该接口，记录日志没有意义
     public CommonResult<ExamPortalAnswerStateRespVO> heartbeat(@Valid @RequestBody ExamPortalAnswerBaseReqVO reqVO) {
-        return success(answerService.heartbeat(getLoginUserId(), reqVO));
+        return success(answerService.heartbeat(reqVO, getLoginUserId()));
     }
 
     @PostMapping("/report-switch")
     @Operation(summary = "上报切屏")
     @PreAuthorize("@ss.hasPermission('exam:portal-exam:query')")
     public CommonResult<ExamPortalAnswerStateRespVO> reportSwitch(@Valid @RequestBody ExamPortalAnswerBaseReqVO reqVO) {
-        return success(answerService.reportSwitch(getLoginUserId(), reqVO, ServletUtils.getClientIP()));
+        return success(answerService.reportSwitch(reqVO, ServletUtils.getClientIP(), getLoginUserId()));
     }
 
     @PostMapping("/submit")
     @Operation(summary = "交卷")
     @PreAuthorize("@ss.hasPermission('exam:portal-exam:query')")
     public CommonResult<ExamPortalAnswerStateRespVO> submitAnswer(@Valid @RequestBody ExamPortalAnswerBaseReqVO reqVO) {
-        return success(answerService.submitAnswer(getLoginUserId(), reqVO));
+        return success(answerService.submitAnswer(reqVO, getLoginUserId()));
     }
 
     @GetMapping("/page")
@@ -141,7 +141,7 @@ public class ExamPortalAnswerController {
         ExamPortalAnswerDetailRespVO respVO = BeanUtils.toBean(answer, ExamPortalAnswerDetailRespVO.class);
         respVO.setExamName(exam.getName()).setPassScore(exam.getPassScore()).setAnswerVisible(answerVisible)
                 .setAdjusted(!records.isEmpty())
-                .setSections(buildSectionList(answer, questions))
+                .setSections(buildSectionList(answer, questions, answerVisible))
                 .setQuestions(convertList(questions, question -> buildQuestion(question, answerVisible)));
         return success(respVO);
     }
@@ -164,16 +164,22 @@ public class ExamPortalAnswerController {
     }
 
     private List<ExamPortalAnswerDetailRespVO.Section> buildSectionList(ExamAnswerDO answer,
-                                                                         List<ExamAnswerQuestionDO> questions) {
+                                                                         List<ExamAnswerQuestionDO> questions,
+                                                                         boolean answerVisible) {
         ExamPaperDO paper = paperService.getPaper(answer.getPaperId());
         Map<String, List<ExamAnswerQuestionDO>> questionMap = convertMultiMap(
                 questions, ExamAnswerQuestionDO::getSectionKey);
         return convertList(paper.getSections(), section -> {
             List<ExamAnswerQuestionDO> sectionQuestions = questionMap.getOrDefault(
                     section.getKey(), Collections.emptyList());
-            return new ExamPortalAnswerDetailRespVO.Section().setKey(section.getKey()).setTitle(section.getTitle())
-                    .setScore(sumBigDecimal(sectionQuestions, ExamAnswerQuestionDO::getFinalScore))
+            ExamPortalAnswerDetailRespVO.Section respVO = new ExamPortalAnswerDetailRespVO.Section()
+                    .setKey(section.getKey()).setTitle(section.getTitle())
                     .setFullScore(sumBigDecimal(sectionQuestions, ExamAnswerQuestionDO::getFullScore));
+            // 答案不可见时，大题得分同样不返回，避免只有 1 题的大题反推对错
+            if (answerVisible) {
+                respVO.setScore(sumBigDecimal(sectionQuestions, ExamAnswerQuestionDO::getFinalScore));
+            }
+            return respVO;
         });
     }
 

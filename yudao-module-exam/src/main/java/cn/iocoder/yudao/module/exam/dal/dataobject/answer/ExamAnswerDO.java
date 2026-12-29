@@ -95,11 +95,15 @@ public class ExamAnswerDO extends TenantBaseDO {
      */
     private Integer switchCount;
     /**
-     * 总题数快照
+     * 总题数
+     *
+     * 冗余 {@link ExamPaperDO#getQuestionCount()}
      */
     private Integer totalCount;
     /**
-     * 试卷满分快照
+     * 试卷满分
+     *
+     * 冗余 {@link ExamExaminationDO#getFullScore()}
      */
     private BigDecimal fullScore;
     /**

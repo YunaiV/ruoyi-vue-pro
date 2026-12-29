@@ -5,7 +5,7 @@ import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamQues
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamStatisticsRespVO;
 
 /**
- * 考试监控与统计 Service 接口：都实时计算，没有统计表
+ * 考试监控与统计 Service 接口
  *
  * @author 芋道源码
  */

@@ -32,9 +32,9 @@ public interface ExamPaperMapper extends BaseMapperX<ExamPaperDO> {
                 .orderByDesc(ExamPaperDO::getId));
     }
 
-    default List<ExamPaperDO> selectListByStatus(Integer status) {
+    default List<ExamPaperDO> selectListByStatuses(Collection<Integer> statuses) {
         return selectList(new LambdaQueryWrapperX<ExamPaperDO>()
-                .eq(ExamPaperDO::getStatus, status)
+                .in(ExamPaperDO::getStatus, statuses)
                 .orderByDesc(ExamPaperDO::getId));
     }
 

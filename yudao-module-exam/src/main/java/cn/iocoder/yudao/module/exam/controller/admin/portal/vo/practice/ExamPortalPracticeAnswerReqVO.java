@@ -10,7 +10,7 @@ import lombok.Data;
 
 import java.util.List;
 
-@Schema(description = "管理后台 - 考生端的刷题作答 Request VO")
+@Schema(description = "管理后台 - 考试中心的刷题作答 Request VO")
 @Data
 public class ExamPortalPracticeAnswerReqVO {
 

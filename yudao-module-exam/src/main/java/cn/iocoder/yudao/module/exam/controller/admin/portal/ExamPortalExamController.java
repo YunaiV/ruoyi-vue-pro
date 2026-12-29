@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalPr
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamCandidateDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.paper.ExamPaperDO;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamPortalExamStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamExaminationStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamPassStatusEnum;
@@ -41,7 +42,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "管理后台 - 考生端的我的考试")
+@Tag(name = "管理后台 - EXAM 考试中心 - 我的考试")
 @RestController
 @RequestMapping("/exam/portal/exam")
 @Validated
@@ -99,10 +100,10 @@ public class ExamPortalExamController {
     public CommonResult<ExamPortalPreCheckRespVO> getPreCheck(@RequestParam("examinationId") Long examinationId) {
         ExamExaminationDO exam = examService.validateExamPublished(examinationId);
         ExamCandidateDO candidate = candidateService.validateCandidate(examinationId, getLoginUserId());
-        ExamPortalPreCheckRespVO respVO = buildExam(new ExamPortalPreCheckRespVO(), exam, candidate,
-                answerService.getAnswerListByCandidateId(candidate.getId()));
-        respVO.setNotice(exam.getNotice())
-                .setQuestionCount(paperService.getPaper(exam.getPaperId()).getQuestionCount())
+        List<ExamAnswerDO> answers = answerService.getAnswerListByCandidateId(candidate.getId());
+        ExamPaperDO paper = paperService.getPaper(exam.getPaperId());
+        ExamPortalPreCheckRespVO respVO = buildExam(new ExamPortalPreCheckRespVO(), exam, candidate, answers);
+        respVO.setNotice(exam.getNotice()).setQuestionCount(paper != null ? paper.getQuestionCount() : null)
                 .setMinSubmitMinutes(exam.getMinSubmitMinutes())
                 .setMaxSwitchCount(ExamAnswerUtils.getMaxSwitchCount(exam))
                 .setSingleSession(ExamAnswerUtils.isSingleSession(exam));

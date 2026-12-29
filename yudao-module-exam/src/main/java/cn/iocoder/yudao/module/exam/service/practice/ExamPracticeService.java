@@ -29,38 +29,38 @@ public interface ExamPracticeService {
     /**
      * 开始刷题
      *
-     * @param userId 用户编号
      * @param startReqVO 开始信息
+     * @param userId 用户编号
      * @return 试题编号与开始位置
      */
-    ExamPortalPracticeStartRespVO startPractice(Long userId, @Valid ExamPortalPracticeStartReqVO startReqVO);
+    ExamPortalPracticeStartRespVO startPractice(@Valid ExamPortalPracticeStartReqVO startReqVO, Long userId);
 
     /**
      * 查询刷题的试题，不包含答案
      *
-     * @param userId 用户编号
      * @param questionId 试题编号
      * @param mode 模式
+     * @param userId 用户编号
      * @return 试题
      */
-    ExamPortalPracticeQuestionRespVO getPracticeQuestion(Long userId, Long questionId, Integer mode);
+    ExamPortalPracticeQuestionRespVO getPracticeQuestion(Long questionId, Integer mode, Long userId);
 
     /**
      * 作答并判分；同一刷题分组中的试题只记录首次作答，重复提交时返回首次的结果
      *
-     * @param userId 用户编号
      * @param answerReqVO 作答信息
+     * @param userId 用户编号
      * @return 判分结果
      */
-    ExamPortalPracticeAnswerRespVO answerPractice(Long userId, @Valid ExamPortalPracticeAnswerReqVO answerReqVO);
+    ExamPortalPracticeAnswerRespVO answerPractice(@Valid ExamPortalPracticeAnswerReqVO answerReqVO, Long userId);
 
     /**
      * 简答题自评
      *
-     * @param userId 用户编号
      * @param judgeReqVO 自评信息
+     * @param userId 用户编号
      * @return 判分结果
      */
-    ExamPortalPracticeAnswerRespVO selfJudgePractice(Long userId, @Valid ExamPortalPracticeSelfJudgeReqVO judgeReqVO);
+    ExamPortalPracticeAnswerRespVO selfJudgePractice(@Valid ExamPortalPracticeSelfJudgeReqVO judgeReqVO, Long userId);
 
 }

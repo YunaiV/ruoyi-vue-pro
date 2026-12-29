@@ -7,7 +7,7 @@ import lombok.Getter;
 import java.util.Arrays;
 
 /**
- * 考生端的考试状态枚举：由服务端按考试、考生与答卷实时计算，不落库
+ * 考试中心的考试状态枚举：由服务端按考试、考生与答卷实时计算，不落库
  *
  * @author 芋道源码
  */

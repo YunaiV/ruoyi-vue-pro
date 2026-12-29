@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.exam.service.question;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminationSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperComposeSaveReqVO;
@@ -555,12 +556,12 @@ public class ExamQuestionServiceImplTest extends BaseDbUnitTest {
     public void testParseQuestionExcel() throws IOException {
         // 准备参数：第 1 行合法，第 2 行缺少答案
         Long bankId = createBank("Excel 预检题库", false);
-        MockMultipartFile file = buildExcelFile(
+        List<ExamQuestionImportExcelVO> rows = readExcelRows(
                 buildExcelRow("单选题", "a < 10 成立的是", "a < 10", "a > 10", "A"),
                 buildExcelRow("单选题", "缺少答案的试题", "甲", "乙", null));
 
         // 调用
-        ExamQuestionImportRespVO respVO = questionService.parseQuestionExcel(bankId, file);
+        ExamQuestionImportRespVO respVO = questionService.parseQuestionExcel(bankId, rows);
         // 断言：只预检，不落库
         assertEquals(2, respVO.getItems().size());
         assertEquals(1, respVO.getValidCount());
@@ -575,23 +576,48 @@ public class ExamQuestionServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long bankId = createDisabledBank("停用 Excel 题库");
         // 准备参数
-        MockMultipartFile file = buildExcelFile(buildExcelRow("单选题", "题干", "甲", "乙", "A"));
+        List<ExamQuestionImportExcelVO> rows = readExcelRows(buildExcelRow("单选题", "题干", "甲", "乙", "A"));
 
         // 调用，并断言异常
-        assertServiceException(() -> questionService.parseQuestionExcel(bankId, file),
+        assertServiceException(() -> questionService.parseQuestionExcel(bankId, rows),
                 BANK_DISABLED, "停用 Excel 题库");
+    }
+
+    @Test
+    public void testParseQuestionExcel_empty() {
+        // mock 数据
+        Long bankId = createBank("空 Excel 题库", false);
+
+        // 调用，并断言异常
+        assertServiceException(() -> questionService.parseQuestionExcel(bankId, Collections.emptyList()),
+                QUESTION_IMPORT_EMPTY);
+    }
+
+    @Test
+    public void testParseQuestionExcel_exceed() {
+        // mock 数据
+        Long bankId = createBank("超限 Excel 题库", false);
+        // 准备参数：比上限多 1 行
+        List<ExamQuestionImportExcelVO> rows = new ArrayList<>();
+        for (int i = 0; i <= ExamQuestionDO.EXCEL_IMPORT_MAX_COUNT; i++) {
+            rows.add(buildExcelRow("单选题", "题干" + i, "甲", "乙", "A"));
+        }
+
+        // 调用，并断言异常
+        assertServiceException(() -> questionService.parseQuestionExcel(bankId, rows),
+                QUESTION_IMPORT_EXCEED, ExamQuestionDO.EXCEL_IMPORT_MAX_COUNT);
     }
 
     @Test
     public void testImportQuestionExcel() throws IOException {
         // 准备参数：第 1 行合法，第 2 行缺少答案
         Long bankId = createBank("Excel 导入题库", false);
-        MockMultipartFile file = buildExcelFile(
+        List<ExamQuestionImportExcelVO> rows = readExcelRows(
                 buildExcelRow("单选题", "泛型列表是", "List<String>", "Map<K, V>", "A"),
                 buildExcelRow("单选题", "缺少答案的试题", "甲", "乙", null));
 
         // 调用
-        ExamQuestionImportRespVO respVO = questionService.importQuestionExcel(bankId, file, true);
+        ExamQuestionImportRespVO respVO = questionService.importQuestionExcel(bankId, rows, true);
         // 断言：只导入预检通过的行，选项保留纯文本
         assertEquals(1, respVO.getImportCount());
         assertEquals(1, respVO.getErrorCount());
@@ -643,14 +669,16 @@ public class ExamQuestionServiceImplTest extends BaseDbUnitTest {
                 .setAnswer(answer).setDefaultScore("2");
     }
 
-    private MockMultipartFile buildExcelFile(ExamQuestionImportExcelVO... rows) throws IOException {
+    /**
+     * 写出 Excel 再按 Controller 的方式读回，覆盖 Excel 中特殊字符的读写
+     */
+    private List<ExamQuestionImportExcelVO> readExcelRows(ExamQuestionImportExcelVO... rows) throws IOException {
         try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             FesodSheet.write(output, ExamQuestionImportExcelVO.class).sheet("试题列表").doWrite(Arrays.asList(rows));
-            return new MockMultipartFile("file", "试题.xlsx", null, output.toByteArray());
+            MockMultipartFile file = new MockMultipartFile("file", "试题.xlsx", null, output.toByteArray());
+            return ExcelUtils.read(file, ExamQuestionImportExcelVO.class, ExamQuestionDO.EXCEL_IMPORT_MAX_COUNT + 1);
         }
     }
-
-    // ========== 构造数据 ==========
 
     private Long createBank(String name, boolean practiceEnabled) {
         ExamBankDO bank = new ExamBankDO().setCategoryId(0L).setName(name).setPracticeEnabled(practiceEnabled)
@@ -724,13 +752,13 @@ public class ExamQuestionServiceImplTest extends BaseDbUnitTest {
     }
 
     private Long startAnswer(Long examinationId, Long userId) {
-        return answerService.startAnswer(userId, new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP);
+        return answerService.startAnswer(new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP, userId);
     }
 
     private String enterAnswer(Long answerId, Long userId) {
         ExamPortalAnswerEnterReqVO reqVO = new ExamPortalAnswerEnterReqVO();
         reqVO.setAnswerId(answerId);
-        return answerService.enterAnswer(userId, reqVO).getSessionToken();
+        return answerService.enterAnswer(reqVO, userId).getSessionToken();
     }
 
     private ExamPortalAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
@@ -771,9 +799,9 @@ public class ExamQuestionServiceImplTest extends BaseDbUnitTest {
         if (withEssay) {
             items.add(buildAnswer(answerId, essay, "我的作答"));
         }
-        answerService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
-                items.toArray(new ExamPortalAnswerItemReqVO[0])));
-        answerService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
+        answerService.saveAnswerList(buildSaveReqVO(answerId, sessionToken,
+                items.toArray(new ExamPortalAnswerItemReqVO[0])), userId);
+        answerService.submitAnswer(buildBaseReqVO(answerId, sessionToken), userId);
         return answerId;
     }
 

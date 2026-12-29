@@ -395,7 +395,7 @@ public class ExamCertificateServiceImpl implements ExamCertificateService {
 
         // 3. 一次性写入 ZIP
         try (ZipOutputStream zip = new ZipOutputStream(ServletUtils.getAttachmentOutputStream(
-                response, exam.getName() + "-证书.zip", MediaType.APPLICATION_OCTET_STREAM_VALUE))) {
+                response, FileNameUtil.cleanInvalid(exam.getName()) + "-证书.zip", MediaType.APPLICATION_OCTET_STREAM_VALUE))) {
             zip.setLevel(Deflater.BEST_SPEED); // PDF 内容已压缩，不需要更高的压缩级别
             for (int i = 0; i < certificates.size(); i++) {
                 zip.putNextEntry(new ZipEntry(buildFileName(certificates.get(i))));

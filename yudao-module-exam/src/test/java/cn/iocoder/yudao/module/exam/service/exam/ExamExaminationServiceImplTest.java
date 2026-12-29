@@ -121,7 +121,7 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
     @Resource
     private ExamPaperService paperService;
     @Resource
-    private ExamExaminationService examService;
+    private ExamExaminationServiceImpl examService;
     @Resource
     private ExamAnswerService answerService;
 
@@ -369,8 +369,9 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：归档不兜底公布成绩
         assertServiceException(() -> examService.archiveExam(examinationId), EXAM_ARCHIVE_SCORE_NOT_PUBLISHED);
 
-        // 调用，并断言：定时任务公布成绩后，可以归档
-        examService.handleExamEnded(examMapper.selectById(examinationId));
+        // 调用，并断言：定时任务公布成绩后，可以归档；重复处理时不再公布
+        assertTrue(examService.handleExamEnded(examMapper.selectById(examinationId)));
+        assertFalse(examService.handleExamEnded(examMapper.selectById(examinationId)));
         examService.archiveExam(examinationId);
         ExamExaminationDO exam = examMapper.selectById(examinationId);
         assertNotNull(exam.getScorePublishTime());
@@ -493,8 +494,6 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
 
     }
 
-    // ========== 考试结束 ==========
-
     @Test
     public void testHandleExamEnded_scoreVisibleAfterExam() {
         // 准备参数：考试结束后公布成绩
@@ -551,8 +550,6 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
     private ExamUserQuestionDO getUserQuestion() {
         return userQuestionService.getUserQuestion(USER_ID_A, blank.getId());
     }
-
-    // ========== 构造数据 ==========
 
     private Long createBank(String name, boolean practiceEnabled) {
         ExamBankDO bank = new ExamBankDO().setCategoryId(0L).setName(name).setPracticeEnabled(practiceEnabled)
@@ -630,13 +627,13 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
     }
 
     private Long startAnswer(Long examinationId, Long userId) {
-        return answerService.startAnswer(userId, new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP);
+        return answerService.startAnswer(new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP, userId);
     }
 
     private String enterAnswer(Long answerId, Long userId) {
         ExamPortalAnswerEnterReqVO reqVO = new ExamPortalAnswerEnterReqVO();
         reqVO.setAnswerId(answerId);
-        return answerService.enterAnswer(userId, reqVO).getSessionToken();
+        return answerService.enterAnswer(reqVO, userId).getSessionToken();
     }
 
     private ExamPortalAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
@@ -677,9 +674,9 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
         if (withEssay) {
             items.add(buildAnswer(answerId, essay, "我的作答"));
         }
-        answerService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
-                items.toArray(new ExamPortalAnswerItemReqVO[0])));
-        answerService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
+        answerService.saveAnswerList(buildSaveReqVO(answerId, sessionToken,
+                items.toArray(new ExamPortalAnswerItemReqVO[0])), userId);
+        answerService.submitAnswer(buildBaseReqVO(answerId, sessionToken), userId);
         return answerId;
     }
 

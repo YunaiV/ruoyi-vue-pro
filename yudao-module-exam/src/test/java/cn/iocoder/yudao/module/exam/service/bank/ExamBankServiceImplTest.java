@@ -58,7 +58,7 @@ public class ExamBankServiceImplTest extends BaseDbUnitTest {
     private static final Long USER_ID_A = 101L;
 
     @Resource
-    private ExamBankService bankService;
+    private ExamBankServiceImpl bankService;
 
     @Resource
     private ExamBankMapper bankMapper;

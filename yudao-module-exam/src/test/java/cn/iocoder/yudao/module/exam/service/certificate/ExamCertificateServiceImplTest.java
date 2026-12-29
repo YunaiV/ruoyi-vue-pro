@@ -158,7 +158,7 @@ public class ExamCertificateServiceImplTest extends BaseDbAndRedisUnitTest {
     private ExamQuestionDO essay;
 
     @Resource
-    private ExamCertificateService certificateService;
+    private ExamCertificateServiceImpl certificateService;
     @Resource
     private ExamCertificateTemplateService certificateTemplateService;
     @Resource
@@ -336,6 +336,7 @@ public class ExamCertificateServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用，并断言异常：用户已删除，不能补发
         assertServiceException(() -> certificateService.reissueCertificate(certificate.getId()),
                 CANDIDATE_USER_INVALID);
+        // 断言：证书仍为已吊销
         assertEquals(ExamCertificateStatusEnum.REVOKED.getStatus(),
                 certificateMapper.selectById(certificate.getId()).getStatus());
     }
@@ -531,8 +532,6 @@ public class ExamCertificateServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setStatus(CommonStatusEnum.ENABLE.getStatus());
     }
 
-    // ========== 构造数据 ==========
-
     private Long createBank(String name, boolean practiceEnabled) {
         ExamBankDO bank = new ExamBankDO().setCategoryId(0L).setName(name).setPracticeEnabled(practiceEnabled)
                 .setPracticeDeptIds(new ArrayList<>()).setStatus(CommonStatusEnum.ENABLE.getStatus());
@@ -605,13 +604,13 @@ public class ExamCertificateServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     private Long startAnswer(Long examinationId, Long userId) {
-        return answerService.startAnswer(userId, new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP);
+        return answerService.startAnswer(new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP, userId);
     }
 
     private String enterAnswer(Long answerId, Long userId) {
         ExamPortalAnswerEnterReqVO reqVO = new ExamPortalAnswerEnterReqVO();
         reqVO.setAnswerId(answerId);
-        return answerService.enterAnswer(userId, reqVO).getSessionToken();
+        return answerService.enterAnswer(reqVO, userId).getSessionToken();
     }
 
     private ExamPortalAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
@@ -652,9 +651,9 @@ public class ExamCertificateServiceImplTest extends BaseDbAndRedisUnitTest {
         if (withEssay) {
             items.add(buildAnswer(answerId, essay, "我的作答"));
         }
-        answerService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
-                items.toArray(new ExamPortalAnswerItemReqVO[0])));
-        answerService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
+        answerService.saveAnswerList(buildSaveReqVO(answerId, sessionToken,
+                items.toArray(new ExamPortalAnswerItemReqVO[0])), userId);
+        answerService.submitAnswer(buildBaseReqVO(answerId, sessionToken), userId);
         return answerId;
     }
 

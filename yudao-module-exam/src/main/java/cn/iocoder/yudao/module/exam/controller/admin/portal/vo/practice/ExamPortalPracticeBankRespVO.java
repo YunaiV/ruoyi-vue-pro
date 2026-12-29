@@ -6,7 +6,7 @@ import lombok.Data;
 import java.math.BigDecimal;
 import java.util.Map;
 
-@Schema(description = "管理后台 - 考生端的刷题题库 Response VO")
+@Schema(description = "管理后台 - 考试中心的刷题题库 Response VO")
 @Data
 public class ExamPortalPracticeBankRespVO {
 

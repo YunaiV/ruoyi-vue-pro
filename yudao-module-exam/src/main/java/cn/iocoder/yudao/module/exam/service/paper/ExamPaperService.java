@@ -111,11 +111,12 @@ public interface ExamPaperService {
     PageResult<ExamPaperDO> getPaperPage(ExamPaperPageReqVO pageReqVO);
 
     /**
-     * 查询已发布的试卷列表
+     * 查询指定状态的试卷列表
      *
+     * @param statuses 状态数组
      * @return 试卷列表
      */
-    List<ExamPaperDO> getPublishedPaperList();
+    List<ExamPaperDO> getPaperListByStatuses(Collection<Integer> statuses);
 
     /**
      * 查询试卷列表

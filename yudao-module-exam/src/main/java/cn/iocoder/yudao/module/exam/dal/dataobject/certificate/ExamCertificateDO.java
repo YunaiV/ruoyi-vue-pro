@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.exam.dal.dataobject.certificate;
 
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamCandidateDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
 import cn.iocoder.yudao.module.exam.enums.certificate.ExamCertificateBackgroundEnum;
 import cn.iocoder.yudao.module.exam.enums.certificate.ExamCertificateIssueTypeEnum;
@@ -66,21 +67,27 @@ public class ExamCertificateDO extends TenantBaseDO {
      */
     private Long userId;
     /**
-     * 颁发时的持证人部门编号，保留原因：证书留档，不随调岗变化
+     * 颁发时的持证人部门编号；保留原因：证书留档，不随调岗变化
      *
-     * 关联 DeptDO 的 id 字段
+     * 冗余 AdminUserDO 的 deptId 字段
      */
     private Long deptId;
     /**
-     * 颁发时的持证人姓名，保留原因：证书留档，不随改名变化
+     * 颁发时的持证人姓名；保留原因：证书留档，不随改名变化
+     *
+     * 冗余 AdminUserDO 的 nickname 字段
      */
     private String userName;
     /**
-     * 考试名称快照
+     * 考试名称
+     *
+     * 冗余 {@link ExamExaminationDO#getName()}
      */
     private String examName;
     /**
-     * 获证成绩快照
+     * 获证成绩
+     *
+     * 冗余 {@link ExamCandidateDO#getFinalScore()}
      */
     private BigDecimal finalScore;
     /**

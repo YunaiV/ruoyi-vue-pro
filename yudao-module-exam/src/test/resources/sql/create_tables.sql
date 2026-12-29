@@ -175,8 +175,7 @@ CREATE TABLE IF NOT EXISTS "exam_candidate" (
     "update_time" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "deleted" bit NOT NULL DEFAULT FALSE,
     "tenant_id" bigint NOT NULL DEFAULT 0,
-    PRIMARY KEY ("id"),
-    CONSTRAINT "uk_tenant_examination_user_exam_candidate" UNIQUE ("tenant_id", "examination_id", "user_id")
+    PRIMARY KEY ("id")
 ) COMMENT '考生名单';
 
 CREATE TABLE IF NOT EXISTS "exam_answer" (
@@ -210,8 +209,7 @@ CREATE TABLE IF NOT EXISTS "exam_answer" (
     "update_time" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "deleted" bit NOT NULL DEFAULT FALSE,
     "tenant_id" bigint NOT NULL DEFAULT 0,
-    PRIMARY KEY ("id"),
-    CONSTRAINT "uk_tenant_examination_user_attempt_exam_answer" UNIQUE ("tenant_id", "examination_id", "user_id", "attempt_index")
+    PRIMARY KEY ("id")
 ) COMMENT '考生答卷';
 
 CREATE TABLE IF NOT EXISTS "exam_answer_question" (
@@ -241,8 +239,7 @@ CREATE TABLE IF NOT EXISTS "exam_answer_question" (
     "update_time" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "deleted" bit NOT NULL DEFAULT FALSE,
     "tenant_id" bigint NOT NULL DEFAULT 0,
-    PRIMARY KEY ("id"),
-    CONSTRAINT "uk_tenant_answer_question_exam_answer_question" UNIQUE ("tenant_id", "answer_id", "question_id")
+    PRIMARY KEY ("id")
 ) COMMENT '答卷题目';
 
 CREATE TABLE IF NOT EXISTS "exam_answer_event" (
@@ -298,8 +295,7 @@ CREATE TABLE IF NOT EXISTS "exam_practice_record" (
     "update_time" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "deleted" bit NOT NULL DEFAULT FALSE,
     "tenant_id" bigint NOT NULL DEFAULT 0,
-    PRIMARY KEY ("id"),
-    CONSTRAINT "uk_tenant_user_group_uuid_question_exam_practice_record" UNIQUE ("tenant_id", "user_id", "group_uuid", "question_id")
+    PRIMARY KEY ("id")
 ) COMMENT '刷题记录';
 
 CREATE TABLE IF NOT EXISTS "exam_user_question" (
@@ -322,8 +318,7 @@ CREATE TABLE IF NOT EXISTS "exam_user_question" (
     "update_time" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "deleted" bit NOT NULL DEFAULT FALSE,
     "tenant_id" bigint NOT NULL DEFAULT 0,
-    PRIMARY KEY ("id"),
-    CONSTRAINT "uk_tenant_user_question_exam_user_question" UNIQUE ("tenant_id", "user_id", "question_id")
+    PRIMARY KEY ("id")
 ) COMMENT '个人错题与收藏';
 
 CREATE TABLE IF NOT EXISTS "exam_certificate_template" (
@@ -369,7 +364,5 @@ CREATE TABLE IF NOT EXISTS "exam_certificate" (
     "update_time" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "deleted" bit NOT NULL DEFAULT FALSE,
     "tenant_id" bigint NOT NULL DEFAULT 0,
-    PRIMARY KEY ("id"),
-    CONSTRAINT "uk_tenant_certificate_no_exam_certificate" UNIQUE ("tenant_id", "certificate_no"),
-    CONSTRAINT "uk_tenant_examination_user_exam_certificate" UNIQUE ("tenant_id", "examination_id", "user_id")
+    PRIMARY KEY ("id")
 ) COMMENT '电子证书';

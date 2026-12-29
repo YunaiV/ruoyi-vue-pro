@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.exam.controller.admin.home;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
 import cn.iocoder.yudao.module.exam.controller.admin.home.vo.ExamHomeRespVO;
@@ -40,7 +41,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "管理后台 - 考试首页")
+@Tag(name = "管理后台 - EXAM 首页")
 @RestController
 @RequestMapping("/exam/home")
 @Validated
@@ -70,10 +71,10 @@ public class ExamHomeController {
     @Resource
     private SecurityFrameworkService securityFrameworkService;
 
-    @GetMapping("/get")
-    @Operation(summary = "查询首页数据", description = "包含指标、近 30 天趋势与待办")
+    @GetMapping("/get-summary")
+    @Operation(summary = "查询首页汇总", description = "包含指标、近 30 天趋势与待办")
     @PreAuthorize("@ss.hasPermission('exam:home:query')")
-    public CommonResult<ExamHomeRespVO> getHome() {
+    public CommonResult<ExamHomeRespVO> getHomeSummary() {
         // 1. 待阅卷
         ExamHomeRespVO respVO = new ExamHomeRespVO();
         boolean markingQueryAll = securityFrameworkService.hasPermission(ExamPermissionConstants.MARK_QUERY_ALL);
@@ -92,8 +93,10 @@ public class ExamHomeController {
                 .setAnsweringCount(answerService.getAnswerCountByStatus(ExamAnswerStatusEnum.ANSWERING.getStatus()));
         // 3. 试题
         List<ExamBankDO> banks = bankService.getEnableBankList();
-        respVO.setBankCount(banks.size()).setQuestionCount(questionService.getEnableQuestionCountMapByBankIds(
-                convertSet(banks, ExamBankDO::getId)).values().stream().mapToLong(Long::longValue).sum());
+        Map<Long, Long> questionCountMap = questionService.getEnableQuestionCountMapByBankIds(
+                convertSet(banks, ExamBankDO::getId));
+        respVO.setBankCount(banks.size())
+                .setQuestionCount(questionCountMap.values().stream().mapToLong(Long::longValue).sum());
         // 4. 证书
         LocalDateTime monthTime = LocalDate.now().withDayOfMonth(1).atStartOfDay();
         respVO.setMonthCertificateCount(certificateService.getValidCertificateCountByIssueTime(
@@ -102,6 +105,18 @@ public class ExamHomeController {
         // 5. 趋势
         respVO.setTrends(buildTrendList());
         return success(respVO);
+    }
+
+    /**
+     * 查询待阅卷统计；没有“查看全部”权限时，只统计本人负责的考试
+     */
+    private List<ExamHomeRespVO.MarkingExam> getMarkingExamList(Long userId, boolean queryAll) {
+        List<ExamHomeRespVO.MarkingExam> markingExams = answerService.getMarkingStatList();
+        if (queryAll) {
+            return markingExams;
+        }
+        Set<Long> examinationIds = examService.getExaminationIdsByMarkerUserId(userId);
+        return filterList(markingExams, exam -> examinationIds.contains(exam.getId()));
     }
 
     // ========== VO 拼装 ==========
@@ -153,20 +168,8 @@ public class ExamHomeController {
         exams.sort(Comparator.comparing(ExamHomeRespVO.MarkingExam::getFirstSubmitTime));
         exams = CollUtil.sub(exams, 0, TODO_LIMIT);
         Map<Long, ExamExaminationDO> examMap = examService.getExamMap(convertSet(exams, ExamHomeRespVO.MarkingExam::getId));
-        exams.forEach(exam -> exam.setName(examMap.get(exam.getId()).getName()));
+        exams.forEach(exam -> MapUtils.findAndThen(examMap, exam.getId(), examination -> exam.setName(examination.getName())));
         return exams;
-    }
-
-    /**
-     * 查询待阅卷统计；没有“查看全部”权限时，只统计本人负责的考试
-     */
-    private List<ExamHomeRespVO.MarkingExam> getMarkingExamList(Long userId, boolean queryAll) {
-        List<ExamHomeRespVO.MarkingExam> markingExams = answerService.getMarkingStatList();
-        if (queryAll) {
-            return markingExams;
-        }
-        Set<Long> examinationIds = examService.getExaminationIdsByMarkerUserId(userId);
-        return filterList(markingExams, exam -> examinationIds.contains(exam.getId()));
     }
 
 }

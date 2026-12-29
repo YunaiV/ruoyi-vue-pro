@@ -56,19 +56,19 @@ public interface ExamUserQuestionService {
     /**
      * 移出错题；收藏不受影响
      *
-     * @param userId 用户编号
      * @param questionId 试题编号
+     * @param userId 用户编号
      */
-    void removeWrongQuestion(Long userId, Long questionId);
+    void removeWrongQuestion(Long questionId, Long userId);
 
     /**
      * 更新收藏
      *
-     * @param userId 用户编号
      * @param questionId 试题编号
      * @param favorite 是否收藏
+     * @param userId 用户编号
      */
-    void updateFavorite(Long userId, Long questionId, Boolean favorite);
+    void updateFavorite(Long questionId, Boolean favorite, Long userId);
 
     /**
      * 更新个人题本中试题冗余的题库与题型
@@ -103,6 +103,14 @@ public interface ExamUserQuestionService {
      * @return 是否可见
      */
     boolean isAnswerVisible(ExamUserQuestionDO userQuestion);
+
+    /**
+     * 批量判断个人题本的答案与解析是否可见，规则同 {@link #isAnswerVisible(ExamUserQuestionDO)}
+     *
+     * @param userQuestions 个人题本列表
+     * @return 个人题本编号与是否可见的映射
+     */
+    Map<Long, Boolean> getAnswerVisibleMap(List<ExamUserQuestionDO> userQuestions);
 
     /**
      * 查询个人题本分页

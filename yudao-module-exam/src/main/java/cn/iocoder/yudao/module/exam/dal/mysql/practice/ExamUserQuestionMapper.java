@@ -86,31 +86,25 @@ public interface ExamUserQuestionMapper extends BaseMapperX<ExamUserQuestionDO> 
     }
 
     default int updateWrongById(Long id, Integer sourceType, Long sourceId, LocalDateTime time) {
-        return update(null, new LambdaUpdateWrapper<ExamUserQuestionDO>()
+        ExamUserQuestionDO updateObj = new ExamUserQuestionDO().setWrong(true).setRightStreak(0)
+                .setLastWrongTime(time).setLastWrongSourceType(sourceType).setLastWrongSourceId(sourceId);
+        return update(updateObj, new LambdaUpdateWrapper<ExamUserQuestionDO>()
                 .eq(ExamUserQuestionDO::getId, id)
-                .set(ExamUserQuestionDO::getWrong, true)
-                .setIncrBy(ExamUserQuestionDO::getWrongCount, 1)
-                .set(ExamUserQuestionDO::getRightStreak, 0)
-                .set(ExamUserQuestionDO::getLastWrongTime, time)
-                .set(ExamUserQuestionDO::getLastWrongSourceType, sourceType)
-                .set(ExamUserQuestionDO::getLastWrongSourceId, sourceId));
+                .setIncrBy(ExamUserQuestionDO::getWrongCount, 1));
     }
 
     default int updateWrongByIds(Collection<Long> ids, Integer sourceType, Long sourceId, LocalDateTime time) {
-        return update(null, new LambdaUpdateWrapper<ExamUserQuestionDO>()
+        ExamUserQuestionDO updateObj = new ExamUserQuestionDO().setWrong(true).setRightStreak(0)
+                .setLastWrongTime(time).setLastWrongSourceType(sourceType).setLastWrongSourceId(sourceId);
+        return update(updateObj, new LambdaUpdateWrapper<ExamUserQuestionDO>()
                 .in(ExamUserQuestionDO::getId, ids)
-                .set(ExamUserQuestionDO::getWrong, true)
-                .setIncrBy(ExamUserQuestionDO::getWrongCount, 1)
-                .set(ExamUserQuestionDO::getRightStreak, 0)
-                .set(ExamUserQuestionDO::getLastWrongTime, time)
-                .set(ExamUserQuestionDO::getLastWrongSourceType, sourceType)
-                .set(ExamUserQuestionDO::getLastWrongSourceId, sourceId));
+                .setIncrBy(ExamUserQuestionDO::getWrongCount, 1));
     }
 
     /**
      * 错题重练答对：增加连对次数
      *
-     * 需要与 {@link #updateWrongRemoveByRightStreak(Long, Long, Integer)} 在同一事务中依次执行；
+     * 需要与 {@link #updateWrongRemoveByRightStreakGe(Long, Long, Integer)} 在同一事务中依次执行；
      * 不合并为一条 SQL，因为不同数据库对同一语句中的字段新旧值处理不同
      */
     default int updateRightStreakIncr(Long userId, Long questionId) {
@@ -124,7 +118,7 @@ public interface ExamUserQuestionMapper extends BaseMapperX<ExamUserQuestionDO> 
     /**
      * 连对次数达到要求后，移出错题
      */
-    default int updateWrongRemoveByRightStreak(Long userId, Long questionId, Integer rightStreak) {
+    default int updateWrongRemoveByRightStreakGe(Long userId, Long questionId, Integer rightStreak) {
         return update(new ExamUserQuestionDO().setWrong(false).setRightStreak(0),
                 new LambdaUpdateWrapper<ExamUserQuestionDO>()
                         .eq(ExamUserQuestionDO::getUserId, userId)

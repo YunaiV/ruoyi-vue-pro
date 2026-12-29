@@ -52,6 +52,8 @@ import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.EXAM_QUESTIO
 /**
  * 考试监控与统计 Service 实现类
  *
+ * 监控与统计都实时计算，没有统计表
+ *
  * @author 芋道源码
  */
 @Service

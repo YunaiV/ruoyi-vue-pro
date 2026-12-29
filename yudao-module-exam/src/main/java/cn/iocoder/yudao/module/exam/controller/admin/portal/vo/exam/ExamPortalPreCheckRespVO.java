@@ -3,7 +3,7 @@ package cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-@Schema(description = "管理后台 - 考生端的考前确认 Response VO")
+@Schema(description = "管理后台 - 考试中心的考前确认 Response VO")
 @Data
 public class ExamPortalPreCheckRespVO extends ExamPortalExamRespVO {
 

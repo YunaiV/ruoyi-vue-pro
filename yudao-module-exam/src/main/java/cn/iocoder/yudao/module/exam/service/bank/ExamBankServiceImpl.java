@@ -227,7 +227,7 @@ public class ExamBankServiceImpl implements ExamBankService {
      * 判断题库是否对指定部门开放刷题：开放范围为空表示全员，否则包含所选部门的下级部门
      */
     private boolean isPracticeOpen(ExamBankDO bank, Long deptId) {
-        if (CommonStatusEnum.isDisable(bank.getStatus()) || !Boolean.TRUE.equals(bank.getPracticeEnabled())) {
+        if (CommonStatusEnum.isDisable(bank.getStatus()) || !bank.getPracticeEnabled()) {
             return false;
         }
         if (CollUtil.isEmpty(bank.getPracticeDeptIds())) {

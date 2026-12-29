@@ -70,7 +70,7 @@ public class ExamAnswerAutoSubmitJob implements JobHandler {
     /**
      * 已结束但未公布成绩的考试：公布成绩并颁发证书；按编号分批查询直到不足一批；轮次上限 {@link Short#MAX_VALUE} 仅用于防止死循环
      *
-     * @return 处理成功的考试数
+     * @return 公布成绩的考试数
      */
     private int handleEndedExams() {
         int count = 0;
@@ -80,8 +80,9 @@ public class ExamAnswerAutoSubmitJob implements JobHandler {
             for (ExamExaminationDO exam : exams) {
                 lastId = exam.getId();
                 try {
-                    examService.handleExamEnded(exam);
-                    count++;
+                    if (examService.handleExamEnded(exam)) {
+                        count++;
+                    }
                 } catch (Exception ex) {
                     log.error("[handleEndedExams][考试({}) 公布成绩失败]", exam.getId(), ex);
                 }

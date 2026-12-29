@@ -29,10 +29,8 @@ import cn.iocoder.yudao.module.exam.util.ExamQuestionUtils;
 import cn.iocoder.yudao.module.exam.util.ExamScoreUtils;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
@@ -66,12 +64,6 @@ public class ExamPracticeServiceImpl implements ExamPracticeService {
     private ExamQuestionService questionService;
     @Resource
     private ExamUserQuestionService userQuestionService;
-
-    /**
-     * 仅用于保存刷题记录：唯一索引冲突时事务已回滚，需要在事务外重新查询首次的结果
-     */
-    @Resource
-    private TransactionTemplate transactionTemplate;
 
     // ========== 统计 ==========
 
@@ -115,14 +107,16 @@ public class ExamPracticeServiceImpl implements ExamPracticeService {
     // ========== 刷题 ==========
 
     @Override
-    public ExamPortalPracticeStartRespVO startPractice(Long userId, ExamPortalPracticeStartReqVO startReqVO) {
+    public ExamPortalPracticeStartRespVO startPractice(ExamPortalPracticeStartReqVO startReqVO, Long userId) {
         ExamPortalPracticeStartRespVO respVO = new ExamPortalPracticeStartRespVO()
                 .setGroupUuid(IdUtil.fastSimpleUUID()).setStartIndex(0);
         // 情况一：错题重练；试题来自本人的错题，不要求题库开放刷题。有错题时才返回题库名，避免泄露未开放的题库
         if (isWrongMode(startReqVO.getMode())) {
-            fillQuestionIds(respVO, userQuestionService.getWrongQuestionIdList(userId, startReqVO.getBankId()));
+            List<Long> wrongQuestionIds = userQuestionService.getWrongQuestionIdList(userId, startReqVO.getBankId());
+            fillQuestionIds(respVO, wrongQuestionIds);
             ExamBankDO bank = startReqVO.getBankId() != null ? bankService.getBank(startReqVO.getBankId()) : null;
-            return respVO.setBankName(bank != null ? bank.getName() : null);
+            respVO.setBankName(bank != null ? bank.getName() : null);
+            return respVO;
         }
 
         // 情况二：顺序、随机练习
@@ -131,20 +125,22 @@ public class ExamPracticeServiceImpl implements ExamPracticeService {
         List<Long> questionIds = new ArrayList<>(questionService.getEnableQuestionIdListByBankId(bank.getId()));
         if (ObjUtil.equal(startReqVO.getMode(), ExamPracticeModeEnum.RANDOM.getMode())) {
             Collections.shuffle(questionIds);
-            return fillQuestionIds(respVO, questionIds);
+            fillQuestionIds(respVO, questionIds);
+            return respVO;
         }
         Collections.sort(questionIds);
         if (!Boolean.TRUE.equals(startReqVO.getRestart())) {
             respVO.setStartIndex(getOrderStartIndex(userId, bank.getId(), questionIds));
         }
-        return fillQuestionIds(respVO, questionIds);
+        fillQuestionIds(respVO, questionIds);
+        return respVO;
     }
 
-    private ExamPortalPracticeStartRespVO fillQuestionIds(ExamPortalPracticeStartRespVO respVO, List<Long> questionIds) {
+    private void fillQuestionIds(ExamPortalPracticeStartRespVO respVO, List<Long> questionIds) {
         if (CollUtil.isEmpty(questionIds)) {
             throw exception(PRACTICE_QUESTION_EMPTY);
         }
-        return respVO.setQuestionIds(questionIds);
+        respVO.setQuestionIds(questionIds);
     }
 
     /**
@@ -165,7 +161,7 @@ public class ExamPracticeServiceImpl implements ExamPracticeService {
     }
 
     @Override
-    public ExamPortalPracticeQuestionRespVO getPracticeQuestion(Long userId, Long questionId, Integer mode) {
+    public ExamPortalPracticeQuestionRespVO getPracticeQuestion(Long questionId, Integer mode, Long userId) {
         ExamQuestionDO question = validateQuestionPractice(userId, questionId, mode);
         ExamUserQuestionDO userQuestion = userQuestionService.getUserQuestion(userId, questionId);
         // 逐个设置字段，避免返回答案与解析
@@ -177,7 +173,8 @@ public class ExamPracticeServiceImpl implements ExamPracticeService {
     }
 
     @Override
-    public ExamPortalPracticeAnswerRespVO answerPractice(Long userId, ExamPortalPracticeAnswerReqVO answerReqVO) {
+    @Transactional(rollbackFor = Exception.class)
+    public ExamPortalPracticeAnswerRespVO answerPractice(ExamPortalPracticeAnswerReqVO answerReqVO, Long userId) {
         // 1. 已作答过，返回首次的结果；需要先判断，避免错题移出后无法重复提交
         ExamPracticeRecordDO record = practiceRecordMapper.selectByUserIdAndGroupUuidAndQuestionId(
                 userId, answerReqVO.getGroupUuid(), answerReqVO.getQuestionId());
@@ -187,17 +184,8 @@ public class ExamPracticeServiceImpl implements ExamPracticeService {
         ExamQuestionDO question = validateQuestionPractice(userId, answerReqVO.getQuestionId(), answerReqVO.getMode());
 
         // 2. 判分，并保存刷题记录
-        try {
-            return buildAnswer(transactionTemplate.execute(status -> createRecord(userId, question, answerReqVO)));
-        } catch (DuplicateKeyException ex) {
-            // 并发重复提交，返回首次的结果；不是重复提交导致的冲突，继续抛出
-            record = practiceRecordMapper.selectByUserIdAndGroupUuidAndQuestionId(
-                    userId, answerReqVO.getGroupUuid(), answerReqVO.getQuestionId());
-            if (record == null) {
-                throw ex;
-            }
-            return buildAnswer(record);
-        }
+        record = createRecord(userId, question, answerReqVO);
+        return buildAnswer(record);
     }
 
     private ExamPracticeRecordDO createRecord(Long userId, ExamQuestionDO question,
@@ -225,7 +213,7 @@ public class ExamPracticeServiceImpl implements ExamPracticeService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public ExamPortalPracticeAnswerRespVO selfJudgePractice(Long userId, ExamPortalPracticeSelfJudgeReqVO judgeReqVO) {
+    public ExamPortalPracticeAnswerRespVO selfJudgePractice(ExamPortalPracticeSelfJudgeReqVO judgeReqVO, Long userId) {
         // 1. 校验是本人待自评的记录
         ExamPracticeRecordDO record = practiceRecordMapper.selectByUserIdAndGroupUuidAndQuestionId(
                 userId, judgeReqVO.getGroupUuid(), judgeReqVO.getQuestionId());
@@ -241,7 +229,8 @@ public class ExamPracticeServiceImpl implements ExamPracticeService {
                 record.getId(), ExamAnswerResultEnum.NONE.getResult(), result) == 0) {
             throw exception(PRACTICE_RECORD_NOT_EXISTS);
         }
-        updateUserQuestion(record.setResult(result), question);
+        record.setResult(result);
+        updateUserQuestion(record, question);
         return buildAnswer(record);
     }
 
@@ -290,7 +279,7 @@ public class ExamPracticeServiceImpl implements ExamPracticeService {
         }
         if (isWrongMode(mode)) {
             ExamUserQuestionDO userQuestion = userQuestionService.getUserQuestion(userId, questionId);
-            if (userQuestion == null || !Boolean.TRUE.equals(userQuestion.getWrong())) {
+            if (userQuestion == null || !userQuestion.getWrong()) {
                 throw exception(PRACTICE_QUESTION_NOT_ACCESSIBLE);
             }
             return question;

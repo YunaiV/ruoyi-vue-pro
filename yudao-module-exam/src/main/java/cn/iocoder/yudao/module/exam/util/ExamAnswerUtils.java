@@ -36,7 +36,7 @@ import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.ANSWER_ATTAC
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.ANSWER_CONTENT_INVALID;
 
 /**
- * 答卷工具类：开考、个人调整、监考补时、考试延期的时间口径，以及考生端展示状态、作答校验、组卷洗牌等纯计算
+ * 答卷工具类：开考、个人调整、监考补时、考试延期的时间口径，以及考试中心展示状态、作答校验、组卷洗牌等纯计算
  *
  * @author 芋道源码
  */
@@ -48,7 +48,7 @@ public final class ExamAnswerUtils {
      */
     public static final int SUBMIT_GRACE_SECONDS = 30;
     /**
-     * 在线判断时间，单位：秒；考生端每 30 秒心跳一次，允许丢失一次
+     * 在线判断时间，单位：秒；考试中心每 30 秒心跳一次，允许丢失一次
      */
     public static final int ONLINE_SECONDS = 75;
 

@@ -136,7 +136,7 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
     private ExamQuestionDO essay;
 
     @Resource
-    private ExamPracticeService practiceService;
+    private ExamPracticeServiceImpl practiceService;
     @Resource
     private ExamUserQuestionService userQuestionService;
 
@@ -199,9 +199,9 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
         answer(ExamPracticeModeEnum.ORDER, newGroupUuid(), single, "A");
 
         // 调用，并断言：从第 2 题继续；重新开始时从第 1 题开始
-        assertEquals(1, practiceService.startPractice(USER_ID_A, reqVO).getStartIndex());
-        assertEquals(0, practiceService.startPractice(USER_ID_A, reqVO.setRestart(true)).getStartIndex());
-        assertEquals(4, practiceService.startPractice(USER_ID_A, reqVO).getQuestionIds().size());
+        assertEquals(1, practiceService.startPractice(reqVO, USER_ID_A).getStartIndex());
+        assertEquals(0, practiceService.startPractice(reqVO.setRestart(true), USER_ID_A).getStartIndex());
+        assertEquals(4, practiceService.startPractice(reqVO, USER_ID_A).getQuestionIds().size());
     }
 
     @Test
@@ -211,25 +211,25 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
         bankMapper.updateById(new ExamBankDO().setId(single.getBankId()).setPracticeEnabled(false));
 
         // 调用，并断言异常：开始、取题、作答都不能访问
-        assertServiceException(() -> practiceService.startPractice(USER_ID_A, new ExamPortalPracticeStartReqVO()
-                .setMode(ExamPracticeModeEnum.RANDOM.getMode()).setBankId(single.getBankId())), PRACTICE_BANK_NOT_OPEN);
-        assertServiceException(() -> practiceService.getPracticeQuestion(USER_ID_A, single.getId(),
-                ExamPracticeModeEnum.ORDER.getMode()), PRACTICE_BANK_NOT_OPEN);
+        assertServiceException(() -> practiceService.startPractice(new ExamPortalPracticeStartReqVO()
+                .setMode(ExamPracticeModeEnum.RANDOM.getMode()).setBankId(single.getBankId()), USER_ID_A), PRACTICE_BANK_NOT_OPEN);
+        assertServiceException(() -> practiceService.getPracticeQuestion(single.getId(), ExamPracticeModeEnum.ORDER.getMode(),
+                USER_ID_A), PRACTICE_BANK_NOT_OPEN);
         assertServiceException(() -> answer(ExamPracticeModeEnum.ORDER, groupUuid, single, "A"),
                 PRACTICE_BANK_NOT_OPEN);
 
         // 调用，并断言异常：伪造错题模式，也不能获取未做错的试题
-        assertServiceException(() -> practiceService.getPracticeQuestion(USER_ID_A, single.getId(),
-                ExamPracticeModeEnum.WRONG.getMode()), PRACTICE_QUESTION_NOT_ACCESSIBLE);
-        assertServiceException(() -> userQuestionService.updateFavorite(USER_ID_A, single.getId(), true),
+        assertServiceException(() -> practiceService.getPracticeQuestion(single.getId(), ExamPracticeModeEnum.WRONG.getMode(),
+                USER_ID_A), PRACTICE_QUESTION_NOT_ACCESSIBLE);
+        assertServiceException(() -> userQuestionService.updateFavorite(single.getId(), true, USER_ID_A),
                 PRACTICE_QUESTION_NOT_ACCESSIBLE);
     }
 
     @Test
     public void testGetPracticeQuestion_noAnswerLeak() {
         // 调用
-        String json = JsonUtils.toJsonString(practiceService.getPracticeQuestion(USER_ID_A, blank.getId(),
-                ExamPracticeModeEnum.ORDER.getMode()));
+        String json = JsonUtils.toJsonString(practiceService.getPracticeQuestion(blank.getId(), ExamPracticeModeEnum.ORDER.getMode(),
+                USER_ID_A));
         // 断言
         assertFalse(json.contains("机密解析"));
         assertFalse(json.contains("answer"));
@@ -275,8 +275,8 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
         assertEquals(2, getUserQuestion(single).getWrongCount());
 
         // 调用，并断言异常：移出后没有错题
-        assertServiceException(() -> practiceService.startPractice(USER_ID_A, new ExamPortalPracticeStartReqVO()
-                .setMode(ExamPracticeModeEnum.WRONG.getMode())), PRACTICE_QUESTION_EMPTY);
+        assertServiceException(() -> practiceService.startPractice(new ExamPortalPracticeStartReqVO()
+                .setMode(ExamPracticeModeEnum.WRONG.getMode()), USER_ID_A), PRACTICE_QUESTION_EMPTY);
     }
 
     @Test
@@ -290,14 +290,14 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
                 .setQuestionId(essay.getId()).setRight(false);
 
         // 调用，并断言异常：不能自评其他人的记录
-        assertServiceException(() -> practiceService.selfJudgePractice(USER_ID_B, reqVO), PRACTICE_RECORD_NOT_EXISTS);
+        assertServiceException(() -> practiceService.selfJudgePractice(reqVO, USER_ID_B), PRACTICE_RECORD_NOT_EXISTS);
 
         // 调用，并断言：自评答错，进入错题本
-        practiceService.selfJudgePractice(USER_ID_A, reqVO);
+        practiceService.selfJudgePractice(reqVO, USER_ID_A);
         assertTrue(getUserQuestion(essay).getWrong());
 
         // 调用，并断言异常：不能重复自评
-        assertServiceException(() -> practiceService.selfJudgePractice(USER_ID_A, reqVO.setRight(true)),
+        assertServiceException(() -> practiceService.selfJudgePractice(reqVO.setRight(true), USER_ID_A),
                 PRACTICE_RECORD_NOT_EXISTS);
     }
 
@@ -322,9 +322,9 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testGetUserQuestionPage() {
         // 准备参数：单选题只收藏，多选题只答错，填空题既收藏又答错
-        userQuestionService.updateFavorite(USER_ID_A, single.getId(), true);
+        userQuestionService.updateFavorite(single.getId(), true, USER_ID_A);
         answer(ExamPracticeModeEnum.ORDER, newGroupUuid(), multiple, "C");
-        userQuestionService.updateFavorite(USER_ID_A, blank.getId(), true);
+        userQuestionService.updateFavorite(blank.getId(), true, USER_ID_A);
         answer(ExamPracticeModeEnum.ORDER, newGroupUuid(), blank, "错误", "错误");
         assertEquals(3L, userQuestionMapper.selectCount());
 
@@ -336,13 +336,13 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
         assertEquals(0L, getUserQuestionTotal(new ExamPortalUserQuestionPageReqVO().setFavorite(true).setKeyword("不存在")));
 
         // 调用，并断言：移出错题本，不影响收藏
-        userQuestionService.removeWrongQuestion(USER_ID_A, blank.getId());
+        userQuestionService.removeWrongQuestion(blank.getId(), USER_ID_A);
         assertFalse(getUserQuestion(blank).getWrong());
         assertTrue(getUserQuestion(blank).getFavorite());
 
         // 调用，并断言：取消收藏，不影响错题
-        userQuestionService.updateFavorite(USER_ID_A, multiple.getId(), true);
-        userQuestionService.updateFavorite(USER_ID_A, multiple.getId(), false);
+        userQuestionService.updateFavorite(multiple.getId(), true, USER_ID_A);
+        userQuestionService.updateFavorite(multiple.getId(), false, USER_ID_A);
         assertTrue(getUserQuestion(multiple).getWrong());
         assertFalse(getUserQuestion(multiple).getFavorite());
     }
@@ -403,11 +403,11 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
         // 准备参数：收藏后，试题被删除
         ExamQuestionDO question = createQuestion(single.getBankId(), ExamQuestionTypeEnum.JUDGE,
                 new ExamQuestionDO.StandardAnswer().setValues(Collections.singletonList("TRUE")), new ExamQuestionDO.ScoreRule());
-        userQuestionService.updateFavorite(USER_ID_A, question.getId(), true);
+        userQuestionService.updateFavorite(question.getId(), true, USER_ID_A);
         questionMapper.deleteById(question.getId());
 
         // 调用：仍然允许取消收藏
-        userQuestionService.updateFavorite(USER_ID_A, question.getId(), false);
+        userQuestionService.updateFavorite(question.getId(), false, USER_ID_A);
         // 断言
         assertFalse(getUserQuestion(question).getFavorite());
     }
@@ -422,15 +422,13 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
 
     private ExamPortalPracticeAnswerRespVO answer(ExamPracticeModeEnum mode, String groupUuid, ExamQuestionDO question,
                                             String... userAnswer) {
-        return practiceService.answerPractice(USER_ID_A, new ExamPortalPracticeAnswerReqVO().setGroupUuid(groupUuid)
-                .setMode(mode.getMode()).setQuestionId(question.getId()).setUserAnswer(Arrays.asList(userAnswer)));
+        return practiceService.answerPractice(new ExamPortalPracticeAnswerReqVO().setGroupUuid(groupUuid)
+                .setMode(mode.getMode()).setQuestionId(question.getId()).setUserAnswer(Arrays.asList(userAnswer)), USER_ID_A);
     }
 
     private String newGroupUuid() {
         return IdUtil.fastSimpleUUID();
     }
-
-    // ========== 构造数据 ==========
 
     private Long createBank(String name, boolean practiceEnabled) {
         ExamBankDO bank = new ExamBankDO().setCategoryId(0L).setName(name).setPracticeEnabled(practiceEnabled)
@@ -504,13 +502,13 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
     }
 
     private Long startAnswer(Long examinationId, Long userId) {
-        return answerService.startAnswer(userId, new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP);
+        return answerService.startAnswer(new ExamPortalAnswerStartReqVO().setExaminationId(examinationId), USER_IP, userId);
     }
 
     private String enterAnswer(Long answerId, Long userId) {
         ExamPortalAnswerEnterReqVO reqVO = new ExamPortalAnswerEnterReqVO();
         reqVO.setAnswerId(answerId);
-        return answerService.enterAnswer(userId, reqVO).getSessionToken();
+        return answerService.enterAnswer(reqVO, userId).getSessionToken();
     }
 
     private ExamPortalAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
@@ -551,9 +549,9 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
         if (withEssay) {
             items.add(buildAnswer(answerId, essay, "我的作答"));
         }
-        answerService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
-                items.toArray(new ExamPortalAnswerItemReqVO[0])));
-        answerService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
+        answerService.saveAnswerList(buildSaveReqVO(answerId, sessionToken,
+                items.toArray(new ExamPortalAnswerItemReqVO[0])), userId);
+        answerService.submitAnswer(buildBaseReqVO(answerId, sessionToken), userId);
         return answerId;
     }
 

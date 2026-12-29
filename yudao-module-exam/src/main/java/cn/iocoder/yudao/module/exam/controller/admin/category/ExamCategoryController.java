@@ -33,7 +33,7 @@ import java.util.Map;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 
-@Tag(name = "管理后台 - 考试分类")
+@Tag(name = "管理后台 - EXAM 考试分类")
 @RestController
 @RequestMapping("/exam/category")
 @Validated

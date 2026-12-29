@@ -62,7 +62,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSetByFlatMap;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "管理后台 - 阅卷")
+@Tag(name = "管理后台 - EXAM 阅卷")
 @RestController
 @RequestMapping("/exam/mark")
 @Validated
@@ -115,7 +115,7 @@ public class ExamMarkController {
     @Parameter(name = "id", description = "答卷编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('exam:examination:query')")
     public CommonResult<ExamAnswerDetailRespVO> getAnswerDetail(@RequestParam("id") Long id) {
-        ExamAnswerDO answer = answerService.validateAnswerExists(id);
+        ExamAnswerDO answer = answerService.getAnswer(id);
         return success(buildAnswerDetail(answer));
     }
 
@@ -192,17 +192,17 @@ public class ExamMarkController {
         // 2. 拼装 VO
         List<ExamMarkAnswerRespVO> list = convertList(answers, answer -> {
             // 2.1 考试与试题数量
-            ExamExaminationDO exam = examMap.get(answer.getExaminationId());
             Map<Integer, Long> counts = countMap.getOrDefault(answer.getId(), Collections.emptyMap());
             long pendingCount = counts.getOrDefault(ExamQuestionMarkStatusEnum.PENDING.getStatus(), 0L);
-            ExamMarkAnswerRespVO respVO = BeanUtils.toBean(answer, ExamMarkAnswerRespVO.class)
-                    .setExamName(exam.getName()).setAnonymous(exam.getAnonymousMark()).setPendingCount(pendingCount)
+            ExamMarkAnswerRespVO respVO = BeanUtils.toBean(answer, ExamMarkAnswerRespVO.class).setPendingCount(pendingCount)
                     .setManualCount(pendingCount + counts.getOrDefault(ExamQuestionMarkStatusEnum.MANUAL.getStatus(), 0L));
+            MapUtils.findAndThen(examMap, answer.getExaminationId(),
+                    exam -> respVO.setExamName(exam.getName()).setAnonymous(exam.getAnonymousMark()));
             // 2.2 阅卷人
             MapUtils.findAndThen(userMap, answer.getMarkerUserId(),
                     user -> respVO.setMarkerUserName(user.getNickname()));
-            // 2.3 考生；匿名阅卷时不返回
-            if (!Boolean.TRUE.equals(exam.getAnonymousMark())) {
+            // 2.3 考生；匿名阅卷、考试已删除时不返回
+            if (Boolean.FALSE.equals(respVO.getAnonymous())) {
                 MapUtils.findAndThen(userMap, answer.getUserId(), user -> {
                     respVO.setNickname(user.getNickname());
                     MapUtils.findAndThen(deptMap, user.getDeptId(), dept -> respVO.setDeptName(dept.getName()));
@@ -228,7 +228,7 @@ public class ExamMarkController {
                 .setFullScore(answer.getFullScore()).setAnonymous(exam.getAnonymousMark())
                 .setEditable(ObjUtil.equal(answer.getStatus(), ExamAnswerStatusEnum.MARKING.getStatus()));
         // 2. 考生信息；匿名阅卷时不返回
-        if (!Boolean.TRUE.equals(exam.getAnonymousMark())) {
+        if (!exam.getAnonymousMark()) {
             fillCandidate(respVO, answer);
         }
         // 3. 大题与试题
@@ -240,9 +240,12 @@ public class ExamMarkController {
      * 拼装管理员的答卷详情：返回完整成绩与考生信息；已发布考试的已完成答卷，才可以改分
      *
      * @param answer 答卷
-     * @return 答卷详情
+     * @return 答卷详情；答卷不存在时返回 null
      */
     private ExamAnswerDetailRespVO buildAnswerDetail(ExamAnswerDO answer) {
+        if (answer == null) {
+            return null;
+        }
         // 1. 答卷信息与是否可以改分
         ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
         boolean editable = ObjUtil.equal(exam.getStatus(), ExamExaminationStatusEnum.PUBLISHED.getStatus())

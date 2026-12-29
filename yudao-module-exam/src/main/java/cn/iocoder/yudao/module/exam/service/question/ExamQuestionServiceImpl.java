@@ -6,7 +6,6 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionImportExcelVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionImportItemRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionImportRespVO;
@@ -29,12 +28,10 @@ import cn.iocoder.yudao.module.exam.util.ExamHtmlUtils;
 import cn.iocoder.yudao.module.exam.util.ExamQuestionUtils;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -61,17 +58,12 @@ import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
  */
 @Service
 @Validated
-@Slf4j
 public class ExamQuestionServiceImpl implements ExamQuestionService {
 
     /**
      * 批量插入时，每批的数量
      */
     private static final int INSERT_BATCH_SIZE = 200;
-    /**
-     * Excel 导入的上限
-     */
-    private static final int EXCEL_MAX_COUNT = 1000;
 
     @Resource
     private ExamQuestionMapper questionMapper;
@@ -154,8 +146,9 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
     private ExamQuestionDO buildQuestion(ExamQuestionSaveReqVO reqVO) {
         ExamQuestionDO question = BeanUtils.toBean(reqVO, ExamQuestionDO.class);
         // 复杂对象直接引用，避免属性复制时丢失泛型
-        return question.setOptions(reqVO.getOptions()).setStandardAnswer(reqVO.getStandardAnswer())
+        question.setOptions(reqVO.getOptions()).setStandardAnswer(reqVO.getStandardAnswer())
                 .setScoreRule(reqVO.getScoreRule());
+        return question;
     }
 
     @Override
@@ -339,48 +332,44 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
     // ========== Excel 导入 ==========
 
     @Override
-    public ExamQuestionImportRespVO parseQuestionExcel(Long bankId, MultipartFile file) {
-        // 1. 校验题库存在且启用
+    public ExamQuestionImportRespVO parseQuestionExcel(Long bankId, List<ExamQuestionImportExcelVO> rows) {
+        // 1.1 校验题库存在且启用
         if (bankId != null) {
             bankService.validateBank(bankId);
         }
+        // 1.2 校验试题行不为空、不超过上限
+        validateExcelRows(rows);
 
-        // 2. 读取 Excel 并预检
-        return buildImportResult(parseExcelItems(bankId, readExcel(file)), 0);
+        // 2. 预检
+        return buildImportResult(parseExcelItems(bankId, rows), 0);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public ExamQuestionImportRespVO importQuestionExcel(Long bankId, MultipartFile file, Boolean skipDuplicate) {
-        // 1. 校验题库存在且启用
+    public ExamQuestionImportRespVO importQuestionExcel(Long bankId, List<ExamQuestionImportExcelVO> rows,
+                                                        Boolean skipDuplicate) {
+        // 1.1 校验题库存在且启用
         bankService.validateBank(bankId);
+        // 1.2 校验试题行不为空、不超过上限
+        validateExcelRows(rows);
 
-        // 2. 读取 Excel，并导入预检通过的试题
-        return importItems(parseExcelItems(bankId, readExcel(file)), skipDuplicate);
+        // 2. 导入预检通过的试题
+        return importItems(parseExcelItems(bankId, rows), skipDuplicate);
     }
 
     /**
-     * 读取 Excel 中的试题行，并校验不为空、不超过上限
+     * 校验 Excel 中的试题行不为空、不超过上限；调用方需要多读 1 行，用于判断是否超过上限
      *
-     * @param file Excel 文件
-     * @return 试题行列表
+     * @param rows 试题行列表
      */
-    private List<ExamQuestionImportExcelVO> readExcel(MultipartFile file) {
-        List<ExamQuestionImportExcelVO> rows;
-        try {
-            // 多读 1 行，用于判断是否超过上限
-            rows = ExcelUtils.read(file, ExamQuestionImportExcelVO.class, EXCEL_MAX_COUNT + 1);
-        } catch (Exception ex) {
-            log.warn("[readExcel][文件({}) 解析失败]", file.getOriginalFilename(), ex);
-            throw exception(QUESTION_IMPORT_FILE_INVALID);
-        }
+    @VisibleForTesting
+    void validateExcelRows(List<ExamQuestionImportExcelVO> rows) {
         if (CollUtil.isEmpty(rows)) {
             throw exception(QUESTION_IMPORT_EMPTY);
         }
-        if (rows.size() > EXCEL_MAX_COUNT) {
-            throw exception(QUESTION_IMPORT_EXCEED, EXCEL_MAX_COUNT);
+        if (rows.size() > ExamQuestionDO.EXCEL_IMPORT_MAX_COUNT) {
+            throw exception(QUESTION_IMPORT_EXCEED, ExamQuestionDO.EXCEL_IMPORT_MAX_COUNT);
         }
-        return rows;
     }
 
     /**
@@ -445,7 +434,8 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
         // 3. 答案、判分规则
         question.setStandardAnswer(ExamQuestionUtils.parseAnswer(type, StrUtil.trim(row.getAnswer()), errors));
         errors.addAll(ExamQuestionUtils.parseScoreRule(row.getScoreRule(), question));
-        return item.setQuestion(question).setKnowledgeName(StrUtil.trim(row.getKnowledgeName()));
+        item.setQuestion(question).setKnowledgeName(StrUtil.trim(row.getKnowledgeName()));
+        return item;
     }
 
     @Override

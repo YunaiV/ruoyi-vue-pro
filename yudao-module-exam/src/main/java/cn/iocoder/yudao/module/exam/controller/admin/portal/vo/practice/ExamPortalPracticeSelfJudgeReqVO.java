@@ -5,7 +5,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
-@Schema(description = "管理后台 - 考生端的简答题自评 Request VO")
+@Schema(description = "管理后台 - 考试中心的简答题自评 Request VO")
 @Data
 public class ExamPortalPracticeSelfJudgeReqVO {
 

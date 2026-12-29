@@ -5,7 +5,7 @@ import lombok.Data;
 
 import java.util.List;
 
-@Schema(description = "管理后台 - 考生端的开始刷题 Response VO")
+@Schema(description = "管理后台 - 考试中心的开始刷题 Response VO")
 @Data
 public class ExamPortalPracticeStartRespVO {
 

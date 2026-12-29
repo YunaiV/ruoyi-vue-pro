@@ -133,8 +133,9 @@ public interface ExamExaminationService {
      * 考试结束后，公布“考试结束后显示”的成绩，并颁发证书；可以重复调用
      *
      * @param exam 考试
+     * @return 是否由本次调用公布成绩
      */
-    void handleExamEnded(ExamExaminationDO exam);
+    boolean handleExamEnded(ExamExaminationDO exam);
 
     /**
      * 查询考试

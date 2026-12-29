@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.ToString;
 
-@Schema(description = "管理后台 - 考生端的开考 Request VO")
+@Schema(description = "管理后台 - 考试中心的开考 Request VO")
 @Data
 public class ExamPortalAnswerStartReqVO {
 

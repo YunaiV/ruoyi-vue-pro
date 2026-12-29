@@ -8,6 +8,7 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.*;
 import cn.iocoder.yudao.module.exam.dal.dataobject.category.ExamCategoryDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.paper.ExamPaperDO;
+import cn.iocoder.yudao.module.exam.enums.paper.ExamPaperStatusEnum;
 import cn.iocoder.yudao.module.exam.service.category.ExamCategoryService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
@@ -35,7 +36,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 
-@Tag(name = "管理后台 - 考试试卷")
+@Tag(name = "管理后台 - EXAM 考试试卷")
 @RestController
 @RequestMapping("/exam/paper")
 @Validated
@@ -131,11 +132,11 @@ public class ExamPaperController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "查询试卷精简列表", description = "只包含已发布的试卷，主要用于前端下拉")
+    @Operation(summary = "查询试卷精简列表", description = "包含已发布、已停用的试卷，主要用于前端下拉；已停用的试卷仅用于回显")
     public CommonResult<List<ExamPaperRespVO>> getSimplePaperList() {
-        List<ExamPaperDO> list = paperService.getPublishedPaperList();
+        List<ExamPaperDO> list = paperService.getPaperListByStatuses(ExamPaperStatusEnum.RELEASED_STATUSES);
         return success(convertList(list, paper -> new ExamPaperRespVO().setId(paper.getId()).setName(paper.getName())
-                .setTotalScore(paper.getTotalScore()).setObjectiveScore(paper.getObjectiveScore())
+                .setStatus(paper.getStatus()).setTotalScore(paper.getTotalScore()).setObjectiveScore(paper.getObjectiveScore())
                 .setQuestionCount(paper.getQuestionCount()).setSuggestMinutes(paper.getSuggestMinutes())));
     }
 
