@@ -20,6 +20,7 @@ import cn.iocoder.yudao.module.lms.dal.mysql.teaching.LmsHomeworkRecordMapper;
 import cn.iocoder.yudao.module.lms.enums.LmsNotifyTemplateConstants;
 import cn.iocoder.yudao.module.lms.enums.LmsPermissionConstants;
 import cn.iocoder.yudao.module.lms.enums.course.LmsLessonTypeEnum;
+import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.teaching.LmsHomeworkStatusEnum;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
@@ -34,7 +35,6 @@ import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
@@ -70,18 +70,17 @@ public class LmsHomeworkServiceImpl implements LmsHomeworkService {
     @Resource
     private LmsTeachingPermissionService teachingPermissionService;
 
-    // TODO DONE @AI：大家都有 notify 么？还是这个是我们 yy 出来的？；不是 yy 的，保留站内信：竞品 frappe-lms 的作业批改、讨论回复都会通知学员，主仓 hrm、pms 模块也都使用站内信通知模板
     @Resource
     private NotifyMessageSendApi notifyMessageSendApi;
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    @Transactional(rollbackFor = Exception.class)
     public Long submitHomework(LmsPortalHomeworkSubmitReqVO submitReqVO, Long userId) {
         // 1. 校验课时可访问，且为作业
         LmsLessonAccessRespBO access = validateHomeworkLesson(submitReqVO.getEnrollmentId(), submitReqVO.getLessonId(), userId);
 
-        // 2. 锁定选课后，校验允许提交
-        LmsEnrollmentDO enrollment = enrollmentService.validateEnrollmentForUpdate(access.getEnrollment().getId());
+        // 2. 校验允许提交
+        LmsEnrollmentDO enrollment = access.getEnrollment();
         LmsLessonRecordDO record = learnService.getOrCreateLessonRecord(enrollment, access.getLesson());
         LmsHomeworkRecordDO latest = homeworkRecordMapper.selectByLessonRecordIdAndLatest(record.getId());
         if (!canSubmit(record, latest)) {
@@ -90,7 +89,8 @@ public class LmsHomeworkServiceImpl implements LmsHomeworkService {
 
         // 3. 插入新一轮提交，旧记录不再是最新
         if (latest != null) {
-            homeworkRecordMapper.updateById(new LmsHomeworkRecordDO().setId(latest.getId()).setLatest(false));
+            LmsHomeworkRecordDO updateObj = new LmsHomeworkRecordDO().setId(latest.getId()).setLatest(false);
+            homeworkRecordMapper.updateById(updateObj);
         }
         LmsHomeworkRecordDO homework = new LmsHomeworkRecordDO().setLessonRecordId(record.getId()).setUserId(userId)
                 .setCourseId(enrollment.getCourseId()).setLessonId(access.getLesson().getId())
@@ -165,16 +165,17 @@ public class LmsHomeworkServiceImpl implements LmsHomeworkService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED) // 锁定选课后，读取最新的课时记录
+    @Transactional(rollbackFor = Exception.class)
     public void approveHomework(LmsTeachingHomeworkApproveReqVO approveReqVO, Long userId) {
-        // 1. 校验归属，并锁定选课
+        // 1. 校验归属，以及课时学习记录与选课
         LmsHomeworkRecordDO homework = getHomework(approveReqVO.getId(), userId);
-        LmsLessonRecordDO record = lockEnrollmentAndGetLessonRecord(homework);
+        LmsLessonRecordDO record = validateHomeworkLessonRecord(homework);
 
         // 2. 更新批改结果；只更新最新且待批改的一轮
-        updateHomeworkGrade(homework.getId(), new LmsHomeworkRecordDO().setStatus(LmsHomeworkStatusEnum.APPROVED.getStatus())
+        LmsHomeworkRecordDO updateObj = new LmsHomeworkRecordDO().setStatus(LmsHomeworkStatusEnum.APPROVED.getStatus())
                 .setScore(approveReqVO.getScore()).setComment(StrUtil.nullToEmpty(approveReqVO.getComment()))
-                .setGraderUserId(userId).setGradeTime(LocalDateTime.now()));
+                .setGraderUserId(userId).setGradeTime(LocalDateTime.now());
+        updateHomeworkGrade(homework.getId(), updateObj);
 
         // 3. 置课时完成，并刷新选课进度
         if (Boolean.FALSE.equals(record.getFinished())) {
@@ -184,21 +185,25 @@ public class LmsHomeworkServiceImpl implements LmsHomeworkService {
     }
 
     /**
-     * 锁定作业所属的选课，再查询最新的课时学习记录；与学员提交作业、上报学习进度互斥
+     * 校验作业所属的课时学习记录存在，且选课未退课
      *
      * @param homework 作业记录
      * @return 课时学习记录
      */
-    private LmsLessonRecordDO lockEnrollmentAndGetLessonRecord(LmsHomeworkRecordDO homework) {
+    @VisibleForTesting
+    LmsLessonRecordDO validateHomeworkLessonRecord(LmsHomeworkRecordDO homework) {
         // 1. 校验课时学习记录存在
         LmsLessonRecordDO record = learnService.getLessonRecord(homework.getLessonRecordId());
         if (record == null) {
             throw exception(HOMEWORK_NOT_EXISTS);
         }
 
-        // 2. 锁定选课后，重新查询课时学习记录；不使用编号查询，避免命中 MyBatis 一级缓存读到旧数据
-        enrollmentService.validateEnrollmentForUpdate(record.getEnrollmentId());
-        return learnService.getLessonRecord(record.getEnrollmentId(), record.getLessonId());
+        // 2. 校验选课存在且未退课
+        LmsEnrollmentDO enrollment = enrollmentService.validateEnrollmentExists(record.getEnrollmentId());
+        if (LmsEnrollmentStatusEnum.WITHDRAWN.getStatus().equals(enrollment.getStatus())) {
+            throw exception(ENROLLMENT_WITHDRAWN);
+        }
+        return record;
     }
 
     /**
@@ -208,7 +213,8 @@ public class LmsHomeworkServiceImpl implements LmsHomeworkService {
      * @param updateObj 批改结果
      */
     private void updateHomeworkGrade(Long id, LmsHomeworkRecordDO updateObj) {
-        if (homeworkRecordMapper.updateGradeByIdAndLatestAndPending(id, updateObj) == 0) {
+        int updateCount = homeworkRecordMapper.updateGradeByIdAndLatestAndPending(id, updateObj);
+        if (updateCount == 0) {
             throw exception(HOMEWORK_STATUS_NOT_PENDING);
         }
     }
@@ -216,13 +222,14 @@ public class LmsHomeworkServiceImpl implements LmsHomeworkService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void rejectHomework(LmsTeachingHomeworkRejectReqVO rejectReqVO, Long userId) {
-        // 1. 校验归属，并锁定选课
+        // 1. 校验归属，以及课时学习记录与选课
         LmsHomeworkRecordDO homework = getHomework(rejectReqVO.getId(), userId);
-        lockEnrollmentAndGetLessonRecord(homework);
+        validateHomeworkLessonRecord(homework);
 
         // 2. 更新批改结果；只更新最新且待批改的一轮
-        updateHomeworkGrade(homework.getId(), new LmsHomeworkRecordDO().setStatus(LmsHomeworkStatusEnum.REJECTED.getStatus())
-                .setComment(rejectReqVO.getComment()).setGraderUserId(userId).setGradeTime(LocalDateTime.now()));
+        LmsHomeworkRecordDO updateObj = new LmsHomeworkRecordDO().setStatus(LmsHomeworkStatusEnum.REJECTED.getStatus())
+                .setComment(rejectReqVO.getComment()).setGraderUserId(userId).setGradeTime(LocalDateTime.now());
+        updateHomeworkGrade(homework.getId(), updateObj);
 
         // 3. 提交后通知学员
         JdbcUtils.executeAfterCommit(() -> sendRejectMessage(homework, rejectReqVO.getComment()));

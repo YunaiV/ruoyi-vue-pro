@@ -44,6 +44,7 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -64,6 +65,7 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
     private static final Long STUDENT_ID = 100L;
     private static final Long OTHER_STUDENT_ID = 101L;
     private static final Long DEPT_ID = 10L;
+    private static final Long OTHER_DEPT_ID = 11L;
     private static final Long PLAN_ID = 30L;
 
     @Resource
@@ -440,18 +442,23 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetEnrollmentCountGroupByDeptId() {
-        // mock 数据：同一部门的三条选课，分别为未开始、已完成、已退课
+        // mock 数据：默认部门的三条选课，分别为未开始、已完成、已退课
         createEnrollment(new LmsEnrollmentDO().setCourseId(1L));
         createEnrollment(new LmsEnrollmentDO().setCourseId(2L).setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
         createEnrollment(new LmsEnrollmentDO().setCourseId(3L).setStatus(LmsEnrollmentStatusEnum.WITHDRAWN.getStatus()));
+        // mock 数据：另一部门的一条已完成选课
+        createEnrollment(new LmsEnrollmentDO().setUserId(OTHER_STUDENT_ID).setDeptId(OTHER_DEPT_ID).setCourseId(1L)
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
 
         // 调用
         List<LmsEnrollmentGroupStatRespBO> stats = enrollmentService.getEnrollmentCountGroupByDeptId();
-        // 断言：不统计已退课
-        assertEquals(1, stats.size());
-        assertEquals(DEPT_ID, stats.get(0).getGroupId());
-        assertEquals(2L, stats.get(0).getTotal());
-        assertEquals(1L, stats.get(0).getFinishTotal());
+        // 断言：按部门分组，不统计已退课
+        assertEquals(2, stats.size());
+        Map<Long, LmsEnrollmentGroupStatRespBO> statMap = convertMap(stats, LmsEnrollmentGroupStatRespBO::getGroupId);
+        assertEquals(2L, statMap.get(DEPT_ID).getTotal());
+        assertEquals(1L, statMap.get(DEPT_ID).getFinishTotal());
+        assertEquals(1L, statMap.get(OTHER_DEPT_ID).getTotal());
+        assertEquals(1L, statMap.get(OTHER_DEPT_ID).getFinishTotal());
     }
 
     @Test
@@ -524,11 +531,14 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
     }
 
     /**
-     * 创建选课；没有设置学员、计划、状态时，使用默认学员、自主选课、未开始
+     * 创建选课；没有设置学员、部门、计划、状态时，使用默认学员、默认部门、自主选课、未开始
      */
     private LmsEnrollmentDO createEnrollment(LmsEnrollmentDO enrollment) {
         if (enrollment.getUserId() == null) {
             enrollment.setUserId(STUDENT_ID);
+        }
+        if (enrollment.getDeptId() == null) {
+            enrollment.setDeptId(DEPT_ID);
         }
         if (enrollment.getPlanId() == null) {
             enrollment.setPlanId(LmsEnrollmentDO.PLAN_ID_NONE);
@@ -536,7 +546,7 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
         if (enrollment.getStatus() == null) {
             enrollment.setStatus(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus());
         }
-        enrollmentMapper.insert(enrollment.setDeptId(DEPT_ID).setProgress(BigDecimal.ZERO));
+        enrollmentMapper.insert(enrollment.setProgress(BigDecimal.ZERO));
         return enrollment;
     }
 

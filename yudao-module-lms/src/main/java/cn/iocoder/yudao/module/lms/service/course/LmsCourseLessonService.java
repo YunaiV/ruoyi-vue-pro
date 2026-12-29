@@ -74,7 +74,7 @@ public interface LmsCourseLessonService {
      * @param courseId 课程编号
      * @return 课时列表，按章节顺序、章内顺序排列
      */
-    List<LmsCourseLessonDO> getLessonList(Long courseId);
+    List<LmsCourseLessonDO> getLessonListByCourseId(Long courseId);
 
     /**
      * 查询课程的课时列表 Map
@@ -83,7 +83,7 @@ public interface LmsCourseLessonService {
      * @return 课时列表 Map，KEY 为章节编号，课时按章内顺序排列
      */
     default Map<Long, List<LmsCourseLessonDO>> getLessonListMapByCourseId(Long courseId) {
-        List<LmsCourseLessonDO> lessons = getLessonList(courseId);
+        List<LmsCourseLessonDO> lessons = getLessonListByCourseId(courseId);
         return convertMultiMap(lessons, LmsCourseLessonDO::getChapterId);
     }
 

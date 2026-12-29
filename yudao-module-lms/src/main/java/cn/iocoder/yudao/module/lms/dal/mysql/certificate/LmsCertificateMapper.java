@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.framework.mybatis.core.query.LambdaUpdateWrapperX;
 import cn.iocoder.yudao.module.lms.controller.admin.certificate.vo.certificate.LmsCertificatePageReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.certificate.LmsCertificateDO;
 import cn.iocoder.yudao.module.lms.enums.certificate.LmsCertificateStatusEnum;
@@ -64,32 +65,17 @@ public interface LmsCertificateMapper extends BaseMapperX<LmsCertificateDO> {
         return selectOne(LmsCertificateDO::getVerifyCode, verifyCode);
     }
 
-    /**
-     * 按编号与撤销标记，更新证书；撤销标记不匹配的不更新
-     *
-     * @param id        证书编号
-     * @param revoked   更新前的撤销标记
-     * @param updateObj 更新对象
-     * @return 更新的行数
-     */
     default int updateByIdAndRevoked(Long id, Boolean revoked, LmsCertificateDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<LmsCertificateDO>()
                 .eq(LmsCertificateDO::getId, id).eq(LmsCertificateDO::getRevoked, revoked));
     }
 
-    /**
-     * 恢复已撤销的证书，清空撤销信息；未撤销的不更新
-     *
-     * @param id 证书编号
-     * @return 更新的行数
-     */
     default int updateRestoredByIdAndRevoked(Long id) {
         LmsCertificateDO updateObj = new LmsCertificateDO().setRevoked(false);
-        return update(updateObj, new LambdaUpdateWrapper<LmsCertificateDO>()
+        return update(updateObj, new LambdaUpdateWrapperX<LmsCertificateDO>()
                 .eq(LmsCertificateDO::getId, id).eq(LmsCertificateDO::getRevoked, true)
-                .set(LmsCertificateDO::getRevokeTime, null)
-                .set(LmsCertificateDO::getRevokeUserId, null)
-                .set(LmsCertificateDO::getRevokeReason, null));
+                .setNullIfAbsent(updateObj, LmsCertificateDO::getRevokeTime, LmsCertificateDO::getRevokeUserId,
+                        LmsCertificateDO::getRevokeReason));
     }
 
 }

@@ -72,17 +72,9 @@ public interface LmsEnrollmentService {
     LmsEnrollmentDO validateEnrollmentExists(Long id);
 
     /**
-     * 锁定选课，并校验存在且未退课；需在事务中调用
-     *
-     * @param id 选课编号
-     * @return 选课
-     */
-    LmsEnrollmentDO validateEnrollmentForUpdate(Long id);
-
-    /**
      * 更新选课的最近学习课时与时间，不重算进度
      *
-     * @param enrollment   已锁定的选课
+     * @param enrollment   选课
      * @param lastLessonId 最近学习的课时编号
      * @return 更新后的选课
      */
@@ -111,14 +103,6 @@ public interface LmsEnrollmentService {
      * @return 选课
      */
     LmsEnrollmentDO getEnrollment(Long id);
-
-    /**
-     * 查询选课并加锁，需在事务中调用
-     *
-     * @param id 选课编号
-     * @return 选课
-     */
-    LmsEnrollmentDO getEnrollmentForUpdate(Long id);
 
     /**
      * 查询本人自主选课的编号，不包含已退课

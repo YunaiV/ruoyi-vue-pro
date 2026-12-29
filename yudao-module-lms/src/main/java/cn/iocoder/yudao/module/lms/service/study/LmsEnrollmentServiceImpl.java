@@ -5,6 +5,7 @@ import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.course.LmsPortalMyCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentPageReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
@@ -28,7 +29,6 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -92,19 +92,19 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
     private DeptApi deptApi;
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED) // 锁定课程后，读取最新的选课
     public Long joinCourse(Long courseId, Long userId) {
-        // 1. 锁定课程并校验开放自主选课；锁定后再查询选课，避免并发重复选课
-        courseService.validateCourseExistsForUpdate(courseId);
+        // 1. 校验课程开放自主选课
         courseService.validateCatalogCourse(courseId);
 
-        // 2.1 已退课的原行复活
+        // 2.1 已有选课时，已退课的原行复活，否则提示已选课
         Long deptId = getUserDeptId(userId);
         LmsEnrollmentDO enrollment = enrollmentMapper.selectByUserIdAndCourseIdAndPlanId(userId, courseId, LmsEnrollmentDO.PLAN_ID_NONE);
         if (enrollment != null) {
-            // 未退课时不执行更新，避免等待选课行锁，与完课结算（先锁选课、再锁课程）互相死锁
-            if (ObjUtil.notEqual(enrollment.getStatus(), LmsEnrollmentStatusEnum.WITHDRAWN.getStatus())
-                    || enrollmentMapper.updateRejoinByIdAndWithdrawn(enrollment.getId(), getRejoinStatus(enrollment), deptId, null) == 0) {
+            if (ObjUtil.notEqual(enrollment.getStatus(), LmsEnrollmentStatusEnum.WITHDRAWN.getStatus())) {
+                throw exception(ENROLLMENT_ALREADY_EXISTS);
+            }
+            int updateCount = enrollmentMapper.updateRejoinByIdAndWithdrawn(enrollment.getId(), getRejoinStatus(enrollment), deptId, null);
+            if (updateCount == 0) {
                 throw exception(ENROLLMENT_ALREADY_EXISTS);
             }
             return enrollment.getId();
@@ -170,7 +170,6 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
     @Transactional(rollbackFor = Exception.class)
     public void withdrawPlanEnrollments(Long planId, Long userId) {
         // 1. 查询学员的计划选课
-        // TODO DONE @AI：先查询出来变量，再去 for 循环；agents md 加下；已先接 enrollments 变量再循环，全模块同类写法一并调整
         List<LmsEnrollmentDO> enrollments = enrollmentMapper.selectListByUserIdAndPlanId(userId, planId);
 
         // 2. 逐条退课；已完成的选课不处理
@@ -188,7 +187,8 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
         }
 
         // 2. 退课
-        if (enrollmentMapper.updateWithdrawByIdAndUnfinished(id, LocalDateTime.now()) == 0) {
+        int updateCount = enrollmentMapper.updateWithdrawByIdAndUnfinished(id, LocalDateTime.now());
+        if (updateCount == 0) {
             throw exception(ENROLLMENT_CANNOT_WITHDRAW);
         }
     }
@@ -203,20 +203,6 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
         LmsEnrollmentDO enrollment = enrollmentMapper.selectById(id);
         if (enrollment == null) {
             throw exception(ENROLLMENT_NOT_EXISTS);
-        }
-        return enrollment;
-    }
-
-    @Override
-    public LmsEnrollmentDO validateEnrollmentForUpdate(Long id) {
-        // 1. 锁定选课，校验存在
-        LmsEnrollmentDO enrollment = enrollmentMapper.selectByIdForUpdate(id);
-        if (enrollment == null) {
-            throw exception(ENROLLMENT_NOT_EXISTS);
-        }
-        // 2. 校验未退课
-        if (LmsEnrollmentStatusEnum.WITHDRAWN.getStatus().equals(enrollment.getStatus())) {
-            throw exception(ENROLLMENT_WITHDRAWN);
         }
         return enrollment;
     }
@@ -238,19 +224,16 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    @Transactional(rollbackFor = Exception.class)
     public LmsEnrollmentDO refreshEnrollmentProgress(Long id, Long lastLessonId) {
-        // 1. 锁定选课；已退课的不再刷新
-        LmsEnrollmentDO enrollment = enrollmentMapper.selectByIdForUpdate(id);
-        if (enrollment == null) {
-            throw exception(ENROLLMENT_NOT_EXISTS);
-        }
+        // 1. 校验选课存在；已退课的不再刷新
+        LmsEnrollmentDO enrollment = validateEnrollmentExists(id);
         if (LmsEnrollmentStatusEnum.WITHDRAWN.getStatus().equals(enrollment.getStatus())) {
             return enrollment;
         }
 
         // 2. 汇总课时学习记录；已完课的不因新增课时回退
-        List<LmsCourseLessonDO> lessons = courseLessonService.getLessonList(enrollment.getCourseId());
+        List<LmsCourseLessonDO> lessons = courseLessonService.getLessonListByCourseId(enrollment.getCourseId());
         Set<Long> lessonIds = convertSet(lessons, LmsCourseLessonDO::getId);
         List<LmsLessonRecordDO> records = learnService.getLessonRecordList(id);
         records = filterList(records, record -> lessonIds.contains(record.getLessonId()));
@@ -263,7 +246,7 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
         int oldFinishedCount = ObjUtil.defaultIfNull(enrollment.getFinishedLessonCount(), 0);
         enrollment.setFinishedLessonCount(finishedCount)
                 .setEffectiveDuration(records.stream().mapToInt(record -> ObjUtil.defaultIfNull(record.getEffectiveDuration(), 0)).sum())
-                .setProgress(finished ? new BigDecimal("100") : getPercent(finishedCount, lessonIds.size()));
+                .setProgress(finished ? NumberUtils.ONE_HUNDRED : getPercent(finishedCount, lessonIds.size()));
         if (finished) {
             enrollment.setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus());
         } else if (CollUtil.isNotEmpty(records) || lastLessonId != null) {
@@ -276,11 +259,12 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
             enrollment.setLastLessonId(lastLessonId).setLastStudyTime(now)
                     .setStartTime(ObjUtil.defaultIfNull(enrollment.getStartTime(), now));
         }
-        enrollmentMapper.updateById(new LmsEnrollmentDO().setId(id).setStatus(enrollment.getStatus())
+        LmsEnrollmentDO updateObj = new LmsEnrollmentDO().setId(id).setStatus(enrollment.getStatus())
                 .setProgress(enrollment.getProgress()).setFinishedLessonCount(enrollment.getFinishedLessonCount())
                 .setEffectiveDuration(enrollment.getEffectiveDuration()).setLastLessonId(enrollment.getLastLessonId())
                 .setStartTime(enrollment.getStartTime()).setLastStudyTime(enrollment.getLastStudyTime())
-                .setFinishTime(enrollment.getFinishTime()));
+                .setFinishTime(enrollment.getFinishTime());
+        enrollmentMapper.updateById(updateObj);
 
         // 4. 同事务联动学分、证书与培训计划
         if (finished && !oldFinished) {
@@ -292,10 +276,10 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
     }
 
     @Override
-    @Transactional(propagation = Propagation.NOT_SUPPORTED) // 每条选课使用独立事务，只锁定单条选课，避免与完课结算互相死锁
+    @Transactional(propagation = Propagation.NOT_SUPPORTED) // 每条选课使用独立事务，单条失败不影响其他选课
     public void refreshEnrollmentListProgressByCourseId(Long courseId) {
         Long minId = 0L;
-        while (true) {
+        for (int i = 0; i < Short.MAX_VALUE; i++) {
             // 1. 按编号升序，查询一批学习中的选课
             List<LmsEnrollmentDO> enrollments = enrollmentMapper.selectListByCourseIdAndStatusAndIdGt(courseId,
                     LmsEnrollmentStatusEnum.LEARNING.getStatus(), minId, REFRESH_BATCH_SIZE);
@@ -311,7 +295,7 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
 
             // 3. 没有下一批时，结束
             if (enrollments.size() < REFRESH_BATCH_SIZE) {
-                return;
+                break;
             }
             minId = CollUtil.getLast(enrollments).getId();
         }
@@ -346,19 +330,15 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
      * @param enrollment 选课
      */
     private void recalculatePlanUser(LmsEnrollmentDO enrollment) {
-        if (ObjUtil.notEqual(enrollment.getPlanId(), LmsEnrollmentDO.PLAN_ID_NONE)) {
-            planUserService.recalculatePlanUser(enrollment.getPlanId(), enrollment.getUserId());
+        if (LmsEnrollmentDO.PLAN_ID_NONE.equals(enrollment.getPlanId())) {
+            return;
         }
+        planUserService.recalculatePlanUser(enrollment.getPlanId(), enrollment.getUserId());
     }
 
     @Override
     public LmsEnrollmentDO getEnrollment(Long id) {
         return enrollmentMapper.selectById(id);
-    }
-
-    @Override
-    public LmsEnrollmentDO getEnrollmentForUpdate(Long id) {
-        return enrollmentMapper.selectByIdForUpdate(id);
     }
 
     @Override

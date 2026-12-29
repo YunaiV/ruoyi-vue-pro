@@ -43,10 +43,6 @@ public interface LmsCourseMapper extends BaseMapperX<LmsCourseDO> {
                 .orderByDesc(LmsCourseDO::getId));
     }
 
-    default LmsCourseDO selectByIdForUpdate(Long id) {
-        return selectOneForUpdate(LmsCourseDO::getId, id);
-    }
-
     default int updateByIdAndStatus(Long id, Integer status, LmsCourseDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<LmsCourseDO>()
                 .eq(LmsCourseDO::getId, id).eq(LmsCourseDO::getStatus, status));

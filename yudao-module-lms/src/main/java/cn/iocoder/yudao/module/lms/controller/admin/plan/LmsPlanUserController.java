@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.lms.controller.admin.plan;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
@@ -28,6 +29,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
@@ -52,12 +55,7 @@ public class LmsPlanUserController {
     @PreAuthorize("@ss.hasPermission('lms:plan:query')")
     public CommonResult<PageResult<LmsPlanUserRespVO>> getPlanUserPage(@Valid LmsPlanUserPageReqVO pageReqVO) {
         PageResult<LmsPlanUserDO> pageResult = planUserService.getPlanUserPage(pageReqVO);
-        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(pageResult.getList(), LmsPlanUserDO::getUserId));
-        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(pageResult.getList(), LmsPlanUserDO::getDeptId));
-        return success(BeanUtils.toBean(pageResult, LmsPlanUserRespVO.class, planUser -> {
-            MapUtils.findAndThen(userMap, planUser.getUserId(), user -> planUser.setNickname(user.getNickname()));
-            MapUtils.findAndThen(deptMap, planUser.getDeptId(), dept -> planUser.setDeptName(dept.getName()));
-        }));
+        return success(new PageResult<>(buildPlanUserList(pageResult.getList()), pageResult.getTotal()));
     }
 
     @PostMapping("/assign")
@@ -80,6 +78,22 @@ public class LmsPlanUserController {
     @PreAuthorize("@ss.hasPermission('lms:plan:update')")
     public CommonResult<Integer> urgePlanUsers(@Valid @RequestBody LmsPlanUserUrgeReqVO urgeReqVO) {
         return success(planUserService.urgePlanUsers(urgeReqVO));
+    }
+
+    // ========== VO 拼装 ==========
+
+    private List<LmsPlanUserRespVO> buildPlanUserList(List<LmsPlanUserDO> list) {
+        if (CollUtil.isEmpty(list)) {
+            return Collections.emptyList();
+        }
+        // 1. 查询用户与部门
+        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(list, LmsPlanUserDO::getUserId));
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(list, LmsPlanUserDO::getDeptId));
+        // 2. 拼接数据
+        return BeanUtils.toBean(list, LmsPlanUserRespVO.class, planUser -> {
+            MapUtils.findAndThen(userMap, planUser.getUserId(), user -> planUser.setNickname(user.getNickname()));
+            MapUtils.findAndThen(deptMap, planUser.getDeptId(), dept -> planUser.setDeptName(dept.getName()));
+        });
     }
 
 }

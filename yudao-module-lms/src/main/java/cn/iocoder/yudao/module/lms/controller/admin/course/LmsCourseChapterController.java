@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.lms.controller.admin.course;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.chapter.LmsCourseChapterListReqVO;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -47,15 +49,8 @@ public class LmsCourseChapterController {
     @Operation(summary = "查询课程大纲", description = "包含章节与课时摘要，不包含讲师备注")
     @PreAuthorize("@ss.hasPermission('lms:course:query')")
     public CommonResult<List<LmsCourseChapterRespVO>> getChapterList(@Valid LmsCourseChapterListReqVO listReqVO) {
-        Long courseId = listReqVO.getCourseId();
-        // 1. 查询章节与课时
-        List<LmsCourseChapterDO> chapters = courseChapterService.getChapterList(courseId);
-        Map<Long, List<LmsCourseLessonDO>> lessonMap = courseLessonService.getLessonListMapByCourseId(courseId);
-        // 2. 拼接数据；课时只返回摘要，不返回讲师备注与课时内容
-        return success(BeanUtils.toBean(chapters, LmsCourseChapterRespVO.class, chapter ->
-                chapter.setLessons(convertList(lessonMap.get(chapter.getId()), lesson -> new LmsCourseLessonRespVO()
-                        .setId(lesson.getId()).setChapterId(lesson.getChapterId()).setName(lesson.getName())
-                        .setType(lesson.getType()).setDuration(lesson.getDuration()).setSort(lesson.getSort())))));
+        List<LmsCourseChapterDO> chapters = courseChapterService.getChapterListByCourseId(listReqVO.getCourseId());
+        return success(buildChapterList(listReqVO.getCourseId(), chapters));
     }
 
     @PostMapping("/create")
@@ -80,6 +75,21 @@ public class LmsCourseChapterController {
     public CommonResult<Boolean> deleteChapter(@RequestParam("id") Long id) {
         courseChapterService.deleteChapter(id);
         return success(true);
+    }
+
+    // ========== VO 拼装 ==========
+
+    private List<LmsCourseChapterRespVO> buildChapterList(Long courseId, List<LmsCourseChapterDO> chapters) {
+        if (CollUtil.isEmpty(chapters)) {
+            return Collections.emptyList();
+        }
+        // 1. 查询课时
+        Map<Long, List<LmsCourseLessonDO>> lessonMap = courseLessonService.getLessonListMapByCourseId(courseId);
+        // 2. 拼接数据；课时只返回摘要，不返回讲师备注与课时内容
+        return BeanUtils.toBean(chapters, LmsCourseChapterRespVO.class, chapter ->
+                chapter.setLessons(convertList(lessonMap.get(chapter.getId()), lesson -> new LmsCourseLessonRespVO()
+                        .setId(lesson.getId()).setChapterId(lesson.getChapterId()).setName(lesson.getName())
+                        .setType(lesson.getType()).setDuration(lesson.getDuration()).setSort(lesson.getSort()))));
     }
 
 }

@@ -36,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -76,6 +77,7 @@ public class LmsLecturerServiceImplTest extends BaseDbUnitTest {
         // 断言
         assertNotNull(id);
         assertPojoEquals(reqVO, lecturerMapper.selectById(id), "id");
+        verify(adminUserApi).validateUser(eq(TEACHER_ID));
     }
 
     @Test

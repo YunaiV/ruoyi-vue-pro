@@ -67,7 +67,7 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
                 .setSort(getNextLessonSort(createReqVO.getCourseId(), createReqVO.getChapterId()));
         lessonMapper.insert(lesson);
         // 2.2 增加课时数
-        courseService.increaseCourseLessonCount(createReqVO.getCourseId(), 1);
+        courseService.updateCourseLessonCountIncr(createReqVO.getCourseId(), 1);
         return lesson.getId();
     }
 
@@ -119,7 +119,6 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
      */
     private int getNextLessonSort(Long courseId, Long chapterId) {
         List<LmsCourseLessonDO> lessons = lessonMapper.selectListByCourseId(courseId);
-        // TODO DONE @AI：CollectionUtils 是不是可以抽个方法噢？我记得有个 max？；已复用 CollectionUtils#getMaxValue
         Integer maxSort = getMaxValue(filterList(lessons, lesson -> chapterId.equals(lesson.getChapterId())),
                 LmsCourseLessonDO::getSort);
         return maxSort == null ? 0 : maxSort + 1;
@@ -152,11 +151,12 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
         }
 
         // 2.1 删除课时；重复删除时抛出异常，避免重复减少课时数
-        if (lessonMapper.deleteById(id) == 0) {
+        int deleteCount = lessonMapper.deleteById(id);
+        if (deleteCount == 0) {
             throw exception(LESSON_NOT_EXISTS);
         }
         // 2.2 减少课时数
-        courseService.decreaseCourseLessonCount(lesson.getCourseId(), 1);
+        courseService.updateCourseLessonCountDecr(lesson.getCourseId(), 1);
 
         // 3. 提交后分批刷新学习中的选课进度；避免学员已学完其余课时，却因删除的课时一直停留在学习中
         JdbcUtils.executeAfterCommit(() -> enrollmentService.refreshEnrollmentListProgressByCourseId(lesson.getCourseId()));
@@ -182,8 +182,8 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
     }
 
     @Override
-    public List<LmsCourseLessonDO> getLessonList(Long courseId) {
-        List<LmsCourseChapterDO> chapters = courseChapterService.getChapterList(courseId);
+    public List<LmsCourseLessonDO> getLessonListByCourseId(Long courseId) {
+        List<LmsCourseChapterDO> chapters = courseChapterService.getChapterListByCourseId(courseId);
         List<LmsCourseLessonDO> lessons = lessonMapper.selectListByCourseId(courseId);
         Map<Long, List<LmsCourseLessonDO>> lessonMap = convertMultiMap(lessons, LmsCourseLessonDO::getChapterId);
         return convertListByFlatMap(chapters, chapter ->

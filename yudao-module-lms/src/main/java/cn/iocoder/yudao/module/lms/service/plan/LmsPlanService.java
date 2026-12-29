@@ -95,7 +95,7 @@ public interface LmsPlanService {
      * @param id    计划编号
      * @param count 占用人数
      */
-    void increasePlanEnrolledCount(Long id, int count);
+    void updatePlanEnrolledCountIncr(Long id, int count);
 
     /**
      * 释放计划名额
@@ -103,7 +103,7 @@ public interface LmsPlanService {
      * @param id    计划编号
      * @param count 释放人数
      */
-    void decreasePlanEnrolledCount(Long id, int count);
+    void updatePlanEnrolledCountDecr(Long id, int count);
 
     /**
      * 校验培训计划存在
@@ -112,14 +112,6 @@ public interface LmsPlanService {
      * @return 培训计划
      */
     LmsPlanDO validatePlanExists(Long id);
-
-    /**
-     * 校验培训计划存在，并锁定计划，需要在事务中调用
-     *
-     * @param id 计划编号
-     * @return 培训计划
-     */
-    LmsPlanDO validatePlanExistsForUpdate(Long id);
 
     /**
      * 查询培训计划

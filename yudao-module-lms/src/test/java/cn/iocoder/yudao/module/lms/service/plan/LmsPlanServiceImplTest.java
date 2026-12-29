@@ -112,8 +112,8 @@ public class LmsPlanServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreatePlan_success() {
-        // 准备参数：没有选择负责人与培训形式
-        LmsPlanSaveReqVO reqVO = buildSaveReqVO();
+        // 准备参数：选择分类，没有选择负责人与培训形式
+        LmsPlanSaveReqVO reqVO = buildSaveReqVO().setCategoryId(2L);
         // mock 方法
         when(adminUserApi.validateUser(eq(ADMIN_ID))).thenReturn(buildUser(ADMIN_ID));
 
@@ -128,6 +128,9 @@ public class LmsPlanServiceImplTest extends BaseDbUnitTest {
         // 断言：负责人默认为创建人，归属部门取负责人的部门
         assertEquals(ADMIN_ID, plan.getOwnerUserId());
         assertEquals(DEPT_ID, plan.getDeptId());
+        // 断言：校验了分类与证书模板
+        verify(categoryService).validateCategoryEnabled(eq(2L));
+        verify(certificateTemplateService).validateCertificateTemplate(eq(0L));
     }
 
     @Test
@@ -186,6 +189,49 @@ public class LmsPlanServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testUpdatePlan_shortenEndTime() {
+        // mock 数据
+        LmsPlanDO plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
+        // 准备参数：缩短结束时间
+        LmsPlanSaveReqVO reqVO = buildUpdateReqVO(plan).setEndTime(plan.getEndTime().minusDays(1));
+
+        // 调用，并断言异常：发布后只允许延长结束时间
+        assertServiceException(() -> planService.updatePlan(reqVO), PLAN_LOCKED_FIELD);
+        // 断言：结束时间未变
+        assertEquals(plan.getEndTime(), planMapper.selectById(plan.getId()).getEndTime());
+    }
+
+    @Test
+    public void testUpdatePlan_extendEndTime() {
+        // mock 数据：进行中的计划，一门课程没有单独的截止时间，另一门课程有单独的截止时间
+        LmsPlanDO plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
+        LmsCourseDO course = createCourse();
+        LmsCourseDO deadlineCourse = createCourse();
+        LocalDateTime deadline = plan.getEndTime().minusDays(1);
+        createPlanCourse(plan.getId(), course.getId(), true, 0);
+        Long deadlinePlanCourseId = createPlanCourse(plan.getId(), deadlineCourse.getId(), true, 1).getId();
+        planCourseMapper.updateById(new LmsPlanCourseDO().setId(deadlinePlanCourseId).setDeadlineTime(deadline));
+        Long enrollmentId = createEnrollment(STUDENT_ID, course.getId(), plan.getId(), LmsEnrollmentStatusEnum.NOT_STARTED).getId();
+        enrollmentMapper.updateById(new LmsEnrollmentDO().setId(enrollmentId).setDeadline(plan.getEndTime()));
+        Long deadlineEnrollmentId = createEnrollment(STUDENT_ID, deadlineCourse.getId(), plan.getId(),
+                LmsEnrollmentStatusEnum.NOT_STARTED).getId();
+        enrollmentMapper.updateById(new LmsEnrollmentDO().setId(deadlineEnrollmentId).setDeadline(deadline));
+        // 准备参数：延长结束时间
+        LocalDateTime endTime = plan.getEndTime().plusDays(3);
+        LmsPlanSaveReqVO reqVO = buildUpdateReqVO(plan).setEndTime(endTime);
+        // mock 方法
+        when(adminUserApi.validateUser(eq(ADMIN_ID))).thenReturn(buildUser(ADMIN_ID));
+
+        // 调用
+        planService.updatePlan(reqVO);
+        // 断言：计划结束时间延长
+        assertEquals(endTime, planMapper.selectById(plan.getId()).getEndTime());
+        // 断言：没有单独截止时间的选课同步延长，有单独截止时间的选课不变
+        assertEquals(endTime, enrollmentMapper.selectById(enrollmentId).getDeadline());
+        assertEquals(deadline, enrollmentMapper.selectById(deadlineEnrollmentId).getDeadline());
+    }
+
+    @Test
     public void testUpdatePlan_maxCountLessThanEnrolled() {
         // mock 数据：已有 2 人入班
         LmsPlanDO plan = createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus()).setEnrolledCount(2));
@@ -239,6 +285,8 @@ public class LmsPlanServiceImplTest extends BaseDbUnitTest {
         assertEquals(1, enrollments.size());
         assertEquals(course.getId(), enrollments.get(0).getCourseId());
         assertEquals(plan.getEndTime(), enrollments.get(0).getDeadline());
+        // 断言：校验了证书模板
+        verify(certificateTemplateService).validateCertificateTemplate(eq(plan.getCertificateTemplateId()));
     }
 
     @Test
@@ -497,8 +545,9 @@ public class LmsPlanServiceImplTest extends BaseDbUnitTest {
     public void testUpdatePlanCourseList_statusDenied() {
         // mock 数据
         LmsPlanDO plan = createPlan(LmsPlanStatusEnum.FINISHED);
+        LmsCourseDO course = createCourse();
         // 准备参数
-        LmsPlanCourseSaveReqVO reqVO = buildCourseSaveReqVO(plan.getId(), createCourse().getId());
+        LmsPlanCourseSaveReqVO reqVO = buildCourseSaveReqVO(plan.getId(), course.getId());
 
         // 调用，并断言异常
         assertServiceException(() -> planService.updatePlanCourseList(reqVO), PLAN_STATUS_CANNOT_UPDATE);

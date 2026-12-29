@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.lms.controller.admin.portal;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
 import java.time.Year;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -48,15 +50,25 @@ public class LmsPortalCreditController {
     @PreAuthorize("@ss.hasPermission('lms:portal-credit:query')")
     public CommonResult<LmsPortalCreditSummaryRespVO> getMyCreditSummary(
             @RequestParam(value = "creditYear", required = false) Integer creditYear) {
-        // 1. 查询流水与课程
         Integer year = ObjUtil.defaultIfNull(creditYear, Year.now().getValue());
         List<LmsCreditRecordDO> records = creditRecordService.getCreditRecordList(getLoginUserId(), year);
+        BigDecimal totalCredit = getSumValue(records, LmsCreditRecordDO::getCredit, BigDecimal::add, BigDecimal.ZERO);
+        List<LmsCreditRecordRespVO> recordList = buildCreditRecordList(records);
+        return success(new LmsPortalCreditSummaryRespVO().setCreditYear(year).setTotalCredit(totalCredit)
+                .setRecords(recordList));
+    }
+
+    // ========== VO 拼装 ==========
+
+    private List<LmsCreditRecordRespVO> buildCreditRecordList(List<LmsCreditRecordDO> records) {
+        if (CollUtil.isEmpty(records)) {
+            return Collections.emptyList();
+        }
+        // 1. 查询课程
         Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(records, LmsCreditRecordDO::getCourseId));
         // 2. 拼接数据
-        BigDecimal totalCredit = getSumValue(records, LmsCreditRecordDO::getCredit, BigDecimal::add, BigDecimal.ZERO);
-        return success(new LmsPortalCreditSummaryRespVO().setCreditYear(year).setTotalCredit(totalCredit)
-                .setRecords(BeanUtils.toBean(records, LmsCreditRecordRespVO.class, record ->
-                        MapUtils.findAndThen(courseMap, record.getCourseId(), course -> record.setCourseName(course.getName())))));
+        return BeanUtils.toBean(records, LmsCreditRecordRespVO.class, record ->
+                MapUtils.findAndThen(courseMap, record.getCourseId(), course -> record.setCourseName(course.getName())));
     }
 
 }

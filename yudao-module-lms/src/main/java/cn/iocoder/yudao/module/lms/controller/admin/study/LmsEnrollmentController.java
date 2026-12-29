@@ -8,7 +8,6 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
-import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentExcelVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentIdReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentRespVO;
@@ -76,9 +75,9 @@ public class LmsEnrollmentController {
     @ApiAccessLog(operateType = EXPORT)
     public void exportEnrollmentExcel(@Valid LmsEnrollmentPageReqVO pageReqVO, HttpServletResponse response) throws IOException {
         pageReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
-        List<LmsEnrollmentDO> list = enrollmentService.getEnrollmentPage(pageReqVO).getList();
-        ExcelUtils.write(response, "学习档案.xls", "数据", LmsEnrollmentExcelVO.class,
-                BeanUtils.toBean(buildEnrollmentList(list), LmsEnrollmentExcelVO.class));
+        PageResult<LmsEnrollmentDO> pageResult = enrollmentService.getEnrollmentPage(pageReqVO);
+        List<LmsEnrollmentDO> list = pageResult.getList();
+        ExcelUtils.write(response, "学习档案.xls", "数据", LmsEnrollmentRespVO.class, buildEnrollmentList(list));
     }
 
     @PutMapping("/withdraw")

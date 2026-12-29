@@ -21,8 +21,6 @@ import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
@@ -55,7 +53,6 @@ public class LmsCreditRecordServiceImpl implements LmsCreditRecordService {
     private DeptApi deptApi;
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED) // 锁定课程后，读取最新的流水
     public void createCourseCreditRecord(Long enrollmentId) {
         // 1. 校验已完课且课程有学分
         LmsEnrollmentDO enrollment = enrollmentService.getEnrollment(enrollmentId);
@@ -67,19 +64,19 @@ public class LmsCreditRecordServiceImpl implements LmsCreditRecordService {
             return;
         }
 
-        // 2.1 每门课程每年最多入账一次；同一课程的自主选课与计划选课可能同时完课，锁定课程后再查重
-        courseService.validateCourseExistsForUpdate(course.getId());
+        // 2.1 每门课程每年最多入账一次
         LocalDateTime gainTime = enrollment.getFinishTime();
         String bizKey = String.format(LmsCreditRecordDO.BIZ_KEY_COURSE_FORMAT, course.getId(), gainTime.getYear());
         LmsCreditRecordDO existRecord = creditRecordMapper.selectByUserIdAndBizKey(enrollment.getUserId(), bizKey);
         if (existRecord != null) {
             return;
         }
-        // 2.2 插入完课流水
+        // 2.2 插入完课流水；备注超长时截断，扣除省略号（StrUtil.maxLength 超长时追加 "..."）的长度
+        String remark = StrUtil.maxLength("完成课程：" + course.getName(), LmsCreditRecordDO.REMARK_MAX_LENGTH - "...".length());
         LmsCreditRecordDO record = new LmsCreditRecordDO().setUserId(enrollment.getUserId()).setDeptId(enrollment.getDeptId())
                 .setBizType(LmsCreditBizTypeEnum.COURSE.getType()).setBizKey(bizKey).setEnrollmentId(enrollmentId)
                 .setCourseId(course.getId()).setCredit(course.getCredit()).setCreditYear(gainTime.getYear())
-                .setGainTime(gainTime).setRemark(StrUtil.maxLength("完成课程：" + course.getName(), 250));
+                .setGainTime(gainTime).setRemark(remark);
         creditRecordMapper.insert(record);
     }
 

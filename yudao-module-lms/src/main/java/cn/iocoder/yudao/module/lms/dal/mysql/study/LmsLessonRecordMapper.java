@@ -32,9 +32,10 @@ public interface LmsLessonRecordMapper extends BaseMapperX<LmsLessonRecordDO> {
     }
 
     default Long selectSumEffectiveDurationByCreateTime(LocalDateTime beginTime) {
-        Map<String, Object> result = CollUtil.getFirst(selectMaps(new QueryWrapper<LmsLessonRecordDO>()
+        List<Map<String, Object>> rows = selectMaps(new QueryWrapper<LmsLessonRecordDO>()
                 .select("SUM(effective_duration) AS total")
-                .ge("create_time", beginTime)));
+                .ge("create_time", beginTime));
+        Map<String, Object> result = CollUtil.getFirst(rows);
         return result == null ? 0L : MapUtil.getLong(result, "total", 0L);
     }
 

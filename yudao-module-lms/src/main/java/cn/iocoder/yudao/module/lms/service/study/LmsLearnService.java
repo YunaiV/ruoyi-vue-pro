@@ -65,9 +65,9 @@ public interface LmsLearnService {
     void completeLesson(Long enrollmentId, Long lessonId, Long userId);
 
     /**
-     * 查询课时学习记录，不存在则创建；需在读已提交的事务中，先锁定选课再调用，避免并发重复创建
+     * 查询课时学习记录，不存在则创建
      *
-     * @param enrollment 已锁定的选课
+     * @param enrollment 选课
      * @param lesson     课时
      * @return 课时学习记录
      */

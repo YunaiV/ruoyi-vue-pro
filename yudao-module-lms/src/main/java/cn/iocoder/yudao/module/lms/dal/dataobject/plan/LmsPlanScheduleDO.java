@@ -41,7 +41,7 @@ public class LmsPlanScheduleDO extends TenantBaseDO {
      */
     private Long planId;
     /**
-     * 关联课程编号；0 表示无关联课程
+     * 课程编号；0 表示无关联课程
      *
      * 关联 {@link LmsCourseDO#getId()}
      */
@@ -87,11 +87,11 @@ public class LmsPlanScheduleDO extends TenantBaseDO {
     /**
      * 直播平台
      *
-     * 字典 {@link DictTypeConstants#LMS_LIVE_PLATFORM}
+     * 字典 {@link DictTypeConstants#LIVE_PLATFORM}
      */
     private String livePlatform;
     /**
-     * 参会链接
+     * 参会链接；为空表示无
      */
     private String joinUrl;
     /**
@@ -99,11 +99,11 @@ public class LmsPlanScheduleDO extends TenantBaseDO {
      */
     private String replayUrl;
     /**
-     * 签到开放时间
+     * 签到开放时间；为空表示开始前 30 分钟
      */
     private LocalDateTime signInStartTime;
     /**
-     * 签到关闭时间
+     * 签到关闭时间；为空表示结束时间
      */
     private LocalDateTime signInEndTime;
     /**

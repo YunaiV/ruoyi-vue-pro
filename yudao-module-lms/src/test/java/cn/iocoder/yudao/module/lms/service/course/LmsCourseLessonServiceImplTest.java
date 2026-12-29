@@ -155,7 +155,7 @@ public class LmsCourseLessonServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testGetLessonList() {
+    public void testGetLessonListByCourseId() {
         // mock 数据：先创建排在后面的课时
         LmsCourseDO course = createCourse();
         LmsCourseLessonDO lesson2 = createLesson(course.getId(), 2);
@@ -163,7 +163,7 @@ public class LmsCourseLessonServiceImplTest extends BaseDbUnitTest {
         createLesson(createCourse().getId(), 1); // 课程不匹配
 
         // 调用
-        List<LmsCourseLessonDO> lessons = courseLessonService.getLessonList(course.getId());
+        List<LmsCourseLessonDO> lessons = courseLessonService.getLessonListByCourseId(course.getId());
         // 断言：按章节顺序排列
         assertEquals(Arrays.asList(lesson1.getId(), lesson2.getId()), convertList(lessons, LmsCourseLessonDO::getId));
     }

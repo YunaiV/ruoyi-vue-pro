@@ -23,7 +23,6 @@ public interface LmsPlanCourseMapper extends BaseMapperX<LmsPlanCourseDO> {
     }
 
     default List<LmsPlanCourseDO> selectListByPlanIds(Collection<Long> planIds) {
-        // TODO DONE @AI：agents md 加下噢；空集合判断已移出 Mapper，由 Service 保证入参非空
         return selectList(new LambdaQueryWrapperX<LmsPlanCourseDO>()
                 .in(LmsPlanCourseDO::getPlanId, planIds)
                 .orderByAsc(LmsPlanCourseDO::getSort)
@@ -34,11 +33,6 @@ public interface LmsPlanCourseMapper extends BaseMapperX<LmsPlanCourseDO> {
         return selectCount(LmsPlanCourseDO::getCourseId, courseId);
     }
 
-    /**
-     * 更新计划课程，支持清空截止时间
-     *
-     * @param updateObj 更新对象
-     */
     default void updateForSave(LmsPlanCourseDO updateObj) {
         update(updateObj, new LambdaUpdateWrapperX<LmsPlanCourseDO>()
                 .setNullIfAbsent(updateObj, LmsPlanCourseDO::getDeadlineTime)

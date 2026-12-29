@@ -61,10 +61,6 @@ public interface LmsPlanMapper extends BaseMapperX<LmsPlanDO> {
         return selectList(LmsPlanDO::getStatus, status);
     }
 
-    default LmsPlanDO selectByIdForUpdate(Long id) {
-        return selectOneForUpdate(LmsPlanDO::getId, id);
-    }
-
     default int updateByIdAndStatus(Long id, Integer status, LmsPlanDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<LmsPlanDO>()
                 .eq(LmsPlanDO::getId, id).eq(LmsPlanDO::getStatus, status));
@@ -105,13 +101,6 @@ public interface LmsPlanMapper extends BaseMapperX<LmsPlanDO> {
                 .apply("(max_count = 0 OR enrolled_count + {0} <= max_count)", count));
     }
 
-    /**
-     * 释放名额
-     *
-     * @param id    计划编号
-     * @param count 释放人数
-     * @return 更新的行数
-     */
     default int updateEnrolledCountDecr(Long id, int count) {
         return update(null, new LambdaUpdateWrapper<LmsPlanDO>()
                 .setDecrBy(LmsPlanDO::getEnrolledCount, count)

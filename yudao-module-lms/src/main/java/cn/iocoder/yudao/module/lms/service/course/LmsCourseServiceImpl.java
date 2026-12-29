@@ -49,10 +49,6 @@ import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 public class LmsCourseServiceImpl implements LmsCourseService {
 
     /**
-     * 复制课程时，原课程名称保留的最大长度，为后缀预留空间
-     */
-    private static final int COPY_NAME_MAX_LENGTH = 120;
-    /**
      * 复制课程时，新课程名称的后缀
      */
     private static final String COPY_NAME_SUFFIX = "（副本）";
@@ -89,7 +85,6 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     private LmsFavoriteService favoriteService;
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public Long createCourse(LmsCourseSaveReqVO createReqVO) {
         // 1. 校验分类、讲师与证书模板
         categoryService.validateCategoryEnabled(createReqVO.getCategoryId());
@@ -105,7 +100,6 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void updateCourse(LmsCourseSaveReqVO updateReqVO) {
         // 1.1 校验存在
         validateCourseExists(updateReqVO.getId());
@@ -115,8 +109,9 @@ public class LmsCourseServiceImpl implements LmsCourseService {
         certificateTemplateService.validateCertificateTemplate(updateReqVO.getCertificateTemplateId());
 
         // 2. 更新课程，状态与课时数不受影响
-        courseMapper.updateById(BeanUtils.toBean(updateReqVO, LmsCourseDO.class, item -> item
-                .setAttachments(BeanUtils.toBean(updateReqVO.getAttachments(), LmsCourseDO.Attachment.class))));
+        LmsCourseDO updateObj = BeanUtils.toBean(updateReqVO, LmsCourseDO.class, item -> item
+                .setAttachments(BeanUtils.toBean(updateReqVO.getAttachments(), LmsCourseDO.Attachment.class)));
+        courseMapper.updateById(updateObj);
     }
 
     @Override
@@ -134,7 +129,8 @@ public class LmsCourseServiceImpl implements LmsCourseService {
         }
 
         // 2. 更新状态；按原状态更新，避免并发重复操作
-        if (courseMapper.updateByIdAndStatus(id, course.getStatus(), updateObj) == 0) {
+        int updateCount = courseMapper.updateByIdAndStatus(id, course.getStatus(), updateObj);
+        if (updateCount == 0) {
             throw exception(COURSE_STATUS_TRANSITION_INVALID);
         }
     }
@@ -147,7 +143,7 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     @VisibleForTesting
     void validateCourseForPublish(LmsCourseDO course) {
         // 1. 校验课时
-        List<LmsCourseLessonDO> lessons = courseLessonService.getLessonList(course.getId());
+        List<LmsCourseLessonDO> lessons = courseLessonService.getLessonListByCourseId(course.getId());
         if (CollUtil.isEmpty(lessons)) {
             throw exception(COURSE_PUBLISH_NO_LESSON);
         }
@@ -162,12 +158,12 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     }
 
     @Override
-    public void increaseCourseLessonCount(Long id, int count) {
+    public void updateCourseLessonCountIncr(Long id, int count) {
         courseMapper.updateLessonCountIncr(id, count);
     }
 
     @Override
-    public void decreaseCourseLessonCount(Long id, int count) {
+    public void updateCourseLessonCountDecr(Long id, int count) {
         courseMapper.updateLessonCountDecr(id, count);
     }
 
@@ -176,11 +172,12 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     public Long copyCourse(Long id) {
         // 1. 校验存在
         LmsCourseDO source = validateCourseExists(id);
-        List<LmsCourseChapterDO> chapters = courseChapterService.getChapterList(source.getId());
-        List<LmsCourseLessonDO> lessons = courseLessonService.getLessonList(source.getId());
+        List<LmsCourseChapterDO> chapters = courseChapterService.getChapterListByCourseId(source.getId());
+        List<LmsCourseLessonDO> lessons = courseLessonService.getLessonListByCourseId(source.getId());
 
-        // 2. 复制课程
-        String name = StrUtil.maxLength(source.getName(), COPY_NAME_MAX_LENGTH) + COPY_NAME_SUFFIX;
+        // 2. 复制课程；名称超长时截断，扣除后缀与省略号（StrUtil.maxLength 超长时追加 "..."）的长度
+        int nameMaxLength = LmsCourseDO.NAME_MAX_LENGTH - COPY_NAME_SUFFIX.length() - "...".length();
+        String name = StrUtil.maxLength(source.getName(), nameMaxLength) + COPY_NAME_SUFFIX;
         LmsCourseDO course = BeanUtils.toBean(source, LmsCourseDO.class, item -> item.setId(null)
                 .setName(name).setStatus(LmsCourseStatusEnum.DRAFT.getStatus()).setPublishTime(null)
                 .setLessonCount(lessons.size()).clean());
@@ -224,7 +221,8 @@ public class LmsCourseServiceImpl implements LmsCourseService {
         }
 
         // 2.1 删除课程；按原状态删除，避免删除期间课程被发布
-        if (courseMapper.deleteByIdAndStatus(id, course.getStatus()) == 0) {
+        int deleteCount = courseMapper.deleteByIdAndStatus(id, course.getStatus());
+        if (deleteCount == 0) {
             throw exception(COURSE_STATUS_TRANSITION_INVALID);
         }
         // 2.2 删除大纲与收藏
@@ -243,16 +241,10 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     }
 
     @Override
-    public LmsCourseDO validateCourseExistsForUpdate(Long id) {
-        LmsCourseDO course = courseMapper.selectByIdForUpdate(id);
-        if (course == null) {
-            throw exception(COURSE_NOT_EXISTS);
-        }
-        return course;
-    }
-
-    @Override
     public void validateCourseList(Collection<Long> ids) {
+        if (CollUtil.isEmpty(ids)) {
+            return;
+        }
         Map<Long, LmsCourseDO> courseMap = getCourseMap(ids);
         ids.forEach(id -> {
             LmsCourseDO course = courseMap.get(id);

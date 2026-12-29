@@ -41,7 +41,6 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-// TODO DONE @AI：/portal/learn ？分拆下吧。按照小模块；已拆为 learn、homework、qa 三个 Controller，前缀落到类级 @RequestMapping，接口地址不变
 @Tag(name = "管理后台 - LMS 学习中心课时学习")
 @RestController
 @RequestMapping("/lms/portal/learn")
@@ -52,7 +51,7 @@ public class LmsPortalLearnController {
     private LmsLearnService learnService;
 
     @GetMapping("/get")
-    @Operation(summary = "查询选课的学习信息")
+    @Operation(summary = "查询选课学习详情")
     @Parameter(name = "id", description = "选课编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query')")
     public CommonResult<LmsPortalLearnRespVO> getLearn(@RequestParam("id") Long id) {

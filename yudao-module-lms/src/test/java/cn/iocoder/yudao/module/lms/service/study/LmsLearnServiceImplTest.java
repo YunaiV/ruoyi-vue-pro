@@ -301,10 +301,28 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
 
         // 调用：观看 10 秒后，拖到 130 秒
         LmsLessonAccessRespBO respBO = learnService.heartbeat(buildHeartbeat(enrollment, lesson, 130, 10), STUDENT_ID);
-        // 断言：位置截断到观看秒数加 5 秒容差，续播位置也不前进到 130 秒
+        // 断言：位置截断到观看秒数加 5 秒容差，续播位置也不前进到 130 秒；进度只按有效时长计算
         assertEquals(15, respBO.getRecord().getMaxWatchedPosition());
-        assertProgress("7.5", respBO.getRecord().getProgress());
+        assertProgress("5", respBO.getRecord().getProgress());
         assertRecord(enrollment, lesson, 10, 15, 15);
+    }
+
+    @Test
+    public void testHeartbeat_dragDeniedNotAccelerate() {
+        // mock 数据：不允许拖动与倍速，已观看 10 秒
+        LmsCourseDO course = createCourse(new LmsCourseDO().setAllowDrag(false).setAllowSpeed(false));
+        LmsCourseLessonDO lesson = createLesson(course.getId(), LmsLessonTypeEnum.VIDEO, 200, 1);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+        learnService.heartbeat(buildHeartbeat(enrollment, lesson, 10, 10), STUDENT_ID);
+
+        // 调用：每 5 秒上报一次，播放位置每次都多前进 5 秒容差
+        for (int i = 1; i <= 10; i++) {
+            updateLastHeartbeatTime(5);
+            learnService.heartbeat(buildHeartbeat(enrollment, lesson, 10 + i * 10, 5), STUDENT_ID);
+        }
+        // 断言：最远位置累加了容差，但进度按有效时长计算，不会以 2 倍速完课
+        assertRecord(enrollment, lesson, 60, 110, 110);
+        assertProgress("30", getLessonRecord(enrollment, lesson).getProgress());
     }
 
     @Test

@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.lms.controller.admin.plan;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -44,12 +46,7 @@ public class LmsPlanCourseController {
     @PreAuthorize("@ss.hasPermission('lms:plan:query')")
     public CommonResult<List<LmsPlanCourseRespVO>> getPlanCourseList(@Valid LmsPlanCourseListReqVO listReqVO) {
         List<LmsPlanCourseDO> list = planService.getPlanCourseListByPlanId(listReqVO.getPlanId());
-        Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(list, LmsPlanCourseDO::getCourseId));
-        return success(BeanUtils.toBean(list, LmsPlanCourseRespVO.class, planCourse ->
-                MapUtils.findAndThen(courseMap, planCourse.getCourseId(), course -> planCourse
-                        .setCourseName(course.getName()).setCourseStatus(course.getStatus())
-                        .setLessonCount(course.getLessonCount())
-                        .setCredit(course.getCredit()))));
+        return success(buildPlanCourseList(list));
     }
 
     @PutMapping("/update")
@@ -58,6 +55,22 @@ public class LmsPlanCourseController {
     public CommonResult<Boolean> updatePlanCourseList(@Valid @RequestBody LmsPlanCourseSaveReqVO updateReqVO) {
         planService.updatePlanCourseList(updateReqVO);
         return success(true);
+    }
+
+    // ========== VO 拼装 ==========
+
+    private List<LmsPlanCourseRespVO> buildPlanCourseList(List<LmsPlanCourseDO> list) {
+        if (CollUtil.isEmpty(list)) {
+            return Collections.emptyList();
+        }
+        // 1. 查询课程
+        Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(list, LmsPlanCourseDO::getCourseId));
+        // 2. 拼接数据
+        return BeanUtils.toBean(list, LmsPlanCourseRespVO.class, planCourse ->
+                MapUtils.findAndThen(courseMap, planCourse.getCourseId(), course -> planCourse
+                        .setCourseName(course.getName()).setCourseStatus(course.getStatus())
+                        .setLessonCount(course.getLessonCount())
+                        .setCredit(course.getCredit())));
     }
 
 }

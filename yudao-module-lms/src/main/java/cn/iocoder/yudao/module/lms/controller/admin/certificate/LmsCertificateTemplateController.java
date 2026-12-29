@@ -81,7 +81,8 @@ public class LmsCertificateTemplateController {
     @GetMapping("/simple-list")
     @Operation(summary = "查询证书模板精简列表", description = "主要用于前端下拉")
     public CommonResult<List<LmsCertificateTemplateRespVO>> getSimpleCertificateTemplateList() {
-        List<LmsCertificateTemplateDO> list = certificateTemplateService.getCertificateTemplateList(new LmsCertificateTemplateListReqVO());
+        LmsCertificateTemplateListReqVO listReqVO = new LmsCertificateTemplateListReqVO();
+        List<LmsCertificateTemplateDO> list = certificateTemplateService.getCertificateTemplateList(listReqVO);
         return success(convertList(list, template -> new LmsCertificateTemplateRespVO()
                 .setId(template.getId()).setName(template.getName())));
     }

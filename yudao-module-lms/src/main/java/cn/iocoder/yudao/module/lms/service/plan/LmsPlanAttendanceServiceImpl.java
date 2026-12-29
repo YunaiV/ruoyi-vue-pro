@@ -27,7 +27,6 @@ import cn.iocoder.yudao.module.lms.util.LmsPlanScheduleUtils;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
@@ -112,7 +111,6 @@ public class LmsPlanAttendanceServiceImpl implements LmsPlanAttendanceService {
         }
     }
 
-    // TODO DONE @AI：这个应该放到枚举类里 status enum；已删除本类的状态集合常量，统一使用 LmsPlanUserStatusEnum 的 ACTIVE_STATUSES
     @Override
     public PageResult<LmsPlanUserDO> getAttendancePage(LmsTeachingAttendancePageReqVO pageReqVO, Long userId) {
         LmsPlanScheduleDO schedule = validateScheduleForTeaching(pageReqVO.getScheduleId(), userId);
@@ -150,13 +148,13 @@ public class LmsPlanAttendanceServiceImpl implements LmsPlanAttendanceService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    @Transactional(rollbackFor = Exception.class)
     public void updateAttendance(LmsTeachingAttendanceUpdateReqVO updateReqVO, Long userId) {
         // 1. 校验场次归属且未取消
         LmsPlanScheduleDO schedule = validateScheduleForTeaching(updateReqVO.getScheduleId(), userId);
         validateScheduleNotCancelled(schedule);
 
-        // 2. 逐个修改学员考勤；去重并按用户编号排序，保证加锁顺序一致，避免并发修改时死锁
+        // 2. 逐个修改学员考勤；按用户编号去重
         Set<Long> studentIds = new TreeSet<>(updateReqVO.getUserIds());
         studentIds.forEach(studentId -> updateAttendance0(schedule, studentId, updateReqVO));
     }
@@ -169,8 +167,8 @@ public class LmsPlanAttendanceServiceImpl implements LmsPlanAttendanceService {
      * @param updateReqVO 考勤信息
      */
     private void updateAttendance0(LmsPlanScheduleDO schedule, Long studentId, LmsTeachingAttendanceUpdateReqVO updateReqVO) {
-        // 1. 锁定学员并校验在班；锁定后再查询考勤，避免与自助签到并发时重复插入
-        LmsPlanUserDO planUser = planUserService.getPlanUserForUpdate(schedule.getPlanId(), studentId);
+        // 1. 校验学员在班
+        LmsPlanUserDO planUser = planUserService.getPlanUser(schedule.getPlanId(), studentId);
         if (planUser == null || !LmsPlanUserStatusEnum.ACTIVE_STATUSES.contains(planUser.getStatus())) {
             throw exception(ATTENDANCE_USER_NOT_IN_PLAN);
         }
@@ -192,7 +190,7 @@ public class LmsPlanAttendanceServiceImpl implements LmsPlanAttendanceService {
      * 保存考勤：已有记录时更新，否则新增
      *
      * @param schedule   排课
-     * @param planUser   已锁定的计划学员
+     * @param planUser   计划学员
      * @param exists     已有的考勤记录，允许为空
      * @param attendance 本次的考勤信息
      */
@@ -233,11 +231,11 @@ public class LmsPlanAttendanceServiceImpl implements LmsPlanAttendanceService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    @Transactional(rollbackFor = Exception.class)
     public void signIn(LmsPortalSignInReqVO signInReqVO, Long userId) {
-        // 1.1 锁定学员并校验在训；锁定后再查询考勤，避免并发签到时重复插入
+        // 1.1 校验排课存在，且学员在训
         LmsPlanScheduleDO schedule = scheduleService.validateScheduleExists(signInReqVO.getScheduleId());
-        LmsPlanUserDO planUser = planUserService.getPlanUserForUpdate(schedule.getPlanId(), userId);
+        LmsPlanUserDO planUser = planUserService.getPlanUser(schedule.getPlanId(), userId);
         if (planUser == null || ObjUtil.notEqual(planUser.getStatus(), LmsPlanUserStatusEnum.TRAINING.getStatus())) {
             throw exception(ATTENDANCE_USER_NOT_IN_PLAN);
         }

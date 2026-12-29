@@ -43,7 +43,6 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
@@ -151,8 +150,6 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
     /**
      * 学员入班：先展开选课，再写入名单，最后占用名额；名额不足时整体回滚
      *
-     * 调用方的事务需要使用读已提交，锁定计划后才能读取到最新的名单
-     *
      * @param planId 计划编号
      * @param users  用户列表
      * @param source 来源
@@ -162,12 +159,12 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
         if (CollUtil.isEmpty(users)) {
             return 0;
         }
-        // 1.1 锁定计划，并使用锁定后的计划校验进行中；避免计划刚结束或取消后，仍有学员入班
-        LmsPlanDO plan = planService.validatePlanExistsForUpdate(planId);
+        // 1.1 校验计划进行中
+        LmsPlanDO plan = planService.validatePlanExists(planId);
         if (ObjUtil.notEqual(plan.getStatus(), LmsPlanStatusEnum.PUBLISHED.getStatus())) {
             throw exception(PLAN_STATUS_NOT_PUBLISHED);
         }
-        // 1.2 过滤出需要入班的学员；锁定后再查询名单，避免并发重复入班
+        // 1.2 过滤出需要入班的学员：未入班或已退班
         List<LmsPlanUserDO> existsList = planUserMapper.selectListByPlanIdAndUserIds(plan.getId(),
                 convertSet(users, AdminUserRespDTO::getId));
         Map<Long, LmsPlanUserDO> existsMap = convertMap(existsList, LmsPlanUserDO::getUserId);
@@ -194,10 +191,12 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
                     .setStatus(LmsPlanUserStatusEnum.TRAINING.getStatus()).setEnrollTime(now);
             LmsPlanUserDO exists = existsMap.get(user.getId());
             if (exists == null) {
-                createList.add(planUser.setPlanId(plan.getId()).setUserId(user.getId()));
+                planUser.setPlanId(plan.getId()).setUserId(user.getId());
+                createList.add(planUser);
                 return;
             }
-            if (planUserMapper.updateRejoinByIdAndQuit(exists.getId(), planUser) == 0) {
+            int updateCount = planUserMapper.updateRejoinByIdAndQuit(exists.getId(), planUser);
+            if (updateCount == 0) {
                 throw exception(PLAN_USER_ALREADY_JOINED);
             }
             rejoinUserIds.add(user.getId());
@@ -207,7 +206,7 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
         }
 
         // 4. 占用名额
-        planService.increasePlanEnrolledCount(plan.getId(), joinUsers.size());
+        planService.updatePlanEnrolledCountIncr(plan.getId(), joinUsers.size());
 
         // 5. 复活的学员可能已完成全部课程，重算结业
         if (CollUtil.isNotEmpty(rejoinUserIds)) {
@@ -218,7 +217,7 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED) // 复活的学员，按最新的选课与考勤重算
+    @Transactional(rollbackFor = Exception.class)
     public Integer assignPlanUsers(LmsPlanUserAssignReqVO assignReqVO) {
         // 1.1 校验计划进行中
         LmsPlanDO plan = planService.validatePlanExists(assignReqVO.getPlanId());
@@ -257,19 +256,20 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
         if (ObjUtil.notEqual(planUser.getStatus(), LmsPlanUserStatusEnum.TRAINING.getStatus())) {
             throw exception(PLAN_USER_CANNOT_QUIT);
         }
-        // 1.2 锁定计划；与入班使用相同的加锁顺序，避免死锁
-        planService.validatePlanExistsForUpdate(planUser.getPlanId());
+        // 1.2 校验计划存在
+        planService.validatePlanExists(planUser.getPlanId());
 
         // 2.1 退未完成的计划选课
         enrollmentService.withdrawPlanEnrollments(planUser.getPlanId(), planUser.getUserId());
         // 2.2 更新为已退班；按原状态更新，避免重复退班
         LmsPlanUserDO updateObj = new LmsPlanUserDO().setStatus(LmsPlanUserStatusEnum.QUIT.getStatus())
                 .setQuitTime(LocalDateTime.now()).setQuitReason(reason);
-        if (planUserMapper.updateByIdAndStatus(planUser.getId(), planUser.getStatus(), updateObj) == 0) {
+        int updateCount = planUserMapper.updateByIdAndStatus(planUser.getId(), planUser.getStatus(), updateObj);
+        if (updateCount == 0) {
             throw exception(PLAN_USER_CANNOT_QUIT);
         }
         // 2.3 释放名额
-        planService.decreasePlanEnrolledCount(planUser.getPlanId(), 1);
+        planService.updatePlanEnrolledCountDecr(planUser.getPlanId(), 1);
     }
 
     @Override
@@ -294,7 +294,9 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
         int successCount = 0;
         int failureCount = 0;
         for (LmsPlanUserDO planUser : planUsers) {
-            if (planUserMapper.updateLastRemindTimeByIdAndLastRemindTimeLe(planUser.getId(), now, now.minus(URGE_INTERVAL)) == 0) {
+            int updateCount = planUserMapper.updateLastRemindTimeByIdAndLastRemindTimeLe(planUser.getId(), now,
+                    now.minus(URGE_INTERVAL));
+            if (updateCount == 0) {
                 continue;
             }
             if (sendUrgeMessage(plan, planUser)) {
@@ -335,7 +337,7 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED) // 复活的学员，按最新的选课与考勤重算
+    @Transactional(rollbackFor = Exception.class)
     public void enrollPlan(Long planId, Long userId) {
         // 1.1 校验计划开放报名、未截止且在人群范围内
         LmsPlanDO plan = planService.getPlan(planId);
@@ -425,15 +427,15 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED) // 锁定学员后，读取最新的选课与考勤
+    @Transactional(rollbackFor = Exception.class)
     public void recalculatePlanUser(Long planId, Long userId) {
         // 1.1 只处理进行中的计划
         LmsPlanDO plan = planService.getPlan(planId);
         if (plan == null || ObjUtil.notEqual(plan.getStatus(), LmsPlanStatusEnum.PUBLISHED.getStatus())) {
             return;
         }
-        // 1.2 锁定学员，只处理在训学员
-        LmsPlanUserDO planUser = planUserMapper.selectByPlanIdAndUserIdForUpdate(planId, userId);
+        // 1.2 只处理在训学员
+        LmsPlanUserDO planUser = planUserMapper.selectByPlanIdAndUserId(planId, userId);
         if (planUser == null || ObjUtil.notEqual(planUser.getStatus(), LmsPlanUserStatusEnum.TRAINING.getStatus())) {
             return;
         }
@@ -443,7 +445,7 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED) // 锁定学员后，读取最新的选课与考勤
+    @Transactional(rollbackFor = Exception.class)
     public void recalculatePlan(Long planId) {
         LmsPlanDO plan = planService.getPlan(planId);
         if (plan == null || ObjUtil.notEqual(plan.getStatus(), LmsPlanStatusEnum.PUBLISHED.getStatus())) {
@@ -459,13 +461,13 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
     }
 
     /**
-     * 锁定计划的全部在训学员，并判定结业情况
+     * 查询计划的全部在训学员，并判定结业情况
      *
      * @param plan 培训计划
      * @param last 是否终态结算；是则未达标的置为未结业
      */
     private void settleTrainingPlanUsers(LmsPlanDO plan, boolean last) {
-        List<LmsPlanUserDO> planUsers = planUserMapper.selectListByPlanIdAndStatusForUpdate(plan.getId(),
+        List<LmsPlanUserDO> planUsers = planUserMapper.selectListByPlanIdAndStatus(plan.getId(),
                 LmsPlanUserStatusEnum.TRAINING.getStatus());
         settlePlanUserList(plan, planUsers, last);
     }
@@ -474,7 +476,7 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
      * 批量判定学员的结业情况；计划课程与排课只查询一次，选课与考勤按批查询，避免逐个学员查询
      *
      * @param plan      培训计划
-     * @param planUsers 已锁定的在训学员
+     * @param planUsers 在训学员
      * @param last      是否终态结算；是则未达标的置为未结业
      */
     private void settlePlanUserList(LmsPlanDO plan, List<LmsPlanUserDO> planUsers, boolean last) {
@@ -585,13 +587,8 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
     }
 
     @Override
-    public LmsPlanUserDO getPlanUserForUpdate(Long id) {
-        return planUserMapper.selectByIdForUpdate(id);
-    }
-
-    @Override
-    public LmsPlanUserDO getPlanUserForUpdate(Long planId, Long userId) {
-        return planUserMapper.selectByPlanIdAndUserIdForUpdate(planId, userId);
+    public LmsPlanUserDO getPlanUser(Long id) {
+        return planUserMapper.selectById(id);
     }
 
     @Override

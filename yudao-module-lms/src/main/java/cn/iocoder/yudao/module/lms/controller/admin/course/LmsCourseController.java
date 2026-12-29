@@ -115,7 +115,7 @@ public class LmsCourseController {
     }
 
     @PutMapping("/update-outline-sort")
-    @Operation(summary = "保存课程大纲排序")
+    @Operation(summary = "更新课程大纲排序")
     @PreAuthorize("@ss.hasPermission('lms:course:update')")
     public CommonResult<Boolean> updateOutlineSort(@Valid @RequestBody LmsCourseOutlineSortReqVO sortReqVO) {
         courseChapterService.updateOutlineSort(sortReqVO);

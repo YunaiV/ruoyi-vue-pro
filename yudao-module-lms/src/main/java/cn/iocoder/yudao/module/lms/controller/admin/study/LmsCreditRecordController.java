@@ -74,20 +74,7 @@ public class LmsCreditRecordController {
     @PreAuthorize("@ss.hasPermission('lms:credit-record:query')")
     public CommonResult<PageResult<LmsCreditRecordRespVO>> getCreditRecordPage(@Valid LmsCreditRecordPageReqVO pageReqVO) {
         PageResult<LmsCreditRecordDO> pageResult = creditRecordService.getCreditRecordPage(pageReqVO);
-        List<LmsCreditRecordDO> list = pageResult.getList();
-        if (CollUtil.isEmpty(list)) {
-            return success(PageResult.empty(pageResult.getTotal()));
-        }
-        // 1. 查询课程、用户与部门
-        Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(list, LmsCreditRecordDO::getCourseId));
-        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(list, LmsCreditRecordDO::getUserId));
-        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(list, LmsCreditRecordDO::getDeptId));
-        // 2. 拼接数据
-        return success(BeanUtils.toBean(pageResult, LmsCreditRecordRespVO.class, record -> {
-            MapUtils.findAndThen(courseMap, record.getCourseId(), course -> record.setCourseName(course.getName()));
-            MapUtils.findAndThen(userMap, record.getUserId(), user -> record.setNickname(user.getNickname()));
-            MapUtils.findAndThen(deptMap, record.getDeptId(), dept -> record.setDeptName(dept.getName()));
-        }));
+        return success(new PageResult<>(buildCreditRecordList(pageResult.getList()), pageResult.getTotal()));
     }
 
     @PostMapping("/create")
@@ -104,11 +91,28 @@ public class LmsCreditRecordController {
     @ApiAccessLog(operateType = EXPORT)
     public void exportCreditSummaryExcel(@Valid LmsCreditSummaryPageReqVO pageReqVO, HttpServletResponse response) throws IOException {
         pageReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
-        List<LmsCreditRecordDO> list = creditRecordService.getCreditSummaryPage(pageReqVO).getList();
+        PageResult<LmsCreditRecordDO> pageResult = creditRecordService.getCreditSummaryPage(pageReqVO);
+        List<LmsCreditRecordDO> list = pageResult.getList();
         ExcelUtils.write(response, "年度学分汇总.xls", "数据", LmsCreditSummaryRespVO.class, buildCreditSummaryList(list));
     }
 
     // ========== VO 拼装 ==========
+
+    private List<LmsCreditRecordRespVO> buildCreditRecordList(List<LmsCreditRecordDO> list) {
+        if (CollUtil.isEmpty(list)) {
+            return Collections.emptyList();
+        }
+        // 1. 查询课程、用户与部门
+        Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(list, LmsCreditRecordDO::getCourseId));
+        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(list, LmsCreditRecordDO::getUserId));
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(list, LmsCreditRecordDO::getDeptId));
+        // 2. 拼接数据
+        return BeanUtils.toBean(list, LmsCreditRecordRespVO.class, record -> {
+            MapUtils.findAndThen(courseMap, record.getCourseId(), course -> record.setCourseName(course.getName()));
+            MapUtils.findAndThen(userMap, record.getUserId(), user -> record.setNickname(user.getNickname()));
+            MapUtils.findAndThen(deptMap, record.getDeptId(), dept -> record.setDeptName(dept.getName()));
+        });
+    }
 
     private List<LmsCreditSummaryRespVO> buildCreditSummaryList(List<LmsCreditRecordDO> list) {
         if (CollUtil.isEmpty(list)) {

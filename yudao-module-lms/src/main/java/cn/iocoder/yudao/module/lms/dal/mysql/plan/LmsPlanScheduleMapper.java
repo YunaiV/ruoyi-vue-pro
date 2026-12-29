@@ -47,12 +47,6 @@ public interface LmsPlanScheduleMapper extends BaseMapperX<LmsPlanScheduleDO> {
         return selectCount(LmsPlanScheduleDO::getCourseId, courseId);
     }
 
-    /**
-     * 更新排课，支持清空签到时间；已取消的排课不更新
-     *
-     * @param updateObj 更新对象
-     * @return 更新的行数
-     */
     default int updateForSave(LmsPlanScheduleDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapperX<LmsPlanScheduleDO>()
                 .setNullIfAbsent(updateObj, LmsPlanScheduleDO::getSignInStartTime, LmsPlanScheduleDO::getSignInEndTime)

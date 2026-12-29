@@ -288,10 +288,12 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateCourse_attachments() {
+        // mock 数据
+        LmsCategoryDO category = createCategory();
         // 准备参数
         LmsFileSaveReqVO file = new LmsFileSaveReqVO().setName("a.pdf").setExtension("pdf")
                 .setFileSize(2048L).setUrl("http://files.test/20261226/a.pdf");
-        LmsCourseSaveReqVO reqVO = buildSaveReqVO(createCategory().getId(), Collections.emptyList())
+        LmsCourseSaveReqVO reqVO = buildSaveReqVO(category.getId(), Collections.emptyList())
                 .setAttachments(Collections.singletonList(file));
 
         // 调用
@@ -308,8 +310,9 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         Long lecturerId = createLecturer(TEACHER_ID).getId();
         Long otherLecturerId = createLecturer(OTHER_TEACHER_ID).getId();
         LmsCourseDO course = createCourse(new LmsCourseDO().setLecturerIds(Arrays.asList(lecturerId, otherLecturerId)));
+        LmsCategoryDO category = createCategory();
         // 准备参数
-        LmsCourseSaveReqVO reqVO = buildSaveReqVO(createCategory().getId(), Arrays.asList(otherLecturerId, lecturerId))
+        LmsCourseSaveReqVO reqVO = buildSaveReqVO(category.getId(), Arrays.asList(otherLecturerId, lecturerId))
                 .setId(course.getId());
 
         // 调用：交换主讲
@@ -361,8 +364,9 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         LmsCourseDO course = createCourse();
         LmsCertificateTemplateDO template = createCertificateTemplate();
+        LmsCategoryDO category = createCategory();
         // 准备参数
-        LmsCourseSaveReqVO reqVO = buildSaveReqVO(createCategory().getId(), Collections.emptyList())
+        LmsCourseSaveReqVO reqVO = buildSaveReqVO(category.getId(), Collections.emptyList())
                 .setId(course.getId()).setCertificateTemplateId(template.getId());
 
         // 调用
@@ -375,8 +379,9 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
     public void testUpdateCourse_certificateTemplateNotExists() {
         // mock 数据
         LmsCourseDO course = createCourse();
+        LmsCategoryDO category = createCategory();
         // 准备参数
-        LmsCourseSaveReqVO reqVO = buildSaveReqVO(createCategory().getId(), Collections.emptyList())
+        LmsCourseSaveReqVO reqVO = buildSaveReqVO(category.getId(), Collections.emptyList())
                 .setId(course.getId()).setName("新名称").setCertificateTemplateId(1024L);
 
         // 调用，并断言异常

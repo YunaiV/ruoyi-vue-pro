@@ -59,7 +59,7 @@ public class LmsPortalQaController {
     }
 
     @PostMapping("/create")
-    @Operation(summary = "提问或追问")
+    @Operation(summary = "新增提问或追问")
     @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query')")
     public CommonResult<Long> createQuestion(@Valid @RequestBody LmsPortalQaCreateReqVO createReqVO) {
         return success(courseQaService.createQuestion(createReqVO, getLoginUserId()));

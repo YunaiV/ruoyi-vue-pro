@@ -35,6 +35,10 @@ public class LmsCreditRecordDO extends TenantBaseDO {
      * 幂等键格式 - 人工调整：MANUAL:{随机串}
      */
     public static final String BIZ_KEY_MANUAL_FORMAT = "MANUAL:%s";
+    /**
+     * 备注的最大长度
+     */
+    public static final int REMARK_MAX_LENGTH = 255;
 
     /**
      * 学分流水编号
@@ -60,7 +64,9 @@ public class LmsCreditRecordDO extends TenantBaseDO {
      */
     private Integer bizType;
     /**
-     * 幂等键；唯一，格式见 {@link #BIZ_KEY_COURSE_FORMAT}、{@link #BIZ_KEY_MANUAL_FORMAT}
+     * 幂等键；同一用户下唯一
+     *
+     * 格式见 {@link #BIZ_KEY_COURSE_FORMAT}、{@link #BIZ_KEY_MANUAL_FORMAT}
      */
     private String bizKey;
     /**

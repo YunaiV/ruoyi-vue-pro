@@ -49,7 +49,6 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-// TODO DONE @AI：链式调用，相关的都处理掉噢；已处理本类及 LMS 模块内其它连续逐行 setter
 @Tag(name = "管理后台 - LMS 证书")
 @RestController
 @RequestMapping("/lms/certificate")
@@ -102,7 +101,7 @@ public class LmsCertificateController {
     @PermitAll
     @TenantIgnore
     @RateLimiter(time = 60, count = 30, keyResolver = ClientIpRateLimiterKeyResolver.class, message = "查询过于频繁，请稍后再试")
-    public CommonResult<LmsCertificateVerifyRespVO> verifyCertificate(@RequestParam("verifyCode") @Size(max = 24) String verifyCode) {
+    public CommonResult<LmsCertificateVerifyRespVO> verifyCertificate(@RequestParam("verifyCode") @Size(max = 24, message = "验证码长度不能超过 24 个字符") String verifyCode) {
         LmsCertificateDO certificate = certificateService.getCertificateByVerifyCode(verifyCode);
         return success(buildVerifyCertificate(certificate));
     }

@@ -30,7 +30,6 @@ import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
@@ -70,19 +69,19 @@ public class LmsCertificateServiceImpl implements LmsCertificateService {
     private AdminUserApi adminUserApi;
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    @Transactional(rollbackFor = Exception.class)
     public void issueCourseCertificate(Long enrollmentId) {
         issueCourseCertificate0(enrollmentId, false);
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    @Transactional(rollbackFor = Exception.class)
     public void issuePlanCertificate(Long planUserId) {
         issuePlanCertificate0(planUserId, false);
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    @Transactional(rollbackFor = Exception.class)
     public Long issueCertificate(LmsCertificateIssueReqVO issueReqVO) {
         return LmsCertificateSourceTypeEnum.COURSE.getType().equals(issueReqVO.getSourceType())
                 ? issueCourseCertificate0(issueReqVO.getSourceId(), true)
@@ -97,8 +96,8 @@ public class LmsCertificateServiceImpl implements LmsCertificateService {
      * @return 证书编号；跳过时为空
      */
     private Long issueCourseCertificate0(Long enrollmentId, boolean manual) {
-        // 1. 锁定选课，校验已完课
-        LmsEnrollmentDO enrollment = enrollmentService.getEnrollmentForUpdate(enrollmentId);
+        // 1. 校验选课已完课
+        LmsEnrollmentDO enrollment = enrollmentService.getEnrollment(enrollmentId);
         LmsCourseDO course = null;
         if (enrollment != null && LmsEnrollmentStatusEnum.FINISHED.getStatus().equals(enrollment.getStatus())) {
             course = courseService.getCourse(enrollment.getCourseId());
@@ -123,8 +122,8 @@ public class LmsCertificateServiceImpl implements LmsCertificateService {
      * @return 证书编号；跳过时为空
      */
     private Long issuePlanCertificate0(Long planUserId, boolean manual) {
-        // 1. 锁定学员，校验已结业
-        LmsPlanUserDO planUser = planUserService.getPlanUserForUpdate(planUserId);
+        // 1. 校验学员已结业
+        LmsPlanUserDO planUser = planUserService.getPlanUser(planUserId);
         LmsPlanDO plan = null;
         if (planUser != null && LmsPlanUserStatusEnum.PASSED.getStatus().equals(planUser.getStatus())) {
             plan = planService.getPlan(planUser.getPlanId());
@@ -155,7 +154,7 @@ public class LmsCertificateServiceImpl implements LmsCertificateService {
     }
 
     /**
-     * 创建证书；调用前需锁定来源，避免并发重复发证
+     * 创建证书；同一来源已颁发时，不重复发证
      *
      * @param certificate 证书的来源信息
      * @param templateId  模板编号
@@ -191,9 +190,10 @@ public class LmsCertificateServiceImpl implements LmsCertificateService {
             certificate.setDeptId(user.getDeptId());
         }
         LocalDateTime now = LocalDateTime.now();
+        int validDaysValue = ObjUtil.defaultIfNull(validDays, 0);
+        LocalDateTime expireTime = validDaysValue > 0 ? now.plusDays(validDaysValue) : null;
         certificate.setTemplateSnapshot(BeanUtils.toBean(template, LmsCertificateDO.TemplateSnapshot.class))
-                .setVerifyCode(generateVerifyCode()).setRevoked(false).setIssueTime(now)
-                .setExpireTime(ObjUtil.defaultIfNull(validDays, 0) > 0 ? now.plusDays(validDays) : null);
+                .setVerifyCode(generateVerifyCode()).setRevoked(false).setIssueTime(now).setExpireTime(expireTime);
         certificateMapper.insert(certificate);
         return certificate.getId();
     }

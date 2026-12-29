@@ -48,7 +48,7 @@ public interface LmsCourseService {
      * @param id    课程编号
      * @param count 增加数量
      */
-    void increaseCourseLessonCount(Long id, int count);
+    void updateCourseLessonCountIncr(Long id, int count);
 
     /**
      * 减少课程的课时数
@@ -56,7 +56,7 @@ public interface LmsCourseService {
      * @param id    课程编号
      * @param count 减少数量
      */
-    void decreaseCourseLessonCount(Long id, int count);
+    void updateCourseLessonCountDecr(Long id, int count);
 
     /**
      * 复制课程为新草稿，包含章节、课时、附件与讲师
@@ -80,14 +80,6 @@ public interface LmsCourseService {
      * @return 课程
      */
     LmsCourseDO validateCourseExists(Long id);
-
-    /**
-     * 校验课程存在，并锁定课程，需要在事务中调用
-     *
-     * @param id 课程编号
-     * @return 课程
-     */
-    LmsCourseDO validateCourseExistsForUpdate(Long id);
 
     /**
      * 校验课程列表都存在，且已发布

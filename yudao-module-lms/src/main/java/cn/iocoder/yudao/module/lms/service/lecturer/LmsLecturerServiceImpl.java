@@ -81,7 +81,8 @@ public class LmsLecturerServiceImpl implements LmsLecturerService {
         validateLecturerExists(id);
 
         // 2. 更新状态
-        lecturerMapper.updateById(new LmsLecturerDO().setId(id).setStatus(status));
+        LmsLecturerDO updateObj = new LmsLecturerDO().setId(id).setStatus(status);
+        lecturerMapper.updateById(updateObj);
     }
 
     @VisibleForTesting

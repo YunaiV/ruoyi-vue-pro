@@ -70,6 +70,6 @@ public interface LmsCourseChapterService {
      * @param courseId 课程编号
      * @return 章节列表，按显示顺序排列
      */
-    List<LmsCourseChapterDO> getChapterList(Long courseId);
+    List<LmsCourseChapterDO> getChapterListByCourseId(Long courseId);
 
 }

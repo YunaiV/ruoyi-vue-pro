@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.lms.dal.mysql.teaching;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.framework.mybatis.core.query.LambdaUpdateWrapperX;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.qa.LmsPortalQaPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.qa.LmsTeachingQaPageReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.teaching.LmsCourseQaDO;
@@ -34,10 +35,10 @@ public interface LmsCourseQaMapper extends BaseMapperX<LmsCourseQaDO> {
                 .orderByDesc(LmsCourseQaDO::getId));
     }
 
-    default PageResult<LmsCourseQaDO> selectPageByCourseId(LmsPortalQaPageReqVO reqVO, Long courseId) {
+    default PageResult<LmsCourseQaDO> selectPageByCourseIdAndParentId(LmsPortalQaPageReqVO reqVO, Long courseId, Long parentId) {
         return selectPage(reqVO, new LambdaQueryWrapperX<LmsCourseQaDO>()
                 .eq(LmsCourseQaDO::getCourseId, courseId)
-                .eq(LmsCourseQaDO::getParentId, LmsCourseQaDO.PARENT_ID_ROOT)
+                .eq(LmsCourseQaDO::getParentId, parentId)
                 .eq(LmsCourseQaDO::getHidden, false)
                 .eqIfPresent(LmsCourseQaDO::getLessonId, reqVO.getLessonId())
                 .orderByDesc(LmsCourseQaDO::getTop)
@@ -55,47 +56,25 @@ public interface LmsCourseQaMapper extends BaseMapperX<LmsCourseQaDO> {
         return selectCount(LmsCourseQaDO::getCourseId, courseId);
     }
 
-    /**
-     * 累加教学方回复数，同时更新为已答复
-     *
-     * @param id        编号
-     * @param incrCount 增加的回复数
-     * @return 更新的行数
-     */
     default int updateReplyCountIncr(Long id, int incrCount) {
-        return update(null, new LambdaUpdateWrapper<LmsCourseQaDO>()
+        LmsCourseQaDO updateObj = new LmsCourseQaDO().setReplied(true);
+        return update(updateObj, new LambdaUpdateWrapper<LmsCourseQaDO>()
                 .setIncrBy(LmsCourseQaDO::getReplyCount, incrCount)
-                .set(LmsCourseQaDO::getReplied, true)
                 .eq(LmsCourseQaDO::getId, id));
     }
 
-    /**
-     * 删除指定回复数的提问；避免删除时，教学方刚好回复
-     *
-     * @param id         编号
-     * @param replyCount 回复数
-     * @return 删除的行数
-     */
     default int deleteByIdAndReplyCount(Long id, Integer replyCount) {
         return delete(new LambdaQueryWrapperX<LmsCourseQaDO>()
                 .eq(LmsCourseQaDO::getId, id)
                 .eq(LmsCourseQaDO::getReplyCount, replyCount));
     }
 
-    /**
-     * 更新隐藏状态，同时取消置顶
-     *
-     * @param id         编号
-     * @param hidden     是否隐藏
-     * @param hideUserId 隐藏操作人，恢复时为空
-     * @param hideTime   隐藏时间，恢复时为空
-     */
     default void updateHiddenById(Long id, Boolean hidden, Long hideUserId, LocalDateTime hideTime) {
-        LmsCourseQaDO updateObj = new LmsCourseQaDO().setHidden(hidden).setTop(false);
-        update(updateObj, new LambdaUpdateWrapper<LmsCourseQaDO>()
+        LmsCourseQaDO updateObj = new LmsCourseQaDO().setHidden(hidden).setTop(false)
+                .setHideUserId(hideUserId).setHideTime(hideTime);
+        update(updateObj, new LambdaUpdateWrapperX<LmsCourseQaDO>()
                 .eq(LmsCourseQaDO::getId, id)
-                .set(LmsCourseQaDO::getHideUserId, hideUserId)
-                .set(LmsCourseQaDO::getHideTime, hideTime));
+                .setNullIfAbsent(updateObj, LmsCourseQaDO::getHideUserId, LmsCourseQaDO::getHideTime));
     }
 
 }

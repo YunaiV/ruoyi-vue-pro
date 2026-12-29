@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanCourseMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanUserMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.study.LmsEnrollmentMapper;
+import cn.iocoder.yudao.module.lms.enums.LmsNotifyTemplateConstants;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanJoinModeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
@@ -301,6 +302,7 @@ public class LmsPlanUserServiceImplTest extends BaseDbUnitTest {
         assertEquals(LmsPlanUserStatusEnum.TRAINING.getStatus(), getPlanUserStatus(plan.getId(), STUDENT_ID));
         assertEquals(1, enrollmentMapper.selectListByUserIdAndPlanId(STUDENT_ID, plan.getId()).size());
         assertEquals(1, planMapper.selectById(plan.getId()).getEnrolledCount());
+        verify(adminUserApi).validateUserList(eq(reqVO.getUserIds()));
     }
 
     @Test
@@ -369,6 +371,7 @@ public class LmsPlanUserServiceImplTest extends BaseDbUnitTest {
         // 断言：只催学超过间隔的学员
         assertEquals(1, count);
         assertNotNull(planUserMapper.selectById(planUserId).getLastRemindTime());
+        verify(notifyMessageSendApi).validateNotifyTemplateEnabled(eq(LmsNotifyTemplateConstants.PLAN_URGE));
         verify(notifyMessageSendApi).sendSingleMessageToAdmin(argThat(message -> STUDENT_ID.equals(message.getUserId())));
         verify(notifyMessageSendApi, never()).sendSingleMessageToAdmin(argThat(message -> OTHER_STUDENT_ID.equals(message.getUserId())));
     }

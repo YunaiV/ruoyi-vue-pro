@@ -33,6 +33,11 @@ import java.util.List;
 public class LmsCourseDO extends TenantBaseDO {
 
     /**
+     * 课程名称的最大长度
+     */
+    public static final int NAME_MAX_LENGTH = 128;
+
+    /**
      * 课程编号
      */
     @TableId

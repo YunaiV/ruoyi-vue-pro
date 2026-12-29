@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.lms.service.study;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalHeartbeatReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordVerifyReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
@@ -26,7 +27,6 @@ import cn.iocoder.yudao.module.lms.service.study.bo.LmsLessonAccessRespBO;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
@@ -123,7 +123,6 @@ public class LmsLearnServiceImpl implements LmsLearnService {
         }
 
         // 2. 校验必修课程顺序：前面的必修课程都已完成，选修课程不受限制
-        // TODO DONE @AI：“!Boolean.TRUE.equals(plan.getEnforceCourseOrder())” 类似这种，应该都不用取反吧，都检查下；已改为 Boolean.FALSE.equals 正向判断，全模块同类取反写法一并清理
         if (Boolean.FALSE.equals(plan.getEnforceCourseOrder())) {
             return;
         }
@@ -150,7 +149,7 @@ public class LmsLearnServiceImpl implements LmsLearnService {
         LmsCourseDO course = courseService.validateCourseExists(enrollment.getCourseId());
 
         // 2. 校验课时属于该课程，且已解锁
-        List<LmsCourseLessonDO> lessons = courseLessonService.getLessonList(course.getId());
+        List<LmsCourseLessonDO> lessons = courseLessonService.getLessonListByCourseId(course.getId());
         LmsCourseLessonDO lesson = findFirst(lessons, item -> item.getId().equals(lessonId));
         if (lesson == null) {
             throw exception(LESSON_NOT_EXISTS);
@@ -209,8 +208,8 @@ public class LmsLearnServiceImpl implements LmsLearnService {
         LmsCourseDO course = courseService.validateCourseExists(enrollment.getCourseId());
 
         // 2. 查询大纲与学习记录
-        List<LmsCourseChapterDO> chapters = courseChapterService.getChapterList(course.getId());
-        List<LmsCourseLessonDO> lessons = courseLessonService.getLessonList(course.getId());
+        List<LmsCourseChapterDO> chapters = courseChapterService.getChapterListByCourseId(course.getId());
+        List<LmsCourseLessonDO> lessons = courseLessonService.getLessonListByCourseId(course.getId());
         List<LmsLessonRecordDO> records = lessonRecordMapper.selectListByEnrollmentId(enrollmentId);
         Map<Long, LmsLessonRecordDO> recordMap = convertMap(records, LmsLessonRecordDO::getLessonId);
 
@@ -220,7 +219,7 @@ public class LmsLearnServiceImpl implements LmsLearnService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    @Transactional(rollbackFor = Exception.class)
     public LmsLessonAccessRespBO heartbeat(LmsPortalHeartbeatReqVO heartbeatReqVO, Long userId) {
         // 1.1 校验课时可访问，且为音视频
         LmsLessonAccessRespBO access = validateLessonAccess(heartbeatReqVO.getEnrollmentId(), heartbeatReqVO.getLessonId(), userId);
@@ -229,8 +228,8 @@ public class LmsLearnServiceImpl implements LmsLearnService {
         if (!LmsLessonTypeEnum.isMedia(lesson.getType())) {
             throw exception(LESSON_RECORD_TYPE_NOT_MEDIA);
         }
-        // 1.2 锁定选课，再获得课时记录
-        LmsEnrollmentDO enrollment = enrollmentService.validateEnrollmentForUpdate(access.getEnrollment().getId());
+        // 1.2 获得课时记录
+        LmsEnrollmentDO enrollment = access.getEnrollment();
         LmsLessonRecordDO record = getOrCreateLessonRecord(enrollment, lesson);
 
         // 2. 更新课时记录，按本次允许推进的最大秒数截断
@@ -269,8 +268,9 @@ public class LmsLearnServiceImpl implements LmsLearnService {
      * @return 允许推进的最大秒数
      */
     private static int getMaxStep(LocalDateTime lastHeartbeatTime, LocalDateTime now, Integer watchedSeconds, boolean allowSpeed) {
+        // 距离上次心跳的秒数向下取整，避免高频上报时每次多计半秒
         long wallDelta = lastHeartbeatTime == null ? Math.min(watchedSeconds, HEARTBEAT_FIRST_DELTA_SECONDS)
-                : Math.min(Math.round(Duration.between(lastHeartbeatTime, now).toMillis() / 1000D), HEARTBEAT_MAX_DELTA_SECONDS);
+                : Math.min(Duration.between(lastHeartbeatTime, now).toMillis() / 1000L, HEARTBEAT_MAX_DELTA_SECONDS);
         return (int) wallDelta * (allowSpeed ? HEARTBEAT_MAX_SPEED : 1);
     }
 
@@ -297,8 +297,8 @@ public class LmsLearnServiceImpl implements LmsLearnService {
         }
         int maxWatchedPosition = Math.max(record.getMaxWatchedPosition(), position);
 
-        // 2. 计算学习进度；允许拖动时，需同时满足有效学习时长，避免直接拖到片尾完课
-        int learnedSeconds = Math.min(duration, allowDrag ? Math.min(effectiveDuration, maxWatchedPosition) : maxWatchedPosition);
+        // 2. 计算学习进度：取有效学习时长与最远观看位置的较小值，避免拖到片尾或累加容差加速完课
+        int learnedSeconds = Math.min(duration, Math.min(effectiveDuration, maxWatchedPosition));
         BigDecimal progress = BigDecimal.valueOf(learnedSeconds * 100L)
                 .divide(BigDecimal.valueOf(Math.max(duration, 1)), 2, RoundingMode.DOWN);
         if (Boolean.TRUE.equals(record.getFinished())) {
@@ -309,7 +309,7 @@ public class LmsLearnServiceImpl implements LmsLearnService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    @Transactional(rollbackFor = Exception.class)
     public void completeLesson(Long enrollmentId, Long lessonId, Long userId) {
         // 1. 校验课时可访问，且为 PDF、图文或外链
         LmsLessonAccessRespBO access = validateLessonAccess(enrollmentId, lessonId, userId);
@@ -318,9 +318,8 @@ public class LmsLearnServiceImpl implements LmsLearnService {
             throw exception(LESSON_RECORD_TYPE_CANNOT_COMPLETE);
         }
 
-        // 2. 锁定选课后，更新课时记录；重复点击已完成的课时，直接幂等返回
-        LmsEnrollmentDO enrollment = enrollmentService.validateEnrollmentForUpdate(enrollmentId);
-        LmsLessonRecordDO record = getOrCreateLessonRecord(enrollment, access.getLesson());
+        // 2. 更新课时记录；重复点击已完成的课时，直接幂等返回
+        LmsLessonRecordDO record = getOrCreateLessonRecord(access.getEnrollment(), access.getLesson());
         if (isFinished(record)) {
             return;
         }
@@ -332,8 +331,9 @@ public class LmsLearnServiceImpl implements LmsLearnService {
 
     @Override
     public void finishLessonRecord(LmsLessonRecordDO record) {
-        lessonRecordMapper.updateById(new LmsLessonRecordDO().setId(record.getId()).setFinished(true)
-                .setFinishTime(LocalDateTime.now()).setProgress(new BigDecimal("100")));
+        LmsLessonRecordDO updateObj = new LmsLessonRecordDO().setId(record.getId()).setFinished(true)
+                .setFinishTime(LocalDateTime.now()).setProgress(NumberUtils.ONE_HUNDRED);
+        lessonRecordMapper.updateById(updateObj);
     }
 
     @Override
@@ -353,10 +353,13 @@ public class LmsLearnServiceImpl implements LmsLearnService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    @Transactional(rollbackFor = Exception.class)
     public void verifyLessonRecord(LmsLessonRecordVerifyReqVO verifyReqVO, Long userId) {
         // 1.1 校验选课存在且未退课
-        LmsEnrollmentDO enrollment = enrollmentService.validateEnrollmentForUpdate(verifyReqVO.getEnrollmentId());
+        LmsEnrollmentDO enrollment = enrollmentService.validateEnrollmentExists(verifyReqVO.getEnrollmentId());
+        if (LmsEnrollmentStatusEnum.WITHDRAWN.getStatus().equals(enrollment.getStatus())) {
+            throw exception(ENROLLMENT_WITHDRAWN);
+        }
         // 1.2 校验课时属于该课程
         LmsCourseLessonDO lesson = courseLessonService.getLesson(verifyReqVO.getLessonId());
         if (lesson == null || ObjUtil.notEqual(lesson.getCourseId(), enrollment.getCourseId())) {
@@ -370,8 +373,9 @@ public class LmsLearnServiceImpl implements LmsLearnService {
 
         // 2. 核销课时；保留真实的学习进度与有效时长
         LocalDateTime now = LocalDateTime.now();
-        lessonRecordMapper.updateById(new LmsLessonRecordDO().setId(record.getId()).setFinished(true).setFinishTime(now)
-                .setVerifyUserId(userId).setVerifyTime(now).setVerifyReason(verifyReqVO.getReason()));
+        LmsLessonRecordDO updateObj = new LmsLessonRecordDO().setId(record.getId()).setFinished(true).setFinishTime(now)
+                .setVerifyUserId(userId).setVerifyTime(now).setVerifyReason(verifyReqVO.getReason());
+        lessonRecordMapper.updateById(updateObj);
 
         // 3. 刷新选课进度
         enrollmentService.refreshEnrollmentProgress(enrollment.getId(), null);
@@ -380,7 +384,7 @@ public class LmsLearnServiceImpl implements LmsLearnService {
     @Override
     public List<LmsCourseLessonDO> getLessonListByEnrollmentId(Long enrollmentId) {
         LmsEnrollmentDO enrollment = enrollmentService.validateEnrollmentExists(enrollmentId);
-        return courseLessonService.getLessonList(enrollment.getCourseId());
+        return courseLessonService.getLessonListByCourseId(enrollment.getCourseId());
     }
 
     @Override

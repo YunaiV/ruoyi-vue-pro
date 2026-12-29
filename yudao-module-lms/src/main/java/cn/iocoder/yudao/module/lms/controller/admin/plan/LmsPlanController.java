@@ -67,6 +67,7 @@ public class LmsPlanController {
 
     @GetMapping("/get")
     @Operation(summary = "查询培训计划")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:plan:query')")
     public CommonResult<LmsPlanRespVO> getPlan(@RequestParam("id") Long id) {
         LmsPlanDO plan = planService.getPlan(id);
@@ -122,6 +123,7 @@ public class LmsPlanController {
 
     @DeleteMapping("/delete")
     @Operation(summary = "删除培训计划")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:plan:delete')")
     public CommonResult<Boolean> deletePlan(@RequestParam("id") Long id) {
         planService.deletePlan(id);

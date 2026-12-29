@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.lms.controller.admin.plan;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -48,9 +50,7 @@ public class LmsPlanScheduleController {
     @PreAuthorize("@ss.hasPermission('lms:plan:query')")
     public CommonResult<List<LmsPlanScheduleRespVO>> getScheduleList(@Valid LmsPlanScheduleListReqVO listReqVO) {
         List<LmsPlanScheduleDO> list = scheduleService.getScheduleListByPlanId(listReqVO.getPlanId());
-        Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(list, LmsPlanScheduleDO::getCourseId));
-        return success(BeanUtils.toBean(list, LmsPlanScheduleRespVO.class, schedule ->
-                MapUtils.findAndThen(courseMap, schedule.getCourseId(), course -> schedule.setCourseName(course.getName()))));
+        return success(buildScheduleList(list));
     }
 
     @PostMapping("/create")
@@ -84,6 +84,19 @@ public class LmsPlanScheduleController {
     public CommonResult<Boolean> deleteSchedule(@RequestParam("id") Long id) {
         scheduleService.deleteSchedule(id);
         return success(true);
+    }
+
+    // ========== VO 拼装 ==========
+
+    private List<LmsPlanScheduleRespVO> buildScheduleList(List<LmsPlanScheduleDO> list) {
+        if (CollUtil.isEmpty(list)) {
+            return Collections.emptyList();
+        }
+        // 1. 查询课程
+        Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(list, LmsPlanScheduleDO::getCourseId));
+        // 2. 拼接数据
+        return BeanUtils.toBean(list, LmsPlanScheduleRespVO.class, schedule ->
+                MapUtils.findAndThen(courseMap, schedule.getCourseId(), course -> schedule.setCourseName(course.getName())));
     }
 
 }

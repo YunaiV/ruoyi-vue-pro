@@ -62,7 +62,7 @@ public class LmsPlanScheduleSaveReqVO {
     private String location;
 
     @Schema(description = "直播平台，参见字典 lms_live_platform，为空表示无", example = "1")
-    @InDict(type = DictTypeConstants.LMS_LIVE_PLATFORM, message = "直播平台必须是 {value}")
+    @InDict(type = DictTypeConstants.LIVE_PLATFORM, message = "直播平台必须是 {value}")
     private String livePlatform;
 
     @Schema(description = "参会链接", example = "https://meeting.example.com/1")

@@ -8,6 +8,6 @@ package cn.iocoder.yudao.module.lms.enums;
 public interface DictTypeConstants {
 
     String ENROLLMENT_STATUS = "lms_enrollment_status"; // 选课状态
-    String LMS_LIVE_PLATFORM = "lms_live_platform"; // 直播平台
+    String LIVE_PLATFORM = "lms_live_platform"; // 直播平台
 
 }

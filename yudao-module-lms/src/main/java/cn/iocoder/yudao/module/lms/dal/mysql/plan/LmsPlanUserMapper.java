@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.framework.mybatis.core.query.LambdaUpdateWrapperX;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.user.LmsPlanUserPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.plan.LmsPortalPlanPageReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanAttendanceDO;
@@ -69,26 +70,12 @@ public interface LmsPlanUserMapper extends BaseMapperX<LmsPlanUserDO> {
                 .orderByAsc(LmsPlanUserDO::getId));
     }
 
-    default LmsPlanUserDO selectByIdForUpdate(Long id) {
-        return selectOneForUpdate(LmsPlanUserDO::getId, id);
-    }
-
     default LmsPlanUserDO selectByPlanIdAndUserId(Long planId, Long userId) {
         return selectOne(LmsPlanUserDO::getPlanId, planId, LmsPlanUserDO::getUserId, userId);
     }
 
-    default LmsPlanUserDO selectByPlanIdAndUserIdForUpdate(Long planId, Long userId) {
-        return selectOneForUpdate(LmsPlanUserDO::getPlanId, planId, LmsPlanUserDO::getUserId, userId);
-    }
-
     default List<LmsPlanUserDO> selectListByPlanIdAndStatus(Long planId, Integer status) {
         return selectList(LmsPlanUserDO::getPlanId, planId, LmsPlanUserDO::getStatus, status);
-    }
-
-    default List<LmsPlanUserDO> selectListByPlanIdAndStatusForUpdate(Long planId, Integer status) {
-        return selectListForUpdate(new LambdaQueryWrapperX<LmsPlanUserDO>()
-                .eq(LmsPlanUserDO::getPlanId, planId)
-                .eq(LmsPlanUserDO::getStatus, status));
     }
 
     default List<LmsPlanUserDO> selectListByPlanIdAndUserIds(Long planId, Collection<Long> userIds) {
@@ -108,29 +95,14 @@ public interface LmsPlanUserMapper extends BaseMapperX<LmsPlanUserDO> {
                 .eq(LmsPlanUserDO::getId, id).eq(LmsPlanUserDO::getStatus, status));
     }
 
-    /**
-     * 退班学员原行复活，清空退班信息
-     *
-     * @param id        编号
-     * @param updateObj 更新对象
-     * @return 更新的行数
-     */
     default int updateRejoinByIdAndQuit(Long id, LmsPlanUserDO updateObj) {
+        updateObj.setQuitReason(""); // 复活时清空退班原因
         return update(updateObj, new LambdaUpdateWrapper<LmsPlanUserDO>()
                 .eq(LmsPlanUserDO::getId, id)
                 .eq(LmsPlanUserDO::getStatus, LmsPlanUserStatusEnum.QUIT.getStatus())
-                .set(LmsPlanUserDO::getQuitTime, null)
-                .set(LmsPlanUserDO::getQuitReason, ""));
+                .set(LmsPlanUserDO::getQuitTime, null));
     }
 
-    /**
-     * 记录催学时间；指定时间之后已催学过的不更新
-     *
-     * @param id             编号
-     * @param lastRemindTime 本次催学时间
-     * @param beforeTime     上次催学时间需早于该时间
-     * @return 更新的行数
-     */
     default int updateLastRemindTimeByIdAndLastRemindTimeLe(Long id, LocalDateTime lastRemindTime, LocalDateTime beforeTime) {
         LmsPlanUserDO updateObj = new LmsPlanUserDO().setLastRemindTime(lastRemindTime);
         return update(updateObj, new LambdaUpdateWrapper<LmsPlanUserDO>()
@@ -146,14 +118,15 @@ public interface LmsPlanUserMapper extends BaseMapperX<LmsPlanUserDO> {
      * @param lastRemindTime 原催学时间，允许为空
      */
     default void updateLastRemindTimeById(Long id, LocalDateTime lastRemindTime) {
-        update(null, new LambdaUpdateWrapper<LmsPlanUserDO>()
+        LmsPlanUserDO updateObj = new LmsPlanUserDO().setLastRemindTime(lastRemindTime);
+        update(updateObj, new LambdaUpdateWrapperX<LmsPlanUserDO>()
                 .eq(LmsPlanUserDO::getId, id)
-                .set(LmsPlanUserDO::getLastRemindTime, lastRemindTime));
+                .setNullIfAbsent(updateObj, LmsPlanUserDO::getLastRemindTime));
     }
 
     default Long selectCountByPlanIdsAndStatuses(Collection<Long> planIds, Collection<Integer> statuses) {
         return selectCount(new LambdaQueryWrapperX<LmsPlanUserDO>()
-                .inIfPresent(LmsPlanUserDO::getPlanId, planIds)
+                .in(LmsPlanUserDO::getPlanId, planIds)
                 .in(LmsPlanUserDO::getStatus, statuses));
     }
 

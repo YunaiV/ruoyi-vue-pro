@@ -31,7 +31,7 @@ public class LmsCourseLessonDO extends TenantBaseDO {
     /**
      * 课程编号
      *
-     * 关联 {@link LmsCourseDO#getId()}
+     * 冗余 {@link LmsCourseChapterDO#getCourseId()}
      */
     private Long courseId;
     /**

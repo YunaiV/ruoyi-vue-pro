@@ -7,6 +7,7 @@ import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.course.LmsPlanCourseSaveReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.plan.LmsPlanPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.plan.LmsPlanSaveReqVO;
@@ -31,7 +32,6 @@ import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
@@ -47,6 +47,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.anyMatch;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.diffList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 
@@ -64,10 +65,6 @@ public class LmsPlanServiceImpl implements LmsPlanService {
      * 复制计划时，名称的后缀
      */
     private static final String COPY_NAME_SUFFIX = "-副本";
-    /**
-     * 复制计划时，保留的原名称最大长度，避免加上后缀后超过名称长度上限
-     */
-    private static final int COPY_NAME_MAX_LENGTH = 90;
 
     @Resource
     private LmsPlanMapper planMapper;
@@ -127,6 +124,7 @@ public class LmsPlanServiceImpl implements LmsPlanService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updatePlan(LmsPlanSaveReqVO updateReqVO) {
         // 1.1 校验存在与状态
         LmsPlanDO plan = validatePlanExists(updateReqVO.getId());
@@ -148,20 +146,34 @@ public class LmsPlanServiceImpl implements LmsPlanService {
                 .setContent(StrUtil.nullToEmpty(updateReqVO.getContent()))
                 .setNotice(StrUtil.nullToEmpty(updateReqVO.getNotice()))
                 .setScopeIds(CollUtil.emptyIfNull(updateReqVO.getScopeIds())); // 空集合才会更新，用于清空原人群范围
-        if (!StrUtil.equals(StrUtil.nullToEmpty(plan.getNotice()), updateObj.getNotice())) {
+        if (ObjUtil.notEqual(StrUtil.nullToEmpty(plan.getNotice()), updateObj.getNotice())) {
             updateObj.setNoticeTime(LocalDateTime.now());
         }
         if (updateReqVO.getOwnerUserId() != null) {
             fillOwner(updateObj, updateReqVO.getOwnerUserId());
         }
-        if (planMapper.updateForSave(updateObj, plan.getStatus()) == 0) {
+        int updateCount = planMapper.updateForSave(updateObj, plan.getStatus());
+        if (updateCount == 0) {
             throw exception(PLAN_CHANGED);
+        }
+
+        // 3. 进行中的计划延长结束时间时，同步没有单独截止时间的课程的选课截止时间
+        if (draft || plan.getEndTime().isEqual(updateReqVO.getEndTime())) {
+            return;
+        }
+        List<LmsPlanCourseDO> planCourses = planCourseMapper.selectListByPlanId(plan.getId());
+        for (LmsPlanCourseDO planCourse : planCourses) {
+            if (planCourse.getDeadlineTime() == null) {
+                enrollmentService.updatePlanEnrollmentDeadline(plan.getId(), planCourse.getCourseId(), updateReqVO.getEndTime());
+            }
         }
     }
 
     @VisibleForTesting
     void validateLockedFields(LmsPlanDO plan, LmsPlanSaveReqVO reqVO) {
+        // 结束时间只允许延长，不允许缩短
         if (!plan.getStartTime().isEqual(reqVO.getStartTime())
+                || reqVO.getEndTime().isBefore(plan.getEndTime())
                 || ObjUtil.notEqual(plan.getJoinMode(), reqVO.getJoinMode())
                 || ObjUtil.notEqual(plan.getScopeType(), reqVO.getScopeType())
                 || !CollUtil.isEqualList(CollUtil.emptyIfNull(plan.getScopeIds()), CollUtil.emptyIfNull(reqVO.getScopeIds()))
@@ -173,10 +185,10 @@ public class LmsPlanServiceImpl implements LmsPlanService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED) // 锁定计划后，读取最新的课程与排课
+    @Transactional(rollbackFor = Exception.class)
     public void publishPlan(Long id) {
-        // 1.1 锁定计划，校验存在与草稿状态
-        LmsPlanDO plan = validatePlanExistsForUpdate(id);
+        // 1.1 校验存在与草稿状态
+        LmsPlanDO plan = validatePlanExists(id);
         validatePlanDraft(plan);
         LocalDateTime now = LocalDateTime.now();
         if (LocalDateTimeUtils.isBeforeOrEqual(plan.getEndTime(), now)) {
@@ -197,7 +209,8 @@ public class LmsPlanServiceImpl implements LmsPlanService {
 
         // 2. 更新为已发布；按草稿状态更新，避免重复发布
         LmsPlanDO updateObj = new LmsPlanDO().setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus()).setPublishTime(now);
-        if (planMapper.updateByIdAndStatus(id, LmsPlanStatusEnum.DRAFT.getStatus(), updateObj) == 0) {
+        int updateCount = planMapper.updateByIdAndStatus(id, LmsPlanStatusEnum.DRAFT.getStatus(), updateObj);
+        if (updateCount == 0) {
             throw exception(PLAN_STATUS_NOT_DRAFT);
         }
 
@@ -207,19 +220,19 @@ public class LmsPlanServiceImpl implements LmsPlanService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED) // 锁定学员后，按最新的选课与考勤结算
+    @Transactional(rollbackFor = Exception.class)
     public void finishPlan(Long id) {
-        LmsPlanDO plan = validatePlanExistsForUpdate(id);
+        // 校验存在
+        LmsPlanDO plan = validatePlanExists(id);
         finishPlan0(plan);
     }
 
-    // TODO DONE @AI：方法注释；；已补充方法注释，说明结算顺序、加锁前提与参数
     /**
      * 结束进行中的计划：先结算在训学员，再更新为已结束
      *
-     * 调用方需要先锁定计划，并在事务中调用
+     * 需要在事务中调用；最终按进行中状态更新，避免覆盖并发结束、取消的计划
      *
-     * @param plan 已锁定的培训计划
+     * @param plan 培训计划
      */
     private void finishPlan0(LmsPlanDO plan) {
         // 1. 校验进行中
@@ -232,7 +245,8 @@ public class LmsPlanServiceImpl implements LmsPlanService {
 
         // 3. 更新为已结束
         LmsPlanDO updateObj = new LmsPlanDO().setStatus(LmsPlanStatusEnum.FINISHED.getStatus());
-        if (planMapper.updateByIdAndStatus(plan.getId(), LmsPlanStatusEnum.PUBLISHED.getStatus(), updateObj) == 0) {
+        int updateCount = planMapper.updateByIdAndStatus(plan.getId(), LmsPlanStatusEnum.PUBLISHED.getStatus(), updateObj);
+        if (updateCount == 0) {
             throw exception(PLAN_STATUS_NOT_PUBLISHED);
         }
     }
@@ -258,14 +272,14 @@ public class LmsPlanServiceImpl implements LmsPlanService {
      * 结算单个到期计划，每个计划使用独立事务
      *
      * @param id 计划编号
-     * @return 是否已结算；锁定后发现计划已结束、已取消或已延期时，不结算
+     * @return 是否已结算；复查发现计划已结束、已取消或已延期时，不结算
      */
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED) // 锁定学员后，按最新的选课与考勤结算
+    @Transactional(rollbackFor = Exception.class)
     public boolean finishExpiredPlan(Long id) {
-        // 1. 锁定计划，复查是否仍然到期；避免管理员刚延期、结束或取消的计划被误结算
-        LmsPlanDO plan = planMapper.selectByIdForUpdate(id);
+        // 1. 重新查询计划，复查是否仍然到期；避免管理员刚延期、结束或取消的计划被误结算
+        LmsPlanDO plan = planMapper.selectById(id);
         if (plan == null || ObjUtil.notEqual(plan.getStatus(), LmsPlanStatusEnum.PUBLISHED.getStatus())
-                || plan.getEndTime().isAfter(LocalDateTime.now())) {
+                || LocalDateTimeUtils.afterNow(plan.getEndTime())) {
             return false;
         }
 
@@ -278,14 +292,15 @@ public class LmsPlanServiceImpl implements LmsPlanService {
     public void cancelPlan(Long id) {
         // 1. 校验存在与状态
         LmsPlanDO plan = validatePlanExists(id);
-        if (ObjUtil.notEqual(plan.getStatus(), LmsPlanStatusEnum.DRAFT.getStatus())
-                && ObjUtil.notEqual(plan.getStatus(), LmsPlanStatusEnum.PUBLISHED.getStatus())) {
+        if (ObjectUtils.notEqualsAny(plan.getStatus(), LmsPlanStatusEnum.DRAFT.getStatus(),
+                LmsPlanStatusEnum.PUBLISHED.getStatus())) {
             throw exception(PLAN_STATUS_CANNOT_CANCEL);
         }
 
         // 2. 更新为已取消；按原状态更新，避免覆盖并发发布、结束的计划
         LmsPlanDO updateObj = new LmsPlanDO().setStatus(LmsPlanStatusEnum.CANCELLED.getStatus());
-        if (planMapper.updateByIdAndStatus(id, plan.getStatus(), updateObj) == 0) {
+        int updateCount = planMapper.updateByIdAndStatus(id, plan.getStatus(), updateObj);
+        if (updateCount == 0) {
             throw exception(PLAN_CHANGED);
         }
     }
@@ -296,9 +311,10 @@ public class LmsPlanServiceImpl implements LmsPlanService {
         // 1. 校验存在
         LmsPlanDO source = validatePlanExists(id);
 
-        // 2. 复制基本信息为草稿
-        LmsPlanDO plan = BeanUtils.toBean(source, LmsPlanDO.class, item -> item.setId(null)
-                .setName(StrUtil.maxLength(source.getName(), COPY_NAME_MAX_LENGTH) + COPY_NAME_SUFFIX)
+        // 2. 复制基本信息为草稿；名称超长时截断，扣除后缀与省略号（StrUtil.maxLength 超长时追加 "..."）的长度
+        int nameMaxLength = LmsPlanDO.NAME_MAX_LENGTH - COPY_NAME_SUFFIX.length() - "...".length();
+        String name = StrUtil.maxLength(source.getName(), nameMaxLength) + COPY_NAME_SUFFIX;
+        LmsPlanDO plan = BeanUtils.toBean(source, LmsPlanDO.class, item -> item.setId(null).setName(name)
                 .setStatus(LmsPlanStatusEnum.DRAFT.getStatus()).setPublishTime(null).setEnrolledCount(0)
                 .setNotice(null).setNoticeTime(null).setSourcePlanId(source.getId()).clean());
         fillOwner(plan, userId);
@@ -307,8 +323,9 @@ public class LmsPlanServiceImpl implements LmsPlanService {
         // 3. 复制计划课程
         List<LmsPlanCourseDO> sourceCourses = planCourseMapper.selectListByPlanId(source.getId());
         if (CollUtil.isNotEmpty(sourceCourses)) {
-            planCourseMapper.insertBatch(BeanUtils.toBean(sourceCourses, LmsPlanCourseDO.class,
-                    item -> item.setId(null).setPlanId(plan.getId()).clean()));
+            List<LmsPlanCourseDO> planCourses = BeanUtils.toBean(sourceCourses, LmsPlanCourseDO.class,
+                    item -> item.setId(null).setPlanId(plan.getId()).clean());
+            planCourseMapper.insertBatch(planCourses);
         }
         return plan.getId();
     }
@@ -325,7 +342,8 @@ public class LmsPlanServiceImpl implements LmsPlanService {
         }
 
         // 2.1 删除计划；按草稿状态删除，避免删除并发发布的计划
-        if (planMapper.deleteByIdAndStatus(id, LmsPlanStatusEnum.DRAFT.getStatus()) == 0) {
+        int deleteCount = planMapper.deleteByIdAndStatus(id, LmsPlanStatusEnum.DRAFT.getStatus());
+        if (deleteCount == 0) {
             throw exception(PLAN_STATUS_NOT_DRAFT);
         }
         // 2.2 删除计划的课程、排课
@@ -334,48 +352,56 @@ public class LmsPlanServiceImpl implements LmsPlanService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED) // 锁定学员后，按最新的选课与考勤重算
+    @Transactional(rollbackFor = Exception.class)
     public void updatePlanCourseList(LmsPlanCourseSaveReqVO updateReqVO) {
-        // 1.1 锁定计划，校验状态
-        LmsPlanDO plan = validatePlanExistsForUpdate(updateReqVO.getPlanId());
+        // 1.1 校验存在与状态
+        LmsPlanDO plan = validatePlanExists(updateReqVO.getPlanId());
         boolean published = LmsPlanStatusEnum.PUBLISHED.getStatus().equals(plan.getStatus());
         if (!published && ObjUtil.notEqual(plan.getStatus(), LmsPlanStatusEnum.DRAFT.getStatus())) {
             throw exception(PLAN_STATUS_CANNOT_UPDATE);
         }
-        // 1.2 校验新加入的课程已发布；已在计划内的课程下架后，仍允许继续学习
+        // 1.2 按课程对比新老列表，拆分出新增、更新、删除的课程；数组顺序即学习顺序
         List<LmsPlanCourseDO> oldCourses = planCourseMapper.selectListByPlanId(plan.getId());
-        Map<Long, LmsPlanCourseDO> oldMap = convertMap(oldCourses, LmsPlanCourseDO::getCourseId);
-        Set<Long> createCourseIds = convertSet(updateReqVO.getCourses(), LmsPlanCourseSaveReqVO.Course::getCourseId,
-                course -> !oldMap.containsKey(course.getCourseId()));
-        courseService.validateCourseList(createCourseIds);
-
-        // 2. 新增或更新课程
-        List<LmsPlanCourseDO> createList = new ArrayList<>();
+        List<LmsPlanCourseDO> newCourses = new ArrayList<>(updateReqVO.getCourses().size());
         for (int i = 0; i < updateReqVO.getCourses().size(); i++) {
             LmsPlanCourseSaveReqVO.Course course = updateReqVO.getCourses().get(i);
-            LmsPlanCourseDO old = oldMap.remove(course.getCourseId());
-            if (old == null) {
-                createList.add(new LmsPlanCourseDO().setPlanId(plan.getId()).setCourseId(course.getCourseId())
-                        .setRequired(course.getRequired()).setSort(i).setDeadlineTime(course.getDeadlineTime()));
-                continue;
-            }
-            planCourseMapper.updateForSave(new LmsPlanCourseDO().setId(old.getId())
-                    .setRequired(course.getRequired()).setSort(i).setDeadlineTime(course.getDeadlineTime()));
-            if (published) {
-                enrollmentService.updatePlanEnrollmentDeadline(plan.getId(), course.getCourseId(),
-                        ObjUtil.defaultIfNull(course.getDeadlineTime(), plan.getEndTime()));
-            }
+            LmsPlanCourseDO planCourse = new LmsPlanCourseDO().setPlanId(plan.getId()).setCourseId(course.getCourseId())
+                    .setRequired(course.getRequired()).setSort(i).setDeadlineTime(course.getDeadlineTime());
+            newCourses.add(planCourse);
         }
+        List<List<LmsPlanCourseDO>> diffList = diffList(oldCourses, newCourses, (oldVal, newVal) -> {
+            boolean same = ObjUtil.equal(oldVal.getCourseId(), newVal.getCourseId());
+            if (same) {
+                newVal.setId(oldVal.getId()); // 更新时，需要使用老的编号
+            }
+            return same;
+        });
+        List<LmsPlanCourseDO> createList = diffList.get(0);
+        List<LmsPlanCourseDO> updateList = diffList.get(1);
+        List<LmsPlanCourseDO> deleteList = diffList.get(2);
+        // 1.3 校验新加入的课程已发布；已在计划内的课程下架后，仍允许继续学习
+        Set<Long> createCourseIds = convertSet(createList, LmsPlanCourseDO::getCourseId);
+        courseService.validateCourseList(createCourseIds);
+
+        // 2.1 新增课程
         if (CollUtil.isNotEmpty(createList)) {
             planCourseMapper.insertBatch(createList);
         }
-
-        // 3. 删除移除的课程
-        if (CollUtil.isNotEmpty(oldMap)) {
-            planCourseMapper.deleteByIds(convertSet(oldMap.values(), LmsPlanCourseDO::getId));
+        // 2.2 更新课程；进行中的计划，同步选课截止时间
+        for (LmsPlanCourseDO updateObj : updateList) {
+            planCourseMapper.updateForSave(updateObj);
+            if (published) {
+                enrollmentService.updatePlanEnrollmentDeadline(plan.getId(), updateObj.getCourseId(),
+                        ObjUtil.defaultIfNull(updateObj.getDeadlineTime(), plan.getEndTime()));
+            }
+        }
+        // 2.3 删除移除的课程
+        if (CollUtil.isNotEmpty(deleteList)) {
+            Set<Long> deleteIds = convertSet(deleteList, LmsPlanCourseDO::getId);
+            planCourseMapper.deleteByIds(deleteIds);
         }
 
-        // 4. 进行中的计划，为在训学员补建选课，并重算结业
+        // 3. 进行中的计划，为在训学员补建选课，并重算结业
         if (!published) {
             return;
         }
@@ -388,24 +414,16 @@ public class LmsPlanServiceImpl implements LmsPlanService {
     }
 
     @Override
-    public void increasePlanEnrolledCount(Long id, int count) {
-        if (planMapper.updateEnrolledCountIncr(id, count) == 0) {
+    public void updatePlanEnrolledCountIncr(Long id, int count) {
+        int updateCount = planMapper.updateEnrolledCountIncr(id, count);
+        if (updateCount == 0) {
             throw exception(PLAN_FULL);
         }
     }
 
     @Override
-    public void decreasePlanEnrolledCount(Long id, int count) {
+    public void updatePlanEnrolledCountDecr(Long id, int count) {
         planMapper.updateEnrolledCountDecr(id, count);
-    }
-
-    @Override
-    public LmsPlanDO validatePlanExistsForUpdate(Long id) {
-        LmsPlanDO plan = planMapper.selectByIdForUpdate(id);
-        if (plan == null) {
-            throw exception(PLAN_NOT_EXISTS);
-        }
-        return plan;
     }
 
     @Override

@@ -89,14 +89,14 @@ public class LmsCourseQaServiceImpl implements LmsCourseQaService {
                 .setLessonId(parent == null ? lessonId : parent.getLessonId())
                 .setParentId(parent == null ? LmsCourseQaDO.PARENT_ID_ROOT : parent.getId())
                 .setUserId(userId).setContent(createReqVO.getContent()).setPicUrls(createReqVO.getPicUrls())
-                .setLecturerReply(false).setReplied(false).setReplyCount(0)
+                .setLecturerReply(false).setReplied(false).setReplyCount(0).setTop(false).setHidden(false)
                 .setLastAskTime(parent == null ? now : null);
         courseQaMapper.insert(qa);
 
         // 3. 追问后，原提问重新待回复
         if (parent != null) {
-            courseQaMapper.updateById(new LmsCourseQaDO().setId(parent.getId())
-                    .setReplied(false).setLastAskTime(now));
+            LmsCourseQaDO updateObj = new LmsCourseQaDO().setId(parent.getId()).setReplied(false).setLastAskTime(now);
+            courseQaMapper.updateById(updateObj);
         }
         return qa.getId();
     }
@@ -143,7 +143,8 @@ public class LmsCourseQaServiceImpl implements LmsCourseQaService {
         }
 
         // 2.1 删除提问；按没有回复的条件删除，避免删除时教学方刚好回复
-        if (courseQaMapper.deleteByIdAndReplyCount(id, 0) == 0) {
+        int deleteCount = courseQaMapper.deleteByIdAndReplyCount(id, 0);
+        if (deleteCount == 0) {
             throw exception(QA_DELETE_REPLIED);
         }
         // 2.2 删除追问
@@ -155,7 +156,8 @@ public class LmsCourseQaServiceImpl implements LmsCourseQaService {
     @Override
     public PageResult<LmsCourseQaDO> getPortalQaPage(LmsPortalQaPageReqVO pageReqVO, Long userId) {
         LmsEnrollmentDO enrollment = learnService.validateEnrollmentAccess(pageReqVO.getEnrollmentId(), userId);
-        return courseQaMapper.selectPageByCourseId(pageReqVO, enrollment.getCourseId());
+        return courseQaMapper.selectPageByCourseIdAndParentId(pageReqVO, enrollment.getCourseId(),
+                LmsCourseQaDO.PARENT_ID_ROOT);
     }
 
     @Override
@@ -186,10 +188,12 @@ public class LmsCourseQaServiceImpl implements LmsCourseQaService {
         // 2.1 插入回复
         LmsCourseQaDO reply = new LmsCourseQaDO().setCourseId(question.getCourseId()).setLessonId(question.getLessonId())
                 .setParentId(question.getId()).setUserId(userId).setContent(replyReqVO.getContent())
-                .setPicUrls(replyReqVO.getPicUrls()).setLecturerReply(true).setReplied(true);
+                .setPicUrls(replyReqVO.getPicUrls()).setLecturerReply(true).setReplied(true)
+                .setTop(false).setHidden(false);
         courseQaMapper.insert(reply);
         // 2.2 更新提问为已答复，并累加回复数；提问刚好被删除时，回滚回复
-        if (courseQaMapper.updateReplyCountIncr(question.getId(), 1) == 0) {
+        int updateCount = courseQaMapper.updateReplyCountIncr(question.getId(), 1);
+        if (updateCount == 0) {
             throw exception(QA_NOT_EXISTS);
         }
 
@@ -236,7 +240,8 @@ public class LmsCourseQaServiceImpl implements LmsCourseQaService {
         validateQuestionVisible(question);
 
         // 2. 更新置顶
-        courseQaMapper.updateById(new LmsCourseQaDO().setId(question.getId()).setTop(topReqVO.getTop()));
+        LmsCourseQaDO updateObj = new LmsCourseQaDO().setId(question.getId()).setTop(topReqVO.getTop());
+        courseQaMapper.updateById(updateObj);
     }
 
     @Override

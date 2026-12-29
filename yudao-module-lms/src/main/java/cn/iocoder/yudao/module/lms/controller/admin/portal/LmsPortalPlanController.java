@@ -75,7 +75,6 @@ public class LmsPortalPlanController {
         return success(new PageResult<>(buildPlanList(pageResult.getList(), getLoginUserId()), pageResult.getTotal()));
     }
 
-    // TODO DONE @AI：不用静态枚举吧，直接使用就行了吧。；已去掉静态常量，表达式直接写到 @RateLimiter 的 keyArg
     @PostMapping("/sign-in")
     @Operation(summary = "自助签到", description = "扫码与手工输入使用同一口令")
     @PreAuthorize("@ss.hasPermission('lms:portal-plan:query')")
@@ -109,6 +108,9 @@ public class LmsPortalPlanController {
         // 2. 拼接数据
         return convertList(planUsers, planUser -> {
             LmsPlanDO plan = planMap.get(planUser.getPlanId());
+            if (plan == null) {
+                return null;
+            }
             Map<Long, LmsEnrollmentDO> courseEnrollmentMap = convertMap(enrollmentMap.get(plan.getId()), LmsEnrollmentDO::getCourseId);
             return BeanUtils.toBean(plan, LmsPortalPlanRespVO.class)
                     .setPlanId(plan.getId()).setPlanStatus(plan.getStatus())

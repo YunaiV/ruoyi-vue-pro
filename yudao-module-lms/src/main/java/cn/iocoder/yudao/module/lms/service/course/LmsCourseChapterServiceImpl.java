@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseOu
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
 import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseChapterMapper;
+import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -50,7 +51,7 @@ public class LmsCourseChapterServiceImpl implements LmsCourseChapterService {
         courseService.validateCourseExists(createReqVO.getCourseId());
 
         // 2. 插入章节，排在最后
-        Integer maxSort = chapterMapper.selectMaxSort(createReqVO.getCourseId());
+        Integer maxSort = chapterMapper.selectMaxSortByCourseId(createReqVO.getCourseId());
         LmsCourseChapterDO chapter = BeanUtils.toBean(createReqVO, LmsCourseChapterDO.class)
                 .setSort(maxSort == null ? 0 : maxSort + 1);
         chapterMapper.insert(chapter);
@@ -71,8 +72,9 @@ public class LmsCourseChapterServiceImpl implements LmsCourseChapterService {
         validateChapterExists(updateReqVO.getId(), updateReqVO.getCourseId());
 
         // 2. 更新章节
-        chapterMapper.updateById(new LmsCourseChapterDO().setId(updateReqVO.getId())
-                .setName(updateReqVO.getName()).setDescription(updateReqVO.getDescription()));
+        LmsCourseChapterDO updateObj = new LmsCourseChapterDO().setId(updateReqVO.getId())
+                .setName(updateReqVO.getName()).setDescription(updateReqVO.getDescription());
+        chapterMapper.updateById(updateObj);
     }
 
     @Override
@@ -82,7 +84,7 @@ public class LmsCourseChapterServiceImpl implements LmsCourseChapterService {
         courseService.validateCourseExists(sortReqVO.getCourseId());
         // 1.2 校验章节、课时与数据库一致，避免覆盖他人刚新增或删除的内容
         List<LmsCourseChapterDO> dbChapters = chapterMapper.selectListByCourseId(sortReqVO.getCourseId());
-        List<LmsCourseLessonDO> dbLessons = courseLessonService.getLessonList(sortReqVO.getCourseId());
+        List<LmsCourseLessonDO> dbLessons = courseLessonService.getLessonListByCourseId(sortReqVO.getCourseId());
         Set<Long> dbChapterIds = convertSet(dbChapters, LmsCourseChapterDO::getId);
         Set<Long> dbLessonIds = convertSet(dbLessons, LmsCourseLessonDO::getId);
         List<Long> chapterIds = convertList(sortReqVO.getChapters(), LmsCourseOutlineSortReqVO.Chapter::getId);
@@ -112,17 +114,28 @@ public class LmsCourseChapterServiceImpl implements LmsCourseChapterService {
     @Override
     public void deleteChapter(Long id) {
         // 1.1 校验存在
+        validateChapterExists(id);
+        // 1.2 校验章节下没有课时
+        validateChapterHasNoLesson(id);
+
+        // 2. 删除章节
+        chapterMapper.deleteById(id);
+    }
+
+    @VisibleForTesting
+    LmsCourseChapterDO validateChapterExists(Long id) {
         LmsCourseChapterDO chapter = chapterMapper.selectById(id);
         if (chapter == null) {
             throw exception(CHAPTER_NOT_EXISTS);
         }
-        // 1.2 校验章节下没有课时
+        return chapter;
+    }
+
+    @VisibleForTesting
+    void validateChapterHasNoLesson(Long id) {
         if (courseLessonService.getLessonCountByChapterId(id) > 0) {
             throw exception(CHAPTER_HAS_LESSON);
         }
-
-        // 2. 删除章节
-        chapterMapper.deleteById(id);
     }
 
     @Override
@@ -142,7 +155,7 @@ public class LmsCourseChapterServiceImpl implements LmsCourseChapterService {
     }
 
     @Override
-    public List<LmsCourseChapterDO> getChapterList(Long courseId) {
+    public List<LmsCourseChapterDO> getChapterListByCourseId(Long courseId) {
         return chapterMapper.selectListByCourseId(courseId);
     }
 

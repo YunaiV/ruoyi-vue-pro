@@ -102,21 +102,12 @@ public interface LmsPlanUserService {
     LmsPlanUserDO getPlanUser(Long planId, Long userId);
 
     /**
-     * 按编号查询计划学员并加锁，需在事务中调用
+     * 查询计划学员
      *
      * @param id 编号
      * @return 计划学员
      */
-    LmsPlanUserDO getPlanUserForUpdate(Long id);
-
-    /**
-     * 按计划与学员查询计划学员并加锁，需在事务中调用
-     *
-     * @param planId 计划编号
-     * @param userId 学员用户编号
-     * @return 计划学员
-     */
-    LmsPlanUserDO getPlanUserForUpdate(Long planId, Long userId);
+    LmsPlanUserDO getPlanUser(Long id);
 
     /**
      * 查询计划的在训学员列表

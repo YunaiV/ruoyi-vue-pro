@@ -173,7 +173,7 @@ public class LmsPortalCatalogController {
         // 1. 查询讲师、大纲与本人的收藏、选课
         Map<Long, LmsLecturerDO> lecturerMap = lecturerService.getLecturerMap(course.getLecturerIds());
         List<LmsLecturerDO> lecturers = convertList(course.getLecturerIds(), lecturerMap::get);
-        List<LmsCourseChapterDO> chapters = courseChapterService.getChapterList(course.getId());
+        List<LmsCourseChapterDO> chapters = courseChapterService.getChapterListByCourseId(course.getId());
         Map<Long, List<LmsCourseLessonDO>> lessonMap = courseLessonService.getLessonListMapByCourseId(course.getId());
         Set<Long> favoriteIds = favoriteService.getFavoriteCourseIds(userId);
         Map<Long, Long> enrollmentIdMap = enrollmentService.getSelfEnrollmentIdMap(userId, Collections.singleton(course.getId()));

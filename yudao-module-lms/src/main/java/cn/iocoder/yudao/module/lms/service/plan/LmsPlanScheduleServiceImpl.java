@@ -5,9 +5,11 @@ import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.framework.mybatis.core.util.JdbcUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.schedule.LmsPlanScheduleSaveReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.schedule.LmsTeachingSchedulePageReqVO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.lecturer.LmsLecturerDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanScheduleDO;
@@ -20,7 +22,6 @@ import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
@@ -72,7 +73,7 @@ public class LmsPlanScheduleServiceImpl implements LmsPlanScheduleService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED) // 锁定学员后，按最新的选课与考勤重算
+    @Transactional(rollbackFor = Exception.class)
     public void updateSchedule(LmsPlanScheduleSaveReqVO updateReqVO) {
         // 1.1 校验排课存在且未取消
         LmsPlanScheduleDO old = validateScheduleNormal(updateReqVO.getId());
@@ -85,7 +86,8 @@ public class LmsPlanScheduleServiceImpl implements LmsPlanScheduleService {
         validateScheduleCourse(updateObj);
 
         // 2. 更新排课
-        if (scheduleMapper.updateForSave(updateObj) == 0) {
+        int updateCount = scheduleMapper.updateForSave(updateObj);
+        if (updateCount == 0) {
             throw exception(SCHEDULE_CANCELLED);
         }
 
@@ -112,7 +114,8 @@ public class LmsPlanScheduleServiceImpl implements LmsPlanScheduleService {
         String lecturerName = "";
         if (schedule.getLecturerId() > 0) {
             lecturerService.validateLecturerList(Collections.singleton(schedule.getLecturerId()));
-            lecturerName = lecturerService.getLecturer(schedule.getLecturerId()).getName();
+            LmsLecturerDO lecturer = lecturerService.getLecturer(schedule.getLecturerId());
+            lecturerName = lecturer.getName();
         }
         schedule.setLecturerName(lecturerName);
         return schedule;
@@ -130,7 +133,7 @@ public class LmsPlanScheduleServiceImpl implements LmsPlanScheduleService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED) // 锁定学员后，按最新的选课与考勤重算
+    @Transactional(rollbackFor = Exception.class)
     public void cancelSchedule(Long id) {
         // 1. 校验排课未取消，计划可编辑
         LmsPlanScheduleDO schedule = validateScheduleNormal(id);
@@ -138,7 +141,8 @@ public class LmsPlanScheduleServiceImpl implements LmsPlanScheduleService {
 
         // 2. 取消排课
         LmsPlanScheduleDO updateObj = new LmsPlanScheduleDO().setStatus(LmsPlanScheduleStatusEnum.CANCELLED.getStatus());
-        if (scheduleMapper.updateByIdAndStatus(id, LmsPlanScheduleStatusEnum.NORMAL.getStatus(), updateObj) == 0) {
+        int updateCount = scheduleMapper.updateByIdAndStatus(id, LmsPlanScheduleStatusEnum.NORMAL.getStatus(), updateObj);
+        if (updateCount == 0) {
             throw exception(SCHEDULE_CANCELLED);
         }
 
@@ -148,7 +152,7 @@ public class LmsPlanScheduleServiceImpl implements LmsPlanScheduleService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED) // 锁定学员后，按最新的选课与考勤重算
+    @Transactional(rollbackFor = Exception.class)
     public void deleteSchedule(Long id) {
         // 1.1 校验排课存在，计划可编辑
         LmsPlanScheduleDO schedule = validateScheduleExists(id);
@@ -173,7 +177,8 @@ public class LmsPlanScheduleServiceImpl implements LmsPlanScheduleService {
 
     @Override
     public void updateScheduleReplayUrl(Long id, String replayUrl) {
-        scheduleMapper.updateById(new LmsPlanScheduleDO().setId(id).setReplayUrl(replayUrl));
+        LmsPlanScheduleDO updateObj = new LmsPlanScheduleDO().setId(id).setReplayUrl(replayUrl);
+        scheduleMapper.updateById(updateObj);
     }
 
     @Override
@@ -197,8 +202,8 @@ public class LmsPlanScheduleServiceImpl implements LmsPlanScheduleService {
     @VisibleForTesting
     void validatePlanEditable(Long planId) {
         LmsPlanDO plan = planService.validatePlanExists(planId);
-        if (ObjUtil.notEqual(plan.getStatus(), LmsPlanStatusEnum.DRAFT.getStatus())
-                && ObjUtil.notEqual(plan.getStatus(), LmsPlanStatusEnum.PUBLISHED.getStatus())) {
+        if (ObjectUtils.notEqualsAny(plan.getStatus(), LmsPlanStatusEnum.DRAFT.getStatus(),
+                LmsPlanStatusEnum.PUBLISHED.getStatus())) {
             throw exception(PLAN_STATUS_CANNOT_UPDATE);
         }
     }

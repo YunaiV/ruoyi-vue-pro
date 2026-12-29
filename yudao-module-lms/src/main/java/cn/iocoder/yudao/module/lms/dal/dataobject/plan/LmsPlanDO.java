@@ -34,6 +34,11 @@ import java.util.List;
 public class LmsPlanDO extends TenantBaseDO {
 
     /**
+     * 计划名称的最大长度
+     */
+    public static final int NAME_MAX_LENGTH = 100;
+
+    /**
      * 计划编号
      */
     @TableId
@@ -117,11 +122,10 @@ public class LmsPlanDO extends TenantBaseDO {
      */
     private Integer scopeType;
     /**
-     * 人群范围编号数组
+     * 人群范围编号数组；仅部门或岗位范围时非空，部门范围包含子部门
      *
-     * 1. {@link LmsPlanScopeTypeEnum#DEPT} 时，关联 DeptDO 的 id 字段，包含子部门
+     * 1. {@link LmsPlanScopeTypeEnum#DEPT} 时，关联 DeptDO 的 id 字段
      * 2. {@link LmsPlanScopeTypeEnum#POST} 时，关联 PostDO 的 id 字段
-     * 3. 其它人群范围时，为空
      */
     @TableField(typeHandler = JacksonTypeHandler.class)
     private List<Long> scopeIds;

@@ -91,13 +91,14 @@ public class LmsHomeController {
         Long effectiveDuration = learnService.getEffectiveDurationSum(today.withDayOfYear(1).atStartOfDay());
 
         // 2. 拼接核心指标、趋势与排行
+        BigDecimal planFinishRate = buildPlanFinishRate(runningPlans, finishedPlans);
+        List<LmsHomeSummaryRespVO.Trend> trends = buildTrendList(today);
+        List<LmsHomeSummaryRespVO.DeptRank> deptRanks = buildDeptRankList();
+        List<LmsHomeSummaryRespVO.HotCourse> hotCourses = buildHotCourseList();
         return new LmsHomeSummaryRespVO().setStatTime(now)
                 .setPublishedCourseCount(publishedCourseCount).setRunningPlanCount((long) runningPlans.size())
-                .setPlanFinishRate(buildPlanFinishRate(runningPlans, finishedPlans))
-                .setEffectiveDuration(effectiveDuration)
-                .setTrends(buildTrendList(today))
-                .setDeptRanks(buildDeptRankList())
-                .setHotCourses(buildHotCourseList());
+                .setPlanFinishRate(planFinishRate).setEffectiveDuration(effectiveDuration)
+                .setTrends(trends).setDeptRanks(deptRanks).setHotCourses(hotCourses);
     }
 
     /**

@@ -42,13 +42,6 @@ public interface LmsHomeworkRecordMapper extends BaseMapperX<LmsHomeworkRecordDO
         return selectOne(LmsHomeworkRecordDO::getLessonRecordId, lessonRecordId, LmsHomeworkRecordDO::getLatest, true);
     }
 
-    /**
-     * 批改作业；只有最新一轮且待批改时更新
-     *
-     * @param id        作业记录编号
-     * @param updateObj 更新对象
-     * @return 更新的行数
-     */
     default int updateGradeByIdAndLatestAndPending(Long id, LmsHomeworkRecordDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<LmsHomeworkRecordDO>()
                 .eq(LmsHomeworkRecordDO::getId, id)

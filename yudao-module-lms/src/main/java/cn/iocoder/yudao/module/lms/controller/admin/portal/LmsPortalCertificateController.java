@@ -56,10 +56,11 @@ public class LmsPortalCertificateController {
         }
         // 1. 查询持证人
         AdminUserRespDTO user = adminUserApi.getUser(userId);
+        String userName = user == null ? "" : user.getNickname();
 
         // 2. 拼接数据；只返回展示与打印所需的字段，不返回来源、部门、撤销原因等管理信息
         return convertList(list, certificate -> new LmsCertificateRespVO()
-                .setId(certificate.getId()).setUserName(user.getNickname())
+                .setId(certificate.getId()).setUserName(userName)
                 .setCourseTitle(certificate.getCourseTitle()).setPlanTitle(certificate.getPlanTitle())
                 .setTemplateSnapshot(BeanUtils.toBean(certificate.getTemplateSnapshot(), LmsCertificateRespVO.TemplateSnapshot.class))
                 .setVerifyCode(certificate.getVerifyCode())

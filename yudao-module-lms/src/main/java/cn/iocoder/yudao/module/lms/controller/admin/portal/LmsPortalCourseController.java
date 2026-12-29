@@ -34,7 +34,6 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-// TODO DONE @AI：/portal/learn ？分拆下吧。按照小模块；原 LmsPortalStudyController 已拆为 course、plan、cert、credit 四个 Controller，前缀落到类级 @RequestMapping，接口地址不变
 @Tag(name = "管理后台 - LMS 学习中心我的课程")
 @RestController
 @RequestMapping("/lms/portal/course")
@@ -54,20 +53,21 @@ public class LmsPortalCourseController {
     @Operation(summary = "查询我的课程分页")
     @PreAuthorize("@ss.hasPermission('lms:portal-course:query')")
     public CommonResult<PageResult<LmsPortalMyCourseRespVO>> getMyCoursePage(@Valid LmsPortalMyCoursePageReqVO pageReqVO) {
-        PageResult<LmsEnrollmentDO> pageResult = enrollmentService.getMyEnrollmentPage(pageReqVO, getLoginUserId());
-        return success(new PageResult<>(buildMyCourseList(pageResult.getList()), pageResult.getTotal()));
+        Long userId = getLoginUserId();
+        PageResult<LmsEnrollmentDO> pageResult = enrollmentService.getMyEnrollmentPage(pageReqVO, userId);
+        return success(new PageResult<>(buildMyCourseList(pageResult.getList(), userId), pageResult.getTotal()));
     }
 
     // ========== VO 拼装 ==========
 
-    private List<LmsPortalMyCourseRespVO> buildMyCourseList(List<LmsEnrollmentDO> list) {
+    private List<LmsPortalMyCourseRespVO> buildMyCourseList(List<LmsEnrollmentDO> list, Long userId) {
         if (CollUtil.isEmpty(list)) {
             return Collections.emptyList();
         }
         // 1. 查询课程、计划与收藏
         Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(list, LmsEnrollmentDO::getCourseId));
         Map<Long, LmsPlanDO> planMap = planService.getPlanMap(convertSet(list, LmsEnrollmentDO::getPlanId));
-        Set<Long> favoriteIds = favoriteService.getFavoriteCourseIds(getLoginUserId());
+        Set<Long> favoriteIds = favoriteService.getFavoriteCourseIds(userId);
         // 2. 拼接数据
         return convertList(list, enrollment -> {
             LmsPortalMyCourseRespVO respVO = BeanUtils.toBean(enrollment, LmsPortalMyCourseRespVO.class)

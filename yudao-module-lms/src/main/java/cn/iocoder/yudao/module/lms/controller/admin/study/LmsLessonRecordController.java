@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.lms.controller.admin.study;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordListReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordRespVO;
@@ -74,17 +75,13 @@ public class LmsLessonRecordController {
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(records, LmsLessonRecordDO::getVerifyUserId));
         // 2. 按大纲顺序拼接数据；还没有学习的课时，学习进度为 0
         return convertList(lessons, lesson -> {
-            LmsLessonRecordRespVO respVO = BeanUtils.toBean(recordMap.get(lesson.getId()), LmsLessonRecordRespVO.class);
-            if (respVO == null) {
-                respVO = new LmsLessonRecordRespVO().setDuration(lesson.getDuration()).setEffectiveDuration(0)
-                        .setMaxWatchedPosition(0).setLastPosition(0)
-                        .setProgress(BigDecimal.ZERO).setFinished(false);
-            }
+            LmsLessonRecordDO record = recordMap.get(lesson.getId());
+            LmsLessonRecordRespVO respVO = record != null ? BeanUtils.toBean(record, LmsLessonRecordRespVO.class)
+                    : new LmsLessonRecordRespVO().setDuration(lesson.getDuration()).setEffectiveDuration(0)
+                            .setMaxWatchedPosition(0).setLastPosition(0)
+                            .setProgress(BigDecimal.ZERO).setFinished(false);
             respVO.setLessonId(lesson.getId()).setLessonName(lesson.getName()).setType(lesson.getType());
-            AdminUserRespDTO verifyUser = userMap.get(respVO.getVerifyUserId());
-            if (verifyUser != null) {
-                respVO.setVerifyUserNickname(verifyUser.getNickname());
-            }
+            MapUtils.findAndThen(userMap, respVO.getVerifyUserId(), user -> respVO.setVerifyUserNickname(user.getNickname()));
             return respVO;
         });
     }

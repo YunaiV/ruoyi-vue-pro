@@ -22,7 +22,7 @@ public interface LmsCourseChapterMapper extends BaseMapperX<LmsCourseChapterDO> 
                 .orderByAsc(LmsCourseChapterDO::getId));
     }
 
-    default Integer selectMaxSort(Long courseId) {
+    default Integer selectMaxSortByCourseId(Long courseId) {
         LmsCourseChapterDO chapter = selectFirstOne(new LambdaQueryWrapperX<LmsCourseChapterDO>()
                 .eq(LmsCourseChapterDO::getCourseId, courseId)
                 .orderByDesc(LmsCourseChapterDO::getSort));

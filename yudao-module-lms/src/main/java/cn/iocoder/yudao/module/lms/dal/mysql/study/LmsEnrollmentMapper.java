@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.framework.mybatis.core.query.LambdaUpdateWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.util.SqlDialectUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.course.LmsPortalMyCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentPageReqVO;
@@ -53,10 +54,6 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
                 .in(reqVO.getStatus() == null, LmsEnrollmentDO::getStatus, LmsEnrollmentStatusEnum.ACTIVE_STATUSES)
                 .orderByDesc(LmsEnrollmentDO::getLastStudyTime)
                 .orderByDesc(LmsEnrollmentDO::getId));
-    }
-
-    default LmsEnrollmentDO selectByIdForUpdate(Long id) {
-        return selectOneForUpdate(LmsEnrollmentDO::getId, id);
     }
 
     /**
@@ -107,13 +104,6 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
         return selectCount(LmsEnrollmentDO::getCourseId, courseId);
     }
 
-    /**
-     * 退课；只有未完成的选课允许退课
-     *
-     * @param id           选课编号
-     * @param withdrawTime 退课时间
-     * @return 更新的行数
-     */
     default int updateWithdrawByIdAndUnfinished(Long id, LocalDateTime withdrawTime) {
         LmsEnrollmentDO updateObj = new LmsEnrollmentDO().setStatus(LmsEnrollmentStatusEnum.WITHDRAWN.getStatus())
                 .setWithdrawTime(withdrawTime);
@@ -122,22 +112,12 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
                 .in(LmsEnrollmentDO::getStatus, LmsEnrollmentStatusEnum.UNFINISHED_STATUSES));
     }
 
-    /**
-     * 退课的选课原行复活
-     *
-     * @param id       选课编号
-     * @param status   恢复后的状态
-     * @param deptId   部门编号
-     * @param deadline 截止时间，允许为空
-     * @return 更新的行数
-     */
     default int updateRejoinByIdAndWithdrawn(Long id, Integer status, Long deptId, LocalDateTime deadline) {
-        LmsEnrollmentDO updateObj = new LmsEnrollmentDO().setStatus(status).setDeptId(deptId);
-        return update(updateObj, new LambdaUpdateWrapper<LmsEnrollmentDO>()
+        LmsEnrollmentDO updateObj = new LmsEnrollmentDO().setStatus(status).setDeptId(deptId).setDeadline(deadline);
+        return update(updateObj, new LambdaUpdateWrapperX<LmsEnrollmentDO>()
+                .setNullIfAbsent(updateObj, LmsEnrollmentDO::getWithdrawTime, LmsEnrollmentDO::getDeadline)
                 .eq(LmsEnrollmentDO::getId, id)
-                .eq(LmsEnrollmentDO::getStatus, LmsEnrollmentStatusEnum.WITHDRAWN.getStatus())
-                .set(LmsEnrollmentDO::getWithdrawTime, null)
-                .set(LmsEnrollmentDO::getDeadline, deadline));
+                .eq(LmsEnrollmentDO::getStatus, LmsEnrollmentStatusEnum.WITHDRAWN.getStatus()));
     }
 
     /**
@@ -148,33 +128,34 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
      * @param deadline 截止时间，允许为空
      */
     default void updateListDeadlineByPlanIdAndCourseIdAndUnfinished(Long planId, Long courseId, LocalDateTime deadline) {
-        update(new LmsEnrollmentDO(), new LambdaUpdateWrapper<LmsEnrollmentDO>()
+        LmsEnrollmentDO updateObj = new LmsEnrollmentDO().setDeadline(deadline);
+        update(updateObj, new LambdaUpdateWrapperX<LmsEnrollmentDO>()
+                .setNullIfAbsent(updateObj, LmsEnrollmentDO::getDeadline)
                 .eq(LmsEnrollmentDO::getPlanId, planId)
                 .eq(LmsEnrollmentDO::getCourseId, courseId)
-                .in(LmsEnrollmentDO::getStatus, LmsEnrollmentStatusEnum.UNFINISHED_STATUSES)
-                .set(LmsEnrollmentDO::getDeadline, deadline));
+                .in(LmsEnrollmentDO::getStatus, LmsEnrollmentStatusEnum.UNFINISHED_STATUSES));
     }
 
     default Map<LocalDate, Long> selectFinishCountMapGroupByDate(LocalDateTime beginTime) {
         String dateColumn = SqlDialectUtils.date("finish_time");
         List<Map<String, Object>> rows = selectMaps(new QueryWrapper<LmsEnrollmentDO>()
-                .select(dateColumn + " AS stat_date", "COUNT(*) AS total")
+                .select(dateColumn + " AS statDate", "COUNT(*) AS total")
                 .eq("status", LmsEnrollmentStatusEnum.FINISHED.getStatus())
                 .ge("finish_time", beginTime)
                 .groupBy(dateColumn));
         // 不同数据库返回日期或文本，统一取前 10 位（yyyy-MM-dd）解析
-        return convertMap(rows, row -> LocalDate.parse(StrUtil.subPre(MapUtil.getStr(row, "stat_date"), 10)),
+        return convertMap(rows, row -> LocalDate.parse(StrUtil.subPre(MapUtil.getStr(row, "statDate"), 10)),
                 row -> MapUtil.getLong(row, "total"));
     }
 
     default Map<LocalDate, Long> selectCreateCountMapGroupByDate(LocalDateTime beginTime) {
         String dateColumn = SqlDialectUtils.date("create_time");
         List<Map<String, Object>> rows = selectMaps(new QueryWrapper<LmsEnrollmentDO>()
-                .select(dateColumn + " AS stat_date", "COUNT(*) AS total")
+                .select(dateColumn + " AS statDate", "COUNT(*) AS total")
                 .ge("create_time", beginTime)
                 .groupBy(dateColumn));
         // 不同数据库返回日期或文本，统一取前 10 位（yyyy-MM-dd）解析
-        return convertMap(rows, row -> LocalDate.parse(StrUtil.subPre(MapUtil.getStr(row, "stat_date"), 10)),
+        return convertMap(rows, row -> LocalDate.parse(StrUtil.subPre(MapUtil.getStr(row, "statDate"), 10)),
                 row -> MapUtil.getLong(row, "total"));
     }
 
