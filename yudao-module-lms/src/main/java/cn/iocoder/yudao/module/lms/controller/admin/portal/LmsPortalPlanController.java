@@ -97,10 +97,10 @@ public class LmsPortalPlanController {
         // 1. 查询计划、课程、选课、排课与考勤
         Set<Long> planIds = convertSet(planUsers, LmsPlanUserDO::getPlanId);
         Map<Long, LmsPlanDO> planMap = planService.getPlanMap(planIds);
-        List<LmsPlanCourseDO> planCourses = planService.getPlanCourseList(planIds);
+        List<LmsPlanCourseDO> planCourses = planService.getPlanCourseListByPlanIds(planIds);
         Map<Long, List<LmsPlanCourseDO>> planCourseMap = convertMultiMap(planCourses, LmsPlanCourseDO::getPlanId);
         Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(planCourses, LmsPlanCourseDO::getCourseId));
-        List<LmsEnrollmentDO> enrollments = enrollmentService.getPlanEnrollmentList(userId, planIds);
+        List<LmsEnrollmentDO> enrollments = enrollmentService.getEnrollmentListByUserIdAndPlanIds(userId, planIds);
         Map<Long, List<LmsEnrollmentDO>> enrollmentMap = convertMultiMap(enrollments, LmsEnrollmentDO::getPlanId);
         List<LmsPlanScheduleDO> schedules = scheduleService.getScheduleListByPlanIds(planIds);
         Map<Long, List<LmsPlanScheduleDO>> scheduleMap = convertMultiMap(schedules, LmsPlanScheduleDO::getPlanId);

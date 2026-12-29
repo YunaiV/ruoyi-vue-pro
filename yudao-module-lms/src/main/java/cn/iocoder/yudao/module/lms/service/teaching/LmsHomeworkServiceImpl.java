@@ -135,7 +135,8 @@ public class LmsHomeworkServiceImpl implements LmsHomeworkService {
 
         // 2. 查询提交记录
         LmsLessonRecordDO record = access.getRecord();
-        List<LmsHomeworkRecordDO> histories = record == null ? Collections.emptyList() : getHomeworkList(record.getId());
+        List<LmsHomeworkRecordDO> histories = record == null ? Collections.emptyList()
+                : getHomeworkListByLessonRecordId(record.getId());
         return new LmsMyHomeworkRespBO(access.getLesson(), canSubmit(record, CollUtil.getFirst(histories)), histories);
     }
 
@@ -160,7 +161,7 @@ public class LmsHomeworkServiceImpl implements LmsHomeworkService {
     }
 
     @Override
-    public List<LmsHomeworkRecordDO> getHomeworkList(Long lessonRecordId) {
+    public List<LmsHomeworkRecordDO> getHomeworkListByLessonRecordId(Long lessonRecordId) {
         return homeworkRecordMapper.selectListByLessonRecordId(lessonRecordId);
     }
 

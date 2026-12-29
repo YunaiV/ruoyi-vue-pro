@@ -101,7 +101,7 @@ public class LmsCertificateController {
     @PermitAll
     @TenantIgnore
     @RateLimiter(time = 60, count = 30, keyResolver = ClientIpRateLimiterKeyResolver.class, message = "查询过于频繁，请稍后再试")
-    public CommonResult<LmsCertificateVerifyRespVO> verifyCertificate(@RequestParam("verifyCode") @Size(max = 24, message = "验证码长度不能超过 24 个字符") String verifyCode) {
+    public CommonResult<LmsCertificateVerifyRespVO> verifyCertificate(@RequestParam("verifyCode") @Size(max = 24, message = "验真码长度不能超过 24 个字符") String verifyCode) {
         LmsCertificateDO certificate = certificateService.getCertificateByVerifyCode(verifyCode);
         return success(buildVerifyCertificate(certificate));
     }

@@ -99,7 +99,7 @@ public interface LmsPlanUserService {
      * @param userId 学员用户编号
      * @return 计划学员
      */
-    LmsPlanUserDO getPlanUser(Long planId, Long userId);
+    LmsPlanUserDO getPlanUserByPlanIdAndUserId(Long planId, Long userId);
 
     /**
      * 查询计划学员
@@ -116,6 +116,15 @@ public interface LmsPlanUserService {
      * @return 计划学员列表
      */
     List<LmsPlanUserDO> getTrainingPlanUserList(Long planId);
+
+    /**
+     * 查询多个学员在计划中的记录列表
+     *
+     * @param planId  计划编号
+     * @param userIds 学员用户编号列表
+     * @return 计划学员列表
+     */
+    List<LmsPlanUserDO> getPlanUserListByPlanIdAndUserIds(Long planId, Collection<Long> userIds);
 
     /**
      * 查询计划学员分页，并校验计划存在
@@ -172,7 +181,7 @@ public interface LmsPlanUserService {
      * @param planIds 计划编号列表
      * @return 计划学员列表
      */
-    List<LmsPlanUserDO> getPlanUserList(Long userId, Collection<Long> planIds);
+    List<LmsPlanUserDO> getPlanUserListByUserIdAndPlanIds(Long userId, Collection<Long> planIds);
 
     /**
      * 查询学员在指定计划中的记录 Map
@@ -182,7 +191,7 @@ public interface LmsPlanUserService {
      * @return 计划学员 Map，KEY 为计划编号
      */
     default Map<Long, LmsPlanUserDO> getPlanUserMap(Long userId, Collection<Long> planIds) {
-        List<LmsPlanUserDO> planUsers = getPlanUserList(userId, planIds);
+        List<LmsPlanUserDO> planUsers = getPlanUserListByUserIdAndPlanIds(userId, planIds);
         return convertMap(planUsers, LmsPlanUserDO::getPlanId);
     }
 
@@ -193,6 +202,6 @@ public interface LmsPlanUserService {
      * @param statuses 学员状态列表
      * @return 学员人次
      */
-    Long getPlanUserCount(Collection<Long> planIds, Collection<Integer> statuses);
+    Long getPlanUserCountByPlanIdsAndStatuses(Collection<Long> planIds, Collection<Integer> statuses);
 
 }

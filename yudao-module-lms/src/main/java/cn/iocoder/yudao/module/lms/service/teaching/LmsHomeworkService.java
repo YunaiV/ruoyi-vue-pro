@@ -60,7 +60,7 @@ public interface LmsHomeworkService {
      * @param lessonRecordId 课时学习记录编号
      * @return 作业记录列表，按轮次倒序
      */
-    List<LmsHomeworkRecordDO> getHomeworkList(Long lessonRecordId);
+    List<LmsHomeworkRecordDO> getHomeworkListByLessonRecordId(Long lessonRecordId);
 
     /**
      * 批改通过，并置课时完成

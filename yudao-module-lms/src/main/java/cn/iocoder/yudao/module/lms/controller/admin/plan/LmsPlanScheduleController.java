@@ -53,6 +53,15 @@ public class LmsPlanScheduleController {
         return success(buildScheduleList(list));
     }
 
+    @GetMapping("/get")
+    @Operation(summary = "查询排课")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('lms:plan:query')")
+    public CommonResult<LmsPlanScheduleRespVO> getSchedule(@RequestParam("id") Long id) {
+        LmsPlanScheduleDO schedule = scheduleService.getSchedule(id);
+        return success(BeanUtils.toBean(schedule, LmsPlanScheduleRespVO.class));
+    }
+
     @PostMapping("/create")
     @Operation(summary = "新增排课")
     @PreAuthorize("@ss.hasPermission('lms:plan:update')")

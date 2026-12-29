@@ -59,7 +59,7 @@ public interface LmsPlanAttendanceService {
      * @param userIds    学员用户编号列表
      * @return 考勤列表
      */
-    List<LmsPlanAttendanceDO> getAttendanceList(Long scheduleId, Collection<Long> userIds);
+    List<LmsPlanAttendanceDO> getAttendanceListByScheduleIdAndUserIds(Long scheduleId, Collection<Long> userIds);
 
     /**
      * 查询多个学员在场次的考勤 Map
@@ -69,7 +69,7 @@ public interface LmsPlanAttendanceService {
      * @return 考勤 Map，KEY 为学员用户编号
      */
     default Map<Long, LmsPlanAttendanceDO> getAttendanceMap(Long scheduleId, Collection<Long> userIds) {
-        List<LmsPlanAttendanceDO> attendances = getAttendanceList(scheduleId, userIds);
+        List<LmsPlanAttendanceDO> attendances = getAttendanceListByScheduleIdAndUserIds(scheduleId, userIds);
         return convertMap(attendances, LmsPlanAttendanceDO::getUserId);
     }
 

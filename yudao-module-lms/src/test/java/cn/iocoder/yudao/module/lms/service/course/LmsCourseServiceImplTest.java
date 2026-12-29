@@ -71,8 +71,17 @@ import static org.mockito.Mockito.when;
         LmsPlanServiceImpl.class, LmsEnrollmentServiceImpl.class})
 public class LmsCourseServiceImplTest extends BaseDbUnitTest {
 
+    /**
+     * 学员用户编号
+     */
     private static final Long STUDENT_ID = 100L;
+    /**
+     * 讲师用户编号
+     */
     private static final Long TEACHER_ID = 200L;
+    /**
+     * 另一讲师用户编号
+     */
     private static final Long OTHER_TEACHER_ID = 201L;
 
     @Resource
@@ -327,6 +336,32 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testUpdateCourse_clear() {
+        // mock 数据：课程已填写全部选填字段
+        LmsCategoryDO category = createCategory();
+        Long lecturerId = createLecturer(TEACHER_ID).getId();
+        LmsCourseDO.Attachment attachment = new LmsCourseDO.Attachment().setName("a.pdf").setExtension("pdf")
+                .setFileSize(2048L).setUrl("http://files.test/20261226/a.pdf");
+        LmsCourseDO course = createCourse(new LmsCourseDO().setLecturerIds(Collections.singletonList(lecturerId))
+                .setAttachments(Collections.singletonList(attachment)).setCoverUrl("http://files.test/20261226/cover.png")
+                .setIntroduction("课程简介").setDescription("课程详情"));
+        // 准备参数：选填字段都为空
+        LmsCourseSaveReqVO reqVO = buildSaveReqVO(category.getId(), null).setId(course.getId());
+
+        // 调用
+        courseService.updateCourse(reqVO);
+        // 断言：选填字段都被清空
+        LmsCourseDO dbCourse = courseMapper.selectById(course.getId());
+        assertEquals("", dbCourse.getCoverUrl());
+        assertEquals("", dbCourse.getIntroduction());
+        assertEquals("", dbCourse.getDescription());
+        assertTrue(dbCourse.getLecturerIds().isEmpty());
+        assertTrue(dbCourse.getAttachments().isEmpty());
+        // 断言：课程状态不受影响
+        assertEquals(LmsCourseStatusEnum.PUBLISHED.getStatus(), dbCourse.getStatus());
+    }
+
+    @Test
     public void testUpdateCourse_lecturerDisabled() {
         // mock 数据：课程已使用的讲师被停用
         LmsCategoryDO category = createCategory();
@@ -426,8 +461,8 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         assertEquals(convertList(newChapters, LmsCourseChapterDO::getId), convertList(newLessons, LmsCourseLessonDO::getChapterId));
         assertEquals(60, newLessons.get(1).getDuration());
         // 断言：原课程的大纲不受影响
-        assertEquals(Arrays.asList(lesson1.getId(), lesson2.getId()),
-                convertList(lessonMapper.selectListByCourseId(course.getId()), LmsCourseLessonDO::getId));
+        List<LmsCourseLessonDO> oldLessons = lessonMapper.selectListByCourseId(course.getId());
+        assertEquals(Arrays.asList(lesson1.getId(), lesson2.getId()), convertList(oldLessons, LmsCourseLessonDO::getId));
     }
 
     @Test
@@ -481,7 +516,8 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         if (course.getStatus() == null) {
             course.setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus());
         }
-        courseMapper.insert(course.setCategoryId(1L));
+        course.setCategoryId(1L);
+        courseMapper.insert(course);
         return course;
     }
 

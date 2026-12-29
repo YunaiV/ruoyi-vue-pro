@@ -194,7 +194,7 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
     }
 
     @Override
-    public void updatePlanEnrollmentDeadline(Long planId, Long courseId, LocalDateTime deadline) {
+    public void updateEnrollmentListDeadlineByPlanIdAndCourseId(Long planId, Long courseId, LocalDateTime deadline) {
         enrollmentMapper.updateListDeadlineByPlanIdAndCourseIdAndUnfinished(planId, courseId, deadline);
     }
 
@@ -209,17 +209,22 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
 
     @Override
     public LmsEnrollmentDO updateEnrollmentLastStudy(LmsEnrollmentDO enrollment, Long lastLessonId) {
-        // 1. 更新选课；首次学习时，从未开始变为学习中
+        // 1. 更新选课；首次学习时，从未开始变为学习中，否则不更新状态，避免覆盖并发修改的状态
         LocalDateTime now = LocalDateTime.now();
         LmsEnrollmentDO updateObj = new LmsEnrollmentDO().setId(enrollment.getId()).setLastLessonId(lastLessonId)
-                .setLastStudyTime(now).setStartTime(ObjUtil.defaultIfNull(enrollment.getStartTime(), now))
-                .setStatus(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus().equals(enrollment.getStatus())
-                        ? LmsEnrollmentStatusEnum.LEARNING.getStatus() : enrollment.getStatus());
+                .setLastStudyTime(now);
+        if (LmsEnrollmentStatusEnum.NOT_STARTED.getStatus().equals(enrollment.getStatus())) {
+            updateObj.setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus());
+        }
+        if (enrollment.getStartTime() == null) {
+            updateObj.setStartTime(now);
+        }
         enrollmentMapper.updateById(updateObj);
 
         // 2. 返回更新后的选课
         enrollment.setLastLessonId(lastLessonId).setLastStudyTime(now)
-                .setStartTime(updateObj.getStartTime()).setStatus(updateObj.getStatus());
+                .setStartTime(ObjUtil.defaultIfNull(updateObj.getStartTime(), enrollment.getStartTime()))
+                .setStatus(ObjUtil.defaultIfNull(updateObj.getStatus(), enrollment.getStatus()));
         return enrollment;
     }
 
@@ -235,36 +240,39 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
         // 2. 汇总课时学习记录；已完课的不因新增课时回退
         List<LmsCourseLessonDO> lessons = courseLessonService.getLessonListByCourseId(enrollment.getCourseId());
         Set<Long> lessonIds = convertSet(lessons, LmsCourseLessonDO::getId);
-        List<LmsLessonRecordDO> records = learnService.getLessonRecordList(id);
+        List<LmsLessonRecordDO> records = learnService.getLessonRecordListByEnrollmentId(id);
         records = filterList(records, record -> lessonIds.contains(record.getLessonId()));
         int finishedCount = filterList(records, record -> Boolean.TRUE.equals(record.getFinished())).size();
         boolean oldFinished = LmsEnrollmentStatusEnum.FINISHED.getStatus().equals(enrollment.getStatus());
         boolean finished = oldFinished || (!lessonIds.isEmpty() && finishedCount >= lessonIds.size());
 
-        // 3. 更新选课
+        // 3.1 更新选课；状态与学习时间没有变化时不更新，避免覆盖并发修改的内容
         LocalDateTime now = LocalDateTime.now();
-        int oldFinishedCount = ObjUtil.defaultIfNull(enrollment.getFinishedLessonCount(), 0);
-        enrollment.setFinishedLessonCount(finishedCount)
+        LmsEnrollmentDO updateObj = new LmsEnrollmentDO().setId(id).setFinishedLessonCount(finishedCount)
                 .setEffectiveDuration(records.stream().mapToInt(record -> ObjUtil.defaultIfNull(record.getEffectiveDuration(), 0)).sum())
                 .setProgress(finished ? NumberUtils.ONE_HUNDRED : getPercent(finishedCount, lessonIds.size()));
-        if (finished) {
-            enrollment.setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus());
-        } else if (CollUtil.isNotEmpty(records) || lastLessonId != null) {
-            enrollment.setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus());
-        }
         if (finished && !oldFinished) {
-            enrollment.setFinishTime(now);
+            updateObj.setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()).setFinishTime(now);
+        } else if (LmsEnrollmentStatusEnum.NOT_STARTED.getStatus().equals(enrollment.getStatus())
+                && (CollUtil.isNotEmpty(records) || lastLessonId != null)) {
+            updateObj.setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus());
         }
         if (lastLessonId != null) {
-            enrollment.setLastLessonId(lastLessonId).setLastStudyTime(now)
-                    .setStartTime(ObjUtil.defaultIfNull(enrollment.getStartTime(), now));
+            updateObj.setLastLessonId(lastLessonId).setLastStudyTime(now);
+            if (enrollment.getStartTime() == null) {
+                updateObj.setStartTime(now);
+            }
         }
-        LmsEnrollmentDO updateObj = new LmsEnrollmentDO().setId(id).setStatus(enrollment.getStatus())
-                .setProgress(enrollment.getProgress()).setFinishedLessonCount(enrollment.getFinishedLessonCount())
-                .setEffectiveDuration(enrollment.getEffectiveDuration()).setLastLessonId(enrollment.getLastLessonId())
-                .setStartTime(enrollment.getStartTime()).setLastStudyTime(enrollment.getLastStudyTime())
-                .setFinishTime(enrollment.getFinishTime());
         enrollmentMapper.updateById(updateObj);
+        // 3.2 同步到返回的选课
+        int oldFinishedCount = ObjUtil.defaultIfNull(enrollment.getFinishedLessonCount(), 0);
+        enrollment.setFinishedLessonCount(finishedCount).setEffectiveDuration(updateObj.getEffectiveDuration())
+                .setProgress(updateObj.getProgress())
+                .setStatus(ObjUtil.defaultIfNull(updateObj.getStatus(), enrollment.getStatus()))
+                .setFinishTime(ObjUtil.defaultIfNull(updateObj.getFinishTime(), enrollment.getFinishTime()))
+                .setLastLessonId(ObjUtil.defaultIfNull(updateObj.getLastLessonId(), enrollment.getLastLessonId()))
+                .setLastStudyTime(ObjUtil.defaultIfNull(updateObj.getLastStudyTime(), enrollment.getLastStudyTime()))
+                .setStartTime(ObjUtil.defaultIfNull(updateObj.getStartTime(), enrollment.getStartTime()));
 
         // 4. 同事务联动学分、证书与培训计划
         if (finished && !oldFinished) {
@@ -361,7 +369,7 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
     }
 
     @Override
-    public List<LmsEnrollmentDO> getPlanEnrollmentList(Long userId, Collection<Long> planIds) {
+    public List<LmsEnrollmentDO> getEnrollmentListByUserIdAndPlanIds(Long userId, Collection<Long> planIds) {
         return CollUtil.isEmpty(planIds) ? Collections.emptyList() : enrollmentMapper.selectListByUserIdAndPlanIds(userId, planIds);
     }
 

@@ -22,6 +22,13 @@ public interface LmsCourseLessonMapper extends BaseMapperX<LmsCourseLessonDO> {
                 .orderByAsc(LmsCourseLessonDO::getId));
     }
 
+    default Integer selectMaxSortByChapterId(Long chapterId) {
+        LmsCourseLessonDO lesson = selectFirstOne(new LambdaQueryWrapperX<LmsCourseLessonDO>()
+                .eq(LmsCourseLessonDO::getChapterId, chapterId)
+                .orderByDesc(LmsCourseLessonDO::getSort));
+        return lesson == null ? null : lesson.getSort();
+    }
+
     default Long selectCountByChapterId(Long chapterId) {
         return selectCount(LmsCourseLessonDO::getChapterId, chapterId);
     }

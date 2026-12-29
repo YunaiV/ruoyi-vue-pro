@@ -65,6 +65,14 @@ public interface LmsCourseChapterService {
     void validateChapterExists(Long id, Long courseId);
 
     /**
+     * 查询章节
+     *
+     * @param id 章节编号
+     * @return 章节
+     */
+    LmsCourseChapterDO getChapter(Long id);
+
+    /**
      * 查询课程的章节列表
      *
      * @param courseId 课程编号

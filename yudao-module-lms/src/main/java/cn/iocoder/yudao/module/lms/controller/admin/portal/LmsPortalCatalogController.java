@@ -205,12 +205,12 @@ public class LmsPortalCatalogController {
 
     private LmsPortalPlanCatalogRespVO buildPlanDetail(LmsPlanDO plan, Long userId) {
         // 1. 查询课程、未取消的排课与本人报名情况
-        List<LmsPlanCourseDO> planCourses = planService.getPlanCourseList(Collections.singleton(plan.getId()));
+        List<LmsPlanCourseDO> planCourses = planService.getPlanCourseListByPlanIds(Collections.singleton(plan.getId()));
         Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(planCourses, LmsPlanCourseDO::getCourseId));
         List<LmsPlanScheduleDO> schedules = scheduleService.getScheduleListByPlanIds(Collections.singleton(plan.getId()));
         List<LmsPlanScheduleDO> normalSchedules = filterList(schedules,
                 schedule -> LmsPlanScheduleStatusEnum.NORMAL.getStatus().equals(schedule.getStatus()));
-        LmsPlanUserDO planUser = planUserService.getPlanUser(plan.getId(), userId);
+        LmsPlanUserDO planUser = planUserService.getPlanUserByPlanIdAndUserId(plan.getId(), userId);
         // 2. 拼接数据
         return buildPlan(plan, planUser)
                 .setCourses(BeanUtils.toBean(planCourses, LmsPortalPlanCatalogRespVO.Course.class, planCourse ->

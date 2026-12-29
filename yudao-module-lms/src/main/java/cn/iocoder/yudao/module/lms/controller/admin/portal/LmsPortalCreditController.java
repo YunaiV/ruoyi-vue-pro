@@ -51,7 +51,7 @@ public class LmsPortalCreditController {
     public CommonResult<LmsPortalCreditSummaryRespVO> getMyCreditSummary(
             @RequestParam(value = "creditYear", required = false) Integer creditYear) {
         Integer year = ObjUtil.defaultIfNull(creditYear, Year.now().getValue());
-        List<LmsCreditRecordDO> records = creditRecordService.getCreditRecordList(getLoginUserId(), year);
+        List<LmsCreditRecordDO> records = creditRecordService.getCreditRecordListByUserIdAndCreditYear(getLoginUserId(), year);
         BigDecimal totalCredit = getSumValue(records, LmsCreditRecordDO::getCredit, BigDecimal::add, BigDecimal.ZERO);
         List<LmsCreditRecordRespVO> recordList = buildCreditRecordList(records);
         return success(new LmsPortalCreditSummaryRespVO().setCreditYear(year).setTotalCredit(totalCredit)

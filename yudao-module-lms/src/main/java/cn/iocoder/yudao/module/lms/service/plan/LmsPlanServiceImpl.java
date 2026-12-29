@@ -164,7 +164,7 @@ public class LmsPlanServiceImpl implements LmsPlanService {
         List<LmsPlanCourseDO> planCourses = planCourseMapper.selectListByPlanId(plan.getId());
         for (LmsPlanCourseDO planCourse : planCourses) {
             if (planCourse.getDeadlineTime() == null) {
-                enrollmentService.updatePlanEnrollmentDeadline(plan.getId(), planCourse.getCourseId(), updateReqVO.getEndTime());
+                enrollmentService.updateEnrollmentListDeadlineByPlanIdAndCourseId(plan.getId(), planCourse.getCourseId(), updateReqVO.getEndTime());
             }
         }
     }
@@ -391,7 +391,7 @@ public class LmsPlanServiceImpl implements LmsPlanService {
         for (LmsPlanCourseDO updateObj : updateList) {
             planCourseMapper.updateForSave(updateObj);
             if (published) {
-                enrollmentService.updatePlanEnrollmentDeadline(plan.getId(), updateObj.getCourseId(),
+                enrollmentService.updateEnrollmentListDeadlineByPlanIdAndCourseId(plan.getId(), updateObj.getCourseId(),
                         ObjUtil.defaultIfNull(updateObj.getDeadlineTime(), plan.getEndTime()));
             }
         }
@@ -486,7 +486,7 @@ public class LmsPlanServiceImpl implements LmsPlanService {
     }
 
     @Override
-    public List<LmsPlanCourseDO> getPlanCourseList(Collection<Long> planIds) {
+    public List<LmsPlanCourseDO> getPlanCourseListByPlanIds(Collection<Long> planIds) {
         return CollUtil.isEmpty(planIds) ? Collections.emptyList() : planCourseMapper.selectListByPlanIds(planIds);
     }
 

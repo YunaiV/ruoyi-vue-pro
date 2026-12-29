@@ -62,10 +62,25 @@ import static org.mockito.Mockito.when;
         LmsCourseChapterServiceImpl.class, LmsCourseLessonServiceImpl.class})
 public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
 
+    /**
+     * 学员用户编号
+     */
     private static final Long STUDENT_ID = 100L;
+    /**
+     * 另一学员用户编号
+     */
     private static final Long OTHER_STUDENT_ID = 101L;
+    /**
+     * 学员所在的部门编号
+     */
     private static final Long DEPT_ID = 10L;
+    /**
+     * 另一部门编号
+     */
     private static final Long OTHER_DEPT_ID = 11L;
+    /**
+     * 培训计划编号
+     */
     private static final Long PLAN_ID = 30L;
 
     @Resource
@@ -270,7 +285,7 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testUpdatePlanEnrollmentDeadline_clear() {
+    public void testUpdateEnrollmentListDeadlineByPlanIdAndCourseId_clear() {
         // mock 数据：计划课程的未完成选课、已完成选课，以及其他课程的选课
         LocalDateTime deadline = LocalDateTime.of(2026, 12, 31, 18, 0);
         LmsEnrollmentDO enrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(1L).setPlanId(PLAN_ID)
@@ -281,7 +296,7 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
                 .setDeadline(deadline));
 
         // 调用
-        enrollmentService.updatePlanEnrollmentDeadline(PLAN_ID, 1L, null);
+        enrollmentService.updateEnrollmentListDeadlineByPlanIdAndCourseId(PLAN_ID, 1L, null);
         // 断言：清空未完成选课的截止时间
         assertNull(enrollmentMapper.selectById(enrollment.getId()).getDeadline());
         // 断言：已完成的选课、其他课程的选课不受影响
@@ -298,7 +313,7 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
         createLesson(course.getId(), 3);
         LmsEnrollmentDO enrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId()).setPlanId(PLAN_ID));
         // mock 方法
-        when(learnService.getLessonRecordList(eq(enrollment.getId()))).thenReturn(Collections.singletonList(
+        when(learnService.getLessonRecordListByEnrollmentId(eq(enrollment.getId()))).thenReturn(Collections.singletonList(
                 new LmsLessonRecordDO().setLessonId(lesson.getId()).setFinished(true).setEffectiveDuration(60)));
 
         // 调用
@@ -325,7 +340,7 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
         LmsCourseLessonDO lesson = createLesson(course.getId(), 1);
         LmsEnrollmentDO enrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId()));
         // mock 方法
-        when(learnService.getLessonRecordList(eq(enrollment.getId()))).thenReturn(Collections.singletonList(
+        when(learnService.getLessonRecordListByEnrollmentId(eq(enrollment.getId()))).thenReturn(Collections.singletonList(
                 new LmsLessonRecordDO().setLessonId(lesson.getId()).setFinished(true)));
 
         // 调用
@@ -365,8 +380,8 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
                 .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()));
         LmsEnrollmentDO notStarted = createEnrollment(new LmsEnrollmentDO().setUserId(102L).setCourseId(course.getId()));
         // mock 方法：第一条选课刷新失败
-        when(learnService.getLessonRecordList(eq(failed.getId()))).thenThrow(new IllegalStateException("模拟刷新失败"));
-        when(learnService.getLessonRecordList(eq(enrollment.getId()))).thenReturn(Collections.singletonList(
+        when(learnService.getLessonRecordListByEnrollmentId(eq(failed.getId()))).thenThrow(new IllegalStateException("模拟刷新失败"));
+        when(learnService.getLessonRecordListByEnrollmentId(eq(enrollment.getId()))).thenReturn(Collections.singletonList(
                 new LmsLessonRecordDO().setLessonId(lesson.getId()).setFinished(true)));
 
         // 调用
@@ -376,7 +391,7 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
         assertEnrollmentStatus(LmsEnrollmentStatusEnum.FINISHED, enrollment.getId());
         // 断言：未开始的选课不刷新
         assertEnrollmentStatus(LmsEnrollmentStatusEnum.NOT_STARTED, notStarted.getId());
-        verify(learnService, never()).getLessonRecordList(eq(notStarted.getId()));
+        verify(learnService, never()).getLessonRecordListByEnrollmentId(eq(notStarted.getId()));
     }
 
     @Test
@@ -492,9 +507,7 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
     }
 
     private void mockUserDept() {
-        AdminUserRespDTO user = new AdminUserRespDTO();
-        user.setId(STUDENT_ID);
-        user.setDeptId(DEPT_ID);
+        AdminUserRespDTO user = new AdminUserRespDTO().setId(STUDENT_ID).setDeptId(DEPT_ID);
         when(adminUserApi.getUser(eq(STUDENT_ID))).thenReturn(user);
     }
 
@@ -512,7 +525,8 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
         if (course.getStatus() == null) {
             course.setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus());
         }
-        courseMapper.insert(course.setCategoryId(1L));
+        course.setCategoryId(1L);
+        courseMapper.insert(course);
         return course;
     }
 
@@ -546,7 +560,8 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
         if (enrollment.getStatus() == null) {
             enrollment.setStatus(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus());
         }
-        enrollmentMapper.insert(enrollment.setProgress(BigDecimal.ZERO));
+        enrollment.setProgress(BigDecimal.ZERO);
+        enrollmentMapper.insert(enrollment);
         return enrollment;
     }
 

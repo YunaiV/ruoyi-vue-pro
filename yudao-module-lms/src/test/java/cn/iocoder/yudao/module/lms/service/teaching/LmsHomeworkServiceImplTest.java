@@ -77,9 +77,21 @@ import static org.mockito.Mockito.when;
         LmsCourseServiceImpl.class, LmsCourseChapterServiceImpl.class, LmsCourseLessonServiceImpl.class})
 public class LmsHomeworkServiceImplTest extends BaseDbUnitTest {
 
+    /**
+     * 学员用户编号
+     */
     private static final Long STUDENT_ID = 100L;
+    /**
+     * 另一学员用户编号
+     */
     private static final Long OTHER_STUDENT_ID = 101L;
+    /**
+     * 讲师用户编号
+     */
     private static final Long TEACHER_ID = 200L;
+    /**
+     * 另一讲师用户编号
+     */
     private static final Long OTHER_TEACHER_ID = 201L;
 
     @Resource

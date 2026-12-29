@@ -47,7 +47,13 @@ import static org.mockito.Mockito.when;
 @Import({LmsLecturerServiceImpl.class, LmsCourseServiceImpl.class})
 public class LmsLecturerServiceImplTest extends BaseDbUnitTest {
 
+    /**
+     * 讲师用户编号
+     */
     private static final Long TEACHER_ID = 200L;
+    /**
+     * 另一讲师用户编号
+     */
     private static final Long OTHER_TEACHER_ID = 201L;
 
     @Resource
@@ -350,8 +356,8 @@ public class LmsLecturerServiceImplTest extends BaseDbUnitTest {
     }
 
     private void createCourse(LmsCourseDO course) {
-        courseMapper.insert(course.setName("安全生产").setCategoryId(1L)
-                .setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus()));
+        course.setName("安全生产").setCategoryId(1L).setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus());
+        courseMapper.insert(course);
     }
 
     private void disableLecturer(Long id) {

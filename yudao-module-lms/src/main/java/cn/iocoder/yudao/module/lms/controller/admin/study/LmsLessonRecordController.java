@@ -52,7 +52,7 @@ public class LmsLessonRecordController {
     @PreAuthorize("@ss.hasPermission('lms:study-archive:query')")
     public CommonResult<List<LmsLessonRecordRespVO>> getLessonRecordList(@Valid LmsLessonRecordListReqVO listReqVO) {
         List<LmsCourseLessonDO> lessons = learnService.getLessonListByEnrollmentId(listReqVO.getEnrollmentId());
-        List<LmsLessonRecordDO> records = learnService.getLessonRecordList(listReqVO.getEnrollmentId());
+        List<LmsLessonRecordDO> records = learnService.getLessonRecordListByEnrollmentId(listReqVO.getEnrollmentId());
         return success(buildLessonRecordList(lessons, records));
     }
 

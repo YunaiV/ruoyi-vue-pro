@@ -156,7 +156,7 @@ public interface LmsPlanService {
     List<LmsPlanDO> getPlanListByStatus(Integer status);
 
     /**
-     * 查询培训计划列表
+     * 按编号查询培训计划列表
      *
      * @param ids 计划编号列表
      * @return 培训计划列表
@@ -188,7 +188,7 @@ public interface LmsPlanService {
      * @param planIds 计划编号列表
      * @return 计划课程列表，按学习顺序排列
      */
-    List<LmsPlanCourseDO> getPlanCourseList(Collection<Long> planIds);
+    List<LmsPlanCourseDO> getPlanCourseListByPlanIds(Collection<Long> planIds);
 
     /**
      * 查询分类下的培训计划数量

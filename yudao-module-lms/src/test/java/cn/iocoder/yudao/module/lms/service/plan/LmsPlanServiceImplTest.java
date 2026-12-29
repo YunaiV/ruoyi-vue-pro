@@ -64,9 +64,21 @@ import static org.mockito.Mockito.when;
 @Import({LmsPlanServiceImpl.class, LmsPlanUserServiceImpl.class, LmsCourseServiceImpl.class, LmsEnrollmentServiceImpl.class})
 public class LmsPlanServiceImplTest extends BaseDbUnitTest {
 
+    /**
+     * 管理员用户编号
+     */
     private static final Long ADMIN_ID = 1L;
+    /**
+     * 学员用户编号
+     */
     private static final Long STUDENT_ID = 100L;
+    /**
+     * 另一学员用户编号
+     */
     private static final Long OTHER_STUDENT_ID = 101L;
+    /**
+     * 学员所在的部门编号
+     */
     private static final Long DEPT_ID = 10L;
 
     @Resource
@@ -611,11 +623,7 @@ public class LmsPlanServiceImplTest extends BaseDbUnitTest {
     }
 
     private static AdminUserRespDTO buildUser(Long id) {
-        AdminUserRespDTO user = new AdminUserRespDTO();
-        user.setId(id);
-        user.setStatus(CommonStatusEnum.ENABLE.getStatus());
-        user.setDeptId(DEPT_ID);
-        return user;
+        return new AdminUserRespDTO().setId(id).setStatus(CommonStatusEnum.ENABLE.getStatus()).setDeptId(DEPT_ID);
     }
 
     private static LmsPlanSaveReqVO buildSaveReqVO() {

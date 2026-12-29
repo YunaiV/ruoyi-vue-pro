@@ -27,8 +27,6 @@ import java.util.Map;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertListByFlatMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.getMaxValue;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 
 /**
@@ -63,8 +61,8 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
         courseChapterService.validateChapterExists(createReqVO.getChapterId(), createReqVO.getCourseId());
 
         // 2.1 插入课时
-        LmsCourseLessonDO lesson = buildLesson(createReqVO)
-                .setSort(getNextLessonSort(createReqVO.getCourseId(), createReqVO.getChapterId()));
+        int sort = getNextLessonSort(createReqVO.getChapterId());
+        LmsCourseLessonDO lesson = buildLesson(createReqVO).setSort(sort);
         lessonMapper.insert(lesson);
         // 2.2 增加课时数
         courseService.updateCourseLessonCountIncr(createReqVO.getCourseId(), 1);
@@ -97,7 +95,8 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
         // 2. 更新课时，换章节时排到新章节最后
         LmsCourseLessonDO updateObj = buildLesson(updateReqVO);
         if (ObjUtil.notEqual(lesson.getChapterId(), updateReqVO.getChapterId())) {
-            updateObj.setSort(getNextLessonSort(updateReqVO.getCourseId(), updateReqVO.getChapterId()));
+            int sort = getNextLessonSort(updateReqVO.getChapterId());
+            updateObj.setSort(sort);
         }
         lessonMapper.updateById(updateObj);
     }
@@ -113,14 +112,11 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
     /**
      * 获得章节内下一个课时的显示顺序，章节下没有课时时从 0 开始
      *
-     * @param courseId 课程编号
      * @param chapterId 章节编号
      * @return 显示顺序
      */
-    private int getNextLessonSort(Long courseId, Long chapterId) {
-        List<LmsCourseLessonDO> lessons = lessonMapper.selectListByCourseId(courseId);
-        Integer maxSort = getMaxValue(filterList(lessons, lesson -> chapterId.equals(lesson.getChapterId())),
-                LmsCourseLessonDO::getSort);
+    private int getNextLessonSort(Long chapterId) {
+        Integer maxSort = lessonMapper.selectMaxSortByChapterId(chapterId);
         return maxSort == null ? 0 : maxSort + 1;
     }
 

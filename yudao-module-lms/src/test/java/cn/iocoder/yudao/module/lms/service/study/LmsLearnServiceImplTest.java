@@ -58,6 +58,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -74,9 +75,21 @@ import static org.junit.jupiter.api.Assertions.*;
         LmsPlanServiceImpl.class, LmsPlanUserServiceImpl.class, LmsCertificateServiceImpl.class})
 public class LmsLearnServiceImplTest extends BaseDbUnitTest {
 
+    /**
+     * 学员用户编号
+     */
     private static final Long STUDENT_ID = 100L;
+    /**
+     * 另一学员用户编号
+     */
     private static final Long OTHER_STUDENT_ID = 101L;
+    /**
+     * 管理员用户编号
+     */
     private static final Long ADMIN_ID = 1L;
+    /**
+     * 学员所在的部门编号
+     */
     private static final Long DEPT_ID = 10L;
 
     @Resource
@@ -183,7 +196,7 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testValidateLessonAccess_sequentialLocked() {
+    public void testCompleteLesson_sequentialLocked() {
         // mock 数据：按顺序学习的课程
         LmsCourseDO course = createCourse(new LmsCourseDO().setSequential(true));
         LmsCourseLessonDO first = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
@@ -270,6 +283,22 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
         LmsLessonAccessRespBO respBO = learnService.heartbeat(buildHeartbeat(enrollment, lesson, 60, 45), STUDENT_ID);
         // 断言：按真实经过的时间封顶，有效时长与最远位置都不推进
         assertEquals(15, respBO.getRecord().getMaxWatchedPosition());
+        assertRecord(enrollment, lesson, 15, 15, 15);
+    }
+
+    @Test
+    public void testHeartbeat_clockBackward() {
+        // mock 数据：时钟回拨，上次心跳时间晚于当前时间 60 秒
+        LmsCourseDO course = createCourse(new LmsCourseDO().setAllowDrag(false).setAllowSpeed(false));
+        LmsCourseLessonDO lesson = createLesson(course.getId(), LmsLessonTypeEnum.VIDEO, 200, 1);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+        learnService.heartbeat(buildHeartbeat(enrollment, lesson, 15, 15), STUDENT_ID);
+        updateLastHeartbeatTime(-60);
+
+        // 调用
+        LmsLessonAccessRespBO respBO = learnService.heartbeat(buildHeartbeat(enrollment, lesson, 30, 15), STUDENT_ID);
+        // 断言：有效时长与学习进度都不倒退
+        assertProgress("7.5", respBO.getRecord().getProgress());
         assertRecord(enrollment, lesson, 15, 15, 15);
     }
 
@@ -539,8 +568,8 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
     }
 
     private LmsCourseDO createCourse(LmsCourseDO course) {
-        courseMapper.insert(course.setName("安全生产").setCategoryId(1L)
-                .setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus()));
+        course.setName("安全生产").setCategoryId(1L).setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus());
+        courseMapper.insert(course);
         return course;
     }
 
@@ -563,9 +592,10 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
 
     private LmsPlanDO createPlan(LmsPlanDO plan) {
         LocalDateTime now = LocalDateTime.now().withNano(0);
-        planMapper.insert(plan.setName("新员工培训").setOwnerUserId(1L).setDeptId(DEPT_ID)
+        plan.setName("新员工培训").setOwnerUserId(1L).setDeptId(DEPT_ID)
                 .setStartTime(now.minusDays(1)).setEndTime(now.plusDays(7))
-                .setScopeType(LmsPlanScopeTypeEnum.USER.getType()).setJoinMode(LmsPlanJoinModeEnum.ASSIGN.getMode()));
+                .setScopeType(LmsPlanScopeTypeEnum.USER.getType()).setJoinMode(LmsPlanJoinModeEnum.ASSIGN.getMode());
+        planMapper.insert(plan);
         return plan;
     }
 
@@ -594,7 +624,8 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
      */
     private void updateLastHeartbeatTime(int secondsAgo) {
         LocalDateTime lastHeartbeatTime = LocalDateTime.now().minusSeconds(secondsAgo);
-        for (LmsLessonRecordDO record : lessonRecordMapper.selectList()) {
+        List<LmsLessonRecordDO> records = lessonRecordMapper.selectList();
+        for (LmsLessonRecordDO record : records) {
             if (record.getLastHeartbeatTime() != null) {
                 lessonRecordMapper.updateById(new LmsLessonRecordDO().setId(record.getId()).setLastHeartbeatTime(lastHeartbeatTime));
             }

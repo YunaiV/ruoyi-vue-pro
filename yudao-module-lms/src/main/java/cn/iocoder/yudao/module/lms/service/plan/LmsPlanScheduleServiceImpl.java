@@ -126,7 +126,7 @@ public class LmsPlanScheduleServiceImpl implements LmsPlanScheduleService {
         if (schedule.getCourseId() == 0) {
             return;
         }
-        List<LmsPlanCourseDO> planCourses = planService.getPlanCourseList(Collections.singleton(schedule.getPlanId()));
+        List<LmsPlanCourseDO> planCourses = planService.getPlanCourseListByPlanIds(Collections.singleton(schedule.getPlanId()));
         if (!anyMatch(planCourses, planCourse -> planCourse.getCourseId().equals(schedule.getCourseId()))) {
             throw exception(SCHEDULE_COURSE_NOT_IN_PLAN);
         }
@@ -206,6 +206,11 @@ public class LmsPlanScheduleServiceImpl implements LmsPlanScheduleService {
                 LmsPlanStatusEnum.PUBLISHED.getStatus())) {
             throw exception(PLAN_STATUS_CANNOT_UPDATE);
         }
+    }
+
+    @Override
+    public LmsPlanScheduleDO getSchedule(Long id) {
+        return scheduleMapper.selectById(id);
     }
 
     @Override

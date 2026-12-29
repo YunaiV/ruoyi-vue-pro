@@ -179,7 +179,7 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
         // 2. 展开选课
         Map<Long, Long> userDeptMap = convertMap(joinUsers, AdminUserRespDTO::getId,
                 user -> ObjUtil.defaultIfNull(user.getDeptId(), 0L));
-        List<LmsPlanCourseDO> planCourses = planService.getPlanCourseList(Collections.singleton(plan.getId()));
+        List<LmsPlanCourseDO> planCourses = planService.getPlanCourseListByPlanIds(Collections.singleton(plan.getId()));
         enrollmentService.createPlanEnrollments(plan, planCourses, userDeptMap);
 
         // 3. 写入名单，已退班的原行复活
@@ -291,11 +291,11 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
 
         // 2. 逐个催学；先更新催学时间再发送，避免并发重复催学
         LocalDateTime now = LocalDateTime.now();
+        LocalDateTime minRemindTime = now.minus(URGE_INTERVAL);
         int successCount = 0;
         int failureCount = 0;
         for (LmsPlanUserDO planUser : planUsers) {
-            int updateCount = planUserMapper.updateLastRemindTimeByIdAndLastRemindTimeLe(planUser.getId(), now,
-                    now.minus(URGE_INTERVAL));
+            int updateCount = planUserMapper.updateLastRemindTimeByIdAndLastRemindTimeLe(planUser.getId(), now, minRemindTime);
             if (updateCount == 0) {
                 continue;
             }
@@ -349,7 +349,8 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
             throw exception(PORTAL_PLAN_ENROLL_ENDED);
         }
         AdminUserRespDTO user = adminUserApi.validateUser(userId);
-        if (!isInScope(plan, user, getUserDeptIds(user))) {
+        Set<Long> userDeptIds = getUserDeptIds(user);
+        if (!isInScope(plan, user, userDeptIds)) {
             throw exception(PORTAL_PLAN_OUT_OF_SCOPE);
         }
 
@@ -484,7 +485,7 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
             return;
         }
         // 1. 查询必修课程、未取消的必到场次
-        List<LmsPlanCourseDO> planCourses = planService.getPlanCourseList(Collections.singleton(plan.getId()));
+        List<LmsPlanCourseDO> planCourses = planService.getPlanCourseListByPlanIds(Collections.singleton(plan.getId()));
         List<LmsPlanCourseDO> requiredCourses = filterList(planCourses, planCourse -> Boolean.TRUE.equals(planCourse.getRequired()));
         List<LmsPlanScheduleDO> schedules = scheduleService.getScheduleListByPlanIds(Collections.singleton(plan.getId()));
         List<LmsPlanScheduleDO> requiredSchedules = filterList(schedules, schedule -> Boolean.TRUE.equals(schedule.getRequired())
@@ -549,8 +550,8 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
         boolean passed = hasCondition && finishedCourseCount == requiredCourses.size()
                 && attendedCount == requiredSchedules.size();
 
-        // 2. 构建更新对象
-        LmsPlanUserDO updateObj = new LmsPlanUserDO().setId(planUser.getId()).setStatus(planUser.getStatus())
+        // 2. 构建更新对象；状态没有变化时不更新，避免覆盖并发修改的状态
+        LmsPlanUserDO updateObj = new LmsPlanUserDO().setId(planUser.getId())
                 .setProgress(getProgress(passed, courseProgress, requiredCourses.size(), attendedCount, requiredSchedules.size()));
         if (passed) {
             updateObj.setStatus(LmsPlanUserStatusEnum.PASSED.getStatus()).setFinishTime(LocalDateTime.now());
@@ -575,14 +576,17 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
             return 100;
         }
         // 必修进度取必修课程的平均进度；没有必修课程时，取必到场次的到场比例
+        int progress = 0;
         if (courseCount > 0) {
-            return courseProgress.divide(BigDecimal.valueOf(courseCount), 0, RoundingMode.DOWN).intValue();
+            progress = courseProgress.divide(BigDecimal.valueOf(courseCount), 0, RoundingMode.DOWN).intValue();
+        } else if (scheduleCount > 0) {
+            progress = attendedCount * 100 / scheduleCount;
         }
-        return scheduleCount == 0 ? 0 : attendedCount * 100 / scheduleCount;
+        return Math.min(progress, 99); // 必修课程已完成，但必到场次未全部到场时，最高显示 99
     }
 
     @Override
-    public LmsPlanUserDO getPlanUser(Long planId, Long userId) {
+    public LmsPlanUserDO getPlanUserByPlanIdAndUserId(Long planId, Long userId) {
         return planUserMapper.selectByPlanIdAndUserId(planId, userId);
     }
 
@@ -594,6 +598,14 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
     @Override
     public List<LmsPlanUserDO> getTrainingPlanUserList(Long planId) {
         return planUserMapper.selectListByPlanIdAndStatus(planId, LmsPlanUserStatusEnum.TRAINING.getStatus());
+    }
+
+    @Override
+    public List<LmsPlanUserDO> getPlanUserListByPlanIdAndUserIds(Long planId, Collection<Long> userIds) {
+        if (CollUtil.isEmpty(userIds)) {
+            return Collections.emptyList();
+        }
+        return planUserMapper.selectListByPlanIdAndUserIds(planId, userIds);
     }
 
     @Override
@@ -652,14 +664,15 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
             throw exception(PORTAL_PLAN_NOT_OPEN);
         }
         AdminUserRespDTO user = adminUserApi.validateUser(userId);
-        if (!isInScope(plan, user, getUserDeptIds(user))) {
+        Set<Long> userDeptIds = getUserDeptIds(user);
+        if (!isInScope(plan, user, userDeptIds)) {
             throw exception(PORTAL_PLAN_OUT_OF_SCOPE);
         }
         return plan;
     }
 
     @Override
-    public List<LmsPlanUserDO> getPlanUserList(Long userId, Collection<Long> planIds) {
+    public List<LmsPlanUserDO> getPlanUserListByUserIdAndPlanIds(Long userId, Collection<Long> planIds) {
         if (CollUtil.isEmpty(planIds)) {
             return Collections.emptyList();
         }
@@ -667,7 +680,7 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
     }
 
     @Override
-    public Long getPlanUserCount(Collection<Long> planIds, Collection<Integer> statuses) {
+    public Long getPlanUserCountByPlanIdsAndStatuses(Collection<Long> planIds, Collection<Integer> statuses) {
         return CollUtil.isEmpty(planIds) ? 0L : planUserMapper.selectCountByPlanIdsAndStatuses(planIds, statuses);
     }
 

@@ -155,6 +155,11 @@ public class LmsCourseChapterServiceImpl implements LmsCourseChapterService {
     }
 
     @Override
+    public LmsCourseChapterDO getChapter(Long id) {
+        return chapterMapper.selectById(id);
+    }
+
+    @Override
     public List<LmsCourseChapterDO> getChapterListByCourseId(Long courseId) {
         return chapterMapper.selectListByCourseId(courseId);
     }

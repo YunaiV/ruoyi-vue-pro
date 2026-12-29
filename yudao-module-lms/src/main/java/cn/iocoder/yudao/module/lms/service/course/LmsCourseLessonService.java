@@ -88,7 +88,7 @@ public interface LmsCourseLessonService {
     }
 
     /**
-     * 查询课时列表
+     * 按编号查询课时列表
      *
      * @param ids 课时编号列表
      * @return 课时列表

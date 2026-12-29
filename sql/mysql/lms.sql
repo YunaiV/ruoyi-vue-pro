@@ -5,7 +5,7 @@
 -- 删除策略硬约定（严禁违背）：
 --   1. 永不删除，只改状态 / 原行 UPDATE 复活（deleted 恒为 b'0'）：
 --      lms_plan_user / lms_plan_attendance / lms_enrollment / lms_lesson_record /
---      lms_homework_record / lms_certificate（撤销置 revoked=1，恢复置 revoked=0） /
+--      lms_homework_record / lms_certificate（撤销置 revoked = 1，恢复置 revoked = 0） /
 --      lms_credit_record（人工调整正负流水）
 --   2. 常规逻辑删除：
 --      lms_category / lms_course / lms_course_chapter / lms_course_lesson /
@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS `lms_course` (
   `publish_time`            datetime      NULL COMMENT '最近发布时间',
   `disable_self_learning`   bit(1)        NOT NULL DEFAULT b'0' COMMENT '是否禁止自主选课：0 允许，1 仅计划指派',
   `sequential`              bit(1)        NOT NULL DEFAULT b'0' COMMENT '是否按顺序解锁课时',
-  `allow_drag`              bit(1)        NOT NULL DEFAULT b'1' COMMENT '是否允许拖动进度（0=防快进）',
+  `allow_drag`              bit(1)        NOT NULL DEFAULT b'1' COMMENT '是否允许拖动进度（0 = 防快进）',
   `allow_speed`             bit(1)        NOT NULL DEFAULT b'1' COMMENT '是否允许倍速播放',
   `credit`                  decimal(6,2)  NOT NULL DEFAULT 0.00 COMMENT '完课奖励学分（0 不奖分；每课每年最多计 1 次）',
   `certificate_template_id` bigint        NOT NULL DEFAULT 0 COMMENT '完课证书模板编号（0 不发证）',
@@ -196,7 +196,7 @@ CREATE TABLE IF NOT EXISTS `lms_plan_user` (
   `create_time`      datetime         NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updater`          varchar(64)      DEFAULT '' COMMENT '更新者',
   `update_time`      datetime         NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  `deleted`          bit(1)           NOT NULL DEFAULT b'0' COMMENT '恒为 0，永不逻辑删除（退班改 status=4，重入原行 UPDATE 复活）',
+  `deleted`          bit(1)           NOT NULL DEFAULT b'0' COMMENT '恒为 0，永不逻辑删除（退班改 status = 4，重入原行 UPDATE 复活）',
   `tenant_id`        bigint           NOT NULL DEFAULT 0 COMMENT '租户编号',
   PRIMARY KEY (`id`),
   KEY `idx_plan_user` (`tenant_id`, `plan_id`, `user_id`),
@@ -380,7 +380,7 @@ CREATE TABLE IF NOT EXISTS `lms_enrollment` (
   `user_id`               bigint       NOT NULL COMMENT '学员用户编号',
   `dept_id`               bigint       NOT NULL DEFAULT 0 COMMENT '选课时部门编号；学员调岗后不变，用于学习档案的部门筛选与统计',
   `course_id`             bigint       NOT NULL COMMENT '课程编号',
-  `plan_id`               bigint       NOT NULL DEFAULT 0 COMMENT '计划编号（0=自主选课）',
+  `plan_id`               bigint       NOT NULL DEFAULT 0 COMMENT '计划编号（0 = 自主选课）',
   `status`                tinyint      NOT NULL DEFAULT 0 COMMENT '状态：0 未开始 10 学习中 20 已完成 30 已退课',
   `progress`              decimal(5,2) NOT NULL DEFAULT 0.00 COMMENT '进度百分比',
   `finished_lesson_count` int          NOT NULL DEFAULT 0 COMMENT '完成课时数',
@@ -395,7 +395,7 @@ CREATE TABLE IF NOT EXISTS `lms_enrollment` (
   `create_time`           datetime     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间（首页每日新增选课数据源）',
   `updater`               varchar(64)  DEFAULT '' COMMENT '更新者',
   `update_time`           datetime     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  `deleted`               bit(1)       NOT NULL DEFAULT b'0' COMMENT '恒为 0，永不逻辑删除（退课改 status=30，重选原行 UPDATE 复活）',
+  `deleted`               bit(1)       NOT NULL DEFAULT b'0' COMMENT '恒为 0，永不逻辑删除（退课改 status = 30，重选原行 UPDATE 复活）',
   `tenant_id`             bigint       NOT NULL DEFAULT 0 COMMENT '租户编号',
   PRIMARY KEY (`id`),
   KEY `idx_user_course_plan` (`tenant_id`, `user_id`, `course_id`, `plan_id`),
@@ -441,7 +441,7 @@ CREATE TABLE IF NOT EXISTS `lms_credit_record` (
   `user_id`       bigint       NOT NULL COMMENT '获分用户编号',
   `dept_id`       bigint       NOT NULL DEFAULT 0 COMMENT '获分时部门编号；用户调岗后不变，用于年度学分统计',
   `biz_type`      tinyint      NOT NULL COMMENT '类型：1 课程完课 2 人工调整',
-  `biz_key`       varchar(64)  NOT NULL COMMENT '幂等键：完课=COURSE:{courseId}:{year}（每课每年1次）',
+  `biz_key`       varchar(64)  NOT NULL COMMENT '幂等键：完课 = COURSE:{courseId}:{year}（每课每年 1 次）',
   `enrollment_id` bigint       NOT NULL DEFAULT 0 COMMENT '选课编号，0 表示人工调整',
   `course_id`     bigint       NOT NULL DEFAULT 0 COMMENT '课程编号，0 表示人工调整',
   `credit`        decimal(6,2) NOT NULL COMMENT '学分（人工扣减为负）',

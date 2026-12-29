@@ -92,9 +92,8 @@ public class LmsCourseServiceImpl implements LmsCourseService {
         certificateTemplateService.validateCertificateTemplate(createReqVO.getCertificateTemplateId());
 
         // 2. 插入课程
-        LmsCourseDO course = BeanUtils.toBean(createReqVO, LmsCourseDO.class, item -> item
-                .setAttachments(BeanUtils.toBean(createReqVO.getAttachments(), LmsCourseDO.Attachment.class))
-                .setStatus(LmsCourseStatusEnum.DRAFT.getStatus()).setLessonCount(0));
+        LmsCourseDO course = buildCourse(createReqVO)
+                .setStatus(LmsCourseStatusEnum.DRAFT.getStatus()).setLessonCount(0);
         courseMapper.insert(course);
         return course.getId();
     }
@@ -109,9 +108,24 @@ public class LmsCourseServiceImpl implements LmsCourseService {
         certificateTemplateService.validateCertificateTemplate(updateReqVO.getCertificateTemplateId());
 
         // 2. 更新课程，状态与课时数不受影响
-        LmsCourseDO updateObj = BeanUtils.toBean(updateReqVO, LmsCourseDO.class, item -> item
-                .setAttachments(BeanUtils.toBean(updateReqVO.getAttachments(), LmsCourseDO.Attachment.class)));
+        LmsCourseDO updateObj = buildCourse(updateReqVO);
         courseMapper.updateById(updateObj);
+    }
+
+    /**
+     * 构建课程；选填字段没有填写时使用空值，保证更新时可以清空
+     *
+     * @param reqVO 课程信息
+     * @return 课程
+     */
+    private LmsCourseDO buildCourse(LmsCourseSaveReqVO reqVO) {
+        List<LmsCourseDO.Attachment> attachments = BeanUtils.toBean(reqVO.getAttachments(), LmsCourseDO.Attachment.class);
+        return BeanUtils.toBean(reqVO, LmsCourseDO.class, course -> course
+                .setCoverUrl(StrUtil.nullToEmpty(reqVO.getCoverUrl()))
+                .setIntroduction(StrUtil.nullToEmpty(reqVO.getIntroduction()))
+                .setDescription(StrUtil.nullToEmpty(reqVO.getDescription()))
+                .setLecturerIds(CollUtil.emptyIfNull(reqVO.getLecturerIds()))
+                .setAttachments(CollUtil.emptyIfNull(attachments)));
     }
 
     @Override

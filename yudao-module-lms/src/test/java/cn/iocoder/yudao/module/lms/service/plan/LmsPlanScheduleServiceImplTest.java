@@ -43,7 +43,13 @@ import static org.mockito.Mockito.when;
 @Import({LmsPlanScheduleServiceImpl.class, LmsLecturerServiceImpl.class, LmsSignTokenRedisDAO.class})
 public class LmsPlanScheduleServiceImplTest extends BaseDbAndRedisUnitTest {
 
+    /**
+     * 讲师用户编号
+     */
     private static final Long TEACHER_ID = 200L;
+    /**
+     * 签到口令
+     */
     private static final String SIGN_CODE = "123456";
 
     @Resource
@@ -114,7 +120,7 @@ public class LmsPlanScheduleServiceImplTest extends BaseDbAndRedisUnitTest {
         // mock 方法：计划内是另一门课程
         Long planId = mockPlan(LmsPlanStatusEnum.DRAFT);
         LmsPlanCourseDO planCourse = new LmsPlanCourseDO().setPlanId(planId).setCourseId(1L);
-        when(planService.getPlanCourseList(eq(Collections.singleton(planId)))).thenReturn(Collections.singletonList(planCourse));
+        when(planService.getPlanCourseListByPlanIds(eq(Collections.singleton(planId)))).thenReturn(Collections.singletonList(planCourse));
         // 准备参数
         LmsPlanScheduleSaveReqVO reqVO = buildSaveReqVO(planId).setCourseId(2L);
 

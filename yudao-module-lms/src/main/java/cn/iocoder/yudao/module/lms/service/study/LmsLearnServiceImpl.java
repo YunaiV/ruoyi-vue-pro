@@ -116,7 +116,7 @@ public class LmsLearnServiceImpl implements LmsLearnService {
     void validatePlanAccess(LmsEnrollmentDO enrollment) {
         // 1. 校验学员状态
         LmsPlanDO plan = planService.getPlan(enrollment.getPlanId());
-        LmsPlanUserDO planUser = planUserService.getPlanUser(enrollment.getPlanId(), enrollment.getUserId());
+        LmsPlanUserDO planUser = planUserService.getPlanUserByPlanIdAndUserId(enrollment.getPlanId(), enrollment.getUserId());
         if (plan == null || planUser == null
                 || LmsPlanUserStatusEnum.QUIT.getStatus().equals(planUser.getStatus())) {
             throw exception(PLAN_USER_NOT_EXISTS);
@@ -126,13 +126,13 @@ public class LmsLearnServiceImpl implements LmsLearnService {
         if (Boolean.FALSE.equals(plan.getEnforceCourseOrder())) {
             return;
         }
-        List<LmsPlanCourseDO> planCourses = planService.getPlanCourseList(Collections.singleton(plan.getId()));
+        List<LmsPlanCourseDO> planCourses = planService.getPlanCourseListByPlanIds(Collections.singleton(plan.getId()));
         List<LmsPlanCourseDO> requiredCourses = filterList(planCourses, planCourse -> Boolean.TRUE.equals(planCourse.getRequired()));
         int index = CollUtil.indexOf(requiredCourses, planCourse -> planCourse.getCourseId().equals(enrollment.getCourseId()));
         if (index <= 0) {
             return;
         }
-        List<LmsEnrollmentDO> planEnrollments = enrollmentService.getPlanEnrollmentList(enrollment.getUserId(),
+        List<LmsEnrollmentDO> planEnrollments = enrollmentService.getEnrollmentListByUserIdAndPlanIds(enrollment.getUserId(),
                 Collections.singleton(plan.getId()));
         Set<Long> finishedCourseIds = convertSet(planEnrollments, LmsEnrollmentDO::getCourseId,
                 item -> LmsEnrollmentStatusEnum.FINISHED.getStatus().equals(item.getStatus()));
@@ -268,10 +268,15 @@ public class LmsLearnServiceImpl implements LmsLearnService {
      * @return 允许推进的最大秒数
      */
     private static int getMaxStep(LocalDateTime lastHeartbeatTime, LocalDateTime now, Integer watchedSeconds, boolean allowSpeed) {
-        // 距离上次心跳的秒数向下取整，避免高频上报时每次多计半秒
-        long wallDelta = lastHeartbeatTime == null ? Math.min(watchedSeconds, HEARTBEAT_FIRST_DELTA_SECONDS)
-                : Math.min(Duration.between(lastHeartbeatTime, now).toMillis() / 1000L, HEARTBEAT_MAX_DELTA_SECONDS);
-        return (int) wallDelta * (allowSpeed ? HEARTBEAT_MAX_SPEED : 1);
+        // 情况一：首次心跳，按上报的观看秒数计算
+        if (lastHeartbeatTime == null) {
+            int firstDelta = Math.min(Math.max(watchedSeconds, 0), HEARTBEAT_FIRST_DELTA_SECONDS);
+            return firstDelta * (allowSpeed ? HEARTBEAT_MAX_SPEED : 1);
+        }
+
+        // 情况二：按距离上次心跳的秒数计算；向下取整，避免高频上报时每次多计半秒；时钟回拨时按 0 处理，避免有效时长倒退
+        long wallDelta = Math.max(0L, Duration.between(lastHeartbeatTime, now).toMillis() / 1000L);
+        return (int) Math.min(wallDelta, HEARTBEAT_MAX_DELTA_SECONDS) * (allowSpeed ? HEARTBEAT_MAX_SPEED : 1);
     }
 
     /**
@@ -388,7 +393,7 @@ public class LmsLearnServiceImpl implements LmsLearnService {
     }
 
     @Override
-    public List<LmsLessonRecordDO> getLessonRecordList(Long enrollmentId) {
+    public List<LmsLessonRecordDO> getLessonRecordListByEnrollmentId(Long enrollmentId) {
         return lessonRecordMapper.selectListByEnrollmentId(enrollmentId);
     }
 
@@ -398,7 +403,7 @@ public class LmsLearnServiceImpl implements LmsLearnService {
     }
 
     @Override
-    public LmsLessonRecordDO getLessonRecord(Long enrollmentId, Long lessonId) {
+    public LmsLessonRecordDO getLessonRecordByEnrollmentIdAndLessonId(Long enrollmentId, Long lessonId) {
         return lessonRecordMapper.selectByEnrollmentIdAndLessonId(enrollmentId, lessonId);
     }
 

@@ -71,11 +71,29 @@ import static org.mockito.Mockito.when;
         LmsSignTokenRedisDAO.class})
 public class LmsPlanAttendanceServiceImplTest extends BaseDbAndRedisUnitTest {
 
+    /**
+     * 学员用户编号
+     */
     private static final Long STUDENT_ID = 100L;
+    /**
+     * 另一学员用户编号
+     */
     private static final Long OTHER_STUDENT_ID = 101L;
+    /**
+     * 讲师用户编号
+     */
     private static final Long TEACHER_ID = 200L;
+    /**
+     * 另一讲师用户编号
+     */
     private static final Long OTHER_TEACHER_ID = 201L;
+    /**
+     * 学员所在的部门编号
+     */
     private static final Long DEPT_ID = 10L;
+    /**
+     * 签到口令
+     */
     private static final String SIGN_CODE = "123456";
 
     @Resource
@@ -273,7 +291,7 @@ public class LmsPlanAttendanceServiceImplTest extends BaseDbAndRedisUnitTest {
         // mock 数据
         signTokenRedisDAO.set(schedule.getId(), SIGN_CODE);
         // 准备参数
-        LmsPortalSignInReqVO reqVO = buildSignInReqVO("wrong");
+        LmsPortalSignInReqVO reqVO = buildSignInReqVO("654321");
 
         // 调用，并断言异常
         assertServiceException(() -> attendanceService.signIn(reqVO, STUDENT_ID), ATTENDANCE_SIGN_CODE_INVALID);

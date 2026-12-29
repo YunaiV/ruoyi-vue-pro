@@ -78,7 +78,7 @@ public class LmsTeachingHomeworkController {
     @PreAuthorize("@ss.hasPermission('lms:teaching-homework:query')")
     public CommonResult<LmsTeachingHomeworkDetailRespVO> getHomework(@RequestParam("id") Long id) {
         LmsHomeworkRecordDO homework = homeworkService.getHomework(id, getLoginUserId());
-        List<LmsHomeworkRecordDO> homeworks = homeworkService.getHomeworkList(homework.getLessonRecordId());
+        List<LmsHomeworkRecordDO> homeworks = homeworkService.getHomeworkListByLessonRecordId(homework.getLessonRecordId());
         List<LmsHomeworkRespVO> histories = buildHomeworkList(homeworks);
         return success(new LmsTeachingHomeworkDetailRespVO()
                 .setHomework(findFirst(histories, history -> history.getId().equals(id)))

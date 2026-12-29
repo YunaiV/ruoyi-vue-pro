@@ -121,7 +121,7 @@ public interface LmsCourseService {
     LmsCourseDO validateCatalogCourse(Long id);
 
     /**
-     * 查询课程列表
+     * 按编号查询课程列表
      *
      * @param ids 课程编号列表
      * @return 课程列表

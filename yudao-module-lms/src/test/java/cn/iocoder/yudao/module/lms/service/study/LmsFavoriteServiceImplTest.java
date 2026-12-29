@@ -29,7 +29,13 @@ import static org.junit.jupiter.api.Assertions.*;
 @Import({LmsFavoriteServiceImpl.class, LmsCourseServiceImpl.class})
 public class LmsFavoriteServiceImplTest extends BaseDbUnitTest {
 
+    /**
+     * 学员用户编号
+     */
     private static final Long STUDENT_ID = 100L;
+    /**
+     * 另一学员用户编号
+     */
     private static final Long OTHER_STUDENT_ID = 101L;
 
     @Resource

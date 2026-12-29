@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.user.LmsPlanUserQuit
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.user.LmsPlanUserUrgeReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanScheduleDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanUserDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanCourseMapper;
@@ -15,6 +16,7 @@ import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanUserMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.study.LmsEnrollmentMapper;
 import cn.iocoder.yudao.module.lms.enums.LmsNotifyTemplateConstants;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanJoinModeEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScheduleStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserSourceEnum;
@@ -65,9 +67,21 @@ import static org.mockito.Mockito.when;
 @Import({LmsPlanUserServiceImpl.class, LmsPlanServiceImpl.class, LmsEnrollmentServiceImpl.class})
 public class LmsPlanUserServiceImplTest extends BaseDbUnitTest {
 
+    /**
+     * 学员用户编号
+     */
     private static final Long STUDENT_ID = 100L;
+    /**
+     * 另一学员用户编号
+     */
     private static final Long OTHER_STUDENT_ID = 101L;
+    /**
+     * 学员所在的部门编号
+     */
     private static final Long DEPT_ID = 10L;
+    /**
+     * 另一部门编号
+     */
     private static final Long OTHER_DEPT_ID = 99L;
 
     @Resource
@@ -357,6 +371,30 @@ public class LmsPlanUserServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testRecalculatePlan_scheduleNotAttended() {
+        // mock 数据：学员已完成必修课程
+        LmsPlanDO plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
+        Long courseId = createPlanCourse(plan.getId()).getCourseId();
+        Long planUserId = createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserSourceEnum.ASSIGN, LmsPlanUserStatusEnum.TRAINING).getId();
+        Long enrollmentId = createEnrollment(STUDENT_ID, courseId, plan.getId(), LmsEnrollmentStatusEnum.FINISHED).getId();
+        enrollmentMapper.updateById(new LmsEnrollmentDO().setId(enrollmentId).setProgress(new BigDecimal("100")));
+        // mock 方法：必到场次没有考勤
+        LmsPlanScheduleDO schedule = new LmsPlanScheduleDO().setId(randomLongId()).setPlanId(plan.getId())
+                .setRequired(true).setStatus(LmsPlanScheduleStatusEnum.NORMAL.getStatus());
+        when(planScheduleService.getScheduleListByPlanIds(eq(Collections.singleton(plan.getId()))))
+                .thenReturn(Collections.singletonList(schedule));
+
+        // 调用
+        planUserService.recalculatePlan(plan.getId());
+        // 断言：学员仍在训，进度不显示 100，也不发证
+        LmsPlanUserDO planUser = planUserMapper.selectById(planUserId);
+        assertEquals(LmsPlanUserStatusEnum.TRAINING.getStatus(), planUser.getStatus());
+        assertEquals(99, planUser.getProgress());
+        assertNull(planUser.getFinishTime());
+        verify(certificateService, never()).issuePlanCertificate(any());
+    }
+
+    @Test
     public void testUrgePlanUsers_success() {
         // mock 数据：一人未催学过，一人 1 小时前催学过
         LmsPlanDO plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
@@ -450,8 +488,9 @@ public class LmsPlanUserServiceImplTest extends BaseDbUnitTest {
 
     private LmsPlanDO createPlan(LmsPlanDO plan) {
         LocalDateTime now = LocalDateTime.now().withNano(0);
-        planMapper.insert(plan.setName("新员工培训").setOwnerUserId(1L).setDeptId(DEPT_ID)
-                .setStartTime(now.minusDays(1)).setEndTime(now.plusDays(7)));
+        plan.setName("新员工培训").setOwnerUserId(1L).setDeptId(DEPT_ID)
+                .setStartTime(now.minusDays(1)).setEndTime(now.plusDays(7));
+        planMapper.insert(plan);
         return plan;
     }
 
@@ -486,11 +525,7 @@ public class LmsPlanUserServiceImplTest extends BaseDbUnitTest {
     }
 
     private static AdminUserRespDTO buildUser(Long id) {
-        AdminUserRespDTO user = new AdminUserRespDTO();
-        user.setId(id);
-        user.setStatus(CommonStatusEnum.ENABLE.getStatus());
-        user.setDeptId(DEPT_ID);
-        return user;
+        return new AdminUserRespDTO().setId(id).setStatus(CommonStatusEnum.ENABLE.getStatus()).setDeptId(DEPT_ID);
     }
 
     private static LmsPlanUserAssignReqVO buildAssignReqVO(Long planId) {

@@ -53,6 +53,15 @@ public class LmsCourseChapterController {
         return success(buildChapterList(listReqVO.getCourseId(), chapters));
     }
 
+    @GetMapping("/get")
+    @Operation(summary = "查询课程章节")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('lms:course:query')")
+    public CommonResult<LmsCourseChapterRespVO> getChapter(@RequestParam("id") Long id) {
+        LmsCourseChapterDO chapter = courseChapterService.getChapter(id);
+        return success(BeanUtils.toBean(chapter, LmsCourseChapterRespVO.class));
+    }
+
     @PostMapping("/create")
     @Operation(summary = "新增课程章节")
     @PreAuthorize("@ss.hasPermission('lms:course:update')")

@@ -61,8 +61,17 @@ import static org.mockito.Mockito.when;
         LmsEnrollmentServiceImpl.class, LmsPlanUserServiceImpl.class})
 public class LmsCertificateServiceImplTest extends BaseDbUnitTest {
 
+    /**
+     * 管理员用户编号
+     */
     private static final Long ADMIN_ID = 1L;
+    /**
+     * 学员用户编号
+     */
     private static final Long STUDENT_ID = 100L;
+    /**
+     * 另一学员用户编号
+     */
     private static final Long OTHER_STUDENT_ID = 101L;
 
     @Resource

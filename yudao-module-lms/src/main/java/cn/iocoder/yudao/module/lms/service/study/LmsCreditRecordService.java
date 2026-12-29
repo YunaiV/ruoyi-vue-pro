@@ -53,6 +53,6 @@ public interface LmsCreditRecordService {
      * @param creditYear 归属年度
      * @return 学分流水列表
      */
-    List<LmsCreditRecordDO> getCreditRecordList(Long userId, Integer creditYear);
+    List<LmsCreditRecordDO> getCreditRecordListByUserIdAndCreditYear(Long userId, Integer creditYear);
 
 }

@@ -61,7 +61,7 @@ public interface LmsEnrollmentService {
      * @param courseId 课程编号
      * @param deadline 截止时间，允许为空
      */
-    void updatePlanEnrollmentDeadline(Long planId, Long courseId, LocalDateTime deadline);
+    void updateEnrollmentListDeadlineByPlanIdAndCourseId(Long planId, Long courseId, LocalDateTime deadline);
 
     /**
      * 校验选课存在
@@ -120,7 +120,7 @@ public interface LmsEnrollmentService {
      * @param planIds 计划编号列表
      * @return 选课列表
      */
-    List<LmsEnrollmentDO> getPlanEnrollmentList(Long userId, Collection<Long> planIds);
+    List<LmsEnrollmentDO> getEnrollmentListByUserIdAndPlanIds(Long userId, Collection<Long> planIds);
 
     /**
      * 查询多个学员在计划内的选课

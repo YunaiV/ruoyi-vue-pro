@@ -327,9 +327,10 @@ public class LmsCategoryServiceImplTest extends BaseDbUnitTest {
 
     private void createPlan(LmsPlanDO plan) {
         LocalDateTime now = LocalDateTime.now().withNano(0);
-        planMapper.insert(plan.setName("新员工培训").setOwnerUserId(1L).setDeptId(10L)
+        plan.setName("新员工培训").setOwnerUserId(1L).setDeptId(10L)
                 .setStartTime(now.minusDays(1)).setEndTime(now.plusDays(7))
-                .setScopeType(LmsPlanScopeTypeEnum.USER.getType()).setJoinMode(LmsPlanJoinModeEnum.ASSIGN.getMode()));
+                .setScopeType(LmsPlanScopeTypeEnum.USER.getType()).setJoinMode(LmsPlanJoinModeEnum.ASSIGN.getMode());
+        planMapper.insert(plan);
     }
 
     private void disableCategory(Long id) {

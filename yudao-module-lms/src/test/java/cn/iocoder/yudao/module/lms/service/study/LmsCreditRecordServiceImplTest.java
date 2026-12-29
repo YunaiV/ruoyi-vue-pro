@@ -37,9 +37,21 @@ import static org.mockito.Mockito.when;
 @Import(LmsCreditRecordServiceImpl.class)
 public class LmsCreditRecordServiceImplTest extends BaseDbUnitTest {
 
+    /**
+     * 学员用户编号
+     */
     private static final Long STUDENT_ID = 100L;
+    /**
+     * 另一学员用户编号
+     */
     private static final Long OTHER_STUDENT_ID = 101L;
+    /**
+     * 课程编号
+     */
     private static final Long COURSE_ID = 1L;
+    /**
+     * 完课时间
+     */
     private static final LocalDateTime FINISH_TIME = LocalDateTime.of(2025, 12, 20, 10, 0);
 
     @Resource
@@ -60,9 +72,7 @@ public class LmsCreditRecordServiceImplTest extends BaseDbUnitTest {
     @BeforeEach
     public void setUp() {
         // mock 方法
-        AdminUserRespDTO student = new AdminUserRespDTO();
-        student.setId(STUDENT_ID);
-        student.setDeptId(10L);
+        AdminUserRespDTO student = new AdminUserRespDTO().setId(STUDENT_ID).setDeptId(10L);
         when(adminUserApi.validateUser(eq(STUDENT_ID))).thenReturn(student);
         when(courseService.getCourse(eq(COURSE_ID))).thenReturn(new LmsCourseDO().setId(COURSE_ID)
                 .setName("安全生产").setCredit(new BigDecimal("3")));
@@ -70,10 +80,9 @@ public class LmsCreditRecordServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateCourseCreditRecord_oncePerYear() {
-        // mock 数据：同一课程，自主选课与计划选课都在同一年完成
+        // mock 方法：同一课程，自主选课与计划选课都在同一年完成
         LmsEnrollmentDO selfEnrollment = buildEnrollment(1L, LmsEnrollmentDO.PLAN_ID_NONE, LmsEnrollmentStatusEnum.FINISHED);
         LmsEnrollmentDO planEnrollment = buildEnrollment(2L, 1024L, LmsEnrollmentStatusEnum.FINISHED);
-        // mock 方法
         when(enrollmentService.getEnrollment(eq(1L))).thenReturn(selfEnrollment);
         when(enrollmentService.getEnrollment(eq(2L))).thenReturn(planEnrollment);
 
@@ -92,9 +101,8 @@ public class LmsCreditRecordServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateCourseCreditRecord_notFinished() {
-        // mock 数据：未完课的选课
+        // mock 方法：未完课的选课
         LmsEnrollmentDO enrollment = buildEnrollment(1L, LmsEnrollmentDO.PLAN_ID_NONE, LmsEnrollmentStatusEnum.LEARNING);
-        // mock 方法
         when(enrollmentService.getEnrollment(eq(1L))).thenReturn(enrollment);
 
         // 调用

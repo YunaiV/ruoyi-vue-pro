@@ -68,6 +68,14 @@ public interface LmsPlanScheduleService {
     LmsPlanScheduleDO validateScheduleExists(Long id);
 
     /**
+     * 查询排课
+     *
+     * @param id 排课编号
+     * @return 排课
+     */
+    LmsPlanScheduleDO getSchedule(Long id);
+
+    /**
      * 查询单个计划的排课列表，并校验计划存在
      *
      * @param planId 计划编号

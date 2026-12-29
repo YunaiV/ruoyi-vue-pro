@@ -153,7 +153,7 @@ public class LmsCreditRecordServiceImpl implements LmsCreditRecordService {
     }
 
     @Override
-    public List<LmsCreditRecordDO> getCreditRecordList(Long userId, Integer creditYear) {
+    public List<LmsCreditRecordDO> getCreditRecordListByUserIdAndCreditYear(Long userId, Integer creditYear) {
         return creditRecordMapper.selectListByUserIdAndCreditYear(userId, creditYear);
     }
 

@@ -111,11 +111,11 @@ public class LmsHomeController {
     private BigDecimal buildPlanFinishRate(List<LmsPlanDO> runningPlans, List<LmsPlanDO> finishedPlans) {
         Set<Long> planIds = convertSet(finishedPlans, LmsPlanDO::getId);
         planIds.addAll(convertSet(runningPlans, LmsPlanDO::getId));
-        Long totalCount = planUserService.getPlanUserCount(planIds, LmsPlanUserStatusEnum.ACTIVE_STATUSES);
+        Long totalCount = planUserService.getPlanUserCountByPlanIdsAndStatuses(planIds, LmsPlanUserStatusEnum.ACTIVE_STATUSES);
         if (totalCount == 0) {
             return null;
         }
-        Long passedCount = planUserService.getPlanUserCount(planIds,
+        Long passedCount = planUserService.getPlanUserCountByPlanIdsAndStatuses(planIds,
                 Collections.singleton(LmsPlanUserStatusEnum.PASSED.getStatus()));
         return NumberUtils.getRate(passedCount, totalCount, 1);
     }

@@ -102,7 +102,7 @@ public interface LmsLearnService {
      * @param enrollmentId 选课编号
      * @return 课时学习记录列表
      */
-    List<LmsLessonRecordDO> getLessonRecordList(Long enrollmentId);
+    List<LmsLessonRecordDO> getLessonRecordListByEnrollmentId(Long enrollmentId);
 
     /**
      * 查询课时学习记录
@@ -119,7 +119,7 @@ public interface LmsLearnService {
      * @param lessonId     课时编号
      * @return 课时学习记录
      */
-    LmsLessonRecordDO getLessonRecord(Long enrollmentId, Long lessonId);
+    LmsLessonRecordDO getLessonRecordByEnrollmentIdAndLessonId(Long enrollmentId, Long lessonId);
 
     /**
      * 查询课时的学习记录数量
