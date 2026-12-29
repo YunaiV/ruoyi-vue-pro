@@ -36,7 +36,7 @@ public class BaseDbUnitTest {
             // MyBatis 配置类
             YudaoMybatisAutoConfiguration.class, // 自己的 MyBatis 配置类
             MybatisPlusAutoConfiguration.class, // MyBatis 的自动配置类
-            MybatisPlusJoinAutoConfiguration.class, // MyBatis 的Join配置类
+            MybatisPlusJoinAutoConfiguration.class, // MyBatis 的 Join 配置类
 
             // 其它配置类
             SpringUtil.class

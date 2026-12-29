@@ -35,8 +35,17 @@ import java.util.Map;
 @Slf4j
 public class BaiduTranscriptionModel implements TranscriptionModel {
 
+    /**
+     * 默认的接口地址
+     */
     public static final String DEFAULT_BASE_URL = "https://vop.baidu.com";
+    /**
+     * 默认的模型
+     */
     public static final String DEFAULT_MODEL = "1537";
+    /**
+     * 接口路径
+     */
     private static final String PATH = "/server_api";
     /**
      * 用户唯一标识：用来区分用户，必填
@@ -47,6 +56,9 @@ public class BaiduTranscriptionModel implements TranscriptionModel {
      * 原始音频的最大字节数：16k 单声道 16 位 WAV 的 60 秒约 1.9 MB，这里留出余量
      */
     public static final int MAX_AUDIO_SIZE = 4 * 1024 * 1024;
+    /**
+     * 请求超时时间
+     */
     public static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(60);
 
     private final String apiKey;

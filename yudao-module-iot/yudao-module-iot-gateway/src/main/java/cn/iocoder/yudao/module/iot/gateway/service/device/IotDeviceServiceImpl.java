@@ -29,6 +29,9 @@ import static cn.iocoder.yudao.framework.common.util.cache.CacheUtils.buildAsync
 @Slf4j
 public class IotDeviceServiceImpl implements IotDeviceService {
 
+    /**
+     * 设备缓存的过期时间
+     */
     private static final Duration CACHE_EXPIRE = Duration.ofMinutes(1);
 
     /**

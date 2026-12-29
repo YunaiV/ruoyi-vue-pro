@@ -73,8 +73,8 @@ public class QiniuSmsClient extends AbstractSmsClient {
      * 请求七牛云短信
      *
      * @see <a href="https://developer.qiniu.com/sms/5842/sms-api-authentication">鉴权认证</a>
-     * @param httpMethod http请求方法
-     * @param body http请求消息体
+     * @param httpMethod HTTP 请求方法
+     * @param body HTTP 请求消息体
      * @param path URL path
      * @return 请求结果
      */

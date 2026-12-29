@@ -9,7 +9,7 @@ import lombok.Data;
 public class AppSocialWxaQrcodeReqVO {
 
     /**
-     * 页面路径不能携带参数（参数请放在scene字段里）
+     * 页面路径不能携带参数（参数请放在 scene 字段里）
      */
     @Schema(description = "场景值", requiredMode = Schema.RequiredMode.REQUIRED, example = "1001")
     private String scene;

@@ -48,9 +48,9 @@ definePage({
 })
 
 const { hasAccessByCodes } = useAccess()
-const list = ref<${respVOType}[]>([]) // 列表数据
-const pagingRef = ref<any>() // 分页组件引用
-const queryParams = ref<${pageReqVOType}>({}) // 查询参数
+const list = ref<${respVOType}[]>([])
+const pagingRef = ref<any>()
+const queryParams = ref<${pageReqVOType}>({})
 
 /** 返回上一页 */
 function handleBack() {

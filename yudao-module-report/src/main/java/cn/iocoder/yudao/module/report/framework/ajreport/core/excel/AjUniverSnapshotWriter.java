@@ -261,7 +261,13 @@ public final class AjUniverSnapshotWriter {
      */
     private static final class CellDraft {
 
+        /**
+         * 快照的单元格：值、类型、文档、扩展属性
+         */
         private final JSONObject cell = new JSONObject();
+        /**
+         * 单元格样式，边框叠加完再登记到 styles 表；没有样式时为 null
+         */
         private JSONObject style;
 
         private JSONObject style() {
@@ -1031,7 +1037,13 @@ public final class AjUniverSnapshotWriter {
      */
     private static final class StyleTable {
 
+        /**
+         * 样式内容（键排序后的 JSON 文本）→ 样式编号
+         */
         private final Map<String, String> ids = new HashMap<>();
+        /**
+         * 样式表：{编号: 样式}，即快照的 styles
+         */
         private final JSONObject styles = new JSONObject();
 
         private String intern(JSONObject style) {

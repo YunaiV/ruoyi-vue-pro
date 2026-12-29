@@ -65,7 +65,13 @@ import static org.mockito.Mockito.*;
  */
 public class AiModelFactoryImplVectorStoreTest {
 
+    /**
+     * 测试用的接口地址
+     */
     private static final String URL = "https://api.openai.com";
+    /**
+     * 测试用的向量模型标识
+     */
     private static final String MODEL = "text-embedding-3-small";
 
     private final AiModelFactoryImpl modelFactory = new AiModelFactoryImpl();

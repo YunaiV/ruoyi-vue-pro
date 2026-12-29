@@ -100,7 +100,7 @@ public class JmReportTokenServiceImpl implements JmReportTokenServiceI {
     private final SecurityProperties securityProperties;
 
     /**
-     * 自定义 API 数据集appian自定义 Header，解决 Token 传递。
+     * 自定义 API 数据集的自定义 Header，解决 Token 传递。
      * 参考 <a href="http://report.jeecg.com/2222224">api数据集token机制详解</a> 文档
      *
      * 无请求上下文、或者 X-Access-Token 为空白时，返回空的 Header，交给下游按未认证处理

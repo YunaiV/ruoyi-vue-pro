@@ -37,7 +37,7 @@ public class MesWmProductSalesLineDO extends BaseDO {
     @TableId
     private Long id;
     /**
-     * 出库单ID
+     * 出库单 ID
      *
      * 关联 {@link MesWmProductSalesDO#getId()}
      */

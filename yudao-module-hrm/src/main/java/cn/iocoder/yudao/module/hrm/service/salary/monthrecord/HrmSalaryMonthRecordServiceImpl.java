@@ -92,6 +92,9 @@ import static cn.iocoder.yudao.module.hrm.util.HrmExcelUtils.parseAmount;
 @Validated
 public class HrmSalaryMonthRecordServiceImpl implements HrmSalaryMonthRecordService {
 
+    /**
+     * 工资月表标题模板，参数依次为年、月
+     */
     private static final String MONTH_RECORD_TITLE_TEMPLATE = "%d年%d月工资表";
 
     @Resource

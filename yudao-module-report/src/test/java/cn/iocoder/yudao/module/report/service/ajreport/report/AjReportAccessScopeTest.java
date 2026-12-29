@@ -50,11 +50,29 @@ import static org.mockito.Mockito.when;
 @Import({AjReportServiceImpl.class, AjShareServiceImpl.class})
 public class AjReportAccessScopeTest extends BaseDbUnitTest {
 
+    /**
+     * 报表类型：大屏
+     */
     private static final String SCREEN = "screen";
+    /**
+     * 报表类型：Excel
+     */
     private static final String EXCEL = "excel";
+    /**
+     * 报表类型：Word
+     */
     private static final String WORD = "word";
+    /**
+     * 报表类型：PDF
+     */
     private static final String PDF = "pdf";
+    /**
+     * 报表类型：打印
+     */
     private static final String PRINT = "print";
+    /**
+     * 全部报表类型
+     */
     private static final List<String> ALL_TYPES = Arrays.asList(SCREEN, EXCEL, WORD, PDF, PRINT);
 
     @Resource

@@ -155,7 +155,7 @@ public class MesWmReturnSalesLineServiceImpl implements MesWmReturnSalesLineServ
     /**
      * 校验物料批次管理
      *
-     * @param returnId 退货单ID
+     * @param returnId 退货单 ID
      * @param itemId   物料ID
      * @param batchId  批次ID
      */

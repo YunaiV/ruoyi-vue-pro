@@ -214,7 +214,7 @@ public class CodegenEngineVue3Test extends CodegenEngineAbstractTest {
             assertFalse(contactForm.contains("defineProps"));
             String teacherForm = result.get(root + "modules/student-teacher-form.vue");
             assertTrue(teacherForm.contains("const data = await getStudentTeacherByStudentId(studentId)\n"
-                    + "    // 未维护学生班主任时保留空表单\n    if (!data) return\n    formData.value = data"));
+                    + "    // 未维护学生班主任时保留空表单\n    if (!data) {\n      return\n    }\n    formData.value = data"));
             assertTrue(form.contains("if (!(await studentContactFormRef.value?.validate())) {\n"
                     + "    subTabsName.value = 'studentContact'\n    return\n  }"));
             assertTrue(form.contains("<StudentContactForm ref=\"studentContactFormRef\" />"));
@@ -231,7 +231,7 @@ public class CodegenEngineVue3Test extends CodegenEngineAbstractTest {
             String contactList = result.get(root + "modules/student-contact-list.vue");
             assertTrue(contactList.contains("studentId?: number // 学生编号，未选中学生时为空"));
             assertTrue(contactList.contains("return formRef.value?.open(id, props.studentId)"));
-            assertTrue(contactList.contains("const studentId = props.studentId\n  if (!studentId) return"));
+            assertTrue(contactList.contains("const studentId = props.studentId\n  if (!studentId) {\n    return\n  }"));
             assertTrue(contactList.contains("const data = await getStudentContactPage({ ...queryParams, studentId })"));
             assertTrue(contactList.contains("    if (!studentId) {\n      list.value = []\n      total.value = 0\n      return\n    }"));
             assertTrue(contactList.contains("await deleteStudentContact(id)"));
@@ -250,7 +250,7 @@ public class CodegenEngineVue3Test extends CodegenEngineAbstractTest {
         if (templateType == CodegenTemplateTypeEnum.MASTER_INNER) {
             String contactList = result.get(root + "modules/student-contact-list.vue");
             assertTrue(contactList.contains("studentId?: number // 学生编号（主表的关联字段）"));
-            assertTrue(contactList.contains("const studentId = props.studentId\n  if (!studentId) return"));
+            assertTrue(contactList.contains("const studentId = props.studentId\n  if (!studentId) {\n    return\n  }"));
             assertTrue(contactList.contains("list.value = await getStudentContactListByStudentId(studentId)"));
             String teacherList = result.get(root + "modules/student-teacher-list.vue");
             // 一对一刷新时替换列表，不追加旧数据

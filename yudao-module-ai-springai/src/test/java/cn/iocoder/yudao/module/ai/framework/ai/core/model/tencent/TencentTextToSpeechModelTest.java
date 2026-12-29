@@ -19,6 +19,9 @@ import static org.mockito.Mockito.*;
  */
 public class TencentTextToSpeechModelTest {
 
+    /**
+     * 最小的 mp3 样本：ID3 文件头
+     */
     private static final byte[] MP3 = new byte[]{'I', 'D', '3'};
 
     private final TencentTtsApi api = mock(TencentTtsApi.class);

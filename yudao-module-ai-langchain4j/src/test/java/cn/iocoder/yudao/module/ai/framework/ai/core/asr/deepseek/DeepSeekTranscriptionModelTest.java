@@ -18,6 +18,9 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class DeepSeekTranscriptionModelTest {
 
+    /**
+     * 测试用的 API Key
+     */
     private static final String API_KEY = "deepseek-test-key";
 
     private static DeepSeekTranscriptionModel createModel(SpeechMockServer server) {

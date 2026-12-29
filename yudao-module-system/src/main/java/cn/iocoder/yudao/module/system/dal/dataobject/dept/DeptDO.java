@@ -22,7 +22,7 @@ public class DeptDO extends TenantBaseDO {
     public static final Long PARENT_ID_ROOT = 0L;
 
     /**
-     * 部门ID
+     * 部门 ID
      */
     @TableId
     private Long id;
@@ -31,7 +31,7 @@ public class DeptDO extends TenantBaseDO {
      */
     private String name;
     /**
-     * 父部门ID
+     * 父部门 ID
      *
      * 关联 {@link #id}
      */

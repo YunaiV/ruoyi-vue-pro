@@ -27,8 +27,14 @@ import static cn.iocoder.yudao.module.ai.framework.ai.core.model.AiModelTestUtil
  */
 public class MoonshotChatModelTests {
 
+    /**
+     * Moonshot API Key，从环境变量读取
+     */
     private static final String API_KEY = SystemUtil.get("MOONSHOT_API_KEY",
             "sk-xxxx"); // 按需改成你的 Moonshot API Key
+    /**
+     * 测试用的模型标识
+     */
     private static final String MODEL = SystemUtil.get("MOONSHOT_MODEL",
             MoonshotChatModel.MODEL_DEFAULT);
 

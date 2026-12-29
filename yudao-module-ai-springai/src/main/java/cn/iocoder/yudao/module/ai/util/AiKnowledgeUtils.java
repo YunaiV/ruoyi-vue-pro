@@ -21,10 +21,25 @@ import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeParseEngineEnum;
  */
 public class AiKnowledgeUtils {
 
+    /**
+     * 默认的召回数量
+     */
     public static final int DEFAULT_TOP_K = 5;
+    /**
+     * 默认的相似度阈值
+     */
     public static final double DEFAULT_SIMILARITY_THRESHOLD = 0D;
+    /**
+     * 默认的相邻分段数量
+     */
     public static final int DEFAULT_NEIGHBOR_CHUNK_COUNT = 0;
+    /**
+     * 默认的 RRF 融合参数 k
+     */
     public static final int DEFAULT_RRF_K = 60;
+    /**
+     * 默认的向量检索权重
+     */
     public static final double DEFAULT_DENSE_WEIGHT = 0.5D;
 
     // ========== 检索配置 ==========

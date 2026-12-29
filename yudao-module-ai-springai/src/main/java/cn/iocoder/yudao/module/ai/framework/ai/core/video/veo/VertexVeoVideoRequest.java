@@ -31,7 +31,13 @@ public class VertexVeoVideoRequest {
     @AllArgsConstructor
     public static class Image {
 
+        /**
+         * 图片的 Base64 内容
+         */
         private String bytesBase64Encoded;
+        /**
+         * 图片的 Cloud Storage 地址
+         */
         private String gcsUri;
         /**
          * image/png、image/jpeg

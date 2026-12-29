@@ -17,6 +17,9 @@ import java.time.LocalDateTime;
 @Data
 public class PayOrderCreateReqDTO implements Serializable {
 
+    /**
+     * 商品标题的最大长度
+     */
     public static final int SUBJECT_MAX_LENGTH = 32;
 
     /**

@@ -37,8 +37,8 @@ const formData = ref<Partial<StudentContact>>({
   avatar: '',
   video: undefined,
   memo: '',
-}) // 表单数据
-const formLoading = ref(false) // 表单加载或提交中
+})
+const formLoading = ref(false)
 const birthdayVisible = ref(false) // 出生日期选择器状态
 const formSchema = createFormSchema({
   studentId: [{ required: true, message: '学生编号不能为空' }],
@@ -49,8 +49,8 @@ const formSchema = createFormSchema({
   enabled: [{ required: true, message: '是否有效不能为空' }],
   avatar: [{ required: true, message: '头像不能为空' }],
   memo: [{ required: true, message: '备注不能为空' }],
-}) // 表单校验规则
-const formRef = ref<FormInstance>() // 表单组件引用
+})
+const formRef = ref<FormInstance>()
 
 /** 返回上一页 */
 function handleBack() {
@@ -60,11 +60,15 @@ function handleBack() {
 /** 加载学生联系人详情 */
 async function getDetail() {
   if (props.id == null) {
-    if (!formData.value.studentId) handleBack()
+    if (!formData.value.studentId) {
+      handleBack()
+    }
     return
   }
   const id = parseId(props.id)
-  if (!id) return handleBack()
+  if (!id) {
+    return handleBack()
+  }
   formData.value.id = id
   formLoading.value = true
   try {
@@ -84,10 +88,14 @@ async function getDetail() {
 
 /** 提交表单 */
 async function handleSubmit() {
-  if (props.id != null && !formData.value.id) return
+  if (props.id != null && !formData.value.id) {
+    return
+  }
   // 校验表单
   const { valid } = await formRef.value.validate()
-  if (!valid) return
+  if (!valid) {
+    return
+  }
   formLoading.value = true
   try {
     // 提交请求

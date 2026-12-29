@@ -538,6 +538,9 @@ public class IotOpcUaClientSubscriptionManager {
      */
     public static class SubscriptionGroup {
 
+        /**
+         * 订阅的发布间隔，单位：毫秒
+         */
         private final int interval;
         /**
          * 当前的 Milo Subscription；重建时换成新的对象，旧对象的回调据此丢弃
@@ -559,6 +562,9 @@ public class IotOpcUaClientSubscriptionManager {
          * 是否需要重建
          */
         private boolean rebuild;
+        /**
+         * 重试定时器编号
+         */
         private Long retryTimerId;
 
         SubscriptionGroup(Integer interval) {
@@ -602,8 +608,17 @@ public class IotOpcUaClientSubscriptionManager {
      */
     static class ItemBinding {
 
+        /**
+         * 设备编号
+         */
         private final Long deviceId;
+        /**
+         * 属性标识符
+         */
         private final String identifier;
+        /**
+         * 节点编号
+         */
         private final NodeId nodeId;
         /**
          * 创建（或最近一次确认未变化）时设备的配置版本
@@ -613,6 +628,9 @@ public class IotOpcUaClientSubscriptionManager {
          * 是否有效：点位移除、变化、订阅组重建后置为 false，之后的通知丢弃
          */
         private boolean active = true;
+        /**
+         * 监控项
+         */
         private OpcUaMonitoredItem monitoredItem;
 
         ItemBinding(Long deviceId, String identifier, NodeId nodeId, long epoch) {

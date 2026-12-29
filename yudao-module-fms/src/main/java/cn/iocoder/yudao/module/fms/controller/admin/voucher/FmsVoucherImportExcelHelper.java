@@ -55,12 +55,27 @@ import static cn.iocoder.yudao.framework.excel.core.util.PoiExcelUtils.isEmptyRo
 @UtilityClass
 public final class FmsVoucherImportExcelHelper {
 
+    /**
+     * 凭证数据工作表名称
+     */
     private static final String DATA_SHEET_NAME = "凭证模板";
+    /**
+     * 科目数据工作表名称
+     */
     private static final String SUBJECT_SHEET_NAME = "科目数据";
+    /**
+     * 辅助核算项目数据工作表名称
+     */
     private static final String AUXILIARY_SHEET_NAME = "辅助核算项目数据";
+    /**
+     * 凭证模板的基础表头
+     */
     private static final List<String> BASE_HEADERS = Arrays.asList(
             "日期", "凭证字", "凭证号", "附件数", "摘要", "科目编码", "科目名称", "借方金额", "贷方金额");
 
+    /**
+     * 凭证模板的必填表头
+     */
     private static final List<String> REQUIRED_HEADERS = Arrays.asList(
             "日期", "凭证字", "凭证号", "摘要", "科目编码", "借方金额", "贷方金额");
 

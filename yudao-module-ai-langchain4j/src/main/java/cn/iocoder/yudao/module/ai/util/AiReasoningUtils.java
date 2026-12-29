@@ -38,6 +38,9 @@ public class AiReasoningUtils {
      * 阿里巴巴（DashScope）的思考参数键
      */
     public static final String ALIBABA_ENABLE_THINKING = "enable_thinking";
+    /**
+     * 通义的思考预算参数
+     */
     public static final String ALIBABA_THINKING_BUDGET = "thinking_budget";
 
     /**
@@ -49,16 +52,37 @@ public class AiReasoningUtils {
      * Anthropic 的思考参数键，与 Messages API 的字段同名：thinking、output_config.effort
      */
     public static final String ANTHROPIC_THINKING = "thinking";
+    /**
+     * Anthropic 思考配置的字段：类型
+     */
     public static final String ANTHROPIC_THINKING_TYPE = "type";
+    /**
+     * Anthropic 思考配置的字段：展示方式
+     */
     public static final String ANTHROPIC_THINKING_DISPLAY = "display";
+    /**
+     * Anthropic 思考配置的字段：思考预算
+     */
     public static final String ANTHROPIC_THINKING_BUDGET_TOKENS = "budget_tokens";
+    /**
+     * Anthropic 输出配置的参数名
+     */
     public static final String ANTHROPIC_OUTPUT_CONFIG = "output_config";
+    /**
+     * Anthropic 输出配置的字段：思考强度
+     */
     public static final String ANTHROPIC_EFFORT = "effort";
     /**
      * Anthropic 的 thinking.type：adaptive 自适应；enabled 旧的预算模式（需 budget_tokens）；disabled 关闭
      */
     public static final String ANTHROPIC_THINKING_ADAPTIVE = "adaptive";
+    /**
+     * Anthropic 思考类型：开启
+     */
     public static final String ANTHROPIC_THINKING_ENABLED = "enabled";
+    /**
+     * Anthropic 思考类型：关闭
+     */
     public static final String ANTHROPIC_THINKING_DISABLED = "disabled";
     /**
      * Anthropic 的 thinking.display 取值
@@ -77,6 +101,9 @@ public class AiReasoningUtils {
      * Ollama 的思考参数键，与 /api/chat 的 think 字段同名：布尔值，或 low / medium / high
      */
     public static final String OLLAMA_THINK = "think";
+    /**
+     * Ollama 支持的思考强度
+     */
     private static final Set<String> OLLAMA_THINK_LEVELS = SetUtils.asSet("low", "medium", "high");
 
     /**
@@ -104,6 +131,9 @@ public class AiReasoningUtils {
             .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
             .build();
 
+    /**
+     * 思考参数的反序列化类型：保留键的顺序
+     */
     private static final TypeReference<LinkedHashMap<String, Object>> REASONING_OPTIONS_TYPE =
             new TypeReference<LinkedHashMap<String, Object>>() {};
 

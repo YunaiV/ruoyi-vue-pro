@@ -90,6 +90,9 @@ public class AjRedisExecutor implements AjDataSourceExecutor {
      * 查询配置的键：有序集合是否按分数从高到低，可选
      */
     static final String QUERY_KEY_REVERSE = "reverse";
+    /**
+     * 查询配置允许的全部键
+     */
     private static final Set<String> QUERY_KEYS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
             QUERY_KEY_DATA_TYPE, QUERY_KEY_KEY, QUERY_KEY_FIELD, QUERY_KEY_REVERSE)));
 
@@ -113,6 +116,9 @@ public class AjRedisExecutor implements AjDataSourceExecutor {
      * 数据类型：zset
      */
     static final String DATA_TYPE_ZSET = "zset";
+    /**
+     * 支持的全部数据类型
+     */
     private static final Set<String> DATA_TYPES = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
             DATA_TYPE_STRING, DATA_TYPE_LIST, DATA_TYPE_HASH, DATA_TYPE_SET, DATA_TYPE_ZSET)));
 

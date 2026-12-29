@@ -48,6 +48,9 @@ import static cn.iocoder.yudao.module.iot.gateway.enums.ErrorCodeConstants.OPC_U
 @Slf4j
 public class IotOpcUaServerCertificateManager {
 
+    /**
+     * 密钥库类型
+     */
     private static final String KEYSTORE_TYPE = "PKCS12";
     /**
      * 产品 URI：固定不开放配置

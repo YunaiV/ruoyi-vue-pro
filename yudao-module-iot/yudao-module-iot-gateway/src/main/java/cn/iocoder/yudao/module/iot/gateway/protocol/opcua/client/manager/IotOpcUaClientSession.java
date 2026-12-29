@@ -156,6 +156,9 @@ public class IotOpcUaClientSession {
     @Setter
     public static class DeviceBinding {
 
+        /**
+         * 设备配置
+         */
         private IotOpcUaDeviceConfigRespDTO config;
         /**
          * 配置版本：设备的点位、标识变化时加一

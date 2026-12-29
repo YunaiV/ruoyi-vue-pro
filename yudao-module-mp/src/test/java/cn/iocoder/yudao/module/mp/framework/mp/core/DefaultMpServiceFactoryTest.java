@@ -47,6 +47,9 @@ import static org.mockito.Mockito.when;
  */
 public class DefaultMpServiceFactoryTest extends BaseMockitoUnitTest {
 
+    /**
+     * 公众号 appId
+     */
     private static final String APP_ID = "wx_app";
 
     private DefaultMpServiceFactory mpServiceFactory;

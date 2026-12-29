@@ -304,9 +304,12 @@ public class AiAgentDO extends TenantBaseDO {
     public static class CompactionConfig {
 
         /**
-         * Token 数、消息条数的上限
+         * Token 数的上限
          */
         public static final int TOKENS_MAX = 2000000;
+        /**
+         * 消息条数的上限
+         */
         public static final int MESSAGES_MAX = 10000;
 
         /**

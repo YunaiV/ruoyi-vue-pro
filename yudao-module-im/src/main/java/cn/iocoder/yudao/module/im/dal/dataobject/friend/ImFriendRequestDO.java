@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
  * IM 好友申请记录 DO
  * <p>
  * 配合「申请 - 审批」流程：
- * - 发起方调 apply 接口落库（handleResult=UNHANDLED）
+ * - 发起方调 apply 接口落库（handleResult = UNHANDLED）
  * - 接收方调 agree / refuse 处理（更新 handleResult / handleTime / handleContent）
  * - 申请通过后，displayName / addSource 同步写入 {@link ImFriendDO}
  *

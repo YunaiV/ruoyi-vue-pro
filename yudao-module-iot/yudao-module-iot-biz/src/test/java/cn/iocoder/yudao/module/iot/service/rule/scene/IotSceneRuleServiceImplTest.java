@@ -68,9 +68,21 @@ import static org.mockito.Mockito.*;
  */
 public class IotSceneRuleServiceImplTest extends BaseMockitoUnitTest {
 
+    /**
+     * 场景规则编号
+     */
     private static final Long SCENE_RULE_ID = 1L;
+    /**
+     * 租户编号
+     */
     private static final Long TENANT_ID = 1L;
+    /**
+     * 设备编号
+     */
     private static final Long DEVICE_ID = 100L;
+    /**
+     * 属性标识符
+     */
     private static final String PROPERTY_IDENTIFIER = "temperature";
 
     @InjectMocks
@@ -511,6 +523,9 @@ public class IotSceneRuleServiceImplTest extends BaseMockitoUnitTest {
         @Mock
         private IotProductService productService;
 
+        /**
+         * 定时条件的评估器
+         */
         private IotTimerConditionEvaluator timerConditionEvaluator;
 
         @BeforeEach
@@ -1001,7 +1016,7 @@ public class IotSceneRuleServiceImplTest extends BaseMockitoUnitTest {
             @Test
             @DisplayName("多条件组 OR 逻辑 + 组内 AND 逻辑综合测试")
             void testComplexOrAndLogic() {
-                // 条件组1：温度 > 30 AND 湿度 < 50（不满足）
+                // 条件组 1：温度 > 30 AND 湿度 < 50（不满足）
                 // 条件组2：温度 > 20 AND 设备在线（满足）
                 IotSceneRuleDO.TriggerCondition group1Cond1 = createDevicePropertyCondition(
                         DEVICE_ID, "temperature", IotSceneRuleConditionOperatorEnum.GREATER_THAN.getOperator(), "30");

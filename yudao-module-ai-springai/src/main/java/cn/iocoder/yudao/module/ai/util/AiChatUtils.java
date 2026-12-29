@@ -58,7 +58,13 @@ import java.util.Set;
  */
 public class AiChatUtils {
 
+    /**
+     * 工具上下文的键：登录用户
+     */
     public static final String TOOL_CONTEXT_LOGIN_USER = "LOGIN_USER";
+    /**
+     * 工具上下文的键：租户编号
+     */
     public static final String TOOL_CONTEXT_TENANT_ID = "TENANT_ID";
 
     /**

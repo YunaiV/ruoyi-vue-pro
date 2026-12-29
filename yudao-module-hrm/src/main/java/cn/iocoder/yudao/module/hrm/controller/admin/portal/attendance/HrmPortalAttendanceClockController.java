@@ -42,6 +42,9 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 @Validated
 public class HrmPortalAttendanceClockController {
 
+    /**
+     * 班次标题中的时间格式
+     */
     private static final DateTimeFormatter SHIFT_TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
 
     @Resource

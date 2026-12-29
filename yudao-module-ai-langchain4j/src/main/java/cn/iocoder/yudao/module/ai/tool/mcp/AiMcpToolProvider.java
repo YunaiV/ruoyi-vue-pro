@@ -372,8 +372,17 @@ public class AiMcpToolProvider implements AiToolProvider {
     @Accessors(fluent = true)
     private static class McpTool {
 
+        /**
+         * 工具名
+         */
         String name;
+        /**
+         * 工具所属的 MCP 服务
+         */
         AiMcpDO mcp;
+        /**
+         * MCP 服务返回的工具定义
+         */
         McpSchema.Tool tool;
 
     }
@@ -383,6 +392,9 @@ public class AiMcpToolProvider implements AiToolProvider {
      */
     private static class ToolSearchCallback implements AiToolCallback {
 
+        /**
+         * 工具定义：名称、描述与入参 Schema
+         */
         private static final AiToolDefinition DEFINITION = AiToolDefinition.builder().name(NAME_TOOL_SEARCH)
                 .description("按关键词检索可用的外部（MCP）工具，返回工具名、描述与入参 JSON Schema。")
                 .inputSchema("{\n"
@@ -393,6 +405,9 @@ public class AiMcpToolProvider implements AiToolProvider {
                         + "  \"required\": [\"query\"]\n"
                         + "}").build();
 
+        /**
+         * 可检索的工具；key 为工具名
+         */
         private final Map<String, McpTool> toolMap;
 
         ToolSearchCallback(Map<String, McpTool> toolMap) {
@@ -443,6 +458,9 @@ public class AiMcpToolProvider implements AiToolProvider {
      */
     private class ToolCallProxyCallback implements AiToolCallback {
 
+        /**
+         * 工具定义：名称、描述与入参 Schema
+         */
         private final AiToolDefinition definition = AiToolDefinition.builder().name(NAME_TOOL_CALL)
                 .description("调用外部（MCP）工具：name 为 " + NAME_TOOL_SEARCH + " 返回的工具名，arguments 为符合其入参 Schema 的对象。")
                 .inputSchema("{\n"
@@ -454,7 +472,13 @@ public class AiMcpToolProvider implements AiToolProvider {
                         + "  \"required\": [\"name\"]\n"
                         + "}").build();
 
+        /**
+         * 工具上下文
+         */
         private final AiToolContext context;
+        /**
+         * 可调用的工具；key 为工具名
+         */
         private final Map<String, McpTool> toolMap;
 
         ToolCallProxyCallback(AiToolContext context, Map<String, McpTool> toolMap) {

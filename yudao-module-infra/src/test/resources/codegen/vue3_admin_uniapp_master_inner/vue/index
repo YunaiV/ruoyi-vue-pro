@@ -18,9 +18,9 @@ definePage({
 })
 
 const { hasAccessByCodes } = useAccess()
-const list = ref<InfraStudentRespVO[]>([]) // 列表数据
-const pagingRef = ref<any>() // 分页组件引用
-const queryParams = ref<InfraStudentPageReqVO>({}) // 查询参数
+const list = ref<InfraStudentRespVO[]>([])
+const pagingRef = ref<any>()
+const queryParams = ref<InfraStudentPageReqVO>({})
 
 /** 返回上一页 */
 function handleBack() {

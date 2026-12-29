@@ -48,7 +48,7 @@ public class MesMdClientDO extends BaseDO {
      */
     private String description;
     /**
-     * 客户LOGO地址
+     * 客户 LOGO 地址
      */
     private String logo;
     /**

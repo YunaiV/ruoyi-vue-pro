@@ -39,8 +39,14 @@ import java.time.Duration;
  */
 public class S3FileClient extends AbstractFileClient<S3FileClientConfig> {
 
+    /**
+     * 预签名地址的默认有效期
+     */
     private static final Duration EXPIRATION_DEFAULT = Duration.ofHours(24);
 
+    /**
+     * Content-Disposition 的取值：作为附件下载
+     */
     private static final String CONTENT_DISPOSITION_ATTACHMENT = "attachment";
 
     private S3Client client;

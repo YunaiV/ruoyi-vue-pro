@@ -47,6 +47,9 @@ import static cn.iocoder.yudao.module.ai.service.workflow.graph.AiWorkflowRunGra
 @Slf4j
 public class AiWorkflowOcrNodeHandler implements AiWorkflowNodeHandler {
 
+    /**
+     * 节点名称，用于错误信息
+     */
     private static final String NAME = "文字识别";
 
     @Resource

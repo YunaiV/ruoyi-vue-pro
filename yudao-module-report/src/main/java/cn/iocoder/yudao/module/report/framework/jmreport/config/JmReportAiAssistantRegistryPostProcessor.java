@@ -33,8 +33,14 @@ import java.util.List;
 @RequiredArgsConstructor
 public class JmReportAiAssistantRegistryPostProcessor implements BeanDefinitionRegistryPostProcessor {
 
+    /**
+     * 未配置状态的 AI 助手 Bean 名称
+     */
     static final String DISABLED_BEAN_NAME = "jmReportAiAssistantDisabledService";
 
+    /**
+     * 积木报表的包名前缀
+     */
     private static final String JIMU_PACKAGE_PREFIX = "org.jeecg.";
 
     /**

@@ -41,6 +41,9 @@ public class AiParallelWebSearchClientTest {
      * 服务端错误信息中的私有内容，不能出现在异常中
      */
     private static final String PRIVATE_MARKER = "CLIENT_PRIVATE_MARKER_215";
+    /**
+     * 搜索工具的返回结果
+     */
     private static final String SEARCH_RESULT = "{\"content\":[],\"structuredContent\":{\"results\":["
             + "{\"url\":\"https://example.com/a\",\"title\":\"A\",\"excerpts\":[\"摘录 A\"]}]}}";
 
@@ -578,10 +581,25 @@ public class AiParallelWebSearchClientTest {
 
     private static class Request {
 
+        /**
+         * 请求方法
+         */
         private final String method;
+        /**
+         * User-Agent 请求头
+         */
         private final String userAgent;
+        /**
+         * MCP 会话编号
+         */
         private final String sessionId;
+        /**
+         * MCP 协议版本
+         */
         private final String protocolVersion;
+        /**
+         * 请求内容
+         */
         private final JsonNode body;
 
         private Request(String method, String userAgent, String sessionId, String protocolVersion, JsonNode body) {

@@ -40,7 +40,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 @Slf4j
 public class HuaweiSmsClient extends AbstractSmsClient {
 
-    private static final String URL = "https://smsapi.cn-north-4.myhuaweicloud.com:443/sms/batchSendSms/v1";//APP接入地址+接口访问URI
+    private static final String URL = "https://smsapi.cn-north-4.myhuaweicloud.com:443/sms/batchSendSms/v1";// APP 接入地址 + 接口访问 URI
     private static final String HOST = "smsapi.cn-north-4.myhuaweicloud.com:443";
     private static final String SIGNEDHEADERS = "content-type;host;x-sdk-date";
 

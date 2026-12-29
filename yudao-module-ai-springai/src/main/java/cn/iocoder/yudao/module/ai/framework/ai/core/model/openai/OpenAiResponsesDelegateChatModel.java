@@ -55,6 +55,9 @@ public class OpenAiResponsesDelegateChatModel implements ChatModel {
      * 推理摘要：由模型选择详略
      */
     private static final String REASONING_SUMMARY_AUTO = "auto";
+    /**
+     * 思考强度：关闭思考
+     */
     private static final String REASONING_EFFORT_NONE = "none";
     /**
      * 无状态调用相关的请求字段：由 SDK 固定发送（store=false、include reasoning.encrypted_content），

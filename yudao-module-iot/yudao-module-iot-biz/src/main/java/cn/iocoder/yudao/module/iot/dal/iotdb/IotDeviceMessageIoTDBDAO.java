@@ -48,7 +48,13 @@ import static cn.iocoder.yudao.module.iot.dal.iotdb.IotDeviceMessageIoTDBCodec.*
 @Slf4j
 public class IotDeviceMessageIoTDBDAO implements IotDeviceMessageDAO {
 
+    /**
+     * 列类别：标签列
+     */
     private static final String CATEGORY_TAG = "TAG";
+    /**
+     * 列类别：数据列
+     */
     private static final String CATEGORY_FIELD = "FIELD";
 
     /**

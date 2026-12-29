@@ -81,7 +81,13 @@ public class ImageStubServer implements AutoCloseable {
     @AllArgsConstructor
     public static class StubResponse {
 
+        /**
+         * 响应状态码
+         */
         private int status;
+        /**
+         * 响应内容
+         */
         private String body;
 
     }
@@ -90,11 +96,29 @@ public class ImageStubServer implements AutoCloseable {
     @AllArgsConstructor
     public static class StubRequest {
 
+        /**
+         * 请求方法
+         */
         private String method;
+        /**
+         * 请求路径
+         */
         private String path;
+        /**
+         * Authorization 请求头
+         */
         private String authorization;
+        /**
+         * Accept 请求头
+         */
         private String accept;
+        /**
+         * 异步调用的请求头
+         */
         private String async;
+        /**
+         * 请求内容
+         */
         private String body;
 
     }

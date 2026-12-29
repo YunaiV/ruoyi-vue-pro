@@ -27,8 +27,14 @@ import static cn.iocoder.yudao.module.ai.framework.ai.core.model.AiModelTestUtil
  */
 public class MiniMaxChatModelTests {
 
+    /**
+     * MiniMax API Key，从环境变量读取
+     */
     private static final String API_KEY = SystemUtil.get("MINIMAX_API_KEY",
             "sk-xxxx"); // 按需改成你的 MiniMax API Key
+    /**
+     * 测试用的模型标识
+     */
     private static final String MODEL = SystemUtil.get("MINIMAX_MODEL",
             MiniMaxChatModel.MODEL_DEFAULT);
 

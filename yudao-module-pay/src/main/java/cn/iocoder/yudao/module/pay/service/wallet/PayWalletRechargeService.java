@@ -18,7 +18,7 @@ public interface PayWalletRechargeService {
      * @param userId      用户编号
      * @param userType    用户类型
      * @param createReqVO 钱包充值请求 VO
-     * @param userIp  用户Ip
+     * @param userIp      用户 IP
      * @return 钱包充值记录
      */
     PayWalletRechargeDO createWalletRecharge(Long userId, Integer userType, String userIp,
@@ -57,7 +57,7 @@ public interface PayWalletRechargeService {
      *
      * @param id          钱包充值记录编号
      * @param refundId    钱包充值退款编号（格式：{id}-refund）
-     * @param payRefundId 退款单id
+     * @param payRefundId 退款单编号
      */
     void updateWalletRechargeRefunded(Long id, String refundId, Long payRefundId);
 

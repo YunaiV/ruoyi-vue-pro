@@ -12,9 +12,18 @@ import jakarta.validation.constraints.NotEmpty;
 @Data
 public class PayProperties {
 
+    /**
+     * 支付订单号的默认前缀
+     */
     private static final String ORDER_NO_PREFIX = "P";
+    /**
+     * 退款单号的默认前缀
+     */
     private static final String REFUND_NO_PREFIX = "R";
 
+    /**
+     * 默认的钱包支付应用标识
+     */
     private static final String WALLET_PAY_APP_KEY_DEFAULT = "wallet";
 
     /**

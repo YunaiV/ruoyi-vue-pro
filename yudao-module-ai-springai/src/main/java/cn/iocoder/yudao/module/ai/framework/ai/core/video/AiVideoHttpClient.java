@@ -63,8 +63,17 @@ public class AiVideoHttpClient {
     @AllArgsConstructor
     public static class HttpResult {
 
+        /**
+         * 响应状态码
+         */
         private final int status;
+        /**
+         * 响应头
+         */
         private final HttpHeaders headers;
+        /**
+         * 响应内容
+         */
         private final byte[] body;
 
         public boolean is2xx() {
