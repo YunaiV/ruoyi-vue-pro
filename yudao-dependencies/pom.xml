@@ -27,9 +27,9 @@
         <servlet.versoin>2.5</servlet.versoin>
         <!-- DB 相关 -->
         <druid.version>1.2.28</druid.version>
-        <mybatis.version>3.5.19</mybatis.version>
+        <mybatis.version>3.5.20</mybatis.version>
         <mybatis-plus.version>3.5.19</mybatis-plus.version>
-        <mybatis-plus-join.version>1.5.9</mybatis-plus-join.version>
+        <mybatis-plus-join.version>1.5.11</mybatis-plus-join.version>
         <easy-es.version>3.0.2</easy-es.version>
         <elasticsearch-client.version>7.17.28</elasticsearch-client.version>
         <jakarta-json.version>2.1.3</jakarta-json.version>
@@ -50,7 +50,7 @@
         <!-- 监控相关 -->
         <skywalking.version>9.8.0</skywalking.version>
         <spring-boot-admin.version>2.7.16</spring-boot-admin.version>
-        <opentelemetry.version>1.68.0</opentelemetry.version>
+        <opentelemetry.version>1.69.1</opentelemetry.version>
         <!-- Test 测试相关 -->
         <podam.version>7.2.11.RELEASE</podam.version> <!-- Spring Boot 2.X 最多使用 7.2.11 版本 -->
         <jedis-mock.version>1.1.21</jedis-mock.version>
@@ -63,40 +63,40 @@
         <sensitive-word.version>0.29.5</sensitive-word.version>
         <pinyin4j.version>2.5.1</pinyin4j.version>
         <lombok.version>1.18.48</lombok.version>
-        <mapstruct.version>1.7.0.Beta2</mapstruct.version>
+        <mapstruct.version>1.7.0</mapstruct.version>
         <hutool-5.version>5.8.48</hutool-5.version>
         <fesod.version>2.1.0-incubating</fesod.version>
         <aviator.version>5.4.4</aviator.version>
-        <velocity.version>2.4</velocity.version> <!-- JDK8 不能从 2.4 升级到 2.4.1，会报包不存在！！！！ -->
-        <fastjson2.version>2.0.66</fastjson2.version>
+        <velocity.version>2.5</velocity.version> <!-- JDK8 不能从 2.4 升级到 2.4.1，会报包不存在！！！！ -->
+        <fastjson2.version>2.0.67</fastjson2.version>
         <guava.version>33.8.0-jre</guava.version>
         <transmittable-thread-local.version>2.14.5</transmittable-thread-local.version>
         <commons-net.version>3.13.0</commons-net.version>
         <commons-lang3.version>3.22.0</commons-lang3.version>
-        <jsch.version>2.28.8</jsch.version>
+        <jsch.version>2.28.10</jsch.version>
         <tika-core.version>2.9.4</tika-core.version> <!-- JDK8 不能从 2.9.3 升级到 3.X，会报 JDK8 不支持 -->
         <pdfbox.version>2.0.37</pdfbox.version> <!-- Tika 2.9.X 的 PDF 解析基于 PDFBox 2.X，不能升级到 3.X，否则 PDF 解析报 NoSuchMethodError -->
         <ip2region.version>2.7.0</ip2region.version>
         <bizlog-sdk.version>3.0.6</bizlog-sdk.version>
-        <netty.version>4.2.21.Final</netty.version>
+        <netty.version>4.2.22.Final</netty.version>
         <mqtt.version>1.2.5</mqtt.version>
         <vertx.version>4.5.36</vertx.version>
         <okhttp.version>5.5.1</okhttp.version>
-        <okio.version>3.18.1</okio.version>
+        <okio.version>3.19.0</okio.version>
         <californium.version>3.14.0</californium.version>
         <j2mod.version>3.4.0</j2mod.version>
         <httpclient5.version>5.5.1</httpclient5.version> <!-- WxJava 4.8.x 需要 HttpClient5 5.4+，Spring Boot 2.7 默认 5.1.4 不兼容；JDK8 兼容不能升级到 5.5.2+ -->
         <httpcore5.version>5.3.6</httpcore5.version> <!-- 配套 httpclient5 5.5.1，Spring Boot 2.7 默认 5.1.5 不兼容 -->
         <rhino.version>1.7.15.1</rhino.version>
         <!-- 三方云服务相关 -->
-        <awssdk.version>2.59.4</awssdk.version>
+        <awssdk.version>2.61.7</awssdk.version>
         <justauth.version>1.16.7</justauth.version>
         <justauth-starter.version>1.4.0</justauth-starter.version>
         <jimureport.version>2.3.4</jimureport.version> <!-- JimuBI 2.3.2 依赖此版本中的 JimuAiConfigBean，升级到 2.5.4 会导致启动失败 -->
         <jimubi.version>2.3.2</jimubi.version>
         <ureport2.version>2.0.1</ureport2.version>
-        <weixin-java.version>4.8.6-20261108.214338</weixin-java.version>
-        <alipay-sdk-java.version>4.40.1067.ALL</alipay-sdk-java.version>
+        <weixin-java.version>4.8.7.B</weixin-java.version>
+        <alipay-sdk-java.version>4.40.1129.ALL</alipay-sdk-java.version>
         <!-- 专属于 JDK8 安全漏洞升级 -->
         <logback.version>1.2.13</logback.version> <!-- 无法使用 1.3.X 版本，启动会报错 -->
         <micrometer.version>1.15.12</micrometer.version>
@@ -109,13 +109,13 @@
         <langchain4j.version>1.25.0-jdk8-preview-20261202</langchain4j.version>
         <agentscope-a2a-sdk.version>2.1.0-jdk8-preview-20261202</agentscope-a2a-sdk.version> <!-- A2A Java SDK 1.5 的 JDK8 版本 -->
         <jgit.version>5.13.5.202508271544-r</jgit.version> <!-- JDK8 只能使用 5.13.X，6.X 起需要 JDK11 -->
-        <nacos-client.version>3.3.0</nacos-client.version>
-        <volcengine-ark-runtime.version>2.0.34</volcengine-ark-runtime.version>
+        <nacos-client.version>3.3.1</nacos-client.version>
+        <volcengine-ark-runtime.version>2.0.44</volcengine-ark-runtime.version>
         <tencentcloud-sdk.version>3.1.1373</tencentcloud-sdk.version>
-        <volc-sdk.version>1.0.221</volc-sdk.version>
+        <volc-sdk.version>1.0.295</volc-sdk.version>
         <!-- https://mvnrepository.com/artifact/com.alibaba/dashscope-sdk-java -->
         <!-- 注意：显式声明，覆盖 TinyFlow（agents-flex-image-qwen）间接引入的 2.18.2 -->
-        <dashscope-sdk.version>2.23.6</dashscope-sdk.version>
+        <dashscope-sdk.version>2.23.8</dashscope-sdk.version>
         <langgraph4j.version>1.9.10-jdk8-20261128</langgraph4j.version>
     </properties>
 
