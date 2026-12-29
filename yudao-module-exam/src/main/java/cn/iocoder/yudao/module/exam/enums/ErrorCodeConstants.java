@@ -64,6 +64,7 @@ public interface ErrorCodeConstants {
     ErrorCode EXAM_SCORE_PUBLISH_MARKING = new ErrorCode(1_075_004_014, "还有 {} 份答卷未完成，无法公布成绩");
     ErrorCode EXAM_QUESTION_NOT_EXISTS = new ErrorCode(1_075_004_015, "考试中不存在该试题");
     ErrorCode EXAM_PASSWORD_REQUIRED = new ErrorCode(1_075_004_017, "请填写考场口令");
+    ErrorCode EXAM_RANK_NOT_VISIBLE = new ErrorCode(1_075_004_018, "成绩排名未公布，暂时不能查看");
 
     // ========== 考生名单 1-075-005-000 ==========
     ErrorCode CANDIDATE_NOT_EXISTS = new ErrorCode(1_075_005_000, "考生不在考试名单中");

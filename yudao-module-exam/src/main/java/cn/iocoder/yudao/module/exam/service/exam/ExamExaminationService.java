@@ -114,6 +114,14 @@ public interface ExamExaminationService {
     ExamExaminationDO validateExamPublished(Long id);
 
     /**
+     * 校验考试存在，且已发布或已归档；用于归档后仍可查看的场景，如成绩排名
+     *
+     * @param id 编号
+     * @return 考试
+     */
+    ExamExaminationDO validateExamReleased(Long id);
+
+    /**
      * 查询考试的有效结束时间 = max(考试截止时间, 正常考生的个人截止时间, 答题中答卷的截止时间)
      *
      * @param exam 考试

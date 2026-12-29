@@ -130,6 +130,9 @@ public class ExamExaminationSaveReqVO {
     @InEnum(ExamStandardAnswerVisibleTypeEnum.class)
     private Integer standardAnswerVisibleType;
 
+    @Schema(description = "是否公布成绩排名；为空表示不公布", example = "true")
+    private Boolean rankVisible;
+
     @Schema(description = "证书模板编号，为空表示不颁证", example = "1024")
     private Long certificateTemplateId;
 

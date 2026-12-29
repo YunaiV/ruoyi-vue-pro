@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminationSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.monitor.ExamMonitorSummaryRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamRankRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamStatisticsRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperComposeSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperSaveReqVO;
@@ -12,13 +13,20 @@ import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortal
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerItemReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerStartReqVO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamCandidateDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
+import cn.iocoder.yudao.module.exam.dal.mysql.answer.ExamAnswerMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.answer.ExamAnswerQuestionMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.bank.ExamBankMapper;
+import cn.iocoder.yudao.module.exam.dal.mysql.exam.ExamCandidateMapper;
+import cn.iocoder.yudao.module.exam.dal.mysql.exam.ExamExaminationMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.question.ExamQuestionMapper;
+import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerStatusEnum;
+import cn.iocoder.yudao.module.exam.enums.exam.ExamPassStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScopeTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScoreStrategyEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScoreVisibleTypeEnum;
@@ -59,9 +67,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.EXAM_NOT_PUBLISHED;
+import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.EXAM_RANK_NOT_VISIBLE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -96,6 +109,12 @@ public class ExamStatisticsServiceImplTest extends BaseDbUnitTest {
     private ExamBankMapper bankMapper;
     @Resource
     private ExamQuestionMapper questionMapper;
+    @Resource
+    private ExamExaminationMapper examMapper;
+    @Resource
+    private ExamCandidateMapper candidateMapper;
+    @Resource
+    private ExamAnswerMapper answerMapper;
     @Resource
     private ExamAnswerQuestionMapper answerQuestionMapper;
 
@@ -206,6 +225,153 @@ public class ExamStatisticsServiceImplTest extends BaseDbUnitTest {
         assertEquals(2, deptMap.get(10L).getCandidateCount());
         assertEquals(1, deptMap.get(10L).getPassCount());
         assertEquals(2, deptMap.get(0L).getCandidateCount());
+    }
+
+    @Test
+    public void testGetExamRank() {
+        // 准备参数：考生名单里的 A、B 没有出分，不参与排名
+        Long examinationId = createExam(false, exam -> {});
+        // mock 数据：成绩、用时依次打乱；1003 与 1004 并列，但 1004 先交卷
+        LocalDateTime startTime = LocalDateTime.now().withNano(0).minusHours(1);
+        createRankCandidate(examinationId, 1001L, "80", ExamPassStatusEnum.PASSED, startTime, startTime.plusSeconds(100));
+        createRankCandidate(examinationId, 1002L, "90", ExamPassStatusEnum.PASSED, startTime, startTime.plusSeconds(500));
+        createRankCandidate(examinationId, 1003L, "90.00", ExamPassStatusEnum.PASSED,
+                startTime.plusSeconds(60), startTime.plusSeconds(660));
+        createRankCandidate(examinationId, 1004L, "90", ExamPassStatusEnum.PASSED, startTime, startTime.plusSeconds(600));
+        // mock 数据：违纪的考生，成绩最高也不参与排名
+        createRankCandidate(examinationId, 1005L, "100", ExamPassStatusEnum.VIOLATION, startTime, startTime.plusSeconds(10));
+
+        // 调用
+        ExamRankRespVO rank = statisticsService.getExamRank(examinationId);
+        // 断言：管理端没有本人的信息
+        assertEquals(4, rank.getTotalCount());
+        assertNull(rank.getMyRank());
+        // 断言：成绩倒序，成绩相同时用时短的在前；成绩与用时都相同时并列，并占用后面的名次
+        List<ExamRankRespVO.Item> items = rank.getList();
+        assertEquals(Arrays.asList(1002L, 1004L, 1003L, 1001L), convertList(items, ExamRankRespVO.Item::getUserId));
+        assertEquals(Arrays.asList(1, 2, 2, 4), convertList(items, ExamRankRespVO.Item::getRank));
+        assertEquals(Arrays.asList(500L, 600L, 600L, 100L),
+                convertList(items, ExamRankRespVO.Item::getDurationSeconds));
+        assertEquals(startTime.plusSeconds(500), items.get(0).getSubmitTime());
+        assertEquals(ExamPassStatusEnum.PASSED.getStatus(), items.get(0).getPassStatus());
+    }
+
+    @Test
+    public void testGetExamRank_submitTimeNull() {
+        // 准备参数
+        Long examinationId = createExam(false, exam -> {});
+        // mock 数据：1001 没有交卷时间，1002 的交卷时间早于开考时间
+        LocalDateTime startTime = LocalDateTime.now().withNano(0).minusHours(1);
+        createRankCandidate(examinationId, 1001L, "90", ExamPassStatusEnum.PASSED, startTime, null);
+        createRankCandidate(examinationId, 1002L, "90", ExamPassStatusEnum.PASSED, startTime, startTime.minusSeconds(10));
+        createRankCandidate(examinationId, 1003L, "90", ExamPassStatusEnum.PASSED, startTime, startTime.plusSeconds(600));
+
+        // 调用
+        List<ExamRankRespVO.Item> items = statisticsService.getExamRank(examinationId).getList();
+        // 断言：用时最小为 0；没有用时的排在同分的最后
+        assertEquals(Arrays.asList(1002L, 1003L, 1001L), convertList(items, ExamRankRespVO.Item::getUserId));
+        assertEquals(Arrays.asList(1, 2, 3), convertList(items, ExamRankRespVO.Item::getRank));
+        assertEquals(0L, items.get(0).getDurationSeconds());
+        assertEquals(600L, items.get(1).getDurationSeconds());
+        assertNull(items.get(2).getDurationSeconds());
+    }
+
+    @Test
+    public void testGetExamRankByUserId_limit() {
+        // 准备参数
+        Long examinationId = createExam(false, exam -> exam.setRankVisible(true));
+        // mock 数据：60 名考生，成绩依次为 100、99、...、41
+        LocalDateTime startTime = LocalDateTime.now().withNano(0).minusHours(1);
+        for (int i = 0; i < 60; i++) {
+            createRankCandidate(examinationId, 1001L + i, String.valueOf(100 - i), ExamPassStatusEnum.PASSED,
+                    startTime, startTime.plusSeconds(600 + i));
+        }
+
+        // 调用，并断言：第 55 名的考生，不在前 50 条里，但仍然返回本人的名次
+        ExamRankRespVO rank = statisticsService.getExamRankByUserId(examinationId, 1055L);
+        assertEquals(60, rank.getTotalCount());
+        assertEquals(50, rank.getList().size());
+        assertEquals(50, rank.getList().get(49).getRank());
+        assertEquals(0, filterList(rank.getList(), ExamRankRespVO.Item::getSelf).size());
+        assertEquals(55, rank.getMyRank());
+        assertEquals(0, new BigDecimal("46").compareTo(rank.getMyScore()));
+        assertEquals(654L, rank.getMyDurationSeconds());
+
+        // 调用，并断言：第 2 名的考生，只标记本人
+        rank = statisticsService.getExamRankByUserId(examinationId, 1002L);
+        assertEquals(2, rank.getMyRank());
+        assertEquals(Collections.singletonList(1002L), convertList(
+                filterList(rank.getList(), ExamRankRespVO.Item::getSelf), ExamRankRespVO.Item::getUserId));
+
+        // 调用，并断言：A 没有出分，不返回本人的名次
+        rank = statisticsService.getExamRankByUserId(examinationId, USER_ID_A);
+        assertEquals(60, rank.getTotalCount());
+        assertNull(rank.getMyRank());
+        assertNull(rank.getMyScore());
+        assertNull(rank.getMyDurationSeconds());
+    }
+
+    @Test
+    public void testGetExamRankByUserId_notVisible() {
+        // 准备参数：A 没有公布排名，成绩即时可见；B 公布排名，成绩手动公布
+        Long examinationIdA = createExam(false, exam -> {});
+        Long examinationIdB = createExam(false, exam -> exam.setRankVisible(true)
+                .setScoreVisibleType(ExamScoreVisibleTypeEnum.MANUAL.getType()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> statisticsService.getExamRankByUserId(examinationIdA, USER_ID_A),
+                EXAM_RANK_NOT_VISIBLE);
+        assertServiceException(() -> statisticsService.getExamRankByUserId(examinationIdB, USER_ID_A),
+                EXAM_RANK_NOT_VISIBLE);
+
+        // 调用，并断言：B 公布成绩后可见
+        examMapper.updateById(new ExamExaminationDO().setId(examinationIdB).setScorePublishTime(LocalDateTime.now()));
+        assertEquals(0, statisticsService.getExamRankByUserId(examinationIdB, USER_ID_A).getTotalCount());
+    }
+
+    @Test
+    public void testGetExamRankByUserId_archived() {
+        // 准备参数：公布排名的考试，A 交卷后考试结束并归档
+        Long examinationId = createExam(false, exam -> exam.setRankVisible(true));
+        submitAnswer(examinationId, USER_ID_A, false);
+        examMapper.updateById(new ExamExaminationDO().setId(examinationId).setEndTime(LocalDateTime.now().minusMinutes(1)));
+        examService.archiveExam(examinationId);
+
+        // 调用
+        ExamRankRespVO rank = statisticsService.getExamRankByUserId(examinationId, USER_ID_A);
+        // 断言：归档后仍可查看排名
+        assertEquals(1, rank.getTotalCount());
+        assertEquals(1, rank.getMyRank());
+        assertEquals(0, new BigDecimal("8").compareTo(rank.getMyScore()));
+        // 断言：只允许已发布考试的校验，仍然拒绝已归档的考试
+        assertServiceException(() -> examService.validateExamPublished(examinationId), EXAM_NOT_PUBLISHED);
+    }
+
+    @Test
+    public void testGetExamRankByUserId_draft() {
+        // 准备参数：公布排名的考试，发布后撤回为草稿
+        Long examinationId = createExam(false, exam -> exam.setRankVisible(true));
+        examService.withdrawExam(examinationId);
+
+        // 调用，并断言异常
+        assertServiceException(() -> statisticsService.getExamRankByUserId(examinationId, USER_ID_A),
+                EXAM_NOT_PUBLISHED);
+    }
+
+    /**
+     * 新增已出分的考生，以及有效答卷
+     */
+    private void createRankCandidate(Long examinationId, Long userId, String finalScore, ExamPassStatusEnum passStatus,
+                                     LocalDateTime startTime, LocalDateTime submitTime) {
+        ExamCandidateDO candidate = new ExamCandidateDO().setExaminationId(examinationId).setUserId(userId)
+                .setFinalScore(new BigDecimal(finalScore)).setPassStatus(passStatus.getStatus());
+        candidateMapper.insert(candidate);
+        ExamAnswerDO answer = new ExamAnswerDO().setExaminationId(examinationId).setPaperId(1L)
+                .setCandidateId(candidate.getId()).setUserId(userId).setStartTime(startTime)
+                .setDeadlineTime(startTime.plusHours(1)).setSubmitTime(submitTime)
+                .setStatus(ExamAnswerStatusEnum.FINISHED.getStatus());
+        answerMapper.insert(answer);
+        candidateMapper.updateById(new ExamCandidateDO().setId(candidate.getId()).setValidAnswerId(answer.getId()));
     }
 
     private static AdminUserRespDTO buildUser(Long id, Long deptId) {

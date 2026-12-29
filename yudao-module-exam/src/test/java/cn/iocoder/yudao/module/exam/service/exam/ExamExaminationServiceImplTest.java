@@ -325,6 +325,22 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testUpdateExam_publishedRankVisible() {
+        // 准备参数：没有传递是否公布排名，默认不公布
+        Long examinationId = createExam(false, exam -> {});
+        ExamExaminationDO exam = examMapper.selectById(examinationId);
+        assertFalse(exam.getRankVisible());
+        ExamExaminationSaveReqVO reqVO = buildExamSaveReqVO(exam.getPaperId(), false).setId(examinationId)
+                .setStartTime(exam.getStartTime()).setEndTime(exam.getEndTime());
+
+        // 调用，并断言：已发布的考试，可以随时开启、关闭
+        examService.updateExam(reqVO.setRankVisible(true));
+        assertTrue(examMapper.selectById(examinationId).getRankVisible());
+        examService.updateExam(reqVO.setRankVisible(false));
+        assertFalse(examMapper.selectById(examinationId).getRankVisible());
+    }
+
+    @Test
     public void testUpdateExam_publishedAntiCheatConfig() {
         // 准备参数：旧考试的配置里，没有切屏上限、水印、禁止复制
         Long examinationId = createExam(false, exam -> exam.getAntiCheatConfig().setMaxSwitchCount(null));
@@ -415,7 +431,7 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCopyExam() {
         // 准备参数
-        Long examinationId = createExam(false, exam -> {});
+        Long examinationId = createExam(false, exam -> exam.setRankVisible(true));
 
         // 调用
         Long newExaminationId = examService.copyExam(examinationId);
@@ -424,6 +440,7 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
         assertEquals("考试 - 副本", newExam.getName());
         assertEquals(ExamExaminationStatusEnum.DRAFT.getStatus(), newExam.getStatus());
         assertNull(newExam.getPublishTime());
+        assertTrue(newExam.getRankVisible());
         assertEquals(Collections.singleton(MARKER_USER_ID), examService.getExamMarkerUserIds(newExaminationId));
     }
 

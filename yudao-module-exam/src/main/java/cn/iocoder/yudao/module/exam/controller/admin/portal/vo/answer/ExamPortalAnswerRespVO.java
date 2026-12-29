@@ -33,6 +33,9 @@ public class ExamPortalAnswerRespVO {
     @Schema(description = "成绩是否已公布", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean scoreVisible;
 
+    @Schema(description = "成绩排名是否可见", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+    private Boolean rankVisible;
+
     @Schema(description = "满分", example = "100")
     private BigDecimal fullScore;
 

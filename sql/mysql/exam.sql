@@ -187,6 +187,7 @@ CREATE TABLE `exam_examination` (
   `score_visible_type` tinyint NOT NULL DEFAULT 1 COMMENT '成绩公布策略（枚举 ExamScoreVisibleTypeEnum）',
   `score_publish_time` datetime NULL DEFAULT NULL COMMENT '成绩公布时间',
   `standard_answer_visible_type` tinyint NOT NULL DEFAULT 2 COMMENT '标准答案与解析可见策略（枚举 ExamStandardAnswerVisibleTypeEnum）',
+  `rank_visible` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否公布成绩排名',
   `certificate_template_id` bigint NULL DEFAULT NULL COMMENT '证书模板编号；为空表示不颁发证书',
   `corrections` text NULL COMMENT '试题勘误列表；同一道题只保留最后一次，交卷判分时使用',
   `status` tinyint NOT NULL DEFAULT 0 COMMENT '考试状态（枚举 ExamExaminationStatusEnum）',

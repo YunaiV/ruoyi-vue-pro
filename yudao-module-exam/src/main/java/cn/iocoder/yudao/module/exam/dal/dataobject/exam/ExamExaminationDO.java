@@ -166,6 +166,10 @@ public class ExamExaminationDO extends TenantBaseDO {
      */
     private Integer standardAnswerVisibleType;
     /**
+     * 是否公布成绩排名；成绩公布后，考生才能看到排名
+     */
+    private Boolean rankVisible;
+    /**
      * 证书模板编号；为空表示不颁发证书
      *
      * 关联 {@link ExamCertificateTemplateDO#getId()}

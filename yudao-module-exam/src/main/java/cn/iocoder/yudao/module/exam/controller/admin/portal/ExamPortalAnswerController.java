@@ -7,6 +7,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamRankRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerBaseReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerDetailRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerEnterReqVO;
@@ -25,6 +26,7 @@ import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamPortalAnswerResultEnum;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
+import cn.iocoder.yudao.module.exam.service.exam.ExamStatisticsService;
 import cn.iocoder.yudao.module.exam.service.mark.ExamMarkService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
 import cn.iocoder.yudao.module.exam.util.ExamAnswerUtils;
@@ -73,6 +75,8 @@ public class ExamPortalAnswerController {
     private ExamPaperService paperService;
     @Resource
     private ExamMarkService markService;
+    @Resource
+    private ExamStatisticsService statisticsService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -156,6 +160,14 @@ public class ExamPortalAnswerController {
                 .setAdjusted(!records.isEmpty())
                 .setSections(buildSectionList(answer, questions, answerVisible))
                 .setQuestions(convertList(questions, question -> buildQuestion(question, answerVisible)));
+
+        // 3. 拼接本场排名：按考生的最终成绩计算，与查看的是第几次作答无关；违纪作废的答卷已在步骤 1 拦截
+        boolean rankVisible = ExamAnswerUtils.isRankVisible(exam);
+        respVO.setRankVisible(rankVisible);
+        if (rankVisible) {
+            ExamRankRespVO rank = statisticsService.getExamRankByUserId(exam.getId(), answer.getUserId());
+            respVO.setRank(rank.getMyRank()).setRankTotal(rank.getTotalCount());
+        }
         return success(respVO);
     }
 
@@ -186,7 +198,7 @@ public class ExamPortalAnswerController {
                 .setAttemptIndex(answer.getAttemptIndex()).setSubmitTime(answer.getSubmitTime())
                 .setSubmitType(answer.getSubmitType()).setFullScore(answer.getFullScore())
                 .setInvalid(ObjUtil.equal(answer.getStatus(), ExamAnswerStatusEnum.INVALID.getStatus()))
-                .setScoreVisible(scoreVisible);
+                .setScoreVisible(scoreVisible).setRankVisible(ExamAnswerUtils.isRankVisible(exam));
         // 成绩未公布时不返回，不能只依赖前端隐藏
         if (scoreVisible) {
             respVO.setTotalScore(answer.getTotalScore()).setPassed(answer.getPassed());

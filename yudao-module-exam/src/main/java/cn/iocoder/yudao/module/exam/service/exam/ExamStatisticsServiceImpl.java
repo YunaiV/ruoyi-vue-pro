@@ -5,7 +5,9 @@ import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.monitor.ExamMonitorSummaryRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamQuestionOptionStatRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamRankRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamStatisticsRespVO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamCandidateDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
@@ -30,22 +32,27 @@ import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.findFirst;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.EXAM_QUESTION_NOT_EXISTS;
+import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.EXAM_RANK_NOT_VISIBLE;
 
 /**
  * 考试监控与统计 Service 实现类
@@ -74,6 +81,10 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
      * 得分率分段的名称；与 {@link #SCORE_RANGE_MINS} 按下标一一对应，用于成绩分布图的横轴
      */
     private static final String[] SCORE_RANGE_NAMES = {"60% 以下", "60% ~ 70%", "70% ~ 80%", "80% ~ 90%", "90% 及以上"};
+    /**
+     * 考生可见的排行榜，最多返回的条数
+     */
+    private static final int RANK_LIST_LIMIT = 50;
 
     @Resource
     private ExamExaminationService examService;
@@ -301,6 +312,96 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
         ExamAnswerQuestionDO question = answerService.getAnswerQuestionByExaminationIdAndQuestionId(
                 exam.getId(), questionId);
         return question != null ? question.getSnapshot() : null;
+    }
+
+    // ========== 成绩排名 ==========
+
+    @Override
+    public ExamRankRespVO getExamRank(Long examinationId) {
+        // 校验存在
+        examService.validateExamExists(examinationId);
+
+        // 计算排名
+        List<ExamRankRespVO.Item> items = buildRankItemList(examinationId);
+        return new ExamRankRespVO().setTotalCount(items.size()).setList(items);
+    }
+
+    @Override
+    public ExamRankRespVO getExamRankByUserId(Long examinationId, Long userId) {
+        // 1. 校验考试已发布或已归档，且排名已公布
+        ExamExaminationDO exam = examService.validateExamReleased(examinationId);
+        if (!ExamAnswerUtils.isRankVisible(exam)) {
+            throw exception(EXAM_RANK_NOT_VISIBLE);
+        }
+
+        // 2. 计算全部考生的排名，并标记本人
+        List<ExamRankRespVO.Item> items = buildRankItemList(examinationId);
+        items.forEach(item -> item.setSelf(ObjUtil.equal(item.getUserId(), userId)));
+
+        // 3. 排行榜只返回前若干条；本人不在其中时，仍然返回本人的名次
+        ExamRankRespVO respVO = new ExamRankRespVO().setTotalCount(items.size())
+                .setList(CollUtil.sub(items, 0, RANK_LIST_LIMIT));
+        ExamRankRespVO.Item selfItem = findFirst(items, ExamRankRespVO.Item::getSelf);
+        if (selfItem != null) {
+            respVO.setMyRank(selfItem.getRank()).setMyScore(selfItem.getScore())
+                    .setMyDurationSeconds(selfItem.getDurationSeconds());
+        }
+        return respVO;
+    }
+
+    /**
+     * 构建排名列表：只包含已出分、非违纪的考生
+     *
+     * 按成绩倒序、用时正序、交卷时间正序、考生编号正序排列；成绩与用时都相同时名次并列，并占用后面的名次，如 1、2、2、4
+     *
+     * @param examinationId 考试编号
+     * @return 排名列表，按名次正序
+     */
+    private List<ExamRankRespVO.Item> buildRankItemList(Long examinationId) {
+        // 1. 查询参与排名的考生，以及他们的有效答卷；先按考生编号排序，后续的稳定排序会保留该顺序
+        List<ExamCandidateDO> candidates = candidateService.getCandidateListByExaminationId(examinationId);
+        List<ExamCandidateDO> rankCandidates = filterList(candidates, candidate -> candidate.getFinalScore() != null
+                && candidate.getValidAnswerId() != null
+                && ObjUtil.notEqual(candidate.getPassStatus(), ExamPassStatusEnum.VIOLATION.getStatus()));
+        rankCandidates.sort(Comparator.comparing(ExamCandidateDO::getId));
+        Map<Long, ExamAnswerDO> answerMap = answerService.getAnswerMap(
+                convertSet(rankCandidates, ExamCandidateDO::getValidAnswerId));
+
+        // 2. 拼接并排序；没有用时、交卷时间的排在后面
+        List<ExamRankRespVO.Item> items = convertList(rankCandidates,
+                candidate -> buildRankItem(candidate, answerMap.get(candidate.getValidAnswerId())));
+        items.sort(Comparator.comparing(ExamRankRespVO.Item::getScore, Comparator.reverseOrder())
+                .thenComparing(ExamRankRespVO.Item::getDurationSeconds, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(ExamRankRespVO.Item::getSubmitTime, Comparator.nullsLast(Comparator.naturalOrder())));
+
+        // 3. 计算名次
+        for (int i = 0; i < items.size(); i++) {
+            ExamRankRespVO.Item item = items.get(i);
+            ExamRankRespVO.Item prevItem = i > 0 ? items.get(i - 1) : null;
+            boolean tied = prevItem != null && item.getScore().compareTo(prevItem.getScore()) == 0
+                    && ObjUtil.equal(item.getDurationSeconds(), prevItem.getDurationSeconds());
+            item.setRank(tied ? prevItem.getRank() : Integer.valueOf(i + 1));
+        }
+        return items;
+    }
+
+    private ExamRankRespVO.Item buildRankItem(ExamCandidateDO candidate, ExamAnswerDO answer) {
+        ExamRankRespVO.Item item = new ExamRankRespVO.Item().setUserId(candidate.getUserId())
+                .setScore(candidate.getFinalScore()).setPassStatus(candidate.getPassStatus());
+        if (answer != null) {
+            item.setSubmitTime(answer.getSubmitTime()).setDurationSeconds(getDurationSeconds(answer));
+        }
+        return item;
+    }
+
+    /**
+     * 计算答卷的用时，单位：秒；最小为 0，没有开考或交卷时间时返回 null
+     */
+    private Long getDurationSeconds(ExamAnswerDO answer) {
+        if (answer.getStartTime() == null || answer.getSubmitTime() == null) {
+            return null;
+        }
+        return Math.max(Duration.between(answer.getStartTime(), answer.getSubmitTime()).getSeconds(), 0L);
     }
 
     // ========== 公共计算 ==========

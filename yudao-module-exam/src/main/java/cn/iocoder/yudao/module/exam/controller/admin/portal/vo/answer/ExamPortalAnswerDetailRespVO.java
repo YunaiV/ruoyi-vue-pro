@@ -15,6 +15,9 @@ public class ExamPortalAnswerDetailRespVO {
     @Schema(description = "答卷编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long id;
 
+    @Schema(description = "考试编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    private Long examinationId;
+
     @Schema(description = "考试名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "安全生产考核")
     private String examName;
 
@@ -47,6 +50,15 @@ public class ExamPortalAnswerDetailRespVO {
 
     @Schema(description = "答案与解析是否可见", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean answerVisible;
+
+    @Schema(description = "成绩排名是否可见", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+    private Boolean rankVisible;
+
+    @Schema(description = "本场考试的名次，按最终成绩计算；排名不可见或未上榜时为空", example = "1")
+    private Integer rank;
+
+    @Schema(description = "本场考试参与排名的总人数；排名不可见时为空", example = "25")
+    private Integer rankTotal;
 
     @Schema(description = "大题列表", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<Section> sections;

@@ -49,6 +49,23 @@ public class ExamAnswerUtilsTest {
     }
 
     @Test
+    public void testIsRankVisible() {
+        // 调用，并断言：考试为空、没有公布排名
+        assertFalse(ExamAnswerUtils.isRankVisible(null));
+        assertFalse(ExamAnswerUtils.isRankVisible(buildExam()));
+        assertFalse(ExamAnswerUtils.isRankVisible(buildExam().setRankVisible(false)));
+
+        // 调用，并断言：公布排名，成绩即时可见
+        assertTrue(ExamAnswerUtils.isRankVisible(buildExam().setRankVisible(true)));
+
+        // 调用，并断言：公布排名，但成绩手动公布；未公布、已公布
+        ExamExaminationDO exam = buildExam().setRankVisible(true)
+                .setScoreVisibleType(ExamScoreVisibleTypeEnum.MANUAL.getType());
+        assertFalse(ExamAnswerUtils.isRankVisible(exam));
+        assertTrue(ExamAnswerUtils.isRankVisible(exam.setScorePublishTime(LocalDateTime.now())));
+    }
+
+    @Test
     public void testGetDisplayStatus_answering() {
         // 准备参数：有未超时的答题中答卷
         ExamAnswerDO answer = new ExamAnswerDO().setStatus(ExamAnswerStatusEnum.ANSWERING.getStatus())

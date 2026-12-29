@@ -88,6 +88,9 @@ public class ExamExaminationRespVO {
     @Schema(description = "答案公布策略，参见 ExamStandardAnswerVisibleTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer standardAnswerVisibleType;
 
+    @Schema(description = "是否公布成绩排名", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+    private Boolean rankVisible;
+
     @Schema(description = "证书模板编号", example = "1024")
     private Long certificateTemplateId;
     @Schema(description = "证书模板名称", example = "安全结业证")

@@ -142,6 +142,7 @@ CREATE TABLE IF NOT EXISTS "exam_examination" (
     "score_visible_type" tinyint NOT NULL DEFAULT 1,
     "score_publish_time" timestamp DEFAULT NULL,
     "standard_answer_visible_type" tinyint NOT NULL DEFAULT 2,
+    "rank_visible" bit NOT NULL DEFAULT FALSE,
     "certificate_template_id" bigint DEFAULT NULL,
     "corrections" text,
     "status" tinyint NOT NULL DEFAULT 0,

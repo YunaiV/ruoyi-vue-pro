@@ -164,6 +164,16 @@ public final class ExamAnswerUtils {
     }
 
     /**
+     * 判断考试的成绩排名是否对考生可见：开启排名公布，且成绩已公布
+     *
+     * @param exam 考试；为空时视为不可见
+     * @return 是否可见
+     */
+    public static boolean isRankVisible(ExamExaminationDO exam) {
+        return exam != null && Boolean.TRUE.equals(exam.getRankVisible()) && isScoreVisible(exam);
+    }
+
+    /**
      * 计算考试对考生的展示状态
      *
      * @param exam 考试

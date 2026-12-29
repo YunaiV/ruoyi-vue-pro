@@ -170,7 +170,8 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
         exam.setCategoryId(ObjUtil.defaultIfNull(reqVO.getCategoryId(), 0L)).setAccessPassword(null)
                 .setScopeDeptIds(dept ? reqVO.getScopeDeptIds() : new ArrayList<>())
                 .setScopeUserIds(user ? reqVO.getScopeUserIds() : new ArrayList<>())
-                .setMarkerUserIds(CollUtil.emptyIfNull(reqVO.getMarkerUserIds()));
+                .setMarkerUserIds(CollUtil.emptyIfNull(reqVO.getMarkerUserIds()))
+                .setRankVisible(ObjUtil.defaultIfNull(reqVO.getRankVisible(), false));
         return exam;
     }
 
@@ -319,6 +320,15 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
     public ExamExaminationDO validateExamPublished(Long id) {
         ExamExaminationDO exam = validateExamExists(id);
         if (ObjUtil.notEqual(exam.getStatus(), ExamExaminationStatusEnum.PUBLISHED.getStatus())) {
+            throw exception(EXAM_NOT_PUBLISHED);
+        }
+        return exam;
+    }
+
+    @Override
+    public ExamExaminationDO validateExamReleased(Long id) {
+        ExamExaminationDO exam = validateExamExists(id);
+        if (!CollUtil.contains(ExamExaminationStatusEnum.RELEASED_STATUSES, exam.getStatus())) {
             throw exception(EXAM_NOT_PUBLISHED);
         }
         return exam;

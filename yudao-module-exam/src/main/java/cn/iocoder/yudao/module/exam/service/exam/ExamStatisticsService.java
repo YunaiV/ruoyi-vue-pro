@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.exam.service.exam;
 
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.monitor.ExamMonitorSummaryRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamQuestionOptionStatRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamRankRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamStatisticsRespVO;
 
 /**
@@ -35,5 +36,22 @@ public interface ExamStatisticsService {
      * @return 选项分布
      */
     ExamQuestionOptionStatRespVO getQuestionOptionStat(Long examinationId, Long questionId);
+
+    /**
+     * 查询考试的成绩排名，包含全部参与排名的考生
+     *
+     * @param examinationId 考试编号
+     * @return 成绩排名；考生姓名、部门名称由调用方填充
+     */
+    ExamRankRespVO getExamRank(Long examinationId);
+
+    /**
+     * 查询考生可见的成绩排名：排行榜只包含前 50 条，本人的名次按全部考生计算；考试是草稿、排名未公布时抛出业务异常
+     *
+     * @param examinationId 考试编号
+     * @param userId 用户编号
+     * @return 成绩排名；考生姓名、部门名称由调用方填充
+     */
+    ExamRankRespVO getExamRankByUserId(Long examinationId, Long userId);
 
 }

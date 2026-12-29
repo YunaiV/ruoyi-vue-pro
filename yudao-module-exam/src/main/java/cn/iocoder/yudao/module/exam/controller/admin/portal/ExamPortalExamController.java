@@ -1,8 +1,11 @@
 package cn.iocoder.yudao.module.exam.controller.admin.portal;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamRankRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalExamOverviewRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalExamRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalPreCheckRespVO;
@@ -16,8 +19,13 @@ import cn.iocoder.yudao.module.exam.enums.exam.ExamPassStatusEnum;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamCandidateService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
+import cn.iocoder.yudao.module.exam.service.exam.ExamStatisticsService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
 import cn.iocoder.yudao.module.exam.util.ExamAnswerUtils;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -56,6 +64,13 @@ public class ExamPortalExamController {
     private ExamAnswerService answerService;
     @Resource
     private ExamPaperService paperService;
+    @Resource
+    private ExamStatisticsService statisticsService;
+
+    @Resource
+    private AdminUserApi adminUserApi;
+    @Resource
+    private DeptApi deptApi;
 
     @GetMapping("/get-overview")
     @Operation(summary = "查询我的考试概览")
@@ -110,7 +125,38 @@ public class ExamPortalExamController {
         return success(respVO);
     }
 
+    @GetMapping("/get-rank")
+    @Operation(summary = "查询考试的成绩排名")
+    @Parameter(name = "examinationId", description = "考试编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('exam:portal-exam:query')")
+    public CommonResult<ExamRankRespVO> getExamRank(@RequestParam("examinationId") Long examinationId) {
+        // 1. 校验考试已发布或已归档，且本人是该场考试的考生
+        Long userId = getLoginUserId();
+        examService.validateExamReleased(examinationId);
+        candidateService.validateCandidate(examinationId, userId);
+
+        // 2. 查询排名；排名未公布时，由 Service 抛出异常
+        ExamRankRespVO respVO = statisticsService.getExamRankByUserId(examinationId, userId);
+        fillRankUser(respVO.getList());
+        return success(respVO);
+    }
+
     // ========== VO 拼装 ==========
+
+    /**
+     * 填充排行榜的考生姓名与部门名称；用户或部门已删除时留空
+     */
+    private void fillRankUser(List<ExamRankRespVO.Item> items) {
+        if (CollUtil.isEmpty(items)) {
+            return;
+        }
+        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(items, ExamRankRespVO.Item::getUserId));
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(userMap.values(), AdminUserRespDTO::getDeptId));
+        items.forEach(item -> MapUtils.findAndThen(userMap, item.getUserId(), user -> {
+            item.setNickname(user.getNickname());
+            MapUtils.findAndThen(deptMap, user.getDeptId(), dept -> item.setDeptName(dept.getName()));
+        }));
+    }
 
     private List<ExamPortalExamRespVO> filterByStatus(List<ExamPortalExamRespVO> list,
                                                       ExamPortalExamStatusEnum... statuses) {

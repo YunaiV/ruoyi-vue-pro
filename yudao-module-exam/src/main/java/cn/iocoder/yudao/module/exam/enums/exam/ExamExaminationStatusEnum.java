@@ -24,7 +24,7 @@ public enum ExamExaminationStatusEnum implements ArrayValuable<Integer> {
             .toArray(Integer[]::new);
 
     /**
-     * 已发布过的状态：已发布、已归档；用于下拉选择时回显已归档的考试
+     * 已发布过的状态：已发布、已归档；用于下拉选择时回显已归档的考试，以及归档后仍可查看成绩排名
      */
     public static final List<Integer> RELEASED_STATUSES = Arrays.asList(PUBLISHED.getStatus(), ARCHIVED.getStatus());
 
