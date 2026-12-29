@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * 答卷状态枚举
@@ -22,6 +23,14 @@ public enum ExamAnswerStatusEnum implements ArrayValuable<Integer> {
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(ExamAnswerStatusEnum::getStatus)
             .toArray(Integer[]::new);
+
+    /**
+     * 勘误时需要重新判分的状态
+     *
+     * 包含答题中：与勘误并发交卷的答卷，在锁定后可能已出分，需要重新判分
+     */
+    public static final List<Integer> CORRECT_STATUSES = Arrays.asList(ANSWERING.getStatus(),
+            MARKING.getStatus(), FINISHED.getStatus());
 
     /**
      * 状态

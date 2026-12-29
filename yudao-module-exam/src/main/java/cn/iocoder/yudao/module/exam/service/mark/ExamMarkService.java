@@ -3,12 +3,11 @@ package cn.iocoder.yudao.module.exam.service.mark;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.correction.ExamCorrectionResultRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.correction.ExamCorrectionSaveReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamAnswerDetailRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkAdjustReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkAdjustRespVO;
-import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkAnswerRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkScoreReqVO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.mark.ExamMarkRecordDO;
 import jakarta.validation.Valid;
@@ -17,8 +16,6 @@ import java.util.List;
 
 /**
  * 阅卷 Service 接口
- *
- * 阅卷人只能处理自己负责的考试；拥有“查看全部”权限的用户，不受阅卷人限制
  *
  * @author 芋道源码
  */
@@ -41,25 +38,17 @@ public interface ExamMarkService {
      * @param queryAll 是否查看全部
      * @return 答卷分页
      */
-    PageResult<ExamMarkAnswerRespVO> getMarkAnswerPage(ExamMarkPageReqVO pageReqVO, Long userId, boolean queryAll);
+    PageResult<ExamAnswerDO> getMarkAnswerPage(ExamMarkPageReqVO pageReqVO, Long userId, boolean queryAll);
 
     /**
-     * 查询阅卷的答卷详情；匿名阅卷时，不返回考生信息
+     * 获得阅卷的答卷，并校验查看权限
      *
      * @param answerId 答卷编号
      * @param userId 用户编号
      * @param queryAll 是否查看全部
-     * @return 答卷详情
+     * @return 答卷
      */
-    ExamAnswerDetailRespVO getMarkAnswerDetail(Long answerId, Long userId, boolean queryAll);
-
-    /**
-     * 查询管理员的答卷详情
-     *
-     * @param answerId 答卷编号
-     * @return 答卷详情
-     */
-    ExamAnswerDetailRespVO getAnswerDetail(Long answerId);
+    ExamAnswerDO getMarkAnswer(Long answerId, Long userId, boolean queryAll);
 
     /**
      * 单题打分

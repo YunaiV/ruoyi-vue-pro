@@ -6,11 +6,11 @@ import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.monitor.ExamMonitor
 import cn.iocoder.yudao.module.exam.controller.admin.home.vo.ExamHomeRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalAnswerStartReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeBaseReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeEnterReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeEnterRespVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeSaveReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeStateRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerBaseReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerEnterReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerEnterRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerSaveReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerStateRespVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerEventDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
@@ -56,7 +56,7 @@ public interface ExamAnswerService {
      * @param enterReqVO 进入信息
      * @return 考场信息
      */
-    ExamPortalTakeEnterRespVO enterAnswer(Long userId, @Valid ExamPortalTakeEnterReqVO enterReqVO);
+    ExamPortalAnswerEnterRespVO enterAnswer(Long userId, @Valid ExamPortalAnswerEnterReqVO enterReqVO);
 
     /**
      * 保存作答
@@ -65,7 +65,7 @@ public interface ExamAnswerService {
      * @param saveReqVO 作答信息
      * @return 考场状态
      */
-    ExamPortalTakeStateRespVO saveAnswerList(Long userId, @Valid ExamPortalTakeSaveReqVO saveReqVO);
+    ExamPortalAnswerStateRespVO saveAnswerList(Long userId, @Valid ExamPortalAnswerSaveReqVO saveReqVO);
 
     /**
      * 心跳，返回最新的截止时间与监考通知；切屏达到上限时自动收卷
@@ -74,7 +74,7 @@ public interface ExamAnswerService {
      * @param reqVO 请求信息
      * @return 考场状态
      */
-    ExamPortalTakeStateRespVO heartbeat(Long userId, @Valid ExamPortalTakeBaseReqVO reqVO);
+    ExamPortalAnswerStateRespVO heartbeat(Long userId, @Valid ExamPortalAnswerBaseReqVO reqVO);
 
     /**
      * 上报切屏；达到上限时自动收卷
@@ -84,7 +84,7 @@ public interface ExamAnswerService {
      * @param userIp 用户 IP
      * @return 考场状态
      */
-    ExamPortalTakeStateRespVO reportSwitch(Long userId, @Valid ExamPortalTakeBaseReqVO reqVO, String userIp);
+    ExamPortalAnswerStateRespVO reportSwitch(Long userId, @Valid ExamPortalAnswerBaseReqVO reqVO, String userIp);
 
     /**
      * 考生主动交卷
@@ -93,7 +93,7 @@ public interface ExamAnswerService {
      * @param reqVO 请求信息；交卷前，前端需要先保存全部作答
      * @return 考场状态
      */
-    ExamPortalTakeStateRespVO submitAnswer(Long userId, @Valid ExamPortalTakeBaseReqVO reqVO);
+    ExamPortalAnswerStateRespVO submitAnswer(Long userId, @Valid ExamPortalAnswerBaseReqVO reqVO);
 
     // ========== 收卷与判分 ==========
 

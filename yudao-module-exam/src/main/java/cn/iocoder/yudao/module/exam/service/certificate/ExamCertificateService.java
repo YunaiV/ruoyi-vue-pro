@@ -17,11 +17,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 
-// TODO @AI：“每场考试的每个考生只有 1 张证书；证书不能删除，吊销后在原记录补发，编号不变”这种只写在 service 实现类，agents md 记录下；接口上不写这种；
 /**
  * 证书 Service 接口
- *
- * 每场考试的每个考生只有 1 张证书；证书不能删除，吊销后在原记录补发，编号不变
  *
  * @author 芋道源码
  */

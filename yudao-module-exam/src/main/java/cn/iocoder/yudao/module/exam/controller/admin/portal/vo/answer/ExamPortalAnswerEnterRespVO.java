@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take;
+package cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer;
 
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -10,7 +10,7 @@ import java.util.List;
 
 @Schema(description = "管理后台 - 进入考场 Response VO")
 @Data
-public class ExamPortalTakeEnterRespVO extends ExamPortalTakeStateRespVO {
+public class ExamPortalAnswerEnterRespVO extends ExamPortalAnswerStateRespVO {
 
     @Schema(description = "会话令牌", example = "b2f1")
     private String sessionToken;

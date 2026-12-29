@@ -5,6 +5,7 @@ import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.io.FileUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.certificate.vo.certificate.ExamCertificateIssueReqVO;
@@ -55,6 +56,8 @@ import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
 /**
  * 证书 Service 实现类
  *
+ * 每场考试的每个考生只有 1 张证书；证书不能删除，吊销后在原记录补发，编号不变
+ *
  * @author 芋道源码
  */
 @Service
@@ -62,20 +65,18 @@ import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
 @Slf4j
 public class ExamCertificateServiceImpl implements ExamCertificateService {
 
-    // TODO @AI：属性注释补全
     /**
      * 即将到期的天数
      */
     private static final int EXPIRING_DAYS = 30;
-    private static final LocalTime EXPIRE_LOCAL_TIME = LocalTime.of(23, 59, 59);
-    private static final int FILE_NAME_MAX_LENGTH = 100;
-    // TODO @AI：这种应该全局枚举，应该有地方的呀。ContentTypeEnum？
-    private static final String ZIP_CONTENT_TYPE = "application/zip";
     /**
-     * 单次打包下载的最大证书数；全部 PDF 先渲染到内存，避免数量过多耗尽内存
+     * 到期当天的截止时刻；到期当天仍然有效
      */
-    // TODO @AI：不限制数量；
-    private static final int ZIP_MAX_COUNT = 200;
+    private static final LocalTime EXPIRE_LOCAL_TIME = LocalTime.of(23, 59, 59);
+    /**
+     * 下载文件名中考生姓名的最大长度，超出时截断
+     */
+    private static final int FILE_NAME_MAX_LENGTH = 100;
 
     @Resource
     private ExamCertificateMapper certificateMapper;
@@ -115,24 +116,25 @@ public class ExamCertificateServiceImpl implements ExamCertificateService {
         }
     }
 
-    // TODO @AI：方法内注释；
     @Override
     public void createCertificateListByExaminationId(Long examinationId) {
+        // 1. 查询考试的及格考生
         ExamExaminationDO exam = examService.getExam(examinationId);
         List<ExamCandidateDO> candidates = candidateService.getCandidateListByExaminationIdAndPassStatus(
                 examinationId, ExamPassStatusEnum.PASSED.getStatus());
+        // 2. 逐个自动颁发；单个失败只记录日志，不影响其它考生
         for (ExamCandidateDO candidate : candidates) {
             createCertificateByAuto(exam, candidate);
         }
     }
 
-    // TODO @AI：方法内注释；
     @Override
     public ExamCertificateIssueRespVO issueCertificateList(ExamCertificateIssueReqVO issueReqVO) {
+        // 1. 校验考试存在，且配置了证书模板
         ExamExaminationDO exam = examService.validateExamExists(issueReqVO.getExaminationId());
         validateExamTemplate(exam);
 
-        // 逐个颁发
+        // 2. 逐个颁发；已有证书的跳过，校验失败的记录原因，不影响其它考生
         Set<Long> userIds = new LinkedHashSet<>(issueReqVO.getUserIds());
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(userIds);
         ExamCertificateIssueRespVO respVO = new ExamCertificateIssueRespVO();
@@ -215,29 +217,34 @@ public class ExamCertificateServiceImpl implements ExamCertificateService {
         }
     }
 
-    // TODO @AI：方法内注释；类似校验的，一般都要写注释噢。。。
     @Override
     public void revokeCertificate(ExamCertificateRevokeReqVO revokeReqVO) {
+        // 1. 校验存在
         validateCertificateExists(revokeReqVO.getId());
 
-        // 吊销；状态已变化时，更新 0 行
-        if (certificateMapper.updateByIdAndStatus(revokeReqVO.getId(), ExamCertificateStatusEnum.VALID.getStatus(),
-                new ExamCertificateDO().setStatus(ExamCertificateStatusEnum.REVOKED.getStatus())
-                        .setRevokeReason(revokeReqVO.getReason()).setRevokeTime(LocalDateTime.now())) == 0) {
+        // 2. 吊销；只有有效的证书可以吊销，状态已变化时更新 0 行
+        ExamCertificateDO updateObj = new ExamCertificateDO().setStatus(ExamCertificateStatusEnum.REVOKED.getStatus())
+                .setRevokeReason(revokeReqVO.getReason()).setRevokeTime(LocalDateTime.now());
+        int updateCount = certificateMapper.updateByIdAndStatus(revokeReqVO.getId(),
+                ExamCertificateStatusEnum.VALID.getStatus(), updateObj);
+        if (updateCount == 0) {
             throw exception(CERTIFICATE_STATUS_CHANGED);
         }
     }
 
     @Override
     public void revokeCertificateByExaminationIdAndUserId(Long examinationId, Long userId, String reason) {
+        // 1. 没有证书，或证书不是有效状态时，跳过
         ExamCertificateDO certificate = certificateMapper.selectByExaminationIdAndUserId(examinationId, userId);
         if (certificate == null
                 || ObjUtil.notEqual(certificate.getStatus(), ExamCertificateStatusEnum.VALID.getStatus())) {
             return;
         }
-        certificateMapper.updateByIdAndStatus(certificate.getId(), ExamCertificateStatusEnum.VALID.getStatus(),
-                new ExamCertificateDO().setStatus(ExamCertificateStatusEnum.REVOKED.getStatus())
-                        .setRevokeReason(reason).setRevokeTime(LocalDateTime.now()));
+
+        // 2. 吊销
+        ExamCertificateDO updateObj = new ExamCertificateDO().setStatus(ExamCertificateStatusEnum.REVOKED.getStatus())
+                .setRevokeReason(reason).setRevokeTime(LocalDateTime.now());
+        certificateMapper.updateByIdAndStatus(certificate.getId(), ExamCertificateStatusEnum.VALID.getStatus(), updateObj);
     }
 
     @Override
@@ -251,13 +258,11 @@ public class ExamCertificateServiceImpl implements ExamCertificateService {
         ExamCertificateTemplateDO template = validateExamTemplate(exam);
 
         // 2. 在原记录恢复，编号不变；保留最近一次的吊销原因与时间
-        // TODO @AI：certificateMapper.updateReissueByIdAndStatus(id, ExamCertificateStatusEnum.REVOKED.getStatus(),
-        //                buildCertificate(exam, candidate, template)
-        //                        .setIssueType(ExamCertificateIssueTypeEnum.MANUAL.getType())) == 0 这种复杂表达式下，对象 buildCertificate(exam, candidate, template)
-        //                        .setIssueType(ExamCertificateIssueTypeEnum.MANUAL.getType()) 的创建，要先有变量。agents md 加下；
-        if (certificateMapper.updateReissueByIdAndStatus(id, ExamCertificateStatusEnum.REVOKED.getStatus(),
-                buildCertificate(exam, candidate, template)
-                        .setIssueType(ExamCertificateIssueTypeEnum.MANUAL.getType())) == 0) {
+        ExamCertificateDO updateObj = buildCertificate(exam, candidate, template)
+                .setIssueType(ExamCertificateIssueTypeEnum.MANUAL.getType());
+        int updateCount = certificateMapper.updateReissueByIdAndStatus(id,
+                ExamCertificateStatusEnum.REVOKED.getStatus(), updateObj);
+        if (updateCount == 0) {
             throw exception(CERTIFICATE_STATUS_CHANGED);
         }
     }
@@ -338,7 +343,12 @@ public class ExamCertificateServiceImpl implements ExamCertificateService {
         writePdf(certificate, response);
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 渲染证书 PDF，并作为附件写出；已吊销的证书不允许下载
+     *
+     * @param certificate 证书
+     * @param response 响应
+     */
     private void writePdf(ExamCertificateDO certificate, HttpServletResponse response) throws IOException {
         if (ObjUtil.equal(certificate.getStatus(), ExamCertificateStatusEnum.REVOKED.getStatus())) {
             throw exception(CERTIFICATE_REVOKED);
@@ -347,31 +357,36 @@ public class ExamCertificateServiceImpl implements ExamCertificateService {
                 renderPdf(certificate));
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 渲染证书 PDF：使用颁发时冻结的模板快照，印章图片按快照中的地址读取
+     *
+     * @param certificate 证书
+     * @return PDF 内容
+     */
     private byte[] renderPdf(ExamCertificateDO certificate) {
         return certificatePdfRenderer.render(certificate,
                 certificatePdfRenderer.getSealContent(certificate.getTemplateSnapshot().getSealUrl()));
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 构建证书的下载文件名：考生姓名_证书编号.pdf
+     *
+     * @param certificate 证书
+     * @return 文件名
+     */
     private String buildFileName(ExamCertificateDO certificate) {
-        // 去掉文件名不支持的字符，也避免 ZIP 中出现目录
-        // TODO @AI：这个是不是在 fileutils 之类的封装下噢；“certificate.getUserName().replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_")”；
-        String userName = certificate.getUserName().replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_");
+        String userName = FileUtils.cleanInvalidFileName(certificate.getUserName());
         return StrUtil.subPre(userName, FILE_NAME_MAX_LENGTH) + "_" + certificate.getCertificateNo() + ".pdf";
     }
 
     @Override
     public void downloadCertificateZip(Long examinationId, Long deptId, HttpServletResponse response) throws IOException {
-        // 1. 校验存在可下载的证书，且不超过单次上限
+        // 1. 校验存在可下载的证书
         ExamExaminationDO exam = examService.validateExamExists(examinationId);
         List<ExamCertificateDO> certificates = certificateMapper.selectListByExaminationIdAndDeptIdsAndStatus(
                 examinationId, getDeptIds(deptId), ExamCertificateStatusEnum.VALID.getStatus());
         if (CollUtil.isEmpty(certificates)) {
             throw exception(CERTIFICATE_ZIP_EMPTY);
-        }
-        if (certificates.size() > ZIP_MAX_COUNT) {
-            throw exception(CERTIFICATE_ZIP_TOO_MANY, ZIP_MAX_COUNT);
         }
 
         // 2. 先全部渲染，失败时直接返回业务异常，避免写出残缺的 ZIP
@@ -380,7 +395,7 @@ public class ExamCertificateServiceImpl implements ExamCertificateService {
 
         // 3. 一次性写入 ZIP
         try (ZipOutputStream zip = new ZipOutputStream(ServletUtils.getAttachmentOutputStream(
-                response, exam.getName() + "-证书.zip", ZIP_CONTENT_TYPE))) {
+                response, exam.getName() + "-证书.zip", MediaType.APPLICATION_OCTET_STREAM_VALUE))) {
             zip.setLevel(Deflater.BEST_SPEED); // PDF 内容已压缩，不需要更高的压缩级别
             for (int i = 0; i < certificates.size(); i++) {
                 zip.putNextEntry(new ZipEntry(buildFileName(certificates.get(i))));

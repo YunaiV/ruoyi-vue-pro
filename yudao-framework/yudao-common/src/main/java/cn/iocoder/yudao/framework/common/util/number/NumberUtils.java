@@ -24,6 +24,10 @@ public class NumberUtils {
      * 一百，用于百分数和比例计算
      */
     public static final BigDecimal ONE_HUNDRED = new BigDecimal("100");
+    /**
+     * 二，用于折半计算
+     */
+    public static final BigDecimal TWO = new BigDecimal("2");
 
     public static Long parseLong(String str) {
         return StrUtil.isNotEmpty(str) ? Long.valueOf(str) : null;

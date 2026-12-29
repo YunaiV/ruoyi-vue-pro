@@ -11,11 +11,8 @@ import jakarta.validation.Valid;
 
 import java.util.List;
 
-// TODO @AI：“开始、取题、作答都需要校验题库对本人开放，不能只在题库列表过滤”这种不写在接口里噢。应该 service 实现类里噢；
 /**
  * 刷题 Service 接口
- *
- * 开始、取题、作答都需要校验题库对本人开放，不能只在题库列表过滤
  *
  * @author 芋道源码
  */

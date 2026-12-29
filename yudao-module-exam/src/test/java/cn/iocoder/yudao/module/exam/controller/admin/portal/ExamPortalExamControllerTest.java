@@ -11,10 +11,10 @@ import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalAn
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalAnswerRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalAnswerStartReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalExamOverviewRespVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeAnswerItemReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeBaseReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeEnterReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeSaveReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerItemReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerBaseReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerEnterReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerSaveReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
@@ -337,13 +337,13 @@ public class ExamPortalExamControllerTest extends BaseDbUnitTest {
     }
 
     private String enterAnswer(Long answerId, Long userId) {
-        ExamPortalTakeEnterReqVO reqVO = new ExamPortalTakeEnterReqVO();
+        ExamPortalAnswerEnterReqVO reqVO = new ExamPortalAnswerEnterReqVO();
         reqVO.setAnswerId(answerId);
         return answerService.enterAnswer(userId, reqVO).getSessionToken();
     }
 
-    private ExamPortalTakeAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
-        return new ExamPortalTakeAnswerItemReqVO().setId(getAnswerQuestion(answerId, question).getId())
+    private ExamPortalAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
+        return new ExamPortalAnswerItemReqVO().setId(getAnswerQuestion(answerId, question).getId())
                 .setUserAnswer(Arrays.asList(userAnswer)).setFlagged(false);
     }
 
@@ -352,16 +352,16 @@ public class ExamPortalExamControllerTest extends BaseDbUnitTest {
                 ExamAnswerQuestionDO::getQuestionId).get(question.getId());
     }
 
-    private ExamPortalTakeSaveReqVO buildSaveReqVO(Long answerId, String sessionToken, ExamPortalTakeAnswerItemReqVO... items) {
-        ExamPortalTakeSaveReqVO reqVO = new ExamPortalTakeSaveReqVO();
+    private ExamPortalAnswerSaveReqVO buildSaveReqVO(Long answerId, String sessionToken, ExamPortalAnswerItemReqVO... items) {
+        ExamPortalAnswerSaveReqVO reqVO = new ExamPortalAnswerSaveReqVO();
         reqVO.setItems(Arrays.asList(items));
         reqVO.setAnswerId(answerId);
         reqVO.setSessionToken(sessionToken);
         return reqVO;
     }
 
-    private ExamPortalTakeBaseReqVO buildBaseReqVO(Long answerId, String sessionToken) {
-        ExamPortalTakeBaseReqVO reqVO = new ExamPortalTakeBaseReqVO();
+    private ExamPortalAnswerBaseReqVO buildBaseReqVO(Long answerId, String sessionToken) {
+        ExamPortalAnswerBaseReqVO reqVO = new ExamPortalAnswerBaseReqVO();
         reqVO.setAnswerId(answerId);
         reqVO.setSessionToken(sessionToken);
         return reqVO;
@@ -373,7 +373,7 @@ public class ExamPortalExamControllerTest extends BaseDbUnitTest {
     private Long submitAnswer(Long examinationId, Long userId, boolean withEssay) {
         Long answerId = startAnswer(examinationId, userId);
         String sessionToken = enterAnswer(answerId, userId);
-        List<ExamPortalTakeAnswerItemReqVO> items = new ArrayList<>();
+        List<ExamPortalAnswerItemReqVO> items = new ArrayList<>();
         items.add(buildAnswer(answerId, single, "A"));
         items.add(buildAnswer(answerId, multiple, "B", "A"));
         items.add(buildAnswer(answerId, blank, "甲", "错误"));
@@ -381,7 +381,7 @@ public class ExamPortalExamControllerTest extends BaseDbUnitTest {
             items.add(buildAnswer(answerId, essay, "我的作答"));
         }
         answerService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
-                items.toArray(new ExamPortalTakeAnswerItemReqVO[0])));
+                items.toArray(new ExamPortalAnswerItemReqVO[0])));
         answerService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
         return answerId;
     }

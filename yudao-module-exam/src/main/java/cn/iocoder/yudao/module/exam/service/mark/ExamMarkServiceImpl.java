@@ -4,14 +4,11 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.correction.ExamCorrectionResultRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.correction.ExamCorrectionSaveReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamAnswerDetailRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkAdjustReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkAdjustRespVO;
-import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkAnswerRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkScoreReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionSaveReqVO;
@@ -20,7 +17,6 @@ import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamCandidateDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.mark.ExamMarkRecordDO;
-import cn.iocoder.yudao.module.exam.dal.dataobject.paper.ExamPaperDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.paper.ExamPaperQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.mysql.mark.ExamMarkRecordMapper;
@@ -29,7 +25,6 @@ import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerResultEnum;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamQuestionMarkStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamPassStatusEnum;
-import cn.iocoder.yudao.module.exam.enums.exam.ExamExaminationStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.mark.ExamMarkActionTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionTypeEnum;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
@@ -41,10 +36,6 @@ import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
 import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionService;
 import cn.iocoder.yudao.module.exam.util.ExamQuestionUtils;
 import cn.iocoder.yudao.module.exam.util.ExamScoreUtils;
-import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
-import cn.iocoder.yudao.module.system.api.dept.DeptApi;
-import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
-import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -56,23 +47,20 @@ import org.springframework.validation.annotation.Validated;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Stream;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSetByFlatMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
 
 /**
  * 阅卷 Service 实现类
+ *
+ * 阅卷人只能处理自己负责的考试；拥有“查看全部”权限的用户，不受阅卷人限制
  *
  * @author 芋道源码
  */
@@ -80,15 +68,6 @@ import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
 @Validated
 @Slf4j
 public class ExamMarkServiceImpl implements ExamMarkService {
-
-    /**
-     * 勘误时需要重新判分的答卷状态
-     *
-     * 包含答题中：与勘误并发交卷的答卷，在锁定后可能已出分，需要重新判分
-     */
-    // TODO @AI：这个应该写到 ExamAnswerStatusEnum 里噢。agents md 记录下；
-    private static final List<Integer> CORRECT_STATUSES = Arrays.asList(ExamAnswerStatusEnum.ANSWERING.getStatus(),
-            ExamAnswerStatusEnum.MARKING.getStatus(), ExamAnswerStatusEnum.FINISHED.getStatus());
 
     @Resource
     private ExamMarkRecordMapper markRecordMapper;
@@ -106,11 +85,6 @@ public class ExamMarkServiceImpl implements ExamMarkService {
     @Resource
     private ExamUserQuestionService userQuestionService;
 
-    @Resource
-    private AdminUserApi adminUserApi;
-    @Resource
-    private DeptApi deptApi;
-
     /**
      * 仅用于需要在事务提交后继续处理的场景：完成阅卷、改分在提交后才同步错题、颁发证书；勘误时每份答卷使用独立事务
      */
@@ -125,45 +99,14 @@ public class ExamMarkServiceImpl implements ExamMarkService {
         return queryAll ? exams : filterList(exams, exam -> CollUtil.contains(exam.getMarkerUserIds(), userId));
     }
 
-    // TODO @AI：这个复杂逻辑，controller 有可能拼接么？agents md 加下这种规则。这样让 service 轻量化掉；
     @Override
-    public PageResult<ExamMarkAnswerRespVO> getMarkAnswerPage(ExamMarkPageReqVO pageReqVO, Long userId, boolean queryAll) {
-        // 1. 查询答卷
+    public PageResult<ExamAnswerDO> getMarkAnswerPage(ExamMarkPageReqVO pageReqVO, Long userId, boolean queryAll) {
+        // 没有“查看全部”权限时，只查询本人负责阅卷的考试
         Set<Long> examinationIds = queryAll ? null : examService.getExaminationIdsByMarkerUserId(userId);
         if (examinationIds != null && examinationIds.isEmpty()) {
             return PageResult.empty();
         }
-        PageResult<ExamAnswerDO> pageResult = answerService.getMarkAnswerPage(
-                pageReqVO, examinationIds, queryAll ? null : userId);
-        if (CollUtil.isEmpty(pageResult.getList())) {
-            return new PageResult<>(pageResult.getTotal());
-        }
-
-        // 2. 拼接数据
-        List<ExamAnswerDO> answers = pageResult.getList();
-        Map<Long, ExamExaminationDO> examMap = examService.getExamMap(convertSet(answers, ExamAnswerDO::getExaminationId));
-        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSetByFlatMap(answers,
-                answer -> Stream.of(answer.getUserId(), answer.getMarkerUserId())));
-        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(userMap.values(), AdminUserRespDTO::getDeptId));
-        Map<Long, Map<Integer, Long>> countMap = answerService.getAnswerQuestionMarkStatusCountMap(
-                convertSet(answers, ExamAnswerDO::getId));
-        return new PageResult<>(convertList(answers, answer -> {
-            ExamExaminationDO exam = examMap.get(answer.getExaminationId());
-            Map<Integer, Long> counts = countMap.getOrDefault(answer.getId(), Collections.emptyMap());
-            long pendingCount = counts.getOrDefault(ExamQuestionMarkStatusEnum.PENDING.getStatus(), 0L);
-            ExamMarkAnswerRespVO respVO = BeanUtils.toBean(answer, ExamMarkAnswerRespVO.class)
-                    .setExamName(exam.getName()).setAnonymous(exam.getAnonymousMark()).setPendingCount(pendingCount)
-                    .setManualCount(pendingCount + counts.getOrDefault(ExamQuestionMarkStatusEnum.MANUAL.getStatus(), 0L));
-            MapUtils.findAndThen(userMap, answer.getMarkerUserId(),
-                    user -> respVO.setMarkerUserName(user.getNickname()));
-            if (!Boolean.TRUE.equals(exam.getAnonymousMark())) {
-                MapUtils.findAndThen(userMap, answer.getUserId(), user -> {
-                    respVO.setNickname(user.getNickname());
-                    MapUtils.findAndThen(deptMap, user.getDeptId(), dept -> respVO.setDeptName(dept.getName()));
-                });
-            }
-            return respVO;
-        }), pageResult.getTotal());
+        return answerService.getMarkAnswerPage(pageReqVO, examinationIds, queryAll ? null : userId);
     }
 
     @VisibleForTesting
@@ -180,76 +123,21 @@ public class ExamMarkServiceImpl implements ExamMarkService {
     // ========== 详情 ==========
 
     @Override
-    public ExamAnswerDetailRespVO getMarkAnswerDetail(Long answerId, Long userId, boolean queryAll) {
-        // 1. 校验权限：待阅卷时，该考试的阅卷人都可以批改；已完成时，只能查看自己批阅的
+    public ExamAnswerDO getMarkAnswer(Long answerId, Long userId, boolean queryAll) {
+        // 1. 校验答卷存在，且是该考试的阅卷人
         ExamAnswerDO answer = answerService.validateAnswerExists(answerId);
         validateMarker(answer.getExaminationId(), userId, queryAll);
-        boolean marking = isMarking(answer);
-        if (!marking && ObjUtil.notEqual(answer.getMarkStatus(), ExamAnswerMarkStatusEnum.FINISHED.getStatus())) {
+        // 2. 校验答卷状态：待阅卷时，该考试的阅卷人都可以批改；已完成时，只能查看自己批阅的
+        if (isMarking(answer)) {
+            return answer;
+        }
+        if (ObjUtil.notEqual(answer.getMarkStatus(), ExamAnswerMarkStatusEnum.FINISHED.getStatus())) {
             throw exception(MARK_NOT_PENDING);
         }
-        if (!marking && !queryAll && ObjUtil.notEqual(answer.getMarkerUserId(), userId)) {
+        if (!queryAll && ObjUtil.notEqual(answer.getMarkerUserId(), userId)) {
             throw exception(MARK_NO_PERMISSION);
         }
-
-        // 2. 只返回打分需要的信息，不返回总分、及格线
-        ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
-        ExamAnswerDetailRespVO respVO = new ExamAnswerDetailRespVO().setId(answerId)
-                .setStartTime(answer.getStartTime()).setSubmitTime(answer.getSubmitTime())
-                .setSubmitType(answer.getSubmitType()).setStatus(answer.getStatus())
-                .setFullScore(answer.getFullScore()).setAnonymous(exam.getAnonymousMark())
-                .setEditable(marking);
-        if (!Boolean.TRUE.equals(exam.getAnonymousMark())) {
-            fillCandidate(respVO, answer);
-        }
-        return fillQuestions(respVO, exam, answer);
-    }
-
-    // TODO @AI：这个在 controller 可以拼接么？
-    @Override
-    public ExamAnswerDetailRespVO getAnswerDetail(Long answerId) {
-        ExamAnswerDO answer = answerService.validateAnswerExists(answerId);
-        ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
-        boolean editable = ObjUtil.equal(exam.getStatus(), ExamExaminationStatusEnum.PUBLISHED.getStatus())
-                && ObjUtil.equal(answer.getStatus(), ExamAnswerStatusEnum.FINISHED.getStatus());
-        ExamAnswerDetailRespVO respVO = BeanUtils.toBean(answer, ExamAnswerDetailRespVO.class)
-                .setAnonymous(false).setEditable(editable).setPassScore(exam.getPassScore());
-        fillCandidate(respVO, answer);
-        return fillQuestions(respVO, exam, answer);
-    }
-
-    // TODO @AI：方法注释；
-    private void fillCandidate(ExamAnswerDetailRespVO respVO, ExamAnswerDO answer) {
-        respVO.setAttemptIndex(answer.getAttemptIndex());
-        AdminUserRespDTO user = adminUserApi.getUser(answer.getUserId());
-        if (user == null) {
-            return;
-        }
-        respVO.setNickname(user.getNickname());
-        if (user.getDeptId() != null) {
-            DeptRespDTO dept = deptApi.getDept(user.getDeptId());
-            respVO.setDeptName(dept != null ? dept.getName() : null);
-        }
-    }
-
-    // TODO @AI：方法注释；
-    private ExamAnswerDetailRespVO fillQuestions(ExamAnswerDetailRespVO respVO, ExamExaminationDO exam, ExamAnswerDO answer) {
-        ExamPaperDO paper = paperService.getPaper(answer.getPaperId());
-        respVO.setExaminationId(exam.getId()).setExamName(exam.getName())
-                .setSections(BeanUtils.toBean(paper.getSections(), ExamAnswerDetailRespVO.Section.class))
-                .setQuestions(convertList(answerService.getAnswerQuestionList(answer.getId()),
-                        this::buildQuestion));
-        return respVO;
-    }
-
-    // TODO @AI：方法注释；
-    private ExamAnswerDetailRespVO.Question buildQuestion(ExamAnswerQuestionDO question) {
-        ExamQuestionDO.Snapshot snapshot = question.getSnapshot();
-        Map<String, ExamQuestionDO.Option> optionMap = convertMap(snapshot.getOptions(), ExamQuestionDO.Option::getKey);
-        return BeanUtils.toBean(question, ExamAnswerDetailRespVO.Question.class)
-                .setType(question.getQuestionType()).setStem(snapshot.getStem())
-                .setOptions(convertList(question.getOptionOrder(), optionMap::get)).setStandardAnswer(snapshot.getStandardAnswer())
-                .setScoreRule(snapshot.getScoreRule()).setAnalysis(snapshot.getAnalysis());
+        return answer;
     }
 
     // ========== 打分 ==========
@@ -315,9 +203,10 @@ public class ExamMarkServiceImpl implements ExamMarkService {
 
             // 2. 更新得分，并记录流水
             updateQuestionScore(question, adjustReqVO.getScore(), null, userId);
-            markRecordMapper.insert(buildMarkRecord(answer, question,
-                    ExamMarkActionTypeEnum.ADJUST.getType(), userId).setOldScore(question.getFinalScore())
-                    .setNewScore(adjustReqVO.getScore()).setReason(adjustReqVO.getReason()));
+            ExamMarkRecordDO record = buildMarkRecord(answer, question, ExamMarkActionTypeEnum.ADJUST.getType(), userId)
+                    .setOldScore(question.getFinalScore()).setNewScore(adjustReqVO.getScore())
+                    .setReason(adjustReqVO.getReason());
+            markRecordMapper.insert(record);
             if (adjustReqVO.getScore().compareTo(question.getFullScore()) == 0) {
                 userQuestionService.removeWrongQuestionByAnswer(
                         answer.getUserId(), question.getQuestionId(), answer.getId());
@@ -364,16 +253,34 @@ public class ExamMarkServiceImpl implements ExamMarkService {
         return question;
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 更新答卷试题的人工得分：按得分重新计算作答结果，并标记为人工定分
+     *
+     * 人工定分后，勘误不会再覆盖该试题的得分
+     *
+     * @param question 答卷试题
+     * @param score 得分
+     * @param remark 阅卷评语；改分时为 null，不覆盖原评语
+     * @param userId 阅卷人编号
+     */
     private void updateQuestionScore(ExamAnswerQuestionDO question, BigDecimal score, String remark, Long userId) {
         Integer result = ExamScoreUtils.getResultByScore(score, question.getFullScore());
-        answerService.updateAnswerQuestion(new ExamAnswerQuestionDO().setId(question.getId())
+        ExamAnswerQuestionDO updateObj = new ExamAnswerQuestionDO().setId(question.getId())
                 .setFinalScore(score).setResult(result).setScoreRemark("人工评分").setMarkRemark(remark)
                 .setMarkStatus(ExamQuestionMarkStatusEnum.MANUAL.getStatus()).setMarkerUserId(userId)
-                .setMarkTime(LocalDateTime.now()));
+                .setMarkTime(LocalDateTime.now());
+        answerService.updateAnswerQuestion(updateObj);
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 构建阅卷流水的公共字段；旧分、新分与原因由调用方按操作类型补充
+     *
+     * @param answer 答卷
+     * @param question 答卷试题
+     * @param actionType 操作类型，参见 {@link ExamMarkActionTypeEnum}
+     * @param userId 操作人编号
+     * @return 阅卷流水
+     */
     private ExamMarkRecordDO buildMarkRecord(ExamAnswerDO answer, ExamAnswerQuestionDO question,
                                              Integer actionType, Long userId) {
         return new ExamMarkRecordDO().setExaminationId(answer.getExaminationId()).setAnswerId(answer.getId())
@@ -383,7 +290,6 @@ public class ExamMarkServiceImpl implements ExamMarkService {
 
     // ========== 勘误 ==========
 
-    // TODO DONE @AI：勘误为什么独立 service 呀。。。是不是要调整下噢；已合并入 ExamMarkService，删除独立 ExamCorrectionService
     @Override
     public ExamCorrectionResultRespVO createCorrection(ExamCorrectionSaveReqVO reqVO, Long userId) {
         // 1. 保存勘误；需要先提交，之后交卷的答卷才能按新答案判分
@@ -394,7 +300,7 @@ public class ExamMarkServiceImpl implements ExamMarkService {
         // 2. 逐份重新判分；每份答卷使用独立事务，单份失败不影响其它答卷
         ExamCorrectionResultRespVO respVO = new ExamCorrectionResultRespVO();
         List<ExamAnswerQuestionDO> questions = answerService.getAnswerQuestionListByExaminationIdAndQuestionId(
-                exam.getId(), correction.getQuestionId(), CORRECT_STATUSES);
+                exam.getId(), correction.getQuestionId(), ExamAnswerStatusEnum.CORRECT_STATUSES);
         Map<Long, ExamAnswerDO> answerMap = answerService.getAnswerMap(
                 convertSet(questions, ExamAnswerQuestionDO::getAnswerId));
         for (ExamAnswerQuestionDO question : questions) {
@@ -439,9 +345,10 @@ public class ExamMarkServiceImpl implements ExamMarkService {
 
         // 2. 重新判分
         ExamScoreResultRespBO result = ExamScoreUtils.evaluateQuestion(question, correction);
-        answerService.updateAnswerQuestion(new ExamAnswerQuestionDO().setId(question.getId())
+        ExamAnswerQuestionDO updateObj = new ExamAnswerQuestionDO().setId(question.getId())
                 .setSnapshot(question.getSnapshot()).setResult(result.getResult())
-                .setScoreRemark(result.getScoreRemark()).setAutoScore(result.getScore()).setFinalScore(result.getScore()));
+                .setScoreRemark(result.getScoreRemark()).setAutoScore(result.getScore()).setFinalScore(result.getScore());
+        answerService.updateAnswerQuestion(updateObj);
         // 勘误后答对的试题，移出由这份答卷产生的错题；新答错的试题，出分后加入错题本
         if (ObjUtil.equal(result.getResult(), ExamAnswerResultEnum.RIGHT.getResult())) {
             userQuestionService.removeWrongQuestionByAnswer(
@@ -457,8 +364,9 @@ public class ExamMarkServiceImpl implements ExamMarkService {
         }
 
         // 3. 记录流水，并更新答卷、考生的成绩
-        markRecordMapper.insert(buildMarkRecord(answer, question, ExamMarkActionTypeEnum.CORRECT.getType(), userId)
-                .setOldScore(question.getFinalScore()).setNewScore(result.getScore()).setReason(reason));
+        ExamMarkRecordDO record = buildMarkRecord(answer, question, ExamMarkActionTypeEnum.CORRECT.getType(), userId)
+                .setOldScore(question.getFinalScore()).setNewScore(result.getScore()).setReason(reason);
+        markRecordMapper.insert(record);
         answerService.refreshAnswerScore(exam, answer.getId());
         candidateService.refreshCandidateScore(exam, answer.getCandidateId());
         if (change > 0) {
@@ -498,13 +406,14 @@ public class ExamMarkServiceImpl implements ExamMarkService {
      * @param questionId 试题编号
      * @return 试卷试题；不在考试中时返回 null
      */
-    // TODO @AI：方法内注释；
     private ExamPaperQuestionDO getExamQuestion(ExamExaminationDO exam, Long questionId) {
+        // 1. 固定试题：取试卷中冻结的快照
         List<ExamPaperQuestionDO> paperQuestions = paperService.getPaperQuestionList(
                 exam.getPaperId(), Collections.singleton(questionId));
         if (CollUtil.isNotEmpty(paperQuestions)) {
             return paperQuestions.get(0);
         }
+        // 2. 随机试题：只存在于答卷中，取任一份答卷中的题型、满分与快照
         ExamAnswerQuestionDO answerQuestion = answerService.getAnswerQuestionByExaminationIdAndQuestionId(
                 exam.getId(), questionId);
         if (answerQuestion == null) {
@@ -514,11 +423,19 @@ public class ExamMarkServiceImpl implements ExamMarkService {
                 .setScore(answerQuestion.getFullScore()).setSnapshot(answerQuestion.getSnapshot());
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 校验勘误修正后的标准答案：基于试题快照与修正后的答案，复用录题的规范化与校验规则
+     *
+     * @param paperQuestion 考试中的试题
+     * @param answer 修正后的标准答案
+     * @return 规范化后的标准答案
+     */
     @VisibleForTesting
     ExamQuestionDO.StandardAnswer validateStandardAnswer(ExamPaperQuestionDO paperQuestion, ExamQuestionDO.StandardAnswer answer) {
+        // 1. 使用试题快照与修正后的答案，构造录题请求
         ExamQuestionSaveReqVO question = BeanUtils.toBean(paperQuestion.getSnapshot(), ExamQuestionSaveReqVO.class);
         question.setStandardAnswer(answer).setDefaultScore(paperQuestion.getScore());
+        // 2. 规范化后，按录题规则校验
         ExamQuestionUtils.normalize(question);
         List<String> errors = ExamQuestionUtils.validate(question);
         if (CollUtil.isNotEmpty(errors)) {

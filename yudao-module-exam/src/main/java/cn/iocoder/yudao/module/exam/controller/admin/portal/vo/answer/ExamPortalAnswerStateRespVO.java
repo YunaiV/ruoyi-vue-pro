@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take;
+package cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -6,10 +6,10 @@ import lombok.Data;
 import java.time.LocalDateTime;
 import java.util.List;
 
-// TODO @AI：take 好像不是个表？（先讨论）
+// TODO DONE @AI：take 好像不是个表？（先讨论）；已按表名 exam_answer 对齐为 ExamPortalAnswerController（/exam/portal/answer）与 ExamPortalAnswer*VO，前端 API 同步更新
 @Schema(description = "管理后台 - 考场状态 Response VO")
 @Data
-public class ExamPortalTakeStateRespVO {
+public class ExamPortalAnswerStateRespVO {
 
     @Schema(description = "结果，参见 ExamTakeResultEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer result;
@@ -27,6 +27,6 @@ public class ExamPortalTakeStateRespVO {
     private Integer maxSwitchCount;
 
     @Schema(description = "最近的监考通知列表，按发送时间正序；前端按事件编号去重")
-    private List<ExamPortalTakeNoticeRespVO> notices;
+    private List<ExamPortalAnswerNoticeRespVO> notices;
 
 }

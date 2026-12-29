@@ -12,13 +12,13 @@ import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.monitor.ExamMonitor
 import cn.iocoder.yudao.module.exam.controller.admin.home.vo.ExamHomeRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalAnswerStartReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeAnswerItemReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeBaseReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeEnterReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeEnterRespVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeNoticeRespVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeSaveReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeStateRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerItemReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerBaseReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerEnterReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerEnterRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerNoticeRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerSaveReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerStateRespVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerEventDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
@@ -277,7 +277,7 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
     // ========== 考生作答：进入考场 ==========
 
     @Override
-    public ExamPortalTakeEnterRespVO enterAnswer(Long userId, ExamPortalTakeEnterReqVO enterReqVO) {
+    public ExamPortalAnswerEnterRespVO enterAnswer(Long userId, ExamPortalAnswerEnterReqVO enterReqVO) {
         // 1. 校验本人的答卷；已超时的答卷，先收卷
         ExamAnswerDO answer = validateAnswer(enterReqVO.getAnswerId(), userId);
         if (isAnswering(answer) && ExamAnswerUtils.isTimeout(answer.getDeadlineTime(), LocalDateTime.now())) {
@@ -285,7 +285,7 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
             answer = validateAnswer(enterReqVO.getAnswerId(), userId);
         }
         ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
-        ExamPortalTakeEnterRespVO respVO = new ExamPortalTakeEnterRespVO();
+        ExamPortalAnswerEnterRespVO respVO = new ExamPortalAnswerEnterRespVO();
 
         // 2. 更新会话令牌：单设备作答时每次进入都生成新令牌，原设备在下次心跳、保存时被踢下线
         String sessionToken = StrUtil.isEmpty(answer.getSessionToken()) || ExamAnswerUtils.isSingleSession(exam)
@@ -312,17 +312,17 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
                 .setNickname(user != null ? user.getNickname() : null).setDeptName(dept != null ? dept.getName() : null)
                 .setFullScore(answer.getFullScore())
                 .setMinSubmitTime(answer.getStartTime().plusMinutes(exam.getMinSubmitMinutes()))
-                .setSections(convertList(paper.getSections(), section -> new ExamPortalTakeEnterRespVO.Section()
+                .setSections(convertList(paper.getSections(), section -> new ExamPortalAnswerEnterRespVO.Section()
                         .setKey(section.getKey()).setTitle(section.getTitle())))
                 .setQuestions(convertList(questions, this::buildTakeQuestion));
         return respVO;
     }
 
-    private ExamPortalTakeEnterRespVO.Question buildTakeQuestion(ExamAnswerQuestionDO question) {
+    private ExamPortalAnswerEnterRespVO.Question buildTakeQuestion(ExamAnswerQuestionDO question) {
         ExamQuestionDO.Snapshot snapshot = question.getSnapshot();
         Map<String, ExamQuestionDO.Option> optionMap = convertMap(snapshot.getOptions(), ExamQuestionDO.Option::getKey);
         boolean blank = ObjUtil.equal(question.getQuestionType(), ExamQuestionTypeEnum.BLANK.getType());
-        return new ExamPortalTakeEnterRespVO.Question().setId(question.getId()).setSectionKey(question.getSectionKey())
+        return new ExamPortalAnswerEnterRespVO.Question().setId(question.getId()).setSectionKey(question.getSectionKey())
                 .setSort(question.getSort()).setType(question.getQuestionType()).setFullScore(question.getFullScore())
                 .setRuleText(ExamAnswerUtils.getRuleText(snapshot)).setStem(snapshot.getStem())
                 .setOptions(convertList(question.getOptionOrder(), optionMap::get))
@@ -335,10 +335,10 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public ExamPortalTakeStateRespVO saveAnswerList(Long userId, ExamPortalTakeSaveReqVO saveReqVO) {
+    public ExamPortalAnswerStateRespVO saveAnswerList(Long userId, ExamPortalAnswerSaveReqVO saveReqVO) {
         // 1. 锁定答卷，与收卷互斥，避免判分后答案仍被修改
         ExamAnswerDO answer = validateAnswerForUpdate(saveReqVO.getAnswerId(), userId);
-        ExamPortalTakeStateRespVO respVO = new ExamPortalTakeStateRespVO()
+        ExamPortalAnswerStateRespVO respVO = new ExamPortalAnswerStateRespVO()
                 .setResult(getSessionResult(answer, saveReqVO.getSessionToken()));
         fillState(respVO, answer, null);
         if (!ExamTakeResultEnum.OK.getResult().equals(respVO.getResult())) {
@@ -347,10 +347,10 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
 
         // 2. 按答卷试题更新作答与标记；同一试题重复提交时，以最后一次为准
         List<ExamAnswerQuestionDO> questions = answerQuestionMapper.selectListByAnswerIdAndIds(
-                answer.getId(), convertSet(saveReqVO.getItems(), ExamPortalTakeAnswerItemReqVO::getId));
+                answer.getId(), convertSet(saveReqVO.getItems(), ExamPortalAnswerItemReqVO::getId));
         Map<Long, ExamAnswerQuestionDO> questionMap = convertMap(questions, ExamAnswerQuestionDO::getId);
         Map<Long, ExamAnswerQuestionDO> updateMap = new LinkedHashMap<>();
-        for (ExamPortalTakeAnswerItemReqVO item : saveReqVO.getItems()) {
+        for (ExamPortalAnswerItemReqVO item : saveReqVO.getItems()) {
             List<String> userAnswer = ExamAnswerUtils.validateUserAnswer(questionMap.get(item.getId()), item.getUserAnswer());
             updateMap.put(item.getId(), new ExamAnswerQuestionDO().setId(item.getId())
                     .setUserAnswer(userAnswer).setFlagged(item.getFlagged()));
@@ -360,7 +360,7 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
     }
 
     @Override
-    public ExamPortalTakeStateRespVO heartbeat(Long userId, ExamPortalTakeBaseReqVO reqVO) {
+    public ExamPortalAnswerStateRespVO heartbeat(Long userId, ExamPortalAnswerBaseReqVO reqVO) {
         // 1. 校验会话
         ExamAnswerDO answer = validateAnswer(reqVO.getAnswerId(), userId);
         ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
@@ -381,17 +381,17 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
                 answerMapper.updateByIdAndStatus(answer.getId(), ExamAnswerStatusEnum.ANSWERING.getStatus(), updateObj);
             }
         }
-        ExamPortalTakeStateRespVO respVO = new ExamPortalTakeStateRespVO().setResult(result);
+        ExamPortalAnswerStateRespVO respVO = new ExamPortalAnswerStateRespVO().setResult(result);
         fillState(respVO, answer, exam);
         return respVO;
     }
 
     @Override
-    public ExamPortalTakeStateRespVO reportSwitch(Long userId, ExamPortalTakeBaseReqVO reqVO, String userIp) {
+    public ExamPortalAnswerStateRespVO reportSwitch(Long userId, ExamPortalAnswerBaseReqVO reqVO, String userIp) {
         // 1. 校验会话
         ExamAnswerDO answer = validateAnswer(reqVO.getAnswerId(), userId);
         ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
-        ExamPortalTakeStateRespVO respVO = new ExamPortalTakeStateRespVO()
+        ExamPortalAnswerStateRespVO respVO = new ExamPortalAnswerStateRespVO()
                 .setResult(getSessionResult(answer, reqVO.getSessionToken()));
         if (ExamTakeResultEnum.OK.getResult().equals(respVO.getResult())) {
             // 2. 记录切屏事件，并增加切屏次数；达到上限时的收卷需要在事务外执行
@@ -428,9 +428,9 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
     // ========== 考生作答：交卷 ==========
 
     @Override
-    public ExamPortalTakeStateRespVO submitAnswer(Long userId, ExamPortalTakeBaseReqVO reqVO) {
+    public ExamPortalAnswerStateRespVO submitAnswer(Long userId, ExamPortalAnswerBaseReqVO reqVO) {
         Long candidateId = validateAnswer(reqVO.getAnswerId(), userId).getCandidateId();
-        ExamPortalTakeStateRespVO respVO = new ExamPortalTakeStateRespVO();
+        ExamPortalAnswerStateRespVO respVO = new ExamPortalAnswerStateRespVO();
         ExamExaminationDO[] examHolder = new ExamExaminationDO[1];
         boolean[] finished = new boolean[1];
         List<ExamAnswerQuestionDO> wrongQuestions = new ArrayList<>();
@@ -505,7 +505,7 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
      *
      * @param exam 考试；为空时不返回切屏上限与监考通知，用于频繁调用的保存接口
      */
-    private void fillState(ExamPortalTakeStateRespVO respVO, ExamAnswerDO answer, ExamExaminationDO exam) {
+    private void fillState(ExamPortalAnswerStateRespVO respVO, ExamAnswerDO answer, ExamExaminationDO exam) {
         respVO.setServerTime(LocalDateTime.now()).setDeadlineTime(answer.getDeadlineTime())
                 .setSwitchCount(answer.getSwitchCount());
         if (exam == null) {
@@ -515,7 +515,7 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
         List<ExamAnswerEventDO> events = CollUtil.reverseNew(answerEventMapper.selectListByAnswerIdAndEventTypes(
                 answer.getId(), NOTICE_EVENT_TYPES, NOTICE_MAX_COUNT));
         respVO.setMaxSwitchCount(ExamAnswerUtils.getMaxSwitchCount(exam))
-                .setNotices(convertList(events, event -> new ExamPortalTakeNoticeRespVO().setId(event.getId())
+                .setNotices(convertList(events, event -> new ExamPortalAnswerNoticeRespVO().setId(event.getId())
                         .setEventType(event.getEventType()).setMessage(event.getPayload().getMessage())
                         .setMinutes(event.getPayload().getMinutes()).setCreateTime(event.getCreateTime())));
     }

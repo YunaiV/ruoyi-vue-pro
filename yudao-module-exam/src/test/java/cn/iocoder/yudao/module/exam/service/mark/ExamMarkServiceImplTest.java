@@ -1,23 +1,22 @@
 package cn.iocoder.yudao.module.exam.service.mark;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.correction.ExamCorrectionResultRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.correction.ExamCorrectionSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminationSaveReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamAnswerDetailRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkAdjustReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkAdjustRespVO;
-import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkAnswerRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkScoreReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperComposeSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalAnswerStartReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeAnswerItemReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeBaseReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeEnterReqVO;
-import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take.ExamPortalTakeSaveReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerItemReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerBaseReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerEnterReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerSaveReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
@@ -51,7 +50,6 @@ import cn.iocoder.yudao.module.exam.service.paper.ExamPaperServiceImpl;
 import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionServiceImpl;
 import cn.iocoder.yudao.module.exam.service.question.ExamQuestionServiceImpl;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
-import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
@@ -79,7 +77,6 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -87,7 +84,6 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.when;
 
 /**
  * {@link ExamMarkServiceImpl} 的单元测试；包含勘误与人工定分之间的关系
@@ -203,7 +199,7 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testGetMarkAnswerDetail_permission() {
+    public void testGetMarkAnswer_permission() {
         // 准备参数：考试有两名阅卷人
         Long answerId = submitAnswer(createExam(true, exam -> exam.setMarkerUserIds(
                 Arrays.asList(MARKER_USER_ID, ADMIN_USER_ID))), USER_ID_A, true);
@@ -211,20 +207,21 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
         assertNull(answerService.validateAnswerExists(answerId).getPassed());
 
         // 调用，并断言异常：不是阅卷人
-        assertServiceException(() -> markService.getMarkAnswerDetail(answerId, USER_ID_B, false), MARK_NO_PERMISSION);
+        assertServiceException(() -> markService.getMarkAnswer(answerId, USER_ID_B, false), MARK_NO_PERMISSION);
 
-        // 调用，并断言：待阅卷时，不需要领取，每名阅卷人都可以批改
-        assertTrue(markService.getMarkAnswerDetail(answerId, MARKER_USER_ID, false).getEditable());
-        assertTrue(markService.getMarkAnswerDetail(answerId, ADMIN_USER_ID, false).getEditable());
+        // 调用，并断言：待阅卷时，不需要领取，每名阅卷人都可以查看
+        assertEquals(answerId, markService.getMarkAnswer(answerId, MARKER_USER_ID, false).getId());
+        assertEquals(answerId, markService.getMarkAnswer(answerId, ADMIN_USER_ID, false).getId());
 
-        // 调用，并断言：完成后，只有实际的阅卷人、有“查看全部”权限的人可以查看，且不能再批改
+        // 调用，并断言：完成后，只有实际的阅卷人、有“查看全部”权限的人可以查看
         scoreEssay(answerId, "5", MARKER_USER_ID);
         markService.finishAnswer(answerId, MARKER_USER_ID, false);
-        assertFalse(markService.getMarkAnswerDetail(answerId, MARKER_USER_ID, false).getEditable());
-        assertFalse(markService.getMarkAnswerDetail(answerId, ADMIN_USER_ID, true).getEditable());
+        assertEquals(ExamAnswerStatusEnum.FINISHED.getStatus(),
+                markService.getMarkAnswer(answerId, MARKER_USER_ID, false).getStatus());
+        assertEquals(answerId, markService.getMarkAnswer(answerId, ADMIN_USER_ID, true).getId());
 
         // 调用，并断言异常：完成后，其他阅卷人不能查看
-        assertServiceException(() -> markService.getMarkAnswerDetail(answerId, ADMIN_USER_ID, false),
+        assertServiceException(() -> markService.getMarkAnswer(answerId, ADMIN_USER_ID, false),
                 MARK_NO_PERMISSION);
     }
 
@@ -258,64 +255,20 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetMarkAnswerPage() {
-        // 准备参数：匿名阅卷
-        Long examinationId = createExam(true, exam -> exam.setAnonymousMark(true));
-        submitAnswer(examinationId, USER_ID_A, true);
+        // 准备参数
+        Long examinationId = createExam(true, exam -> {});
+        Long answerId = submitAnswer(examinationId, USER_ID_A, true);
         ExamMarkPageReqVO reqVO = new ExamMarkPageReqVO().setExaminationId(examinationId);
 
         // 调用
-        List<ExamMarkAnswerRespVO> list = markService.getMarkAnswerPage(reqVO, MARKER_USER_ID, false).getList();
-        // 断言：匿名阅卷时，不返回考生信息
-        assertEquals(1, list.size());
-        assertNull(list.get(0).getNickname());
-        assertEquals(1L, list.get(0).getPendingCount());
+        PageResult<ExamAnswerDO> pageResult = markService.getMarkAnswerPage(reqVO, MARKER_USER_ID, false);
+        // 断言：阅卷人可以看到负责考试的答卷
+        assertEquals(1L, pageResult.getTotal());
+        assertEquals(answerId, pageResult.getList().get(0).getId());
 
-        // 调用，并断言：不是阅卷人时，看不到答卷
+        // 调用，并断言：不是阅卷人时，看不到答卷；有“查看全部”权限时，可以看到
         assertTrue(markService.getMarkAnswerPage(reqVO, USER_ID_B, false).getList().isEmpty());
-    }
-
-    @Test
-    public void testGetMarkAnswer_notAnonymous() {
-        // 准备参数：不匿名阅卷
-        Long examinationId = createExam(true, exam -> {});
-        Long answerId = submitAnswer(examinationId, USER_ID_A, true);
-        // mock 方法
-        DeptRespDTO dept = new DeptRespDTO();
-        dept.setId(10L);
-        dept.setName("研发部");
-        when(deptApi.getDeptMap(anyCollection())).thenReturn(Collections.singletonMap(10L, dept));
-        when(deptApi.getDept(10L)).thenReturn(dept);
-
-        // 调用，并断言：列表返回考生信息
-        ExamMarkAnswerRespVO answer = markService.getMarkAnswerPage(new ExamMarkPageReqVO()
-                .setExaminationId(examinationId), MARKER_USER_ID, false).getList().get(0);
-        assertEquals("用户" + USER_ID_A, answer.getNickname());
-        assertEquals("研发部", answer.getDeptName());
-
-        // 调用，并断言：详情返回考生信息
-        ExamAnswerDetailRespVO detail = markService.getMarkAnswerDetail(answerId, MARKER_USER_ID, false);
-        assertEquals("用户" + USER_ID_A, detail.getNickname());
-        assertEquals("研发部", detail.getDeptName());
-
-        // 调用，并断言：用户已删除时，仍然可以查看答卷
-        when(adminUserApi.getUser(USER_ID_A)).thenReturn(null);
-        detail = markService.getMarkAnswerDetail(answerId, MARKER_USER_ID, false);
-        assertNull(detail.getNickname());
-        assertEquals(1, detail.getAttemptIndex());
-    }
-
-    @Test
-    public void testGetMarkAnswerDetail_noTotalScore() {
-        // 准备参数
-        Long answerId = submitAnswer(createExam(true, exam -> exam.setAnonymousMark(true)), USER_ID_A, true);
-
-        // 调用，并断言：不返回考生、总分与及格线，避免影响打分
-        ExamAnswerDetailRespVO respVO = markService.getMarkAnswerDetail(answerId, MARKER_USER_ID, false);
-        assertTrue(respVO.getEditable());
-        assertNull(respVO.getNickname());
-        assertNull(respVO.getTotalScore());
-        assertNull(respVO.getPassScore());
-        assertNull(respVO.getObjectiveScore());
+        assertEquals(1L, markService.getMarkAnswerPage(reqVO, USER_ID_B, true).getTotal());
     }
 
     @Test
@@ -585,13 +538,13 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
     }
 
     private String enterAnswer(Long answerId, Long userId) {
-        ExamPortalTakeEnterReqVO reqVO = new ExamPortalTakeEnterReqVO();
+        ExamPortalAnswerEnterReqVO reqVO = new ExamPortalAnswerEnterReqVO();
         reqVO.setAnswerId(answerId);
         return answerService.enterAnswer(userId, reqVO).getSessionToken();
     }
 
-    private ExamPortalTakeAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
-        return new ExamPortalTakeAnswerItemReqVO().setId(getAnswerQuestion(answerId, question).getId())
+    private ExamPortalAnswerItemReqVO buildAnswer(Long answerId, ExamQuestionDO question, String... userAnswer) {
+        return new ExamPortalAnswerItemReqVO().setId(getAnswerQuestion(answerId, question).getId())
                 .setUserAnswer(Arrays.asList(userAnswer)).setFlagged(false);
     }
 
@@ -600,16 +553,16 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
                 ExamAnswerQuestionDO::getQuestionId).get(question.getId());
     }
 
-    private ExamPortalTakeSaveReqVO buildSaveReqVO(Long answerId, String sessionToken, ExamPortalTakeAnswerItemReqVO... items) {
-        ExamPortalTakeSaveReqVO reqVO = new ExamPortalTakeSaveReqVO();
+    private ExamPortalAnswerSaveReqVO buildSaveReqVO(Long answerId, String sessionToken, ExamPortalAnswerItemReqVO... items) {
+        ExamPortalAnswerSaveReqVO reqVO = new ExamPortalAnswerSaveReqVO();
         reqVO.setItems(Arrays.asList(items));
         reqVO.setAnswerId(answerId);
         reqVO.setSessionToken(sessionToken);
         return reqVO;
     }
 
-    private ExamPortalTakeBaseReqVO buildBaseReqVO(Long answerId, String sessionToken) {
-        ExamPortalTakeBaseReqVO reqVO = new ExamPortalTakeBaseReqVO();
+    private ExamPortalAnswerBaseReqVO buildBaseReqVO(Long answerId, String sessionToken) {
+        ExamPortalAnswerBaseReqVO reqVO = new ExamPortalAnswerBaseReqVO();
         reqVO.setAnswerId(answerId);
         reqVO.setSessionToken(sessionToken);
         return reqVO;
@@ -621,7 +574,7 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
     private Long submitAnswer(Long examinationId, Long userId, boolean withEssay) {
         Long answerId = startAnswer(examinationId, userId);
         String sessionToken = enterAnswer(answerId, userId);
-        List<ExamPortalTakeAnswerItemReqVO> items = new ArrayList<>();
+        List<ExamPortalAnswerItemReqVO> items = new ArrayList<>();
         items.add(buildAnswer(answerId, single, "A"));
         items.add(buildAnswer(answerId, multiple, "B", "A"));
         items.add(buildAnswer(answerId, blank, "甲", "错误"));
@@ -629,7 +582,7 @@ public class ExamMarkServiceImplTest extends BaseDbUnitTest {
             items.add(buildAnswer(answerId, essay, "我的作答"));
         }
         answerService.saveAnswerList(userId, buildSaveReqVO(answerId, sessionToken,
-                items.toArray(new ExamPortalTakeAnswerItemReqVO[0])));
+                items.toArray(new ExamPortalAnswerItemReqVO[0])));
         answerService.submitAnswer(userId, buildBaseReqVO(answerId, sessionToken));
         return answerId;
     }

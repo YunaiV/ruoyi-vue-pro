@@ -49,6 +49,8 @@ import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
 /**
  * 刷题 Service 实现类
  *
+ * 开始、取题、作答都需要校验题库对本人开放，不能只在题库列表过滤
+ *
  * @author 芋道源码
  */
 @Service

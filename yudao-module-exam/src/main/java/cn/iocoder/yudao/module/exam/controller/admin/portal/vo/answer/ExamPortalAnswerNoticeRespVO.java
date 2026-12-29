@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take;
+package cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 
 @Schema(description = "管理后台 - 考场监考通知 VO")
 @Data
-public class ExamPortalTakeNoticeRespVO {
+public class ExamPortalAnswerNoticeRespVO {
 
     @Schema(description = "事件编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long id;

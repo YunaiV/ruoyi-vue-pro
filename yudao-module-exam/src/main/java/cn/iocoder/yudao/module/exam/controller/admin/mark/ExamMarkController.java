@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.exam.controller.admin.mark;
 
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
@@ -13,9 +15,22 @@ import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkAnswerRespV
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkRecordRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkScoreReqVO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.mark.ExamMarkRecordDO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.paper.ExamPaperDO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
 import cn.iocoder.yudao.module.exam.enums.ExamPermissionConstants;
+import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerStatusEnum;
+import cn.iocoder.yudao.module.exam.enums.answer.ExamQuestionMarkStatusEnum;
+import cn.iocoder.yudao.module.exam.enums.exam.ExamExaminationStatusEnum;
+import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
+import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
 import cn.iocoder.yudao.module.exam.service.mark.ExamMarkService;
+import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -32,12 +47,16 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSetByFlatMap;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 @Tag(name = "管理后台 - 阅卷")
@@ -48,9 +67,18 @@ public class ExamMarkController {
 
     @Resource
     private ExamMarkService markService;
+    @Resource
+    private ExamAnswerService answerService;
+    @Resource
+    private ExamExaminationService examService;
+    @Resource
+    private ExamPaperService paperService;
 
     @Resource
     private AdminUserApi adminUserApi;
+    @Resource
+    private DeptApi deptApi;
+
     @Resource
     private SecurityFrameworkService securityFrameworkService;
 
@@ -66,7 +94,8 @@ public class ExamMarkController {
     @Operation(summary = "查询阅卷的答卷分页")
     @PreAuthorize("@ss.hasPermission('exam:mark:query')")
     public CommonResult<PageResult<ExamMarkAnswerRespVO>> getMarkAnswerPage(@Valid ExamMarkPageReqVO pageReqVO) {
-        return success(markService.getMarkAnswerPage(pageReqVO, getLoginUserId(), isQueryAll()));
+        PageResult<ExamAnswerDO> pageResult = markService.getMarkAnswerPage(pageReqVO, getLoginUserId(), isQueryAll());
+        return success(buildMarkAnswerPage(pageResult));
     }
 
     @GetMapping("/get-detail")
@@ -74,7 +103,8 @@ public class ExamMarkController {
     @Parameter(name = "answerId", description = "答卷编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('exam:mark:query')")
     public CommonResult<ExamAnswerDetailRespVO> getMarkAnswerDetail(@RequestParam("answerId") Long answerId) {
-        return success(markService.getMarkAnswerDetail(answerId, getLoginUserId(), isQueryAll()));
+        ExamAnswerDO answer = markService.getMarkAnswer(answerId, getLoginUserId(), isQueryAll());
+        return success(buildMarkAnswerDetail(answer));
     }
 
     @GetMapping("/get-answer-detail")
@@ -82,7 +112,8 @@ public class ExamMarkController {
     @Parameter(name = "id", description = "答卷编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('exam:examination:query')")
     public CommonResult<ExamAnswerDetailRespVO> getAnswerDetail(@RequestParam("id") Long id) {
-        return success(markService.getAnswerDetail(id));
+        ExamAnswerDO answer = answerService.validateAnswerExists(id);
+        return success(buildAnswerDetail(answer));
     }
 
     @PutMapping("/score")
@@ -124,6 +155,144 @@ public class ExamMarkController {
 
     private boolean isQueryAll() {
         return securityFrameworkService.hasPermission(ExamPermissionConstants.MARK_QUERY_ALL);
+    }
+
+    // ========== VO 拼装 ==========
+
+    /**
+     * 拼装阅卷的答卷分页：补充考试名称、阅卷人、待阅与人工阅卷的试题数量；匿名阅卷时，不返回考生姓名与部门
+     *
+     * @param pageResult 答卷分页
+     * @return 阅卷的答卷分页
+     */
+    private PageResult<ExamMarkAnswerRespVO> buildMarkAnswerPage(PageResult<ExamAnswerDO> pageResult) {
+        if (CollUtil.isEmpty(pageResult.getList())) {
+            return PageResult.empty(pageResult.getTotal());
+        }
+        // 1. 查询考试、考生与阅卷人、部门，以及各阅卷状态的试题数量
+        List<ExamAnswerDO> answers = pageResult.getList();
+        Map<Long, ExamExaminationDO> examMap = examService.getExamMap(convertSet(answers, ExamAnswerDO::getExaminationId));
+        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSetByFlatMap(answers,
+                answer -> Stream.of(answer.getUserId(), answer.getMarkerUserId())));
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(userMap.values(), AdminUserRespDTO::getDeptId));
+        Map<Long, Map<Integer, Long>> countMap = answerService.getAnswerQuestionMarkStatusCountMap(
+                convertSet(answers, ExamAnswerDO::getId));
+
+        // 2. 拼装 VO
+        List<ExamMarkAnswerRespVO> list = convertList(answers, answer -> {
+            // 2.1 考试与试题数量
+            ExamExaminationDO exam = examMap.get(answer.getExaminationId());
+            Map<Integer, Long> counts = countMap.getOrDefault(answer.getId(), Collections.emptyMap());
+            long pendingCount = counts.getOrDefault(ExamQuestionMarkStatusEnum.PENDING.getStatus(), 0L);
+            ExamMarkAnswerRespVO respVO = BeanUtils.toBean(answer, ExamMarkAnswerRespVO.class)
+                    .setExamName(exam.getName()).setAnonymous(exam.getAnonymousMark()).setPendingCount(pendingCount)
+                    .setManualCount(pendingCount + counts.getOrDefault(ExamQuestionMarkStatusEnum.MANUAL.getStatus(), 0L));
+            // 2.2 阅卷人
+            MapUtils.findAndThen(userMap, answer.getMarkerUserId(),
+                    user -> respVO.setMarkerUserName(user.getNickname()));
+            // 2.3 考生；匿名阅卷时不返回
+            if (!Boolean.TRUE.equals(exam.getAnonymousMark())) {
+                MapUtils.findAndThen(userMap, answer.getUserId(), user -> {
+                    respVO.setNickname(user.getNickname());
+                    MapUtils.findAndThen(deptMap, user.getDeptId(), dept -> respVO.setDeptName(dept.getName()));
+                });
+            }
+            return respVO;
+        });
+        return new PageResult<>(list, pageResult.getTotal());
+    }
+
+    /**
+     * 拼装阅卷人的答卷详情：只返回打分需要的信息，不返回总分、及格线，避免影响打分；匿名阅卷时，不返回考生信息
+     *
+     * @param answer 答卷，已校验阅卷权限
+     * @return 答卷详情
+     */
+    private ExamAnswerDetailRespVO buildMarkAnswerDetail(ExamAnswerDO answer) {
+        // 1. 答卷信息；只有待阅卷时，才可以批改
+        ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
+        ExamAnswerDetailRespVO respVO = new ExamAnswerDetailRespVO().setId(answer.getId())
+                .setStartTime(answer.getStartTime()).setSubmitTime(answer.getSubmitTime())
+                .setSubmitType(answer.getSubmitType()).setStatus(answer.getStatus())
+                .setFullScore(answer.getFullScore()).setAnonymous(exam.getAnonymousMark())
+                .setEditable(ObjUtil.equal(answer.getStatus(), ExamAnswerStatusEnum.MARKING.getStatus()));
+        // 2. 考生信息；匿名阅卷时不返回
+        if (!Boolean.TRUE.equals(exam.getAnonymousMark())) {
+            fillCandidate(respVO, answer);
+        }
+        // 3. 大题与试题
+        fillQuestions(respVO, exam, answer);
+        return respVO;
+    }
+
+    /**
+     * 拼装管理员的答卷详情：返回完整成绩与考生信息；已发布考试的已完成答卷，才可以改分
+     *
+     * @param answer 答卷
+     * @return 答卷详情
+     */
+    private ExamAnswerDetailRespVO buildAnswerDetail(ExamAnswerDO answer) {
+        // 1. 答卷信息与是否可以改分
+        ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
+        boolean editable = ObjUtil.equal(exam.getStatus(), ExamExaminationStatusEnum.PUBLISHED.getStatus())
+                && ObjUtil.equal(answer.getStatus(), ExamAnswerStatusEnum.FINISHED.getStatus());
+        ExamAnswerDetailRespVO respVO = BeanUtils.toBean(answer, ExamAnswerDetailRespVO.class)
+                .setAnonymous(false).setEditable(editable).setPassScore(exam.getPassScore());
+        // 2. 考生信息、大题与试题
+        fillCandidate(respVO, answer);
+        fillQuestions(respVO, exam, answer);
+        return respVO;
+    }
+
+    // TODO DONE @AI：方法注释；已随 VO 拼装从 ExamMarkServiceImpl 迁入 Controller，并补充方法 Javadoc
+    /**
+     * 填充考生信息：第几次作答、姓名与部门；用户或部门已删除时，只留空对应字段，不影响查看答卷
+     *
+     * @param respVO 答卷详情
+     * @param answer 答卷
+     */
+    private void fillCandidate(ExamAnswerDetailRespVO respVO, ExamAnswerDO answer) {
+        respVO.setAttemptIndex(answer.getAttemptIndex());
+        AdminUserRespDTO user = adminUserApi.getUser(answer.getUserId());
+        if (user == null) {
+            return;
+        }
+        respVO.setNickname(user.getNickname());
+        if (user.getDeptId() != null) {
+            DeptRespDTO dept = deptApi.getDept(user.getDeptId());
+            respVO.setDeptName(dept != null ? dept.getName() : null);
+        }
+    }
+
+    // TODO DONE @AI：方法注释；已随 VO 拼装从 ExamMarkServiceImpl 迁入 Controller，并补充方法 Javadoc
+    /**
+     * 填充考试、大题与试题：大题取试卷的大题结构，试题取答卷中冻结的快照与作答
+     *
+     * @param respVO 答卷详情
+     * @param exam 考试
+     * @param answer 答卷
+     */
+    private void fillQuestions(ExamAnswerDetailRespVO respVO, ExamExaminationDO exam, ExamAnswerDO answer) {
+        ExamPaperDO paper = paperService.getPaper(answer.getPaperId());
+        List<ExamAnswerQuestionDO> questions = answerService.getAnswerQuestionList(answer.getId());
+        respVO.setExaminationId(exam.getId()).setExamName(exam.getName())
+                .setSections(BeanUtils.toBean(paper.getSections(), ExamAnswerDetailRespVO.Section.class))
+                .setQuestions(convertList(questions, this::buildQuestion));
+    }
+
+    /**
+     * 拼装答卷试题：题干、选项、标准答案、判分规则与解析取自答卷中冻结的快照，选项按考生看到的乱序排列
+     *
+     * @param question 答卷试题
+     * @return 答卷试题 VO
+     */
+    private ExamAnswerDetailRespVO.Question buildQuestion(ExamAnswerQuestionDO question) {
+        ExamQuestionDO.Snapshot snapshot = question.getSnapshot();
+        Map<String, ExamQuestionDO.Option> optionMap = convertMap(snapshot.getOptions(), ExamQuestionDO.Option::getKey);
+        return BeanUtils.toBean(question, ExamAnswerDetailRespVO.Question.class)
+                .setType(question.getQuestionType()).setStem(snapshot.getStem())
+                .setOptions(convertList(question.getOptionOrder(), optionMap::get)).setStandardAnswer(snapshot.getStandardAnswer())
+                .setScoreRule(snapshot.getScoreRule()).setAnalysis(snapshot.getAnalysis());
     }
 
 }

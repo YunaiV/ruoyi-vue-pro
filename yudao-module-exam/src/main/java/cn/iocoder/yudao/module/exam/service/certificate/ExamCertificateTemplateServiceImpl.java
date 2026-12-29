@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.exam.service.certificate;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -45,21 +44,19 @@ public class ExamCertificateTemplateServiceImpl implements ExamCertificateTempla
         return template.getId();
     }
 
-    // TODO @AI：参数校验的注释漏了；agents md 记录下；
-    // TODO @AI：StrUtil.nullToEmpty( 这种处理掉噢；
     @Override
     public void updateCertificateTemplate(ExamCertificateTemplateSaveReqVO updateReqVO) {
+        // 校验存在
         validateCertificateTemplateExists(updateReqVO.getId());
 
-        // 更新；印章允许清空
+        // 更新
         ExamCertificateTemplateDO updateObj = BeanUtils.toBean(updateReqVO, ExamCertificateTemplateDO.class);
-        certificateTemplateMapper.updateById(updateObj.setSealUrl(StrUtil.nullToEmpty(updateReqVO.getSealUrl()))
-                .setRemark(StrUtil.nullToEmpty(updateReqVO.getRemark())));
+        certificateTemplateMapper.updateById(updateObj);
     }
 
-    // TODO @AI：参数校验的注释漏了；agents md 记录下；
     @Override
     public void updateCertificateTemplateStatus(Long id, Integer status) {
+        // 校验存在
         validateCertificateTemplateExists(id);
 
         // 更新状态

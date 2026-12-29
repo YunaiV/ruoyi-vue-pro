@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.exam.controller.admin.portal.vo.take;
+package cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -7,7 +7,7 @@ import lombok.Data;
 
 @Schema(description = "管理后台 - 考场基础 Request VO")
 @Data
-public class ExamPortalTakeBaseReqVO {
+public class ExamPortalAnswerBaseReqVO {
 
     @Schema(description = "答卷编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     @NotNull(message = "答卷编号不能为空")
