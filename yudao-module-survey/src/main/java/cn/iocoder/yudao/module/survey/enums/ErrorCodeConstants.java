@@ -58,10 +58,8 @@ public interface ErrorCodeConstants {
     ErrorCode QUOTA_USED_CANNOT_DELETE = new ErrorCode(1_061_006_003, "名额已被占用，不能删除");
     ErrorCode QUOTA_FULL = new ErrorCode(1_061_006_004, "第 {} 题「{}」名额已满，请重新选择");
     ErrorCode QUOTA_RECONCILE_NOT_PAUSED = new ErrorCode(1_061_006_005, "请先暂停收集，再校准名额");
-    ErrorCode QUOTA_BOOKING_SLOT_EXCEEDED = new ErrorCode(1_061_006_006, "单题最多生成 {} 个预约时段");
     ErrorCode QUOTA_QUESTION_INVALID = new ErrorCode(1_061_006_007, "题目不支持设置名额");
     ErrorCode BOOKING_SLOT_EXPIRED = new ErrorCode(1_061_006_008, "第 {} 题所选时段已截止预约，请重新选择");
-    ErrorCode QUOTA_BOOKING_REQUEST_EXCEEDED = new ErrorCode(1_061_006_009, "单次最多生成 {} 个预约时段，请缩短日期范围");
 
     // ========== 填报对象 1-061-007-000 ==========
     ErrorCode RESPONDENT_NOT_EXISTS = new ErrorCode(1_061_007_000, "填报对象不存在");
@@ -71,7 +69,6 @@ public interface ErrorCodeConstants {
     ErrorCode RESPONDENT_ANONYMOUS_NOT_ALLOWED = new ErrorCode(1_061_007_004, "匿名问卷不支持{}");
     ErrorCode RESPONDENT_REMIND_EMPTY = new ErrorCode(1_061_007_005, "没有可催填的对象");
     ErrorCode RESPONDENT_RESTORE_LIMIT_EXCEEDED = new ErrorCode(1_061_007_008, "填报对象已达到每人限填次数，不能恢复");
-    ErrorCode RESPONDENT_TOO_MANY = new ErrorCode(1_061_007_009, "单次最多处理 {} 个填报对象");
     ErrorCode RESPONDENT_EMAIL_INVALID = new ErrorCode(1_061_007_011, "邮箱格式不正确：{}");
 
     // ========== Webhook 1-061-008-000 ==========
@@ -79,7 +76,6 @@ public interface ErrorCodeConstants {
     ErrorCode WEBHOOK_URL_INVALID = new ErrorCode(1_061_008_001, "推送地址不合法：{}");
     ErrorCode WEBHOOK_LOG_NOT_EXISTS = new ErrorCode(1_061_008_003, "投递记录不存在");
     ErrorCode WEBHOOK_LOG_SENDING = new ErrorCode(1_061_008_004, "投递正在进行中");
-    ErrorCode WEBHOOK_EXCEEDED = new ErrorCode(1_061_008_005, "最多配置 {} 个 Webhook");
     ErrorCode WEBHOOK_LOG_ANSWER_DELETED = new ErrorCode(1_061_008_006, "答卷已删除，不能重新推送");
     ErrorCode WEBHOOK_LOG_SUCCESS = new ErrorCode(1_061_008_007, "投递已成功，不能重新推送");
     ErrorCode WEBHOOK_LOG_PRESET_CHANGED = new ErrorCode(1_061_008_008, "订阅的渠道预设已变更，不能重新推送");
@@ -95,7 +91,6 @@ public interface ErrorCodeConstants {
     ErrorCode STATISTICS_QUESTION_INVALID = new ErrorCode(1_061_010_000, "题目不支持统计：{}");
     ErrorCode STATISTICS_CROSS_INVALID = new ErrorCode(1_061_010_001, "交叉分析条件不合法：{}");
     ErrorCode STATISTICS_CROSS_TOO_LARGE = new ErrorCode(1_061_010_002, "交叉分析结果过大，请减少题目或选项");
-    ErrorCode STATISTICS_CROSS_SAMPLE_EXCEEDED = new ErrorCode(1_061_010_003, "有效答卷超过 {} 份，暂不支持交叉分析");
     ErrorCode STATISTICS_TREND_INVALID = new ErrorCode(1_061_010_004, "趋势查询条件不合法：{}");
 
     // ========== 模板 1-061-011-000 ==========
@@ -129,7 +124,6 @@ public interface ErrorCodeConstants {
     // ========== 邮件 1-061-015-000 ==========
     ErrorCode MAIL_INVITE_EMPTY = new ErrorCode(1_061_015_000, "没有可发送的收件人");
     ErrorCode MAIL_INVITE_ADDRESS_INVALID = new ErrorCode(1_061_015_002, "邮箱格式不正确：{}");
-    ErrorCode MAIL_INVITE_TOO_MANY = new ErrorCode(1_061_015_003, "单次最多发送 {} 封");
     ErrorCode MAIL_INVITE_NOT_IN_LIST = new ErrorCode(1_061_015_004, "邮箱不在未填写的外部名单中：{}");
     ErrorCode MAIL_INVITE_INTERNAL_MANUAL = new ErrorCode(1_061_015_006, "内部员工问卷不支持手工填写邮箱，请选择未填写的员工");
 
@@ -141,7 +135,6 @@ public interface ErrorCodeConstants {
 
     // ========== 导入导出 1-061-017-000 ==========
     ErrorCode IMPORT_FILE_INVALID = new ErrorCode(1_061_017_000, "导入文件不合法：{}");
-    ErrorCode EXPORT_TOO_LARGE = new ErrorCode(1_061_017_002, "导出数据过多，请缩小筛选范围");
     ErrorCode EXPORT_ATTACHMENT_EMPTY = new ErrorCode(1_061_017_003, "没有可导出的附件");
 
 }

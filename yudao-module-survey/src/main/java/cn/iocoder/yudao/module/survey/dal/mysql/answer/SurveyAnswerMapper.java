@@ -1,10 +1,13 @@
 package cn.iocoder.yudao.module.survey.dal.mysql.answer;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.convert.Convert;
 import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.QueryWrapperX;
@@ -12,14 +15,15 @@ import cn.iocoder.yudao.framework.mybatis.core.util.SqlDialectUtils;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyPermissionDO;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterOperatorEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveySystemKeyEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
-import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerFilterReqBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryReqBO;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
 import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -138,15 +142,15 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
     /**
      * 分页查询答卷编号，只返回 id；大字段由调用方按编号另取，避免排序时带上答案 JSON
      */
-    default PageResult<SurveyAnswerDO> selectIdPage(PageParam pageParam, SurveyAnswerQueryBO query) {
+    default PageResult<SurveyAnswerDO> selectIdPage(PageParam pageParam, SurveyAnswerQueryReqBO query) {
         return selectPage(pageParam, buildIdWrapper(query));
     }
 
     /**
-     * 查询前 limit 份答卷的编号，只返回 id，顺序同分页
+     * 查询答卷编号列表，只返回 id，顺序同分页
      */
-    default List<SurveyAnswerDO> selectIdList(SurveyAnswerQueryBO query, Integer limit) {
-        return selectListLimitN(buildIdWrapper(query), limit);
+    default List<SurveyAnswerDO> selectIdList(SurveyAnswerQueryReqBO query) {
+        return selectList(buildIdWrapper(query));
     }
 
     /**
@@ -155,7 +159,7 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
      * @param excludeAnswers 是否不返回答案；答案是大字段，不需要时应排除
      * @param lastId 上一批的最小答卷编号，首批为空
      */
-    default List<SurveyAnswerDO> selectBatchList(SurveyAnswerQueryBO query, boolean excludeAnswers,
+    default List<SurveyAnswerDO> selectBatchList(SurveyAnswerQueryReqBO query, boolean excludeAnswers,
                                                  Long lastId, Integer limit) {
         QueryWrapperX<SurveyAnswerDO> wrapper = buildQueryWrapper(query);
         if (excludeAnswers) {
@@ -166,16 +170,16 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
     }
 
     /**
-     * 分批遍历符合条件的完整答卷，参见 {@link #forEachBatch(SurveyAnswerQueryBO, boolean, Consumer)}
+     * 分批遍历符合条件的完整答卷，参见 {@link #forEachBatch(SurveyAnswerQueryReqBO, boolean, Consumer)}
      */
-    default void forEachBatch(SurveyAnswerQueryBO query, Consumer<List<SurveyAnswerDO>> consumer) {
+    default void forEachBatch(SurveyAnswerQueryReqBO query, Consumer<List<SurveyAnswerDO>> consumer) {
         forEachBatch(query, false, consumer);
     }
 
     /**
      * 分批遍历符合条件的答卷，按编号倒序；避免一次加载全部答案导致内存溢出
      */
-    default void forEachBatch(SurveyAnswerQueryBO query, boolean excludeAnswers,
+    default void forEachBatch(SurveyAnswerQueryReqBO query, boolean excludeAnswers,
                               Consumer<List<SurveyAnswerDO>> consumer) {
         Long lastId = null;
         while (true) {
@@ -205,21 +209,93 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
     }
 
     /**
-     * 拼接查询条件；按题目筛选的条件由调用方在内存中匹配
+     * 拼接查询条件；题目条件只用于缩小范围，参见 {@link #appendFilter(QueryWrapperX, SurveyAnswerFilterReqBO)}
      */
-    static QueryWrapperX<SurveyAnswerDO> buildQueryWrapper(SurveyAnswerQueryBO query) {
-        return new QueryWrapperX<SurveyAnswerDO>()
+    static QueryWrapperX<SurveyAnswerDO> buildQueryWrapper(SurveyAnswerQueryReqBO query) {
+        QueryWrapperX<SurveyAnswerDO> wrapper = new QueryWrapperX<SurveyAnswerDO>()
                 .eq("survey_id", query.getSurveyId())
                 .eqIfPresent("status", query.getStatus())
                 .eqIfPresent("channel_code", query.getChannelCode())
-                .geIfPresent("end_time", query.getBeginEndTime())
-                .leIfPresent("end_time", query.getEndEndTime());
+                .betweenIfPresent("end_time", query.getEndTime());
+        CollUtil.emptyIfNull(query.getFilters()).forEach(filter -> appendFilter(wrapper, filter));
+        return wrapper;
+    }
+
+    /**
+     * 拼接单个题目条件，由数据库先排除不可能符合的答卷
+     *
+     * 答案以 JSON 保存，题型、行列与数值大小无法用通用 SQL 精确比较，仍由调用方在内存中匹配。因此这里只能放宽，不能漏掉答卷
+     */
+    static void appendFilter(QueryWrapperX<SurveyAnswerDO> wrapper, SurveyAnswerFilterReqBO filter) {
+        // 1. 题目：答案中必须有该题；按文本、选项比较时，还必须包含比较值
+        SurveySystemKeyEnum systemKey = SurveySystemKeyEnum.of(filter.getQuestionKey());
+        if (systemKey == null) {
+            wrapper.like("answers", "\"" + filter.getQuestionKey() + "\"");
+            if (isValueLikeable(filter)) {
+                wrapper.like("answers", filter.getValue());
+            }
+            return;
+        }
+        // 2. 系统键：匿名答卷不产出渠道、部门、设备，直接排除
+        switch (systemKey) {
+            case CHANNEL:
+                wrapper.eq("anonymous", false).eq("channel_code", filter.getValue());
+                break;
+            case DEPT:
+                wrapper.eq("anonymous", false).eqIfPresent("dept_id", Convert.toLong(filter.getValue()));
+                break;
+            case DEVICE:
+                wrapper.eq("anonymous", false);
+                break;
+            case DURATION:
+                appendNumberFilter(wrapper, "duration", filter);
+                break;
+            case TOTAL:
+            case DIM:
+                // 等级与维度没有落库，只能确定答卷有总分
+                wrapper.isNotNull("total_score");
+                if (systemKey == SurveySystemKeyEnum.TOTAL && filter.getNumValue() != null) {
+                    appendNumberFilter(wrapper, "total_score", filter);
+                }
+                break;
+            default:
+                break;
+        }
+    }
+
+    /**
+     * 判断能否用比较值匹配答案 JSON：只支持「等于」「包含」文本，且比较值在 JSON 里不需要转义
+     */
+    static boolean isValueLikeable(SurveyAnswerFilterReqBO filter) {
+        if (filter.getNumValue() != null || !StrUtil.equalsAny(filter.getOp(),
+                SurveyAnswerFilterOperatorEnum.EQ.getOperator(), SurveyAnswerFilterOperatorEnum.LIKE.getOperator())) {
+            return false;
+        }
+        // SQL Server 会把 [ 当作通配符，可能漏掉答卷；% 与 _ 只会放宽，不需要处理
+        return !filter.getValue().contains("[")
+                && JsonUtils.toJsonString(filter.getValue()).equals("\"" + filter.getValue() + "\"");
+    }
+
+    /**
+     * 按数值列拼接比较条件
+     */
+    static void appendNumberFilter(QueryWrapperX<SurveyAnswerDO> wrapper, String column, SurveyAnswerFilterReqBO filter) {
+        switch (SurveyAnswerFilterOperatorEnum.of(filter.getOp())) {
+            case GTE:
+                wrapper.ge(column, filter.getNumValue());
+                break;
+            case LTE:
+                wrapper.le(column, filter.getNumValue());
+                break;
+            default:
+                wrapper.eq(column, filter.getNumValue());
+        }
     }
 
     /**
      * 只查询编号，并拼接列表的排序；匿名问卷按提交日期倒序，同一天内按随机的提交标识排，不体现提交先后
      */
-    static QueryWrapperX<SurveyAnswerDO> buildIdWrapper(SurveyAnswerQueryBO query) {
+    static QueryWrapperX<SurveyAnswerDO> buildIdWrapper(SurveyAnswerQueryReqBO query) {
         QueryWrapperX<SurveyAnswerDO> wrapper = buildQueryWrapper(query);
         wrapper.select("id");
         if (Boolean.TRUE.equals(query.getAnonymous())) {
@@ -231,7 +307,7 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
     }
 
     /**
-     * 拼接相邻答卷的条件，顺序和 {@link #buildIdWrapper(SurveyAnswerQueryBO)} 一致
+     * 拼接相邻答卷的条件，顺序和 {@link #buildIdWrapper(SurveyAnswerQueryReqBO)} 一致
      */
     static QueryWrapperX<SurveyAnswerDO> buildSiblingWrapper(SurveyAnswerDO answer, boolean prev) {
         QueryWrapperX<SurveyAnswerDO> wrapper = new QueryWrapperX<>();

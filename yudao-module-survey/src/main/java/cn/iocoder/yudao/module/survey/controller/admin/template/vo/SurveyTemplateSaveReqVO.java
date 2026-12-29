@@ -52,11 +52,13 @@ public class SurveyTemplateSaveReqVO {
     @NotEmpty(message = "模板内容不能为空")
     private Map<String, Object> content;
 
-    @Schema(description = "状态，参见 CommonStatusEnum 枚举；新增时默认开启", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @NotNull(message = "状态不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;
 
-    @Schema(description = "排序，默认为 0", example = "1")
+    @Schema(description = "排序", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @NotNull(message = "排序不能为空")
     private Integer sort;
 
 }

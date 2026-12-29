@@ -4,7 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyQuotaRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyQuotaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.quota.*;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyOptionQuotaDO;
@@ -46,18 +46,6 @@ import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 @Validated
 public class SurveyOptionQuotaServiceImpl implements SurveyOptionQuotaService {
 
-    /**
-     * 单题最多的预约时段数
-     */
-    // TODO @AI：不限制；
-    private static final int BOOKING_SLOT_MAX_COUNT = 2000;
-
-    /**
-     * 单次最多生成的预约时段数
-     */
-    // TODO @AI：不限制；
-    private static final int BOOKING_SLOT_REQUEST_MAX_COUNT = 1000;
-
     @Resource
     private SurveyOptionQuotaMapper optionQuotaMapper;
 
@@ -71,15 +59,19 @@ public class SurveyOptionQuotaServiceImpl implements SurveyOptionQuotaService {
 
     // ========== 管理 ==========
 
-    // TODO @AI：方法内注释；
     @Override
     public List<SurveyOptionQuotaRespVO> getQuotaList(Long surveyId, String questionKey, Long userId) {
+        // 1. 校验权限
         SurveyDO survey = permissionService.validateSurveyReadable(surveyId, userId);
+
+        // 2. 查询名额，题目为空时查询全部
         List<SurveyOptionQuotaDO> quotas = optionQuotaMapper.selectListBySurveyId(surveyId,
                 StrUtil.emptyToNull(questionKey));
         if (CollUtil.isEmpty(quotas)) {
             return Collections.emptyList();
         }
+
+        // 3. 标记题目或选项已被删除的名额
         Map<String, SurveyQuestion> questionMap = getQuestionMap(survey);
         return convertList(quotas, quota -> BeanUtils.toBean(quota, SurveyOptionQuotaRespVO.class)
                 .setRemoved(!SurveySlotUtils.exists(questionMap, buildSlot(quota))));
@@ -129,18 +121,20 @@ public class SurveyOptionQuotaServiceImpl implements SurveyOptionQuotaService {
     /**
      * 校验名额对应的选项或矩阵格存在，并构建槽位；预约时段只能批量生成
      */
-    // TODO @AI：方法内注释；
     @VisibleForTesting
     static SurveySlot validateSlot(Map<String, SurveyQuestion> questionMap,
                                    SurveyOptionQuotaCreateListReqVO.Item item) {
+        // 1. 校验题目存在，且支持单独设置名额
         SurveyQuestion question = questionMap.get(item.getQuestionKey());
         if (question == null || SurveyQuestionTypeEnum.BOOKING.getType().equals(question.getType())
                 || !SurveySlotKeyUtils.isQuotable(question.getType())) {
             throw exception(QUOTA_QUESTION_INVALID);
         }
+        // 2. 构建槽位：固定矩阵按单元格，其它按选项
         SurveyOptionQuotaTypeEnum type = SurveyQuestionTypeEnum.of(question.getType()).isFixedMatrix()
                 ? SurveyOptionQuotaTypeEnum.MATRIX : SurveyOptionQuotaTypeEnum.OPTION;
         SurveySlot slot = new SurveySlot(question.getKey(), type.getType(), item.getItemKey());
+        // 3. 校验选项或单元格存在
         if (!SurveySlotUtils.exists(questionMap, slot)) {
             throw exception(QUOTA_QUESTION_INVALID);
         }
@@ -161,24 +155,18 @@ public class SurveyOptionQuotaServiceImpl implements SurveyOptionQuotaService {
         if (question == null || !SurveyQuestionTypeEnum.BOOKING.getType().equals(question.getType())) {
             throw exception(QUOTA_QUESTION_INVALID);
         }
-        // 1.3 校验单次生成数量；与生成前的预览口径一致，包含已开始的时段
+
+        // 2.1 按规则生成时段；已开始的没有意义，不生成，计入跳过数量
         TreeMap<SurveySlot, LocalDateTime> slotMap = buildBookingSlotMap(createReqVO);
         int totalCount = slotMap.size();
-        if (totalCount > BOOKING_SLOT_REQUEST_MAX_COUNT) {
-            throw exception(QUOTA_BOOKING_REQUEST_EXCEEDED, BOOKING_SLOT_REQUEST_MAX_COUNT);
-        }
-        // 1.4 已开始的时段没有意义，不生成，计入跳过数量
         LocalDateTime now = LocalDateTime.now();
         slotMap.values().removeIf(startTime -> startTime.isBefore(now));
         Set<SurveySlot> slots = slotMap.keySet();
-        // 1.5 校验单题时段总数
+        // 2.2 查询已存在的时段
         Map<SurveySlot, SurveyOptionQuotaDO> existQuotaMap = convertMap(
                 optionQuotaMapper.selectListBySurveyId(surveyId, questionKey), SurveyOptionQuotaServiceImpl::buildSlot);
-        if (CollUtil.union(existQuotaMap.keySet(), slots).size() > BOOKING_SLOT_MAX_COUNT) {
-            throw exception(QUOTA_BOOKING_SLOT_EXCEEDED, BOOKING_SLOT_MAX_COUNT);
-        }
 
-        // 2. 按槽位的统一顺序处理，与提交答卷更新名额的顺序一致
+        // 3. 按槽位的统一顺序处理，与提交答卷更新名额的顺序一致
         SurveyOptionQuotaCreateBookingListRespVO respVO = new SurveyOptionQuotaCreateBookingListRespVO()
                 .setSkipped(totalCount - slots.size());
         List<SurveyOptionQuotaDO> createQuotas = new ArrayList<>();
@@ -337,25 +325,29 @@ public class SurveyOptionQuotaServiceImpl implements SurveyOptionQuotaService {
 
     // ========== 填报 ==========
 
-    // TODO @AI：方法内注释；
     @Override
     public List<SurveyQuotaRespVO> getPublicQuotaList(Long surveyId, SurveySchema schema) {
+        // 1. 没有支持名额的题目时，无需查询
         Map<String, SurveyQuestion> questionMap = SurveySchemaUtils.getQuestionMap(schema);
         if (!anyMatch(questionMap.values(), question -> SurveySlotKeyUtils.isQuotable(question.getType()))) {
             return Collections.emptyList();
         }
+
+        // 2. 逐个构建名额余量
         LocalDateTime now = LocalDateTime.now();
         List<SurveyQuotaRespVO> result = new ArrayList<>();
         for (SurveyOptionQuotaDO quota : optionQuotaMapper.selectListBySurveyId(surveyId, null)) {
+            // 2.1 跳过已删除的题目或选项
             SurveySlot slot = buildSlot(quota);
             if (!SurveySlotUtils.exists(questionMap, slot)) {
                 continue;
             }
             SurveyQuestion question = questionMap.get(slot.getQuestionKey());
             boolean booking = SurveyOptionQuotaTypeEnum.BOOKING.getType().equals(slot.getType());
-            // 预约默认展示余量，选项与矩阵默认不展示
+            // 2.2 判断是否展示余量：预约默认展示，选项与矩阵默认不展示
             boolean showRemain = booking ? !Boolean.FALSE.equals(SurveyValueUtils.getProp(question, "showRemain"))
                     : SurveyValueUtils.isTrueProp(question, "showRemain");
+            // 2.3 不展示余量时，只返回是否已满
             int remain = Math.max(quota.getLimitCount() - quota.getUsedCount(), 0);
             result.add(new SurveyQuotaRespVO().setQuestionKey(quota.getQuestionKey())
                     .setType(quota.getType()).setItemKey(quota.getItemKey())

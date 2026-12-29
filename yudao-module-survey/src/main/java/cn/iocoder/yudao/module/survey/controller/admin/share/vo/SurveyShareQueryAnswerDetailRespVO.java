@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.survey.controller.admin.share.vo;
 
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyQuotaRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyQuotaRespVO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 

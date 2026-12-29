@@ -19,7 +19,6 @@ public class SurveyRespondentCreateUserListReqVO {
     private Long surveyId;
 
     @Schema(description = "用户编号列表", example = "[1, 2]")
-    @Size(max = 5000, message = "单次最多选择 5000 个用户")
     private Set<Long> userIds;
 
     @Schema(description = "部门编号列表，包含下级部门", example = "[100]")

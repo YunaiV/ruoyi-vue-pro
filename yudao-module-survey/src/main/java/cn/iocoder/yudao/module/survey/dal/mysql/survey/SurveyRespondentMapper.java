@@ -49,18 +49,6 @@ public interface SurveyRespondentMapper extends BaseMapperX<SurveyRespondentDO> 
         return selectOne(SurveyRespondentDO::getSurveyId, surveyId, SurveyRespondentDO::getExtKey, extKey);
     }
 
-    default List<SurveyRespondentDO> selectListBySurveyIdAndExtKeys(Long surveyId, Collection<String> extKeys) {
-        return selectList(new LambdaQueryWrapperX<SurveyRespondentDO>()
-                .eq(SurveyRespondentDO::getSurveyId, surveyId)
-                .in(SurveyRespondentDO::getExtKey, extKeys));
-    }
-
-    default List<SurveyRespondentDO> selectListBySurveyIdAndUserIds(Long surveyId, Collection<Long> userIds) {
-        return selectList(new LambdaQueryWrapperX<SurveyRespondentDO>()
-                .eq(SurveyRespondentDO::getSurveyId, surveyId)
-                .in(SurveyRespondentDO::getUserId, userIds));
-    }
-
     default List<SurveyRespondentDO> selectListBySurveyIdAndType(Long surveyId, Integer type, Integer source) {
         return selectList(new LambdaQueryWrapperX<SurveyRespondentDO>()
                 .eq(SurveyRespondentDO::getSurveyId, surveyId)

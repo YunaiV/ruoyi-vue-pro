@@ -21,7 +21,7 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentScopeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyViewTypeEnum;
-import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyMyRespBO;
+import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyPortalRespBO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
@@ -191,8 +191,8 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
     /**
      * 分页查询员工待填的内部问卷，临期优先
      */
-    default PageResult<SurveyMyRespBO> selectTodoPage(PageParam pageParam, Long userId, LocalDateTime now) {
-        return selectJoinPage(pageParam, SurveyMyRespBO.class, buildMyWrapper()
+    default PageResult<SurveyPortalRespBO> selectTodoPage(PageParam pageParam, Long userId, LocalDateTime now) {
+        return selectJoinPage(pageParam, SurveyPortalRespBO.class, buildPortalWrapper()
                 .leftJoin(SurveyRespondentDO.class, on -> on
                         .eq(SurveyRespondentDO::getSurveyId, SurveyDO::getId)
                         .eq(SurveyRespondentDO::getUserId, userId))
@@ -220,8 +220,8 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
     /**
      * 分页查询员工已填的内部问卷
      */
-    default PageResult<SurveyMyRespBO> selectDonePage(PageParam pageParam, Long userId) {
-        return selectJoinPage(pageParam, SurveyMyRespBO.class, buildMyWrapper()
+    default PageResult<SurveyPortalRespBO> selectDonePage(PageParam pageParam, Long userId) {
+        return selectJoinPage(pageParam, SurveyPortalRespBO.class, buildPortalWrapper()
                 .innerJoin(SurveyRespondentDO.class, on -> on
                         .eq(SurveyRespondentDO::getSurveyId, SurveyDO::getId)
                         .eq(SurveyRespondentDO::getUserId, userId))
@@ -234,16 +234,16 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
     /**
      * 构建员工问卷列表的查询列，由调用方关联 {@link SurveyRespondentDO}；标题取当前发布版本，缺少发布版本的旧问卷取主档标题
      */
-    static MPJLambdaWrapper<SurveyDO> buildMyWrapper() {
+    static MPJLambdaWrapper<SurveyDO> buildPortalWrapper() {
         return new MPJLambdaWrapper<SurveyDO>()
-                .selectAs(SurveyDO::getId, SurveyMyRespBO::getSurveyId)
+                .selectAs(SurveyDO::getId, SurveyPortalRespBO::getSurveyId)
                 .selectFunc("COALESCE(%s, %s)", arg -> arg.accept(SurveyVersionDO::getTitle, SurveyDO::getTitle),
-                        SurveyMyRespBO::getTitle)
+                        SurveyPortalRespBO::getTitle)
                 .select(SurveyDO::getAnonymous, SurveyDO::getStatus, SurveyDO::getAccessMode,
                         SurveyDO::getRespondentScope, SurveyDO::getStartTime, SurveyDO::getEndTime, SurveyDO::getPerRespondentLimit,
                         SurveyDO::getMaxAnswerCount, SurveyDO::getAnswerCount)
                 .selectFunc("COALESCE(%s, 0)", arg -> arg.accept(SurveyRespondentDO::getSubmitCount),
-                        SurveyMyRespBO::getSubmitCount)
+                        SurveyPortalRespBO::getSubmitCount)
                 .select(SurveyRespondentDO::getLastSubmitTime, SurveyRespondentDO::getSource)
                 .leftJoin(SurveyVersionDO.class, on -> on
                         .eq(SurveyVersionDO::getSurveyId, SurveyDO::getId)

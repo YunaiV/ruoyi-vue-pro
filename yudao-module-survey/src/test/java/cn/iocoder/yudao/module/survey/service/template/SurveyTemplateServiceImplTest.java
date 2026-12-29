@@ -16,6 +16,7 @@ import cn.iocoder.yudao.module.survey.enums.template.SurveyTemplateTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyTestData;
+import cn.iocoder.yudao.module.survey.util.SurveyContentUtils;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -188,6 +189,31 @@ public class SurveyTemplateServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateTemplate_success() {
+        // 准备参数：分类、简介、封面、标签均为空
+        SurveyTemplateSaveReqVO reqVO = buildSaveReqVO().setId(ownId).setCategory(null).setSort(3)
+                .setStatus(CommonStatusEnum.DISABLE.getStatus());
+
+        // 调用
+        Long id = templateService.createTemplate(reqVO);
+        // 断言：不使用传入的编号，空值取默认
+        assertNotEquals(ownId, id);
+        SurveyTemplateDO template = templateMapper.selectById(id);
+        assertEquals(SurveyTemplateDO.CATEGORY_DEFAULT, template.getCategory());
+        assertEquals("", template.getDescription());
+        assertEquals("", template.getCoverUrl());
+        assertTrue(template.getTags().isEmpty());
+        assertEquals(CommonStatusEnum.DISABLE.getStatus(), template.getStatus());
+        assertEquals(3, template.getSort());
+        assertEquals(2, SurveyContentUtils.parseTemplateSchema(template.getType(), template.getContent())
+                .getQuestions().size());
+
+        // 调用，并断言异常：封面地址不正确
+        assertServiceException(() -> templateService.createTemplate(reqVO.setCoverUrl("javascript:alert(1)")),
+                TEMPLATE_CONTENT_INVALID, "封面地址不正确");
+    }
+
+    @Test
     public void testCreateTemplate_questionGroup() {
         // 准备参数：只选 q_2，其标题引用了组外的 q_1
         SurveySchema schema = buildSchema();
@@ -226,7 +252,8 @@ public class SurveyTemplateServiceImplTest extends BaseDbUnitTest {
 
     private static SurveyTemplateSaveReqVO buildSaveReqVO() {
         return new SurveyTemplateSaveReqVO().setType(SurveyTemplateTypeEnum.SURVEY.getType()).setName("模板")
-                .setCategory("general").setContent(toMap(MapUtil.of("schema", buildSchema())));
+                .setCategory("general").setContent(toMap(MapUtil.of("schema", buildSchema())))
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()).setSort(0);
     }
 
     @SuppressWarnings("unchecked")

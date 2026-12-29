@@ -45,13 +45,12 @@ public interface SurveyWebhookLogService {
     void clearRequestBodyByAnswerId(Long answerId);
 
     /**
-     * 获得 Webhook 投递日志分页，不含请求体
+     * 获得 Webhook 投递日志分页
      *
      * @param pageReqVO 分页查询
      * @param userId 用户编号
      * @return 投递日志分页
      */
-    // TODO @AI：是不是还是包含请求体。只是前端不返回噢，这样更统一点？！
     PageResult<SurveyWebhookLogDO> getWebhookLogPage(SurveyWebhookLogPageReqVO pageReqVO, Long userId);
 
     /**

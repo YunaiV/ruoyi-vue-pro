@@ -10,7 +10,7 @@ import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.framework.web.config.WebProperties;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyFormRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareGateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerDetailRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerReqVO;
@@ -56,6 +56,7 @@ import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import com.anji.captcha.model.common.CaptchaTypeEnum;
 import com.anji.captcha.model.common.ResponseModel;
 import com.anji.captcha.service.CaptchaService;
 import com.github.yulichang.autoconfigure.MybatisPlusJoinAutoConfiguration;
@@ -171,6 +172,17 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         assertNull(respVO.getSurveyId());
         assertEquals(OTHER_TENANT_ID, tenantId.get());
         assertNull(TenantContextHolder.getTenantId());
+    }
+
+    @Test
+    public void testGetSurvey_captcha() {
+        // mock 数据
+        SurveyDO enabled = createSurvey(buildSurvey(new SurveyDO.Collect().setCaptchaEnabled(true)));
+        SurveyDO disabled = createSurvey(buildSurvey(new SurveyDO.Collect()));
+
+        // 调用，并断言：只取决于问卷自身的开关
+        assertTrue(shareService.getSurvey(enabled.getCode()).getCaptcha());
+        assertFalse(shareService.getSurvey(disabled.getCode()).getCaptcha());
     }
 
     @Test
@@ -378,7 +390,8 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用：验证通过
         shareService.validateCaptcha("token");
         // 断言
-        verify(captchaService, times(2)).verification(any());
+        verify(captchaService, times(2)).verification(argThat(captchaVO ->
+                CaptchaTypeEnum.BLOCKPUZZLE.getCodeValue().equals(captchaVO.getCaptchaType())));
     }
 
     @Test

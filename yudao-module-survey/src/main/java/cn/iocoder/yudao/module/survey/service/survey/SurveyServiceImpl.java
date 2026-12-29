@@ -51,7 +51,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateService;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
-import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyMyRespBO;
+import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyPortalRespBO;
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyQuestionBuildReqBO;
 import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
 import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
@@ -108,10 +108,6 @@ public class SurveyServiceImpl implements SurveyService {
      * 复制问卷时，追加在标题后的后缀
      */
     private static final String COPY_TITLE_SUFFIX = " - 副本";
-    /**
-     * 单份问卷最多的 Webhook 订阅数
-     */
-    private static final int WEBHOOK_MAX_COUNT = 5;
 
     /**
      * AI 生成题目的超时时间；一次输出整份问卷，需要等待较久
@@ -716,9 +712,6 @@ public class SurveyServiceImpl implements SurveyService {
     @Override
     public SurveySettingUpdateWebhooksRespVO updateWebhooks(SurveySettingUpdateWebhooksReqVO updateReqVO, Long userId) {
         // 1. 校验
-        if (updateReqVO.getWebhooks().size() > WEBHOOK_MAX_COUNT) {
-            throw exception(WEBHOOK_EXCEEDED, WEBHOOK_MAX_COUNT);
-        }
         SurveyDO survey = permissionService.validateSurveyWritable(updateReqVO.getSurveyId(), userId);
 
         // 2. 构建订阅
@@ -827,7 +820,6 @@ public class SurveyServiceImpl implements SurveyService {
         if (Boolean.FALSE.equals(ai.getEnabled())) {
             throw exception(AI_DISABLED);
         }
-        // TODO @AI：是不是
         if (StrUtil.hasBlank(ai.getBaseUrl(), ai.getModel(), ai.getApiKey())) {
             throw exception(AI_CONFIG_INVALID);
         }
@@ -891,13 +883,23 @@ public class SurveyServiceImpl implements SurveyService {
     }
 
     @Override
-    public PageResult<SurveyMyRespBO> getTodoSurveyPage(PageParam pageParam, Long userId) {
+    public PageResult<SurveyPortalRespBO> getTodoSurveyPage(PageParam pageParam, Long userId) {
         return surveyMapper.selectTodoPage(pageParam, userId, LocalDateTime.now());
     }
 
     @Override
-    public PageResult<SurveyMyRespBO> getDoneSurveyPage(PageParam pageParam, Long userId) {
+    public PageResult<SurveyPortalRespBO> getDoneSurveyPage(PageParam pageParam, Long userId) {
         return surveyMapper.selectDonePage(pageParam, userId);
+    }
+
+    @Override
+    public Long getHomeSurveyCount(Long userId, Integer status) {
+        return surveyMapper.selectCountByVisible(userId, false, status);
+    }
+
+    @Override
+    public Long getHomeAnswerCount(Long userId, Collection<Long> collaboratedSurveyIds) {
+        return surveyMapper.selectAnswerCountSum(userId, collaboratedSurveyIds);
     }
 
     @Override

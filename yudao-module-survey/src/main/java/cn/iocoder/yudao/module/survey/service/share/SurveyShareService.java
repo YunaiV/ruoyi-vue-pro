@@ -1,9 +1,9 @@
 package cn.iocoder.yudao.module.survey.service.share;
 
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyFormQuotaRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyFormRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveySubmitRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyUploadRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuotaRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyUploadRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.*;
 import jakarta.validation.Valid;
 

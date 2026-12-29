@@ -6,7 +6,7 @@ import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyQuotaRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyQuotaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.quota.SurveyOptionQuotaCreateBookingListReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.quota.SurveyOptionQuotaCreateBookingListRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.quota.SurveyOptionQuotaCreateListReqVO;
@@ -205,38 +205,16 @@ public class SurveyOptionQuotaServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void testCreateBookingQuotaList_requestExceeded() {
-        // 准备参数：7 天，每天 143 段，共 1001 个
+    public void testCreateBookingQuotaList_noLimit() {
+        // 准备参数：20 天，每天 100 段，每段 5 分钟
         LocalDate today = LocalDate.now();
-        SurveyOptionQuotaCreateBookingListReqVO reqVO = buildBookingReqVO(today.plusDays(1), today.plusDays(7),
-                LocalTime.of(20, 55), 5);
+        SurveyOptionQuotaCreateBookingListReqVO reqVO = buildBookingReqVO(today.plusDays(1), today.plusDays(20),
+                LocalTime.of(17, 20), 5);
 
-        // 调用，并断言异常
-        assertServiceException(() -> optionQuotaService.createBookingQuotaList(reqVO, OWNER_ID),
-                QUOTA_BOOKING_REQUEST_EXCEEDED, 1000);
-        // 断言：没有写入
-        assertEquals(0, optionQuotaMapper.selectCount());
-    }
-
-    @Test
-    public void testCreateBookingQuotaList_questionExceeded() {
-        // 准备参数
-        LocalDate today = LocalDate.now();
-
-        // 调用：分两次生成，每次 10 天，每天 100 段
-        SurveyOptionQuotaCreateBookingListRespVO firstRespVO = optionQuotaService.createBookingQuotaList(
-                buildBookingReqVO(today.plusDays(1), today.plusDays(10), LocalTime.of(17, 20), 5), OWNER_ID);
-        SurveyOptionQuotaCreateBookingListRespVO secondRespVO = optionQuotaService.createBookingQuotaList(
-                buildBookingReqVO(today.plusDays(11), today.plusDays(20), LocalTime.of(17, 20), 5), OWNER_ID);
-        // 断言：正好达到单次与单题上限
-        assertEquals(1000, firstRespVO.getCreated());
-        assertEquals(1000, secondRespVO.getCreated());
-
-        // 调用，并断言异常：再生成 1 个
-        assertServiceException(() -> optionQuotaService.createBookingQuotaList(
-                buildBookingReqVO(today.plusDays(21), today.plusDays(21), LocalTime.of(9, 5), 5), OWNER_ID),
-                QUOTA_BOOKING_SLOT_EXCEEDED, 2000);
-        // 断言：没有多写入
+        // 调用
+        SurveyOptionQuotaCreateBookingListRespVO respVO = optionQuotaService.createBookingQuotaList(reqVO, OWNER_ID);
+        // 断言：不限制单次与单题的时段数量
+        assertEquals(2000, respVO.getCreated());
         assertEquals(2000, optionQuotaMapper.selectCount());
     }
 

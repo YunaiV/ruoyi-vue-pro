@@ -24,7 +24,8 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveySt
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyTransferOwnerReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyUpdateReqVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
-import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyMyRespBO;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
+import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyPortalRespBO;
 import jakarta.validation.Valid;
 
 import java.util.Collection;
@@ -380,7 +381,7 @@ public interface SurveyService {
      * @param userId 用户编号
      * @return 待填问卷分页
      */
-    PageResult<SurveyMyRespBO> getTodoSurveyPage(PageParam pageParam, Long userId);
+    PageResult<SurveyPortalRespBO> getTodoSurveyPage(PageParam pageParam, Long userId);
 
     /**
      * 获得员工已填的问卷分页
@@ -389,7 +390,25 @@ public interface SurveyService {
      * @param userId 用户编号
      * @return 已填问卷分页
      */
-    PageResult<SurveyMyRespBO> getDoneSurveyPage(PageParam pageParam, Long userId);
+    PageResult<SurveyPortalRespBO> getDoneSurveyPage(PageParam pageParam, Long userId);
+
+    /**
+     * 获得用户负责或协作的问卷数量，不含回收站中的问卷；超级管理员同样只统计自己的
+     *
+     * @param userId 用户编号
+     * @param status 状态，枚举 {@link SurveyStatusEnum}；为空时统计全部
+     * @return 问卷数量
+     */
+    Long getHomeSurveyCount(Long userId, Integer status);
+
+    /**
+     * 获得用户负责或协作的问卷的回收总量，不含回收站中的问卷
+     *
+     * @param userId 用户编号
+     * @param collaboratedSurveyIds 用户协作的问卷编号；为空时只统计负责的问卷
+     * @return 回收总量
+     */
+    Long getHomeAnswerCount(Long userId, Collection<Long> collaboratedSurveyIds);
 
     /**
      * 浏览数加 1

@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.web.config.WebProperties;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.survey.controller.admin.home.vo.SurveyHomeSummaryRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.home.vo.SurveyHomeTrendRespVO;
@@ -33,15 +34,24 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentScopeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
+import cn.iocoder.yudao.module.survey.framework.ai.core.SurveyAiClient;
 import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryServiceImpl;
+import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateService;
+import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyRespondentServiceImpl;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyServiceImpl;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyTestData;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
+import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
+import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
+import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
+import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
@@ -72,9 +82,11 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-@Import({SurveyStatisticsServiceImpl.class, SurveyAnswerQueryServiceImpl.class, SurveyProperties.class,
-        SurveyTestData.TenantConfiguration.class})
-@MockitoBean(types = {SurveyOptionQuotaService.class, AdminUserApi.class, FileApi.class})
+@Import({SurveyStatisticsServiceImpl.class, SurveyAnswerQueryServiceImpl.class, SurveyRespondentServiceImpl.class,
+        SurveyServiceImpl.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
+@MockitoBean(types = {SurveyOptionQuotaService.class, SurveyAnswerUpdateService.class, SurveyWebhookLogService.class,
+        SurveyGroupService.class, SurveyTemplateService.class, SurveyAiClient.class, AdminUserApi.class, FileApi.class,
+        MailSendApi.class, NotifyMessageSendApi.class, WebProperties.class})
 public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
 
     private static final Long USER_ID = 1L;
@@ -699,17 +711,6 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言：题目之间不受影响
         assertEquals(1L, statisticsService.getCrossStat(buildCrossReqVO("q_1", "q_2"), USER_ID).getSampleCount());
-    }
-
-    @Test
-    public void testGetCrossStat_sampleExceeded() {
-        // mock 方法
-        when(permissionService.validateSurveyReadable(eq(SURVEY_ID), eq(USER_ID)))
-                .thenReturn(new SurveyDO().setId(SURVEY_ID).setAnswerCount(100001));
-
-        // 调用，并断言异常
-        assertServiceException(() -> statisticsService.getCrossStat(buildCrossReqVO("q_1", "q_2"), USER_ID),
-                STATISTICS_CROSS_SAMPLE_EXCEEDED, 100000L);
     }
 
     @Test

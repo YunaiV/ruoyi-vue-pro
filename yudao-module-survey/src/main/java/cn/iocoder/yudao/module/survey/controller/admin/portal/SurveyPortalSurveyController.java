@@ -11,7 +11,7 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentScopeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
-import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyMyRespBO;
+import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyPortalRespBO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -42,7 +42,7 @@ public class SurveyPortalSurveyController {
     @PreAuthorize("@ss.hasPermission('survey:portal-survey:query')")
     @ApiAccessLog(enable = false)
     public CommonResult<PageResult<SurveyPortalRespVO>> getTodoPage(@Valid PageParam pageReqVO) {
-        PageResult<SurveyMyRespBO> pageResult = surveyService.getTodoSurveyPage(pageReqVO, getLoginUserId());
+        PageResult<SurveyPortalRespBO> pageResult = surveyService.getTodoSurveyPage(pageReqVO, getLoginUserId());
         // 查询条件已保证可填写
         return success(convertPage(pageResult, survey -> buildSurveyVO(survey, true)));
     }
@@ -52,7 +52,7 @@ public class SurveyPortalSurveyController {
     @PreAuthorize("@ss.hasPermission('survey:portal-survey:query')")
     @ApiAccessLog(enable = false)
     public CommonResult<PageResult<SurveyPortalRespVO>> getDonePage(@Valid PageParam pageReqVO) {
-        PageResult<SurveyMyRespBO> pageResult = surveyService.getDoneSurveyPage(pageReqVO, getLoginUserId());
+        PageResult<SurveyPortalRespBO> pageResult = surveyService.getDoneSurveyPage(pageReqVO, getLoginUserId());
         return success(convertPage(pageResult, survey -> buildSurveyVO(survey, canSubmit(survey))));
     }
 
@@ -61,7 +61,7 @@ public class SurveyPortalSurveyController {
     /**
      * 构建我的问卷，匿名问卷不返回最近提交时间
      */
-    private static SurveyPortalRespVO buildSurveyVO(SurveyMyRespBO survey, boolean canSubmit) {
+    private static SurveyPortalRespVO buildSurveyVO(SurveyPortalRespBO survey, boolean canSubmit) {
         SurveyPortalRespVO respVO = BeanUtils.toBean(survey, SurveyPortalRespVO.class).setCanSubmit(canSubmit);
         return Boolean.TRUE.equals(survey.getAnonymous()) ? respVO.setLastSubmitTime(null) : respVO;
     }
@@ -69,7 +69,7 @@ public class SurveyPortalSurveyController {
     /**
      * 是否可继续填写，口径与待填列表的查询条件一致
      */
-    private static boolean canSubmit(SurveyMyRespBO survey) {
+    private static boolean canSubmit(SurveyPortalRespBO survey) {
         LocalDateTime now = LocalDateTime.now();
         return SurveyStatusEnum.COLLECTING.getStatus().equals(survey.getStatus())
                 && SurveyAccessModeEnum.PRIVATE.getMode().equals(survey.getAccessMode())

@@ -30,9 +30,6 @@ public class SurveyWebhookLogRespVO {
     @Schema(description = "请求地址，已打码", requiredMode = Schema.RequiredMode.REQUIRED, example = "https://example.com/******")
     private String requestUrl;
 
-    @Schema(description = "请求体，仅详情返回", example = "{}")
-    private String requestBody;
-
     @Schema(description = "状态，参见 SurveyWebhookLogStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "20")
     private Integer status;
 

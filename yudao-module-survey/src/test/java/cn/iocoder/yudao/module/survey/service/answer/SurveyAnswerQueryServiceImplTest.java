@@ -7,6 +7,7 @@ import cn.hutool.core.util.ZipUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
@@ -24,6 +25,9 @@ import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerFilterReqBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryReqBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportExcelRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportFileRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
@@ -46,9 +50,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -67,7 +73,6 @@ import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.OTHER
 import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.TENANT_ID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -224,8 +229,60 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbUnitTest {
                 convertList(page.getList(), SurveyAnswerRespVO::getId));
 
         // 调用，并断言：导出使用相同的筛选与顺序
-        assertEquals(expectedIds, answerQueryService.getAnswerIdList(reqVO, 1000));
-        assertEquals(expectedIds.subList(0, 3), answerQueryService.getAnswerIdList(reqVO, 3));
+        assertEquals(expectedIds, answerQueryService.getAnswerIdList(reqVO));
+    }
+
+    @Test
+    public void testGetAnswerPage_filterSpecialValue() {
+        // mock 数据：答案包含 JSON 转义字符与 SQL 通配符
+        SurveyAnswerDO first = insertAnswer(buildAnswer(VERSION, "q_4", "a\"b\\c[d]_%"));
+        insertAnswer(buildAnswer(VERSION, "q_4", "abcd"));
+
+        // 调用，并断言：数据库初筛不会漏掉答卷
+        for (String value : Arrays.asList("a\"b", "b\\c", "[d]", "_%")) {
+            assertFilter(filter("q_4", "like", value), first);
+        }
+        assertFilter(filter("q_4", "eq", "a\"b\\c[d]_%"), first);
+    }
+
+    @Test
+    public void testGetAnswerPage_filterSystemKey() {
+        // mock 数据：q_1 选「男」时得分更高
+        SurveyAnswerDO first = insertAnswer(buildAnswer(VERSION, "q_1", choice("m")).setDuration(30).setDeptId(10L));
+        SurveyAnswerDO second = insertAnswer(buildAnswer(VERSION, "q_1", choice("m")).setDuration(60).setDeptId(11L)
+                .setChannelCode("wechat"));
+
+        // 调用，并断言：时长、部门、渠道
+        assertFilter(filter("$duration", "gte", "45"), second);
+        assertFilter(filter("$duration", "lte", "45"), first);
+        assertFilter(filter("$duration", "eq", "60"), second);
+        assertFilter(filter("$dept", "eq", "10"), first);
+        assertFilter(filter("$channel", "eq", "wechat"), second);
+        assertFilter(filter("$device", "eq", "9"));
+    }
+
+    @Test
+    public void testSelectBatchList_filters() {
+        // mock 数据
+        SurveyAnswerDO first = insertAnswer(buildAnswer(VERSION, "q_4", "服务很好").setDuration(30));
+        SurveyAnswerDO second = insertAnswer(buildAnswer(VERSION, "q_4", "价格偏高").setDuration(60));
+        insertAnswer(buildAnswer(VERSION, "q_1", choice("m")).setDuration(90));
+
+        // 调用，并断言：由数据库排除不可能符合的答卷，而不是全部读入内存
+        assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("q_4").setOp("like").setValue("服务"), first);
+        assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("q_4").setOp("eq").setValue("价格偏高"), second);
+        assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("$duration").setOp("eq").setValue("60")
+                .setNumValue(new BigDecimal("60")), second);
+        // 数值题只能确定答卷答过该题
+        assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("q_4").setOp("gte").setValue("1")
+                .setNumValue(BigDecimal.ONE), second, first);
+    }
+
+    private void assertSelected(SurveyAnswerFilterReqBO filter, SurveyAnswerDO... expected) {
+        SurveyAnswerQueryReqBO query = new SurveyAnswerQueryReqBO().setSurveyId(SURVEY_ID)
+                .setFilters(Collections.singletonList(filter));
+        assertEquals(convertList(Arrays.asList(expected), SurveyAnswerDO::getId),
+                convertList(answerMapper.selectBatchList(query, true, null, 10), SurveyAnswerDO::getId));
     }
 
     @Test
@@ -244,11 +301,7 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetAnswerPage_filterInvalid() {
-        // 准备参数
-        String tooMany = "[" + String.join(",", Collections.nCopies(6, filter("q_1", "eq", "m"))) + "]";
-
         // 调用，并断言异常
-        assertFilterInvalid(tooMany);
         assertFilterInvalid("[" + filter("q_1", "<>", "m") + "]");
         assertFilterInvalid("[" + filter("q_1", "gte", "m") + "]");
         assertFilterInvalid("[" + filter("q_99", "eq", "m") + "]");
@@ -403,12 +456,11 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbUnitTest {
                 buildRespVO(2L, OLD_VERSION, "q_1", choice("m"), "q_old", choice("o1")));
 
         // 调用
-        SurveyExportFileRespBO exportFileBO = answerQueryService.exportAnswerExcel(buildExportReqVO(false), USER_ID);
-        exportFile = exportFileBO.getFile();
+        SurveyExportExcelRespBO excel = answerQueryService.getAnswerExcel(buildExportReqVO(false), USER_ID);
         // 断言
-        assertTrue(exportFileBO.getFilename().startsWith("员工调研_答卷_"));
-        assertTrue(exportFileBO.getFilename().endsWith(".xlsx"));
-        try (Workbook workbook = WorkbookFactory.create(exportFile, null, true)) {
+        assertTrue(excel.getFilename().startsWith("员工调研_答卷_"));
+        assertTrue(excel.getFilename().endsWith(".xlsx"));
+        try (Workbook workbook = writeExcel(excel)) {
             Sheet sheet = workbook.getSheetAt(0);
             assertEquals(3, sheet.getLastRowNum()); // 两级表头 + 2 份答卷
             Map<String, Integer> columns = getColumns(sheet);
@@ -447,9 +499,9 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbUnitTest {
                 "texts", map("o", "+服务"))), buildRespVO(2L, VERSION));
 
         // 调用
-        exportFile = answerQueryService.exportAnswerExcel(buildExportReqVO(true), USER_ID).getFile();
+        SurveyExportExcelRespBO excel = answerQueryService.getAnswerExcel(buildExportReqVO(true), USER_ID);
         // 断言：选中为 1，未选为 0，未作答留空
-        try (Workbook workbook = WorkbookFactory.create(exportFile, null, true)) {
+        try (Workbook workbook = writeExcel(excel)) {
             Sheet sheet = workbook.getSheetAt(0);
             Map<String, Integer> columns = getColumns(sheet);
             assertFalse(columns.containsKey("2. 关注点|2. 关注点"));
@@ -484,9 +536,9 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbUnitTest {
         when(versionService.getSchema(any(), eq(OLD_VERSION))).thenReturn(oldSchema);
 
         // 调用
-        exportFile = answerQueryService.exportAnswerExcel(buildExportReqVO(true), USER_ID).getFile();
+        SurveyExportExcelRespBO excel = answerQueryService.getAnswerExcel(buildExportReqVO(true), USER_ID);
         // 断言：已删除的选项与已取消的补充文本都保留
-        try (Workbook workbook = WorkbookFactory.create(exportFile, null, true)) {
+        try (Workbook workbook = writeExcel(excel)) {
             Sheet sheet = workbook.getSheetAt(0);
             Map<String, Integer> columns = getColumns(sheet);
             assertTrue(columns.containsKey("2. 关注点|价格（已删除）"));
@@ -510,9 +562,9 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbUnitTest {
         mockAnswerList(buildRespVO(1L, VERSION, "q_1", choice("m")));
 
         // 调用
-        exportFile = answerQueryService.exportAnswerExcel(buildExportReqVO(false), USER_ID).getFile();
+        SurveyExportExcelRespBO excel = answerQueryService.getAnswerExcel(buildExportReqVO(false), USER_ID);
         // 断言：不含能定位到人的列，时间只到天
-        try (Workbook workbook = WorkbookFactory.create(exportFile, null, true)) {
+        try (Workbook workbook = writeExcel(excel)) {
             Sheet sheet = workbook.getSheetAt(0);
             Map<String, Integer> columns = getColumns(sheet);
             for (String title : Arrays.asList("答卷编号", "渠道", "提交人", "部门", "开始时间", "IP", "浏览器标识",
@@ -533,10 +585,10 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbUnitTest {
         mockAnswerList(answerList.toArray(new SurveyAnswerRespVO[0]));
 
         // 调用
-        exportFile = answerQueryService.exportAnswerExcel(buildExportReqVO(false), USER_ID).getFile();
+        SurveyExportExcelRespBO excel = answerQueryService.getAnswerExcel(buildExportReqVO(false), USER_ID);
         // 断言：不重不漏，顺序不变
         verify(answerQueryService, times(3)).getAnswerList(any());
-        try (Workbook workbook = WorkbookFactory.create(exportFile, null, true)) {
+        try (Workbook workbook = writeExcel(excel)) {
             Sheet sheet = workbook.getSheetAt(0);
             int column = getColumns(sheet).get("12. 年龄|12. 年龄");
             assertEquals(1002, sheet.getLastRowNum());
@@ -552,22 +604,11 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbUnitTest {
         mockAnswerList();
 
         // 调用
-        exportFile = answerQueryService.exportAnswerExcel(buildExportReqVO(false), USER_ID).getFile();
+        SurveyExportExcelRespBO excel = answerQueryService.getAnswerExcel(buildExportReqVO(false), USER_ID);
         // 断言：只有表头
-        try (Workbook workbook = WorkbookFactory.create(exportFile, null, true)) {
+        try (Workbook workbook = writeExcel(excel)) {
             assertEquals(1, workbook.getSheetAt(0).getLastRowNum());
         }
-    }
-
-    @Test
-    public void testExportAnswerExcel_tooLarge() {
-        // mock 方法
-        doReturn(Collections.nCopies(100001, 1L)).when(answerQueryService).getAnswerIdList(any(), anyInt());
-
-        // 调用，并断言异常
-        assertServiceException(() -> answerQueryService.exportAnswerExcel(buildExportReqVO(false), USER_ID),
-                EXPORT_TOO_LARGE);
-        verify(answerQueryService, never()).getAnswerList(any());
     }
 
     @Test
@@ -577,11 +618,11 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbUnitTest {
                 .thenThrow(exception(SURVEY_NO_PERMISSION));
 
         // 调用，并断言异常
-        assertServiceException(() -> answerQueryService.exportAnswerExcel(buildExportReqVO(false), USER_ID),
+        assertServiceException(() -> answerQueryService.getAnswerExcel(buildExportReqVO(false), USER_ID),
                 SURVEY_NO_PERMISSION);
         assertServiceException(() -> answerQueryService.exportAnswerAttachment(SURVEY_ID, null, USER_ID),
                 SURVEY_NO_PERMISSION);
-        verify(answerQueryService, never()).getAnswerIdList(any(), anyInt());
+        verify(answerQueryService, never()).getAnswerIdList(any());
         verifyNoInteractions(fileApi);
     }
 
@@ -644,18 +685,6 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbUnitTest {
                 EXPORT_ATTACHMENT_EMPTY);
     }
 
-    @Test
-    public void testExportAnswerAttachment_tooMany() {
-        // mock 数据
-        mockAnswerList(buildRespVO(1L, VERSION, "q_13",
-                Collections.nCopies(501, file("a.pdf", URL_PREFIX + "a.pdf"))));
-
-        // 调用，并断言异常
-        assertServiceException(() -> answerQueryService.exportAnswerAttachment(SURVEY_ID, null, USER_ID),
-                EXPORT_TOO_LARGE);
-        verifyNoInteractions(fileApi);
-    }
-
     private void mockAnonymous(boolean anonymous) {
         when(versionService.getVersionListBySurveyId(eq(SURVEY_ID))).thenReturn(buildVersions(anonymous));
     }
@@ -704,7 +733,7 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbUnitTest {
     private void mockAnswerList(SurveyAnswerRespVO... answerList) {
         Map<Long, SurveyAnswerRespVO> answerMap = new LinkedHashMap<>();
         Arrays.asList(answerList).forEach(answer -> answerMap.put(answer.getId(), answer));
-        doReturn(new ArrayList<>(answerMap.keySet())).when(answerQueryService).getAnswerIdList(any(), anyInt());
+        doReturn(new ArrayList<>(answerMap.keySet())).when(answerQueryService).getAnswerIdList(any());
         doAnswer(invocation -> {
             Collection<Long> ids = invocation.getArgument(0);
             return convertList(ids, answerMap::get);
@@ -730,6 +759,15 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbUnitTest {
         SurveyAnswerExportReqVO reqVO = new SurveyAnswerExportReqVO().setExpandMultiple(expandMultiple);
         reqVO.setSurveyId(SURVEY_ID);
         return reqVO;
+    }
+
+    /**
+     * 按 Controller 的方式写出 Excel，再读取
+     */
+    private static Workbook writeExcel(SurveyExportExcelRespBO excel) throws IOException {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        ExcelUtils.write(response, excel.getFilename(), "答卷", excel.getHeads(), excel.getRows());
+        return WorkbookFactory.create(new ByteArrayInputStream(response.getContentAsByteArray()));
     }
 
     private static Map<String, Object> file(String name, String url) {

@@ -160,6 +160,15 @@ public interface SurveyRespondentService {
     Long getAssignedRespondentCount(Long surveyId, Integer respondentType);
 
     /**
+     * 获得管理员指定且已提交过的填报对象数量
+     *
+     * @param surveyId 问卷编号
+     * @param respondentType 填报对象类型，枚举 {@link SurveyRespondentTypeEnum}
+     * @return 数量
+     */
+    Long getFilledRespondentCount(Long surveyId, Integer respondentType);
+
+    /**
      * 登记 1 次提交；指定名单要求对象仍在名单内，超出限次时抛出异常
      * <p>
      * 须在答卷事务内调用

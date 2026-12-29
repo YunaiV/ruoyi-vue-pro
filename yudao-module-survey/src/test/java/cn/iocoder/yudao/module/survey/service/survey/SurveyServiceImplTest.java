@@ -1632,12 +1632,8 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     public void testUpdateWebhooks_invalid() {
         // mock 数据：已发布，并已回收 5 份答卷
         createSettingSurvey();
-        // 准备参数
-        SurveySettingUpdateWebhooksReqVO.Webhook item = buildWebhookItem();
 
-        // 调用，并断言异常：超过数量、编号不存在、没有地址
-        assertServiceException(() -> surveyService.updateWebhooks(
-                buildWebhooksReqVO(item, item, item, item, item, item), OWNER_ID), WEBHOOK_EXCEEDED, 5);
+        // 调用，并断言异常：编号不存在、没有地址
         assertServiceException(() -> surveyService.updateWebhooks(
                 buildWebhooksReqVO(buildWebhookItem().setId("not_exists")), OWNER_ID), WEBHOOK_NOT_EXISTS);
         assertServiceException(() -> surveyService.updateWebhooks(

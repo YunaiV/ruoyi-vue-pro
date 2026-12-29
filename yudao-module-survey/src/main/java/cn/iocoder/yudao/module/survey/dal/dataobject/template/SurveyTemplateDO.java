@@ -30,6 +30,15 @@ import java.util.List;
 public class SurveyTemplateDO extends TenantBaseDO {
 
     /**
+     * {@link #category} 的默认值：通用
+     */
+    public static final String CATEGORY_DEFAULT = "general";
+    /**
+     * {@link #name} 的最大长度
+     */
+    public static final Integer NAME_MAX_LENGTH = 100;
+
+    /**
      * 模板编号
      */
     @TableId

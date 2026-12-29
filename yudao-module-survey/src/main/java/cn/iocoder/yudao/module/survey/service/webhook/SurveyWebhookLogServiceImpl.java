@@ -24,7 +24,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
 import cn.iocoder.yudao.module.survey.service.webhook.bo.SurveyWebhookRequestBuildRespBO;
-import cn.iocoder.yudao.module.survey.service.webhook.bo.SurveyWebhookSendResultBO;
+import cn.iocoder.yudao.module.survey.service.webhook.bo.SurveyWebhookSendRespBO;
 import cn.iocoder.yudao.module.survey.util.SurveyPrivacyUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyWebhookUtils;
 import com.google.common.annotations.VisibleForTesting;
@@ -84,21 +84,6 @@ public class SurveyWebhookLogServiceImpl implements SurveyWebhookLogService {
      * 补偿任务单次处理的数量
      */
     private static final int RETRY_BATCH_SIZE = 200;
-    // TODO @AI：不限制先？！或者放到 DO 里？
-    /**
-     * 响应内容的最大长度，对应 survey_webhook_log.response_body
-     */
-    private static final int RESPONSE_BODY_MAX_LENGTH = 1000;
-    // TODO @AI：不限制先？！或者放到 DO 里？
-    /**
-     * 错误信息的最大长度，对应 survey_webhook_log.error_message
-     */
-    private static final int ERROR_MESSAGE_MAX_LENGTH = 500;
-    // TODO @AI：不限制先？！或者放到 DO 里？
-    /**
-     * 测试结果的消息最大长度
-     */
-    private static final int TEST_MESSAGE_MAX_LENGTH = 500;
 
     @Resource
     private SurveyWebhookLogMapper webhookLogMapper;
@@ -182,14 +167,14 @@ public class SurveyWebhookLogServiceImpl implements SurveyWebhookLogService {
         SurveyDO.Webhook webhook = survey != null ? findFirst(CollUtil.emptyIfNull(survey.getWebhooks()),
                 item -> item.getId().equals(webhookLog.getWebhookId())) : null;
         if (webhook == null || !Boolean.TRUE.equals(webhook.getEnabled())) {
-            updateResult(webhookLog, new SurveyWebhookSendResultBO().setErrorMessage("订阅已删除或停用"), false);
+            updateResult(webhookLog, new SurveyWebhookSendRespBO().setErrorMessage("订阅已删除或停用"), false);
             return;
         }
         if (ObjUtil.notEqual(webhook.getPreset(), webhookLog.getPreset())) {
-            updateResult(webhookLog, new SurveyWebhookSendResultBO().setErrorMessage("订阅的渠道预设已变更"), false);
+            updateResult(webhookLog, new SurveyWebhookSendRespBO().setErrorMessage("订阅的渠道预设已变更"), false);
             return;
         }
-        SurveyWebhookSendResultBO result = sendRequest(webhook.getPreset(), webhook.getUrl(), webhook.getSecret(),
+        SurveyWebhookSendRespBO result = sendRequest(webhook.getPreset(), webhook.getUrl(), webhook.getSecret(),
                 String.valueOf(id), String.valueOf(webhookLog.getEventType()), webhookLog.getRequestBody());
         // 3. 回写结果
         updateResult(webhookLog, result, true);
@@ -198,11 +183,11 @@ public class SurveyWebhookLogServiceImpl implements SurveyWebhookLogService {
     /**
      * 回写发送结果；失败且允许重试时，由补偿任务在重试时间之后再次发送
      */
-    private void updateResult(SurveyWebhookLogDO webhookLog, SurveyWebhookSendResultBO result, boolean retryable) {
+    private void updateResult(SurveyWebhookLogDO webhookLog, SurveyWebhookSendRespBO result, boolean retryable) {
         SurveyWebhookLogDO updateObj = new SurveyWebhookLogDO().setId(webhookLog.getId())
                 .setHttpStatus(result.getHttpStatus())
-                .setResponseBody(truncate(result.getResponseBody(), RESPONSE_BODY_MAX_LENGTH))
-                .setErrorMessage(truncate(result.getErrorMessage(), ERROR_MESSAGE_MAX_LENGTH));
+                .setResponseBody(truncate(result.getResponseBody(), SurveyWebhookLogDO.RESPONSE_BODY_MAX_LENGTH))
+                .setErrorMessage(truncate(result.getErrorMessage(), SurveyWebhookLogDO.ERROR_MESSAGE_MAX_LENGTH));
         if (result.getSuccess()) {
             updateObj.setStatus(SurveyWebhookLogStatusEnum.SUCCESS.getStatus());
         } else if (retryable && webhookLog.getSendCount() < SEND_MAX_COUNT) {
@@ -248,9 +233,9 @@ public class SurveyWebhookLogServiceImpl implements SurveyWebhookLogService {
      * @return 发送结果
      */
     @VisibleForTesting
-    SurveyWebhookSendResultBO sendRequest(Integer preset, String url, String secret, String deliveryId,
+    SurveyWebhookSendRespBO sendRequest(Integer preset, String url, String secret, String deliveryId,
                                           String event, String body) {
-        SurveyWebhookSendResultBO result = new SurveyWebhookSendResultBO();
+        SurveyWebhookSendRespBO result = new SurveyWebhookSendRespBO();
         try {
             // 1. 校验地址
             SurveyWebhookUtils.validateUrl(url);
@@ -367,7 +352,7 @@ public class SurveyWebhookLogServiceImpl implements SurveyWebhookLogService {
         SurveyWebhookUtils.validateUrl(url);
         // 2. 发送
         long startTime = System.currentTimeMillis();
-        SurveyWebhookSendResultBO result = sendRequest(reqVO.getPreset(), url, secret,
+        SurveyWebhookSendRespBO result = sendRequest(reqVO.getPreset(), url, secret,
                 IdUtil.fastSimpleUUID(), SurveyWebhookUtils.EVENT_TEST,
                 SurveyWebhookUtils.buildTestPayload(reqVO.getPreset(), survey));
         String message = result.getSuccess() ? result.getResponseBody()
@@ -375,7 +360,7 @@ public class SurveyWebhookLogServiceImpl implements SurveyWebhookLogService {
                         result.getErrorMessage(), result.getResponseBody())));
         return new SurveyWebhookTestRespVO().setSuccess(result.getSuccess()).setHttpStatus(result.getHttpStatus())
                 .setPlatformCode(result.getPlatformCode()).setCostMs(System.currentTimeMillis() - startTime)
-                .setMessage(SurveyTextUtils.truncate(StrUtil.nullToEmpty(message), TEST_MESSAGE_MAX_LENGTH));
+                .setMessage(StrUtil.nullToEmpty(message));
     }
 
     /**

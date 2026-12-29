@@ -2,8 +2,8 @@ package cn.iocoder.yudao.module.survey.service.answer;
 
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateStatusReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateStatusRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveySubmitRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyUploadRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyUploadRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
@@ -12,9 +12,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.function.Function;
 
-// TODO @AI：是不是 service 实现类详细写？
 /**
- * 答卷【写】Service 接口：答卷作废、恢复与删除，以及公开填报与内部填报共用的附件上传、提交与修改
+ * 答卷【写】Service 接口
  *
  * @author 芋道源码
  */

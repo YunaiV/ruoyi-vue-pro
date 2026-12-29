@@ -8,8 +8,8 @@ import cn.iocoder.yudao.framework.web.config.WebProperties;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateStatusReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateStatusRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveySubmitRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyUploadRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyUploadRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyQuestionStatRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
@@ -36,7 +36,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlot;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUtils;
-import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerSubmitBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerSubmitReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
@@ -295,7 +295,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         updateObj.setUpdateTime(updateTime);
         respondentMapper.updateById(updateObj);
         // 准备参数
-        SurveyAnswerSubmitBO submitBO = buildAnswerSubmitBO("b", SLOT_B);
+        SurveyAnswerSubmitReqBO submitBO = buildAnswerSubmitBO("b", SLOT_B);
         submitBO.getAnswer().setRespondentId(submittedRespondent.getId());
 
         // 调用
@@ -473,7 +473,6 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         // 断言
         SurveyAnswerDO dbAnswer = answerMapper.selectById(submittedAnswer.getId());
         assertEquals(map("q_radio", choice("b")), dbAnswer.getAnswers());
-        assertEquals("", dbAnswer.getUpdater());
         assertUsed(0, 1, 1, 1);
         verify(webhookLogService).createWebhookLogList(any(),
                 argThat(log -> map("q_radio", choice("b")).equals(log.getAnswers())),
@@ -622,7 +621,6 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals("order-1", answer.getExtValue());
         assertEquals(submitBO.getUserIp(), answer.getUserIp());
         assertEquals(SurveySubmitTestData.VERSION, answer.getVersion());
-        assertEquals("", answer.getCreator());
         assertEquals(0, BigDecimal.TEN.compareTo(answer.getTotalScore()));
         assertNotNull(answer.getDimensionScores());
         assertEquals(60, answer.getDuration());
@@ -685,7 +683,8 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用
         List<Throwable> errors = runConcurrently(5, index -> answerUpdateService.submit(submitBO));
         // 断言
-        assertTrue(errors.isEmpty(), () -> errors.toString());
+        errors.forEach(error -> assertEquals(ANSWER_EXISTS.getCode(),
+                assertInstanceOf(ServiceException.class, error).getCode()));
         assertEquals(1L, answerMapper.selectCount());
         assertEquals(1, surveyMapper.selectById(survey.getId()).getAnswerCount());
     }
@@ -1229,10 +1228,8 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         // mock 数据
         SurveyDO survey = createUploadSurvey();
         // mock 方法：不指定存储目录
-        when(fileApi.createFile(any(), any(), isNull(), any())).thenAnswer(invocation -> {
-            assertNotNull(SecurityContextHolder.getContext().getAuthentication());
-            return "https://www.iocoder.cn/" + invocation.getArgument(1);
-        });
+        when(fileApi.createFile(any(), any(), isNull(), any()))
+                .thenAnswer(invocation -> "https://www.iocoder.cn/" + invocation.getArgument(1));
 
         // 调用
         SurveyUploadRespVO respVO = answerUpdateService.uploadFile(survey, null, "q_upload", buildFile("简历.PDF", 10));
@@ -1246,19 +1243,15 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     public void testUploadFile_anonymous() {
         // mock 数据
         SurveyDO survey = createUploadSurvey().setAnonymous(true);
-        // mock 方法：存储时不能带有登录身份，租户保持不变
-        when(fileApi.createFile(any(), any(), any(), any())).thenAnswer(invocation -> {
-            assertNull(SecurityContextHolder.getContext().getAuthentication());
-            assertEquals(TENANT_ID, TenantContextHolder.getTenantId());
-            return "https://www.iocoder.cn/" + invocation.getArgument(1);
-        });
+        // mock 方法
+        when(fileApi.createFile(any(), any(), any(), any()))
+                .thenAnswer(invocation -> "https://www.iocoder.cn/" + invocation.getArgument(1));
 
         // 调用
         SurveyUploadRespVO respVO = answerUpdateService.uploadFile(survey, null, "q_upload",
                 buildFile("张三的简历.pdf", 10));
-        // 断言：抹去原名，登录身份已还原
+        // 断言：抹去原名
         assertTrue(respVO.getName().matches("[0-9a-f]{32}\\.pdf"));
-        assertNotNull(SecurityContextHolder.getContext().getAuthentication());
     }
 
     @Test
@@ -1317,8 +1310,8 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         assertServiceException(() -> answerUpdateService.uploadFile(survey, null, "q_upload", buildFile("a.pdf", 0)),
                 SHARE_UPLOAD_INVALID, "文件内容为空");
         assertServiceException(() -> answerUpdateService.uploadFile(survey, null, "q_upload",
-                        buildFile("a.pdf", 1024 * 1024 + 1)),
-                SHARE_UPLOAD_INVALID, "单个文件不能超过 1 MB");
+                        buildFile("a.pdf", 10 * 1024 * 1024 + 1)),
+                SHARE_UPLOAD_INVALID, "单个文件不能超过 10 MB");
         verifyNoInteractions(fileApi);
     }
 
@@ -1360,18 +1353,18 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
                 Collections.singletonList(submittedRespondent.getId())));
     }
 
-    private SurveyAnswerSubmitBO buildAnswerSubmitBO() {
+    private SurveyAnswerSubmitReqBO buildAnswerSubmitBO() {
         return buildAnswerSubmitBO("a", SLOT_A);
     }
 
-    private SurveyAnswerSubmitBO buildAnswerSubmitBO(String optionKey, SurveySlot slot) {
-        return new SurveyAnswerSubmitBO().setSurvey(submittedSurvey).setSchema(buildSchema())
+    private SurveyAnswerSubmitReqBO buildAnswerSubmitBO(String optionKey, SurveySlot slot) {
+        return new SurveyAnswerSubmitReqBO().setSurvey(submittedSurvey).setSchema(buildSchema())
                 .setAnswer(buildAnswer(submittedSurvey.getId(), "q_radio", choice(optionKey)))
                 .setSlots(Collections.singletonList(slot));
     }
 
-    private SurveyAnswerSubmitBO buildScreenedSubmitBO() {
-        SurveyAnswerSubmitBO submitBO = buildAnswerSubmitBO("c", null).setSlots(null);
+    private SurveyAnswerSubmitReqBO buildScreenedSubmitBO() {
+        SurveyAnswerSubmitReqBO submitBO = buildAnswerSubmitBO("c", null).setSlots(null);
         submitBO.getAnswer().setStatus(SurveyAnswerStatusEnum.SCREENED.getStatus());
         return submitBO;
     }

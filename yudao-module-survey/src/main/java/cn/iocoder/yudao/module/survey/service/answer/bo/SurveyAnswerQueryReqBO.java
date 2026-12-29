@@ -1,0 +1,42 @@
+package cn.iocoder.yudao.module.survey.service.answer.bo;
+
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
+import lombok.Data;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * 答卷查询条件
+ *
+ * @author 芋道源码
+ */
+@Data
+public class SurveyAnswerQueryReqBO {
+
+    /**
+     * 问卷编号
+     */
+    private Long surveyId;
+    /**
+     * 是否匿名问卷；匿名时按提交日期倒序，同一天内按随机的 clientAnswerId 排，不体现提交先后
+     */
+    private Boolean anonymous;
+    /**
+     * 状态，枚举 {@link SurveyAnswerStatusEnum}
+     */
+    private Integer status;
+    /**
+     * 渠道码
+     */
+    private String channelCode;
+    /**
+     * 提交时间范围（含两端）
+     */
+    private LocalDateTime[] endTime;
+    /**
+     * 按题目筛选的条件，之间是「且」；数据库只用它缩小范围，精确匹配由调用方在内存中完成
+     */
+    private List<SurveyAnswerFilterReqBO> filters;
+
+}

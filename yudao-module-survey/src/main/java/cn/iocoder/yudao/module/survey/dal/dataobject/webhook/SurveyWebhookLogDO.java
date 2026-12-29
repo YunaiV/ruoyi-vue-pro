@@ -27,6 +27,15 @@ import java.time.LocalDateTime;
 public class SurveyWebhookLogDO extends TenantBaseDO {
 
     /**
+     * {@link #responseBody} 的最大长度
+     */
+    public static final Integer RESPONSE_BODY_MAX_LENGTH = 1000;
+    /**
+     * {@link #errorMessage} 的最大长度
+     */
+    public static final Integer ERROR_MESSAGE_MAX_LENGTH = 500;
+
+    /**
      * 投递编号
      */
     @TableId

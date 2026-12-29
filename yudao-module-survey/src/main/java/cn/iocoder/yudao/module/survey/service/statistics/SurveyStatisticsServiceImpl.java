@@ -1,8 +1,6 @@
 package cn.iocoder.yudao.module.survey.service.statistics;
 
-import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ObjUtil;
-import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.module.survey.controller.admin.home.vo.SurveyHomeSummaryRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.home.vo.SurveyHomeTrendRespVO;
@@ -17,15 +15,11 @@ import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyTextS
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyPermissionDO;
-import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
-import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
-import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyRespondentMapper;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyDeviceEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveySystemKeyEnum;
 import cn.iocoder.yudao.module.survey.enums.statistics.SurveyStatCardEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
-import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.statistics.SurveyCrossStatBuilder;
@@ -35,9 +29,11 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.statistics.SurveySta
 import cn.iocoder.yudao.module.survey.framework.engine.core.statistics.SurveyTextStatBuilder;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryService;
-import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyRespondentService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
 import cn.iocoder.yudao.module.survey.util.SurveyItemUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyPrivacyUtils;
@@ -48,6 +44,7 @@ import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -89,10 +86,6 @@ import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
 
     /**
-     * 交叉分析支持的最大有效答卷数
-     */
-    private static final long CROSS_MAX_ANSWER_COUNT = 100000;
-    /**
      * 按天查询趋势时的最大天数
      */
     private static final int TREND_MAX_DAYS = 90;
@@ -100,19 +93,6 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
      * 按小时查询趋势时的最大小时数
      */
     private static final int TREND_MAX_HOURS = 3 * 24;
-    /**
-     * 日期文本 yyyy-MM-dd 的长度
-     */
-    // TODO @AI：是不是使用 hutool 的工具类，就不用这个了呀。。。
-    private static final int DATE_LENGTH = 10;
-
-    // TODO @AI：跨模块，是不是不要调用对方的 mapper？可以调用对方的 service 么？或者参考别的模块，搞个自己的 stat mapper？
-    @Resource
-    private SurveyAnswerMapper answerMapper;
-    @Resource
-    private SurveyRespondentMapper respondentMapper;
-    @Resource
-    private SurveyMapper surveyMapper;
 
     @Resource
     private SurveyPermissionService permissionService;
@@ -120,6 +100,12 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
     private SurveyVersionService versionService;
     @Resource
     private SurveyAnswerQueryService answerQueryService;
+    @Resource
+    @Lazy // 延迟加载，避免循环依赖
+    private SurveyRespondentService respondentService;
+    @Resource
+    @Lazy // 延迟加载，避免循环依赖
+    private SurveyService surveyService;
 
     @Resource
     private DeptApi deptApi;
@@ -133,11 +119,11 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
         Integer validStatus = SurveyAnswerStatusEnum.VALID.getStatus();
         SurveyStatisticsOverviewRespVO respVO = new SurveyStatisticsOverviewRespVO()
                 .setAnonymous(answerQueryService.isAnonymousSurvey(surveyId))
-                .setAnswerCount(answerMapper.selectCountByStatus(surveyId, validStatus, null))
-                .setTodayCount(answerMapper.selectCountByStatus(surveyId, validStatus, LocalDate.now().atStartOfDay()))
-                .setInvalidCount(answerMapper.selectCountByStatus(surveyId,
+                .setAnswerCount(answerQueryService.getAnswerCount(surveyId, validStatus, null))
+                .setTodayCount(answerQueryService.getAnswerCount(surveyId, validStatus, LocalDate.now().atStartOfDay()))
+                .setInvalidCount(answerQueryService.getAnswerCount(surveyId,
                         SurveyAnswerStatusEnum.INVALID.getStatus(), null))
-                .setScreenedCount(answerMapper.selectCountByStatus(surveyId,
+                .setScreenedCount(answerQueryService.getAnswerCount(surveyId,
                         SurveyAnswerStatusEnum.SCREENED.getStatus(), null))
                 .setViewCount(survey.getViewCount().longValue());
         fillRecoveryRate(respVO, survey);
@@ -146,7 +132,7 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
         LongSummaryStatistics durations = new LongSummaryStatistics();
         Map<String, Long> channelCounts = new HashMap<>();
         Map<String, Long> deviceCounts = new HashMap<>();
-        answerMapper.forEachBatch(buildValidQuery(surveyId), true, answers -> {
+        answerQueryService.forEachSimpleAnswerBatch(buildValidQuery(surveyId), answers -> {
             for (SurveyAnswerDO answer : SurveyPrivacyUtils.hideIdentity(answers)) {
                 durations.accept(ObjUtil.defaultIfNull(answer.getDuration(), 0));
                 if (answer.getChannelCode() != null) {
@@ -167,8 +153,8 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
     /**
      * 构建有效答卷的查询条件
      */
-    private static SurveyAnswerQueryBO buildValidQuery(Long surveyId) {
-        return new SurveyAnswerQueryBO().setSurveyId(surveyId).setStatus(SurveyAnswerStatusEnum.VALID.getStatus());
+    private static SurveyAnswerQueryReqBO buildValidQuery(Long surveyId) {
+        return new SurveyAnswerQueryReqBO().setSurveyId(surveyId).setStatus(SurveyAnswerStatusEnum.VALID.getStatus());
     }
 
     /**
@@ -181,10 +167,8 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
             return;
         }
         // 自动登记、已从名单移除的对象来源都是 AUTO，不属于名单
-        Integer source = SurveyRespondentSourceEnum.ASSIGNED.getSource();
-        long respondentCount = respondentMapper.selectCountBySurveyIdAndType(
-                survey.getId(), respondentType, source, false);
-        long filledCount = respondentMapper.selectCountBySurveyIdAndType(survey.getId(), respondentType, source, true);
+        long respondentCount = respondentService.getAssignedRespondentCount(survey.getId(), respondentType);
+        long filledCount = respondentService.getFilledRespondentCount(survey.getId(), respondentType);
         respVO.setRespondentCount(respondentCount).setFilledCount(filledCount)
                 .setRecoveryRate(calculateRecoveryRate(filledCount, respondentCount));
     }
@@ -222,9 +206,9 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
 
         // 2. 统计
         Map<LocalDateTime, Long> countMap = new HashMap<>();
-        SurveyAnswerQueryBO query = buildValidQuery(reqVO.getSurveyId())
-                .setBeginEndTime(beginTime).setEndEndTime(lastTime.plus(1, unit).minusSeconds(1));
-        answerMapper.forEachBatch(query, true, answers -> answers.forEach(answer ->
+        SurveyAnswerQueryReqBO query = buildValidQuery(reqVO.getSurveyId())
+                .setEndTime(new LocalDateTime[]{beginTime, lastTime.plus(1, unit).minusSeconds(1)});
+        answerQueryService.forEachSimpleAnswerBatch(query, answers -> answers.forEach(answer ->
                 countMap.merge(answer.getEndTime().truncatedTo(unit), 1L, Long::sum)));
 
         // 3. 补零
@@ -341,9 +325,6 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
         // 1. 校验
         Long surveyId = reqVO.getSurveyId();
         SurveyDO survey = permissionService.validateSurveyReadable(surveyId, userId);
-        if (survey.getAnswerCount() > CROSS_MAX_ANSWER_COUNT) {
-            throw exception(STATISTICS_CROSS_SAMPLE_EXCEEDED, CROSS_MAX_ANSWER_COUNT);
-        }
         // 2. 统计；只有按等级分析时才需要计分
         SurveyCrossStatBuilder builder = new SurveyCrossStatBuilder(versionService.getMergedQuestionMap(surveyId),
                 answerQueryService.isAnonymousSurvey(surveyId), reqVO.getRowKey(), reqVO.getColKey());
@@ -410,10 +391,9 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
 
         // 2. 首页为个人视角，超级管理员同样只统计自己负责或协作的问卷
         return new SurveyHomeSummaryRespVO()
-                .setSurveyCount(surveyMapper.selectCountByVisible(userId, false, null))
-                .setCollectingCount(surveyMapper.selectCountByVisible(userId, false,
-                        SurveyStatusEnum.COLLECTING.getStatus()))
-                .setAnswerCount(surveyMapper.selectAnswerCountSum(userId, collaboratedSurveyIds))
+                .setSurveyCount(surveyService.getHomeSurveyCount(userId, null))
+                .setCollectingCount(surveyService.getHomeSurveyCount(userId, SurveyStatusEnum.COLLECTING.getStatus()))
+                .setAnswerCount(surveyService.getHomeAnswerCount(userId, collaboratedSurveyIds))
                 .setTodayAnswerCount(getHomeTrendList(1, userId).get(0).getCount());
     }
 
@@ -421,12 +401,7 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
     public List<SurveyHomeTrendRespVO> getHomeTrendList(int days, Long userId) {
         // 1. 查询有答卷的日期
         LocalDate beginDate = LocalDate.now().minusDays(days - 1L);
-        Map<String, Long> countMap = new HashMap<>();
-        for (Map<String, Object> row : answerMapper.selectCountMapsByDay(userId, beginDate.atStartOfDay())) {
-            // 不同驱动返回 Date 或 LocalDate，文本前 10 位均为 yyyy-MM-dd
-            countMap.put(StrUtil.subPre(String.valueOf(row.get("answer_date")), DATE_LENGTH),
-                    MapUtil.getLong(row, "answer_count"));
-        }
+        Map<String, Long> countMap = answerQueryService.getAnswerCountMapByDay(userId, beginDate.atStartOfDay());
         // 2. 补齐日期
         List<SurveyHomeTrendRespVO> trends = new ArrayList<>(days);
         for (int i = 0; i < days; i++) {

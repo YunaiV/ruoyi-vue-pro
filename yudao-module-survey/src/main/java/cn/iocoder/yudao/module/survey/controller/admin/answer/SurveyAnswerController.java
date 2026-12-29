@@ -5,9 +5,11 @@ import cn.iocoder.yudao.framework.common.enums.ContentTypeEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
+import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.*;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryService;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateService;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportExcelRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportFileRespBO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -90,16 +92,14 @@ public class SurveyAnswerController {
         return success(true);
     }
 
-    // TODO DONE @AI：这个全局是不是有枚举哦？拿过去？；已新增 ContentTypeEnum.XLSX / ZIP 并替换
     @GetMapping("/export-excel")
     @Operation(summary = "导出答卷 Excel")
     @PreAuthorize("@ss.hasPermission('survey:answer:export')")
     @ApiAccessLog(operateType = EXPORT)
     public void exportAnswerExcel(@Valid SurveyAnswerExportReqVO reqVO,
                                   HttpServletResponse response) throws IOException {
-        SurveyExportFileRespBO exportFile = answerQueryService.exportAnswerExcel(reqVO, getLoginUserId());
-        ServletUtils.writeAttachment(response, exportFile.getFilename(), ContentTypeEnum.XLSX.getType(),
-                exportFile.getFile(), true);
+        SurveyExportExcelRespBO excel = answerQueryService.getAnswerExcel(reqVO, getLoginUserId());
+        ExcelUtils.write(response, excel.getFilename(), "答卷", excel.getHeads(), excel.getRows());
     }
 
     @GetMapping("/export-attachment")
@@ -110,8 +110,7 @@ public class SurveyAnswerController {
     @ApiAccessLog(operateType = EXPORT)
     public void exportAnswerAttachment(
             @RequestParam("surveyId") Long surveyId,
-            @RequestParam(value = "ids", required = false)
-            @Size(max = 500, message = "单次最多导出 500 份答卷的附件") List<Long> ids,
+            @RequestParam(value = "ids", required = false) List<Long> ids,
             HttpServletResponse response) throws IOException {
         SurveyExportFileRespBO exportFile = answerQueryService.exportAnswerAttachment(surveyId, ids, getLoginUserId());
         ServletUtils.writeAttachment(response, exportFile.getFilename(), ContentTypeEnum.ZIP.getType(),

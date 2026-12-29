@@ -1,11 +1,13 @@
 package cn.iocoder.yudao.module.survey.service.template;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.survey.controller.admin.template.vo.SurveyTemplateCreateFromSurveyReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.template.vo.SurveyTemplatePageReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.template.vo.SurveyTemplateSaveReqVO;
@@ -39,16 +41,6 @@ import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 @Validated
 public class SurveyTemplateServiceImpl implements SurveyTemplateService {
 
-    // TODO @AI：默认分类，要不为空？然后再 DO 里枚举下？
-    /**
-     * 未填写分类时的默认分类
-     */
-    private static final String DEFAULT_CATEGORY = "general";
-    /**
-     * 模板名称的最大长度
-     */
-    // TODO @AI：应该拿到 DO 里；
-    private static final int NAME_MAX_LENGTH = 100;
     /**
      * 复制模板时追加的名称后缀
      */
@@ -60,14 +52,9 @@ public class SurveyTemplateServiceImpl implements SurveyTemplateService {
     @Resource
     private SurveyPermissionService permissionService;
 
-    // TODO @AI：beanutils tobean？记录到 agents md 里？我们项目的风格，是默认是计量这么搞；
     @Override
     public Long createTemplate(SurveyTemplateSaveReqVO createReqVO) {
-        SurveyTemplateDO template = buildTemplate(createReqVO).setId(null)
-                // TODO @AI：前端如果有 status，就是必传噢，风格一致性；
-                .setStatus(ObjUtil.defaultIfNull(createReqVO.getStatus(), CommonStatusEnum.ENABLE.getStatus()))
-                // TODO @AI：是不是前端必传噢？
-                .setSort(ObjUtil.defaultIfNull(createReqVO.getSort(), 0));
+        SurveyTemplateDO template = buildTemplate(createReqVO).setId(null);
         templateMapper.insert(template);
         return template.getId();
     }
@@ -76,18 +63,17 @@ public class SurveyTemplateServiceImpl implements SurveyTemplateService {
      * 构建要保存的模板，并清洗模板内容
      */
     private SurveyTemplateDO buildTemplate(SurveyTemplateSaveReqVO reqVO) {
-        // TODO @AI：asserttrue？
-        if (!SurveyContentUtils.isValidUrl(reqVO.getCoverUrl())) {
-            throw exception(TEMPLATE_CONTENT_INVALID, "封面地址不正确");
-        }
-        // TODO @AI：beanutils tobean？记录到 agents md 里？我们项目的风格，是默认是计量这么搞；
-        return new SurveyTemplateDO().setId(reqVO.getId()).setType(reqVO.getType()).setName(reqVO.getName())
-                .setCategory(StrUtil.blankToDefault(reqVO.getCategory(), DEFAULT_CATEGORY))
+        // 1. 校验封面地址
+        Assert.isTrue(SurveyContentUtils.isValidUrl(reqVO.getCoverUrl()),
+                () -> exception(TEMPLATE_CONTENT_INVALID, "封面地址不正确"));
+
+        // 2. 转换，并处理默认值与模板内容
+        String content = SurveyContentUtils.cleanTemplate(reqVO.getType(), JsonUtils.toJsonString(reqVO.getContent()));
+        return BeanUtils.toBean(reqVO, SurveyTemplateDO.class)
+                .setCategory(StrUtil.blankToDefault(reqVO.getCategory(), SurveyTemplateDO.CATEGORY_DEFAULT))
                 .setDescription(StrUtil.nullToEmpty(reqVO.getDescription()))
                 .setCoverUrl(StrUtil.nullToEmpty(reqVO.getCoverUrl()))
-                .setTags(CollUtil.distinct(CollUtil.emptyIfNull(reqVO.getTags())))
-                .setContent(SurveyContentUtils.cleanTemplate(reqVO.getType(), JsonUtils.toJsonString(reqVO.getContent())))
-                .setStatus(reqVO.getStatus()).setSort(reqVO.getSort());
+                .setTags(CollUtil.distinct(CollUtil.emptyIfNull(reqVO.getTags()))).setContent(content);
     }
 
     @Override
@@ -109,9 +95,8 @@ public class SurveyTemplateServiceImpl implements SurveyTemplateService {
         }
 
         // 3. 插入
-        // TODO @AI：beanutils tobean？记录到 agents md 里？我们项目的风格，是默认是计量这么搞；
-        SurveyTemplateDO template = new SurveyTemplateDO().setType(createReqVO.getType()).setName(createReqVO.getName())
-                .setCategory(StrUtil.blankToDefault(createReqVO.getCategory(), DEFAULT_CATEGORY))
+        SurveyTemplateDO template = BeanUtils.toBean(createReqVO, SurveyTemplateDO.class)
+                .setCategory(StrUtil.blankToDefault(createReqVO.getCategory(), SurveyTemplateDO.CATEGORY_DEFAULT))
                 .setDescription("").setCoverUrl("").setTags(Collections.emptyList()).setContent(content)
                 .setStatus(CommonStatusEnum.ENABLE.getStatus()).setSort(0);
         templateMapper.insert(template);
@@ -124,10 +109,11 @@ public class SurveyTemplateServiceImpl implements SurveyTemplateService {
         SurveyTemplateDO template = validateTemplateExists(id);
 
         // 2. 插入
-        SurveyTemplateDO newTemplate = new SurveyTemplateDO().setType(template.getType()).setCategory(template.getCategory())
-                .setName(StrUtil.sub(template.getName(), 0, NAME_MAX_LENGTH - COPY_NAME_SUFFIX.length()) + COPY_NAME_SUFFIX)
-                .setDescription(template.getDescription()).setCoverUrl(template.getCoverUrl()).setTags(template.getTags())
-                .setContent(template.getContent()).setStatus(CommonStatusEnum.ENABLE.getStatus()).setSort(template.getSort());
+        String name = StrUtil.sub(template.getName(), 0, SurveyTemplateDO.NAME_MAX_LENGTH - COPY_NAME_SUFFIX.length())
+                + COPY_NAME_SUFFIX;
+        SurveyTemplateDO newTemplate = BeanUtils.toBean(template, SurveyTemplateDO.class).setId(null)
+                .setName(name).setStatus(CommonStatusEnum.ENABLE.getStatus());
+        newTemplate.clean();
         templateMapper.insert(newTemplate);
         return newTemplate.getId();
     }

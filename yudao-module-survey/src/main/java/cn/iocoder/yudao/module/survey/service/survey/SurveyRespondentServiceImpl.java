@@ -24,6 +24,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.respondent.Surv
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyRespondentMapper;
+import cn.iocoder.yudao.module.survey.enums.MessageTemplateConstants;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentScopeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentSourceEnum;
@@ -31,7 +32,7 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyFormatUtils;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryService;
-import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyMailBO;
+import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyMailSendReqBO;
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyRespondentSheetRespBO;
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyUnfilledUserRespBO;
 import cn.iocoder.yudao.module.survey.util.SurveyContentUtils;
@@ -51,9 +52,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.fesod.sheet.FesodSheet;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -78,40 +77,10 @@ import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 @Slf4j
 public class SurveyRespondentServiceImpl implements SurveyRespondentService {
 
-    // TODO @AI：不限制这些吧；
-    /**
-     * 单次最多添加的员工数
-     */
-    private static final int USER_MAX_COUNT = 5000;
-    // TODO @AI：不限制这些吧；
-    /**
-     * 单次写入的批量大小
-     */
-    private static final int BATCH_SIZE = 500;
-
     /**
      * 白名单导入模板的表头，导入时按此顺序校验
      */
     private static final List<String> IMPORT_HEADS = Arrays.asList("凭证（留空时自动生成）", "姓名", "邮箱");
-    // TODO @AI：不限制这些吧；
-    /**
-     * 单次最多导入的白名单数量
-     */
-    private static final int IMPORT_MAX_COUNT = 5000;
-
-    // TODO @AI：单独枚举出去；
-    /**
-     * 邀请填写的邮件模板编码
-     */
-    private static final String INVITE_MAIL_TEMPLATE_CODE = "survey_invite_mail";
-    /**
-     * 催填的邮件模板编码
-     */
-    private static final String REMIND_MAIL_TEMPLATE_CODE = "survey_remind_mail";
-    /**
-     * 催填的站内信模板编码
-     */
-    private static final String REMIND_NOTIFY_TEMPLATE_CODE = "survey_remind_notify";
 
     /**
      * 收件人没有姓名时的称呼，模板参数不能为空
@@ -121,11 +90,6 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
      * 问卷没有结束时间时，通知中展示的截止时间
      */
     private static final String NO_END_TIME = "长期有效";
-    // TODO @AI：不限制这些吧；
-    /**
-     * 手工填写邮箱时，单次最多发送的数量
-     */
-    private static final int MANUAL_MAX_COUNT = 200;
 
     @Resource
     private SurveyRespondentMapper respondentMapper;
@@ -146,8 +110,6 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
     @Resource
     private NotifyMessageSendApi notifyMessageSendApi;
 
-    @Resource
-    private PlatformTransactionManager transactionManager;
     @Resource
     private WebProperties webProperties;
 
@@ -206,22 +168,37 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Integer createUserRespondentList(SurveyRespondentCreateUserListReqVO createReqVO, Long userId) {
         // 1. 展开为在职员工
         permissionService.validateSurveyWritable(createReqVO.getSurveyId(), userId);
         Set<Long> userIds = getEnabledUserIds(createReqVO);
-        if (userIds.size() > USER_MAX_COUNT) {
-            throw exception(RESPONDENT_TOO_MANY, USER_MAX_COUNT);
+        if (CollUtil.isEmpty(userIds)) {
+            return 0;
         }
 
-        // 2. 分批写入
-        TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
-        int count = 0;
-        for (List<Long> partUserIds : CollUtil.split(userIds, BATCH_SIZE)) {
-            count += transactionTemplate.execute(
-                    status -> saveUserRespondentList(createReqVO.getSurveyId(), partUserIds));
+        // 2.1 未登记的新增；按问卷查出全部员工后再比对，避免员工较多时 IN 条件过长
+        Long surveyId = createReqVO.getSurveyId();
+        Map<Long, SurveyRespondentDO> respondentMap = convertMap(respondentMapper.selectListBySurveyIdAndType(
+                surveyId, SurveyRespondentTypeEnum.INTERNAL.getType(), null), SurveyRespondentDO::getUserId);
+        List<SurveyRespondentDO> createRespondents = convertList(userIds,
+                id -> new SurveyRespondentDO().setSurveyId(surveyId).setUserId(id).setSubmitCount(0)
+                        .setType(SurveyRespondentTypeEnum.INTERNAL.getType())
+                        .setSource(SurveyRespondentSourceEnum.ASSIGNED.getSource()),
+                id -> !respondentMap.containsKey(id));
+        if (CollUtil.isNotEmpty(createRespondents)) {
+            respondentMapper.insertBatch(createRespondents);
         }
-        return count;
+        // 2.2 自动登记的升级为管理员指定，并保留已提交次数
+        List<SurveyRespondentDO> updateRespondents = convertList(respondentMap.values(),
+                respondent -> new SurveyRespondentDO().setId(respondent.getId())
+                        .setSource(SurveyRespondentSourceEnum.ASSIGNED.getSource()),
+                respondent -> userIds.contains(respondent.getUserId())
+                        && SurveyRespondentSourceEnum.AUTO.getSource().equals(respondent.getSource()));
+        if (CollUtil.isNotEmpty(updateRespondents)) {
+            respondentMapper.updateBatch(updateRespondents);
+        }
+        return createRespondents.size() + updateRespondents.size();
     }
 
     /**
@@ -248,29 +225,6 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
      */
     private static boolean isEnabled(AdminUserRespDTO user) {
         return CommonStatusEnum.ENABLE.getStatus().equals(user.getStatus());
-    }
-
-    /**
-     * 写入一批员工：未登记的新增，自动登记的升级为管理员指定并保留已提交次数
-     */
-    private int saveUserRespondentList(Long surveyId, List<Long> userIds) {
-        Map<Long, SurveyRespondentDO> respondentMap = convertMap(
-                respondentMapper.selectListBySurveyIdAndUserIds(surveyId, userIds), SurveyRespondentDO::getUserId);
-        List<Long> upgradeIds = convertList(respondentMap.values(), SurveyRespondentDO::getId,
-                respondent -> SurveyRespondentSourceEnum.AUTO.getSource().equals(respondent.getSource()));
-        List<SurveyRespondentDO> createRespondents = convertList(userIds,
-                userId -> new SurveyRespondentDO().setSurveyId(surveyId)
-                .setType(SurveyRespondentTypeEnum.INTERNAL.getType())
-                .setSource(SurveyRespondentSourceEnum.ASSIGNED.getSource()).setUserId(userId)
-                .setSubmitCount(0), userId -> !respondentMap.containsKey(userId));
-        if (CollUtil.isNotEmpty(createRespondents)) {
-            respondentMapper.insertBatch(createRespondents);
-        }
-        if (CollUtil.isNotEmpty(upgradeIds)) {
-            respondentMapper.updateListSourceBySurveyIdAndIds(surveyId, upgradeIds,
-                    SurveyRespondentSourceEnum.ASSIGNED.getSource());
-        }
-        return createRespondents.size() + upgradeIds.size();
     }
 
     @Override
@@ -385,6 +339,7 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public SurveyRespondentImportRespVO importRespondentList(Long surveyId, Boolean updateSupport,
                                                              MultipartFile file, Long userId) {
         // 1. 校验并读取
@@ -393,14 +348,11 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
         if (rows.size() <= 1) {
             throw exception(RESPONDENT_IMPORT_EMPTY);
         }
-        if (rows.size() - 1 > IMPORT_MAX_COUNT) {
-            throw exception(RESPONDENT_TOO_MANY, IMPORT_MAX_COUNT);
-        }
         validateHeads(rows.get(0));
 
         // 2. 逐行解析，记录失败的行；第 1 行为表头
         SurveyRespondentImportRespVO respVO = new SurveyRespondentImportRespVO();
-        Map<Integer, SurveyRespondentDO> respondentMap = new LinkedHashMap<>();
+        List<SurveyRespondentDO> respondents = new ArrayList<>();
         Set<String> extKeys = new HashSet<>();
         for (int i = 1; i < rows.size(); i++) {
             Map<Integer, String> row = rows.get(i);
@@ -412,23 +364,17 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
                 if (!extKeys.add(respondent.getExtKey())) {
                     throw exception(RESPONDENT_KEY_DUPLICATE, respondent.getExtKey());
                 }
-                respondentMap.put(i + 1, respondent);
+                respondents.add(respondent);
             } catch (ServiceException e) {
                 respVO.getFailures().add(new SurveyRespondentImportRespVO.Failure(i + 1, e.getMessage()));
             }
         }
 
-        // 3. 分批写入
-        TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
-        for (List<Map.Entry<Integer, SurveyRespondentDO>> part : CollUtil.split(respondentMap.entrySet(), BATCH_SIZE)) {
-            transactionTemplate.executeWithoutResult(status -> {
-                Map<String, SurveyRespondentDO> existMap = convertMap(
-                        respondentMapper.selectListBySurveyIdAndExtKeys(surveyId,
-                                convertSet(part, entry -> entry.getValue().getExtKey())), SurveyRespondentDO::getExtKey);
-                part.forEach(entry -> saveRespondent(entry.getValue(), existMap.get(entry.getValue().getExtKey()),
-                        updateSupport, respVO));
-            });
-        }
+        // 3. 写入；按问卷查出全部外部对象后再比对，避免导入较多时 IN 条件过长
+        Map<String, SurveyRespondentDO> existMap = convertMap(respondentMapper.selectListBySurveyIdAndType(
+                surveyId, SurveyRespondentTypeEnum.EXTERNAL.getType(), null), SurveyRespondentDO::getExtKey);
+        respondents.forEach(respondent -> saveRespondent(respondent, existMap.get(respondent.getExtKey()),
+                updateSupport, respVO));
         respVO.getFailures().sort(Comparator.comparing(SurveyRespondentImportRespVO.Failure::getRow));
         return respVO;
     }
@@ -594,6 +540,12 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
     }
 
     @Override
+    public Long getFilledRespondentCount(Long surveyId, Integer respondentType) {
+        return respondentMapper.selectCountBySurveyIdAndType(surveyId, respondentType,
+                SurveyRespondentSourceEnum.ASSIGNED.getSource(), true);
+    }
+
+    @Override
     public void increaseSubmitCount(SurveyDO survey, Long respondentId, LocalDateTime submitTime) {
         // 1. 条件更新；影响 0 行说明对象已移除，或超出限次
         Integer source = SurveyRespondentUtils.getAssignedRespondentType(survey) != null
@@ -648,8 +600,8 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
         validateCollecting(survey);
 
         // 2. 组装收件人；没有邮箱的跳过
-        List<SurveyMailBO> allMails = buildMailList(survey, sendReqVO);
-        List<SurveyMailBO> mails = filterList(allMails, mail -> StrUtil.isNotBlank(mail.getMail()));
+        List<SurveyMailSendReqBO> allMails = buildMailList(survey, sendReqVO);
+        List<SurveyMailSendReqBO> mails = filterList(allMails, mail -> StrUtil.isNotBlank(mail.getMail()));
         if (CollUtil.isEmpty(mails)) {
             throw exception(MAIL_INVITE_EMPTY);
         }
@@ -662,14 +614,14 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
     /**
      * 按发送范围构建收件人列表
      */
-    private List<SurveyMailBO> buildMailList(SurveyDO survey, SurveyMailInviteSendReqVO sendReqVO) {
+    private List<SurveyMailSendReqBO> buildMailList(SurveyDO survey, SurveyMailInviteSendReqVO sendReqVO) {
         boolean internal = isInternal(survey);
         boolean whitelist = SurveyAccessModeEnum.WHITELIST.getMode().equals(survey.getAccessMode());
         // 情况一：内部未填的员工
         if (SurveyMailInviteSendReqVO.RANGE_INTERNAL_UNFILLED.equals(sendReqVO.getRange())) {
             String url = SurveyUrlUtils.buildFillUrl(webProperties.getAdminUi().getUrl(), survey.getId());
             return !internal ? Collections.emptyList() : convertList(getUnfilledUser(survey).getUsers(),
-                    user -> new SurveyMailBO().setMail(user.getEmail()).setName(user.getNickname()).setUrl(url));
+                    user -> new SurveyMailSendReqBO().setMail(user.getEmail()).setName(user.getNickname()).setUrl(url));
         }
         // 情况二：白名单未填的对象
         if (SurveyMailInviteSendReqVO.RANGE_WHITELIST_UNFILLED.equals(sendReqVO.getRange())) {
@@ -686,13 +638,13 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
             return buildWhitelistManualMailList(survey, manualMails);
         }
         String url = SurveyUrlUtils.buildShareUrl(webProperties.getAdminUi().getUrl(), survey.getCode(), null);
-        return convertList(manualMails, mail -> new SurveyMailBO().setMail(mail).setUrl(url));
+        return convertList(manualMails, mail -> new SurveyMailSendReqBO().setMail(mail).setUrl(url));
     }
 
     /**
      * 构建白名单问卷的手工邮件：只能发给管理员指定且未填写的名单邮箱，并使用各自的填报地址
      */
-    private List<SurveyMailBO> buildWhitelistManualMailList(SurveyDO survey, Set<String> manualMails) {
+    private List<SurveyMailSendReqBO> buildWhitelistManualMailList(SurveyDO survey, Set<String> manualMails) {
         // 逐个邮箱校验会暴露谁填写过，匿名问卷只能按名单统一发送
         if (Boolean.TRUE.equals(survey.getAnonymous())) {
             throw exception(RESPONDENT_ANONYMOUS_NOT_ALLOWED, "手工填写邮箱");
@@ -711,8 +663,8 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
     /**
      * 构建名单对象的邮件；地址带上本人的凭证，打开后无需再填写
      */
-    private SurveyMailBO buildRespondentMail(SurveyDO survey, SurveyRespondentDO respondent) {
-        return new SurveyMailBO().setMail(respondent.getExtEmail()).setName(respondent.getExtName())
+    private SurveyMailSendReqBO buildRespondentMail(SurveyDO survey, SurveyRespondentDO respondent) {
+        return new SurveyMailSendReqBO().setMail(respondent.getExtEmail()).setName(respondent.getExtName())
                 .setUrl(SurveyUrlUtils.buildShareUrl(webProperties.getAdminUi().getUrl(),
                         survey.getCode(), respondent.getExtKey()));
     }
@@ -730,9 +682,6 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
     @VisibleForTesting
     static Set<String> validateManualMails(List<String> mails) {
         Set<String> result = convertLinkedSet(mails, SurveyRespondentServiceImpl::normalizeMail, StrUtil::isNotBlank);
-        if (result.size() > MANUAL_MAX_COUNT) {
-            throw exception(MAIL_INVITE_TOO_MANY, MANUAL_MAX_COUNT);
-        }
         for (String mail : result) {
             if (!SurveyFormatUtils.isEmail(mail)) {
                 throw exception(MAIL_INVITE_ADDRESS_INVALID, mail);
@@ -745,11 +694,12 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
      * 异步逐封发送邀请邮件，一封失败不影响其它
      */
     @Async
-    public void sendInviteMailListAsync(Long surveyId, String title, List<SurveyMailBO> mails) {
-        for (SurveyMailBO mail : mails) {
+    public void sendInviteMailListAsync(Long surveyId, String title, List<SurveyMailSendReqBO> mails) {
+        for (SurveyMailSendReqBO mail : mails) {
             try {
                 mailSendApi.sendSingleMailToAdmin(new MailSendSingleToUserReqDTO()
-                        .setToMails(Collections.singletonList(mail.getMail())).setTemplateCode(INVITE_MAIL_TEMPLATE_CODE)
+                        .setToMails(Collections.singletonList(mail.getMail()))
+                        .setTemplateCode(MessageTemplateConstants.MAIL_INVITE)
                         .setTemplateParams(MapUtil.<String, Object>builder("title", title)
                                 .put("name", StrUtil.blankToDefault(mail.getName(), DEFAULT_NAME))
                                 .put("url", mail.getUrl()).build()));
@@ -804,13 +754,15 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
         for (AdminUserRespDTO user : users) {
             if (notify) {
                 sendQuietly(survey.getId(), user.getId(), () -> notifyMessageSendApi.sendSingleMessageToAdmin(
-                        new NotifySendSingleToUserReqDTO().setUserId(user.getId()).setTemplateCode(REMIND_NOTIFY_TEMPLATE_CODE)
+                        new NotifySendSingleToUserReqDTO().setUserId(user.getId())
+                                .setTemplateCode(MessageTemplateConstants.NOTIFY_REMIND)
                                 .setTemplateParams(MapUtil.<String, Object>builder("title", title)
                                         .put("endTime", endTime).build())));
             }
             if (mail && StrUtil.isNotBlank(user.getEmail())) {
                 sendQuietly(survey.getId(), user.getId(), () -> mailSendApi.sendSingleMailToAdmin(
-                        new MailSendSingleToUserReqDTO().setUserId(user.getId()).setTemplateCode(REMIND_MAIL_TEMPLATE_CODE)
+                        new MailSendSingleToUserReqDTO().setUserId(user.getId())
+                                .setTemplateCode(MessageTemplateConstants.MAIL_REMIND)
                                 .setTemplateParams(MapUtil.<String, Object>builder("title", title)
                                         .put("name", user.getNickname()).put("endTime", endTime).put("url", url).build())));
             }
@@ -873,7 +825,7 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
         if (!SurveyStatusEnum.COLLECTING.getStatus().equals(survey.getStatus())) {
             throw exception(SURVEY_STATUS_ERROR);
         }
-        answerQueryService.validateOpen(survey);
+        answerQueryService.validateShareOpen(survey);
     }
 
     /**

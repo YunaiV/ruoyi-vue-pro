@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.survey.service.answer.bo;
 
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterOperatorEnum;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -11,24 +12,6 @@ import java.math.BigDecimal;
  */
 @Data
 public class SurveyAnswerFilterReqBO {
-
-    // TODO @AI：枚举类？
-    /**
-     * 操作符：等于
-     */
-    public static final String OP_EQ = "eq";
-    /**
-     * 操作符：包含
-     */
-    public static final String OP_LIKE = "like";
-    /**
-     * 操作符：大于等于
-     */
-    public static final String OP_GTE = "gte";
-    /**
-     * 操作符：小于等于
-     */
-    public static final String OP_LTE = "lte";
 
     /**
      * 题目 Key 或系统投影键
@@ -43,7 +26,7 @@ public class SurveyAnswerFilterReqBO {
      */
     private String colKey;
     /**
-     * 操作符：eq、like、gte、lte
+     * 操作符，枚举 {@link SurveyAnswerFilterOperatorEnum}
      */
     private String op;
     /**

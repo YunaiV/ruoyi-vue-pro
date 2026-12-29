@@ -15,7 +15,7 @@ import cn.iocoder.yudao.module.survey.framework.ai.core.SurveyAiClient;
 import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryServiceImpl;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateServiceImpl;
-import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerSubmitBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerSubmitReqBO;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
@@ -91,7 +91,7 @@ public class SurveyPurgeConcurrentTest extends BaseDbAndRedisUnitTest {
                     surveyService.deleteSurvey(survey.getId(), OWNER_ID);
                     surveyService.deleteSurveyPermanently(survey.getId(), survey.getTitle(), OWNER_ID);
                 } else {
-                    answerUpdateService.submitAnswer(new SurveyAnswerSubmitBO().setSurvey(survey).setSchema(buildSchema())
+                    answerUpdateService.submitAnswer(new SurveyAnswerSubmitReqBO().setSurvey(survey).setSchema(buildSchema())
                             .setAnswer(buildAnswer(survey.getId(), "q_radio", choice("c"))
                                     .setStatus(SurveyAnswerStatusEnum.SCREENED.getStatus()))
                             .setSlots(Collections.emptyList()));

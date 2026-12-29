@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.survey.service.survey;
 
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyQuotaRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyQuotaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.quota.*;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyOptionQuotaDO;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;

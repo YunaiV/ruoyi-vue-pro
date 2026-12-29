@@ -3,14 +3,12 @@ package cn.iocoder.yudao.module.survey.controller.admin.portal;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyFormQuotaRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyFormRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveySubmitRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyUploadRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuotaRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalAnswerDetailRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalAnswerRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalSubmitReqVO;
-import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalUploadReqVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
@@ -77,7 +75,7 @@ public class SurveyPortalAnswerController {
         SurveyDO survey = surveyService.validateInternalSurvey(id);
         surveyService.increaseViewCount(id);
         SurveyRespondentDO respondent = respondentService.validateUserRespondent(survey, getLoginUserId());
-        answerQueryService.validateOpen(survey);
+        answerQueryService.validateShareOpen(survey);
         SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
 
         // 2. 获得表单
@@ -93,23 +91,6 @@ public class SurveyPortalAnswerController {
         SurveyDO survey = surveyService.validateInternalSurvey(id);
         respondentService.validateUserRespondent(survey, getLoginUserId());
         return success(answerQueryService.getFormQuota(survey));
-    }
-
-    // TODO @AI：为什么上传文件噢？！
-    @PostMapping("/upload")
-    @Operation(summary = "上传内部问卷文件")
-    @PreAuthorize("@ss.hasPermission('survey:portal-survey:query')")
-    @ApiAccessLog(enable = false)
-    public CommonResult<SurveyUploadRespVO> uploadFile(@Valid SurveyPortalUploadReqVO reqVO) {
-        // 1. 校验
-        SurveyDO survey = surveyService.validateInternalSurvey(reqVO.getSurveyId());
-        SurveyRespondentDO respondent = respondentService.validateUserRespondent(survey, getLoginUserId());
-        answerQueryService.validateOpen(survey);
-        SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
-
-        // 2. 上传
-        return success(answerUpdateService.uploadFile(survey, reqVO.getVersion(), reqVO.getQuestionKey(),
-                reqVO.getFile()));
     }
 
     @PostMapping("/submit")

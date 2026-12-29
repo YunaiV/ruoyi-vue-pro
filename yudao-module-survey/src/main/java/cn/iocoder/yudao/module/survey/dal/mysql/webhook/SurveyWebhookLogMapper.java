@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.survey.dal.mysql.webhook;
 
-import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
@@ -23,17 +22,12 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 @Mapper
 public interface SurveyWebhookLogMapper extends BaseMapperX<SurveyWebhookLogDO> {
 
-    /**
-     * 查询投递日志分页，不含请求体
-     */
     default PageResult<SurveyWebhookLogDO> selectPage(SurveyWebhookLogPageReqVO reqVO) {
-        LambdaQueryWrapperX<SurveyWebhookLogDO> wrapper = new LambdaQueryWrapperX<>();
-        wrapper.select(SurveyWebhookLogDO.class, field -> ObjUtil.notEqual(field.getProperty(), "requestBody"));
-        wrapper.eq(SurveyWebhookLogDO::getSurveyId, reqVO.getSurveyId())
+        return selectPage(reqVO, new LambdaQueryWrapperX<SurveyWebhookLogDO>()
+                .eq(SurveyWebhookLogDO::getSurveyId, reqVO.getSurveyId())
                 .eqIfPresent(SurveyWebhookLogDO::getWebhookId, reqVO.getWebhookId())
                 .eqIfPresent(SurveyWebhookLogDO::getStatus, reqVO.getStatus())
-                .orderByDesc(SurveyWebhookLogDO::getId);
-        return selectPage(reqVO, wrapper);
+                .orderByDesc(SurveyWebhookLogDO::getId));
     }
 
     /**

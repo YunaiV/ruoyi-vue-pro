@@ -23,7 +23,7 @@ import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookPresetEnum;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyTestData;
-import cn.iocoder.yudao.module.survey.service.webhook.bo.SurveyWebhookSendResultBO;
+import cn.iocoder.yudao.module.survey.service.webhook.bo.SurveyWebhookSendRespBO;
 import cn.iocoder.yudao.module.survey.util.SurveyWebhookUtils;
 import com.sun.net.httpserver.HttpServer;
 import jakarta.annotation.Resource;
@@ -245,11 +245,11 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<SurveyWebhookLogDO> pageResult = webhookLogService.getWebhookLogPage(pageReqVO, USER_ID);
-        // 断言：按编号倒序，不返回请求体，保留实际时间
+        // 断言：按编号倒序，包含请求体，保留实际时间
         assertEquals(2, pageResult.getTotal());
         assertEquals(Arrays.asList(second.getId(), first.getId()),
                 convertList(pageResult.getList(), SurveyWebhookLogDO::getId));
-        assertNull(pageResult.getList().get(0).getRequestBody());
+        assertEquals(second.getRequestBody(), pageResult.getList().get(0).getRequestBody());
         assertEquals(EXACT_TIME, pageResult.getList().get(0).getCreateTime());
         assertEquals(EXACT_TIME, pageResult.getList().get(0).getLastSendTime());
         assertEquals(EXACT_TIME, pageResult.getList().get(0).getNextRetryTime());
@@ -338,7 +338,7 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
         SurveyWebhookTestReqVO reqVO = new SurveyWebhookTestReqVO().setSurveyId(survey.getId()).setWebhookId("w_1")
                 .setPreset(SurveyWebhookPresetEnum.GENERIC.getPreset());
         // mock 方法
-        doReturn(new SurveyWebhookSendResultBO().setHttpStatus(500).setErrorMessage("HTTP 状态码 500").setResponseBody("error"))
+        doReturn(new SurveyWebhookSendRespBO().setHttpStatus(500).setErrorMessage("HTTP 状态码 500").setResponseBody("error"))
                 .when(webhookLogService).sendRequest(any(), any(), any(), any(), any(), any());
 
         // 调用

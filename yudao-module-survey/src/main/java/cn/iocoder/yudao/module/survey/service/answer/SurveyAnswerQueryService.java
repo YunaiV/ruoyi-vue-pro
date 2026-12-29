@@ -6,27 +6,28 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerDet
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerExportReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerPageReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyFormQuotaRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyFormRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuotaRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
-import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyCollectStateRespBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportExcelRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportFileRespBO;
-import cn.iocoder.yudao.module.survey.util.SurveyPrivacyUtils;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
+import java.util.function.Consumer;
 
-// TODO @AI：是不是 service 实现类详细写？
 /**
- * 答卷【读】Service 接口：答卷查询、导出，以及公开填报与内部填报共用的收集状态、表单与名额
- *
- * 管理端查询统一返回隐藏身份后的 VO，参见 {@link SurveyPrivacyUtils#hideIdentity(SurveyAnswerDO)}
+ * 答卷【读】Service 接口
  *
  * @author 芋道源码
  */
@@ -74,13 +75,13 @@ public interface SurveyAnswerQueryService {
     // ========== 答卷导出 ==========
 
     /**
-     * 导出答卷 Excel，列覆盖全部历史版本的题目
+     * 获得答卷 Excel 的导出内容，列覆盖全部历史版本的题目
      *
      * @param reqVO 查询条件，忽略分页参数
      * @param userId 用户编号
-     * @return 导出文件；为临时文件，由调用方输出后删除
+     * @return 文件名、表头与数据行
      */
-    SurveyExportFileRespBO exportAnswerExcel(SurveyAnswerExportReqVO reqVO, Long userId);
+    SurveyExportExcelRespBO getAnswerExcel(SurveyAnswerExportReqVO reqVO, Long userId);
 
     /**
      * 导出答卷附件（文件上传、手写签名）压缩包
@@ -107,8 +108,7 @@ public interface SurveyAnswerQueryService {
      *
      * @param survey 问卷
      */
-    // TODO @AI：如果我们后续改成 share，是不是相关的 Open 都需要改掉了。
-    void validateOpen(SurveyDO survey);
+    void validateShareOpen(SurveyDO survey);
 
     /**
      * 获得填报表单
@@ -127,7 +127,7 @@ public interface SurveyAnswerQueryService {
     SurveyFormQuotaRespVO getFormQuota(SurveyDO survey);
 
     /**
-     * 获得单文件上传上限，不超过服务端的请求大小上限
+     * 获得单文件上传上限
      *
      * @return 上限，单位：MB
      */
@@ -178,7 +178,7 @@ public interface SurveyAnswerQueryService {
      * @param limit 数量上限
      * @return 匹配的答卷列表，按编号倒序
      */
-    List<SurveyAnswerDO> getMatchedAnswerList(SurveyAnswerQueryBO query, BiPredicate<SurveyAnswerDO, SurveySchema> predicate,
+    List<SurveyAnswerDO> getMatchedAnswerList(SurveyAnswerQueryReqBO query, BiPredicate<SurveyAnswerDO, SurveySchema> predicate,
                                               int limit);
 
     /**
@@ -188,6 +188,33 @@ public interface SurveyAnswerQueryService {
      * @param consumer 处理逻辑，入参为答卷、答卷所属版本的问卷内容
      */
     void forEachValidAnswer(Long surveyId, BiConsumer<SurveyAnswerDO, SurveySchema> consumer);
+
+    /**
+     * 分批遍历符合条件的答卷，按编号倒序；不返回答案，用于只看基本信息的统计
+     *
+     * @param query 查询条件
+     * @param consumer 处理逻辑，入参为一批答卷
+     */
+    void forEachSimpleAnswerBatch(SurveyAnswerQueryReqBO query, Consumer<List<SurveyAnswerDO>> consumer);
+
+    /**
+     * 获得问卷指定状态的答卷数量
+     *
+     * @param surveyId 问卷编号
+     * @param status 状态，枚举 {@link SurveyAnswerStatusEnum}
+     * @param beginTime 提交时间下限，为空时统计全部
+     * @return 答卷数量
+     */
+    Long getAnswerCount(Long surveyId, Integer status, LocalDateTime beginTime);
+
+    /**
+     * 按日统计用户负责或协作的问卷的有效答卷数量
+     *
+     * @param userId 用户编号
+     * @param beginTime 提交时间下限
+     * @return 数量 Map，Key 为日期，格式 yyyy-MM-dd；没有答卷的日期不返回
+     */
+    Map<String, Long> getAnswerCountMapByDay(Long userId, LocalDateTime beginTime);
 
     /**
      * 获得被答卷引用的填报对象编号；包含作废的答卷，它们还可以恢复

@@ -6,10 +6,10 @@ import cn.iocoder.yudao.framework.common.biz.system.tenant.TenantCommonApi;
 import cn.iocoder.yudao.framework.common.exception.ErrorCode;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyFormQuotaRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyFormRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveySubmitRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyUploadRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuotaRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyUploadRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareGateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerDetailRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerReqVO;
@@ -40,7 +40,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUt
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryService;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateService;
-import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyCollectStateRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
@@ -52,13 +52,11 @@ import cn.iocoder.yudao.module.survey.util.SurveyPrivacyUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyRespondentUtils;
 import cn.iocoder.yudao.module.survey.util.SurveySettingUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyShareQueryUtils;
+import com.anji.captcha.model.common.CaptchaTypeEnum;
 import com.anji.captcha.model.vo.CaptchaVO;
 import com.anji.captcha.service.CaptchaService;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -78,8 +76,6 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
 import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 
-// TODO @AI：哪些是我们自己加的限制规则，可以做进一步简化的；
-// TODO @AI：不全必要的方法内注释；
 /**
  * 问卷分享 Service 实现类
  *
@@ -87,7 +83,6 @@ import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
  */
 @Service
 @Validated
-@Slf4j
 public class SurveyShareServiceImpl implements SurveyShareService {
 
     /**
@@ -111,22 +106,6 @@ public class SurveyShareServiceImpl implements SurveyShareService {
      * 单 IP 对单个查询页失败次数的统计时长；达到上限后，到期前不能再查询
      */
     private static final Duration QUERY_IP_LOCK_DURATION = Duration.ofMinutes(15);
-    /**
-     * 单个查询页的失败上限，应对更换 IP 的枚举
-     */
-    private static final int QUERY_PAGE_MAX_FAIL_COUNT = 200;
-    /**
-     * 单个查询页失败次数的统计时长；达到上限后，到期前不能再查询
-     */
-    private static final Duration QUERY_PAGE_LOCK_DURATION = Duration.ofHours(1);
-
-    /**
-     * 平台验证码总开关，与后台登录共用
-     */
-    // TODO @AI：不要全局的验证码开关，使用自己的局部开关。
-    // TODO @AI：大家有验证码么？还是我们独有的？
-    @Value("${yudao.captcha.enable:true}")
-    private Boolean captchaEnable;
 
     @Resource
     private SurveyShareFailRedisDAO shareFailRedisDAO;
@@ -147,11 +126,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     @Resource
     private TenantCommonApi tenantCommonApi;
 
-    /**
-     * 未引入验证码组件的环境没有该 Bean
-     */
     @Resource
-    private ObjectProvider<CaptchaService> captchaServiceProvider;
+    private CaptchaService captchaService;
 
     // ========== 公开填报 ==========
 
@@ -172,17 +148,18 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             surveyService.increaseViewCount(survey.getId());
             SurveyCollectStateRespBO state = answerQueryService.getCollectState(survey);
             return respVO.setState(state.getState().getState()).setMessage(state.getMessage())
-                    .setCaptcha(Boolean.TRUE.equals(SurveySettingUtils.getCollect(survey).getCaptchaEnabled())
-                            && isCaptchaEnabled());
+                    .setCaptcha(Boolean.TRUE.equals(SurveySettingUtils.getCollect(survey).getCaptchaEnabled()));
         });
     }
 
     @Override
     public SurveyFormRespVO getForm(SurveyShareGateReqVO reqVO, String ip) {
         return executeByCode(reqVO.getCode(), survey -> {
+            // 1. 校验门禁、收集状态与填写次数
             SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_ERROR);
-            answerQueryService.validateOpen(survey);
+            answerQueryService.validateShareOpen(survey);
             SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
+            // 2. 获得表单
             return answerQueryService.getForm(survey);
         });
     }
@@ -198,9 +175,11 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     @Override
     public SurveyUploadRespVO uploadFile(SurveyShareUploadReqVO reqVO, String ip) {
         return executeByCode(reqVO.getCode(), survey -> {
+            // 1. 校验门禁、收集状态与填写次数
             SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_CHANGED);
-            answerQueryService.validateOpen(survey);
+            answerQueryService.validateShareOpen(survey);
             SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
+            // 2. 上传
             return answerUpdateService.uploadFile(survey, reqVO.getVersion(), reqVO.getQuestionKey(), reqVO.getFile());
         });
     }
@@ -208,7 +187,10 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     @Override
     public SurveySubmitRespVO submit(SurveyShareSubmitReqVO reqVO, String ip, String userAgent) {
         return executeByCode(reqVO.getCode(), survey -> {
+            // 1. 校验门禁；收集状态与填写次数由提交逻辑在幂等之后校验
             SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_CHANGED);
+
+            // 2. 提交
             SurveySubmitReqBO submitBO = new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
                     .setClientAnswerId(reqVO.getClientAnswerId()).setVersion(reqVO.getVersion()).setAnswers(reqVO.getAnswers())
                     .setChannelCode(reqVO.getChannelCode()).setExt(reqVO.getExt()).setDuration(reqVO.getDuration())
@@ -241,11 +223,13 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             return null;
         }
 
-        // 情况三：密码、白名单；先登记 1 次尝试，通过后再撤销
+        // 情况三：密码、白名单
+        // 1. 先登记 1 次尝试，通过后再撤销，并发试错时也不会超过上限
         String object = survey.getId() + ":" + ip;
         if (!shareFailRedisDAO.tryAttempt("gate", object, GATE_MAX_FAIL_COUNT, GATE_LOCK_DURATION)) {
             throw exception(SHARE_RATE_LIMITED);
         }
+        // 2. 校验密码或白名单
         SurveyRespondentDO respondent = null;
         if (password) {
             if (!SurveyPrivacyUtils.equalsConstantTime(SurveySettingUtils.getCollect(survey).getPassword(),
@@ -260,15 +244,9 @@ public class SurveyShareServiceImpl implements SurveyShareService {
                 throw exception(SHARE_IDENTITY_INVALID);
             }
         }
+        // 3. 校验通过，撤销登记
         shareFailRedisDAO.releaseAttempt("gate", object);
         return respondent;
-    }
-
-    /**
-     * 判断系统是否开启验证码
-     */
-    private boolean isCaptchaEnabled() {
-        return Boolean.TRUE.equals(captchaEnable);
     }
 
     /**
@@ -278,18 +256,13 @@ public class SurveyShareServiceImpl implements SurveyShareService {
      */
     @VisibleForTesting
     void validateCaptcha(String captchaVerification) {
-        if (!isCaptchaEnabled()) {
-            return;
-        }
-        CaptchaService captchaService = captchaServiceProvider.getIfAvailable();
-        if (captchaService == null) {
-            log.error("[validateCaptcha][已开启滑块验证，但未找到 CaptchaService，拒绝请求]");
-            throw exception(SHARE_CAPTCHA_ERROR);
-        }
+        // 1. 未完成滑块验证
         if (StrUtil.isBlank(captchaVerification)) {
             throw exception(SHARE_CAPTCHA_ERROR);
         }
+        // 2. 核销凭证
         CaptchaVO captchaVO = new CaptchaVO();
+        captchaVO.setCaptchaType(CaptchaTypeEnum.BLOCKPUZZLE.getCodeValue());
         captchaVO.setCaptchaVerification(captchaVerification);
         if (!captchaService.verification(captchaVO).isSuccess()) {
             throw exception(SHARE_CAPTCHA_ERROR);
@@ -376,7 +349,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
      */
     private List<SurveyAnswerDO> getMatchedAnswerList(Long surveyId, List<SurveyQuestion> questions,
                                                       Map<String, Object> conditionAnswers) {
-        SurveyAnswerQueryBO query = new SurveyAnswerQueryBO().setSurveyId(surveyId).setAnonymous(false)
+        SurveyAnswerQueryReqBO query = new SurveyAnswerQueryReqBO().setSurveyId(surveyId).setAnonymous(false)
                 .setStatus(SurveyAnswerStatusEnum.VALID.getStatus());
         return answerQueryService.getMatchedAnswerList(query, (answer, schema) ->
                 SurveyShareQueryUtils.isAnswersMatched(answer, schema, questions, conditionAnswers),
@@ -534,13 +507,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
      * 校验凭证前登记 1 次尝试，成功后撤销；并发试错时也不会超过上限
      */
     private void beginAttempt(SurveyDO.ShareQuery shareQuery, String ip) {
-        String queryCode = shareQuery.getQueryCode();
-        if (!shareFailRedisDAO.tryAttempt("query", queryCode + ":" + ip, QUERY_IP_MAX_FAIL_COUNT, QUERY_IP_LOCK_DURATION)) {
-            throw exception(SHARE_RATE_LIMITED);
-        }
-        if (!shareFailRedisDAO.tryAttempt("query-page", queryCode, QUERY_PAGE_MAX_FAIL_COUNT, QUERY_PAGE_LOCK_DURATION)) {
-            // 被整页暂停拦截时没有真正校验，不计入该 IP 的失败次数
-            shareFailRedisDAO.releaseAttempt("query", queryCode + ":" + ip);
+        if (!shareFailRedisDAO.tryAttempt("query", shareQuery.getQueryCode() + ":" + ip,
+                QUERY_IP_MAX_FAIL_COUNT, QUERY_IP_LOCK_DURATION)) {
             throw exception(SHARE_RATE_LIMITED);
         }
     }
@@ -550,7 +518,6 @@ public class SurveyShareServiceImpl implements SurveyShareService {
      */
     private void releaseAttempt(SurveyDO.ShareQuery shareQuery, String ip) {
         shareFailRedisDAO.releaseAttempt("query", shareQuery.getQueryCode() + ":" + ip);
-        shareFailRedisDAO.releaseAttempt("query-page", shareQuery.getQueryCode());
     }
 
     /**

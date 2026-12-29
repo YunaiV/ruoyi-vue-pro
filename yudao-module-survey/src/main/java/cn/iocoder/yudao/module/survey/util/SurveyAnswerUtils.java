@@ -8,6 +8,7 @@ import cn.hutool.http.HtmlUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.ip.core.Area;
 import cn.iocoder.yudao.framework.ip.core.utils.AreaUtils;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterOperatorEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveySystemKeyEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyCellTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
@@ -49,10 +50,6 @@ public class SurveyAnswerUtils {
     private static final String GROUP_SEPARATOR = "；";
 
     /**
-     * 筛选条件的数量上限
-     */
-    private static final int FILTER_MAX_COUNT = 5;
-    /**
      * 投影值的最大长度，更长的文本不投影原文
      */
     private static final int FILTER_VALUE_MAX_LENGTH = 128;
@@ -67,28 +64,28 @@ public class SurveyAnswerUtils {
         /**
          * 选项 Key，只能等于
          */
-        OPTION(SurveyAnswerFilterReqBO.OP_EQ),
+        OPTION(SurveyAnswerFilterOperatorEnum.EQ),
         /**
          * 数值，按数值列比较
          */
-        NUMBER(SurveyAnswerFilterReqBO.OP_EQ, SurveyAnswerFilterReqBO.OP_GTE, SurveyAnswerFilterReqBO.OP_LTE),
+        NUMBER(SurveyAnswerFilterOperatorEnum.EQ, SurveyAnswerFilterOperatorEnum.GTE, SurveyAnswerFilterOperatorEnum.LTE),
         /**
          * 日期、时间，格式定长，按字符串比较
          */
-        DATE(SurveyAnswerFilterReqBO.OP_EQ, SurveyAnswerFilterReqBO.OP_LIKE,
-                SurveyAnswerFilterReqBO.OP_GTE, SurveyAnswerFilterReqBO.OP_LTE),
+        DATE(SurveyAnswerFilterOperatorEnum.EQ, SurveyAnswerFilterOperatorEnum.LIKE,
+                SurveyAnswerFilterOperatorEnum.GTE, SurveyAnswerFilterOperatorEnum.LTE),
         /**
          * 文本
          */
-        TEXT(SurveyAnswerFilterReqBO.OP_EQ, SurveyAnswerFilterReqBO.OP_LIKE);
+        TEXT(SurveyAnswerFilterOperatorEnum.EQ, SurveyAnswerFilterOperatorEnum.LIKE);
 
         /**
-         * 可用的操作符，参见 {@link SurveyAnswerFilterReqBO} 的 OP_ 常量
+         * 可用的操作符
          */
-        private final List<String> ops;
+        private final List<SurveyAnswerFilterOperatorEnum> operators;
 
-        ValueKind(String... ops) {
-            this.ops = Arrays.asList(ops);
+        ValueKind(SurveyAnswerFilterOperatorEnum... operators) {
+            this.operators = Arrays.asList(operators);
         }
 
     }
@@ -542,9 +539,6 @@ public class SurveyAnswerUtils {
         } catch (RuntimeException e) {
             throw exception(ANSWER_FILTER_INVALID, "格式不正确");
         }
-        if (CollUtil.size(filters) > FILTER_MAX_COUNT) {
-            throw exception(ANSWER_FILTER_INVALID, "最多 " + FILTER_MAX_COUNT + " 个条件");
-        }
         List<SurveyAnswerFilterReqBO> result = new ArrayList<>();
         for (SurveyAnswerFilterReqBO filter : filters) {
             if (filter == null || StrUtil.hasEmpty(filter.getQuestionKey(), filter.getOp(), filter.getValue())) {
@@ -571,7 +565,7 @@ public class SurveyAnswerUtils {
         }
         ValueKind kind = question != null ? getValueKind(question, filter.getColKey())
                 : getSystemValueKind(questionKey, filter.getColKey());
-        if (!kind.ops.contains(filter.getOp())) {
+        if (!kind.operators.contains(SurveyAnswerFilterOperatorEnum.of(filter.getOp()))) {
             throw exception(ANSWER_FILTER_INVALID, "题目不支持该比较方式");
         }
 
@@ -740,7 +734,8 @@ public class SurveyAnswerUtils {
                 : !filter.getColKey().equals(item.getColKey())) {
             return false;
         }
-        if (SurveyAnswerFilterReqBO.OP_LIKE.equals(filter.getOp())) {
+        SurveyAnswerFilterOperatorEnum operator = SurveyAnswerFilterOperatorEnum.of(filter.getOp());
+        if (operator == SurveyAnswerFilterOperatorEnum.LIKE) {
             return item.getValue().contains(filter.getValue());
         }
         if (filter.getNumValue() != null && item.getNumValue() == null) {
@@ -748,10 +743,10 @@ public class SurveyAnswerUtils {
         }
         int compare = filter.getNumValue() != null ? item.getNumValue().compareTo(filter.getNumValue())
                 : item.getValue().compareTo(filter.getValue());
-        switch (filter.getOp()) {
-            case SurveyAnswerFilterReqBO.OP_GTE:
+        switch (operator) {
+            case GTE:
                 return compare >= 0;
-            case SurveyAnswerFilterReqBO.OP_LTE:
+            case LTE:
                 return compare <= 0;
             default:
                 return compare == 0;

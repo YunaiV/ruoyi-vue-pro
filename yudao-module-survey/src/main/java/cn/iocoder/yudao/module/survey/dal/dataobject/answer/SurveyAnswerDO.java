@@ -32,6 +32,15 @@ import java.util.Map;
 public class SurveyAnswerDO extends TenantBaseDO {
 
     /**
+     * {@link #userAgent} 的最大长度
+     */
+    public static final Integer USER_AGENT_MAX_LENGTH = 255;
+    /**
+     * {@link #extValue} 的最大长度
+     */
+    public static final Integer EXT_VALUE_MAX_LENGTH = 255;
+
+    /**
      * 答卷编号
      */
     @TableId

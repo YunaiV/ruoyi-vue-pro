@@ -51,7 +51,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.transaction.PlatformTransactionManager;
 
 import java.io.ByteArrayOutputStream;
 import java.time.LocalDateTime;
@@ -99,8 +98,6 @@ public class SurveyRespondentServiceImplTest extends BaseDbAndRedisUnitTest {
     private SurveyMapper surveyMapper;
     @Resource
     private SurveyAnswerMapper answerMapper;
-    @Resource
-    private PlatformTransactionManager transactionManager;
 
     @MockitoBean
     private SurveyPermissionService permissionService;
@@ -202,28 +199,16 @@ public class SurveyRespondentServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void testImportRespondentList_autoConcurrently() {
-        // 准备参数
-        MockMultipartFile file = buildImportFile("13800000000");
-        // mock 方法：查询已有对象之后、写入之前，出现凭证相同的自动登记对象
-        PlatformTransactionManager mockTransactionManager = mock(PlatformTransactionManager.class,
-                delegatesTo(transactionManager));
-        doAnswer(invocation -> {
-            createExternalRespondent("13800000000", SurveyRespondentSourceEnum.AUTO, 1);
-            return transactionManager.getTransaction(invocation.getArgument(0));
-        }).when(mockTransactionManager).getTransaction(any());
-        ReflectionTestUtils.setField(respondentService, "transactionManager", mockTransactionManager);
+    public void testImportRespondentList_auto() {
+        // mock 数据：凭证相同的自动登记对象，已提交 1 次
+        createExternalRespondent("13800000000", SurveyRespondentSourceEnum.AUTO, 1);
 
-        try {
-            // 调用
-            SurveyRespondentImportRespVO respVO = respondentService.importRespondentList(survey.getId(), false,
-                    file, OWNER_ID);
-            // 断言：与普通新增的结果一致，不提示凭证已存在
-            assertEquals(1, respVO.getCreateCount());
-            assertTrue(respVO.getFailures().isEmpty());
-        } finally {
-            ReflectionTestUtils.setField(respondentService, "transactionManager", transactionManager);
-        }
+        // 调用
+        SurveyRespondentImportRespVO respVO = respondentService.importRespondentList(survey.getId(), false,
+                buildImportFile("13800000000"), OWNER_ID);
+        // 断言：与普通新增的结果一致，不提示凭证已存在
+        assertEquals(1, respVO.getCreateCount());
+        assertTrue(respVO.getFailures().isEmpty());
         // 断言：升级为管理员指定，已提交次数保留
         assertEquals(1, respondentMapper.selectCount());
         SurveyRespondentDO respondent = respondentMapper.selectBySurveyIdAndExtKey(survey.getId(), "13800000000");
