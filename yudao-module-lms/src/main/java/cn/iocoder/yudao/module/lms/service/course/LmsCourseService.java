@@ -148,6 +148,14 @@ public interface LmsCourseService {
     List<LmsCourseDO> getCourseListByLecturerIds(Collection<Long> lecturerIds);
 
     /**
+     * 查询讲师参与的、已发布且开放自主选课的课程列表
+     *
+     * @param lecturerIds 讲师编号列表
+     * @return 课程列表
+     */
+    List<LmsCourseDO> getCatalogCourseListByLecturerIds(Collection<Long> lecturerIds);
+
+    /**
      * 查询分类下的课程数量
      *
      * @param categoryId 分类编号

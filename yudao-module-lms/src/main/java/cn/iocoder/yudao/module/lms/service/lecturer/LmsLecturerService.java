@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.lms.service.lecturer;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.lms.controller.admin.lecturer.vo.LmsLecturerPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.lecturer.vo.LmsLecturerSaveReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalLecturerPageReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.lecturer.LmsLecturerDO;
 
 import java.util.Collection;
@@ -113,5 +114,29 @@ public interface LmsLecturerService {
      * @return 课程数 Map，KEY 为讲师编号
      */
     Map<Long, Integer> getCourseCountMap(Collection<Long> ids);
+
+    /**
+     * 查询学员端启用中的讲师分页
+     *
+     * @param pageReqVO 分页查询
+     * @return 讲师分页
+     */
+    PageResult<LmsLecturerDO> getCatalogLecturerPage(LmsPortalLecturerPageReqVO pageReqVO);
+
+    /**
+     * 校验讲师存在且已启用，用于学员端查看讲师主页
+     *
+     * @param id 讲师编号
+     * @return 讲师
+     */
+    LmsLecturerDO validateCatalogLecturer(Long id);
+
+    /**
+     * 查询讲师的开放课程数：只统计已发布且开放自主选课的课程
+     *
+     * @param ids 讲师编号列表
+     * @return 课程数 Map，KEY 为讲师编号；没有开放课程的讲师不在 Map 中
+     */
+    Map<Long, Integer> getCatalogCourseCountMap(Collection<Long> ids);
 
 }

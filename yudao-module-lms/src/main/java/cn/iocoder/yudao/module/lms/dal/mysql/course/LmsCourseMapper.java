@@ -39,6 +39,7 @@ public interface LmsCourseMapper extends BaseMapperX<LmsCourseDO> {
                 .inIfPresent(LmsCourseDO::getCategoryId, categoryIds)
                 .eq(LmsCourseDO::getStatus, LmsCourseStatusEnum.PUBLISHED.getStatus())
                 .eq(LmsCourseDO::getDisableSelfLearning, false)
+                .findInSetIfPresent(LmsCourseDO::getLecturerIds, reqVO.getLecturerId())
                 .orderByAsc(LmsCourseDO::getSort)
                 .orderByDesc(LmsCourseDO::getId));
     }
@@ -84,6 +85,13 @@ public interface LmsCourseMapper extends BaseMapperX<LmsCourseDO> {
 
     default List<LmsCourseDO> selectListByLecturerIds(Collection<Long> lecturerIds) {
         return selectList(new LambdaQueryWrapperX<LmsCourseDO>()
+                .findInSet(LmsCourseDO::getLecturerIds, lecturerIds));
+    }
+
+    default List<LmsCourseDO> selectListByPublishedAndSelfLearningAndLecturerIds(Collection<Long> lecturerIds) {
+        return selectList(new LambdaQueryWrapperX<LmsCourseDO>()
+                .eq(LmsCourseDO::getStatus, LmsCourseStatusEnum.PUBLISHED.getStatus())
+                .eq(LmsCourseDO::getDisableSelfLearning, false)
                 .findInSet(LmsCourseDO::getLecturerIds, lecturerIds));
     }
 

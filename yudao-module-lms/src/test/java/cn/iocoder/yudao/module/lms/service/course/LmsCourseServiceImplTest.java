@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseSaveReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.file.LmsFileSaveReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.certificate.LmsCertificateTemplateDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCategoryDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
@@ -539,6 +540,25 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         // 调用
         PageResult<LmsCourseDO> pageResult = courseService.getCoursePage(reqVO);
         // 断言
+        assertEquals(1, pageResult.getTotal());
+        assertEquals(course.getId(), pageResult.getList().get(0).getId());
+    }
+
+    @Test
+    public void testGetCatalogCoursePage_lecturerId() {
+        // mock 数据
+        LmsCourseDO course = createCourse(new LmsCourseDO().setLecturerIds(Arrays.asList(2L, 1L)));
+        createCourse(new LmsCourseDO().setLecturerIds(Collections.singletonList(11L))); // 讲师编号仅部分相同，不匹配
+        createCourse(new LmsCourseDO().setLecturerIds(Collections.singletonList(1L))
+                .setDisableSelfLearning(true)); // 禁止自主选课，不匹配
+        createCourse(new LmsCourseDO().setLecturerIds(Collections.singletonList(1L))
+                .setStatus(LmsCourseStatusEnum.DRAFT.getStatus())); // 未发布，不匹配
+        // 准备参数
+        LmsPortalCoursePageReqVO reqVO = new LmsPortalCoursePageReqVO().setLecturerId(1L);
+
+        // 调用
+        PageResult<LmsCourseDO> pageResult = courseService.getCatalogCoursePage(reqVO);
+        // 断言：只返回该讲师参与的开放课程
         assertEquals(1, pageResult.getTotal());
         assertEquals(course.getId(), pageResult.getList().get(0).getId());
     }

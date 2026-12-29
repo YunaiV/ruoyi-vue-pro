@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.lms.controller.admin.course.vo.lesson.LmsCourseLe
 import cn.iocoder.yudao.module.lms.controller.admin.lecturer.vo.LmsLecturerRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalCourseRespVO;
+import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalLecturerPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalPlanCatalogPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalPlanCatalogRespVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCategoryDO;
@@ -119,6 +120,27 @@ public class LmsPortalCatalogController {
         return success(BeanUtils.toBean(lesson, LmsCourseLessonRespVO.class, respVO -> respVO.setInstructorNotes(null)));
     }
 
+    @GetMapping("/lecturer-page")
+    @Operation(summary = "查询启用中的讲师分页", description = "不包含联系电话、后台用户编号")
+    @PreAuthorize("@ss.hasPermission('lms:portal-catalog:query')")
+    public CommonResult<PageResult<LmsLecturerRespVO>> getLecturerPage(@Valid LmsPortalLecturerPageReqVO pageReqVO) {
+        PageResult<LmsLecturerDO> pageResult = lecturerService.getCatalogLecturerPage(pageReqVO);
+        Map<Long, Integer> courseCountMap = lecturerService.getCatalogCourseCountMap(
+                convertSet(pageResult.getList(), LmsLecturerDO::getId));
+        return success(new PageResult<>(convertList(pageResult.getList(), lecturer ->
+                buildPortalLecturer(lecturer, courseCountMap.getOrDefault(lecturer.getId(), 0))), pageResult.getTotal()));
+    }
+
+    @GetMapping("/get-lecturer")
+    @Operation(summary = "查询启用中的讲师详情", description = "用于讲师主页，不包含联系电话、后台用户编号")
+    @Parameter(name = "id", description = "讲师编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('lms:portal-catalog:query')")
+    public CommonResult<LmsLecturerRespVO> getLecturer(@RequestParam("id") Long id) {
+        LmsLecturerDO lecturer = lecturerService.validateCatalogLecturer(id);
+        Map<Long, Integer> courseCountMap = lecturerService.getCatalogCourseCountMap(Collections.singleton(id));
+        return success(buildPortalLecturer(lecturer, courseCountMap.getOrDefault(id, 0)));
+    }
+
     @PostMapping("/join-course")
     @Operation(summary = "自主选课", description = "返回选课编号")
     @Parameter(name = "courseId", description = "课程编号", required = true, example = "1024")
@@ -198,16 +220,20 @@ public class LmsPortalCatalogController {
                 .setHasCertificate(course.getCertificateTemplateId() != null && course.getCertificateTemplateId() > 0)
                 .setFavorite(favoriteIds.contains(course.getId()))
                 .setEnrollmentId(enrollmentIdMap.get(course.getId()))
-                // 讲师信息学员可见，不返回联系电话、后台用户编号
-                .setLecturers(convertList(lecturers, lecturer -> new LmsLecturerRespVO().setId(lecturer.getId())
-                        .setName(lecturer.getName()).setPosition(lecturer.getPosition())
-                        .setAvatar(lecturer.getAvatar()).setIntroduction(lecturer.getIntroduction())))
+                .setLecturers(convertList(lecturers, lecturer -> buildPortalLecturer(lecturer, null)))
                 // 课时只返回已发布课时的摘要，不返回讲师备注与课时内容
                 .setChapters(BeanUtils.toBean(chapters, LmsCourseChapterRespVO.class, chapter ->
                         chapter.setLessons(convertList(lessonMap.get(chapter.getId()), lesson -> new LmsCourseLessonRespVO()
                                 .setId(lesson.getId()).setChapterId(lesson.getChapterId()).setName(lesson.getName())
                                 .setType(lesson.getType()).setDuration(lesson.getDuration()).setSort(lesson.getSort())
                                 .setPreview(Boolean.TRUE.equals(lesson.getPreview()))))));
+    }
+
+    private static LmsLecturerRespVO buildPortalLecturer(LmsLecturerDO lecturer, Integer courseCount) {
+        // 讲师信息学员可见，只返回公开字段；严禁返回联系电话、后台用户编号、状态等管理端字段
+        return new LmsLecturerRespVO().setId(lecturer.getId()).setName(lecturer.getName())
+                .setPosition(lecturer.getPosition()).setAvatar(lecturer.getAvatar())
+                .setIntroduction(lecturer.getIntroduction()).setCourseCount(courseCount);
     }
 
     private List<LmsPortalPlanCatalogRespVO> buildPlanList(List<LmsPlanDO> list, Long userId) {

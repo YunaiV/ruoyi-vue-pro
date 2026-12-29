@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.lecturer.vo.LmsLecturerPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.lecturer.vo.LmsLecturerSaveReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalLecturerPageReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.lecturer.LmsLecturerDO;
 import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseMapper;
@@ -26,12 +27,14 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.USER_IS_DISABLE;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -342,6 +345,79 @@ public class LmsLecturerServiceImplTest extends BaseDbUnitTest {
         assertEquals(1, courseCountMap.get(2L));
     }
 
+    @Test
+    public void testGetCatalogLecturerPage() {
+        // mock 数据
+        LmsLecturerDO lecturer = createLecturer(TEACHER_ID);
+        LmsLecturerDO disabled = createLecturer(OTHER_TEACHER_ID); // 已停用，不匹配
+        disableLecturer(disabled.getId());
+        createLecturer(null); // 姓名不匹配
+
+        // 调用：不传姓名
+        PageResult<LmsLecturerDO> pageResult = lecturerService.getCatalogLecturerPage(new LmsPortalLecturerPageReqVO());
+        // 断言：只返回启用的讲师
+        assertEquals(2, pageResult.getTotal());
+        assertFalse(convertList(pageResult.getList(), LmsLecturerDO::getId).contains(disabled.getId()));
+
+        // 调用：按姓名搜索
+        PageResult<LmsLecturerDO> namePage = lecturerService.getCatalogLecturerPage(
+                new LmsPortalLecturerPageReqVO().setName(String.valueOf(TEACHER_ID)));
+        // 断言
+        assertEquals(1, namePage.getTotal());
+        assertEquals(lecturer.getId(), namePage.getList().get(0).getId());
+    }
+
+    @Test
+    public void testValidateCatalogLecturer_success() {
+        // mock 数据
+        LmsLecturerDO lecturer = createLecturer(TEACHER_ID);
+
+        // 调用
+        LmsLecturerDO result = lecturerService.validateCatalogLecturer(lecturer.getId());
+        // 断言
+        assertEquals(lecturer.getId(), result.getId());
+    }
+
+    @Test
+    public void testValidateCatalogLecturer_notExists() {
+        // 调用，并断言异常
+        assertServiceException(() -> lecturerService.validateCatalogLecturer(-1L), LECTURER_NOT_EXISTS);
+    }
+
+    @Test
+    public void testValidateCatalogLecturer_disabled() {
+        // mock 数据
+        LmsLecturerDO lecturer = createLecturer(TEACHER_ID);
+        disableLecturer(lecturer.getId());
+
+        // 调用，并断言异常
+        assertServiceException(() -> lecturerService.validateCatalogLecturer(lecturer.getId()),
+                LECTURER_DISABLED, lecturer.getName());
+    }
+
+    @Test
+    public void testGetCatalogCourseCountMap() {
+        // mock 数据
+        createCourse(new LmsCourseDO().setLecturerIds(Arrays.asList(1L, 2L)));
+        createCourse(new LmsCourseDO().setLecturerIds(Arrays.asList(3L, 1L)));
+        createCourse(new LmsCourseDO().setLecturerIds(Collections.singletonList(1L))
+                .setStatus(LmsCourseStatusEnum.DRAFT.getStatus())); // 草稿，不统计
+        createCourse(new LmsCourseDO().setLecturerIds(Collections.singletonList(1L))
+                .setStatus(LmsCourseStatusEnum.OFFLINE.getStatus())); // 已下架，不统计
+        createCourse(new LmsCourseDO().setLecturerIds(Collections.singletonList(2L))
+                .setDisableSelfLearning(true)); // 仅计划指派，不统计
+
+        // 调用
+        Map<Long, Integer> courseCountMap = lecturerService.getCatalogCourseCountMap(Arrays.asList(1L, 2L, 4L));
+        // 断言：只统计已发布且开放自主选课的课程，没有开放课程的讲师不返回
+        assertEquals(2, courseCountMap.size());
+        assertEquals(2, courseCountMap.get(1L));
+        assertEquals(1, courseCountMap.get(2L));
+
+        // 调用，并断言：编号为空时返回空 Map
+        assertTrue(lecturerService.getCatalogCourseCountMap(Collections.<Long>emptySet()).isEmpty());
+    }
+
     private static LmsLecturerSaveReqVO buildSaveReqVO(Long id, Long userId) {
         return new LmsLecturerSaveReqVO().setId(id).setUserId(userId).setName("王小明").setMobile("15601691300")
                 .setPosition("高级讲师").setAvatar("https://www.iocoder.cn/a.png").setIntroduction("十年授课经验")
@@ -356,7 +432,10 @@ public class LmsLecturerServiceImplTest extends BaseDbUnitTest {
     }
 
     private void createCourse(LmsCourseDO course) {
-        course.setName("安全生产").setCategoryId(1L).setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus());
+        if (course.getStatus() == null) {
+            course.setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus());
+        }
+        course.setName("安全生产").setCategoryId(1L);
         courseMapper.insert(course);
     }
 

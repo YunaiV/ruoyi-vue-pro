@@ -317,6 +317,14 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     }
 
     @Override
+    public List<LmsCourseDO> getCatalogCourseListByLecturerIds(Collection<Long> lecturerIds) {
+        if (CollUtil.isEmpty(lecturerIds)) {
+            return Collections.emptyList();
+        }
+        return courseMapper.selectListByPublishedAndSelfLearningAndLecturerIds(lecturerIds);
+    }
+
+    @Override
     public Long getCourseCountByCategoryId(Long categoryId) {
         return courseMapper.selectCountByCategoryId(categoryId);
     }

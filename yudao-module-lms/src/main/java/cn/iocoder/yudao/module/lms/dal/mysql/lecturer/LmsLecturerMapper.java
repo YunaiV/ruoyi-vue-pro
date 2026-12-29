@@ -1,10 +1,12 @@
 package cn.iocoder.yudao.module.lms.dal.mysql.lecturer;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaUpdateWrapperX;
 import cn.iocoder.yudao.module.lms.controller.admin.lecturer.vo.LmsLecturerPageReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalLecturerPageReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.lecturer.LmsLecturerDO;
 import org.apache.ibatis.annotations.Mapper;
 
@@ -27,6 +29,14 @@ public interface LmsLecturerMapper extends BaseMapperX<LmsLecturerDO> {
                 .orderByAsc(LmsLecturerDO::getSort)
                 .orderByDesc(LmsLecturerDO::getId);
         return selectPage(reqVO, query);
+    }
+
+    default PageResult<LmsLecturerDO> selectPageByEnabled(LmsPortalLecturerPageReqVO reqVO) {
+        return selectPage(reqVO, new LambdaQueryWrapperX<LmsLecturerDO>()
+                .eq(LmsLecturerDO::getStatus, CommonStatusEnum.ENABLE.getStatus())
+                .likeIfPresent(LmsLecturerDO::getName, reqVO.getName())
+                .orderByAsc(LmsLecturerDO::getSort)
+                .orderByDesc(LmsLecturerDO::getId));
     }
 
     default List<LmsLecturerDO> selectListByStatus(Integer status) {

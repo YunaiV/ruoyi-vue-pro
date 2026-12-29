@@ -14,4 +14,7 @@ public class LmsPortalCoursePageReqVO extends PageParam {
     @Schema(description = "分类编号，包含子分类", example = "1024")
     private Long categoryId;
 
+    @Schema(description = "讲师编号", example = "1024")
+    private Long lecturerId;
+
 }

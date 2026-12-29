@@ -7,6 +7,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.lecturer.vo.LmsLecturerPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.lecturer.vo.LmsLecturerSaveReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalLecturerPageReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.lecturer.LmsLecturerDO;
 import cn.iocoder.yudao.module.lms.dal.mysql.lecturer.LmsLecturerMapper;
@@ -174,6 +175,31 @@ public class LmsLecturerServiceImpl implements LmsLecturerService {
             return Collections.emptyMap();
         }
         List<LmsCourseDO> courses = courseService.getCourseListByLecturerIds(ids);
+        List<Long> lecturerIds = convertListByFlatMap(courses, LmsCourseDO::getLecturerIds,
+                courseLecturerIds -> courseLecturerIds.stream().filter(ids::contains)); // 课程可有多位讲师，只统计传入的讲师
+        return convertCountMap(lecturerIds);
+    }
+
+    @Override
+    public PageResult<LmsLecturerDO> getCatalogLecturerPage(LmsPortalLecturerPageReqVO pageReqVO) {
+        return lecturerMapper.selectPageByEnabled(pageReqVO);
+    }
+
+    @Override
+    public LmsLecturerDO validateCatalogLecturer(Long id) {
+        LmsLecturerDO lecturer = validateLecturerExists(id);
+        if (CommonStatusEnum.isDisable(lecturer.getStatus())) {
+            throw exception(LECTURER_DISABLED, lecturer.getName());
+        }
+        return lecturer;
+    }
+
+    @Override
+    public Map<Long, Integer> getCatalogCourseCountMap(Collection<Long> ids) {
+        if (CollUtil.isEmpty(ids)) {
+            return Collections.emptyMap();
+        }
+        List<LmsCourseDO> courses = courseService.getCatalogCourseListByLecturerIds(ids);
         List<Long> lecturerIds = convertListByFlatMap(courses, LmsCourseDO::getLecturerIds,
                 courseLecturerIds -> courseLecturerIds.stream().filter(ids::contains)); // 课程可有多位讲师，只统计传入的讲师
         return convertCountMap(lecturerIds);
