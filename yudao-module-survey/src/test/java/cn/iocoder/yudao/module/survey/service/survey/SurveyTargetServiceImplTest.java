@@ -23,7 +23,6 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyTargetDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyTargetMapper;
-import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
@@ -31,12 +30,9 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetScopeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
-import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerServiceImpl;
-import cn.iocoder.yudao.module.survey.service.open.SurveyPublicService;
-import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
+import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryServiceImpl;
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyTargetSheetRespBO;
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyUnfilledUserRespBO;
-import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.mail.dto.MailSendSingleToUserReqDTO;
@@ -87,10 +83,9 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import({SurveyTargetServiceImpl.class, SurveyAnswerServiceImpl.class, SurveyIpLimitRedisDAO.class,
-        SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
-@MockitoBean(types = {SurveyService.class, SurveyStatisticsService.class, SurveyWebhookLogService.class,
-        SurveyPublicService.class, FileApi.class})
+@Import({SurveyTargetServiceImpl.class, SurveyAnswerQueryServiceImpl.class, SurveyProperties.class,
+        SurveyTestData.TenantConfiguration.class})
+@MockitoBean(types = FileApi.class)
 public class SurveyTargetServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static final List<String> HEADS = Arrays.asList("凭证（留空时自动生成）", "姓名", "邮箱");
@@ -148,7 +143,25 @@ public class SurveyTargetServiceImplTest extends BaseDbAndRedisUnitTest {
         SecurityContextHolder.clearContext();
     }
 
-    // ========== 管理 ==========
+    @Test
+    public void testValidateUserTarget() {
+        // mock 数据：10 在名单中，11 已移出名单
+        SurveyTargetDO target = createTarget(10L, SurveyTargetSourceEnum.ASSIGNED, 0);
+        SurveyTargetDO autoTarget = createTarget(11L, SurveyTargetSourceEnum.AUTO, 1);
+
+        // 调用，并断言：全员问卷，首次填写的员工没有填报对象
+        survey.setTargetScope(SurveyTargetScopeEnum.ALL.getScope());
+        assertEquals(autoTarget.getId(), targetService.validateUserTarget(survey, 11L).getId());
+        assertNull(targetService.validateUserTarget(survey, 12L));
+
+        // 调用，并断言：指定成员的问卷，在名单中
+        survey.setTargetScope(SurveyTargetScopeEnum.SPECIFIED.getScope());
+        assertEquals(target.getId(), targetService.validateUserTarget(survey, 10L).getId());
+
+        // 调用，并断言异常：已移出名单、不在名单
+        assertServiceException(() -> targetService.validateUserTarget(survey, 11L), INTERNAL_NOT_TARGET);
+        assertServiceException(() -> targetService.validateUserTarget(survey, 12L), INTERNAL_NOT_TARGET);
+    }
 
     @Test
     public void testCreateUserTargetList_success() {
@@ -544,8 +557,6 @@ public class SurveyTargetServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(Arrays.asList(11L, 12L), convertList(unfilledUser.getUsers(), AdminUserRespDTO::getId));
     }
 
-    // ========== 导入导出 ==========
-
     @Test
     public void testGetImportTemplate() {
         assertEquals(HEADS, convertList(targetService.getImportTemplate(survey.getId(), OWNER_ID).getHeads(),
@@ -646,8 +657,6 @@ public class SurveyTargetServiceImplTest extends BaseDbAndRedisUnitTest {
         assertServiceException(() -> targetService.getExportSheet(reqVO.setFilled(true), OWNER_ID),
                 TARGET_ANONYMOUS_NOT_ALLOWED, "按填写状态筛选");
     }
-
-    // ========== 邀请与催填 ==========
 
     @Test
     public void testSendMailInvite_manual() {
@@ -861,8 +870,6 @@ public class SurveyTargetServiceImplTest extends BaseDbAndRedisUnitTest {
         verify(targetService, never()).getUnfilledUser(any());
         verifyNoInteractions(mailSendApi, notifyMessageSendApi);
     }
-
-    // ========== 辅助方法 ==========
 
     private SurveyTargetDO createTarget(Long userId, SurveyTargetSourceEnum source, int submitCount) {
         SurveyTargetDO target = new SurveyTargetDO().setSurveyId(survey.getId())

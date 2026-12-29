@@ -19,10 +19,10 @@ public interface RedisKeyConstants {
     /**
      * 访问密码、查询密码等凭证的校验失败次数
      *
-     * KEY 格式：survey:public_fail:{scene}:{对象}
+     * KEY 格式：survey:share_fail:{scene}:{对象}
      * VALUE 数据类型：String 次数
      * 过期时间：由场景决定，单个对象为 15 分钟，整个查询页为 1 小时
      */
-    String PUBLIC_FAIL = "survey:public_fail:%s:%s";
+    String SHARE_FAIL = "survey:share_fail:%s:%s";
 
 }

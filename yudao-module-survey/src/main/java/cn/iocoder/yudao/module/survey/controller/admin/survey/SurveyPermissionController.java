@@ -37,7 +37,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.common.util.collection.MapUtils.findAndThen;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "管理后台 - 问卷协作者")
+@Tag(name = "管理后台 - SURVEY 问卷协作者")
 @RestController
 @RequestMapping("/survey/permission")
 @Validated

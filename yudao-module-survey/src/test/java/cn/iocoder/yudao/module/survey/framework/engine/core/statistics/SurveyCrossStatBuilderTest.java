@@ -3,7 +3,7 @@ package cn.iocoder.yudao.module.survey.framework.engine.core.statistics;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyCrossStatRespVO;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyItem;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
-import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -156,14 +156,14 @@ public class SurveyCrossStatBuilderTest {
     /**
      * 构建 2 道滑块题，滑块题的取值只来自实际作答
      */
-    private static Map<String, SurveyMergedQuestionBO> buildQuestionMap() {
-        Map<String, SurveyMergedQuestionBO> questionMap = new HashMap<>();
+    private static Map<String, SurveyMergedQuestionRespBO> buildQuestionMap() {
+        Map<String, SurveyMergedQuestionRespBO> questionMap = new HashMap<>();
         for (String key : Arrays.asList("q_1", "q_2")) {
             SurveyQuestion question = new SurveyQuestion();
             question.setKey(key);
             question.setType("slider");
             question.setTitle(key);
-            questionMap.put(key, new SurveyMergedQuestionBO().setQuestion(question));
+            questionMap.put(key, new SurveyMergedQuestionRespBO().setQuestion(question));
         }
         return questionMap;
     }

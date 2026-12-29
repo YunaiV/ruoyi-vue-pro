@@ -3,7 +3,7 @@ package cn.iocoder.yudao.module.survey.service.survey;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
-import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
 
 import java.util.List;
 import java.util.Map;
@@ -76,7 +76,7 @@ public interface SurveyVersionService {
      * @param surveyId 问卷编号
      * @return 题目 Map，Key 为题目 Key；最新版本的题目按题序在前，已删除的在后
      */
-    Map<String, SurveyMergedQuestionBO> getMergedQuestionMap(Long surveyId);
+    Map<String, SurveyMergedQuestionRespBO> getMergedQuestionMap(Long surveyId);
 
     /**
      * 获得问卷的版本列表，按版本号倒序，不含 content

@@ -9,7 +9,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
-import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
 import lombok.experimental.UtilityClass;
 
 import java.util.*;
@@ -33,9 +33,9 @@ public class SurveyQuestionUtils {
      * @param schemaLoader 按版本号加载问卷内容；返回的对象会被修改
      * @return 题目 Map，Key 为题目 Key；最新版本的题目按题序在前，已删除的在后
      */
-    public static Map<String, SurveyMergedQuestionBO> mergeQuestionMap(List<SurveyVersionDO> versions,
+    public static Map<String, SurveyMergedQuestionRespBO> mergeQuestionMap(List<SurveyVersionDO> versions,
                                                                        Function<Integer, SurveySchema> schemaLoader) {
-        Map<String, SurveyMergedQuestionBO> result = new LinkedHashMap<>();
+        Map<String, SurveyMergedQuestionRespBO> result = new LinkedHashMap<>();
         for (int i = 0; i < versions.size(); i++) {
             SurveyVersionDO version = versions.get(i);
             SurveySchema schema = schemaLoader.apply(version.getVersion());
@@ -43,9 +43,9 @@ public class SurveyQuestionUtils {
                 continue;
             }
             for (SurveyQuestion question : SurveySchemaUtils.getAnswerableQuestions(schema)) {
-                SurveyMergedQuestionBO merged = result.get(question.getKey());
+                SurveyMergedQuestionRespBO merged = result.get(question.getKey());
                 if (merged == null) {
-                    result.put(question.getKey(), new SurveyMergedQuestionBO().setQuestion(question)
+                    result.put(question.getKey(), new SurveyMergedQuestionRespBO().setQuestion(question)
                             .setRemoved(i > 0).setVersion(version.getVersion()));
                     continue;
                 }
@@ -58,7 +58,7 @@ public class SurveyQuestionUtils {
     /**
      * 把历史版本的题目并入：只补最新版本没有的选项、行、列等，并登记为已删除
      */
-    private static void mergeQuestion(SurveyMergedQuestionBO merged, SurveyQuestion history) {
+    private static void mergeQuestion(SurveyMergedQuestionRespBO merged, SurveyQuestion history) {
         SurveyQuestion question = merged.getQuestion();
         // 题型变化时，只有答案形态同属一类（如单选改多选）才能合并，否则历史结构和当前题型对不上
         if (ObjUtil.notEqual(question.getType(), history.getType())
@@ -135,7 +135,7 @@ public class SurveyQuestionUtils {
      * 合并子表单子题
      */
     private static List<SurveyQuestion> mergeChildren(List<SurveyQuestion> children, List<SurveyQuestion> histories,
-                                                      SurveyMergedQuestionBO merged) {
+                                                      SurveyMergedQuestionRespBO merged) {
         if (CollUtil.isEmpty(histories)) {
             return children;
         }
@@ -158,7 +158,7 @@ public class SurveyQuestionUtils {
      *
      * @param merged 合并后的题目
      */
-    public static void markRemoved(SurveyMergedQuestionBO merged) {
+    public static void markRemoved(SurveyMergedQuestionRespBO merged) {
         SurveyQuestion question = merged.getQuestion();
         Set<String> removedOptionKeys = merged.getRemovedOptionKeys();
         markRemovedOptions(question.getOptions(), removedOptionKeys);

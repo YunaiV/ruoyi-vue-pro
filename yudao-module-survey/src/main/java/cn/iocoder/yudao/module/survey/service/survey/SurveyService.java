@@ -358,6 +358,14 @@ public interface SurveyService {
     SurveyDO getActiveSurvey(Long id);
 
     /**
+     * 校验问卷已发布，且为内部填写
+     *
+     * @param id 问卷编号
+     * @return 问卷
+     */
+    SurveyDO validateInternalSurvey(Long id);
+
+    /**
      * 按短码获得问卷；短码全局唯一，跨租户查询由调用方负责
      *
      * @param code 问卷短码

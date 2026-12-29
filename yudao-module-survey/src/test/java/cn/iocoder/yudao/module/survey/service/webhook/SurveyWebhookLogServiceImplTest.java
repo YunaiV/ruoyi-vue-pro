@@ -136,8 +136,6 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
         TenantContextHolder.clear();
     }
 
-    // ========== 投递日志 ==========
-
     @Test
     public void testCreateWebhookLogList_success() {
         // 准备参数：另有停用的、未订阅该事件的
@@ -353,8 +351,6 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
                 eq("https://1.1.1.1/hook"), eq("SEC123"), anyString(), anyString(), anyString());
         assertTrue(getLogList().isEmpty());
     }
-
-    // ========== 发送 ==========
 
     @Test
     public void testSendWebhook_success() throws IOException {
@@ -600,8 +596,6 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
         assertEquals(1, webhookLogMapper.selectById(waitingLog.getId()).getSendCount());
         assertEquals(1, webhookLogMapper.selectById(sendingLog.getId()).getSendCount());
     }
-
-    // ========== 辅助方法 ==========
 
     private static void assertAnonymousTime(SurveyWebhookLogDO webhookLog) {
         assertEquals(DAY_TIME, webhookLog.getCreateTime());

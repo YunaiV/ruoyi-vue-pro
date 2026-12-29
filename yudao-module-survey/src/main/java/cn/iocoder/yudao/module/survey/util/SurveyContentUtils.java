@@ -12,6 +12,7 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.template.SurveyTemplateTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.check.SurveyCheckItem;
 import cn.iocoder.yudao.module.survey.framework.engine.core.check.SurveySchemaChecker;
@@ -618,6 +619,18 @@ public class SurveyContentUtils {
                 || count.compareTo(BigDecimal.valueOf(MAX_RATING_LEVEL_COUNT)) > 0) {
             throw new IllegalArgumentException("最小值、最大值须为整数，且档位为 2 至 " + MAX_RATING_LEVEL_COUNT + " 档");
         }
+    }
+
+    /**
+     * 判断问卷是否已对外发布，包含已暂停的
+     *
+     * @param survey 问卷
+     * @return 是否已发布
+     */
+    public static boolean isPublished(SurveyDO survey) {
+        return survey.getVersion() != null
+                && (SurveyStatusEnum.COLLECTING.getStatus().equals(survey.getStatus())
+                || SurveyStatusEnum.PAUSED.getStatus().equals(survey.getStatus()));
     }
 
     /**

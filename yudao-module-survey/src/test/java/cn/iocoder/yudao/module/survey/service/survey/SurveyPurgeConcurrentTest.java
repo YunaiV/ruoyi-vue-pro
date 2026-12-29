@@ -13,10 +13,10 @@ import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.ai.core.SurveyAiClient;
 import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
-import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerServiceImpl;
+import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryServiceImpl;
+import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateServiceImpl;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerSubmitBO;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
-import cn.iocoder.yudao.module.survey.service.open.SurveyPublicService;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
 import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
@@ -46,11 +46,11 @@ import static org.junit.jupiter.api.Assertions.*;
  *
  * @author 芋道源码
  */
-@Import({SurveyServiceImpl.class, SurveyPermissionServiceImpl.class, SurveyAnswerServiceImpl.class,
-        SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
+@Import({SurveyServiceImpl.class, SurveyPermissionServiceImpl.class, SurveyAnswerQueryServiceImpl.class,
+        SurveyAnswerUpdateServiceImpl.class, SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
 @MockitoBean(types = {SurveyVersionService.class, SurveyGroupService.class, SurveyTemplateService.class,
         SurveyOptionQuotaService.class, SurveyWebhookLogService.class, SurveyTargetService.class,
-        SurveyStatisticsService.class, SurveyPublicService.class, SurveyAiClient.class, PermissionApi.class,
+        SurveyStatisticsService.class, SurveyAiClient.class, PermissionApi.class,
         AdminUserApi.class, DeptApi.class, FileApi.class, MailSendApi.class, NotifyMessageSendApi.class,
         WebProperties.class})
 public class SurveyPurgeConcurrentTest extends BaseDbAndRedisUnitTest {
@@ -60,7 +60,7 @@ public class SurveyPurgeConcurrentTest extends BaseDbAndRedisUnitTest {
     @Resource
     private SurveyServiceImpl surveyService;
     @Resource
-    private SurveyAnswerServiceImpl answerService;
+    private SurveyAnswerUpdateServiceImpl answerUpdateService;
 
     @Resource
     private SurveyMapper surveyMapper;
@@ -91,7 +91,7 @@ public class SurveyPurgeConcurrentTest extends BaseDbAndRedisUnitTest {
                     surveyService.deleteSurvey(survey.getId(), OWNER_ID);
                     surveyService.deleteSurveyPermanently(survey.getId(), survey.getTitle(), OWNER_ID);
                 } else {
-                    answerService.submitAnswer(new SurveyAnswerSubmitBO().setSurvey(survey).setSchema(buildSchema())
+                    answerUpdateService.submitAnswer(new SurveyAnswerSubmitBO().setSurvey(survey).setSchema(buildSchema())
                             .setAnswer(buildAnswer(survey.getId(), "q_radio", choice("c"))
                                     .setStatus(SurveyAnswerStatusEnum.SCREENED.getStatus()))
                             .setSlots(Collections.emptyList()));

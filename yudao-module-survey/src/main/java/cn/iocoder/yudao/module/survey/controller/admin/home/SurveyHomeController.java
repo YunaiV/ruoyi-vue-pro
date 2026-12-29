@@ -24,7 +24,7 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "管理后台 - 问卷首页")
+@Tag(name = "管理后台 - SURVEY 问卷首页")
 @RestController
 @RequestMapping("/survey/home")
 @Validated

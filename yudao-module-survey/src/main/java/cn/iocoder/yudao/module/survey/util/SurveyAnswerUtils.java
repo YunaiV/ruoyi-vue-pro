@@ -19,7 +19,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestio
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerFilterReqBO;
-import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
 import lombok.experimental.UtilityClass;
 
 import java.math.BigDecimal;
@@ -532,7 +532,7 @@ public class SurveyAnswerUtils {
      * @param questionMap 跨版本合并后的题目
      * @return 筛选条件；没有条件时返回空列表
      */
-    public static List<SurveyAnswerFilterReqBO> parseFilters(String json, Map<String, SurveyMergedQuestionBO> questionMap) {
+    public static List<SurveyAnswerFilterReqBO> parseFilters(String json, Map<String, SurveyMergedQuestionRespBO> questionMap) {
         if (StrUtil.isBlank(json)) {
             return Collections.emptyList();
         }
@@ -559,11 +559,11 @@ public class SurveyAnswerUtils {
      * 校验单个条件，并把比较值归一化为投影的写法；数值由服务端计算，不采用前端传入的 numValue
      */
     private static SurveyAnswerFilterReqBO buildFilter(SurveyAnswerFilterReqBO filter,
-                                                       Map<String, SurveyMergedQuestionBO> questionMap) {
+                                                       Map<String, SurveyMergedQuestionRespBO> questionMap) {
         String questionKey = filter.getQuestionKey();
         SurveyQuestion question = null;
         if (!questionKey.startsWith("$")) {
-            SurveyMergedQuestionBO merged = questionMap.get(questionKey);
+            SurveyMergedQuestionRespBO merged = questionMap.get(questionKey);
             if (merged == null) {
                 throw exception(ANSWER_FILTER_INVALID, "题目不存在");
             }

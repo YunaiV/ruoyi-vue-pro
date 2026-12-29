@@ -40,7 +40,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "管理后台 - 问卷模板")
+@Tag(name = "管理后台 - SURVEY 问卷模板")
 @RestController
 @RequestMapping("/survey/template")
 @Validated
@@ -70,14 +70,14 @@ public class SurveyTemplateController {
     @GetMapping("/simple-list")
     @Operation(summary = "查询开启的问卷模板精简列表", description = "用于首页与设计器，登录即可访问")
     @Parameters({
-            @Parameter(name = "type", description = "类型", required = true, example = "1"),
+            @Parameter(name = "type", description = "类型，不传时不限", example = "1"),
             @Parameter(name = "limit", description = "数量，默认 100", example = "6")
     })
     public CommonResult<List<SurveyTemplateRespVO>> getSimpleTemplateList(
-            @RequestParam("type") @InEnum(SurveyTemplateTypeEnum.class) Integer type,
-            @RequestParam(value = "limit", defaultValue = "100") @Min(1) @Max(100) Integer limit) {
-        return success(convertList(templateService.getEnableTemplateList(type, limit),
-                SurveyTemplateController::buildTemplateVO));
+            @RequestParam(value = "type", required = false) @InEnum(SurveyTemplateTypeEnum.class) Integer type,
+            @RequestParam(value = "limit", required = false, defaultValue = "100") @Min(1) @Max(100) Integer limit) {
+        List<SurveyTemplateDO> templates = templateService.getEnableTemplateList(type, limit);
+        return success(convertList(templates, SurveyTemplateController::buildTemplateVO));
     }
 
     @GetMapping("/simple-page")

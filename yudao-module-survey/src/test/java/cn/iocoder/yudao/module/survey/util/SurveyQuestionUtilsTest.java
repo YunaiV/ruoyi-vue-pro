@@ -6,7 +6,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
-import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -25,7 +25,7 @@ public class SurveyQuestionUtilsTest {
     @Test
     public void testMarkRemoved_cascader() {
         // 准备参数：最新版本删除了 a2 与整个 b 分支
-        SurveyMergedQuestionBO merged = merge(
+        SurveyMergedQuestionRespBO merged = merge(
                 buildQuestion(SurveyQuestionTypeEnum.CASCADER).setOptions(Arrays.asList(option("a", option("a1")))),
                 buildQuestion(SurveyQuestionTypeEnum.CASCADER).setOptions(Arrays.asList(
                         option("a", option("a1"), option("a2")), option("b", option("b1")))));
@@ -43,7 +43,7 @@ public class SurveyQuestionUtilsTest {
     @Test
     public void testMarkRemoved_matrix() {
         // 准备参数：最新版本删除了 r2 与 c2；r2 没有文案
-        SurveyMergedQuestionBO merged = merge(
+        SurveyMergedQuestionRespBO merged = merge(
                 buildQuestion(SurveyQuestionTypeEnum.MATRIX_RADIO).setRows(Arrays.asList(axis("r1")))
                         .setCols(Arrays.asList(axis("c1"))),
                 buildQuestion(SurveyQuestionTypeEnum.MATRIX_RADIO)
@@ -61,7 +61,7 @@ public class SurveyQuestionUtilsTest {
     public void testMarkRemoved_blankAndChild() {
         // 准备参数：最新版本删除了填空项 b2、子题 s2，以及子题 s1 的选项 y
         SurveyQuestion child = buildQuestion(SurveyQuestionTypeEnum.RADIO).setKey("s1").setTitle("子题一");
-        SurveyMergedQuestionBO merged = merge(
+        SurveyMergedQuestionRespBO merged = merge(
                 buildQuestion(SurveyQuestionTypeEnum.SUBFORM).setBlanks(Arrays.asList(axis("b1")))
                         .setChildren(Arrays.asList(child.setOptions(Arrays.asList(option("x"))))),
                 buildQuestion(SurveyQuestionTypeEnum.SUBFORM).setBlanks(Arrays.asList(axis("b1"), axis("b2")))
@@ -81,7 +81,7 @@ public class SurveyQuestionUtilsTest {
                 convertList(question.getChildren().get(0).getOptions(), SurveyOption::getLabel));
     }
 
-    private static SurveyMergedQuestionBO merge(SurveyQuestion latest, SurveyQuestion history) {
+    private static SurveyMergedQuestionRespBO merge(SurveyQuestion latest, SurveyQuestion history) {
         return SurveyQuestionUtils.mergeQuestionMap(
                 Arrays.asList(new SurveyVersionDO().setVersion(2), new SurveyVersionDO().setVersion(1)),
                 version -> new SurveySchema().setQuestions(Arrays.asList(version == 2 ? latest : history))).get("q_1");

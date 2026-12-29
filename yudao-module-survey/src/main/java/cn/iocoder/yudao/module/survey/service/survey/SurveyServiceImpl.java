@@ -49,7 +49,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.check.SurveySchemaCh
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
-import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerService;
+import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateService;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyMyRespBO;
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyQuestionBuildReqBO;
@@ -130,7 +130,7 @@ public class SurveyServiceImpl implements SurveyService {
     @Resource
     private SurveyTargetService targetService;
     @Resource
-    private SurveyAnswerService answerService;
+    private SurveyAnswerUpdateService answerUpdateService;
     @Resource
     private SurveyWebhookLogService webhookLogService;
     @Resource
@@ -143,7 +143,6 @@ public class SurveyServiceImpl implements SurveyService {
 
     @Resource
     private SurveyAiClient aiClient;
-
     @Resource
     private SurveyProperties surveyProperties;
 
@@ -420,7 +419,7 @@ public class SurveyServiceImpl implements SurveyService {
         // 2.1 删除问卷
         surveyMapper.deleteById(id);
         // 2.2 删除关联数据
-        answerService.deleteAnswerListBySurveyId(id);
+        answerUpdateService.deleteAnswerListBySurveyId(id);
         webhookLogService.deleteWebhookLogListBySurveyId(id);
         optionQuotaService.deleteQuotaListBySurveyId(id);
         targetService.deleteTargetListBySurveyId(id);
@@ -873,6 +872,16 @@ public class SurveyServiceImpl implements SurveyService {
     public SurveyDO getActiveSurvey(Long id) {
         SurveyDO survey = surveyMapper.selectById(id);
         return survey != null && SurveyStatusEnum.ACTIVE_STATUSES.contains(survey.getStatus()) ? survey : null;
+    }
+
+    @Override
+    public SurveyDO validateInternalSurvey(Long id) {
+        SurveyDO survey = getActiveSurvey(id);
+        if (survey == null || !SurveyAccessModeEnum.PRIVATE.getMode().equals(survey.getAccessMode())
+                || !SurveyContentUtils.isPublished(survey)) {
+            throw exception(PUBLIC_CODE_INVALID);
+        }
+        return survey;
     }
 
     @Override

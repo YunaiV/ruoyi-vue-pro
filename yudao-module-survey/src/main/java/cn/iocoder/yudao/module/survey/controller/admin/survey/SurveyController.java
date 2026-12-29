@@ -48,7 +48,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.IMPORT_FILE_INVALID;
 
-@Tag(name = "管理后台 - 问卷")
+@Tag(name = "管理后台 - SURVEY 问卷")
 @RestController
 @RequestMapping("/survey/survey")
 @Validated

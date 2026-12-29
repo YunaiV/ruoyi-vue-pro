@@ -29,7 +29,7 @@ public interface SurveyTemplateMapper extends BaseMapperX<SurveyTemplateDO> {
 
     default List<SurveyTemplateDO> selectListByTypeAndStatus(Integer type, Integer status, Integer limit) {
         return selectListLimitN(new LambdaQueryWrapperX<SurveyTemplateDO>()
-                .eq(SurveyTemplateDO::getType, type)
+                .eqIfPresent(SurveyTemplateDO::getType, type)
                 .eq(SurveyTemplateDO::getStatus, status)
                 .orderByAsc(SurveyTemplateDO::getSort)
                 .orderByDesc(SurveyTemplateDO::getId), limit);

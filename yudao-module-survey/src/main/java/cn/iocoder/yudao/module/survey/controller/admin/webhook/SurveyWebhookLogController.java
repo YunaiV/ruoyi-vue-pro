@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "管理后台 - 问卷 Webhook 投递日志")
+@Tag(name = "管理后台 - SURVEY 问卷 Webhook 投递日志")
 @RestController
 @RequestMapping("/survey/webhook-log")
 @Validated

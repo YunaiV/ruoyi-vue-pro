@@ -6,7 +6,6 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.framework.web.config.WebProperties;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.survey.controller.admin.home.vo.SurveyHomeSummaryRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.home.vo.SurveyHomeTrendRespVO;
@@ -27,7 +26,6 @@ import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyPermissionMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyTargetMapper;
-import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyPermissionLevelEnum;
@@ -37,18 +35,13 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyTargetTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
-import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerServiceImpl;
-import cn.iocoder.yudao.module.survey.service.open.SurveyPublicService;
+import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryServiceImpl;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
-import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
-import cn.iocoder.yudao.module.survey.service.survey.SurveyTargetService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyTestData;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
-import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
-import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
@@ -79,11 +72,9 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-@Import({SurveyStatisticsServiceImpl.class, SurveyAnswerServiceImpl.class, SurveyProperties.class,
+@Import({SurveyStatisticsServiceImpl.class, SurveyAnswerQueryServiceImpl.class, SurveyProperties.class,
         SurveyTestData.TenantConfiguration.class})
-@MockitoBean(types = {SurveyService.class, SurveyOptionQuotaService.class, SurveyTargetService.class,
-        SurveyWebhookLogService.class, SurveyPublicService.class, AdminUserApi.class, FileApi.class,
-        MailSendApi.class, WebProperties.class, SurveyIpLimitRedisDAO.class})
+@MockitoBean(types = {SurveyOptionQuotaService.class, AdminUserApi.class, FileApi.class})
 public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
 
     private static final Long USER_ID = 1L;
@@ -120,8 +111,6 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
     public void tearDown() {
         clearContext();
     }
-
-    // ========== 问卷统计 ==========
 
     @Test
     public void testGetOverview_success() {
@@ -800,8 +789,6 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
         });
     }
 
-    // ========== 首页统计 ==========
-
     @Test
     public void testGetHomeSummaryAndTrendList() {
         initContext();
@@ -861,8 +848,6 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
         assertEquals(1, trend.size());
         assertEquals(1, trend.get(0).getCount());
     }
-
-    // ========== 辅助方法 ==========
 
     /**
      * 4 份有效答卷：3 份最新版本，1 份旧版本

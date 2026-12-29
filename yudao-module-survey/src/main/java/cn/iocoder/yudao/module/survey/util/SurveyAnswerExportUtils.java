@@ -17,7 +17,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils;
-import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -110,7 +110,7 @@ public class SurveyAnswerExportUtils {
         /**
          * 跨版本合并后的题目
          */
-        private final Collection<SurveyMergedQuestionBO> questions;
+        private final Collection<SurveyMergedQuestionRespBO> questions;
         /**
          * 多选题是否按选项展开为 0、1 列
          */
@@ -134,7 +134,7 @@ public class SurveyAnswerExportUtils {
          */
         List<QuestionColumn> build() {
             int no = 1;
-            for (SurveyMergedQuestionBO merged : questions) {
+            for (SurveyMergedQuestionRespBO merged : questions) {
                 // 题号避免标题相同的题目被合并表头；已删除的题目不再占用题号，改带 Key 区分
                 String text = SurveyAnswerUtils.toSingleLineText(merged.getQuestion().getTitle());
                 title = merged.getRemoved() ? text + REMOVED_SUFFIX + merged.getQuestion().getKey() : no++ + ". " + text;
@@ -147,7 +147,7 @@ public class SurveyAnswerExportUtils {
         /**
          * 按题型添加一道题的列
          */
-        private void addQuestion(SurveyMergedQuestionBO merged) {
+        private void addQuestion(SurveyMergedQuestionRespBO merged) {
             SurveyQuestion question = merged.getQuestion();
             switch (SurveyQuestionTypeEnum.of(question.getType())) { // 合并后的题目均为已知题型
                 case CHECKBOX:
@@ -208,7 +208,7 @@ public class SurveyAnswerExportUtils {
         /**
          * 多选按选项展开：选中为 1，未选为 0，没作答留空；「其他」的补充文本单独一列
          */
-        private void addMultipleChoice(SurveyMergedQuestionBO merged) {
+        private void addMultipleChoice(SurveyMergedQuestionRespBO merged) {
             SurveyQuestion question = merged.getQuestion();
             List<SurveyOption> options = SurveyAnswerUtils.getOptions(question);
             for (SurveyOption option : options) {
@@ -227,7 +227,7 @@ public class SurveyAnswerExportUtils {
         /**
          * 矩阵每行一列
          */
-        private void addMatrixRows(SurveyMergedQuestionBO merged, BiFunction<SurveyQuestion, Object, Object> function) {
+        private void addMatrixRows(SurveyMergedQuestionRespBO merged, BiFunction<SurveyQuestion, Object, Object> function) {
             for (SurveyAxis row : CollUtil.emptyIfNull(merged.getQuestion().getRows())) {
                 add(merged.getQuestion(), getSubTitle(row.getLabel(), merged.getRemovedRowKeys().contains(row.getKey())),
                         (current, answer) -> function.apply(current, SurveyValueUtils.asMap(answer).get(row.getKey())));
@@ -237,7 +237,7 @@ public class SurveyAnswerExportUtils {
         /**
          * 矩阵每个单元格一列
          */
-        private void addMatrixCells(SurveyMergedQuestionBO merged) {
+        private void addMatrixCells(SurveyMergedQuestionRespBO merged) {
             SurveyQuestion question = merged.getQuestion();
             for (SurveyAxis row : CollUtil.emptyIfNull(question.getRows())) {
                 for (SurveyAxis col : CollUtil.emptyIfNull(question.getCols())) {
@@ -392,7 +392,7 @@ public class SurveyAnswerExportUtils {
      * @param expandMultiple 多选题是否按选项展开为 0、1 列
      * @return 题目列列表
      */
-    public static List<QuestionColumn> buildQuestionColumns(Collection<SurveyMergedQuestionBO> questions,
+    public static List<QuestionColumn> buildQuestionColumns(Collection<SurveyMergedQuestionRespBO> questions,
                                                             boolean expandMultiple) {
         return new QuestionColumnBuilder(questions, expandMultiple).build();
     }
@@ -440,10 +440,10 @@ public class SurveyAnswerExportUtils {
      * @param questions 跨版本合并后的题目
      * @return 名称 Map，Key 为题目 Key
      */
-    public static Map<String, String> getAttachmentQuestionNameMap(Collection<SurveyMergedQuestionBO> questions) {
+    public static Map<String, String> getAttachmentQuestionNameMap(Collection<SurveyMergedQuestionRespBO> questions) {
         Map<String, String> names = new LinkedHashMap<>();
         int no = 0;
-        for (SurveyMergedQuestionBO merged : questions) {
+        for (SurveyMergedQuestionRespBO merged : questions) {
             SurveyQuestion question = merged.getQuestion();
             no++;
             if (isAttachmentQuestion(question)) {

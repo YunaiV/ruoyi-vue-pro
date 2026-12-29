@@ -5,9 +5,8 @@ import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
-import cn.iocoder.yudao.framework.web.config.WebProperties;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
-import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyPublicQuotaRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.fill.SurveyQuotaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.quota.SurveyOptionQuotaCreateBookingListReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.quota.SurveyOptionQuotaCreateBookingListRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.quota.SurveyOptionQuotaCreateListReqVO;
@@ -20,7 +19,6 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyOptionQuotaDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyOptionQuotaMapper;
-import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyOptionQuotaTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuotaFullStrategyEnum;
@@ -28,12 +26,8 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlot;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUtils;
-import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerServiceImpl;
-import cn.iocoder.yudao.module.survey.service.open.SurveyPublicService;
-import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
-import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
+import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryServiceImpl;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
-import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
@@ -70,11 +64,9 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-@Import({SurveyOptionQuotaServiceImpl.class, SurveyAnswerServiceImpl.class, SurveyIpLimitRedisDAO.class,
-        SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
-@MockitoBean(types = {SurveyService.class, SurveyTargetService.class, SurveyStatisticsService.class,
-        SurveyWebhookLogService.class, SurveyPublicService.class, AdminUserApi.class, DeptApi.class,
-        FileApi.class, MailSendApi.class, WebProperties.class})
+@Import({SurveyOptionQuotaServiceImpl.class, SurveyAnswerQueryServiceImpl.class, SurveyProperties.class,
+        SurveyTestData.TenantConfiguration.class})
+@MockitoBean(types = {AdminUserApi.class, DeptApi.class, FileApi.class})
 public class SurveyOptionQuotaServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @Resource
@@ -549,10 +541,10 @@ public class SurveyOptionQuotaServiceImplTest extends BaseDbAndRedisUnitTest {
                 buildQuota(survey.getId(), SurveySlotKeyUtils.option("q_radio", "removed"), 5, 0)));
 
         // 调用
-        List<SurveyPublicQuotaRespVO> quotas = optionQuotaService.getPublicQuotaList(survey.getId(), buildSchema());
+        List<SurveyQuotaRespVO> quotas = optionQuotaService.getPublicQuotaList(survey.getId(), buildSchema());
         // 断言：选项默认不展示余量，预约默认展示；不返回已删除的选项
         assertEquals(2, quotas.size());
-        Map<String, SurveyPublicQuotaRespVO> quotaMap = convertMap(quotas, SurveyPublicQuotaRespVO::getItemKey);
+        Map<String, SurveyQuotaRespVO> quotaMap = convertMap(quotas, SurveyQuotaRespVO::getItemKey);
         assertTrue(quotaMap.get("a").getFull());
         assertNull(quotaMap.get("a").getRemain());
         assertFalse(quotaMap.get("20990101:0900-1000").getFull());

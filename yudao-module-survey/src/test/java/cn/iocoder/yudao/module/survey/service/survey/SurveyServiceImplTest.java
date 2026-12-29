@@ -70,10 +70,10 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestio
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlot;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUtils;
-import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerServiceImpl;
+import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryServiceImpl;
+import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateServiceImpl;
 import cn.iocoder.yudao.module.survey.service.answer.SurveySubmitTestData;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupServiceImpl;
-import cn.iocoder.yudao.module.survey.service.open.SurveyPublicService;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
 import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogServiceImpl;
@@ -126,10 +126,10 @@ import static org.mockito.Mockito.*;
  */
 @Import({SurveyServiceImpl.class, SurveyPermissionServiceImpl.class, SurveyGroupServiceImpl.class,
         SurveyVersionServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyTargetServiceImpl.class,
-        SurveyAnswerServiceImpl.class, SurveyWebhookLogServiceImpl.class, SurveyIpLimitRedisDAO.class,
-        SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
+        SurveyAnswerQueryServiceImpl.class, SurveyAnswerUpdateServiceImpl.class, SurveyWebhookLogServiceImpl.class,
+        SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
 @ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，连表查询按返回类型映射时需要
-@MockitoBean(types = {SurveyStatisticsService.class, SurveyPublicService.class, DeptApi.class, FileApi.class,
+@MockitoBean(types = {SurveyStatisticsService.class, DeptApi.class, FileApi.class,
         MailSendApi.class, NotifyMessageSendApi.class, WebProperties.class})
 public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
@@ -189,8 +189,6 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     public void tearDown() {
         clearContext();
     }
-
-    // ========== 问卷管理 ==========
 
     @Test
     public void testCreateSurvey_success() {
@@ -873,8 +871,6 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(new SurveyStatusCountRespVO().setTotal(4L).setDraft(1L).setCollecting(1L).setPaused(2L), count);
     }
 
-    // ========== 草稿与发布 ==========
-
     @Test
     public void testSaveDraft_success() {
         // mock 数据
@@ -1038,6 +1034,30 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testValidateInternalSurvey() {
+        // mock 数据：已发布的内部问卷
+        SurveyDO survey = buildSurvey().setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode())
+                .setStatus(SurveyStatusEnum.COLLECTING.getStatus()).setVersion(1);
+        surveyMapper.insert(survey);
+        Long id = survey.getId();
+
+        // 调用，并断言：收集中、已暂停都可通过
+        assertEquals(id, surveyService.validateInternalSurvey(id).getId());
+        surveyMapper.updateById(new SurveyDO().setId(id).setStatus(SurveyStatusEnum.PAUSED.getStatus()));
+        assertEquals(id, surveyService.validateInternalSurvey(id).getId());
+
+        // 调用，并断言异常：不存在、草稿、在回收站中、非内部填写
+        assertServiceException(() -> surveyService.validateInternalSurvey(-1L), PUBLIC_CODE_INVALID);
+        surveyMapper.updateById(new SurveyDO().setId(id).setStatus(SurveyStatusEnum.DRAFT.getStatus()));
+        assertServiceException(() -> surveyService.validateInternalSurvey(id), PUBLIC_CODE_INVALID);
+        surveyMapper.updateById(new SurveyDO().setId(id).setStatus(SurveyStatusEnum.RECYCLED.getStatus()));
+        assertServiceException(() -> surveyService.validateInternalSurvey(id), PUBLIC_CODE_INVALID);
+        surveyMapper.updateById(new SurveyDO().setId(id).setStatus(SurveyStatusEnum.COLLECTING.getStatus())
+                .setAccessMode(SurveyAccessModeEnum.PUBLIC.getMode()));
+        assertServiceException(() -> surveyService.validateInternalSurvey(id), PUBLIC_CODE_INVALID);
+    }
+
+    @Test
     public void testPublish_noUnpublishedChange() {
         // mock 数据：已发布，之后只修改了立即生效的投放设置
         Long id = createSurvey(buildSurvey());
@@ -1153,8 +1173,6 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals("满意度调查", survey.getTitle());
         assertEquals("是否参加", survey.getContent().getQuestions().get(0).getTitle());
     }
-
-    // ========== 发布检查 ==========
 
     @Test
     public void testCheckSurvey_success() {
@@ -1330,8 +1348,6 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertTrue(surveyService.checkSurvey(buildCheckSurvey().setVersion(1).setContent(draft)).isEmpty());
     }
 
-    // ========== 投放设置 ==========
-
     @Test
     public void testUpdateSetting_concurrently() throws Exception {
         // mock 数据：已发布，并已回收 5 份答卷
@@ -1472,6 +1488,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     public void testUpdateCollect_vote() {
         // mock 数据：已发布，并已回收 5 份答卷
         createSettingSurvey();
+
         // 调用：开启公开投票结果
         surveyService.updateCollect(buildCollectReqVO(SurveyResultTypeEnum.VOTE), OWNER_ID);
         // 断言
@@ -1553,6 +1570,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     public void testUpdateChannels() {
         // mock 数据：已发布，并已回收 5 份答卷
         createSettingSurvey();
+
         // 调用
         surveyService.updateChannels(buildChannelsReqVO("wechat", "微信"), OWNER_ID);
         // 断言
@@ -1847,8 +1865,6 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertTrue(respVO.getCollect().getHasPassword());
     }
 
-    // ========== 导入导出 ==========
-
     @Test
     public void testExportSurvey_thenImport() {
         // mock 数据
@@ -1884,6 +1900,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @Test
     public void testImportSurvey_invalid() {
+        // 调用，并断言异常
         assertImportFail("not json", "不是有效的问卷 JSON");
         assertImportFail("", "不是有效的问卷 JSON");
         assertImportFail("{\"format\":\"other\",\"formatVersion\":3}", "不是有效的问卷 JSON");
@@ -1896,6 +1913,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     public void testParseQuestionExcel_template() {
         // mock 数据
         Long id = createSurvey(buildSurvey());
+
         // 调用：直接导入模板的示例数据
         SurveyQuestionImportRespVO respVO = surveyService.parseQuestionExcel(id,
                 surveyService.getQuestionImportTemplateList(), OWNER_ID);
@@ -1959,11 +1977,11 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     public void testParseQuestionExcel_empty() {
         // mock 数据
         Long id = createSurvey(buildSurvey());
+
+        // 调用，并断言异常
         assertServiceException(() -> surveyService.parseQuestionExcel(id, Collections.emptyList(), OWNER_ID),
                 IMPORT_FILE_INVALID, "没有可导入的题目");
     }
-
-    // ========== AI 生题 ==========
 
     @Test
     public void testGenerateByAi_success() {
@@ -2068,8 +2086,6 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         // 断言：不访问模型
         verifyNoInteractions(aiClient);
     }
-
-    // ========== 辅助方法 ==========
 
     private Long createSurvey(SurveyDO survey) {
         surveyMapper.insert(survey);

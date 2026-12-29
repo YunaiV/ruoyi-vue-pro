@@ -6,7 +6,8 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.*;
-import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerService;
+import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryService;
+import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateService;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportFileRespBO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -26,20 +27,22 @@ import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPOR
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "管理后台 - 问卷答卷")
+@Tag(name = "管理后台 - SURVEY 问卷答卷")
 @RestController
 @RequestMapping("/survey/answer")
 @Validated
 public class SurveyAnswerController {
 
     @Resource
-    private SurveyAnswerService answerService;
+    private SurveyAnswerQueryService answerQueryService;
+    @Resource
+    private SurveyAnswerUpdateService answerUpdateService;
 
     @GetMapping("/page")
     @Operation(summary = "查询答卷分页")
     @PreAuthorize("@ss.hasPermission('survey:answer:query')")
     public CommonResult<PageResult<SurveyAnswerRespVO>> getAnswerPage(@Valid SurveyAnswerPageReqVO pageReqVO) {
-        return success(answerService.getAnswerPage(pageReqVO, getLoginUserId()));
+        return success(answerQueryService.getAnswerPage(pageReqVO, getLoginUserId()));
     }
 
     @GetMapping("/get")
@@ -47,7 +50,7 @@ public class SurveyAnswerController {
     @Parameter(name = "id", description = "答卷编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('survey:answer:query')")
     public CommonResult<SurveyAnswerDetailRespVO> getAnswer(@RequestParam("id") Long id) {
-        return success(answerService.getAnswer(id, getLoginUserId()));
+        return success(answerQueryService.getAnswer(id, getLoginUserId()));
     }
 
     @GetMapping("/list-by-ids")
@@ -58,7 +61,7 @@ public class SurveyAnswerController {
     public CommonResult<List<SurveyAnswerDetailRespVO>> getAnswerListByIds(
             @RequestParam("surveyId") Long surveyId,
             @RequestParam("ids") @Size(max = 100, message = "单次最多查询 100 份答卷") List<Long> ids) {
-        return success(answerService.getAnswerDetailList(surveyId, ids, getLoginUserId()));
+        return success(answerQueryService.getAnswerDetailList(surveyId, ids, getLoginUserId()));
     }
 
     @GetMapping("/column-list")
@@ -67,7 +70,7 @@ public class SurveyAnswerController {
     @PreAuthorize("@ss.hasPermission('survey:answer:query')")
     public CommonResult<List<SurveyAnswerColumnRespVO>> getAnswerColumnList(
             @RequestParam("surveyId") Long surveyId) {
-        return success(answerService.getAnswerColumnList(surveyId, getLoginUserId()));
+        return success(answerQueryService.getAnswerColumnList(surveyId, getLoginUserId()));
     }
 
     @PutMapping("/update-status")
@@ -75,7 +78,7 @@ public class SurveyAnswerController {
     @PreAuthorize("@ss.hasPermission('survey:answer:update')")
     public CommonResult<SurveyAnswerUpdateStatusRespVO> updateAnswerStatus(
             @Valid @RequestBody SurveyAnswerUpdateStatusReqVO updateReqVO) {
-        return success(answerService.updateAnswerStatusList(updateReqVO, getLoginUserId()));
+        return success(answerUpdateService.updateAnswerStatusList(updateReqVO, getLoginUserId()));
     }
 
     @DeleteMapping("/delete")
@@ -83,7 +86,7 @@ public class SurveyAnswerController {
     @Parameter(name = "id", description = "答卷编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('survey:answer:delete')")
     public CommonResult<Boolean> deleteAnswer(@RequestParam("id") Long id) {
-        answerService.deleteAnswer(id, getLoginUserId());
+        answerUpdateService.deleteAnswer(id, getLoginUserId());
         return success(true);
     }
 
@@ -94,7 +97,7 @@ public class SurveyAnswerController {
     @ApiAccessLog(operateType = EXPORT)
     public void exportAnswerExcel(@Valid SurveyAnswerExportReqVO reqVO,
                                   HttpServletResponse response) throws IOException {
-        SurveyExportFileRespBO exportFile = answerService.exportAnswerExcel(reqVO, getLoginUserId());
+        SurveyExportFileRespBO exportFile = answerQueryService.exportAnswerExcel(reqVO, getLoginUserId());
         ServletUtils.writeAttachment(response, exportFile.getFilename(), ContentTypeEnum.XLSX.getType(),
                 exportFile.getFile(), true);
     }
@@ -110,7 +113,7 @@ public class SurveyAnswerController {
             @RequestParam(value = "ids", required = false)
             @Size(max = 500, message = "单次最多导出 500 份答卷的附件") List<Long> ids,
             HttpServletResponse response) throws IOException {
-        SurveyExportFileRespBO exportFile = answerService.exportAnswerAttachment(surveyId, ids, getLoginUserId());
+        SurveyExportFileRespBO exportFile = answerQueryService.exportAnswerAttachment(surveyId, ids, getLoginUserId());
         ServletUtils.writeAttachment(response, exportFile.getFilename(), ContentTypeEnum.ZIP.getType(),
                 exportFile.getFile(), true);
     }
