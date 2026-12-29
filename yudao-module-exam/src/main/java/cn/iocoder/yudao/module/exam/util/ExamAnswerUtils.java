@@ -254,6 +254,28 @@ public final class ExamAnswerUtils {
     }
 
     /**
+     * 判断考试是否开启考场防拍屏水印
+     *
+     * @param exam 考试
+     * @return 是否开启水印
+     */
+    public static boolean isWatermarkEnabled(ExamExaminationDO exam) {
+        return exam.getAntiCheatConfig() != null
+                && Boolean.TRUE.equals(exam.getAntiCheatConfig().getWatermarkEnabled());
+    }
+
+    /**
+     * 判断考试是否禁止复制、右键与快捷键
+     *
+     * @param exam 考试
+     * @return 是否禁止复制
+     */
+    public static boolean isForbidCopy(ExamExaminationDO exam) {
+        return exam.getAntiCheatConfig() != null
+                && Boolean.TRUE.equals(exam.getAntiCheatConfig().getForbidCopy());
+    }
+
+    /**
      * 查询考试的切屏上限
      *
      * @param exam 考试

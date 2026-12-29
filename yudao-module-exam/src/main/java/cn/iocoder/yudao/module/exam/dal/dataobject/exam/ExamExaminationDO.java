@@ -215,6 +215,15 @@ public class ExamExaminationDO extends TenantBaseDO {
          * 是否只允许一个设备作答
          */
         private Boolean singleSession;
+        /**
+         * 是否开启考场防拍屏水印
+         */
+        private Boolean watermarkEnabled;
+        /**
+         * 是否禁止复制、右键与快捷键
+         */
+        // TODO @AI：这个单词对么？
+        private Boolean forbidCopy;
 
     }
 

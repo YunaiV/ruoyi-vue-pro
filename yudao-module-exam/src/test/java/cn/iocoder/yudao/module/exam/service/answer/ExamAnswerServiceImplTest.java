@@ -562,6 +562,27 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testEnterAnswer_antiCheatConfig() {
+        // 准备参数：开启水印、禁止复制；旧考试没有这两项配置
+        Long enabledAnswerId = startAnswer(createExam(false, exam -> exam.getAntiCheatConfig()
+                .setWatermarkEnabled(true).setForbidCopy(true)), USER_ID_A);
+        Long defaultAnswerId = startAnswer(createExam(false, exam -> {}), USER_ID_A);
+        ExamPortalAnswerEnterReqVO reqVO = new ExamPortalAnswerEnterReqVO();
+
+        // 调用，并断言：已开启
+        reqVO.setAnswerId(enabledAnswerId);
+        ExamPortalAnswerEnterRespVO enabledRespVO = answerService.enterAnswer(reqVO, USER_ID_A);
+        assertTrue(enabledRespVO.getWatermarkEnabled());
+        assertTrue(enabledRespVO.getForbidCopy());
+
+        // 调用，并断言：没有配置时，默认关闭
+        reqVO.setAnswerId(defaultAnswerId);
+        ExamPortalAnswerEnterRespVO defaultRespVO = answerService.enterAnswer(reqVO, USER_ID_A);
+        assertFalse(defaultRespVO.getWatermarkEnabled());
+        assertFalse(defaultRespVO.getForbidCopy());
+    }
+
+    @Test
     public void testEnterAnswer_otherUser() {
         // 准备参数
         Long examinationId = createExam(false, exam -> {});

@@ -325,6 +325,40 @@ public class ExamExaminationServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testUpdateExam_publishedAntiCheatConfig() {
+        // 准备参数：旧考试的配置里，没有切屏上限、水印、禁止复制
+        Long examinationId = createExam(false, exam -> exam.getAntiCheatConfig().setMaxSwitchCount(null));
+        ExamExaminationDO exam = examMapper.selectById(examinationId);
+        assertNull(exam.getAntiCheatConfig().getMaxSwitchCount());
+        assertNull(exam.getAntiCheatConfig().getWatermarkEnabled());
+        assertNull(exam.getAntiCheatConfig().getForbidCopy());
+        ExamExaminationSaveReqVO reqVO = buildExamSaveReqVO(exam.getPaperId(), false).setId(examinationId)
+                .setStartTime(exam.getStartTime()).setEndTime(exam.getEndTime());
+
+        // 调用，并断言：表单提交默认值，不算修改
+        reqVO.getAntiCheatConfig().setMaxSwitchCount(0).setWatermarkEnabled(false).setForbidCopy(false);
+        examService.updateExam(reqVO.setName("新的名称"));
+        assertEquals("新的名称", examMapper.selectById(examinationId).getName());
+
+        // 调用，并断言：反过来，默认值改为空，也不算修改
+        reqVO.getAntiCheatConfig().setMaxSwitchCount(null).setWatermarkEnabled(null).setForbidCopy(null);
+        examService.updateExam(reqVO);
+
+        // 调用，并断言异常：真正修改配置
+        List<ExamExaminationDO.AntiCheatConfig> configs = Arrays.asList(
+                buildExamSaveReqVO(exam.getPaperId(), false).getAntiCheatConfig().setWatermarkEnabled(true),
+                buildExamSaveReqVO(exam.getPaperId(), false).getAntiCheatConfig().setForbidCopy(true),
+                buildExamSaveReqVO(exam.getPaperId(), false).getAntiCheatConfig().setMaxSwitchCount(3),
+                buildExamSaveReqVO(exam.getPaperId(), false).getAntiCheatConfig().setShuffleQuestion(true),
+                buildExamSaveReqVO(exam.getPaperId(), false).getAntiCheatConfig().setShuffleOption(true),
+                buildExamSaveReqVO(exam.getPaperId(), false).getAntiCheatConfig().setSingleSession(false));
+        for (ExamExaminationDO.AntiCheatConfig config : configs) {
+            assertServiceException(() -> examService.updateExam(reqVO.setAntiCheatConfig(config)),
+                    EXAM_FIELD_LOCKED, "防作弊配置");
+        }
+    }
+
+    @Test
     public void testWithdrawExam() {
         // 准备参数
         Long examinationId = createExam(false, exam -> {});

@@ -234,7 +234,7 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
         validateExamLockedField(ObjUtil.equal(reqVO.getMaxAttempts(), exam.getMaxAttempts()), "最多考试次数");
         validateExamLockedField(ObjUtil.equal(reqVO.getScoreStrategy(), exam.getScoreStrategy()), "取分策略");
         validateExamLockedField(isSameScope(buildExam(reqVO), exam), "参考范围");
-        validateExamLockedField(ObjUtil.equal(reqVO.getAntiCheatConfig(), exam.getAntiCheatConfig()), "防作弊配置");
+        validateExamLockedField(isSameAntiCheatConfig(reqVO.getAntiCheatConfig(), exam.getAntiCheatConfig()), "防作弊配置");
         // 截止时间只能延后，避免答题中的考生被提前收卷
         validateExamLockedField(LocalDateTimeUtils.isAfterOrEqual(reqVO.getEndTime(), exam.getEndTime()), "截止时间，只能延后");
         // 成绩已可见（出分即显或已公布）后，不能再改变公布策略
@@ -261,6 +261,33 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
         return ObjUtil.equal(CollUtil.emptyIfNull(left.getScopeDeptIds()), CollUtil.emptyIfNull(right.getScopeDeptIds()))
                 && ObjUtil.equal(CollUtil.emptyIfNull(left.getScopeUserIds()),
                 CollUtil.emptyIfNull(right.getScopeUserIds()));
+    }
+
+    /**
+     * 判断两份防作弊配置是否相同；未配置的字段按默认值比较，避免新增配置项后，已发布的旧考试无法修改
+     *
+     * @param left 配置一，通常为本次提交的配置
+     * @param right 配置二，通常为数据库中的配置
+     * @return 是否相同
+     */
+    private boolean isSameAntiCheatConfig(ExamExaminationDO.AntiCheatConfig left, ExamExaminationDO.AntiCheatConfig right) {
+        return ObjUtil.equal(normalizeAntiCheatConfig(left), normalizeAntiCheatConfig(right));
+    }
+
+    /**
+     * 补齐防作弊配置的默认值：开关默认关闭，切屏上限默认不限；返回副本，不修改原配置
+     */
+    private ExamExaminationDO.AntiCheatConfig normalizeAntiCheatConfig(ExamExaminationDO.AntiCheatConfig config) {
+        if (config == null) {
+            config = new ExamExaminationDO.AntiCheatConfig();
+        }
+        return new ExamExaminationDO.AntiCheatConfig()
+                .setShuffleQuestion(Boolean.TRUE.equals(config.getShuffleQuestion()))
+                .setShuffleOption(Boolean.TRUE.equals(config.getShuffleOption()))
+                .setMaxSwitchCount(ObjUtil.defaultIfNull(config.getMaxSwitchCount(), ExamExaminationDO.UNLIMITED))
+                .setSingleSession(Boolean.TRUE.equals(config.getSingleSession()))
+                .setWatermarkEnabled(Boolean.TRUE.equals(config.getWatermarkEnabled()))
+                .setForbidCopy(Boolean.TRUE.equals(config.getForbidCopy()));
     }
 
     @VisibleForTesting

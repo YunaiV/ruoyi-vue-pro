@@ -124,16 +124,25 @@ public class ExamAnswerUtilsTest {
     }
 
     @Test
-    public void testGetMaxSwitchCountAndSingleSession() {
+    public void testAntiCheatConfig() {
         // 调用，并断言：没有配置
         ExamExaminationDO exam = buildExam();
         assertEquals(ExamExaminationDO.UNLIMITED, ExamAnswerUtils.getMaxSwitchCount(exam));
         assertFalse(ExamAnswerUtils.isSingleSession(exam));
+        assertFalse(ExamAnswerUtils.isWatermarkEnabled(exam));
+        assertFalse(ExamAnswerUtils.isForbidCopy(exam));
 
-        // 调用，并断言：有配置
+        // 调用，并断言：旧考试只有部分配置
         exam.setAntiCheatConfig(new ExamExaminationDO.AntiCheatConfig().setMaxSwitchCount(3).setSingleSession(true));
         assertEquals(3, ExamAnswerUtils.getMaxSwitchCount(exam));
         assertTrue(ExamAnswerUtils.isSingleSession(exam));
+        assertFalse(ExamAnswerUtils.isWatermarkEnabled(exam));
+        assertFalse(ExamAnswerUtils.isForbidCopy(exam));
+
+        // 调用，并断言：有配置
+        exam.getAntiCheatConfig().setWatermarkEnabled(true).setForbidCopy(true);
+        assertTrue(ExamAnswerUtils.isWatermarkEnabled(exam));
+        assertTrue(ExamAnswerUtils.isForbidCopy(exam));
     }
 
     @Test

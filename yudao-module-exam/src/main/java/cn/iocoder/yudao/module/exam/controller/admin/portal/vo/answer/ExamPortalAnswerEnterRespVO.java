@@ -33,6 +33,12 @@ public class ExamPortalAnswerEnterRespVO extends ExamPortalAnswerStateRespVO {
     @Schema(description = "最早交卷时间")
     private LocalDateTime minSubmitTime;
 
+    @Schema(description = "是否开启考场防拍屏水印", example = "true")
+    private Boolean watermarkEnabled;
+
+    @Schema(description = "是否禁止复制、右键与快捷键", example = "true")
+    private Boolean forbidCopy;
+
     @Schema(description = "大题列表")
     private List<Section> sections;
 

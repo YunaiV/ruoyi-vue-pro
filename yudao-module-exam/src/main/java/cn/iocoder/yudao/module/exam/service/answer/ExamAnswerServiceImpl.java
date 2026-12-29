@@ -309,6 +309,8 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
         respVO.setSessionToken(sessionToken).setExaminationId(exam.getId()).setExamName(exam.getName())
                 .setFullScore(answer.getFullScore())
                 .setMinSubmitTime(answer.getStartTime().plusMinutes(exam.getMinSubmitMinutes()))
+                .setWatermarkEnabled(ExamAnswerUtils.isWatermarkEnabled(exam))
+                .setForbidCopy(ExamAnswerUtils.isForbidCopy(exam))
                 .setSections(convertList(paper.getSections(), section -> new ExamPortalAnswerEnterRespVO.Section()
                         .setKey(section.getKey()).setTitle(section.getTitle())))
                 .setQuestions(convertList(questions, this::buildPortalAnswerQuestion));
