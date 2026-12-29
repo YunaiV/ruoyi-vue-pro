@@ -1,0 +1,408 @@
+package cn.iocoder.yudao.module.survey.service.webhook;
+
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.hutool.extra.spring.SpringUtil;
+import cn.hutool.http.HttpResponse;
+import cn.hutool.http.HttpUtil;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
+import cn.iocoder.yudao.framework.mybatis.core.util.JdbcUtils;
+import cn.iocoder.yudao.module.survey.controller.admin.webhook.vo.SurveyWebhookLogPageReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.webhook.vo.SurveyWebhookTestReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.webhook.vo.SurveyWebhookTestRespVO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.webhook.SurveyWebhookLogDO;
+import cn.iocoder.yudao.module.survey.dal.mysql.webhook.SurveyWebhookLogMapper;
+import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookEventEnum;
+import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookLogStatusEnum;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
+import cn.iocoder.yudao.module.survey.service.webhook.bo.SurveyWebhookRequestBuildRespBO;
+import cn.iocoder.yudao.module.survey.service.webhook.bo.SurveyWebhookSendResultBO;
+import cn.iocoder.yudao.module.survey.util.SurveyPrivacyUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyWebhookUtils;
+import com.google.common.annotations.VisibleForTesting;
+import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.core.task.TaskRejectedException;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.findFirst;
+import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
+import static cn.iocoder.yudao.module.survey.util.SurveyWebhookUtils.isRobot;
+
+/**
+ * 问卷 Webhook 投递日志 Service 实现类
+ *
+ * @author 芋道源码
+ */
+@Service
+@Validated
+@Slf4j
+public class SurveyWebhookLogServiceImpl implements SurveyWebhookLogService {
+
+    /**
+     * 首次投递的补偿时间：提交后立即异步发送，进程在发送前宕机时由补偿任务兜底
+     */
+    private static final int FIRST_RETRY_SECONDS = 60;
+    /**
+     * 最多发送次数
+     */
+    private static final int SEND_MAX_COUNT = 3;
+    /**
+     * 第 1、2 次失败后的重试间隔
+     */
+    private static final Duration[] RETRY_DELAYS = {Duration.ofSeconds(30), Duration.ofSeconds(120)};
+    /**
+     * 请求对方的连接、读取超时时间，单位毫秒
+     */
+    private static final int REQUEST_TIMEOUT = 5000;
+    /**
+     * 响应体的最大保留长度，超长时截断
+     */
+    private static final int RESPONSE_MAX_LENGTH = 8 * 1024;
+    /**
+     * 发送中的超时时间，须大于一次请求的最长耗时
+     */
+    private static final Duration SENDING_TIMEOUT = Duration.ofSeconds(60);
+    /**
+     * 补偿任务单次处理的数量
+     */
+    private static final int RETRY_BATCH_SIZE = 200;
+    // TODO @AI：不限制先？！或者放到 DO 里？
+    /**
+     * 响应内容的最大长度，对应 survey_webhook_log.response_body
+     */
+    private static final int RESPONSE_BODY_MAX_LENGTH = 1000;
+    // TODO @AI：不限制先？！或者放到 DO 里？
+    /**
+     * 错误信息的最大长度，对应 survey_webhook_log.error_message
+     */
+    private static final int ERROR_MESSAGE_MAX_LENGTH = 500;
+    // TODO @AI：不限制先？！或者放到 DO 里？
+    /**
+     * 测试结果的消息最大长度
+     */
+    private static final int TEST_MESSAGE_MAX_LENGTH = 500;
+
+    @Resource
+    private SurveyWebhookLogMapper webhookLogMapper;
+
+    @Resource
+    private SurveyPermissionService permissionService;
+    @Resource
+    @Lazy // 延迟加载，避免循环依赖
+    private SurveyService surveyService;
+
+    @Override
+    public void createWebhookLogList(SurveyDO survey, SurveyAnswerDO answer, SurveyWebhookEventEnum event, String action) {
+        // 1. 写入投递日志；匿名答卷先隐藏身份，再拼装请求体
+        SurveyAnswerDO hiddenAnswer = SurveyPrivacyUtils.hideIdentity(answer);
+        List<SurveyWebhookLogDO> logs = new ArrayList<>();
+        for (SurveyDO.Webhook webhook : CollUtil.emptyIfNull(survey.getWebhooks())) {
+            if (!Boolean.TRUE.equals(webhook.getEnabled()) || !CollUtil.contains(webhook.getEvents(), event.getType())) {
+                continue;
+            }
+            logs.add(new SurveyWebhookLogDO().setSurveyId(survey.getId()).setWebhookId(webhook.getId())
+                    .setPreset(webhook.getPreset()).setEventType(event.getType()).setAnswerId(answer.getId())
+                    .setRequestUrl(SurveyWebhookUtils.maskUrl(webhook.getUrl()))
+                    .setRequestBody(SurveyWebhookUtils.buildPayload(webhook.getPreset(), survey, hiddenAnswer, event, action))
+                    .setStatus(SurveyWebhookLogStatusEnum.PENDING.getStatus()).setSendCount(0)
+                    .setNextRetryTime(LocalDateTime.now().plusSeconds(FIRST_RETRY_SECONDS)));
+        }
+        if (CollUtil.isEmpty(logs)) {
+            return;
+        }
+        webhookLogMapper.insertBatch(logs);
+        // 2. 事务提交后异步发送
+        JdbcUtils.executeAfterCommit(() -> logs.forEach(webhookLog -> submitWebhook(webhookLog.getId())));
+    }
+
+    /**
+     * 提交异步发送；线程池已满时由补偿任务发送，不影响已经完成的业务
+     */
+    private void submitWebhook(Long id) {
+        try {
+            getSelf().sendWebhookAsync(id);
+        } catch (TaskRejectedException e) {
+            log.warn("[submitWebhook][投递日志({}) 线程池已满，等待补偿任务发送]", id);
+        }
+    }
+
+    /**
+     * 异步发送一条投递日志
+     */
+    @Async
+    public void sendWebhookAsync(Long id) {
+        sendWebhook(id);
+    }
+
+    /**
+     * 抢占并发送一条投递日志；已被其它线程抢占时直接返回
+     */
+    @VisibleForTesting
+    void sendWebhook(Long id) {
+        // 1.1 答卷删除后请求体已清空，不再发送
+        SurveyWebhookLogDO webhookLog = webhookLogMapper.selectById(id);
+        if (webhookLog == null || SurveyWebhookUtils.EMPTY_PAYLOAD.equals(webhookLog.getRequestBody())) {
+            return;
+        }
+        // 1.2 上次发送中断，且次数已用完
+        Integer sendCount = webhookLog.getSendCount();
+        if (sendCount >= SEND_MAX_COUNT) {
+            webhookLogMapper.updateByIdAndStatusAndSendCount(new SurveyWebhookLogDO().setId(id)
+                    .setStatus(SurveyWebhookLogStatusEnum.FAILED.getStatus()).setErrorMessage("发送过程中断"),
+                    webhookLog.getStatus(), sendCount);
+            return;
+        }
+        // 1.3 抢占；发送次数同时加 1，之后回写时带上它，避免超时后的旧结果覆盖新结果
+        if (webhookLogMapper.updateByIdAndStatusAndSendCount(new SurveyWebhookLogDO().setId(id)
+                .setStatus(SurveyWebhookLogStatusEnum.SENDING.getStatus()).setSendCount(sendCount + 1)
+                .setLastSendTime(LocalDateTime.now()), webhookLog.getStatus(), sendCount) == 0) {
+            return;
+        }
+        webhookLog.setSendCount(sendCount + 1);
+        // 2. 发送；地址与密钥取问卷的当前配置
+        SurveyDO survey = surveyService.getActiveSurvey(webhookLog.getSurveyId());
+        SurveyDO.Webhook webhook = survey != null ? findFirst(CollUtil.emptyIfNull(survey.getWebhooks()),
+                item -> item.getId().equals(webhookLog.getWebhookId())) : null;
+        if (webhook == null || !Boolean.TRUE.equals(webhook.getEnabled())) {
+            updateResult(webhookLog, new SurveyWebhookSendResultBO().setErrorMessage("订阅已删除或停用"), false);
+            return;
+        }
+        if (ObjUtil.notEqual(webhook.getPreset(), webhookLog.getPreset())) {
+            updateResult(webhookLog, new SurveyWebhookSendResultBO().setErrorMessage("订阅的渠道预设已变更"), false);
+            return;
+        }
+        SurveyWebhookSendResultBO result = sendRequest(webhook.getPreset(), webhook.getUrl(), webhook.getSecret(),
+                String.valueOf(id), String.valueOf(webhookLog.getEventType()), webhookLog.getRequestBody());
+        // 3. 回写结果
+        updateResult(webhookLog, result, true);
+    }
+
+    /**
+     * 回写发送结果；失败且允许重试时，由补偿任务在重试时间之后再次发送
+     */
+    private void updateResult(SurveyWebhookLogDO webhookLog, SurveyWebhookSendResultBO result, boolean retryable) {
+        SurveyWebhookLogDO updateObj = new SurveyWebhookLogDO().setId(webhookLog.getId())
+                .setHttpStatus(result.getHttpStatus())
+                .setResponseBody(truncate(result.getResponseBody(), RESPONSE_BODY_MAX_LENGTH))
+                .setErrorMessage(truncate(result.getErrorMessage(), ERROR_MESSAGE_MAX_LENGTH));
+        if (result.getSuccess()) {
+            updateObj.setStatus(SurveyWebhookLogStatusEnum.SUCCESS.getStatus());
+        } else if (retryable && webhookLog.getSendCount() < SEND_MAX_COUNT) {
+            updateObj.setStatus(SurveyWebhookLogStatusEnum.PENDING.getStatus())
+                    .setNextRetryTime(LocalDateTime.now().plus(RETRY_DELAYS[webhookLog.getSendCount() - 1]));
+        } else {
+            updateObj.setStatus(SurveyWebhookLogStatusEnum.FAILED.getStatus());
+        }
+        webhookLogMapper.updateByIdAndStatusAndSendCount(updateObj,
+                SurveyWebhookLogStatusEnum.SENDING.getStatus(), webhookLog.getSendCount());
+    }
+
+    /**
+     * 截断到字段长度，预留省略号的位置；没有响应或没有错误时为 null
+     */
+    private static String truncate(String text, int maxLength) {
+        return text != null ? SurveyTextUtils.truncate(text, maxLength - 1) : null;
+    }
+
+    @Override
+    public int retryWebhookList() {
+        LocalDateTime now = LocalDateTime.now();
+        List<Long> ids = webhookLogMapper.selectIdListByRetry(now, now.minus(SENDING_TIMEOUT), RETRY_BATCH_SIZE);
+        ids.forEach(id -> {
+            try {
+                sendWebhook(id);
+            } catch (Exception e) {
+                log.error("[retryWebhookList][投递日志({}) 发送异常]", id, e);
+            }
+        });
+        return ids.size();
+    }
+
+    /**
+     * 发送一次请求，不抛出异常
+     *
+     * @param preset 渠道预设
+     * @param url 地址
+     * @param secret 签名密钥，可为空
+     * @param deliveryId 投递编号
+     * @param event 事件类型
+     * @param body 请求体
+     * @return 发送结果
+     */
+    @VisibleForTesting
+    SurveyWebhookSendResultBO sendRequest(Integer preset, String url, String secret, String deliveryId,
+                                          String event, String body) {
+        SurveyWebhookSendResultBO result = new SurveyWebhookSendResultBO();
+        try {
+            // 1. 校验地址
+            SurveyWebhookUtils.validateUrl(url);
+
+            // 2. 发送；不跟随重定向，避免签名与载荷被转发到未配置的地址
+            SurveyWebhookRequestBuildRespBO request = SurveyWebhookUtils.buildRequest(preset, url, secret, deliveryId,
+                    event, body, System.currentTimeMillis());
+            try (HttpResponse response = HttpUtil.createPost(request.getUrl()).setFollowRedirects(false)
+                    .timeout(REQUEST_TIMEOUT).addHeaders(request.getHeaders()).body(request.getBody()).execute()) {
+                result.setHttpStatus(response.getStatus())
+                        .setResponseBody(StrUtil.maxLength(response.body(), RESPONSE_MAX_LENGTH));
+                if (!response.isOk()) {
+                    return result.setErrorMessage("HTTP 状态码 " + response.getStatus());
+                }
+            }
+
+            // 3. 解析结果；群机器人出错时，HTTP 状态码仍为 200
+            if (isRobot(preset)) {
+                result.setPlatformCode(SurveyWebhookUtils.getPlatformCode(preset, result.getResponseBody()));
+                if (ObjUtil.notEqual(result.getPlatformCode(), "0")) {
+                    return result.setErrorMessage("平台返回码 " + StrUtil.nullToDefault(result.getPlatformCode(), "未知"));
+                }
+            }
+            return result.setSuccess(true);
+        } catch (ServiceException e) {
+            return result.setErrorMessage(e.getMessage());
+        } catch (Exception e) {
+            // 只打印异常信息，不打印完整地址，避免日志泄露机器人的令牌
+            log.warn("[sendRequest][投递({}) 请求失败，原因({})]", deliveryId, e.getMessage());
+            return result.setErrorMessage(e.getClass().getSimpleName() + "：" + StrUtil.nullToEmpty(e.getMessage()));
+        }
+    }
+
+    @Override
+    public void clearRequestBodyByAnswerId(Long answerId) {
+        webhookLogMapper.updateRequestBodyByAnswerId(answerId, SurveyWebhookUtils.EMPTY_PAYLOAD);
+        webhookLogMapper.updateFailedByAnswerId(answerId, SurveyWebhookUtils.ANSWER_DELETED_MESSAGE);
+    }
+
+    @Override
+    public PageResult<SurveyWebhookLogDO> getWebhookLogPage(SurveyWebhookLogPageReqVO pageReqVO, Long userId) {
+        SurveyDO survey = permissionService.validateSurveyWritable(pageReqVO.getSurveyId(), userId);
+        PageResult<SurveyWebhookLogDO> pageResult = webhookLogMapper.selectPage(pageReqVO);
+        pageResult.getList().forEach(webhookLog -> hideAnonymousTime(survey, webhookLog));
+        return pageResult;
+    }
+
+    @Override
+    public SurveyWebhookLogDO getWebhookLog(Long id, Long userId) {
+        SurveyWebhookLogDO webhookLog = webhookLogMapper.selectById(id);
+        if (webhookLog != null) {
+            hideAnonymousTime(permissionService.validateSurveyWritable(webhookLog.getSurveyId(), userId), webhookLog);
+        }
+        return webhookLog;
+    }
+
+    /**
+     * 匿名问卷的时间只保留到日期，与答卷列表一致，避免按投递时刻关联到填写人
+     */
+    private static void hideAnonymousTime(SurveyDO survey, SurveyWebhookLogDO webhookLog) {
+        if (!Boolean.TRUE.equals(survey.getAnonymous())) {
+            return;
+        }
+        webhookLog.setNextRetryTime(null)
+                .setLastSendTime(LocalDateTimeUtils.getDayBeginTime(webhookLog.getLastSendTime()));
+        webhookLog.setCreateTime(LocalDateTimeUtils.getDayBeginTime(webhookLog.getCreateTime()));
+    }
+
+    @Override
+    public void resendWebhookLog(Long id, Long userId) {
+        // 1.1 校验存在与权限
+        SurveyWebhookLogDO webhookLog = webhookLogMapper.selectById(id);
+        if (webhookLog == null) {
+            throw exception(WEBHOOK_LOG_NOT_EXISTS);
+        }
+        SurveyDO survey = permissionService.validateSurveyWritable(webhookLog.getSurveyId(), userId);
+        // 1.2 校验请求体可以重新推送；原请求体按旧渠道预设拼装，不能发往变更后的地址
+        SurveyDO.Webhook webhook = validateWebhookExists(survey, webhookLog.getWebhookId());
+        if (SurveyWebhookUtils.EMPTY_PAYLOAD.equals(webhookLog.getRequestBody())) {
+            throw exception(WEBHOOK_LOG_ANSWER_DELETED);
+        }
+        if (ObjUtil.notEqual(webhook.getPreset(), webhookLog.getPreset())) {
+            throw exception(WEBHOOK_LOG_PRESET_CHANGED);
+        }
+        // 1.3 校验状态；未完成的由补偿任务处理
+        if (SurveyWebhookLogStatusEnum.SUCCESS.getStatus().equals(webhookLog.getStatus())) {
+            throw exception(WEBHOOK_LOG_SUCCESS);
+        }
+        if (ObjUtil.notEqual(webhookLog.getStatus(), SurveyWebhookLogStatusEnum.FAILED.getStatus())) {
+            throw exception(WEBHOOK_LOG_SENDING);
+        }
+        // 2. 重置发送次数后异步发送
+        if (webhookLogMapper.updateByIdAndStatusAndSendCount(new SurveyWebhookLogDO().setId(id)
+                .setRequestUrl(SurveyWebhookUtils.maskUrl(webhook.getUrl())).setSendCount(0)
+                .setStatus(SurveyWebhookLogStatusEnum.PENDING.getStatus())
+                .setNextRetryTime(LocalDateTime.now().plusSeconds(FIRST_RETRY_SECONDS)),
+                webhookLog.getStatus(), webhookLog.getSendCount()) == 0) {
+            throw exception(WEBHOOK_LOG_SENDING);
+        }
+        submitWebhook(id);
+    }
+
+    @Override
+    public SurveyWebhookTestRespVO testWebhook(SurveyWebhookTestReqVO reqVO, Long userId) {
+        // 1. 未填写的地址、密钥取已保存的值
+        SurveyDO survey = permissionService.validateSurveyWritable(reqVO.getSurveyId(), userId);
+        String url = reqVO.getUrl();
+        String secret = reqVO.getSecret();
+        if (StrUtil.isNotEmpty(reqVO.getWebhookId())) {
+            SurveyDO.Webhook webhook = validateWebhookExists(survey, reqVO.getWebhookId());
+            url = StrUtil.isNotBlank(url) ? url : webhook.getUrl();
+            secret = secret != null ? secret : webhook.getSecret();
+        }
+        SurveyWebhookUtils.validateUrl(url);
+        // 2. 发送
+        long startTime = System.currentTimeMillis();
+        SurveyWebhookSendResultBO result = sendRequest(reqVO.getPreset(), url, secret,
+                IdUtil.fastSimpleUUID(), SurveyWebhookUtils.EVENT_TEST,
+                SurveyWebhookUtils.buildTestPayload(reqVO.getPreset(), survey));
+        String message = result.getSuccess() ? result.getResponseBody()
+                : StrUtil.join("；", CollUtil.removeBlank(CollUtil.newArrayList(
+                        result.getErrorMessage(), result.getResponseBody())));
+        return new SurveyWebhookTestRespVO().setSuccess(result.getSuccess()).setHttpStatus(result.getHttpStatus())
+                .setPlatformCode(result.getPlatformCode()).setCostMs(System.currentTimeMillis() - startTime)
+                .setMessage(SurveyTextUtils.truncate(StrUtil.nullToEmpty(message), TEST_MESSAGE_MAX_LENGTH));
+    }
+
+    /**
+     * 校验 Webhook 订阅存在
+     */
+    @VisibleForTesting
+    static SurveyDO.Webhook validateWebhookExists(SurveyDO survey, String webhookId) {
+        SurveyDO.Webhook webhook = findFirst(CollUtil.emptyIfNull(survey.getWebhooks()),
+                item -> item.getId().equals(webhookId));
+        if (webhook == null) {
+            throw exception(WEBHOOK_NOT_EXISTS);
+        }
+        return webhook;
+    }
+
+    @Override
+    public void deleteWebhookLogListBySurveyId(Long surveyId) {
+        webhookLogMapper.deleteListBySurveyId(surveyId);
+    }
+
+    /**
+     * 获得自身的代理对象，解决 @Async 在类内调用时不生效的问题
+     *
+     * @return 自己
+     */
+    private SurveyWebhookLogServiceImpl getSelf() {
+        return SpringUtil.getBean(getClass());
+    }
+
+}
