@@ -1,10 +1,12 @@
 package cn.iocoder.yudao.framework.common.util.object;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.bean.copier.CopyOptions;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -18,6 +20,10 @@ import java.util.function.Consumer;
 public class BeanUtils {
 
     public static <T> T toBean(Object source, Class<T> targetClass) {
+        // Map 忽略 key 大小写：不同数据库返回的列名大小写不同。CopyOptions 是可变对象，所以每次新建
+        if (source instanceof Map) {
+            return BeanUtil.toBean(source, targetClass, CopyOptions.create().setIgnoreCase(true));
+        }
         return BeanUtil.toBean(source, targetClass);
     }
 

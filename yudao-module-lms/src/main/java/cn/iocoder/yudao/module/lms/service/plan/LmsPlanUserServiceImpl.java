@@ -1,0 +1,613 @@
+package cn.iocoder.yudao.module.lms.service.plan;
+
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.map.MapUtil;
+import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
+import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.user.LmsPlanUserAssignReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.user.LmsPlanUserPageReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.user.LmsPlanUserQuitReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.user.LmsPlanUserUrgeReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalPlanCatalogPageReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.plan.LmsPortalPlanPageReqVO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanAttendanceDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanCourseDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanScheduleDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanUserDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
+import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanUserMapper;
+import cn.iocoder.yudao.module.lms.enums.LmsNotifyTemplateConstants;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsAttendanceStatusEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanJoinModeEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScheduleStatusEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserSourceEnum;
+import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserStatusEnum;
+import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
+import cn.iocoder.yudao.module.lms.service.certificate.LmsCertificateService;
+import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
+import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
+import cn.iocoder.yudao.module.system.api.notify.dto.NotifySendSingleToUserReqDTO;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap2;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
+import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
+
+/**
+ * LMS 培训计划学员 Service 实现类
+ *
+ * @author 芋道源码
+ */
+@Service
+@Validated
+@Slf4j
+public class LmsPlanUserServiceImpl implements LmsPlanUserService {
+
+    /**
+     * 展开名单、重算结业时，每批处理的人数
+     */
+    private static final int BATCH_SIZE = 500;
+    /**
+     * 催学的最小间隔
+     */
+    private static final Duration URGE_INTERVAL = Duration.ofHours(24);
+
+    @Resource
+    private LmsPlanUserMapper planUserMapper;
+
+    @Resource
+    @Lazy // 延迟，避免循环依赖报错
+    private LmsPlanService planService;
+    @Resource
+    @Lazy // 延迟，避免循环依赖报错
+    private LmsPlanScheduleService scheduleService;
+    @Resource
+    @Lazy // 延迟，避免循环依赖报错
+    private LmsPlanAttendanceService attendanceService;
+    @Resource
+    private LmsEnrollmentService enrollmentService;
+    @Resource
+    @Lazy // 延迟，避免循环依赖报错
+    private LmsCertificateService certificateService;
+
+    @Resource
+    private AdminUserApi adminUserApi;
+    @Resource
+    private DeptApi deptApi;
+    @Resource
+    private NotifyMessageSendApi notifyMessageSendApi;
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void createPlanUsersForPublish(LmsPlanDO plan) {
+        // 情况一：指定人员由管理员在发布后指派，仅自主报名由学员自行报名，都不展开名单
+        if (LmsPlanScopeTypeEnum.USER.getType().equals(plan.getScopeType())
+                || LmsPlanJoinModeEnum.SELF.getMode().equals(plan.getJoinMode())) {
+            return;
+        }
+
+        // 情况二：按人群范围分批展开
+        List<AdminUserRespDTO> users = getScopeUsers(plan);
+        CollUtil.split(users, BATCH_SIZE).forEach(list ->
+                joinPlan(plan, list, LmsPlanUserSourceEnum.ASSIGN.getSource()));
+    }
+
+    /**
+     * 查询人群范围内的启用用户；部门范围包含子部门
+     */
+    private List<AdminUserRespDTO> getScopeUsers(LmsPlanDO plan) {
+        List<AdminUserRespDTO> users;
+        if (LmsPlanScopeTypeEnum.ALL.getType().equals(plan.getScopeType())) {
+            users = adminUserApi.getUserListByStatus(CommonStatusEnum.ENABLE.getStatus());
+        } else if (LmsPlanScopeTypeEnum.DEPT.getType().equals(plan.getScopeType())) {
+            Set<Long> deptIds = new HashSet<>(plan.getScopeIds());
+            deptIds.addAll(convertSet(deptApi.getChildDeptList(plan.getScopeIds()), DeptRespDTO::getId));
+            users = adminUserApi.getUserListByDeptIds(deptIds);
+        } else if (LmsPlanScopeTypeEnum.POST.getType().equals(plan.getScopeType())) {
+            users = adminUserApi.getUserListByPostIds(plan.getScopeIds());
+        } else {
+            users = Collections.emptyList();
+        }
+        return filterList(users, user -> CommonStatusEnum.isEnable(user.getStatus()));
+    }
+
+    /**
+     * 学员入班：先展开选课，再写入名单，最后占用名额；名额不足时整体回滚
+     *
+     * 调用方的事务需要使用读已提交，锁定计划后才能读取到最新的名单
+     *
+     * @param plan   培训计划
+     * @param users  用户列表
+     * @param source 来源
+     * @return 入班人数
+     */
+    private int joinPlan(LmsPlanDO plan, Collection<AdminUserRespDTO> users, Integer source) {
+        if (CollUtil.isEmpty(users)) {
+            return 0;
+        }
+        // 1. 锁定计划，过滤出需要入班的学员；锁定后再查询名单，避免并发重复入班
+        planService.validatePlanExistsForUpdate(plan.getId());
+        List<LmsPlanUserDO> existsList = planUserMapper.selectListByPlanIdAndUserIds(plan.getId(),
+                convertSet(users, AdminUserRespDTO::getId));
+        Map<Long, LmsPlanUserDO> existsMap = convertMap(existsList, LmsPlanUserDO::getUserId);
+        List<AdminUserRespDTO> joinUsers = filterList(users, user -> {
+            LmsPlanUserDO exists = existsMap.get(user.getId());
+            return exists == null || LmsPlanUserStatusEnum.QUIT.getStatus().equals(exists.getStatus());
+        });
+        if (CollUtil.isEmpty(joinUsers)) {
+            return 0;
+        }
+
+        // 2. 展开选课
+        Map<Long, Long> userDeptMap = convertMap(joinUsers, AdminUserRespDTO::getId,
+                user -> ObjUtil.defaultIfNull(user.getDeptId(), 0L));
+        List<LmsPlanCourseDO> planCourses = planService.getPlanCourseList(Collections.singleton(plan.getId()));
+        enrollmentService.createPlanEnrollments(plan, planCourses, userDeptMap);
+
+        // 3. 写入名单，已退班的原行复活
+        LocalDateTime now = LocalDateTime.now();
+        List<LmsPlanUserDO> createList = new ArrayList<>();
+        List<Long> rejoinUserIds = new ArrayList<>();
+        joinUsers.forEach(user -> {
+            LmsPlanUserDO planUser = new LmsPlanUserDO().setDeptId(userDeptMap.get(user.getId())).setSource(source)
+                    .setStatus(LmsPlanUserStatusEnum.TRAINING.getStatus()).setEnrollTime(now);
+            LmsPlanUserDO exists = existsMap.get(user.getId());
+            if (exists == null) {
+                createList.add(planUser.setPlanId(plan.getId()).setUserId(user.getId()));
+                return;
+            }
+            if (planUserMapper.updateRejoinById(exists.getId(), planUser) == 0) {
+                throw exception(PLAN_USER_ALREADY_JOINED);
+            }
+            rejoinUserIds.add(user.getId());
+        });
+        if (CollUtil.isNotEmpty(createList)) {
+            planUserMapper.insertBatch(createList);
+        }
+
+        // 4. 占用名额
+        planService.increasePlanEnrolledCount(plan.getId(), joinUsers.size());
+
+        // 5. 复活的学员可能已完成全部课程，重算结业
+        if (CollUtil.isNotEmpty(rejoinUserIds)) {
+            List<LmsPlanUserDO> rejoinPlanUsers = planUserMapper.selectListByPlanIdAndUserIds(plan.getId(), rejoinUserIds);
+            settlePlanUserList(plan, rejoinPlanUsers, false);
+        }
+        return joinUsers.size();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED) // 复活的学员，按最新的选课与考勤重算
+    public Integer assignPlanUsers(LmsPlanUserAssignReqVO assignReqVO) {
+        // 1.1 校验计划进行中
+        LmsPlanDO plan = planService.validatePlanExists(assignReqVO.getPlanId());
+        if (ObjUtil.notEqual(plan.getStatus(), LmsPlanStatusEnum.PUBLISHED.getStatus())) {
+            throw exception(PLAN_STATUS_NOT_PUBLISHED);
+        }
+        // 1.2 校验学员
+        Set<Long> userIds = new LinkedHashSet<>(assignReqVO.getUserIds());
+        adminUserApi.validateUserList(userIds);
+        List<AdminUserRespDTO> users = adminUserApi.getUserList(userIds);
+
+        // 2. 入班
+        return joinPlan(plan, users, LmsPlanUserSourceEnum.ASSIGN.getSource());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void quitPlanUser(LmsPlanUserQuitReqVO quitReqVO) {
+        // 1. 校验学员存在
+        LmsPlanUserDO planUser = planUserMapper.selectById(quitReqVO.getId());
+        if (planUser == null) {
+            throw exception(PLAN_USER_NOT_EXISTS);
+        }
+
+        // 2. 退班
+        quitPlanUser0(planUser, quitReqVO.getReason());
+    }
+
+    /**
+     * 退班：先退未完成的计划选课，再更新学员状态，最后释放名额
+     */
+    private void quitPlanUser0(LmsPlanUserDO planUser, String reason) {
+        if (ObjUtil.notEqual(planUser.getStatus(), LmsPlanUserStatusEnum.TRAINING.getStatus())) {
+            throw exception(PLAN_USER_CANNOT_QUIT);
+        }
+        planService.validatePlanExistsForUpdate(planUser.getPlanId()); // 与入班使用相同的加锁顺序，避免死锁
+        enrollmentService.withdrawPlanEnrollments(planUser.getPlanId(), planUser.getUserId());
+        if (planUserMapper.updateByIdAndStatus(planUser.getId(), planUser.getStatus(), new LmsPlanUserDO()
+                .setStatus(LmsPlanUserStatusEnum.QUIT.getStatus()).setQuitTime(LocalDateTime.now()).setQuitReason(reason)) == 0) {
+            throw exception(PLAN_USER_CANNOT_QUIT);
+        }
+        planService.decreasePlanEnrolledCount(planUser.getPlanId(), 1);
+    }
+
+    @Override
+    public Integer urgePlanUsers(LmsPlanUserUrgeReqVO urgeReqVO) {
+        // 1.1 校验计划进行中，且站内信模板可用
+        LmsPlanDO plan = planService.validatePlanExists(urgeReqVO.getPlanId());
+        if (ObjUtil.notEqual(plan.getStatus(), LmsPlanStatusEnum.PUBLISHED.getStatus())) {
+            throw exception(PLAN_STATUS_NOT_PUBLISHED);
+        }
+        notifyMessageSendApi.validateNotifyTemplateEnabled(LmsNotifyTemplateConstants.PLAN_URGE);
+        // 1.2 查询在训学员
+        List<LmsPlanUserDO> planUsers = getTrainingPlanUserList(plan.getId());
+        if (CollUtil.isNotEmpty(urgeReqVO.getUserIds())) {
+            planUsers = filterList(planUsers, planUser -> urgeReqVO.getUserIds().contains(planUser.getUserId()));
+        }
+        if (CollUtil.isEmpty(planUsers)) {
+            throw exception(PLAN_USER_NOT_EXISTS);
+        }
+
+        // 2. 逐个催学；先更新催学时间再发送，避免并发重复催学
+        LocalDateTime now = LocalDateTime.now();
+        int count = 0;
+        for (LmsPlanUserDO planUser : planUsers) {
+            if (planUserMapper.updateLastRemindTime(planUser.getId(), now, now.minus(URGE_INTERVAL)) == 0) {
+                continue;
+            }
+            sendUrgeMessage(plan, planUser);
+            count++;
+        }
+        if (count == 0) {
+            throw exception(PLAN_USER_REMIND_TOO_OFTEN);
+        }
+        return count;
+    }
+
+    private void sendUrgeMessage(LmsPlanDO plan, LmsPlanUserDO planUser) {
+        try {
+            notifyMessageSendApi.sendSingleMessageToAdmin(new NotifySendSingleToUserReqDTO().setUserId(planUser.getUserId())
+                    .setTemplateCode(LmsNotifyTemplateConstants.PLAN_URGE)
+                    .setTemplateParams(MapUtil.<String, Object>builder("planName", plan.getName())
+                            .put("progress", planUser.getProgress())
+                            .put("endTime", LocalDateTimeUtil.formatNormal(plan.getEndTime())).build()));
+        } catch (Exception ex) {
+            // 单个学员发送失败，不影响其他学员
+            log.error("[sendUrgeMessage][计划({}) 学员({}) 发送催学站内信失败]", plan.getId(), planUser.getUserId(), ex);
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED) // 复活的学员，按最新的选课与考勤重算
+    public void enrollPlan(Long userId, Long planId) {
+        // 1.1 校验计划开放报名、未截止且在人群范围内
+        LmsPlanDO plan = planService.getPlan(planId);
+        LocalDateTime now = LocalDateTime.now();
+        if (!isOpenForEnroll(plan, now)) {
+            throw exception(PORTAL_PLAN_NOT_OPEN);
+        }
+        if (now.isAfter(ObjUtil.defaultIfNull(plan.getEnrollEndTime(), plan.getEndTime()))) {
+            throw exception(PORTAL_PLAN_ENROLL_ENDED);
+        }
+        AdminUserRespDTO user = adminUserApi.validateUser(userId);
+        if (!isInScope(plan, user, getUserDeptIds(user))) {
+            throw exception(PORTAL_PLAN_OUT_OF_SCOPE);
+        }
+
+        // 2. 入班；已在班或已结业的不允许重复报名
+        if (joinPlan(plan, Collections.singleton(user), LmsPlanUserSourceEnum.SELF.getSource()) == 0) {
+            throw exception(PLAN_USER_ALREADY_JOINED);
+        }
+    }
+
+    private static boolean isOpenForEnroll(LmsPlanDO plan, LocalDateTime now) {
+        return plan != null && LmsPlanStatusEnum.PUBLISHED.getStatus().equals(plan.getStatus())
+                && ObjectUtils.equalsAny(plan.getJoinMode(), LmsPlanJoinModeEnum.SELF.getMode(), LmsPlanJoinModeEnum.BOTH.getMode())
+                && !plan.getEndTime().isBefore(now);
+    }
+
+    /**
+     * 查询用户所在部门及其全部上级部门的编号
+     */
+    private Set<Long> getUserDeptIds(AdminUserRespDTO user) {
+        if (user.getDeptId() == null) {
+            return Collections.emptySet();
+        }
+        List<DeptRespDTO> parentDepts = deptApi.getParentDeptList(user.getDeptId());
+        Set<Long> deptIds = convertSet(parentDepts, DeptRespDTO::getId);
+        deptIds.add(user.getDeptId());
+        return deptIds;
+    }
+
+    private static boolean isInScope(LmsPlanDO plan, AdminUserRespDTO user, Set<Long> userDeptIds) {
+        if (LmsPlanScopeTypeEnum.ALL.getType().equals(plan.getScopeType())) {
+            return true;
+        }
+        if (LmsPlanScopeTypeEnum.DEPT.getType().equals(plan.getScopeType())) {
+            return CollUtil.containsAny(plan.getScopeIds(), userDeptIds);
+        }
+        return LmsPlanScopeTypeEnum.POST.getType().equals(plan.getScopeType())
+                && CollUtil.containsAny(plan.getScopeIds(), user.getPostIds());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void quitPlan(Long userId, Long planId) {
+        // 1. 校验自主报名且在训，计划进行中
+        LmsPlanUserDO planUser = planUserMapper.selectByPlanIdAndUserId(planId, userId);
+        if (planUser == null) {
+            throw exception(PLAN_USER_NOT_EXISTS);
+        }
+        LmsPlanDO plan = planService.getPlan(planId);
+        if (ObjUtil.notEqual(planUser.getSource(), LmsPlanUserSourceEnum.SELF.getSource())
+                || ObjUtil.notEqual(planUser.getStatus(), LmsPlanUserStatusEnum.TRAINING.getStatus())
+                || plan == null || ObjUtil.notEqual(plan.getStatus(), LmsPlanStatusEnum.PUBLISHED.getStatus())) {
+            throw exception(PORTAL_PLAN_CANNOT_QUIT);
+        }
+
+        // 2. 退班
+        quitPlanUser0(planUser, "学员自助退班");
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED) // 锁定学员后，读取最新的选课与考勤
+    public void recalculatePlanUser(Long planId, Long userId) {
+        // 1.1 只处理进行中的计划
+        LmsPlanDO plan = planService.getPlan(planId);
+        if (plan == null || ObjUtil.notEqual(plan.getStatus(), LmsPlanStatusEnum.PUBLISHED.getStatus())) {
+            return;
+        }
+        // 1.2 锁定学员，只处理在训学员
+        LmsPlanUserDO planUser = planUserMapper.selectByPlanIdAndUserIdForUpdate(planId, userId);
+        if (planUser == null || ObjUtil.notEqual(planUser.getStatus(), LmsPlanUserStatusEnum.TRAINING.getStatus())) {
+            return;
+        }
+
+        // 2. 重算结业
+        settlePlanUserList(plan, Collections.singletonList(planUser), false);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED) // 锁定学员后，读取最新的选课与考勤
+    public void recalculatePlan(Long planId) {
+        LmsPlanDO plan = planService.getPlan(planId);
+        if (plan == null || ObjUtil.notEqual(plan.getStatus(), LmsPlanStatusEnum.PUBLISHED.getStatus())) {
+            return;
+        }
+        settleTrainingPlanUsers(plan, false);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void settlePlanUsers(LmsPlanDO plan) {
+        settleTrainingPlanUsers(plan, true);
+    }
+
+    private void settleTrainingPlanUsers(LmsPlanDO plan, boolean last) {
+        List<LmsPlanUserDO> planUsers = planUserMapper.selectListByPlanIdAndStatusForUpdate(plan.getId(),
+                LmsPlanUserStatusEnum.TRAINING.getStatus());
+        settlePlanUserList(plan, planUsers, last);
+    }
+
+    /**
+     * 批量判定学员的结业情况；计划课程与排课只查询一次，选课与考勤按批查询，避免逐个学员查询
+     *
+     * @param plan      培训计划
+     * @param planUsers 已锁定的在训学员
+     * @param last      是否终态结算；是则未达标的置为未结业
+     */
+    private void settlePlanUserList(LmsPlanDO plan, List<LmsPlanUserDO> planUsers, boolean last) {
+        if (CollUtil.isEmpty(planUsers)) {
+            return;
+        }
+        // 1. 查询必修课程、未取消的必到场次
+        List<LmsPlanCourseDO> planCourses = planService.getPlanCourseList(Collections.singleton(plan.getId()));
+        List<LmsPlanCourseDO> requiredCourses = filterList(planCourses, planCourse -> Boolean.TRUE.equals(planCourse.getRequired()));
+        List<LmsPlanScheduleDO> schedules = scheduleService.getScheduleList(Collections.singleton(plan.getId()));
+        List<LmsPlanScheduleDO> requiredSchedules = filterList(schedules, schedule -> Boolean.TRUE.equals(schedule.getRequired())
+                && LmsPlanScheduleStatusEnum.NORMAL.getStatus().equals(schedule.getStatus()));
+
+        // 2. 分批查询学员的选课与考勤，判定结业
+        CollUtil.split(planUsers, BATCH_SIZE).forEach(list -> {
+            Set<Long> userIds = convertSet(list, LmsPlanUserDO::getUserId);
+            List<LmsEnrollmentDO> enrollments = enrollmentService.getEnrollmentListByPlanIdAndUserIds(plan.getId(), userIds);
+            Map<Long, List<LmsEnrollmentDO>> enrollmentMap = convertMultiMap(enrollments, LmsEnrollmentDO::getUserId);
+            List<LmsPlanAttendanceDO> attendances = attendanceService.getAttendanceListByPlanIdAndUserIds(plan.getId(), userIds);
+            Map<Long, Set<Long>> passedScheduleIdMap = convertMultiMap2(
+                    filterList(attendances, attendance -> LmsAttendanceStatusEnum.isPassed(attendance.getStatus())),
+                    LmsPlanAttendanceDO::getUserId, LmsPlanAttendanceDO::getScheduleId);
+            List<LmsPlanUserDO> updateList = new ArrayList<>(list.size());
+            list.forEach(planUser -> updateList.add(buildSettledPlanUser(planUser, requiredCourses, requiredSchedules,
+                    enrollmentMap.getOrDefault(planUser.getUserId(), Collections.emptyList()),
+                    passedScheduleIdMap.getOrDefault(planUser.getUserId(), Collections.emptySet()), last)));
+            planUserMapper.updateBatch(updateList);
+
+            // 3. 结业后，颁发计划证书
+            updateList.forEach(planUser -> {
+                if (LmsPlanUserStatusEnum.PASSED.getStatus().equals(planUser.getStatus())) {
+                    certificateService.issuePlanCertificate(planUser.getId());
+                }
+            });
+        });
+    }
+
+    /**
+     * 构建单个学员的结业判定结果
+     *
+     * @param planUser          在训学员
+     * @param requiredCourses   必修课程
+     * @param requiredSchedules 未取消的必到场次
+     * @param enrollments       学员在计划内的选课
+     * @param passedScheduleIds 学员已到场的排课编号
+     * @param last              是否终态结算
+     * @return 更新对象
+     */
+    private static LmsPlanUserDO buildSettledPlanUser(LmsPlanUserDO planUser, List<LmsPlanCourseDO> requiredCourses,
+                                                      List<LmsPlanScheduleDO> requiredSchedules, List<LmsEnrollmentDO> enrollments,
+                                                      Set<Long> passedScheduleIds, boolean last) {
+        // 1.1 统计必修课程
+        Map<Long, LmsEnrollmentDO> enrollmentMap = convertMap(enrollments, LmsEnrollmentDO::getCourseId);
+        BigDecimal courseProgress = BigDecimal.ZERO;
+        int finishedCourseCount = 0;
+        for (LmsPlanCourseDO planCourse : requiredCourses) {
+            LmsEnrollmentDO enrollment = enrollmentMap.get(planCourse.getCourseId());
+            if (enrollment == null || LmsEnrollmentStatusEnum.WITHDRAWN.getStatus().equals(enrollment.getStatus())) {
+                continue;
+            }
+            courseProgress = courseProgress.add(ObjUtil.defaultIfNull(enrollment.getProgress(), BigDecimal.ZERO));
+            if (LmsEnrollmentStatusEnum.FINISHED.getStatus().equals(enrollment.getStatus())) {
+                finishedCourseCount++;
+            }
+        }
+        // 1.2 统计必到场次
+        int attendedCount = filterList(requiredSchedules, schedule -> passedScheduleIds.contains(schedule.getId())).size();
+        // 1.3 判断是否达到结业条件；没有必修课程和必到场次时，不放行结业
+        boolean hasCondition = CollUtil.isNotEmpty(requiredCourses) || CollUtil.isNotEmpty(requiredSchedules);
+        boolean passed = hasCondition && finishedCourseCount == requiredCourses.size()
+                && attendedCount == requiredSchedules.size();
+
+        // 2. 构建更新对象
+        LmsPlanUserDO updateObj = new LmsPlanUserDO().setId(planUser.getId()).setStatus(planUser.getStatus())
+                .setProgress(getProgress(passed, courseProgress, requiredCourses.size(), attendedCount, requiredSchedules.size()));
+        if (passed) {
+            updateObj.setStatus(LmsPlanUserStatusEnum.PASSED.getStatus()).setFinishTime(LocalDateTime.now());
+        } else if (last) {
+            updateObj.setStatus(LmsPlanUserStatusEnum.FAILED.getStatus());
+        }
+        return updateObj;
+    }
+
+    private static int getProgress(boolean passed, BigDecimal courseProgress, int courseCount, int attendedCount, int scheduleCount) {
+        if (passed) {
+            return 100;
+        }
+        // 必修进度取必修课程的平均进度；没有必修课程时，取必到场次的到场比例
+        if (courseCount > 0) {
+            return courseProgress.divide(BigDecimal.valueOf(courseCount), 0, RoundingMode.DOWN).intValue();
+        }
+        return scheduleCount == 0 ? 0 : attendedCount * 100 / scheduleCount;
+    }
+
+    @Override
+    public LmsPlanUserDO getPlanUser(Long planId, Long userId) {
+        return planUserMapper.selectByPlanIdAndUserId(planId, userId);
+    }
+
+    @Override
+    public LmsPlanUserDO getPlanUserForUpdate(Long id) {
+        return planUserMapper.selectByIdForUpdate(id);
+    }
+
+    @Override
+    public LmsPlanUserDO getPlanUserForUpdate(Long planId, Long userId) {
+        return planUserMapper.selectByPlanIdAndUserIdForUpdate(planId, userId);
+    }
+
+    @Override
+    public List<LmsPlanUserDO> getTrainingPlanUserList(Long planId) {
+        return planUserMapper.selectListByPlanIdAndStatus(planId, LmsPlanUserStatusEnum.TRAINING.getStatus());
+    }
+
+    @Override
+    public PageResult<LmsPlanUserDO> getPlanUserPage(LmsPlanUserPageReqVO pageReqVO) {
+        // 1.1 按昵称过滤学员
+        Set<Long> userIds = null;
+        if (StrUtil.isNotBlank(pageReqVO.getNickname())) {
+            List<AdminUserRespDTO> users = adminUserApi.getUserListByNickname(pageReqVO.getNickname());
+            if (CollUtil.isEmpty(users)) {
+                return PageResult.empty();
+            }
+            userIds = convertSet(users, AdminUserRespDTO::getId);
+        }
+        // 1.2 按部门过滤学员，包含子部门
+        Set<Long> deptIds = null;
+        if (pageReqVO.getDeptId() != null) {
+            List<DeptRespDTO> childDepts = deptApi.getChildDeptList(pageReqVO.getDeptId());
+            deptIds = convertSet(childDepts, DeptRespDTO::getId);
+            deptIds.add(pageReqVO.getDeptId());
+        }
+
+        // 2. 查询计划学员分页
+        return planUserMapper.selectPage(pageReqVO, userIds, deptIds);
+    }
+
+    @Override
+    public PageResult<LmsPlanUserDO> getAttendancePlanUserPage(PageParam pageParam, Long planId, Long scheduleId,
+                                                               Integer attendanceStatus, Collection<Integer> statuses) {
+        return planUserMapper.selectAttendancePage(pageParam, planId, scheduleId, attendanceStatus, statuses);
+    }
+
+    @Override
+    public PageResult<LmsPlanUserDO> getMyPlanUserPage(Long userId, LmsPortalPlanPageReqVO pageReqVO) {
+        return planUserMapper.selectPortalPage(pageReqVO, userId, Arrays.asList(LmsPlanUserStatusEnum.TRAINING.getStatus(),
+                LmsPlanUserStatusEnum.PASSED.getStatus(), LmsPlanUserStatusEnum.FAILED.getStatus()));
+    }
+
+    @Override
+    public PageResult<LmsPlanDO> getCatalogPlanPage(Long userId, LmsPortalPlanCatalogPageReqVO pageReqVO) {
+        // 1. 过滤出范围内的计划
+        LocalDateTime now = LocalDateTime.now();
+        AdminUserRespDTO user = adminUserApi.validateUser(userId);
+        Set<Long> userDeptIds = getUserDeptIds(user);
+        List<LmsPlanDO> plans = planService.getCatalogPlanList(now);
+        Set<Long> planIds = convertSet(plans, LmsPlanDO::getId, plan -> isInScope(plan, user, userDeptIds));
+
+        // 2. 查询分页
+        return planService.getCatalogPlanPage(pageReqVO, planIds, now);
+    }
+
+    @Override
+    public LmsPlanDO validateCatalogPlan(Long userId, Long planId) {
+        LmsPlanDO plan = planService.getPlan(planId);
+        if (!isOpenForEnroll(plan, LocalDateTime.now())) {
+            throw exception(PORTAL_PLAN_NOT_OPEN);
+        }
+        AdminUserRespDTO user = adminUserApi.validateUser(userId);
+        if (!isInScope(plan, user, getUserDeptIds(user))) {
+            throw exception(PORTAL_PLAN_OUT_OF_SCOPE);
+        }
+        return plan;
+    }
+
+    @Override
+    public Map<Long, LmsPlanUserDO> getPlanUserMap(Long userId, Collection<Long> planIds) {
+        if (CollUtil.isEmpty(planIds)) {
+            return Collections.emptyMap();
+        }
+        List<LmsPlanUserDO> planUsers = planUserMapper.selectListByUserIdAndPlanIds(userId, planIds);
+        return convertMap(planUsers, LmsPlanUserDO::getPlanId);
+    }
+
+    @Override
+    public Long getPlanUserCount(Collection<Long> planIds, Collection<Integer> statuses) {
+        return CollUtil.isEmpty(planIds) ? 0L : planUserMapper.selectCountByPlanIdsAndStatuses(planIds, statuses);
+    }
+
+}

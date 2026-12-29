@@ -1,10 +1,9 @@
 package cn.iocoder.yudao.module.lms.dal.mysql.study;
 
-import cn.hutool.core.bean.BeanUtil;
-import cn.hutool.core.bean.copier.CopyOptions;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.util.SqlDialectUtils;
@@ -177,8 +176,7 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
                         "SUM(CASE WHEN status = " + LmsEnrollmentStatusEnum.FINISHED.getStatus() + " THEN 1 ELSE 0 END) AS finishTotal")
                 .ne("status", LmsEnrollmentStatusEnum.WITHDRAWN.getStatus())
                 .groupBy("dept_id"));
-        // TODO @AI：这个抽到 BeanUtils 里？rows, LmsEnrollmentGroupStatRespBO.class？默认  CopyOptions.create().setIgnoreCase(true) 设置；
-        return BeanUtil.copyToList(rows, LmsEnrollmentGroupStatRespBO.class, CopyOptions.create().setIgnoreCase(true));
+        return BeanUtils.toBean(rows, LmsEnrollmentGroupStatRespBO.class);
     }
 
     /**
@@ -194,8 +192,7 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
                 .ne("status", LmsEnrollmentStatusEnum.WITHDRAWN.getStatus())
                 .groupBy("course_id")
                 .orderByDesc("total").orderByAsc("course_id")).getRecords();
-        // TODO @AI：这个抽到 BeanUtils 里？rows, LmsEnrollmentGroupStatRespBO.class？默认  CopyOptions.create().setIgnoreCase(true) 设置；
-        return BeanUtil.copyToList(rows, LmsEnrollmentGroupStatRespBO.class, CopyOptions.create().setIgnoreCase(true));
+        return BeanUtils.toBean(rows, LmsEnrollmentGroupStatRespBO.class);
     }
 
 }
