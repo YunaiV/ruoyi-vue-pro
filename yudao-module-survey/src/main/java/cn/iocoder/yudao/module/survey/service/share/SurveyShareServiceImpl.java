@@ -122,12 +122,11 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     private SurveyAnswerUpdateService answerUpdateService;
     @Resource
     private SurveyOptionQuotaService optionQuotaService;
+    @Resource
+    private CaptchaService captchaService;
 
     @Resource
     private TenantCommonApi tenantCommonApi;
-
-    @Resource
-    private CaptchaService captchaService;
 
     // ========== 公开填报 ==========
 
