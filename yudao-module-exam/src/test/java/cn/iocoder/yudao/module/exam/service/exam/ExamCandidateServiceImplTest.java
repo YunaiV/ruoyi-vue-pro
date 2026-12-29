@@ -5,6 +5,8 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.exam.controller.admin.certificate.vo.certificate.ExamCertificatePendingUserPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidateAddReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidateImportExcelVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidateImportRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidatePageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminationSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperComposeSaveReqVO;
@@ -69,6 +71,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.CANDIDATE_IMPORT_LIST_IS_EMPTY;
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.USER_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -143,6 +146,8 @@ public class ExamCandidateServiceImplTest extends BaseDbUnitTest {
         for (Long userId : Arrays.asList(ADMIN_USER_ID, USER_ID_A, USER_ID_B, MARKER_USER_ID)) {
             AdminUserRespDTO user = new AdminUserRespDTO();
             user.setId(userId);
+            user.setUsername("user" + userId);
+            user.setMobile(String.valueOf(15600000000L + userId));
             user.setNickname("用户" + userId);
             user.setDeptId(10L);
             user.setStatus(CommonStatusEnum.ENABLE.getStatus());
@@ -292,6 +297,106 @@ public class ExamCandidateServiceImplTest extends BaseDbUnitTest {
                 .setExaminationId(examinationId).setUserIds(Collections.singletonList(MARKER_USER_ID))), USER_NOT_EXISTS);
         // 断言：未插入考生
         assertNull(candidateService.getCandidateByExaminationIdAndUserId(examinationId, MARKER_USER_ID));
+    }
+
+    @Test
+    public void testImportCandidateList_success() {
+        // 准备参数：名单中只有 A
+        Long examinationId = createExam(false, exam -> exam.setScopeUserIds(Collections.singletonList(USER_ID_A)));
+        // mock 方法：额外包含两个没有账号、手机号的用户，不影响匹配
+        List<AdminUserRespDTO> users = new ArrayList<>(
+                adminUserApi.getUserListByStatus(CommonStatusEnum.ENABLE.getStatus()));
+        users.add(new AdminUserRespDTO().setId(301L).setMobile(""));
+        users.add(new AdminUserRespDTO().setId(302L).setMobile(""));
+        when(adminUserApi.getUserListByStatus(CommonStatusEnum.ENABLE.getStatus())).thenReturn(users);
+
+        // 调用：B 按账号（前后有空格），MARKER 按手机号，ADMIN 账号与手机号一致
+        ExamCandidateImportRespVO respVO = candidateService.importCandidateList(examinationId, Arrays.asList(
+                buildImportVO(" user102 ", null), buildImportVO("", "15600000201"),
+                buildImportVO("user1", "15600000001")));
+        // 断言
+        assertEquals(Arrays.asList("用户102（user102）", "用户201（user201）", "用户1（user1）"), respVO.getCreateNames());
+        assertEquals(Collections.emptyList(), respVO.getSkipNames());
+        assertEquals(Collections.emptyMap(), respVO.getFailureNames());
+        assertEquals(4, candidateService.getCandidateListByExaminationId(examinationId).size());
+        ExamCandidateDO marker = candidateService.getCandidateByExaminationIdAndUserId(examinationId, MARKER_USER_ID);
+        assertEquals(ExamCandidateStatusEnum.NORMAL.getStatus(), marker.getStatus());
+        assertEquals(ExamPassStatusEnum.PENDING.getStatus(), marker.getPassStatus());
+    }
+
+    @Test
+    public void testImportCandidateList_failure() {
+        // 准备参数
+        Long examinationId = createExam(false, exam -> {});
+        // mock 方法：MARKER 已禁用，不在启用的用户列表中
+        List<AdminUserRespDTO> users = filterList(
+                adminUserApi.getUserListByStatus(CommonStatusEnum.ENABLE.getStatus()),
+                user -> !MARKER_USER_ID.equals(user.getId()));
+        when(adminUserApi.getUserListByStatus(CommonStatusEnum.ENABLE.getStatus())).thenReturn(users);
+
+        // 调用：账号与手机号冲突、用户已禁用、用户不存在、空行、只填写姓名
+        ExamCandidateImportRespVO respVO = candidateService.importCandidateList(examinationId, Arrays.asList(
+                buildImportVO("user1", "15600000101"), buildImportVO("user201", null),
+                buildImportVO(null, "15699999999"), new ExamCandidateImportExcelVO(),
+                new ExamCandidateImportExcelVO().setNickname("张三")));
+        // 断言：空行跳过，但仍占用行号
+        Map<String, String> failureNames = new HashMap<>();
+        failureNames.put("第 2 行（user1）", "登录账号与手机号不匹配同一用户");
+        failureNames.put("第 3 行（user201）", "用户不存在或已禁用");
+        failureNames.put("第 4 行（15699999999）", "用户不存在或已禁用");
+        failureNames.put("第 6 行", "登录账号和手机号不能同时为空");
+        assertEquals(failureNames, respVO.getFailureNames());
+        assertEquals(Collections.emptyList(), respVO.getCreateNames());
+        assertEquals(Collections.emptyList(), respVO.getSkipNames());
+        assertEquals(2, candidateService.getCandidateListByExaminationId(examinationId).size());
+    }
+
+    @Test
+    public void testImportCandidateList_skip() {
+        // 准备参数：A、B 已在名单中
+        Long examinationId = createExam(false, exam -> {});
+
+        // 调用：A 已在名单中，MARKER 在文件内重复
+        ExamCandidateImportRespVO respVO = candidateService.importCandidateList(examinationId, Arrays.asList(
+                buildImportVO("user101", null), buildImportVO("user201", null),
+                buildImportVO(null, "15600000201")));
+        // 断言
+        assertEquals(Collections.singletonList("用户201（user201）"), respVO.getCreateNames());
+        assertEquals(Arrays.asList("用户101（user101）", "用户201（user201）"), respVO.getSkipNames());
+        assertEquals(Collections.emptyMap(), respVO.getFailureNames());
+        assertEquals(3, candidateService.getCandidateListByExaminationId(examinationId).size());
+    }
+
+    @Test
+    public void testImportCandidateList_restore() {
+        // 准备参数：A 已移出
+        Long examinationId = createExam(false, exam -> {});
+        ExamCandidateDO candidateA = candidateService.getCandidateByExaminationIdAndUserId(examinationId, USER_ID_A);
+        candidateService.removeCandidate(candidateA.getId(), "移出");
+
+        // 调用
+        ExamCandidateImportRespVO respVO = candidateService.importCandidateList(examinationId,
+                Collections.singletonList(buildImportVO("user101", null)));
+        // 断言：原地恢复，编号不变
+        assertEquals(Collections.singletonList("用户101（user101）"), respVO.getCreateNames());
+        assertEquals(Collections.emptyList(), respVO.getSkipNames());
+        ExamCandidateDO newCandidateA = candidateService.getCandidateByExaminationIdAndUserId(examinationId, USER_ID_A);
+        assertEquals(candidateA.getId(), newCandidateA.getId());
+        assertEquals(ExamCandidateStatusEnum.NORMAL.getStatus(), newCandidateA.getStatus());
+    }
+
+    @Test
+    public void testImportCandidateList_empty() {
+        // 准备参数
+        Long examinationId = createExam(false, exam -> {});
+
+        // 调用，并断言异常
+        assertServiceException(() -> candidateService.importCandidateList(examinationId, Collections.emptyList()),
+                CANDIDATE_IMPORT_LIST_IS_EMPTY);
+    }
+
+    private static ExamCandidateImportExcelVO buildImportVO(String username, String mobile) {
+        return new ExamCandidateImportExcelVO().setUsername(username).setMobile(mobile);
     }
 
     @Test

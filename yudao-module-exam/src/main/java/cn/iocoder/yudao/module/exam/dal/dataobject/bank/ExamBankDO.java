@@ -54,12 +54,19 @@ public class ExamBankDO extends TenantBaseDO {
      */
     private Boolean practiceEnabled;
     /**
-     * 允许刷题的部门编号数组；为空表示全员
+     * 允许刷题的部门编号数组；与 practiceUserIds 都为空时表示全员
      *
      * 关联 DeptDO 的 id 字段
      */
     @TableField(typeHandler = JacksonTypeHandler.class)
     private List<Long> practiceDeptIds;
+    /**
+     * 允许刷题的用户编号数组；与 practiceDeptIds 都为空时表示全员
+     *
+     * 关联 AdminUserDO 的 id 字段
+     */
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<Long> practiceUserIds;
     /**
      * 状态
      *

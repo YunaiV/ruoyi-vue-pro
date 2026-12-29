@@ -31,20 +31,25 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.BANK_HAS_QUESTION;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.BANK_NAME_DUPLICATE;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.CATEGORY_DISABLED;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.PRACTICE_BANK_NOT_OPEN;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.USER_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -58,6 +63,7 @@ import static org.mockito.Mockito.when;
 public class ExamBankServiceImplTest extends BaseDbUnitTest {
 
     private static final Long USER_ID_A = 101L;
+    private static final Long USER_ID_B = 102L;
 
     @Resource
     private ExamBankServiceImpl bankService;
@@ -217,6 +223,47 @@ public class ExamBankServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testUpdateBank_practiceUserIds() {
+        // mock 数据：开放全员刷题的题库
+        Long bankId = bankService.createBank(new ExamBankSaveReqVO().setName("刷题题库").setCategoryId(0L)
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()).setPracticeEnabled(true));
+        assertEquals(Collections.emptyList(), bankMapper.selectById(bankId).getPracticeUserIds());
+
+        // 调用：改为对指定人员开放，包含重复的用户
+        bankService.updateBank(new ExamBankSaveReqVO().setId(bankId).setName("刷题题库").setCategoryId(0L)
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()).setPracticeEnabled(true)
+                .setPracticeUserIds(Arrays.asList(USER_ID_A, USER_ID_B, USER_ID_A)));
+        // 断言：去重后保存，并校验用户
+        assertEquals(Arrays.asList(USER_ID_A, USER_ID_B), bankMapper.selectById(bankId).getPracticeUserIds());
+        verify(adminUserApi).validateUserList(new HashSet<>(Arrays.asList(USER_ID_A, USER_ID_B)));
+
+        // 调用：关闭刷题，传入的部门、用户都不保存
+        bankService.updateBank(new ExamBankSaveReqVO().setId(bankId).setName("刷题题库").setCategoryId(0L)
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()).setPracticeEnabled(false)
+                .setPracticeDeptIds(Collections.singletonList(20L))
+                .setPracticeUserIds(Collections.singletonList(USER_ID_A)));
+        // 断言
+        ExamBankDO closedBank = bankMapper.selectById(bankId);
+        assertEquals(Collections.emptyList(), closedBank.getPracticeDeptIds());
+        assertEquals(Collections.emptyList(), closedBank.getPracticeUserIds());
+    }
+
+    @Test
+    public void testCreateBank_practiceUserInvalid() {
+        // mock 方法：用户不存在
+        doThrow(exception(USER_NOT_EXISTS)).when(adminUserApi).validateUserList(anyCollection());
+        // 准备参数
+        ExamBankSaveReqVO createReqVO = new ExamBankSaveReqVO().setName("指定人员题库").setCategoryId(0L)
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()).setPracticeEnabled(true)
+                .setPracticeUserIds(Collections.singletonList(USER_ID_B));
+
+        // 调用，并断言异常
+        assertServiceException(() -> bankService.createBank(createReqVO), USER_NOT_EXISTS);
+        // 断言：未插入题库
+        assertNull(bankMapper.selectByName("指定人员题库"));
+    }
+
+    @Test
     public void testDeleteBank_hasQuestion() {
         // 调用，并断言异常
         assertServiceException(() -> bankService.deleteBank(defaultBankId), BANK_HAS_QUESTION, 4L);
@@ -284,6 +331,47 @@ public class ExamBankServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testValidateBankPractice_user() {
+        // mock 数据：只对用户 A 开放
+        Long bankId = createPracticeBank("指定人员题库", true, Collections.emptyList(),
+                Collections.singletonList(USER_ID_A));
+
+        // 调用，并断言：命中个人授权，不需要查询部门
+        assertEquals(bankId, bankService.validateBankPractice(bankId, USER_ID_A).getId());
+        assertTrue(convertSet(bankService.getPracticeBankList(USER_ID_A), ExamBankDO::getId).contains(bankId));
+        verify(deptApi, never()).getChildDeptList(anyCollection());
+
+        // 调用，并断言异常：未授权的用户、空用户不能刷题，不会当成全员开放
+        assertServiceException(() -> bankService.validateBankPractice(bankId, USER_ID_B), PRACTICE_BANK_NOT_OPEN);
+        assertServiceException(() -> bankService.validateBankPractice(bankId, null), PRACTICE_BANK_NOT_OPEN);
+        // 断言
+        assertFalse(convertSet(bankService.getPracticeBankList(USER_ID_B), ExamBankDO::getId).contains(bankId));
+    }
+
+    @Test
+    public void testValidateBankPractice_deptOrUser() {
+        // mock 数据：同时对部门 10、用户 B 开放；用户 A 在部门 10，用户 B 在部门 20，用户 103 都不命中
+        Long bankId = createPracticeBank("部门和人员题库", true, Collections.singletonList(10L),
+                Collections.singletonList(USER_ID_B));
+        // mock 方法
+        AdminUserRespDTO userB = new AdminUserRespDTO();
+        userB.setId(USER_ID_B);
+        userB.setDeptId(20L);
+        when(adminUserApi.getUser(USER_ID_B)).thenReturn(userB);
+        AdminUserRespDTO otherUser = new AdminUserRespDTO();
+        otherUser.setId(103L);
+        otherUser.setDeptId(20L);
+        when(adminUserApi.getUser(103L)).thenReturn(otherUser);
+
+        // 调用，并断言：命中部门或个人授权的任意一项即可
+        assertEquals(bankId, bankService.validateBankPractice(bankId, USER_ID_A).getId());
+        assertEquals(bankId, bankService.validateBankPractice(bankId, USER_ID_B).getId());
+
+        // 调用，并断言异常：部门、个人授权都没有命中
+        assertServiceException(() -> bankService.validateBankPractice(bankId, 103L), PRACTICE_BANK_NOT_OPEN);
+    }
+
+    @Test
     public void testValidateBankPractice_notOpen() {
         // mock 数据
         Long bankId = createBank("未开放题库", false);
@@ -324,12 +412,18 @@ public class ExamBankServiceImplTest extends BaseDbUnitTest {
      *
      * @param name 题库名称
      * @param practiceEnabled 是否开放刷题
-     * @param practiceDeptIds 开放刷题的部门编号列表；为空表示全员
+     * @param practiceDeptIds 开放刷题的部门编号列表
      * @return 题库编号
      */
     private Long createPracticeBank(String name, boolean practiceEnabled, List<Long> practiceDeptIds) {
+        return createPracticeBank(name, practiceEnabled, practiceDeptIds, Collections.emptyList());
+    }
+
+    private Long createPracticeBank(String name, boolean practiceEnabled, List<Long> practiceDeptIds,
+                                    List<Long> practiceUserIds) {
         ExamBankDO bank = new ExamBankDO().setCategoryId(0L).setName(name)
                 .setPracticeEnabled(practiceEnabled).setPracticeDeptIds(new ArrayList<>(practiceDeptIds))
+                .setPracticeUserIds(new ArrayList<>(practiceUserIds))
                 .setStatus(CommonStatusEnum.ENABLE.getStatus());
         bankMapper.insert(bank);
         return bank.getId();

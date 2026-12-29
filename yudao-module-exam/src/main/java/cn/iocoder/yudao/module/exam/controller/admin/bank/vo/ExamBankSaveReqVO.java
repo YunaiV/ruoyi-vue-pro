@@ -38,8 +38,11 @@ public class ExamBankSaveReqVO {
     @NotNull(message = "是否开放刷题不能为空")
     private Boolean practiceEnabled;
 
-    @Schema(description = "开放刷题的部门编号列表，为空表示全员", example = "[100, 101]")
+    @Schema(description = "开放刷题的部门编号列表，与用户编号列表都为空时表示全员", example = "[100, 101]")
     private List<Long> practiceDeptIds;
+
+    @Schema(description = "开放刷题的用户编号列表，与部门编号列表都为空时表示全员", example = "[1, 104]")
+    private List<Long> practiceUserIds;
 
     @Schema(description = "备注", example = "安全部维护")
     @Size(max = 500, message = "备注长度不能超过 500 个字符")

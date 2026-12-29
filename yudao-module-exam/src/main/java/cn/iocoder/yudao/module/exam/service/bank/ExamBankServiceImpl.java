@@ -70,7 +70,8 @@ public class ExamBankServiceImpl implements ExamBankService {
 
         // 插入
         ExamBankDO bank = BeanUtils.toBean(createReqVO, ExamBankDO.class)
-                .setPracticeDeptIds(buildPracticeDeptIds(createReqVO));
+                .setPracticeDeptIds(buildPracticeDeptIds(createReqVO))
+                .setPracticeUserIds(buildPracticeUserIds(createReqVO));
         bankMapper.insert(bank);
         return bank.getId();
     }
@@ -84,15 +85,16 @@ public class ExamBankServiceImpl implements ExamBankService {
 
         // 更新
         ExamBankDO updateObj = BeanUtils.toBean(updateReqVO, ExamBankDO.class)
-                .setPracticeDeptIds(buildPracticeDeptIds(updateReqVO));
+                .setPracticeDeptIds(buildPracticeDeptIds(updateReqVO))
+                .setPracticeUserIds(buildPracticeUserIds(updateReqVO));
         bankMapper.updateForSave(updateObj);
     }
 
     /**
-     * 构建开放刷题的部门编号列表：开放刷题时按入参保存，未传表示全员；不开放时清空
+     * 构建开放刷题的部门编号列表：开放刷题时按入参保存；不开放时清空
      *
      * @param reqVO 保存信息
-     * @return 部门编号列表；为空表示全员
+     * @return 部门编号列表；与用户编号列表都为空时表示全员
      */
     private List<Long> buildPracticeDeptIds(ExamBankSaveReqVO reqVO) {
         return reqVO.getPracticeEnabled() && reqVO.getPracticeDeptIds() != null
@@ -100,7 +102,18 @@ public class ExamBankServiceImpl implements ExamBankService {
     }
 
     /**
-     * 校验题库的保存数据：名称唯一，分类存在、类型为题库且启用
+     * 构建开放刷题的用户编号列表：开放刷题时按入参去重后保存；不开放时清空
+     *
+     * @param reqVO 保存信息
+     * @return 用户编号列表；与部门编号列表都为空时表示全员
+     */
+    private List<Long> buildPracticeUserIds(ExamBankSaveReqVO reqVO) {
+        return reqVO.getPracticeEnabled() && reqVO.getPracticeUserIds() != null
+                ? CollUtil.distinct(reqVO.getPracticeUserIds()) : new ArrayList<>();
+    }
+
+    /**
+     * 校验题库的保存数据：名称唯一，分类存在、类型为题库且启用，指定的刷题用户存在且启用
      *
      * 停用的分类只用于回显，新增、编辑都要校验分类启用，分类没有变化也不豁免
      *
@@ -110,6 +123,10 @@ public class ExamBankServiceImpl implements ExamBankService {
     void validateBankSaveData(ExamBankSaveReqVO reqVO) {
         validateBankNameUnique(reqVO.getId(), reqVO.getName());
         categoryService.validateCategory(reqVO.getCategoryId(), ExamCategoryTypeEnum.BANK.getType());
+        // 不开放刷题时，用户编号列表会被清空，不需要校验
+        if (reqVO.getPracticeEnabled() && CollUtil.isNotEmpty(reqVO.getPracticeUserIds())) {
+            adminUserApi.validateUserList(new HashSet<>(reqVO.getPracticeUserIds()));
+        }
     }
 
     /**
@@ -181,7 +198,7 @@ public class ExamBankServiceImpl implements ExamBankService {
         }
         // 2. 校验对用户开放
         Set<Long> userDeptIds = getUserPracticeDeptIds(Collections.singletonList(bank), userId);
-        if (!isPracticeOpen(bank, userDeptIds)) {
+        if (!isPracticeOpen(bank, userId, userDeptIds)) {
             throw exception(PRACTICE_BANK_NOT_OPEN);
         }
         return bank;
@@ -217,7 +234,7 @@ public class ExamBankServiceImpl implements ExamBankService {
             return Collections.emptyList();
         }
         Set<Long> userDeptIds = getUserPracticeDeptIds(banks, userId);
-        return filterList(banks, bank -> isPracticeOpen(bank, userDeptIds));
+        return filterList(banks, bank -> isPracticeOpen(bank, userId, userDeptIds));
     }
 
     /**
@@ -227,7 +244,7 @@ public class ExamBankServiceImpl implements ExamBankService {
      *
      * @param banks 题库列表
      * @param userId 用户编号
-     * @return 部门编号集合；题库都对全员开放，或用户为空、不存在、未分配部门时为空
+     * @return 部门编号集合；题库都没有指定部门，或用户为空、不存在、未分配部门时为空
      */
     private Set<Long> getUserPracticeDeptIds(Collection<ExamBankDO> banks, Long userId) {
         // 1. 查询开放部门，以及用户的所属部门
@@ -253,18 +270,27 @@ public class ExamBankServiceImpl implements ExamBankService {
     }
 
     /**
-     * 判断题库是否对用户开放刷题：开放范围为空表示全员，否则包含所选部门的下级部门
+     * 判断题库是否对用户开放刷题：未指定部门与用户时对全员开放，否则命中任意一项即可
      *
      * @param bank 题库
+     * @param userId 用户编号
      * @param userDeptIds 用户命中的刷题部门编号，参见 {@link #getUserPracticeDeptIds(Collection, Long)}
      * @return 是否开放
      */
-    private boolean isPracticeOpen(ExamBankDO bank, Set<Long> userDeptIds) {
+    private boolean isPracticeOpen(ExamBankDO bank, Long userId, Set<Long> userDeptIds) {
         if (CommonStatusEnum.isDisable(bank.getStatus()) || !bank.getPracticeEnabled()) {
             return false;
         }
-        return CollUtil.isEmpty(bank.getPracticeDeptIds())
-                || CollUtil.containsAny(userDeptIds, bank.getPracticeDeptIds());
+        // 1. 未指定部门与用户，对全员开放
+        if (CollUtil.isEmpty(bank.getPracticeDeptIds()) && CollUtil.isEmpty(bank.getPracticeUserIds())) {
+            return true;
+        }
+        // 2. 命中个人授权
+        if (userId != null && CollUtil.contains(bank.getPracticeUserIds(), userId)) {
+            return true;
+        }
+        // 3. 命中部门授权，包含所选部门的下级部门
+        return CollUtil.containsAny(bank.getPracticeDeptIds(), userDeptIds);
     }
 
     @Override

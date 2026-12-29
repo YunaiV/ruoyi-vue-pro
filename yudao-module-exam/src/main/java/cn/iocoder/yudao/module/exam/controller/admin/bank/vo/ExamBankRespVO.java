@@ -45,8 +45,11 @@ public class ExamBankRespVO {
     @DictFormat(DictTypeConstants.BOOLEAN_STRING)
     private Boolean practiceEnabled;
 
-    @Schema(description = "开放刷题的部门编号列表，为空表示全员")
+    @Schema(description = "开放刷题的部门编号列表，与用户编号列表都为空时表示全员", example = "[100, 101]")
     private List<Long> practiceDeptIds;
+
+    @Schema(description = "开放刷题的用户编号列表，与部门编号列表都为空时表示全员", example = "[1, 104]")
+    private List<Long> practiceUserIds;
 
     @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty(value = "状态", converter = DictConvert.class)

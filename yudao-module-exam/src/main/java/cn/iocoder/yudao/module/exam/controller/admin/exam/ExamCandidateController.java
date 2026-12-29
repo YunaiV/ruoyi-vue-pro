@@ -11,6 +11,8 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidateAddReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidateAdjustReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidateImportExcelVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidateImportRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidatePageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidateRespVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
@@ -40,8 +42,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -95,6 +99,30 @@ public class ExamCandidateController {
     @PreAuthorize("@ss.hasPermission('exam:examination:update')")
     public CommonResult<Integer> addCandidateList(@Valid @RequestBody ExamCandidateAddReqVO addReqVO) {
         return success(candidateService.addCandidateList(addReqVO));
+    }
+
+    @GetMapping("/get-import-template")
+    @Operation(summary = "下载考生导入模板")
+    @PreAuthorize("@ss.hasPermission('exam:examination:update')")
+    public void importTemplate(HttpServletResponse response) throws IOException {
+        // 手动创建导出 demo
+        List<ExamCandidateImportExcelVO> list = Arrays.asList(
+                new ExamCandidateImportExcelVO().setUsername("zhangsan").setMobile("15601691300").setNickname("张三"),
+                new ExamCandidateImportExcelVO().setUsername("lisi").setMobile("15601701300").setNickname("李四"));
+        // 输出
+        ExcelUtils.write(response, "考生导入模板.xls", "考生名单", ExamCandidateImportExcelVO.class, list);
+    }
+
+    @PostMapping("/import")
+    @Operation(summary = "导入考生", description = "按登录账号或手机号匹配启用的用户")
+    @Parameter(name = "file", description = "Excel 文件", required = true)
+    @Parameter(name = "examinationId", description = "考试编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('exam:examination:update')")
+    public CommonResult<ExamCandidateImportRespVO> importExcel(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam("examinationId") Long examinationId) throws IOException {
+        List<ExamCandidateImportExcelVO> list = ExcelUtils.read(file, ExamCandidateImportExcelVO.class);
+        return success(candidateService.importCandidateList(examinationId, list));
     }
 
     @PostMapping("/sync")

@@ -4,6 +4,8 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.exam.controller.admin.certificate.vo.certificate.ExamCertificatePendingUserPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidateAddReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidateAdjustReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidateImportExcelVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidateImportRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidatePageReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamCandidateDO;
@@ -48,6 +50,15 @@ public interface ExamCandidateService {
      * @return 实际追加的人数
      */
     Integer addCandidateList(@Valid ExamCandidateAddReqVO addReqVO);
+
+    /**
+     * 导入考生：按登录账号或手机号匹配启用的用户；已移出的考生原地恢复
+     *
+     * @param examinationId 考试编号
+     * @param importList 导入的考生列表
+     * @return 导入结果
+     */
+    ExamCandidateImportRespVO importCandidateList(Long examinationId, List<ExamCandidateImportExcelVO> importList);
 
     /**
      * 按参考范围同步名单，只增加新的用户

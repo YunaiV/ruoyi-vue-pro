@@ -9,6 +9,8 @@ import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.certificate.vo.certificate.ExamCertificatePendingUserPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidateAddReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidateAdjustReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidateImportExcelVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidateImportRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidatePageReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamCandidateDO;
@@ -34,16 +36,21 @@ import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.diffList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
@@ -114,6 +121,79 @@ public class ExamCandidateServiceImpl implements ExamCandidateService {
 
         // 2. 追加；已移出的考生原地恢复
         return saveCandidateList(addReqVO.getExaminationId(), userIds);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public ExamCandidateImportRespVO importCandidateList(Long examinationId,
+                                                         List<ExamCandidateImportExcelVO> importList) {
+        // 1.1 校验考试已发布
+        examService.validateExamPublished(examinationId);
+        // 1.2 校验导入数据非空
+        if (CollUtil.isEmpty(importList)) {
+            throw exception(CANDIDATE_IMPORT_LIST_IS_EMPTY);
+        }
+
+        // 2. 查询启用的用户，以及状态正常的考生；已移出的考生不算在名单中，导入时原地恢复
+        List<AdminUserRespDTO> users = adminUserApi.getUserListByStatus(CommonStatusEnum.ENABLE.getStatus());
+        Map<String, AdminUserRespDTO> usernameUserMap = buildImportUserMap(users, AdminUserRespDTO::getUsername);
+        Map<String, AdminUserRespDTO> mobileUserMap = buildImportUserMap(users, AdminUserRespDTO::getMobile);
+        List<ExamCandidateDO> candidates = getCandidateListByExaminationId(examinationId);
+        Set<Long> existNormalUserIds = convertSet(candidates, ExamCandidateDO::getUserId);
+
+        // 3. 逐行匹配用户
+        List<String> createNames = new ArrayList<>();
+        List<String> skipNames = new ArrayList<>();
+        Map<String, String> failureNames = new LinkedHashMap<>();
+        Set<Long> toSaveUserIds = new LinkedHashSet<>();
+        for (int i = 0; i < importList.size(); i++) {
+            ExamCandidateImportExcelVO importVO = importList.get(i);
+            String username = StrUtil.trimToEmpty(importVO.getUsername());
+            String mobile = StrUtil.trimToEmpty(importVO.getMobile());
+            // 3.1 跳过空行，并校验账号、手机号至少填写一项；第 1 行是表头，因此数据从第 2 行开始
+            int rowNo = i + 2;
+            if (StrUtil.isAllBlank(username, mobile)) {
+                if (StrUtil.isNotBlank(importVO.getNickname())) {
+                    failureNames.put(StrUtil.format("第 {} 行", rowNo), "登录账号和手机号不能同时为空");
+                }
+                continue;
+            }
+            // 3.2 匹配用户；账号、手机号都命中时，必须是同一个用户
+            String rowName = StrUtil.format("第 {} 行（{}）", rowNo, StrUtil.blankToDefault(username, mobile));
+            AdminUserRespDTO usernameUser = usernameUserMap.get(username);
+            AdminUserRespDTO mobileUser = mobileUserMap.get(mobile);
+            if (usernameUser != null && mobileUser != null
+                    && ObjUtil.notEqual(usernameUser.getId(), mobileUser.getId())) {
+                failureNames.put(rowName, "登录账号与手机号不匹配同一用户");
+                continue;
+            }
+            AdminUserRespDTO user = ObjUtil.defaultIfNull(usernameUser, mobileUser);
+            if (user == null) {
+                failureNames.put(rowName, "用户不存在或已禁用");
+                continue;
+            }
+            // 3.3 跳过已在名单中，或文件内重复的用户
+            String name = StrUtil.format("{}（{}）", user.getNickname(), user.getUsername());
+            if (existNormalUserIds.contains(user.getId()) || !toSaveUserIds.add(user.getId())) {
+                skipNames.add(name);
+                continue;
+            }
+            createNames.add(name);
+        }
+
+        // 4. 新增考生；已移出的考生原地恢复
+        saveCandidateList(examinationId, toSaveUserIds);
+        return new ExamCandidateImportRespVO().setCreateNames(createNames).setSkipNames(skipNames)
+                .setFailureNames(failureNames);
+    }
+
+    /**
+     * 按账号或手机号构建导入匹配的用户 Map，忽略该字段为空的用户
+     */
+    private Map<String, AdminUserRespDTO> buildImportUserMap(List<AdminUserRespDTO> users,
+                                                             Function<AdminUserRespDTO, String> keyFunc) {
+        List<AdminUserRespDTO> keyUsers = filterList(users, user -> StrUtil.isNotBlank(keyFunc.apply(user)));
+        return convertMap(keyUsers, keyFunc);
     }
 
     @Override

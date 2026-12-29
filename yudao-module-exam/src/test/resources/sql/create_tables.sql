@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS "exam_bank" (
     "dept_id" bigint DEFAULT NULL,
     "practice_enabled" bit NOT NULL DEFAULT FALSE,
     "practice_dept_ids" text,
+    "practice_user_ids" text,
     "status" tinyint NOT NULL DEFAULT 0,
     "remark" varchar(500) DEFAULT '',
     "creator" varchar(64) DEFAULT '',

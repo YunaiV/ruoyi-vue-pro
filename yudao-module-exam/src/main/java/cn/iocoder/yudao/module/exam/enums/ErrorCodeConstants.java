@@ -72,6 +72,7 @@ public interface ErrorCodeConstants {
     ErrorCode CANDIDATE_USER_INVALID = new ErrorCode(1_075_005_002, "用户不存在或已停用");
     ErrorCode CANDIDATE_NOT_VIOLATION = new ErrorCode(1_075_005_003, "考生未被标记违纪");
     ErrorCode CANDIDATE_END_TIME_INVALID = new ErrorCode(1_075_005_004, "专属截止时间不能早于考试开始时间");
+    ErrorCode CANDIDATE_IMPORT_LIST_IS_EMPTY = new ErrorCode(1_075_005_005, "导入考生数据不能为空");
 
     // ========== 答卷 1-075-006-000 ==========
     ErrorCode ANSWER_NOT_EXISTS = new ErrorCode(1_075_006_000, "答卷不存在");

@@ -117,7 +117,8 @@ public class ExamPortalPracticeController {
         return convertList(banks, bank -> {
             Map<Integer, Long> typeCounts = typeCountMap.getOrDefault(bank.getId(), Collections.emptyMap());
             return new ExamPortalPracticeBankRespVO().setId(bank.getId()).setName(bank.getName())
-                    .setAllDept(CollUtil.isEmpty(bank.getPracticeDeptIds()))
+                    .setAllDept(CollUtil.isEmpty(bank.getPracticeDeptIds())
+                            && CollUtil.isEmpty(bank.getPracticeUserIds()))
                     .setQuestionCount(typeCounts.values().stream().mapToLong(Long::longValue).sum())
                     .setTypeCounts(typeCounts)
                     .setPracticedCount(practicedCountMap.getOrDefault(bank.getId(), 0L))
