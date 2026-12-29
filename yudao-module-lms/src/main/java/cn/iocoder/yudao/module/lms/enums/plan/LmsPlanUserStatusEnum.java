@@ -5,6 +5,8 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * LMS 培训计划学员状态枚举
@@ -21,6 +23,12 @@ public enum LmsPlanUserStatusEnum implements ArrayValuable<Integer> {
     QUIT(4, "已退班");
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(LmsPlanUserStatusEnum::getStatus).toArray(Integer[]::new);
+
+    /**
+     * 有效的学员状态，不含已退班
+     */
+    public static final List<Integer> ACTIVE_STATUSES = Collections.unmodifiableList(
+            Arrays.asList(TRAINING.getStatus(), PASSED.getStatus(), FAILED.getStatus()));
 
     /**
      * 状态

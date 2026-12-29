@@ -1,15 +1,12 @@
 package cn.iocoder.yudao.module.lms.service.study;
 
-import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.credit.LmsCreditRecordCreateReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.credit.LmsCreditRecordPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.credit.LmsCreditSummaryPageReqVO;
-import cn.iocoder.yudao.module.lms.controller.admin.study.vo.credit.LmsCreditSummaryRespVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsCreditRecordDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
@@ -28,16 +25,11 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
-import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
-import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 
 /**
  * LMS 年度学分 Service 实现类
@@ -71,39 +63,37 @@ public class LmsCreditRecordServiceImpl implements LmsCreditRecordService {
             return;
         }
         LmsCourseDO course = courseService.getCourse(enrollment.getCourseId());
-        if (course == null || course.getCredit() == null || course.getCredit().signum() <= 0) {
+        if (course == null || course.getCredit().signum() <= 0) {
             return;
         }
 
-        // 2. 每门课程每年最多入账一次；同一课程的自主选课与计划选课可能同时完课，锁定课程后再查重
+        // 2.1 每门课程每年最多入账一次；同一课程的自主选课与计划选课可能同时完课，锁定课程后再查重
         courseService.validateCourseExistsForUpdate(course.getId());
-        LocalDateTime gainTime = ObjUtil.defaultIfNull(enrollment.getFinishTime(), LocalDateTime.now());
-        String bizKey = String.format("COURSE:%d:%d", course.getId(), gainTime.getYear());
-        // TODO @AI：bizKey？是不是 DO 里枚举下格式？
-        if (creditRecordMapper.selectByUserIdAndBizKey(enrollment.getUserId(), bizKey) != null) {
+        LocalDateTime gainTime = enrollment.getFinishTime();
+        String bizKey = String.format(LmsCreditRecordDO.BIZ_KEY_COURSE_FORMAT, course.getId(), gainTime.getYear());
+        LmsCreditRecordDO existRecord = creditRecordMapper.selectByUserIdAndBizKey(enrollment.getUserId(), bizKey);
+        if (existRecord != null) {
             return;
         }
-        creditRecordMapper.insert(new LmsCreditRecordDO().setUserId(enrollment.getUserId()).setDeptId(enrollment.getDeptId())
+        // 2.2 插入完课流水
+        LmsCreditRecordDO record = new LmsCreditRecordDO().setUserId(enrollment.getUserId()).setDeptId(enrollment.getDeptId())
                 .setBizType(LmsCreditBizTypeEnum.COURSE.getType()).setBizKey(bizKey).setEnrollmentId(enrollmentId)
                 .setCourseId(course.getId()).setCredit(course.getCredit()).setCreditYear(gainTime.getYear())
-                .setGainTime(gainTime).setRemark(StrUtil.maxLength("完成课程：" + course.getName(), 250)));
+                .setGainTime(gainTime).setRemark(StrUtil.maxLength("完成课程：" + course.getName(), 250));
+        creditRecordMapper.insert(record);
     }
 
     @Override
     public Long createManualCreditRecord(LmsCreditRecordCreateReqVO createReqVO) {
-        // 1.1 校验学分不为 0
-        if (createReqVO.getCredit().compareTo(BigDecimal.ZERO) == 0) {
-            throw exception(CREDIT_RECORD_CREDIT_ZERO);
-        }
-        // 1.2 校验学员存在
+        // 1. 校验学员存在
         AdminUserRespDTO user = adminUserApi.validateUser(createReqVO.getUserId());
 
         // 2. 插入调整流水；重复提交由 Controller 的 @Idempotent 拦截
-        // TODO @AI：bizKey？是不是 DO 里枚举下格式？
+        String bizKey = String.format(LmsCreditRecordDO.BIZ_KEY_MANUAL_FORMAT, IdUtil.fastSimpleUUID());
         LmsCreditRecordDO record = new LmsCreditRecordDO().setUserId(user.getId())
                 .setDeptId(ObjUtil.defaultIfNull(user.getDeptId(), 0L)).setBizType(LmsCreditBizTypeEnum.MANUAL.getType())
-                .setBizKey("MANUAL:" + IdUtil.fastSimpleUUID()).setCredit(createReqVO.getCredit())
-                .setCreditYear(createReqVO.getCreditYear()).setRemark(createReqVO.getRemark())
+                .setBizKey(bizKey).setCredit(createReqVO.getCredit()).setCreditYear(createReqVO.getCreditYear())
+                .setRemark(createReqVO.getRemark())
                 .setGainTime(ObjUtil.defaultIfNull(createReqVO.getGainTime(), LocalDateTime.now()));
         creditRecordMapper.insert(record);
         return record.getId();
@@ -111,65 +101,58 @@ public class LmsCreditRecordServiceImpl implements LmsCreditRecordService {
 
     @Override
     public PageResult<LmsCreditRecordDO> getCreditRecordPage(LmsCreditRecordPageReqVO pageReqVO) {
-        // 1.1 按昵称过滤学员
-        Set<Long> userIds = null;
-        if (StrUtil.isNotBlank(pageReqVO.getNickname())) {
-            List<AdminUserRespDTO> users = adminUserApi.getUserListByNickname(pageReqVO.getNickname());
-            if (CollUtil.isEmpty(users)) {
-                return PageResult.empty();
-            }
-            userIds = convertSet(users, AdminUserRespDTO::getId);
+        // 1. 按昵称、部门过滤学员
+        Set<Long> userIds = getUserIdsByNickname(pageReqVO.getNickname());
+        if (userIds != null && userIds.isEmpty()) {
+            return PageResult.empty();
         }
-        // 1.2 按部门过滤学员，包含子部门
-        Set<Long> deptIds = null;
-        if (pageReqVO.getDeptId() != null) {
-            List<DeptRespDTO> childDepts = deptApi.getChildDeptList(pageReqVO.getDeptId());
-            deptIds = convertSet(childDepts, DeptRespDTO::getId);
-            deptIds.add(pageReqVO.getDeptId());
-        }
+        Set<Long> deptIds = getDeptIdsWithChildren(pageReqVO.getDeptId());
 
         // 2. 查询学分流水分页
         return creditRecordMapper.selectPage(pageReqVO, userIds, deptIds);
     }
 
     @Override
-    public PageResult<LmsCreditSummaryRespVO> getCreditSummaryPage(LmsCreditSummaryPageReqVO pageReqVO) {
-        // 1.1 按昵称过滤学员
-        Set<Long> userIds = null;
-        if (StrUtil.isNotBlank(pageReqVO.getNickname())) {
-            List<AdminUserRespDTO> users = adminUserApi.getUserListByNickname(pageReqVO.getNickname());
-            if (CollUtil.isEmpty(users)) {
-                return PageResult.empty();
-            }
-            userIds = convertSet(users, AdminUserRespDTO::getId);
+    public PageResult<LmsCreditRecordDO> getCreditSummaryPage(LmsCreditSummaryPageReqVO pageReqVO) {
+        // 1. 按昵称、部门过滤学员
+        Set<Long> userIds = getUserIdsByNickname(pageReqVO.getNickname());
+        if (userIds != null && userIds.isEmpty()) {
+            return PageResult.empty();
         }
-        // 1.2 按部门过滤学员，包含子部门
-        Set<Long> deptIds = null;
-        if (pageReqVO.getDeptId() != null) {
-            List<DeptRespDTO> childDepts = deptApi.getChildDeptList(pageReqVO.getDeptId());
-            deptIds = convertSet(childDepts, DeptRespDTO::getId);
-            deptIds.add(pageReqVO.getDeptId());
-        }
+        Set<Long> deptIds = getDeptIdsWithChildren(pageReqVO.getDeptId());
 
         // 2. 按用户汇总分页
-        PageResult<LmsCreditRecordDO> pageResult = creditRecordMapper.selectSummaryPage(pageReqVO, userIds, deptIds);
-        if (CollUtil.isEmpty(pageResult.getList())) {
-            return PageResult.empty(pageResult.getTotal());
-        }
+        return creditRecordMapper.selectPageGroupByUserId(pageReqVO, userIds, deptIds);
+    }
 
-        // 3. 拼装返回；展示用户当前所在的部门
-        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(pageResult.getList(), LmsCreditRecordDO::getUserId));
-        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(userMap.values(), AdminUserRespDTO::getDeptId));
-        List<LmsCreditSummaryRespVO> list = convertList(pageResult.getList(), record -> {
-            LmsCreditSummaryRespVO summary = new LmsCreditSummaryRespVO().setUserId(record.getUserId())
-                    .setTotalCredit(record.getCredit());
-            MapUtils.findAndThen(userMap, record.getUserId(), user -> {
-                summary.setNickname(user.getNickname()).setDeptId(user.getDeptId());
-                MapUtils.findAndThen(deptMap, user.getDeptId(), dept -> summary.setDeptName(dept.getName()));
-            });
-            return summary;
-        });
-        return new PageResult<>(list, pageResult.getTotal());
+    /**
+     * 查询昵称匹配的用户编号
+     *
+     * @param nickname 用户昵称，模糊匹配
+     * @return 用户编号集合；昵称为空时返回 null，表示不过滤
+     */
+    private Set<Long> getUserIdsByNickname(String nickname) {
+        if (StrUtil.isBlank(nickname)) {
+            return null;
+        }
+        List<AdminUserRespDTO> users = adminUserApi.getUserListByNickname(nickname);
+        return convertSet(users, AdminUserRespDTO::getId);
+    }
+
+    /**
+     * 查询部门及其子部门的编号
+     *
+     * @param deptId 部门编号
+     * @return 部门编号集合；部门编号为空时返回 null，表示不过滤
+     */
+    private Set<Long> getDeptIdsWithChildren(Long deptId) {
+        if (deptId == null) {
+            return null;
+        }
+        List<DeptRespDTO> childDepts = deptApi.getChildDeptList(deptId);
+        Set<Long> deptIds = convertSet(childDepts, DeptRespDTO::getId);
+        deptIds.add(deptId);
+        return deptIds;
     }
 
     @Override

@@ -28,6 +28,15 @@ import java.time.LocalDateTime;
 public class LmsCreditRecordDO extends TenantBaseDO {
 
     /**
+     * 幂等键格式 - 课程完课：COURSE:{课程编号}:{归属年度}
+     */
+    public static final String BIZ_KEY_COURSE_FORMAT = "COURSE:%d:%d";
+    /**
+     * 幂等键格式 - 人工调整：MANUAL:{随机串}
+     */
+    public static final String BIZ_KEY_MANUAL_FORMAT = "MANUAL:%s";
+
+    /**
      * 学分流水编号
      */
     @TableId
@@ -39,7 +48,7 @@ public class LmsCreditRecordDO extends TenantBaseDO {
      */
     private Long userId;
     /**
-     * 部门编号
+     * 获分时部门编号；用户调岗后不变，用于年度学分统计
      *
      * 关联 DeptDO 的 id 字段
      */
@@ -51,17 +60,17 @@ public class LmsCreditRecordDO extends TenantBaseDO {
      */
     private Integer bizType;
     /**
-     * 幂等键；唯一
+     * 幂等键；唯一，格式见 {@link #BIZ_KEY_COURSE_FORMAT}、{@link #BIZ_KEY_MANUAL_FORMAT}
      */
     private String bizKey;
     /**
-     * 选课编号
+     * 选课编号；0 表示人工调整
      *
      * 关联 {@link LmsEnrollmentDO#getId()}
      */
     private Long enrollmentId;
     /**
-     * 课程编号
+     * 课程编号；0 表示人工调整
      *
      * 关联 {@link LmsCourseDO#getId()}
      */

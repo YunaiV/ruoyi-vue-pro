@@ -58,6 +58,8 @@ public class LmsLessonRecordDO extends TenantBaseDO {
     private Long lessonId;
     /**
      * 课时时长，单位：秒
+     *
+     * 冗余 {@link LmsCourseLessonDO#getDuration()}
      */
     private Integer duration;
     /**

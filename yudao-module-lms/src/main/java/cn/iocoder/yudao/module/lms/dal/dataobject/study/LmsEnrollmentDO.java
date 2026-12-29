@@ -46,7 +46,7 @@ public class LmsEnrollmentDO extends TenantBaseDO {
      */
     private Long userId;
     /**
-     * 选课时部门编号
+     * 选课时部门编号；学员调岗后不变，用于学习档案的部门筛选与统计
      *
      * 关联 DeptDO 的 id 字段
      */

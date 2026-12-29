@@ -54,9 +54,8 @@ public class LmsCertificateDO extends TenantBaseDO {
     /**
      * 来源编号
      *
-     * 根据 {@link #sourceType} 不同，关联：
-     * 1. {@link LmsCertificateSourceTypeEnum#COURSE}：{@link LmsEnrollmentDO#getId()}
-     * 2. {@link LmsCertificateSourceTypeEnum#PLAN}：{@link LmsPlanUserDO#getId()}
+     * 1. {@link LmsCertificateSourceTypeEnum#COURSE} 时，关联 {@link LmsEnrollmentDO#getId()}
+     * 2. {@link LmsCertificateSourceTypeEnum#PLAN} 时，关联 {@link LmsPlanUserDO#getId()}
      */
     private Long sourceId;
     /**
@@ -66,7 +65,7 @@ public class LmsCertificateDO extends TenantBaseDO {
      */
     private Long userId;
     /**
-     * 发证时部门编号
+     * 发证时部门编号；持证人调岗后不变，用于历史统计
      *
      * 关联 DeptDO 的 id 字段
      */
@@ -78,7 +77,7 @@ public class LmsCertificateDO extends TenantBaseDO {
      */
     private Long courseId;
     /**
-     * 课程标题快照
+     * 课程标题；课程改名后不变
      *
      * 冗余 {@link LmsCourseDO#getName()}
      */
@@ -90,13 +89,15 @@ public class LmsCertificateDO extends TenantBaseDO {
      */
     private Long planId;
     /**
-     * 计划标题快照
+     * 计划标题；计划改名后不变
      *
      * 冗余 {@link LmsPlanDO#getName()}
      */
     private String planTitle;
     /**
-     * 发证时模板配置快照
+     * 发证时的模板配置；模板修改后不变
+     *
+     * 冗余 {@link LmsCertificateTemplateDO} 的展示字段
      */
     @TableField(typeHandler = JacksonTypeHandler.class)
     private TemplateSnapshot templateSnapshot;
@@ -132,7 +133,7 @@ public class LmsCertificateDO extends TenantBaseDO {
     private String revokeReason;
 
     /**
-     * 模板配置快照
+     * 模板配置
      */
     @Data
     public static class TemplateSnapshot {

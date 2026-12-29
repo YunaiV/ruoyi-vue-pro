@@ -25,7 +25,7 @@ public class LmsCreditRecordRespVO {
     @Schema(description = "部门名称", example = "研发部")
     private String deptName;
 
-    @Schema(description = "流水类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "流水类型，参见 LmsCreditBizTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer bizType;
 
     @Schema(description = "课程编号", example = "1024")

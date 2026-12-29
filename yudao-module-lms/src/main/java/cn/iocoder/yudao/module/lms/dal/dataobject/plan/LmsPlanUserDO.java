@@ -44,7 +44,7 @@ public class LmsPlanUserDO extends TenantBaseDO {
      */
     private Long userId;
     /**
-     * 入班时部门编号
+     * 入班时部门编号；学员调岗后不变，用于历史统计
      *
      * 关联 DeptDO 的 id 字段
      */

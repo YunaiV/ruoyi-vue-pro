@@ -22,7 +22,7 @@ public class LmsCreditRecordPageReqVO extends PageParam {
     @Schema(description = "归属年度", example = "2026")
     private Integer creditYear;
 
-    @Schema(description = "流水类型", example = "1")
+    @Schema(description = "流水类型，参见 LmsCreditBizTypeEnum 枚举", example = "1")
     @InEnum(value = LmsCreditBizTypeEnum.class, message = "流水类型必须是 {value}")
     private Integer bizType;
 

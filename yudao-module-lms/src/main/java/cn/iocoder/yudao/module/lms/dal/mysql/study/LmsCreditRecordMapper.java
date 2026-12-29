@@ -49,7 +49,8 @@ public interface LmsCreditRecordMapper extends BaseMapperX<LmsCreditRecordDO> {
      * @param deptIds 部门编号；null 表示全部，不允许为空集合
      * @return 汇总分页，只有 userId、credit 字段
      */
-    default PageResult<LmsCreditRecordDO> selectSummaryPage(LmsCreditSummaryPageReqVO reqVO, Collection<Long> userIds, Collection<Long> deptIds) {
+    default PageResult<LmsCreditRecordDO> selectPageGroupByUserId(LmsCreditSummaryPageReqVO reqVO, Collection<Long> userIds,
+                                                                  Collection<Long> deptIds) {
         return selectPage(reqVO, new QueryWrapper<LmsCreditRecordDO>()
                 .select("user_id", "SUM(credit) AS credit")
                 .eq("credit_year", reqVO.getCreditYear())

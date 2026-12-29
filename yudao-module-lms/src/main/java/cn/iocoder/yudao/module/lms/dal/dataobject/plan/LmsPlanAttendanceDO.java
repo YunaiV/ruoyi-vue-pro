@@ -27,6 +27,11 @@ import java.time.LocalDateTime;
 public class LmsPlanAttendanceDO extends TenantBaseDO {
 
     /**
+     * 考勤状态 - 未签到；没有考勤记录，只用于查询
+     */
+    public static final Integer STATUS_NONE = 0;
+
+    /**
      * 编号
      */
     @TableId
@@ -50,7 +55,7 @@ public class LmsPlanAttendanceDO extends TenantBaseDO {
      */
     private Long userId;
     /**
-     * 部门编号
+     * 签到时部门编号；学员调岗后不变，用于历史统计
      *
      * 关联 DeptDO 的 id 字段
      */

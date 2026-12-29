@@ -69,7 +69,9 @@ public class LmsHomeworkRecordDO extends TenantBaseDO {
      */
     private Boolean latest;
     /**
-     * 作业要求快照（HTML 格式）
+     * 作业要求（HTML 格式）；课时修改后不变
+     *
+     * 冗余 {@link LmsCourseLessonDO#getContent()}
      */
     private String question;
     /**

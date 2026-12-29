@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.lms.controller.admin.study.vo.credit;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -38,5 +40,11 @@ public class LmsCreditRecordCreateReqVO {
     @NotBlank(message = "调整说明不能为空")
     @Size(max = 255, message = "调整说明长度不能超过 255 个字符")
     private String remark;
+
+    @AssertTrue(message = "调整的学分不能为 0")
+    @JsonIgnore
+    public boolean isCreditValid() {
+        return credit == null || credit.signum() != 0;
+    }
 
 }

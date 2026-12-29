@@ -4,7 +4,6 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.credit.LmsCreditRecordCreateReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.credit.LmsCreditRecordPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.credit.LmsCreditSummaryPageReqVO;
-import cn.iocoder.yudao.module.lms.controller.admin.study.vo.credit.LmsCreditSummaryRespVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsCreditRecordDO;
 
 import java.util.List;
@@ -43,9 +42,9 @@ public interface LmsCreditRecordService {
      * 查询年度学分汇总分页；导出复用该方法
      *
      * @param pageReqVO 分页查询
-     * @return 汇总分页
+     * @return 汇总分页，只有 userId、credit 字段，credit 为年度合计
      */
-    PageResult<LmsCreditSummaryRespVO> getCreditSummaryPage(LmsCreditSummaryPageReqVO pageReqVO);
+    PageResult<LmsCreditRecordDO> getCreditSummaryPage(LmsCreditSummaryPageReqVO pageReqVO);
 
     /**
      * 查询学员的年度学分流水

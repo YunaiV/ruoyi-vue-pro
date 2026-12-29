@@ -28,7 +28,7 @@ public class LmsEnrollmentPageReqVO extends PageParam {
     @Schema(description = "计划编号，0 表示自主选课", example = "0")
     private Long planId;
 
-    @Schema(description = "选课状态", example = "10")
+    @Schema(description = "选课状态，参见 LmsEnrollmentStatusEnum 枚举", example = "10")
     @InEnum(value = LmsEnrollmentStatusEnum.class, message = "选课状态必须是 {value}")
     private Integer status;
 

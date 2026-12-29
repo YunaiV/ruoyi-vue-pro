@@ -29,6 +29,11 @@ public enum LmsEnrollmentStatusEnum implements ArrayValuable<Integer> {
      */
     public static final List<Integer> UNFINISHED_STATUSES = Collections.unmodifiableList(
             Arrays.asList(NOT_STARTED.getStatus(), LEARNING.getStatus()));
+    /**
+     * 有效的状态，不含已退课
+     */
+    public static final List<Integer> ACTIVE_STATUSES = Collections.unmodifiableList(
+            Arrays.asList(NOT_STARTED.getStatus(), LEARNING.getStatus(), FINISHED.getStatus()));
 
     /**
      * 状态

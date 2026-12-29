@@ -16,7 +16,7 @@ public class LmsLessonRecordRespVO {
     @Schema(description = "课时名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "第一课")
     private String lessonName;
 
-    @Schema(description = "课时类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "课时类型，参见 LmsLessonTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer type;
 
     @Schema(description = "课时时长，单位：秒", requiredMode = Schema.RequiredMode.REQUIRED, example = "600")
