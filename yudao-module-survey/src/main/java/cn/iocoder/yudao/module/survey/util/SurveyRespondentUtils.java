@@ -84,7 +84,7 @@ public class SurveyRespondentUtils {
     public static void validateRespondentLimit(SurveyDO survey, SurveyRespondentDO respondent) {
         if (respondent != null && survey.getPerRespondentLimit() != null
                 && respondent.getSubmitCount() >= survey.getPerRespondentLimit()) {
-            throw exception(PUBLIC_LIMIT_EXCEEDED);
+            throw exception(SHARE_LIMIT_EXCEEDED);
         }
     }
 

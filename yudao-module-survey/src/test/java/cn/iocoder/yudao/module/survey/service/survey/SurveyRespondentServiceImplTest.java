@@ -775,7 +775,7 @@ public class SurveyRespondentServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用，并断言异常：名额已满
         when(optionQuotaService.isCollectStopped(any(), any())).thenReturn(true);
         assertServiceException(() -> respondentService.sendMailInvite(
-                buildInviteReqVO(RANGE_MANUAL, "a@iocoder.cn"), OWNER_ID), PUBLIC_NOT_OPEN, "问卷名额已满");
+                buildInviteReqVO(RANGE_MANUAL, "a@iocoder.cn"), OWNER_ID), SHARE_NOT_OPEN, "问卷名额已满");
 
         // 调用，并断言异常：已暂停、未发布
         survey.setStatus(SurveyStatusEnum.PAUSED.getStatus());

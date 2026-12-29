@@ -6,9 +6,9 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.group.SurveyGroupDO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyIpLimitPeriodEnum;
-import cn.iocoder.yudao.module.survey.enums.survey.SurveyPublicQueryFieldPermissionEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentScopeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyShareQueryFieldPermissionEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookEventEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookPresetEnum;
@@ -142,10 +142,10 @@ public class SurveyDO extends TenantBaseDO {
     @TableField(typeHandler = JacksonTypeHandler.class)
     private List<Webhook> webhooks;
     /**
-     * 公开查询列表
+     * 分享查询列表
      */
     @TableField(typeHandler = JacksonTypeHandler.class)
-    private List<PublicQuery> publicQueries;
+    private List<ShareQuery> shareQueries;
     /**
      * 线上版本号；从 1 开始，NULL 表示尚未发布
      *
@@ -284,12 +284,12 @@ public class SurveyDO extends TenantBaseDO {
     }
 
     /**
-     * 公开查询
+     * 分享查询
      *
      * @author 芋道源码
      */
     @Data
-    public static class PublicQuery {
+    public static class ShareQuery {
 
         /**
          * 查询码
@@ -322,7 +322,7 @@ public class SurveyDO extends TenantBaseDO {
         /**
          * 字段权限
          *
-         * KEY：题目 Key，VALUE：枚举 {@link SurveyPublicQueryFieldPermissionEnum}
+         * KEY：题目 Key，VALUE：枚举 {@link SurveyShareQueryFieldPermissionEnum}
          */
         private Map<String, Integer> fields;
         /**

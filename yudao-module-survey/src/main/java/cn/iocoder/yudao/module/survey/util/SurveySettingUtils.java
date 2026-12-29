@@ -11,16 +11,16 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateChannelsReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateCollectReqVO;
-import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdatePublicQueriesReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateShareQueriesReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyIpLimitPeriodEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyPermissionLevelEnum;
-import cn.iocoder.yudao.module.survey.enums.survey.SurveyPublicQueryFieldPermissionEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyShareQueryFieldPermissionEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookPresetEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
@@ -176,9 +176,9 @@ public class SurveySettingUtils {
                         webhook -> BeanUtils.toBean(webhook, SurveySettingRespVO.Webhook.class)
                                 .setUrlMask(SurveyWebhookUtils.maskUrl(webhook.getUrl()))
                                 .setSecretTail(StrUtil.subSufByLength(webhook.getSecret(), SECRET_TAIL_LENGTH))))
-                .setPublicQueries(convertList(survey.getPublicQueries(),
-                        publicQuery -> BeanUtils.toBean(publicQuery, SurveySettingRespVO.PublicQuery.class)
-                                .setHasPassword(StrUtil.isNotEmpty(publicQuery.getPassword()))));
+                .setShareQueries(convertList(survey.getShareQueries(),
+                        shareQuery -> BeanUtils.toBean(shareQuery, SurveySettingRespVO.ShareQuery.class)
+                                .setHasPassword(StrUtil.isNotEmpty(shareQuery.getPassword()))));
     }
 
     /**
@@ -286,8 +286,8 @@ public class SurveySettingUtils {
      * @param item 更新信息
      * @return 公开查询
      */
-    public static SurveyDO.PublicQuery buildAnonymousPublicQuery(SurveyDO.PublicQuery oldQuery,
-                                                                 SurveySettingUpdatePublicQueriesReqVO.PublicQuery item) {
+    public static SurveyDO.ShareQuery buildAnonymousShareQuery(SurveyDO.ShareQuery oldQuery,
+                                                               SurveySettingUpdateShareQueriesReqVO.ShareQuery item) {
         boolean enabled = Boolean.TRUE.equals(item.getEnabled());
         if (oldQuery == null || (enabled && !Boolean.TRUE.equals(oldQuery.getEnabled()))) {
             throw exception(SETTING_ANONYMOUS_NOT_ALLOWED, "公开查询");
@@ -304,9 +304,9 @@ public class SurveySettingUtils {
      * @param item 更新信息
      * @return 公开查询
      */
-    public static SurveyDO.PublicQuery buildPublicQuery(SurveyDO survey, Map<String, SurveyQuestion> questionMap,
-                                                        SurveyDO.PublicQuery oldQuery,
-                                                        SurveySettingUpdatePublicQueriesReqVO.PublicQuery item) {
+    public static SurveyDO.ShareQuery buildShareQuery(SurveyDO survey, Map<String, SurveyQuestion> questionMap,
+                                                      SurveyDO.ShareQuery oldQuery,
+                                                      SurveySettingUpdateShareQueriesReqVO.ShareQuery item) {
         // 1. 仅停用或原样保留时沿用原值，避免无效的旧配置无法停用，或拦截其它公开查询的保存
         if (isRetained(oldQuery, item)) {
             // 已删除的题目不再保留
@@ -336,11 +336,11 @@ public class SurveySettingUtils {
             if (question == null || !SurveySchemaUtils.isAnswerable(question.getType())) {
                 return;
             }
-            if (!ArrayUtil.contains(SurveyPublicQueryFieldPermissionEnum.ARRAYS, permission)) {
+            if (!ArrayUtil.contains(SurveyShareQueryFieldPermissionEnum.ARRAYS, permission)) {
                 throw exception(SETTING_INVALID, "公开查询「" + item.getName() + "」的字段权限不正确");
             }
-            boolean writable = SurveyPublicQueryFieldPermissionEnum.WRITE.getPermission().equals(permission);
-            if (writable && !SurveyPublicQueryUtils.isWritable(question)) {
+            boolean writable = SurveyShareQueryFieldPermissionEnum.WRITE.getPermission().equals(permission);
+            if (writable && !SurveyShareQueryUtils.isWritable(question)) {
                 throw exception(SETTING_INVALID, "上传、签名与公式题不能设为可修改");
             }
             // 条件题修改后会查不到答卷，或匹配到他人的查询条件
@@ -353,34 +353,34 @@ public class SurveySettingUtils {
         // 3. 查询码包含问卷短码，公开端先按短码定位问卷
         String queryCode = oldQuery != null ? oldQuery.getQueryCode()
                 : survey.getCode() + "_" + RandomUtil.randomString(QUERY_CODE_RANDOM_LENGTH);
-        SurveyDO.PublicQuery publicQuery = new SurveyDO.PublicQuery().setQueryCode(queryCode)
+        SurveyDO.ShareQuery shareQuery = new SurveyDO.ShareQuery().setQueryCode(queryCode)
                 .setName(item.getName()).setEnabled(item.getEnabled())
                 .setPassword(mergeSecret(oldQuery != null ? oldQuery.getPassword() : null, item.getPassword()))
                 .setStartTime(item.getStartTime()).setEndTime(item.getEndTime())
                 .setConditionKeys(item.getConditionKeys()).setFields(fields).setAllowUpdate(item.getAllowUpdate());
-        if (Boolean.TRUE.equals(publicQuery.getEnabled())) {
-            validateAllowUpdate(publicQuery);
+        if (Boolean.TRUE.equals(shareQuery.getEnabled())) {
+            validateAllowUpdate(shareQuery);
         }
-        return publicQuery;
+        return shareQuery;
     }
 
     /**
      * 校验允许自助修改的公开查询；单个条件容易被猜中，须再加一个条件或密码
      *
-     * @param publicQuery 公开查询
+     * @param shareQuery 公开查询
      */
-    public static void validateAllowUpdate(SurveyDO.PublicQuery publicQuery) {
-        if (Boolean.TRUE.equals(publicQuery.getAllowUpdate())
-                && publicQuery.getConditionKeys().size() < 2 && StrUtil.isBlank(publicQuery.getPassword())) {
-            throw exception(SETTING_INVALID, "公开查询「" + publicQuery.getName() + "」允许修改时，须至少设置 2 道条件题或查询密码");
+    public static void validateAllowUpdate(SurveyDO.ShareQuery shareQuery) {
+        if (Boolean.TRUE.equals(shareQuery.getAllowUpdate())
+                && shareQuery.getConditionKeys().size() < 2 && StrUtil.isBlank(shareQuery.getPassword())) {
+            throw exception(SETTING_INVALID, "公开查询「" + shareQuery.getName() + "」允许修改时，须至少设置 2 道条件题或查询密码");
         }
     }
 
     /**
      * 判断是否仅停用或原样保留已有的公开查询；重新启用不在此列，需要完整校验
      */
-    private static boolean isRetained(SurveyDO.PublicQuery oldQuery,
-                                      SurveySettingUpdatePublicQueriesReqVO.PublicQuery item) {
+    private static boolean isRetained(SurveyDO.ShareQuery oldQuery,
+                                      SurveySettingUpdateShareQueriesReqVO.ShareQuery item) {
         if (oldQuery == null || item.getPassword() != null) {
             return false;
         }

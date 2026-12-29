@@ -104,27 +104,27 @@ public interface ErrorCodeConstants {
     ErrorCode TEMPLATE_CONTENT_INVALID = new ErrorCode(1_061_011_003, "模板内容不合法：{}");
 
     // ========== 公开填报 1-061-013-000 ==========
-    ErrorCode PUBLIC_CODE_INVALID = new ErrorCode(1_061_013_000, "链接无效或已失效");
-    ErrorCode PUBLIC_NOT_OPEN = new ErrorCode(1_061_013_001, "{}");
-    ErrorCode PUBLIC_PASSWORD_ERROR = new ErrorCode(1_061_013_002, "访问密码不正确");
-    ErrorCode PUBLIC_PASSWORD_CHANGED = new ErrorCode(1_061_013_003, "访问密码已更改，请重新输入");
-    ErrorCode PUBLIC_IDENTITY_INVALID = new ErrorCode(1_061_013_004, "身份信息不匹配，请核对后重试");
-    ErrorCode PUBLIC_VERSION_OUTDATED = new ErrorCode(1_061_013_005, "问卷已更新，请刷新后重新填写");
-    ErrorCode PUBLIC_LIMIT_EXCEEDED = new ErrorCode(1_061_013_006, "您已提交过，不能重复填写");
-    ErrorCode PUBLIC_IP_LIMIT_EXCEEDED = new ErrorCode(1_061_013_007, "提交过于频繁，请稍后再试");
-    ErrorCode PUBLIC_CAPTCHA_ERROR = new ErrorCode(1_061_013_008, "滑块验证失败，请重试");
+    ErrorCode SHARE_CODE_INVALID = new ErrorCode(1_061_013_000, "链接无效或已失效");
+    ErrorCode SHARE_NOT_OPEN = new ErrorCode(1_061_013_001, "{}");
+    ErrorCode SHARE_PASSWORD_ERROR = new ErrorCode(1_061_013_002, "访问密码不正确");
+    ErrorCode SHARE_PASSWORD_CHANGED = new ErrorCode(1_061_013_003, "访问密码已更改，请重新输入");
+    ErrorCode SHARE_IDENTITY_INVALID = new ErrorCode(1_061_013_004, "身份信息不匹配，请核对后重试");
+    ErrorCode SHARE_VERSION_OUTDATED = new ErrorCode(1_061_013_005, "问卷已更新，请刷新后重新填写");
+    ErrorCode SHARE_LIMIT_EXCEEDED = new ErrorCode(1_061_013_006, "您已提交过，不能重复填写");
+    ErrorCode SHARE_IP_LIMIT_EXCEEDED = new ErrorCode(1_061_013_007, "提交过于频繁，请稍后再试");
+    ErrorCode SHARE_CAPTCHA_ERROR = new ErrorCode(1_061_013_008, "滑块验证失败，请重试");
     ErrorCode ANSWER_INVALID = new ErrorCode(1_061_013_010, "{}");
     ErrorCode ANSWER_TOTAL_FULL = new ErrorCode(1_061_013_011, "问卷已达到回收上限");
-    ErrorCode PUBLIC_UPLOAD_INVALID = new ErrorCode(1_061_013_012, "文件不符合要求：{}");
+    ErrorCode SHARE_UPLOAD_INVALID = new ErrorCode(1_061_013_012, "文件不符合要求：{}");
     ErrorCode INTERNAL_NOT_RESPONDENT = new ErrorCode(1_061_013_014, "您不在该问卷的填报范围内");
-    ErrorCode PUBLIC_RATE_LIMITED = new ErrorCode(1_061_013_015, "请求过于频繁，请稍后重试");
+    ErrorCode SHARE_RATE_LIMITED = new ErrorCode(1_061_013_015, "请求过于频繁，请稍后重试");
 
     // ========== 公开查询 1-061-014-000 ==========
-    ErrorCode PUBLIC_QUERY_INVALID = new ErrorCode(1_061_014_000, "查询链接无效或已关闭");
-    ErrorCode PUBLIC_QUERY_CONDITION_REQUIRED = new ErrorCode(1_061_014_002, "请填写全部查询条件");
-    ErrorCode PUBLIC_QUERY_UPDATE_FORBIDDEN = new ErrorCode(1_061_014_004, "该查询不支持修改答卷");
-    ErrorCode PUBLIC_QUERY_FIELD_FORBIDDEN = new ErrorCode(1_061_014_006, "包含不允许修改的题目");
-    ErrorCode PUBLIC_QUERY_VERSION_CHANGED = new ErrorCode(1_061_014_007, "所改题目影响了问卷逻辑，请联系问卷负责人处理");
+    ErrorCode SHARE_QUERY_INVALID = new ErrorCode(1_061_014_000, "查询链接无效或已关闭");
+    ErrorCode SHARE_QUERY_CONDITION_REQUIRED = new ErrorCode(1_061_014_002, "请填写全部查询条件");
+    ErrorCode SHARE_QUERY_UPDATE_FORBIDDEN = new ErrorCode(1_061_014_004, "该查询不支持修改答卷");
+    ErrorCode SHARE_QUERY_FIELD_FORBIDDEN = new ErrorCode(1_061_014_006, "包含不允许修改的题目");
+    ErrorCode SHARE_QUERY_VERSION_CHANGED = new ErrorCode(1_061_014_007, "所改题目影响了问卷逻辑，请联系问卷负责人处理");
 
     // ========== 邮件 1-061-015-000 ==========
     ErrorCode MAIL_INVITE_EMPTY = new ErrorCode(1_061_015_000, "没有可发送的收件人");

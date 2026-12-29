@@ -16,7 +16,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveyS
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateChannelsReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateCollectReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateEvaluationReqVO;
-import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdatePublicQueriesReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateShareQueriesReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.*;
@@ -266,12 +266,12 @@ public class SurveyController {
         return success(surveyService.updateWebhooks(updateReqVO, getLoginUserId()));
     }
 
-    @PutMapping("/update-public-queries")
+    @PutMapping("/update-share-queries")
     @Operation(summary = "更新公开查询列表")
     @PreAuthorize("@ss.hasPermission('survey:survey:update')")
-    public CommonResult<Boolean> updatePublicQueries(
-            @Valid @RequestBody SurveySettingUpdatePublicQueriesReqVO updateReqVO) {
-        surveyService.updatePublicQueries(updateReqVO, getLoginUserId());
+    public CommonResult<Boolean> updateShareQueries(
+            @Valid @RequestBody SurveySettingUpdateShareQueriesReqVO updateReqVO) {
+        surveyService.updateShareQueries(updateReqVO, getLoginUserId());
         return success(true);
     }
 

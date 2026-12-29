@@ -635,7 +635,7 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
     public void validateOpen(SurveyDO survey) {
         SurveyCollectStateRespBO state = getCollectState(survey);
         if (state.getState() != SurveyCollectStateEnum.OPEN) {
-            throw exception(PUBLIC_NOT_OPEN, SurveyTextUtils.toPlainText(state.getMessage()));
+            throw exception(SHARE_NOT_OPEN, SurveyTextUtils.toPlainText(state.getMessage()));
         }
     }
 

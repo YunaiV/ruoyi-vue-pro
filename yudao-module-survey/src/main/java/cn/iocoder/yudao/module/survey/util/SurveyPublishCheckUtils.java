@@ -89,7 +89,7 @@ public class SurveyPublishCheckUtils {
         // 2.1 检查投放设置：匿名、填写身份、公开查询
         checkAnonymous(survey, items);
         checkAccess(survey, respondentCount, items);
-        checkPublicQueries(survey, items);
+        checkShareQueries(survey, items);
         // 2.2 检查预约时段
         Map<String, String> labels = buildQuestionLabels(schema);
         checkBookings(survey, bookingQuestionKeys, labels, items);
@@ -119,7 +119,7 @@ public class SurveyPublishCheckUtils {
         if (!Boolean.TRUE.equals(survey.getAnonymous())) {
             return;
         }
-        if (CollUtil.isNotEmpty(getEnabledPublicQueries(survey))) {
+        if (CollUtil.isNotEmpty(getEnabledShareQueries(survey))) {
             addItem(items, CODE_ANONYMOUS, TARGET_QUERY, "匿名问卷不能开启公开查询，请先停用");
         }
         if (SurveyResultTypeEnum.VOTE.getType().equals(SurveySettingUtils.getCollect(survey).getResultType())) {
@@ -153,19 +153,19 @@ public class SurveyPublishCheckUtils {
     /**
      * 检查公开查询的条件题；保存设置后，草稿可能又删除了题目或修改了题型
      */
-    private static void checkPublicQueries(SurveyDO survey, List<SurveyCheckItem> items) {
+    private static void checkShareQueries(SurveyDO survey, List<SurveyCheckItem> items) {
         Map<String, SurveyQuestion> questionMap = SurveySchemaUtils.getQuestionMap(survey.getContent());
-        for (SurveyDO.PublicQuery publicQuery : getEnabledPublicQueries(survey)) {
-            if (!questionMap.keySet().containsAll(publicQuery.getConditionKeys())) {
+        for (SurveyDO.ShareQuery shareQuery : getEnabledShareQueries(survey)) {
+            if (!questionMap.keySet().containsAll(shareQuery.getConditionKeys())) {
                 addItem(items, CODE_SETTING, TARGET_QUERY,
-                        "公开查询「" + publicQuery.getName() + "」的条件题已被删除，请重新选择或停用");
+                        "公开查询「" + shareQuery.getName() + "」的条件题已被删除，请重新选择或停用");
                 continue;
             }
-            boolean invalid = publicQuery.getConditionKeys().stream().map(questionMap::get)
+            boolean invalid = shareQuery.getConditionKeys().stream().map(questionMap::get)
                     .anyMatch(question -> !SurveyQuestionTypeEnum.isQueryCondition(question.getType()));
             if (invalid) {
                 addItem(items, CODE_SETTING, TARGET_QUERY,
-                        "公开查询「" + publicQuery.getName() + "」的条件题须为单行文本、数字、日期或单选题，请重新选择或停用");
+                        "公开查询「" + shareQuery.getName() + "」的条件题须为单行文本、数字、日期或单选题，请重新选择或停用");
             }
         }
     }
@@ -173,8 +173,8 @@ public class SurveyPublishCheckUtils {
     /**
      * 获得已开启的公开查询
      */
-    private static List<SurveyDO.PublicQuery> getEnabledPublicQueries(SurveyDO survey) {
-        return filterList(survey.getPublicQueries(), publicQuery -> Boolean.TRUE.equals(publicQuery.getEnabled()));
+    private static List<SurveyDO.ShareQuery> getEnabledShareQueries(SurveyDO survey) {
+        return filterList(survey.getShareQueries(), shareQuery -> Boolean.TRUE.equals(shareQuery.getEnabled()));
     }
 
     // ========== 预约时段 ==========

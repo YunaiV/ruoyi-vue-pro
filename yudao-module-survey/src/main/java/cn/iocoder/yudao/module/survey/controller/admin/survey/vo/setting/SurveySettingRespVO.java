@@ -47,7 +47,7 @@ public class SurveySettingRespVO {
     private List<Webhook> webhooks;
 
     @Schema(description = "公开查询列表，只读权限时为空")
-    private List<PublicQuery> publicQueries;
+    private List<ShareQuery> shareQueries;
 
     @Schema(description = "测评设置")
     private SurveyEvaluationConfig evaluation;
@@ -132,7 +132,7 @@ public class SurveySettingRespVO {
 
     @Schema(description = "公开查询")
     @Data
-    public static class PublicQuery {
+    public static class ShareQuery {
 
         @Schema(description = "查询码", requiredMode = Schema.RequiredMode.REQUIRED, example = "aB3dE6gH_a1b2c3d4e5")
         private String queryCode;
@@ -155,7 +155,7 @@ public class SurveySettingRespVO {
         @Schema(description = "查询条件题", requiredMode = Schema.RequiredMode.REQUIRED, example = "[\"q1\"]")
         private List<String> conditionKeys;
 
-        @Schema(description = "字段权限，Key 为题目 Key，Value 参见 SurveyPublicQueryFieldPermissionEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "{\"q1\":1}")
+        @Schema(description = "字段权限，Key 为题目 Key，Value 参见 SurveyShareQueryFieldPermissionEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "{\"q1\":1}")
         private Map<String, Integer> fields;
 
         @Schema(description = "是否允许自助修改", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")

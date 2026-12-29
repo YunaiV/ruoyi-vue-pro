@@ -543,9 +543,9 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常：不能误报为已达到回收上限
         assertServiceException(() -> answerUpdateService.submitAnswer(buildAnswerSubmitBO()),
-                PUBLIC_NOT_OPEN, "问卷已停止收集");
+                SHARE_NOT_OPEN, "问卷已停止收集");
         assertServiceException(() -> answerUpdateService.submitAnswer(buildScreenedSubmitBO()),
-                PUBLIC_NOT_OPEN, "问卷已停止收集");
+                SHARE_NOT_OPEN, "问卷已停止收集");
         // 断言：没有写入
         assertEquals(1L, answerMapper.selectCount());
         assertUsed(1, 0, 1, 2);
@@ -560,7 +560,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         surveyMapper.updateById(new SurveyDO().setId(submittedSurvey.getId()).setAnonymous(true));
 
         // 调用，并断言异常
-        assertServiceException(() -> answerUpdateService.submitAnswer(buildAnswerSubmitBO()), PUBLIC_VERSION_OUTDATED);
+        assertServiceException(() -> answerUpdateService.submitAnswer(buildAnswerSubmitBO()), SHARE_VERSION_OUTDATED);
         // 断言：占用没有变化
         assertUsed(1, 0, 1, 1);
     }
@@ -780,7 +780,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
             optionQuotaService.reconcileQuotaList(survey.getId(), USER_ID);
         });
         // 断言：暂停后的提交全部回滚，校准后的占用数与有效答卷数一致
-        errors.forEach(error -> assertEquals(PUBLIC_NOT_OPEN.getCode(),
+        errors.forEach(error -> assertEquals(SHARE_NOT_OPEN.getCode(),
                 assertInstanceOf(ServiceException.class, error).getCode()));
         int count = 7 - errors.size();
         assertEquals((long) count, answerMapper.selectCount());
@@ -802,7 +802,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> answerUpdateService.submit(
                 buildSubmitBO(survey, "q_radio", choice("a")).setUserIp(ip)),
-                PUBLIC_IP_LIMIT_EXCEEDED);
+                SHARE_IP_LIMIT_EXCEEDED);
         // 断言：没有写入第 3 份
         assertEquals(2L, answerMapper.selectCount());
     }
@@ -817,7 +817,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> answerUpdateService.submit(
                 buildSubmitBO(survey, "q_radio", choice("a")).setUserIp(ip)),
-                PUBLIC_IP_LIMIT_EXCEEDED);
+                SHARE_IP_LIMIT_EXCEEDED);
     }
 
     @Test
@@ -845,7 +845,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常：仍按账号限次
         assertServiceException(() -> answerUpdateService.submit(
-                buildSubmitBO(survey, "q_radio", choice("a")).setUserId(USER_ID).setUserIp(ip)), PUBLIC_LIMIT_EXCEEDED);
+                buildSubmitBO(survey, "q_radio", choice("a")).setUserId(USER_ID).setUserIp(ip)), SHARE_LIMIT_EXCEEDED);
     }
 
     @Test
@@ -862,7 +862,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> answerUpdateService.submit(
-                buildSubmitBO(survey, "q_radio", choice("a")).setUserIp(submitBO.getUserIp())), PUBLIC_IP_LIMIT_EXCEEDED);
+                buildSubmitBO(survey, "q_radio", choice("a")).setUserIp(submitBO.getUserIp())), SHARE_IP_LIMIT_EXCEEDED);
     }
 
     @Test
@@ -969,7 +969,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常：首次读取时还没有登记，由事务内的条件更新拦截
         assertServiceException(() -> answerUpdateService.submit(
-                buildSubmitBO(survey, "q_radio", choice("a")).setUserId(USER_ID)), PUBLIC_LIMIT_EXCEEDED);
+                buildSubmitBO(survey, "q_radio", choice("a")).setUserId(USER_ID)), SHARE_LIMIT_EXCEEDED);
         // 断言：答卷数与计数没有变化
         assertEquals(1L, answerMapper.selectCount());
         assertEquals(1, surveyMapper.selectById(survey.getId()).getAnswerCount());
@@ -998,7 +998,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常：甄别淘汰同样占用 IP 次数，不能反复试填
         assertServiceException(() -> answerUpdateService.submit(
-                buildSubmitBO(survey, "q_radio", choice("a")).setUserIp(submitBO.getUserIp())), PUBLIC_IP_LIMIT_EXCEEDED);
+                buildSubmitBO(survey, "q_radio", choice("a")).setUserIp(submitBO.getUserIp())), SHARE_IP_LIMIT_EXCEEDED);
     }
 
     @Test
@@ -1076,13 +1076,13 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a"));
 
         // 调用，并断言异常：未传入校验逻辑时拒绝提交
-        assertServiceException(() -> answerUpdateService.submit(submitBO), PUBLIC_CAPTCHA_ERROR);
+        assertServiceException(() -> answerUpdateService.submit(submitBO), SHARE_CAPTCHA_ERROR);
 
         // 调用，并断言异常：验证不通过
         submitBO.setCaptchaValidator(() -> {
-            throw exception(PUBLIC_CAPTCHA_ERROR);
+            throw exception(SHARE_CAPTCHA_ERROR);
         });
-        assertServiceException(() -> answerUpdateService.submit(submitBO), PUBLIC_CAPTCHA_ERROR);
+        assertServiceException(() -> answerUpdateService.submit(submitBO), SHARE_CAPTCHA_ERROR);
         // 断言：没有写入答卷
         assertEquals(0, answerMapper.selectCount(SurveyAnswerDO::getSurveyId, survey.getId()));
     }
@@ -1097,7 +1097,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a")).setCaptchaValidator(captchaValidator);
 
         // 调用，并断言异常
-        assertServiceException(() -> answerUpdateService.submit(submitBO), PUBLIC_NOT_OPEN, "问卷已结束收集");
+        assertServiceException(() -> answerUpdateService.submit(submitBO), SHARE_NOT_OPEN, "问卷已结束收集");
         // 断言：没有核销凭证
         verifyNoInteractions(captchaValidator);
     }
@@ -1110,7 +1110,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a"))),
-                PUBLIC_NOT_OPEN, "已截止");
+                SHARE_NOT_OPEN, "已截止");
     }
 
     @Test
@@ -1122,7 +1122,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a"))),
-                PUBLIC_NOT_OPEN, "问卷已停止收集");
+                SHARE_NOT_OPEN, "问卷已停止收集");
         // 断言：没有写入答卷
         assertEquals(0L, answerMapper.selectCount());
     }
@@ -1138,7 +1138,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a"));
 
         // 调用，并断言异常
-        assertServiceException(() -> answerUpdateService.submit(submitBO), PUBLIC_NOT_OPEN, "问卷已停止收集");
+        assertServiceException(() -> answerUpdateService.submit(submitBO), SHARE_NOT_OPEN, "问卷已停止收集");
         // 断言：没有写入
         assertNull(getAnswer(submitBO));
         assertEquals(0, optionQuotaMapper.selectById(quota.getId()).getUsedCount());
@@ -1160,14 +1160,14 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a"))),
-                PUBLIC_VERSION_OUTDATED);
+                SHARE_VERSION_OUTDATED);
 
         // mock 方法：版本不存在
         when(versionService.getVersion(any(), any())).thenReturn(null);
 
         // 调用，并断言异常
         assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a"))),
-                PUBLIC_VERSION_OUTDATED);
+                SHARE_VERSION_OUTDATED);
     }
 
     @Test
@@ -1279,7 +1279,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常：不带版本号时，仍按当前线上版本校验
         assertServiceException(() -> answerUpdateService.uploadFile(survey, null, "q_upload", buildFile("a.pdf", 10)),
-                PUBLIC_UPLOAD_INVALID, "题目不支持上传");
+                SHARE_UPLOAD_INVALID, "题目不支持上传");
     }
 
     @Test
@@ -1309,16 +1309,16 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> answerUpdateService.uploadFile(survey, null, "q_name", buildFile("a.pdf", 10)),
-                PUBLIC_UPLOAD_INVALID, "题目不支持上传");
+                SHARE_UPLOAD_INVALID, "题目不支持上传");
         for (String name : new String[]{"a.html", "a.svg", "a.js", "a.jsp", "a.pdf.htm", "a"}) {
             assertServiceException(() -> answerUpdateService.uploadFile(survey, null, "q_upload", buildFile(name, 10)),
-                    PUBLIC_UPLOAD_INVALID, "不支持该文件类型");
+                    SHARE_UPLOAD_INVALID, "不支持该文件类型");
         }
         assertServiceException(() -> answerUpdateService.uploadFile(survey, null, "q_upload", buildFile("a.pdf", 0)),
-                PUBLIC_UPLOAD_INVALID, "文件内容为空");
+                SHARE_UPLOAD_INVALID, "文件内容为空");
         assertServiceException(() -> answerUpdateService.uploadFile(survey, null, "q_upload",
                         buildFile("a.pdf", 1024 * 1024 + 1)),
-                PUBLIC_UPLOAD_INVALID, "单个文件不能超过 1 MB");
+                SHARE_UPLOAD_INVALID, "单个文件不能超过 1 MB");
         verifyNoInteractions(fileApi);
     }
 
@@ -1434,7 +1434,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     private void assertVersionOutdated(SurveyDO survey, Integer version) {
         assertServiceException(() -> answerUpdateService.uploadFile(survey, version, "q_upload",
                         buildFile("a.pdf", 10)),
-                PUBLIC_VERSION_OUTDATED);
+                SHARE_VERSION_OUTDATED);
     }
 
     private SurveyVersionDO buildUploadVersion(SurveyDO survey, Integer version) {

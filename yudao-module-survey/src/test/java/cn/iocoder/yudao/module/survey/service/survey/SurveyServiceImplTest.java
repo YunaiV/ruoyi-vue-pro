@@ -20,7 +20,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveyS
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateChannelsReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateCollectReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateEvaluationReqVO;
-import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdatePublicQueriesReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateShareQueriesReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyCreateFromTemplateReqVO;
@@ -213,7 +213,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertFalse(survey.getCollect().getCaptchaEnabled());
         assertFalse(survey.getCollect().getOwnerMailEnabled());
         assertTrue(survey.getWebhooks().isEmpty());
-        assertTrue(survey.getPublicQueries().isEmpty());
+        assertTrue(survey.getShareQueries().isEmpty());
     }
 
     @Test
@@ -298,9 +298,9 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void testUpdateSurvey_anonymousPublicQuery() {
+    public void testUpdateSurvey_anonymousShareQuery() {
         // mock 数据：已启用公开查询
-        Long id = createSurvey(buildSurvey().setPublicQueries(buildPublicQueries(true)));
+        Long id = createSurvey(buildSurvey().setShareQueries(buildShareQueries(true)));
 
         // 调用，并断言异常
         assertServiceException(() -> surveyService.updateSurvey(buildUpdateReqVO(id).setAnonymous(true), OWNER_ID),
@@ -311,7 +311,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // mock 数据：停用公开查询
         surveyMapper.updateById(new SurveyDO().setId(id)
-                .setPublicQueries(buildPublicQueries(false)));
+                .setShareQueries(buildShareQueries(false)));
 
         // 调用：重新切换
         surveyService.updateSurvey(buildUpdateReqVO(id).setAnonymous(true), OWNER_ID);
@@ -476,7 +476,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
                         .setResultType(SurveyResultTypeEnum.THANKS.getType()).setResultMessage("感谢"))
                 .setChannels(Collections.singletonList(new SurveyDO.Channel().setCode("wechat").setName("公众号")))
                 .setWebhooks(Collections.singletonList(new SurveyDO.Webhook().setId("w_1").setSecret("SEC123")))
-                .setPublicQueries(buildPublicQueries(true));
+                .setShareQueries(buildShareQueries(true));
         Long id = createSurvey(source);
         createQuota(id, SurveySlotKeyUtils.option("q_1", "o_yes"));
 
@@ -497,7 +497,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals("感谢", copy.getCollect().getResultMessage());
         assertEquals("wechat", copy.getChannels().get(0).getCode());
         assertTrue(copy.getWebhooks().isEmpty());
-        assertTrue(copy.getPublicQueries().isEmpty());
+        assertTrue(copy.getShareQueries().isEmpty());
         // 断言：名额从 0 开始占用
         List<SurveyOptionQuotaDO> quotas = optionQuotaMapper.selectList(SurveyOptionQuotaDO::getSurveyId, newId);
         assertEquals(1, quotas.size());
@@ -1047,14 +1047,14 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(id, surveyService.validateInternalSurvey(id).getId());
 
         // 调用，并断言异常：不存在、草稿、在回收站中、非内部填写
-        assertServiceException(() -> surveyService.validateInternalSurvey(-1L), PUBLIC_CODE_INVALID);
+        assertServiceException(() -> surveyService.validateInternalSurvey(-1L), SHARE_CODE_INVALID);
         surveyMapper.updateById(new SurveyDO().setId(id).setStatus(SurveyStatusEnum.DRAFT.getStatus()));
-        assertServiceException(() -> surveyService.validateInternalSurvey(id), PUBLIC_CODE_INVALID);
+        assertServiceException(() -> surveyService.validateInternalSurvey(id), SHARE_CODE_INVALID);
         surveyMapper.updateById(new SurveyDO().setId(id).setStatus(SurveyStatusEnum.RECYCLED.getStatus()));
-        assertServiceException(() -> surveyService.validateInternalSurvey(id), PUBLIC_CODE_INVALID);
+        assertServiceException(() -> surveyService.validateInternalSurvey(id), SHARE_CODE_INVALID);
         surveyMapper.updateById(new SurveyDO().setId(id).setStatus(SurveyStatusEnum.COLLECTING.getStatus())
                 .setAccessMode(SurveyAccessModeEnum.PUBLIC.getMode()));
-        assertServiceException(() -> surveyService.validateInternalSurvey(id), PUBLIC_CODE_INVALID);
+        assertServiceException(() -> surveyService.validateInternalSurvey(id), SHARE_CODE_INVALID);
     }
 
     @Test
@@ -1253,7 +1253,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     public void testCheckSurvey_anonymous() {
         // 准备参数：公开查询与公开投票都会让他人看到答案
         SurveyDO survey = buildCheckSurvey().setAnonymous(true)
-                .setPublicQueries(Collections.singletonList(buildPublicQuery("q_1")));
+                .setShareQueries(Collections.singletonList(buildShareQuery("q_1")));
         survey.getCollect().setResultType(SurveyResultTypeEnum.VOTE.getType());
 
         // 调用，并断言：公开查询定位到公开查询设置，公开投票定位到收集设置
@@ -1266,30 +1266,30 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void testCheckSurvey_publicQuery() {
+    public void testCheckSurvey_shareQuery() {
         // 准备参数：条件题的题型不支持
         SurveyDO survey = buildCheckSurvey();
         survey.getContent().getQuestions().get(0).setType(SurveyQuestionTypeEnum.CHECKBOX.getType());
-        survey.setPublicQueries(Collections.singletonList(buildPublicQuery("q_1")));
+        survey.setShareQueries(Collections.singletonList(buildShareQuery("q_1")));
 
         // 调用，并断言
         assertItem(survey, "E10", "query", "公开查询「结果查询」的条件题须为单行文本、数字、日期或单选题，请重新选择或停用");
 
         // 调用，并断言：停用后不再检查
-        survey.getPublicQueries().get(0).setEnabled(false);
+        survey.getShareQueries().get(0).setEnabled(false);
         assertTrue(surveyService.checkSurvey(survey).isEmpty());
     }
 
     @Test
-    public void testCheckSurvey_publicQueryQuestionRemoved() {
+    public void testCheckSurvey_shareQueryQuestionRemoved() {
         // 准备参数：草稿已删除条件题
-        SurveyDO survey = buildCheckSurvey().setPublicQueries(Collections.singletonList(buildPublicQuery("q_removed")));
+        SurveyDO survey = buildCheckSurvey().setShareQueries(Collections.singletonList(buildShareQuery("q_removed")));
 
         // 调用，并断言
         assertItem(survey, "E10", "query", "公开查询「结果查询」的条件题已被删除，请重新选择或停用");
 
         // 调用，并断言：停用后不再检查
-        survey.getPublicQueries().get(0).setEnabled(false);
+        survey.getShareQueries().get(0).setEnabled(false);
         assertTrue(surveyService.checkSurvey(survey).isEmpty());
     }
 
@@ -1385,15 +1385,15 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用：打开页面后，他人保存了其它分区
         surveyService.updateWebhooks(buildWebhooksReqVO(buildWebhookItem()), OWNER_ID);
-        surveyService.updatePublicQueries(buildPublicQueriesReqVO(
-                toPublicQueryItem(buildPublicQuery(null, "查询", "q_name", 1))), OWNER_ID);
+        surveyService.updateShareQueries(buildShareQueriesReqVO(
+                toShareQueryItem(buildShareQuery(null, "查询", "q_name", 1))), OWNER_ID);
         surveyService.updateChannels(buildChannelsReqVO("wechat", "微信"), OWNER_ID);
         surveyService.updateCollect(collectReqVO, OWNER_ID);
         // 断言：全部修改都保留
         SurveyDO dbSurvey = getSurvey();
         assertEquals("最新安排", dbSurvey.getCollect().getClosedMessage());
         assertEquals("推送", dbSurvey.getWebhooks().get(0).getName());
-        assertEquals("查询", dbSurvey.getPublicQueries().get(0).getName());
+        assertEquals("查询", dbSurvey.getShareQueries().get(0).getName());
         assertEquals("wechat", dbSurvey.getChannels().get(0).getCode());
     }
 
@@ -1645,186 +1645,186 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void testUpdatePublicQueries_conditionUpdatable() {
+    public void testUpdateShareQueries_conditionUpdatable() {
         // mock 数据：已发布，并已回收 5 份答卷
         createSettingSurvey();
         // 准备参数：条件题设为可修改
-        SurveySettingUpdatePublicQueriesReqVO.PublicQuery item = toPublicQueryItem(
-                buildPublicQuery(null, "查询", "q_name", 2));
-        SurveySettingUpdatePublicQueriesReqVO reqVO = buildPublicQueriesReqVO(item);
+        SurveySettingUpdateShareQueriesReqVO.ShareQuery item = toShareQueryItem(
+                buildShareQuery(null, "查询", "q_name", 2));
+        SurveySettingUpdateShareQueriesReqVO reqVO = buildShareQueriesReqVO(item);
 
         // 调用，并断言异常：启用与停用时都不能新增
         for (boolean enabled : new boolean[]{true, false}) {
             item.setEnabled(enabled);
-            assertServiceException(() -> surveyService.updatePublicQueries(reqVO, OWNER_ID),
+            assertServiceException(() -> surveyService.updateShareQueries(reqVO, OWNER_ID),
                     SETTING_INVALID, "公开查询「查询」的条件题不能设为可修改");
         }
 
         // 调用：条件题改为只读
         item.setEnabled(true).setFields(Collections.singletonMap("q_name", 1));
-        surveyService.updatePublicQueries(reqVO, OWNER_ID);
+        surveyService.updateShareQueries(reqVO, OWNER_ID);
         // 断言
-        SurveyDO.PublicQuery publicQuery = getSurvey().getPublicQueries().get(0);
-        assertTrue(publicQuery.getEnabled());
-        assertTrue(publicQuery.getQueryCode().startsWith(settingSurvey.getCode() + "_"));
-        assertEquals(Collections.singletonMap("q_name", 1), publicQuery.getFields());
+        SurveyDO.ShareQuery shareQuery = getSurvey().getShareQueries().get(0);
+        assertTrue(shareQuery.getEnabled());
+        assertTrue(shareQuery.getQueryCode().startsWith(settingSurvey.getCode() + "_"));
+        assertEquals(Collections.singletonMap("q_name", 1), shareQuery.getFields());
     }
 
     @Test
-    public void testUpdatePublicQueries_allowUpdate() {
+    public void testUpdateShareQueries_allowUpdate() {
         // mock 数据：已发布，并已回收 5 份答卷
         createSettingSurvey();
         // 准备参数：只有 1 道条件题，且没有密码
-        SurveySettingUpdatePublicQueriesReqVO.PublicQuery item = toPublicQueryItem(
-                buildPublicQuery(null, "查询", "q_name", 1)).setAllowUpdate(true);
+        SurveySettingUpdateShareQueriesReqVO.ShareQuery item = toShareQueryItem(
+                buildShareQuery(null, "查询", "q_name", 1)).setAllowUpdate(true);
         String reason = "公开查询「查询」允许修改时，须至少设置 2 道条件题或查询密码";
 
         // 调用，并断言异常：密码为空、空串、空白都不算设置
         for (String password : Arrays.asList(null, "", " ")) {
-            assertServiceException(() -> surveyService.updatePublicQueries(
-                    buildPublicQueriesReqVO(item.setPassword(password)), OWNER_ID), SETTING_INVALID, reason);
+            assertServiceException(() -> surveyService.updateShareQueries(
+                    buildShareQueriesReqVO(item.setPassword(password)), OWNER_ID), SETTING_INVALID, reason);
         }
 
         // 调用，并断言：设置密码
-        surveyService.updatePublicQueries(buildPublicQueriesReqVO(item.setPassword("123456")), OWNER_ID);
-        SurveyDO.PublicQuery publicQuery = getSurvey().getPublicQueries().get(0);
-        assertTrue(publicQuery.getAllowUpdate());
+        surveyService.updateShareQueries(buildShareQueriesReqVO(item.setPassword("123456")), OWNER_ID);
+        SurveyDO.ShareQuery shareQuery = getSurvey().getShareQueries().get(0);
+        assertTrue(shareQuery.getAllowUpdate());
 
         // 调用，并断言：沿用原密码
-        item.setQueryCode(publicQuery.getQueryCode()).setPassword(null);
-        surveyService.updatePublicQueries(buildPublicQueriesReqVO(item), OWNER_ID);
-        assertEquals("123456", getSurvey().getPublicQueries().get(0).getPassword());
+        item.setQueryCode(shareQuery.getQueryCode()).setPassword(null);
+        surveyService.updateShareQueries(buildShareQueriesReqVO(item), OWNER_ID);
+        assertEquals("123456", getSurvey().getShareQueries().get(0).getPassword());
 
         // 调用，并断言异常：清除密码
-        assertServiceException(() -> surveyService.updatePublicQueries(
-                buildPublicQueriesReqVO(item.setPassword("")), OWNER_ID), SETTING_INVALID, reason);
+        assertServiceException(() -> surveyService.updateShareQueries(
+                buildShareQueriesReqVO(item.setPassword("")), OWNER_ID), SETTING_INVALID, reason);
 
         // 调用，并断言：清除密码，同时改为 2 道条件题
-        surveyService.updatePublicQueries(buildPublicQueriesReqVO(
+        surveyService.updateShareQueries(buildShareQueriesReqVO(
                 item.setConditionKeys(Arrays.asList("q_name", "q_radio"))), OWNER_ID);
-        assertNull(getSurvey().getPublicQueries().get(0).getPassword());
+        assertNull(getSurvey().getShareQueries().get(0).getPassword());
     }
 
     @Test
-    public void testUpdatePublicQueries_allowUpdateDisabled() {
+    public void testUpdateShareQueries_allowUpdateDisabled() {
         // mock 数据：已发布，并已回收 5 份答卷
         createSettingSurvey();
         // 准备参数：停用，只有 1 道条件题且没有密码
-        SurveySettingUpdatePublicQueriesReqVO.PublicQuery item = toPublicQueryItem(
-                buildPublicQuery(null, "查询", "q_name", 1)).setAllowUpdate(true).setEnabled(false);
+        SurveySettingUpdateShareQueriesReqVO.ShareQuery item = toShareQueryItem(
+                buildShareQuery(null, "查询", "q_name", 1)).setAllowUpdate(true).setEnabled(false);
 
         // 调用，并断言：停用时可以保存
-        surveyService.updatePublicQueries(buildPublicQueriesReqVO(item), OWNER_ID);
-        SurveyDO.PublicQuery publicQuery = getSurvey().getPublicQueries().get(0);
-        assertTrue(publicQuery.getAllowUpdate());
+        surveyService.updateShareQueries(buildShareQueriesReqVO(item), OWNER_ID);
+        SurveyDO.ShareQuery shareQuery = getSurvey().getShareQueries().get(0);
+        assertTrue(shareQuery.getAllowUpdate());
 
         // 调用，并断言异常：启用时必须满足要求
-        item.setQueryCode(publicQuery.getQueryCode()).setEnabled(true);
-        assertServiceException(() -> surveyService.updatePublicQueries(buildPublicQueriesReqVO(item), OWNER_ID),
+        item.setQueryCode(shareQuery.getQueryCode()).setEnabled(true);
+        assertServiceException(() -> surveyService.updateShareQueries(buildShareQueriesReqVO(item), OWNER_ID),
                 SETTING_INVALID, "公开查询「查询」允许修改时，须至少设置 2 道条件题或查询密码");
     }
 
     @Test
-    public void testUpdatePublicQueries_allowUpdateRetained() {
+    public void testUpdateShareQueries_allowUpdateRetained() {
         // mock 数据：已发布，并已回收 5 份答卷
         createSettingSurvey();
         // mock 数据：规则上线前保存的配置
-        SurveyDO.PublicQuery publicQuery = buildPublicQuery("code_1", "查询", "q_name", 1).setAllowUpdate(true);
-        updatePublicQueries(publicQuery);
+        SurveyDO.ShareQuery shareQuery = buildShareQuery("code_1", "查询", "q_name", 1).setAllowUpdate(true);
+        updateShareQueries(shareQuery);
 
         // 调用，并断言异常：原样保留也需要补齐
-        SurveySettingUpdatePublicQueriesReqVO.PublicQuery item = toPublicQueryItem(publicQuery);
-        assertServiceException(() -> surveyService.updatePublicQueries(buildPublicQueriesReqVO(item), OWNER_ID),
+        SurveySettingUpdateShareQueriesReqVO.ShareQuery item = toShareQueryItem(shareQuery);
+        assertServiceException(() -> surveyService.updateShareQueries(buildShareQueriesReqVO(item), OWNER_ID),
                 SETTING_INVALID, "公开查询「查询」允许修改时，须至少设置 2 道条件题或查询密码");
 
         // 调用：停用
-        surveyService.updatePublicQueries(buildPublicQueriesReqVO(item.setEnabled(false)), OWNER_ID);
+        surveyService.updateShareQueries(buildShareQueriesReqVO(item.setEnabled(false)), OWNER_ID);
         // 断言
-        assertFalse(getSurvey().getPublicQueries().get(0).getEnabled());
+        assertFalse(getSurvey().getShareQueries().get(0).getEnabled());
     }
 
     @Test
-    public void testUpdatePublicQueries_disableInvalid() {
+    public void testUpdateShareQueries_disableInvalid() {
         // mock 数据：已发布，并已回收 5 份答卷
         createSettingSurvey();
         // mock 数据：两条无效的旧配置，分别为条件题可修改、条件题已删除
-        SurveyDO.PublicQuery updatableQuery = buildPublicQuery("code_1", "查询一", "q_name", 2);
-        SurveyDO.PublicQuery removedQuery = buildPublicQuery("code_2", "查询二", "q_removed", 1);
-        updatePublicQueries(updatableQuery, removedQuery);
+        SurveyDO.ShareQuery updatableQuery = buildShareQuery("code_1", "查询一", "q_name", 2);
+        SurveyDO.ShareQuery removedQuery = buildShareQuery("code_2", "查询二", "q_removed", 1);
+        updateShareQueries(updatableQuery, removedQuery);
         // 准备参数
-        SurveySettingUpdatePublicQueriesReqVO.PublicQuery updatableItem = toPublicQueryItem(updatableQuery);
-        SurveySettingUpdatePublicQueriesReqVO reqVO = buildPublicQueriesReqVO(updatableItem, toPublicQueryItem(removedQuery));
+        SurveySettingUpdateShareQueriesReqVO.ShareQuery updatableItem = toShareQueryItem(updatableQuery);
+        SurveySettingUpdateShareQueriesReqVO reqVO = buildShareQueriesReqVO(updatableItem, toShareQueryItem(removedQuery));
 
         // 调用：停用其中一条
         updatableItem.setEnabled(false);
-        surveyService.updatePublicQueries(reqVO, OWNER_ID);
+        surveyService.updateShareQueries(reqVO, OWNER_ID);
         // 断言：不受另一条影响
-        List<SurveyDO.PublicQuery> publicQueries = getSurvey().getPublicQueries();
-        assertFalse(publicQueries.get(0).getEnabled());
-        assertTrue(publicQueries.get(1).getEnabled());
+        List<SurveyDO.ShareQuery> shareQueries = getSurvey().getShareQueries();
+        assertFalse(shareQueries.get(0).getEnabled());
+        assertTrue(shareQueries.get(1).getEnabled());
 
         // 调用，并断言异常：重新启用时需要完整校验
         updatableItem.setEnabled(true);
-        assertServiceException(() -> surveyService.updatePublicQueries(reqVO, OWNER_ID),
+        assertServiceException(() -> surveyService.updateShareQueries(reqVO, OWNER_ID),
                 SETTING_INVALID, "公开查询「查询一」的条件题不能设为可修改");
 
         // 调用：删除其中一条
-        surveyService.updatePublicQueries(buildPublicQueriesReqVO(toPublicQueryItem(publicQueries.get(1))), OWNER_ID);
+        surveyService.updateShareQueries(buildShareQueriesReqVO(toShareQueryItem(shareQueries.get(1))), OWNER_ID);
         // 断言
-        publicQueries = getSurvey().getPublicQueries();
-        assertEquals(1, publicQueries.size());
-        assertEquals("code_2", publicQueries.get(0).getQueryCode());
+        shareQueries = getSurvey().getShareQueries();
+        assertEquals(1, shareQueries.size());
+        assertEquals("code_2", shareQueries.get(0).getQueryCode());
     }
 
     @Test
-    public void testUpdatePublicQueries_anonymousDisableOne() {
+    public void testUpdateShareQueries_anonymousDisableOne() {
         // mock 数据：已发布，并已回收 5 份答卷
         createSettingSurvey();
         // mock 数据：两个查询均启用，条件题都已删除
         updateAnonymousSurvey(buildAnonymousQuery("query_a", true), buildAnonymousQuery("query_b", true));
 
         // 调用：只停用第一个
-        surveyService.updatePublicQueries(buildPublicQueriesReqVO(
+        surveyService.updateShareQueries(buildShareQueriesReqVO(
                 buildAnonymousQueryItem("query_a", false), buildAnonymousQueryItem("query_b", true)), OWNER_ID);
         // 断言：不被第二个拦截，其余配置沿用原值
-        List<SurveyDO.PublicQuery> publicQueries = getSurvey().getPublicQueries();
+        List<SurveyDO.ShareQuery> shareQueries = getSurvey().getShareQueries();
         assertEquals(Arrays.asList(buildAnonymousQuery("query_a", false), buildAnonymousQuery("query_b", true)),
-                publicQueries);
+                shareQueries);
         // 断言：校验读写权限
         verify(permissionService).validateSurveyWritable(settingSurvey.getId(), OWNER_ID);
     }
 
     @Test
-    public void testUpdatePublicQueries_anonymousRemoveOne() {
+    public void testUpdateShareQueries_anonymousRemoveOne() {
         // mock 数据：已发布，并已回收 5 份答卷
         createSettingSurvey();
         // mock 数据
         updateAnonymousSurvey(buildAnonymousQuery("query_a", true), buildAnonymousQuery("query_b", true));
 
         // 调用：只移除第一个
-        surveyService.updatePublicQueries(buildPublicQueriesReqVO(buildAnonymousQueryItem("query_b", true)), OWNER_ID);
+        surveyService.updateShareQueries(buildShareQueriesReqVO(buildAnonymousQueryItem("query_b", true)), OWNER_ID);
         // 断言
-        assertEquals(Collections.singletonList(buildAnonymousQuery("query_b", true)), getSurvey().getPublicQueries());
+        assertEquals(Collections.singletonList(buildAnonymousQuery("query_b", true)), getSurvey().getShareQueries());
     }
 
     @Test
-    public void testUpdatePublicQueries_anonymousEnableOrCreateDenied() {
+    public void testUpdateShareQueries_anonymousEnableOrCreateDenied() {
         // mock 数据：已发布，并已回收 5 份答卷
         createSettingSurvey();
         // mock 数据
         updateAnonymousSurvey(buildAnonymousQuery("query_a", false));
 
         // 调用，并断言异常：重新启用
-        assertServiceException(() -> surveyService.updatePublicQueries(
-                buildPublicQueriesReqVO(buildAnonymousQueryItem("query_a", true)), OWNER_ID),
+        assertServiceException(() -> surveyService.updateShareQueries(
+                buildShareQueriesReqVO(buildAnonymousQueryItem("query_a", true)), OWNER_ID),
                 SETTING_ANONYMOUS_NOT_ALLOWED, "公开查询");
 
         // 调用，并断言异常：新增，即使未启用
-        assertServiceException(() -> surveyService.updatePublicQueries(
-                buildPublicQueriesReqVO(buildAnonymousQueryItem(null, false)), OWNER_ID),
+        assertServiceException(() -> surveyService.updateShareQueries(
+                buildShareQueriesReqVO(buildAnonymousQueryItem(null, false)), OWNER_ID),
                 SETTING_ANONYMOUS_NOT_ALLOWED, "公开查询");
         // 断言：未保存，且两次都校验读写权限
-        assertEquals(Collections.singletonList(buildAnonymousQuery("query_a", false)), getSurvey().getPublicQueries());
+        assertEquals(Collections.singletonList(buildAnonymousQuery("query_a", false)), getSurvey().getShareQueries());
         verify(permissionService, times(2))
                 .validateSurveyWritable(settingSurvey.getId(), OWNER_ID);
     }
@@ -1838,8 +1838,8 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setCollect(new SurveyDO.Collect().setPassword("collect-pwd"))
                 .setWebhooks(Collections.singletonList(new SurveyDO.Webhook().setId("w_1").setName("推送")
                         .setPreset(SurveyWebhookPresetEnum.GENERIC.getPreset()).setUrl(URL).setSecret("secret-1234")))
-                .setPublicQueries(Collections.singletonList(
-                        buildPublicQuery("code_1", "查询", "q_name", 1).setPassword("query-pwd"))));
+                .setShareQueries(Collections.singletonList(
+                        buildShareQuery("code_1", "查询", "q_name", 1).setPassword("query-pwd"))));
 
         // 调用
         SurveySettingRespVO respVO = surveyService.getSurveySetting(settingSurvey.getId(), OWNER_ID);
@@ -1850,7 +1850,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         }
         assertTrue(respVO.getCollect().getHasPassword());
         assertEquals("1234", respVO.getWebhooks().get(0).getSecretTail());
-        assertTrue(respVO.getPublicQueries().get(0).getHasPassword());
+        assertTrue(respVO.getShareQueries().get(0).getHasPassword());
 
         // mock 数据：只读协作者
         permissionMapper.insert(new SurveyPermissionDO().setSurveyId(settingSurvey.getId()).setUserId(OTHER_USER_ID)
@@ -1860,7 +1860,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         respVO = surveyService.getSurveySetting(settingSurvey.getId(), OTHER_USER_ID);
         // 断言：不返回推送与公开查询
         assertNull(respVO.getWebhooks());
-        assertNull(respVO.getPublicQueries());
+        assertNull(respVO.getShareQueries());
         assertEquals(SurveyPermissionLevelEnum.READ.getLevel(), respVO.getPermissionLevel());
         assertTrue(respVO.getCollect().getHasPassword());
     }
@@ -2110,8 +2110,8 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
                 buildPageReqVO(viewType).setGroupId(SurveyPageReqVO.GROUP_ID_UNGROUPED), userId).getList(), SurveyDO::getId));
     }
 
-    private static List<SurveyDO.PublicQuery> buildPublicQueries(boolean enabled) {
-        return Collections.singletonList(new SurveyDO.PublicQuery().setQueryCode("queryCode").setEnabled(enabled));
+    private static List<SurveyDO.ShareQuery> buildShareQueries(boolean enabled) {
+        return Collections.singletonList(new SurveyDO.ShareQuery().setQueryCode("queryCode").setEnabled(enabled));
     }
 
     private void createQuota(Long surveyId, SurveySlot slot) {
@@ -2221,8 +2221,8 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setAnonymous(false).setContent(buildSchema());
     }
 
-    private static SurveyDO.PublicQuery buildPublicQuery(String conditionKey) {
-        return new SurveyDO.PublicQuery().setQueryCode("queryCode").setName("结果查询").setEnabled(true)
+    private static SurveyDO.ShareQuery buildShareQuery(String conditionKey) {
+        return new SurveyDO.ShareQuery().setQueryCode("queryCode").setName("结果查询").setEnabled(true)
                 .setConditionKeys(Collections.singletonList(conditionKey));
     }
 
@@ -2259,16 +2259,16 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
                 .set(SurveyDO::getAnswerCount, 0).eq(SurveyDO::getId, settingSurvey.getId()));
     }
 
-    private void updatePublicQueries(SurveyDO.PublicQuery... publicQueries) {
-        surveyMapper.updateById(new SurveyDO().setId(settingSurvey.getId()).setPublicQueries(Arrays.asList(publicQueries)));
+    private void updateShareQueries(SurveyDO.ShareQuery... shareQueries) {
+        surveyMapper.updateById(new SurveyDO().setId(settingSurvey.getId()).setShareQueries(Arrays.asList(shareQueries)));
     }
 
     /**
      * 将问卷改为匿名，并写入已有的公开查询
      */
-    private void updateAnonymousSurvey(SurveyDO.PublicQuery... publicQueries) {
+    private void updateAnonymousSurvey(SurveyDO.ShareQuery... shareQueries) {
         surveyMapper.updateById(new SurveyDO().setId(settingSurvey.getId()).setAnonymous(true));
-        updatePublicQueries(publicQueries);
+        updateShareQueries(shareQueries);
     }
 
     private SurveySettingUpdateCollectReqVO buildCollectReqVO() {
@@ -2310,28 +2310,28 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setEvents(Collections.singletonList(SurveyWebhookEventEnum.ANSWER_SUBMIT.getType())).setUrl(URL);
     }
 
-    private SurveySettingUpdatePublicQueriesReqVO buildPublicQueriesReqVO(
-            SurveySettingUpdatePublicQueriesReqVO.PublicQuery... items) {
-        return new SurveySettingUpdatePublicQueriesReqVO().setSurveyId(settingSurvey.getId())
-                .setPublicQueries(Arrays.asList(items));
+    private SurveySettingUpdateShareQueriesReqVO buildShareQueriesReqVO(
+            SurveySettingUpdateShareQueriesReqVO.ShareQuery... items) {
+        return new SurveySettingUpdateShareQueriesReqVO().setSurveyId(settingSurvey.getId())
+                .setShareQueries(Arrays.asList(items));
     }
 
-    private static SurveyDO.PublicQuery buildAnonymousQuery(String queryCode, boolean enabled) {
-        return buildPublicQuery(queryCode, queryCode, "q_removed", 1).setEnabled(enabled)
+    private static SurveyDO.ShareQuery buildAnonymousQuery(String queryCode, boolean enabled) {
+        return buildShareQuery(queryCode, queryCode, "q_removed", 1).setEnabled(enabled)
                 .setPassword("123456").setFields(Collections.emptyMap());
     }
 
     /**
      * 构建提交项；名称与原值不同，用于确认匿名问卷沿用原配置
      */
-    private static SurveySettingUpdatePublicQueriesReqVO.PublicQuery buildAnonymousQueryItem(String queryCode,
-                                                                                             boolean enabled) {
-        return toPublicQueryItem(buildAnonymousQuery(queryCode, enabled)).setName("查询");
+    private static SurveySettingUpdateShareQueriesReqVO.ShareQuery buildAnonymousQueryItem(String queryCode,
+                                                                                           boolean enabled) {
+        return toShareQueryItem(buildAnonymousQuery(queryCode, enabled)).setName("查询");
     }
 
-    private static SurveyDO.PublicQuery buildPublicQuery(String queryCode, String name, String conditionKey,
-                                                         Integer permission) {
-        return new SurveyDO.PublicQuery().setQueryCode(queryCode).setName(name).setEnabled(true)
+    private static SurveyDO.ShareQuery buildShareQuery(String queryCode, String name, String conditionKey,
+                                                       Integer permission) {
+        return new SurveyDO.ShareQuery().setQueryCode(queryCode).setName(name).setEnabled(true)
                 .setConditionKeys(Collections.singletonList(conditionKey))
                 .setFields(Collections.singletonMap(conditionKey, permission)).setAllowUpdate(false);
     }
@@ -2339,8 +2339,8 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     /**
      * 构建提交项；密码不回显，因此不带上
      */
-    private static SurveySettingUpdatePublicQueriesReqVO.PublicQuery toPublicQueryItem(SurveyDO.PublicQuery publicQuery) {
-        return toBean(publicQuery, SurveySettingUpdatePublicQueriesReqVO.PublicQuery.class).setPassword(null);
+    private static SurveySettingUpdateShareQueriesReqVO.ShareQuery toShareQueryItem(SurveyDO.ShareQuery shareQuery) {
+        return toBean(shareQuery, SurveySettingUpdateShareQueriesReqVO.ShareQuery.class).setPassword(null);
     }
 
     private void assertImportFail(String json, String reason) {

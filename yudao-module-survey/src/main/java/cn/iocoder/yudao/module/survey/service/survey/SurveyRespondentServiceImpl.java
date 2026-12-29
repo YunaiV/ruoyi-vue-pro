@@ -608,7 +608,7 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
         if (respondent == null || (source != null && !source.equals(respondent.getSource()))) {
             throw exception(INTERNAL_NOT_RESPONDENT);
         }
-        throw exception(PUBLIC_LIMIT_EXCEEDED);
+        throw exception(SHARE_LIMIT_EXCEEDED);
     }
 
     @Override

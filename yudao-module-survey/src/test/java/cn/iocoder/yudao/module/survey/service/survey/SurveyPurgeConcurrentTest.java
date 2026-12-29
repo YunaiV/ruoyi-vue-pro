@@ -35,7 +35,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.util.Collections;
 import java.util.List;
 
-import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.PUBLIC_NOT_OPEN;
+import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.SHARE_NOT_OPEN;
 import static cn.iocoder.yudao.module.survey.service.answer.SurveySubmitTestData.*;
 import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.OWNER_ID;
 import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.TENANT_ID;
@@ -99,7 +99,7 @@ public class SurveyPurgeConcurrentTest extends BaseDbAndRedisUnitTest {
             });
 
             // 断言：提交要么在暂停之前完成并随问卷清除，要么被拒绝，不留下孤立的答卷
-            errors.forEach(error -> assertEquals(PUBLIC_NOT_OPEN.getCode(),
+            errors.forEach(error -> assertEquals(SHARE_NOT_OPEN.getCode(),
                     assertInstanceOf(ServiceException.class, error).getCode()));
             assertNull(surveyMapper.selectById(survey.getId()));
             assertEquals(0L, answerMapper.selectCount("survey_id", survey.getId()));

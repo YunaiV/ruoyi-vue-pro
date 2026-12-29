@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
-import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.PUBLIC_UPLOAD_INVALID;
+import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.SHARE_UPLOAD_INVALID;
 
 /**
  * 问卷附件工具类
@@ -82,7 +82,7 @@ public class SurveyFileUtils {
     public static void validateFile(SurveyQuestion question, String extension, long size, Integer maxUploadMb) {
         SurveyQuestionTypeEnum type = question != null ? SurveyQuestionTypeEnum.of(question.getType()) : null;
         if (type != SurveyQuestionTypeEnum.UPLOAD && type != SurveyQuestionTypeEnum.SIGNATURE) {
-            throw exception(PUBLIC_UPLOAD_INVALID, "题目不支持上传");
+            throw exception(SHARE_UPLOAD_INVALID, "题目不支持上传");
         }
         // 1. 类型
         List<String> accept = type == SurveyQuestionTypeEnum.SIGNATURE ? SIGNATURE_EXTENSIONS
@@ -91,11 +91,11 @@ public class SurveyFileUtils {
         boolean image = "image".equals(SurveyValueUtils.getProp(question, "uploadKind"));
         if (!isAllowedExtension(extension)
                 || !SurveyFormatUtils.isAcceptedFile("file." + extension, image, accept)) {
-            throw exception(PUBLIC_UPLOAD_INVALID, "不支持该文件类型");
+            throw exception(SHARE_UPLOAD_INVALID, "不支持该文件类型");
         }
         // 2. 大小
         if (size <= 0) {
-            throw exception(PUBLIC_UPLOAD_INVALID, "文件内容为空");
+            throw exception(SHARE_UPLOAD_INVALID, "文件内容为空");
         }
         BigDecimal maxMb = BigDecimal.valueOf(maxUploadMb);
         BigDecimal questionMaxMb = SurveyValueUtils.getDecimalProp(question, "maxSizeMb");
@@ -103,7 +103,7 @@ public class SurveyFileUtils {
             maxMb = maxMb.min(questionMaxMb);
         }
         if (BigDecimal.valueOf(size).compareTo(maxMb.multiply(BigDecimal.valueOf(BYTES_PER_MB))) > 0) {
-            throw exception(PUBLIC_UPLOAD_INVALID, "单个文件不能超过 " + maxMb.stripTrailingZeros().toPlainString() + " MB");
+            throw exception(SHARE_UPLOAD_INVALID, "单个文件不能超过 " + maxMb.stripTrailingZeros().toPlainString() + " MB");
         }
     }
 

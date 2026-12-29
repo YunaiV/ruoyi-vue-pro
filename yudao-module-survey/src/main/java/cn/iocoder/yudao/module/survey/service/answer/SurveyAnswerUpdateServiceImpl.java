@@ -467,7 +467,7 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
             // 未传入校验逻辑时拒绝提交，避免新增入口遗漏后跳过人机验证
             if (submitBO.getCaptchaValidator() == null) {
                 log.error("[submitNewAnswer][问卷({}) 已开启滑块验证，但未传入校验逻辑，拒绝提交]", survey.getId());
-                throw exception(PUBLIC_CAPTCHA_ERROR);
+                throw exception(SHARE_CAPTCHA_ERROR);
             }
             submitBO.getCaptchaValidator().run();
         }
@@ -495,7 +495,7 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     SurveyVersionDO validateVersion(SurveyDO survey, Integer version) {
         SurveyVersionDO versionDO = versionService.getVersion(survey.getId(), version);
         if (versionDO == null || ObjUtil.notEqual(survey.getAnonymous(), versionDO.getAnonymous())) {
-            throw exception(PUBLIC_VERSION_OUTDATED);
+            throw exception(SHARE_VERSION_OUTDATED);
         }
         return versionDO;
     }
@@ -628,7 +628,7 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
                 beginTime != null ? beginTime.format(PURE_DATETIME_FORMATTER) : "", submitBO.getUserIp());
         if (!ipLimitRedisDAO.tryAcquire(key, collect.getIpLimitCount(), timeout,
                 () -> answerMapper.selectCountBySurveyIdAndUserIp(surveyId, submitBO.getUserIp(), beginTime))) {
-            throw exception(PUBLIC_IP_LIMIT_EXCEEDED);
+            throw exception(SHARE_IP_LIMIT_EXCEEDED);
         }
         return key;
     }

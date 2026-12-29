@@ -117,7 +117,7 @@ public class SurveyTestData {
                 .setAccessMode(SurveyAccessModeEnum.PUBLIC.getMode()).setAnonymous(false).setContent(buildSchema())
                 .setCollect(new SurveyDO.Collect().setResultType(SurveyResultTypeEnum.THANKS.getType()))
                 .setChannels(Collections.emptyList()).setWebhooks(Collections.emptyList())
-                .setPublicQueries(Collections.emptyList()).setTags(Collections.emptyList())
+                .setShareQueries(Collections.emptyList()).setTags(Collections.emptyList())
                 .setMaxAnswerCount(0).setAnswerCount(0).setViewCount(0);
     }
 

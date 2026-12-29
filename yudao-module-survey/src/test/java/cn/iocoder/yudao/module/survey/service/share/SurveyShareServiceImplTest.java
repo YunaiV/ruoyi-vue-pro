@@ -134,7 +134,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     private final String ip = randomIp();
 
     /**
-     * 公开查询所在的问卷、名额与答卷；由 {@link #createPublicQuery()} 准备
+     * 公开查询所在的问卷、名额与答卷；由 {@link #createShareQuery()} 准备
      */
     private SurveyDO querySurvey;
     private SurveyOptionQuotaDO quotaA;
@@ -187,17 +187,17 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setStatus(SurveyStatusEnum.RECYCLED.getStatus()));
 
         // 调用，并断言异常：不存在、草稿、已删除、在回收站中
-        assertServiceException(() -> shareService.getSurvey("notExists"), PUBLIC_CODE_INVALID);
-        assertServiceException(() -> shareService.getSurvey(draft.getCode()), PUBLIC_CODE_INVALID);
-        assertServiceException(() -> shareService.getSurvey(deleted.getCode()), PUBLIC_CODE_INVALID);
-        assertServiceException(() -> shareService.getSurvey(recycled.getCode()), PUBLIC_CODE_INVALID);
+        assertServiceException(() -> shareService.getSurvey("notExists"), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.getSurvey(draft.getCode()), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.getSurvey(deleted.getCode()), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.getSurvey(recycled.getCode()), SHARE_CODE_INVALID);
 
         // mock 数据：租户停用
         SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
         doThrow(new ServiceException(1, "租户已停用")).when(tenantCommonApi).validateTenant(eq(OTHER_TENANT_ID));
 
         // 调用，并断言异常
-        assertServiceException(() -> shareService.getSurvey(survey.getCode()), PUBLIC_CODE_INVALID);
+        assertServiceException(() -> shareService.getSurvey(survey.getCode()), SHARE_CODE_INVALID);
     }
 
     @Test
@@ -213,7 +213,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(survey.getId(), respVO.getSurveyId());
 
         // 调用，并断言异常：不能绕过登录
-        assertServiceException(() -> shareService.getForm(buildGateReqVO(survey), ip), PUBLIC_CODE_INVALID);
+        assertServiceException(() -> shareService.getForm(buildGateReqVO(survey), ip), SHARE_CODE_INVALID);
     }
 
     @Test
@@ -226,7 +226,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常
         reqVO.setPassword("000000");
-        assertServiceException(() -> shareService.getForm(reqVO, ip), PUBLIC_PASSWORD_ERROR);
+        assertServiceException(() -> shareService.getForm(reqVO, ip), SHARE_PASSWORD_ERROR);
 
         // 调用：密码正确
         reqVO.setPassword("123456");
@@ -239,10 +239,10 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用，并断言异常：连续错误后锁定，此时正确的密码也不放行
         reqVO.setPassword("000000");
         for (int i = 0; i < 9; i++) {
-            assertServiceException(() -> shareService.getForm(reqVO, ip), PUBLIC_PASSWORD_ERROR);
+            assertServiceException(() -> shareService.getForm(reqVO, ip), SHARE_PASSWORD_ERROR);
         }
         reqVO.setPassword("123456");
-        assertServiceException(() -> shareService.getForm(reqVO, ip), PUBLIC_RATE_LIMITED);
+        assertServiceException(() -> shareService.getForm(reqVO, ip), SHARE_RATE_LIMITED);
     }
 
     @Test
@@ -261,7 +261,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用，并断言异常：未携带凭证、不在名单、已移出名单，提示相同
         for (String extKey : Arrays.asList(null, "1003", "1002")) {
             assertServiceException(() -> shareService.getForm(buildGateReqVO(survey).setExtKey(extKey), ip),
-                    PUBLIC_IDENTITY_INVALID);
+                    SHARE_IDENTITY_INVALID);
         }
 
         // 调用，并断言：手工填写凭证时去除首尾空格
@@ -274,7 +274,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常：已达限填次数
         respondent.setSubmitCount(1);
-        assertServiceException(() -> shareService.getForm(linkReqVO, ip), PUBLIC_LIMIT_EXCEEDED);
+        assertServiceException(() -> shareService.getForm(linkReqVO, ip), SHARE_LIMIT_EXCEEDED);
     }
 
     @Test
@@ -306,7 +306,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         reqVO.setPassword("000000");
 
         // 调用，并断言异常：打开表单后密码被修改
-        assertServiceException(() -> shareService.submit(reqVO, ip, "agent"), PUBLIC_PASSWORD_CHANGED);
+        assertServiceException(() -> shareService.submit(reqVO, ip, "agent"), SHARE_PASSWORD_CHANGED);
         verify(answerUpdateService, never()).submit(any());
 
         // 调用
@@ -354,10 +354,10 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyShareSubmitReqVO reqVO = new SurveyShareSubmitReqVO();
         reqVO.setCode(survey.getCode());
         // mock 方法
-        doThrow(exception(PUBLIC_LIMIT_EXCEEDED)).when(answerUpdateService).submit(any());
+        doThrow(exception(SHARE_LIMIT_EXCEEDED)).when(answerUpdateService).submit(any());
 
         // 调用，并断言异常：切换租户后保持原错误码
-        assertServiceException(() -> shareService.submit(reqVO, ip, ""), PUBLIC_LIMIT_EXCEEDED);
+        assertServiceException(() -> shareService.submit(reqVO, ip, ""), SHARE_LIMIT_EXCEEDED);
     }
 
     @Test
@@ -369,11 +369,11 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         when(captchaService.verification(any())).thenReturn(fail, new ResponseModel());
 
         // 调用，并断言异常：没有完成验证
-        assertServiceException(() -> shareService.validateCaptcha(""), PUBLIC_CAPTCHA_ERROR);
+        assertServiceException(() -> shareService.validateCaptcha(""), SHARE_CAPTCHA_ERROR);
         verifyNoInteractions(captchaService);
 
         // 调用，并断言异常：验证不通过
-        assertServiceException(() -> shareService.validateCaptcha("token"), PUBLIC_CAPTCHA_ERROR);
+        assertServiceException(() -> shareService.validateCaptcha("token"), SHARE_CAPTCHA_ERROR);
 
         // 调用：验证通过
         shareService.validateCaptcha("token");
@@ -384,7 +384,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     @Test
     public void testGetQuery() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
-        createPublicQuery();
+        createShareQuery();
         // mock 方法
         when(versionService.getPublishedTitle(any())).thenReturn("发布版标题");
 
@@ -401,7 +401,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     @Test
     public void testGetQueryAnswerList_success() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
-        createPublicQuery();
+        createShareQuery();
 
         // 调用
         List<SurveyShareQueryAnswerRespVO> answerList = shareService.getQueryAnswerList(buildQueryReqVO("芋艿"), ip);
@@ -418,9 +418,9 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     @Test
     public void testGetQueryAnswerList_updateForbidden() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
-        createPublicQuery();
+        createShareQuery();
         // mock 数据：不允许自助修改
-        updatePublicQuery(false, map2("q_name", 1, "q_radio", 2), "q_name");
+        updateShareQuery(false, map2("q_name", 1, "q_radio", 2), "q_name");
 
         // 调用，并断言：不影响查看
         assertEquals(1, shareService.getQueryAnswerList(buildQueryReqVO("芋艿"), ip).size());
@@ -429,7 +429,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     @Test
     public void testGetQueryAnswerList_anonymous() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
-        createPublicQuery();
+        createShareQuery();
         // mock 数据
         TenantUtils.execute(TENANT_ID, () -> {
             answerMapper.updateById(new SurveyAnswerDO().setId(queryAnswer.getId()).setAnonymous(true));
@@ -442,15 +442,15 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     @Test
     public void testGetQueryAnswerList_invalid() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
-        createPublicQuery();
+        createShareQuery();
 
         // 调用，并断言异常：条件未填、查询码不存在
         assertServiceException(() -> shareService.getQueryAnswerList(buildQueryReqVO(""), ip),
-                PUBLIC_QUERY_CONDITION_REQUIRED);
+                SHARE_QUERY_CONDITION_REQUIRED);
         assertServiceException(() -> shareService.getQueryAnswerList(
-                buildQueryReqVO("芋艿").setQueryCode(querySurvey.getCode() + "_x"), ip), PUBLIC_QUERY_INVALID);
+                buildQueryReqVO("芋艿").setQueryCode(querySurvey.getCode() + "_x"), ip), SHARE_QUERY_INVALID);
         assertServiceException(() -> shareService.getQueryAnswerList(
-                buildQueryReqVO("芋艿").setQueryCode("none_x"), ip), PUBLIC_QUERY_INVALID);
+                buildQueryReqVO("芋艿").setQueryCode("none_x"), ip), SHARE_QUERY_INVALID);
 
         // 调用，并断言：密码不正确与没有匹配的答卷一起计数
         assertTrue(shareService.getQueryAnswerList(buildQueryReqVO("芋艿").setPassword("0"), ip)
@@ -460,7 +460,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         }
 
         // 调用，并断言异常：连续 5 次后锁定
-        assertServiceException(() -> shareService.getQueryAnswerList(buildQueryReqVO("芋艿"), ip), PUBLIC_RATE_LIMITED);
+        assertServiceException(() -> shareService.getQueryAnswerList(buildQueryReqVO("芋艿"), ip), SHARE_RATE_LIMITED);
 
         // 调用，并断言：其它 IP 不受影响
         assertEquals(1, shareService.getQueryAnswerList(buildQueryReqVO("芋艿"), randomIp()).size());
@@ -469,7 +469,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     @Test
     public void testGetQueryAnswerList_passwordErrorSameAsEmpty() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
-        createPublicQuery();
+        createShareQuery();
 
         // 调用
         List<SurveyShareQueryAnswerRespVO> passwordErrorList = shareService.getQueryAnswerList(
@@ -483,7 +483,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     @Test
     public void testGetQueryAnswerList_versionSchema() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
-        createPublicQuery();
+        createShareQuery();
         // mock 方法（历史版本）
         when(versionService.getSchema(any(), eq(OLD_VERSION))).thenAnswer(invocation -> {
             SurveySchema schema = buildSchema();
@@ -510,7 +510,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     @Test
     public void testGetQueryAnswerList_longText() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
-        createPublicQuery();
+        createShareQuery();
         // mock 数据：目标答卷之后，还有超过一批的其它超长答案
         String name = StrUtil.repeat("A", 129);
         createAnswer(queryAnswer.getVersion(), "q_radio", choice("a"), "q_name", name);
@@ -533,10 +533,10 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     @Test
     public void testGetQueryAnswerList_multipleConditions() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
-        createPublicQuery();
+        createShareQuery();
         // mock 数据：同名但选项不同
         createAnswer(queryAnswer.getVersion(), "q_radio", choice("a"), "q_name", "芋艿");
-        updatePublicQuery(true, map2("q_name", 1, "q_radio", 2, "q_secret", 0), "q_name", "q_radio");
+        updateShareQuery(true, map2("q_name", 1, "q_radio", 2, "q_secret", 0), "q_name", "q_radio");
 
         // 调用
         List<SurveyShareQueryAnswerRespVO> answerList = shareService.getQueryAnswerList(
@@ -549,7 +549,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     @Test
     public void testGetQueryAnswerList_typeChanged() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
-        createPublicQuery();
+        createShareQuery();
         // mock 方法（历史版本中为多选题）
         when(versionService.getSchema(any(), eq(OLD_VERSION))).thenAnswer(invocation -> {
             SurveySchema schema = buildSchema();
@@ -559,7 +559,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         // mock 数据：历史答卷同时选中甲、乙
         createAnswer(OLD_VERSION, "q_radio", Collections.singletonMap("keys", Arrays.asList("a", "b")),
                 "q_name", "历史答卷");
-        updatePublicQuery(true, map2("q_name", 1, "q_radio", 2, "q_secret", 0), "q_radio");
+        updateShareQuery(true, map2("q_name", 1, "q_radio", 2, "q_secret", 0), "q_radio");
 
         // 调用
         List<SurveyShareQueryAnswerRespVO> answerList = shareService.getQueryAnswerList(
@@ -572,7 +572,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     @Test
     public void testGetQueryAnswer_success() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
-        createPublicQuery();
+        createShareQuery();
 
         // 调用
         SurveyShareQueryAnswerDetailRespVO respVO = shareService.getQueryAnswer(
@@ -589,7 +589,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     @Test
     public void testGetQueryAnswer_versionSchema() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
-        createPublicQuery();
+        createShareQuery();
         // mock 方法（历史版本）
         when(versionService.getSchema(any(), eq(OLD_VERSION))).thenAnswer(invocation -> {
             SurveySchema schema = buildSchema();
@@ -609,19 +609,19 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     @Test
     public void testGetQueryAnswer_notAllowed() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
-        createPublicQuery();
+        createShareQuery();
         // mock 数据：不允许自助修改
-        updatePublicQuery(false, map2("q_name", 1, "q_radio", 2), "q_name");
+        updateShareQuery(false, map2("q_name", 1, "q_radio", 2), "q_name");
 
         // 调用，并断言异常
         assertServiceException(() -> shareService.getQueryAnswer(buildAnswerReqVO(queryAnswer.getId()), ip),
-                PUBLIC_QUERY_UPDATE_FORBIDDEN);
+                SHARE_QUERY_UPDATE_FORBIDDEN);
     }
 
     @Test
     public void testGetQueryAnswer_notMatched() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
-        createPublicQuery();
+        createShareQuery();
         // mock 数据：其它人的答卷
         Long otherId = createAnswer(queryAnswer.getVersion(), "q_radio", choice("b"), "q_name", "李四");
 
@@ -637,16 +637,16 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常：连续 5 次后锁定，与列表查询一起计数
         assertServiceException(() -> shareService.getQueryAnswer(buildAnswerReqVO(queryAnswer.getId()), ip),
-                PUBLIC_RATE_LIMITED);
-        assertServiceException(() -> shareService.getQueryAnswerList(buildQueryReqVO("芋艿"), ip), PUBLIC_RATE_LIMITED);
+                SHARE_RATE_LIMITED);
+        assertServiceException(() -> shareService.getQueryAnswerList(buildQueryReqVO("芋艿"), ip), SHARE_RATE_LIMITED);
     }
 
     @Test
     public void testUpdateQueryAnswer_conditionReadonly() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
-        createPublicQuery();
+        createShareQuery();
         // mock 数据：旧配置将条件题设为可修改
-        updatePublicQuery(true, map2("q_name", 2, "q_radio", 2, "q_secret", 0), "q_name");
+        updateShareQuery(true, map2("q_name", 2, "q_radio", 2, "q_secret", 0), "q_name");
 
         // 调用，并断言：条件题按只读返回，其它题目的权限不变
         assertEquals(map2("q_name", 1, "q_radio", 2), shareService.getQueryAnswer(
@@ -654,7 +654,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常：条件题不能修改
         assertServiceException(() -> shareService.updateQueryAnswer(buildUpdateReqVO("q_name", "李四"), ip),
-                PUBLIC_QUERY_FIELD_FORBIDDEN);
+                SHARE_QUERY_FIELD_FORBIDDEN);
         // 断言：答卷没有被修改
         assertAnswerNotUpdated();
 
@@ -668,7 +668,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     @Test
     public void testUpdateQueryAnswer_success() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
-        createPublicQuery();
+        createShareQuery();
 
         // 调用
         shareService.updateQueryAnswer(buildUpdateReqVO("q_radio", choice("a")), ip);
@@ -685,7 +685,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     @Test
     public void testUpdateQueryAnswer_notMatched() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
-        createPublicQuery();
+        createShareQuery();
         // mock 数据：其它人的答卷
         Long otherId = createAnswer(queryAnswer.getVersion(), "q_radio", choice("b"), "q_name", "李四");
 
@@ -718,7 +718,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     @Test
     public void testUpdateQueryAnswer_attemptLocked() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
-        createPublicQuery();
+        createShareQuery();
         // 准备参数：条件不匹配
         SurveyShareQueryUpdateReqVO reqVO = buildUpdateReqVO("q_radio", choice("a"));
         reqVO.setConditions(map("q_name", "芋"));
@@ -733,19 +733,19 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常：连续 5 次后锁定
         assertServiceException(() -> shareService.updateQueryAnswer(buildUpdateReqVO("q_radio", choice("a")), ip),
-                PUBLIC_RATE_LIMITED);
+                SHARE_RATE_LIMITED);
     }
 
     @Test
     public void testUpdateQueryAnswer_notAllowed() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
-        createPublicQuery();
+        createShareQuery();
         // mock 数据：不允许自助修改
-        updatePublicQuery(false, map2("q_name", 1, "q_radio", 2), "q_name");
+        updateShareQuery(false, map2("q_name", 1, "q_radio", 2), "q_name");
 
         // 调用，并断言异常
         assertServiceException(() -> shareService.updateQueryAnswer(buildUpdateReqVO("q_radio", choice("a")), ip),
-                PUBLIC_QUERY_UPDATE_FORBIDDEN);
+                SHARE_QUERY_UPDATE_FORBIDDEN);
         // 断言：答卷没有被修改
         assertAnswerNotUpdated();
     }
@@ -753,17 +753,17 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     @Test
     public void testUpdateQueryAnswer_forbidden() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
-        createPublicQuery();
+        createShareQuery();
 
         // 调用，并断言异常：只读、不可见的题目
         assertServiceException(() -> shareService.updateQueryAnswer(buildUpdateReqVO("q_name", "李四"), ip),
-                PUBLIC_QUERY_FIELD_FORBIDDEN);
+                SHARE_QUERY_FIELD_FORBIDDEN);
         assertServiceException(() -> shareService.updateQueryAnswer(buildUpdateReqVO("q_secret", "1"), ip),
-                PUBLIC_QUERY_FIELD_FORBIDDEN);
+                SHARE_QUERY_FIELD_FORBIDDEN);
 
         // 调用，并断言异常：触发甄别
         assertServiceException(() -> shareService.updateQueryAnswer(buildUpdateReqVO("q_radio", choice("c")), ip),
-                PUBLIC_QUERY_VERSION_CHANGED);
+                SHARE_QUERY_VERSION_CHANGED);
         // 断言：答卷没有被修改
         assertAnswerNotUpdated();
     }
@@ -771,7 +771,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     @Test
     public void testUpdateQueryAnswer_hideOtherAnswer() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
-        createPublicQuery();
+        createShareQuery();
         // mock 数据：选甲后填写了补充说明，补充说明不可见
         TenantUtils.execute(TENANT_ID, () -> {
             answerMapper.updateById(new SurveyAnswerDO().setId(queryAnswer.getId())
@@ -781,7 +781,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常：改选乙会隐藏并清空补充说明
         assertServiceException(() -> shareService.updateQueryAnswer(buildUpdateReqVO("q_radio", choice("b")), ip),
-                PUBLIC_QUERY_VERSION_CHANGED);
+                SHARE_QUERY_VERSION_CHANGED);
         // 断言：原有的补充说明保留
         assertEquals("补充", getAnswer().getAnswers().get("q_extra"));
     }
@@ -789,7 +789,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     @Test
     public void testUpdateQueryAnswer_errorWithoutHiddenAnswer() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
-        createPublicQuery();
+        createShareQuery();
         // mock 方法（标题引用了不可见题目）
         when(versionService.getSchema(any(), any())).thenAnswer(invocation -> {
             SurveySchema schema = buildSchema();
@@ -821,10 +821,10 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     /**
      * 准备公开查询：按姓名查询；q_name 可见，q_radio 可修改，q_extra 与 q_secret 不可见
      */
-    private void createPublicQuery() {
+    private void createShareQuery() {
         querySurvey = buildSurvey(new SurveyDO.Collect()).setAnswerCount(1);
         queryCode = querySurvey.getCode() + "_a1b2c3d4e5";
-        savePublicQuery(true, map2("q_name", 1, "q_radio", 2, "q_secret", 0), "q_name");
+        saveShareQuery(true, map2("q_name", 1, "q_radio", 2, "q_secret", 0), "q_name");
         TenantUtils.execute(TENANT_ID, () -> {
             surveyMapper.insert(querySurvey);
             quotaA = buildQuota(querySurvey.getId(), SurveySlotKeyUtils.option("q_radio", "a"), 1, 0);
@@ -850,16 +850,16 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(1, getUsedCount(quotaB));
     }
 
-    private void savePublicQuery(boolean allowUpdate, Map<String, Integer> fields, String... conditionKeys) {
-        querySurvey.setPublicQueries(Collections.singletonList(new SurveyDO.PublicQuery().setQueryCode(queryCode).setName("查询")
+    private void saveShareQuery(boolean allowUpdate, Map<String, Integer> fields, String... conditionKeys) {
+        querySurvey.setShareQueries(Collections.singletonList(new SurveyDO.ShareQuery().setQueryCode(queryCode).setName("查询")
                 .setEnabled(true).setPassword("123456").setConditionKeys(Arrays.asList(conditionKeys))
                 .setFields(fields).setAllowUpdate(allowUpdate)));
     }
 
-    private void updatePublicQuery(boolean allowUpdate, Map<String, Integer> fields, String... conditionKeys) {
-        savePublicQuery(allowUpdate, fields, conditionKeys);
+    private void updateShareQuery(boolean allowUpdate, Map<String, Integer> fields, String... conditionKeys) {
+        saveShareQuery(allowUpdate, fields, conditionKeys);
         TenantUtils.execute(TENANT_ID, () -> {
-            surveyMapper.updateById(new SurveyDO().setId(querySurvey.getId()).setPublicQueries(querySurvey.getPublicQueries()));
+            surveyMapper.updateById(new SurveyDO().setId(querySurvey.getId()).setShareQueries(querySurvey.getShareQueries()));
         });
     }
 

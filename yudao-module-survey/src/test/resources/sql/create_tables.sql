@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS "survey_survey" (
     "collect" clob NOT NULL,
     "channels" clob NOT NULL,
     "webhooks" clob NOT NULL,
-    "public_queries" clob NOT NULL,
+    "share_queries" clob NOT NULL,
     "version" int,
     "tags" varchar(255) NOT NULL DEFAULT '',
     "answer_count" int NOT NULL DEFAULT 0,

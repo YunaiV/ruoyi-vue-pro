@@ -22,7 +22,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveyS
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateChannelsReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateCollectReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateEvaluationReqVO;
-import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdatePublicQueriesReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateShareQueriesReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyCreateFromTemplateReqVO;
@@ -179,7 +179,7 @@ public class SurveyServiceImpl implements SurveyService {
                 .setContent(SurveyContentUtils.clean(survey.getContent()))
                 .setCollect(SurveySettingUtils.buildPortableCollect(survey.getCollect()))
                 .setChannels(ObjUtil.defaultIfNull(survey.getChannels(), Collections.emptyList()))
-                .setWebhooks(Collections.emptyList()).setPublicQueries(Collections.emptyList())
+                .setWebhooks(Collections.emptyList()).setShareQueries(Collections.emptyList())
                 .setAnswerCount(0).setViewCount(0);
         surveyMapper.insert(survey);
         return survey.getId();
@@ -286,8 +286,8 @@ public class SurveyServiceImpl implements SurveyService {
         if (SurveyResultTypeEnum.VOTE.getType().equals(SurveySettingUtils.getCollect(survey).getResultType())) {
             throw exception(SETTING_ANONYMOUS_NOT_ALLOWED, "公开投票结果，请先关闭公开投票");
         }
-        if (anyMatch(CollUtil.emptyIfNull(survey.getPublicQueries()),
-                publicQuery -> Boolean.TRUE.equals(publicQuery.getEnabled()))) {
+        if (anyMatch(CollUtil.emptyIfNull(survey.getShareQueries()),
+                shareQuery -> Boolean.TRUE.equals(shareQuery.getEnabled()))) {
             throw exception(SETTING_ANONYMOUS_NOT_ALLOWED, "公开查询，请先停用");
         }
     }
@@ -741,26 +741,26 @@ public class SurveyServiceImpl implements SurveyService {
     }
 
     @Override
-    public void updatePublicQueries(SurveySettingUpdatePublicQueriesReqVO updateReqVO, Long userId) {
+    public void updateShareQueries(SurveySettingUpdateShareQueriesReqVO updateReqVO, Long userId) {
         // 1. 校验
         SurveyDO survey = permissionService.validateSurveyWritable(updateReqVO.getSurveyId(), userId);
 
         // 2. 构建公开查询
         Map<String, SurveyQuestion> questionMap = SurveySlotUtils.getQuestionMap(survey,
                 versionService.getVersion(survey.getId(), survey.getVersion()));
-        Map<String, SurveyDO.PublicQuery> oldQueryMap = convertMap(survey.getPublicQueries(), SurveyDO.PublicQuery::getQueryCode);
-        List<SurveyDO.PublicQuery> publicQueries = convertList(updateReqVO.getPublicQueries(), item -> {
-            SurveyDO.PublicQuery oldQuery = StrUtil.isEmpty(item.getQueryCode()) ? null
+        Map<String, SurveyDO.ShareQuery> oldQueryMap = convertMap(survey.getShareQueries(), SurveyDO.ShareQuery::getQueryCode);
+        List<SurveyDO.ShareQuery> shareQueries = convertList(updateReqVO.getShareQueries(), item -> {
+            SurveyDO.ShareQuery oldQuery = StrUtil.isEmpty(item.getQueryCode()) ? null
                     : oldQueryMap.remove(item.getQueryCode());
             if (oldQuery == null && StrUtil.isNotEmpty(item.getQueryCode())) {
                 throw exception(SETTING_INVALID, "公开查询「" + item.getName() + "」已被删除，请刷新后重试");
             }
-            return Boolean.TRUE.equals(survey.getAnonymous()) ? SurveySettingUtils.buildAnonymousPublicQuery(oldQuery, item)
-                    : SurveySettingUtils.buildPublicQuery(survey, questionMap, oldQuery, item);
+            return Boolean.TRUE.equals(survey.getAnonymous()) ? SurveySettingUtils.buildAnonymousShareQuery(oldQuery, item)
+                    : SurveySettingUtils.buildShareQuery(survey, questionMap, oldQuery, item);
         });
 
         // 3. 更新
-        SurveyDO updateObj = new SurveyDO().setId(survey.getId()).setPublicQueries(publicQueries);
+        SurveyDO updateObj = new SurveyDO().setId(survey.getId()).setShareQueries(shareQueries);
         surveyMapper.updateById(updateObj);
     }
 
@@ -880,7 +880,7 @@ public class SurveyServiceImpl implements SurveyService {
         SurveyDO survey = getActiveSurvey(id);
         if (survey == null || !SurveyAccessModeEnum.PRIVATE.getMode().equals(survey.getAccessMode())
                 || !SurveyContentUtils.isPublished(survey)) {
-            throw exception(PUBLIC_CODE_INVALID);
+            throw exception(SHARE_CODE_INVALID);
         }
         return survey;
     }
@@ -920,11 +920,11 @@ public class SurveyServiceImpl implements SurveyService {
     private RuntimeException buildNotSubmittableException(Long surveyId, Boolean anonymous) {
         SurveyDO survey = surveyMapper.selectById(surveyId);
         if (survey == null || !SurveyStatusEnum.COLLECTING.getStatus().equals(survey.getStatus())) {
-            return exception(PUBLIC_NOT_OPEN, "问卷已停止收集");
+            return exception(SHARE_NOT_OPEN, "问卷已停止收集");
         }
         // 重新发布时修改了匿名设置，需要刷新后按新的设置填写
         if (ObjUtil.notEqual(survey.getAnonymous(), anonymous)) {
-            return exception(PUBLIC_VERSION_OUTDATED);
+            return exception(SHARE_VERSION_OUTDATED);
         }
         return exception(ANSWER_TOTAL_FULL);
     }

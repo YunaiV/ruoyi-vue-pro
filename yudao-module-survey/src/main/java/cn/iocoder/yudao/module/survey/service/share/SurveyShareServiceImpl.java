@@ -49,9 +49,9 @@ import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
 import cn.iocoder.yudao.module.survey.util.SurveyContentUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyPrivacyUtils;
-import cn.iocoder.yudao.module.survey.util.SurveyPublicQueryUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyRespondentUtils;
 import cn.iocoder.yudao.module.survey.util.SurveySettingUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyShareQueryUtils;
 import com.anji.captcha.model.vo.CaptchaVO;
 import com.anji.captcha.service.CaptchaService;
 import com.google.common.annotations.VisibleForTesting;
@@ -180,7 +180,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     @Override
     public SurveyFormRespVO getForm(SurveyShareGateReqVO reqVO, String ip) {
         return executeByCode(reqVO.getCode(), survey -> {
-            SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, PUBLIC_PASSWORD_ERROR);
+            SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_ERROR);
             answerQueryService.validateOpen(survey);
             SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
             return answerQueryService.getForm(survey);
@@ -190,7 +190,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     @Override
     public SurveyFormQuotaRespVO getQuota(SurveyShareGateReqVO reqVO, String ip) {
         return executeByCode(reqVO.getCode(), survey -> {
-            validateGate(survey, reqVO, ip, PUBLIC_PASSWORD_CHANGED);
+            validateGate(survey, reqVO, ip, SHARE_PASSWORD_CHANGED);
             return answerQueryService.getFormQuota(survey);
         });
     }
@@ -198,7 +198,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     @Override
     public SurveyUploadRespVO uploadFile(SurveyShareUploadReqVO reqVO, String ip) {
         return executeByCode(reqVO.getCode(), survey -> {
-            SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, PUBLIC_PASSWORD_CHANGED);
+            SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_CHANGED);
             answerQueryService.validateOpen(survey);
             SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
             return answerUpdateService.uploadFile(survey, reqVO.getVersion(), reqVO.getQuestionKey(), reqVO.getFile());
@@ -208,7 +208,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     @Override
     public SurveySubmitRespVO submit(SurveyShareSubmitReqVO reqVO, String ip, String userAgent) {
         return executeByCode(reqVO.getCode(), survey -> {
-            SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, PUBLIC_PASSWORD_CHANGED);
+            SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_CHANGED);
             SurveySubmitReqBO submitBO = new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
                     .setClientAnswerId(reqVO.getClientAnswerId()).setVersion(reqVO.getVersion()).setAnswers(reqVO.getAnswers())
                     .setChannelCode(reqVO.getChannelCode()).setExt(reqVO.getExt()).setDuration(reqVO.getDuration())
@@ -232,7 +232,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
                                     ErrorCode passwordErrorCode) {
         // 情况一：内部问卷，只能登录后填写
         if (SurveyAccessModeEnum.PRIVATE.getMode().equals(survey.getAccessMode())) {
-            throw exception(PUBLIC_CODE_INVALID);
+            throw exception(SHARE_CODE_INVALID);
         }
         // 情况二：无门禁
         boolean password = SurveyAccessModeEnum.PASSWORD.getMode().equals(survey.getAccessMode());
@@ -244,7 +244,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
         // 情况三：密码、白名单；先登记 1 次尝试，通过后再撤销
         String object = survey.getId() + ":" + ip;
         if (!shareFailRedisDAO.tryAttempt("gate", object, GATE_MAX_FAIL_COUNT, GATE_LOCK_DURATION)) {
-            throw exception(PUBLIC_RATE_LIMITED);
+            throw exception(SHARE_RATE_LIMITED);
         }
         SurveyRespondentDO respondent = null;
         if (password) {
@@ -257,7 +257,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
                     StrUtil.trim(StrUtil.blankToDefault(reqVO.getK(), reqVO.getExtKey())));
             // 自动登记的是已移出名单的对象，不能再填写
             if (respondent == null || !SurveyRespondentSourceEnum.ASSIGNED.getSource().equals(respondent.getSource())) {
-                throw exception(PUBLIC_IDENTITY_INVALID);
+                throw exception(SHARE_IDENTITY_INVALID);
             }
         }
         shareFailRedisDAO.releaseAttempt("gate", object);
@@ -284,15 +284,15 @@ public class SurveyShareServiceImpl implements SurveyShareService {
         CaptchaService captchaService = captchaServiceProvider.getIfAvailable();
         if (captchaService == null) {
             log.error("[validateCaptcha][已开启滑块验证，但未找到 CaptchaService，拒绝请求]");
-            throw exception(PUBLIC_CAPTCHA_ERROR);
+            throw exception(SHARE_CAPTCHA_ERROR);
         }
         if (StrUtil.isBlank(captchaVerification)) {
-            throw exception(PUBLIC_CAPTCHA_ERROR);
+            throw exception(SHARE_CAPTCHA_ERROR);
         }
         CaptchaVO captchaVO = new CaptchaVO();
         captchaVO.setCaptchaVerification(captchaVerification);
         if (!captchaService.verification(captchaVO).isSuccess()) {
-            throw exception(PUBLIC_CAPTCHA_ERROR);
+            throw exception(SHARE_CAPTCHA_ERROR);
         }
     }
 
@@ -309,13 +309,13 @@ public class SurveyShareServiceImpl implements SurveyShareService {
                 : TenantUtils.executeIgnore(() -> surveyService.getSurveyByCode(code));
         // 数据库排序规则可能不区分大小写，短码需要严格一致
         if (survey == null || !code.equals(survey.getCode()) || !SurveyContentUtils.isPublished(survey)) {
-            throw exception(PUBLIC_CODE_INVALID);
+            throw exception(SHARE_CODE_INVALID);
         }
         // 2. 校验租户
         try {
             tenantCommonApi.validateTenant(survey.getTenantId());
         } catch (ServiceException e) {
-            throw exception(PUBLIC_CODE_INVALID);
+            throw exception(SHARE_CODE_INVALID);
         }
         // 3. 切换租户执行
         return TenantUtils.execute(survey.getTenantId(), () -> function.apply(survey));
@@ -325,13 +325,13 @@ public class SurveyShareServiceImpl implements SurveyShareService {
 
     @Override
     public SurveyShareQueryRespVO getQuery(String queryCode) {
-        return executeByQueryCode(queryCode, (survey, publicQuery) -> {
+        return executeByQueryCode(queryCode, (survey, shareQuery) -> {
             SurveySchema schema = versionService.getSchema(survey.getId(), survey.getVersion());
-            return new SurveyShareQueryRespVO().setName(publicQuery.getName())
+            return new SurveyShareQueryRespVO().setName(shareQuery.getName())
                     .setSurveyTitle(versionService.getPublishedTitle(survey))
-                    .setHasPassword(StrUtil.isNotEmpty(publicQuery.getPassword()))
-                    .setAllowUpdate(Boolean.TRUE.equals(publicQuery.getAllowUpdate())).setStyle(schema.getStyle())
-                    .setConditions(convertList(SurveyPublicQueryUtils.getConditionQuestions(schema, publicQuery), question ->
+                    .setHasPassword(StrUtil.isNotEmpty(shareQuery.getPassword()))
+                    .setAllowUpdate(Boolean.TRUE.equals(shareQuery.getAllowUpdate())).setStyle(schema.getStyle())
+                    .setConditions(convertList(SurveyShareQueryUtils.getConditionQuestions(schema, shareQuery), question ->
                             new SurveyShareQueryRespVO.Condition().setQuestionKey(question.getKey())
                                     .setTitle(SurveyTextUtils.toPlainText(question.getTitle()))
                                     .setType(question.getType()).setOptions(question.getOptions())));
@@ -340,31 +340,31 @@ public class SurveyShareServiceImpl implements SurveyShareService {
 
     @Override
     public List<SurveyShareQueryAnswerRespVO> getQueryAnswerList(SurveyShareQueryReqVO reqVO, String ip) {
-        return executeByQueryCode(reqVO.getQueryCode(), (survey, publicQuery) -> {
+        return executeByQueryCode(reqVO.getQueryCode(), (survey, shareQuery) -> {
             // 1. 校验条件已填全；未填全不计入失败次数
             SurveySchema schema = versionService.getSchema(survey.getId(), survey.getVersion());
-            List<SurveyQuestion> questions = SurveyPublicQueryUtils.getConditionQuestions(schema, publicQuery);
-            Map<String, Object> conditionAnswers = SurveyPublicQueryUtils.getConditionAnswers(questions,
+            List<SurveyQuestion> questions = SurveyShareQueryUtils.getConditionQuestions(schema, shareQuery);
+            Map<String, Object> conditionAnswers = SurveyShareQueryUtils.getConditionAnswers(questions,
                     reqVO.getConditions());
 
             // 2. 查询并校验密码；密码不正确时也执行查询，返回与没有匹配的答卷完全相同，避免试探密码
-            beginAttempt(publicQuery, ip);
+            beginAttempt(shareQuery, ip);
             List<SurveyAnswerDO> answers = getMatchedAnswerList(survey.getId(), questions, conditionAnswers);
-            if (!isPasswordMatched(publicQuery, reqVO.getPassword()) || answers.isEmpty()) {
+            if (!isPasswordMatched(shareQuery, reqVO.getPassword()) || answers.isEmpty()) {
                 return Collections.emptyList();
             }
-            releaseAttempt(publicQuery, ip);
+            releaseAttempt(shareQuery, ip);
 
             // 3. 每份答卷按所属版本返回可见题目，同一版本只裁剪一次
             Map<Integer, SurveySchema> schemaMap = new HashMap<>();
             return convertList(answers, answer -> {
                 SurveySchema visibleSchema = schemaMap.computeIfAbsent(answer.getVersion(), version -> {
                     SurveySchema answerSchema = versionService.getSchema(survey.getId(), version);
-                    return SurveyPublicQueryUtils.buildVisibleSchema(answerSchema,
-                            SurveyPublicQueryUtils.getFields(publicQuery, answerSchema).keySet());
+                    return SurveyShareQueryUtils.buildVisibleSchema(answerSchema,
+                            SurveyShareQueryUtils.getFields(shareQuery, answerSchema).keySet());
                 });
                 return new SurveyShareQueryAnswerRespVO().setAnswerId(answer.getId())
-                        .setAnswers(SurveyPublicQueryUtils.filterAnswers(answer.getAnswers(),
+                        .setAnswers(SurveyShareQueryUtils.filterAnswers(answer.getAnswers(),
                                 convertSet(visibleSchema.getQuestions(), SurveyQuestion::getKey)))
                         .setEndTime(answer.getEndTime()).setSchema(visibleSchema);
             });
@@ -379,45 +379,45 @@ public class SurveyShareServiceImpl implements SurveyShareService {
         SurveyAnswerQueryBO query = new SurveyAnswerQueryBO().setSurveyId(surveyId).setAnonymous(false)
                 .setStatus(SurveyAnswerStatusEnum.VALID.getStatus());
         return answerQueryService.getMatchedAnswerList(query, (answer, schema) ->
-                SurveyPublicQueryUtils.isAnswersMatched(answer, schema, questions, conditionAnswers),
+                SurveyShareQueryUtils.isAnswersMatched(answer, schema, questions, conditionAnswers),
                 QUERY_ANSWER_MAX_COUNT);
     }
 
     @Override
     public SurveyShareQueryAnswerDetailRespVO getQueryAnswer(SurveyShareQueryAnswerReqVO reqVO, String ip) {
-        return executeByQueryCode(reqVO.getQueryCode(), (survey, publicQuery) -> {
+        return executeByQueryCode(reqVO.getQueryCode(), (survey, shareQuery) -> {
             // 1. 校验允许修改，且密码、条件与答卷匹配
-            Predicate<SurveyAnswerDO> matcher = buildUpdatableMatcher(survey, publicQuery, reqVO.getConditions());
-            SurveyAnswerDO answer = validateAnswerMatched(publicQuery, reqVO, matcher, ip);
+            Predicate<SurveyAnswerDO> matcher = buildUpdatableMatcher(survey, shareQuery, reqVO.getConditions());
+            SurveyAnswerDO answer = validateAnswerMatched(shareQuery, reqVO, matcher, ip);
 
             // 2. 按答卷所属版本返回可见题目、字段权限，以及可修改题目的名额余量
             SurveySchema schema = versionService.getSchema(survey.getId(), answer.getVersion());
-            Map<String, Integer> fields = SurveyPublicQueryUtils.getFields(publicQuery, schema);
-            Set<String> writableKeys = SurveyPublicQueryUtils.getWritableKeys(fields);
+            Map<String, Integer> fields = SurveyShareQueryUtils.getFields(shareQuery, schema);
+            Set<String> writableKeys = SurveyShareQueryUtils.getWritableKeys(fields);
             SurveyShareQueryAnswerDetailRespVO respVO = new SurveyShareQueryAnswerDetailRespVO().setFields(fields)
                     .setQuotas(writableKeys.isEmpty() ? Collections.emptyList()
                             : filterList(optionQuotaService.getPublicQuotaList(survey.getId(), schema),
                                     quota -> writableKeys.contains(quota.getQuestionKey())));
             respVO.setAnswerId(answer.getId()).setEndTime(answer.getEndTime())
-                    .setAnswers(SurveyPublicQueryUtils.filterAnswers(answer.getAnswers(), fields.keySet()))
-                    .setSchema(SurveyPublicQueryUtils.buildVisibleSchema(schema, fields.keySet()));
+                    .setAnswers(SurveyShareQueryUtils.filterAnswers(answer.getAnswers(), fields.keySet()))
+                    .setSchema(SurveyShareQueryUtils.buildVisibleSchema(schema, fields.keySet()));
             return respVO;
         });
     }
 
     @Override
     public void updateQueryAnswer(SurveyShareQueryUpdateReqVO reqVO, String ip) {
-        executeByQueryCode(reqVO.getQueryCode(), (survey, publicQuery) -> {
+        executeByQueryCode(reqVO.getQueryCode(), (survey, shareQuery) -> {
             // 1. 校验允许修改，且密码、条件与答卷匹配
-            Predicate<SurveyAnswerDO> matcher = buildUpdatableMatcher(survey, publicQuery, reqVO.getConditions());
-            SurveyAnswerDO answer = validateAnswerMatched(publicQuery, reqVO, matcher, ip);
+            Predicate<SurveyAnswerDO> matcher = buildUpdatableMatcher(survey, shareQuery, reqVO.getConditions());
+            SurveyAnswerDO answer = validateAnswerMatched(shareQuery, reqVO, matcher, ip);
 
             // 2. 更新；期间答卷可能已被修改或作废，需要重新校验
             answerUpdateService.updateAnswer(survey.getId(), answer.getId(), latestAnswer -> {
                 if (!matcher.test(latestAnswer)) {
                     throw exception(ANSWER_NOT_EXISTS);
                 }
-                return buildUpdateAnswer(publicQuery, latestAnswer, reqVO.getAnswers());
+                return buildUpdateAnswer(shareQuery, latestAnswer, reqVO.getAnswers());
             });
             return null;
         });
@@ -426,14 +426,14 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     /**
      * 校验查询页允许修改且条件已填全，并构建答卷的匹配规则；不通过时不计入失败次数
      */
-    private Predicate<SurveyAnswerDO> buildUpdatableMatcher(SurveyDO survey, SurveyDO.PublicQuery publicQuery,
+    private Predicate<SurveyAnswerDO> buildUpdatableMatcher(SurveyDO survey, SurveyDO.ShareQuery shareQuery,
                                                             Map<String, Object> conditions) {
-        if (!Boolean.TRUE.equals(publicQuery.getAllowUpdate())) {
-            throw exception(PUBLIC_QUERY_UPDATE_FORBIDDEN);
+        if (!Boolean.TRUE.equals(shareQuery.getAllowUpdate())) {
+            throw exception(SHARE_QUERY_UPDATE_FORBIDDEN);
         }
-        List<SurveyQuestion> questions = SurveyPublicQueryUtils.getConditionQuestions(
-                versionService.getSchema(survey.getId(), survey.getVersion()), publicQuery);
-        Map<String, Object> conditionAnswers = SurveyPublicQueryUtils.getConditionAnswers(questions, conditions);
+        List<SurveyQuestion> questions = SurveyShareQueryUtils.getConditionQuestions(
+                versionService.getSchema(survey.getId(), survey.getVersion()), shareQuery);
+        Map<String, Object> conditionAnswers = SurveyShareQueryUtils.getConditionAnswers(questions, conditions);
         return answer -> isAnswerUpdatable(survey.getId(), answer, questions, conditionAnswers);
     }
 
@@ -441,15 +441,15 @@ public class SurveyShareServiceImpl implements SurveyShareService {
      * 校验密码、条件与答卷；任一不符时提示相同并计入失败次数，避免试探
      */
     @VisibleForTesting
-    SurveyAnswerDO validateAnswerMatched(SurveyDO.PublicQuery publicQuery, SurveyShareQueryAnswerReqVO reqVO,
+    SurveyAnswerDO validateAnswerMatched(SurveyDO.ShareQuery shareQuery, SurveyShareQueryAnswerReqVO reqVO,
                                          Predicate<SurveyAnswerDO> matcher, String ip) {
-        beginAttempt(publicQuery, ip);
+        beginAttempt(shareQuery, ip);
         SurveyAnswerDO answer = answerQueryService.validateAnswerExists(reqVO.getAnswerId());
         boolean answerMatched = matcher.test(answer);
-        if (!isPasswordMatched(publicQuery, reqVO.getPassword()) || !answerMatched) {
+        if (!isPasswordMatched(shareQuery, reqVO.getPassword()) || !answerMatched) {
             throw exception(ANSWER_NOT_EXISTS);
         }
-        releaseAttempt(publicQuery, ip);
+        releaseAttempt(shareQuery, ip);
         return answer;
     }
 
@@ -460,7 +460,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
                                       Map<String, Object> conditionAnswers) {
         return surveyId.equals(answer.getSurveyId())
                 && SurveyAnswerStatusEnum.VALID.getStatus().equals(answer.getStatus())
-                && SurveyPublicQueryUtils.isAnswersMatched(answer,
+                && SurveyShareQueryUtils.isAnswersMatched(answer,
                 versionService.getSchema(surveyId, answer.getVersion()), questions, conditionAnswers);
     }
 
@@ -468,22 +468,22 @@ public class SurveyShareServiceImpl implements SurveyShareService {
      * 合并修改的答案，并按答卷所属版本重新校验、清洗与计分
      */
     @VisibleForTesting
-    SurveyAnswerDO buildUpdateAnswer(SurveyDO.PublicQuery publicQuery, SurveyAnswerDO answer,
+    SurveyAnswerDO buildUpdateAnswer(SurveyDO.ShareQuery shareQuery, SurveyAnswerDO answer,
                                      Map<String, Object> updateAnswers) {
         // 1. 校验字段权限
         SurveySchema schema = versionService.getSchema(answer.getSurveyId(), answer.getVersion());
-        Map<String, Integer> fields = SurveyPublicQueryUtils.getFields(publicQuery, schema);
-        if (!SurveyPublicQueryUtils.getWritableKeys(fields).containsAll(updateAnswers.keySet())) {
-            throw exception(PUBLIC_QUERY_FIELD_FORBIDDEN);
+        Map<String, Integer> fields = SurveyShareQueryUtils.getFields(shareQuery, schema);
+        if (!SurveyShareQueryUtils.getWritableKeys(fields).containsAll(updateAnswers.keySet())) {
+            throw exception(SHARE_QUERY_FIELD_FORBIDDEN);
         }
 
         // 2. 合并后校验
         Map<String, Object> rawAnswers = new LinkedHashMap<>(answer.getAnswers());
         rawAnswers.putAll(updateAnswers);
         SurveyEvaluateResult result = SurveyLogicEngine.evaluate(schema, rawAnswers);
-        SurveyPublicQueryUtils.validateAnswers(schema, result, rawAnswers, updateAnswers.keySet(), fields.keySet());
+        SurveyShareQueryUtils.validateAnswers(schema, result, rawAnswers, updateAnswers.keySet(), fields.keySet());
         Map<String, Object> answers = SurveyAnswerEngine.clean(schema, result, rawAnswers);
-        SurveyPublicQueryUtils.validateAnswersKept(schema, answer.getAnswers(), answers, updateAnswers);
+        SurveyShareQueryUtils.validateAnswersKept(schema, answer.getAnswers(), answers, updateAnswers);
         // 只有新选择的预约时段需要校验是否截止
         optionQuotaService.validateBookingNotExpired(schema, answers, CollUtil.subtractToList(
                 SurveySlotKeyUtils.build(schema, answers), SurveySlotKeyUtils.build(schema, answer.getAnswers())));
@@ -500,21 +500,21 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     /**
      * 定位查询页并在所属租户内执行；停用、过期、问卷不可用均提示查询链接无效
      */
-    private <T> T executeByQueryCode(String queryCode, BiFunction<SurveyDO, SurveyDO.PublicQuery, T> function) {
+    private <T> T executeByQueryCode(String queryCode, BiFunction<SurveyDO, SurveyDO.ShareQuery, T> function) {
         try {
             // 查询码由问卷短码与随机串组成
             return executeByCode(StrUtil.subBefore(queryCode, "_", true), survey -> {
-                SurveyDO.PublicQuery publicQuery = findFirst(survey.getPublicQueries(),
+                SurveyDO.ShareQuery shareQuery = findFirst(survey.getShareQueries(),
                         item -> item.getQueryCode().equals(queryCode));
-                if (publicQuery == null || Boolean.TRUE.equals(survey.getAnonymous())
-                        || !isPublicQueryEnabled(publicQuery)) {
-                    throw exception(PUBLIC_QUERY_INVALID);
+                if (shareQuery == null || Boolean.TRUE.equals(survey.getAnonymous())
+                        || !isShareQueryEnabled(shareQuery)) {
+                    throw exception(SHARE_QUERY_INVALID);
                 }
-                return function.apply(survey, publicQuery);
+                return function.apply(survey, shareQuery);
             });
         } catch (ServiceException e) {
-            if (PUBLIC_CODE_INVALID.getCode().equals(e.getCode())) {
-                throw exception(PUBLIC_QUERY_INVALID);
+            if (SHARE_CODE_INVALID.getCode().equals(e.getCode())) {
+                throw exception(SHARE_QUERY_INVALID);
             }
             throw e;
         }
@@ -523,42 +523,42 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     /**
      * 判断公开查询已开启，且在有效时间内
      */
-    private static boolean isPublicQueryEnabled(SurveyDO.PublicQuery publicQuery) {
+    private static boolean isShareQueryEnabled(SurveyDO.ShareQuery shareQuery) {
         LocalDateTime now = LocalDateTime.now();
-        return Boolean.TRUE.equals(publicQuery.getEnabled())
-                && (publicQuery.getStartTime() == null || !publicQuery.getStartTime().isAfter(now))
-                && (publicQuery.getEndTime() == null || publicQuery.getEndTime().isAfter(now));
+        return Boolean.TRUE.equals(shareQuery.getEnabled())
+                && (shareQuery.getStartTime() == null || !shareQuery.getStartTime().isAfter(now))
+                && (shareQuery.getEndTime() == null || shareQuery.getEndTime().isAfter(now));
     }
 
     /**
      * 校验凭证前登记 1 次尝试，成功后撤销；并发试错时也不会超过上限
      */
-    private void beginAttempt(SurveyDO.PublicQuery publicQuery, String ip) {
-        String queryCode = publicQuery.getQueryCode();
+    private void beginAttempt(SurveyDO.ShareQuery shareQuery, String ip) {
+        String queryCode = shareQuery.getQueryCode();
         if (!shareFailRedisDAO.tryAttempt("query", queryCode + ":" + ip, QUERY_IP_MAX_FAIL_COUNT, QUERY_IP_LOCK_DURATION)) {
-            throw exception(PUBLIC_RATE_LIMITED);
+            throw exception(SHARE_RATE_LIMITED);
         }
         if (!shareFailRedisDAO.tryAttempt("query-page", queryCode, QUERY_PAGE_MAX_FAIL_COUNT, QUERY_PAGE_LOCK_DURATION)) {
             // 被整页暂停拦截时没有真正校验，不计入该 IP 的失败次数
             shareFailRedisDAO.releaseAttempt("query", queryCode + ":" + ip);
-            throw exception(PUBLIC_RATE_LIMITED);
+            throw exception(SHARE_RATE_LIMITED);
         }
     }
 
     /**
      * 凭证校验通过后，归还占用的尝试次数
      */
-    private void releaseAttempt(SurveyDO.PublicQuery publicQuery, String ip) {
-        shareFailRedisDAO.releaseAttempt("query", publicQuery.getQueryCode() + ":" + ip);
-        shareFailRedisDAO.releaseAttempt("query-page", publicQuery.getQueryCode());
+    private void releaseAttempt(SurveyDO.ShareQuery shareQuery, String ip) {
+        shareFailRedisDAO.releaseAttempt("query", shareQuery.getQueryCode() + ":" + ip);
+        shareFailRedisDAO.releaseAttempt("query-page", shareQuery.getQueryCode());
     }
 
     /**
      * 判断查询密码是否正确，未设置密码时直接通过
      */
-    private static boolean isPasswordMatched(SurveyDO.PublicQuery publicQuery, String password) {
-        return StrUtil.isEmpty(publicQuery.getPassword())
-                || SurveyPrivacyUtils.equalsConstantTime(publicQuery.getPassword(), password);
+    private static boolean isPasswordMatched(SurveyDO.ShareQuery shareQuery, String password) {
+        return StrUtil.isEmpty(shareQuery.getPassword())
+                || SurveyPrivacyUtils.equalsConstantTime(shareQuery.getPassword(), password);
     }
 
 }

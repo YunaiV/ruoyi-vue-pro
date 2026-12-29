@@ -11,7 +11,7 @@ import java.util.Map;
 @Data
 public class SurveyShareQueryAnswerDetailRespVO extends SurveyShareQueryAnswerRespVO {
 
-    @Schema(description = "可见题目的字段权限，键为题目 Key，值参见 SurveyPublicQueryFieldPermissionEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "{\"q1\":2}")
+    @Schema(description = "可见题目的字段权限，键为题目 Key，值参见 SurveyShareQueryFieldPermissionEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "{\"q1\":2}")
     private Map<String, Integer> fields;
 
     @Schema(description = "可修改题目的名额余量", requiredMode = Schema.RequiredMode.REQUIRED)
