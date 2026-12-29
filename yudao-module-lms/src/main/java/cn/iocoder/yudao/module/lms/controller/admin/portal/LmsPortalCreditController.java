@@ -28,6 +28,7 @@ import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.getSumValue;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 @Tag(name = "管理后台 - LMS 学习中心我的学分")
@@ -52,8 +53,8 @@ public class LmsPortalCreditController {
         List<LmsCreditRecordDO> records = creditRecordService.getCreditRecordList(getLoginUserId(), year);
         Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(records, LmsCreditRecordDO::getCourseId));
         // 2. 拼接数据
-        return success(new LmsPortalCreditSummaryRespVO().setCreditYear(year)
-                .setTotalCredit(records.stream().map(LmsCreditRecordDO::getCredit).reduce(BigDecimal.ZERO, BigDecimal::add))
+        BigDecimal totalCredit = getSumValue(records, LmsCreditRecordDO::getCredit, BigDecimal::add, BigDecimal.ZERO);
+        return success(new LmsPortalCreditSummaryRespVO().setCreditYear(year).setTotalCredit(totalCredit)
                 .setRecords(BeanUtils.toBean(records, LmsCreditRecordRespVO.class, record ->
                         MapUtils.findAndThen(courseMap, record.getCourseId(), course -> record.setCourseName(course.getName())))));
     }

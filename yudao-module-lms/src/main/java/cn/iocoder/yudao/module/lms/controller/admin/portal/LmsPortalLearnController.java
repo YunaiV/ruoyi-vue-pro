@@ -1,12 +1,21 @@
 package cn.iocoder.yudao.module.lms.controller.admin.portal;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.lms.controller.admin.course.vo.file.LmsFileRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalHeartbeatReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalHeartbeatRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalLearnRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalLessonCompleteReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalLessonRespVO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsLessonRecordDO;
 import cn.iocoder.yudao.module.lms.service.study.LmsLearnService;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsLearnRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsLessonAccessRespBO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
@@ -22,7 +31,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 // TODO DONE @AI：/portal/learn ？分拆下吧。按照小模块；已拆为 learn、homework、qa 三个 Controller，前缀落到类级 @RequestMapping，接口地址不变
@@ -40,7 +56,8 @@ public class LmsPortalLearnController {
     @Parameter(name = "id", description = "选课编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query')")
     public CommonResult<LmsPortalLearnRespVO> getLearn(@RequestParam("id") Long id) {
-        return success(learnService.getLearn(getLoginUserId(), id));
+        LmsLearnRespBO learn = learnService.getLearn(id, getLoginUserId());
+        return success(buildLearn(learn));
     }
 
     @GetMapping("/get-lesson")
@@ -52,22 +69,72 @@ public class LmsPortalLearnController {
     @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query')")
     public CommonResult<LmsPortalLessonRespVO> getLesson(@RequestParam("enrollmentId") Long enrollmentId,
                                                          @RequestParam("lessonId") Long lessonId) {
-        return success(learnService.getLesson(getLoginUserId(), enrollmentId, lessonId));
+        LmsLessonAccessRespBO access = learnService.validateLessonAccess(enrollmentId, lessonId, getLoginUserId());
+        return success(buildLesson(access));
     }
 
     @PostMapping("/heartbeat")
     @Operation(summary = "上报音视频学习进度")
     @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query')")
     public CommonResult<LmsPortalHeartbeatRespVO> heartbeat(@Valid @RequestBody LmsPortalHeartbeatReqVO heartbeatReqVO) {
-        return success(learnService.heartbeat(getLoginUserId(), heartbeatReqVO));
+        LmsLessonAccessRespBO access = learnService.heartbeat(heartbeatReqVO, getLoginUserId());
+        return success(buildHeartbeat(access));
     }
 
     @PostMapping("/complete")
     @Operation(summary = "申请课时完课", description = "只支持 PDF、图文与外链课时")
     @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query')")
     public CommonResult<Boolean> completeLesson(@Valid @RequestBody LmsPortalLessonCompleteReqVO reqVO) {
-        learnService.completeLesson(getLoginUserId(), reqVO.getEnrollmentId(), reqVO.getLessonId());
+        learnService.completeLesson(reqVO.getEnrollmentId(), reqVO.getLessonId(), getLoginUserId());
         return success(true);
+    }
+
+    // ========== VO 拼装 ==========
+
+    private static LmsPortalLearnRespVO buildLearn(LmsLearnRespBO learn) {
+        // 1. 按章节分组课时，并索引学习记录
+        LmsCourseDO course = learn.getCourse();
+        LmsEnrollmentDO enrollment = learn.getEnrollment();
+        Map<Long, List<LmsCourseLessonDO>> lessonMap = convertMultiMap(learn.getLessons(), LmsCourseLessonDO::getChapterId);
+        Map<Long, LmsLessonRecordDO> recordMap = convertMap(learn.getRecords(), LmsLessonRecordDO::getLessonId);
+
+        // 2. 拼接数据
+        LmsPortalLearnRespVO respVO = BeanUtils.toBean(course, LmsPortalLearnRespVO.class);
+        respVO.setEnrollmentId(enrollment.getId()).setPlanId(enrollment.getPlanId())
+                .setCourseId(course.getId()).setCourseName(course.getName())
+                .setStatus(enrollment.getStatus()).setProgress(enrollment.getProgress())
+                .setLastLessonId(enrollment.getLastLessonId())
+                .setAttachments(BeanUtils.toBean(course.getAttachments(), LmsFileRespVO.class))
+                .setChapters(convertList(learn.getChapters(), chapter -> new LmsPortalLearnRespVO.Chapter()
+                        .setId(chapter.getId()).setName(chapter.getName())
+                        .setLessons(convertList(lessonMap.get(chapter.getId()), lesson -> {
+                            LmsPortalLearnRespVO.Lesson lessonVO = BeanUtils.toBean(lesson, LmsPortalLearnRespVO.Lesson.class)
+                                    .setProgress(BigDecimal.ZERO).setFinished(false)
+                                    .setLocked(learn.getLockedLessonIds().contains(lesson.getId()));
+                            MapUtils.findAndThen(recordMap, lesson.getId(), record ->
+                                    lessonVO.setProgress(record.getProgress()).setFinished(record.getFinished()));
+                            return lessonVO;
+                        }))));
+        return respVO;
+    }
+
+    private static LmsPortalLessonRespVO buildLesson(LmsLessonAccessRespBO access) {
+        LmsPortalLessonRespVO respVO = BeanUtils.toBean(access.getLesson(), LmsPortalLessonRespVO.class);
+        LmsLessonRecordDO record = access.getRecord();
+        if (record == null) {
+            respVO.setMaxWatchedPosition(0).setLastPosition(0).setProgress(BigDecimal.ZERO).setFinished(false);
+            return respVO;
+        }
+        respVO.setMaxWatchedPosition(record.getMaxWatchedPosition()).setLastPosition(record.getLastPosition())
+                .setProgress(record.getProgress()).setFinished(record.getFinished());
+        return respVO;
+    }
+
+    private static LmsPortalHeartbeatRespVO buildHeartbeat(LmsLessonAccessRespBO access) {
+        LmsPortalHeartbeatRespVO respVO = BeanUtils.toBean(access.getRecord(), LmsPortalHeartbeatRespVO.class);
+        respVO.setEnrollmentProgress(access.getEnrollment().getProgress())
+                .setEnrollmentStatus(access.getEnrollment().getStatus());
+        return respVO;
     }
 
 }

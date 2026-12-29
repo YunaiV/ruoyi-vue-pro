@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.lms.controller.admin.plan;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
-import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -11,7 +10,6 @@ import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.user.LmsPlanUserQuit
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.user.LmsPlanUserRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.user.LmsPlanUserUrgeReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanUserDO;
-import cn.iocoder.yudao.module.lms.service.plan.LmsPlanService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
@@ -32,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 
 @Tag(name = "管理后台 - LMS 培训计划学员")
@@ -42,8 +41,6 @@ public class LmsPlanUserController {
 
     @Resource
     private LmsPlanUserService planUserService;
-    @Resource
-    private LmsPlanService planService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -54,7 +51,6 @@ public class LmsPlanUserController {
     @Operation(summary = "获得培训计划学员分页")
     @PreAuthorize("@ss.hasPermission('lms:plan:query')")
     public CommonResult<PageResult<LmsPlanUserRespVO>> getPlanUserPage(@Valid LmsPlanUserPageReqVO pageReqVO) {
-        planService.validatePlanExists(pageReqVO.getPlanId());
         PageResult<LmsPlanUserDO> pageResult = planUserService.getPlanUserPage(pageReqVO);
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(pageResult.getList(), LmsPlanUserDO::getUserId));
         Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(pageResult.getList(), LmsPlanUserDO::getDeptId));

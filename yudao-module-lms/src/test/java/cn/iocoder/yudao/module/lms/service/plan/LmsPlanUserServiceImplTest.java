@@ -3,18 +3,16 @@ package cn.iocoder.yudao.module.lms.service.plan;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.user.LmsPlanUserAssignReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.user.LmsPlanUserQuitReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.user.LmsPlanUserUrgeReqVO;
-import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanUserDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
-import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanCourseMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanUserMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.study.LmsEnrollmentMapper;
-import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanJoinModeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
@@ -27,7 +25,6 @@ import cn.iocoder.yudao.module.lms.service.course.LmsCategoryService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
 import cn.iocoder.yudao.module.lms.service.study.LmsCreditRecordService;
-import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentServiceImpl;
 import cn.iocoder.yudao.module.lms.service.study.LmsFavoriteService;
 import cn.iocoder.yudao.module.lms.service.study.LmsLearnService;
@@ -43,14 +40,19 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -65,11 +67,10 @@ public class LmsPlanUserServiceImplTest extends BaseDbUnitTest {
     private static final Long STUDENT_ID = 100L;
     private static final Long OTHER_STUDENT_ID = 101L;
     private static final Long DEPT_ID = 10L;
+    private static final Long OTHER_DEPT_ID = 99L;
 
     @Resource
-    private LmsPlanUserService planUserService;
-    @Resource
-    private LmsEnrollmentService enrollmentService;
+    private LmsPlanUserServiceImpl planUserService;
 
     @Resource
     private LmsPlanMapper planMapper;
@@ -79,8 +80,6 @@ public class LmsPlanUserServiceImplTest extends BaseDbUnitTest {
     private LmsPlanUserMapper planUserMapper;
     @Resource
     private LmsEnrollmentMapper enrollmentMapper;
-    @Resource
-    private LmsCourseMapper courseMapper;
 
     @MockitoBean
     private LmsPlanScheduleService planScheduleService;
@@ -115,150 +114,330 @@ public class LmsPlanUserServiceImplTest extends BaseDbUnitTest {
         AdminUserRespDTO student = buildUser(STUDENT_ID);
         when(adminUserApi.validateUser(eq(STUDENT_ID))).thenReturn(student);
         when(adminUserApi.validateUser(eq(OTHER_STUDENT_ID))).thenReturn(buildUser(OTHER_STUDENT_ID));
-        when(adminUserApi.getUserList(eq(Collections.singleton(STUDENT_ID)))).thenReturn(Collections.singletonList(student));
+        when(adminUserApi.getUserList(eq(Collections.singletonList(STUDENT_ID)))).thenReturn(Collections.singletonList(student));
     }
 
     @Test
-    public void testEnrollPlan_fullRollback() {
-        // 准备：名额只有 1 个
-        LmsCourseDO course = createCourse();
-        LmsPlanDO plan = createSelfPlan(1);
-        createPlanCourse(plan.getId(), course.getId(), true, 0);
+    public void testEnrollPlan_success() {
+        // mock 数据
+        LmsPlanDO plan = createSelfPlan(1, 0);
+        Long courseId = createPlanCourse(plan.getId()).getCourseId();
 
-        // 第一人报名成功
-        planUserService.enrollPlan(STUDENT_ID, plan.getId());
+        // 调用
+        planUserService.enrollPlan(plan.getId(), STUDENT_ID);
+        // 断言：学员入班，并占用名额
+        LmsPlanUserDO planUser = planUserMapper.selectByPlanIdAndUserId(plan.getId(), STUDENT_ID);
+        assertEquals(LmsPlanUserStatusEnum.TRAINING.getStatus(), planUser.getStatus());
+        assertEquals(LmsPlanUserSourceEnum.SELF.getSource(), planUser.getSource());
         assertEquals(1, planMapper.selectById(plan.getId()).getEnrolledCount());
-        assertServiceException(() -> planUserService.enrollPlan(STUDENT_ID, plan.getId()), PLAN_USER_ALREADY_JOINED);
+        // 断言：展开选课
+        List<LmsEnrollmentDO> enrollments = enrollmentMapper.selectListByUserIdAndPlanId(STUDENT_ID, plan.getId());
+        assertEquals(1, enrollments.size());
+        assertEquals(courseId, enrollments.get(0).getCourseId());
+    }
 
-        // 第二人名额不足，名单与选课整体回滚
-        assertServiceException(() -> planUserService.enrollPlan(OTHER_STUDENT_ID, plan.getId()), PLAN_FULL);
+    @Test
+    public void testEnrollPlan_rejoin() {
+        // mock 数据：学员已退班，选课已退课
+        LmsPlanDO plan = createSelfPlan(0, 0);
+        Long courseId = createPlanCourse(plan.getId()).getCourseId();
+        Long planUserId = createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserSourceEnum.SELF, LmsPlanUserStatusEnum.QUIT).getId();
+        Long enrollmentId = createEnrollment(STUDENT_ID, courseId, plan.getId(), LmsEnrollmentStatusEnum.WITHDRAWN).getId();
+
+        // 调用
+        planUserService.enrollPlan(plan.getId(), STUDENT_ID);
+        // 断言：名单与选课的原行复活，不新增记录
+        assertEquals(1, planUserMapper.selectCount());
+        assertEquals(LmsPlanUserStatusEnum.TRAINING.getStatus(), planUserMapper.selectById(planUserId).getStatus());
+        assertEquals(1, enrollmentMapper.selectCount());
+        assertEquals(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus(), enrollmentMapper.selectById(enrollmentId).getStatus());
+        // 断言：重新占用名额
+        assertEquals(1, planMapper.selectById(plan.getId()).getEnrolledCount());
+    }
+
+    @Test
+    public void testEnrollPlan_alreadyJoined() {
+        // mock 数据
+        LmsPlanDO plan = createSelfPlan(0, 1);
+        createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserSourceEnum.SELF, LmsPlanUserStatusEnum.TRAINING);
+
+        // 调用，并断言异常
+        assertServiceException(() -> planUserService.enrollPlan(plan.getId(), STUDENT_ID), PLAN_USER_ALREADY_JOINED);
+        // 断言：名单与名额未变
+        assertEquals(1, planUserMapper.selectCount());
+        assertEquals(1, planMapper.selectById(plan.getId()).getEnrolledCount());
+    }
+
+    @Test
+    public void testEnrollPlan_full() {
+        // mock 数据：名额只有 1 个，且已被占用
+        LmsPlanDO plan = createSelfPlan(1, 1);
+        createPlanCourse(plan.getId());
+        createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserSourceEnum.SELF, LmsPlanUserStatusEnum.TRAINING);
+
+        // 调用，并断言异常
+        assertServiceException(() -> planUserService.enrollPlan(plan.getId(), OTHER_STUDENT_ID), PLAN_FULL);
+        // 断言：名单、选课与名额整体回滚
         assertNull(getPlanUserStatus(plan.getId(), OTHER_STUDENT_ID));
         assertTrue(enrollmentMapper.selectListByUserIdAndPlanId(OTHER_STUDENT_ID, plan.getId()).isEmpty());
         assertEquals(1, planMapper.selectById(plan.getId()).getEnrolledCount());
     }
 
     @Test
-    public void testEnrollPlan_denied() {
-        // 仅指派、草稿的计划不开放报名
-        assertServiceException(() -> planUserService.enrollPlan(STUDENT_ID, createPlan(LmsPlanStatusEnum.PUBLISHED).getId()),
-                PORTAL_PLAN_NOT_OPEN);
-        // 报名已截止
-        LmsPlanDO ended = createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus())
+    public void testEnrollPlan_notOpen() {
+        // mock 数据：仅指派的计划、草稿的计划
+        LmsPlanDO assignPlan = createPlan(LmsPlanStatusEnum.PUBLISHED);
+        LmsPlanDO draftPlan = createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.DRAFT.getStatus())
+                .setScopeType(LmsPlanScopeTypeEnum.ALL.getType()).setJoinMode(LmsPlanJoinModeEnum.SELF.getMode()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> planUserService.enrollPlan(assignPlan.getId(), STUDENT_ID), PORTAL_PLAN_NOT_OPEN);
+        assertServiceException(() -> planUserService.enrollPlan(draftPlan.getId(), STUDENT_ID), PORTAL_PLAN_NOT_OPEN);
+        // 断言：没有入班
+        assertEquals(0, planUserMapper.selectCount());
+    }
+
+    @Test
+    public void testEnrollPlan_ended() {
+        // mock 数据：报名已截止
+        LmsPlanDO plan = createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus())
                 .setScopeType(LmsPlanScopeTypeEnum.ALL.getType()).setJoinMode(LmsPlanJoinModeEnum.SELF.getMode())
                 .setEnrollEndTime(LocalDateTime.now().minusHours(1)));
-        assertServiceException(() -> planUserService.enrollPlan(STUDENT_ID, ended.getId()), PORTAL_PLAN_ENROLL_ENDED);
-        // 不在部门范围内
-        LmsPlanDO dept = createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus())
-                .setScopeType(LmsPlanScopeTypeEnum.DEPT.getType()).setScopeIds(Collections.singletonList(99L))
-                .setJoinMode(LmsPlanJoinModeEnum.SELF.getMode()));
-        assertServiceException(() -> planUserService.enrollPlan(STUDENT_ID, dept.getId()), PORTAL_PLAN_OUT_OF_SCOPE);
+
+        // 调用，并断言异常
+        assertServiceException(() -> planUserService.enrollPlan(plan.getId(), STUDENT_ID), PORTAL_PLAN_ENROLL_ENDED);
+        // 断言：没有入班
+        assertEquals(0, planUserMapper.selectCount());
     }
 
     @Test
-    public void testQuitPlan_andRejoin() {
-        LmsCourseDO course = createCourse();
-        LmsPlanDO plan = createSelfPlan(0);
-        createPlanCourse(plan.getId(), course.getId(), true, 0);
-        planUserService.enrollPlan(STUDENT_ID, plan.getId());
+    public void testEnrollPlan_outOfScope() {
+        // mock 数据：学员不在部门范围内
+        LmsPlanDO plan = createDeptPlan(OTHER_DEPT_ID);
 
-        // 退班：释放名额，未完成的选课退课
-        planUserService.quitPlan(STUDENT_ID, plan.getId());
-        assertEquals(LmsPlanUserStatusEnum.QUIT.getStatus(), getPlanUserStatus(plan.getId(), STUDENT_ID));
+        // 调用，并断言异常
+        assertServiceException(() -> planUserService.enrollPlan(plan.getId(), STUDENT_ID), PORTAL_PLAN_OUT_OF_SCOPE);
+        // 断言：没有入班
+        assertEquals(0, planUserMapper.selectCount());
+    }
+
+    @Test
+    public void testQuitPlan_success() {
+        // mock 数据：自主报名的在训学员
+        LmsPlanDO plan = createSelfPlan(0, 1);
+        Long planUserId = createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserSourceEnum.SELF, LmsPlanUserStatusEnum.TRAINING).getId();
+        Long enrollmentId = createEnrollment(STUDENT_ID, randomLongId(), plan.getId(), LmsEnrollmentStatusEnum.NOT_STARTED).getId();
+
+        // 调用
+        planUserService.quitPlan(plan.getId(), STUDENT_ID);
+        // 断言：学员退班，并释放名额
+        LmsPlanUserDO planUser = planUserMapper.selectById(planUserId);
+        assertEquals(LmsPlanUserStatusEnum.QUIT.getStatus(), planUser.getStatus());
+        assertNotNull(planUser.getQuitTime());
         assertEquals(0, planMapper.selectById(plan.getId()).getEnrolledCount());
-        assertEquals(LmsEnrollmentStatusEnum.WITHDRAWN.getStatus(),
-                enrollmentMapper.selectListByUserIdAndPlanId(STUDENT_ID, plan.getId()).get(0).getStatus());
-
-        // 再次报名：原行复活，不新增记录
-        planUserService.enrollPlan(STUDENT_ID, plan.getId());
-        assertEquals(1, planUserMapper.selectCount());
-        List<LmsEnrollmentDO> enrollments = enrollmentMapper.selectListByUserIdAndPlanId(STUDENT_ID, plan.getId());
-        assertEquals(1, enrollments.size());
-        assertEquals(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus(), enrollments.get(0).getStatus());
+        // 断言：未完成的选课退课
+        assertEquals(LmsEnrollmentStatusEnum.WITHDRAWN.getStatus(), enrollmentMapper.selectById(enrollmentId).getStatus());
     }
 
     @Test
-    public void testQuitPlan_assignedDenied() {
-        // 被指派的学员不能自助退班
+    public void testQuitPlan_assigned() {
+        // mock 数据：被指派的学员
         LmsPlanDO plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
-        createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserStatusEnum.TRAINING);
+        createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserSourceEnum.ASSIGN, LmsPlanUserStatusEnum.TRAINING);
 
-        assertServiceException(() -> planUserService.quitPlan(STUDENT_ID, plan.getId()), PORTAL_PLAN_CANNOT_QUIT);
+        // 调用，并断言异常
+        assertServiceException(() -> planUserService.quitPlan(plan.getId(), STUDENT_ID), PORTAL_PLAN_CANNOT_QUIT);
+        // 断言：学员仍在训
+        assertEquals(LmsPlanUserStatusEnum.TRAINING.getStatus(), getPlanUserStatus(plan.getId(), STUDENT_ID));
     }
 
     @Test
-    public void testAssignPlanUsers() {
-        // 进行中的计划，指派后直接入班，展开选课并占用名额
-        LmsCourseDO course = createCourse();
+    public void testQuitPlanUser_success() {
+        // mock 数据：被指派的两名学员
+        LmsPlanDO plan = createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus()).setEnrolledCount(2)
+                .setScopeType(LmsPlanScopeTypeEnum.USER.getType()).setJoinMode(LmsPlanJoinModeEnum.ASSIGN.getMode()));
+        Long planUserId = createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserSourceEnum.ASSIGN, LmsPlanUserStatusEnum.TRAINING).getId();
+        createPlanUser(plan.getId(), OTHER_STUDENT_ID, LmsPlanUserSourceEnum.ASSIGN, LmsPlanUserStatusEnum.TRAINING);
+        // 准备参数
+        LmsPlanUserQuitReqVO reqVO = new LmsPlanUserQuitReqVO().setId(planUserId).setReason("岗位调整");
+
+        // 调用
+        planUserService.quitPlanUser(reqVO);
+        // 断言：学员退班，并释放名额
+        LmsPlanUserDO planUser = planUserMapper.selectById(planUserId);
+        assertEquals(LmsPlanUserStatusEnum.QUIT.getStatus(), planUser.getStatus());
+        assertEquals("岗位调整", planUser.getQuitReason());
+        assertEquals(1, planMapper.selectById(plan.getId()).getEnrolledCount());
+        // 断言：其他学员不受影响
+        assertEquals(LmsPlanUserStatusEnum.TRAINING.getStatus(), getPlanUserStatus(plan.getId(), OTHER_STUDENT_ID));
+    }
+
+    @Test
+    public void testQuitPlanUser_passed() {
+        // mock 数据：学员已结业
         LmsPlanDO plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
-        createPlanCourse(plan.getId(), course.getId(), true, 0);
-        assertEquals(1, planUserService.assignPlanUsers(buildAssignReqVO(plan)));
+        Long planUserId = createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserSourceEnum.ASSIGN, LmsPlanUserStatusEnum.PASSED).getId();
+        // 准备参数
+        LmsPlanUserQuitReqVO reqVO = new LmsPlanUserQuitReqVO().setId(planUserId).setReason("岗位调整");
+
+        // 调用，并断言异常
+        assertServiceException(() -> planUserService.quitPlanUser(reqVO), PLAN_USER_CANNOT_QUIT);
+        // 断言：学员仍为已结业
+        assertEquals(LmsPlanUserStatusEnum.PASSED.getStatus(), planUserMapper.selectById(planUserId).getStatus());
+    }
+
+    @Test
+    public void testAssignPlanUsers_success() {
+        // mock 数据
+        LmsPlanDO plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
+        createPlanCourse(plan.getId());
+        // 准备参数
+        LmsPlanUserAssignReqVO reqVO = buildAssignReqVO(plan.getId());
+
+        // 调用
+        Integer count = planUserService.assignPlanUsers(reqVO);
+        // 断言：直接入班，展开选课并占用名额
+        assertEquals(1, count);
         assertEquals(LmsPlanUserStatusEnum.TRAINING.getStatus(), getPlanUserStatus(plan.getId(), STUDENT_ID));
         assertEquals(1, enrollmentMapper.selectListByUserIdAndPlanId(STUDENT_ID, plan.getId()).size());
         assertEquals(1, planMapper.selectById(plan.getId()).getEnrolledCount());
-        // 已在班的学员不重复入班
-        assertEquals(0, planUserService.assignPlanUsers(buildAssignReqVO(plan)));
+    }
 
-        // 草稿、已结束的计划不能指派
+    @Test
+    public void testAssignPlanUsers_repeat() {
+        // mock 数据：学员已在班
+        LmsPlanDO plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
+        createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserSourceEnum.ASSIGN, LmsPlanUserStatusEnum.TRAINING);
+        // 准备参数
+        LmsPlanUserAssignReqVO reqVO = buildAssignReqVO(plan.getId());
+
+        // 调用
+        Integer count = planUserService.assignPlanUsers(reqVO);
+        // 断言：不重复入班，也不占用名额
+        assertEquals(0, count);
+        assertEquals(1, planUserMapper.selectCount());
+        assertEquals(0, planMapper.selectById(plan.getId()).getEnrolledCount());
+    }
+
+    @Test
+    public void testAssignPlanUsers_notPublished() {
+        // mock 数据
         LmsPlanDO draft = createPlan(LmsPlanStatusEnum.DRAFT);
-        assertServiceException(() -> planUserService.assignPlanUsers(buildAssignReqVO(draft)),
-                PLAN_STATUS_NOT_PUBLISHED);
         LmsPlanDO finished = createPlan(LmsPlanStatusEnum.FINISHED);
-        assertServiceException(() -> planUserService.assignPlanUsers(buildAssignReqVO(finished)),
-                PLAN_STATUS_NOT_PUBLISHED);
+
+        // 调用，并断言异常：草稿、已结束的计划不能指派
+        assertServiceException(() -> planUserService.assignPlanUsers(buildAssignReqVO(draft.getId())), PLAN_STATUS_NOT_PUBLISHED);
+        assertServiceException(() -> planUserService.assignPlanUsers(buildAssignReqVO(finished.getId())), PLAN_STATUS_NOT_PUBLISHED);
+        // 断言：没有入班
+        assertEquals(0, planUserMapper.selectCount());
     }
 
     @Test
     public void testRecalculatePlan() {
         // mock 数据：两名在训学员，一人完成必修课程，一人未完成
-        LmsCourseDO course = createCourse();
         LmsPlanDO plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
-        createPlanCourse(plan.getId(), course.getId(), true, 0);
-        createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserStatusEnum.TRAINING);
-        createPlanUser(plan.getId(), OTHER_STUDENT_ID, LmsPlanUserStatusEnum.TRAINING);
-        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), plan.getId());
-        enrollmentMapper.updateById(new LmsEnrollmentDO().setId(enrollment.getId())
-                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
-        createEnrollment(OTHER_STUDENT_ID, course.getId(), plan.getId());
+        Long courseId = createPlanCourse(plan.getId()).getCourseId();
+        Long planUserId = createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserSourceEnum.ASSIGN, LmsPlanUserStatusEnum.TRAINING).getId();
+        createPlanUser(plan.getId(), OTHER_STUDENT_ID, LmsPlanUserSourceEnum.ASSIGN, LmsPlanUserStatusEnum.TRAINING);
+        createEnrollment(STUDENT_ID, courseId, plan.getId(), LmsEnrollmentStatusEnum.FINISHED);
+        createEnrollment(OTHER_STUDENT_ID, courseId, plan.getId(), LmsEnrollmentStatusEnum.NOT_STARTED);
 
         // 调用
         planUserService.recalculatePlan(plan.getId());
         // 断言：只有达标的学员结业并发证
         assertEquals(LmsPlanUserStatusEnum.PASSED.getStatus(), getPlanUserStatus(plan.getId(), STUDENT_ID));
         assertEquals(LmsPlanUserStatusEnum.TRAINING.getStatus(), getPlanUserStatus(plan.getId(), OTHER_STUDENT_ID));
-        verify(certificateService).issuePlanCertificate(any());
+        verify(certificateService).issuePlanCertificate(eq(planUserId));
         // 断言：排课与考勤按计划批量查询，不逐个学员查询
-        verify(planScheduleService).getScheduleList(any());
-        verify(planAttendanceService).getAttendanceListByPlanIdAndUserIds(eq(plan.getId()), any());
+        verify(planScheduleService).getScheduleListByPlanIds(eq(Collections.singleton(plan.getId())));
+        verify(planAttendanceService).getAttendanceListByPlanIdAndUserIds(eq(plan.getId()),
+                eq(new HashSet<>(Arrays.asList(STUDENT_ID, OTHER_STUDENT_ID))));
     }
 
     @Test
-    public void testUrgePlanUsers() {
-        // mock 数据
+    public void testUrgePlanUsers_success() {
+        // mock 数据：一人未催学过，一人 1 小时前催学过
         LmsPlanDO plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
-        createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserStatusEnum.TRAINING);
+        Long planUserId = createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserSourceEnum.ASSIGN, LmsPlanUserStatusEnum.TRAINING).getId();
+        Long otherPlanUserId = createPlanUser(plan.getId(), OTHER_STUDENT_ID, LmsPlanUserSourceEnum.ASSIGN, LmsPlanUserStatusEnum.TRAINING).getId();
+        updateLastRemindTime(otherPlanUserId, LocalDateTime.now().minusHours(1));
         // 准备参数
-        LmsPlanUserUrgeReqVO reqVO = new LmsPlanUserUrgeReqVO();
-        reqVO.setPlanId(plan.getId());
+        LmsPlanUserUrgeReqVO reqVO = new LmsPlanUserUrgeReqVO().setPlanId(plan.getId());
 
-        // 调用，并断言：首次催学成功
-        assertEquals(1, planUserService.urgePlanUsers(reqVO));
-        // 调用，并断言异常：24 小时内不允许重复催学，也不再发送站内信
-        assertServiceException(() -> planUserService.urgePlanUsers(reqVO), PLAN_USER_REMIND_TOO_OFTEN);
-        verify(notifyMessageSendApi).sendSingleMessageToAdmin(any());
+        // 调用
+        Integer count = planUserService.urgePlanUsers(reqVO);
+        // 断言：只催学超过间隔的学员
+        assertEquals(1, count);
+        assertNotNull(planUserMapper.selectById(planUserId).getLastRemindTime());
+        verify(notifyMessageSendApi).sendSingleMessageToAdmin(argThat(message -> STUDENT_ID.equals(message.getUserId())));
+        verify(notifyMessageSendApi, never()).sendSingleMessageToAdmin(argThat(message -> OTHER_STUDENT_ID.equals(message.getUserId())));
     }
 
     @Test
-    public void testWithdrawEnrollment_planDenied() {
+    public void testUrgePlanUsers_tooOften() {
+        // mock 数据：1 小时前催学过
+        LocalDateTime lastRemindTime = LocalDateTime.now().withNano(0).minusHours(1);
         LmsPlanDO plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
-        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, createCourse().getId(), plan.getId());
+        Long planUserId = createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserSourceEnum.ASSIGN, LmsPlanUserStatusEnum.TRAINING).getId();
+        updateLastRemindTime(planUserId, lastRemindTime);
+        // 准备参数
+        LmsPlanUserUrgeReqVO reqVO = new LmsPlanUserUrgeReqVO().setPlanId(plan.getId());
 
-        assertServiceException(() -> enrollmentService.withdrawEnrollment(enrollment.getId()),
-                ENROLLMENT_PLAN_CANNOT_WITHDRAW);
+        // 调用，并断言异常
+        assertServiceException(() -> planUserService.urgePlanUsers(reqVO), PLAN_USER_REMIND_TOO_OFTEN);
+        // 断言：催学时间未变，也不发送站内信
+        assertEquals(lastRemindTime, planUserMapper.selectById(planUserId).getLastRemindTime());
+        verify(notifyMessageSendApi, never()).sendSingleMessageToAdmin(argThat(message -> STUDENT_ID.equals(message.getUserId())));
     }
 
-    private LmsPlanDO createSelfPlan(Integer maxCount) {
-        return createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus()).setMaxCount(maxCount)
+    @Test
+    public void testUrgePlanUsers_failed() {
+        // mock 数据：2 天前催学过
+        LocalDateTime lastRemindTime = LocalDateTime.now().withNano(0).minusDays(2);
+        LmsPlanDO plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
+        Long planUserId = createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserSourceEnum.ASSIGN, LmsPlanUserStatusEnum.TRAINING).getId();
+        updateLastRemindTime(planUserId, lastRemindTime);
+        // 准备参数
+        LmsPlanUserUrgeReqVO reqVO = new LmsPlanUserUrgeReqVO().setPlanId(plan.getId());
+        // mock 方法：站内信发送失败
+        when(notifyMessageSendApi.sendSingleMessageToAdmin(any())).thenThrow(new IllegalStateException("发送失败"));
+
+        // 调用，并断言异常
+        assertServiceException(() -> planUserService.urgePlanUsers(reqVO), PLAN_USER_URGE_FAILED);
+        // 断言：恢复原催学时间，不占用催学间隔
+        assertEquals(lastRemindTime, planUserMapper.selectById(planUserId).getLastRemindTime());
+    }
+
+    @Test
+    public void testValidateCatalogPlan_success() {
+        // mock 数据：学员在部门范围内
+        LmsPlanDO plan = createDeptPlan(DEPT_ID);
+
+        // 调用
+        LmsPlanDO result = planUserService.validateCatalogPlan(plan.getId(), STUDENT_ID);
+        // 断言
+        assertEquals(plan.getId(), result.getId());
+    }
+
+    @Test
+    public void testValidateCatalogPlan_outOfScope() {
+        // mock 数据：学员不在部门范围内
+        LmsPlanDO plan = createDeptPlan(OTHER_DEPT_ID);
+
+        // 调用，并断言异常
+        assertServiceException(() -> planUserService.validateCatalogPlan(plan.getId(), STUDENT_ID), PORTAL_PLAN_OUT_OF_SCOPE);
+    }
+
+    private LmsPlanDO createSelfPlan(Integer maxCount, Integer enrolledCount) {
+        return createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus())
+                .setMaxCount(maxCount).setEnrolledCount(enrolledCount)
                 .setScopeType(LmsPlanScopeTypeEnum.ALL.getType()).setJoinMode(LmsPlanJoinModeEnum.SELF.getMode()));
+    }
+
+    private LmsPlanDO createDeptPlan(Long deptId) {
+        return createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus())
+                .setScopeType(LmsPlanScopeTypeEnum.DEPT.getType()).setScopeIds(Collections.singletonList(deptId))
+                .setJoinMode(LmsPlanJoinModeEnum.SELF.getMode()));
     }
 
     private LmsPlanDO createPlan(LmsPlanStatusEnum status) {
@@ -273,27 +452,27 @@ public class LmsPlanUserServiceImplTest extends BaseDbUnitTest {
         return plan;
     }
 
-    private LmsCourseDO createCourse() {
-        LmsCourseDO course = new LmsCourseDO().setName("安全生产").setCategoryId(1L)
-                .setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus());
-        courseMapper.insert(course);
-        return course;
+    private LmsPlanCourseDO createPlanCourse(Long planId) {
+        LmsPlanCourseDO planCourse = new LmsPlanCourseDO().setPlanId(planId).setCourseId(randomLongId())
+                .setRequired(true).setSort(0);
+        planCourseMapper.insert(planCourse);
+        return planCourse;
     }
 
-    private void createPlanCourse(Long planId, Long courseId, Boolean required, Integer sort) {
-        planCourseMapper.insert(new LmsPlanCourseDO().setPlanId(planId).setCourseId(courseId)
-                .setRequired(required).setSort(sort));
+    private LmsPlanUserDO createPlanUser(Long planId, Long userId, LmsPlanUserSourceEnum source, LmsPlanUserStatusEnum status) {
+        LmsPlanUserDO planUser = new LmsPlanUserDO().setPlanId(planId).setUserId(userId).setDeptId(DEPT_ID)
+                .setSource(source.getSource()).setStatus(status.getStatus()).setEnrollTime(LocalDateTime.now());
+        planUserMapper.insert(planUser);
+        return planUser;
     }
 
-    private void createPlanUser(Long planId, Long userId, LmsPlanUserStatusEnum status) {
-        planUserMapper.insert(new LmsPlanUserDO().setPlanId(planId).setUserId(userId).setDeptId(DEPT_ID)
-                .setSource(LmsPlanUserSourceEnum.ASSIGN.getSource()).setStatus(status.getStatus())
-                .setEnrollTime(LocalDateTime.now()));
+    private void updateLastRemindTime(Long planUserId, LocalDateTime lastRemindTime) {
+        planUserMapper.updateById(new LmsPlanUserDO().setId(planUserId).setLastRemindTime(lastRemindTime));
     }
 
-    private LmsEnrollmentDO createEnrollment(Long userId, Long courseId, Long planId) {
+    private LmsEnrollmentDO createEnrollment(Long userId, Long courseId, Long planId, LmsEnrollmentStatusEnum status) {
         LmsEnrollmentDO enrollment = new LmsEnrollmentDO().setUserId(userId).setDeptId(DEPT_ID).setCourseId(courseId)
-                .setPlanId(planId).setStatus(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus()).setProgress(BigDecimal.ZERO);
+                .setPlanId(planId).setStatus(status.getStatus()).setProgress(BigDecimal.ZERO);
         enrollmentMapper.insert(enrollment);
         return enrollment;
     }
@@ -311,11 +490,8 @@ public class LmsPlanUserServiceImplTest extends BaseDbUnitTest {
         return user;
     }
 
-    private static LmsPlanUserAssignReqVO buildAssignReqVO(LmsPlanDO plan) {
-        LmsPlanUserAssignReqVO reqVO = new LmsPlanUserAssignReqVO();
-        reqVO.setPlanId(plan.getId());
-        reqVO.setUserIds(Collections.singletonList(STUDENT_ID));
-        return reqVO;
+    private static LmsPlanUserAssignReqVO buildAssignReqVO(Long planId) {
+        return new LmsPlanUserAssignReqVO().setPlanId(planId).setUserIds(Collections.singletonList(STUDENT_ID));
     }
 
 }

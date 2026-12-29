@@ -54,7 +54,7 @@ public interface LmsCourseChapterService {
      *
      * @param courseId 课程编号
      */
-    void deleteChapterByCourseId(Long courseId);
+    void deleteChapterListByCourseId(Long courseId);
 
     /**
      * 校验章节存在，且属于指定课程

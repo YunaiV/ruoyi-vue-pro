@@ -65,25 +65,27 @@ public interface LmsCertificateMapper extends BaseMapperX<LmsCertificateDO> {
     }
 
     /**
-     * 撤销证书；已撤销的不更新
+     * 按编号与撤销标记，更新证书；撤销标记不匹配的不更新
      *
      * @param id        证书编号
+     * @param revoked   更新前的撤销标记
      * @param updateObj 更新对象
      * @return 更新的行数
      */
-    default int updateRevokedById(Long id, LmsCertificateDO updateObj) {
-        return update(updateObj.setRevoked(true), new LambdaUpdateWrapper<LmsCertificateDO>()
-                .eq(LmsCertificateDO::getId, id).eq(LmsCertificateDO::getRevoked, false));
+    default int updateByIdAndRevoked(Long id, Boolean revoked, LmsCertificateDO updateObj) {
+        return update(updateObj, new LambdaUpdateWrapper<LmsCertificateDO>()
+                .eq(LmsCertificateDO::getId, id).eq(LmsCertificateDO::getRevoked, revoked));
     }
 
     /**
-     * 恢复证书，清空撤销信息；未撤销的不更新
+     * 恢复已撤销的证书，清空撤销信息；未撤销的不更新
      *
      * @param id 证书编号
      * @return 更新的行数
      */
-    default int updateRestoredById(Long id) {
-        return update(new LmsCertificateDO().setRevoked(false), new LambdaUpdateWrapper<LmsCertificateDO>()
+    default int updateRestoredByIdAndRevoked(Long id) {
+        LmsCertificateDO updateObj = new LmsCertificateDO().setRevoked(false);
+        return update(updateObj, new LambdaUpdateWrapper<LmsCertificateDO>()
                 .eq(LmsCertificateDO::getId, id).eq(LmsCertificateDO::getRevoked, true)
                 .set(LmsCertificateDO::getRevokeTime, null)
                 .set(LmsCertificateDO::getRevokeUserId, null)

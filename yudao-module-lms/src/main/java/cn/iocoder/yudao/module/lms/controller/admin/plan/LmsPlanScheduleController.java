@@ -1,10 +1,8 @@
 package cn.iocoder.yudao.module.lms.controller.admin.plan;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
-import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.plan.LmsPlanIdReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.schedule.LmsPlanScheduleListReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.schedule.LmsPlanScheduleRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.schedule.LmsPlanScheduleSaveReqVO;
@@ -12,7 +10,6 @@ import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanScheduleDO;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanScheduleService;
-import cn.iocoder.yudao.module.lms.service.plan.LmsPlanService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,10 +26,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 
 @Tag(name = "管理后台 - LMS 培训计划排课")
@@ -44,16 +41,13 @@ public class LmsPlanScheduleController {
     @Resource
     private LmsPlanScheduleService scheduleService;
     @Resource
-    private LmsPlanService planService;
-    @Resource
     private LmsCourseService courseService;
 
     @GetMapping("/list")
     @Operation(summary = "获得排课列表")
     @PreAuthorize("@ss.hasPermission('lms:plan:query')")
     public CommonResult<List<LmsPlanScheduleRespVO>> getScheduleList(@Valid LmsPlanScheduleListReqVO listReqVO) {
-        planService.validatePlanExists(listReqVO.getPlanId());
-        List<LmsPlanScheduleDO> list = scheduleService.getScheduleList(Collections.singleton(listReqVO.getPlanId()));
+        List<LmsPlanScheduleDO> list = scheduleService.getScheduleListByPlanId(listReqVO.getPlanId());
         Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(list, LmsPlanScheduleDO::getCourseId));
         return success(BeanUtils.toBean(list, LmsPlanScheduleRespVO.class, schedule ->
                 MapUtils.findAndThen(courseMap, schedule.getCourseId(), course -> schedule.setCourseName(course.getName()))));
@@ -76,9 +70,10 @@ public class LmsPlanScheduleController {
 
     @PutMapping("/cancel")
     @Operation(summary = "取消排课")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:plan:update')")
-    public CommonResult<Boolean> cancelSchedule(@Valid @RequestBody LmsPlanIdReqVO reqVO) {
-        scheduleService.cancelSchedule(reqVO.getId());
+    public CommonResult<Boolean> cancelSchedule(@RequestParam("id") Long id) {
+        scheduleService.cancelSchedule(id);
         return success(true);
     }
 

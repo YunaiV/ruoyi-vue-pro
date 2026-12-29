@@ -25,7 +25,7 @@ public interface LmsHomeworkRecordMapper extends BaseMapperX<LmsHomeworkRecordDO
                 .eqIfPresent(LmsHomeworkRecordDO::getCourseId, reqVO.getCourseId())
                 .inIfPresent(LmsHomeworkRecordDO::getCourseId, courseIds)
                 .eqIfPresent(LmsHomeworkRecordDO::getStatus, reqVO.getStatus())
-                .eq(!Boolean.FALSE.equals(reqVO.getLatest()), LmsHomeworkRecordDO::getLatest, true)
+                .eqIfPresent(LmsHomeworkRecordDO::getLatest, reqVO.getLatest())
                 .betweenIfPresent(LmsHomeworkRecordDO::getSubmitTime, reqVO.getSubmitTime())
                 .orderByAsc(LmsHomeworkRecordDO::getStatus)
                 .orderByDesc(LmsHomeworkRecordDO::getSubmitTime)
@@ -38,8 +38,8 @@ public interface LmsHomeworkRecordMapper extends BaseMapperX<LmsHomeworkRecordDO
                 .orderByDesc(LmsHomeworkRecordDO::getAttemptIndex));
     }
 
-    default LmsHomeworkRecordDO selectLatestByLessonRecordId(Long lessonRecordId) {
-        return selectFirstOne(LmsHomeworkRecordDO::getLessonRecordId, lessonRecordId, LmsHomeworkRecordDO::getLatest, true);
+    default LmsHomeworkRecordDO selectByLessonRecordIdAndLatest(Long lessonRecordId) {
+        return selectOne(LmsHomeworkRecordDO::getLessonRecordId, lessonRecordId, LmsHomeworkRecordDO::getLatest, true);
     }
 
     /**
@@ -49,7 +49,7 @@ public interface LmsHomeworkRecordMapper extends BaseMapperX<LmsHomeworkRecordDO
      * @param updateObj 更新对象
      * @return 更新的行数
      */
-    default int updateGradeById(Long id, LmsHomeworkRecordDO updateObj) {
+    default int updateGradeByIdAndLatestAndPending(Long id, LmsHomeworkRecordDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<LmsHomeworkRecordDO>()
                 .eq(LmsHomeworkRecordDO::getId, id)
                 .eq(LmsHomeworkRecordDO::getLatest, true)

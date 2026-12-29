@@ -1,16 +1,13 @@
 package cn.iocoder.yudao.module.lms.controller.admin.study;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
-import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordListReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordVerifyReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
-import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsLessonRecordDO;
-import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonService;
-import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
 import cn.iocoder.yudao.module.lms.service.study.LmsLearnService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
@@ -27,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -44,10 +42,6 @@ public class LmsLessonRecordController {
 
     @Resource
     private LmsLearnService learnService;
-    @Resource
-    private LmsEnrollmentService enrollmentService;
-    @Resource
-    private LmsCourseLessonService courseLessonService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -56,36 +50,43 @@ public class LmsLessonRecordController {
     @Operation(summary = "获得选课的课时学习明细", description = "包含还没有学习的课时")
     @PreAuthorize("@ss.hasPermission('lms:study-archive:query')")
     public CommonResult<List<LmsLessonRecordRespVO>> getLessonRecordList(@Valid LmsLessonRecordListReqVO listReqVO) {
-        // 1. 校验选课存在，查询学习记录与课时
-        LmsEnrollmentDO enrollment = enrollmentService.validateEnrollmentExists(listReqVO.getEnrollmentId());
-        List<LmsLessonRecordDO> records = learnService.getLessonRecordList(enrollment.getId());
-        Map<Long, LmsLessonRecordDO> recordMap = convertMap(records, LmsLessonRecordDO::getLessonId);
-        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(records, LmsLessonRecordDO::getVerifyUserId));
-        List<LmsCourseLessonDO> lessons = courseLessonService.getLessonList(enrollment.getCourseId());
-
-        // 2. 按大纲顺序拼接数据
-        return success(convertList(lessons, lesson -> {
-            LmsLessonRecordDO record = recordMap.get(lesson.getId());
-            LmsLessonRecordRespVO respVO = new LmsLessonRecordRespVO();
-            if (record != null) {
-                BeanUtils.copyProperties(record, respVO);
-                MapUtils.findAndThen(userMap, record.getVerifyUserId(), user -> respVO.setVerifyUserNickname(user.getNickname()));
-            } else {
-                respVO.setDuration(lesson.getDuration()).setEffectiveDuration(0)
-                        .setMaxWatchedPosition(0).setLastPosition(0)
-                        .setProgress(BigDecimal.ZERO).setFinished(false);
-            }
-            return respVO.setLessonId(lesson.getId()).setLessonName(lesson.getName())
-                    .setType(lesson.getType());
-        }));
+        List<LmsCourseLessonDO> lessons = learnService.getLessonListByEnrollmentId(listReqVO.getEnrollmentId());
+        List<LmsLessonRecordDO> records = learnService.getLessonRecordList(listReqVO.getEnrollmentId());
+        return success(buildLessonRecordList(lessons, records));
     }
 
     @PutMapping("/verify")
     @Operation(summary = "人工核销课时")
     @PreAuthorize("@ss.hasPermission('lms:study-archive:verify')")
     public CommonResult<Boolean> verifyLessonRecord(@Valid @RequestBody LmsLessonRecordVerifyReqVO verifyReqVO) {
-        learnService.verifyLessonRecord(getLoginUserId(), verifyReqVO);
+        learnService.verifyLessonRecord(verifyReqVO, getLoginUserId());
         return success(true);
+    }
+
+    // ========== VO 拼装 ==========
+
+    private List<LmsLessonRecordRespVO> buildLessonRecordList(List<LmsCourseLessonDO> lessons, List<LmsLessonRecordDO> records) {
+        if (CollUtil.isEmpty(lessons)) {
+            return Collections.emptyList();
+        }
+        // 1. 查询核销人
+        Map<Long, LmsLessonRecordDO> recordMap = convertMap(records, LmsLessonRecordDO::getLessonId);
+        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(records, LmsLessonRecordDO::getVerifyUserId));
+        // 2. 按大纲顺序拼接数据；还没有学习的课时，学习进度为 0
+        return convertList(lessons, lesson -> {
+            LmsLessonRecordRespVO respVO = BeanUtils.toBean(recordMap.get(lesson.getId()), LmsLessonRecordRespVO.class);
+            if (respVO == null) {
+                respVO = new LmsLessonRecordRespVO().setDuration(lesson.getDuration()).setEffectiveDuration(0)
+                        .setMaxWatchedPosition(0).setLastPosition(0)
+                        .setProgress(BigDecimal.ZERO).setFinished(false);
+            }
+            respVO.setLessonId(lesson.getId()).setLessonName(lesson.getName()).setType(lesson.getType());
+            AdminUserRespDTO verifyUser = userMap.get(respVO.getVerifyUserId());
+            if (verifyUser != null) {
+                respVO.setVerifyUserNickname(verifyUser.getNickname());
+            }
+            return respVO;
+        });
     }
 
 }

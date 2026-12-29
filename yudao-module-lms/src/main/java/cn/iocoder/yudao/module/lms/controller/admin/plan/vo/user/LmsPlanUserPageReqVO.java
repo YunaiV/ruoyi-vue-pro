@@ -21,7 +21,7 @@ public class LmsPlanUserPageReqVO extends PageParam {
     @Schema(description = "部门编号，包含子部门", example = "1")
     private Long deptId;
 
-    @Schema(description = "学员状态", example = "1")
+    @Schema(description = "学员状态，参见 LmsPlanUserStatusEnum 枚举", example = "1")
     @InEnum(value = LmsPlanUserStatusEnum.class, message = "学员状态必须是 {value}")
     private Integer status;
 

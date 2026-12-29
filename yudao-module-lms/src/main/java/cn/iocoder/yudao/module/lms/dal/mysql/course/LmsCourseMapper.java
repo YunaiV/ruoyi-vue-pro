@@ -21,19 +21,19 @@ import java.util.List;
 @Mapper
 public interface LmsCourseMapper extends BaseMapperX<LmsCourseDO> {
 
-    default PageResult<LmsCourseDO> selectPage(LmsCoursePageReqVO reqVO, Collection<Long> categoryIds, Long lecturerId) {
+    default PageResult<LmsCourseDO> selectPage(LmsCoursePageReqVO reqVO, Collection<Long> categoryIds) {
         return selectPage(reqVO, new LambdaQueryWrapperX<LmsCourseDO>()
                 .likeIfPresent(LmsCourseDO::getName, reqVO.getName())
                 .inIfPresent(LmsCourseDO::getCategoryId, categoryIds)
                 .eqIfPresent(LmsCourseDO::getStatus, reqVO.getStatus())
                 .eqIfPresent(LmsCourseDO::getDisableSelfLearning, reqVO.getDisableSelfLearning())
                 .betweenIfPresent(LmsCourseDO::getCreateTime, reqVO.getCreateTime())
-                .findInSetIfPresent(LmsCourseDO::getLecturerIds, lecturerId)
+                .findInSetIfPresent(LmsCourseDO::getLecturerIds, reqVO.getLecturerId())
                 .orderByAsc(LmsCourseDO::getSort)
                 .orderByDesc(LmsCourseDO::getId));
     }
 
-    default PageResult<LmsCourseDO> selectCatalogPage(LmsPortalCoursePageReqVO reqVO, Collection<Long> categoryIds) {
+    default PageResult<LmsCourseDO> selectPageByPublishedAndSelfLearning(LmsPortalCoursePageReqVO reqVO, Collection<Long> categoryIds) {
         return selectPage(reqVO, new LambdaQueryWrapperX<LmsCourseDO>()
                 .likeIfPresent(LmsCourseDO::getName, reqVO.getName())
                 .inIfPresent(LmsCourseDO::getCategoryId, categoryIds)
@@ -49,6 +49,23 @@ public interface LmsCourseMapper extends BaseMapperX<LmsCourseDO> {
 
     default int updateByIdAndStatus(Long id, Integer status, LmsCourseDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<LmsCourseDO>()
+                .eq(LmsCourseDO::getId, id).eq(LmsCourseDO::getStatus, status));
+    }
+
+    default int updateLessonCountIncr(Long id, int count) {
+        return update(null, new LambdaUpdateWrapper<LmsCourseDO>()
+                .setIncrBy(LmsCourseDO::getLessonCount, count)
+                .eq(LmsCourseDO::getId, id));
+    }
+
+    default int updateLessonCountDecr(Long id, int count) {
+        return update(null, new LambdaUpdateWrapper<LmsCourseDO>()
+                .setDecrBy(LmsCourseDO::getLessonCount, count)
+                .eq(LmsCourseDO::getId, id).ge(LmsCourseDO::getLessonCount, count)); // 避免减为负数
+    }
+
+    default int deleteByIdAndStatus(Long id, Integer status) {
+        return delete(new LambdaQueryWrapperX<LmsCourseDO>()
                 .eq(LmsCourseDO::getId, id).eq(LmsCourseDO::getStatus, status));
     }
 

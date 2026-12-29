@@ -27,15 +27,11 @@ public interface LmsLessonRecordMapper extends BaseMapperX<LmsLessonRecordDO> {
         return selectOne(LmsLessonRecordDO::getEnrollmentId, enrollmentId, LmsLessonRecordDO::getLessonId, lessonId);
     }
 
-    default LmsLessonRecordDO selectByIdForUpdate(Long id) {
-        return selectOneForUpdate(LmsLessonRecordDO::getId, id);
-    }
-
     default Long selectCountByLessonId(Long lessonId) {
         return selectCount(LmsLessonRecordDO::getLessonId, lessonId);
     }
 
-    default Long selectSumEffectiveDuration(LocalDateTime beginTime) {
+    default Long selectSumEffectiveDurationByCreateTime(LocalDateTime beginTime) {
         Map<String, Object> result = CollUtil.getFirst(selectMaps(new QueryWrapper<LmsLessonRecordDO>()
                 .select("SUM(effective_duration) AS total")
                 .ge("create_time", beginTime)));

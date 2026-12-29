@@ -37,7 +37,7 @@ public class LmsPlanRespVO {
     @Schema(description = "班务公告发布时间")
     private LocalDateTime noticeTime;
 
-    @Schema(description = "培训方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "培训方式，参见 LmsPlanTrainModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer trainMode;
 
     @Schema(description = "开始时间", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -46,13 +46,13 @@ public class LmsPlanRespVO {
     @Schema(description = "结束时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime endTime;
 
-    @Schema(description = "计划状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "计划状态，参见 LmsPlanStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
     @Schema(description = "发布时间")
     private LocalDateTime publishTime;
 
-    @Schema(description = "入班方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "入班方式，参见 LmsPlanJoinModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer joinMode;
 
     @Schema(description = "报名截止时间")
@@ -64,7 +64,7 @@ public class LmsPlanRespVO {
     @Schema(description = "已占名额人数", requiredMode = Schema.RequiredMode.REQUIRED, example = "20")
     private Integer enrolledCount;
 
-    @Schema(description = "人群范围", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "人群范围，参见 LmsPlanScopeTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer scopeType;
 
     @Schema(description = "部门或岗位编号列表", example = "[1, 2]")

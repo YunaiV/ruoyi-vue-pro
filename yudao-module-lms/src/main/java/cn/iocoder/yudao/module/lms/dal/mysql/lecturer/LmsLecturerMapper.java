@@ -3,9 +3,9 @@ package cn.iocoder.yudao.module.lms.dal.mysql.lecturer;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.framework.mybatis.core.query.LambdaUpdateWrapperX;
 import cn.iocoder.yudao.module.lms.controller.admin.lecturer.vo.LmsLecturerPageReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.lecturer.LmsLecturerDO;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
@@ -41,9 +41,9 @@ public interface LmsLecturerMapper extends BaseMapperX<LmsLecturerDO> {
     }
 
     default int updateForSave(LmsLecturerDO updateObj) {
-        return update(updateObj, new LambdaUpdateWrapper<LmsLecturerDO>()
-                .eq(LmsLecturerDO::getId, updateObj.getId())
-                .set(updateObj.getUserId() == null, LmsLecturerDO::getUserId, null, JDBC_TYPE_BIGINT));
+        return update(updateObj, new LambdaUpdateWrapperX<LmsLecturerDO>()
+                .setNullIfAbsent(updateObj, LmsLecturerDO::getUserId)
+                .eq(LmsLecturerDO::getId, updateObj.getId()));
     }
 
 }

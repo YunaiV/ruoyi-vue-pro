@@ -117,7 +117,11 @@ public class LmsPlanDO extends TenantBaseDO {
      */
     private Integer scopeType;
     /**
-     * 部门或岗位编号数组；包含子部门
+     * 人群范围编号数组
+     *
+     * 1. {@link LmsPlanScopeTypeEnum#DEPT} 时，关联 DeptDO 的 id 字段，包含子部门
+     * 2. {@link LmsPlanScopeTypeEnum#POST} 时，关联 PostDO 的 id 字段
+     * 3. 其它人群范围时，为空
      */
     @TableField(typeHandler = JacksonTypeHandler.class)
     private List<Long> scopeIds;
@@ -136,7 +140,7 @@ public class LmsPlanDO extends TenantBaseDO {
      */
     private Integer certificateValidDays;
     /**
-     * 来源计划编号
+     * 来源计划编号；0 表示不是复制的计划
      *
      * 关联 {@link LmsPlanDO#getId()}
      */
@@ -148,7 +152,7 @@ public class LmsPlanDO extends TenantBaseDO {
      */
     private Long ownerUserId;
     /**
-     * 归属部门编号
+     * 归属部门编号；取负责人的部门，负责人调岗后不变，用于历史统计
      *
      * 关联 DeptDO 的 id 字段
      */

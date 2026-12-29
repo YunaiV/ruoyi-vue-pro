@@ -11,7 +11,6 @@ import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseChapterMapper;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
@@ -46,15 +45,14 @@ public class LmsCourseChapterServiceImpl implements LmsCourseChapterService {
     private LmsCourseLessonService courseLessonService;
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public Long createChapter(LmsCourseChapterSaveReqVO createReqVO) {
-        // 1. 锁定课程
-        courseService.validateCourseExistsForUpdate(createReqVO.getCourseId());
+        // 1. 校验课程存在
+        courseService.validateCourseExists(createReqVO.getCourseId());
 
-        // 2. 插入章节
-        LmsCourseChapterDO last = CollUtil.getLast(chapterMapper.selectListByCourseId(createReqVO.getCourseId()));
+        // 2. 插入章节，排在最后
+        Integer maxSort = chapterMapper.selectMaxSort(createReqVO.getCourseId());
         LmsCourseChapterDO chapter = BeanUtils.toBean(createReqVO, LmsCourseChapterDO.class)
-                .setSort(last == null ? 0 : last.getSort() + 1);
+                .setSort(maxSort == null ? 0 : maxSort + 1);
         chapterMapper.insert(chapter);
         return chapter.getId();
     }
@@ -80,8 +78,8 @@ public class LmsCourseChapterServiceImpl implements LmsCourseChapterService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateOutlineSort(LmsCourseOutlineSortReqVO sortReqVO) {
-        // 1.1 锁定课程
-        courseService.validateCourseExistsForUpdate(sortReqVO.getCourseId());
+        // 1.1 校验课程存在
+        courseService.validateCourseExists(sortReqVO.getCourseId());
         // 1.2 校验章节、课时与数据库一致，避免覆盖他人刚新增或删除的内容
         List<LmsCourseChapterDO> dbChapters = chapterMapper.selectListByCourseId(sortReqVO.getCourseId());
         List<LmsCourseLessonDO> dbLessons = courseLessonService.getLessonList(sortReqVO.getCourseId());
@@ -112,15 +110,13 @@ public class LmsCourseChapterServiceImpl implements LmsCourseChapterService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED) // 锁定课程后，按最新的课时校验
     public void deleteChapter(Long id) {
         // 1.1 校验存在
         LmsCourseChapterDO chapter = chapterMapper.selectById(id);
         if (chapter == null) {
             throw exception(CHAPTER_NOT_EXISTS);
         }
-        // 1.2 锁定课程后，校验章节下没有课时
-        courseService.validateCourseExistsForUpdate(chapter.getCourseId());
+        // 1.2 校验章节下没有课时
         if (courseLessonService.getLessonCountByChapterId(id) > 0) {
             throw exception(CHAPTER_HAS_LESSON);
         }
@@ -130,8 +126,8 @@ public class LmsCourseChapterServiceImpl implements LmsCourseChapterService {
     }
 
     @Override
-    public void deleteChapterByCourseId(Long courseId) {
-        chapterMapper.deleteByCourseId(courseId);
+    public void deleteChapterListByCourseId(Long courseId) {
+        chapterMapper.deleteListByCourseId(courseId);
     }
 
     @Override

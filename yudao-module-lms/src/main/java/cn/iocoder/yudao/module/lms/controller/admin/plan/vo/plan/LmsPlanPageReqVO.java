@@ -21,15 +21,15 @@ public class LmsPlanPageReqVO extends PageParam {
     @Schema(description = "计划名称，模糊匹配", example = "新员工")
     private String name;
 
-    @Schema(description = "计划状态", example = "1")
+    @Schema(description = "计划状态，参见 LmsPlanStatusEnum 枚举", example = "1")
     @InEnum(value = LmsPlanStatusEnum.class, message = "计划状态必须是 {value}")
     private Integer status;
 
-    @Schema(description = "培训方式", example = "1")
+    @Schema(description = "培训方式，参见 LmsPlanTrainModeEnum 枚举", example = "1")
     @InEnum(value = LmsPlanTrainModeEnum.class, message = "培训方式必须是 {value}")
     private Integer trainMode;
 
-    @Schema(description = "入班方式", example = "1")
+    @Schema(description = "入班方式，参见 LmsPlanJoinModeEnum 枚举", example = "1")
     @InEnum(value = LmsPlanJoinModeEnum.class, message = "入班方式必须是 {value}")
     private Integer joinMode;
 

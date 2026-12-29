@@ -28,6 +28,7 @@ import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserServiceImpl;
 import cn.iocoder.yudao.module.lms.service.study.LmsCreditRecordService;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentServiceImpl;
 import cn.iocoder.yudao.module.lms.service.study.LmsFavoriteService;
+import cn.iocoder.yudao.module.lms.util.LmsCertificateUtils;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -39,6 +40,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -64,7 +66,7 @@ public class LmsCertificateServiceImplTest extends BaseDbUnitTest {
     private static final Long OTHER_STUDENT_ID = 101L;
 
     @Resource
-    private LmsCertificateService certificateService;
+    private LmsCertificateServiceImpl certificateService;
 
     @Resource
     private LmsCertificateMapper certificateMapper;
@@ -94,29 +96,20 @@ public class LmsCertificateServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testIssueCourseCertificate_idempotent() {
-        LmsEnrollmentDO enrollment = createFinishedEnrollment(365);
+        // mock 数据：已完课的选课
+        LmsEnrollmentDO enrollment = createFinishedEnrollment(createCertificateTemplate().getId(), 365);
 
-        // 重复触发只颁发一次
+        // 调用：重复触发
         certificateService.issueCourseCertificate(enrollment.getId());
         certificateService.issueCourseCertificate(enrollment.getId());
+        // 断言：只颁发一次
         assertEquals(1, certificateMapper.selectCount());
         LmsCertificateDO certificate = getCourseCertificate(enrollment);
         assertEquals(STUDENT_ID, certificate.getUserId());
         assertNull(certificate.getPlanId());
         assertEquals("培训证书", certificate.getTemplateSnapshot().getTitle());
-        assertEquals(24, certificate.getVerifyCode().length());
-        assertEquals(LmsCertificateStatusEnum.VALID.getStatus(), LmsCertificateService.getStatus(certificate));
-        // 人工颁发也不允许重复
-        assertServiceException(() -> certificateService.issueCertificate(
-                buildIssueReqVO(LmsCertificateSourceTypeEnum.COURSE, enrollment.getId())), CERTIFICATE_ALREADY_ISSUED);
-    }
-
-    @Test
-    public void testIssueCertificate_invalidSource() {
-        // 未完课不允许发证
-        LmsEnrollmentDO enrollment = createEnrollment(randomLongId(), LmsEnrollmentStatusEnum.NOT_STARTED);
-        assertServiceException(() -> certificateService.issueCertificate(
-                buildIssueReqVO(LmsCertificateSourceTypeEnum.COURSE, enrollment.getId())), CERTIFICATE_SOURCE_INVALID);
+        assertEquals(LmsCertificateDO.VERIFY_CODE_LENGTH, certificate.getVerifyCode().length());
+        assertEquals(LmsCertificateStatusEnum.VALID.getStatus(), LmsCertificateUtils.getStatus(certificate));
     }
 
     @Test
@@ -134,18 +127,14 @@ public class LmsCertificateServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testIssueCertificate_templateNotBound() {
+    public void testIssueCourseCertificate_templateNotBound() {
         // mock 数据：课程没有绑定模板
         LmsEnrollmentDO enrollment = createFinishedEnrollment(0L, 0);
 
-        // 调用，并断言：不自动发证
+        // 调用
         certificateService.issueCourseCertificate(enrollment.getId());
+        // 断言：不自动发证
         assertEquals(0, certificateMapper.selectCount());
-
-        // 调用，并断言：人工颁发时，使用内置的默认模板
-        Long id = certificateService.issueCertificate(
-                buildIssueReqVO(LmsCertificateSourceTypeEnum.COURSE, enrollment.getId()));
-        assertEquals("培训结业证书", certificateMapper.selectById(id).getTemplateSnapshot().getTitle());
     }
 
     @Test
@@ -172,61 +161,150 @@ public class LmsCertificateServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testRevokeAndRestoreCertificate() {
-        // mock 数据
-        LmsEnrollmentDO enrollment = createFinishedEnrollment(365);
-        certificateService.issueCourseCertificate(enrollment.getId());
-        LmsCertificateDO old = getCourseCertificate(enrollment);
+    public void testIssueCertificate_templateNotBound() {
+        // mock 数据：课程没有绑定模板
+        LmsEnrollmentDO enrollment = createFinishedEnrollment(0L, 0);
         // 准备参数
-        LmsCertificateRevokeReqVO revokeReqVO = new LmsCertificateRevokeReqVO();
-        revokeReqVO.setId(old.getId());
-        revokeReqVO.setReason("信息有误");
+        LmsCertificateIssueReqVO issueReqVO = buildIssueReqVO(enrollment.getId());
 
-        // 调用，并断言异常：未撤销时不允许恢复
-        assertServiceException(() -> certificateService.restoreCertificate(old.getId()), CERTIFICATE_NOT_REVOKED);
+        // 调用
+        Long id = certificateService.issueCertificate(issueReqVO);
+        // 断言：人工颁发时，使用内置的默认模板
+        assertEquals("培训结业证书", certificateMapper.selectById(id).getTemplateSnapshot().getTitle());
+    }
 
-        // 调用，并断言：撤销后，不允许重复撤销，也不允许重新颁发
-        certificateService.revokeCertificate(ADMIN_ID, revokeReqVO);
-        assertEquals(ADMIN_ID, certificateMapper.selectById(old.getId()).getRevokeUserId());
-        assertServiceException(() -> certificateService.revokeCertificate(ADMIN_ID, revokeReqVO), CERTIFICATE_REVOKED);
-        assertServiceException(() -> certificateService.issueCertificate(
-                buildIssueReqVO(LmsCertificateSourceTypeEnum.COURSE, enrollment.getId())), CERTIFICATE_ALREADY_ISSUED);
+    @Test
+    public void testIssueCertificate_sourceInvalid() {
+        // mock 数据：未完课的选课
+        LmsEnrollmentDO enrollment = createEnrollment(randomLongId(), LmsEnrollmentStatusEnum.NOT_STARTED);
+        // 准备参数
+        LmsCertificateIssueReqVO issueReqVO = buildIssueReqVO(enrollment.getId());
 
-        // 调用，并断言：原地恢复，清空撤销信息，验真码与到期时间不变
+        // 调用，并断言异常
+        assertServiceException(() -> certificateService.issueCertificate(issueReqVO), CERTIFICATE_SOURCE_INVALID);
+        // 断言：没有发证
+        assertEquals(0, certificateMapper.selectCount());
+    }
+
+    @Test
+    public void testIssueCertificate_alreadyIssued() {
+        // mock 数据：已颁发证书
+        LmsEnrollmentDO enrollment = createFinishedEnrollment(createCertificateTemplate().getId(), 365);
+        certificateService.issueCourseCertificate(enrollment.getId());
+        // 准备参数
+        LmsCertificateIssueReqVO issueReqVO = buildIssueReqVO(enrollment.getId());
+
+        // 调用，并断言异常
+        assertServiceException(() -> certificateService.issueCertificate(issueReqVO), CERTIFICATE_ALREADY_ISSUED);
+        // 断言：没有重复发证
+        assertEquals(1, certificateMapper.selectCount());
+    }
+
+    @Test
+    public void testIssueCertificate_revoked() {
+        // mock 数据：证书已撤销
+        LmsEnrollmentDO enrollment = createFinishedEnrollment(createCertificateTemplate().getId(), 365);
+        certificateService.issueCourseCertificate(enrollment.getId());
+        Long certificateId = getCourseCertificate(enrollment).getId();
+        certificateService.revokeCertificate(buildRevokeReqVO(certificateId, "信息有误"), ADMIN_ID);
+        // 准备参数
+        LmsCertificateIssueReqVO issueReqVO = buildIssueReqVO(enrollment.getId());
+
+        // 调用，并断言异常：撤销后不允许重新颁发，只能恢复
+        assertServiceException(() -> certificateService.issueCertificate(issueReqVO), CERTIFICATE_ALREADY_ISSUED);
+        // 断言：证书仍为已撤销
+        assertEquals(1, certificateMapper.selectCount());
+        assertTrue(certificateMapper.selectById(certificateId).getRevoked());
+    }
+
+    @Test
+    public void testRevokeCertificate_success() {
+        // mock 数据
+        Long templateId = createCertificateTemplate().getId();
+        Long id = createCourseCertificate(templateId, 365).getId();
+        Long otherId = createCourseCertificate(templateId, 365).getId();
+
+        // 调用
+        certificateService.revokeCertificate(buildRevokeReqVO(id, "信息有误"), ADMIN_ID);
+        // 断言：记录撤销信息
+        LmsCertificateDO certificate = certificateMapper.selectById(id);
+        assertTrue(certificate.getRevoked());
+        assertEquals(ADMIN_ID, certificate.getRevokeUserId());
+        assertEquals("信息有误", certificate.getRevokeReason());
+        assertNotNull(certificate.getRevokeTime());
+        // 断言：其他证书不受影响
+        assertFalse(certificateMapper.selectById(otherId).getRevoked());
+    }
+
+    @Test
+    public void testRevokeCertificate_revoked() {
+        // mock 数据：证书已撤销
+        Long id = createCourseCertificate(createCertificateTemplate().getId(), 365).getId();
+        certificateService.revokeCertificate(buildRevokeReqVO(id, "信息有误"), ADMIN_ID);
+
+        // 调用，并断言异常
+        assertServiceException(() -> certificateService.revokeCertificate(buildRevokeReqVO(id, "重复撤销"), ADMIN_ID),
+                CERTIFICATE_REVOKED);
+        // 断言：原撤销原因未变
+        assertEquals("信息有误", certificateMapper.selectById(id).getRevokeReason());
+    }
+
+    @Test
+    public void testRestoreCertificate_success() {
+        // mock 数据：证书已撤销
+        LmsCertificateDO old = createCourseCertificate(createCertificateTemplate().getId(), 365);
+        certificateService.revokeCertificate(buildRevokeReqVO(old.getId(), "信息有误"), ADMIN_ID);
+
+        // 调用
         certificateService.restoreCertificate(old.getId());
+        // 断言：原地恢复，并清空撤销信息
         assertEquals(1, certificateMapper.selectCount());
         LmsCertificateDO certificate = certificateMapper.selectById(old.getId());
         assertFalse(certificate.getRevoked());
         assertNull(certificate.getRevokeTime());
         assertNull(certificate.getRevokeUserId());
         assertNull(certificate.getRevokeReason());
+        // 断言：验真码与到期时间不变
         assertEquals(old.getVerifyCode(), certificate.getVerifyCode());
         assertEquals(old.getExpireTime(), certificate.getExpireTime());
+    }
+
+    @Test
+    public void testRestoreCertificate_notRevoked() {
+        // mock 数据：证书未撤销
+        Long id = createCourseCertificate(createCertificateTemplate().getId(), 365).getId();
+
+        // 调用，并断言异常
+        assertServiceException(() -> certificateService.restoreCertificate(id), CERTIFICATE_NOT_REVOKED);
+        // 断言：证书状态未变
+        assertFalse(certificateMapper.selectById(id).getRevoked());
     }
 
     @Test
     public void testGetMyCertificatePage() {
         // mock 数据：发证后，修改模板的标题
         LmsCertificateTemplateDO template = createCertificateTemplate();
-        createCourseCertificate(template.getId(), 0);
+        LmsCertificateDO certificate = createCourseCertificate(template.getId(), 0);
         certificateTemplateMapper.updateById(new LmsCertificateTemplateDO().setId(template.getId()).setTitle("新标题"));
 
-        // 调用
-        PageResult<LmsCertificateDO> pageResult = certificateService.getMyCertificatePage(STUDENT_ID, new PageParam());
+        // 调用：持证人查询
+        PageResult<LmsCertificateDO> pageResult = certificateService.getMyCertificatePage(new PageParam(), STUDENT_ID);
         // 断言：使用发证时的模板快照
         assertEquals(1, pageResult.getTotal());
+        assertEquals(Collections.singletonList(certificate.getId()), convertList(pageResult.getList(), LmsCertificateDO::getId));
         assertEquals("培训证书", pageResult.getList().get(0).getTemplateSnapshot().getTitle());
 
-        // 调用，并断言：不返回他人的证书
-        assertEquals(0, certificateService.getMyCertificatePage(OTHER_STUDENT_ID, new PageParam()).getTotal());
+        // 调用：其他学员查询
+        pageResult = certificateService.getMyCertificatePage(new PageParam(), OTHER_STUDENT_ID);
+        // 断言：不返回他人的证书
+        assertEquals(0, pageResult.getTotal());
+        assertTrue(pageResult.getList().isEmpty());
     }
 
     @Test
     public void testGetCertificatePage_userName() {
-        // 准备参数
-        LmsEnrollmentDO enrollment = createFinishedEnrollment(0);
-        certificateService.issueCourseCertificate(enrollment.getId());
-        LmsCertificatePageReqVO reqVO = new LmsCertificatePageReqVO();
+        // mock 数据
+        Long id = createCourseCertificate(createCertificateTemplate().getId(), 0).getId();
         AdminUserRespDTO student = buildUser(STUDENT_ID, "张三丰");
         AdminUserRespDTO otherStudent = buildUser(OTHER_STUDENT_ID, "李四");
         // mock 方法
@@ -235,17 +313,14 @@ public class LmsCertificateServiceImplTest extends BaseDbUnitTest {
         when(adminUserApi.getUserListByNickname(eq("不存在"))).thenReturn(Collections.emptyList());
 
         // 调用，并断言：没有姓名条件时不过滤
-        assertEquals(1, certificateService.getCertificatePage(reqVO).getTotal());
+        assertCertificatePage(new LmsCertificatePageReqVO(), id);
 
         // 调用，并断言：按昵称匹配的用户过滤
-        reqVO.setUserName("张三");
-        assertEquals(1, certificateService.getCertificatePage(reqVO).getTotal());
-        reqVO.setUserName("李四");
-        assertEquals(0, certificateService.getCertificatePage(reqVO).getTotal());
+        assertCertificatePage(new LmsCertificatePageReqVO().setUserName("张三"), id);
+        assertCertificatePage(new LmsCertificatePageReqVO().setUserName("李四"));
 
         // 调用，并断言：没有匹配的用户时，返回空分页
-        reqVO.setUserName("不存在");
-        assertEquals(0, certificateService.getCertificatePage(reqVO).getTotal());
+        assertCertificatePage(new LmsCertificatePageReqVO().setUserName("不存在"));
     }
 
     @Test
@@ -257,29 +332,40 @@ public class LmsCertificateServiceImplTest extends BaseDbUnitTest {
         Long expiredId = createCourseCertificate(templateId, 10).getId();
         certificateMapper.updateById(new LmsCertificateDO().setId(expiredId).setExpireTime(LocalDateTime.now().minusDays(1)));
         Long revokedId = createCourseCertificate(templateId, 365).getId();
-        certificateMapper.updateRevokedById(revokedId, new LmsCertificateDO().setRevokeTime(LocalDateTime.now())
-                .setRevokeUserId(ADMIN_ID).setRevokeReason("信息有误"));
+        certificateService.revokeCertificate(buildRevokeReqVO(revokedId, "信息有误"), ADMIN_ID);
 
         // 调用，并断言：按展示状态过滤
-        assertEquals(Collections.singletonList(validId), getCertificateIds(LmsCertificateStatusEnum.VALID));
-        assertEquals(Collections.singletonList(expiringId), getCertificateIds(LmsCertificateStatusEnum.EXPIRING));
-        assertEquals(Collections.singletonList(expiredId), getCertificateIds(LmsCertificateStatusEnum.EXPIRED));
-        assertEquals(Collections.singletonList(revokedId), getCertificateIds(LmsCertificateStatusEnum.REVOKED));
+        assertCertificatePage(buildStatusReqVO(LmsCertificateStatusEnum.VALID), validId);
+        assertCertificatePage(buildStatusReqVO(LmsCertificateStatusEnum.EXPIRING), expiringId);
+        assertCertificatePage(buildStatusReqVO(LmsCertificateStatusEnum.EXPIRED), expiredId);
+        assertCertificatePage(buildStatusReqVO(LmsCertificateStatusEnum.REVOKED), revokedId);
     }
 
     @Test
-    public void testGetCertificateByVerifyCode() {
-        LmsEnrollmentDO enrollment = createFinishedEnrollment(0);
-        certificateService.issueCourseCertificate(enrollment.getId());
-        LmsCertificateDO certificate = getCourseCertificate(enrollment);
+    public void testGetCertificateByVerifyCode_success() {
+        // mock 数据：两张证书
+        Long templateId = createCertificateTemplate().getId();
+        LmsCertificateDO certificate = createCourseCertificate(templateId, 0);
+        createCourseCertificate(templateId, 0);
 
-        assertEquals(certificate.getId(), certificateService.getCertificateByVerifyCode(certificate.getVerifyCode()).getId());
+        // 调用
+        LmsCertificateDO result = certificateService.getCertificateByVerifyCode(certificate.getVerifyCode());
+        // 断言
+        assertEquals(certificate.getId(), result.getId());
+    }
+
+    @Test
+    public void testGetCertificateByVerifyCode_notExists() {
+        // 调用，并断言异常：验真码不存在或为空
         assertServiceException(() -> certificateService.getCertificateByVerifyCode("NOT_EXISTS"), CERTIFICATE_NOT_EXISTS);
         assertServiceException(() -> certificateService.getCertificateByVerifyCode(""), CERTIFICATE_NOT_EXISTS);
     }
 
-    private LmsEnrollmentDO createFinishedEnrollment(Integer validDays) {
-        return createFinishedEnrollment(createCertificateTemplate().getId(), validDays);
+    private void assertCertificatePage(LmsCertificatePageReqVO reqVO, Long... expectedIds) {
+        PageResult<LmsCertificateDO> pageResult = certificateService.getCertificatePage(reqVO);
+        assertEquals(expectedIds.length, pageResult.getTotal());
+        List<Long> ids = convertList(pageResult.getList(), LmsCertificateDO::getId);
+        assertEquals(Arrays.asList(expectedIds), ids);
     }
 
     private LmsEnrollmentDO createFinishedEnrollment(Long templateId, Integer validDays) {
@@ -309,12 +395,6 @@ public class LmsCertificateServiceImplTest extends BaseDbUnitTest {
         return getCourseCertificate(enrollment);
     }
 
-    private List<Long> getCertificateIds(LmsCertificateStatusEnum status) {
-        LmsCertificatePageReqVO reqVO = new LmsCertificatePageReqVO();
-        reqVO.setStatus(status.getStatus());
-        return convertList(certificateService.getCertificatePage(reqVO).getList(), LmsCertificateDO::getId);
-    }
-
     private LmsCertificateDO getCourseCertificate(LmsEnrollmentDO enrollment) {
         return certificateMapper.selectBySourceTypeAndSourceId(LmsCertificateSourceTypeEnum.COURSE.getType(), enrollment.getId());
     }
@@ -326,11 +406,17 @@ public class LmsCertificateServiceImplTest extends BaseDbUnitTest {
         return user;
     }
 
-    private static LmsCertificateIssueReqVO buildIssueReqVO(LmsCertificateSourceTypeEnum sourceType, Long sourceId) {
-        LmsCertificateIssueReqVO reqVO = new LmsCertificateIssueReqVO();
-        reqVO.setSourceType(sourceType.getType());
-        reqVO.setSourceId(sourceId);
-        return reqVO;
+    private static LmsCertificateIssueReqVO buildIssueReqVO(Long enrollmentId) {
+        return new LmsCertificateIssueReqVO().setSourceType(LmsCertificateSourceTypeEnum.COURSE.getType())
+                .setSourceId(enrollmentId);
+    }
+
+    private static LmsCertificateRevokeReqVO buildRevokeReqVO(Long id, String reason) {
+        return new LmsCertificateRevokeReqVO().setId(id).setReason(reason);
+    }
+
+    private static LmsCertificatePageReqVO buildStatusReqVO(LmsCertificateStatusEnum status) {
+        return new LmsCertificatePageReqVO().setStatus(status.getStatus());
     }
 
 }

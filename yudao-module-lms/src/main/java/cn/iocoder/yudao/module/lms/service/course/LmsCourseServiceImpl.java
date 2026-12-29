@@ -120,10 +120,9 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void updateCourseStatus(Long id, Integer status) {
-        // 1.1 锁定课程，避免发布期间增删课时
-        LmsCourseDO course = validateCourseExistsForUpdate(id);
+        // 1.1 校验存在
+        LmsCourseDO course = validateCourseExists(id);
         // 1.2 校验状态流转
         boolean published = LmsCourseStatusEnum.PUBLISHED.getStatus().equals(course.getStatus());
         LmsCourseDO updateObj = new LmsCourseDO().setStatus(status);
@@ -134,7 +133,7 @@ public class LmsCourseServiceImpl implements LmsCourseService {
             throw exception(COURSE_STATUS_TRANSITION_INVALID);
         }
 
-        // 2. 更新状态
+        // 2. 更新状态；按原状态更新，避免并发重复操作
         if (courseMapper.updateByIdAndStatus(id, course.getStatus(), updateObj) == 0) {
             throw exception(COURSE_STATUS_TRANSITION_INVALID);
         }
@@ -163,8 +162,13 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     }
 
     @Override
-    public void updateCourseLessonCount(Long id, Integer lessonCount) {
-        courseMapper.updateById(new LmsCourseDO().setId(id).setLessonCount(lessonCount));
+    public void increaseCourseLessonCount(Long id, int count) {
+        courseMapper.updateLessonCountIncr(id, count);
+    }
+
+    @Override
+    public void decreaseCourseLessonCount(Long id, int count) {
+        courseMapper.updateLessonCountDecr(id, count);
     }
 
     @Override
@@ -201,7 +205,7 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     @Transactional(rollbackFor = Exception.class)
     public void deleteCourse(Long id) {
         // 1.1 校验存在且未发布
-        LmsCourseDO course = validateCourseExistsForUpdate(id);
+        LmsCourseDO course = validateCourseExists(id);
         if (LmsCourseStatusEnum.PUBLISHED.getStatus().equals(course.getStatus())) {
             throw exception(COURSE_DELETE_PUBLISHED);
         }
@@ -219,11 +223,14 @@ public class LmsCourseServiceImpl implements LmsCourseService {
             throw exception(COURSE_USED_BY_QA);
         }
 
-        // 2. 删除课程及其大纲与收藏
-        courseMapper.deleteById(id);
-        courseChapterService.deleteChapterByCourseId(id);
-        courseLessonService.deleteLessonByCourseId(id);
-        favoriteService.deleteFavoriteByCourseId(id);
+        // 2.1 删除课程；按原状态删除，避免删除期间课程被发布
+        if (courseMapper.deleteByIdAndStatus(id, course.getStatus()) == 0) {
+            throw exception(COURSE_STATUS_TRANSITION_INVALID);
+        }
+        // 2.2 删除大纲与收藏
+        courseChapterService.deleteChapterListByCourseId(id);
+        courseLessonService.deleteLessonListByCourseId(id);
+        favoriteService.deleteFavoriteListByCourseId(id);
     }
 
     @Override
@@ -245,20 +252,28 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     }
 
     @Override
+    public void validateCourseList(Collection<Long> ids) {
+        Map<Long, LmsCourseDO> courseMap = getCourseMap(ids);
+        ids.forEach(id -> {
+            LmsCourseDO course = courseMap.get(id);
+            if (course == null) {
+                throw exception(COURSE_NOT_EXISTS);
+            }
+            if (ObjUtil.notEqual(course.getStatus(), LmsCourseStatusEnum.PUBLISHED.getStatus())) {
+                throw exception(COURSE_NOT_PUBLISHED, course.getName());
+            }
+        });
+    }
+
+    @Override
     public LmsCourseDO getCourse(Long id) {
         return courseMapper.selectById(id);
     }
 
     @Override
     public PageResult<LmsCourseDO> getCatalogCoursePage(LmsPortalCoursePageReqVO pageReqVO) {
-        Set<Long> categoryIds = null;
-        if (pageReqVO.getCategoryId() != null) {
-            categoryIds = categoryService.getCategoryIdsWithChildren(pageReqVO.getCategoryId());
-            if (CollUtil.isEmpty(categoryIds)) {
-                return PageResult.empty();
-            }
-        }
-        return courseMapper.selectCatalogPage(pageReqVO, categoryIds);
+        Set<Long> categoryIds = categoryService.getCategoryIdsWithChildren(pageReqVO.getCategoryId());
+        return courseMapper.selectPageByPublishedAndSelfLearning(pageReqVO, categoryIds);
     }
 
     @Override
@@ -273,14 +288,8 @@ public class LmsCourseServiceImpl implements LmsCourseService {
 
     @Override
     public PageResult<LmsCourseDO> getCoursePage(LmsCoursePageReqVO pageReqVO) {
-        Set<Long> categoryIds = null;
-        if (pageReqVO.getCategoryId() != null) {
-            categoryIds = categoryService.getCategoryIdsWithChildren(pageReqVO.getCategoryId());
-            if (CollUtil.isEmpty(categoryIds)) {
-                return PageResult.empty();
-            }
-        }
-        return courseMapper.selectPage(pageReqVO, categoryIds, pageReqVO.getLecturerId());
+        Set<Long> categoryIds = categoryService.getCategoryIdsWithChildren(pageReqVO.getCategoryId());
+        return courseMapper.selectPage(pageReqVO, categoryIds);
     }
 
     @Override

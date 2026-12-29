@@ -1,12 +1,17 @@
 package cn.iocoder.yudao.module.lms.controller.admin.plan.vo.course;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.time.LocalDateTime;
 import java.util.List;
+
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 
 @Schema(description = "管理后台 - LMS 培训计划课程保存 Request VO")
 @Data
@@ -20,6 +25,13 @@ public class LmsPlanCourseSaveReqVO {
     @NotNull(message = "课程列表不能为空")
     @Valid
     private List<Course> courses;
+
+    @AssertTrue(message = "培训计划课程重复")
+    @JsonIgnore
+    public boolean isCoursesValid() {
+        List<Long> courseIds = convertList(courses, Course::getCourseId);
+        return convertSet(courseIds).size() == courseIds.size();
+    }
 
     @Schema(description = "课程")
     @Data

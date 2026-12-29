@@ -89,6 +89,13 @@ public class LmsCertificateServiceImpl implements LmsCertificateService {
                 : issuePlanCertificate0(issueReqVO.getSourceId(), true);
     }
 
+    /**
+     * 颁发课程证书
+     *
+     * @param enrollmentId 选课编号
+     * @param manual       是否手动补发；自动颁发时，来源无效、未绑定模板或已颁发则跳过
+     * @return 证书编号；跳过时为空
+     */
     private Long issueCourseCertificate0(Long enrollmentId, boolean manual) {
         // 1. 锁定选课，校验已完课
         LmsEnrollmentDO enrollment = enrollmentService.getEnrollmentForUpdate(enrollmentId);
@@ -108,6 +115,13 @@ public class LmsCertificateServiceImpl implements LmsCertificateService {
                 course.getCertificateTemplateId(), course.getCertificateValidDays(), manual);
     }
 
+    /**
+     * 颁发计划证书
+     *
+     * @param planUserId 计划学员编号
+     * @param manual     是否手动补发；自动颁发时，来源无效、未绑定模板或已颁发则跳过
+     * @return 证书编号；跳过时为空
+     */
     private Long issuePlanCertificate0(Long planUserId, boolean manual) {
         // 1. 锁定学员，校验已结业
         LmsPlanUserDO planUser = planUserService.getPlanUserForUpdate(planUserId);
@@ -127,6 +141,12 @@ public class LmsCertificateServiceImpl implements LmsCertificateService {
                 plan.getCertificateTemplateId(), plan.getCertificateValidDays(), manual);
     }
 
+    /**
+     * 处理来源无效的情况；手动补发时抛出异常，自动颁发时跳过
+     *
+     * @param manual 是否手动补发
+     * @return 固定为空，表示跳过
+     */
     private static Long skipOrThrowSourceInvalid(boolean manual) {
         if (manual) {
             throw exception(CERTIFICATE_SOURCE_INVALID);
@@ -150,7 +170,9 @@ public class LmsCertificateServiceImpl implements LmsCertificateService {
             return null;
         }
         // 1.2 同一来源只能颁发一次
-        if (certificateMapper.selectBySourceTypeAndSourceId(certificate.getSourceType(), certificate.getSourceId()) != null) {
+        LmsCertificateDO existCertificate = certificateMapper.selectBySourceTypeAndSourceId(
+                certificate.getSourceType(), certificate.getSourceId());
+        if (existCertificate != null) {
             if (manual) {
                 throw exception(CERTIFICATE_ALREADY_ISSUED);
             }
@@ -163,42 +185,56 @@ public class LmsCertificateServiceImpl implements LmsCertificateService {
             template = buildDefaultTemplate();
         }
 
-        // 3. 插入证书，写入模板与部门快照
+        // 3. 插入证书，写入颁发时的模板与部门
         AdminUserRespDTO user = adminUserApi.getUser(certificate.getUserId());
         if (user != null && user.getDeptId() != null) {
             certificate.setDeptId(user.getDeptId());
         }
         LocalDateTime now = LocalDateTime.now();
-        certificateMapper.insert(certificate.setTemplateSnapshot(BeanUtils.toBean(template, LmsCertificateDO.TemplateSnapshot.class))
+        certificate.setTemplateSnapshot(BeanUtils.toBean(template, LmsCertificateDO.TemplateSnapshot.class))
                 .setVerifyCode(generateVerifyCode()).setRevoked(false).setIssueTime(now)
-                .setExpireTime(ObjUtil.defaultIfNull(validDays, 0) > 0 ? now.plusDays(validDays) : null));
+                .setExpireTime(ObjUtil.defaultIfNull(validDays, 0) > 0 ? now.plusDays(validDays) : null);
+        certificateMapper.insert(certificate);
         return certificate.getId();
     }
 
+    /**
+     * 构建内置的默认模板，不写库
+     *
+     * @return 默认模板
+     */
     private static LmsCertificateTemplateDO buildDefaultTemplate() {
         return new LmsCertificateTemplateDO().setTitle("培训结业证书").setIssuerName("企业培训中心")
                 .setContent("{userName} 已完成“{courseName}”的全部学习内容，考核合格，准予结业。");
     }
 
+    /**
+     * 生成验真码
+     *
+     * @return 验真码，由大写字母与数字组成
+     */
     private static String generateVerifyCode() {
         return IdUtil.simpleUUID().substring(0, LmsCertificateDO.VERIFY_CODE_LENGTH).toUpperCase(Locale.ROOT);
     }
 
     @VisibleForTesting
     void validateCertificateExists(Long id) {
-        if (certificateMapper.selectById(id) == null) {
+        LmsCertificateDO certificate = certificateMapper.selectById(id);
+        if (certificate == null) {
             throw exception(CERTIFICATE_NOT_EXISTS);
         }
     }
 
     @Override
-    public void revokeCertificate(Long operatorId, LmsCertificateRevokeReqVO revokeReqVO) {
+    public void revokeCertificate(LmsCertificateRevokeReqVO revokeReqVO, Long userId) {
         // 1. 校验存在
         validateCertificateExists(revokeReqVO.getId());
 
-        // 2. 撤销证书
-        if (certificateMapper.updateRevokedById(revokeReqVO.getId(), new LmsCertificateDO().setRevokeTime(LocalDateTime.now())
-                .setRevokeUserId(operatorId).setRevokeReason(revokeReqVO.getReason())) == 0) {
+        // 2. 撤销证书；已撤销的不重复撤销
+        LmsCertificateDO updateObj = new LmsCertificateDO().setRevoked(true).setRevokeTime(LocalDateTime.now())
+                .setRevokeUserId(userId).setRevokeReason(revokeReqVO.getReason());
+        int updateCount = certificateMapper.updateByIdAndRevoked(revokeReqVO.getId(), false, updateObj);
+        if (updateCount == 0) {
             throw exception(CERTIFICATE_REVOKED);
         }
     }
@@ -209,7 +245,8 @@ public class LmsCertificateServiceImpl implements LmsCertificateService {
         validateCertificateExists(id);
 
         // 2. 恢复证书，并清空撤销信息
-        if (certificateMapper.updateRestoredById(id) == 0) {
+        int updateCount = certificateMapper.updateRestoredByIdAndRevoked(id);
+        if (updateCount == 0) {
             throw exception(CERTIFICATE_NOT_REVOKED);
         }
     }
@@ -233,7 +270,7 @@ public class LmsCertificateServiceImpl implements LmsCertificateService {
     }
 
     @Override
-    public PageResult<LmsCertificateDO> getMyCertificatePage(Long userId, PageParam pageParam) {
+    public PageResult<LmsCertificateDO> getMyCertificatePage(PageParam pageParam, Long userId) {
         return certificateMapper.selectPageByUserId(pageParam, userId);
     }
 

@@ -40,7 +40,6 @@ public class LmsCertificateTemplateServiceImpl implements LmsCertificateTemplate
     @Override
     public Long createCertificateTemplate(LmsCertificateTemplateSaveReqVO createReqVO) {
         LmsCertificateTemplateDO template = BeanUtils.toBean(createReqVO, LmsCertificateTemplateDO.class);
-        template.setId(null);
         certificateTemplateMapper.insert(template);
         return template.getId();
     }

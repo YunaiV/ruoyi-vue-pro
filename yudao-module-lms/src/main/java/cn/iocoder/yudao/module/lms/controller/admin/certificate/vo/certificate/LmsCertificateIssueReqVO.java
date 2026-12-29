@@ -10,7 +10,7 @@ import lombok.Data;
 @Data
 public class LmsCertificateIssueReqVO {
 
-    @Schema(description = "来源类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "来源类型，参见 LmsCertificateSourceTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "来源类型不能为空")
     @InEnum(value = LmsCertificateSourceTypeEnum.class, message = "来源类型必须是 {value}")
     private Integer sourceType;

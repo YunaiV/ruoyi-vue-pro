@@ -14,6 +14,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -31,7 +32,7 @@ import static org.mockito.Mockito.when;
 public class LmsCertificateTemplateServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private LmsCertificateTemplateService certificateTemplateService;
+    private LmsCertificateTemplateServiceImpl certificateTemplateService;
 
     @Resource
     private LmsCertificateTemplateMapper certificateTemplateMapper;
@@ -43,15 +44,13 @@ public class LmsCertificateTemplateServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateCertificateTemplate_success() {
-        // 准备参数：带上编号，验证新增时忽略
+        // 准备参数
         LmsCertificateTemplateSaveReqVO reqVO = buildSaveReqVO();
-        reqVO.setId(1024L);
 
         // 调用
         Long id = certificateTemplateService.createCertificateTemplate(reqVO);
         // 断言
-        assertNotEquals(1024L, id);
-        LmsCertificateTemplateDO template = certificateTemplateService.getCertificateTemplate(id);
+        LmsCertificateTemplateDO template = certificateTemplateMapper.selectById(id);
         assertEquals("安全培训证书", template.getName());
         assertEquals("结业证书", template.getTitle());
         assertEquals(reqVO.getLogoUrl(), template.getLogoUrl());
@@ -61,13 +60,11 @@ public class LmsCertificateTemplateServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdateCertificateTemplate_success() {
         // mock 数据
-        LmsCertificateTemplateDO template = createCertificateTemplate();
+        LmsCertificateTemplateDO template = createCertificateTemplate("通用培训模板");
         certificateTemplateMapper.updateById(new LmsCertificateTemplateDO().setId(template.getId())
                 .setLogoUrl("http://files.test/20261226/old.png").setSignerName("张三"));
         // 准备参数：清空图片与签发人
-        LmsCertificateTemplateSaveReqVO reqVO = buildSaveReqVO();
-        reqVO.setId(template.getId());
-        reqVO.setLogoUrl("");
+        LmsCertificateTemplateSaveReqVO reqVO = buildSaveReqVO().setId(template.getId()).setLogoUrl("");
 
         // 调用
         certificateTemplateService.updateCertificateTemplate(reqVO);
@@ -82,82 +79,103 @@ public class LmsCertificateTemplateServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdateCertificateTemplate_notExists() {
         // 准备参数
-        LmsCertificateTemplateSaveReqVO reqVO = buildSaveReqVO();
-        reqVO.setId(1024L);
+        LmsCertificateTemplateSaveReqVO reqVO = buildSaveReqVO().setId(1024L);
 
         // 调用，并断言异常
         assertServiceException(() -> certificateTemplateService.updateCertificateTemplate(reqVO), CERTIFICATE_TEMPLATE_NOT_EXISTS);
+        // 断言：没有写入数据
+        assertEquals(0, certificateTemplateMapper.selectCount());
     }
 
     @Test
     public void testDeleteCertificateTemplate_success() {
         // mock 数据
-        Long id = createCertificateTemplate().getId();
-        Long otherId = createCertificateTemplate().getId();
+        Long id = createCertificateTemplate("通用培训模板").getId();
+        Long otherId = createCertificateTemplate("消防演练证书").getId();
 
         // 调用
         certificateTemplateService.deleteCertificateTemplate(id);
         // 断言：只删除指定的模板
         assertNull(certificateTemplateMapper.selectById(id));
         assertNotNull(certificateTemplateMapper.selectById(otherId));
-        // 断言：不存在时报错
-        assertServiceException(() -> certificateTemplateService.deleteCertificateTemplate(id), CERTIFICATE_TEMPLATE_NOT_EXISTS);
     }
 
     @Test
-    public void testDeleteCertificateTemplate_used() {
+    public void testDeleteCertificateTemplate_notExists() {
         // mock 数据
-        Long courseTemplateId = createCertificateTemplate().getId();
-        Long planTemplateId = createCertificateTemplate().getId();
-        // mock 方法：分别被课程、培训计划使用
-        when(courseService.getCourseCountByCertificateTemplateId(eq(courseTemplateId))).thenReturn(1L);
-        when(planService.getPlanCountByCertificateTemplateId(eq(planTemplateId))).thenReturn(1L);
+        Long id = createCertificateTemplate("通用培训模板").getId();
 
         // 调用，并断言异常
-        assertServiceException(() -> certificateTemplateService.deleteCertificateTemplate(courseTemplateId), CERTIFICATE_TEMPLATE_USED_BY_COURSE);
-        assertServiceException(() -> certificateTemplateService.deleteCertificateTemplate(planTemplateId), CERTIFICATE_TEMPLATE_USED_BY_PLAN);
-        // 断言：没有删除模板
-        assertEquals(2, certificateTemplateMapper.selectCount());
+        assertServiceException(() -> certificateTemplateService.deleteCertificateTemplate(id + 1), CERTIFICATE_TEMPLATE_NOT_EXISTS);
+        // 断言：已有模板未删除
+        assertNotNull(certificateTemplateMapper.selectById(id));
+    }
+
+    @Test
+    public void testDeleteCertificateTemplate_usedByCourse() {
+        // mock 数据
+        Long id = createCertificateTemplate("通用培训模板").getId();
+        // mock 方法
+        when(courseService.getCourseCountByCertificateTemplateId(eq(id))).thenReturn(1L);
+
+        // 调用，并断言异常
+        assertServiceException(() -> certificateTemplateService.deleteCertificateTemplate(id), CERTIFICATE_TEMPLATE_USED_BY_COURSE);
+        // 断言：模板未删除
+        assertNotNull(certificateTemplateMapper.selectById(id));
+    }
+
+    @Test
+    public void testDeleteCertificateTemplate_usedByPlan() {
+        // mock 数据
+        Long id = createCertificateTemplate("通用培训模板").getId();
+        // mock 方法
+        when(planService.getPlanCountByCertificateTemplateId(eq(id))).thenReturn(1L);
+
+        // 调用，并断言异常
+        assertServiceException(() -> certificateTemplateService.deleteCertificateTemplate(id), CERTIFICATE_TEMPLATE_USED_BY_PLAN);
+        // 断言：模板未删除
+        assertNotNull(certificateTemplateMapper.selectById(id));
     }
 
     @Test
     public void testGetCertificateTemplateList() {
-        // 准备参数
-        LmsCertificateTemplateListReqVO reqVO = new LmsCertificateTemplateListReqVO();
-
-        // 调用，并断言：没有模板时返回空列表，且不写入数据
-        assertTrue(certificateTemplateService.getCertificateTemplateList(reqVO).isEmpty());
-        assertEquals(0, certificateTemplateMapper.selectCount());
-
         // mock 数据
-        Long firstId = createCertificateTemplate().getId();
-        Long secondId = createCertificateTemplate().getId();
-        certificateTemplateMapper.updateById(new LmsCertificateTemplateDO().setId(secondId).setName("消防演练证书"));
-        // 调用，并断言：新增的排在前面
-        assertEquals(Arrays.asList(secondId, firstId),
-                convertList(certificateTemplateService.getCertificateTemplateList(reqVO), LmsCertificateTemplateDO::getId));
+        Long firstId = createCertificateTemplate("通用培训模板").getId();
+        Long secondId = createCertificateTemplate("消防演练证书").getId();
 
-        // 调用，并断言：按名称模糊查询
-        reqVO.setName("消防");
-        assertEquals(Collections.singletonList(secondId),
-                convertList(certificateTemplateService.getCertificateTemplateList(reqVO), LmsCertificateTemplateDO::getId));
+        // 调用：没有查询条件
+        List<LmsCertificateTemplateDO> list = certificateTemplateService.getCertificateTemplateList(
+                new LmsCertificateTemplateListReqVO());
+        // 断言：新增的排在前面
+        assertEquals(Arrays.asList(secondId, firstId), convertList(list, LmsCertificateTemplateDO::getId));
+
+        // 调用：按名称模糊查询
+        list = certificateTemplateService.getCertificateTemplateList(new LmsCertificateTemplateListReqVO().setName("消防"));
+        // 断言：只返回名称匹配的模板
+        assertEquals(Collections.singletonList(secondId), convertList(list, LmsCertificateTemplateDO::getId));
     }
 
-    private LmsCertificateTemplateDO createCertificateTemplate() {
-        LmsCertificateTemplateDO template = new LmsCertificateTemplateDO().setName("通用培训模板")
+    @Test
+    public void testGetCertificateTemplateList_empty() {
+        // 调用
+        List<LmsCertificateTemplateDO> list = certificateTemplateService.getCertificateTemplateList(
+                new LmsCertificateTemplateListReqVO());
+        // 断言：返回空列表，且不写入数据
+        assertTrue(list.isEmpty());
+        assertEquals(0, certificateTemplateMapper.selectCount());
+    }
+
+    private LmsCertificateTemplateDO createCertificateTemplate(String name) {
+        LmsCertificateTemplateDO template = new LmsCertificateTemplateDO().setName(name)
                 .setTitle("培训证书").setContent("{userName} 已完成 {sourceTitle}").setIssuerName("培训中心");
         certificateTemplateMapper.insert(template);
         return template;
     }
 
     private static LmsCertificateTemplateSaveReqVO buildSaveReqVO() {
-        LmsCertificateTemplateSaveReqVO reqVO = new LmsCertificateTemplateSaveReqVO();
-        reqVO.setName("安全培训证书");
-        reqVO.setTitle("结业证书");
-        reqVO.setContent("{userName} 已完成 {courseName}");
-        reqVO.setIssuerName("芋道科技");
-        reqVO.setLogoUrl("http://files.test/20261226/logo.png");
-        return reqVO;
+        return new LmsCertificateTemplateSaveReqVO().setName("安全培训证书").setTitle("结业证书")
+                .setContent("{userName} 已完成 {courseName}").setIssuerName("芋道科技")
+                .setLogoUrl("http://files.test/20261226/logo.png");
     }
 
 }

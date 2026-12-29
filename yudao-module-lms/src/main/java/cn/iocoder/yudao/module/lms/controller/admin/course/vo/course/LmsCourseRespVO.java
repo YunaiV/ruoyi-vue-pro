@@ -33,7 +33,7 @@ public class LmsCourseRespVO {
     @Schema(description = "课程详情，富文本", example = "<p>课程详情</p>")
     private String description;
 
-    @Schema(description = "课程状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "课程状态，参见 LmsCourseStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
     @Schema(description = "最近发布时间")

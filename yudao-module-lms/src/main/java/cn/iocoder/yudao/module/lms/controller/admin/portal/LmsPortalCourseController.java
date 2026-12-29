@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.lms.controller.admin.portal;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
@@ -23,6 +24,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -51,13 +54,22 @@ public class LmsPortalCourseController {
     @Operation(summary = "获得我的课程分页")
     @PreAuthorize("@ss.hasPermission('lms:portal-course:query')")
     public CommonResult<PageResult<LmsPortalMyCourseRespVO>> getMyCoursePage(@Valid LmsPortalMyCoursePageReqVO pageReqVO) {
-        PageResult<LmsEnrollmentDO> pageResult = enrollmentService.getMyEnrollmentPage(getLoginUserId(), pageReqVO);
+        PageResult<LmsEnrollmentDO> pageResult = enrollmentService.getMyEnrollmentPage(pageReqVO, getLoginUserId());
+        return success(new PageResult<>(buildMyCourseList(pageResult.getList()), pageResult.getTotal()));
+    }
+
+    // ========== VO 拼装 ==========
+
+    private List<LmsPortalMyCourseRespVO> buildMyCourseList(List<LmsEnrollmentDO> list) {
+        if (CollUtil.isEmpty(list)) {
+            return Collections.emptyList();
+        }
         // 1. 查询课程、计划与收藏
-        Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(pageResult.getList(), LmsEnrollmentDO::getCourseId));
-        Map<Long, LmsPlanDO> planMap = planService.getPlanMap(convertSet(pageResult.getList(), LmsEnrollmentDO::getPlanId));
+        Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(list, LmsEnrollmentDO::getCourseId));
+        Map<Long, LmsPlanDO> planMap = planService.getPlanMap(convertSet(list, LmsEnrollmentDO::getPlanId));
         Set<Long> favoriteIds = favoriteService.getFavoriteCourseIds(getLoginUserId());
         // 2. 拼接数据
-        return success(new PageResult<>(convertList(pageResult.getList(), enrollment -> {
+        return convertList(list, enrollment -> {
             LmsPortalMyCourseRespVO respVO = BeanUtils.toBean(enrollment, LmsPortalMyCourseRespVO.class)
                     .setEnrollmentId(enrollment.getId())
                     .setFavorite(favoriteIds.contains(enrollment.getCourseId()));
@@ -66,7 +78,7 @@ public class LmsPortalCourseController {
                     .setLessonCount(course.getLessonCount()));
             MapUtils.findAndThen(planMap, enrollment.getPlanId(), plan -> respVO.setPlanName(plan.getName()));
             return respVO;
-        }), pageResult.getTotal()));
+        });
     }
 
 }

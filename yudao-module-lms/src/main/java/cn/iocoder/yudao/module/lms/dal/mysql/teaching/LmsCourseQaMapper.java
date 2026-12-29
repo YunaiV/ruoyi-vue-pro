@@ -51,12 +51,35 @@ public interface LmsCourseQaMapper extends BaseMapperX<LmsCourseQaDO> {
                 .orderByAsc(LmsCourseQaDO::getId));
     }
 
-    default LmsCourseQaDO selectByIdForUpdate(Long id) {
-        return selectOneForUpdate(LmsCourseQaDO::getId, id);
-    }
-
     default Long selectCountByCourseId(Long courseId) {
         return selectCount(LmsCourseQaDO::getCourseId, courseId);
+    }
+
+    /**
+     * 累加教学方回复数，同时更新为已答复
+     *
+     * @param id        编号
+     * @param incrCount 增加的回复数
+     * @return 更新的行数
+     */
+    default int updateReplyCountIncr(Long id, int incrCount) {
+        return update(null, new LambdaUpdateWrapper<LmsCourseQaDO>()
+                .setIncrBy(LmsCourseQaDO::getReplyCount, incrCount)
+                .set(LmsCourseQaDO::getReplied, true)
+                .eq(LmsCourseQaDO::getId, id));
+    }
+
+    /**
+     * 删除指定回复数的提问；避免删除时，教学方刚好回复
+     *
+     * @param id         编号
+     * @param replyCount 回复数
+     * @return 删除的行数
+     */
+    default int deleteByIdAndReplyCount(Long id, Integer replyCount) {
+        return delete(new LambdaQueryWrapperX<LmsCourseQaDO>()
+                .eq(LmsCourseQaDO::getId, id)
+                .eq(LmsCourseQaDO::getReplyCount, replyCount));
     }
 
     /**
@@ -68,7 +91,8 @@ public interface LmsCourseQaMapper extends BaseMapperX<LmsCourseQaDO> {
      * @param hideTime   隐藏时间，恢复时为空
      */
     default void updateHiddenById(Long id, Boolean hidden, Long hideUserId, LocalDateTime hideTime) {
-        update(new LmsCourseQaDO().setHidden(hidden).setTop(false), new LambdaUpdateWrapper<LmsCourseQaDO>()
+        LmsCourseQaDO updateObj = new LmsCourseQaDO().setHidden(hidden).setTop(false);
+        update(updateObj, new LambdaUpdateWrapper<LmsCourseQaDO>()
                 .eq(LmsCourseQaDO::getId, id)
                 .set(LmsCourseQaDO::getHideUserId, hideUserId)
                 .set(LmsCourseQaDO::getHideTime, hideTime));

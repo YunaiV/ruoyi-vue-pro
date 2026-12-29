@@ -23,7 +23,7 @@ public class LmsPortalPlanCatalogRespVO {
     @Schema(description = "简介", example = "入职第一课")
     private String description;
 
-    @Schema(description = "培训方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "培训方式，参见 LmsPlanTrainModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer trainMode;
 
     @Schema(description = "开始时间", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -41,10 +41,10 @@ public class LmsPortalPlanCatalogRespVO {
     @Schema(description = "已占名额人数", requiredMode = Schema.RequiredMode.REQUIRED, example = "20")
     private Integer enrolledCount;
 
-    @Schema(description = "本人学员状态，为空表示未报名", example = "1")
+    @Schema(description = "本人学员状态，参见 LmsPlanUserStatusEnum 枚举，为空表示未报名", example = "1")
     private Integer planUserStatus;
 
-    @Schema(description = "本人入班来源", example = "2")
+    @Schema(description = "本人入班来源，参见 LmsPlanUserSourceEnum 枚举", example = "2")
     private Integer planUserSource;
 
     // ========== 仅详情返回 ==========
@@ -86,7 +86,7 @@ public class LmsPortalPlanCatalogRespVO {
         @Schema(description = "日程标题", requiredMode = Schema.RequiredMode.REQUIRED, example = "开班典礼")
         private String title;
 
-        @Schema(description = "排课类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+        @Schema(description = "排课类型，参见 LmsPlanScheduleTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
         private Integer type;
 
         @Schema(description = "是否必到场次", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")

@@ -17,8 +17,6 @@ import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanScheduleDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanUserDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
-import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
-import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserStatusEnum;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanAttendanceService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanScheduleService;
@@ -37,6 +35,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -72,34 +71,8 @@ public class LmsPortalPlanController {
     @Operation(summary = "获得我的计划分页")
     @PreAuthorize("@ss.hasPermission('lms:portal-plan:query')")
     public CommonResult<PageResult<LmsPortalPlanRespVO>> getMyPlanPage(@Valid LmsPortalPlanPageReqVO pageReqVO) {
-        Long userId = getLoginUserId();
-        PageResult<LmsPlanUserDO> pageResult = planUserService.getMyPlanUserPage(userId, pageReqVO);
-        if (CollUtil.isEmpty(pageResult.getList())) {
-            return success(PageResult.empty(pageResult.getTotal()));
-        }
-        // 1. 查询计划、课程、选课、排课与考勤
-        Set<Long> planIds = convertSet(pageResult.getList(), LmsPlanUserDO::getPlanId);
-        Map<Long, LmsPlanDO> planMap = planService.getPlanMap(planIds);
-        List<LmsPlanCourseDO> planCourses = planService.getPlanCourseList(planIds);
-        Map<Long, List<LmsPlanCourseDO>> planCourseMap = convertMultiMap(planCourses, LmsPlanCourseDO::getPlanId);
-        Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(planCourses, LmsPlanCourseDO::getCourseId));
-        List<LmsEnrollmentDO> enrollments = enrollmentService.getPlanEnrollmentList(userId, planIds);
-        Map<Long, List<LmsEnrollmentDO>> enrollmentMap = convertMultiMap(enrollments, LmsEnrollmentDO::getPlanId);
-        List<LmsPlanScheduleDO> schedules = scheduleService.getScheduleList(planIds);
-        Map<Long, List<LmsPlanScheduleDO>> scheduleMap = convertMultiMap(schedules, LmsPlanScheduleDO::getPlanId);
-        Map<Long, LmsPlanAttendanceDO> attendanceMap = attendanceService.getAttendanceMapByUserId(userId, planIds);
-
-        // 2. 拼接数据
-        return success(new PageResult<>(convertList(pageResult.getList(), planUser -> {
-            LmsPlanDO plan = planMap.get(planUser.getPlanId());
-            return BeanUtils.toBean(plan, LmsPortalPlanRespVO.class)
-                    .setPlanId(plan.getId()).setPlanStatus(plan.getStatus())
-                    .setStatus(planUser.getStatus()).setSource(planUser.getSource())
-                    .setProgress(planUser.getProgress()).setFinishTime(planUser.getFinishTime())
-                    .setCourses(buildPlanCourseList(planCourseMap.get(plan.getId()), courseMap,
-                            convertMap(enrollmentMap.get(plan.getId()), LmsEnrollmentDO::getCourseId)))
-                    .setSchedules(buildPlanScheduleList(plan, planUser, scheduleMap.get(plan.getId()), attendanceMap));
-        }), pageResult.getTotal()));
+        PageResult<LmsPlanUserDO> pageResult = planUserService.getMyPlanUserPage(pageReqVO, getLoginUserId());
+        return success(new PageResult<>(buildPlanList(pageResult.getList(), getLoginUserId()), pageResult.getTotal()));
     }
 
     // TODO DONE @AI：不用静态枚举吧，直接使用就行了吧。；已去掉静态常量，表达式直接写到 @RateLimiter 的 keyArg
@@ -112,11 +85,39 @@ public class LmsPortalPlanController {
             keyArg = "'lms-sign-in:' + #signInReqVO.scheduleId + ':' "
                     + "+ T(cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils).getLoginUserId()")
     public CommonResult<Boolean> signIn(@Valid @RequestBody LmsPortalSignInReqVO signInReqVO) {
-        attendanceService.signIn(getLoginUserId(), signInReqVO);
+        attendanceService.signIn(signInReqVO, getLoginUserId());
         return success(true);
     }
 
     // ========== VO 拼装 ==========
+
+    private List<LmsPortalPlanRespVO> buildPlanList(List<LmsPlanUserDO> planUsers, Long userId) {
+        if (CollUtil.isEmpty(planUsers)) {
+            return Collections.emptyList();
+        }
+        // 1. 查询计划、课程、选课、排课与考勤
+        Set<Long> planIds = convertSet(planUsers, LmsPlanUserDO::getPlanId);
+        Map<Long, LmsPlanDO> planMap = planService.getPlanMap(planIds);
+        List<LmsPlanCourseDO> planCourses = planService.getPlanCourseList(planIds);
+        Map<Long, List<LmsPlanCourseDO>> planCourseMap = convertMultiMap(planCourses, LmsPlanCourseDO::getPlanId);
+        Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(planCourses, LmsPlanCourseDO::getCourseId));
+        List<LmsEnrollmentDO> enrollments = enrollmentService.getPlanEnrollmentList(userId, planIds);
+        Map<Long, List<LmsEnrollmentDO>> enrollmentMap = convertMultiMap(enrollments, LmsEnrollmentDO::getPlanId);
+        List<LmsPlanScheduleDO> schedules = scheduleService.getScheduleListByPlanIds(planIds);
+        Map<Long, List<LmsPlanScheduleDO>> scheduleMap = convertMultiMap(schedules, LmsPlanScheduleDO::getPlanId);
+        Map<Long, LmsPlanAttendanceDO> attendanceMap = attendanceService.getAttendanceMapByUserId(userId, planIds);
+        // 2. 拼接数据
+        return convertList(planUsers, planUser -> {
+            LmsPlanDO plan = planMap.get(planUser.getPlanId());
+            Map<Long, LmsEnrollmentDO> courseEnrollmentMap = convertMap(enrollmentMap.get(plan.getId()), LmsEnrollmentDO::getCourseId);
+            return BeanUtils.toBean(plan, LmsPortalPlanRespVO.class)
+                    .setPlanId(plan.getId()).setPlanStatus(plan.getStatus())
+                    .setStatus(planUser.getStatus()).setSource(planUser.getSource())
+                    .setProgress(planUser.getProgress()).setFinishTime(planUser.getFinishTime())
+                    .setCourses(buildPlanCourseList(planCourseMap.get(plan.getId()), courseMap, courseEnrollmentMap))
+                    .setSchedules(buildPlanScheduleList(plan, planUser, scheduleMap.get(plan.getId()), attendanceMap));
+        });
+    }
 
     private List<LmsPortalPlanRespVO.Course> buildPlanCourseList(List<LmsPlanCourseDO> planCourses, Map<Long, LmsCourseDO> courseMap,
                                                                  Map<Long, LmsEnrollmentDO> enrollmentMap) {
@@ -133,14 +134,11 @@ public class LmsPortalPlanController {
 
     private List<LmsPortalPlanRespVO.Schedule> buildPlanScheduleList(LmsPlanDO plan, LmsPlanUserDO planUser, List<LmsPlanScheduleDO> schedules,
                                                                      Map<Long, LmsPlanAttendanceDO> attendanceMap) {
-        boolean training = LmsPlanStatusEnum.PUBLISHED.getStatus().equals(plan.getStatus())
-                && LmsPlanUserStatusEnum.TRAINING.getStatus().equals(planUser.getStatus());
         return convertList(schedules, schedule -> {
             LmsPlanAttendanceDO attendance = attendanceMap.get(schedule.getId());
             return BeanUtils.toBean(schedule, LmsPortalPlanRespVO.Schedule.class)
                     .setAttendanceStatus(attendance == null ? null : attendance.getStatus())
-                    .setSignInOpen(training && (attendance == null || attendance.getSignInTime() == null)
-                            && attendanceService.isSignInOpen(schedule));
+                    .setSignInOpen(attendanceService.isSignInAllowed(plan, planUser, schedule, attendance));
         });
     }
 

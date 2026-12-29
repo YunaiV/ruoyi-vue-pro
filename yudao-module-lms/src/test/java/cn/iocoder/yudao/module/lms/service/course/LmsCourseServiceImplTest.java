@@ -36,7 +36,6 @@ import cn.iocoder.yudao.module.lms.service.plan.LmsPlanScheduleService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanServiceImpl;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
 import cn.iocoder.yudao.module.lms.service.study.LmsCreditRecordService;
-import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentServiceImpl;
 import cn.iocoder.yudao.module.lms.service.study.LmsFavoriteService;
 import cn.iocoder.yudao.module.lms.service.teaching.LmsCourseQaService;
@@ -58,6 +57,9 @@ import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEq
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * {@link LmsCourseServiceImpl} 的单元测试类
@@ -74,11 +76,7 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
     private static final Long OTHER_TEACHER_ID = 201L;
 
     @Resource
-    private LmsCourseService courseService;
-    @Resource
-    private LmsCourseLessonService courseLessonService;
-    @Resource
-    private LmsEnrollmentService enrollmentService;
+    private LmsCourseServiceImpl courseService;
 
     @Resource
     private LmsCourseMapper courseMapper;
@@ -115,54 +113,162 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
     private DeptApi deptApi;
 
     @Test
-    public void testUpdateCourseStatus_transition() {
-        LmsCourseDO course = createDraftCourse();
-        createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
+    public void testUpdateCourseStatus_success() {
+        // mock 数据
+        Long id = createDraftCourse().getId();
+        createLesson(id, LmsLessonTypeEnum.ARTICLE, 0, 1);
 
-        // 草稿不能直接下架
-        assertServiceException(() -> courseService.updateCourseStatus(course.getId(), LmsCourseStatusEnum.OFFLINE.getStatus()),
-                COURSE_STATUS_TRANSITION_INVALID);
-        // 草稿、发布、下架、再发布
-        courseService.updateCourseStatus(course.getId(), LmsCourseStatusEnum.PUBLISHED.getStatus());
-        assertNotNull(courseMapper.selectById(course.getId()).getPublishTime());
-        assertServiceException(() -> courseService.updateCourseStatus(course.getId(), LmsCourseStatusEnum.PUBLISHED.getStatus()),
-                COURSE_STATUS_TRANSITION_INVALID);
-        courseService.updateCourseStatus(course.getId(), LmsCourseStatusEnum.OFFLINE.getStatus());
-        courseService.updateCourseStatus(course.getId(), LmsCourseStatusEnum.PUBLISHED.getStatus());
-        // 不能退回草稿
-        assertServiceException(() -> courseService.updateCourseStatus(course.getId(), LmsCourseStatusEnum.DRAFT.getStatus()),
-                COURSE_STATUS_TRANSITION_INVALID);
+        // 调用：草稿发布
+        courseService.updateCourseStatus(id, LmsCourseStatusEnum.PUBLISHED.getStatus());
+        // 断言：记录发布时间
+        LmsCourseDO course = courseMapper.selectById(id);
+        assertEquals(LmsCourseStatusEnum.PUBLISHED.getStatus(), course.getStatus());
+        assertNotNull(course.getPublishTime());
+
+        // 调用：下架
+        courseService.updateCourseStatus(id, LmsCourseStatusEnum.OFFLINE.getStatus());
+        // 断言：状态为已下架
+        assertEquals(LmsCourseStatusEnum.OFFLINE.getStatus(), courseMapper.selectById(id).getStatus());
+
+        // 调用：再次发布
+        courseService.updateCourseStatus(id, LmsCourseStatusEnum.PUBLISHED.getStatus());
+        // 断言：状态为已发布
+        assertEquals(LmsCourseStatusEnum.PUBLISHED.getStatus(), courseMapper.selectById(id).getStatus());
     }
 
     @Test
-    public void testUpdateCourseStatus_publishInvalid() {
-        LmsCourseDO course = createDraftCourse();
-        assertServiceException(() -> courseService.updateCourseStatus(course.getId(), LmsCourseStatusEnum.PUBLISHED.getStatus()),
+    public void testUpdateCourseStatus_draftToOffline() {
+        // mock 数据
+        Long id = createDraftCourse().getId();
+
+        // 调用，并断言异常
+        assertServiceException(() -> courseService.updateCourseStatus(id, LmsCourseStatusEnum.OFFLINE.getStatus()),
+                COURSE_STATUS_TRANSITION_INVALID);
+        // 断言：状态未变
+        assertEquals(LmsCourseStatusEnum.DRAFT.getStatus(), courseMapper.selectById(id).getStatus());
+    }
+
+    @Test
+    public void testUpdateCourseStatus_published() {
+        // mock 数据
+        Long id = createCourse().getId();
+
+        // 调用，并断言异常：不能重复发布，也不能退回草稿
+        assertServiceException(() -> courseService.updateCourseStatus(id, LmsCourseStatusEnum.PUBLISHED.getStatus()),
+                COURSE_STATUS_TRANSITION_INVALID);
+        assertServiceException(() -> courseService.updateCourseStatus(id, LmsCourseStatusEnum.DRAFT.getStatus()),
+                COURSE_STATUS_TRANSITION_INVALID);
+        // 断言：状态未变
+        assertEquals(LmsCourseStatusEnum.PUBLISHED.getStatus(), courseMapper.selectById(id).getStatus());
+    }
+
+    @Test
+    public void testUpdateCourseStatus_noLesson() {
+        // mock 数据
+        Long id = createDraftCourse().getId();
+
+        // 调用，并断言异常
+        assertServiceException(() -> courseService.updateCourseStatus(id, LmsCourseStatusEnum.PUBLISHED.getStatus()),
                 COURSE_PUBLISH_NO_LESSON);
-
-        // 音视频没有时长时，无法计算完课
-        createLesson(course.getId(), LmsLessonTypeEnum.VIDEO, 0, 1);
-        assertServiceException(() -> courseService.updateCourseStatus(course.getId(), LmsCourseStatusEnum.PUBLISHED.getStatus()),
-                LESSON_DURATION_REQUIRED, "课时1");
+        // 断言：课程仍为草稿
+        LmsCourseDO course = courseMapper.selectById(id);
+        assertEquals(LmsCourseStatusEnum.DRAFT.getStatus(), course.getStatus());
+        assertNull(course.getPublishTime());
     }
 
     @Test
-    public void testDeleteCourse() {
-        assertServiceException(() -> courseService.deleteCourse(createCourse().getId()), COURSE_DELETE_PUBLISHED);
+    public void testUpdateCourseStatus_noDuration() {
+        // mock 数据：音视频没有时长时，无法计算完课
+        Long id = createDraftCourse().getId();
+        createLesson(id, LmsLessonTypeEnum.VIDEO, 0, 1);
 
-        LmsCourseDO planned = createDraftCourse();
-        createPlanCourse(createPlan(LmsPlanStatusEnum.DRAFT).getId(), planned.getId(), true, 0);
-        assertServiceException(() -> courseService.deleteCourse(planned.getId()), COURSE_USED_BY_PLAN);
+        // 调用，并断言异常
+        assertServiceException(() -> courseService.updateCourseStatus(id, LmsCourseStatusEnum.PUBLISHED.getStatus()),
+                LESSON_DURATION_REQUIRED, "课时1");
+        // 断言：课程仍为草稿
+        assertEquals(LmsCourseStatusEnum.DRAFT.getStatus(), courseMapper.selectById(id).getStatus());
+    }
 
-        LmsCourseDO enrolled = createDraftCourse();
-        createEnrollment(STUDENT_ID, enrolled.getId(), 0L);
-        assertServiceException(() -> courseService.deleteCourse(enrolled.getId()), COURSE_USED_BY_ENROLLMENT);
+    @Test
+    public void testDeleteCourse_success() {
+        // mock 数据
+        Long id = createDraftCourse().getId();
+        createLesson(id, LmsLessonTypeEnum.ARTICLE, 0, 1);
+        Long otherId = createDraftCourse().getId();
+        createLesson(otherId, LmsLessonTypeEnum.ARTICLE, 0, 1);
 
-        LmsCourseDO unused = createDraftCourse();
-        createLesson(unused.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
-        courseService.deleteCourse(unused.getId());
-        assertNull(courseMapper.selectById(unused.getId()));
-        assertTrue(lessonMapper.selectListByCourseId(unused.getId()).isEmpty());
+        // 调用
+        courseService.deleteCourse(id);
+        // 断言：课程、大纲与收藏被删除
+        assertNull(courseMapper.selectById(id));
+        assertTrue(chapterMapper.selectListByCourseId(id).isEmpty());
+        assertTrue(lessonMapper.selectListByCourseId(id).isEmpty());
+        verify(favoriteService).deleteFavoriteListByCourseId(eq(id));
+        // 断言：其他课程不受影响
+        assertNotNull(courseMapper.selectById(otherId));
+        assertEquals(1, chapterMapper.selectListByCourseId(otherId).size());
+        assertEquals(1, lessonMapper.selectListByCourseId(otherId).size());
+    }
+
+    @Test
+    public void testDeleteCourse_published() {
+        // mock 数据
+        Long id = createCourse().getId();
+
+        // 调用，并断言异常
+        assertServiceException(() -> courseService.deleteCourse(id), COURSE_DELETE_PUBLISHED);
+        // 断言：课程未被删除
+        assertNotNull(courseMapper.selectById(id));
+    }
+
+    @Test
+    public void testDeleteCourse_usedByPlan() {
+        // mock 数据
+        Long id = createDraftCourse().getId();
+        createPlanCourse(createPlan(LmsPlanStatusEnum.DRAFT).getId(), id, true, 0);
+
+        // 调用，并断言异常
+        assertServiceException(() -> courseService.deleteCourse(id), COURSE_USED_BY_PLAN);
+        // 断言：课程未被删除
+        assertNotNull(courseMapper.selectById(id));
+    }
+
+    @Test
+    public void testDeleteCourse_usedByEnrollment() {
+        // mock 数据
+        Long id = createDraftCourse().getId();
+        createEnrollment(STUDENT_ID, id, LmsEnrollmentDO.PLAN_ID_NONE);
+
+        // 调用，并断言异常
+        assertServiceException(() -> courseService.deleteCourse(id), COURSE_USED_BY_ENROLLMENT);
+        // 断言：课程未被删除
+        assertNotNull(courseMapper.selectById(id));
+    }
+
+    @Test
+    public void testDeleteCourse_usedBySchedule() {
+        // mock 数据
+        Long id = createDraftCourse().getId();
+        // mock 方法
+        when(planScheduleService.getScheduleCountByCourseId(eq(id))).thenReturn(1L);
+
+        // 调用，并断言异常
+        assertServiceException(() -> courseService.deleteCourse(id), COURSE_USED_BY_SCHEDULE);
+        // 断言：课程未被删除
+        assertNotNull(courseMapper.selectById(id));
+    }
+
+    @Test
+    public void testDeleteCourse_usedByQa() {
+        // mock 数据
+        Long id = createDraftCourse().getId();
+        // mock 方法
+        when(courseQaService.getCourseQaCountByCourseId(eq(id))).thenReturn(1L);
+
+        // 调用，并断言异常
+        assertServiceException(() -> courseService.deleteCourse(id), COURSE_USED_BY_QA);
+        // 断言：课程未被删除
+        assertNotNull(courseMapper.selectById(id));
     }
 
     @Test
@@ -183,13 +289,10 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateCourse_attachments() {
         // 准备参数
-        LmsFileSaveReqVO file = new LmsFileSaveReqVO();
-        file.setName("a.pdf");
-        file.setExtension("pdf");
-        file.setFileSize(2048L);
-        file.setUrl("http://files.test/20261226/a.pdf");
-        LmsCourseSaveReqVO reqVO = buildSaveReqVO(createCategory().getId(), Collections.emptyList());
-        reqVO.setAttachments(Collections.singletonList(file));
+        LmsFileSaveReqVO file = new LmsFileSaveReqVO().setName("a.pdf").setExtension("pdf")
+                .setFileSize(2048L).setUrl("http://files.test/20261226/a.pdf");
+        LmsCourseSaveReqVO reqVO = buildSaveReqVO(createCategory().getId(), Collections.emptyList())
+                .setAttachments(Collections.singletonList(file));
 
         // 调用
         Long id = courseService.createCourse(reqVO);
@@ -206,8 +309,8 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         Long otherLecturerId = createLecturer(OTHER_TEACHER_ID).getId();
         LmsCourseDO course = createCourse(new LmsCourseDO().setLecturerIds(Arrays.asList(lecturerId, otherLecturerId)));
         // 准备参数
-        LmsCourseSaveReqVO reqVO = buildSaveReqVO(createCategory().getId(), Arrays.asList(otherLecturerId, lecturerId));
-        reqVO.setId(course.getId());
+        LmsCourseSaveReqVO reqVO = buildSaveReqVO(createCategory().getId(), Arrays.asList(otherLecturerId, lecturerId))
+                .setId(course.getId());
 
         // 调用：交换主讲
         courseService.updateCourse(reqVO);
@@ -215,26 +318,57 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         assertEquals(Arrays.asList(otherLecturerId, lecturerId), courseMapper.selectById(course.getId()).getLecturerIds());
 
         // 调用：清空讲师
-        reqVO.setLecturerIds(Collections.emptyList());
-        courseService.updateCourse(reqVO);
+        courseService.updateCourse(reqVO.setLecturerIds(Collections.emptyList()));
         // 断言：讲师被清空
         assertTrue(courseMapper.selectById(course.getId()).getLecturerIds().isEmpty());
     }
 
     @Test
-    public void testUpdateCourse_disabled() {
-        // mock 数据：课程已使用的分类、讲师被停用
+    public void testUpdateCourse_lecturerDisabled() {
+        // mock 数据：课程已使用的讲师被停用
         LmsCategoryDO category = createCategory();
-        Long lecturerId = createLecturer(TEACHER_ID).getId();
-        LmsCourseSaveReqVO reqVO = buildSaveReqVO(category.getId(), Collections.singletonList(lecturerId));
-        reqVO.setId(courseService.createCourse(reqVO));
+        LmsLecturerDO lecturer = createLecturer(TEACHER_ID);
+        LmsCourseDO course = createCourse(new LmsCourseDO().setLecturerIds(Collections.singletonList(lecturer.getId())));
+        lecturerMapper.updateById(new LmsLecturerDO().setId(lecturer.getId()).setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        // 准备参数
+        LmsCourseSaveReqVO reqVO = buildSaveReqVO(category.getId(), Collections.singletonList(lecturer.getId()))
+                .setId(course.getId()).setName("新名称");
 
-        // 调用，并断言：讲师已停用
-        lecturerMapper.updateById(new LmsLecturerDO().setId(lecturerId).setStatus(CommonStatusEnum.DISABLE.getStatus()));
-        assertServiceException(() -> courseService.updateCourse(reqVO), LECTURER_DISABLED, "讲师" + TEACHER_ID);
-        // 调用，并断言：分类已停用
+        // 调用，并断言异常
+        assertServiceException(() -> courseService.updateCourse(reqVO), LECTURER_DISABLED, lecturer.getName());
+        // 断言：课程未变
+        assertEquals("安全生产", courseMapper.selectById(course.getId()).getName());
+    }
+
+    @Test
+    public void testUpdateCourse_categoryDisabled() {
+        // mock 数据：分类被停用
+        LmsCategoryDO category = createCategory();
+        LmsCourseDO course = createCourse();
         categoryMapper.updateById(new LmsCategoryDO().setId(category.getId()).setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        // 准备参数
+        LmsCourseSaveReqVO reqVO = buildSaveReqVO(category.getId(), Collections.emptyList())
+                .setId(course.getId()).setName("新名称");
+
+        // 调用，并断言异常
         assertServiceException(() -> courseService.updateCourse(reqVO), CATEGORY_DISABLED, category.getName());
+        // 断言：课程未变
+        assertEquals("安全生产", courseMapper.selectById(course.getId()).getName());
+    }
+
+    @Test
+    public void testUpdateCourse_certificateTemplate() {
+        // mock 数据
+        LmsCourseDO course = createCourse();
+        LmsCertificateTemplateDO template = createCertificateTemplate();
+        // 准备参数
+        LmsCourseSaveReqVO reqVO = buildSaveReqVO(createCategory().getId(), Collections.emptyList())
+                .setId(course.getId()).setCertificateTemplateId(template.getId());
+
+        // 调用
+        courseService.updateCourse(reqVO);
+        // 断言
+        assertEquals(template.getId(), courseMapper.selectById(course.getId()).getCertificateTemplateId());
     }
 
     @Test
@@ -242,16 +376,13 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         LmsCourseDO course = createCourse();
         // 准备参数
-        LmsCourseSaveReqVO reqVO = buildSaveReqVO(createCategory().getId(), Collections.emptyList());
-        reqVO.setId(course.getId());
-        reqVO.setCertificateTemplateId(1024L);
+        LmsCourseSaveReqVO reqVO = buildSaveReqVO(createCategory().getId(), Collections.emptyList())
+                .setId(course.getId()).setName("新名称").setCertificateTemplateId(1024L);
 
-        // 调用，并断言：证书模板不存在
+        // 调用，并断言异常
         assertServiceException(() -> courseService.updateCourse(reqVO), CERTIFICATE_TEMPLATE_NOT_EXISTS);
-        // 调用，并断言：证书模板存在
-        reqVO.setCertificateTemplateId(createCertificateTemplate().getId());
-        courseService.updateCourse(reqVO);
-        assertEquals(reqVO.getCertificateTemplateId(), courseMapper.selectById(course.getId()).getCertificateTemplateId());
+        // 断言：课程未变
+        assertEquals("安全生产", courseMapper.selectById(course.getId()).getName());
     }
 
     @Test
@@ -285,13 +416,13 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         List<LmsCourseChapterDO> newChapters = chapterMapper.selectListByCourseId(id);
         assertEquals(Arrays.asList("章节1", "章节2"), convertList(newChapters, LmsCourseChapterDO::getName));
         // 断言：课时被复制，且关联到新章节
-        List<LmsCourseLessonDO> newLessons = courseLessonService.getLessonList(id);
+        List<LmsCourseLessonDO> newLessons = lessonMapper.selectListByCourseId(id);
         assertEquals(Arrays.asList(lesson1.getName(), lesson2.getName()), convertList(newLessons, LmsCourseLessonDO::getName));
         assertEquals(convertList(newChapters, LmsCourseChapterDO::getId), convertList(newLessons, LmsCourseLessonDO::getChapterId));
         assertEquals(60, newLessons.get(1).getDuration());
         // 断言：原课程的大纲不受影响
         assertEquals(Arrays.asList(lesson1.getId(), lesson2.getId()),
-                convertList(courseLessonService.getLessonList(course.getId()), LmsCourseLessonDO::getId));
+                convertList(lessonMapper.selectListByCourseId(course.getId()), LmsCourseLessonDO::getId));
     }
 
     @Test
@@ -304,8 +435,7 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         Long id = courseService.createCourse(buildSaveReqVO(child.getId(), Collections.emptyList()));
         courseService.createCourse(buildSaveReqVO(createCategory().getId(), Collections.emptyList())); // 分类不匹配
         // 准备参数
-        LmsCoursePageReqVO reqVO = new LmsCoursePageReqVO();
-        reqVO.setCategoryId(category.getId());
+        LmsCoursePageReqVO reqVO = new LmsCoursePageReqVO().setCategoryId(category.getId());
 
         // 调用
         PageResult<LmsCourseDO> pageResult = courseService.getCoursePage(reqVO);
@@ -322,30 +452,13 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         createCourse(new LmsCourseDO().setName("消防演练").setLecturerIds(Collections.singletonList(1L))); // 名称不匹配
         createCourse(); // 没有讲师，不匹配
         // 准备参数
-        LmsCoursePageReqVO reqVO = new LmsCoursePageReqVO();
-        reqVO.setName("安全");
-        reqVO.setLecturerId(1L);
+        LmsCoursePageReqVO reqVO = new LmsCoursePageReqVO().setName("安全").setLecturerId(1L);
 
         // 调用
         PageResult<LmsCourseDO> pageResult = courseService.getCoursePage(reqVO);
         // 断言
         assertEquals(1, pageResult.getTotal());
         assertEquals(course.getId(), pageResult.getList().get(0).getId());
-    }
-
-    @Test
-    public void testJoinCourse() {
-        // 未发布、关闭自主选课的课程不能加入
-        assertServiceException(() -> enrollmentService.joinCourse(STUDENT_ID, createDraftCourse().getId()), PORTAL_COURSE_NOT_OPEN);
-        LmsCourseDO disabled = createCourse(new LmsCourseDO().setDisableSelfLearning(true));
-        assertServiceException(() -> enrollmentService.joinCourse(STUDENT_ID, disabled.getId()), PORTAL_COURSE_NOT_OPEN);
-
-        // 不能重复加入；退课后再次加入时复用原记录
-        LmsCourseDO course = createCourse();
-        Long id = enrollmentService.joinCourse(STUDENT_ID, course.getId());
-        assertServiceException(() -> enrollmentService.joinCourse(STUDENT_ID, course.getId()), ENROLLMENT_ALREADY_EXISTS);
-        enrollmentService.withdrawEnrollment(id);
-        assertEquals(id, enrollmentService.joinCourse(STUDENT_ID, course.getId()));
     }
 
     private LmsCourseDO createDraftCourse() {
@@ -418,19 +531,9 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
     }
 
     private static LmsCourseSaveReqVO buildSaveReqVO(Long categoryId, List<Long> lecturerIds) {
-        LmsCourseSaveReqVO reqVO = new LmsCourseSaveReqVO();
-        reqVO.setName("安全生产");
-        reqVO.setCategoryId(categoryId);
-        reqVO.setDisableSelfLearning(false);
-        reqVO.setSequential(false);
-        reqVO.setAllowDrag(true);
-        reqVO.setAllowSpeed(true);
-        reqVO.setCredit(BigDecimal.ZERO);
-        reqVO.setCertificateTemplateId(0L);
-        reqVO.setCertificateValidDays(0);
-        reqVO.setLecturerIds(lecturerIds);
-        reqVO.setSort(0);
-        return reqVO;
+        return new LmsCourseSaveReqVO().setName("安全生产").setCategoryId(categoryId).setLecturerIds(lecturerIds)
+                .setDisableSelfLearning(false).setSequential(false).setAllowDrag(true).setAllowSpeed(true)
+                .setCredit(BigDecimal.ZERO).setCertificateTemplateId(0L).setCertificateValidDays(0).setSort(0);
     }
 
 }

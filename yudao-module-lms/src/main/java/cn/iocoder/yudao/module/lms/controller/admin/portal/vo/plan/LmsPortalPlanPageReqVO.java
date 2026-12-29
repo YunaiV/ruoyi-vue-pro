@@ -10,7 +10,7 @@ import lombok.Data;
 @Data
 public class LmsPortalPlanPageReqVO extends PageParam {
 
-    @Schema(description = "学员状态", example = "1")
+    @Schema(description = "学员状态，参见 LmsPlanUserStatusEnum 枚举", example = "1")
     @InEnum(value = LmsPlanUserStatusEnum.class, message = "学员状态必须是 {value}")
     private Integer status;
 

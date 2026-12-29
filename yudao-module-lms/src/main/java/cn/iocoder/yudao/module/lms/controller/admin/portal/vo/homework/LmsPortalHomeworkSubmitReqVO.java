@@ -1,8 +1,12 @@
 package cn.iocoder.yudao.module.lms.controller.admin.portal.vo.homework;
 
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.file.LmsFileSaveReqVO;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -29,5 +33,11 @@ public class LmsPortalHomeworkSubmitReqVO {
     @Valid
     @Size(max = 10, message = "提交附件数量不能超过 10 个")
     private List<LmsFileSaveReqVO> attachments;
+
+    @AssertTrue(message = "请填写作业内容或上传附件")
+    @JsonIgnore
+    public boolean isContentValid() {
+        return StrUtil.isNotBlank(content) || CollUtil.isNotEmpty(attachments);
+    }
 
 }

@@ -17,12 +17,11 @@ import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -44,8 +43,7 @@ public class LmsPlanCourseController {
     @Operation(summary = "获得培训计划课程列表")
     @PreAuthorize("@ss.hasPermission('lms:plan:query')")
     public CommonResult<List<LmsPlanCourseRespVO>> getPlanCourseList(@Valid LmsPlanCourseListReqVO listReqVO) {
-        planService.validatePlanExists(listReqVO.getPlanId());
-        List<LmsPlanCourseDO> list = planService.getPlanCourseList(Collections.singleton(listReqVO.getPlanId()));
+        List<LmsPlanCourseDO> list = planService.getPlanCourseListByPlanId(listReqVO.getPlanId());
         Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(list, LmsPlanCourseDO::getCourseId));
         return success(BeanUtils.toBean(list, LmsPlanCourseRespVO.class, planCourse ->
                 MapUtils.findAndThen(courseMap, planCourse.getCourseId(), course -> planCourse
@@ -54,11 +52,11 @@ public class LmsPlanCourseController {
                         .setCredit(course.getCredit()))));
     }
 
-    @PostMapping("/save")
-    @Operation(summary = "保存培训计划课程")
+    @PutMapping("/update")
+    @Operation(summary = "修改培训计划课程列表")
     @PreAuthorize("@ss.hasPermission('lms:plan:update')")
-    public CommonResult<Boolean> savePlanCourseList(@Valid @RequestBody LmsPlanCourseSaveReqVO saveReqVO) {
-        planService.savePlanCourseList(saveReqVO);
+    public CommonResult<Boolean> updatePlanCourseList(@Valid @RequestBody LmsPlanCourseSaveReqVO updateReqVO) {
+        planService.updatePlanCourseList(updateReqVO);
         return success(true);
     }
 

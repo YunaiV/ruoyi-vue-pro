@@ -6,9 +6,6 @@ import cn.iocoder.yudao.module.lms.controller.admin.certificate.vo.certificate.L
 import cn.iocoder.yudao.module.lms.controller.admin.certificate.vo.certificate.LmsCertificatePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.certificate.vo.certificate.LmsCertificateRevokeReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.certificate.LmsCertificateDO;
-import cn.iocoder.yudao.module.lms.enums.certificate.LmsCertificateStatusEnum;
-
-import java.time.LocalDateTime;
 
 /**
  * LMS 证书 Service 接口
@@ -42,10 +39,10 @@ public interface LmsCertificateService {
     /**
      * 撤销证书
      *
-     * @param operatorId  操作人用户编号
      * @param revokeReqVO 撤销信息
+     * @param userId      操作人用户编号
      */
-    void revokeCertificate(Long operatorId, LmsCertificateRevokeReqVO revokeReqVO);
+    void revokeCertificate(LmsCertificateRevokeReqVO revokeReqVO, Long userId);
 
     /**
      * 恢复已撤销的证书，并清空撤销信息
@@ -65,11 +62,11 @@ public interface LmsCertificateService {
     /**
      * 查询本人的证书分页
      *
-     * @param userId    用户编号
      * @param pageParam 分页参数
+     * @param userId    用户编号
      * @return 证书分页
      */
-    PageResult<LmsCertificateDO> getMyCertificatePage(Long userId, PageParam pageParam);
+    PageResult<LmsCertificateDO> getMyCertificatePage(PageParam pageParam, Long userId);
 
     /**
      * 按验真码查询证书，不区分租户
@@ -78,18 +75,5 @@ public interface LmsCertificateService {
      * @return 证书
      */
     LmsCertificateDO getCertificateByVerifyCode(String verifyCode);
-
-    /**
-     * 推导证书的展示状态
-     *
-     * @param certificate 证书
-     * @return 展示状态
-     */
-    static Integer getStatus(LmsCertificateDO certificate) {
-        LocalDateTime now = LocalDateTime.now();
-        LocalDateTime expiringTime = now.plusDays(LmsCertificateDO.EXPIRING_DAYS);
-        return LmsCertificateStatusEnum.valueOf(certificate.getRevoked(), certificate.getExpireTime(),
-                now, expiringTime).getStatus();
-    }
 
 }

@@ -8,14 +8,8 @@ import cn.iocoder.yudao.module.lms.dal.mysql.study.LmsFavoriteMapper;
 import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
 import cn.iocoder.yudao.module.lms.service.certificate.LmsCertificateTemplateService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCategoryService;
-import cn.iocoder.yudao.module.lms.service.course.LmsCourseChapterService;
-import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonService;
-import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseServiceImpl;
 import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerService;
-import cn.iocoder.yudao.module.lms.service.plan.LmsPlanScheduleService;
-import cn.iocoder.yudao.module.lms.service.plan.LmsPlanService;
-import cn.iocoder.yudao.module.lms.service.teaching.LmsCourseQaService;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -30,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * {@link LmsFavoriteServiceImpl} 的单元测试类
  *
- * @author HUIHUI
+ * @author 芋道源码
  */
 @Import({LmsFavoriteServiceImpl.class, LmsCourseServiceImpl.class})
 public class LmsFavoriteServiceImplTest extends BaseDbUnitTest {
@@ -39,9 +33,7 @@ public class LmsFavoriteServiceImplTest extends BaseDbUnitTest {
     private static final Long OTHER_STUDENT_ID = 101L;
 
     @Resource
-    private LmsFavoriteService favoriteService;
-    @Resource
-    private LmsCourseService courseService;
+    private LmsFavoriteServiceImpl favoriteService;
 
     @Resource
     private LmsFavoriteMapper favoriteMapper;
@@ -54,75 +46,108 @@ public class LmsFavoriteServiceImplTest extends BaseDbUnitTest {
     private LmsLecturerService lecturerService;
     @MockitoBean
     private LmsCertificateTemplateService certificateTemplateService;
-    @MockitoBean
-    private LmsCourseChapterService courseChapterService;
-    @MockitoBean
-    private LmsCourseLessonService courseLessonService;
-    @MockitoBean
-    private LmsPlanService planService;
-    @MockitoBean
-    private LmsPlanScheduleService planScheduleService;
-    @MockitoBean
-    private LmsEnrollmentService enrollmentService;
-    @MockitoBean
-    private LmsCourseQaService courseQaService;
 
     @Test
-    public void testToggleFavorite_readd() {
-        // mock 数据：他人的收藏不受影响
-        Long courseId = createCourse().getId();
-        favoriteService.toggleFavorite(OTHER_STUDENT_ID, courseId);
+    public void testCreateFavorite_success() {
+        // mock 数据
+        LmsCourseDO course = createCourse();
 
-        // 调用，并断言：收藏
-        assertTrue(favoriteService.toggleFavorite(STUDENT_ID, courseId));
-        assertEquals(Collections.singleton(courseId), favoriteService.getFavoriteCourseIds(STUDENT_ID));
-
-        // 调用，并断言：取消收藏
-        assertFalse(favoriteService.toggleFavorite(STUDENT_ID, courseId));
-        assertTrue(favoriteService.getFavoriteCourseIds(STUDENT_ID).isEmpty());
-
-        // 调用，并断言：逻辑删除后，允许再次收藏
-        assertTrue(favoriteService.toggleFavorite(STUDENT_ID, courseId));
-        assertEquals(Collections.singleton(courseId), favoriteService.getFavoriteCourseIds(STUDENT_ID));
-        assertEquals(Collections.singleton(courseId), favoriteService.getFavoriteCourseIds(OTHER_STUDENT_ID));
+        // 调用
+        Long id = favoriteService.createFavorite(course.getId(), STUDENT_ID);
+        // 断言
+        LmsFavoriteDO favorite = favoriteMapper.selectById(id);
+        assertEquals(STUDENT_ID, favorite.getUserId());
+        assertEquals(course.getId(), favorite.getCourseId());
     }
 
     @Test
-    public void testToggleFavorite_duplicate() {
-        // mock 数据：并发收藏产生的重复行
-        Long courseId = createCourse().getId();
-        favoriteMapper.insert(new LmsFavoriteDO().setUserId(STUDENT_ID).setCourseId(courseId));
-        favoriteMapper.insert(new LmsFavoriteDO().setUserId(STUDENT_ID).setCourseId(courseId));
+    public void testCreateFavorite_exists() {
+        // mock 数据：已收藏
+        LmsCourseDO course = createCourse();
+        LmsFavoriteDO favorite = createFavorite(STUDENT_ID, course.getId());
 
-        // 调用，并断言：查询时不报错，取消时一并删除
-        assertNotNull(favoriteMapper.selectByUserIdAndCourseId(STUDENT_ID, courseId));
-        assertFalse(favoriteService.toggleFavorite(STUDENT_ID, courseId));
+        // 调用
+        Long id = favoriteService.createFavorite(course.getId(), STUDENT_ID);
+        // 断言：返回原收藏，不重复插入
+        assertEquals(favorite.getId(), id);
+        assertEquals(1, favoriteMapper.selectCount());
+    }
+
+    @Test
+    public void testCreateFavorite_courseNotExists() {
+        // 调用，并断言异常
+        assertServiceException(() -> favoriteService.createFavorite(1024L, STUDENT_ID), COURSE_NOT_EXISTS);
+        // 断言：没有新增收藏
         assertEquals(0, favoriteMapper.selectCount());
     }
 
     @Test
-    public void testToggleFavorite_courseNotExists() {
-        assertServiceException(() -> favoriteService.toggleFavorite(STUDENT_ID, 1024L), COURSE_NOT_EXISTS);
+    public void testDeleteFavorite_success() {
+        // mock 数据：并发收藏产生的重复行，以及他人的收藏、本人收藏的其他课程
+        LmsCourseDO course = createCourse();
+        createFavorite(STUDENT_ID, course.getId());
+        createFavorite(STUDENT_ID, course.getId());
+        LmsFavoriteDO otherUser = createFavorite(OTHER_STUDENT_ID, course.getId());
+        LmsFavoriteDO otherCourse = createFavorite(STUDENT_ID, createCourse().getId());
+
+        // 调用
+        favoriteService.deleteFavorite(course.getId(), STUDENT_ID);
+        // 断言：重复行一并删除，其他收藏不受影响
+        assertNull(favoriteMapper.selectByUserIdAndCourseId(STUDENT_ID, course.getId()));
+        assertEquals(2, favoriteMapper.selectCount());
+        assertNotNull(favoriteMapper.selectById(otherUser.getId()));
+        assertNotNull(favoriteMapper.selectById(otherCourse.getId()));
     }
 
     @Test
-    public void testDeleteCourse_favorite() {
-        // mock 数据
-        LmsCourseDO course = createCourse(new LmsCourseDO().setStatus(LmsCourseStatusEnum.DRAFT.getStatus()));
-        favoriteService.toggleFavorite(STUDENT_ID, course.getId());
+    public void testCreateFavorite_afterDelete() {
+        // mock 数据：已取消收藏
+        LmsCourseDO course = createCourse();
+        createFavorite(STUDENT_ID, course.getId());
+        favoriteService.deleteFavorite(course.getId(), STUDENT_ID);
 
-        // 调用，并断言：删除课程时，一并删除收藏
-        courseService.deleteCourse(course.getId());
-        assertTrue(favoriteService.getFavoriteCourseIds(STUDENT_ID).isEmpty());
+        // 调用
+        favoriteService.createFavorite(course.getId(), STUDENT_ID);
+        // 断言：逻辑删除后，允许再次收藏
+        assertEquals(Collections.singleton(course.getId()), favoriteService.getFavoriteCourseIds(STUDENT_ID));
+    }
+
+    @Test
+    public void testDeleteFavoriteListByCourseId() {
+        // mock 数据：两名学员收藏同一课程，以及其他课程的收藏
+        Long courseId = createCourse().getId();
+        createFavorite(STUDENT_ID, courseId);
+        createFavorite(OTHER_STUDENT_ID, courseId);
+        LmsFavoriteDO otherCourse = createFavorite(STUDENT_ID, createCourse().getId());
+
+        // 调用
+        favoriteService.deleteFavoriteListByCourseId(courseId);
+        // 断言：只保留其他课程的收藏
+        assertEquals(1, favoriteMapper.selectCount());
+        assertNotNull(favoriteMapper.selectById(otherCourse.getId()));
+    }
+
+    @Test
+    public void testGetFavoriteCourseIds() {
+        // mock 数据：本人与他人的收藏
+        createFavorite(STUDENT_ID, 1L);
+        createFavorite(OTHER_STUDENT_ID, 2L);
+
+        // 调用，并断言：只返回本人的收藏
+        assertEquals(Collections.singleton(1L), favoriteService.getFavoriteCourseIds(STUDENT_ID));
     }
 
     private LmsCourseDO createCourse() {
-        return createCourse(new LmsCourseDO().setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus()));
+        LmsCourseDO course = new LmsCourseDO().setName("安全生产").setCategoryId(1L)
+                .setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus());
+        courseMapper.insert(course);
+        return course;
     }
 
-    private LmsCourseDO createCourse(LmsCourseDO course) {
-        courseMapper.insert(course.setName("安全生产").setCategoryId(1L));
-        return course;
+    private LmsFavoriteDO createFavorite(Long userId, Long courseId) {
+        LmsFavoriteDO favorite = new LmsFavoriteDO().setUserId(userId).setCourseId(courseId);
+        favoriteMapper.insert(favorite);
+        return favorite;
     }
 
 }

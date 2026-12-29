@@ -15,6 +15,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+
 /**
  * LMS 培训计划学员 Service 接口
  *
@@ -45,28 +47,28 @@ public interface LmsPlanUserService {
     void quitPlanUser(LmsPlanUserQuitReqVO quitReqVO);
 
     /**
-     * 站内信催学，24 小时内已催过的学员跳过
+     * 站内信催学，24 小时内已催过的学员跳过；发送失败的学员不占用间隔，可以重新催学
      *
      * @param urgeReqVO 催学信息
-     * @return 本次发送的人数
+     * @return 本次发送成功的人数
      */
     Integer urgePlanUsers(LmsPlanUserUrgeReqVO urgeReqVO);
 
     /**
      * 学员自助报名
      *
-     * @param userId 学员用户编号
      * @param planId 计划编号
+     * @param userId 学员用户编号
      */
-    void enrollPlan(Long userId, Long planId);
+    void enrollPlan(Long planId, Long userId);
 
     /**
      * 学员自助退班，只允许自主报名且未结业
      *
-     * @param userId 学员用户编号
      * @param planId 计划编号
+     * @param userId 学员用户编号
      */
-    void quitPlan(Long userId, Long planId);
+    void quitPlan(Long planId, Long userId);
 
     /**
      * 重算学员的结业情况，与触发重算的业务同一事务；达标后置为已结业并发证
@@ -125,7 +127,7 @@ public interface LmsPlanUserService {
     List<LmsPlanUserDO> getTrainingPlanUserList(Long planId);
 
     /**
-     * 查询计划学员分页
+     * 查询计划学员分页，并校验计划存在
      *
      * @param pageReqVO 分页查询
      * @return 计划学员分页
@@ -148,38 +150,50 @@ public interface LmsPlanUserService {
     /**
      * 查询学员本人的计划分页，不包含已退班
      *
-     * @param userId    学员用户编号
      * @param pageReqVO 分页查询
+     * @param userId    学员用户编号
      * @return 计划学员分页
      */
-    PageResult<LmsPlanUserDO> getMyPlanUserPage(Long userId, LmsPortalPlanPageReqVO pageReqVO);
+    PageResult<LmsPlanUserDO> getMyPlanUserPage(LmsPortalPlanPageReqVO pageReqVO, Long userId);
 
     /**
      * 查询学员可报名的计划分页
      *
-     * @param userId    学员用户编号
      * @param pageReqVO 分页查询
+     * @param userId    学员用户编号
      * @return 培训计划分页
      */
-    PageResult<LmsPlanDO> getCatalogPlanPage(Long userId, LmsPortalPlanCatalogPageReqVO pageReqVO);
+    PageResult<LmsPlanDO> getCatalogPlanPage(LmsPortalPlanCatalogPageReqVO pageReqVO, Long userId);
 
     /**
      * 校验计划开放报名，且学员在人群范围内
      *
-     * @param userId 学员用户编号
      * @param planId 计划编号
+     * @param userId 学员用户编号
      * @return 培训计划
      */
-    LmsPlanDO validateCatalogPlan(Long userId, Long planId);
+    LmsPlanDO validateCatalogPlan(Long planId, Long userId);
 
     /**
-     * 查询学员在指定计划中的记录
+     * 查询学员在指定计划中的记录列表
+     *
+     * @param userId  学员用户编号
+     * @param planIds 计划编号列表
+     * @return 计划学员列表
+     */
+    List<LmsPlanUserDO> getPlanUserList(Long userId, Collection<Long> planIds);
+
+    /**
+     * 查询学员在指定计划中的记录 Map
      *
      * @param userId  学员用户编号
      * @param planIds 计划编号列表
      * @return 计划学员 Map，KEY 为计划编号
      */
-    Map<Long, LmsPlanUserDO> getPlanUserMap(Long userId, Collection<Long> planIds);
+    default Map<Long, LmsPlanUserDO> getPlanUserMap(Long userId, Collection<Long> planIds) {
+        List<LmsPlanUserDO> planUsers = getPlanUserList(userId, planIds);
+        return convertMap(planUsers, LmsPlanUserDO::getPlanId);
+    }
 
     /**
      * 查询多个计划下指定状态的学员人次

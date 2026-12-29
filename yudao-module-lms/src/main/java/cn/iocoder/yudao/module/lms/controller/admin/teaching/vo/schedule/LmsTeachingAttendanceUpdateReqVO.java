@@ -22,7 +22,7 @@ public class LmsTeachingAttendanceUpdateReqVO {
     @NotEmpty(message = "学员用户编号列表不能为空")
     private List<@NotNull(message = "学员用户编号不能为空") Long> userIds;
 
-    @Schema(description = "考勤状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "考勤状态，参见 LmsAttendanceStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "考勤状态不能为空")
     @InEnum(value = LmsAttendanceStatusEnum.class, message = "考勤状态必须是 {value}")
     private Integer status;

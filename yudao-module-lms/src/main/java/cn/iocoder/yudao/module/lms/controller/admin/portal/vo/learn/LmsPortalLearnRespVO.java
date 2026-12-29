@@ -23,7 +23,7 @@ public class LmsPortalLearnRespVO {
     @Schema(description = "计划编号，0 表示自主选课", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Long planId;
 
-    @Schema(description = "选课状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
+    @Schema(description = "选课状态，参见 LmsEnrollmentStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer status;
 
     @Schema(description = "进度百分比", requiredMode = Schema.RequiredMode.REQUIRED, example = "60.00")
@@ -69,7 +69,7 @@ public class LmsPortalLearnRespVO {
         @Schema(description = "课时名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "第一课")
         private String name;
 
-        @Schema(description = "课时类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+        @Schema(description = "课时类型，参见 LmsLessonTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
         private Integer type;
 
         @Schema(description = "音视频时长，单位：秒", example = "600")

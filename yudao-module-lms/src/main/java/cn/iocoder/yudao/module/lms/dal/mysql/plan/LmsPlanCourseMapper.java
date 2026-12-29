@@ -2,11 +2,10 @@ package cn.iocoder.yudao.module.lms.dal.mysql.plan;
 
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.framework.mybatis.core.query.LambdaUpdateWrapperX;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanCourseDO;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
-import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -36,20 +35,17 @@ public interface LmsPlanCourseMapper extends BaseMapperX<LmsPlanCourseDO> {
     }
 
     /**
-     * 更新计划课程；截止时间单独设置，支持置空
+     * 更新计划课程，支持清空截止时间
      *
-     * @param updateObj    更新对象
-     * @param deadlineTime 截止时间，允许为空
+     * @param updateObj 更新对象
      */
-    default void updateByIdAndDeadlineTime(LmsPlanCourseDO updateObj, LocalDateTime deadlineTime) {
-        update(updateObj.setDeadlineTime(null), new LambdaUpdateWrapper<LmsPlanCourseDO>()
-                .eq(LmsPlanCourseDO::getId, updateObj.getId())
-                .set(LmsPlanCourseDO::getDeadlineTime, deadlineTime));
+    default void updateForSave(LmsPlanCourseDO updateObj) {
+        update(updateObj, new LambdaUpdateWrapperX<LmsPlanCourseDO>()
+                .setNullIfAbsent(updateObj, LmsPlanCourseDO::getDeadlineTime)
+                .eq(LmsPlanCourseDO::getId, updateObj.getId()));
     }
 
-    // TODO DONE @AI：不要唯一索引；通过代码确认；然后不用物理删除；这个加到 agents md 里；其它类似的也处理掉；已去掉按编号的物理删除，调用方改用 deleteById 逻辑删除
-    // TODO DONE @AI：不要唯一索引；通过代码确认；然后不用物理删除；这个加到 agents md 里；其它类似的也处理掉；已改为 deleteByPlanId 逻辑删除，并去掉全部 LMS 表的唯一索引
-    default int deleteByPlanId(Long planId) {
+    default int deleteListByPlanId(Long planId) {
         return delete(LmsPlanCourseDO::getPlanId, planId);
     }
 

@@ -24,7 +24,6 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
-import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -61,13 +60,13 @@ public class LmsPlanScheduleServiceImpl implements LmsPlanScheduleService {
 
     @Override
     public Long createSchedule(LmsPlanScheduleSaveReqVO createReqVO) {
-        // 1. 校验计划、时间、课程与讲师
+        // 1. 校验计划、课程与讲师
         validatePlanEditable(createReqVO.getPlanId());
-        LmsPlanScheduleDO schedule = buildSchedule(createReqVO).setId(null)
-                .setStatus(LmsPlanScheduleStatusEnum.NORMAL.getStatus());
-        validateScheduleForSave(schedule);
+        LmsPlanScheduleDO schedule = buildSchedule(createReqVO);
+        validateScheduleCourse(schedule);
 
         // 2. 插入排课
+        schedule.setStatus(LmsPlanScheduleStatusEnum.NORMAL.getStatus());
         scheduleMapper.insert(schedule);
         return schedule.getId();
     }
@@ -80,13 +79,13 @@ public class LmsPlanScheduleServiceImpl implements LmsPlanScheduleService {
         if (ObjUtil.notEqual(old.getPlanId(), updateReqVO.getPlanId())) {
             throw exception(SCHEDULE_NOT_EXISTS);
         }
-        // 1.2 校验计划、时间、课程与讲师
+        // 1.2 校验计划、课程与讲师
         validatePlanEditable(old.getPlanId());
-        LmsPlanScheduleDO schedule = buildSchedule(updateReqVO);
-        validateScheduleForSave(schedule);
+        LmsPlanScheduleDO updateObj = buildSchedule(updateReqVO);
+        validateScheduleCourse(updateObj);
 
         // 2. 更新排课
-        if (scheduleMapper.updateByIdAndSignInTime(schedule, updateReqVO.getSignInStartTime(), updateReqVO.getSignInEndTime()) == 0) {
+        if (scheduleMapper.updateForSave(updateObj) == 0) {
             throw exception(SCHEDULE_CANCELLED);
         }
 
@@ -96,6 +95,12 @@ public class LmsPlanScheduleServiceImpl implements LmsPlanScheduleService {
         }
     }
 
+    /**
+     * 构建排课，未填写的字段使用默认值，并冗余讲师姓名
+     *
+     * @param reqVO 保存信息
+     * @return 排课
+     */
     private LmsPlanScheduleDO buildSchedule(LmsPlanScheduleSaveReqVO reqVO) {
         LmsPlanScheduleDO schedule = BeanUtils.toBean(reqVO, LmsPlanScheduleDO.class)
                 .setCourseId(ObjUtil.defaultIfNull(reqVO.getCourseId(), 0L))
@@ -104,54 +109,24 @@ public class LmsPlanScheduleServiceImpl implements LmsPlanScheduleService {
                 .setLocation(StrUtil.nullToEmpty(reqVO.getLocation())).setJoinUrl(StrUtil.nullToEmpty(reqVO.getJoinUrl()))
                 .setLateMinutes(ObjUtil.defaultIfNull(reqVO.getLateMinutes(), 0));
         // 冗余讲师姓名
-        if (schedule.getLecturerId() == 0) {
-            return schedule.setLecturerName("");
+        String lecturerName = "";
+        if (schedule.getLecturerId() > 0) {
+            lecturerService.validateLecturerList(Collections.singleton(schedule.getLecturerId()));
+            lecturerName = lecturerService.getLecturer(schedule.getLecturerId()).getName();
         }
-        lecturerService.validateLecturerList(Collections.singleton(schedule.getLecturerId()));
-        return schedule.setLecturerName(lecturerService.getLecturer(schedule.getLecturerId()).getName());
+        schedule.setLecturerName(lecturerName);
+        return schedule;
     }
 
     @VisibleForTesting
-    void validateScheduleForSave(LmsPlanScheduleDO schedule) {
-        // 1. 校验时间
-        if (!schedule.getEndTime().isAfter(schedule.getStartTime())) {
-            throw exception(SCHEDULE_TIME_INVALID);
+    void validateScheduleCourse(LmsPlanScheduleDO schedule) {
+        if (schedule.getCourseId() == 0) {
+            return;
         }
-        if (!getSignInEndTime(schedule).isAfter(getSignInStartTime(schedule))) {
-            throw exception(SCHEDULE_SIGN_TIME_INVALID);
+        List<LmsPlanCourseDO> planCourses = planService.getPlanCourseList(Collections.singleton(schedule.getPlanId()));
+        if (!anyMatch(planCourses, planCourse -> planCourse.getCourseId().equals(schedule.getCourseId()))) {
+            throw exception(SCHEDULE_COURSE_NOT_IN_PLAN);
         }
-        // 2. 校验参会链接
-        if (StrUtil.isNotEmpty(schedule.getJoinUrl())
-                && !StrUtil.startWithAnyIgnoreCase(schedule.getJoinUrl(), "http://", "https://")) {
-            throw exception(LESSON_LINK_INVALID);
-        }
-        // 3. 校验课程在计划内
-        if (schedule.getCourseId() > 0) {
-            List<LmsPlanCourseDO> planCourses = planService.getPlanCourseList(Collections.singleton(schedule.getPlanId()));
-            if (!anyMatch(planCourses, planCourse -> planCourse.getCourseId().equals(schedule.getCourseId()))) {
-                throw exception(SCHEDULE_COURSE_NOT_IN_PLAN);
-            }
-        }
-    }
-
-    /**
-     * 获得签到开放时间，默认为开始前 30 分钟
-     *
-     * @param schedule 排课
-     * @return 签到开放时间
-     */
-    static LocalDateTime getSignInStartTime(LmsPlanScheduleDO schedule) {
-        return ObjUtil.defaultIfNull(schedule.getSignInStartTime(), schedule.getStartTime().minusMinutes(30));
-    }
-
-    /**
-     * 获得签到关闭时间，默认为结束时间
-     *
-     * @param schedule 排课
-     * @return 签到关闭时间
-     */
-    static LocalDateTime getSignInEndTime(LmsPlanScheduleDO schedule) {
-        return ObjUtil.defaultIfNull(schedule.getSignInEndTime(), schedule.getEndTime());
     }
 
     @Override
@@ -162,8 +137,8 @@ public class LmsPlanScheduleServiceImpl implements LmsPlanScheduleService {
         validatePlanEditable(schedule.getPlanId());
 
         // 2. 取消排课
-        if (scheduleMapper.updateByIdAndStatus(id, LmsPlanScheduleStatusEnum.NORMAL.getStatus(),
-                new LmsPlanScheduleDO().setStatus(LmsPlanScheduleStatusEnum.CANCELLED.getStatus())) == 0) {
+        LmsPlanScheduleDO updateObj = new LmsPlanScheduleDO().setStatus(LmsPlanScheduleStatusEnum.CANCELLED.getStatus());
+        if (scheduleMapper.updateByIdAndStatus(id, LmsPlanScheduleStatusEnum.NORMAL.getStatus(), updateObj) == 0) {
             throw exception(SCHEDULE_CANCELLED);
         }
 
@@ -192,8 +167,8 @@ public class LmsPlanScheduleServiceImpl implements LmsPlanScheduleService {
     }
 
     @Override
-    public void deleteScheduleByPlanId(Long planId) {
-        scheduleMapper.deleteByPlanId(planId);
+    public void deleteScheduleListByPlanId(Long planId) {
+        scheduleMapper.deleteListByPlanId(planId);
     }
 
     @Override
@@ -229,7 +204,13 @@ public class LmsPlanScheduleServiceImpl implements LmsPlanScheduleService {
     }
 
     @Override
-    public List<LmsPlanScheduleDO> getScheduleList(Collection<Long> planIds) {
+    public List<LmsPlanScheduleDO> getScheduleListByPlanId(Long planId) {
+        planService.validatePlanExists(planId);
+        return scheduleMapper.selectListByPlanIds(Collections.singleton(planId));
+    }
+
+    @Override
+    public List<LmsPlanScheduleDO> getScheduleListByPlanIds(Collection<Long> planIds) {
         return CollUtil.isEmpty(planIds) ? Collections.emptyList() : scheduleMapper.selectListByPlanIds(planIds);
     }
 

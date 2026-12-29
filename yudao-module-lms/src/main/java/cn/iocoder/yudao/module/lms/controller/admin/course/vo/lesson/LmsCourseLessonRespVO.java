@@ -19,7 +19,7 @@ public class LmsCourseLessonRespVO {
     @Schema(description = "课时名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "第一课")
     private String name;
 
-    @Schema(description = "课时类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "课时类型，参见 LmsLessonTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer type;
 
     @Schema(description = "文件地址或外链地址", example = "https://www.iocoder.cn/a.mp4")

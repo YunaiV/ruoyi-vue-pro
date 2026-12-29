@@ -70,14 +70,14 @@ public class LmsPlanController {
     @PreAuthorize("@ss.hasPermission('lms:plan:query')")
     public CommonResult<LmsPlanRespVO> getPlan(@RequestParam("id") Long id) {
         LmsPlanDO plan = planService.getPlan(id);
-        return success(plan == null ? null : CollUtil.getFirst(buildPlanList(Collections.singletonList(plan))));
+        return success(buildPlan(plan));
     }
 
     @PostMapping("/create")
     @Operation(summary = "新增培训计划")
     @PreAuthorize("@ss.hasPermission('lms:plan:create')")
     public CommonResult<Long> createPlan(@Valid @RequestBody LmsPlanSaveReqVO reqVO) {
-        return success(planService.createPlan(getLoginUserId(), reqVO));
+        return success(planService.createPlan(reqVO, getLoginUserId()));
     }
 
     @PutMapping("/update")
@@ -117,7 +117,7 @@ public class LmsPlanController {
     @Parameter(name = "id", description = "计划编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:plan:create')")
     public CommonResult<Long> copyPlan(@RequestParam("id") Long id) {
-        return success(planService.copyPlan(getLoginUserId(), id));
+        return success(planService.copyPlan(id, getLoginUserId()));
     }
 
     @DeleteMapping("/delete")
@@ -129,6 +129,13 @@ public class LmsPlanController {
     }
 
     // ========== VO 拼装 ==========
+
+    private LmsPlanRespVO buildPlan(LmsPlanDO plan) {
+        if (plan == null) {
+            return null;
+        }
+        return buildPlanList(Collections.singletonList(plan)).get(0);
+    }
 
     private List<LmsPlanRespVO> buildPlanList(List<LmsPlanDO> list) {
         if (CollUtil.isEmpty(list)) {

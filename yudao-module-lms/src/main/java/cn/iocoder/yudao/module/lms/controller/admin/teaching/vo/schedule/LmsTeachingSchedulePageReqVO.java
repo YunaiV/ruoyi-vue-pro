@@ -23,11 +23,11 @@ public class LmsTeachingSchedulePageReqVO extends PageParam {
     @Schema(description = "日程标题，模糊匹配", example = "开班")
     private String title;
 
-    @Schema(description = "排课类型", example = "1")
+    @Schema(description = "排课类型，参见 LmsPlanScheduleTypeEnum 枚举", example = "1")
     @InEnum(value = LmsPlanScheduleTypeEnum.class, message = "排课类型必须是 {value}")
     private Integer type;
 
-    @Schema(description = "排课状态", example = "0")
+    @Schema(description = "排课状态，参见 LmsPlanScheduleStatusEnum 枚举", example = "0")
     @InEnum(value = LmsPlanScheduleStatusEnum.class, message = "排课状态必须是 {value}")
     private Integer status;
 

@@ -13,7 +13,7 @@ public class LmsTeachingAttendancePageReqVO extends PageParam {
     @NotNull(message = "排课编号不能为空")
     private Long scheduleId;
 
-    @Schema(description = "考勤状态，0 表示未签到", example = "1")
+    @Schema(description = "考勤状态，参见 LmsAttendanceStatusEnum 枚举，0 表示未签到", example = "1")
     private Integer status;
 
 }

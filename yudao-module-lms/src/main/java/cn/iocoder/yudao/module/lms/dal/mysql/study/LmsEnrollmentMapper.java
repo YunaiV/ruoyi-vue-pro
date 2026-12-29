@@ -44,12 +44,13 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
                 .orderByDesc(LmsEnrollmentDO::getId));
     }
 
-    default PageResult<LmsEnrollmentDO> selectPortalPage(LmsPortalMyCoursePageReqVO reqVO, Long userId, Collection<Long> courseIds) {
+    default PageResult<LmsEnrollmentDO> selectPageByUserIdAndCourseIds(LmsPortalMyCoursePageReqVO reqVO, Long userId,
+                                                                       Collection<Long> courseIds) {
         return selectPage(reqVO, new LambdaQueryWrapperX<LmsEnrollmentDO>()
                 .eq(LmsEnrollmentDO::getUserId, userId)
                 .inIfPresent(LmsEnrollmentDO::getCourseId, courseIds)
                 .eqIfPresent(LmsEnrollmentDO::getStatus, reqVO.getStatus())
-                .ne(reqVO.getStatus() == null, LmsEnrollmentDO::getStatus, LmsEnrollmentStatusEnum.WITHDRAWN.getStatus())
+                .in(reqVO.getStatus() == null, LmsEnrollmentDO::getStatus, LmsEnrollmentStatusEnum.ACTIVE_STATUSES)
                 .orderByDesc(LmsEnrollmentDO::getLastStudyTime)
                 .orderByDesc(LmsEnrollmentDO::getId));
     }
@@ -58,11 +59,21 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
         return selectOneForUpdate(LmsEnrollmentDO::getId, id);
     }
 
-    default List<LmsEnrollmentDO> selectListByCourseIdAndStatusForUpdate(Long courseId, Integer status) {
-        return selectListForUpdate(new LambdaQueryWrapperX<LmsEnrollmentDO>()
+    /**
+     * 按编号升序，分批查询课程下指定状态的选课
+     *
+     * @param courseId 课程编号
+     * @param status   状态
+     * @param minId    上一批的最大编号，只查询大于它的选课
+     * @param limit    每批数量
+     * @return 选课列表
+     */
+    default List<LmsEnrollmentDO> selectListByCourseIdAndStatusAndIdGt(Long courseId, Integer status, Long minId, int limit) {
+        return selectListLimitN(new LambdaQueryWrapperX<LmsEnrollmentDO>()
                 .eq(LmsEnrollmentDO::getCourseId, courseId)
                 .eq(LmsEnrollmentDO::getStatus, status)
-                .orderByAsc(LmsEnrollmentDO::getId));
+                .gt(LmsEnrollmentDO::getId, minId)
+                .orderByAsc(LmsEnrollmentDO::getId), limit);
     }
 
     default LmsEnrollmentDO selectByUserIdAndCourseIdAndPlanId(Long userId, Long courseId, Long planId) {
@@ -103,11 +114,12 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
      * @param withdrawTime 退课时间
      * @return 更新的行数
      */
-    default int updateWithdrawById(Long id, LocalDateTime withdrawTime) {
-        return update(new LmsEnrollmentDO().setStatus(LmsEnrollmentStatusEnum.WITHDRAWN.getStatus()).setWithdrawTime(withdrawTime),
-                new LambdaUpdateWrapper<LmsEnrollmentDO>()
-                        .eq(LmsEnrollmentDO::getId, id)
-                        .in(LmsEnrollmentDO::getStatus, LmsEnrollmentStatusEnum.UNFINISHED_STATUSES));
+    default int updateWithdrawByIdAndUnfinished(Long id, LocalDateTime withdrawTime) {
+        LmsEnrollmentDO updateObj = new LmsEnrollmentDO().setStatus(LmsEnrollmentStatusEnum.WITHDRAWN.getStatus())
+                .setWithdrawTime(withdrawTime);
+        return update(updateObj, new LambdaUpdateWrapper<LmsEnrollmentDO>()
+                .eq(LmsEnrollmentDO::getId, id)
+                .in(LmsEnrollmentDO::getStatus, LmsEnrollmentStatusEnum.UNFINISHED_STATUSES));
     }
 
     /**
@@ -119,8 +131,9 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
      * @param deadline 截止时间，允许为空
      * @return 更新的行数
      */
-    default int updateRejoinById(Long id, Integer status, Long deptId, LocalDateTime deadline) {
-        return update(new LmsEnrollmentDO().setStatus(status).setDeptId(deptId), new LambdaUpdateWrapper<LmsEnrollmentDO>()
+    default int updateRejoinByIdAndWithdrawn(Long id, Integer status, Long deptId, LocalDateTime deadline) {
+        LmsEnrollmentDO updateObj = new LmsEnrollmentDO().setStatus(status).setDeptId(deptId);
+        return update(updateObj, new LambdaUpdateWrapper<LmsEnrollmentDO>()
                 .eq(LmsEnrollmentDO::getId, id)
                 .eq(LmsEnrollmentDO::getStatus, LmsEnrollmentStatusEnum.WITHDRAWN.getStatus())
                 .set(LmsEnrollmentDO::getWithdrawTime, null)
@@ -134,7 +147,7 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
      * @param courseId 课程编号
      * @param deadline 截止时间，允许为空
      */
-    default void updateDeadlineByPlanIdAndCourseId(Long planId, Long courseId, LocalDateTime deadline) {
+    default void updateListDeadlineByPlanIdAndCourseIdAndUnfinished(Long planId, Long courseId, LocalDateTime deadline) {
         update(new LmsEnrollmentDO(), new LambdaUpdateWrapper<LmsEnrollmentDO>()
                 .eq(LmsEnrollmentDO::getPlanId, planId)
                 .eq(LmsEnrollmentDO::getCourseId, courseId)
@@ -174,7 +187,7 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
         List<Map<String, Object>> rows = selectMaps(new QueryWrapper<LmsEnrollmentDO>()
                 .select("dept_id AS groupId", "COUNT(*) AS total",
                         "SUM(CASE WHEN status = " + LmsEnrollmentStatusEnum.FINISHED.getStatus() + " THEN 1 ELSE 0 END) AS finishTotal")
-                .ne("status", LmsEnrollmentStatusEnum.WITHDRAWN.getStatus())
+                .in("status", LmsEnrollmentStatusEnum.ACTIVE_STATUSES)
                 .groupBy("dept_id"));
         return BeanUtils.toBean(rows, LmsEnrollmentGroupStatRespBO.class);
     }
@@ -189,7 +202,7 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
         List<Map<String, Object>> rows = selectMapsPage(new Page<Map<String, Object>>(1, limit, false), new QueryWrapper<LmsEnrollmentDO>()
                 .select("course_id AS groupId", "COUNT(*) AS total",
                         "SUM(CASE WHEN status = " + LmsEnrollmentStatusEnum.FINISHED.getStatus() + " THEN 1 ELSE 0 END) AS finishTotal")
-                .ne("status", LmsEnrollmentStatusEnum.WITHDRAWN.getStatus())
+                .in("status", LmsEnrollmentStatusEnum.ACTIVE_STATUSES)
                 .groupBy("course_id")
                 .orderByDesc("total").orderByAsc("course_id")).getRecords();
         return BeanUtils.toBean(rows, LmsEnrollmentGroupStatRespBO.class);

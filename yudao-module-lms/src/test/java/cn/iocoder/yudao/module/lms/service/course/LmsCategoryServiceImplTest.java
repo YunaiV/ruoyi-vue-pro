@@ -93,6 +93,8 @@ public class LmsCategoryServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> categoryService.createCategory(reqVO), CATEGORY_NAME_DUPLICATE);
+        // 断言：没有新增分类
+        assertEquals(1, categoryMapper.selectCount());
     }
 
     @Test
@@ -131,6 +133,8 @@ public class LmsCategoryServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> categoryService.updateCategory(reqVO), CATEGORY_PARENT_NOT_EXISTS);
+        // 断言：上级分类未变
+        assertEquals(LmsCategoryDO.PARENT_ID_ROOT, categoryMapper.selectById(category.getId()).getParentId());
     }
 
     @Test
@@ -144,6 +148,8 @@ public class LmsCategoryServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> categoryService.updateCategory(reqVO), CATEGORY_DISABLED, "分类1");
+        // 断言：上级分类未变
+        assertEquals(LmsCategoryDO.PARENT_ID_ROOT, categoryMapper.selectById(category.getId()).getParentId());
     }
 
     @Test
@@ -158,6 +164,8 @@ public class LmsCategoryServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> categoryService.updateCategory(selfReqVO), CATEGORY_PARENT_IS_SELF_OR_CHILD);
         assertServiceException(() -> categoryService.updateCategory(childReqVO), CATEGORY_PARENT_IS_SELF_OR_CHILD);
+        // 断言：上级分类未变
+        assertEquals(LmsCategoryDO.PARENT_ID_ROOT, categoryMapper.selectById(root.getId()).getParentId());
     }
 
     @Test
@@ -207,6 +215,8 @@ public class LmsCategoryServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> categoryService.deleteCategory(id), CATEGORY_HAS_CHILDREN);
+        // 断言：分类未被删除
+        assertNotNull(categoryMapper.selectById(id));
     }
 
     @Test
@@ -218,6 +228,8 @@ public class LmsCategoryServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> categoryService.deleteCategory(id), CATEGORY_USED_BY_COURSE);
+        // 断言：分类未被删除
+        assertNotNull(categoryMapper.selectById(id));
     }
 
     @Test
@@ -228,6 +240,8 @@ public class LmsCategoryServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> categoryService.deleteCategory(id), CATEGORY_USED_BY_PLAN);
+        // 断言：分类未被删除
+        assertNotNull(categoryMapper.selectById(id));
     }
 
     @Test

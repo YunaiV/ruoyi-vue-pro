@@ -1,8 +1,13 @@
 package cn.iocoder.yudao.module.lms.controller.admin.course.vo.lesson;
 
+import cn.hutool.core.util.StrUtil;
+import cn.hutool.http.HttpUtil;
+import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.lms.enums.course.LmsLessonTypeEnum;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -47,5 +52,34 @@ public class LmsCourseLessonSaveReqVO {
 
     @Schema(description = "讲师备注，仅管理端可见", example = "重点讲解")
     private String instructorNotes;
+
+    @AssertTrue(message = "该类型课时必须填写内容")
+    @JsonIgnore
+    public boolean isContentValid() {
+        if (ObjectUtils.equalsAny(type, LmsLessonTypeEnum.ARTICLE.getType(), LmsLessonTypeEnum.HOMEWORK.getType())) {
+            return StrUtil.isNotBlank(content);
+        }
+        return true;
+    }
+
+    @AssertTrue(message = "该类型课时必须填写资源地址")
+    @JsonIgnore
+    public boolean isUrlValid() {
+        return !(LmsLessonTypeEnum.isFile(type) || LmsLessonTypeEnum.LINK.getType().equals(type))
+                || StrUtil.isNotBlank(url);
+    }
+
+    @AssertTrue(message = "外链地址必须以 http:// 或 https:// 开头")
+    @JsonIgnore
+    public boolean isLinkValid() {
+        return !LmsLessonTypeEnum.LINK.getType().equals(type) || StrUtil.isBlank(url)
+                || HttpUtil.isHttp(url) || HttpUtil.isHttps(url);
+    }
+
+    @AssertTrue(message = "音视频课时必须填写时长")
+    @JsonIgnore
+    public boolean isDurationValid() {
+        return !LmsLessonTypeEnum.isMedia(type) || (duration != null && duration > 0);
+    }
 
 }

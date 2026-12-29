@@ -24,7 +24,7 @@ public class LmsPlanScheduleRespVO {
     @Schema(description = "日程标题", requiredMode = Schema.RequiredMode.REQUIRED, example = "开班典礼")
     private String title;
 
-    @Schema(description = "排课类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "排课类型，参见 LmsPlanScheduleTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer type;
 
     @Schema(description = "是否必到场次", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
@@ -63,7 +63,7 @@ public class LmsPlanScheduleRespVO {
     @Schema(description = "迟到宽限，单位：分钟", example = "10")
     private Integer lateMinutes;
 
-    @Schema(description = "排课状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "排课状态，参见 LmsPlanScheduleStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
 }

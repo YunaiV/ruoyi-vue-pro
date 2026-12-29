@@ -41,7 +41,7 @@ public class LmsHomeworkRespVO {
     @Schema(description = "是否最新一轮", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean latest;
 
-    @Schema(description = "作业要求快照", example = "<p>作业要求</p>")
+    @Schema(description = "提交时的作业要求", example = "<p>作业要求</p>")
     private String question;
 
     @Schema(description = "学员提交正文", example = "我的答案")
@@ -53,7 +53,7 @@ public class LmsHomeworkRespVO {
     @Schema(description = "提交时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime submitTime;
 
-    @Schema(description = "作业状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
+    @Schema(description = "作业状态，参见 LmsHomeworkStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer status;
 
     @Schema(description = "得分", example = "90")

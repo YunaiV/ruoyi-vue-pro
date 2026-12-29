@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -25,12 +26,21 @@ public class LmsPortalFavoriteController {
     @Resource
     private LmsFavoriteService favoriteService;
 
-    @PostMapping("/toggle")
-    @Operation(summary = "收藏或取消收藏", description = "返回操作后是否已收藏")
+    @PostMapping("/create")
+    @Operation(summary = "收藏课程")
     @Parameter(name = "courseId", description = "课程编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-course:query')")
-    public CommonResult<Boolean> toggleFavorite(@RequestParam("courseId") Long courseId) {
-        return success(favoriteService.toggleFavorite(getLoginUserId(), courseId));
+    public CommonResult<Long> createFavorite(@RequestParam("courseId") Long courseId) {
+        return success(favoriteService.createFavorite(courseId, getLoginUserId()));
+    }
+
+    @DeleteMapping("/delete")
+    @Operation(summary = "取消收藏课程")
+    @Parameter(name = "courseId", description = "课程编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-course:query')")
+    public CommonResult<Boolean> deleteFavorite(@RequestParam("courseId") Long courseId) {
+        favoriteService.deleteFavorite(courseId, getLoginUserId());
+        return success(true);
     }
 
 }

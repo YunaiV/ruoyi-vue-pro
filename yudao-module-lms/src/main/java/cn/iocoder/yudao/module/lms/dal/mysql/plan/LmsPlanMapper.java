@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.lms.dal.mysql.plan;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.framework.mybatis.core.query.LambdaUpdateWrapperX;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.plan.LmsPlanPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalPlanCatalogPageReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
@@ -32,20 +33,28 @@ public interface LmsPlanMapper extends BaseMapperX<LmsPlanDO> {
                 .orderByDesc(LmsPlanDO::getId));
     }
 
-    default PageResult<LmsPlanDO> selectPageByCatalog(LmsPortalPlanCatalogPageReqVO reqVO, Collection<Long> planIds, LocalDateTime now) {
+    default PageResult<LmsPlanDO> selectPageByIdsAndEndTimeGe(LmsPortalPlanCatalogPageReqVO reqVO, Collection<Long> ids,
+                                                             LocalDateTime endTime) {
         return selectPage(reqVO, new LambdaQueryWrapperX<LmsPlanDO>()
                 .likeIfPresent(LmsPlanDO::getName, reqVO.getName())
-                .in(LmsPlanDO::getId, planIds)
-                .ge(LmsPlanDO::getEndTime, now)
+                .in(LmsPlanDO::getId, ids)
+                .ge(LmsPlanDO::getEndTime, endTime)
                 .orderByAsc(LmsPlanDO::getStartTime)
                 .orderByDesc(LmsPlanDO::getId));
     }
 
-    default List<LmsPlanDO> selectListByStatusAndJoinModes(Integer status, Collection<Integer> joinModes, LocalDateTime now) {
+    default List<LmsPlanDO> selectListByStatusAndJoinModesAndEndTimeGe(Integer status, Collection<Integer> joinModes,
+                                                                       LocalDateTime endTime) {
         return selectList(new LambdaQueryWrapperX<LmsPlanDO>()
                 .eq(LmsPlanDO::getStatus, status)
                 .in(LmsPlanDO::getJoinMode, joinModes)
-                .ge(LmsPlanDO::getEndTime, now));
+                .ge(LmsPlanDO::getEndTime, endTime));
+    }
+
+    default List<LmsPlanDO> selectListByStatusAndEndTimeLe(Integer status, LocalDateTime endTime) {
+        return selectList(new LambdaQueryWrapperX<LmsPlanDO>()
+                .eq(LmsPlanDO::getStatus, status)
+                .le(LmsPlanDO::getEndTime, endTime));
     }
 
     default List<LmsPlanDO> selectListByStatus(Integer status) {
@@ -62,15 +71,23 @@ public interface LmsPlanMapper extends BaseMapperX<LmsPlanDO> {
     }
 
     /**
-     * 更新培训计划；报名截止时间单独设置，支持置空
+     * 更新培训计划，支持清空报名截止时间；计划状态已变化，或名额上限小于已入班人数时不更新
      *
-     * @param updateObj     更新对象
-     * @param enrollEndTime 报名截止时间，允许为空
+     * @param updateObj 更新对象
+     * @param status    更新前的状态
+     * @return 更新的行数
      */
-    default void updateByIdAndEnrollEndTime(LmsPlanDO updateObj, LocalDateTime enrollEndTime) {
-        update(updateObj.setEnrollEndTime(null), new LambdaUpdateWrapper<LmsPlanDO>()
+    default int updateForSave(LmsPlanDO updateObj, Integer status) {
+        return update(updateObj, new LambdaUpdateWrapperX<LmsPlanDO>()
+                .setNullIfAbsent(updateObj, LmsPlanDO::getEnrollEndTime)
                 .eq(LmsPlanDO::getId, updateObj.getId())
-                .set(LmsPlanDO::getEnrollEndTime, enrollEndTime));
+                .eq(LmsPlanDO::getStatus, status)
+                .apply("({0} = 0 OR enrolled_count <= {0})", updateObj.getMaxCount()));
+    }
+
+    default int deleteByIdAndStatus(Long id, Integer status) {
+        return delete(new LambdaQueryWrapperX<LmsPlanDO>()
+                .eq(LmsPlanDO::getId, id).eq(LmsPlanDO::getStatus, status));
     }
 
     /**

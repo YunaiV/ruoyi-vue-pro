@@ -22,7 +22,7 @@ public class LmsPlanCourseRespVO {
     @Schema(description = "课程名称", example = "信息安全必修课")
     private String courseName;
 
-    @Schema(description = "课程状态", example = "1")
+    @Schema(description = "课程状态，参见 LmsCourseStatusEnum 枚举", example = "1")
     private Integer courseStatus;
 
     @Schema(description = "课时总数", example = "10")

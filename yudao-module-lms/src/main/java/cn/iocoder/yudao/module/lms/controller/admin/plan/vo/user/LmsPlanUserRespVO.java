@@ -27,10 +27,10 @@ public class LmsPlanUserRespVO {
     @Schema(description = "部门名称", example = "研发部")
     private String deptName;
 
-    @Schema(description = "来源", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "来源，参见 LmsPlanUserSourceEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer source;
 
-    @Schema(description = "学员状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "学员状态，参见 LmsPlanUserStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
     @Schema(description = "最近入班时间", requiredMode = Schema.RequiredMode.REQUIRED)

@@ -18,10 +18,10 @@ public class LmsTeachingAttendanceRespVO {
     @Schema(description = "部门名称", example = "研发部")
     private String deptName;
 
-    @Schema(description = "学员状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "学员状态，参见 LmsPlanUserStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer planUserStatus;
 
-    @Schema(description = "考勤状态，为空表示未签到", example = "1")
+    @Schema(description = "考勤状态，参见 LmsAttendanceStatusEnum 枚举，为空表示未签到", example = "1")
     private Integer status;
 
     @Schema(description = "签到时间")
@@ -33,7 +33,7 @@ public class LmsTeachingAttendanceRespVO {
     @Schema(description = "参与时长，单位：秒", example = "3600")
     private Integer duration;
 
-    @Schema(description = "签到方式", example = "1")
+    @Schema(description = "签到方式，参见 LmsSignTypeEnum 枚举", example = "1")
     private Integer signType;
 
     @Schema(description = "修正说明", example = "补签")

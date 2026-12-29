@@ -3,13 +3,13 @@ package cn.iocoder.yudao.module.lms.dal.mysql.plan;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.framework.mybatis.core.query.LambdaUpdateWrapperX;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.schedule.LmsTeachingSchedulePageReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanScheduleDO;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScheduleStatusEnum;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
-import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
@@ -48,19 +48,16 @@ public interface LmsPlanScheduleMapper extends BaseMapperX<LmsPlanScheduleDO> {
     }
 
     /**
-     * 更新排课；签到时间单独设置，支持置空
+     * 更新排课，支持清空签到时间；已取消的排课不更新
      *
-     * @param updateObj       更新对象
-     * @param signInStartTime 签到开放时间，允许为空
-     * @param signInEndTime   签到关闭时间，允许为空
+     * @param updateObj 更新对象
      * @return 更新的行数
      */
-    default int updateByIdAndSignInTime(LmsPlanScheduleDO updateObj, LocalDateTime signInStartTime, LocalDateTime signInEndTime) {
-        return update(updateObj.setSignInStartTime(null).setSignInEndTime(null), new LambdaUpdateWrapper<LmsPlanScheduleDO>()
+    default int updateForSave(LmsPlanScheduleDO updateObj) {
+        return update(updateObj, new LambdaUpdateWrapperX<LmsPlanScheduleDO>()
+                .setNullIfAbsent(updateObj, LmsPlanScheduleDO::getSignInStartTime, LmsPlanScheduleDO::getSignInEndTime)
                 .eq(LmsPlanScheduleDO::getId, updateObj.getId())
-                .eq(LmsPlanScheduleDO::getStatus, LmsPlanScheduleStatusEnum.NORMAL.getStatus())
-                .set(LmsPlanScheduleDO::getSignInStartTime, signInStartTime)
-                .set(LmsPlanScheduleDO::getSignInEndTime, signInEndTime));
+                .eq(LmsPlanScheduleDO::getStatus, LmsPlanScheduleStatusEnum.NORMAL.getStatus()));
     }
 
     default int updateByIdAndStatus(Long id, Integer status, LmsPlanScheduleDO updateObj) {
@@ -68,7 +65,7 @@ public interface LmsPlanScheduleMapper extends BaseMapperX<LmsPlanScheduleDO> {
                 .eq(LmsPlanScheduleDO::getId, id).eq(LmsPlanScheduleDO::getStatus, status));
     }
 
-    default int deleteByPlanId(Long planId) {
+    default int deleteListByPlanId(Long planId) {
         return delete(LmsPlanScheduleDO::getPlanId, planId);
     }
 

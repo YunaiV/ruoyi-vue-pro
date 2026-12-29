@@ -21,7 +21,7 @@ public class LmsPortalHeartbeatRespVO {
     @Schema(description = "课程进度百分比", requiredMode = Schema.RequiredMode.REQUIRED, example = "60.00")
     private BigDecimal enrollmentProgress;
 
-    @Schema(description = "选课状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
+    @Schema(description = "选课状态，参见 LmsEnrollmentStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer enrollmentStatus;
 
 }

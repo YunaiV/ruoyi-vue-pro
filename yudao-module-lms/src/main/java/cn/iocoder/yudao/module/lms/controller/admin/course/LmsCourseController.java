@@ -2,7 +2,6 @@ package cn.iocoder.yudao.module.lms.controller.admin.course;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
-import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -38,6 +37,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSetByFlatMap;
@@ -71,7 +71,7 @@ public class LmsCourseController {
     @PreAuthorize("@ss.hasPermission('lms:course:query')")
     public CommonResult<LmsCourseRespVO> getCourse(@RequestParam("id") Long id) {
         LmsCourseDO course = courseService.getCourse(id);
-        return success(course == null ? null : buildCourseList(Collections.singletonList(course)).get(0));
+        return success(buildCourse(course));
     }
 
     @PostMapping("/create")
@@ -123,6 +123,13 @@ public class LmsCourseController {
     }
 
     // ========== VO 拼装 ==========
+
+    private LmsCourseRespVO buildCourse(LmsCourseDO course) {
+        if (course == null) {
+            return null;
+        }
+        return buildCourseList(Collections.singletonList(course)).get(0);
+    }
 
     private List<LmsCourseRespVO> buildCourseList(List<LmsCourseDO> list) {
         if (CollUtil.isEmpty(list)) {

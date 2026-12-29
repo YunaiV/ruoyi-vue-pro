@@ -1,10 +1,15 @@
 package cn.iocoder.yudao.module.lms.controller.admin.plan.vo.plan;
 
+import cn.hutool.core.collection.CollUtil;
+import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
+import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanJoinModeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanTrainModeEnum;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -44,7 +49,7 @@ public class LmsPlanSaveReqVO {
     @Size(max = 5000, message = "班务公告长度不能超过 5000 个字符")
     private String notice;
 
-    @Schema(description = "培训方式，新增时为空则使用线上", example = "1")
+    @Schema(description = "培训方式，参见 LmsPlanTrainModeEnum 枚举，新增时为空则使用线上", example = "1")
     @InEnum(value = LmsPlanTrainModeEnum.class, message = "培训方式必须是 {value}")
     private Integer trainMode;
 
@@ -56,7 +61,7 @@ public class LmsPlanSaveReqVO {
     @NotNull(message = "结束时间不能为空")
     private LocalDateTime endTime;
 
-    @Schema(description = "入班方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "入班方式，参见 LmsPlanJoinModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "入班方式不能为空")
     @InEnum(value = LmsPlanJoinModeEnum.class, message = "入班方式必须是 {value}")
     private Integer joinMode;
@@ -69,7 +74,7 @@ public class LmsPlanSaveReqVO {
     @Min(value = 0, message = "名额上限不能小于 0")
     private Integer maxCount;
 
-    @Schema(description = "人群范围", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "人群范围，参见 LmsPlanScopeTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "人群范围不能为空")
     @InEnum(value = LmsPlanScopeTypeEnum.class, message = "人群范围必须是 {value}")
     private Integer scopeType;
@@ -93,5 +98,26 @@ public class LmsPlanSaveReqVO {
 
     @Schema(description = "负责人用户编号，为空时使用当前用户", example = "1")
     private Long ownerUserId;
+
+    @AssertTrue(message = "结束时间必须晚于开始时间")
+    @JsonIgnore
+    public boolean isTimeValid() {
+        return startTime == null || endTime == null || endTime.isAfter(startTime);
+    }
+
+    @AssertTrue(message = "报名截止时间不能晚于计划结束时间")
+    @JsonIgnore
+    public boolean isEnrollEndTimeValid() {
+        return enrollEndTime == null || endTime == null || LocalDateTimeUtils.isBeforeOrEqual(enrollEndTime, endTime);
+    }
+
+    @AssertTrue(message = "请选择培训计划的人群范围")
+    @JsonIgnore
+    public boolean isScopeIdsValid() {
+        if (ObjectUtils.equalsAny(scopeType, LmsPlanScopeTypeEnum.DEPT.getType(), LmsPlanScopeTypeEnum.POST.getType())) {
+            return CollUtil.isNotEmpty(scopeIds);
+        }
+        return true;
+    }
 
 }

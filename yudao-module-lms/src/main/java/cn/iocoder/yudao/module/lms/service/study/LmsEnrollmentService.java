@@ -24,11 +24,11 @@ public interface LmsEnrollmentService {
     /**
      * 自主选课；已退课的原行复活
      *
-     * @param userId   学员用户编号
      * @param courseId 课程编号
+     * @param userId   学员用户编号
      * @return 选课编号
      */
-    Long joinCourse(Long userId, Long courseId);
+    Long joinCourse(Long courseId, Long userId);
 
     /**
      * 为培训计划学员展开选课；已退课的原行复活，已存在的跳过
@@ -98,20 +98,19 @@ public interface LmsEnrollmentService {
     LmsEnrollmentDO refreshEnrollmentProgress(Long id, Long lastLessonId);
 
     /**
+     * 分批刷新课程下学习中的选课进度，用于课时删除后；需在删除课时的事务提交后调用
+     *
+     * @param courseId 课程编号
+     */
+    void refreshEnrollmentListProgressByCourseId(Long courseId);
+
+    /**
      * 查询选课
      *
      * @param id 选课编号
      * @return 选课
      */
     LmsEnrollmentDO getEnrollment(Long id);
-
-    /**
-     * 查询课程下学习中的选课并加锁，需在事务中调用
-     *
-     * @param courseId 课程编号
-     * @return 选课列表，按编号升序
-     */
-    List<LmsEnrollmentDO> getLearningEnrollmentListForUpdate(Long courseId);
 
     /**
      * 查询选课并加锁，需在事务中调用
@@ -159,11 +158,11 @@ public interface LmsEnrollmentService {
     /**
      * 查询学员本人的选课分页
      *
-     * @param userId    学员用户编号
      * @param pageReqVO 分页查询
+     * @param userId    学员用户编号
      * @return 选课分页
      */
-    PageResult<LmsEnrollmentDO> getMyEnrollmentPage(Long userId, LmsPortalMyCoursePageReqVO pageReqVO);
+    PageResult<LmsEnrollmentDO> getMyEnrollmentPage(LmsPortalMyCoursePageReqVO pageReqVO, Long userId);
 
     /**
      * 查询课程的选课数量

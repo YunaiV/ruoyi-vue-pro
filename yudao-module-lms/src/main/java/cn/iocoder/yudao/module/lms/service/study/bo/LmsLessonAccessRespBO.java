@@ -8,7 +8,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 
 /**
- * 学员访问课时的校验结果 Response BO
+ * 学员访问课时的结果 Response BO，用于课时校验与学习心跳
  *
  * @author 芋道源码
  */

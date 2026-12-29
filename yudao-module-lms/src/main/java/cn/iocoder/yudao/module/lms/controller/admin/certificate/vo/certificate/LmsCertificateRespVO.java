@@ -12,7 +12,7 @@ public class LmsCertificateRespVO {
     @Schema(description = "证书编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long id;
 
-    @Schema(description = "来源类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "来源类型，参见 LmsCertificateSourceTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer sourceType;
 
     @Schema(description = "来源编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
@@ -42,7 +42,7 @@ public class LmsCertificateRespVO {
     @Schema(description = "计划标题", example = "新员工入职培训")
     private String planTitle;
 
-    @Schema(description = "发证时的模板快照", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "发证时的模板内容", requiredMode = Schema.RequiredMode.REQUIRED)
     private TemplateSnapshot templateSnapshot;
 
     @Schema(description = "验真码", requiredMode = Schema.RequiredMode.REQUIRED, example = "A1B2C3D4")
@@ -66,7 +66,7 @@ public class LmsCertificateRespVO {
     @Schema(description = "证书状态，参见 LmsCertificateStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
-    @Schema(description = "模板快照")
+    @Schema(description = "发证时的模板内容")
     @Data
     public static class TemplateSnapshot {
 

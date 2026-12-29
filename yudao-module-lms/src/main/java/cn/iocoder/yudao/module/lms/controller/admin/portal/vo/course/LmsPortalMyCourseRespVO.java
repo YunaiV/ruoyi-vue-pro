@@ -31,7 +31,7 @@ public class LmsPortalMyCourseRespVO {
     @Schema(description = "计划名称", example = "新员工入职培训")
     private String planName;
 
-    @Schema(description = "选课状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
+    @Schema(description = "选课状态，参见 LmsEnrollmentStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer status;
 
     @Schema(description = "进度百分比", requiredMode = Schema.RequiredMode.REQUIRED, example = "60.00")

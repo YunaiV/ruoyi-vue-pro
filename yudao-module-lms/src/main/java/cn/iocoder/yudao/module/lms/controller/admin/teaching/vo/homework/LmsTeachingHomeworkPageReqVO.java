@@ -22,12 +22,12 @@ public class LmsTeachingHomeworkPageReqVO extends PageParam {
     @Schema(description = "课程编号", example = "1024")
     private Long courseId;
 
-    @Schema(description = "作业状态", example = "10")
+    @Schema(description = "作业状态，参见 LmsHomeworkStatusEnum 枚举", example = "10")
     @InEnum(value = LmsHomeworkStatusEnum.class, message = "作业状态必须是 {value}")
     private Integer status;
 
-    @Schema(description = "是否仅看最新一轮，默认仅看最新", example = "true")
-    private Boolean latest;
+    @Schema(description = "是否最新一轮，默认为 true", example = "true")
+    private Boolean latest = true;
 
     @Schema(description = "提交时间", example = "[2026-01-01 00:00:00, 2026-01-31 23:59:59]")
     @Size(min = 2, max = 2, message = "提交时间范围格式不正确")

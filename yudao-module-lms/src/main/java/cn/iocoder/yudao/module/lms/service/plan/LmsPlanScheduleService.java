@@ -49,7 +49,7 @@ public interface LmsPlanScheduleService {
      *
      * @param planId 计划编号
      */
-    void deleteScheduleByPlanId(Long planId);
+    void deleteScheduleListByPlanId(Long planId);
 
     /**
      * 更新排课的回放地址
@@ -68,12 +68,20 @@ public interface LmsPlanScheduleService {
     LmsPlanScheduleDO validateScheduleExists(Long id);
 
     /**
-     * 查询计划的排课列表
+     * 查询单个计划的排课列表，并校验计划存在
+     *
+     * @param planId 计划编号
+     * @return 排课列表，按开始时间排列
+     */
+    List<LmsPlanScheduleDO> getScheduleListByPlanId(Long planId);
+
+    /**
+     * 查询多个计划的排课列表
      *
      * @param planIds 计划编号列表
      * @return 排课列表，按开始时间排列
      */
-    List<LmsPlanScheduleDO> getScheduleList(Collection<Long> planIds);
+    List<LmsPlanScheduleDO> getScheduleListByPlanIds(Collection<Long> planIds);
 
     /**
      * 查询授课安排分页

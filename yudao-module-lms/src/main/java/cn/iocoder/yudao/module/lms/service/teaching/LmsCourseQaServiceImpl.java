@@ -5,12 +5,9 @@ import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
-import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.mybatis.core.util.JdbcUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.qa.LmsPortalQaCreateReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.qa.LmsPortalQaPageReqVO;
-import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.qa.LmsCourseQaRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.qa.LmsTeachingQaHideReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.qa.LmsTeachingQaPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.qa.LmsTeachingQaReplyReqVO;
@@ -26,8 +23,6 @@ import cn.iocoder.yudao.module.lms.service.permission.LmsTeachingPermissionServi
 import cn.iocoder.yudao.module.lms.service.study.LmsLearnService;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.notify.dto.NotifySendSingleToUserReqDTO;
-import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
-import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -36,15 +31,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.anyMatch;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 
@@ -69,25 +62,22 @@ public class LmsCourseQaServiceImpl implements LmsCourseQaService {
     private LmsTeachingPermissionService teachingPermissionService;
 
     @Resource
-    private AdminUserApi adminUserApi;
-    @Resource
     private NotifyMessageSendApi notifyMessageSendApi;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long createQuestion(Long userId, LmsPortalQaCreateReqVO createReqVO) {
+    public Long createQuestion(LmsPortalQaCreateReqVO createReqVO, Long userId) {
         // 1.1 校验选课；课时级提问还需校验课时
-        LmsEnrollmentDO enrollment = learnService.validateEnrollmentAccess(userId, createReqVO.getEnrollmentId());
+        LmsEnrollmentDO enrollment = learnService.validateEnrollmentAccess(createReqVO.getEnrollmentId(), userId);
         Long lessonId = ObjUtil.defaultIfNull(createReqVO.getLessonId(), 0L);
         if (lessonId > 0) {
-            learnService.validateLessonAccess(userId, enrollment.getId(), lessonId);
+            learnService.validateLessonAccess(enrollment.getId(), lessonId, userId);
         }
-        // 1.2 追问时，锁定并校验是本人在该课程的提问
+        // 1.2 追问时，校验是本人在该课程的提问
         LmsCourseQaDO parent = null;
         if (ObjUtil.defaultIfNull(createReqVO.getParentId(), LmsCourseQaDO.PARENT_ID_ROOT) > 0) {
-            parent = courseQaMapper.selectByIdForUpdate(createReqVO.getParentId());
-            if (parent == null || ObjUtil.notEqual(parent.getUserId(), userId)
-                    || ObjUtil.notEqual(parent.getCourseId(), enrollment.getCourseId())) {
+            parent = validateOwnQaExists(createReqVO.getParentId(), userId);
+            if (ObjUtil.notEqual(parent.getCourseId(), enrollment.getCourseId())) {
                 throw exception(QA_NOT_EXISTS);
             }
             validateQuestionVisible(parent);
@@ -99,7 +89,7 @@ public class LmsCourseQaServiceImpl implements LmsCourseQaService {
                 .setLessonId(parent == null ? lessonId : parent.getLessonId())
                 .setParentId(parent == null ? LmsCourseQaDO.PARENT_ID_ROOT : parent.getId())
                 .setUserId(userId).setContent(createReqVO.getContent()).setPicUrls(createReqVO.getPicUrls())
-                .setLecturerReply(false).setReplied(false)
+                .setLecturerReply(false).setReplied(false).setReplyCount(0)
                 .setLastAskTime(parent == null ? now : null);
         courseQaMapper.insert(qa);
 
@@ -112,10 +102,29 @@ public class LmsCourseQaServiceImpl implements LmsCourseQaService {
     }
 
     @VisibleForTesting
-    static void validateQuestionVisible(LmsCourseQaDO question) {
-        if (ObjUtil.notEqual(question.getParentId(), LmsCourseQaDO.PARENT_ID_ROOT)) {
+    LmsCourseQaDO validateOwnQaExists(Long id, Long userId) {
+        // 1. 校验存在
+        LmsCourseQaDO qa = courseQaMapper.selectById(id);
+        if (qa == null) {
+            throw exception(QA_NOT_EXISTS);
+        }
+        // 2. 校验归属本人；他人的答疑按不存在处理
+        if (ObjUtil.notEqual(qa.getUserId(), userId)) {
+            throw exception(QA_NOT_EXISTS);
+        }
+        return qa;
+    }
+
+    @VisibleForTesting
+    static void validateQuestion(LmsCourseQaDO qa) {
+        if (ObjUtil.notEqual(qa.getParentId(), LmsCourseQaDO.PARENT_ID_ROOT)) {
             throw exception(QA_NOT_QUESTION);
         }
+    }
+
+    @VisibleForTesting
+    static void validateQuestionVisible(LmsCourseQaDO question) {
+        validateQuestion(question);
         if (Boolean.TRUE.equals(question.getHidden())) {
             throw exception(QA_HIDDEN);
         }
@@ -123,38 +132,36 @@ public class LmsCourseQaServiceImpl implements LmsCourseQaService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteQuestion(Long userId, Long id) {
-        // 1.1 锁定并校验是本人的提问
-        LmsCourseQaDO question = courseQaMapper.selectByIdForUpdate(id);
-        if (question == null || ObjUtil.notEqual(question.getUserId(), userId)) {
-            throw exception(QA_NOT_EXISTS);
-        }
-        if (ObjUtil.notEqual(question.getParentId(), LmsCourseQaDO.PARENT_ID_ROOT)) {
-            throw exception(QA_NOT_QUESTION);
-        }
+    public void deleteQuestion(Long id, Long userId) {
+        // 1.1 校验是本人的提问
+        LmsCourseQaDO question = validateOwnQaExists(id, userId);
+        validateQuestion(question);
         // 1.2 校验没有教学方回复
         List<LmsCourseQaDO> replies = courseQaMapper.selectListByParentIds(Collections.singleton(id));
         if (anyMatch(replies, reply -> Boolean.TRUE.equals(reply.getLecturerReply()))) {
             throw exception(QA_DELETE_REPLIED);
         }
 
-        // 2. 删除提问与追问
-        courseQaMapper.deleteById(id);
+        // 2.1 删除提问；按没有回复的条件删除，避免删除时教学方刚好回复
+        if (courseQaMapper.deleteByIdAndReplyCount(id, 0) == 0) {
+            throw exception(QA_DELETE_REPLIED);
+        }
+        // 2.2 删除追问
         if (CollUtil.isNotEmpty(replies)) {
             courseQaMapper.deleteByIds(convertSet(replies, LmsCourseQaDO::getId));
         }
     }
 
     @Override
-    public PageResult<LmsCourseQaDO> getPortalQaPage(Long userId, LmsPortalQaPageReqVO pageReqVO) {
-        LmsEnrollmentDO enrollment = learnService.validateEnrollmentAccess(userId, pageReqVO.getEnrollmentId());
+    public PageResult<LmsCourseQaDO> getPortalQaPage(LmsPortalQaPageReqVO pageReqVO, Long userId) {
+        LmsEnrollmentDO enrollment = learnService.validateEnrollmentAccess(pageReqVO.getEnrollmentId(), userId);
         return courseQaMapper.selectPageByCourseId(pageReqVO, enrollment.getCourseId());
     }
 
     @Override
-    public PageResult<LmsCourseQaDO> getTeachingQaPage(Long userId, LmsTeachingQaPageReqVO pageReqVO) {
-        Set<Long> courseIds = teachingPermissionService.getCourseIds(userId, pageReqVO.getQueryAll(),
-                LmsPermissionConstants.TEACHING_QA_QUERY_ALL);
+    public PageResult<LmsCourseQaDO> getTeachingQaPage(LmsTeachingQaPageReqVO pageReqVO, Long userId) {
+        Set<Long> courseIds = teachingPermissionService.getCourseIds(pageReqVO.getQueryAll(),
+                LmsPermissionConstants.TEACHING_QA_QUERY_ALL, userId);
         if (courseIds != null && courseIds.isEmpty()) {
             return PageResult.empty();
         }
@@ -162,32 +169,18 @@ public class LmsCourseQaServiceImpl implements LmsCourseQaService {
     }
 
     @Override
-    public List<LmsCourseQaRespVO> buildQaList(List<LmsCourseQaDO> questions) {
-        if (CollUtil.isEmpty(questions)) {
+    public List<LmsCourseQaDO> getQaListByParentIds(Collection<Long> parentIds) {
+        if (CollUtil.isEmpty(parentIds)) {
             return Collections.emptyList();
         }
-        // 1. 查询回复与发布人
-        List<LmsCourseQaDO> replies = courseQaMapper.selectListByParentIds(convertSet(questions, LmsCourseQaDO::getId));
-        Map<Long, List<LmsCourseQaDO>> replyMap = convertMultiMap(replies, LmsCourseQaDO::getParentId);
-        Set<Long> userIds = convertSet(questions, LmsCourseQaDO::getUserId);
-        userIds.addAll(convertSet(replies, LmsCourseQaDO::getUserId));
-        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(userIds);
-
-        // 2. 拼接数据
-        return convertList(questions, question -> buildQa(question, userMap)
-                .setReplies(convertList(replyMap.get(question.getId()), reply -> buildQa(reply, userMap))));
-    }
-
-    private static LmsCourseQaRespVO buildQa(LmsCourseQaDO qa, Map<Long, AdminUserRespDTO> userMap) {
-        return BeanUtils.toBean(qa, LmsCourseQaRespVO.class, respVO ->
-                MapUtils.findAndThen(userMap, qa.getUserId(), user -> respVO.setNickname(user.getNickname())));
+        return courseQaMapper.selectListByParentIds(parentIds);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long replyQuestion(Long userId, LmsTeachingQaReplyReqVO replyReqVO) {
-        // 1. 锁定提问，校验归属与状态
-        LmsCourseQaDO question = lockQaForTeaching(userId, replyReqVO.getId());
+    public Long replyQuestion(LmsTeachingQaReplyReqVO replyReqVO, Long userId) {
+        // 1. 校验归属与状态
+        LmsCourseQaDO question = validateQaForTeaching(replyReqVO.getId(), userId);
         validateQuestionVisible(question);
 
         // 2.1 插入回复
@@ -195,9 +188,10 @@ public class LmsCourseQaServiceImpl implements LmsCourseQaService {
                 .setParentId(question.getId()).setUserId(userId).setContent(replyReqVO.getContent())
                 .setPicUrls(replyReqVO.getPicUrls()).setLecturerReply(true).setReplied(true);
         courseQaMapper.insert(reply);
-        // 2.2 更新提问为已答复；提问已锁定，回复数直接累加
-        courseQaMapper.updateById(new LmsCourseQaDO().setId(question.getId()).setReplied(true)
-                .setReplyCount(ObjUtil.defaultIfNull(question.getReplyCount(), 0) + 1));
+        // 2.2 更新提问为已答复，并累加回复数；提问刚好被删除时，回滚回复
+        if (courseQaMapper.updateReplyCountIncr(question.getId(), 1) == 0) {
+            throw exception(QA_NOT_EXISTS);
+        }
 
         // 3. 提交后通知提问人
         if (ObjUtil.notEqual(question.getUserId(), userId)) {
@@ -206,15 +200,23 @@ public class LmsCourseQaServiceImpl implements LmsCourseQaService {
         return reply.getId();
     }
 
-    private LmsCourseQaDO lockQaForTeaching(Long userId, Long id) {
-        LmsCourseQaDO qa = courseQaMapper.selectByIdForUpdate(id);
+    @VisibleForTesting
+    LmsCourseQaDO validateQaForTeaching(Long id, Long userId) {
+        // 1. 校验存在
+        LmsCourseQaDO qa = courseQaMapper.selectById(id);
         if (qa == null) {
             throw exception(QA_NOT_EXISTS);
         }
-        teachingPermissionService.validateCourseOwner(userId, qa.getCourseId(), LmsPermissionConstants.TEACHING_QA_QUERY_ALL);
+        // 2. 校验课程归属
+        teachingPermissionService.validateCourseOwner(qa.getCourseId(), LmsPermissionConstants.TEACHING_QA_QUERY_ALL, userId);
         return qa;
     }
 
+    /**
+     * 发送回复站内信，通知提问人；发送失败只记录日志，不影响回复
+     *
+     * @param question 提问
+     */
     private void sendReplyMessage(LmsCourseQaDO question) {
         try {
             LmsCourseDO course = courseService.getCourse(question.getCourseId());
@@ -228,10 +230,9 @@ public class LmsCourseQaServiceImpl implements LmsCourseQaService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void updateQuestionTop(Long userId, LmsTeachingQaTopReqVO topReqVO) {
-        // 1. 锁定提问，校验归属与状态
-        LmsCourseQaDO question = lockQaForTeaching(userId, topReqVO.getId());
+    public void updateQuestionTop(LmsTeachingQaTopReqVO topReqVO, Long userId) {
+        // 1. 校验归属与状态
+        LmsCourseQaDO question = validateQaForTeaching(topReqVO.getId(), userId);
         validateQuestionVisible(question);
 
         // 2. 更新置顶
@@ -239,17 +240,17 @@ public class LmsCourseQaServiceImpl implements LmsCourseQaService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void hideQuestion(Long userId, LmsTeachingQaHideReqVO hideReqVO) {
-        // 1. 锁定提问，校验归属
-        LmsCourseQaDO question = lockQaForTeaching(userId, hideReqVO.getId());
-        if (ObjUtil.notEqual(question.getParentId(), LmsCourseQaDO.PARENT_ID_ROOT)) {
-            throw exception(QA_NOT_QUESTION);
-        }
+    public void updateQuestionHidden(LmsTeachingQaHideReqVO hideReqVO, Long userId) {
+        // 1. 校验归属，且为提问
+        LmsCourseQaDO question = validateQaForTeaching(hideReqVO.getId(), userId);
+        validateQuestion(question);
 
         // 2. 更新隐藏状态，同时取消置顶
-        boolean hidden = Boolean.TRUE.equals(hideReqVO.getHidden());
-        courseQaMapper.updateHiddenById(question.getId(), hidden, hidden ? userId : null, hidden ? LocalDateTime.now() : null);
+        if (Boolean.TRUE.equals(hideReqVO.getHidden())) {
+            courseQaMapper.updateHiddenById(question.getId(), true, userId, LocalDateTime.now());
+        } else {
+            courseQaMapper.updateHiddenById(question.getId(), false, null, null);
+        }
     }
 
     @Override

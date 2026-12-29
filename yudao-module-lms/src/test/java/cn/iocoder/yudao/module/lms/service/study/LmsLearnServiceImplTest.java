@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.lms.service.study;
 
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalHeartbeatReqVO;
-import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalHeartbeatRespVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordVerifyReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.certificate.LmsCertificateTemplateDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanUserDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsCreditRecordDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsLessonRecordDO;
 import cn.iocoder.yudao.module.lms.dal.mysql.certificate.LmsCertificateMapper;
@@ -36,7 +37,6 @@ import cn.iocoder.yudao.module.lms.service.certificate.LmsCertificateServiceImpl
 import cn.iocoder.yudao.module.lms.service.certificate.LmsCertificateTemplateService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCategoryService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseChapterServiceImpl;
-import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonServiceImpl;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseServiceImpl;
 import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerService;
@@ -44,7 +44,8 @@ import cn.iocoder.yudao.module.lms.service.plan.LmsPlanAttendanceService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanScheduleService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanServiceImpl;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserServiceImpl;
-import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentGroupStatRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsLearnRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsLessonAccessRespBO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -54,12 +55,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.List;
-import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -78,14 +76,11 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
 
     private static final Long STUDENT_ID = 100L;
     private static final Long OTHER_STUDENT_ID = 101L;
+    private static final Long ADMIN_ID = 1L;
     private static final Long DEPT_ID = 10L;
 
     @Resource
-    private LmsLearnService learnService;
-    @Resource
-    private LmsEnrollmentService enrollmentService;
-    @Resource
-    private LmsCourseLessonService courseLessonService;
+    private LmsLearnServiceImpl learnService;
 
     @Resource
     private LmsLessonRecordMapper lessonRecordMapper;
@@ -131,24 +126,28 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testValidateEnrollmentAccess_notOwner() {
-        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, createCourse().getId(), 0L);
+        // mock 数据
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, createCourse().getId(), LmsEnrollmentDO.PLAN_ID_NONE);
 
-        // 他人的选课按不存在处理，避免探测
-        assertServiceException(() -> learnService.validateEnrollmentAccess(OTHER_STUDENT_ID, enrollment.getId()),
+        // 调用，并断言异常：他人的选课按不存在处理，避免探测
+        assertServiceException(() -> learnService.validateEnrollmentAccess(enrollment.getId(), OTHER_STUDENT_ID),
                 ENROLLMENT_NOT_EXISTS);
     }
 
     @Test
     public void testValidateEnrollmentAccess_withdrawn() {
-        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, createCourse().getId(), 0L);
-        enrollmentMapper.updateWithdrawById(enrollment.getId(), LocalDateTime.now());
+        // mock 数据：已退课的选课
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, createCourse().getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+        enrollmentMapper.updateWithdrawByIdAndUnfinished(enrollment.getId(), LocalDateTime.now());
 
-        assertServiceException(() -> learnService.validateEnrollmentAccess(STUDENT_ID, enrollment.getId()),
+        // 调用，并断言异常
+        assertServiceException(() -> learnService.validateEnrollmentAccess(enrollment.getId(), STUDENT_ID),
                 ENROLLMENT_WITHDRAWN);
     }
 
     @Test
     public void testValidateEnrollmentAccess_courseLocked() {
+        // mock 数据：按顺序学习两门必修课程的培训计划
         LmsCourseDO first = createCourse();
         LmsCourseDO second = createCourse();
         LmsPlanDO plan = createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus()).setEnforceCourseOrder(true));
@@ -158,26 +157,73 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
         LmsEnrollmentDO firstEnrollment = createEnrollment(STUDENT_ID, first.getId(), plan.getId());
         LmsEnrollmentDO secondEnrollment = createEnrollment(STUDENT_ID, second.getId(), plan.getId());
 
-        // 前一门必修课程完成后，才能学习下一门
-        assertServiceException(() -> learnService.validateEnrollmentAccess(STUDENT_ID, secondEnrollment.getId()),
+        // 调用，并断言异常：前一门必修课程未完成
+        assertServiceException(() -> learnService.validateEnrollmentAccess(secondEnrollment.getId(), STUDENT_ID),
                 LESSON_RECORD_COURSE_LOCKED);
+
+        // mock 数据：完成前一门必修课程
         enrollmentMapper.updateById(new LmsEnrollmentDO().setId(firstEnrollment.getId())
                 .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
-        assertNotNull(learnService.validateEnrollmentAccess(STUDENT_ID, secondEnrollment.getId()));
+
+        // 调用
+        LmsEnrollmentDO enrollment = learnService.validateEnrollmentAccess(secondEnrollment.getId(), STUDENT_ID);
+        // 断言：允许学习下一门
+        assertEquals(secondEnrollment.getId(), enrollment.getId());
+    }
+
+    @Test
+    public void testValidateLessonAccess_lessonNotInCourse() {
+        // mock 数据：课时属于其他课程
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, createCourse().getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+        LmsCourseLessonDO otherLesson = createLesson(createCourse().getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
+
+        // 调用，并断言异常
+        assertServiceException(() -> learnService.validateLessonAccess(enrollment.getId(), otherLesson.getId(), STUDENT_ID),
+                LESSON_NOT_EXISTS);
     }
 
     @Test
     public void testValidateLessonAccess_sequentialLocked() {
+        // mock 数据：按顺序学习的课程
         LmsCourseDO course = createCourse(new LmsCourseDO().setSequential(true));
         LmsCourseLessonDO first = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
         LmsCourseLessonDO second = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 2);
-        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), 0L);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
 
-        assertServiceException(() -> learnService.completeLesson(STUDENT_ID, enrollment.getId(), second.getId()),
+        // 调用，并断言异常：前面的课时未完成
+        assertServiceException(() -> learnService.completeLesson(enrollment.getId(), second.getId(), STUDENT_ID),
                 LESSON_RECORD_LOCKED);
-        learnService.completeLesson(STUDENT_ID, enrollment.getId(), first.getId());
-        learnService.completeLesson(STUDENT_ID, enrollment.getId(), second.getId());
+        // 断言：没有生成学习记录
+        assertEquals(0, lessonRecordMapper.selectCount());
+
+        // 调用：按顺序完成
+        learnService.completeLesson(enrollment.getId(), first.getId(), STUDENT_ID);
+        learnService.completeLesson(enrollment.getId(), second.getId(), STUDENT_ID);
+        // 断言：选课完成
         assertEquals(LmsEnrollmentStatusEnum.FINISHED.getStatus(), enrollmentMapper.selectById(enrollment.getId()).getStatus());
+    }
+
+    @Test
+    public void testGetLearn_locked() {
+        // mock 数据：按顺序学习的课程，已完成第一个课时
+        LmsCourseDO course = createCourse(new LmsCourseDO().setSequential(true));
+        LmsCourseLessonDO first = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
+        LmsCourseLessonDO second = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 2);
+        LmsCourseLessonDO third = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 3);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+        learnService.completeLesson(enrollment.getId(), first.getId(), STUDENT_ID);
+
+        // 调用
+        LmsLearnRespBO respBO = learnService.getLearn(enrollment.getId(), STUDENT_ID);
+        // 断言：返回大纲与学习记录
+        assertEquals(enrollment.getId(), respBO.getEnrollment().getId());
+        assertEquals(course.getId(), respBO.getCourse().getId());
+        assertEquals(3, respBO.getChapters().size());
+        assertEquals(Arrays.asList(first.getId(), second.getId(), third.getId()),
+                convertList(respBO.getLessons(), LmsCourseLessonDO::getId));
+        assertEquals(Collections.singletonList(first.getId()), convertList(respBO.getRecords(), LmsLessonRecordDO::getLessonId));
+        // 断言：只有第三个课时未解锁
+        assertEquals(Collections.singleton(third.getId()), respBO.getLockedLessonIds());
     }
 
     @Test
@@ -185,21 +231,23 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
         // mock 数据：200 秒的视频，不允许拖动与倍速
         LmsCourseDO course = createCourse(new LmsCourseDO().setAllowDrag(false).setAllowSpeed(false));
         LmsCourseLessonDO lesson = createLesson(course.getId(), LmsLessonTypeEnum.VIDEO, 200, 1);
-        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), 0L);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
 
         // 调用：首次上报
-        LmsPortalHeartbeatRespVO respVO = learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, lesson, 15, 15));
-        // 断言
-        assertFalse(respVO.getFinished());
-        assertEquals(15, respVO.getMaxWatchedPosition());
-        assertProgress("7.5", respVO.getProgress());
-        assertEquals(LmsEnrollmentStatusEnum.LEARNING.getStatus(), respVO.getEnrollmentStatus());
+        LmsLessonAccessRespBO respBO = learnService.heartbeat(buildHeartbeat(enrollment, lesson, 15, 15), STUDENT_ID);
+        // 断言：选课变为学习中
+        assertFalse(respBO.getRecord().getFinished());
+        assertEquals(15, respBO.getRecord().getMaxWatchedPosition());
+        assertProgress("7.5", respBO.getRecord().getProgress());
+        assertEquals(LmsEnrollmentStatusEnum.LEARNING.getStatus(), respBO.getEnrollment().getStatus());
 
-        // 调用：15 秒后继续上报
+        // mock 数据：距离上次心跳 15 秒
         updateLastHeartbeatTime(15);
-        respVO = learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, lesson, 30, 15));
+
+        // 调用：继续上报
+        respBO = learnService.heartbeat(buildHeartbeat(enrollment, lesson, 30, 15), STUDENT_ID);
         // 断言：最远位置、有效时长与续播位置都向前推进
-        assertProgress("15", respVO.getProgress());
+        assertProgress("15", respBO.getRecord().getProgress());
         assertRecord(enrollment, lesson, 30, 30, 30);
         // 断言：更新选课的最近学习信息
         LmsEnrollmentDO dbEnrollment = enrollmentMapper.selectById(enrollment.getId());
@@ -211,17 +259,17 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testHeartbeat_tooFrequent() {
-        // mock 数据
+        // mock 数据：刚上报过心跳
         LmsCourseDO course = createCourse(new LmsCourseDO().setAllowDrag(false).setAllowSpeed(false));
         LmsCourseLessonDO lesson = createLesson(course.getId(), LmsLessonTypeEnum.VIDEO, 200, 1);
-        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), 0L);
-        learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, lesson, 15, 15));
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+        learnService.heartbeat(buildHeartbeat(enrollment, lesson, 15, 15), STUDENT_ID);
         updateLastHeartbeatTime(0);
 
-        // 调用：刚上报过，又立即上报
-        LmsPortalHeartbeatRespVO respVO = learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, lesson, 60, 45));
+        // 调用：立即再次上报
+        LmsLessonAccessRespBO respBO = learnService.heartbeat(buildHeartbeat(enrollment, lesson, 60, 45), STUDENT_ID);
         // 断言：按真实经过的时间封顶，有效时长与最远位置都不推进
-        assertEquals(15, respVO.getMaxWatchedPosition());
+        assertEquals(15, respBO.getRecord().getMaxWatchedPosition());
         assertRecord(enrollment, lesson, 15, 15, 15);
     }
 
@@ -231,12 +279,12 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
             // mock 数据
             LmsCourseDO course = createCourse(new LmsCourseDO().setAllowDrag(allowDrag).setAllowSpeed(false));
             LmsCourseLessonDO lesson = createLesson(course.getId(), LmsLessonTypeEnum.VIDEO, 200, 1);
-            LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), 0L);
+            LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
 
             // 调用：重复观看前 10 秒
             for (int i = 0; i < 5; i++) {
                 updateLastHeartbeatTime(10);
-                learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, lesson, 10, 10));
+                learnService.heartbeat(buildHeartbeat(enrollment, lesson, 10, 10), STUDENT_ID);
             }
             // 断言：有效时长累加，但学习进度停留在最远位置
             assertRecord(enrollment, lesson, 50, 10, 10);
@@ -246,16 +294,16 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testHeartbeat_dragDenied() {
-        // mock 数据
+        // mock 数据：不允许拖动
         LmsCourseDO course = createCourse(new LmsCourseDO().setAllowDrag(false).setAllowSpeed(false));
         LmsCourseLessonDO lesson = createLesson(course.getId(), LmsLessonTypeEnum.VIDEO, 200, 1);
-        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), 0L);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
 
         // 调用：观看 10 秒后，拖到 130 秒
-        LmsPortalHeartbeatRespVO respVO = learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, lesson, 130, 10));
+        LmsLessonAccessRespBO respBO = learnService.heartbeat(buildHeartbeat(enrollment, lesson, 130, 10), STUDENT_ID);
         // 断言：位置截断到观看秒数加 5 秒容差，续播位置也不前进到 130 秒
-        assertEquals(15, respVO.getMaxWatchedPosition());
-        assertProgress("7.5", respVO.getProgress());
+        assertEquals(15, respBO.getRecord().getMaxWatchedPosition());
+        assertProgress("7.5", respBO.getRecord().getProgress());
         assertRecord(enrollment, lesson, 10, 15, 15);
     }
 
@@ -264,40 +312,46 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
         // mock 数据：允许拖动与倍速
         LmsCourseDO course = createCourse(new LmsCourseDO().setAllowDrag(true).setAllowSpeed(true));
         LmsCourseLessonDO lesson = createLesson(course.getId(), LmsLessonTypeEnum.VIDEO, 200, 1);
-        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), 0L);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
 
         // 调用：首次直接拖到片尾，并上报全部时长
-        LmsPortalHeartbeatRespVO respVO = learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, lesson, 200, 200));
+        LmsLessonAccessRespBO respBO = learnService.heartbeat(buildHeartbeat(enrollment, lesson, 200, 200), STUDENT_ID);
         // 断言：最远位置到达片尾，但有效时长只按 30 秒、2 倍速累加，不会完课
-        assertFalse(respVO.getFinished());
-        assertProgress("30", respVO.getProgress());
+        assertFalse(respBO.getRecord().getFinished());
+        assertProgress("30", respBO.getRecord().getProgress());
         assertRecord(enrollment, lesson, 60, 200, 200);
 
-        // 调用：离开很久后再次上报
+        // mock 数据：离开很久
         updateLastHeartbeatTime(3600);
-        respVO = learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, lesson, 200, 200));
+
+        // 调用：再次上报
+        respBO = learnService.heartbeat(buildHeartbeat(enrollment, lesson, 200, 200), STUDENT_ID);
         // 断言：单次时间增量最大为 60 秒，累加 120 秒后达到完课条件
-        assertTrue(respVO.getFinished());
-        assertProgress("90", respVO.getProgress());
+        assertTrue(respBO.getRecord().getFinished());
+        assertProgress("90", respBO.getRecord().getProgress());
     }
 
     @Test
     public void testHeartbeat_multipleLessons() {
-        // mock 数据：同一学员的两个视频课时
+        // mock 数据：同一学员的两个视频课时，已学习第一个课时
         LmsCourseDO course = createCourse(new LmsCourseDO().setAllowDrag(true).setAllowSpeed(false));
         LmsCourseLessonDO first = createLesson(course.getId(), LmsLessonTypeEnum.VIDEO, 200, 1);
         LmsCourseLessonDO second = createLesson(course.getId(), LmsLessonTypeEnum.VIDEO, 200, 2);
-        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), 0L);
-        learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, first, 30, 30));
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+        learnService.heartbeat(buildHeartbeat(enrollment, first, 30, 30), STUDENT_ID);
 
-        // 调用，并断言：切换到另一个课时，按该课时自身的首次心跳计算
-        learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, second, 20, 20));
+        // 调用：切换到另一个课时
+        learnService.heartbeat(buildHeartbeat(enrollment, second, 20, 20), STUDENT_ID);
+        // 断言：按该课时自身的首次心跳计算
         assertRecord(enrollment, first, 30, 30, 30);
         assertRecord(enrollment, second, 20, 20, 20);
 
-        // 调用，并断言：15 秒后继续学习，只累加 15 秒，不影响另一个课时
+        // mock 数据：距离上次心跳 15 秒
         updateLastHeartbeatTime(15);
-        learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, second, 50, 30));
+
+        // 调用：继续学习另一个课时
+        learnService.heartbeat(buildHeartbeat(enrollment, second, 50, 30), STUDENT_ID);
+        // 断言：只累加 15 秒，不影响第一个课时
         assertRecord(enrollment, first, 30, 30, 30);
         assertRecord(enrollment, second, 35, 50, 50);
         assertProgress("17.5", getLessonRecord(enrollment, second).getProgress());
@@ -305,54 +359,77 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testHeartbeat_finishAndSettle() {
-        // mock 数据：100 秒的视频，配置学分与证书
+        // mock 数据：100 秒的视频，配置学分与证书，已学习 60 秒
         LmsCourseDO course = createCourse(new LmsCourseDO().setAllowDrag(true).setAllowSpeed(true).setCredit(new BigDecimal("2.5"))
                 .setCertificateTemplateId(createCertificateTemplate().getId()).setCertificateValidDays(365));
         LmsCourseLessonDO lesson = createLesson(course.getId(), LmsLessonTypeEnum.VIDEO, 100, 1);
-        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), 0L);
-
-        // 调用，并断言：进度 89% 时未完课
-        learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, lesson, 60, 60));
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+        learnService.heartbeat(buildHeartbeat(enrollment, lesson, 60, 60), STUDENT_ID);
         updateLastHeartbeatTime(30);
-        LmsPortalHeartbeatRespVO respVO = learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, lesson, 89, 29));
-        assertProgress("89", respVO.getProgress());
-        assertFalse(respVO.getFinished());
+
+        // 调用：进度达到 89%
+        LmsLessonAccessRespBO respBO = learnService.heartbeat(buildHeartbeat(enrollment, lesson, 89, 29), STUDENT_ID);
+        // 断言：未完课，不入账
+        assertProgress("89", respBO.getRecord().getProgress());
+        assertFalse(respBO.getRecord().getFinished());
         assertEquals(0, creditRecordMapper.selectCount());
 
-        // 调用：进度达到 90%
+        // mock 数据：距离上次心跳 5 秒
         updateLastHeartbeatTime(5);
-        respVO = learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, lesson, 90, 1));
+
+        // 调用：进度达到 90%
+        respBO = learnService.heartbeat(buildHeartbeat(enrollment, lesson, 90, 1), STUDENT_ID);
         // 断言：课时、选课完成，学分入账并发证
-        assertProgress("90", respVO.getProgress());
-        assertTrue(respVO.getFinished());
-        assertEquals(LmsEnrollmentStatusEnum.FINISHED.getStatus(), respVO.getEnrollmentStatus());
+        assertProgress("90", respBO.getRecord().getProgress());
+        assertTrue(respBO.getRecord().getFinished());
+        assertEquals(LmsEnrollmentStatusEnum.FINISHED.getStatus(), respBO.getEnrollment().getStatus());
         assertNotNull(getLessonRecord(enrollment, lesson).getFinishTime());
-        assertNotNull(enrollmentMapper.selectById(enrollment.getId()).getFinishTime());
+        LmsEnrollmentDO dbEnrollment = enrollmentMapper.selectById(enrollment.getId());
+        assertNotNull(dbEnrollment.getFinishTime());
         assertEquals(1, creditRecordMapper.selectCount());
-        assertProgress("2.5", creditRecordMapper.selectList().get(0).getCredit());
+        assertProgress("2.5", creditRecordMapper.selectByUserIdAndBizKey(STUDENT_ID, String.format(
+                LmsCreditRecordDO.BIZ_KEY_COURSE_FORMAT, course.getId(), dbEnrollment.getFinishTime().getYear())).getCredit());
         assertNotNull(certificateMapper.selectBySourceTypeAndSourceId(
                 LmsCertificateSourceTypeEnum.COURSE.getType(), enrollment.getId()));
 
-        // 调用，并断言：完课后重新观看，只更新续播位置，不重复入账与发证
+        // mock 数据：距离上次心跳 5 秒
         updateLastHeartbeatTime(5);
-        respVO = learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, lesson, 5, 5));
-        assertTrue(respVO.getFinished());
+
+        // 调用：完课后重新观看
+        respBO = learnService.heartbeat(buildHeartbeat(enrollment, lesson, 5, 5), STUDENT_ID);
+        // 断言：只更新续播位置，不重复入账与发证
+        assertTrue(respBO.getRecord().getFinished());
         assertRecord(enrollment, lesson, 95, 90, 5);
         assertEquals(1, creditRecordMapper.selectCount());
         assertEquals(1, certificateMapper.selectCount());
     }
 
     @Test
-    public void testHeartbeat_invalid() {
+    public void testHeartbeat_notMedia() {
+        // mock 数据：图文课时
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO article = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+
+        // 调用，并断言异常
+        assertServiceException(() -> learnService.heartbeat(buildHeartbeat(enrollment, article, 10, 10), STUDENT_ID),
+                LESSON_RECORD_TYPE_NOT_MEDIA);
+        // 断言：没有生成学习记录
+        assertEquals(0, lessonRecordMapper.selectCount());
+    }
+
+    @Test
+    public void testHeartbeat_notOwner() {
+        // mock 数据
         LmsCourseDO course = createCourse();
         LmsCourseLessonDO video = createLesson(course.getId(), LmsLessonTypeEnum.VIDEO, 60, 1);
-        LmsCourseLessonDO article = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 2);
-        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), 0L);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
 
-        assertServiceException(() -> learnService.heartbeat(STUDENT_ID, buildHeartbeat(enrollment, article, 10, 10)),
-                LESSON_RECORD_TYPE_NOT_MEDIA);
-        assertServiceException(() -> learnService.heartbeat(OTHER_STUDENT_ID, buildHeartbeat(enrollment, video, 10, 10)),
+        // 调用，并断言异常
+        assertServiceException(() -> learnService.heartbeat(buildHeartbeat(enrollment, video, 10, 10), OTHER_STUDENT_ID),
                 ENROLLMENT_NOT_EXISTS);
+        // 断言：没有生成学习记录
+        assertEquals(0, lessonRecordMapper.selectCount());
     }
 
     @Test
@@ -366,112 +443,77 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
         LmsPlanUserDO planUser = createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserStatusEnum.TRAINING);
         LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), plan.getId());
 
-        // 调用
-        learnService.completeLesson(STUDENT_ID, enrollment.getId(), lesson.getId());
+        // 调用：首次完成
+        learnService.completeLesson(enrollment.getId(), lesson.getId(), STUDENT_ID);
         // 断言：同步完成学分入账、计划结业与计划发证
         assertEquals(1, creditRecordMapper.selectCount());
-        assertEquals(LmsPlanUserStatusEnum.PASSED.getStatus(), getPlanUserStatus(plan.getId(), STUDENT_ID));
+        assertEquals(LmsPlanUserStatusEnum.PASSED.getStatus(), planUserMapper.selectById(planUser.getId()).getStatus());
         assertNotNull(certificateMapper.selectBySourceTypeAndSourceId(
                 LmsCertificateSourceTypeEnum.PLAN.getType(), planUser.getId()));
 
-        // 调用，并断言：重复完成时，不重复入账与发证
-        learnService.completeLesson(STUDENT_ID, enrollment.getId(), lesson.getId());
+        // 调用：重复完成
+        learnService.completeLesson(enrollment.getId(), lesson.getId(), STUDENT_ID);
+        // 断言：不重复入账与发证
         assertEquals(1, creditRecordMapper.selectCount());
         assertEquals(1, certificateMapper.selectCount());
     }
 
     @Test
-    public void testCompleteLesson_mediaDenied() {
+    public void testCompleteLesson_typeDenied() {
+        // mock 数据：视频与作业课时
         LmsCourseDO course = createCourse();
         LmsCourseLessonDO video = createLesson(course.getId(), LmsLessonTypeEnum.VIDEO, 60, 1);
         LmsCourseLessonDO homework = createLesson(course.getId(), LmsLessonTypeEnum.HOMEWORK, 0, 2);
-        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), 0L);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
 
-        // 音视频、作业不能直接申请完课
-        assertServiceException(() -> learnService.completeLesson(STUDENT_ID, enrollment.getId(), video.getId()),
+        // 调用，并断言异常：音视频不能直接申请完课
+        assertServiceException(() -> learnService.completeLesson(enrollment.getId(), video.getId(), STUDENT_ID),
                 LESSON_RECORD_TYPE_CANNOT_COMPLETE);
-        assertServiceException(() -> learnService.completeLesson(STUDENT_ID, enrollment.getId(), homework.getId()),
+
+        // 调用，并断言异常：作业不能直接申请完课
+        assertServiceException(() -> learnService.completeLesson(enrollment.getId(), homework.getId(), STUDENT_ID),
                 LESSON_RECORD_TYPE_CANNOT_COMPLETE);
+        // 断言：没有生成学习记录
+        assertEquals(0, lessonRecordMapper.selectCount());
     }
 
     @Test
-    public void testDeleteLesson_refreshEnrollment() {
-        // mock 数据：两个课时，一名学员学完第一个课时，另一名学员尚未开始
-        LmsCourseDO course = createCourse(new LmsCourseDO().setCredit(new BigDecimal("2")));
-        LmsCourseLessonDO first = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
-        LmsCourseLessonDO second = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 2);
-        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), 0L);
-        LmsEnrollmentDO otherEnrollment = createEnrollment(OTHER_STUDENT_ID, course.getId(), 0L);
-        learnService.completeLesson(STUDENT_ID, enrollment.getId(), first.getId());
-        assertEquals(LmsEnrollmentStatusEnum.LEARNING.getStatus(), enrollmentMapper.selectById(enrollment.getId()).getStatus());
-
-        // 调用：删除没有学习记录的课时
-        courseLessonService.deleteLesson(second.getId());
-        // 断言：已学完其余课时的选课变为已完成，并入账学分
-        LmsEnrollmentDO dbEnrollment = enrollmentMapper.selectById(enrollment.getId());
-        assertEquals(LmsEnrollmentStatusEnum.FINISHED.getStatus(), dbEnrollment.getStatus());
-        assertProgress("100", dbEnrollment.getProgress());
-        assertNotNull(dbEnrollment.getFinishTime());
-        assertEquals(1, creditRecordMapper.selectCount());
-        // 断言：未开始的选课不受影响
-        assertEquals(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus(),
-                enrollmentMapper.selectById(otherEnrollment.getId()).getStatus());
-    }
-
-    @Test
-    public void testGetTopEnrollmentCountGroupByCourseId() {
-        // mock 数据：三门课程，选课人数分别为 1、2、1
-        createEnrollment(STUDENT_ID, 1L, 0L);
-        createEnrollment(STUDENT_ID, 2L, 0L);
-        createEnrollment(OTHER_STUDENT_ID, 2L, 0L);
-        createEnrollment(STUDENT_ID, 3L, 0L);
+    public void testVerifyLessonRecord_success() {
+        // mock 数据：视频课时只学习了一部分
+        LmsCourseDO course = createCourse(new LmsCourseDO().setAllowDrag(false).setAllowSpeed(false));
+        LmsCourseLessonDO lesson = createLesson(course.getId(), LmsLessonTypeEnum.VIDEO, 200, 1);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+        learnService.heartbeat(buildHeartbeat(enrollment, lesson, 15, 15), STUDENT_ID);
+        // 准备参数
+        LmsLessonRecordVerifyReqVO verifyReqVO = buildVerifyReqVO(enrollment, lesson);
 
         // 调用
-        List<LmsEnrollmentGroupStatRespBO> stats = enrollmentService.getTopEnrollmentCountGroupByCourseId(2);
-        // 断言：按选课人数倒序，人数相同时按课程编号升序，只返回前 2 条
-        assertEquals(Arrays.asList(2L, 1L), convertList(stats, LmsEnrollmentGroupStatRespBO::getGroupId));
-        assertEquals(2L, stats.get(0).getTotal());
-        assertEquals(0L, stats.get(0).getFinishTotal());
+        learnService.verifyLessonRecord(verifyReqVO, ADMIN_ID);
+        // 断言：课时完成并记录核销信息，保留真实的学习进度
+        LmsLessonRecordDO record = getLessonRecord(enrollment, lesson);
+        assertTrue(record.getFinished());
+        assertEquals(ADMIN_ID, record.getVerifyUserId());
+        assertEquals("线下已完成学习", record.getVerifyReason());
+        assertNotNull(record.getVerifyTime());
+        assertProgress("7.5", record.getProgress());
+        // 断言：选课完成
+        assertEquals(LmsEnrollmentStatusEnum.FINISHED.getStatus(), enrollmentMapper.selectById(enrollment.getId()).getStatus());
     }
 
     @Test
-    public void testGetEnrollmentCountGroupByDeptId() {
-        // mock 数据：同一部门的三条选课，分别为未开始、已完成、已退课
-        createEnrollment(STUDENT_ID, 1L, 0L);
-        LmsEnrollmentDO finished = createEnrollment(STUDENT_ID, 2L, 0L);
-        enrollmentMapper.updateById(new LmsEnrollmentDO().setId(finished.getId())
-                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
-        LmsEnrollmentDO withdrawn = createEnrollment(STUDENT_ID, 3L, 0L);
-        enrollmentMapper.updateWithdrawById(withdrawn.getId(), LocalDateTime.now());
+    public void testVerifyLessonRecord_finished() {
+        // mock 数据：课时已完成
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO lesson = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+        learnService.completeLesson(enrollment.getId(), lesson.getId(), STUDENT_ID);
+        // 准备参数
+        LmsLessonRecordVerifyReqVO verifyReqVO = buildVerifyReqVO(enrollment, lesson);
 
-        // 调用
-        List<LmsEnrollmentGroupStatRespBO> stats = enrollmentService.getEnrollmentCountGroupByDeptId();
-        // 断言：不统计已退课
-        assertEquals(1, stats.size());
-        assertEquals(DEPT_ID, stats.get(0).getGroupId());
-        assertEquals(2L, stats.get(0).getTotal());
-        assertEquals(1L, stats.get(0).getFinishTotal());
-    }
-
-    @Test
-    public void testGetEnrollmentCountMapGroupByDate() {
-        // mock 数据：两条选课，其中一条在固定日期完课
-        createEnrollment(STUDENT_ID, 1L, 0L);
-        LmsEnrollmentDO finished = createEnrollment(STUDENT_ID, 2L, 0L);
-        LocalDateTime finishTime = LocalDateTime.of(2026, 12, 20, 10, 0);
-        enrollmentMapper.updateById(new LmsEnrollmentDO().setId(finished.getId())
-                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()).setFinishTime(finishTime));
-
-        // 调用，并断言：按完课日期统计，开始时间之前的不统计
-        assertEquals(Collections.singletonMap(finishTime.toLocalDate(), 1L),
-                enrollmentService.getEnrollmentFinishCountMapGroupByDate(finishTime.minusDays(1)));
-        assertTrue(enrollmentService.getEnrollmentFinishCountMapGroupByDate(finishTime.plusDays(1)).isEmpty());
-
-        // 调用，并断言：按选课日期统计
-        Map<LocalDate, Long> createCountMap = enrollmentService.getEnrollmentCreateCountMapGroupByDate(
-                LocalDateTime.now().minusDays(1));
-        assertEquals(2L, createCountMap.values().stream().mapToLong(Long::longValue).sum());
-        assertTrue(createCountMap.containsKey(enrollmentMapper.selectById(finished.getId()).getCreateTime().toLocalDate()));
+        // 调用，并断言异常
+        assertServiceException(() -> learnService.verifyLessonRecord(verifyReqVO, ADMIN_ID), LESSON_RECORD_ALREADY_FINISHED);
+        // 断言：没有记录核销信息
+        assertNull(getLessonRecord(enrollment, lesson).getVerifyUserId());
     }
 
     private LmsCourseDO createCourse() {
@@ -529,11 +571,6 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
         return template;
     }
 
-    private Integer getPlanUserStatus(Long planId, Long userId) {
-        LmsPlanUserDO planUser = planUserMapper.selectByPlanIdAndUserId(planId, userId);
-        return planUser == null ? null : planUser.getStatus();
-    }
-
     /**
      * 修改全部课时的有效心跳时间，模拟距离上次心跳经过的秒数
      */
@@ -563,13 +600,14 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
     }
 
     private static LmsPortalHeartbeatReqVO buildHeartbeat(LmsEnrollmentDO enrollment, LmsCourseLessonDO lesson,
-                                                          int position, int watchedSeconds) {
-        LmsPortalHeartbeatReqVO reqVO = new LmsPortalHeartbeatReqVO();
-        reqVO.setEnrollmentId(enrollment.getId());
-        reqVO.setLessonId(lesson.getId());
-        reqVO.setPosition(position);
-        reqVO.setWatchedSeconds(watchedSeconds);
-        return reqVO;
+                                                          Integer position, Integer watchedSeconds) {
+        return new LmsPortalHeartbeatReqVO().setEnrollmentId(enrollment.getId()).setLessonId(lesson.getId())
+                .setPosition(position).setWatchedSeconds(watchedSeconds);
+    }
+
+    private static LmsLessonRecordVerifyReqVO buildVerifyReqVO(LmsEnrollmentDO enrollment, LmsCourseLessonDO lesson) {
+        return new LmsLessonRecordVerifyReqVO().setEnrollmentId(enrollment.getId()).setLessonId(lesson.getId())
+                .setReason("线下已完成学习");
     }
 
 }

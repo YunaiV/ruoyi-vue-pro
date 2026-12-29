@@ -41,18 +41,18 @@ public class LmsTeachingPermissionServiceImpl implements LmsTeachingPermissionSe
     private PermissionApi permissionApi;
 
     @Override
-    public Set<Long> getLecturerIds(Long userId, Boolean queryAll) {
+    public Set<Long> getLecturerIds(Boolean queryAll, Long userId) {
         if (Boolean.TRUE.equals(queryAll)) {
-            validateQueryAll(userId, LmsPermissionConstants.TEACHING_SCHEDULE_QUERY_ALL);
+            validateQueryAll(LmsPermissionConstants.TEACHING_SCHEDULE_QUERY_ALL, userId);
             return null;
         }
         return getLecturerIdsByUserId(userId);
     }
 
     @Override
-    public Set<Long> getCourseIds(Long userId, Boolean queryAll, String permission) {
+    public Set<Long> getCourseIds(Boolean queryAll, String permission, Long userId) {
         if (Boolean.TRUE.equals(queryAll)) {
-            validateQueryAll(userId, permission);
+            validateQueryAll(permission, userId);
             return null;
         }
         Set<Long> lecturerIds = getLecturerIdsByUserId(userId);
@@ -64,7 +64,7 @@ public class LmsTeachingPermissionServiceImpl implements LmsTeachingPermissionSe
     }
 
     @Override
-    public void validateScheduleOwner(Long userId, LmsPlanScheduleDO schedule) {
+    public void validateScheduleOwner(LmsPlanScheduleDO schedule, Long userId) {
         if (permissionApi.hasAnyPermissions(userId, LmsPermissionConstants.TEACHING_SCHEDULE_QUERY_ALL)
                 || getLecturerIdsByUserId(userId).contains(schedule.getLecturerId())) {
             return;
@@ -73,21 +73,27 @@ public class LmsTeachingPermissionServiceImpl implements LmsTeachingPermissionSe
     }
 
     @Override
-    public void validateCourseOwner(Long userId, Long courseId, String permission) {
+    public void validateCourseOwner(Long courseId, String permission, Long userId) {
         if (permissionApi.hasAnyPermissions(userId, permission)
-                || getCourseIds(userId, false, permission).contains(courseId)) {
+                || getCourseIds(false, permission, userId).contains(courseId)) {
             return;
         }
         throw exception(TEACHING_NOT_OWNER);
     }
 
     @VisibleForTesting
-    void validateQueryAll(Long userId, String permission) {
+    void validateQueryAll(String permission, Long userId) {
         if (!permissionApi.hasAnyPermissions(userId, permission)) {
             throw exception(TEACHING_QUERY_ALL_DENIED);
         }
     }
 
+    /**
+     * 查询用户绑定的讲师编号
+     *
+     * @param userId 用户编号，允许为空
+     * @return 讲师编号；没有绑定讲师时为空集合
+     */
     private Set<Long> getLecturerIdsByUserId(Long userId) {
         if (userId == null) {
             return Collections.emptySet();

@@ -10,20 +10,28 @@ import java.util.Set;
 public interface LmsFavoriteService {
 
     /**
-     * 收藏或取消收藏课程
+     * 收藏课程；已收藏时直接返回，不重复创建
      *
-     * @param userId   用户编号
      * @param courseId 课程编号
-     * @return 操作后是否已收藏
+     * @param userId   用户编号
+     * @return 收藏编号
      */
-    Boolean toggleFavorite(Long userId, Long courseId);
+    Long createFavorite(Long courseId, Long userId);
+
+    /**
+     * 取消收藏课程；未收藏时不处理
+     *
+     * @param courseId 课程编号
+     * @param userId   用户编号
+     */
+    void deleteFavorite(Long courseId, Long userId);
 
     /**
      * 删除课程的全部收藏
      *
      * @param courseId 课程编号
      */
-    void deleteFavoriteByCourseId(Long courseId);
+    void deleteFavoriteListByCourseId(Long courseId);
 
     /**
      * 查询用户收藏的课程编号

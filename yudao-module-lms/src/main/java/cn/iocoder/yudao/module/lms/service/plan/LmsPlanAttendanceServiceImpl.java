@@ -22,6 +22,8 @@ import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanUserStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsSignTypeEnum;
 import cn.iocoder.yudao.module.lms.service.permission.LmsTeachingPermissionService;
+import cn.iocoder.yudao.module.lms.service.plan.bo.LmsSignTokenRespBO;
+import cn.iocoder.yudao.module.lms.util.LmsPlanScheduleUtils;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -30,16 +32,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 
 /**
@@ -50,13 +49,6 @@ import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 @Service
 @Validated
 public class LmsPlanAttendanceServiceImpl implements LmsPlanAttendanceService {
-
-    /**
-     * 计入考勤名单的学员状态
-     */
-    // TODO @AI：这个应该放到枚举类里 status enum
-    private static final List<Integer> ATTENDANCE_USER_STATUSES = Arrays.asList(LmsPlanUserStatusEnum.TRAINING.getStatus(),
-            LmsPlanUserStatusEnum.PASSED.getStatus(), LmsPlanUserStatusEnum.FAILED.getStatus());
 
     @Resource
     private LmsPlanAttendanceMapper attendanceMapper;
@@ -74,38 +66,41 @@ public class LmsPlanAttendanceServiceImpl implements LmsPlanAttendanceService {
     private LmsTeachingPermissionService teachingPermissionService;
 
     @Override
-    public PageResult<LmsPlanScheduleDO> getTeachingSchedulePage(Long userId, LmsTeachingSchedulePageReqVO pageReqVO) {
-        Set<Long> lecturerIds = teachingPermissionService.getLecturerIds(userId, pageReqVO.getQueryAll());
+    public PageResult<LmsPlanScheduleDO> getTeachingSchedulePage(LmsTeachingSchedulePageReqVO pageReqVO, Long userId) {
+        Set<Long> lecturerIds = teachingPermissionService.getLecturerIds(pageReqVO.getQueryAll(), userId);
         return scheduleService.getTeachingSchedulePage(pageReqVO, lecturerIds);
     }
 
     @Override
-    public String createSignToken(Long userId, Long scheduleId) {
+    public LmsSignTokenRespBO createSignToken(Long scheduleId, Long userId) {
         // 1. 校验场次归属，且可签到
-        LmsPlanScheduleDO schedule = validateScheduleForTeaching(userId, scheduleId);
+        LmsPlanScheduleDO schedule = validateScheduleForTeaching(scheduleId, userId);
         validateScheduleForSignIn(schedule);
 
         // 2. 写入令牌，覆盖旧令牌
         String code = RandomUtil.randomNumbers(6);
+        LocalDateTime expireTime = LocalDateTime.now().plus(LmsSignTokenRedisDAO.TOKEN_TIMEOUT);
         signTokenRedisDAO.set(scheduleId, code);
-        return code;
+        return new LmsSignTokenRespBO(code, expireTime);
     }
 
     @VisibleForTesting
-    LmsPlanScheduleDO validateScheduleForTeaching(Long userId, Long scheduleId) {
+    LmsPlanScheduleDO validateScheduleForTeaching(Long scheduleId, Long userId) {
         LmsPlanScheduleDO schedule = scheduleService.validateScheduleExists(scheduleId);
-        teachingPermissionService.validateScheduleOwner(userId, schedule);
+        teachingPermissionService.validateScheduleOwner(schedule, userId);
         return schedule;
     }
 
     @VisibleForTesting
     void validateScheduleForSignIn(LmsPlanScheduleDO schedule) {
+        // 1. 校验场次未取消，且计划进行中
         validateScheduleNotCancelled(schedule);
         LmsPlanDO plan = planService.getPlan(schedule.getPlanId());
         if (plan == null || ObjUtil.notEqual(plan.getStatus(), LmsPlanStatusEnum.PUBLISHED.getStatus())) {
             throw exception(PLAN_STATUS_NOT_PUBLISHED);
         }
-        if (!isSignInOpen(schedule)) {
+        // 2. 校验在签到时间内
+        if (!LmsPlanScheduleUtils.isSignInOpen(schedule)) {
             throw exception(ATTENDANCE_SIGN_NOT_OPEN);
         }
     }
@@ -117,43 +112,36 @@ public class LmsPlanAttendanceServiceImpl implements LmsPlanAttendanceService {
         }
     }
 
+    // TODO DONE @AI：这个应该放到枚举类里 status enum；已删除本类的状态集合常量，统一使用 LmsPlanUserStatusEnum 的 ACTIVE_STATUSES
     @Override
-    public boolean isSignInOpen(LmsPlanScheduleDO schedule) {
-        LocalDateTime now = LocalDateTime.now();
-        return LmsPlanScheduleStatusEnum.NORMAL.getStatus().equals(schedule.getStatus())
-                && !now.isBefore(LmsPlanScheduleServiceImpl.getSignInStartTime(schedule))
-                && !now.isAfter(LmsPlanScheduleServiceImpl.getSignInEndTime(schedule));
-    }
-
-    @Override
-    public PageResult<LmsPlanUserDO> getAttendancePage(Long userId, LmsTeachingAttendancePageReqVO pageReqVO) {
-        LmsPlanScheduleDO schedule = validateScheduleForTeaching(userId, pageReqVO.getScheduleId());
+    public PageResult<LmsPlanUserDO> getAttendancePage(LmsTeachingAttendancePageReqVO pageReqVO, Long userId) {
+        LmsPlanScheduleDO schedule = validateScheduleForTeaching(pageReqVO.getScheduleId(), userId);
         return planUserService.getAttendancePlanUserPage(pageReqVO, schedule.getPlanId(), schedule.getId(),
-                pageReqVO.getStatus(), ATTENDANCE_USER_STATUSES);
+                pageReqVO.getStatus(), LmsPlanUserStatusEnum.ACTIVE_STATUSES);
     }
 
     @Override
-    public Map<Long, LmsPlanAttendanceDO> getAttendanceMap(Long scheduleId, Collection<Long> userIds) {
+    public List<LmsPlanAttendanceDO> getAttendanceList(Long scheduleId, Collection<Long> userIds) {
         if (CollUtil.isEmpty(userIds)) {
-            return Collections.emptyMap();
+            return Collections.emptyList();
         }
-        List<LmsPlanAttendanceDO> attendances = attendanceMapper.selectListByScheduleIdAndUserIds(scheduleId, userIds);
-        return convertMap(attendances, LmsPlanAttendanceDO::getUserId);
+        return attendanceMapper.selectListByScheduleIdAndUserIds(scheduleId, userIds);
     }
 
     @Override
-    public Map<Long, LmsPlanAttendanceDO> getAttendanceMapByUserId(Long userId, Collection<Long> planIds) {
+    public List<LmsPlanAttendanceDO> getAttendanceListByUserId(Long userId, Collection<Long> planIds) {
         if (CollUtil.isEmpty(planIds)) {
-            return Collections.emptyMap();
+            return Collections.emptyList();
         }
-        List<LmsPlanAttendanceDO> attendances = attendanceMapper.selectListByUserIdAndPlanIds(userId, planIds);
-        return convertMap(attendances, LmsPlanAttendanceDO::getScheduleId);
+        return attendanceMapper.selectListByUserIdAndPlanIds(userId, planIds);
     }
 
     @Override
     public List<LmsPlanAttendanceDO> getAttendanceListByPlanIdAndUserIds(Long planId, Collection<Long> userIds) {
-        return CollUtil.isEmpty(userIds) ? Collections.emptyList()
-                : attendanceMapper.selectListByPlanIdAndUserIds(planId, userIds);
+        if (CollUtil.isEmpty(userIds)) {
+            return Collections.emptyList();
+        }
+        return attendanceMapper.selectListByPlanIdAndUserIds(planId, userIds);
     }
 
     @Override
@@ -163,19 +151,27 @@ public class LmsPlanAttendanceServiceImpl implements LmsPlanAttendanceService {
 
     @Override
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
-    public void updateAttendance(Long userId, LmsTeachingAttendanceUpdateReqVO updateReqVO) {
+    public void updateAttendance(LmsTeachingAttendanceUpdateReqVO updateReqVO, Long userId) {
         // 1. 校验场次归属且未取消
-        LmsPlanScheduleDO schedule = validateScheduleForTeaching(userId, updateReqVO.getScheduleId());
+        LmsPlanScheduleDO schedule = validateScheduleForTeaching(updateReqVO.getScheduleId(), userId);
         validateScheduleNotCancelled(schedule);
 
         // 2. 逐个修改学员考勤；去重并按用户编号排序，保证加锁顺序一致，避免并发修改时死锁
-        new TreeSet<>(updateReqVO.getUserIds()).forEach(studentId -> updateAttendance0(schedule, studentId, updateReqVO));
+        Set<Long> studentIds = new TreeSet<>(updateReqVO.getUserIds());
+        studentIds.forEach(studentId -> updateAttendance0(schedule, studentId, updateReqVO));
     }
 
+    /**
+     * 修改单个学员的考勤，并重算结业
+     *
+     * @param schedule    排课
+     * @param studentId   学员用户编号
+     * @param updateReqVO 考勤信息
+     */
     private void updateAttendance0(LmsPlanScheduleDO schedule, Long studentId, LmsTeachingAttendanceUpdateReqVO updateReqVO) {
         // 1. 锁定学员并校验在班；锁定后再查询考勤，避免与自助签到并发时重复插入
         LmsPlanUserDO planUser = planUserService.getPlanUserForUpdate(schedule.getPlanId(), studentId);
-        if (planUser == null || !ATTENDANCE_USER_STATUSES.contains(planUser.getStatus())) {
+        if (planUser == null || !LmsPlanUserStatusEnum.ACTIVE_STATUSES.contains(planUser.getStatus())) {
             throw exception(ATTENDANCE_USER_NOT_IN_PLAN);
         }
 
@@ -192,37 +188,53 @@ public class LmsPlanAttendanceServiceImpl implements LmsPlanAttendanceService {
         planUserService.recalculatePlanUser(schedule.getPlanId(), studentId);
     }
 
+    /**
+     * 保存考勤：已有记录时更新，否则新增
+     *
+     * @param schedule   排课
+     * @param planUser   已锁定的计划学员
+     * @param exists     已有的考勤记录，允许为空
+     * @param attendance 本次的考勤信息
+     */
     private void saveAttendance(LmsPlanScheduleDO schedule, LmsPlanUserDO planUser, LmsPlanAttendanceDO exists,
                                 LmsPlanAttendanceDO attendance) {
+        // 情况一：已有记录，更新
         if (exists != null) {
-            attendanceMapper.updateById(attendance.setId(exists.getId()));
+            attendance.setId(exists.getId());
+            attendanceMapper.updateById(attendance);
             return;
         }
-        attendanceMapper.insert(attendance.setPlanId(schedule.getPlanId()).setScheduleId(schedule.getId())
-                .setUserId(planUser.getUserId()).setDeptId(planUser.getDeptId()));
+
+        // 情况二：没有记录，新增
+        attendance.setPlanId(schedule.getPlanId()).setScheduleId(schedule.getId())
+                .setUserId(planUser.getUserId()).setDeptId(planUser.getDeptId());
+        attendanceMapper.insert(attendance);
     }
 
+    /**
+     * 计算自助签到的考勤状态；超过开始时间加迟到宽限的为迟到
+     *
+     * @param schedule   排课
+     * @param signInTime 签到时间
+     * @return 考勤状态
+     */
     private static Integer getSignInStatus(LmsPlanScheduleDO schedule, LocalDateTime signInTime) {
         LocalDateTime lateTime = schedule.getStartTime().plusMinutes(ObjUtil.defaultIfNull(schedule.getLateMinutes(), 0));
         return signInTime.isAfter(lateTime) ? LmsAttendanceStatusEnum.LATE.getStatus() : LmsAttendanceStatusEnum.NORMAL.getStatus();
     }
 
     @Override
-    public void updateReplay(Long userId, LmsTeachingReplayUpdateReqVO updateReqVO) {
-        // 1. 校验场次归属与地址
-        LmsPlanScheduleDO schedule = validateScheduleForTeaching(userId, updateReqVO.getScheduleId());
-        String replayUrl = StrUtil.nullToEmpty(updateReqVO.getReplayUrl());
-        if (StrUtil.isNotEmpty(replayUrl) && !StrUtil.startWithAnyIgnoreCase(replayUrl, "http://", "https://")) {
-            throw exception(LESSON_LINK_INVALID);
-        }
+    public void updateReplay(LmsTeachingReplayUpdateReqVO updateReqVO, Long userId) {
+        // 1. 校验场次归属
+        LmsPlanScheduleDO schedule = validateScheduleForTeaching(updateReqVO.getScheduleId(), userId);
 
         // 2. 只更新回放地址
-        scheduleService.updateScheduleReplayUrl(schedule.getId(), replayUrl);
+        scheduleService.updateScheduleReplayUrl(schedule.getId(), StrUtil.nullToEmpty(updateReqVO.getReplayUrl()));
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
-    public void signIn(Long userId, LmsPortalSignInReqVO signInReqVO) {
+    public void signIn(LmsPortalSignInReqVO signInReqVO, Long userId) {
         // 1.1 锁定学员并校验在训；锁定后再查询考勤，避免并发签到时重复插入
         LmsPlanScheduleDO schedule = scheduleService.validateScheduleExists(signInReqVO.getScheduleId());
         LmsPlanUserDO planUser = planUserService.getPlanUserForUpdate(schedule.getPlanId(), userId);
@@ -254,6 +266,19 @@ public class LmsPlanAttendanceServiceImpl implements LmsPlanAttendanceService {
         if (code == null || ObjUtil.notEqual(code, signInReqVO.getCode())) {
             throw exception(ATTENDANCE_SIGN_CODE_INVALID);
         }
+    }
+
+    @Override
+    public boolean isSignInAllowed(LmsPlanDO plan, LmsPlanUserDO planUser, LmsPlanScheduleDO schedule,
+                                   LmsPlanAttendanceDO attendance) {
+        // 1. 计划进行中，且学员在训
+        if (ObjUtil.notEqual(plan.getStatus(), LmsPlanStatusEnum.PUBLISHED.getStatus())
+                || ObjUtil.notEqual(planUser.getStatus(), LmsPlanUserStatusEnum.TRAINING.getStatus())) {
+            return false;
+        }
+        // 2. 未签到，且在签到时间内
+        return (attendance == null || attendance.getSignInTime() == null)
+                && LmsPlanScheduleUtils.isSignInOpen(schedule);
     }
 
 }

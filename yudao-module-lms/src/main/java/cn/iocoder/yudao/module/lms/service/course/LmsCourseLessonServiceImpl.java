@@ -3,12 +3,11 @@ package cn.iocoder.yudao.module.lms.service.course;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
-import cn.hutool.http.HttpUtil;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.mybatis.core.util.JdbcUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.lesson.LmsCourseLessonSaveReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
-import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseLessonMapper;
 import cn.iocoder.yudao.module.lms.enums.course.LmsLessonTypeEnum;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
@@ -17,7 +16,6 @@ import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
@@ -60,18 +58,16 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createLesson(LmsCourseLessonSaveReqVO createReqVO) {
-        // 1.1 锁定课程
-        courseService.validateCourseExistsForUpdate(createReqVO.getCourseId());
-        // 1.2 校验章节与课时内容
+        // 1. 校验课程与章节存在
+        courseService.validateCourseExists(createReqVO.getCourseId());
         courseChapterService.validateChapterExists(createReqVO.getChapterId(), createReqVO.getCourseId());
-        validateLessonContent(createReqVO);
 
         // 2.1 插入课时
         LmsCourseLessonDO lesson = buildLesson(createReqVO)
                 .setSort(getNextLessonSort(createReqVO.getCourseId(), createReqVO.getChapterId()));
         lessonMapper.insert(lesson);
-        // 2.2 重算课时数
-        updateCourseLessonCount(createReqVO.getCourseId());
+        // 2.2 增加课时数
+        courseService.increaseCourseLessonCount(createReqVO.getCourseId(), 1);
         return lesson.getId();
     }
 
@@ -84,18 +80,15 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void updateLesson(LmsCourseLessonSaveReqVO updateReqVO) {
-        // 1.1 锁定课程
-        courseService.validateCourseExistsForUpdate(updateReqVO.getCourseId());
-        // 1.2 校验课时、章节与课时内容
+        // 1.1 校验课程、课时与章节存在
+        courseService.validateCourseExists(updateReqVO.getCourseId());
         LmsCourseLessonDO lesson = validateLessonExists(updateReqVO.getId());
         if (ObjUtil.notEqual(lesson.getCourseId(), updateReqVO.getCourseId())) {
             throw exception(LESSON_NOT_EXISTS);
         }
         courseChapterService.validateChapterExists(updateReqVO.getChapterId(), updateReqVO.getCourseId());
-        validateLessonContent(updateReqVO);
-        // 1.3 已有学习记录时，不允许修改类型
+        // 1.2 已有学习记录时，不允许修改类型
         if (ObjUtil.notEqual(lesson.getType(), updateReqVO.getType())
                 && learnService.getLessonRecordCountByLessonId(lesson.getId()) > 0) {
             throw exception(LESSON_HAS_RECORD_CANNOT_CHANGE_TYPE);
@@ -138,7 +131,6 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
      * @param reqVO 课时信息
      * @return 课时
      */
-    // TODO DONE @AI：可以 beanutil 么？；可以，已改为 BeanUtils.toBean 复制，只单独处理与类型相关的字段
     private LmsCourseLessonDO buildLesson(LmsCourseLessonSaveReqVO reqVO) {
         boolean file = LmsLessonTypeEnum.isFile(reqVO.getType());
         boolean link = LmsLessonTypeEnum.LINK.getType().equals(reqVO.getType());
@@ -149,57 +141,30 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
                 .setInstructorNotes(StrUtil.nullToEmpty(reqVO.getInstructorNotes())));
     }
 
-    @VisibleForTesting
-    void validateLessonContent(LmsCourseLessonSaveReqVO reqVO) {
-        boolean link = LmsLessonTypeEnum.LINK.getType().equals(reqVO.getType());
-        if (!LmsLessonTypeEnum.isFile(reqVO.getType()) && !link) {
-            if (StrUtil.isBlank(reqVO.getContent())) {
-                throw exception(LESSON_CONTENT_REQUIRED);
-            }
-            return;
-        }
-        if (StrUtil.isBlank(reqVO.getUrl())) {
-            throw exception(LESSON_URL_REQUIRED);
-        }
-        // TODO DONE @AI：“!StrUtil.startWithAnyIgnoreCase(reqVO.getUrl(), "http://", "https://")” 全局有个 url 判断的方法把，尽量复用吧；已复用 Hutool 的 HttpUtil#isHttp、HttpUtil#isHttps
-        if (link && !HttpUtil.isHttp(reqVO.getUrl()) && !HttpUtil.isHttps(reqVO.getUrl())) {
-            throw exception(LESSON_LINK_INVALID);
-        }
-        if (LmsLessonTypeEnum.isMedia(reqVO.getType()) && ObjUtil.defaultIfNull(reqVO.getDuration(), 0) <= 0) {
-            throw exception(LESSON_DURATION_REQUIRED, reqVO.getName());
-        }
-    }
-
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED) // 锁定课程后，按最新的课时重算课时数
+    @Transactional(rollbackFor = Exception.class)
     public void deleteLesson(Long id) {
         // 1.1 校验存在
         LmsCourseLessonDO lesson = validateLessonExists(id);
-        // 1.2 锁定学习中的选课；与完课结算保持“先锁选课、再锁课程”的顺序，避免互相死锁
-        List<LmsEnrollmentDO> enrollments = enrollmentService.getLearningEnrollmentListForUpdate(lesson.getCourseId());
-        // 1.3 锁定课程后，校验没有学习记录
-        courseService.validateCourseExistsForUpdate(lesson.getCourseId());
+        // 1.2 校验没有学习记录
         if (learnService.getLessonRecordCountByLessonId(id) > 0) {
             throw exception(LESSON_HAS_RECORD_CANNOT_DELETE);
         }
 
-        // 2.1 删除课时
-        lessonMapper.deleteById(id);
-        // 2.2 重算课时数
-        updateCourseLessonCount(lesson.getCourseId());
+        // 2.1 删除课时；重复删除时抛出异常，避免重复减少课时数
+        if (lessonMapper.deleteById(id) == 0) {
+            throw exception(LESSON_NOT_EXISTS);
+        }
+        // 2.2 减少课时数
+        courseService.decreaseCourseLessonCount(lesson.getCourseId(), 1);
 
-        // 3. 刷新学习中的选课进度；避免学员已学完其余课时，却因删除的课时一直停留在学习中
-        enrollments.forEach(enrollment -> enrollmentService.refreshEnrollmentProgress(enrollment.getId(), null));
+        // 3. 提交后分批刷新学习中的选课进度；避免学员已学完其余课时，却因删除的课时一直停留在学习中
+        JdbcUtils.executeAfterCommit(() -> enrollmentService.refreshEnrollmentListProgressByCourseId(lesson.getCourseId()));
     }
 
     @Override
-    public void deleteLessonByCourseId(Long courseId) {
-        lessonMapper.deleteByCourseId(courseId);
-    }
-
-    private void updateCourseLessonCount(Long courseId) {
-        Long lessonCount = getLessonCountByCourseId(courseId);
-        courseService.updateCourseLessonCount(courseId, lessonCount.intValue());
+    public void deleteLessonListByCourseId(Long courseId) {
+        lessonMapper.deleteListByCourseId(courseId);
     }
 
     @VisibleForTesting
@@ -231,11 +196,6 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
             return Collections.emptyList();
         }
         return lessonMapper.selectByIds(ids);
-    }
-
-    @Override
-    public Long getLessonCountByCourseId(Long courseId) {
-        return lessonMapper.selectCountByCourseId(courseId);
     }
 
     @Override

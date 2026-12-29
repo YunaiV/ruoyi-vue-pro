@@ -13,6 +13,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+
 /**
  * LMS 培训计划 Service 接口
  *
@@ -23,11 +25,11 @@ public interface LmsPlanService {
     /**
      * 新增培训计划，初始为草稿
      *
-     * @param operatorId  操作人用户编号
      * @param createReqVO 新增信息
+     * @param userId      操作人用户编号，未指定负责人时作为负责人
      * @return 计划编号
      */
-    Long createPlan(Long operatorId, LmsPlanSaveReqVO createReqVO);
+    Long createPlan(LmsPlanSaveReqVO createReqVO, Long userId);
 
     /**
      * 修改培训计划；发布后只允许修改展示、公告、时间延长与名额等字段
@@ -60,11 +62,11 @@ public interface LmsPlanService {
     /**
      * 复制培训计划为新草稿，包含基本信息与课程，不包含公告、排课与学员
      *
-     * @param operatorId 操作人用户编号，作为新计划的负责人
-     * @param id         来源计划编号
+     * @param id     来源计划编号
+     * @param userId 操作人用户编号，作为新计划的负责人
      * @return 新计划编号
      */
-    Long copyPlan(Long operatorId, Long id);
+    Long copyPlan(Long id, Long userId);
 
     /**
      * 删除没有学员的草稿计划
@@ -74,11 +76,11 @@ public interface LmsPlanService {
     void deletePlan(Long id);
 
     /**
-     * 保存计划课程，数组顺序即学习顺序
+     * 修改计划的课程列表，数组顺序即学习顺序
      *
-     * @param saveReqVO 课程信息
+     * @param updateReqVO 课程信息
      */
-    void savePlanCourseList(LmsPlanCourseSaveReqVO saveReqVO);
+    void updatePlanCourseList(LmsPlanCourseSaveReqVO updateReqVO);
 
     /**
      * 结算已过结束时间的培训计划，用于定时任务
@@ -162,12 +164,31 @@ public interface LmsPlanService {
     List<LmsPlanDO> getPlanListByStatus(Integer status);
 
     /**
+     * 查询培训计划列表
+     *
+     * @param ids 计划编号列表
+     * @return 培训计划列表
+     */
+    List<LmsPlanDO> getPlanList(Collection<Long> ids);
+
+    /**
      * 查询培训计划 Map
      *
      * @param ids 计划编号列表
      * @return 培训计划 Map，KEY 为计划编号
      */
-    Map<Long, LmsPlanDO> getPlanMap(Collection<Long> ids);
+    default Map<Long, LmsPlanDO> getPlanMap(Collection<Long> ids) {
+        List<LmsPlanDO> plans = getPlanList(ids);
+        return convertMap(plans, LmsPlanDO::getId);
+    }
+
+    /**
+     * 查询单个计划的课程列表，并校验计划存在
+     *
+     * @param planId 计划编号
+     * @return 计划课程列表，按学习顺序排列
+     */
+    List<LmsPlanCourseDO> getPlanCourseListByPlanId(Long planId);
 
     /**
      * 查询计划课程列表

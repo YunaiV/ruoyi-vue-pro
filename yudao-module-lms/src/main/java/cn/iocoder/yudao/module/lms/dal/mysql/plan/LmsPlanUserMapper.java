@@ -34,7 +34,8 @@ public interface LmsPlanUserMapper extends BaseMapperX<LmsPlanUserDO> {
                 .orderByDesc(LmsPlanUserDO::getId));
     }
 
-    default PageResult<LmsPlanUserDO> selectPortalPage(LmsPortalPlanPageReqVO reqVO, Long userId, Collection<Integer> statuses) {
+    default PageResult<LmsPlanUserDO> selectPageByUserIdAndStatuses(LmsPortalPlanPageReqVO reqVO, Long userId,
+                                                                    Collection<Integer> statuses) {
         return selectPage(reqVO, new LambdaQueryWrapperX<LmsPlanUserDO>()
                 .eq(LmsPlanUserDO::getUserId, userId)
                 .eqIfPresent(LmsPlanUserDO::getStatus, reqVO.getStatus())
@@ -49,13 +50,13 @@ public interface LmsPlanUserMapper extends BaseMapperX<LmsPlanUserDO> {
      * @param pageParam        分页参数
      * @param planId           计划编号
      * @param scheduleId       排课编号
-     * @param attendanceStatus 考勤状态，0 表示未签到，为空表示全部
+     * @param attendanceStatus 考勤状态，{@link LmsPlanAttendanceDO#STATUS_NONE} 表示未签到，为空表示全部
      * @param statuses         学员状态
      * @return 计划学员分页
      */
-    default PageResult<LmsPlanUserDO> selectAttendancePage(PageParam pageParam, Long planId, Long scheduleId,
-                                                           Integer attendanceStatus, Collection<Integer> statuses) {
-        boolean notSigned = Integer.valueOf(0).equals(attendanceStatus);
+    default PageResult<LmsPlanUserDO> selectPageByPlanIdAndScheduleIdAndStatuses(PageParam pageParam, Long planId, Long scheduleId,
+                                                                                 Integer attendanceStatus, Collection<Integer> statuses) {
+        boolean notSigned = LmsPlanAttendanceDO.STATUS_NONE.equals(attendanceStatus);
         return selectJoinPage(pageParam, LmsPlanUserDO.class, new MPJLambdaWrapper<LmsPlanUserDO>()
                 .selectAll(LmsPlanUserDO.class)
                 .leftJoin(LmsPlanAttendanceDO.class, on -> on
@@ -114,7 +115,7 @@ public interface LmsPlanUserMapper extends BaseMapperX<LmsPlanUserDO> {
      * @param updateObj 更新对象
      * @return 更新的行数
      */
-    default int updateRejoinById(Long id, LmsPlanUserDO updateObj) {
+    default int updateRejoinByIdAndQuit(Long id, LmsPlanUserDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<LmsPlanUserDO>()
                 .eq(LmsPlanUserDO::getId, id)
                 .eq(LmsPlanUserDO::getStatus, LmsPlanUserStatusEnum.QUIT.getStatus())
@@ -130,11 +131,24 @@ public interface LmsPlanUserMapper extends BaseMapperX<LmsPlanUserDO> {
      * @param beforeTime     上次催学时间需早于该时间
      * @return 更新的行数
      */
-    default int updateLastRemindTime(Long id, LocalDateTime lastRemindTime, LocalDateTime beforeTime) {
-        return update(new LmsPlanUserDO().setLastRemindTime(lastRemindTime), new LambdaUpdateWrapper<LmsPlanUserDO>()
+    default int updateLastRemindTimeByIdAndLastRemindTimeLe(Long id, LocalDateTime lastRemindTime, LocalDateTime beforeTime) {
+        LmsPlanUserDO updateObj = new LmsPlanUserDO().setLastRemindTime(lastRemindTime);
+        return update(updateObj, new LambdaUpdateWrapper<LmsPlanUserDO>()
                 .eq(LmsPlanUserDO::getId, id)
                 .and(wrapper -> wrapper.isNull(LmsPlanUserDO::getLastRemindTime)
                         .or().le(LmsPlanUserDO::getLastRemindTime, beforeTime)));
+    }
+
+    /**
+     * 恢复催学时间，用于催学失败时不占用间隔
+     *
+     * @param id             编号
+     * @param lastRemindTime 原催学时间，允许为空
+     */
+    default void updateLastRemindTimeById(Long id, LocalDateTime lastRemindTime) {
+        update(null, new LambdaUpdateWrapper<LmsPlanUserDO>()
+                .eq(LmsPlanUserDO::getId, id)
+                .set(LmsPlanUserDO::getLastRemindTime, lastRemindTime));
     }
 
     default Long selectCountByPlanIdsAndStatuses(Collection<Long> planIds, Collection<Integer> statuses) {

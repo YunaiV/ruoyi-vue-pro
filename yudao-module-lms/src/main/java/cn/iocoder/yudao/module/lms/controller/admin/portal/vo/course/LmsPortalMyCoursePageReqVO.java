@@ -13,7 +13,7 @@ public class LmsPortalMyCoursePageReqVO extends PageParam {
     @Schema(description = "课程名称，模糊匹配", example = "安全")
     private String name;
 
-    @Schema(description = "选课状态", example = "10")
+    @Schema(description = "选课状态，参见 LmsEnrollmentStatusEnum 枚举", example = "10")
     @InEnum(value = LmsEnrollmentStatusEnum.class, message = "选课状态必须是 {value}")
     private Integer status;
 

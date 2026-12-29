@@ -7,31 +7,19 @@ import cn.iocoder.yudao.module.lms.controller.admin.lecturer.vo.LmsLecturerPageR
 import cn.iocoder.yudao.module.lms.controller.admin.lecturer.vo.LmsLecturerSaveReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.lecturer.LmsLecturerDO;
-import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
-import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanScheduleDO;
 import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.lecturer.LmsLecturerMapper;
-import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanMapper;
-import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanScheduleMapper;
-import cn.iocoder.yudao.module.lms.dal.redis.plan.LmsSignTokenRedisDAO;
 import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
-import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanJoinModeEnum;
-import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScheduleStatusEnum;
-import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScheduleTypeEnum;
-import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
-import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
 import cn.iocoder.yudao.module.lms.service.certificate.LmsCertificateTemplateService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCategoryService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseServiceImpl;
-import cn.iocoder.yudao.module.lms.service.plan.LmsPlanScheduleServiceImpl;
-import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanScheduleService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -47,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 /**
@@ -54,7 +43,7 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-@Import({LmsLecturerServiceImpl.class, LmsCourseServiceImpl.class, LmsPlanScheduleServiceImpl.class})
+@Import({LmsLecturerServiceImpl.class, LmsCourseServiceImpl.class})
 public class LmsLecturerServiceImplTest extends BaseDbUnitTest {
 
     private static final Long TEACHER_ID = 200L;
@@ -67,19 +56,13 @@ public class LmsLecturerServiceImplTest extends BaseDbUnitTest {
     private LmsLecturerMapper lecturerMapper;
     @Resource
     private LmsCourseMapper courseMapper;
-    @Resource
-    private LmsPlanMapper planMapper;
-    @Resource
-    private LmsPlanScheduleMapper scheduleMapper;
 
     @MockitoBean
     private LmsCategoryService categoryService;
     @MockitoBean
     private LmsCertificateTemplateService certificateTemplateService;
     @MockitoBean
-    private LmsPlanUserService planUserService;
-    @MockitoBean
-    private LmsSignTokenRedisDAO signTokenRedisDAO;
+    private LmsPlanScheduleService planScheduleService;
     @MockitoBean
     private AdminUserApi adminUserApi;
 
@@ -117,6 +100,8 @@ public class LmsLecturerServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> lecturerService.createLecturer(reqVO), LECTURER_USER_DUPLICATE, lecturer.getName());
+        // 断言：没有新增讲师
+        assertEquals(1, lecturerMapper.selectCount());
     }
 
     @Test
@@ -187,7 +172,7 @@ public class LmsLecturerServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long id = createLecturer(TEACHER_ID).getId();
         // mock 方法：关联的用户已停用
-        when(adminUserApi.validateUser(TEACHER_ID)).thenThrow(exception(USER_IS_DISABLE, "王老师"));
+        when(adminUserApi.validateUser(eq(TEACHER_ID))).thenThrow(exception(USER_IS_DISABLE, "王老师"));
 
         // 调用
         lecturerService.updateLecturerStatus(id, CommonStatusEnum.DISABLE.getStatus());
@@ -197,9 +182,14 @@ public class LmsLecturerServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateLecturerStatus_notExists() {
+        // mock 数据
+        Long id = createLecturer(TEACHER_ID).getId();
+
         // 调用，并断言异常
-        assertServiceException(() -> lecturerService.updateLecturerStatus(1L, CommonStatusEnum.DISABLE.getStatus()),
+        assertServiceException(() -> lecturerService.updateLecturerStatus(id + 1, CommonStatusEnum.DISABLE.getStatus()),
                 LECTURER_NOT_EXISTS);
+        // 断言：已有讲师的状态未变
+        assertEquals(CommonStatusEnum.ENABLE.getStatus(), lecturerMapper.selectById(id).getStatus());
     }
 
     @Test
@@ -225,17 +215,21 @@ public class LmsLecturerServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> lecturerService.deleteLecturer(id), LECTURER_USED_BY_COURSE);
+        // 断言：讲师未被删除
+        assertNotNull(lecturerMapper.selectById(id));
     }
 
     @Test
     public void testDeleteLecturer_usedBySchedule() {
         // mock 数据
-        LmsLecturerDO lecturer = createLecturer(TEACHER_ID);
-        Long planId = createPlan(LmsPlanStatusEnum.DRAFT).getId();
-        createSchedule(planId, lecturer, LocalDateTime.now().plusDays(1).withNano(0));
+        Long id = createLecturer(TEACHER_ID).getId();
+        // mock 方法
+        when(planScheduleService.getScheduleCountByLecturerId(eq(id))).thenReturn(1L);
 
         // 调用，并断言异常
-        assertServiceException(() -> lecturerService.deleteLecturer(lecturer.getId()), LECTURER_USED_BY_SCHEDULE);
+        assertServiceException(() -> lecturerService.deleteLecturer(id), LECTURER_USED_BY_SCHEDULE);
+        // 断言：讲师未被删除
+        assertNotNull(lecturerMapper.selectById(id));
     }
 
     @Test
@@ -356,23 +350,6 @@ public class LmsLecturerServiceImplTest extends BaseDbUnitTest {
     private void createCourse(LmsCourseDO course) {
         courseMapper.insert(course.setName("安全生产").setCategoryId(1L)
                 .setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus()));
-    }
-
-    private LmsPlanDO createPlan(LmsPlanStatusEnum status) {
-        LocalDateTime now = LocalDateTime.now().withNano(0);
-        LmsPlanDO plan = new LmsPlanDO().setName("新员工培训").setOwnerUserId(1L).setDeptId(10L)
-                .setStatus(status.getStatus()).setStartTime(now.minusDays(1)).setEndTime(now.plusDays(7))
-                .setScopeType(LmsPlanScopeTypeEnum.USER.getType()).setJoinMode(LmsPlanJoinModeEnum.ASSIGN.getMode());
-        planMapper.insert(plan);
-        return plan;
-    }
-
-    private void createSchedule(Long planId, LmsLecturerDO lecturer, LocalDateTime startTime) {
-        scheduleMapper.insert(new LmsPlanScheduleDO().setPlanId(planId).setCourseId(0L).setTitle("线下授课")
-                .setType(LmsPlanScheduleTypeEnum.OFFLINE.getType()).setRequired(true)
-                .setStartTime(startTime).setEndTime(startTime.plusHours(2)).setLateMinutes(0)
-                .setLecturerId(lecturer.getId()).setLecturerName(lecturer.getName())
-                .setStatus(LmsPlanScheduleStatusEnum.NORMAL.getStatus()));
     }
 
     private void disableLecturer(Long id) {

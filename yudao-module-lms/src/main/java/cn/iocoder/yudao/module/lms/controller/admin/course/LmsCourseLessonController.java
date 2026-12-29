@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.lms.controller.admin.course;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
-import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.lesson.LmsCourseLessonRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.lesson.LmsCourseLessonSaveReqVO;
@@ -22,6 +21,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
 @Tag(name = "管理后台 - LMS 课时")
 @RestController
@@ -65,11 +66,11 @@ public class LmsCourseLessonController {
         return success(true);
     }
 
-    @GetMapping("/preview")
+    @GetMapping("/get-preview")
     @Operation(summary = "预览课时", description = "不产生学习记录，不包含讲师备注")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:course:query')")
-    public CommonResult<LmsCourseLessonRespVO> previewLesson(@RequestParam("id") Long id) {
+    public CommonResult<LmsCourseLessonRespVO> getLessonPreview(@RequestParam("id") Long id) {
         LmsCourseLessonDO lesson = courseLessonService.getLesson(id);
         // 预览只需查询权限，不返回讲师备注
         return success(BeanUtils.toBean(lesson, LmsCourseLessonRespVO.class, respVO -> respVO.setInstructorNotes(null)));

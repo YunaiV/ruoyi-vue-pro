@@ -22,15 +22,11 @@ public interface LmsCourseLessonMapper extends BaseMapperX<LmsCourseLessonDO> {
                 .orderByAsc(LmsCourseLessonDO::getId));
     }
 
-    default Long selectCountByCourseId(Long courseId) {
-        return selectCount(LmsCourseLessonDO::getCourseId, courseId);
-    }
-
     default Long selectCountByChapterId(Long chapterId) {
         return selectCount(LmsCourseLessonDO::getChapterId, chapterId);
     }
 
-    default int deleteByCourseId(Long courseId) {
+    default int deleteListByCourseId(Long courseId) {
         return delete(LmsCourseLessonDO::getCourseId, courseId);
     }
 

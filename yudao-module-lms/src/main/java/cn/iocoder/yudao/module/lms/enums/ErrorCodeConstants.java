@@ -43,36 +43,29 @@ public interface ErrorCodeConstants {
     ErrorCode LESSON_NOT_EXISTS = new ErrorCode(1_081_001_200, "课时不存在");
     ErrorCode LESSON_HAS_RECORD_CANNOT_DELETE = new ErrorCode(1_081_001_201, "课时已有学习记录，无法删除。需要大改时请复制课程");
     ErrorCode LESSON_HAS_RECORD_CANNOT_CHANGE_TYPE = new ErrorCode(1_081_001_202, "课时已有学习记录，无法修改课时类型");
-    ErrorCode LESSON_URL_REQUIRED = new ErrorCode(1_081_001_203, "该类型课时必须填写资源地址");
     ErrorCode LESSON_DURATION_REQUIRED = new ErrorCode(1_081_001_204, "音视频课时【{}】必须填写时长");
-    ErrorCode LESSON_CONTENT_REQUIRED = new ErrorCode(1_081_001_205, "该类型课时必须填写内容");
-    ErrorCode LESSON_LINK_INVALID = new ErrorCode(1_081_001_206, "外链地址必须以 http:// 或 https:// 开头");
 
     // ========== 培训计划 1-081-002-000 ==========
     ErrorCode PLAN_NOT_EXISTS = new ErrorCode(1_081_002_000, "培训计划不存在");
-    ErrorCode PLAN_TIME_INVALID = new ErrorCode(1_081_002_001, "结束时间必须晚于开始时间");
     ErrorCode PLAN_STATUS_NOT_DRAFT = new ErrorCode(1_081_002_002, "只有草稿状态的培训计划允许执行该操作");
     ErrorCode PLAN_STATUS_NOT_PUBLISHED = new ErrorCode(1_081_002_003, "培训计划不在进行中，无法执行该操作");
     ErrorCode PLAN_STATUS_CANNOT_CANCEL = new ErrorCode(1_081_002_004, "培训计划已结束或已取消，无法取消");
     ErrorCode PLAN_STATUS_CANNOT_UPDATE = new ErrorCode(1_081_002_005, "培训计划已结束或已取消，无法修改");
     ErrorCode PLAN_PUBLISH_NO_FINISH_CONDITION = new ErrorCode(1_081_002_006, "培训计划没有必修课程或必到场次，无法发布");
-    ErrorCode PLAN_SCOPE_IDS_REQUIRED = new ErrorCode(1_081_002_007, "请选择培训计划的人群范围");
     ErrorCode PLAN_LOCKED_FIELD = new ErrorCode(1_081_002_008, "培训计划已发布，不允许修改开始时间、入班方式、人群范围、解锁方式与结业证书");
     ErrorCode PLAN_MAX_COUNT_LESS_THAN_ENROLLED = new ErrorCode(1_081_002_009, "名额上限不能小于已入班人数");
     ErrorCode PLAN_FULL = new ErrorCode(1_081_002_010, "培训计划名额不足");
     ErrorCode PLAN_DELETE_HAS_USER = new ErrorCode(1_081_002_011, "培训计划存在学员，无法删除");
     ErrorCode PLAN_END_TIME_PASSED = new ErrorCode(1_081_002_013, "培训计划已过结束时间");
-    ErrorCode PLAN_COURSE_DUPLICATE = new ErrorCode(1_081_002_014, "培训计划课程重复");
-    ErrorCode PLAN_ENROLL_END_TIME_INVALID = new ErrorCode(1_081_002_015, "报名截止时间不能晚于计划结束时间");
+    ErrorCode PLAN_CHANGED = new ErrorCode(1_081_002_016, "培训计划的状态或已入班人数已变化，请刷新后重试");
     ErrorCode PLAN_USER_NOT_EXISTS = new ErrorCode(1_081_002_100, "培训计划学员不存在");
     ErrorCode PLAN_USER_CANNOT_QUIT = new ErrorCode(1_081_002_101, "只有在训的学员允许退班");
     ErrorCode PLAN_USER_ALREADY_JOINED = new ErrorCode(1_081_002_102, "已加入该培训计划");
     ErrorCode PLAN_USER_REMIND_TOO_OFTEN = new ErrorCode(1_081_002_103, "所选学员 24 小时内已催学过");
+    ErrorCode PLAN_USER_URGE_FAILED = new ErrorCode(1_081_002_104, "催学站内信发送失败，请稍后重试");
     ErrorCode SCHEDULE_NOT_EXISTS = new ErrorCode(1_081_002_200, "排课不存在");
-    ErrorCode SCHEDULE_TIME_INVALID = new ErrorCode(1_081_002_201, "排课结束时间必须晚于开始时间");
     ErrorCode SCHEDULE_HAS_ATTENDANCE = new ErrorCode(1_081_002_203, "排课已有签到记录，只能取消不能删除");
     ErrorCode SCHEDULE_CANCELLED = new ErrorCode(1_081_002_204, "排课已取消");
-    ErrorCode SCHEDULE_SIGN_TIME_INVALID = new ErrorCode(1_081_002_205, "签到关闭时间必须晚于签到开放时间");
     ErrorCode SCHEDULE_COURSE_NOT_IN_PLAN = new ErrorCode(1_081_002_206, "关联课程不在培训计划内");
     ErrorCode ATTENDANCE_USER_NOT_IN_PLAN = new ErrorCode(1_081_002_300, "该用户不是培训计划的在训学员");
     ErrorCode ATTENDANCE_SIGN_NOT_OPEN = new ErrorCode(1_081_002_301, "当前不在签到时间内");
@@ -83,7 +76,6 @@ public interface ErrorCodeConstants {
     ErrorCode HOMEWORK_NOT_EXISTS = new ErrorCode(1_081_003_000, "作业提交记录不存在");
     ErrorCode HOMEWORK_STATUS_NOT_PENDING = new ErrorCode(1_081_003_001, "作业已批改或已有新的提交，请刷新后重试");
     ErrorCode HOMEWORK_CANNOT_SUBMIT = new ErrorCode(1_081_003_002, "作业待批改或已通过，无法重复提交");
-    ErrorCode HOMEWORK_CONTENT_REQUIRED = new ErrorCode(1_081_003_003, "请填写作业内容或上传附件");
     ErrorCode QA_NOT_EXISTS = new ErrorCode(1_081_003_100, "答疑不存在");
     ErrorCode QA_NOT_QUESTION = new ErrorCode(1_081_003_101, "只能对提问执行该操作");
     ErrorCode QA_DELETE_REPLIED = new ErrorCode(1_081_003_103, "提问已有回复，无法删除");
@@ -112,7 +104,6 @@ public interface ErrorCodeConstants {
     ErrorCode LESSON_RECORD_TYPE_NOT_MEDIA = new ErrorCode(1_081_005_102, "只有音视频课时支持上报学习进度");
     ErrorCode LESSON_RECORD_TYPE_CANNOT_COMPLETE = new ErrorCode(1_081_005_103, "该类型课时不能直接申请完课");
     ErrorCode LESSON_RECORD_ALREADY_FINISHED = new ErrorCode(1_081_005_105, "该课时已完成，无需核销");
-    ErrorCode CREDIT_RECORD_CREDIT_ZERO = new ErrorCode(1_081_005_203, "调整的学分不能为 0");
 
     // ========== 学习中心 1-081-006-000 ==========
     ErrorCode PORTAL_COURSE_NOT_OPEN = new ErrorCode(1_081_006_000, "该课程未开放自主选课");

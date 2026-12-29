@@ -22,7 +22,14 @@ public interface LmsCourseChapterMapper extends BaseMapperX<LmsCourseChapterDO> 
                 .orderByAsc(LmsCourseChapterDO::getId));
     }
 
-    default int deleteByCourseId(Long courseId) {
+    default Integer selectMaxSort(Long courseId) {
+        LmsCourseChapterDO chapter = selectFirstOne(new LambdaQueryWrapperX<LmsCourseChapterDO>()
+                .eq(LmsCourseChapterDO::getCourseId, courseId)
+                .orderByDesc(LmsCourseChapterDO::getSort));
+        return chapter == null ? null : chapter.getSort();
+    }
+
+    default int deleteListByCourseId(Long courseId) {
         return delete(LmsCourseChapterDO::getCourseId, courseId);
     }
 

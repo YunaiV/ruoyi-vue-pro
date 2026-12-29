@@ -1,8 +1,15 @@
 package cn.iocoder.yudao.module.lms.controller.admin.plan.vo.schedule;
 
+import cn.hutool.core.util.StrUtil;
+import cn.hutool.http.HttpUtil;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.framework.dict.validation.InDict;
+import cn.iocoder.yudao.module.lms.enums.DictTypeConstants;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScheduleTypeEnum;
+import cn.iocoder.yudao.module.lms.util.LmsPlanScheduleUtils;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -30,7 +37,7 @@ public class LmsPlanScheduleSaveReqVO {
     @Size(max = 100, message = "日程标题长度不能超过 100 个字符")
     private String title;
 
-    @Schema(description = "排课类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "排课类型，参见 LmsPlanScheduleTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "排课类型不能为空")
     @InEnum(value = LmsPlanScheduleTypeEnum.class, message = "排课类型必须是 {value}")
     private Integer type;
@@ -54,8 +61,8 @@ public class LmsPlanScheduleSaveReqVO {
     @Size(max = 255, message = "线下地点长度不能超过 255 个字符")
     private String location;
 
-    @Schema(description = "直播平台，参见字典 lms_live_platform", example = "1")
-    @Size(max = 64, message = "直播平台长度不能超过 64 个字符")
+    @Schema(description = "直播平台，参见字典 lms_live_platform，为空表示无", example = "1")
+    @InDict(type = DictTypeConstants.LMS_LIVE_PLATFORM, message = "直播平台必须是 {value}")
     private String livePlatform;
 
     @Schema(description = "参会链接", example = "https://meeting.example.com/1")
@@ -71,5 +78,38 @@ public class LmsPlanScheduleSaveReqVO {
     @Schema(description = "迟到宽限，单位：分钟", example = "10")
     @Min(value = 0, message = "迟到宽限不能小于 0")
     private Integer lateMinutes;
+
+    /**
+     * 设置直播平台；前端未选择时会传空字符串，统一转成 null，避免被 {@link InDict} 判定为无效的字典值
+     *
+     * @param livePlatform 直播平台
+     * @return 自身
+     */
+    public LmsPlanScheduleSaveReqVO setLivePlatform(String livePlatform) {
+        this.livePlatform = StrUtil.emptyToNull(livePlatform);
+        return this;
+    }
+
+    @AssertTrue(message = "排课结束时间必须晚于开始时间")
+    @JsonIgnore
+    public boolean isTimeValid() {
+        return startTime == null || endTime == null || endTime.isAfter(startTime);
+    }
+
+    @AssertTrue(message = "签到关闭时间必须晚于签到开放时间")
+    @JsonIgnore
+    public boolean isSignInTimeValid() {
+        if (startTime == null || endTime == null) {
+            return true;
+        }
+        return LmsPlanScheduleUtils.getSignInEndTime(signInEndTime, endTime)
+                .isAfter(LmsPlanScheduleUtils.getSignInStartTime(signInStartTime, startTime));
+    }
+
+    @AssertTrue(message = "参会链接必须以 http:// 或 https:// 开头")
+    @JsonIgnore
+    public boolean isJoinUrlValid() {
+        return StrUtil.isEmpty(joinUrl) || HttpUtil.isHttp(joinUrl) || HttpUtil.isHttps(joinUrl);
+    }
 
 }

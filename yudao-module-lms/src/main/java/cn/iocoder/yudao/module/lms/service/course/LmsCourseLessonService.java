@@ -18,7 +18,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface LmsCourseLessonService {
 
     /**
-     * 新增课时，排在章节最后，并重算课程的课时数
+     * 新增课时，排在章节最后，并增加课程的课时数
      *
      * @param createReqVO 新增信息
      * @return 课时编号
@@ -26,7 +26,7 @@ public interface LmsCourseLessonService {
     Long createLesson(LmsCourseLessonSaveReqVO createReqVO);
 
     /**
-     * 批量新增课时，用于复制课程，不重算课程的课时数
+     * 批量新增课时，用于复制课程，不更新课程的课时数
      *
      * @param lessons 课时列表，新增后会回填编号
      */
@@ -47,7 +47,7 @@ public interface LmsCourseLessonService {
     void updateLessonList(List<LmsCourseLessonDO> lessons);
 
     /**
-     * 删除课时；已有学习记录时不允许删除
+     * 删除课时，并刷新学习中的选课进度；已有学习记录时不允许删除
      *
      * @param id 课时编号
      */
@@ -58,7 +58,7 @@ public interface LmsCourseLessonService {
      *
      * @param courseId 课程编号
      */
-    void deleteLessonByCourseId(Long courseId);
+    void deleteLessonListByCourseId(Long courseId);
 
     /**
      * 查询课时
@@ -105,14 +105,6 @@ public interface LmsCourseLessonService {
         List<LmsCourseLessonDO> lessons = getLessonList(ids);
         return convertMap(lessons, LmsCourseLessonDO::getId);
     }
-
-    /**
-     * 查询课程的课时数量
-     *
-     * @param courseId 课程编号
-     * @return 课时数量
-     */
-    Long getLessonCountByCourseId(Long courseId);
 
     /**
      * 查询章节的课时数量

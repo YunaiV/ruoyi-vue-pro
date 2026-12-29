@@ -16,21 +16,21 @@ import java.util.List;
 public interface LmsFavoriteMapper extends BaseMapperX<LmsFavoriteDO> {
 
     default LmsFavoriteDO selectByUserIdAndCourseId(Long userId, Long courseId) {
-        return selectFirstOne(LmsFavoriteDO::getUserId, userId, LmsFavoriteDO::getCourseId, courseId);
+        return selectOne(LmsFavoriteDO::getUserId, userId, LmsFavoriteDO::getCourseId, courseId);
     }
 
     default List<LmsFavoriteDO> selectListByUserId(Long userId) {
         return selectList(LmsFavoriteDO::getUserId, userId);
     }
 
-    default int deleteByUserIdAndCourseId(Long userId, Long courseId) {
-        return delete(new LambdaQueryWrapperX<LmsFavoriteDO>()
+    default void deleteListByUserIdAndCourseId(Long userId, Long courseId) {
+        delete(new LambdaQueryWrapperX<LmsFavoriteDO>()
                 .eq(LmsFavoriteDO::getUserId, userId)
                 .eq(LmsFavoriteDO::getCourseId, courseId));
     }
 
-    default int deleteByCourseId(Long courseId) {
-        return delete(LmsFavoriteDO::getCourseId, courseId);
+    default void deleteListByCourseId(Long courseId) {
+        delete(LmsFavoriteDO::getCourseId, courseId);
     }
 
 }

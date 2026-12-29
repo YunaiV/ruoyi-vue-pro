@@ -2,7 +2,6 @@ package cn.iocoder.yudao.module.lms.controller.admin.teaching;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
-import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -41,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.findFirst;
@@ -68,18 +68,18 @@ public class LmsTeachingHomeworkController {
     @Operation(summary = "获得作业批改分页", description = "默认只查询本人课程的最新一轮提交")
     @PreAuthorize("@ss.hasPermission('lms:teaching-homework:query')")
     public CommonResult<PageResult<LmsHomeworkRespVO>> getHomeworkPage(@Valid LmsTeachingHomeworkPageReqVO pageReqVO) {
-        PageResult<LmsHomeworkRecordDO> pageResult = homeworkService.getHomeworkPage(getLoginUserId(), pageReqVO);
+        PageResult<LmsHomeworkRecordDO> pageResult = homeworkService.getHomeworkPage(pageReqVO, getLoginUserId());
         return success(new PageResult<>(buildHomeworkList(pageResult.getList()), pageResult.getTotal()));
     }
 
-    // TODO DONE @AI：链式调用；其他也检查下；已改为链式调用，并检查处理 LMS 模块内其它同类写法
     @GetMapping("/get")
     @Operation(summary = "获得作业详情与历史提交")
     @Parameter(name = "id", description = "作业记录编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:teaching-homework:query')")
     public CommonResult<LmsTeachingHomeworkDetailRespVO> getHomework(@RequestParam("id") Long id) {
-        LmsHomeworkRecordDO homework = homeworkService.getHomework(getLoginUserId(), id);
-        List<LmsHomeworkRespVO> histories = buildHomeworkList(homeworkService.getHomeworkList(homework.getLessonRecordId()));
+        LmsHomeworkRecordDO homework = homeworkService.getHomework(id, getLoginUserId());
+        List<LmsHomeworkRecordDO> homeworks = homeworkService.getHomeworkList(homework.getLessonRecordId());
+        List<LmsHomeworkRespVO> histories = buildHomeworkList(homeworks);
         return success(new LmsTeachingHomeworkDetailRespVO()
                 .setHomework(findFirst(histories, history -> history.getId().equals(id)))
                 .setHistories(histories));
@@ -89,7 +89,7 @@ public class LmsTeachingHomeworkController {
     @Operation(summary = "批改通过")
     @PreAuthorize("@ss.hasPermission('lms:teaching-homework:grade')")
     public CommonResult<Boolean> approveHomework(@Valid @RequestBody LmsTeachingHomeworkApproveReqVO approveReqVO) {
-        homeworkService.approveHomework(getLoginUserId(), approveReqVO);
+        homeworkService.approveHomework(approveReqVO, getLoginUserId());
         return success(true);
     }
 
@@ -97,7 +97,7 @@ public class LmsTeachingHomeworkController {
     @Operation(summary = "退回重交")
     @PreAuthorize("@ss.hasPermission('lms:teaching-homework:grade')")
     public CommonResult<Boolean> rejectHomework(@Valid @RequestBody LmsTeachingHomeworkRejectReqVO rejectReqVO) {
-        homeworkService.rejectHomework(getLoginUserId(), rejectReqVO);
+        homeworkService.rejectHomework(rejectReqVO, getLoginUserId());
         return success(true);
     }
 
