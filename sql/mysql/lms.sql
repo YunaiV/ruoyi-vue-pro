@@ -88,6 +88,8 @@ CREATE TABLE IF NOT EXISTS `lms_course_lesson` (
   `content`          mediumtext    NULL COMMENT '图文正文或作业要求（类型 4/6）',
   `duration`         int           NOT NULL DEFAULT 0 COMMENT '音视频时长，单位：秒',
   `instructor_notes` mediumtext    NULL COMMENT '讲师备注（严禁进入学员端 VO）',
+  `published`        bit(1)        NOT NULL DEFAULT b'1' COMMENT '是否发布（0 草稿仅管理端可见，1 已发布学员可见）',
+  `preview`          bit(1)        NOT NULL DEFAULT b'0' COMMENT '是否允许未选课试看',
   `sort`             int           NOT NULL DEFAULT 0 COMMENT '章内显示顺序',
   `creator`          varchar(64)   DEFAULT '' COMMENT '创建者',
   `create_time`      datetime      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',

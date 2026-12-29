@@ -199,6 +199,26 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testUpdateCourseStatus_draftLesson() {
+        // mock 数据：只有草稿课时
+        Long id = createDraftCourse().getId();
+        LmsCourseLessonDO draft = createLesson(id, LmsLessonTypeEnum.VIDEO, 0, 1);
+        lessonMapper.updateById(new LmsCourseLessonDO().setId(draft.getId()).setPublished(false));
+
+        // 调用，并断言异常：草稿课时不算作课时，也不校验时长
+        assertServiceException(() -> courseService.updateCourseStatus(id, LmsCourseStatusEnum.PUBLISHED.getStatus()),
+                COURSE_PUBLISH_NO_LESSON);
+
+        // mock 数据：新增已发布课时
+        createLesson(id, LmsLessonTypeEnum.ARTICLE, 0, 2);
+
+        // 调用
+        courseService.updateCourseStatus(id, LmsCourseStatusEnum.PUBLISHED.getStatus());
+        // 断言：草稿音视频课时未填时长，不影响课程发布
+        assertEquals(LmsCourseStatusEnum.PUBLISHED.getStatus(), courseMapper.selectById(id).getStatus());
+    }
+
+    @Test
     public void testDeleteCourse_success() {
         // mock 数据
         Long id = createDraftCourse().getId();
@@ -463,6 +483,28 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         // 断言：原课程的大纲不受影响
         List<LmsCourseLessonDO> oldLessons = lessonMapper.selectListByCourseId(course.getId());
         assertEquals(Arrays.asList(lesson1.getId(), lesson2.getId()), convertList(oldLessons, LmsCourseLessonDO::getId));
+    }
+
+    @Test
+    public void testCopyCourse_draftLesson() {
+        // mock 数据：已发布且开启试看的课时、草稿课时
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO lesson1 = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
+        lessonMapper.updateById(new LmsCourseLessonDO().setId(lesson1.getId()).setPreview(true));
+        LmsCourseLessonDO lesson2 = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 2);
+        lessonMapper.updateById(new LmsCourseLessonDO().setId(lesson2.getId()).setPublished(false));
+
+        // 调用
+        Long id = courseService.copyCourse(course.getId());
+        // 断言：复制全部课时，课时数只统计已发布课时
+        assertEquals(1, courseMapper.selectById(id).getLessonCount());
+        List<LmsCourseLessonDO> newLessons = lessonMapper.selectListByCourseId(id);
+        assertEquals(2, newLessons.size());
+        // 断言：保留发布状态与试看设置
+        assertTrue(newLessons.get(0).getPublished());
+        assertTrue(newLessons.get(0).getPreview());
+        assertFalse(newLessons.get(1).getPublished());
+        assertFalse(newLessons.get(1).getPreview());
     }
 
     @Test

@@ -67,6 +67,14 @@ public class LmsCourseLessonDO extends TenantBaseDO {
      */
     private String instructorNotes;
     /**
+     * 是否发布：false 草稿，仅管理端可见；true 已发布，学员可见
+     */
+    private Boolean published;
+    /**
+     * 是否允许未选课试看
+     */
+    private Boolean preview;
+    /**
      * 章内显示顺序
      */
     private Integer sort;

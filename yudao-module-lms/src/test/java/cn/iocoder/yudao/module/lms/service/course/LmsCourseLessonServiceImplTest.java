@@ -90,6 +90,94 @@ public class LmsCourseLessonServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateLesson_draft() {
+        // mock 数据
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO lesson = createLesson(course.getId(), 1);
+        // 准备参数：草稿课时
+        LmsCourseLessonSaveReqVO reqVO = buildSaveReqVO(lesson).setPublished(false);
+
+        // 调用
+        Long id = courseLessonService.createLesson(reqVO);
+        // 断言：保存为草稿，不计入课程的课时数
+        assertFalse(lessonMapper.selectById(id).getPublished());
+        assertEquals(course.getLessonCount(), courseMapper.selectById(course.getId()).getLessonCount());
+    }
+
+    @Test
+    public void testCreateLesson_preview() {
+        // mock 数据
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO lesson = createLesson(course.getId(), 1);
+        // 准备参数：开启试看的图文课时、作业课时，以及未传试看的课时
+        LmsCourseLessonSaveReqVO articleReqVO = buildSaveReqVO(lesson).setPreview(true);
+        LmsCourseLessonSaveReqVO homeworkReqVO = buildSaveReqVO(lesson).setType(LmsLessonTypeEnum.HOMEWORK.getType())
+                .setPreview(true);
+        LmsCourseLessonSaveReqVO defaultReqVO = buildSaveReqVO(lesson);
+
+        // 调用
+        Long articleId = courseLessonService.createLesson(articleReqVO);
+        Long homeworkId = courseLessonService.createLesson(homeworkReqVO);
+        Long defaultId = courseLessonService.createLesson(defaultReqVO);
+        // 断言：图文课时允许试看；作业课时强制不允许试看；未传时默认不允许试看、默认已发布
+        assertTrue(lessonMapper.selectById(articleId).getPreview());
+        assertFalse(lessonMapper.selectById(homeworkId).getPreview());
+        LmsCourseLessonDO defaultLesson = lessonMapper.selectById(defaultId);
+        assertFalse(defaultLesson.getPreview());
+        assertTrue(defaultLesson.getPublished());
+    }
+
+    @Test
+    public void testUpdateLesson_publish() {
+        // mock 数据：草稿课时
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO lesson = createLesson(course.getId(), 1, false);
+        // 准备参数：发布课时
+        LmsCourseLessonSaveReqVO reqVO = buildSaveReqVO(lesson).setId(lesson.getId()).setPublished(true);
+
+        // 调用
+        courseLessonService.updateLesson(reqVO);
+        // 断言：课时已发布，并增加课程的课时数
+        assertTrue(lessonMapper.selectById(lesson.getId()).getPublished());
+        assertEquals(course.getLessonCount() + 1, courseMapper.selectById(course.getId()).getLessonCount());
+        // 断言：不刷新选课进度
+        verify(enrollmentService, never()).refreshEnrollmentListProgressByCourseId(eq(course.getId()));
+    }
+
+    @Test
+    public void testUpdateLesson_unpublish() {
+        // mock 数据：已发布课时
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO lesson = createLesson(course.getId(), 1);
+        // 准备参数：转为草稿
+        LmsCourseLessonSaveReqVO reqVO = buildSaveReqVO(lesson).setId(lesson.getId()).setPublished(false);
+
+        // 调用
+        courseLessonService.updateLesson(reqVO);
+        // 断言：课时转为草稿，并减少课程的课时数
+        assertFalse(lessonMapper.selectById(lesson.getId()).getPublished());
+        assertEquals(course.getLessonCount() - 1, courseMapper.selectById(course.getId()).getLessonCount());
+        // 断言：刷新课程下的选课进度
+        verify(enrollmentService).refreshEnrollmentListProgressByCourseId(eq(course.getId()));
+    }
+
+    @Test
+    public void testUpdateLesson_publishedUnchanged() {
+        // mock 数据：已发布课时
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO lesson = createLesson(course.getId(), 1);
+        // 准备参数：保持发布，开启试看
+        LmsCourseLessonSaveReqVO reqVO = buildSaveReqVO(lesson).setId(lesson.getId()).setPublished(true).setPreview(true);
+
+        // 调用
+        courseLessonService.updateLesson(reqVO);
+        // 断言：开启试看，课程的课时数不变，也不刷新选课进度
+        assertTrue(lessonMapper.selectById(lesson.getId()).getPreview());
+        assertEquals(course.getLessonCount(), courseMapper.selectById(course.getId()).getLessonCount());
+        verify(enrollmentService, never()).refreshEnrollmentListProgressByCourseId(eq(course.getId()));
+    }
+
+    @Test
     public void testUpdateLesson_success() {
         // mock 数据：已有学习记录
         LmsCourseDO course = createCourse();
@@ -140,6 +228,20 @@ public class LmsCourseLessonServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testDeleteLesson_draft() {
+        // mock 数据：草稿课时
+        LmsCourseDO course = createCourse();
+        Long id = createLesson(course.getId(), 1, false).getId();
+
+        // 调用
+        courseLessonService.deleteLesson(id);
+        // 断言：删除课时，课程的课时数不变，也不刷新选课进度
+        assertNull(lessonMapper.selectById(id));
+        assertEquals(course.getLessonCount(), courseMapper.selectById(course.getId()).getLessonCount());
+        verify(enrollmentService, never()).refreshEnrollmentListProgressByCourseId(eq(course.getId()));
+    }
+
+    @Test
     public void testDeleteLesson_hasRecord() {
         // mock 数据：已有学习记录
         LmsCourseDO course = createCourse();
@@ -187,6 +289,88 @@ public class LmsCourseLessonServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testGetPublishedLessonListByCourseId() {
+        // mock 数据
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO lesson1 = createLesson(course.getId(), 1);
+        createLesson(course.getId(), 2, false); // 草稿课时
+        LmsCourseLessonDO lesson3 = createLesson(course.getId(), 3);
+        createLesson(createCourse().getId(), 1); // 课程不匹配
+
+        // 调用
+        List<LmsCourseLessonDO> lessons = courseLessonService.getPublishedLessonListByCourseId(course.getId());
+        // 断言：只返回已发布课时，按章节顺序排列
+        assertEquals(Arrays.asList(lesson1.getId(), lesson3.getId()), convertList(lessons, LmsCourseLessonDO::getId));
+    }
+
+    @Test
+    public void testGetPublishedLessonListMapByCourseId() {
+        // mock 数据
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO lesson1 = createLesson(course.getId(), 1);
+        createLesson(course.getId(), 2, false); // 草稿课时
+
+        // 调用
+        Map<Long, List<LmsCourseLessonDO>> lessonListMap = courseLessonService.getPublishedLessonListMapByCourseId(course.getId());
+        // 断言：只按章节分组已发布课时
+        assertEquals(Collections.singleton(lesson1.getChapterId()), lessonListMap.keySet());
+        assertEquals(Collections.singletonList(lesson1.getId()),
+                convertList(lessonListMap.get(lesson1.getChapterId()), LmsCourseLessonDO::getId));
+    }
+
+    @Test
+    public void testValidatePreviewLesson_success() {
+        // mock 数据：开启试看的课时
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO lesson = createLesson(course.getId(), 1);
+        lessonMapper.updateById(new LmsCourseLessonDO().setId(lesson.getId()).setPreview(true));
+
+        // 调用
+        LmsCourseLessonDO result = courseLessonService.validatePreviewLesson(course.getId(), lesson.getId());
+        // 断言
+        assertEquals(lesson.getId(), result.getId());
+    }
+
+    @Test
+    public void testValidatePreviewLesson_notExists() {
+        // mock 数据：其他课程开启试看的课时、开启试看的草稿课时
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO otherLesson = createLesson(createCourse().getId(), 1);
+        lessonMapper.updateById(new LmsCourseLessonDO().setId(otherLesson.getId()).setPreview(true));
+        LmsCourseLessonDO draft = createLesson(course.getId(), 2, false);
+        lessonMapper.updateById(new LmsCourseLessonDO().setId(draft.getId()).setPreview(true));
+
+        // 调用，并断言异常：课时不存在
+        assertServiceException(() -> courseLessonService.validatePreviewLesson(course.getId(), -1L), LESSON_NOT_EXISTS);
+
+        // 调用，并断言异常：课时不属于该课程
+        assertServiceException(() -> courseLessonService.validatePreviewLesson(course.getId(), otherLesson.getId()),
+                LESSON_NOT_EXISTS);
+
+        // 调用，并断言异常：草稿课时
+        assertServiceException(() -> courseLessonService.validatePreviewLesson(course.getId(), draft.getId()),
+                LESSON_NOT_EXISTS);
+    }
+
+    @Test
+    public void testValidatePreviewLesson_notPreviewable() {
+        // mock 数据：未开启试看的课时、开启试看的作业课时
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO lesson = createLesson(course.getId(), 1);
+        LmsCourseLessonDO homework = createLesson(course.getId(), 2);
+        lessonMapper.updateById(new LmsCourseLessonDO().setId(homework.getId())
+                .setType(LmsLessonTypeEnum.HOMEWORK.getType()).setPreview(true));
+
+        // 调用，并断言异常：未开启试看
+        assertServiceException(() -> courseLessonService.validatePreviewLesson(course.getId(), lesson.getId()),
+                LESSON_NOT_PREVIEWABLE);
+
+        // 调用，并断言异常：作业课时
+        assertServiceException(() -> courseLessonService.validatePreviewLesson(course.getId(), homework.getId()),
+                LESSON_NOT_PREVIEWABLE);
+    }
+
+    @Test
     public void testGetLessonMap() {
         // mock 数据
         LmsCourseDO course = createCourse();
@@ -208,12 +392,16 @@ public class LmsCourseLessonServiceImplTest extends BaseDbUnitTest {
     }
 
     private LmsCourseLessonDO createLesson(Long courseId, Integer sort) {
+        return createLesson(courseId, sort, true);
+    }
+
+    private LmsCourseLessonDO createLesson(Long courseId, Integer sort, Boolean published) {
         // 每个课时使用独立的章节，按章节顺序排列
         LmsCourseChapterDO chapter = new LmsCourseChapterDO().setCourseId(courseId).setName("章节" + sort).setSort(sort);
         chapterMapper.insert(chapter);
         LmsCourseLessonDO lesson = new LmsCourseLessonDO().setCourseId(courseId).setChapterId(chapter.getId())
                 .setName("课时" + sort).setType(LmsLessonTypeEnum.ARTICLE.getType()).setContent("课时内容")
-                .setDuration(0).setSort(sort);
+                .setDuration(0).setPublished(published).setSort(sort);
         lessonMapper.insert(lesson);
         return lesson;
     }

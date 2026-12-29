@@ -37,6 +37,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 
 /**
@@ -150,14 +151,14 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     }
 
     /**
-     * 校验课程是否满足发布条件：至少有一个课时，音视频课时已设置时长，证书模板存在
+     * 校验课程是否满足发布条件：至少有一个已发布课时，已发布的音视频课时已设置时长，证书模板存在
      *
      * @param course 课程
      */
     @VisibleForTesting
     void validateCourseForPublish(LmsCourseDO course) {
-        // 1. 校验课时
-        List<LmsCourseLessonDO> lessons = courseLessonService.getLessonListByCourseId(course.getId());
+        // 1. 校验已发布课时；草稿课时学员不可见，不参与校验
+        List<LmsCourseLessonDO> lessons = courseLessonService.getPublishedLessonListByCourseId(course.getId());
         if (CollUtil.isEmpty(lessons)) {
             throw exception(COURSE_PUBLISH_NO_LESSON);
         }
@@ -189,12 +190,13 @@ public class LmsCourseServiceImpl implements LmsCourseService {
         List<LmsCourseChapterDO> chapters = courseChapterService.getChapterListByCourseId(source.getId());
         List<LmsCourseLessonDO> lessons = courseLessonService.getLessonListByCourseId(source.getId());
 
-        // 2. 复制课程；名称超长时截断，扣除后缀与省略号（StrUtil.maxLength 超长时追加 "..."）的长度
+        // 2. 复制课程；名称超长时截断，扣除后缀与省略号（StrUtil.maxLength 超长时追加 "..."）的长度；课时数只统计已发布课时
         int nameMaxLength = LmsCourseDO.NAME_MAX_LENGTH - COPY_NAME_SUFFIX.length() - "...".length();
         String name = StrUtil.maxLength(source.getName(), nameMaxLength) + COPY_NAME_SUFFIX;
+        int lessonCount = filterList(lessons, item -> Boolean.TRUE.equals(item.getPublished())).size();
         LmsCourseDO course = BeanUtils.toBean(source, LmsCourseDO.class, item -> item.setId(null)
                 .setName(name).setStatus(LmsCourseStatusEnum.DRAFT.getStatus()).setPublishTime(null)
-                .setLessonCount(lessons.size()).clean());
+                .setLessonCount(lessonCount).clean());
         courseMapper.insert(course);
 
         // 3.1 复制章节

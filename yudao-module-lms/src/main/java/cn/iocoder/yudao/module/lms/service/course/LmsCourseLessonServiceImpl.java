@@ -27,6 +27,7 @@ import java.util.Map;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertListByFlatMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 
 /**
@@ -64,8 +65,10 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
         int sort = getNextLessonSort(createReqVO.getChapterId());
         LmsCourseLessonDO lesson = buildLesson(createReqVO).setSort(sort);
         lessonMapper.insert(lesson);
-        // 2.2 增加课时数
-        courseService.updateCourseLessonCountIncr(createReqVO.getCourseId(), 1);
+        // 2.2 已发布时增加课时数；草稿课时学员不可见，不计入课时数
+        if (Boolean.TRUE.equals(lesson.getPublished())) {
+            courseService.updateCourseLessonCountIncr(createReqVO.getCourseId(), 1);
+        }
         return lesson.getId();
     }
 
@@ -78,6 +81,7 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateLesson(LmsCourseLessonSaveReqVO updateReqVO) {
         // 1.1 校验课程、课时与章节存在
         courseService.validateCourseExists(updateReqVO.getCourseId());
@@ -99,6 +103,17 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
             updateObj.setSort(sort);
         }
         lessonMapper.updateById(updateObj);
+
+        // 3. 发布状态变化时，同步课时数
+        boolean oldPublished = Boolean.TRUE.equals(lesson.getPublished());
+        boolean newPublished = Boolean.TRUE.equals(updateObj.getPublished());
+        if (!oldPublished && newPublished) {
+            courseService.updateCourseLessonCountIncr(lesson.getCourseId(), 1);
+        } else if (oldPublished && !newPublished) {
+            courseService.updateCourseLessonCountDecr(lesson.getCourseId(), 1);
+            // 提交后分批刷新学习中的选课进度；避免学员已学完其余课时，却因转为草稿的课时一直停留在学习中
+            JdbcUtils.executeAfterCommit(() -> enrollmentService.refreshEnrollmentListProgressByCourseId(lesson.getCourseId()));
+        }
     }
 
     @Override
@@ -121,7 +136,7 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
     }
 
     /**
-     * 构建课时，按类型只保留有效字段，避免切换类型后残留旧内容
+     * 构建课时，按类型只保留有效字段，避免切换类型后残留旧内容；作业课时不支持试看
      *
      * @param reqVO 课时信息
      * @return 课时
@@ -129,11 +144,14 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
     private LmsCourseLessonDO buildLesson(LmsCourseLessonSaveReqVO reqVO) {
         boolean file = LmsLessonTypeEnum.isFile(reqVO.getType());
         boolean link = LmsLessonTypeEnum.LINK.getType().equals(reqVO.getType());
+        boolean homework = LmsLessonTypeEnum.HOMEWORK.getType().equals(reqVO.getType());
         return BeanUtils.toBean(reqVO, LmsCourseLessonDO.class, lesson -> lesson
                 .setUrl(file || link ? reqVO.getUrl() : "")
                 .setContent(file || link ? "" : reqVO.getContent())
                 .setDuration(LmsLessonTypeEnum.isMedia(reqVO.getType()) ? reqVO.getDuration() : 0)
-                .setInstructorNotes(StrUtil.nullToEmpty(reqVO.getInstructorNotes())));
+                .setInstructorNotes(StrUtil.nullToEmpty(reqVO.getInstructorNotes()))
+                .setPublished(ObjUtil.defaultIfNull(reqVO.getPublished(), Boolean.TRUE))
+                .setPreview(reqVO.getPreview() == null || homework ? Boolean.FALSE : reqVO.getPreview()));
     }
 
     @Override
@@ -151,11 +169,12 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
         if (deleteCount == 0) {
             throw exception(LESSON_NOT_EXISTS);
         }
-        // 2.2 减少课时数
-        courseService.updateCourseLessonCountDecr(lesson.getCourseId(), 1);
-
-        // 3. 提交后分批刷新学习中的选课进度；避免学员已学完其余课时，却因删除的课时一直停留在学习中
-        JdbcUtils.executeAfterCommit(() -> enrollmentService.refreshEnrollmentListProgressByCourseId(lesson.getCourseId()));
+        // 2.2 已发布时减少课时数，并在提交后分批刷新学习中的选课进度；避免学员已学完其余课时，却因删除的课时一直停留在学习中
+        // 草稿课时未计入课时数，也不影响选课进度，无需处理
+        if (Boolean.TRUE.equals(lesson.getPublished())) {
+            courseService.updateCourseLessonCountDecr(lesson.getCourseId(), 1);
+            JdbcUtils.executeAfterCommit(() -> enrollmentService.refreshEnrollmentListProgressByCourseId(lesson.getCourseId()));
+        }
     }
 
     @Override
@@ -178,12 +197,36 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
     }
 
     @Override
+    public LmsCourseLessonDO validatePreviewLesson(Long courseId, Long lessonId) {
+        // 1. 校验课时属于该课程，且已发布
+        LmsCourseLessonDO lesson = getLesson(lessonId);
+        boolean visible = lesson != null && ObjUtil.equal(lesson.getCourseId(), courseId)
+                && Boolean.TRUE.equals(lesson.getPublished());
+        if (!visible) {
+            throw exception(LESSON_NOT_EXISTS);
+        }
+        // 2. 校验课时已开启试看，且不是作业课时
+        boolean previewable = Boolean.TRUE.equals(lesson.getPreview())
+                && ObjUtil.notEqual(lesson.getType(), LmsLessonTypeEnum.HOMEWORK.getType());
+        if (!previewable) {
+            throw exception(LESSON_NOT_PREVIEWABLE);
+        }
+        return lesson;
+    }
+
+    @Override
     public List<LmsCourseLessonDO> getLessonListByCourseId(Long courseId) {
         List<LmsCourseChapterDO> chapters = courseChapterService.getChapterListByCourseId(courseId);
         List<LmsCourseLessonDO> lessons = lessonMapper.selectListByCourseId(courseId);
         Map<Long, List<LmsCourseLessonDO>> lessonMap = convertMultiMap(lessons, LmsCourseLessonDO::getChapterId);
         return convertListByFlatMap(chapters, chapter ->
                 lessonMap.getOrDefault(chapter.getId(), Collections.emptyList()).stream());
+    }
+
+    @Override
+    public List<LmsCourseLessonDO> getPublishedLessonListByCourseId(Long courseId) {
+        List<LmsCourseLessonDO> lessons = getLessonListByCourseId(courseId);
+        return filterList(lessons, lesson -> Boolean.TRUE.equals(lesson.getPublished()));
     }
 
     @Override

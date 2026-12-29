@@ -34,6 +34,12 @@ public class LmsCourseLessonRespVO {
     @Schema(description = "讲师备注", example = "重点讲解")
     private String instructorNotes;
 
+    @Schema(description = "是否发布：false 草稿，仅管理端可见；true 已发布，学员可见", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+    private Boolean published;
+
+    @Schema(description = "是否允许未选课试看", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+    private Boolean preview;
+
     @Schema(description = "章内显示顺序", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer sort;
 

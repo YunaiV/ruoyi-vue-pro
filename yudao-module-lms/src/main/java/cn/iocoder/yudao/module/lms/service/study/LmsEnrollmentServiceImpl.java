@@ -236,8 +236,8 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
             return enrollment;
         }
 
-        // 2. 汇总课时学习记录；已完课的不因新增课时回退
-        List<LmsCourseLessonDO> lessons = courseLessonService.getLessonListByCourseId(enrollment.getCourseId());
+        // 2. 汇总已发布课时的学习记录；草稿课时不计入进度，已完课的不因新增课时回退
+        List<LmsCourseLessonDO> lessons = courseLessonService.getPublishedLessonListByCourseId(enrollment.getCourseId());
         Set<Long> lessonIds = convertSet(lessons, LmsCourseLessonDO::getId);
         List<LmsLessonRecordDO> records = learnService.getLessonRecordListByEnrollmentId(id);
         records = filterList(records, record -> lessonIds.contains(record.getLessonId()));

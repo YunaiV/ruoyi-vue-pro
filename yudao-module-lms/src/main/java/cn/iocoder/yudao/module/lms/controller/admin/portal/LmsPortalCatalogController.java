@@ -35,6 +35,7 @@ import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
 import cn.iocoder.yudao.module.lms.service.study.LmsFavoriteService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
@@ -101,6 +102,21 @@ public class LmsPortalCatalogController {
     public CommonResult<LmsPortalCourseRespVO> getCourse(@RequestParam("id") Long id) {
         LmsCourseDO course = courseService.validateCatalogCourse(id);
         return success(buildCourseDetail(course, getLoginUserId()));
+    }
+
+    @GetMapping("/get-lesson-preview")
+    @Operation(summary = "试看课程课时", description = "仅支持开放选课课程中已发布且开启试看的课时，不包含讲师备注")
+    @Parameters({
+            @Parameter(name = "courseId", description = "课程编号", required = true, example = "1024"),
+            @Parameter(name = "lessonId", description = "课时编号", required = true, example = "2048")
+    })
+    @PreAuthorize("@ss.hasPermission('lms:portal-catalog:query')")
+    public CommonResult<LmsCourseLessonRespVO> getLessonPreview(@RequestParam("courseId") Long courseId,
+                                                                @RequestParam("lessonId") Long lessonId) {
+        courseService.validateCatalogCourse(courseId);
+        LmsCourseLessonDO lesson = courseLessonService.validatePreviewLesson(courseId, lessonId);
+        // 讲师备注严禁返回学员端
+        return success(BeanUtils.toBean(lesson, LmsCourseLessonRespVO.class, respVO -> respVO.setInstructorNotes(null)));
     }
 
     @PostMapping("/join-course")
@@ -174,7 +190,7 @@ public class LmsPortalCatalogController {
         Map<Long, LmsLecturerDO> lecturerMap = lecturerService.getLecturerMap(course.getLecturerIds());
         List<LmsLecturerDO> lecturers = convertList(course.getLecturerIds(), lecturerMap::get);
         List<LmsCourseChapterDO> chapters = courseChapterService.getChapterListByCourseId(course.getId());
-        Map<Long, List<LmsCourseLessonDO>> lessonMap = courseLessonService.getLessonListMapByCourseId(course.getId());
+        Map<Long, List<LmsCourseLessonDO>> lessonMap = courseLessonService.getPublishedLessonListMapByCourseId(course.getId());
         Set<Long> favoriteIds = favoriteService.getFavoriteCourseIds(userId);
         Map<Long, Long> enrollmentIdMap = enrollmentService.getSelfEnrollmentIdMap(userId, Collections.singleton(course.getId()));
         // 2. 拼接数据
@@ -186,11 +202,12 @@ public class LmsPortalCatalogController {
                 .setLecturers(convertList(lecturers, lecturer -> new LmsLecturerRespVO().setId(lecturer.getId())
                         .setName(lecturer.getName()).setPosition(lecturer.getPosition())
                         .setAvatar(lecturer.getAvatar()).setIntroduction(lecturer.getIntroduction())))
-                // 课时只返回摘要，不返回讲师备注与课时内容
+                // 课时只返回已发布课时的摘要，不返回讲师备注与课时内容
                 .setChapters(BeanUtils.toBean(chapters, LmsCourseChapterRespVO.class, chapter ->
                         chapter.setLessons(convertList(lessonMap.get(chapter.getId()), lesson -> new LmsCourseLessonRespVO()
                                 .setId(lesson.getId()).setChapterId(lesson.getChapterId()).setName(lesson.getName())
-                                .setType(lesson.getType()).setDuration(lesson.getDuration()).setSort(lesson.getSort())))));
+                                .setType(lesson.getType()).setDuration(lesson.getDuration()).setSort(lesson.getSort())
+                                .setPreview(Boolean.TRUE.equals(lesson.getPreview()))))));
     }
 
     private List<LmsPortalPlanCatalogRespVO> buildPlanList(List<LmsPlanDO> list, Long userId) {

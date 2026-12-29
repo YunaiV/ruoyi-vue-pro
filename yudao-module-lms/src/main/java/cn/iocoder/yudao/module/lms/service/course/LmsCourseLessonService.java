@@ -18,7 +18,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface LmsCourseLessonService {
 
     /**
-     * 新增课时，排在章节最后，并增加课程的课时数
+     * 新增课时，排在章节最后；已发布时增加课程的课时数
      *
      * @param createReqVO 新增信息
      * @return 课时编号
@@ -33,7 +33,7 @@ public interface LmsCourseLessonService {
     void createLessonList(List<LmsCourseLessonDO> lessons);
 
     /**
-     * 更新课时；已有学习记录时不允许修改类型
+     * 更新课时；已有学习记录时不允许修改类型，发布状态变化时同步课程的课时数
      *
      * @param updateReqVO 修改信息
      */
@@ -47,7 +47,7 @@ public interface LmsCourseLessonService {
     void updateLessonList(List<LmsCourseLessonDO> lessons);
 
     /**
-     * 删除课时，并刷新学习中的选课进度；已有学习记录时不允许删除
+     * 删除课时；已有学习记录时不允许删除，删除已发布课时时减少课程的课时数并刷新学习中的选课进度
      *
      * @param id 课时编号
      */
@@ -69,6 +69,15 @@ public interface LmsCourseLessonService {
     LmsCourseLessonDO getLesson(Long id);
 
     /**
+     * 校验课时允许未选课试看：属于该课程、已发布、已开启试看，且不是作业课时
+     *
+     * @param courseId 课程编号
+     * @param lessonId 课时编号
+     * @return 课时
+     */
+    LmsCourseLessonDO validatePreviewLesson(Long courseId, Long lessonId);
+
+    /**
      * 查询课程的课时列表
      *
      * @param courseId 课程编号
@@ -84,6 +93,25 @@ public interface LmsCourseLessonService {
      */
     default Map<Long, List<LmsCourseLessonDO>> getLessonListMapByCourseId(Long courseId) {
         List<LmsCourseLessonDO> lessons = getLessonListByCourseId(courseId);
+        return convertMultiMap(lessons, LmsCourseLessonDO::getChapterId);
+    }
+
+    /**
+     * 查询课程的已发布课时列表，不包含草稿课时
+     *
+     * @param courseId 课程编号
+     * @return 已发布课时列表，按章节顺序、章内顺序排列
+     */
+    List<LmsCourseLessonDO> getPublishedLessonListByCourseId(Long courseId);
+
+    /**
+     * 查询课程的已发布课时列表 Map，不包含草稿课时
+     *
+     * @param courseId 课程编号
+     * @return 已发布课时列表 Map，KEY 为章节编号，课时按章内顺序排列
+     */
+    default Map<Long, List<LmsCourseLessonDO>> getPublishedLessonListMapByCourseId(Long courseId) {
+        List<LmsCourseLessonDO> lessons = getPublishedLessonListByCourseId(courseId);
         return convertMultiMap(lessons, LmsCourseLessonDO::getChapterId);
     }
 

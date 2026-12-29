@@ -53,6 +53,12 @@ public class LmsCourseLessonSaveReqVO {
     @Schema(description = "讲师备注，仅管理端可见", example = "重点讲解")
     private String instructorNotes;
 
+    @Schema(description = "是否发布：false 草稿，仅管理端可见；true 已发布，学员可见。为空时默认 true", example = "true")
+    private Boolean published;
+
+    @Schema(description = "是否允许未选课试看，作业课时不支持试看。为空时默认 false", example = "false")
+    private Boolean preview;
+
     @AssertTrue(message = "该类型课时必须填写内容")
     @JsonIgnore
     public boolean isContentValid() {

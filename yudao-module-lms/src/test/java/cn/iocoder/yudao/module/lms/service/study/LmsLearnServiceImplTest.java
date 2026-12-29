@@ -240,6 +240,50 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testValidateLessonAccess_draft() {
+        // mock 数据：草稿课时
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO draft = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
+        lessonMapper.updateById(new LmsCourseLessonDO().setId(draft.getId()).setPublished(false));
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+
+        // 调用，并断言异常：草稿课时按不存在处理
+        assertServiceException(() -> learnService.validateLessonAccess(enrollment.getId(), draft.getId(), STUDENT_ID),
+                LESSON_NOT_EXISTS);
+
+        // 调用，并断言异常：草稿课时无法完成
+        assertServiceException(() -> learnService.completeLesson(enrollment.getId(), draft.getId(), STUDENT_ID),
+                LESSON_NOT_EXISTS);
+        // 断言：没有生成学习记录
+        assertEquals(0, lessonRecordMapper.selectCount());
+    }
+
+    @Test
+    public void testGetLearn_draftHidden() {
+        // mock 数据：按顺序学习的课程，中间的课时为草稿
+        LmsCourseDO course = createCourse(new LmsCourseDO().setSequential(true));
+        LmsCourseLessonDO first = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
+        LmsCourseLessonDO draft = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 2);
+        lessonMapper.updateById(new LmsCourseLessonDO().setId(draft.getId()).setPublished(false));
+        LmsCourseLessonDO third = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 3);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+
+        // 调用
+        LmsLearnRespBO respBO = learnService.getLearn(enrollment.getId(), STUDENT_ID);
+        // 断言：大纲不包含草稿课时，草稿课时也不参与解锁计算
+        assertEquals(Arrays.asList(first.getId(), third.getId()), convertList(respBO.getLessons(), LmsCourseLessonDO::getId));
+        assertEquals(Collections.singleton(third.getId()), respBO.getLockedLessonIds());
+
+        // 调用：完成全部已发布课时
+        learnService.completeLesson(enrollment.getId(), first.getId(), STUDENT_ID);
+        learnService.completeLesson(enrollment.getId(), third.getId(), STUDENT_ID);
+        // 断言：草稿课时不计入进度，选课完成
+        LmsEnrollmentDO dbEnrollment = enrollmentMapper.selectById(enrollment.getId());
+        assertEquals(LmsEnrollmentStatusEnum.FINISHED.getStatus(), dbEnrollment.getStatus());
+        assertEquals(2, dbEnrollment.getFinishedLessonCount());
+    }
+
+    @Test
     public void testHeartbeat_success() {
         // mock 数据：200 秒的视频，不允许拖动与倍速
         LmsCourseDO course = createCourse(new LmsCourseDO().setAllowDrag(false).setAllowSpeed(false));

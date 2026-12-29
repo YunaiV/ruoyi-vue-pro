@@ -44,6 +44,7 @@ public interface ErrorCodeConstants {
     ErrorCode LESSON_HAS_RECORD_CANNOT_DELETE = new ErrorCode(1_081_001_201, "课时已有学习记录，无法删除。需要大改时请复制课程");
     ErrorCode LESSON_HAS_RECORD_CANNOT_CHANGE_TYPE = new ErrorCode(1_081_001_202, "课时已有学习记录，无法修改课时类型");
     ErrorCode LESSON_DURATION_REQUIRED = new ErrorCode(1_081_001_204, "音视频课时【{}】必须填写时长");
+    ErrorCode LESSON_NOT_PREVIEWABLE = new ErrorCode(1_081_001_205, "该课时未开放试看");
 
     // ========== 培训计划 1-081-002-000 ==========
     ErrorCode PLAN_NOT_EXISTS = new ErrorCode(1_081_002_000, "培训计划不存在");

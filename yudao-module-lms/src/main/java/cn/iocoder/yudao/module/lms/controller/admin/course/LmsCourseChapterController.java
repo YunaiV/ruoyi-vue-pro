@@ -98,7 +98,8 @@ public class LmsCourseChapterController {
         return BeanUtils.toBean(chapters, LmsCourseChapterRespVO.class, chapter ->
                 chapter.setLessons(convertList(lessonMap.get(chapter.getId()), lesson -> new LmsCourseLessonRespVO()
                         .setId(lesson.getId()).setChapterId(lesson.getChapterId()).setName(lesson.getName())
-                        .setType(lesson.getType()).setDuration(lesson.getDuration()).setSort(lesson.getSort()))));
+                        .setType(lesson.getType()).setDuration(lesson.getDuration()).setSort(lesson.getSort())
+                        .setPublished(lesson.getPublished()).setPreview(lesson.getPreview()))));
     }
 
 }

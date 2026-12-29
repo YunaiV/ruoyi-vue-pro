@@ -148,8 +148,8 @@ public class LmsLearnServiceImpl implements LmsLearnService {
         LmsEnrollmentDO enrollment = validateEnrollmentAccess(enrollmentId, userId);
         LmsCourseDO course = courseService.validateCourseExists(enrollment.getCourseId());
 
-        // 2. 校验课时属于该课程，且已解锁
-        List<LmsCourseLessonDO> lessons = courseLessonService.getLessonListByCourseId(course.getId());
+        // 2. 校验课时属于该课程且已发布，且已解锁
+        List<LmsCourseLessonDO> lessons = courseLessonService.getPublishedLessonListByCourseId(course.getId());
         LmsCourseLessonDO lesson = findFirst(lessons, item -> item.getId().equals(lessonId));
         if (lesson == null) {
             throw exception(LESSON_NOT_EXISTS);
@@ -207,9 +207,9 @@ public class LmsLearnServiceImpl implements LmsLearnService {
         LmsEnrollmentDO enrollment = validateEnrollmentAccess(enrollmentId, userId);
         LmsCourseDO course = courseService.validateCourseExists(enrollment.getCourseId());
 
-        // 2. 查询大纲与学习记录
+        // 2. 查询大纲与学习记录；只返回已发布课时
         List<LmsCourseChapterDO> chapters = courseChapterService.getChapterListByCourseId(course.getId());
-        List<LmsCourseLessonDO> lessons = courseLessonService.getLessonListByCourseId(course.getId());
+        List<LmsCourseLessonDO> lessons = courseLessonService.getPublishedLessonListByCourseId(course.getId());
         List<LmsLessonRecordDO> records = lessonRecordMapper.selectListByEnrollmentId(enrollmentId);
         Map<Long, LmsLessonRecordDO> recordMap = convertMap(records, LmsLessonRecordDO::getLessonId);
 
