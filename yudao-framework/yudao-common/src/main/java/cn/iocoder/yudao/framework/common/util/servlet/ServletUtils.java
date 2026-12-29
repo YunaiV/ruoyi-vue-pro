@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.framework.common.util.servlet;
 
+import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.servlet.JakartaServletUtil;
 import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
@@ -13,6 +14,7 @@ import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.Map;
@@ -150,6 +152,27 @@ public class ServletUtils {
     public static void writeAttachment(HttpServletResponse response, String filename, String contentType,
                                        byte[] content) throws IOException {
         writeContent(response, "attachment", filename, contentType, content);
+    }
+
+    /**
+     * 输出附件，由浏览器下载：从文件流式写出，不整个读进内存
+     *
+     * @param response    响应
+     * @param filename    附件名
+     * @param contentType 内容类型
+     * @param file        文件
+     * @param deleteFile  是否在输出后删除文件；为 true 时，下载中断也会删除，用于临时文件
+     */
+    public static void writeAttachment(HttpServletResponse response, String filename, String contentType,
+                                       File file, boolean deleteFile) throws IOException {
+        try {
+            response.setContentLengthLong(file.length());
+            FileUtil.writeToStream(file, getAttachmentOutputStream(response, filename, contentType));
+        } finally {
+            if (deleteFile) {
+                FileUtil.del(file);
+            }
+        }
     }
 
     /**

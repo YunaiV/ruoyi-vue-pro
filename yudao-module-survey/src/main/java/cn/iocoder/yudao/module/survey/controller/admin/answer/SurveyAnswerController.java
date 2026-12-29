@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.survey.controller.admin.answer;
 
-import cn.hutool.core.io.FileUtil;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
+import cn.iocoder.yudao.framework.common.enums.ContentTypeEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
@@ -31,18 +31,6 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 @RequestMapping("/survey/answer")
 @Validated
 public class SurveyAnswerController {
-
-    /**
-     * Excel（xlsx）文件的响应类型
-     */
-    // TODO @AI：这个全局是不是有枚举哦？拿过去？
-    private static final String CONTENT_TYPE_EXCEL =
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-    /**
-     * ZIP 压缩包的响应类型
-     */
-    // TODO @AI：这个全局是不是有枚举哦？拿过去？
-    private static final String CONTENT_TYPE_ZIP = "application/zip";
 
     @Resource
     private SurveyAnswerService answerService;
@@ -99,13 +87,16 @@ public class SurveyAnswerController {
         return success(true);
     }
 
+    // TODO DONE @AI：这个全局是不是有枚举哦？拿过去？；已新增 ContentTypeEnum.XLSX / ZIP 并替换
     @GetMapping("/export-excel")
     @Operation(summary = "导出答卷 Excel")
     @PreAuthorize("@ss.hasPermission('survey:answer:export')")
     @ApiAccessLog(operateType = EXPORT)
     public void exportAnswerExcel(@Valid SurveyAnswerExportReqVO reqVO,
                                   HttpServletResponse response) throws IOException {
-        writeFile(response, answerService.exportAnswerExcel(reqVO, getLoginUserId()), CONTENT_TYPE_EXCEL);
+        SurveyExportFileRespBO exportFile = answerService.exportAnswerExcel(reqVO, getLoginUserId());
+        ServletUtils.writeAttachment(response, exportFile.getFilename(), ContentTypeEnum.XLSX.getType(),
+                exportFile.getFile(), true);
     }
 
     @GetMapping("/export-attachment")
@@ -119,23 +110,9 @@ public class SurveyAnswerController {
             @RequestParam(value = "ids", required = false)
             @Size(max = 500, message = "单次最多导出 500 份答卷的附件") List<Long> ids,
             HttpServletResponse response) throws IOException {
-        writeFile(response, answerService.exportAnswerAttachment(surveyId, ids, getLoginUserId()),
-                CONTENT_TYPE_ZIP);
-    }
-
-    //  TODO @AI：是不是弄到 excelutils 或者哪里？这样复用性更好呀。
-    /**
-     * 输出导出文件，无论下载是否中断都删除临时文件
-     */
-    private static void writeFile(HttpServletResponse response, SurveyExportFileRespBO exportFile,
-                                  String contentType) throws IOException {
-        try {
-            response.setContentLengthLong(exportFile.getFile().length());
-            FileUtil.writeToStream(exportFile.getFile(), ServletUtils.getAttachmentOutputStream(
-                    response, exportFile.getFilename(), contentType));
-        } finally {
-            FileUtil.del(exportFile.getFile());
-        }
+        SurveyExportFileRespBO exportFile = answerService.exportAnswerAttachment(surveyId, ids, getLoginUserId());
+        ServletUtils.writeAttachment(response, exportFile.getFilename(), ContentTypeEnum.ZIP.getType(),
+                exportFile.getFile(), true);
     }
 
 }

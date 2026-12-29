@@ -1,11 +1,16 @@
 package cn.iocoder.yudao.framework.common.util.servlet;
 
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.io.IORuntimeException;
+import cn.iocoder.yudao.framework.common.enums.ContentTypeEnum;
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.WriteListener;
 import jakarta.servlet.http.HttpServletResponseWrapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockHttpServletResponse;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 
@@ -19,6 +24,9 @@ import static org.junit.jupiter.api.Assertions.*;
 public class ServletUtilsTest {
 
     private static final byte[] CONTENT = {1, 2, 3};
+
+    @TempDir
+    private File tempDir;
 
     @Test
     public void testWriteAttachment_defaultContentType() throws IOException {
@@ -48,6 +56,72 @@ public class ServletUtilsTest {
                 response.contentDispositionOnWrite);
         assertEquals(CONTENT.length, response.contentLengthOnWrite);
         assertArrayEquals(CONTENT, response.mock.getContentAsByteArray());
+    }
+
+    @Test
+    public void testWriteAttachment_file() throws IOException {
+        // 准备参数
+        RecordingResponse response = new RecordingResponse();
+        File file = FileUtil.writeBytes(CONTENT, new File(tempDir, "keep.zip"));
+
+        // 调用
+        ServletUtils.writeAttachment(response, "答卷附件.zip", ContentTypeEnum.ZIP.getType(), file, false);
+        // 断言：写内容时，内容类型、中文附件名、内容长度都已设置
+        assertEquals(ContentTypeEnum.ZIP.getType(), response.contentTypeOnWrite);
+        assertEquals("attachment;filename=%E7%AD%94%E5%8D%B7%E9%99%84%E4%BB%B6.zip", response.contentDispositionOnWrite);
+        assertEquals(CONTENT.length, response.contentLengthOnWrite);
+        assertArrayEquals(CONTENT, response.mock.getContentAsByteArray());
+        // 断言：文件保留
+        assertTrue(file.exists());
+    }
+
+    @Test
+    public void testWriteAttachment_deleteFile() throws IOException {
+        // 准备参数
+        RecordingResponse response = new RecordingResponse();
+        File file = FileUtil.writeBytes(CONTENT, new File(tempDir, "delete.zip"));
+
+        // 调用
+        ServletUtils.writeAttachment(response, "答卷附件.zip", ContentTypeEnum.ZIP.getType(), file, true);
+        // 断言：内容完整输出，文件已删除
+        assertArrayEquals(CONTENT, response.mock.getContentAsByteArray());
+        assertFalse(file.exists());
+    }
+
+    @Test
+    public void testWriteAttachment_deleteFileOnError() {
+        // 准备参数：写出时连接已断开
+        HttpServletResponseWrapper response = new HttpServletResponseWrapper(new MockHttpServletResponse()) {
+
+            @Override
+            public ServletOutputStream getOutputStream() {
+                return new ServletOutputStream() {
+
+                    @Override
+                    public void write(int b) throws IOException {
+                        throw new IOException("Broken pipe");
+                    }
+
+                    @Override
+                    public boolean isReady() {
+                        return true;
+                    }
+
+                    @Override
+                    public void setWriteListener(WriteListener writeListener) {
+                    }
+
+                };
+            }
+
+        };
+        File file = FileUtil.writeBytes(CONTENT, new File(tempDir, "error.zip"));
+
+        // 调用，并断言异常
+        assertThrows(IORuntimeException.class, () -> ServletUtils.writeAttachment(
+                response, "答卷附件.zip", ContentTypeEnum.ZIP.getType(), file, true));
+        // 断言：下载中断，文件也已删除
+        assertFalse(file.exists());
     }
 
     @Test

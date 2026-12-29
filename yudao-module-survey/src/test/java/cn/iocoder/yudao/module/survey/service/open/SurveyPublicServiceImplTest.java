@@ -15,9 +15,11 @@ import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyFormQuotaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyFormRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyPublicGateReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyPublicQueryAnswerDetailRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyPublicQueryAnswerReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyPublicQueryAnswerRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyPublicQueryReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyPublicQueryRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyPublicQueryResultRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyPublicQueryUpdateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyPublicRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyPublicSubmitReqVO;
@@ -396,19 +398,17 @@ public class SurveyPublicServiceImplTest extends BaseDbAndRedisUnitTest {
     public void testGetPublicQueryAnswerList_success() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
         createPublicQuery();
+
         // 调用
-        SurveyPublicQueryResultRespVO respVO = publicService.getPublicQueryAnswerList(buildQueryReqVO("芋艿"), ip);
+        List<SurveyPublicQueryAnswerRespVO> answerList = publicService.getPublicQueryAnswerList(buildQueryReqVO("芋艿"), ip);
         // 断言：只返回可见题目
-        assertEquals(Arrays.asList("q_radio", "q_name"), convertList(respVO.getSchema().getQuestions(), SurveyQuestion::getKey));
-        assertNull(respVO.getSchema().getEvaluation());
-        assertTrue(respVO.getSchema().getLogicRules().isEmpty());
-        assertEquals(1, respVO.getAnswerList().size());
-        // 断言：返回可修改的题目与对应的名额
-        SurveyPublicQueryResultRespVO.Answer result = respVO.getAnswerList().get(0);
+        assertEquals(1, answerList.size());
+        SurveyPublicQueryAnswerRespVO result = answerList.get(0);
         assertEquals(queryAnswer.getId(), result.getAnswerId());
         assertEquals(new HashSet<>(Arrays.asList("q_radio", "q_name")), result.getAnswers().keySet());
-        assertEquals(map2("q_name", 1, "q_radio", 2), result.getFields());
-        assertEquals(2, result.getQuotas().size());
+        assertEquals(Arrays.asList("q_radio", "q_name"), convertList(result.getSchema().getQuestions(), SurveyQuestion::getKey));
+        assertNull(result.getSchema().getEvaluation());
+        assertTrue(result.getSchema().getLogicRules().isEmpty());
     }
 
     @Test
@@ -418,12 +418,8 @@ public class SurveyPublicServiceImplTest extends BaseDbAndRedisUnitTest {
         // mock 数据：不允许自助修改
         updatePublicQuery(false, map2("q_name", 1, "q_radio", 2), "q_name");
 
-        // 调用
-        SurveyPublicQueryResultRespVO.Answer result = publicService.getPublicQueryAnswerList(
-                buildQueryReqVO("芋艿"), ip).getAnswerList().get(0);
-        // 断言：全部按只读返回
-        assertEquals(map2("q_name", 1, "q_radio", 1), result.getFields());
-        assertTrue(result.getQuotas().isEmpty());
+        // 调用，并断言：不影响查看
+        assertEquals(1, publicService.getPublicQueryAnswerList(buildQueryReqVO("芋艿"), ip).size());
     }
 
     @Test
@@ -436,7 +432,7 @@ public class SurveyPublicServiceImplTest extends BaseDbAndRedisUnitTest {
         });
 
         // 调用，并断言：匿名答卷查不到
-        assertTrue(publicService.getPublicQueryAnswerList(buildQueryReqVO("芋艿"), ip).getAnswerList().isEmpty());
+        assertTrue(publicService.getPublicQueryAnswerList(buildQueryReqVO("芋艿"), ip).isEmpty());
     }
 
     @Test
@@ -453,16 +449,16 @@ public class SurveyPublicServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言：密码不正确与没有匹配的答卷一起计数
         assertTrue(publicService.getPublicQueryAnswerList(buildQueryReqVO("芋艿").setPassword("0"), ip)
-                .getAnswerList().isEmpty());
+                .isEmpty());
         for (int i = 0; i < 4; i++) {
-            assertTrue(publicService.getPublicQueryAnswerList(buildQueryReqVO("芋"), ip).getAnswerList().isEmpty());
+            assertTrue(publicService.getPublicQueryAnswerList(buildQueryReqVO("芋"), ip).isEmpty());
         }
 
         // 调用，并断言异常：连续 5 次后锁定
         assertServiceException(() -> publicService.getPublicQueryAnswerList(buildQueryReqVO("芋艿"), ip), PUBLIC_RATE_LIMITED);
 
         // 调用，并断言：其它 IP 不受影响
-        assertEquals(1, publicService.getPublicQueryAnswerList(buildQueryReqVO("芋艿"), randomIp()).getAnswerList().size());
+        assertEquals(1, publicService.getPublicQueryAnswerList(buildQueryReqVO("芋艿"), randomIp()).size());
     }
 
     @Test
@@ -470,13 +466,12 @@ public class SurveyPublicServiceImplTest extends BaseDbAndRedisUnitTest {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
         createPublicQuery();
         // 调用
-        SurveyPublicQueryResultRespVO passwordErrorRespVO = publicService.getPublicQueryAnswerList(
+        List<SurveyPublicQueryAnswerRespVO> passwordErrorList = publicService.getPublicQueryAnswerList(
                 buildQueryReqVO("芋艿").setPassword("0"), ip);
-        SurveyPublicQueryResultRespVO emptyRespVO = publicService.getPublicQueryAnswerList(buildQueryReqVO("芋"), ip);
-        // 断言：响应完全相同，且不带出题目
-        assertEquals(JsonUtils.toJsonString(emptyRespVO), JsonUtils.toJsonString(passwordErrorRespVO));
-        assertTrue(passwordErrorRespVO.getSchema().getQuestions().isEmpty());
-        assertTrue(passwordErrorRespVO.getAnswerList().isEmpty());
+        List<SurveyPublicQueryAnswerRespVO> emptyList = publicService.getPublicQueryAnswerList(buildQueryReqVO("芋"), ip);
+        // 断言：都返回空列表
+        assertEquals(Collections.emptyList(), passwordErrorList);
+        assertEquals(Collections.emptyList(), emptyList);
     }
 
     @Test
@@ -495,13 +490,12 @@ public class SurveyPublicServiceImplTest extends BaseDbAndRedisUnitTest {
         clearInvocations(versionService);
 
         // 调用
-        SurveyPublicQueryResultRespVO respVO = publicService.getPublicQueryAnswerList(buildQueryReqVO("芋艿"), ip);
+        List<SurveyPublicQueryAnswerRespVO> answerList = publicService.getPublicQueryAnswerList(buildQueryReqVO("芋艿"), ip);
         // 断言：各答卷使用所属版本
-        assertEquals(3, respVO.getAnswerList().size());
-        assertEquals(2, filterList(respVO.getAnswerList(), item ->
+        assertEquals(3, answerList.size());
+        assertEquals(2, filterList(answerList, item ->
                 "旧标题".equals(getQuestion(item.getSchema(), "q_name").getTitle())).size());
-        assertNotEquals("旧标题", getQuestion(respVO.getSchema(), "q_name").getTitle());
-        respVO.getAnswerList().forEach(item -> assertEquals(Arrays.asList("q_radio", "q_name"),
+        answerList.forEach(item -> assertEquals(Arrays.asList("q_radio", "q_name"),
                 convertList(item.getSchema().getQuestions(), SurveyQuestion::getKey)));
         // 断言：匹配与裁剪各加载一次，不随答卷份数增加
         verify(versionService, times(2)).getSchema(any(), eq(OLD_VERSION));
@@ -519,14 +513,14 @@ public class SurveyPublicServiceImplTest extends BaseDbAndRedisUnitTest {
         }
 
         // 调用，并断言：完整原文命中
-        List<SurveyPublicQueryResultRespVO.Answer> answerList = publicService.getPublicQueryAnswerList(
-                buildQueryReqVO(name), randomIp()).getAnswerList();
+        List<SurveyPublicQueryAnswerRespVO> answerList = publicService.getPublicQueryAnswerList(
+                buildQueryReqVO(name), randomIp());
         assertEquals(1, answerList.size());
         assertEquals(name, answerList.get(0).getAnswers().get("q_name"));
 
         // 调用，并断言：尾随空格、大小写不同、通配符均不命中
         for (String value : Arrays.asList(name + " ", name.toLowerCase(), name + "%")) {
-            assertTrue(publicService.getPublicQueryAnswerList(buildQueryReqVO(value), randomIp()).getAnswerList().isEmpty());
+            assertTrue(publicService.getPublicQueryAnswerList(buildQueryReqVO(value), randomIp()).isEmpty());
         }
     }
 
@@ -539,8 +533,8 @@ public class SurveyPublicServiceImplTest extends BaseDbAndRedisUnitTest {
         updatePublicQuery(true, map2("q_name", 1, "q_radio", 2, "q_secret", 0), "q_name", "q_radio");
 
         // 调用
-        List<SurveyPublicQueryResultRespVO.Answer> answerList = publicService.getPublicQueryAnswerList(
-                buildQueryReqVO("芋艿").setConditions(map("q_name", "芋艿", "q_radio", "a")), ip).getAnswerList();
+        List<SurveyPublicQueryAnswerRespVO> answerList = publicService.getPublicQueryAnswerList(
+                buildQueryReqVO("芋艿").setConditions(map("q_name", "芋艿", "q_radio", "a")), ip);
         // 断言：同时满足全部条件
         assertEquals(1, answerList.size());
         assertTrue(JsonUtils.toJsonString(answerList.get(0).getAnswers().get("q_radio")).contains("\"a\""));
@@ -562,11 +556,83 @@ public class SurveyPublicServiceImplTest extends BaseDbAndRedisUnitTest {
         updatePublicQuery(true, map2("q_name", 1, "q_radio", 2, "q_secret", 0), "q_radio");
 
         // 调用
-        List<SurveyPublicQueryResultRespVO.Answer> answerList = publicService.getPublicQueryAnswerList(
-                buildQueryReqVO("").setConditions(map("q_radio", "b")), ip).getAnswerList();
+        List<SurveyPublicQueryAnswerRespVO> answerList = publicService.getPublicQueryAnswerList(
+                buildQueryReqVO("").setConditions(map("q_radio", "b")), ip);
         // 断言：只命中单选答卷
         assertEquals(1, answerList.size());
         assertEquals("芋艿", answerList.get(0).getAnswers().get("q_name"));
+    }
+
+    @Test
+    public void testGetPublicQueryAnswer_success() {
+        // mock 数据：已配置公开查询，并有 1 份可查询的答卷
+        createPublicQuery();
+
+        // 调用
+        SurveyPublicQueryAnswerDetailRespVO respVO = publicService.getPublicQueryAnswer(
+                buildAnswerReqVO(queryAnswer.getId()), ip);
+        // 断言：只返回可见题目
+        assertEquals(queryAnswer.getId(), respVO.getAnswerId());
+        assertEquals(new HashSet<>(Arrays.asList("q_radio", "q_name")), respVO.getAnswers().keySet());
+        assertEquals(Arrays.asList("q_radio", "q_name"), convertList(respVO.getSchema().getQuestions(), SurveyQuestion::getKey));
+        // 断言：返回字段权限，以及可修改题目的名额
+        assertEquals(map2("q_name", 1, "q_radio", 2), respVO.getFields());
+        assertEquals(2, respVO.getQuotas().size());
+    }
+
+    @Test
+    public void testGetPublicQueryAnswer_versionSchema() {
+        // mock 数据：已配置公开查询，并有 1 份可查询的答卷
+        createPublicQuery();
+        // mock 方法（历史版本）
+        when(versionService.getSchema(any(), eq(OLD_VERSION))).thenAnswer(invocation -> {
+            SurveySchema schema = buildSchema();
+            getQuestion(schema, "q_name").setTitle("旧标题");
+            return schema;
+        });
+        // mock 数据：历史版本的答卷
+        Long answerId = createAnswer(OLD_VERSION, "q_radio", choice("a"), "q_name", "芋艿");
+
+        // 调用
+        SurveyPublicQueryAnswerDetailRespVO respVO = publicService.getPublicQueryAnswer(buildAnswerReqVO(answerId), ip);
+        // 断言：使用答卷所属版本
+        assertEquals(answerId, respVO.getAnswerId());
+        assertEquals("旧标题", getQuestion(respVO.getSchema(), "q_name").getTitle());
+    }
+
+    @Test
+    public void testGetPublicQueryAnswer_notAllowed() {
+        // mock 数据：已配置公开查询，并有 1 份可查询的答卷
+        createPublicQuery();
+        // mock 数据：不允许自助修改
+        updatePublicQuery(false, map2("q_name", 1, "q_radio", 2), "q_name");
+
+        // 调用，并断言异常
+        assertServiceException(() -> publicService.getPublicQueryAnswer(buildAnswerReqVO(queryAnswer.getId()), ip),
+                PUBLIC_QUERY_UPDATE_FORBIDDEN);
+    }
+
+    @Test
+    public void testGetPublicQueryAnswer_notMatched() {
+        // mock 数据：已配置公开查询，并有 1 份可查询的答卷
+        createPublicQuery();
+        // mock 数据：其它人的答卷
+        Long otherId = createAnswer(queryAnswer.getVersion(), "q_radio", choice("b"), "q_name", "李四");
+
+        // 调用，并断言异常：密码、条件、答卷编号任一不符，提示相同
+        SurveyPublicQueryAnswerReqVO passwordReqVO = buildAnswerReqVO(queryAnswer.getId());
+        passwordReqVO.setPassword("0");
+        SurveyPublicQueryAnswerReqVO conditionReqVO = buildAnswerReqVO(queryAnswer.getId());
+        conditionReqVO.setConditions(map("q_name", "芋"));
+        for (SurveyPublicQueryAnswerReqVO reqVO : Arrays.asList(passwordReqVO, conditionReqVO,
+                buildAnswerReqVO(otherId), buildAnswerReqVO(-1L), buildAnswerReqVO(-1L))) {
+            assertServiceException(() -> publicService.getPublicQueryAnswer(reqVO, ip), ANSWER_NOT_EXISTS);
+        }
+
+        // 调用，并断言异常：连续 5 次后锁定，与列表查询一起计数
+        assertServiceException(() -> publicService.getPublicQueryAnswer(buildAnswerReqVO(queryAnswer.getId()), ip),
+                PUBLIC_RATE_LIMITED);
+        assertServiceException(() -> publicService.getPublicQueryAnswerList(buildQueryReqVO("芋艿"), ip), PUBLIC_RATE_LIMITED);
     }
 
     @Test
@@ -577,8 +643,8 @@ public class SurveyPublicServiceImplTest extends BaseDbAndRedisUnitTest {
         updatePublicQuery(true, map2("q_name", 2, "q_radio", 2, "q_secret", 0), "q_name");
 
         // 调用，并断言：条件题按只读返回，其它题目的权限不变
-        assertEquals(map2("q_name", 1, "q_radio", 2), publicService.getPublicQueryAnswerList(
-                buildQueryReqVO("芋艿"), ip).getAnswerList().get(0).getFields());
+        assertEquals(map2("q_name", 1, "q_radio", 2), publicService.getPublicQueryAnswer(
+                buildAnswerReqVO(queryAnswer.getId()), ip).getFields());
 
         // 调用，并断言异常：条件题不能修改
         assertServiceException(() -> publicService.updatePublicQueryAnswer(buildUpdateReqVO("q_name", "李四"), ip),
@@ -597,6 +663,7 @@ public class SurveyPublicServiceImplTest extends BaseDbAndRedisUnitTest {
     public void testUpdatePublicQueryAnswer_success() {
         // mock 数据：已配置公开查询，并有 1 份可查询的答卷
         createPublicQuery();
+
         // 调用
         publicService.updatePublicQueryAnswer(buildUpdateReqVO("q_radio", choice("a")), ip);
         // 断言：答案、得分与名额一并更新
@@ -623,8 +690,12 @@ public class SurveyPublicServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyPublicQueryUpdateReqVO conditionReqVO = buildUpdateReqVO("q_radio", choice("a"));
         conditionReqVO.setConditions(map("q_name", "芋"));
         assertUpdateNotExists(conditionReqVO);
-        assertUpdateNotExists(buildUpdateReqVO("q_radio", choice("a")).setAnswerId(otherId));
-        assertUpdateNotExists(buildUpdateReqVO("q_radio", choice("a")).setAnswerId(-1L));
+        SurveyPublicQueryUpdateReqVO otherReqVO = buildUpdateReqVO("q_radio", choice("a"));
+        otherReqVO.setAnswerId(otherId);
+        assertUpdateNotExists(otherReqVO);
+        SurveyPublicQueryUpdateReqVO notExistsReqVO = buildUpdateReqVO("q_radio", choice("a"));
+        notExistsReqVO.setAnswerId(-1L);
+        assertUpdateNotExists(notExistsReqVO);
 
         // mock 数据：答卷已作废
         TenantUtils.execute(TENANT_ID, () -> {
@@ -651,7 +722,7 @@ public class SurveyPublicServiceImplTest extends BaseDbAndRedisUnitTest {
             assertServiceException(() -> publicService.updatePublicQueryAnswer(reqVO, ip), ANSWER_NOT_EXISTS);
         }
         for (int i = 0; i < 2; i++) {
-            assertTrue(publicService.getPublicQueryAnswerList(buildQueryReqVO("芋"), ip).getAnswerList().isEmpty());
+            assertTrue(publicService.getPublicQueryAnswerList(buildQueryReqVO("芋"), ip).isEmpty());
         }
 
         // 调用，并断言异常：连续 5 次后锁定
@@ -1053,9 +1124,15 @@ public class SurveyPublicServiceImplTest extends BaseDbAndRedisUnitTest {
         return new SurveyPublicQueryReqVO().setQueryCode(queryCode).setPassword("123456").setConditions(map("q_name", name));
     }
 
+    private SurveyPublicQueryAnswerReqVO buildAnswerReqVO(Long answerId) {
+        SurveyPublicQueryAnswerReqVO reqVO = new SurveyPublicQueryAnswerReqVO().setAnswerId(answerId);
+        reqVO.setQueryCode(queryCode).setPassword("123456").setConditions(map("q_name", "芋艿"));
+        return reqVO;
+    }
+
     private SurveyPublicQueryUpdateReqVO buildUpdateReqVO(Object... answers) {
-        SurveyPublicQueryUpdateReqVO reqVO = new SurveyPublicQueryUpdateReqVO().setAnswerId(queryAnswer.getId())
-                .setAnswers(map(answers));
+        SurveyPublicQueryUpdateReqVO reqVO = new SurveyPublicQueryUpdateReqVO().setAnswers(map(answers));
+        reqVO.setAnswerId(queryAnswer.getId());
         reqVO.setQueryCode(queryCode).setPassword("123456").setConditions(map("q_name", "芋艿"));
         return reqVO;
     }

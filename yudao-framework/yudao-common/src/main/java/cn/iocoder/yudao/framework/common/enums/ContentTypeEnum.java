@@ -15,6 +15,8 @@ public enum ContentTypeEnum {
     OCTET_STREAM("application/octet-stream", "二进制流"),
     PDF("application/pdf", "PDF 文档"),
     DOCX("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Word 文档"),
+    XLSX("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Excel 文档"),
+    ZIP("application/zip", "ZIP 压缩包"),
 
     PNG("image/png", "PNG 图片"),
     JPEG("image/jpeg", "JPEG 图片"),
