@@ -36,7 +36,7 @@ public class MesCalTeamMemberDO extends BaseDO {
     /**
      * 用户编号
      *
-     * 关联 system_users 表
+     * 关联 AdminUserDO 的 id 字段
      */
     private Long userId;
     /**

@@ -26,8 +26,8 @@ public class PayWalletDO extends BaseDO {
     /**
      * 用户 id
      *
-     * 关联 MemberUserDO 的 id 编号
-     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
+     * 1. {@link UserTypeEnum#MEMBER} 时，关联 MemberUserDO 的 id 字段
+     * 2. {@link UserTypeEnum#ADMIN} 时，关联 AdminUserDO 的 id 字段
      */
     private Long userId;
     /**
