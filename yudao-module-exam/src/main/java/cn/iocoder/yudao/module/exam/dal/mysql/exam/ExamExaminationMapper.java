@@ -99,6 +99,10 @@ public interface ExamExaminationMapper extends BaseMapperX<ExamExaminationDO> {
                 .orderByDesc(ExamExaminationDO::getId));
     }
 
+    default List<ExamExaminationDO> selectListByStatusAndPaused(Integer status, Boolean paused) {
+        return selectList(ExamExaminationDO::getStatus, status, ExamExaminationDO::getPaused, paused);
+    }
+
     default List<ExamExaminationDO> selectListByMarkerUserId(Long userId) {
         return selectList(new LambdaQueryWrapperX<ExamExaminationDO>()
                 .apply(MyBatisUtils.findInSet("marker_user_ids"), userId));
@@ -111,13 +115,24 @@ public interface ExamExaminationMapper extends BaseMapperX<ExamExaminationDO> {
     }
 
     /**
-     * 按状态更新考试的配置；允许清空证书模板
+     * 按状态更新考试的配置；允许清空证书模板、阅卷时间窗
      */
     default int updateExamByIdAndStatus(Long id, Integer status, ExamExaminationDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapperX<ExamExaminationDO>()
                 .eq(ExamExaminationDO::getId, id)
                 .eq(ExamExaminationDO::getStatus, status)
-                .setNullIfAbsent(ExamExaminationDO::getCertificateTemplateId, updateObj.getCertificateTemplateId()));
+                .setNullIfAbsent(updateObj, ExamExaminationDO::getCertificateTemplateId,
+                        ExamExaminationDO::getMarkStartTime, ExamExaminationDO::getMarkEndTime));
+    }
+
+    /**
+     * 恢复考试：取消暂停，并清空暂停时间
+     */
+    default int updatePausedToFalseById(Long id) {
+        ExamExaminationDO updateObj = new ExamExaminationDO().setPaused(false);
+        return update(updateObj, new LambdaUpdateWrapper<ExamExaminationDO>()
+                .eq(ExamExaminationDO::getId, id)
+                .set(ExamExaminationDO::getPauseTime, null));
     }
 
     default int updateScorePublishTimeIfNull(Long id, LocalDateTime scorePublishTime) {

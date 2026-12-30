@@ -45,6 +45,9 @@ public class ExamAnswerDetailRespVO {
     @Schema(description = "答卷状态，参见 ExamAnswerStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     private Integer status;
 
+    @Schema(description = "答卷的阅卷状态，参见 ExamAnswerMarkStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    private Integer markStatus;
+
     @Schema(description = "是否可以打分", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean editable;
 
@@ -65,6 +68,12 @@ public class ExamAnswerDetailRespVO {
 
     @Schema(description = "是否及格；阅卷人不可见，未出分时为空", example = "true")
     private Boolean passed;
+
+    @Schema(description = "成绩公布策略，参见 ExamScoreVisibleTypeEnum 枚举；阅卷人不可见", example = "3")
+    private Integer scoreVisibleType;
+
+    @Schema(description = "成绩是否已公布，包含整场公布与单份公布；阅卷人不可见", example = "false")
+    private Boolean scorePublished;
 
     @Schema(description = "大题列表", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<Section> sections;
@@ -144,6 +153,9 @@ public class ExamAnswerDetailRespVO {
 
         @Schema(description = "评语", example = "要点完整")
         private String markRemark;
+
+        @Schema(description = "打分时间；退回重阅后保留原打分时间，从未打分时为空")
+        private LocalDateTime markTime;
 
     }
 

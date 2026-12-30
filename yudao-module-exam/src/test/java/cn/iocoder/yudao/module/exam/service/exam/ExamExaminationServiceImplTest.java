@@ -7,6 +7,7 @@ import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantDatabaseInterceptor;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminationSaveReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamPrePublishCheckRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamStatisticsRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperComposeSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperSaveReqVO;
@@ -15,6 +16,7 @@ import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortal
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerItemReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerStartReqVO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamCandidateDO;
@@ -27,8 +29,11 @@ import cn.iocoder.yudao.module.exam.dal.mysql.exam.ExamCandidateMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.exam.ExamExaminationMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.question.ExamQuestionMapper;
 import cn.iocoder.yudao.module.exam.dal.redis.answer.ExamAnswerAudioRedisDAO;
+import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamCandidateStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamExaminationStatusEnum;
+import cn.iocoder.yudao.module.exam.enums.exam.ExamPrePublishCheckItemEnum;
+import cn.iocoder.yudao.module.exam.enums.exam.ExamPrePublishCheckLevelEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScopeTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScoreStrategyEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScoreVisibleTypeEnum;
@@ -74,6 +79,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -86,6 +92,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import javax.sql.DataSource;
 
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
@@ -100,6 +107,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 
 /**
@@ -612,6 +620,237 @@ public class ExamExaminationServiceImplTest extends BaseDbAndRedisUnitTest {
      */
     private ExamUserQuestionDO getUserQuestion() {
         return userQuestionService.getUserQuestion(blank.getId(), USER_ID_A);
+    }
+
+    @Test
+    public void testPauseAndResumeExam() {
+        // 准备参数：A 答题中，B 已交卷
+        Long examinationId = createExam(false, exam -> {});
+        Long answerIdA = startAnswer(examinationId, USER_ID_A);
+        Long answerIdB = submitAnswer(examinationId, USER_ID_B, false);
+        LocalDateTime deadlineTimeA = answerMapper.selectById(answerIdA).getDeadlineTime();
+        LocalDateTime deadlineTimeB = answerMapper.selectById(answerIdB).getDeadlineTime();
+
+        // 调用，并断言异常：未暂停时不能恢复
+        assertServiceException(() -> examService.resumeExam(examinationId), EXAM_NOT_PAUSED);
+
+        // 调用，并断言：暂停
+        examService.pauseExam(examinationId);
+        ExamExaminationDO exam = examMapper.selectById(examinationId);
+        assertTrue(exam.getPaused());
+        assertNotNull(exam.getPauseTime());
+        assertEquals(Collections.singleton(examinationId), examService.getPausedExaminationIds());
+
+        // 调用，并断言异常：暂停中不能重复暂停、撤回、归档
+        assertServiceException(() -> examService.pauseExam(examinationId), EXAM_EXAMINATION_PAUSED);
+        assertServiceException(() -> examService.withdrawExam(examinationId), EXAM_EXAMINATION_PAUSED);
+        assertServiceException(() -> examService.archiveExam(examinationId), EXAM_EXAMINATION_PAUSED);
+
+        // 调用：暂停 10 分钟后恢复
+        updatePauseTime(examinationId, LocalDateTime.now().withNano(0).minusMinutes(10));
+        examService.resumeExam(examinationId);
+        // 断言：只顺延答题中的答卷；测试执行需要时间，允许少量误差
+        exam = examMapper.selectById(examinationId);
+        assertFalse(exam.getPaused());
+        assertNull(exam.getPauseTime());
+        Duration duration = Duration.between(deadlineTimeA, answerMapper.selectById(answerIdA).getDeadlineTime());
+        assertTrue(duration.compareTo(Duration.ofMinutes(10)) >= 0
+                && duration.compareTo(Duration.ofMinutes(11)) < 0, duration.toString());
+        assertEquals(deadlineTimeB, answerMapper.selectById(answerIdB).getDeadlineTime());
+        assertTrue(examService.getPausedExaminationIds().isEmpty());
+    }
+
+    @Test
+    public void testPauseExam_invalid() {
+        // 调用，并断言异常：不存在
+        assertServiceException(() -> examService.pauseExam(0L), EXAM_NOT_EXISTS);
+
+        // 调用，并断言异常：草稿
+        Long draftId = examService.createExam(buildExamSaveReqVO(createPaper(false), false));
+        assertServiceException(() -> examService.pauseExam(draftId), EXAM_NOT_PUBLISHED);
+
+        // 调用，并断言异常：已结束
+        Long endedId = createEndedExam(exam -> {});
+        assertServiceException(() -> examService.pauseExam(endedId), EXAM_TIME_INVALID, "考试已结束，无法暂停");
+    }
+
+    @Test
+    public void testAutoSubmitJob_paused() {
+        // 准备参数：两场考试的答卷都已超时，其中一场已暂停；暂停的考试，考后公布成绩
+        Long pausedId = createExam(false, exam -> exam.setScoreVisibleType(ExamScoreVisibleTypeEnum.AFTER_EXAM.getType()));
+        Long pausedAnswerId = startAnswer(pausedId, USER_ID_A);
+        Long normalAnswerId = startAnswer(createExam(false, exam -> {}), USER_ID_A);
+        examService.pauseExam(pausedId);
+        updatePauseTime(pausedId, LocalDateTime.now().withNano(0).minusMinutes(20));
+        LocalDateTime deadlineTime = LocalDateTime.now().withNano(0).minusMinutes(5);
+        for (Long answerId : Arrays.asList(pausedAnswerId, normalAnswerId)) {
+            ExamAnswerDO updateObj = new ExamAnswerDO().setId(answerId).setDeadlineTime(deadlineTime);
+            answerMapper.updateById(updateObj);
+        }
+        endExam(pausedId);
+
+        // 调用
+        autoSubmitJob.execute(null);
+        // 断言：暂停的考试，跳过收卷与公布成绩；其它考试正常收卷
+        assertEquals(ExamAnswerStatusEnum.ANSWERING.getStatus(), answerMapper.selectById(pausedAnswerId).getStatus());
+        assertNull(examMapper.selectById(pausedId).getScorePublishTime());
+        assertEquals(ExamAnswerStatusEnum.FINISHED.getStatus(), answerMapper.selectById(normalAnswerId).getStatus());
+
+        // 调用，并断言：恢复后顺延 20 分钟，仍可继续作答
+        examService.resumeExam(pausedId);
+        autoSubmitJob.execute(null);
+        ExamAnswerDO answer = answerMapper.selectById(pausedAnswerId);
+        assertEquals(ExamAnswerStatusEnum.ANSWERING.getStatus(), answer.getStatus());
+        assertTrue(answer.getDeadlineTime().isAfter(LocalDateTime.now().plusMinutes(14)));
+    }
+
+    private void updatePauseTime(Long examinationId, LocalDateTime pauseTime) {
+        ExamExaminationDO updateObj = new ExamExaminationDO().setId(examinationId).setPauseTime(pauseTime);
+        examMapper.updateById(updateObj);
+    }
+
+    @Test
+    public void testUpdateExam_markTimeWindow() {
+        // 准备参数：配置了阅卷时间窗
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        ExamExaminationSaveReqVO reqVO = buildExamSaveReqVO(createPaper(true), true)
+                .setMarkStartTime(now).setMarkEndTime(now.plusDays(1));
+        Long examinationId = examService.createExam(reqVO);
+        examService.publishExam(examinationId);
+        assertEquals(now, examMapper.selectById(examinationId).getMarkStartTime());
+
+        // 调用，并断言：发布后可以修改、清空阅卷时间窗
+        examService.updateExam(reqVO.setId(examinationId).setMarkStartTime(null).setMarkEndTime(now.plusDays(2)));
+        ExamExaminationDO exam = examMapper.selectById(examinationId);
+        assertNull(exam.getMarkStartTime());
+        assertEquals(now.plusDays(2), exam.getMarkEndTime());
+
+        // 调用，并断言：复制时不保留阅卷时间窗与暂停状态
+        examService.pauseExam(examinationId);
+        ExamExaminationDO newExam = examMapper.selectById(examService.copyExam(examinationId));
+        assertNull(newExam.getMarkEndTime());
+        assertFalse(newExam.getPaused());
+        assertNull(newExam.getPauseTime());
+
+        // 调用，并断言：阅卷截止时间必须晚于开始时间；只填一个时不校验
+        assertTrue(validateReqVO(reqVO.setMarkStartTime(null)).isEmpty());
+        assertEquals(Collections.singleton("阅卷截止时间必须晚于阅卷开始时间"),
+                validateReqVO(reqVO.setMarkStartTime(now).setMarkEndTime(now)));
+    }
+
+    @Test
+    public void testGetPrePublishCheck_pass() {
+        // 准备参数：未开始的草稿，包含简答题与证书模板
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        Long examinationId = examService.createExam(buildExamSaveReqVO(createPaper(true), true)
+                .setStartTime(now.plusHours(1)).setEndTime(now.plusHours(3)).setCertificateTemplateId(1L));
+
+        // 调用
+        ExamPrePublishCheckRespVO respVO = examService.getPrePublishCheck(examinationId);
+        // 断言：固定返回全部检查项，均通过；只读，不改变状态
+        assertTrue(respVO.getPassable());
+        assertEquals(convertList(Arrays.asList(ExamPrePublishCheckItemEnum.values()), ExamPrePublishCheckItemEnum::getType),
+                convertList(respVO.getItems(), ExamPrePublishCheckRespVO.Item::getCode));
+        for (ExamPrePublishCheckRespVO.Item item : respVO.getItems()) {
+            assertEquals(ExamPrePublishCheckLevelEnum.PASS.getLevel(), item.getLevel(), item.getMessage());
+        }
+        assertEquals(ExamExaminationStatusEnum.DRAFT.getStatus(), examMapper.selectById(examinationId).getStatus());
+
+        // 调用，并断言：发布后按考生名单检查
+        examService.publishExam(examinationId);
+        assertCheckItem(examinationId, ExamPrePublishCheckItemEnum.CANDIDATE, ExamPrePublishCheckLevelEnum.PASS, "共 2 名考生");
+    }
+
+    @Test
+    public void testGetPrePublishCheck_warn() {
+        // 准备参数：开考时间已过
+        Long examinationId = examService.createExam(buildExamSaveReqVO(createPaper(true), true));
+
+        // 调用，并断言：提醒不阻断发布
+        assertCheckItem(examinationId, ExamPrePublishCheckItemEnum.TIME, ExamPrePublishCheckLevelEnum.WARN,
+                "开考时间已过，发布后考生可以立即开考");
+        assertTrue(examService.getPrePublishCheck(examinationId).getPassable());
+
+        // 调用，并断言：阅卷截止时间早于考试截止时间
+        ExamExaminationDO updateObj = new ExamExaminationDO().setId(examinationId)
+                .setMarkEndTime(LocalDateTime.now().plusMinutes(30));
+        examMapper.updateById(updateObj);
+        assertCheckItem(examinationId, ExamPrePublishCheckItemEnum.TIME, ExamPrePublishCheckLevelEnum.WARN,
+                "阅卷截止时间不晚于考试截止时间，最后交卷的答卷可能无法批阅");
+    }
+
+    @Test
+    public void testGetPrePublishCheck_error() {
+        // 准备参数
+        Long examinationId = examService.createExam(buildExamSaveReqVO(createPaper(true), true)
+                .setCertificateTemplateId(1L));
+        // mock 方法：证书模板在保存后被停用
+        doThrow(exception(CERTIFICATE_TEMPLATE_NOT_EXISTS)).when(certificateTemplateService)
+                .validateCertificateTemplateEnable(1L);
+        // mock 数据：及格分数、阅卷人、参考人员、截止时间都不正确
+        ExamExaminationDO updateObj = new ExamExaminationDO().setId(examinationId).setPassScore(new BigDecimal("21"))
+                .setMarkerUserIds(Collections.emptyList()).setScopeUserIds(Collections.singletonList(999L))
+                .setEndTime(LocalDateTime.now().minusMinutes(1));
+        examMapper.updateById(updateObj);
+
+        // 调用，并断言
+        assertFalse(examService.getPrePublishCheck(examinationId).getPassable());
+        assertCheckItem(examinationId, ExamPrePublishCheckItemEnum.SCORE, ExamPrePublishCheckLevelEnum.ERROR,
+                "及格分数 21 必须在 0 到满分 20 之间");
+        assertCheckItem(examinationId, ExamPrePublishCheckItemEnum.TIME, ExamPrePublishCheckLevelEnum.ERROR,
+                "截止时间已过，请修改后再发布");
+        assertCheckItem(examinationId, ExamPrePublishCheckItemEnum.CANDIDATE, ExamPrePublishCheckLevelEnum.ERROR,
+                "参考范围内没有有效考生");
+        assertCheckItem(examinationId, ExamPrePublishCheckItemEnum.MARKER, ExamPrePublishCheckLevelEnum.ERROR,
+                EXAM_MARKER_REQUIRED.getMsg());
+        assertCheckItem(examinationId, ExamPrePublishCheckItemEnum.CERTIFICATE_TEMPLATE, ExamPrePublishCheckLevelEnum.ERROR,
+                CERTIFICATE_TEMPLATE_NOT_EXISTS.getMsg());
+
+        // 调用，并断言：试卷不存在时，依赖试卷的检查项也不通过
+        updateObj = new ExamExaminationDO().setId(examinationId).setPaperId(0L);
+        examMapper.updateById(updateObj);
+        assertCheckItem(examinationId, ExamPrePublishCheckItemEnum.PAPER, ExamPrePublishCheckLevelEnum.ERROR,
+                "试卷不存在，请重新选择试卷");
+        assertCheckItem(examinationId, ExamPrePublishCheckItemEnum.PAPER_STOCK, ExamPrePublishCheckLevelEnum.ERROR,
+                "试卷不存在，无法检查抽题余量");
+
+        // 调用，并断言异常：考试不存在
+        assertServiceException(() -> examService.getPrePublishCheck(0L), EXAM_NOT_EXISTS);
+    }
+
+    @Test
+    public void testGetPrePublishCheck_paperStock() {
+        // 准备参数：从题库随机抽 1 道单选题
+        Long paperId = paperService.createPaper(new ExamPaperSaveReqVO().setName("随机卷").setSuggestMinutes(60));
+        paperService.updatePaperCompose(new ExamPaperComposeSaveReqVO().setId(paperId)
+                .setSections(Collections.singletonList(new ExamPaperComposeSaveReqVO.Section().setKey("r1")
+                        .setTitle("随机大题").setMode(ExamPaperModeEnum.RANDOM.getMode())))
+                .setRules(Collections.singletonList(new ExamPaperComposeSaveReqVO.Rule().setSectionKey("r1")
+                        .setBankId(single.getBankId()).setQuestionType(ExamQuestionTypeEnum.SINGLE.getType())
+                        .setQuestionCount(1).setScore(new BigDecimal("10"))))
+                .setQuestions(new ArrayList<>()));
+        paperService.publishPaper(paperId);
+        Long examinationId = examService.createExam(buildExamSaveReqVO(paperId, false));
+
+        // 调用，并断言：题量充足
+        assertCheckItem(examinationId, ExamPrePublishCheckItemEnum.PAPER_STOCK, ExamPrePublishCheckLevelEnum.PASS,
+                "1 条抽题规则的题量均充足");
+
+        // 调用，并断言：试题停用后，题量不足
+        questionMapper.updateById(new ExamQuestionDO().setId(single.getId())
+                .setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        assertCheckItem(examinationId, ExamPrePublishCheckItemEnum.PAPER_STOCK, ExamPrePublishCheckLevelEnum.ERROR,
+                "第 1 条抽题规则题量不足，仅 0 道可用");
+    }
+
+    private void assertCheckItem(Long examinationId, ExamPrePublishCheckItemEnum itemEnum,
+                                 ExamPrePublishCheckLevelEnum levelEnum, String message) {
+        List<ExamPrePublishCheckRespVO.Item> items = examService.getPrePublishCheck(examinationId).getItems();
+        ExamPrePublishCheckRespVO.Item item = convertMap(items, ExamPrePublishCheckRespVO.Item::getCode)
+                .get(itemEnum.getType());
+        assertEquals(itemEnum.getName(), item.getName());
+        assertEquals(levelEnum.getLevel(), item.getLevel());
+        assertEquals(message, item.getMessage());
     }
 
     private Long createBank(String name, boolean practiceEnabled) {

@@ -1,15 +1,19 @@
 package cn.iocoder.yudao.module.exam.service.mark;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamCorrectionResultRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamCorrectionSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkAdjustReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkAdjustRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkClaimReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkPageReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkReturnReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkScoreReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionSaveReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
@@ -108,7 +112,7 @@ public class ExamMarkServiceImpl implements ExamMarkService {
         if (examinationIds != null && examinationIds.isEmpty()) {
             return PageResult.empty();
         }
-        return answerService.getMarkAnswerPage(pageReqVO, examinationIds, queryAll ? null : userId);
+        return answerService.getMarkAnswerPage(pageReqVO, examinationIds, userId, queryAll);
     }
 
     @VisibleForTesting
@@ -118,8 +122,30 @@ public class ExamMarkServiceImpl implements ExamMarkService {
         }
     }
 
+    @VisibleForTesting
+    void validateMarkTimeWindow(ExamExaminationDO exam, boolean queryAll) {
+        if (queryAll || isInMarkTimeWindow(exam)) {
+            return;
+        }
+        String startTime = exam.getMarkStartTime() != null
+                ? LocalDateTimeUtil.formatNormal(exam.getMarkStartTime()) : "不限";
+        String endTime = exam.getMarkEndTime() != null
+                ? LocalDateTimeUtil.formatNormal(exam.getMarkEndTime()) : "不限";
+        throw exception(EXAM_MARK_NOT_IN_TIME_WINDOW, startTime, endTime);
+    }
+
+    private boolean isInMarkTimeWindow(ExamExaminationDO exam) {
+        LocalDateTime now = LocalDateTime.now();
+        return (exam.getMarkStartTime() == null || LocalDateTimeUtils.isAfterOrEqual(now, exam.getMarkStartTime()))
+                && (exam.getMarkEndTime() == null || LocalDateTimeUtils.isBeforeOrEqual(now, exam.getMarkEndTime()));
+    }
+
     private boolean isMarking(ExamAnswerDO answer) {
         return ObjUtil.equal(answer.getStatus(), ExamAnswerStatusEnum.MARKING.getStatus());
+    }
+
+    private boolean isClaimedByOther(ExamAnswerDO answer, Long userId) {
+        return answer.getMarkerUserId() != null && ObjUtil.notEqual(answer.getMarkerUserId(), userId);
     }
 
     // ========== 详情 ==========
@@ -142,12 +168,91 @@ public class ExamMarkServiceImpl implements ExamMarkService {
         return answer;
     }
 
+    @Override
+    public boolean isAnswerEditable(ExamExaminationDO exam, ExamAnswerDO answer, Long userId, boolean queryAll) {
+        return isMarking(answer) && (queryAll || (!isClaimedByOther(answer, userId) && isInMarkTimeWindow(exam)));
+    }
+
+    // ========== 领取 ==========
+
+    @Override
+    public Long claimAnswer(ExamMarkClaimReqVO claimReqVO, Long userId, boolean queryAll) {
+        // 1. 校验考试已发布、有阅卷权限，且在阅卷时间内
+        ExamExaminationDO exam = examService.validateExamPublished(claimReqVO.getExaminationId());
+        validateMarker(exam.getId(), userId, queryAll);
+        validateMarkTimeWindow(exam, queryAll);
+
+        // 2. 情况一：领取指定的答卷
+        if (claimReqVO.getAnswerId() != null) {
+            claimAnswer(claimReqVO.getAnswerId(), exam.getId(), userId);
+            return claimReqVO.getAnswerId();
+        }
+        // 3. 情况二：领取最早交卷的答卷；被其他阅卷人抢先领取时，继续领取下一份
+        while (true) {
+            ExamAnswerDO answer = answerService.getFirstUnclaimedAnswer(exam.getId());
+            if (answer == null) {
+                throw exception(EXAM_MARK_POOL_EMPTY);
+            }
+            if (answerService.claimAnswer(answer.getId(), userId)) {
+                return answer.getId();
+            }
+        }
+    }
+
+    /**
+     * 领取指定的答卷；已由本人领取时，直接返回
+     *
+     * @param answerId 答卷编号
+     * @param examinationId 考试编号
+     * @param userId 用户编号
+     */
+    private void claimAnswer(Long answerId, Long examinationId, Long userId) {
+        // 1. 校验答卷属于该考试
+        ExamAnswerDO answer = answerService.validateAnswerExists(answerId);
+        if (ObjUtil.notEqual(answer.getExaminationId(), examinationId)) {
+            throw exception(ANSWER_NOT_EXISTS);
+        }
+        // 2. 领取；只有待阅卷、未被领取时才会成功
+        if (answerService.claimAnswer(answerId, userId)) {
+            return;
+        }
+        // 3. 领取失败，按最新状态提示原因
+        answer = answerService.validateAnswerExists(answerId);
+        if (!isMarking(answer)) {
+            throw exception(MARK_NOT_PENDING);
+        }
+        if (ObjUtil.notEqual(answer.getMarkerUserId(), userId)) {
+            throw exception(EXAM_MARK_CLAIMED_BY_OTHER);
+        }
+    }
+
+    @Override
+    public void releaseAnswer(Long answerId, Long userId, boolean queryAll) {
+        // 1. 校验有阅卷权限、待阅卷，且由本人领取
+        ExamAnswerDO answer = answerService.validateAnswerExists(answerId);
+        validateMarker(answer.getExaminationId(), userId, queryAll);
+        if (!isMarking(answer)) {
+            throw exception(MARK_NOT_PENDING);
+        }
+        if (answer.getMarkerUserId() == null) {
+            throw exception(EXAM_MARK_NOT_CLAIMED);
+        }
+        if (!queryAll && isClaimedByOther(answer, userId)) {
+            throw exception(EXAM_MARK_CLAIMED_BY_OTHER);
+        }
+
+        // 2. 退回；答卷刚被完成阅卷、退回时，更新 0 行
+        if (!answerService.releaseAnswer(answerId, answer.getMarkerUserId())) {
+            throw exception(MARK_NOT_PENDING);
+        }
+    }
+
     // ========== 打分 ==========
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void scoreQuestion(ExamMarkScoreReqVO scoreReqVO, Long userId, boolean queryAll) {
-        // 1.1 锁定答卷，校验有阅卷权限且待阅卷
+        // 1.1 锁定答卷，校验有阅卷权限、待阅卷，且没有被其他阅卷人领取
         validateAnswerMarkingForUpdate(scoreReqVO.getAnswerId(), userId, queryAll);
         // 1.2 校验试题需要人工阅卷，以及分数范围
         ExamAnswerQuestionDO question = validateQuestion(scoreReqVO.getId(), scoreReqVO.getAnswerId(),
@@ -175,7 +280,7 @@ public class ExamMarkServiceImpl implements ExamMarkService {
                 throw exception(MARK_QUESTION_PENDING, pendingCount);
             }
 
-            // 3. 更新答卷、考生的成绩
+            // 3. 更新答卷、考生的成绩；未领取的答卷，归属完成阅卷的阅卷人
             answerService.updateAnswerMarkFinished(answerId, userId);
             ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
             answerService.refreshAnswerScore(exam, answerId);
@@ -233,6 +338,73 @@ public class ExamMarkServiceImpl implements ExamMarkService {
         return respVO;
     }
 
+    // ========== 退回重阅、单份公布成绩 ==========
+
+    @Override
+    public void returnRemark(ExamMarkReturnReqVO returnReqVO, Long userId) {
+        // 1. 校验答卷存在，且考试已发布；放在事务外，避免锁等待后仍读取到旧快照
+        ExamAnswerDO oldAnswer = answerService.validateAnswerExists(returnReqVO.getAnswerId());
+        ExamExaminationDO exam = examService.validateExamPublished(oldAnswer.getExaminationId());
+        transactionTemplate.executeWithoutResult(status -> {
+            // 2. 锁定考生、答卷，校验已完成人工阅卷
+            candidateService.getCandidateForUpdate(oldAnswer.getCandidateId());
+            ExamAnswerDO answer = answerService.getAnswerForUpdate(oldAnswer.getId());
+            if (ObjUtil.notEqual(answer.getStatus(), ExamAnswerStatusEnum.FINISHED.getStatus())
+                    || ObjUtil.notEqual(answer.getMarkStatus(), ExamAnswerMarkStatusEnum.FINISHED.getStatus())) {
+                throw exception(EXAM_MARK_RETURN_NOT_FINISHED);
+            }
+
+            // 3.1 答卷与需要人工阅卷的试题，恢复为待阅；改过分的客观题不需要重阅
+            List<ExamAnswerQuestionDO> questions = filterList(answerService.getAnswerQuestionList(answer.getId()),
+                    this::isManualQuestion);
+            answerService.returnAnswer(answer.getId(), convertSet(questions, ExamAnswerQuestionDO::getId),
+                    Boolean.TRUE.equals(returnReqVO.getReleaseMarker()));
+            // 3.2 移出由这些试题产生的错题；重阅完成后，按新的得分重新同步
+            questions.forEach(question -> userQuestionService.removeWrongQuestionByAnswer(
+                    answer.getUserId(), question.getQuestionId(), answer.getId()));
+            // 3.3 记录流水；针对整份答卷，因此不关联试题
+            ExamMarkRecordDO record = new ExamMarkRecordDO().setExaminationId(answer.getExaminationId())
+                    .setAnswerId(answer.getId()).setAnswerQuestionId(ExamMarkRecordDO.QUESTION_ID_ALL)
+                    .setQuestionId(ExamMarkRecordDO.QUESTION_ID_ALL)
+                    .setActionType(ExamMarkActionTypeEnum.RETURN_REMARK.getType())
+                    .setOldScore(answer.getTotalScore()).setNewScore(answer.getTotalScore())
+                    .setReason(returnReqVO.getReason()).setOperatorUserId(userId);
+            markRecordMapper.insert(record);
+
+            // 4. 重新计算考生的成绩；待阅卷的答卷不参与取分
+            candidateService.refreshCandidateScore(exam, answer.getCandidateId());
+        });
+    }
+
+    /**
+     * 判断试题是否为人工阅卷题：已人工定分，且不能自动判分
+     */
+    private boolean isManualQuestion(ExamAnswerQuestionDO question) {
+        if (ObjUtil.notEqual(question.getMarkStatus(), ExamQuestionMarkStatusEnum.MANUAL.getStatus())) {
+            return false;
+        }
+        ExamScoreResultRespBO result = ExamScoreUtils.evaluateQuestion(question, null);
+        return Boolean.TRUE.equals(result.getManual());
+    }
+
+    @Override
+    public void publishAnswerScore(Long answerId) {
+        // 1. 校验答卷存在，且考试已发布
+        ExamAnswerDO answer = answerService.validateAnswerExists(answerId);
+        ExamExaminationDO exam = examService.validateExamPublished(answer.getExaminationId());
+
+        // 2. 公布成绩；只有已完成的答卷才会更新
+        if (!answerService.updateAnswerScorePublished(answerId)) {
+            throw exception(EXAM_MARK_PUBLISH_NOT_FINISHED);
+        }
+
+        // 3. 颁发证书；没有配置证书、不及格与已有证书时，由证书 Service 跳过
+        ExamCandidateDO candidate = candidateService.getCandidate(answer.getCandidateId());
+        certificateService.createCertificateByAuto(exam, candidate);
+    }
+
+    // ========== 校验与更新得分 ==========
+
     @VisibleForTesting
     ExamAnswerDO validateAnswerMarkingForUpdate(Long answerId, Long userId, boolean queryAll) {
         ExamAnswerDO answer = answerService.getAnswerForUpdate(answerId);
@@ -243,6 +415,11 @@ public class ExamMarkServiceImpl implements ExamMarkService {
         if (!isMarking(answer)) {
             throw exception(MARK_NOT_PENDING);
         }
+        if (!queryAll && isClaimedByOther(answer, userId)) {
+            throw exception(EXAM_MARK_CLAIMED_BY_OTHER);
+        }
+        ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
+        validateMarkTimeWindow(exam, queryAll);
         return answer;
     }
 

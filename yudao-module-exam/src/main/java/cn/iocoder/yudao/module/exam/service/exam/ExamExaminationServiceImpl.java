@@ -4,19 +4,26 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminationPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminationSaveReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamPrePublishCheckRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperRuleStockRespVO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.paper.ExamPaperDO;
 import cn.iocoder.yudao.module.exam.dal.mysql.exam.ExamExaminationMapper;
 import cn.iocoder.yudao.module.exam.enums.category.ExamCategoryTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamExaminationStatusEnum;
+import cn.iocoder.yudao.module.exam.enums.exam.ExamPrePublishCheckItemEnum;
+import cn.iocoder.yudao.module.exam.enums.exam.ExamPrePublishCheckLevelEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScopeTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScoreVisibleTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamStandardAnswerVisibleTypeEnum;
+import cn.iocoder.yudao.module.exam.enums.paper.ExamPaperStatusEnum;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.category.ExamCategoryService;
 import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateService;
@@ -37,6 +44,7 @@ import org.springframework.validation.annotation.Validated;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
@@ -335,6 +343,25 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
     }
 
     @VisibleForTesting
+    void validateExamNotPaused(ExamExaminationDO exam) {
+        if (ExamAnswerUtils.isPaused(exam)) {
+            throw exception(EXAM_EXAMINATION_PAUSED);
+        }
+    }
+
+    @VisibleForTesting
+    ExamExaminationDO validateExamPublishedForUpdate(Long id) {
+        ExamExaminationDO exam = examMapper.selectByIdForUpdate(id);
+        if (exam == null) {
+            throw exception(EXAM_NOT_EXISTS);
+        }
+        if (ObjUtil.notEqual(exam.getStatus(), ExamExaminationStatusEnum.PUBLISHED.getStatus())) {
+            throw exception(EXAM_NOT_PUBLISHED);
+        }
+        return exam;
+    }
+
+    @VisibleForTesting
     ExamExaminationDO validateExamDraft(Long id) {
         ExamExaminationDO exam = validateExamExists(id);
         if (ObjUtil.notEqual(exam.getStatus(), ExamExaminationStatusEnum.DRAFT.getStatus())) {
@@ -379,8 +406,8 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void withdrawExam(Long id) {
-        // 1. 先更新状态，与开考互斥
-        validateExamPublished(id);
+        // 1. 先更新状态，与开考互斥；暂停中的考试需要先恢复，避免再次发布后仍是暂停状态
+        validateExamNotPaused(validateExamPublished(id));
         ExamExaminationDO updateObj = new ExamExaminationDO().setStatus(ExamExaminationStatusEnum.DRAFT.getStatus());
         int updateCount = examMapper.updateByIdAndStatus(id, ExamExaminationStatusEnum.PUBLISHED.getStatus(), updateObj);
         if (updateCount == 0) {
@@ -401,12 +428,13 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
         LocalDateTime endTime = startTime.plus(Duration.between(exam.getStartTime(), exam.getEndTime()));
         String name = StrUtil.subPre(exam.getName(), ExamExaminationDO.NAME_MAX_LENGTH - COPY_NAME_SUFFIX.length())
                 + COPY_NAME_SUFFIX;
-        // 2.2 复制为草稿：不复制口令、成绩公布、勘误与发布信息
+        // 2.2 复制为草稿：不复制口令、阅卷时间窗、成绩公布、勘误、发布与暂停信息
         ExamExaminationDO newExam = BeanUtils.toBean(exam, ExamExaminationDO.class);
         newExam.setId(null).setName(name).setStartTime(startTime).setEndTime(endTime)
                 .setAccessPassword("").setMarkerUserIds(CollUtil.emptyIfNull(exam.getMarkerUserIds()))
                 .setScorePublishTime(null).setCorrections(new ArrayList<>())
-                .setStatus(ExamExaminationStatusEnum.DRAFT.getStatus()).setPublishTime(null);
+                .setStatus(ExamExaminationStatusEnum.DRAFT.getStatus()).setPublishTime(null)
+                .setPaused(false).setPauseTime(null).setMarkStartTime(null).setMarkEndTime(null);
         newExam.clean();
 
         // 3. 插入新考试
@@ -416,8 +444,9 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
 
     @Override
     public void archiveExam(Long id) {
-        // 1.1 校验考试已结束
+        // 1.1 校验考试没有暂停，且已结束
         ExamExaminationDO exam = validateExamPublished(id);
+        validateExamNotPaused(exam);
         if (LocalDateTimeUtils.afterNow(getExamEffectiveEndTime(exam))) {
             throw exception(EXAM_TIME_INVALID, "考试未结束，无法归档");
         }
@@ -438,6 +467,202 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
             throw exception(EXAM_NOT_PUBLISHED);
         }
     }
+
+    // ========== 暂停、恢复 ==========
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void pauseExam(Long id) {
+        // 1. 锁定考试，校验已发布、没有暂停，且未结束
+        ExamExaminationDO exam = validateExamPublishedForUpdate(id);
+        validateExamNotPaused(exam);
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        if (LocalDateTimeUtils.isBeforeOrEqual(getExamEffectiveEndTime(exam), now)) {
+            throw exception(EXAM_TIME_INVALID, "考试已结束，无法暂停");
+        }
+
+        // 2. 暂停
+        ExamExaminationDO updateObj = new ExamExaminationDO().setId(id).setPaused(true).setPauseTime(now);
+        examMapper.updateById(updateObj);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void resumeExam(Long id) {
+        // 1. 锁定考试，校验已暂停；避免多人同时恢复时，重复顺延
+        ExamExaminationDO exam = validateExamPublishedForUpdate(id);
+        if (!ExamAnswerUtils.isPaused(exam)) {
+            throw exception(EXAM_NOT_PAUSED);
+        }
+
+        // 2. 按暂停的时长，顺延答题中答卷的截止时间
+        Duration pauseDuration = Duration.between(exam.getPauseTime(), LocalDateTime.now().withNano(0));
+        if (pauseDuration.getSeconds() > 0) {
+            answerService.delayAnswerDeadlineByExaminationId(id, pauseDuration);
+        }
+
+        // 3. 恢复
+        examMapper.updatePausedToFalseById(id);
+    }
+
+    // ========== 考前体检 ==========
+
+    @Override
+    public ExamPrePublishCheckRespVO getPrePublishCheck(Long id) {
+        // 1. 校验考试存在；试卷可能已被删除，由检查项提示
+        ExamExaminationDO exam = validateExamExists(id);
+        ExamPaperDO paper = paperService.getPaper(exam.getPaperId());
+
+        // 2. 逐项检查；没有阻断级的检查项时，可以发布
+        List<ExamPrePublishCheckRespVO.Item> items = Arrays.asList(checkPaper(paper), checkPaperStock(paper),
+                checkScore(exam), checkTime(exam), checkCandidate(exam), checkMarker(exam, paper),
+                checkCertificateTemplate(exam));
+        boolean passable = items.stream().noneMatch(item ->
+                ExamPrePublishCheckLevelEnum.ERROR.getLevel().equals(item.getLevel()));
+        return new ExamPrePublishCheckRespVO().setPassable(passable).setItems(items);
+    }
+
+    private ExamPrePublishCheckRespVO.Item checkPaper(ExamPaperDO paper) {
+        ExamPrePublishCheckItemEnum item = ExamPrePublishCheckItemEnum.PAPER;
+        if (paper == null) {
+            return buildCheckItem(item, ExamPrePublishCheckLevelEnum.ERROR, "试卷不存在，请重新选择试卷");
+        }
+        if (ObjUtil.notEqual(paper.getStatus(), ExamPaperStatusEnum.PUBLISHED.getStatus())) {
+            return buildCheckItem(item, ExamPrePublishCheckLevelEnum.ERROR,
+                    StrUtil.format("试卷「{}」未发布或已停用", paper.getName()));
+        }
+        if (paper.getQuestionCount() == null || paper.getQuestionCount() <= 0) {
+            return buildCheckItem(item, ExamPrePublishCheckLevelEnum.ERROR,
+                    StrUtil.format("试卷「{}」没有试题", paper.getName()));
+        }
+        return buildCheckItem(item, ExamPrePublishCheckLevelEnum.PASS,
+                StrUtil.format("试卷「{}」已发布，共 {} 道题", paper.getName(), paper.getQuestionCount()));
+    }
+
+    private ExamPrePublishCheckRespVO.Item checkPaperStock(ExamPaperDO paper) {
+        ExamPrePublishCheckItemEnum item = ExamPrePublishCheckItemEnum.PAPER_STOCK;
+        if (paper == null) {
+            return buildCheckItem(item, ExamPrePublishCheckLevelEnum.ERROR, "试卷不存在，无法检查抽题余量");
+        }
+        List<ExamPaperRuleStockRespVO> stocks = paperService.getPaperRuleStockListByPaperId(paper.getId());
+        if (CollUtil.isEmpty(stocks)) {
+            return buildCheckItem(item, ExamPrePublishCheckLevelEnum.PASS, "试卷没有随机抽题规则，无需检查");
+        }
+        // 收集题量不足的规则
+        List<String> messages = new ArrayList<>();
+        for (int i = 0; i < stocks.size(); i++) {
+            ExamPaperRuleStockRespVO stock = stocks.get(i);
+            if (!stock.getEnough()) {
+                messages.add(StrUtil.format("第 {} 条抽题规则题量不足，仅 {} 道可用", i + 1, stock.getAvailableCount()));
+            }
+        }
+        if (CollUtil.isNotEmpty(messages)) {
+            return buildCheckItem(item, ExamPrePublishCheckLevelEnum.ERROR, CollUtil.join(messages, "；"));
+        }
+        return buildCheckItem(item, ExamPrePublishCheckLevelEnum.PASS,
+                StrUtil.format("{} 条抽题规则的题量均充足", stocks.size()));
+    }
+
+    private ExamPrePublishCheckRespVO.Item checkScore(ExamExaminationDO exam) {
+        ExamPrePublishCheckItemEnum item = ExamPrePublishCheckItemEnum.SCORE;
+        String fullScore = exam.getFullScore().stripTrailingZeros().toPlainString();
+        String passScore = exam.getPassScore().stripTrailingZeros().toPlainString();
+        if (exam.getFullScore().signum() <= 0) {
+            return buildCheckItem(item, ExamPrePublishCheckLevelEnum.ERROR, "试卷满分必须大于 0");
+        }
+        if (exam.getPassScore().signum() < 0 || exam.getPassScore().compareTo(exam.getFullScore()) > 0) {
+            return buildCheckItem(item, ExamPrePublishCheckLevelEnum.ERROR,
+                    StrUtil.format("及格分数 {} 必须在 0 到满分 {} 之间", passScore, fullScore));
+        }
+        return buildCheckItem(item, ExamPrePublishCheckLevelEnum.PASS,
+                StrUtil.format("满分 {} 分，及格 {} 分", fullScore, passScore));
+    }
+
+    private ExamPrePublishCheckRespVO.Item checkTime(ExamExaminationDO exam) {
+        ExamPrePublishCheckItemEnum item = ExamPrePublishCheckItemEnum.TIME;
+        LocalDateTime now = LocalDateTime.now();
+        // 1. 阻断：考试、阅卷的时间不正确
+        if (LocalDateTimeUtils.isBeforeOrEqual(exam.getEndTime(), now)) {
+            return buildCheckItem(item, ExamPrePublishCheckLevelEnum.ERROR, "截止时间已过，请修改后再发布");
+        }
+        if (LocalDateTimeUtils.isBeforeOrEqual(exam.getEndTime(), exam.getStartTime())) {
+            return buildCheckItem(item, ExamPrePublishCheckLevelEnum.ERROR, "截止时间必须晚于开考时间");
+        }
+        if (Duration.ofMinutes(exam.getDurationMinutes())
+                .compareTo(Duration.between(exam.getStartTime(), exam.getEndTime())) > 0) {
+            return buildCheckItem(item, ExamPrePublishCheckLevelEnum.ERROR, "作答限时不能大于考试的开放时长");
+        }
+        if (exam.getMarkStartTime() != null && exam.getMarkEndTime() != null
+                && LocalDateTimeUtils.isBeforeOrEqual(exam.getMarkEndTime(), exam.getMarkStartTime())) {
+            return buildCheckItem(item, ExamPrePublishCheckLevelEnum.ERROR, "阅卷截止时间必须晚于阅卷开始时间");
+        }
+        // 2. 提醒：时间可用，但可能不符合预期
+        if (exam.getMarkEndTime() != null
+                && LocalDateTimeUtils.isBeforeOrEqual(exam.getMarkEndTime(), exam.getEndTime())) {
+            return buildCheckItem(item, ExamPrePublishCheckLevelEnum.WARN, "阅卷截止时间不晚于考试截止时间，最后交卷的答卷可能无法批阅");
+        }
+        if (ObjUtil.equal(exam.getStatus(), ExamExaminationStatusEnum.DRAFT.getStatus())
+                && LocalDateTimeUtils.isBeforeOrEqual(exam.getStartTime(), now)) {
+            return buildCheckItem(item, ExamPrePublishCheckLevelEnum.WARN, "开考时间已过，发布后考生可以立即开考");
+        }
+        // 3. 通过
+        return buildCheckItem(item, ExamPrePublishCheckLevelEnum.PASS, "考试与阅卷的时间设置正确");
+    }
+
+    private ExamPrePublishCheckRespVO.Item checkCandidate(ExamExaminationDO exam) {
+        // 草稿还没有考生名单，按参考范围计算；发布后以考生名单为准，包含手工追加的考生
+        long count;
+        if (ObjUtil.equal(exam.getStatus(), ExamExaminationStatusEnum.DRAFT.getStatus())) {
+            List<AdminUserRespDTO> users = candidateService.getScopeUserList(exam);
+            count = CollUtil.size(users);
+        } else {
+            Map<Long, Long> countMap = candidateService.getCandidateCountMapByExaminationIds(
+                    Collections.singleton(exam.getId()));
+            count = countMap.getOrDefault(exam.getId(), 0L);
+        }
+        ExamPrePublishCheckItemEnum item = ExamPrePublishCheckItemEnum.CANDIDATE;
+        if (count == 0) {
+            return buildCheckItem(item, ExamPrePublishCheckLevelEnum.ERROR, "参考范围内没有有效考生");
+        }
+        return buildCheckItem(item, ExamPrePublishCheckLevelEnum.PASS, StrUtil.format("共 {} 名考生", count));
+    }
+
+    private ExamPrePublishCheckRespVO.Item checkMarker(ExamExaminationDO exam, ExamPaperDO paper) {
+        ExamPrePublishCheckItemEnum item = ExamPrePublishCheckItemEnum.MARKER;
+        if (paper == null) {
+            return buildCheckItem(item, ExamPrePublishCheckLevelEnum.ERROR, "试卷不存在，无法检查阅卷人");
+        }
+        try {
+            validateExamMarker(exam.getMarkerUserIds(), paper);
+        } catch (ServiceException ex) {
+            return buildCheckItem(item, ExamPrePublishCheckLevelEnum.ERROR, ex.getMessage());
+        }
+        if (CollUtil.isEmpty(exam.getMarkerUserIds())) {
+            return buildCheckItem(item, ExamPrePublishCheckLevelEnum.PASS, "试卷没有主观题，无需指定阅卷人");
+        }
+        return buildCheckItem(item, ExamPrePublishCheckLevelEnum.PASS,
+                StrUtil.format("已指定 {} 名阅卷人", exam.getMarkerUserIds().size()));
+    }
+
+    private ExamPrePublishCheckRespVO.Item checkCertificateTemplate(ExamExaminationDO exam) {
+        ExamPrePublishCheckItemEnum item = ExamPrePublishCheckItemEnum.CERTIFICATE_TEMPLATE;
+        if (exam.getCertificateTemplateId() == null) {
+            return buildCheckItem(item, ExamPrePublishCheckLevelEnum.PASS, "未配置证书模板，不颁发证书");
+        }
+        try {
+            certificateTemplateService.validateCertificateTemplateEnable(exam.getCertificateTemplateId());
+        } catch (ServiceException ex) {
+            return buildCheckItem(item, ExamPrePublishCheckLevelEnum.ERROR, ex.getMessage());
+        }
+        return buildCheckItem(item, ExamPrePublishCheckLevelEnum.PASS, "证书模板已启用");
+    }
+
+    private ExamPrePublishCheckRespVO.Item buildCheckItem(ExamPrePublishCheckItemEnum item,
+                                                          ExamPrePublishCheckLevelEnum level, String message) {
+        return new ExamPrePublishCheckRespVO.Item(item.getType(), item.getName(), level.getLevel(), message);
+    }
+
+    // ========== 成绩公布 ==========
 
     @Override
     public void publishExamScore(Long id) {
@@ -481,8 +706,6 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
         examMapper.updateById(updateObj);
     }
 
-    // ========== 成绩公布 ==========
-
     @Override
     public LocalDateTime getExamEffectiveEndTime(ExamExaminationDO exam) {
         // 1. 考试截止时间与个人截止时间，取较晚者
@@ -501,18 +724,31 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
 
     @Override
     public boolean isAnswerVisible(ExamExaminationDO exam) {
-        if (!ExamAnswerUtils.isScoreVisible(exam)
-                || ObjUtil.equal(exam.getStandardAnswerVisibleType(), ExamStandardAnswerVisibleTypeEnum.NEVER.getType())) {
+        return ExamAnswerUtils.isScoreVisible(exam) && isStandardAnswerReleased(exam);
+    }
+
+    @Override
+    public boolean isAnswerVisible(ExamExaminationDO exam, ExamAnswerDO answer) {
+        return ExamAnswerUtils.isScoreVisible(exam, answer) && isStandardAnswerReleased(exam);
+    }
+
+    @Override
+    public boolean isStandardAnswerReleased(ExamExaminationDO exam) {
+        if (ObjUtil.equal(exam.getStandardAnswerVisibleType(), ExamStandardAnswerVisibleTypeEnum.NEVER.getType())) {
             return false;
         }
-        return ObjUtil.equal(exam.getStandardAnswerVisibleType(), ExamStandardAnswerVisibleTypeEnum.AFTER_SCORE.getType())
-                || LocalDateTimeUtils.isAfterOrEqual(LocalDateTime.now(), getExamEffectiveEndTime(exam));
+        if (ObjUtil.equal(exam.getStandardAnswerVisibleType(), ExamStandardAnswerVisibleTypeEnum.AFTER_SCORE.getType())) {
+            return true;
+        }
+        // 考试结束后公布：暂停中的考试恢复后还会顺延，不视为结束
+        return !ExamAnswerUtils.isPaused(exam)
+                && LocalDateTimeUtils.isAfterOrEqual(LocalDateTime.now(), getExamEffectiveEndTime(exam));
     }
 
     @Override
     public boolean handleExamEnded(ExamExaminationDO exam) {
-        // 1. 校验考试已结束
-        if (LocalDateTimeUtils.afterNow(getExamEffectiveEndTime(exam))) {
+        // 1. 校验考试已结束；暂停中的考试恢复后还会顺延，不视为结束
+        if (ExamAnswerUtils.isPaused(exam) || LocalDateTimeUtils.afterNow(getExamEffectiveEndTime(exam))) {
             return false;
         }
         // 2. 考试结束后公布的成绩：记录公布时间，并颁发证书；只有未公布时才会更新，因此可以重复调用
@@ -552,6 +788,13 @@ public class ExamExaminationServiceImpl implements ExamExaminationService {
     public List<ExamExaminationDO> getScoreUnpublishedEndedExamList(Long lastId, int limit) {
         return examMapper.selectListByScoreUnpublished(ExamExaminationStatusEnum.PUBLISHED.getStatus(),
                 ExamScoreVisibleTypeEnum.AFTER_EXAM.getType(), LocalDateTime.now(), lastId, limit);
+    }
+
+    @Override
+    public Set<Long> getPausedExaminationIds() {
+        List<ExamExaminationDO> exams = examMapper.selectListByStatusAndPaused(
+                ExamExaminationStatusEnum.PUBLISHED.getStatus(), true);
+        return convertSet(exams, ExamExaminationDO::getId);
     }
 
     @Override

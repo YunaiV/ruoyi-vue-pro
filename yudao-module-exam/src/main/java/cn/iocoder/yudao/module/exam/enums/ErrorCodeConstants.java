@@ -68,6 +68,8 @@ public interface ErrorCodeConstants {
     ErrorCode EXAM_QUESTION_NOT_EXISTS = new ErrorCode(1_075_004_015, "考试中不存在该试题");
     ErrorCode EXAM_PASSWORD_REQUIRED = new ErrorCode(1_075_004_017, "请填写考场口令");
     ErrorCode EXAM_RANK_NOT_VISIBLE = new ErrorCode(1_075_004_018, "成绩排名未公布，暂时不能查看");
+    ErrorCode EXAM_EXAMINATION_PAUSED = new ErrorCode(1_075_004_019, "考试已暂停，请等待恢复后再操作");
+    ErrorCode EXAM_NOT_PAUSED = new ErrorCode(1_075_004_020, "考试未暂停，无需恢复");
 
     // ========== 考生名单 1-075-005-000 ==========
     ErrorCode CANDIDATE_NOT_EXISTS = new ErrorCode(1_075_005_000, "考生不在考试名单中");
@@ -103,6 +105,12 @@ public interface ErrorCodeConstants {
     ErrorCode MARK_QUESTION_PENDING = new ErrorCode(1_075_007_006, "还有 {} 道试题未打分");
     ErrorCode MARK_ADJUST_NOT_FINISHED = new ErrorCode(1_075_007_007, "只有已完成的答卷才能改分");
     ErrorCode MARK_SCORE_NOT_CHANGED = new ErrorCode(1_075_007_009, "新的得分和原得分相同");
+    ErrorCode EXAM_MARK_NOT_IN_TIME_WINDOW = new ErrorCode(1_075_007_010, "当前不在阅卷时间内，阅卷时间：{} 至 {}");
+    ErrorCode EXAM_MARK_POOL_EMPTY = new ErrorCode(1_075_007_011, "没有可领取的待阅答卷");
+    ErrorCode EXAM_MARK_CLAIMED_BY_OTHER = new ErrorCode(1_075_007_012, "答卷已被其他阅卷人领取");
+    ErrorCode EXAM_MARK_NOT_CLAIMED = new ErrorCode(1_075_007_013, "答卷未被领取，无需退回卷池");
+    ErrorCode EXAM_MARK_RETURN_NOT_FINISHED = new ErrorCode(1_075_007_014, "只有已完成人工阅卷的答卷才能退回重阅");
+    ErrorCode EXAM_MARK_PUBLISH_NOT_FINISHED = new ErrorCode(1_075_007_015, "只有已完成的答卷才能公布成绩");
 
     // ========== 证书 1-075-008-000 ==========
     ErrorCode CERTIFICATE_TEMPLATE_NOT_EXISTS = new ErrorCode(1_075_008_000, "证书模板不存在");

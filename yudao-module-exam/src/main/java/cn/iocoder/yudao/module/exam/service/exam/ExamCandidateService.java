@@ -296,4 +296,12 @@ public interface ExamCandidateService {
      */
     LocalDateTime getMaxCustomEndTime(Long examinationId);
 
+    /**
+     * 判断考生的最终成绩是否已单份公布，以有效答卷为准
+     *
+     * @param candidate 考生
+     * @return 是否已单份公布；没有有效答卷时返回 false
+     */
+    boolean isCandidateScorePublished(ExamCandidateDO candidate);
+
 }

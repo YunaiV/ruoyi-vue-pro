@@ -19,6 +19,9 @@ public class ExamPortalAnswerStateRespVO {
     @Schema(description = "答卷的截止时间")
     private LocalDateTime deadlineTime;
 
+    @Schema(description = "考试是否已暂停；暂停期间锁定作答，不会保存答案", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+    private Boolean paused;
+
     @Schema(description = "切屏次数", example = "1")
     private Integer switchCount;
 

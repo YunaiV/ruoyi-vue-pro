@@ -19,6 +19,7 @@ import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortal
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerStartReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerStateRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.exam.ExamPortalExamRespVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
@@ -62,6 +63,7 @@ import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionService;
 import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionServiceImpl;
 import cn.iocoder.yudao.module.exam.service.question.ExamQuestionServiceImpl;
 import cn.iocoder.yudao.module.exam.util.ExamAnswerUtils;
+import cn.iocoder.yudao.module.exam.util.ExamPortalUtils;
 import cn.iocoder.yudao.module.infra.api.config.ConfigApi;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -982,6 +984,126 @@ public class ExamAnswerServiceImplTest extends BaseDbAndRedisUnitTest {
      */
     private ExamUserQuestionDO getUserQuestion() {
         return userQuestionService.getUserQuestion(blank.getId(), USER_ID_A);
+    }
+
+    @Test
+    public void testPaused_startAnswer() {
+        // 准备参数：A 已开考，B 没有开考
+        Long examinationId = createExam(false, exam -> {});
+        Long answerId = startAnswer(examinationId, USER_ID_A);
+        examService.pauseExam(examinationId);
+
+        // 调用，并断言异常：暂停期间不能开考
+        assertServiceException(() -> startAnswer(examinationId, USER_ID_B), EXAM_EXAMINATION_PAUSED);
+        // 断言：没有生成新的答卷
+        assertEquals(1, answerMapper.selectListByExaminationId(examinationId).size());
+
+        // 调用，并断言：已有答题中的答卷，可以重新进入考场，但处于暂停状态
+        assertEquals(answerId, startAnswer(examinationId, USER_ID_A));
+        ExamPortalAnswerEnterReqVO enterReqVO = new ExamPortalAnswerEnterReqVO();
+        enterReqVO.setAnswerId(answerId);
+        assertTrue(answerService.enterAnswer(enterReqVO, USER_ID_A).getPaused());
+
+        // 调用，并断言：恢复后可以开考
+        examService.resumeExam(examinationId);
+        assertNotNull(startAnswer(examinationId, USER_ID_B));
+    }
+
+    @Test
+    public void testPaused_answering() {
+        // 准备参数：切屏 1 次即收卷；暂停前保存过单选题
+        Long examinationId = createExam(false, exam -> exam.getAntiCheatConfig().setMaxSwitchCount(1));
+        Long answerId = startAnswer(examinationId, USER_ID_A);
+        String token = enterAnswer(answerId, USER_ID_A);
+        assertFalse(answerService.saveAnswerList(buildSaveReqVO(answerId, token, buildAnswer(answerId, single, "A")),
+                USER_ID_A).getPaused());
+        examService.pauseExam(examinationId);
+
+        // 调用，并断言：保存时返回暂停，且不修改已保存的作答
+        ExamPortalAnswerStateRespVO respVO = answerService.saveAnswerList(
+                buildSaveReqVO(answerId, token, buildAnswer(answerId, single, "B")), USER_ID_A);
+        assertEquals(ExamPortalAnswerResultEnum.OK.getResult(), respVO.getResult());
+        assertTrue(respVO.getPaused());
+        assertEquals(Collections.singletonList("A"), getAnswerQuestion(answerId, single).getUserAnswer());
+
+        // 调用，并断言：心跳返回暂停；切屏不计次，也不会收卷
+        assertTrue(answerService.heartbeat(buildBaseReqVO(answerId, token), USER_ID_A).getPaused());
+        respVO = answerService.reportSwitch(buildBaseReqVO(answerId, token), USER_IP, USER_ID_A);
+        assertEquals(ExamPortalAnswerResultEnum.OK.getResult(), respVO.getResult());
+        assertEquals(0, respVO.getSwitchCount());
+
+        // 调用，并断言异常：不能交卷
+        assertServiceException(() -> answerService.submitAnswer(buildBaseReqVO(answerId, token), USER_ID_A),
+                EXAM_EXAMINATION_PAUSED);
+        // 断言：答卷仍在答题中
+        assertEquals(ExamAnswerStatusEnum.ANSWERING.getStatus(), answerMapper.selectById(answerId).getStatus());
+
+        // 调用，并断言：恢复后可以保存与交卷
+        examService.resumeExam(examinationId);
+        respVO = answerService.saveAnswerList(
+                buildSaveReqVO(answerId, token, buildAnswer(answerId, single, "B")), USER_ID_A);
+        assertFalse(respVO.getPaused());
+        assertEquals(Collections.singletonList("B"), getAnswerQuestion(answerId, single).getUserAnswer());
+        answerService.submitAnswer(buildBaseReqVO(answerId, token), USER_ID_A);
+        assertEquals(ExamAnswerStatusEnum.FINISHED.getStatus(), answerMapper.selectById(answerId).getStatus());
+    }
+
+    @Test
+    public void testPaused_timeout() {
+        // 准备参数：暂停期间，A 的答卷到达截止时间
+        Long examinationId = createExam(false, exam -> {});
+        Long answerId = startAnswer(examinationId, USER_ID_A);
+        String token = enterAnswer(answerId, USER_ID_A);
+        examService.pauseExam(examinationId);
+        ExamAnswerDO updateObj = new ExamAnswerDO().setId(answerId).setDeadlineTime(LocalDateTime.now().minusMinutes(5));
+        answerMapper.updateById(updateObj);
+
+        // 调用，并断言：不会被扫描，直接收卷、心跳也不会收卷
+        assertTrue(answerService.getTimeoutAnswerIdList(10).isEmpty());
+        assertFalse(answerService.submitAnswer(answerId, ExamSubmitTypeEnum.TIMEOUT.getType()));
+        assertFalse(answerService.submitAnswer(answerId, ExamSubmitTypeEnum.SWITCH.getType()));
+        assertEquals(ExamPortalAnswerResultEnum.OK.getResult(),
+                answerService.heartbeat(buildBaseReqVO(answerId, token), USER_ID_A).getResult());
+        assertEquals(ExamAnswerStatusEnum.ANSWERING.getStatus(), answerMapper.selectById(answerId).getStatus());
+
+        // 调用，并断言：监考仍然可以强制收卷
+        answerService.forceSubmitAnswer(answerId, ADMIN_USER_ID);
+        assertEquals(ExamSubmitTypeEnum.FORCE.getType(), answerMapper.selectById(answerId).getSubmitType());
+    }
+
+    @Test
+    public void testScorePublished_visible() {
+        // 准备参数：手动公布成绩；A、B 都已完成，只公布 A
+        Long examinationId = createExam(false, exam -> exam.setScoreVisibleType(ExamScoreVisibleTypeEnum.MANUAL.getType()));
+        Long answerIdA = submitAnswer(examinationId, USER_ID_A, false);
+        Long answerIdB = submitAnswer(examinationId, USER_ID_B, false);
+        assertFalse(userQuestionService.isAnswerVisible(getUserQuestion()));
+
+        // 调用
+        assertTrue(answerService.updateAnswerScorePublished(answerIdA));
+        // 断言：A 可以查看成绩与答案，错题本同步可见
+        ExamAnswerDO answer = answerService.validateAnswerVisible(answerIdA, USER_ID_A);
+        assertTrue(answer.getScorePublished());
+        ExamExaminationDO exam = examService.getExam(examinationId);
+        assertTrue(examService.isAnswerVisible(exam, answer));
+        assertTrue(userQuestionService.isAnswerVisible(getUserQuestion()));
+        assertTrue(getAnswerVisibleByMap(getUserQuestion()));
+        // 断言：考试列表展示 A 的成绩，整场仍为未公布
+        ExamPortalExamRespVO respVO = ExamPortalUtils.buildExam(new ExamPortalExamRespVO(), exam,
+                candidateMapper.selectByExaminationIdAndUserId(examinationId, USER_ID_A), Collections.singletonList(answer));
+        assertEquals(ExamPortalExamStatusEnum.FINISHED.getStatus(), respVO.getDisplayStatus());
+        assertEquals(ExamPassStatusEnum.PASSED.getStatus(), respVO.getPassStatus());
+        assertEquals(0, new BigDecimal("8").compareTo(respVO.getFinalScore()));
+        assertNull(exam.getScorePublishTime());
+
+        // 调用，并断言异常：B 仍不可见
+        assertServiceException(() -> answerService.validateAnswerVisible(answerIdB, USER_ID_B), ANSWER_NOT_VISIBLE);
+        // 断言：考试列表仍为待出分，不展示 B 的成绩
+        respVO = ExamPortalUtils.buildExam(new ExamPortalExamRespVO(), exam,
+                candidateMapper.selectByExaminationIdAndUserId(examinationId, USER_ID_B),
+                Collections.singletonList(answerMapper.selectById(answerIdB)));
+        assertEquals(ExamPortalExamStatusEnum.WAIT_SCORE.getStatus(), respVO.getDisplayStatus());
+        assertNull(respVO.getFinalScore());
     }
 
     private Long createBank(String name, boolean practiceEnabled) {

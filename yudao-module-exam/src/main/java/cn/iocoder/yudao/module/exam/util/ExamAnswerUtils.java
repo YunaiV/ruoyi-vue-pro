@@ -128,14 +128,25 @@ public final class ExamAnswerUtils {
     }
 
     /**
-     * 判断答卷是否已超时，包含宽限时间
+     * 判断考试是否已暂停
      *
-     * @param deadlineTime 答卷的截止时间
+     * @param exam 考试
+     * @return 是否已暂停
+     */
+    public static boolean isPaused(ExamExaminationDO exam) {
+        return Boolean.TRUE.equals(exam.getPaused());
+    }
+
+    /**
+     * 判断答卷是否已超时，包含宽限时间；考试暂停期间不计时，因此不会超时
+     *
+     * @param exam 考试
+     * @param answer 答卷
      * @param now 当前时间
      * @return 是否超时
      */
-    public static boolean isTimeout(LocalDateTime deadlineTime, LocalDateTime now) {
-        return now.isAfter(deadlineTime.plusSeconds(SUBMIT_GRACE_SECONDS));
+    public static boolean isTimeout(ExamExaminationDO exam, ExamAnswerDO answer, LocalDateTime now) {
+        return !isPaused(exam) && now.isAfter(answer.getDeadlineTime().plusSeconds(SUBMIT_GRACE_SECONDS));
     }
 
     /**
@@ -164,6 +175,17 @@ public final class ExamAnswerUtils {
     }
 
     /**
+     * 判断答卷的成绩是否已公布：整场已公布，或该答卷已单份公布；答卷还需要已完成，考生才能看到成绩
+     *
+     * @param exam 考试
+     * @param answer 答卷
+     * @return 是否公布
+     */
+    public static boolean isScoreVisible(ExamExaminationDO exam, ExamAnswerDO answer) {
+        return isScoreVisible(exam) || Boolean.TRUE.equals(answer.getScorePublished());
+    }
+
+    /**
      * 判断考试的成绩排名是否对考生可见：开启排名公布，且成绩已公布
      *
      * @param exam 考试；为空时视为不可见
@@ -185,7 +207,7 @@ public final class ExamAnswerUtils {
         LocalDateTime now = LocalDateTime.now();
         // 1. 进行中：有答题中的答卷，且没有超时
         ExamAnswerDO answeringAnswer = getAnsweringAnswer(answers);
-        if (answeringAnswer != null && !isTimeout(answeringAnswer.getDeadlineTime(), now)) {
+        if (answeringAnswer != null && !isTimeout(exam, answeringAnswer, now)) {
             return ExamPortalExamStatusEnum.ANSWERING.getStatus();
         }
         // 2. 违纪：不能再参加考试
@@ -199,8 +221,9 @@ public final class ExamAnswerUtils {
         // 4. 已交卷，未出分或成绩未公布；此时不能透露是否通过，因此也不能补考
         List<ExamAnswerDO> submitAnswers = filterList(answers, answer -> ObjUtil.notEqual(
                 answer.getStatus(), ExamAnswerStatusEnum.INVALID.getStatus()));
-        boolean finished = submitAnswers.stream().allMatch(ExamAnswerUtils::isFinished);
-        if (CollUtil.isNotEmpty(submitAnswers) && (!finished || !isScoreVisible(exam))) {
+        boolean scoreVisible = submitAnswers.stream().allMatch(
+                answer -> isFinished(answer) && isScoreVisible(exam, answer));
+        if (!scoreVisible) {
             return ExamPortalExamStatusEnum.WAIT_SCORE.getStatus();
         }
         // 5. 从未作答

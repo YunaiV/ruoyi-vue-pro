@@ -106,8 +106,9 @@ public class ExamCertificateServiceImpl implements ExamCertificateService {
     @Override
     public void createCertificateByAuto(ExamExaminationDO exam, ExamCandidateDO candidate) {
         // 1. 校验考试配置了证书模板，且成绩已公布、考生及格
-        if (exam.getCertificateTemplateId() == null || !ExamAnswerUtils.isScoreVisible(exam)
-                || ObjUtil.notEqual(candidate.getPassStatus(), ExamPassStatusEnum.PASSED.getStatus())) {
+        if (exam.getCertificateTemplateId() == null
+                || ObjUtil.notEqual(candidate.getPassStatus(), ExamPassStatusEnum.PASSED.getStatus())
+                || !isScorePublished(exam, candidate)) {
             return;
         }
         // 2. 颁发证书；已有证书的跳过，包含已吊销的证书。失败时只记录日志，不影响调用方的成绩处理
@@ -224,10 +225,17 @@ public class ExamCertificateServiceImpl implements ExamCertificateService {
 
     @VisibleForTesting
     void validateCandidatePassed(ExamExaminationDO exam, ExamCandidateDO candidate) {
-        if (candidate == null || !ExamAnswerUtils.isScoreVisible(exam)
-                || ObjUtil.notEqual(candidate.getPassStatus(), ExamPassStatusEnum.PASSED.getStatus())) {
+        if (candidate == null || ObjUtil.notEqual(candidate.getPassStatus(), ExamPassStatusEnum.PASSED.getStatus())
+                || !isScorePublished(exam, candidate)) {
             throw exception(CERTIFICATE_NOT_PASSED);
         }
+    }
+
+    /**
+     * 判断考生的成绩是否已公布，包含整场公布与单份公布
+     */
+    private boolean isScorePublished(ExamExaminationDO exam, ExamCandidateDO candidate) {
+        return ExamAnswerUtils.isScoreVisible(exam) || candidateService.isCandidateScorePublished(candidate);
     }
 
     @Override

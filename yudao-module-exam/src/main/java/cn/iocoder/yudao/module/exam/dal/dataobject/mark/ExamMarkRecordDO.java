@@ -30,6 +30,11 @@ import java.math.BigDecimal;
 public class ExamMarkRecordDO extends TenantBaseDO {
 
     /**
+     * 答卷题目编号、试题编号 - 整份答卷
+     */
+    public static final Long QUESTION_ID_ALL = 0L;
+
+    /**
      * 编号
      */
     @TableId
@@ -47,13 +52,13 @@ public class ExamMarkRecordDO extends TenantBaseDO {
      */
     private Long answerId;
     /**
-     * 答卷题目编号
+     * 答卷题目编号；退回重阅针对整份答卷，为 {@link #QUESTION_ID_ALL}
      *
      * 关联 {@link ExamAnswerQuestionDO#getId()}
      */
     private Long answerQuestionId;
     /**
-     * 试题编号
+     * 试题编号；退回重阅针对整份答卷，为 {@link #QUESTION_ID_ALL}
      *
      * 关联 {@link ExamQuestionDO#getId()}
      */
@@ -65,11 +70,11 @@ public class ExamMarkRecordDO extends TenantBaseDO {
      */
     private Integer actionType;
     /**
-     * 变更前得分
+     * 变更前得分；退回重阅时为答卷的总分
      */
     private BigDecimal oldScore;
     /**
-     * 变更后得分
+     * 变更后得分；退回重阅时为答卷的总分
      */
     private BigDecimal newScore;
     /**

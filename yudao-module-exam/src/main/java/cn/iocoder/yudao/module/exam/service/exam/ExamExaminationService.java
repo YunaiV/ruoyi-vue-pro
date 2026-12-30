@@ -3,6 +3,8 @@ package cn.iocoder.yudao.module.exam.service.exam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminationPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminationSaveReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamPrePublishCheckRespVO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
 import jakarta.validation.Valid;
 
@@ -52,6 +54,14 @@ public interface ExamExaminationService {
     Integer publishExam(Long id);
 
     /**
+     * 查询考前体检结果：检查试卷、抽题余量、分值、时间、参考人员、阅卷人与证书模板；只读，不修改数据
+     *
+     * @param id 编号
+     * @return 体检结果
+     */
+    ExamPrePublishCheckRespVO getPrePublishCheck(Long id);
+
+    /**
      * 撤回考试为草稿，只支持没有考生开考的考试
      *
      * @param id 编号
@@ -72,6 +82,20 @@ public interface ExamExaminationService {
      * @param id 编号
      */
     void archiveExam(Long id);
+
+    /**
+     * 暂停考试：暂停期间不能开考、作答与交卷，也不会自动交卷
+     *
+     * @param id 编号
+     */
+    void pauseExam(Long id);
+
+    /**
+     * 恢复考试：按暂停的时长，顺延全部答题中答卷的截止时间
+     *
+     * @param id 编号
+     */
+    void resumeExam(Long id);
 
     /**
      * 手动公布成绩
@@ -138,6 +162,23 @@ public interface ExamExaminationService {
     boolean isAnswerVisible(ExamExaminationDO exam);
 
     /**
+     * 判断答卷的答案与解析是否对考生可见；整场成绩未公布时，已单份公布的答卷也视为成绩已公布
+     *
+     * @param exam 考试
+     * @param answer 答卷
+     * @return 是否可见
+     */
+    boolean isAnswerVisible(ExamExaminationDO exam, ExamAnswerDO answer);
+
+    /**
+     * 判断考试是否已到公布答案与解析的时机；只按答案公布策略判断，不判断成绩是否已公布
+     *
+     * @param exam 考试
+     * @return 是否已到公布时机
+     */
+    boolean isStandardAnswerReleased(ExamExaminationDO exam);
+
+    /**
      * 考试结束后，公布“考试结束后显示”的成绩，并颁发证书；可以重复调用
      *
      * @param exam 考试
@@ -184,6 +225,13 @@ public interface ExamExaminationService {
      * @return 考试列表
      */
     List<ExamExaminationDO> getScoreUnpublishedEndedExamList(Long lastId, int limit);
+
+    /**
+     * 查询暂停中的考试编号
+     *
+     * @return 考试编号集合
+     */
+    Set<Long> getPausedExaminationIds();
 
     /**
      * 查询考试列表

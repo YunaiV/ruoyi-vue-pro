@@ -116,6 +116,12 @@ public class ExamExaminationSaveReqVO {
     @NotNull(message = "是否匿名阅卷不能为空")
     private Boolean anonymousMark;
 
+    @Schema(description = "阅卷开始时间；为空表示不限制")
+    private LocalDateTime markStartTime;
+
+    @Schema(description = "阅卷截止时间；为空表示不限制")
+    private LocalDateTime markEndTime;
+
     @Schema(description = "防作弊与乱序配置", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "防作弊配置不能为空")
     private ExamExaminationDO.AntiCheatConfig antiCheatConfig;
@@ -143,6 +149,15 @@ public class ExamExaminationSaveReqVO {
             return true;
         }
         return endTime.isAfter(startTime);
+    }
+
+    @AssertTrue(message = "阅卷截止时间必须晚于阅卷开始时间")
+    @JsonIgnore
+    public boolean isMarkEndTimeValid() {
+        if (markStartTime == null || markEndTime == null) {
+            return true;
+        }
+        return markEndTime.isAfter(markStartTime);
     }
 
     @AssertTrue(message = "作答限时不能大于考试的开放时长")

@@ -557,4 +557,13 @@ public class ExamCandidateServiceImpl implements ExamCandidateService {
         return candidateMapper.selectMaxCustomEndTime(examinationId);
     }
 
+    @Override
+    public boolean isCandidateScorePublished(ExamCandidateDO candidate) {
+        if (candidate.getValidAnswerId() == null) {
+            return false;
+        }
+        ExamAnswerDO answer = answerService.getAnswer(candidate.getValidAnswerId());
+        return answer != null && Boolean.TRUE.equals(answer.getScorePublished());
+    }
+
 }

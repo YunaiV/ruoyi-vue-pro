@@ -105,6 +105,18 @@ public class ExamExaminationRespVO {
     @Schema(description = "发布时间")
     private LocalDateTime publishTime;
 
+    @Schema(description = "是否已暂停", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+    private Boolean paused;
+
+    @Schema(description = "最近一次暂停时间")
+    private LocalDateTime pauseTime;
+
+    @Schema(description = "阅卷开始时间；为空表示不限制")
+    private LocalDateTime markStartTime;
+
+    @Schema(description = "阅卷截止时间；为空表示不限制")
+    private LocalDateTime markEndTime;
+
     @Schema(description = "应考人数", example = "120")
     private Long candidateCount;
 

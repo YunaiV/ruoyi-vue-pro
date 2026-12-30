@@ -10,6 +10,7 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminationPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminationRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminationSaveReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamPrePublishCheckRespVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.category.ExamCategoryDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.certificate.ExamCertificateTemplateDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
@@ -101,6 +102,14 @@ public class ExamExaminationController {
         return success(examService.publishExam(id));
     }
 
+    @GetMapping("/pre-publish-check")
+    @Operation(summary = "查询考前体检结果", description = "只读检查，不修改数据；草稿、已发布的考试都可以查询")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('exam:examination:publish')")
+    public CommonResult<ExamPrePublishCheckRespVO> getPrePublishCheck(@RequestParam("id") Long id) {
+        return success(examService.getPrePublishCheck(id));
+    }
+
     @PutMapping("/withdraw")
     @Operation(summary = "撤回考试", description = "只支持没有考生开考的考试")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
@@ -124,6 +133,24 @@ public class ExamExaminationController {
     @PreAuthorize("@ss.hasPermission('exam:examination:publish')")
     public CommonResult<Boolean> archiveExam(@RequestParam("id") Long id) {
         examService.archiveExam(id);
+        return success(true);
+    }
+
+    @PutMapping("/pause")
+    @Operation(summary = "暂停考试", description = "暂停期间锁定作答，且不会自动交卷")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('exam:examination:monitor')")
+    public CommonResult<Boolean> pauseExam(@RequestParam("id") Long id) {
+        examService.pauseExam(id);
+        return success(true);
+    }
+
+    @PutMapping("/resume")
+    @Operation(summary = "恢复考试", description = "按暂停的时长，顺延答题中答卷的截止时间")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('exam:examination:monitor')")
+    public CommonResult<Boolean> resumeExam(@RequestParam("id") Long id) {
+        examService.resumeExam(id);
         return success(true);
     }
 

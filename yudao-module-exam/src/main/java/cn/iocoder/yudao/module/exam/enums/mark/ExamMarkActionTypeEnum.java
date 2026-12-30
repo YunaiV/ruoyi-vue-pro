@@ -16,7 +16,8 @@ import java.util.Arrays;
 public enum ExamMarkActionTypeEnum implements ArrayValuable<Integer> {
 
     ADJUST(2, "人工调分"),
-    CORRECT(3, "勘误批量重判");
+    CORRECT(3, "勘误批量重判"),
+    RETURN_REMARK(4, "退回重阅");
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(ExamMarkActionTypeEnum::getType)
             .toArray(Integer[]::new);

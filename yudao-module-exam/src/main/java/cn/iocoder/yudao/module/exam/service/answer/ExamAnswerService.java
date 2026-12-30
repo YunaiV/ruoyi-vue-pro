@@ -22,6 +22,7 @@ import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
 import cn.iocoder.yudao.module.exam.service.answer.bo.ExamQuestionScoreStatRespBO;
 import jakarta.validation.Valid;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -201,6 +202,14 @@ public interface ExamAnswerService {
      */
     void updateAnswerDeadlineByExaminationId(Long examinationId);
 
+    /**
+     * 顺延考试中全部答题中答卷的截止时间，用于恢复考试时补回暂停的时长
+     *
+     * @param examinationId 考试编号
+     * @param duration 顺延的时长
+     */
+    void delayAnswerDeadlineByExaminationId(Long examinationId, Duration duration);
+
     // ========== 阅卷 ==========
 
     /**
@@ -210,6 +219,49 @@ public interface ExamAnswerService {
      * @param markerUserId 阅卷人编号
      */
     void updateAnswerMarkFinished(Long id, Long markerUserId);
+
+    /**
+     * 领取待阅卷的答卷；只有未被领取时才会更新，因此多人同时领取时，只有一人成功
+     *
+     * @param id 编号
+     * @param markerUserId 阅卷人编号
+     * @return 是否领取成功
+     */
+    boolean claimAnswer(Long id, Long markerUserId);
+
+    /**
+     * 将待阅卷的答卷退回公共待领卷池
+     *
+     * @param id 编号
+     * @param markerUserId 当前的领取人编号；领取人已变化时不更新
+     * @return 是否退回成功
+     */
+    boolean releaseAnswer(Long id, Long markerUserId);
+
+    /**
+     * 将已完成的答卷退回重阅：答卷与指定的试题恢复为待阅，保留原得分与评语，并取消单份公布。需要在事务中，先锁定答卷再调用
+     *
+     * @param id 编号
+     * @param answerQuestionIds 需要重阅的答卷试题编号集合
+     * @param releaseMarker 是否同时退回公共待领卷池
+     */
+    void returnAnswer(Long id, Collection<Long> answerQuestionIds, boolean releaseMarker);
+
+    /**
+     * 单份公布已完成答卷的成绩
+     *
+     * @param id 编号
+     * @return 是否更新；答卷未完成时返回 false
+     */
+    boolean updateAnswerScorePublished(Long id);
+
+    /**
+     * 查询考试的公共待领卷池中，最早交卷的答卷
+     *
+     * @param examinationId 考试编号
+     * @return 答卷；没有时返回 null
+     */
+    ExamAnswerDO getFirstUnclaimedAnswer(Long examinationId);
 
     /**
      * 更新答卷试题的判分结果，用于人工打分、改分与勘误
@@ -223,11 +275,12 @@ public interface ExamAnswerService {
      *
      * @param pageReqVO 分页查询
      * @param examinationIds 考试编号集合；为 null 时不过滤
-     * @param markerUserId 已完成答卷的阅卷人编号；为 null 时不过滤
+     * @param userId 当前用户编号
+     * @param queryAll 是否查看全部；为否时，已完成的答卷只查询本人批阅的
      * @return 答卷分页
      */
     PageResult<ExamAnswerDO> getMarkAnswerPage(ExamMarkPageReqVO pageReqVO, Set<Long> examinationIds,
-                                               Long markerUserId);
+                                               Long userId, boolean queryAll);
 
     /**
      * 查询答卷试题的阅卷状态数量
@@ -352,7 +405,7 @@ public interface ExamAnswerService {
     PageResult<ExamAnswerDO> getMonitorAnswerPage(ExamMonitorAnswerPageReqVO pageReqVO);
 
     /**
-     * 查询超时未交卷的答卷编号
+     * 查询超时未交卷的答卷编号；不包含暂停中的考试
      *
      * @param limit 数量
      * @return 答卷编号列表

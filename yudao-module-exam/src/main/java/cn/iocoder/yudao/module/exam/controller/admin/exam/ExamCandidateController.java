@@ -21,6 +21,7 @@ import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamCandidateService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
+import cn.iocoder.yudao.module.exam.util.ExamAnswerUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
@@ -184,6 +185,7 @@ public class ExamCandidateController {
             ExamAnswerDO answer = CollUtil.getLast(answerMap.get(candidate.getId()));
             if (answer != null) {
                 respVO.setLastAnswerId(answer.getId()).setLastAnswerStatus(answer.getStatus())
+                        .setLastAnswerScorePublished(ExamAnswerUtils.isScoreVisible(exam, answer))
                         .setSwitchCount(answer.getSwitchCount());
             }
             return respVO;

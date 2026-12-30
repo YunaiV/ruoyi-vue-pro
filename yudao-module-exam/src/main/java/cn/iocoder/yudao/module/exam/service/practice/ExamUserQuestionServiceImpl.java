@@ -20,6 +20,7 @@ import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.bank.ExamBankService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
 import cn.iocoder.yudao.module.exam.service.question.ExamQuestionService;
+import cn.iocoder.yudao.module.exam.util.ExamAnswerUtils;
 import cn.iocoder.yudao.module.infra.api.config.ConfigApi;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
@@ -208,10 +209,11 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
         }
         // 情况三：在本人的答卷中，且答案已可见
         List<ExamAnswerDO> answers = answerService.getFinishedAnswerListByUserIdAndQuestionId(userId, questionId);
-        Collection<ExamExaminationDO> exams = examService.getExamMap(
-                convertSet(answers, ExamAnswerDO::getExaminationId)).values();
-        for (ExamExaminationDO exam : exams) {
-            if (examService.isAnswerVisible(exam)) {
+        Map<Long, ExamExaminationDO> examMap = examService.getExamMap(
+                convertSet(answers, ExamAnswerDO::getExaminationId));
+        for (ExamAnswerDO answer : answers) {
+            ExamExaminationDO exam = examMap.get(answer.getExaminationId());
+            if (exam != null && examService.isAnswerVisible(exam, answer)) {
                 return question;
             }
         }
@@ -272,7 +274,7 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
         if (exam == null) {
             return true;
         }
-        return examService.isAnswerVisible(exam);
+        return examService.isAnswerVisible(exam, answer);
     }
 
     @Override
@@ -285,10 +287,11 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
                 userQuestion.getLastWrongSourceType(), ExamWrongSourceTypeEnum.EXAM.getType()));
         Map<Long, ExamAnswerDO> answerMap = answerService.getAnswerMap(
                 convertSet(examSourceList, ExamUserQuestionDO::getLastWrongSourceId));
-        // 2. 按考试维度，一次算完答案是否可见
-        Collection<ExamExaminationDO> exams = examService.getExamMap(
-                convertSet(answerMap.values(), ExamAnswerDO::getExaminationId)).values();
-        Map<Long, Boolean> examVisibleMap = convertMap(exams, ExamExaminationDO::getId, examService::isAnswerVisible);
+        // 2. 按考试维度，一次算完是否已到公布答案的时机
+        Map<Long, ExamExaminationDO> examMap = examService.getExamMap(
+                convertSet(answerMap.values(), ExamAnswerDO::getExaminationId));
+        Map<Long, Boolean> releasedMap = convertMap(examMap.values(), ExamExaminationDO::getId,
+                examService::isStandardAnswerReleased);
         // 3. 逐条判断：来源不是考试、答卷不存在或不是本人、考试已删除时，均可见
         return convertMap(userQuestions, ExamUserQuestionDO::getId, userQuestion -> {
             if (ObjUtil.notEqual(userQuestion.getLastWrongSourceType(), ExamWrongSourceTypeEnum.EXAM.getType())) {
@@ -298,7 +301,8 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
             if (answer == null || ObjUtil.notEqual(answer.getUserId(), userQuestion.getUserId())) {
                 return true;
             }
-            return examVisibleMap.getOrDefault(answer.getExaminationId(), true);
+            ExamExaminationDO exam = examMap.get(answer.getExaminationId());
+            return exam == null || (releasedMap.get(exam.getId()) && ExamAnswerUtils.isScoreVisible(exam, answer));
         });
     }
 

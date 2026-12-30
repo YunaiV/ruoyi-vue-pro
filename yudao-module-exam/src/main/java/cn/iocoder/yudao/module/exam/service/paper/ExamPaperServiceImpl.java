@@ -403,15 +403,37 @@ public class ExamPaperServiceImpl implements ExamPaperService {
 
     @Override
     public List<ExamPaperRuleStockRespVO> getPaperRuleStockList(ExamPaperRuleStockReqVO reqVO) {
-        // 1. 查询每条规则的原始题池
         List<ExamPaperRuleDO> rules = buildRuleList(null, reqVO.getRules());
+        return buildRuleStockList(rules, CollUtil.emptyIfNull(reqVO.getQuestionIds()));
+    }
+
+    @Override
+    public List<ExamPaperRuleStockRespVO> getPaperRuleStockListByPaperId(Long paperId) {
+        List<ExamPaperRuleDO> rules = paperRuleMapper.selectListByPaperId(paperId);
+        if (CollUtil.isEmpty(rules)) {
+            return Collections.emptyList();
+        }
+        List<ExamPaperQuestionDO> questions = paperQuestionMapper.selectListByPaperIdAndRuleId(paperId, RULE_ID_FIXED);
+        return buildRuleStockList(rules, convertSet(questions, ExamPaperQuestionDO::getQuestionId));
+    }
+
+    /**
+     * 计算每条抽题规则的可用余量
+     *
+     * @param rules 抽题规则列表
+     * @param fixedQuestionIds 固定试题编号集合
+     * @return 可用余量列表，顺序与规则一致
+     */
+    private List<ExamPaperRuleStockRespVO> buildRuleStockList(List<ExamPaperRuleDO> rules,
+                                                              Collection<Long> fixedQuestionIds) {
+        // 1. 查询每条规则的原始题池
         List<Set<Long>> rawPools = getRulePools(rules, Collections.emptySet());
 
         // 2. 去掉固定试题后，计算规则之间去重的可用题量
         List<Set<Long>> pools = new ArrayList<>(rawPools.size());
         for (Set<Long> rawPool : rawPools) {
             Set<Long> pool = new HashSet<>(rawPool);
-            pool.removeAll(CollUtil.emptyIfNull(reqVO.getQuestionIds()));
+            pool.removeAll(fixedQuestionIds);
             pools.add(pool);
         }
         List<Integer> availableCounts = ExamPaperUtils.getAvailableCounts(pools,

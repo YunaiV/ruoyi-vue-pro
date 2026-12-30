@@ -218,6 +218,10 @@ CREATE TABLE `exam_examination` (
   `corrections` text NULL COMMENT '试题勘误列表；同一道题只保留最后一次，交卷判分时使用',
   `status` tinyint NOT NULL DEFAULT 0 COMMENT '考试状态（枚举 ExamExaminationStatusEnum）',
   `publish_time` datetime NULL DEFAULT NULL COMMENT '发布时间',
+  `paused` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否已暂停',
+  `pause_time` datetime NULL DEFAULT NULL COMMENT '最近一次暂停时间',
+  `mark_start_time` datetime NULL DEFAULT NULL COMMENT '阅卷开始时间；为空表示不限制',
+  `mark_end_time` datetime NULL DEFAULT NULL COMMENT '阅卷截止时间；为空表示不限制',
   `notice` text NULL COMMENT '考前须知',
   `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -288,6 +292,7 @@ CREATE TABLE `exam_answer` (
   `mark_status` tinyint NOT NULL DEFAULT 0 COMMENT '阅卷状态（枚举 ExamAnswerMarkStatusEnum）',
   `marker_user_id` bigint NULL DEFAULT NULL COMMENT '阅卷人用户编号',
   `mark_time` datetime NULL DEFAULT NULL COMMENT '阅卷完成时间',
+  `score_published` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否已单份公布成绩',
   `user_ip` varchar(64) NULL DEFAULT '' COMMENT '开考时的用户 IP',
   `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -601,7 +606,7 @@ INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_i
 (26152, '参考资料删除', 'exam:bank-document:delete', 3, 4, 26014, '', '', '', '', 0, b'1', b'1', b'1', '1', '1');
 
 -- ----------------------------
--- 字典（类型编号段 26001 ~ 26016，数据编号段 26001 ~ 26060）
+-- 字典（类型编号段 26001 ~ 26016，数据编号段 26001 ~ 26061）
 -- ----------------------------
 INSERT INTO `system_dict_type` (`id`, `name`, `type`, `status`, `remark`, `creator`, `updater`) VALUES
 (26001, 'EXAM 试题题型', 'exam_question_type', 0, '', '1', '1'),
@@ -681,7 +686,8 @@ INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `st
 (26057, 6, '可补考', '6', 'exam_portal_exam_status', 0, 'warning', '', '', '1', '1'),
 (26058, 7, '已完成', '7', 'exam_portal_exam_status', 0, 'success', '', '', '1', '1'),
 (26059, 1, '人工调分', '2', 'exam_mark_action_type', 0, 'warning', '', '', '1', '1'),
-(26060, 2, '勘误批量重判', '3', 'exam_mark_action_type', 0, 'danger', '', '', '1', '1');
+(26060, 2, '勘误批量重判', '3', 'exam_mark_action_type', 0, 'danger', '', '', '1', '1'),
+(26061, 3, '退回重阅', '4', 'exam_mark_action_type', 0, 'info', '', '', '1', '1');
 
 -- ----------------------------
 -- 定时任务：超时自动收卷、考后公布成绩并颁发证书

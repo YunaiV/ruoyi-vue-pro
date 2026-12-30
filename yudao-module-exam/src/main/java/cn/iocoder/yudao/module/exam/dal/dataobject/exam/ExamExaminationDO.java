@@ -193,6 +193,22 @@ public class ExamExaminationDO extends TenantBaseDO {
      */
     private LocalDateTime publishTime;
     /**
+     * 是否已暂停；暂停期间不能开考、作答与交卷，也不会自动交卷
+     */
+    private Boolean paused;
+    /**
+     * 最近一次暂停时间；恢复后清空
+     */
+    private LocalDateTime pauseTime;
+    /**
+     * 阅卷开始时间；为空表示不限制
+     */
+    private LocalDateTime markStartTime;
+    /**
+     * 阅卷截止时间；为空表示不限制
+     */
+    private LocalDateTime markEndTime;
+    /**
      * 考前须知
      */
     private String notice;

@@ -495,6 +495,30 @@ public class ExamPaperServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testGetPaperRuleStockListByPaperId() {
+        // mock 数据：题池 3 题；随机抽 2 题，其中 1 题已作为固定试题
+        Long bankId = createBank();
+        List<ExamQuestionDO> questions = createSingleList(bankId, 3);
+        Long paperId = paperService.createPaper(new ExamPaperSaveReqVO().setName("随机卷").setSuggestMinutes(60));
+        ExamPaperComposeSaveReqVO reqVO = buildRandomComposeReqVO(paperId, bankId, 2);
+        reqVO.getSections().add(new ExamPaperComposeSaveReqVO.Section().setKey("s1").setTitle("固定大题")
+                .setMode(ExamPaperModeEnum.FIXED.getMode()));
+        reqVO.setQuestions(Collections.singletonList(buildPaperQuestion(questions.get(0), "2")));
+        paperService.updatePaperCompose(reqVO);
+
+        // 调用
+        List<ExamPaperRuleStockRespVO> list = paperService.getPaperRuleStockListByPaperId(paperId);
+        // 断言
+        assertEquals(1, list.size());
+        assertEquals(3, list.get(0).getTotalCount());
+        assertEquals(2, list.get(0).getAvailableCount());
+        assertTrue(list.get(0).getEnough());
+
+        // 调用，并断言：没有抽题规则
+        assertTrue(paperService.getPaperRuleStockListByPaperId(createFixedPaper()).isEmpty());
+    }
+
+    @Test
     public void testGetPaperCountByQuestionId() {
         // mock 数据：2 份试卷使用单选题
         createFixedPaper();

@@ -27,6 +27,7 @@ import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamPortalAnswerResultEnum;
 import cn.iocoder.yudao.module.exam.enums.favorite.ExamFavoriteBizTypeEnum;
+import cn.iocoder.yudao.module.exam.enums.mark.ExamMarkActionTypeEnum;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamStatisticsService;
@@ -62,6 +63,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.sumBigDecimal;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
@@ -170,9 +172,11 @@ public class ExamPortalAnswerController {
         ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
 
         // 2. 拼接答卷、试题
-        boolean answerVisible = examService.isAnswerVisible(exam);
+        boolean answerVisible = examService.isAnswerVisible(exam, answer);
         List<ExamAnswerQuestionDO> questions = answerService.getAnswerQuestionList(id);
-        List<ExamMarkRecordDO> records = markService.getMarkRecordListByAnswerId(id);
+        // 退回重阅没有直接改分，不视为调整过成绩
+        List<ExamMarkRecordDO> records = filterList(markService.getMarkRecordListByAnswerId(id), record ->
+                ObjUtil.notEqual(record.getActionType(), ExamMarkActionTypeEnum.RETURN_REMARK.getType()));
         ExamPortalAnswerDetailRespVO respVO = BeanUtils.toBean(answer, ExamPortalAnswerDetailRespVO.class);
         respVO.setExamName(exam.getName()).setPassScore(exam.getPassScore()).setAnswerVisible(answerVisible)
                 .setAdjusted(!records.isEmpty())
@@ -210,7 +214,8 @@ public class ExamPortalAnswerController {
     }
 
     private ExamPortalAnswerRespVO buildAnswer(ExamAnswerDO answer, ExamExaminationDO exam) {
-        boolean scoreVisible = exam != null && ExamAnswerUtils.isFinished(answer) && ExamAnswerUtils.isScoreVisible(exam);
+        boolean scoreVisible = exam != null && ExamAnswerUtils.isFinished(answer)
+                && ExamAnswerUtils.isScoreVisible(exam, answer);
         ExamPortalAnswerRespVO respVO = new ExamPortalAnswerRespVO().setId(answer.getId())
                 .setExaminationId(answer.getExaminationId()).setExamName(exam != null ? exam.getName() : null)
                 .setAttemptIndex(answer.getAttemptIndex()).setSubmitTime(answer.getSubmitTime())

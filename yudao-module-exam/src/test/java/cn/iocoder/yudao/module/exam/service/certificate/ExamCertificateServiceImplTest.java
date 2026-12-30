@@ -275,6 +275,26 @@ public class ExamCertificateServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testCreateCertificateByAuto_answerScorePublished() {
+        // 准备参数：手动公布成绩；A、B 都及格
+        Long examinationId = createExam(false, exam -> exam.setCertificateTemplateId(templateId)
+                .setScoreVisibleType(ExamScoreVisibleTypeEnum.MANUAL.getType()));
+        Long answerId = submitAnswer(examinationId, USER_ID_A, false);
+        submitAnswer(examinationId, USER_ID_B, false);
+
+        // 调用：单份公布 A 的成绩；重复公布时不会重复颁发
+        markService.publishAnswerScore(answerId);
+        markService.publishAnswerScore(answerId);
+        // 断言：只给 A 颁发
+        assertNotNull(certificateMapper.selectByExaminationIdAndUserId(examinationId, USER_ID_A));
+        assertEquals(1L, certificateMapper.selectCount());
+
+        // 调用，并断言：之后公布整场成绩时，只补发 B
+        examService.publishExamScore(examinationId);
+        assertEquals(2L, certificateMapper.selectCount());
+    }
+
+    @Test
     public void testCreateCertificateListByExaminationId() {
         // 准备参数：手动公布成绩；A 及格，B 没有参加考试
         Long examinationId = createExam(false, exam -> exam.setCertificateTemplateId(templateId)

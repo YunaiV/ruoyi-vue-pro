@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.exam.dal.mysql.answer;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
@@ -13,6 +14,7 @@ import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerMarkStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerStatusEnum;
+import cn.iocoder.yudao.module.exam.enums.mark.ExamMarkClaimScopeEnum;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
@@ -111,8 +113,17 @@ public interface ExamAnswerMapper extends BaseMapperX<ExamAnswerDO> {
         return selectPage(reqVO, query);
     }
 
+    /**
+     * 查询阅卷的答卷分页
+     *
+     * @param reqVO 分页查询
+     * @param examinationIds 考试编号集合；为 null 时不过滤
+     * @param userId 当前用户编号，用于筛选本人领取、批阅的答卷
+     * @param queryAll 是否查看全部；为否时，只包含待阅卷答卷以及本人批阅完成的答卷
+     * @return 答卷分页
+     */
     default PageResult<ExamAnswerDO> selectPageByMark(ExamMarkPageReqVO reqVO, Collection<Long> examinationIds,
-                                                       Long markerUserId) {
+                                                       Long userId, boolean queryAll) {
         LambdaQueryWrapperX<ExamAnswerDO> query = new LambdaQueryWrapperX<ExamAnswerDO>()
                 .inIfPresent(ExamAnswerDO::getExaminationId, examinationIds)
                 .eqIfPresent(ExamAnswerDO::getExaminationId, reqVO.getExaminationId())
@@ -122,9 +133,16 @@ public interface ExamAnswerMapper extends BaseMapperX<ExamAnswerDO> {
                         ExamAnswerMarkStatusEnum.FINISHED.getStatus())
                 .ne(ExamAnswerDO::getStatus, ExamAnswerStatusEnum.INVALID.getStatus());
         // 普通阅卷人仅可查看待阅卷答卷以及自己批阅完成的答卷
-        if (markerUserId != null) {
+        if (!queryAll) {
             query.and(sub -> sub.eq(ExamAnswerDO::getMarkStatus, ExamAnswerMarkStatusEnum.PENDING.getStatus())
-                    .or().eq(ExamAnswerDO::getMarkerUserId, markerUserId));
+                    .or().eq(ExamAnswerDO::getMarkerUserId, userId));
+        }
+        // 领卷范围
+        if (ExamMarkClaimScopeEnum.MINE.getScope().equals(reqVO.getClaimScope())) {
+            query.eq(ExamAnswerDO::getMarkerUserId, userId);
+        } else if (ExamMarkClaimScopeEnum.UNCLAIMED.getScope().equals(reqVO.getClaimScope())) {
+            query.eq(ExamAnswerDO::getMarkStatus, ExamAnswerMarkStatusEnum.PENDING.getStatus())
+                    .isNull(ExamAnswerDO::getMarkerUserId);
         }
         query.orderByAsc(ExamAnswerDO::getMarkStatus)
                 .orderByAsc(ExamAnswerDO::getSubmitTime)
@@ -132,12 +150,34 @@ public interface ExamAnswerMapper extends BaseMapperX<ExamAnswerDO> {
         return selectPage(reqVO, query);
     }
 
+    /**
+     * 按截止时间升序，查询截止时间早于指定时间的答卷
+     *
+     * @param status 答卷状态
+     * @param deadlineTime 截止时间
+     * @param excludeExaminationIds 排除的考试编号集合；为空时不排除
+     * @param limit 数量
+     * @return 答卷列表
+     */
     default List<ExamAnswerDO> selectListByStatusAndDeadlineTimeBefore(Integer status, LocalDateTime deadlineTime,
+                                                                       Collection<Long> excludeExaminationIds,
                                                                        int limit) {
         return selectListLimitN(new LambdaQueryWrapperX<ExamAnswerDO>()
                 .eq(ExamAnswerDO::getStatus, status)
                 .lt(ExamAnswerDO::getDeadlineTime, deadlineTime)
+                .notIn(CollUtil.isNotEmpty(excludeExaminationIds), ExamAnswerDO::getExaminationId, excludeExaminationIds)
                 .orderByAsc(ExamAnswerDO::getDeadlineTime), limit);
+    }
+
+    default ExamAnswerDO selectFirstByExaminationIdAndStatusAndMarkStatusAndMarkerUserIdIsNull(
+            Long examinationId, Integer status, Integer markStatus) {
+        return selectFirstOne(new LambdaQueryWrapperX<ExamAnswerDO>()
+                .eq(ExamAnswerDO::getExaminationId, examinationId)
+                .eq(ExamAnswerDO::getStatus, status)
+                .eq(ExamAnswerDO::getMarkStatus, markStatus)
+                .isNull(ExamAnswerDO::getMarkerUserId)
+                .orderByAsc(ExamAnswerDO::getSubmitTime)
+                .orderByAsc(ExamAnswerDO::getId));
     }
 
     default ExamAnswerDO selectLastByExaminationIdAndStatusOrderByDeadlineTime(Long examinationId, Integer status) {
@@ -195,6 +235,45 @@ public interface ExamAnswerMapper extends BaseMapperX<ExamAnswerDO> {
     default int updateByIdAndStatus(Long id, Integer status, ExamAnswerDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<ExamAnswerDO>()
                 .eq(ExamAnswerDO::getId, id).eq(ExamAnswerDO::getStatus, status));
+    }
+
+    default int updateMarkerUserIdByIdAndStatusAndMarkStatusIfNull(Long id, Integer status, Integer markStatus,
+                                                                   Long markerUserId) {
+        ExamAnswerDO updateObj = new ExamAnswerDO().setMarkerUserId(markerUserId);
+        return update(updateObj, new LambdaUpdateWrapper<ExamAnswerDO>()
+                .eq(ExamAnswerDO::getId, id)
+                .eq(ExamAnswerDO::getStatus, status)
+                .eq(ExamAnswerDO::getMarkStatus, markStatus)
+                .isNull(ExamAnswerDO::getMarkerUserId));
+    }
+
+    default int updateMarkerUserIdToNullByIdAndStatusAndMarkStatusAndMarkerUserId(
+            Long id, Integer status, Integer markStatus, Long markerUserId) {
+        return update(null, new LambdaUpdateWrapper<ExamAnswerDO>()
+                .eq(ExamAnswerDO::getId, id)
+                .eq(ExamAnswerDO::getStatus, status)
+                .eq(ExamAnswerDO::getMarkStatus, markStatus)
+                .eq(ExamAnswerDO::getMarkerUserId, markerUserId)
+                .set(ExamAnswerDO::getMarkerUserId, null));
+    }
+
+    /**
+     * 将答卷恢复为待阅卷：清空阅卷时间与是否及格，并取消单份公布
+     *
+     * @param id 编号
+     * @param status 当前的答卷状态
+     * @param releaseMarker 是否同时清空阅卷人
+     * @return 更新的行数
+     */
+    default int updateMarkStatusToPendingByIdAndStatus(Long id, Integer status, boolean releaseMarker) {
+        ExamAnswerDO updateObj = new ExamAnswerDO().setStatus(ExamAnswerStatusEnum.MARKING.getStatus())
+                .setMarkStatus(ExamAnswerMarkStatusEnum.PENDING.getStatus()).setScorePublished(false);
+        return update(updateObj, new LambdaUpdateWrapper<ExamAnswerDO>()
+                .eq(ExamAnswerDO::getId, id)
+                .eq(ExamAnswerDO::getStatus, status)
+                .set(ExamAnswerDO::getMarkTime, null)
+                .set(ExamAnswerDO::getPassed, null)
+                .set(releaseMarker, ExamAnswerDO::getMarkerUserId, null));
     }
 
     default int updateSwitchCountIncr(Long id) {

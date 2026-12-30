@@ -163,7 +163,7 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
                 ? answerMapper.selectByCandidateIdAndStatus(
                 candidate.getId(), ExamAnswerStatusEnum.ANSWERING.getStatus()) : null;
         if (answeringAnswer != null
-                && !ExamAnswerUtils.isTimeout(answeringAnswer.getDeadlineTime(), LocalDateTime.now())) {
+                && !ExamAnswerUtils.isTimeout(exam, answeringAnswer, LocalDateTime.now())) {
             return answeringAnswer.getId();
         }
         // 1.3 答题中的答卷已超时，先收卷
@@ -195,6 +195,9 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
         Integer displayStatus = ExamAnswerUtils.getDisplayStatus(exam, candidate, answers);
         if (ObjUtil.equal(displayStatus, ExamPortalExamStatusEnum.READY.getStatus())
                 || ObjUtil.equal(displayStatus, ExamPortalExamStatusEnum.RETAKE.getStatus())) {
+            if (ExamAnswerUtils.isPaused(exam)) {
+                throw exception(EXAM_EXAMINATION_PAUSED);
+            }
             return;
         }
         if (ObjUtil.equal(displayStatus, ExamPortalExamStatusEnum.NOT_STARTED.getStatus())) {
@@ -287,11 +290,11 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
     public ExamPortalAnswerEnterRespVO enterAnswer(ExamPortalAnswerEnterReqVO enterReqVO, Long userId) {
         // 1. 校验本人的答卷；已超时的答卷，先收卷
         ExamAnswerDO answer = validateAnswer(enterReqVO.getAnswerId(), userId);
-        if (isAnswering(answer) && ExamAnswerUtils.isTimeout(answer.getDeadlineTime(), LocalDateTime.now())) {
+        ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
+        if (isAnswering(answer) && ExamAnswerUtils.isTimeout(exam, answer, LocalDateTime.now())) {
             submitAnswer(answer.getId(), ExamSubmitTypeEnum.TIMEOUT.getType());
             answer = validateAnswer(enterReqVO.getAnswerId(), userId);
         }
-        ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
         ExamPortalAnswerEnterRespVO respVO = new ExamPortalAnswerEnterRespVO();
 
         // 2. 更新会话令牌：单设备作答时每次进入都生成新令牌，原设备在下次心跳、保存时被踢下线
@@ -303,12 +306,12 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
                 ExamAnswerStatusEnum.ANSWERING.getStatus(), updateObj) : 0;
         if (updateCount == 0) {
             respVO.setResult(ExamPortalAnswerResultEnum.SUBMITTED.getResult());
-            fillState(respVO, answer, exam);
+            fillState(respVO, answer, exam, true);
             return respVO;
         }
         answer.setSessionToken(sessionToken).setLastHeartbeatTime(now);
         respVO.setResult(ExamPortalAnswerResultEnum.OK.getResult());
-        fillState(respVO, answer, exam);
+        fillState(respVO, answer, exam, true);
 
         // 3. 拼接试题
         ExamPaperDO paper = paperService.getPaper(answer.getPaperId());
@@ -355,10 +358,12 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
     public ExamPortalAnswerStateRespVO saveAnswerList(ExamPortalAnswerSaveReqVO saveReqVO, Long userId) {
         // 1. 锁定答卷，与收卷互斥，避免判分后答案仍被修改
         ExamAnswerDO answer = validateAnswerForUpdate(saveReqVO.getAnswerId(), userId);
+        ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
         ExamPortalAnswerStateRespVO respVO = new ExamPortalAnswerStateRespVO()
-                .setResult(getSessionResult(answer, saveReqVO.getSessionToken()));
-        fillState(respVO, answer, null);
-        if (!ExamPortalAnswerResultEnum.OK.getResult().equals(respVO.getResult())) {
+                .setResult(getSessionResult(exam, answer, saveReqVO.getSessionToken()));
+        fillState(respVO, answer, exam, false);
+        // 考试暂停期间不保存作答，由前端保留未保存的答案，恢复后再提交
+        if (!ExamPortalAnswerResultEnum.OK.getResult().equals(respVO.getResult()) || ExamAnswerUtils.isPaused(exam)) {
             return respVO;
         }
 
@@ -381,12 +386,13 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
         // 1. 校验会话
         ExamAnswerDO answer = validateAnswer(reqVO.getAnswerId(), userId);
         ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
-        Integer result = getSessionResult(answer, reqVO.getSessionToken());
-        // 2.1 已超时：定时任务没有启用时，也能及时收卷；若刚好被补时导致未收卷，则重新读取并按最新状态返回
+        Integer result = getSessionResult(exam, answer, reqVO.getSessionToken());
+        // 2.1 已超时：定时任务没有启用时，也能及时收卷；若刚好被补时、暂停导致未收卷，则重新读取并按最新状态返回
         if (isAnswering(answer) && ExamPortalAnswerResultEnum.SUBMITTED.getResult().equals(result)) {
             if (!submitAnswer(answer.getId(), ExamSubmitTypeEnum.TIMEOUT.getType())) {
                 answer = validateAnswer(reqVO.getAnswerId(), userId);
-                result = getSessionResult(answer, reqVO.getSessionToken());
+                exam = examService.getExam(answer.getExaminationId());
+                result = getSessionResult(exam, answer, reqVO.getSessionToken());
             }
         }
         // 2.2 正常：补查切屏上限，未达到时更新心跳时间
@@ -399,7 +405,7 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
             }
         }
         ExamPortalAnswerStateRespVO respVO = new ExamPortalAnswerStateRespVO().setResult(result);
-        fillState(respVO, answer, exam);
+        fillState(respVO, answer, exam, true);
         return respVO;
     }
 
@@ -409,8 +415,9 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
         ExamAnswerDO answer = validateAnswer(reqVO.getAnswerId(), userId);
         ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
         ExamPortalAnswerStateRespVO respVO = new ExamPortalAnswerStateRespVO()
-                .setResult(getSessionResult(answer, reqVO.getSessionToken()));
-        if (ExamPortalAnswerResultEnum.OK.getResult().equals(respVO.getResult())) {
+                .setResult(getSessionResult(exam, answer, reqVO.getSessionToken()));
+        // 考试暂停期间，考生可以离开考场页面，不记录切屏
+        if (ExamPortalAnswerResultEnum.OK.getResult().equals(respVO.getResult()) && !ExamAnswerUtils.isPaused(exam)) {
             // 2. 记录切屏事件，并增加切屏次数；达到上限时的收卷需要在事务外执行
             Long answerId = answer.getId();
             transactionTemplate.executeWithoutResult(status -> {
@@ -424,34 +431,41 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
                 respVO.setResult(ExamPortalAnswerResultEnum.SUBMITTED.getResult());
             }
         }
-        fillState(respVO, answer, exam);
+        fillState(respVO, answer, exam, true);
         return respVO;
     }
 
     /**
-     * 切屏次数达到上限时，自动收卷；收卷放在事务外，避免判分时间过长
+     * 切屏次数达到上限时，自动收卷；收卷放在事务外，避免判分时间过长。考试暂停期间不收卷
      *
-     * @return 是否达到上限
+     * @return 是否已收卷
      */
     private boolean submitIfSwitchExceeded(ExamExaminationDO exam, ExamAnswerDO answer) {
         int maxSwitchCount = ExamAnswerUtils.getMaxSwitchCount(exam);
-        if (ObjUtil.equal(maxSwitchCount, ExamExaminationDO.UNLIMITED) || answer.getSwitchCount() < maxSwitchCount) {
+        if (ObjUtil.equal(maxSwitchCount, ExamExaminationDO.UNLIMITED) || answer.getSwitchCount() < maxSwitchCount
+                || ExamAnswerUtils.isPaused(exam)) {
             return false;
         }
         submitAnswer(answer.getId(), ExamSubmitTypeEnum.SWITCH.getType());
-        return true;
+        // 收卷前考试可能刚被暂停，以答卷的最新状态为准
+        ExamAnswerDO newAnswer = validateAnswerExists(answer.getId());
+        return !isAnswering(newAnswer);
     }
 
     @Override
     public ExamPortalAnswerPlayAudioRespVO playAudio(ExamPortalAnswerPlayAudioReqVO reqVO, Long userId) {
         // 1.1 校验本人的答卷，且在答题中、会话有效
         ExamAnswerDO answer = validateAnswer(reqVO.getAnswerId(), userId);
-        Integer result = getSessionResult(answer, reqVO.getSessionToken());
+        ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
+        Integer result = getSessionResult(exam, answer, reqVO.getSessionToken());
         if (ExamPortalAnswerResultEnum.SUBMITTED.getResult().equals(result)) {
             throw exception(ANSWER_NOT_ANSWERING);
         }
         if (ExamPortalAnswerResultEnum.KICKED.getResult().equals(result)) {
             throw exception(ANSWER_SESSION_INVALID);
+        }
+        if (ExamAnswerUtils.isPaused(exam)) {
+            throw exception(EXAM_EXAMINATION_PAUSED);
         }
         // 1.2 校验试题属于该答卷，且有听力音频
         ExamAnswerQuestionDO question = answerQuestionMapper.selectByIdAndAnswerId(reqVO.getQuestionId(), answer.getId());
@@ -486,8 +500,11 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
             ExamAnswerDO lockedAnswer = answerMapper.selectByIdForUpdate(reqVO.getAnswerId());
             ExamExaminationDO exam = examService.getExam(lockedAnswer.getExaminationId());
             examHolder[0] = exam;
-            respVO.setResult(getSessionResult(lockedAnswer, reqVO.getSessionToken()));
+            respVO.setResult(getSessionResult(exam, lockedAnswer, reqVO.getSessionToken()));
             if (ExamPortalAnswerResultEnum.OK.getResult().equals(respVO.getResult())) {
+                if (ExamAnswerUtils.isPaused(exam)) {
+                    throw exception(EXAM_EXAMINATION_PAUSED);
+                }
                 validateMinSubmitTime(exam, lockedAnswer);
             }
             if (isAnswering(lockedAnswer) && !ExamPortalAnswerResultEnum.KICKED.getResult().equals(respVO.getResult())) {
@@ -504,7 +521,7 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
         if (finished[0]) {
             handleAnswerFinished(examHolder[0], answer, wrongQuestions);
         }
-        fillState(respVO, answer, isAnswering(answer) ? examHolder[0] : null);
+        fillState(respVO, answer, examHolder[0], isAnswering(answer));
         return respVO;
     }
 
@@ -537,9 +554,8 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
         return answer;
     }
 
-    private Integer getSessionResult(ExamAnswerDO answer, String sessionToken) {
-        if (!isAnswering(answer)
-                || ExamAnswerUtils.isTimeout(answer.getDeadlineTime(), LocalDateTime.now())) {
+    private Integer getSessionResult(ExamExaminationDO exam, ExamAnswerDO answer, String sessionToken) {
+        if (!isAnswering(answer) || ExamAnswerUtils.isTimeout(exam, answer, LocalDateTime.now())) {
             return ExamPortalAnswerResultEnum.SUBMITTED.getResult();
         }
         return StrUtil.isNotEmpty(sessionToken) && sessionToken.equals(answer.getSessionToken())
@@ -549,12 +565,16 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
     /**
      * 填充考场状态
      *
-     * @param exam 考试；为空时不返回切屏上限与监考通知，用于频繁调用的保存接口
+     * @param respVO 考场状态
+     * @param answer 答卷
+     * @param exam 考试
+     * @param noticeRequired 是否返回切屏上限与监考通知；频繁调用的保存接口不需要返回
      */
-    private void fillState(ExamPortalAnswerStateRespVO respVO, ExamAnswerDO answer, ExamExaminationDO exam) {
+    private void fillState(ExamPortalAnswerStateRespVO respVO, ExamAnswerDO answer, ExamExaminationDO exam,
+                           boolean noticeRequired) {
         respVO.setServerTime(LocalDateTime.now()).setDeadlineTime(answer.getDeadlineTime())
-                .setSwitchCount(answer.getSwitchCount());
-        if (exam == null) {
+                .setPaused(ExamAnswerUtils.isPaused(exam)).setSwitchCount(answer.getSwitchCount());
+        if (!noticeRequired) {
             return;
         }
         // 只返回最近的监考通知，按发送时间正序；前端按事件编号去重
@@ -591,6 +611,11 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
                 return null;
             }
             examHolder[0] = examService.getExam(lockedAnswer.getExaminationId());
+            // 考试暂停期间不自动收卷，只允许监考强制收卷
+            if (ExamAnswerUtils.isPaused(examHolder[0])
+                    && ObjUtil.notEqual(submitType, ExamSubmitTypeEnum.FORCE.getType())) {
+                return null;
+            }
             judgeAnswer(examHolder[0], candidate, lockedAnswer, submitType,
                     timeout ? lockedAnswer.getDeadlineTime() : now, wrongQuestions);
             return lockedAnswer;
@@ -882,6 +907,27 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
         }
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void delayAnswerDeadlineByExaminationId(Long examinationId, Duration duration) {
+        // 1. 查询答题中答卷的考生，按编号排序，避免死锁
+        List<ExamAnswerDO> answers = answerMapper.selectListByExaminationIdAndStatuses(examinationId,
+                Collections.singleton(ExamAnswerStatusEnum.ANSWERING.getStatus()));
+        List<Long> candidateIds = CollUtil.sort(convertSet(answers, ExamAnswerDO::getCandidateId), Long::compareTo);
+        // 2. 逐个锁定考生与答卷，顺延截止时间；等待锁期间，可能已被强制收卷
+        for (Long candidateId : candidateIds) {
+            candidateService.getCandidateForUpdate(candidateId);
+            ExamAnswerDO answer = answerMapper.selectByCandidateIdAndStatusForUpdate(
+                    candidateId, ExamAnswerStatusEnum.ANSWERING.getStatus());
+            if (answer == null) {
+                continue;
+            }
+            ExamAnswerDO updateObj = new ExamAnswerDO().setId(answer.getId())
+                    .setDeadlineTime(answer.getDeadlineTime().plus(duration));
+            answerMapper.updateById(updateObj);
+        }
+    }
+
     // ========== 阅卷 ==========
 
     @Override
@@ -894,14 +940,50 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
     }
 
     @Override
+    public boolean claimAnswer(Long id, Long markerUserId) {
+        return answerMapper.updateMarkerUserIdByIdAndStatusAndMarkStatusIfNull(id, ExamAnswerStatusEnum.MARKING.getStatus(),
+                ExamAnswerMarkStatusEnum.PENDING.getStatus(), markerUserId) > 0;
+    }
+
+    @Override
+    public boolean releaseAnswer(Long id, Long markerUserId) {
+        return answerMapper.updateMarkerUserIdToNullByIdAndStatusAndMarkStatusAndMarkerUserId(id,
+                ExamAnswerStatusEnum.MARKING.getStatus(), ExamAnswerMarkStatusEnum.PENDING.getStatus(), markerUserId) > 0;
+    }
+
+    @Override
+    public void returnAnswer(Long id, Collection<Long> answerQuestionIds, boolean releaseMarker) {
+        // 1. 试题恢复为待阅，保留原得分与评语
+        List<ExamAnswerQuestionDO> updateList = convertList(answerQuestionIds, answerQuestionId ->
+                new ExamAnswerQuestionDO().setId(answerQuestionId)
+                        .setMarkStatus(ExamQuestionMarkStatusEnum.PENDING.getStatus()));
+        answerQuestionMapper.updateBatch(updateList);
+        // 2. 答卷恢复为待阅卷
+        answerMapper.updateMarkStatusToPendingByIdAndStatus(
+                id, ExamAnswerStatusEnum.FINISHED.getStatus(), releaseMarker);
+    }
+
+    @Override
+    public boolean updateAnswerScorePublished(Long id) {
+        ExamAnswerDO updateObj = new ExamAnswerDO().setScorePublished(true);
+        return answerMapper.updateByIdAndStatus(id, ExamAnswerStatusEnum.FINISHED.getStatus(), updateObj) > 0;
+    }
+
+    @Override
+    public ExamAnswerDO getFirstUnclaimedAnswer(Long examinationId) {
+        return answerMapper.selectFirstByExaminationIdAndStatusAndMarkStatusAndMarkerUserIdIsNull(examinationId,
+                ExamAnswerStatusEnum.MARKING.getStatus(), ExamAnswerMarkStatusEnum.PENDING.getStatus());
+    }
+
+    @Override
     public void updateAnswerQuestion(ExamAnswerQuestionDO updateObj) {
         answerQuestionMapper.updateById(updateObj);
     }
 
     @Override
     public PageResult<ExamAnswerDO> getMarkAnswerPage(ExamMarkPageReqVO pageReqVO, Set<Long> examinationIds,
-                                                      Long markerUserId) {
-        return answerMapper.selectPageByMark(pageReqVO, examinationIds, markerUserId);
+                                                      Long userId, boolean queryAll) {
+        return answerMapper.selectPageByMark(pageReqVO, examinationIds, userId, queryAll);
     }
 
     @Override
@@ -930,9 +1012,9 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
         if (answer == null) {
             throw exception(ANSWER_NOT_EXISTS);
         }
-        // 2. 校验已出分，且成绩已公布
+        // 2. 校验已出分，且成绩已公布，包含整场公布与单份公布
         ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
-        if (!ExamAnswerUtils.isFinished(answer) || !ExamAnswerUtils.isScoreVisible(exam)) {
+        if (!ExamAnswerUtils.isFinished(answer) || !ExamAnswerUtils.isScoreVisible(exam, answer)) {
             throw exception(ANSWER_NOT_VISIBLE);
         }
         return answer;
@@ -1013,9 +1095,11 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
 
     @Override
     public List<Long> getTimeoutAnswerIdList(int limit) {
+        // 排除暂停中的考试，避免它们占满每批数量，导致其它考试的答卷无法收卷
+        Set<Long> pausedExaminationIds = examService.getPausedExaminationIds();
         List<ExamAnswerDO> answers = answerMapper.selectListByStatusAndDeadlineTimeBefore(
                 ExamAnswerStatusEnum.ANSWERING.getStatus(),
-                LocalDateTime.now().minusSeconds(ExamAnswerUtils.SUBMIT_GRACE_SECONDS), limit);
+                LocalDateTime.now().minusSeconds(ExamAnswerUtils.SUBMIT_GRACE_SECONDS), pausedExaminationIds, limit);
         return convertList(answers, ExamAnswerDO::getId);
     }
 

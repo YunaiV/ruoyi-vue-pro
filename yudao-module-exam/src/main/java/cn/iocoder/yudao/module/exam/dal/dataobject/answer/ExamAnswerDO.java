@@ -135,7 +135,7 @@ public class ExamAnswerDO extends TenantBaseDO {
      */
     private Integer markStatus;
     /**
-     * 阅卷人用户编号
+     * 阅卷人用户编号；待阅卷时为领取人；为空表示在公共待领卷池
      *
      * 关联 AdminUserDO 的 id 字段
      */
@@ -144,6 +144,10 @@ public class ExamAnswerDO extends TenantBaseDO {
      * 阅卷完成时间
      */
     private LocalDateTime markTime;
+    /**
+     * 是否已单份公布成绩；整场公布的成绩，以 {@link ExamExaminationDO#getScorePublishTime()} 为准
+     */
+    private Boolean scorePublished;
     /**
      * 开考时的用户 IP
      */

@@ -58,6 +58,9 @@ public class ExamCandidateRespVO {
     @Schema(description = "最近一次答卷状态，参见 ExamAnswerStatusEnum 枚举", example = "4")
     private Integer lastAnswerStatus;
 
+    @Schema(description = "最近一次答卷的成绩是否已公布，包含整场公布与单份公布", example = "false")
+    private Boolean lastAnswerScorePublished;
+
     @Schema(description = "最近一次答卷的切屏次数", example = "2")
     @ExcelProperty("切屏次数")
     private Integer switchCount;

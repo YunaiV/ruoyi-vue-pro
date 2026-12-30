@@ -50,6 +50,32 @@ public class ExamAnswerUtilsTest {
     }
 
     @Test
+    public void testIsScoreVisible_answer() {
+        // 准备参数：手动公布，整场未公布
+        ExamExaminationDO exam = new ExamExaminationDO().setScoreVisibleType(ExamScoreVisibleTypeEnum.MANUAL.getType());
+
+        // 调用，并断言：以单份公布为准；整场公布后，都可见
+        assertFalse(ExamAnswerUtils.isScoreVisible(exam, new ExamAnswerDO()));
+        assertFalse(ExamAnswerUtils.isScoreVisible(exam, new ExamAnswerDO().setScorePublished(false)));
+        assertTrue(ExamAnswerUtils.isScoreVisible(exam, new ExamAnswerDO().setScorePublished(true)));
+        exam.setScorePublishTime(LocalDateTime.now());
+        assertTrue(ExamAnswerUtils.isScoreVisible(exam, new ExamAnswerDO().setScorePublished(false)));
+    }
+
+    @Test
+    public void testIsTimeout() {
+        // 准备参数：截止时间已过 1 分钟
+        LocalDateTime now = LocalDateTime.now();
+        ExamAnswerDO answer = new ExamAnswerDO().setDeadlineTime(now.minusMinutes(1));
+
+        // 调用，并断言：超过宽限时间时超时；考试暂停期间不会超时
+        assertTrue(ExamAnswerUtils.isTimeout(new ExamExaminationDO().setPaused(false), answer, now));
+        assertFalse(ExamAnswerUtils.isTimeout(new ExamExaminationDO().setPaused(true), answer, now));
+        assertFalse(ExamAnswerUtils.isTimeout(new ExamExaminationDO().setPaused(false),
+                answer.setDeadlineTime(now.minusSeconds(10)), now));
+    }
+
+    @Test
     public void testIsRankVisible() {
         // 调用，并断言：考试为空、没有公布排名
         assertFalse(ExamAnswerUtils.isRankVisible(null));

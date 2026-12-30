@@ -14,8 +14,10 @@ import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamCorrectionSaveR
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkAdjustReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkAdjustRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkAnswerRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkClaimReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkRecordRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkReturnReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkScoreReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
@@ -31,6 +33,7 @@ import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
 import cn.iocoder.yudao.module.exam.service.mark.ExamMarkService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
+import cn.iocoder.yudao.module.exam.util.ExamAnswerUtils;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -90,8 +93,9 @@ public class ExamMarkController {
     @PreAuthorize("@ss.hasPermission('exam:mark:query')")
     public CommonResult<List<ExamExaminationRespVO>> getMarkExamSimpleList() {
         List<ExamExaminationDO> exams = markService.getMarkExamList(isQueryAll(), getLoginUserId());
-        return success(convertList(exams, exam ->
-                new ExamExaminationRespVO().setId(exam.getId()).setName(exam.getName())));
+        return success(convertList(exams, exam -> new ExamExaminationRespVO()
+                .setId(exam.getId()).setName(exam.getName()).setStatus(exam.getStatus())
+                .setMarkStartTime(exam.getMarkStartTime()).setMarkEndTime(exam.getMarkEndTime())));
     }
 
     @GetMapping("/answer-page")
@@ -120,6 +124,22 @@ public class ExamMarkController {
         return success(buildAnswerDetail(answer));
     }
 
+    @PostMapping("/claim")
+    @Operation(summary = "领取答卷", description = "不指定答卷时，按交卷时间自动领取 1 份；返回领取的答卷编号")
+    @PreAuthorize("@ss.hasPermission('exam:mark:score')")
+    public CommonResult<Long> claimAnswer(@Valid @RequestBody ExamMarkClaimReqVO claimReqVO) {
+        return success(markService.claimAnswer(claimReqVO, getLoginUserId(), isQueryAll()));
+    }
+
+    @PostMapping("/release")
+    @Operation(summary = "将答卷退回卷池", description = "只支持已领取、待阅卷的答卷")
+    @Parameter(name = "answerId", description = "答卷编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('exam:mark:score')")
+    public CommonResult<Boolean> releaseAnswer(@RequestParam("answerId") Long answerId) {
+        markService.releaseAnswer(answerId, getLoginUserId(), isQueryAll());
+        return success(true);
+    }
+
     @PutMapping("/score")
     @Operation(summary = "单题打分")
     @PreAuthorize("@ss.hasPermission('exam:mark:score')")
@@ -142,6 +162,23 @@ public class ExamMarkController {
     @PreAuthorize("@ss.hasPermission('exam:mark:adjust')")
     public CommonResult<ExamMarkAdjustRespVO> adjustScore(@Valid @RequestBody ExamMarkAdjustReqVO adjustReqVO) {
         return success(markService.adjustScore(adjustReqVO, getLoginUserId()));
+    }
+
+    @PutMapping("/return-remark")
+    @Operation(summary = "退回重阅", description = "只支持已完成人工阅卷的答卷")
+    @PreAuthorize("@ss.hasPermission('exam:mark:adjust')")
+    public CommonResult<Boolean> returnRemark(@Valid @RequestBody ExamMarkReturnReqVO returnReqVO) {
+        markService.returnRemark(returnReqVO, getLoginUserId());
+        return success(true);
+    }
+
+    @PutMapping("/publish-score")
+    @Operation(summary = "单份公布成绩", description = "只支持已完成的答卷")
+    @Parameter(name = "answerId", description = "答卷编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('exam:mark:adjust')")
+    public CommonResult<Boolean> publishAnswerScore(@RequestParam("answerId") Long answerId) {
+        markService.publishAnswerScore(answerId);
+        return success(true);
     }
 
     @PostMapping("/create-correction")
@@ -172,7 +209,7 @@ public class ExamMarkController {
     // ========== VO 拼装 ==========
 
     /**
-     * 拼装阅卷的答卷分页：补充考试名称、阅卷人、待阅与人工阅卷的试题数量；匿名阅卷时，不返回考生姓名与部门
+     * 拼装阅卷的答卷分页：补充考试名称、成绩是否公布、阅卷人、待阅与人工阅卷的试题数量；匿名阅卷时，不返回考生姓名与部门
      *
      * @param pageResult 答卷分页
      * @return 阅卷的答卷分页
@@ -198,7 +235,9 @@ public class ExamMarkController {
             ExamMarkAnswerRespVO respVO = BeanUtils.toBean(answer, ExamMarkAnswerRespVO.class).setPendingCount(pendingCount)
                     .setManualCount(pendingCount + counts.getOrDefault(ExamQuestionMarkStatusEnum.MANUAL.getStatus(), 0L));
             MapUtils.findAndThen(examMap, answer.getExaminationId(),
-                    exam -> respVO.setExamName(exam.getName()).setAnonymous(exam.getAnonymousMark()));
+                    exam -> respVO.setExamName(exam.getName()).setAnonymous(exam.getAnonymousMark())
+                            .setScoreVisibleType(exam.getScoreVisibleType())
+                            .setScorePublished(ExamAnswerUtils.isScoreVisible(exam, answer)));
             // 2.2 阅卷人
             MapUtils.findAndThen(userMap, answer.getMarkerUserId(),
                     user -> respVO.setMarkerUserName(user.getNickname()));
@@ -221,14 +260,14 @@ public class ExamMarkController {
      * @return 答卷详情
      */
     private ExamAnswerDetailRespVO buildMarkAnswerDetail(ExamAnswerDO answer) {
-        // 1. 答卷信息；只有待阅卷时，才可以批改；考试已删除时，按匿名处理
+        // 1. 答卷信息；待阅卷、没有被其他阅卷人领取，且在阅卷时间内，才可以批改；考试已删除时，按匿名处理
         ExamExaminationDO exam = examService.getExam(answer.getExaminationId());
         boolean anonymous = exam == null || Boolean.TRUE.equals(exam.getAnonymousMark());
         ExamAnswerDetailRespVO respVO = new ExamAnswerDetailRespVO().setId(answer.getId())
                 .setStartTime(answer.getStartTime()).setSubmitTime(answer.getSubmitTime())
                 .setSubmitType(answer.getSubmitType()).setStatus(answer.getStatus())
-                .setFullScore(answer.getFullScore()).setAnonymous(anonymous)
-                .setEditable(ObjUtil.equal(answer.getStatus(), ExamAnswerStatusEnum.MARKING.getStatus()));
+                .setMarkStatus(answer.getMarkStatus()).setFullScore(answer.getFullScore()).setAnonymous(anonymous)
+                .setEditable(exam != null && markService.isAnswerEditable(exam, answer, getLoginUserId(), isQueryAll()));
         // 2. 考生信息；匿名阅卷时不返回
         if (!anonymous) {
             fillCandidate(respVO, answer);
@@ -254,7 +293,9 @@ public class ExamMarkController {
                 && ObjUtil.equal(answer.getStatus(), ExamAnswerStatusEnum.FINISHED.getStatus());
         ExamAnswerDetailRespVO respVO = BeanUtils.toBean(answer, ExamAnswerDetailRespVO.class)
                 .setAnonymous(false).setEditable(editable)
-                .setPassScore(exam != null ? exam.getPassScore() : null);
+                .setPassScore(exam != null ? exam.getPassScore() : null)
+                .setScoreVisibleType(exam != null ? exam.getScoreVisibleType() : null)
+                .setScorePublished(exam != null && ExamAnswerUtils.isScoreVisible(exam, answer));
         // 2. 考生信息、大题与试题
         fillCandidate(respVO, answer);
         fillQuestions(respVO, exam, answer);

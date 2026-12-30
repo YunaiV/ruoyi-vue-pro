@@ -35,12 +35,21 @@ public class ExamMarkAnswerRespVO {
     @Schema(description = "阅卷状态，参见 ExamAnswerMarkStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer markStatus;
 
-    @Schema(description = "阅卷人编号；待阅卷时为改派的阅卷人，可能为空", example = "1")
+    @Schema(description = "阅卷人编号；待阅卷时为领取人，为空表示未领取", example = "1")
     private Long markerUserId;
     @Schema(description = "阅卷人姓名", example = "芋道")
     private String markerUserName;
 
     @Schema(description = "完成阅卷时间")
     private LocalDateTime markTime;
+
+    @Schema(description = "答卷状态，参见 ExamAnswerStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    private Integer status;
+
+    @Schema(description = "成绩是否已公布，包含整场公布与单份公布", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+    private Boolean scorePublished;
+
+    @Schema(description = "成绩公布策略，参见 ExamScoreVisibleTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    private Integer scoreVisibleType;
 
 }

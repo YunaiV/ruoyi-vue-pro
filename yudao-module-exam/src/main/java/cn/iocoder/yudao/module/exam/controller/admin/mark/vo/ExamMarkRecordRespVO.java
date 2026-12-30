@@ -13,7 +13,7 @@ public class ExamMarkRecordRespVO {
     @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long id;
 
-    @Schema(description = "答卷试题编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @Schema(description = "答卷试题编号；0 表示整份答卷", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long answerQuestionId;
 
     @Schema(description = "类型，参见 ExamMarkActionTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")

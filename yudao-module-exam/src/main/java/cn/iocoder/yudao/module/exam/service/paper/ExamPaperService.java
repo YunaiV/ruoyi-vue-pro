@@ -144,6 +144,14 @@ public interface ExamPaperService {
     List<ExamPaperRuleStockRespVO> getPaperRuleStockList(@Valid ExamPaperRuleStockReqVO reqVO);
 
     /**
+     * 查询已保存试卷的抽题规则余量
+     *
+     * @param paperId 试卷编号
+     * @return 可用余量列表，顺序与规则一致；没有抽题规则时返回空列表
+     */
+    List<ExamPaperRuleStockRespVO> getPaperRuleStockListByPaperId(Long paperId);
+
+    /**
      * 查询试卷预览：随机大题每次随机抽题，包含答案与解析
      *
      * @param id 编号

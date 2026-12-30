@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.exam.service.mark;
 
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminationSaveReqVO;
@@ -8,7 +10,9 @@ import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamCorrectionResul
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamCorrectionSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkAdjustReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkAdjustRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkClaimReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkPageReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkReturnReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkScoreReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperComposeSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperSaveReqVO;
@@ -20,20 +24,27 @@ import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortal
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamCandidateDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.mark.ExamMarkRecordDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
+import cn.iocoder.yudao.module.exam.dal.mysql.answer.ExamAnswerMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.bank.ExamBankMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.exam.ExamCandidateMapper;
+import cn.iocoder.yudao.module.exam.dal.mysql.exam.ExamExaminationMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.question.ExamQuestionMapper;
 import cn.iocoder.yudao.module.exam.dal.redis.answer.ExamAnswerAudioRedisDAO;
+import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerMarkStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerStatusEnum;
+import cn.iocoder.yudao.module.exam.enums.answer.ExamQuestionMarkStatusEnum;
+import cn.iocoder.yudao.module.exam.enums.exam.ExamExaminationStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamPassStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScopeTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScoreStrategyEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScoreVisibleTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamStandardAnswerVisibleTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.mark.ExamMarkActionTypeEnum;
+import cn.iocoder.yudao.module.exam.enums.mark.ExamMarkClaimScopeEnum;
 import cn.iocoder.yudao.module.exam.enums.paper.ExamPaperModeEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamPartialScoreModeEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionTypeEnum;
@@ -49,6 +60,7 @@ import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationServiceImpl;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperServiceImpl;
+import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionService;
 import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionServiceImpl;
 import cn.iocoder.yudao.module.exam.service.question.ExamQuestionServiceImpl;
 import cn.iocoder.yudao.module.infra.api.config.ConfigApi;
@@ -76,8 +88,15 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
@@ -86,6 +105,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -131,6 +151,10 @@ public class ExamMarkServiceImplTest extends BaseDbAndRedisUnitTest {
     private ExamQuestionMapper questionMapper;
     @Resource
     private ExamCandidateMapper candidateMapper;
+    @Resource
+    private ExamAnswerMapper answerMapper;
+    @Resource
+    private ExamExaminationMapper examMapper;
 
     @MockitoBean
     private ExamBankDocumentService bankDocumentService;
@@ -157,6 +181,8 @@ public class ExamMarkServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @Resource
     private ExamMarkServiceImpl markService;
+    @Resource
+    private ExamUserQuestionService userQuestionService;
 
     @BeforeEach
     public void setUp() {
@@ -538,6 +564,305 @@ public class ExamMarkServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals("第一次", records.get(1).getReason());
         assertEquals(ADMIN_USER_ID, records.get(1).getOperatorUserId());
         assertTrue(markService.getMarkRecordListByAnswerId(0L).isEmpty());
+    }
+
+    @Test
+    public void testClaimAnswer() {
+        // 准备参数：两名阅卷人；A 先交卷，B 后交卷
+        Long examinationId = createExam(true, exam -> exam.setMarkerUserIds(
+                Arrays.asList(MARKER_USER_ID, ADMIN_USER_ID)));
+        Long answerIdA = submitAnswer(examinationId, USER_ID_A, true);
+        Long answerIdB = submitAnswer(examinationId, USER_ID_B, true);
+        answerMapper.updateById(new ExamAnswerDO().setId(answerIdA).setSubmitTime(LocalDateTime.now().minusMinutes(1)));
+        ExamMarkClaimReqVO reqVO = new ExamMarkClaimReqVO().setExaminationId(examinationId);
+
+        // 调用，并断言异常：不是阅卷人
+        assertServiceException(() -> markService.claimAnswer(reqVO, USER_ID_B, false), MARK_NO_PERMISSION);
+
+        // 调用，并断言：不指定答卷时，按交卷时间领取
+        assertEquals(answerIdA, markService.claimAnswer(reqVO, MARKER_USER_ID, false));
+        assertEquals(MARKER_USER_ID, answerService.validateAnswerExists(answerIdA).getMarkerUserId());
+
+        // 调用，并断言：指定答卷；本人重复领取时直接返回
+        reqVO.setAnswerId(answerIdA);
+        assertEquals(answerIdA, markService.claimAnswer(reqVO, MARKER_USER_ID, false));
+
+        // 调用，并断言异常：答卷已被他人领取
+        assertServiceException(() -> markService.claimAnswer(reqVO, ADMIN_USER_ID, false), EXAM_MARK_CLAIMED_BY_OTHER);
+
+        // 调用，并断言：可以领取另一份答卷
+        assertEquals(answerIdB, markService.claimAnswer(reqVO.setAnswerId(answerIdB), ADMIN_USER_ID, false));
+
+        // 调用，并断言异常：卷池已空；答卷不属于该考试
+        assertServiceException(() -> markService.claimAnswer(reqVO.setAnswerId(null), MARKER_USER_ID, false),
+                EXAM_MARK_POOL_EMPTY);
+        Long otherExaminationId = createExam(true, exam -> {});
+        assertServiceException(() -> markService.claimAnswer(new ExamMarkClaimReqVO()
+                .setExaminationId(otherExaminationId).setAnswerId(answerIdA), MARKER_USER_ID, false), ANSWER_NOT_EXISTS);
+    }
+
+    @Test
+    public void testClaimAnswer_concurrent() throws Exception {
+        // 准备参数：2 份待阅答卷，5 名管理员同时领取
+        Long examinationId = createExam(true, exam -> {});
+        Long answerIdA = submitAnswer(examinationId, USER_ID_A, true);
+        Long answerIdB = submitAnswer(examinationId, USER_ID_B, true);
+        List<Long> userIds = Arrays.asList(301L, 302L, 303L, 304L, 305L);
+        Map<Long, Long> claimMap = new ConcurrentHashMap<>();
+        List<Integer> errorCodes = Collections.synchronizedList(new ArrayList<>());
+
+        // 调用
+        ExecutorService executor = Executors.newFixedThreadPool(userIds.size());
+        try {
+            CountDownLatch latch = new CountDownLatch(userIds.size());
+            List<Future<?>> futures = new ArrayList<>();
+            for (Long userId : userIds) {
+                futures.add(executor.submit(() -> {
+                    latch.countDown();
+                    latch.await();
+                    try {
+                        claimMap.put(userId, markService.claimAnswer(
+                                new ExamMarkClaimReqVO().setExaminationId(examinationId), userId, true));
+                    } catch (ServiceException ex) {
+                        errorCodes.add(ex.getCode());
+                    }
+                    return null;
+                }));
+            }
+            for (Future<?> future : futures) {
+                future.get(30, TimeUnit.SECONDS);
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+        // 断言：每份答卷只有一人领取成功，且归属于该用户；其他人提示卷池已空
+        assertEquals(2, claimMap.size());
+        assertEquals(new HashSet<>(Arrays.asList(answerIdA, answerIdB)), new HashSet<>(claimMap.values()));
+        claimMap.forEach((userId, answerId) ->
+                assertEquals(userId, answerService.validateAnswerExists(answerId).getMarkerUserId()));
+        assertEquals(Collections.nCopies(3, EXAM_MARK_POOL_EMPTY.getCode()), errorCodes);
+    }
+
+    @Test
+    public void testReleaseAnswer() {
+        // 准备参数：答卷未领取
+        Long examinationId = createExam(true, exam -> exam.setMarkerUserIds(
+                Arrays.asList(MARKER_USER_ID, ADMIN_USER_ID)));
+        Long answerId = submitAnswer(examinationId, USER_ID_A, true);
+        ExamMarkClaimReqVO reqVO = new ExamMarkClaimReqVO().setExaminationId(examinationId);
+
+        // 调用，并断言异常：未领取的答卷不能退回
+        assertServiceException(() -> markService.releaseAnswer(answerId, MARKER_USER_ID, false), EXAM_MARK_NOT_CLAIMED);
+
+        // 准备参数：由阅卷人领取
+        markService.claimAnswer(reqVO, MARKER_USER_ID, false);
+
+        // 调用，并断言异常：不是领取人
+        assertServiceException(() -> markService.releaseAnswer(answerId, ADMIN_USER_ID, false),
+                EXAM_MARK_CLAIMED_BY_OTHER);
+
+        // 调用，并断言：本人退回后，其他阅卷人可以领取
+        markService.releaseAnswer(answerId, MARKER_USER_ID, false);
+        assertNull(answerService.validateAnswerExists(answerId).getMarkerUserId());
+        assertEquals(answerId, markService.claimAnswer(reqVO, ADMIN_USER_ID, false));
+
+        // 调用，并断言：拥有“查看全部”权限的用户，可以退回他人领取的答卷
+        markService.releaseAnswer(answerId, USER_ID_B, true);
+        assertNull(answerService.validateAnswerExists(answerId).getMarkerUserId());
+
+        // 调用，并断言异常：完成阅卷后不能退回
+        scoreEssay(answerId, "5", MARKER_USER_ID);
+        markService.finishAnswer(answerId, MARKER_USER_ID, false);
+        assertServiceException(() -> markService.releaseAnswer(answerId, MARKER_USER_ID, false), MARK_NOT_PENDING);
+    }
+
+    @Test
+    public void testScoreQuestion_claimedByOther() {
+        // 准备参数：由阅卷人领取
+        Long examinationId = createExam(true, exam -> exam.setMarkerUserIds(
+                Arrays.asList(MARKER_USER_ID, ADMIN_USER_ID)));
+        Long answerId = submitAnswer(examinationId, USER_ID_A, true);
+        markService.claimAnswer(new ExamMarkClaimReqVO().setExaminationId(examinationId), MARKER_USER_ID, false);
+        ExamExaminationDO exam = examService.getExam(examinationId);
+        ExamAnswerDO answer = answerService.validateAnswerExists(answerId);
+
+        // 调用，并断言异常：其他阅卷人不能打分、完成
+        assertServiceException(() -> scoreEssay(answerId, "5", ADMIN_USER_ID), EXAM_MARK_CLAIMED_BY_OTHER);
+        assertServiceException(() -> markService.finishAnswer(answerId, ADMIN_USER_ID, false), EXAM_MARK_CLAIMED_BY_OTHER);
+
+        // 调用，并断言：其他阅卷人不可以批改
+        assertFalse(markService.isAnswerEditable(exam, answer, ADMIN_USER_ID, false));
+
+        // 调用，并断言：领取人、拥有“查看全部”权限的用户可以批改
+        assertTrue(markService.isAnswerEditable(exam, answer, MARKER_USER_ID, false));
+        assertTrue(markService.isAnswerEditable(exam, answer, ADMIN_USER_ID, true));
+        scoreEssay(answerId, "5", MARKER_USER_ID);
+        markService.finishAnswer(answerId, ADMIN_USER_ID, true);
+        assertEquals(ADMIN_USER_ID, answerService.validateAnswerExists(answerId).getMarkerUserId());
+    }
+
+    @Test
+    public void testGetMarkAnswerPage_claimScope() {
+        // 准备参数：A 的答卷由阅卷人领取，B 的答卷未领取
+        Long examinationId = createExam(true, exam -> {});
+        Long answerIdA = submitAnswer(examinationId, USER_ID_A, true);
+        Long answerIdB = submitAnswer(examinationId, USER_ID_B, true);
+        markService.claimAnswer(new ExamMarkClaimReqVO().setExaminationId(examinationId).setAnswerId(answerIdA),
+                MARKER_USER_ID, false);
+        ExamMarkPageReqVO reqVO = new ExamMarkPageReqVO().setExaminationId(examinationId);
+
+        // 调用，并断言：全部
+        assertEquals(2L, markService.getMarkAnswerPage(reqVO, MARKER_USER_ID, false).getTotal());
+
+        // 调用，并断言：我领取的；管理员没有领取
+        PageResult<ExamAnswerDO> pageResult = markService.getMarkAnswerPage(
+                reqVO.setClaimScope(ExamMarkClaimScopeEnum.MINE.getScope()), MARKER_USER_ID, false);
+        assertEquals(1L, pageResult.getTotal());
+        assertEquals(answerIdA, pageResult.getList().get(0).getId());
+        assertEquals(0L, markService.getMarkAnswerPage(reqVO, ADMIN_USER_ID, true).getTotal());
+
+        // 调用，并断言：未领取
+        pageResult = markService.getMarkAnswerPage(
+                reqVO.setClaimScope(ExamMarkClaimScopeEnum.UNCLAIMED.getScope()), MARKER_USER_ID, false);
+        assertEquals(1L, pageResult.getTotal());
+        assertEquals(answerIdB, pageResult.getList().get(0).getId());
+    }
+
+    @Test
+    public void testMarkTimeWindow() {
+        // 准备参数：阅卷未开始
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        Long examinationId = createExam(true, exam -> exam.setMarkStartTime(now.plusHours(1)));
+        Long answerId = submitAnswer(examinationId, USER_ID_A, true);
+        ExamMarkClaimReqVO reqVO = new ExamMarkClaimReqVO().setExaminationId(examinationId);
+        String startTime = LocalDateTimeUtil.formatNormal(now.plusHours(1));
+
+        // 调用，并断言异常：领取、打分、完成都被拦截
+        assertServiceException(() -> markService.claimAnswer(reqVO, MARKER_USER_ID, false),
+                EXAM_MARK_NOT_IN_TIME_WINDOW, startTime, "不限");
+        assertServiceException(() -> scoreEssay(answerId, "5", MARKER_USER_ID),
+                EXAM_MARK_NOT_IN_TIME_WINDOW, startTime, "不限");
+        assertServiceException(() -> markService.finishAnswer(answerId, MARKER_USER_ID, false),
+                EXAM_MARK_NOT_IN_TIME_WINDOW, startTime, "不限");
+
+        // 调用，并断言：拥有“查看全部”权限的用户放行
+        assertEquals(answerId, markService.claimAnswer(reqVO, ADMIN_USER_ID, true));
+        markService.releaseAnswer(answerId, ADMIN_USER_ID, true);
+
+        // 调用，并断言异常：阅卷已截止
+        examMapper.updateById(new ExamExaminationDO().setId(examinationId)
+                .setMarkStartTime(now.minusHours(2)).setMarkEndTime(now.minusHours(1)));
+        assertServiceException(() -> scoreEssay(answerId, "5", MARKER_USER_ID), EXAM_MARK_NOT_IN_TIME_WINDOW,
+                LocalDateTimeUtil.formatNormal(now.minusHours(2)), LocalDateTimeUtil.formatNormal(now.minusHours(1)));
+
+        // 调用，并断言：在阅卷时间内
+        examMapper.updateById(new ExamExaminationDO().setId(examinationId).setMarkEndTime(now.plusHours(1)));
+        scoreEssay(answerId, "5", MARKER_USER_ID);
+        markService.finishAnswer(answerId, MARKER_USER_ID, false);
+        assertEquals(ExamAnswerStatusEnum.FINISHED.getStatus(), answerService.validateAnswerExists(answerId).getStatus());
+    }
+
+    @Test
+    public void testReturnRemark() {
+        // 准备参数：手动公布成绩；答卷待阅卷
+        Long examinationId = createExam(true, exam -> exam.setScoreVisibleType(ExamScoreVisibleTypeEnum.MANUAL.getType()));
+        Long answerId = submitAnswer(examinationId, USER_ID_A, true);
+        ExamMarkReturnReqVO reqVO = new ExamMarkReturnReqVO().setAnswerId(answerId).setReason("漏看附件");
+
+        // 调用，并断言异常：未完成阅卷
+        assertServiceException(() -> markService.returnRemark(reqVO, ADMIN_USER_ID), EXAM_MARK_RETURN_NOT_FINISHED);
+
+        // 准备参数：阅卷得 7 分后完成，客观题改过分，且已单份公布
+        markService.scoreQuestion(new ExamMarkScoreReqVO().setAnswerId(answerId)
+                .setId(getAnswerQuestion(answerId, essay).getId()).setScore(new BigDecimal("7")).setRemark("要点不全"),
+                MARKER_USER_ID, false);
+        markService.finishAnswer(answerId, MARKER_USER_ID, false);
+        markService.adjustScore(new ExamMarkAdjustReqVO().setAnswerId(answerId)
+                .setId(getAnswerQuestion(answerId, blank).getId()).setScore(new BigDecimal("4")).setReason("复核"), ADMIN_USER_ID);
+        markService.publishAnswerScore(answerId);
+        assertNotNull(userQuestionService.getUserQuestion(essay.getId(), USER_ID_A));
+
+        // 调用
+        markService.returnRemark(reqVO, ADMIN_USER_ID);
+        // 断言：答卷恢复为待阅卷，保留原阅卷人，取消单份公布
+        ExamAnswerDO answer = answerService.validateAnswerExists(answerId);
+        assertEquals(ExamAnswerStatusEnum.MARKING.getStatus(), answer.getStatus());
+        assertEquals(ExamAnswerMarkStatusEnum.PENDING.getStatus(), answer.getMarkStatus());
+        assertEquals(MARKER_USER_ID, answer.getMarkerUserId());
+        assertNull(answer.getMarkTime());
+        assertNull(answer.getPassed());
+        assertFalse(answer.getScorePublished());
+        // 断言：简答题恢复为待阅，保留原得分与评语；改过分的客观题不受影响
+        ExamAnswerQuestionDO question = getAnswerQuestion(answerId, essay);
+        assertEquals(ExamQuestionMarkStatusEnum.PENDING.getStatus(), question.getMarkStatus());
+        assertEquals(0, new BigDecimal("7").compareTo(question.getFinalScore()));
+        assertEquals("要点不全", question.getMarkRemark());
+        assertEquals(ExamQuestionMarkStatusEnum.MANUAL.getStatus(), getAnswerQuestion(answerId, blank).getMarkStatus());
+        // 断言：记录流水，移出错题，并重新计算考生的成绩
+        ExamMarkRecordDO record = markService.getMarkRecordListByAnswerId(answerId).get(0);
+        assertEquals(ExamMarkActionTypeEnum.RETURN_REMARK.getType(), record.getActionType());
+        assertEquals(ExamMarkRecordDO.QUESTION_ID_ALL, record.getAnswerQuestionId());
+        assertEquals("漏看附件", record.getReason());
+        assertEquals(ADMIN_USER_ID, record.getOperatorUserId());
+        assertEquals(0, new BigDecimal("17").compareTo(record.getOldScore()));
+        ExamCandidateDO candidate = candidateMapper.selectByExaminationIdAndUserId(examinationId, USER_ID_A);
+        assertEquals(ExamPassStatusEnum.PENDING.getStatus(), candidate.getPassStatus());
+        assertNull(candidate.getFinalScore());
+        assertFalse(Boolean.TRUE.equals(userQuestionService.getUserQuestion(essay.getId(), USER_ID_A).getWrong()));
+
+        // 调用，并断言异常：没有重新打分，不能完成阅卷
+        assertServiceException(() -> markService.finishAnswer(answerId, MARKER_USER_ID, false), MARK_QUESTION_PENDING, 1);
+
+        // 调用：重新打分后完成阅卷
+        scoreEssay(answerId, "10", MARKER_USER_ID);
+        markService.finishAnswer(answerId, MARKER_USER_ID, false);
+        // 断言：考生的成绩同步更新
+        candidate = candidateMapper.selectByExaminationIdAndUserId(examinationId, USER_ID_A);
+        assertEquals(0, new BigDecimal("20").compareTo(candidate.getFinalScore()));
+
+        // 调用，并断言：同时退回卷池
+        markService.returnRemark(reqVO.setReleaseMarker(true), ADMIN_USER_ID);
+        assertNull(answerService.validateAnswerExists(answerId).getMarkerUserId());
+        assertEquals(answerId, markService.claimAnswer(
+                new ExamMarkClaimReqVO().setExaminationId(examinationId), MARKER_USER_ID, false));
+    }
+
+    @Test
+    public void testReturnRemark_invalid() {
+        // 准备参数：纯客观题的答卷，不需要人工阅卷
+        Long examinationId = createExam(false, exam -> {});
+        Long answerId = submitAnswer(examinationId, USER_ID_A, false);
+        ExamMarkReturnReqVO reqVO = new ExamMarkReturnReqVO().setAnswerId(answerId).setReason("复核");
+
+        // 调用，并断言异常
+        assertServiceException(() -> markService.returnRemark(reqVO, ADMIN_USER_ID), EXAM_MARK_RETURN_NOT_FINISHED);
+
+        // 调用，并断言异常：考试已归档
+        examMapper.updateById(new ExamExaminationDO().setId(examinationId)
+                .setStatus(ExamExaminationStatusEnum.ARCHIVED.getStatus()));
+        assertServiceException(() -> markService.returnRemark(reqVO, ADMIN_USER_ID), EXAM_NOT_PUBLISHED);
+    }
+
+    @Test
+    public void testPublishAnswerScore() {
+        // 准备参数：手动公布成绩
+        Long examinationId = createExam(true, exam -> exam.setScoreVisibleType(ExamScoreVisibleTypeEnum.MANUAL.getType()));
+        Long answerId = submitAnswer(examinationId, USER_ID_A, true);
+
+        // 调用，并断言异常：待阅卷时不能公布
+        assertServiceException(() -> markService.publishAnswerScore(answerId), EXAM_MARK_PUBLISH_NOT_FINISHED);
+        scoreEssay(answerId, "5", MARKER_USER_ID);
+        markService.finishAnswer(answerId, MARKER_USER_ID, false);
+        assertServiceException(() -> answerService.validateAnswerVisible(answerId, USER_ID_A), ANSWER_NOT_VISIBLE);
+
+        // 调用，并断言：公布后考生可见；可以重复调用
+        markService.publishAnswerScore(answerId);
+        markService.publishAnswerScore(answerId);
+        assertEquals(answerId, answerService.validateAnswerVisible(answerId, USER_ID_A).getId());
+
+        // 调用，并断言异常：违纪作废的答卷不能公布
+        answerService.violateAnswer(answerId, "替考", ADMIN_USER_ID);
+        assertServiceException(() -> markService.publishAnswerScore(answerId), EXAM_MARK_PUBLISH_NOT_FINISHED);
     }
 
     private Long createBank(String name, boolean practiceEnabled) {

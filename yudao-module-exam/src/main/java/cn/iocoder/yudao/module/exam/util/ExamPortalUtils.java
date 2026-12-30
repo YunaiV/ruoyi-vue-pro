@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.findFirst;
 
 /**
  * 考试中心工具类：我的考试、我的练习与我的收藏共用的 VO 拼装
@@ -58,8 +59,10 @@ public final class ExamPortalUtils {
             ExamAnswerDO answer = ExamAnswerUtils.getAnsweringAnswer(answers);
             respVO.setAnsweringAnswerId(answer.getId()).setDeadlineTime(answer.getDeadlineTime());
         }
-        // 成绩公布后，返回及格状态与最终成绩；违纪由管理员明确处理，未公布时也返回及格状态，但不返回成绩
-        if (ExamAnswerUtils.isScoreVisible(exam)) {
+        // 成绩公布后，返回及格状态与最终成绩，包含有效答卷已单份公布；违纪由管理员明确处理，未公布时也返回及格状态，但不返回成绩
+        ExamAnswerDO validAnswer = findFirst(answers, answer -> ObjUtil.equal(answer.getId(), candidate.getValidAnswerId()));
+        if (ExamAnswerUtils.isScoreVisible(exam)
+                || (validAnswer != null && ExamAnswerUtils.isScoreVisible(exam, validAnswer))) {
             respVO.setPassStatus(candidate.getPassStatus()).setFinalScore(candidate.getFinalScore());
         } else if (ObjUtil.equal(candidate.getPassStatus(), ExamPassStatusEnum.VIOLATION.getStatus())) {
             respVO.setPassStatus(candidate.getPassStatus());
