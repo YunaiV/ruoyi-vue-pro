@@ -2,7 +2,9 @@ package cn.iocoder.yudao.module.lms.service.study;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.course.LmsPortalMyCoursePageReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentAssignReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentPageReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentUpdateDeadlineReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
@@ -80,6 +82,38 @@ public interface LmsEnrollmentService {
      * @param deadline 截止时间，允许为空
      */
     void updateEnrollmentListDeadlineByPlanIdAndCourseId(Long planId, Long courseId, LocalDateTime deadline);
+
+    /**
+     * 管理员为单课程批量指派学员，生成自主选课；已退课的原行复活，已有有效选课的跳过
+     *
+     * @param reqVO 指派信息
+     * @return 新增与复活的选课数量
+     */
+    Integer assignCourseUsers(LmsEnrollmentAssignReqVO reqVO);
+
+    /**
+     * 管理员修改选课的截止时间，只允许未完成的选课
+     *
+     * @param reqVO 修改信息
+     */
+    void updateEnrollmentDeadline(LmsEnrollmentUpdateDeadlineReqVO reqVO);
+
+    /**
+     * 管理员批量重置选课：删除课时与作业记录，选课恢复为未学习；已退课与学员视角试学的选课跳过
+     *
+     * 已入账的学分、已颁发的证书不回收
+     *
+     * @param ids 选课编号列表
+     * @return 实际重置的选课数量
+     */
+    Integer resetEnrollments(Collection<Long> ids);
+
+    /**
+     * 删除部分课时记录后，按剩余的课时记录重算选课进度；已退课与学员视角试学的选课不处理
+     *
+     * @param id 选课编号
+     */
+    void refreshEnrollmentProgressAfterReset(Long id);
 
     /**
      * 校验选课存在

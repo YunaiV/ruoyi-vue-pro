@@ -7,7 +7,9 @@ import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.course.LmsPortalMyCoursePageReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentAssignReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentPageReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentUpdateDeadlineReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanCourseDO;
@@ -260,6 +262,133 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
     @Override
     public void updateEnrollmentListDeadlineByPlanIdAndCourseId(Long planId, Long courseId, LocalDateTime deadline) {
         enrollmentMapper.updateListDeadlineByPlanIdAndCourseIdAndUnfinished(planId, courseId, deadline);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Integer assignCourseUsers(LmsEnrollmentAssignReqVO reqVO) {
+        // 1.1 校验课程存在且已发布
+        Long courseId = reqVO.getCourseId();
+        courseService.validateCourseList(Collections.singleton(courseId));
+        // 1.2 校验学员存在且启用
+        Set<Long> userIds = convertSet(reqVO.getUserIds(), Function.identity());
+        adminUserApi.validateUserList(userIds);
+        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(userIds);
+
+        // 2. 查询已有的自主选课
+        List<LmsEnrollmentDO> existsEnrollments = enrollmentMapper.selectListByCourseIdAndPlanIdAndUserIds(courseId,
+                LmsEnrollmentDO.PLAN_ID_NONE, userIds);
+        Map<Long, LmsEnrollmentDO> existsMap = convertMap(existsEnrollments, LmsEnrollmentDO::getUserId);
+
+        // 3. 新增选课，已退课的原行复活，已有有效选课的跳过
+        List<LmsEnrollmentDO> createList = new ArrayList<>();
+        int rejoinCount = 0;
+        for (Long userId : userIds) {
+            AdminUserRespDTO user = userMap.get(userId);
+            Long deptId = user == null ? 0L : ObjUtil.defaultIfNull(user.getDeptId(), 0L);
+            LmsEnrollmentDO exists = existsMap.get(userId);
+            if (exists == null) {
+                createList.add(new LmsEnrollmentDO().setUserId(userId).setDeptId(deptId).setCourseId(courseId)
+                        .setPlanId(LmsEnrollmentDO.PLAN_ID_NONE).setStatus(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus())
+                        .setDeadline(reqVO.getDeadline()));
+            } else if (LmsEnrollmentStatusEnum.WITHDRAWN.getStatus().equals(exists.getStatus())) {
+                int updateCount = enrollmentMapper.updateRejoinByIdAndWithdrawn(exists.getId(), getRejoinStatus(exists),
+                        deptId, reqVO.getDeadline());
+                if (updateCount > 0) {
+                    rejoinCount++;
+                }
+            }
+        }
+        if (CollUtil.isNotEmpty(createList)) {
+            enrollmentMapper.insertBatch(createList);
+        }
+
+        // 4. 增加课程学习人次
+        int addedCount = createList.size() + rejoinCount;
+        courseService.updateCourseStudentCountIncr(courseId, addedCount);
+        return addedCount;
+    }
+
+    @Override
+    public void updateEnrollmentDeadline(LmsEnrollmentUpdateDeadlineReqVO reqVO) {
+        // 1. 校验存在；学员视角试学按不存在处理
+        LmsEnrollmentDO enrollment = validateEnrollmentExists(reqVO.getId());
+        if (LmsEnrollmentDO.PLAN_ID_PREVIEW.equals(enrollment.getPlanId())) {
+            throw exception(ENROLLMENT_NOT_EXISTS);
+        }
+
+        // 2. 更新截止时间；只允许未完成的选课
+        int updateCount = enrollmentMapper.updateDeadlineByIdAndUnfinished(reqVO.getId(), reqVO.getDeadline());
+        if (updateCount == 0) {
+            throw exception(ENROLLMENT_CANNOT_UPDATE_DEADLINE);
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Integer resetEnrollments(Collection<Long> ids) {
+        // 1. 查询选课；已退课与学员视角试学的跳过
+        List<LmsEnrollmentDO> enrollments = enrollmentMapper.selectByIds(convertSet(ids, Function.identity()));
+        enrollments = filterList(enrollments, enrollment -> enrollment.getPlanId() >= LmsEnrollmentDO.PLAN_ID_NONE
+                && ObjUtil.notEqual(enrollment.getStatus(), LmsEnrollmentStatusEnum.WITHDRAWN.getStatus()));
+
+        // 2. 逐条删除课时与作业记录，并重置选课的状态、进度与学习时间
+        int resetCount = 0;
+        for (LmsEnrollmentDO enrollment : enrollments) {
+            learnService.deleteLessonRecordsByEnrollmentId(enrollment.getId(), enrollment.getPlanId());
+            resetCount += enrollmentMapper.updateResetByIdAndPlanId(enrollment.getId(), enrollment.getPlanId());
+        }
+
+        // 3. 重算计划学员的进度；同一学员同一计划只重算一次
+        Map<String, LmsEnrollmentDO> planEnrollmentMap = convertMap(filterList(enrollments, enrollment -> enrollment.getPlanId() > 0),
+                enrollment -> enrollment.getPlanId() + "_" + enrollment.getUserId(), Function.identity(), (first, second) -> first);
+        planEnrollmentMap.values().forEach(this::recalculatePlanUser);
+        return resetCount;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void refreshEnrollmentProgressAfterReset(Long id) {
+        // 1. 校验选课存在；已退课与学员视角试学的不处理
+        LmsEnrollmentDO enrollment = enrollmentMapper.selectById(id);
+        if (enrollment == null || LmsEnrollmentStatusEnum.WITHDRAWN.getStatus().equals(enrollment.getStatus())
+                || LmsEnrollmentDO.PLAN_ID_PREVIEW.equals(enrollment.getPlanId())) {
+            return;
+        }
+
+        // 2.1 没有剩余的课时记录时，恢复为未学习
+        List<LmsLessonRecordDO> records = learnService.getLessonRecordListByEnrollmentId(id);
+        if (CollUtil.isEmpty(records)) {
+            enrollmentMapper.updateResetByIdAndPlanId(id, enrollment.getPlanId());
+            recalculatePlanUser(enrollment);
+            return;
+        }
+        // 2.2 汇总已发布课时的学习记录；草稿课时不计入进度
+        List<LmsCourseLessonDO> lessons = courseLessonService.getPublishedLessonListByCourseId(enrollment.getCourseId());
+        Set<Long> lessonIds = convertSet(lessons, LmsCourseLessonDO::getId);
+        records = filterList(records, record -> lessonIds.contains(record.getLessonId()));
+        int finishedCount = filterList(records, record -> Boolean.TRUE.equals(record.getFinished())).size();
+        boolean oldFinished = LmsEnrollmentStatusEnum.FINISHED.getStatus().equals(enrollment.getStatus());
+        boolean finished = !lessonIds.isEmpty() && finishedCount >= lessonIds.size();
+
+        // 3. 更新选课；仍全部完成时保留原完成时间，否则回退为学习中并清空完成时间
+        LmsEnrollmentDO updateObj = new LmsEnrollmentDO().setId(id).setFinishedLessonCount(finishedCount)
+                .setEffectiveDuration(records.stream().mapToInt(record -> ObjUtil.defaultIfNull(record.getEffectiveDuration(), 0)).sum())
+                .setProgress(finished ? NumberUtils.ONE_HUNDRED : getPercent(finishedCount, lessonIds.size()));
+        if (finished) {
+            updateObj.setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus())
+                    .setFinishTime(ObjUtil.defaultIfNull(enrollment.getFinishTime(), LocalDateTime.now()));
+        } else {
+            updateObj.setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus());
+        }
+        enrollmentMapper.updateAfterResetById(updateObj);
+
+        // 4. 同事务联动学分、证书与培训计划；重复调用不重复入账与发证
+        if (finished && !oldFinished) {
+            settleFinishedEnrollment(enrollment);
+        } else {
+            recalculatePlanUser(enrollment);
+        }
     }
 
     @Override

@@ -3,7 +3,9 @@ package cn.iocoder.yudao.module.lms.service.study;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.course.LmsPortalMyCoursePageReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentAssignReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentPageReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentUpdateDeadlineReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
@@ -42,6 +44,7 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -533,6 +536,252 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
         // 断言：已完成的选课、其他课程的选课不受影响
         assertEquals(deadline, enrollmentMapper.selectById(finished.getId()).getDeadline());
         assertEquals(deadline, enrollmentMapper.selectById(otherCourse.getId()).getDeadline());
+    }
+
+    @Test
+    public void testAssignCourseUsers() {
+        // mock 数据：课程已有学习人次；学员已退课（学习过）、另一学员学习中；第三名学员只有计划选课
+        Long thirdStudentId = 102L;
+        LmsCourseDO course = createCourse(new LmsCourseDO().setStudentCount(3));
+        LmsEnrollmentDO withdrawn = createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId()).setDeptId(0L)
+                .setStatus(LmsEnrollmentStatusEnum.WITHDRAWN.getStatus())
+                .setWithdrawTime(LocalDateTime.of(2026, 12, 20, 10, 0))
+                .setStartTime(LocalDateTime.of(2026, 12, 18, 10, 0)));
+        LmsEnrollmentDO learning = createEnrollment(new LmsEnrollmentDO().setUserId(OTHER_STUDENT_ID).setCourseId(course.getId())
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()));
+        LmsEnrollmentDO planEnrollment = createEnrollment(new LmsEnrollmentDO().setUserId(thirdStudentId).setCourseId(course.getId())
+                .setPlanId(PLAN_ID));
+        // mock 方法
+        Map<Long, AdminUserRespDTO> userMap = new HashMap<>();
+        userMap.put(STUDENT_ID, new AdminUserRespDTO().setId(STUDENT_ID).setDeptId(DEPT_ID));
+        userMap.put(OTHER_STUDENT_ID, new AdminUserRespDTO().setId(OTHER_STUDENT_ID).setDeptId(DEPT_ID));
+        userMap.put(thirdStudentId, new AdminUserRespDTO().setId(thirdStudentId).setDeptId(OTHER_DEPT_ID));
+        when(adminUserApi.getUserMap(any())).thenReturn(userMap);
+        // 准备参数：重复的学员只指派一次
+        LocalDateTime deadline = LocalDateTime.of(2026, 12, 31, 18, 0);
+        LmsEnrollmentAssignReqVO reqVO = new LmsEnrollmentAssignReqVO().setCourseId(course.getId())
+                .setUserIds(Arrays.asList(STUDENT_ID, OTHER_STUDENT_ID, thirdStudentId, thirdStudentId)).setDeadline(deadline);
+
+        // 调用
+        Integer addedCount = enrollmentService.assignCourseUsers(reqVO);
+        // 断言：复活一条、新增一条
+        assertEquals(2, addedCount);
+        assertEquals(4, enrollmentMapper.selectCount());
+        verify(adminUserApi).validateUserList(eq(new HashSet<>(Arrays.asList(STUDENT_ID, OTHER_STUDENT_ID, thirdStudentId))));
+        // 断言：已退课的原行复活，恢复为学习中，并更新部门与截止时间
+        LmsEnrollmentDO dbWithdrawn = enrollmentMapper.selectById(withdrawn.getId());
+        assertEquals(LmsEnrollmentStatusEnum.LEARNING.getStatus(), dbWithdrawn.getStatus());
+        assertNull(dbWithdrawn.getWithdrawTime());
+        assertEquals(DEPT_ID, dbWithdrawn.getDeptId());
+        assertEquals(deadline, dbWithdrawn.getDeadline());
+        // 断言：已有有效选课的跳过，不修改截止时间
+        LmsEnrollmentDO dbLearning = enrollmentMapper.selectById(learning.getId());
+        assertEquals(LmsEnrollmentStatusEnum.LEARNING.getStatus(), dbLearning.getStatus());
+        assertNull(dbLearning.getDeadline());
+        // 断言：只有计划选课的学员，新增自主选课；计划选课不受影响
+        LmsEnrollmentDO created = enrollmentMapper.selectByUserIdAndCourseIdAndPlanId(thirdStudentId, course.getId(),
+                LmsEnrollmentDO.PLAN_ID_NONE);
+        assertNotEquals(planEnrollment.getId(), created.getId());
+        assertEquals(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus(), created.getStatus());
+        assertEquals(OTHER_DEPT_ID, created.getDeptId());
+        assertEquals(deadline, created.getDeadline());
+        assertEquals(PLAN_ID, enrollmentMapper.selectById(planEnrollment.getId()).getPlanId());
+        // 断言：学习人次只计入新增与复活的选课
+        assertEquals(5, courseMapper.selectById(course.getId()).getStudentCount());
+    }
+
+    @Test
+    public void testAssignCourseUsers_courseNotPublished() {
+        // mock 数据：已下架的课程
+        LmsCourseDO course = createCourse(new LmsCourseDO().setStatus(LmsCourseStatusEnum.OFFLINE.getStatus()));
+        // 准备参数
+        LmsEnrollmentAssignReqVO reqVO = new LmsEnrollmentAssignReqVO().setCourseId(course.getId())
+                .setUserIds(Collections.singletonList(STUDENT_ID));
+
+        // 调用，并断言异常
+        assertServiceException(() -> enrollmentService.assignCourseUsers(reqVO), COURSE_NOT_PUBLISHED, course.getName());
+        // 断言：没有新增选课，也没有校验学员
+        assertEquals(0, enrollmentMapper.selectCount());
+        verify(adminUserApi, never()).validateUserList(any());
+    }
+
+    @Test
+    public void testUpdateEnrollmentDeadline() {
+        // mock 数据：未完成的选课
+        LocalDateTime deadline = LocalDateTime.of(2026, 12, 31, 18, 0);
+        LmsEnrollmentDO enrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(1L).setDeadline(deadline));
+        // 准备参数
+        LocalDateTime newDeadline = deadline.plusDays(7);
+
+        // 调用
+        enrollmentService.updateEnrollmentDeadline(new LmsEnrollmentUpdateDeadlineReqVO().setId(enrollment.getId())
+                .setDeadline(newDeadline));
+        // 断言：截止时间被修改
+        assertEquals(newDeadline, enrollmentMapper.selectById(enrollment.getId()).getDeadline());
+
+        // 调用：截止时间为空
+        enrollmentService.updateEnrollmentDeadline(new LmsEnrollmentUpdateDeadlineReqVO().setId(enrollment.getId()));
+        // 断言：截止时间被清空
+        assertNull(enrollmentMapper.selectById(enrollment.getId()).getDeadline());
+    }
+
+    @Test
+    public void testUpdateEnrollmentDeadline_invalid() {
+        // mock 数据：已完成的选课、已退课的选课、学员视角试学的选课
+        LocalDateTime deadline = LocalDateTime.of(2026, 12, 31, 18, 0);
+        LmsEnrollmentDO finished = createEnrollment(new LmsEnrollmentDO().setCourseId(1L)
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()).setDeadline(deadline));
+        LmsEnrollmentDO withdrawn = createEnrollment(new LmsEnrollmentDO().setCourseId(2L)
+                .setStatus(LmsEnrollmentStatusEnum.WITHDRAWN.getStatus()).setDeadline(deadline));
+        LmsEnrollmentDO preview = createEnrollment(new LmsEnrollmentDO().setCourseId(1L)
+                .setPlanId(LmsEnrollmentDO.PLAN_ID_PREVIEW).setDeadline(deadline));
+
+        // 调用，并断言异常
+        assertServiceException(() -> enrollmentService.updateEnrollmentDeadline(new LmsEnrollmentUpdateDeadlineReqVO()
+                .setId(finished.getId())), ENROLLMENT_CANNOT_UPDATE_DEADLINE);
+        assertServiceException(() -> enrollmentService.updateEnrollmentDeadline(new LmsEnrollmentUpdateDeadlineReqVO()
+                .setId(withdrawn.getId())), ENROLLMENT_CANNOT_UPDATE_DEADLINE);
+        assertServiceException(() -> enrollmentService.updateEnrollmentDeadline(new LmsEnrollmentUpdateDeadlineReqVO()
+                .setId(preview.getId())), ENROLLMENT_NOT_EXISTS);
+        assertServiceException(() -> enrollmentService.updateEnrollmentDeadline(new LmsEnrollmentUpdateDeadlineReqVO()
+                .setId(1024L)), ENROLLMENT_NOT_EXISTS);
+        // 断言：截止时间都未变
+        assertEquals(deadline, enrollmentMapper.selectById(finished.getId()).getDeadline());
+        assertEquals(deadline, enrollmentMapper.selectById(withdrawn.getId()).getDeadline());
+        assertEquals(deadline, enrollmentMapper.selectById(preview.getId()).getDeadline());
+    }
+
+    @Test
+    public void testResetEnrollments() {
+        // mock 数据：已完成的自主选课、学习中的计划选课、已退课的选课、学员视角试学的选课
+        LmsCourseDO course = createCourse(new LmsCourseDO().setStudentCount(3));
+        LmsEnrollmentDO enrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId())
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
+        LmsEnrollmentDO planEnrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId()).setPlanId(PLAN_ID)
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()));
+        LmsEnrollmentDO withdrawn = createEnrollment(new LmsEnrollmentDO().setUserId(OTHER_STUDENT_ID).setCourseId(course.getId())
+                .setStatus(LmsEnrollmentStatusEnum.WITHDRAWN.getStatus()));
+        LmsEnrollmentDO preview = createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId())
+                .setPlanId(LmsEnrollmentDO.PLAN_ID_PREVIEW).setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
+        updateEnrollmentLearned(enrollment.getId());
+        updateEnrollmentLearned(planEnrollment.getId());
+        updateEnrollmentLearned(preview.getId());
+
+        // 调用：包含重复与不存在的编号
+        Integer resetCount = enrollmentService.resetEnrollments(Arrays.asList(enrollment.getId(), planEnrollment.getId(),
+                withdrawn.getId(), preview.getId(), enrollment.getId(), 1024L));
+        // 断言：只重置自主选课与计划选课
+        assertEquals(2, resetCount);
+        verify(learnService).deleteLessonRecordsByEnrollmentId(eq(enrollment.getId()), eq(LmsEnrollmentDO.PLAN_ID_NONE));
+        verify(learnService).deleteLessonRecordsByEnrollmentId(eq(planEnrollment.getId()), eq(PLAN_ID));
+        verify(learnService, never()).deleteLessonRecordsByEnrollmentId(eq(withdrawn.getId()), any());
+        verify(learnService, never()).deleteLessonRecordsByEnrollmentId(eq(preview.getId()), any());
+        // 断言：选课的状态、进度与学习时间被重置
+        for (Long id : Arrays.asList(enrollment.getId(), planEnrollment.getId())) {
+            LmsEnrollmentDO dbEnrollment = enrollmentMapper.selectById(id);
+            assertEquals(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus(), dbEnrollment.getStatus());
+            assertEquals(0, BigDecimal.ZERO.compareTo(dbEnrollment.getProgress()));
+            assertEquals(0, dbEnrollment.getFinishedLessonCount());
+            assertEquals(0, dbEnrollment.getEffectiveDuration());
+            assertNull(dbEnrollment.getLastLessonId());
+            assertNull(dbEnrollment.getStartTime());
+            assertNull(dbEnrollment.getLastStudyTime());
+            assertNull(dbEnrollment.getFinishTime());
+        }
+        // 断言：重算计划学员的进度
+        verify(planUserService).recalculatePlanUser(eq(PLAN_ID), eq(STUDENT_ID));
+        // 断言：已退课与试学的选课不受影响
+        assertEnrollmentStatus(LmsEnrollmentStatusEnum.WITHDRAWN, withdrawn.getId());
+        LmsEnrollmentDO dbPreview = enrollmentMapper.selectById(preview.getId());
+        assertEquals(LmsEnrollmentStatusEnum.FINISHED.getStatus(), dbPreview.getStatus());
+        assertEquals(1L, dbPreview.getLastLessonId());
+        // 断言：重置不影响学习人次
+        assertEquals(3, courseMapper.selectById(course.getId()).getStudentCount());
+    }
+
+    @Test
+    public void testRefreshEnrollmentProgressAfterReset() {
+        // mock 数据：两个课时的课程；已完成的自主选课只剩一个已完成的课时记录，已完成的计划选课两个课时记录都在
+        LmsCourseDO course = createCourse(new LmsCourseDO());
+        LmsCourseLessonDO lesson = createLesson(course.getId(), 1);
+        LmsCourseLessonDO otherLesson = createLesson(course.getId(), 2);
+        LmsEnrollmentDO enrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId())
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
+        LmsEnrollmentDO planEnrollment = createEnrollment(new LmsEnrollmentDO().setUserId(OTHER_STUDENT_ID)
+                .setCourseId(course.getId()).setPlanId(PLAN_ID).setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
+        updateEnrollmentLearned(enrollment.getId());
+        updateEnrollmentLearned(planEnrollment.getId());
+        // mock 方法
+        when(learnService.getLessonRecordListByEnrollmentId(eq(enrollment.getId()))).thenReturn(Collections.singletonList(
+                new LmsLessonRecordDO().setLessonId(lesson.getId()).setFinished(true).setEffectiveDuration(60)));
+        when(learnService.getLessonRecordListByEnrollmentId(eq(planEnrollment.getId()))).thenReturn(Arrays.asList(
+                new LmsLessonRecordDO().setLessonId(lesson.getId()).setFinished(true).setEffectiveDuration(60),
+                new LmsLessonRecordDO().setLessonId(otherLesson.getId()).setFinished(true).setEffectiveDuration(30)));
+
+        // 调用
+        enrollmentService.refreshEnrollmentProgressAfterReset(enrollment.getId());
+        // 断言：未全部完成，回退为学习中，并清空完成时间
+        LmsEnrollmentDO dbEnrollment = enrollmentMapper.selectById(enrollment.getId());
+        assertEquals(LmsEnrollmentStatusEnum.LEARNING.getStatus(), dbEnrollment.getStatus());
+        assertEquals(0, new BigDecimal("50").compareTo(dbEnrollment.getProgress()));
+        assertEquals(1, dbEnrollment.getFinishedLessonCount());
+        assertEquals(60, dbEnrollment.getEffectiveDuration());
+        assertNull(dbEnrollment.getFinishTime());
+
+        // 调用：计划选课
+        enrollmentService.refreshEnrollmentProgressAfterReset(planEnrollment.getId());
+        // 断言：仍全部完成，保留原完成时间
+        LmsEnrollmentDO dbPlanEnrollment = enrollmentMapper.selectById(planEnrollment.getId());
+        assertEquals(LmsEnrollmentStatusEnum.FINISHED.getStatus(), dbPlanEnrollment.getStatus());
+        assertEquals(0, new BigDecimal("100").compareTo(dbPlanEnrollment.getProgress()));
+        assertEquals(2, dbPlanEnrollment.getFinishedLessonCount());
+        assertEquals(90, dbPlanEnrollment.getEffectiveDuration());
+        assertEquals(LocalDateTime.of(2026, 12, 20, 10, 0), dbPlanEnrollment.getFinishTime());
+        // 断言：重算计划学员的进度，不重复结算学分与证书
+        verify(planUserService).recalculatePlanUser(eq(PLAN_ID), eq(OTHER_STUDENT_ID));
+        verify(creditRecordService, never()).createCourseCreditRecord(any());
+        verify(certificateService, never()).issueCourseCertificate(any());
+    }
+
+    @Test
+    public void testRefreshEnrollmentProgressAfterReset_noRecord() {
+        // mock 数据：学习中的选课，课时记录已全部删除
+        LmsEnrollmentDO enrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(1L)
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()));
+        updateEnrollmentLearned(enrollment.getId());
+
+        // 调用
+        enrollmentService.refreshEnrollmentProgressAfterReset(enrollment.getId());
+        // 断言：恢复为未学习
+        LmsEnrollmentDO dbEnrollment = enrollmentMapper.selectById(enrollment.getId());
+        assertEquals(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus(), dbEnrollment.getStatus());
+        assertEquals(0, BigDecimal.ZERO.compareTo(dbEnrollment.getProgress()));
+        assertEquals(0, dbEnrollment.getFinishedLessonCount());
+        assertEquals(0, dbEnrollment.getEffectiveDuration());
+        assertNull(dbEnrollment.getLastLessonId());
+        assertNull(dbEnrollment.getStartTime());
+        assertNull(dbEnrollment.getFinishTime());
+    }
+
+    @Test
+    public void testRefreshEnrollmentProgressAfterReset_skip() {
+        // mock 数据：已退课的选课、学员视角试学的选课
+        LmsEnrollmentDO withdrawn = createEnrollment(new LmsEnrollmentDO().setCourseId(1L)
+                .setStatus(LmsEnrollmentStatusEnum.WITHDRAWN.getStatus()));
+        LmsEnrollmentDO preview = createEnrollment(new LmsEnrollmentDO().setCourseId(1L)
+                .setPlanId(LmsEnrollmentDO.PLAN_ID_PREVIEW).setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
+        updateEnrollmentLearned(preview.getId());
+
+        // 调用
+        enrollmentService.refreshEnrollmentProgressAfterReset(withdrawn.getId());
+        enrollmentService.refreshEnrollmentProgressAfterReset(preview.getId());
+        enrollmentService.refreshEnrollmentProgressAfterReset(1024L);
+        // 断言：不处理，也不查询课时记录
+        assertEnrollmentStatus(LmsEnrollmentStatusEnum.WITHDRAWN, withdrawn.getId());
+        LmsEnrollmentDO dbPreview = enrollmentMapper.selectById(preview.getId());
+        assertEquals(LmsEnrollmentStatusEnum.FINISHED.getStatus(), dbPreview.getStatus());
+        assertEquals(1L, dbPreview.getLastLessonId());
+        verify(learnService, never()).getLessonRecordListByEnrollmentId(any());
     }
 
     @Test

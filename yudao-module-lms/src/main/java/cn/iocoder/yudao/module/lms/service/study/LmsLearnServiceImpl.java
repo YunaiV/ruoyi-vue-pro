@@ -7,6 +7,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalHeartbeatReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordPageReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordResetReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordVerifyReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
@@ -494,15 +495,46 @@ public class LmsLearnServiceImpl implements LmsLearnService {
 
     @Override
     public void deletePreviewLessonRecordsByEnrollmentId(Long enrollmentId) {
+        deleteLessonRecordsByEnrollmentId(enrollmentId, LmsEnrollmentDO.PLAN_ID_PREVIEW);
+    }
+
+    @Override
+    public void deleteLessonRecordsByEnrollmentId(Long enrollmentId, Long planId) {
         // 1. 查询选课下的课时记录
         List<LmsLessonRecordDO> records = lessonRecordMapper.selectListByEnrollmentId(enrollmentId);
         if (CollUtil.isEmpty(records)) {
             return;
         }
 
-        // 2. 先删除关联的试学作业记录，再删除试学课时记录
-        homeworkService.deletePreviewHomeworkRecordsByLessonRecordIds(convertSet(records, LmsLessonRecordDO::getId));
-        lessonRecordMapper.deleteListByEnrollmentIdAndPlanId(enrollmentId, LmsEnrollmentDO.PLAN_ID_PREVIEW);
+        // 2. 先删除关联的作业记录，再删除课时记录；均按计划归属过滤，避免误删其他归属的记录
+        homeworkService.deleteHomeworkListByLessonRecordIds(convertSet(records, LmsLessonRecordDO::getId), planId);
+        lessonRecordMapper.deleteListByEnrollmentIdAndPlanId(enrollmentId, planId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void resetLessonRecord(LmsLessonRecordResetReqVO reqVO) {
+        // 1.1 校验选课存在，学员视角试学按不存在处理
+        LmsEnrollmentDO enrollment = enrollmentService.validateEnrollmentExists(reqVO.getEnrollmentId());
+        if (LmsEnrollmentDO.PLAN_ID_PREVIEW.equals(enrollment.getPlanId())) {
+            throw exception(ENROLLMENT_NOT_EXISTS);
+        }
+        // 1.2 校验未退课
+        if (LmsEnrollmentStatusEnum.WITHDRAWN.getStatus().equals(enrollment.getStatus())) {
+            throw exception(ENROLLMENT_WITHDRAWN);
+        }
+        // 1.3 没有学习记录时，直接幂等返回
+        LmsLessonRecordDO record = lessonRecordMapper.selectByEnrollmentIdAndLessonId(enrollment.getId(), reqVO.getLessonId());
+        if (record == null) {
+            return;
+        }
+
+        // 2. 先删除关联的作业记录，再删除课时记录
+        homeworkService.deleteHomeworkListByLessonRecordIds(Collections.singleton(record.getId()), enrollment.getPlanId());
+        lessonRecordMapper.deleteById(record.getId());
+
+        // 3. 重算选课进度
+        enrollmentService.refreshEnrollmentProgressAfterReset(enrollment.getId());
     }
 
     @Override

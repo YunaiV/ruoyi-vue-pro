@@ -193,10 +193,15 @@ public class LmsHomeworkServiceImpl implements LmsHomeworkService {
 
     @Override
     public void deletePreviewHomeworkRecordsByLessonRecordIds(Collection<Long> lessonRecordIds) {
+        deleteHomeworkListByLessonRecordIds(lessonRecordIds, LmsEnrollmentDO.PLAN_ID_PREVIEW);
+    }
+
+    @Override
+    public void deleteHomeworkListByLessonRecordIds(Collection<Long> lessonRecordIds, Long planId) {
         if (CollUtil.isEmpty(lessonRecordIds)) {
             return;
         }
-        homeworkRecordMapper.deleteListByLessonRecordIdsAndPlanId(lessonRecordIds, LmsEnrollmentDO.PLAN_ID_PREVIEW);
+        homeworkRecordMapper.deleteListByLessonRecordIdsAndPlanId(lessonRecordIds, planId);
     }
 
     @Override

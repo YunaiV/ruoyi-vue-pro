@@ -101,6 +101,13 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
                 .in(LmsEnrollmentDO::getUserId, userIds));
     }
 
+    default List<LmsEnrollmentDO> selectListByCourseIdAndPlanIdAndUserIds(Long courseId, Long planId, Collection<Long> userIds) {
+        return selectList(new LambdaQueryWrapperX<LmsEnrollmentDO>()
+                .eq(LmsEnrollmentDO::getCourseId, courseId)
+                .eq(LmsEnrollmentDO::getPlanId, planId)
+                .in(LmsEnrollmentDO::getUserId, userIds));
+    }
+
     default List<LmsEnrollmentDO> selectListByUserIdAndCourseIds(Long userId, Collection<Long> courseIds) {
         return selectList(new LambdaQueryWrapperX<LmsEnrollmentDO>()
                 .eq(LmsEnrollmentDO::getUserId, userId)
@@ -137,6 +144,34 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
                         LmsEnrollmentDO::getLastStudyTime, LmsEnrollmentDO::getFinishTime)
                 .eq(LmsEnrollmentDO::getId, id)
                 .eq(LmsEnrollmentDO::getPlanId, planId));
+    }
+
+    /**
+     * 重置部分学习记录后，更新选课的状态、进度与完成时间；完成时间单独设置，支持置空
+     *
+     * @param updateObj 更新对象，必须设置编号
+     * @return 更新条数
+     */
+    default int updateAfterResetById(LmsEnrollmentDO updateObj) {
+        return update(updateObj, new LambdaUpdateWrapperX<LmsEnrollmentDO>()
+                .setNullIfAbsent(updateObj, LmsEnrollmentDO::getFinishTime)
+                .eq(LmsEnrollmentDO::getId, updateObj.getId()));
+    }
+
+    /**
+     * 更新未完成选课的截止时间；单独设置，支持置空；不包含学员视角试学
+     *
+     * @param id       选课编号
+     * @param deadline 截止时间，允许为空
+     * @return 更新条数
+     */
+    default int updateDeadlineByIdAndUnfinished(Long id, LocalDateTime deadline) {
+        LmsEnrollmentDO updateObj = new LmsEnrollmentDO().setDeadline(deadline);
+        return update(updateObj, new LambdaUpdateWrapperX<LmsEnrollmentDO>()
+                .setNullIfAbsent(updateObj, LmsEnrollmentDO::getDeadline)
+                .eq(LmsEnrollmentDO::getId, id)
+                .in(LmsEnrollmentDO::getStatus, LmsEnrollmentStatusEnum.UNFINISHED_STATUSES)
+                .ge(LmsEnrollmentDO::getPlanId, LmsEnrollmentDO.PLAN_ID_NONE));
     }
 
     default int updateRejoinByIdAndWithdrawn(Long id, Integer status, Long deptId, LocalDateTime deadline) {

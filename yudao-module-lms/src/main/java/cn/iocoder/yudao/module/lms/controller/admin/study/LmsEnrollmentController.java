@@ -8,9 +8,12 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentAssignReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentIdReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentPageReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentResetReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentRespVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentUpdateDeadlineReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentUserSummaryRespVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
@@ -32,6 +35,7 @@ import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -108,6 +112,28 @@ public class LmsEnrollmentController {
     public CommonResult<Boolean> withdrawEnrollment(@Valid @RequestBody LmsEnrollmentIdReqVO reqVO) {
         enrollmentService.withdrawEnrollment(reqVO.getId());
         return success(true);
+    }
+
+    @PostMapping("/assign")
+    @Operation(summary = "单课程批量指派学员")
+    @PreAuthorize("@ss.hasPermission('lms:study-archive:update')")
+    public CommonResult<Integer> assignCourseUsers(@Valid @RequestBody LmsEnrollmentAssignReqVO reqVO) {
+        return success(enrollmentService.assignCourseUsers(reqVO));
+    }
+
+    @PutMapping("/update-deadline")
+    @Operation(summary = "修改选课截止时间")
+    @PreAuthorize("@ss.hasPermission('lms:study-archive:update')")
+    public CommonResult<Boolean> updateEnrollmentDeadline(@Valid @RequestBody LmsEnrollmentUpdateDeadlineReqVO reqVO) {
+        enrollmentService.updateEnrollmentDeadline(reqVO);
+        return success(true);
+    }
+
+    @PutMapping("/reset")
+    @Operation(summary = "批量重置选课学习记录")
+    @PreAuthorize("@ss.hasPermission('lms:study-archive:update')")
+    public CommonResult<Integer> resetEnrollments(@Valid @RequestBody LmsEnrollmentResetReqVO reqVO) {
+        return success(enrollmentService.resetEnrollments(reqVO.getIds()));
     }
 
     // ========== VO 拼装 ==========

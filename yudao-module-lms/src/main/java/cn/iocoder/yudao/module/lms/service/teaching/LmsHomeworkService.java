@@ -71,6 +71,14 @@ public interface LmsHomeworkService {
     void deletePreviewHomeworkRecordsByLessonRecordIds(Collection<Long> lessonRecordIds);
 
     /**
+     * 删除课时学习记录下指定计划归属的作业记录，用于重置学习记录
+     *
+     * @param lessonRecordIds 课时学习记录编号集合
+     * @param planId          计划编号；自主选课为 0，学员视角试学为 -1
+     */
+    void deleteHomeworkListByLessonRecordIds(Collection<Long> lessonRecordIds, Long planId);
+
+    /**
      * 批改通过，并置课时完成
      *
      * @param approveReqVO 批改信息

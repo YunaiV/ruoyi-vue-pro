@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.lms.service.study;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalHeartbeatReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordPageReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordResetReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordVerifyReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
@@ -105,6 +106,21 @@ public interface LmsLearnService {
      * @param enrollmentId 选课编号
      */
     void deletePreviewLessonRecordsByEnrollmentId(Long enrollmentId);
+
+    /**
+     * 删除选课下指定计划归属的课时记录，以及关联的作业记录，用于重置学习记录
+     *
+     * @param enrollmentId 选课编号
+     * @param planId       计划编号；自主选课为 0，学员视角试学为 -1
+     */
+    void deleteLessonRecordsByEnrollmentId(Long enrollmentId, Long planId);
+
+    /**
+     * 管理员重置单个课时的学习记录：删除课时记录与关联的作业记录，并重算选课进度；没有学习记录时直接返回
+     *
+     * @param reqVO 重置信息
+     */
+    void resetLessonRecord(LmsLessonRecordResetReqVO reqVO);
 
     /**
      * 查询选课所属课程的课时列表；选课不存在时抛出异常

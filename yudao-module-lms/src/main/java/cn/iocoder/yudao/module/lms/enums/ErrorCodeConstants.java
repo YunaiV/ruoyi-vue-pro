@@ -109,6 +109,7 @@ public interface ErrorCodeConstants {
     ErrorCode LESSON_RECORD_TYPE_CANNOT_COMPLETE = new ErrorCode(1_081_005_103, "该类型课时不能直接申请完课");
     ErrorCode LESSON_RECORD_ALREADY_FINISHED = new ErrorCode(1_081_005_105, "该课时已完成，无需核销");
     ErrorCode LESSON_RECORD_DWELL_NOT_ENOUGH = new ErrorCode(1_081_005_106, "停留学习时长未达标，还需继续学习 {} 秒");
+    ErrorCode ENROLLMENT_CANNOT_UPDATE_DEADLINE = new ErrorCode(1_081_005_107, "选课已完成或已退课，无法修改截止时间");
 
     // ========== 学习中心 1-081-006-000 ==========
     ErrorCode PORTAL_COURSE_NOT_OPEN = new ErrorCode(1_081_006_000, "该课程未开放自主选课");

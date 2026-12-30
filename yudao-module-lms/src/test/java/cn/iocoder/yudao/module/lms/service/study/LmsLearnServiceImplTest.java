@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalHeartbeatReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordPageReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordResetReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordVerifyReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.certificate.LmsCertificateTemplateDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
@@ -349,12 +350,75 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
         // 断言：删除试学记录及其试学作业，正式记录不受影响
         assertNull(getLessonRecord(preview, lesson));
         assertNotNull(getLessonRecord(enrollment, lesson));
-        verify(homeworkService).deletePreviewHomeworkRecordsByLessonRecordIds(eq(Collections.singleton(previewRecord.getId())));
+        verify(homeworkService).deleteHomeworkListByLessonRecordIds(eq(Collections.singleton(previewRecord.getId())),
+                eq(LmsEnrollmentDO.PLAN_ID_PREVIEW));
 
         // 调用：误传正式选课
         learnService.deletePreviewLessonRecordsByEnrollmentId(enrollment.getId());
         // 断言：正式记录不会被删除
         assertNotNull(getLessonRecord(enrollment, lesson));
+    }
+
+    @Test
+    public void testResetLessonRecord() {
+        // mock 数据：两个课时都已完成的自主选课
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO lesson = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
+        LmsCourseLessonDO otherLesson = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 2);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+        learnService.completeLesson(enrollment.getId(), lesson.getId(), STUDENT_ID);
+        learnService.completeLesson(enrollment.getId(), otherLesson.getId(), STUDENT_ID);
+        assertEquals(LmsEnrollmentStatusEnum.FINISHED.getStatus(), enrollmentMapper.selectById(enrollment.getId()).getStatus());
+        LmsLessonRecordDO otherRecord = getLessonRecord(enrollment, otherLesson);
+        // 准备参数
+        LmsLessonRecordResetReqVO reqVO = new LmsLessonRecordResetReqVO().setEnrollmentId(enrollment.getId())
+                .setLessonId(otherLesson.getId());
+
+        // 调用
+        learnService.resetLessonRecord(reqVO);
+        // 断言：删除该课时记录及其作业，其他课时记录不受影响
+        assertNull(getLessonRecord(enrollment, otherLesson));
+        assertNotNull(getLessonRecord(enrollment, lesson));
+        verify(homeworkService).deleteHomeworkListByLessonRecordIds(eq(Collections.singleton(otherRecord.getId())),
+                eq(LmsEnrollmentDO.PLAN_ID_NONE));
+        // 断言：重算选课进度，回退为学习中
+        LmsEnrollmentDO dbEnrollment = enrollmentMapper.selectById(enrollment.getId());
+        assertEquals(LmsEnrollmentStatusEnum.LEARNING.getStatus(), dbEnrollment.getStatus());
+        assertProgress("50", dbEnrollment.getProgress());
+        assertEquals(1, dbEnrollment.getFinishedLessonCount());
+        assertNull(dbEnrollment.getFinishTime());
+
+        // 调用：再次重置，课时记录已不存在
+        learnService.resetLessonRecord(reqVO);
+        // 断言：幂等返回，不再删除作业，选课进度不变
+        verify(homeworkService).deleteHomeworkListByLessonRecordIds(eq(Collections.singleton(otherRecord.getId())),
+                eq(LmsEnrollmentDO.PLAN_ID_NONE));
+        assertNotNull(getLessonRecord(enrollment, lesson));
+        assertEquals(1, enrollmentMapper.selectById(enrollment.getId()).getFinishedLessonCount());
+    }
+
+    @Test
+    public void testResetLessonRecord_invalid() {
+        // mock 数据：学员视角试学的选课、已退课的选课，都有课时记录
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO lesson = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
+        LmsEnrollmentDO preview = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_PREVIEW);
+        LmsEnrollmentDO withdrawn = createEnrollment(OTHER_STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+        enrollmentMapper.updateById(new LmsEnrollmentDO().setId(withdrawn.getId())
+                .setStatus(LmsEnrollmentStatusEnum.WITHDRAWN.getStatus()));
+        learnService.getOrCreateLessonRecord(preview, lesson);
+        learnService.getOrCreateLessonRecord(withdrawn, lesson);
+
+        // 调用，并断言异常
+        assertServiceException(() -> learnService.resetLessonRecord(new LmsLessonRecordResetReqVO()
+                .setEnrollmentId(preview.getId()).setLessonId(lesson.getId())), ENROLLMENT_NOT_EXISTS);
+        assertServiceException(() -> learnService.resetLessonRecord(new LmsLessonRecordResetReqVO()
+                .setEnrollmentId(withdrawn.getId()).setLessonId(lesson.getId())), ENROLLMENT_WITHDRAWN);
+        assertServiceException(() -> learnService.resetLessonRecord(new LmsLessonRecordResetReqVO()
+                .setEnrollmentId(1024L).setLessonId(lesson.getId())), ENROLLMENT_NOT_EXISTS);
+        // 断言：课时记录都未删除
+        assertNotNull(getLessonRecord(preview, lesson));
+        assertNotNull(getLessonRecord(withdrawn, lesson));
     }
 
     @Test

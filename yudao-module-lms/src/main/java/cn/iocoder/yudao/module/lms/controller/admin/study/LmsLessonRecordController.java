@@ -7,6 +7,7 @@ import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordListReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordPageReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordResetReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordVerifyReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
@@ -87,6 +88,14 @@ public class LmsLessonRecordController {
     @PreAuthorize("@ss.hasPermission('lms:study-archive:verify')")
     public CommonResult<Boolean> verifyLessonRecord(@Valid @RequestBody LmsLessonRecordVerifyReqVO verifyReqVO) {
         learnService.verifyLessonRecord(verifyReqVO, getLoginUserId());
+        return success(true);
+    }
+
+    @PutMapping("/reset")
+    @Operation(summary = "重置单课时学习记录")
+    @PreAuthorize("@ss.hasPermission('lms:study-archive:update')")
+    public CommonResult<Boolean> resetLessonRecord(@Valid @RequestBody LmsLessonRecordResetReqVO reqVO) {
+        learnService.resetLessonRecord(reqVO);
         return success(true);
     }
 
