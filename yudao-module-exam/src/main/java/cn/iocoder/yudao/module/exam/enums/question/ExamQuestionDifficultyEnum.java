@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.exam.enums.question;
 
+import cn.hutool.core.util.ArrayUtil;
 import cn.iocoder.yudao.framework.common.core.ArrayValuable;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -30,6 +31,10 @@ public enum ExamQuestionDifficultyEnum implements ArrayValuable<Integer> {
      * 名称
      */
     private final String name;
+
+    public static ExamQuestionDifficultyEnum valueOfDifficulty(Integer difficulty) {
+        return ArrayUtil.firstMatch(difficultyEnum -> difficultyEnum.getDifficulty().equals(difficulty), values());
+    }
 
     @Override
     public Integer[] array() {

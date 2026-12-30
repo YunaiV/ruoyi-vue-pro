@@ -68,6 +68,19 @@
             <artifactId>pdfbox</artifactId> <!-- 证书 PDF 的生成 -->
         </dependency>
 
+        <!-- AI 相关：只引入 ChatModel 抽象，由使用方按需引入具体厂商的 Starter -->
+        <dependency>
+            <groupId>cn.iocoder.spring-ai</groupId>
+            <artifactId>spring-ai-model</artifactId>
+            <exclusions>
+                <!-- 由 SpringDoc 统一提供 swagger-annotations-jakarta 版本，避免 Schema.$dynamicRef() NoSuchMethodError -->
+                <exclusion>
+                    <groupId>io.swagger.core.v3</groupId>
+                    <artifactId>swagger-annotations-jakarta</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
         <!-- Test 测试相关 -->
         <dependency>
             <groupId>cn.iocoder.boot</groupId>

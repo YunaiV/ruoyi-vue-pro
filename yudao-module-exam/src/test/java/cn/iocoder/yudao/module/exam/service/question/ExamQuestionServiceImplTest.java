@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.exam.service.question;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.exception.ErrorCode;
+import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
@@ -12,6 +14,8 @@ import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortal
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerItemReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerStartReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionAiAnalysisReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionAiGenerateReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionImportExcelVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionImportItemRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionImportRespVO;
@@ -55,6 +59,7 @@ import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperServiceImpl;
 import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionService;
 import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionServiceImpl;
+import cn.iocoder.yudao.module.exam.util.ExamQuestionUtils;
 import cn.iocoder.yudao.module.infra.api.config.ConfigApi;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -62,18 +67,29 @@ import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.github.yulichang.autoconfigure.MybatisPlusJoinAutoConfiguration;
 import jakarta.annotation.Resource;
 import org.apache.fesod.sheet.FesodSheet;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.beans.factory.support.BeanDefinitionBuilder;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.transaction.TransactionAutoConfiguration;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import reactor.core.publisher.Flux;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -85,6 +101,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
@@ -95,10 +112,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * {@link ExamQuestionServiceImpl} 的单元测试
@@ -118,6 +139,10 @@ public class ExamQuestionServiceImplTest extends BaseDbAndRedisUnitTest {
     private static final Long MARKER_USER_ID = 201L;
     private static final Long ADMIN_USER_ID = 1L;
     private static final String USER_IP = "127.0.0.1";
+    /**
+     * 等待 AI 流式结果的超时时间
+     */
+    private static final Duration AI_TIMEOUT = Duration.ofSeconds(5);
 
     @Resource
     private ExamPaperService paperService;
@@ -171,6 +196,19 @@ public class ExamQuestionServiceImplTest extends BaseDbAndRedisUnitTest {
     private ExamCategoryMapper categoryMapper;
     @Resource
     private ExamUserQuestionMapper userQuestionMapper;
+
+    @Resource
+    private GenericApplicationContext applicationContext;
+
+    /**
+     * 当前用例注册的对话模型 Bean 名称
+     */
+    private final List<String> chatModelBeanNames = new ArrayList<>();
+
+    @AfterEach
+    public void tearDown() {
+        chatModelBeanNames.forEach(applicationContext::removeBeanDefinition);
+    }
 
     @BeforeEach
     public void setUp() {
@@ -776,6 +814,225 @@ public class ExamQuestionServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(1, questions.size());
         assertEquals("List<String>", questions.get(0).getOptions().get(0).getContent());
         assertEquals("Map<K, V>", questions.get(0).getOptions().get(1).getContent());
+    }
+
+    @Test
+    public void testIsAiEnabled_notConfigured() {
+        // 调用，并断言：容器中没有 ChatModel 时，应用正常启动且不可用
+        assertFalse(questionService.isAiEnabled());
+    }
+
+    @Test
+    public void testIsAiEnabled_configured() {
+        // mock 数据
+        registerChatModel("chatModel", mock(ChatModel.class), false);
+
+        // 调用，并断言
+        assertTrue(questionService.isAiEnabled());
+    }
+
+    @Test
+    public void testStreamAiGenerateQuestions_notConfigured() {
+        // 调用
+        List<CommonResult<String>> results = questionService.streamAiGenerateQuestions(buildAiGenerateReqVO())
+                .collectList().block(AI_TIMEOUT);
+        // 断言：返回 1 个错误事件，不抛出异常
+        assertAiError(results, EXAM_AI_NOT_CONFIGURED);
+    }
+
+    @Test
+    public void testStreamAiGenerateAnalysis_notConfigured() {
+        // 调用
+        List<CommonResult<String>> results = questionService.streamAiGenerateAnalysis(buildAiAnalysisReqVO())
+                .collectList().block(AI_TIMEOUT);
+        // 断言：返回 1 个错误事件，不抛出异常
+        assertAiError(results, EXAM_AI_NOT_CONFIGURED);
+    }
+
+    @Test
+    public void testStreamAiGenerateQuestions_multipleChatModels() {
+        // mock 数据：两个模型都没有 @Primary，getIfAvailable 在这种情况下会抛出异常
+        ChatModel chatModel = mock(ChatModel.class);
+        when(chatModel.stream(any(Prompt.class))).thenReturn(Flux.just(buildChunk("第一个")));
+        registerChatModel("chatModel1", chatModel, false);
+        registerChatModel("chatModel2", mock(ChatModel.class), false);
+
+        // 调用
+        List<CommonResult<String>> results = questionService.streamAiGenerateQuestions(buildAiGenerateReqVO())
+                .collectList().block(AI_TIMEOUT);
+        // 断言：使用第一个模型
+        assertTrue(questionService.isAiEnabled());
+        assertEquals(Collections.singletonList("第一个"), convertList(results, CommonResult::getCheckedData));
+    }
+
+    @Test
+    public void testStreamAiGenerateQuestions_primaryChatModel() {
+        // mock 数据：第二个模型为 @Primary
+        ChatModel chatModel = mock(ChatModel.class);
+        when(chatModel.stream(any(Prompt.class))).thenReturn(Flux.just(buildChunk("首选")));
+        registerChatModel("chatModel1", mock(ChatModel.class), false);
+        registerChatModel("chatModel2", chatModel, true);
+
+        // 调用
+        List<CommonResult<String>> results = questionService.streamAiGenerateQuestions(buildAiGenerateReqVO())
+                .collectList().block(AI_TIMEOUT);
+        // 断言：优先使用 @Primary 的模型
+        assertEquals(Collections.singletonList("首选"), convertList(results, CommonResult::getCheckedData));
+    }
+
+    @Test
+    public void testStreamAiGenerateQuestions_success() {
+        // mock 数据：逐字返回示例，换行会单独成块；并穿插没有结果、文本为 null、文本为空的块
+        List<ChatResponse> chunks = new ArrayList<>();
+        chunks.add(new ChatResponse(Collections.emptyList()));
+        chunks.add(buildChunk(null));
+        String[] texts = ExamQuestionServiceImpl.AI_GENERATE_EXAMPLE.split("");
+        for (String text : texts) {
+            chunks.add(buildChunk(text));
+            chunks.add(buildChunk(""));
+        }
+        ChatModel chatModel = mock(ChatModel.class);
+        when(chatModel.stream(any(Prompt.class))).thenReturn(Flux.fromIterable(chunks));
+        registerChatModel("chatModel", chatModel, false);
+        // 准备参数
+        ExamQuestionAiGenerateReqVO reqVO = buildAiGenerateReqVO().setType(ExamQuestionTypeEnum.SINGLE.getType())
+                .setDifficulty(ExamQuestionDifficultyEnum.HARD.getDifficulty()).setRequirement("结合办公场景");
+
+        // 调用
+        List<CommonResult<String>> results = questionService.streamAiGenerateQuestions(reqVO)
+                .collectList().block(AI_TIMEOUT);
+        // 断言：只过滤空文本，换行原样保留
+        assertEquals(Arrays.asList(texts), convertList(results, CommonResult::getCheckedData));
+        // 断言：提示词包含格式要求与出题要求
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).stream(promptCaptor.capture());
+        String systemPrompt = promptCaptor.getValue().getSystemMessage().getText();
+        assertTrue(systemPrompt.endsWith(ExamQuestionServiceImpl.AI_GENERATE_EXAMPLE));
+        assertEquals("出题主题或背景材料：消防安全\n题型：全部为单选题\n难度：全部为困难\n题数：5 道\n额外要求：结合办公场景",
+                promptCaptor.getValue().getUserMessage().getText());
+    }
+
+    @Test
+    public void testStreamAiGenerateQuestions_importText() {
+        // mock 数据：逐字返回示例
+        ChatModel chatModel = mock(ChatModel.class);
+        when(chatModel.stream(any(Prompt.class))).thenReturn(Flux.fromIterable(convertList(
+                Arrays.asList(ExamQuestionServiceImpl.AI_GENERATE_EXAMPLE.split("")), this::buildChunk)));
+        registerChatModel("chatModel", chatModel, false);
+        Long bankId = createBank("AI 出题题库", false);
+
+        // 调用：拼接增量文本，再按极速录题导入
+        List<CommonResult<String>> results = questionService.streamAiGenerateQuestions(buildAiGenerateReqVO())
+                .collectList().block(AI_TIMEOUT);
+        String text = String.join("", convertList(results, CommonResult::getCheckedData));
+        ExamQuestionImportRespVO respVO = questionService.importQuestionText(
+                new ExamQuestionTextImportReqVO().setBankId(bankId).setText(text).setSkipDuplicate(true));
+        // 断言：5 种题型全部无错误地导入
+        assertEquals(0, respVO.getErrorCount());
+        assertEquals(5, respVO.getImportCount());
+        List<ExamQuestionDO> questions = questionMapper.selectList(ExamQuestionDO::getBankId, bankId);
+        assertEquals(5, questions.size());
+        questions.forEach(question -> assertFalse(question.getAnalysis().isEmpty()));
+        ExamQuestionDO singleQuestion = findByType(questions, ExamQuestionTypeEnum.SINGLE);
+        assertEquals("我国的火警电话是？", singleQuestion.getStem());
+        assertEquals(4, singleQuestion.getOptions().size());
+        assertEquals(Collections.singletonList("B"), singleQuestion.getStandardAnswer().getValues());
+        assertEquals(ExamQuestionDifficultyEnum.EASY.getDifficulty(), singleQuestion.getDifficulty());
+        assertEquals(0, new BigDecimal("2").compareTo(singleQuestion.getDefaultScore()));
+        assertEquals(Arrays.asList("A", "B", "C"),
+                findByType(questions, ExamQuestionTypeEnum.MULTIPLE).getStandardAnswer().getValues());
+        assertEquals(Collections.singletonList(ExamQuestionUtils.JUDGE_FALSE),
+                findByType(questions, ExamQuestionTypeEnum.JUDGE).getStandardAnswer().getValues());
+        assertEquals(Arrays.asList(Arrays.asList("助燃物", "氧化剂"), Arrays.asList("引火源", "点火源")),
+                findByType(questions, ExamQuestionTypeEnum.BLANK).getStandardAnswer().getBlanks());
+        ExamQuestionDO essayQuestion = findByType(questions, ExamQuestionTypeEnum.ESSAY);
+        assertEquals("先报警，再扑救初期火灾，最后组织疏散。", essayQuestion.getStandardAnswer().getText());
+        assertEquals(Arrays.asList("报警|拨打 119", "扑救|灭火", "疏散|撤离"),
+                essayQuestion.getStandardAnswer().getKeywords());
+    }
+
+    @Test
+    public void testStreamAiGenerateQuestions_error() {
+        // mock 数据：返回部分文本后，模型调用异常
+        ChatModel chatModel = mock(ChatModel.class);
+        when(chatModel.stream(any(Prompt.class))).thenReturn(
+                Flux.concat(Flux.just(buildChunk("1. ")), Flux.error(new IllegalStateException("upstream-error"))));
+        registerChatModel("chatModel", chatModel, false);
+
+        // 调用
+        List<CommonResult<String>> results = questionService.streamAiGenerateQuestions(buildAiGenerateReqVO())
+                .collectList().block(AI_TIMEOUT);
+        // 断言：保留已生成的文本，最后返回错误事件，且不暴露异常信息
+        assertEquals(2, results.size());
+        assertEquals("1. ", results.get(0).getCheckedData());
+        assertAiError(results.subList(1, 2), EXAM_AI_GENERATE_FAILED);
+    }
+
+    @Test
+    public void testStreamAiGenerateAnalysis_success() {
+        // mock 数据
+        ChatModel chatModel = mock(ChatModel.class);
+        when(chatModel.stream(any(Prompt.class))).thenReturn(
+                Flux.just(buildChunk("火警电话"), buildChunk(""), buildChunk("\n"), buildChunk("为 119")));
+        registerChatModel("chatModel", chatModel, false);
+
+        // 调用
+        List<CommonResult<String>> results = questionService.streamAiGenerateAnalysis(buildAiAnalysisReqVO())
+                .collectList().block(AI_TIMEOUT);
+        // 断言
+        assertEquals(Arrays.asList("火警电话", "\n", "为 119"), convertList(results, CommonResult::getCheckedData));
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).stream(promptCaptor.capture());
+        assertEquals("题型：单选题\n题干：火警电话是？\n选项：\nA. 110\nB. 119\n标准答案：B",
+                promptCaptor.getValue().getUserMessage().getText());
+    }
+
+    @Test
+    public void testStreamAiGenerateAnalysis_syncError() {
+        // mock 数据：模型在返回 Flux 之前就抛出异常
+        ChatModel chatModel = mock(ChatModel.class);
+        when(chatModel.stream(any(Prompt.class))).thenThrow(new UnsupportedOperationException("streaming is not supported"));
+        registerChatModel("chatModel", chatModel, false);
+        // 准备参数：没有选项与标准答案
+        ExamQuestionAiAnalysisReqVO reqVO = buildAiAnalysisReqVO().setType(ExamQuestionTypeEnum.JUDGE.getType())
+                .setOptions(null).setStandardAnswerText(null);
+
+        // 调用
+        List<CommonResult<String>> results = questionService.streamAiGenerateAnalysis(reqVO)
+                .collectList().block(AI_TIMEOUT);
+        // 断言
+        assertAiError(results, EXAM_AI_GENERATE_FAILED);
+    }
+
+    /**
+     * 向容器注册对话模型，用例结束后由 {@link #tearDown()} 移除
+     */
+    private void registerChatModel(String beanName, ChatModel chatModel, boolean primary) {
+        BeanDefinitionBuilder builder = BeanDefinitionBuilder.genericBeanDefinition(ChatModel.class, () -> chatModel);
+        builder.setPrimary(primary);
+        applicationContext.registerBeanDefinition(beanName, builder.getBeanDefinition());
+        chatModelBeanNames.add(beanName);
+    }
+
+    private ChatResponse buildChunk(String text) {
+        return new ChatResponse(Collections.singletonList(new Generation(new AssistantMessage(text))));
+    }
+
+    private ExamQuestionAiGenerateReqVO buildAiGenerateReqVO() {
+        return new ExamQuestionAiGenerateReqVO().setTopic("消防安全").setCount(5);
+    }
+
+    private ExamQuestionAiAnalysisReqVO buildAiAnalysisReqVO() {
+        return new ExamQuestionAiAnalysisReqVO().setType(ExamQuestionTypeEnum.SINGLE.getType()).setStem("火警电话是？")
+                .setOptions(Arrays.asList(new ExamQuestionDO.Option("A", "110"), new ExamQuestionDO.Option("B", "119")))
+                .setStandardAnswerText("B");
+    }
+
+    private void assertAiError(List<CommonResult<String>> results, ErrorCode errorCode) {
+        assertEquals(1, results.size());
+        assertEquals(errorCode.getCode(), results.get(0).getCode());
+        assertEquals(errorCode.getMsg(), results.get(0).getMsg());
+        assertNull(results.get(0).getData());
     }
 
     private ExamQuestionSaveReqVO buildSingleReqVO(Long bankId) {

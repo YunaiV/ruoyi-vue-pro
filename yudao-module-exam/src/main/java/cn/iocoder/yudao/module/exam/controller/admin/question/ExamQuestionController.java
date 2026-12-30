@@ -29,6 +29,7 @@ import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -40,6 +41,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import reactor.core.publisher.Flux;
 
 import java.io.IOException;
 import java.util.Collections;
@@ -210,6 +212,31 @@ public class ExamQuestionController {
             log.warn("[readQuestionExcel][文件({}) 解析失败]", file.getOriginalFilename(), ex);
             throw exception(QUESTION_IMPORT_FILE_INVALID);
         }
+    }
+
+    // ========== AI 生成 ==========
+
+    @GetMapping("/ai-enabled")
+    @Operation(summary = "查询 AI 生成是否可用")
+    @PreAuthorize("@ss.hasAnyPermissions('exam:question:create', 'exam:question:update', 'exam:question:import')")
+    public CommonResult<Boolean> isAiEnabled() {
+        return success(questionService.isAiEnabled());
+    }
+
+    @PostMapping(value = "/ai-generate-stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @Operation(summary = "AI 出题（流式）", description = "返回极速录题格式的增量文本，不写入数据")
+    @PreAuthorize("@ss.hasAnyPermissions('exam:question:create', 'exam:question:import')")
+    public Flux<CommonResult<String>> streamAiGenerateQuestions(
+            @Valid @RequestBody ExamQuestionAiGenerateReqVO generateReqVO) {
+        return questionService.streamAiGenerateQuestions(generateReqVO);
+    }
+
+    @PostMapping(value = "/ai-analysis-stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @Operation(summary = "AI 生成答案解析（流式）", description = "返回解析的增量文本，不写入数据")
+    @PreAuthorize("@ss.hasAnyPermissions('exam:question:create', 'exam:question:update')")
+    public Flux<CommonResult<String>> streamAiGenerateAnalysis(
+            @Valid @RequestBody ExamQuestionAiAnalysisReqVO analysisReqVO) {
+        return questionService.streamAiGenerateAnalysis(analysisReqVO);
     }
 
     // ========== VO 拼装 ==========

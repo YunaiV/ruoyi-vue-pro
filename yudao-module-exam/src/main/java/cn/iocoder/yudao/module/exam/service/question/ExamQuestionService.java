@@ -1,6 +1,9 @@
 package cn.iocoder.yudao.module.exam.service.question;
 
+import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionAiAnalysisReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionAiGenerateReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionImportExcelVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionImportRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionPageReqVO;
@@ -9,6 +12,7 @@ import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionTex
 import cn.iocoder.yudao.module.exam.controller.admin.question.vo.ExamQuestionUpdateBankReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
 import jakarta.validation.Valid;
+import reactor.core.publisher.Flux;
 
 import java.util.Collection;
 import java.util.List;
@@ -197,5 +201,30 @@ public interface ExamQuestionService {
      * @return 示例数据
      */
     List<ExamQuestionImportExcelVO> getImportTemplateList();
+
+    // ========== AI 生成 ==========
+
+    /**
+     * 查询 AI 生成是否可用
+     *
+     * @return 是否可用；没有配置 ChatModel 时返回 false
+     */
+    Boolean isAiEnabled();
+
+    /**
+     * AI 出题（流式），内容为极速录题的文本格式
+     *
+     * @param reqVO 出题要求
+     * @return 增量文本；没有配置模型、生成失败时，返回错误事件，不抛出异常
+     */
+    Flux<CommonResult<String>> streamAiGenerateQuestions(@Valid ExamQuestionAiGenerateReqVO reqVO);
+
+    /**
+     * AI 生成答案解析（流式），内容为纯文本
+     *
+     * @param reqVO 试题信息
+     * @return 增量文本；没有配置模型、生成失败时，返回错误事件，不抛出异常
+     */
+    Flux<CommonResult<String>> streamAiGenerateAnalysis(@Valid ExamQuestionAiAnalysisReqVO reqVO);
 
 }

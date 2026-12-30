@@ -35,6 +35,8 @@ public interface ErrorCodeConstants {
     ErrorCode QUESTION_IMPORT_EMPTY = new ErrorCode(1_075_002_003, "导入内容不能为空");
     ErrorCode QUESTION_IMPORT_EXCEED = new ErrorCode(1_075_002_004, "单次最多导入 {} 道试题");
     ErrorCode QUESTION_IMPORT_FILE_INVALID = new ErrorCode(1_075_002_006, "导入文件无法解析，请使用导入模板");
+    ErrorCode EXAM_AI_NOT_CONFIGURED = new ErrorCode(1_075_002_007, "未配置 AI 模型，请先配置 Spring AI ChatModel");
+    ErrorCode EXAM_AI_GENERATE_FAILED = new ErrorCode(1_075_002_008, "AI 生成失败，请稍后重试");
 
     // ========== 试卷 1-075-003-000 ==========
     ErrorCode PAPER_NOT_EXISTS = new ErrorCode(1_075_003_000, "试卷不存在");
