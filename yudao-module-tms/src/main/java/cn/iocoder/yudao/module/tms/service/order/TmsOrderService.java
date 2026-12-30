@@ -270,4 +270,14 @@ public interface TmsOrderService {
     PageResult<TmsOrderDO> getProfitOrderPage(PageParam pageParam, String keyword, LocalDateTime startTime,
                                               LocalDateTime endTime);
 
+    /**
+     * 获得毛利统计的订单列表，不含待受理、已取消的订单
+     *
+     * @param startTime 创建时间下限，可为空
+     * @param endTime 创建时间上限，可为空
+     * @param customerIds 货主编号数组，可为空
+     * @return 订单列表
+     */
+    List<TmsOrderDO> getProfitOrderList(LocalDateTime startTime, LocalDateTime endTime, Collection<Long> customerIds);
+
 }

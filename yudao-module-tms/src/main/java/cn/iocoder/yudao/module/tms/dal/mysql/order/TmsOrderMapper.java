@@ -101,6 +101,14 @@ public interface TmsOrderMapper extends BaseMapperX<TmsOrderDO> {
                 .orderByDesc(TmsOrderDO::getId));
     }
 
+    default List<TmsOrderDO> selectProfitList(LocalDateTime startTime, LocalDateTime endTime,
+                                              Collection<Long> customerIds) {
+        return selectList(new LambdaQueryWrapperX<TmsOrderDO>()
+                .betweenIfPresent(TmsOrderDO::getCreateTime, startTime, endTime)
+                .inIfPresent(TmsOrderDO::getCustomerId, customerIds)
+                .in(TmsOrderDO::getStatus, TmsOrderStatusEnum.ACCEPTED_STATUSES));
+    }
+
     default TmsOrderDO selectByNo(String no) {
         return selectOne(TmsOrderDO::getNo, no);
     }

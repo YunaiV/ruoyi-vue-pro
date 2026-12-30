@@ -728,6 +728,12 @@ public class TmsOrderServiceImpl implements TmsOrderService {
         return orderMapper.selectProfitPage(pageParam, keyword, startTime, endTime);
     }
 
+    @Override
+    public List<TmsOrderDO> getProfitOrderList(LocalDateTime startTime, LocalDateTime endTime,
+                                               Collection<Long> customerIds) {
+        return orderMapper.selectProfitList(startTime, endTime, customerIds);
+    }
+
     /**
      * 获得自身的代理对象，解决 AOP 生效问题
      *
