@@ -547,6 +547,40 @@ public class LmsCourseLessonServiceImplTest extends BaseDbUnitTest {
         assertTrue(courseLessonService.getLessonMap(Collections.<Long>emptySet()).isEmpty());
     }
 
+    @Test
+    public void testSearchPublishedLessonList() {
+        // mock 数据
+        LmsCourseDO course = createCourse();
+        LmsCourseDO otherCourse = createCourse();
+        LmsCourseLessonDO nameLesson = createLesson(course.getId(), 1);
+        lessonMapper.updateById(new LmsCourseLessonDO().setId(nameLesson.getId()).setName("密码安全")); // 名称命中
+        LmsCourseLessonDO contentLesson = createLesson(course.getId(), 2);
+        lessonMapper.updateById(new LmsCourseLessonDO().setId(contentLesson.getId())
+                .setContent("<p>注意安全生产</p>")); // 正文命中
+        LmsCourseLessonDO draftLesson = createLesson(course.getId(), 3, false);
+        lessonMapper.updateById(new LmsCourseLessonDO().setId(draftLesson.getId()).setName("安全草稿")); // 草稿，不返回
+        LmsCourseLessonDO notesLesson = createLesson(course.getId(), 4);
+        lessonMapper.updateById(new LmsCourseLessonDO().setId(notesLesson.getId())
+                .setInstructorNotes("安全")); // 仅讲师备注命中，不检索
+        LmsCourseLessonDO otherLesson = createLesson(otherCourse.getId(), 5);
+        lessonMapper.updateById(new LmsCourseLessonDO().setId(otherLesson.getId()).setName("安全")); // 其他课程，不返回
+
+        // 调用
+        List<LmsCourseLessonDO> list = courseLessonService.searchPublishedLessonList(
+                Collections.singleton(course.getId()), "安全", 10);
+        // 断言：只返回指定课程中已发布、名称或正文命中的课时，按编号倒序
+        assertEquals(Arrays.asList(contentLesson.getId(), nameLesson.getId()), convertList(list, LmsCourseLessonDO::getId));
+
+        // 调用
+        List<LmsCourseLessonDO> limitList = courseLessonService.searchPublishedLessonList(
+                Collections.singleton(course.getId()), "安全", 1);
+        // 断言：按数量截取
+        assertEquals(Collections.singletonList(contentLesson.getId()), convertList(limitList, LmsCourseLessonDO::getId));
+
+        // 调用，并断言：课程编号为空时返回空列表
+        assertTrue(courseLessonService.searchPublishedLessonList(Collections.emptySet(), "安全", 10).isEmpty());
+    }
+
     private LmsCourseDO createCourse() {
         LmsCourseDO course = new LmsCourseDO().setName("安全生产").setCategoryIds(Collections.singletonList(1L))
                 .setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus()).setLessonCount(2);

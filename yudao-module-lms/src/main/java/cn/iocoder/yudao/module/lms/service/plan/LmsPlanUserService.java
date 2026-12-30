@@ -189,6 +189,16 @@ public interface LmsPlanUserService {
     PageResult<LmsPlanDO> getCatalogPlanPage(LmsPortalPlanCatalogPageReqVO pageReqVO, Long userId);
 
     /**
+     * 按名称或说明检索学员可报名的计划，忽略大小写；按开始时间正序、编号倒序
+     *
+     * @param keyword 关键词
+     * @param userId  学员用户编号
+     * @param limit   数量
+     * @return 培训计划列表
+     */
+    List<LmsPlanDO> searchCatalogPlanList(String keyword, Long userId, int limit);
+
+    /**
      * 校验计划开放报名，且学员在人群范围内
      *
      * @param planId 计划编号

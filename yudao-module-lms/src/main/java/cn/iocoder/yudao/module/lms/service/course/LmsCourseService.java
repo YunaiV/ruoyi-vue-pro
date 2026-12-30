@@ -5,7 +5,9 @@ import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCoursePa
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseSaveReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
+import cn.iocoder.yudao.module.lms.service.course.bo.LmsCoursePackageExportRespBO;
 
+import java.io.InputStream;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -97,6 +99,22 @@ public interface LmsCourseService {
      * @return 新课程编号
      */
     Long copyCourse(Long id);
+
+    /**
+     * 导出课程包：ZIP 内仅包含 course.json，内容为课程、附件与章节课时
+     *
+     * @param id 课程编号
+     * @return 课程包文件名与内容
+     */
+    LmsCoursePackageExportRespBO exportCoursePackage(Long id);
+
+    /**
+     * 导入课程包为新草稿；跨环境不存在或已停用的分类、讲师、可见部门会被忽略，证书模板不存在时置为不发证
+     *
+     * @param inputStream 课程包 ZIP 文件流
+     * @return 新课程编号
+     */
+    Long importCoursePackage(InputStream inputStream);
 
     /**
      * 删除课程
@@ -205,6 +223,24 @@ public interface LmsCourseService {
      * @return 课程列表
      */
     List<LmsCourseDO> getCatalogCourseListByLecturerIds(Collection<Long> lecturerIds, Long userId);
+
+    /**
+     * 按名称或简介检索学员端开放自主选课、且学员可见的课程，按显示顺序正序、编号倒序
+     *
+     * @param keyword 关键词
+     * @param userId  学员编号
+     * @param limit   数量
+     * @return 课程列表
+     */
+    List<LmsCourseDO> searchCatalogCourseList(String keyword, Long userId, int limit);
+
+    /**
+     * 查询学员端开放自主选课、学员可见、且已上架的课程编号列表；不包含即将上线预告中的课程
+     *
+     * @param userId 学员编号
+     * @return 课程编号列表
+     */
+    List<Long> getVisibleCatalogCourseIdList(Long userId);
 
     /**
      * 查询分类下的课程数量

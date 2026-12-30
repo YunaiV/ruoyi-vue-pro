@@ -2,6 +2,8 @@ package cn.iocoder.yudao.module.lms.controller.admin.portal;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.hutool.http.HtmlUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
@@ -14,6 +16,8 @@ import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalC
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalLecturerPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalPlanCatalogPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalPlanCatalogRespVO;
+import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalSearchReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalSearchRespVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCategoryDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
@@ -50,6 +54,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -66,6 +71,15 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 @RequestMapping("/lms/portal/catalog")
 @Validated
 public class LmsPortalCatalogController {
+
+    /**
+     * 统一检索时，课时正文命中片段的字符数
+     */
+    private static final int SNIPPET_LENGTH = 80;
+    /**
+     * 统一检索时，课时正文命中片段截断处的省略号
+     */
+    private static final String SNIPPET_ELLIPSIS = "...";
 
     @Resource
     private LmsCourseService courseService;
@@ -184,6 +198,33 @@ public class LmsPortalCatalogController {
         return success(true);
     }
 
+    @GetMapping("/search")
+    @Operation(summary = "统一检索课程、课时与开放报名的计划",
+            description = "课时仅检索开放且已上架的课程、及本人有效选课课程中已发布的课时；不检索、不返回讲师备注")
+    @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-home:query')")
+    public CommonResult<LmsPortalSearchRespVO> search(@Valid LmsPortalSearchReqVO reqVO) {
+        Long userId = getLoginUserId();
+        String keyword = reqVO.getKeyword().trim();
+        int limit = ObjUtil.defaultIfNull(reqVO.getLimit(), LmsPortalSearchReqVO.DEFAULT_LIMIT);
+        // 1.1 检索课程
+        List<LmsCourseDO> courses = courseService.searchCatalogCourseList(keyword, userId, limit);
+        // 1.2 检索课时：可见且已上架的开放课程，以及本人有效选课的课程
+        Set<Long> lessonCourseIds = new HashSet<>(courseService.getVisibleCatalogCourseIdList(userId));
+        lessonCourseIds.addAll(enrollmentService.getActiveCourseIdListByUserId(userId));
+        List<LmsCourseLessonDO> lessons = courseLessonService.searchPublishedLessonList(lessonCourseIds, keyword, limit);
+        // 1.3 检索计划
+        List<LmsPlanDO> plans = planUserService.searchCatalogPlanList(keyword, userId, limit);
+
+        // 2. 拼接数据
+        Set<Long> courseIds = convertSet(courses, LmsCourseDO::getId);
+        courseIds.addAll(convertSet(lessons, LmsCourseLessonDO::getCourseId));
+        Map<Long, Long> enrollmentIdMap = enrollmentService.getActiveEnrollmentIdMap(userId, courseIds);
+        return success(new LmsPortalSearchRespVO()
+                .setCourses(buildSearchCourseList(courses, enrollmentIdMap))
+                .setLessons(buildSearchLessonList(lessons, keyword, enrollmentIdMap))
+                .setPlans(buildSearchPlanList(plans, userId)));
+    }
+
     // ========== VO 拼装 ==========
 
     private List<LmsPortalCourseRespVO> buildCourseList(List<LmsCourseDO> list, Long userId) {
@@ -276,6 +317,61 @@ public class LmsPortalCatalogController {
             respVO.setPlanUserStatus(planUser.getStatus()).setPlanUserSource(planUser.getSource());
         }
         return respVO;
+    }
+
+    private List<LmsPortalSearchRespVO.CourseItem> buildSearchCourseList(List<LmsCourseDO> courses, Map<Long, Long> enrollmentIdMap) {
+        return convertList(courses, course -> BeanUtils.toBean(course, LmsPortalSearchRespVO.CourseItem.class)
+                .setUpcoming(courseService.isCourseUpcoming(course))
+                .setEnrollmentId(enrollmentIdMap.get(course.getId())));
+    }
+
+    private List<LmsPortalSearchRespVO.LessonItem> buildSearchLessonList(List<LmsCourseLessonDO> lessons, String keyword,
+                                                                        Map<Long, Long> enrollmentIdMap) {
+        if (CollUtil.isEmpty(lessons)) {
+            return Collections.emptyList();
+        }
+        // 1. 查询课程与章节
+        Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(lessons, LmsCourseLessonDO::getCourseId));
+        Map<Long, LmsCourseChapterDO> chapterMap = courseChapterService.getChapterMap(convertSet(lessons, LmsCourseLessonDO::getChapterId));
+        // 2. 拼接数据；逐字段赋值，讲师备注严禁返回学员端
+        return convertList(lessons, lesson -> {
+            LmsPortalSearchRespVO.LessonItem item = new LmsPortalSearchRespVO.LessonItem()
+                    .setLessonId(lesson.getId()).setLessonName(lesson.getName()).setLessonType(lesson.getType())
+                    .setDuration(lesson.getDuration()).setPreview(Boolean.TRUE.equals(lesson.getPreview()))
+                    .setCourseId(lesson.getCourseId()).setSnippet(buildSnippet(lesson.getContent(), keyword))
+                    .setEnrollmentId(enrollmentIdMap.get(lesson.getCourseId()));
+            MapUtils.findAndThen(courseMap, lesson.getCourseId(), course -> item.setCourseName(course.getName()));
+            MapUtils.findAndThen(chapterMap, lesson.getChapterId(), chapter -> item.setChapterName(chapter.getName()));
+            return item;
+        });
+    }
+
+    private List<LmsPortalSearchRespVO.PlanItem> buildSearchPlanList(List<LmsPlanDO> plans, Long userId) {
+        if (CollUtil.isEmpty(plans)) {
+            return Collections.emptyList();
+        }
+        Map<Long, LmsPlanUserDO> planUserMap = planUserService.getPlanUserMap(userId, convertSet(plans, LmsPlanDO::getId));
+        return BeanUtils.toBean(plans, LmsPortalSearchRespVO.PlanItem.class, item ->
+                MapUtils.findAndThen(planUserMap, item.getId(), planUser -> item.setPlanUserStatus(planUser.getStatus())));
+    }
+
+    /**
+     * 构建正文命中片段：去除 HTML 标签与多余空白后，截取关键词前后约 {@link #SNIPPET_LENGTH} 个字符，截断处补充省略号
+     *
+     * @param content 课时正文（HTML 格式）
+     * @param keyword 关键词
+     * @return 命中片段；正文为空时返回空字符串；关键词未命中正文时，返回正文开头
+     */
+    private static String buildSnippet(String content, String keyword) {
+        if (StrUtil.isEmpty(content)) {
+            return "";
+        }
+        String text = StrUtil.trim(HtmlUtil.unescape(HtmlUtil.cleanHtmlTag(content)).replaceAll("[\\s\\u00A0]+", " "));
+        int index = StrUtil.indexOfIgnoreCase(text, keyword);
+        int start = index < 0 ? 0 : Math.max(0, index - Math.max(0, (SNIPPET_LENGTH - keyword.length()) / 2));
+        int end = Math.min(text.length(), start + SNIPPET_LENGTH);
+        start = Math.max(0, Math.min(start, end - SNIPPET_LENGTH));
+        return (start > 0 ? SNIPPET_ELLIPSIS : "") + text.substring(start, end) + (end < text.length() ? SNIPPET_ELLIPSIS : "");
     }
 
 }

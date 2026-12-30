@@ -47,6 +47,8 @@ public interface ErrorCodeConstants {
     ErrorCode LESSON_NOT_PREVIEWABLE = new ErrorCode(1_081_001_205, "该课时未开放试看");
     ErrorCode LESSON_HAS_RECORD_CANNOT_CHANGE_COMPLETE_POLICY = new ErrorCode(1_081_001_206, "课时已有学习记录，无法修改作业完课方式");
     ErrorCode COURSE_ATTACHMENT_NOT_EXISTS = new ErrorCode(1_081_001_207, "课程附件不存在");
+    ErrorCode COURSE_PACKAGE_INVALID = new ErrorCode(1_081_001_208, "课程包格式无效：{}");
+    ErrorCode COURSE_PACKAGE_TOO_LARGE = new ErrorCode(1_081_001_209, "课程包内容过大，请勿超过 10 MB");
 
     // ========== 培训计划 1-081-002-000 ==========
     ErrorCode PLAN_NOT_EXISTS = new ErrorCode(1_081_002_000, "培训计划不存在");

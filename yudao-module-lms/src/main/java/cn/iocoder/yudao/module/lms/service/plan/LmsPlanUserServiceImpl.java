@@ -53,9 +53,11 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
@@ -704,6 +706,24 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
 
         // 2. 查询分页
         return planService.getCatalogPlanPage(pageReqVO, planIds, now);
+    }
+
+    @Override
+    public List<LmsPlanDO> searchCatalogPlanList(String keyword, Long userId, int limit) {
+        // 1. 过滤出范围内、且名称或说明命中关键词的计划
+        LocalDateTime now = LocalDateTime.now();
+        AdminUserRespDTO user = adminUserApi.validateUser(userId);
+        Set<Long> userDeptIds = getUserDeptIds(user);
+        List<LmsPlanDO> plans = filterList(planService.getCatalogPlanList(now),
+                plan -> (StrUtil.containsIgnoreCase(plan.getName(), keyword) || StrUtil.containsIgnoreCase(plan.getDescription(), keyword))
+                        && isInScope(plan, user, userDeptIds));
+
+        // 2. 排序并截取，与可报名计划分页的顺序一致
+        return plans.stream()
+                .sorted(Comparator.comparing(LmsPlanDO::getStartTime, Comparator.nullsFirst(Comparator.naturalOrder()))
+                        .thenComparing(LmsPlanDO::getId, Comparator.reverseOrder()))
+                .limit(limit)
+                .collect(Collectors.toList());
     }
 
     @Override

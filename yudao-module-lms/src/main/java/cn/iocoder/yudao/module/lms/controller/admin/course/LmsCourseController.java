@@ -1,9 +1,11 @@
 package cn.iocoder.yudao.module.lms.controller.admin.course;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseOutlineSortReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseRespVO;
@@ -15,6 +17,7 @@ import cn.iocoder.yudao.module.lms.dal.dataobject.lecturer.LmsLecturerDO;
 import cn.iocoder.yudao.module.lms.service.course.LmsCategoryService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseChapterService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
+import cn.iocoder.yudao.module.lms.service.course.bo.LmsCoursePackageExportRespBO;
 import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerService;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
@@ -23,6 +26,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
@@ -34,11 +38,14 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSetByFlatMap;
@@ -110,6 +117,24 @@ public class LmsCourseController {
     @PreAuthorize("@ss.hasPermission('lms:course:create')")
     public CommonResult<Long> copyCourse(@RequestParam("id") Long id) {
         return success(courseService.copyCourse(id));
+    }
+
+    @GetMapping("/export-package")
+    @Operation(summary = "导出课程包", description = "ZIP 内仅包含 course.json：课程、附件与章节课时")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('lms:course:query')")
+    @ApiAccessLog(operateType = EXPORT)
+    public void exportCoursePackage(@RequestParam("id") Long id, HttpServletResponse response) throws IOException {
+        LmsCoursePackageExportRespBO respBO = courseService.exportCoursePackage(id);
+        ServletUtils.writeAttachment(response, respBO.getFileName(), respBO.getContent());
+    }
+
+    @PostMapping("/import-package")
+    @Operation(summary = "导入课程包", description = "导入为新草稿；跨环境不存在或已停用的分类、讲师、可见部门会被忽略")
+    @Parameter(name = "file", description = "课程包 ZIP 文件", required = true)
+    @PreAuthorize("@ss.hasPermission('lms:course:create')")
+    public CommonResult<Long> importCoursePackage(@RequestParam("file") MultipartFile file) throws IOException {
+        return success(courseService.importCoursePackage(file.getInputStream()));
     }
 
     @DeleteMapping("/delete")

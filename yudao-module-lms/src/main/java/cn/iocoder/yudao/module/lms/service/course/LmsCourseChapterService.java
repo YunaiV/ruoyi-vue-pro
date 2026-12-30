@@ -4,7 +4,11 @@ import cn.iocoder.yudao.module.lms.controller.admin.course.vo.chapter.LmsCourseC
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseOutlineSortReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
 /**
  * LMS 课程章节 Service 接口
@@ -79,5 +83,24 @@ public interface LmsCourseChapterService {
      * @return 章节列表，按显示顺序排列
      */
     List<LmsCourseChapterDO> getChapterListByCourseId(Long courseId);
+
+    /**
+     * 按编号查询章节列表
+     *
+     * @param ids 章节编号列表
+     * @return 章节列表
+     */
+    List<LmsCourseChapterDO> getChapterList(Collection<Long> ids);
+
+    /**
+     * 查询章节 Map
+     *
+     * @param ids 章节编号列表
+     * @return 章节 Map，KEY 为章节编号
+     */
+    default Map<Long, LmsCourseChapterDO> getChapterMap(Collection<Long> ids) {
+        List<LmsCourseChapterDO> chapters = getChapterList(ids);
+        return convertMap(chapters, LmsCourseChapterDO::getId);
+    }
 
 }

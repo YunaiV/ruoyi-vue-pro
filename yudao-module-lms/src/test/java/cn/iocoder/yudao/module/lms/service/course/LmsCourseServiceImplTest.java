@@ -1,7 +1,9 @@
 package cn.iocoder.yudao.module.lms.service.course;
 
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseSaveReqVO;
@@ -33,6 +35,8 @@ import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
 import cn.iocoder.yudao.module.lms.service.certificate.LmsCertificateTemplateServiceImpl;
+import cn.iocoder.yudao.module.lms.service.course.bo.LmsCoursePackageBO;
+import cn.iocoder.yudao.module.lms.service.course.bo.LmsCoursePackageExportRespBO;
 import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerServiceImpl;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanScheduleService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanServiceImpl;
@@ -50,12 +54,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
@@ -63,6 +73,7 @@ import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEq
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -941,6 +952,247 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         assertEquals(1L, courseService.getCourseCountByCategoryId(1L));
         assertEquals(1L, courseService.getCourseCountByCategoryId(2L));
         assertEquals(0L, courseService.getCourseCountByCategoryId(3L));
+    }
+
+    @Test
+    public void testExportAndImportCoursePackage() {
+        // mock 数据：带分类、讲师、证书模板、附件的已发布课程，含已发布与草稿课时
+        LmsCategoryDO category = createCategory();
+        LmsLecturerDO lecturer = createLecturer(TEACHER_ID);
+        LmsCertificateTemplateDO template = createCertificateTemplate();
+        LmsCourseDO course = createCourse(new LmsCourseDO().setName("安全/生产\n培训").setCategoryIds(Collections.singletonList(category.getId()))
+                .setLecturerIds(Collections.singletonList(lecturer.getId())).setCertificateTemplateId(template.getId())
+                .setIntroduction("全员必修").setCredit(new BigDecimal("1.50")).setAllowDrag(false).setSort(3)
+                .setPublishTime(LocalDateTime.now()).setStudentCount(8)
+                .setAttachments(Collections.singletonList(new LmsCourseDO.Attachment().setName("手册.pdf").setFileSize(1024L)
+                        .setExtension("pdf").setUrl("https://www.iocoder.cn/a.pdf"))));
+        LmsCourseLessonDO video = createLesson(course.getId(), LmsLessonTypeEnum.VIDEO, 60, 1);
+        lessonMapper.updateById(new LmsCourseLessonDO().setId(video.getId()).setUrl("https://www.iocoder.cn/a.mp4")
+                .setInstructorNotes("讲师备注").setPreview(true));
+        LmsCourseLessonDO article = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 30, 2);
+        LmsCourseLessonDO draft = createLesson(course.getId(), LmsLessonTypeEnum.AUDIO, 100, 3);
+        lessonMapper.updateById(new LmsCourseLessonDO().setId(draft.getId()).setPublished(false));
+
+        // 调用：导出
+        LmsCoursePackageExportRespBO respBO = courseService.exportCoursePackage(course.getId());
+        // 断言：文件名去除换行与路径分隔符
+        assertEquals("安全生产培训.zip", respBO.getFileName());
+
+        // 调用：导入
+        Long id = courseService.importCoursePackage(new ByteArrayInputStream(respBO.getContent()));
+        // 断言：新课程为草稿，保留课程字段与附件，重置运营字段
+        LmsCourseDO newCourse = courseMapper.selectById(id);
+        assertNotEquals(course.getId(), id);
+        assertEquals("安全/生产\n培训", newCourse.getName());
+        assertEquals(LmsCourseStatusEnum.DRAFT.getStatus(), newCourse.getStatus());
+        assertNull(newCourse.getPublishTime());
+        assertFalse(newCourse.getUpcoming());
+        assertEquals(0, newCourse.getStudentCount());
+        assertEquals(Collections.singletonList(category.getId()), newCourse.getCategoryIds());
+        assertEquals(Collections.singletonList(lecturer.getId()), newCourse.getLecturerIds());
+        assertEquals(template.getId(), newCourse.getCertificateTemplateId());
+        assertEquals("全员必修", newCourse.getIntroduction());
+        assertEquals(0, new BigDecimal("1.50").compareTo(newCourse.getCredit()));
+        assertFalse(newCourse.getAllowDrag());
+        assertTrue(newCourse.getAllowSpeed());
+        assertEquals(3, newCourse.getSort());
+        assertEquals(1, newCourse.getAttachments().size());
+        assertEquals("手册.pdf", newCourse.getAttachments().get(0).getName());
+        assertEquals("https://www.iocoder.cn/a.pdf", newCourse.getAttachments().get(0).getUrl());
+        // 断言：课时数、总时长只统计已发布课时
+        assertEquals(2, newCourse.getLessonCount());
+        assertEquals(60, newCourse.getTotalDuration());
+        // 断言：章节与课时被重建，且关联到新章节
+        List<LmsCourseChapterDO> newChapters = chapterMapper.selectListByCourseId(id);
+        assertEquals(Arrays.asList("章节1", "章节2", "章节3"), convertList(newChapters, LmsCourseChapterDO::getName));
+        List<LmsCourseLessonDO> newLessons = lessonMapper.selectListByCourseId(id);
+        assertEquals(Arrays.asList(video.getName(), article.getName(), draft.getName()),
+                convertList(newLessons, LmsCourseLessonDO::getName));
+        assertEquals(convertList(newChapters, LmsCourseChapterDO::getId), convertList(newLessons, LmsCourseLessonDO::getChapterId));
+        // 断言：课时字段按类型清洗；视频保留地址、讲师备注与试看，不保留正文
+        LmsCourseLessonDO newVideo = newLessons.get(0);
+        assertEquals("https://www.iocoder.cn/a.mp4", newVideo.getUrl());
+        assertEquals("", newVideo.getContent());
+        assertEquals("讲师备注", newVideo.getInstructorNotes());
+        assertTrue(newVideo.getPreview());
+        assertEquals(60, newVideo.getDuration());
+        assertEquals("课时内容", newLessons.get(1).getContent());
+        assertFalse(newLessons.get(2).getPublished());
+        // 断言：原课程不受影响
+        assertEquals(LmsCourseStatusEnum.PUBLISHED.getStatus(), courseMapper.selectById(course.getId()).getStatus());
+        assertEquals(3, lessonMapper.selectListByCourseId(course.getId()).size());
+    }
+
+    @Test
+    public void testImportCoursePackage_crossEnvironment() throws Exception {
+        // mock 数据：启用的分类与讲师、停用的分类
+        LmsCategoryDO category = createCategory();
+        LmsCategoryDO disabledCategory = new LmsCategoryDO().setParentId(LmsCategoryDO.PARENT_ID_ROOT).setName("停用")
+                .setSort(0).setStatus(CommonStatusEnum.DISABLE.getStatus());
+        categoryMapper.insert(disabledCategory);
+        LmsLecturerDO lecturer = createLecturer(TEACHER_ID);
+        // mock 方法：只有学员部门存在且启用
+        when(deptApi.getDeptMap(any())).thenReturn(Collections.singletonMap(DEPT_ID,
+                new DeptRespDTO().setId(DEPT_ID).setStatus(CommonStatusEnum.ENABLE.getStatus())));
+        // 准备参数：分类、讲师、部门、证书模板部分不存在；作业与外链课时携带无效字段；布尔字段未填写
+        LmsCoursePackageBO.Lesson homework = new LmsCoursePackageBO.Lesson().setName("课后作业")
+                .setType(LmsLessonTypeEnum.HOMEWORK.getType()).setUrl("https://www.iocoder.cn/x").setContent("作业要求")
+                .setDuration(100).setPreview(true).setCompleteOnSubmit(true);
+        LmsCoursePackageBO.Lesson link = new LmsCoursePackageBO.Lesson().setName("外链")
+                .setType(LmsLessonTypeEnum.LINK.getType()).setUrl("https://www.iocoder.cn/y").setContent("多余正文");
+        LmsCoursePackageBO coursePackage = new LmsCoursePackageBO().setSchemaVersion(LmsCoursePackageBO.SCHEMA_VERSION)
+                .setName("跨环境课程")
+                .setCategoryIds(Arrays.asList(category.getId(), disabledCategory.getId(), 999L))
+                .setLecturerIds(Arrays.asList(lecturer.getId(), 888L))
+                .setDeptIds(Arrays.asList(DEPT_ID, OTHER_DEPT_ID))
+                .setCertificateTemplateId(777L)
+                .setChapters(Collections.singletonList(new LmsCoursePackageBO.Chapter().setName("第一章")
+                        .setLessons(Arrays.asList(homework, link))));
+
+        // 调用
+        Long id = courseService.importCoursePackage(new ByteArrayInputStream(
+                buildPackageZip("course.json", JsonUtils.toJsonByte(coursePackage))));
+        // 断言：不存在或停用的关联被忽略，证书模板不存在时不发证
+        LmsCourseDO newCourse = courseMapper.selectById(id);
+        assertEquals(Collections.singletonList(category.getId()), newCourse.getCategoryIds());
+        assertEquals(Collections.singletonList(lecturer.getId()), newCourse.getLecturerIds());
+        assertEquals(Collections.singletonList(DEPT_ID), newCourse.getDeptIds());
+        assertEquals(0L, newCourse.getCertificateTemplateId());
+        // 断言：未填写的布尔字段使用默认值
+        assertTrue(newCourse.getAllowDrag());
+        assertTrue(newCourse.getAllowSpeed());
+        assertFalse(newCourse.getSequential());
+        assertFalse(newCourse.getDisableSelfLearning());
+        assertEquals(0, newCourse.getSort());
+        assertEquals(2, newCourse.getLessonCount());
+        assertEquals(0, newCourse.getTotalDuration());
+        // 断言：作业课时没有地址、时长与试看，保留提交即完课；外链课时没有正文
+        List<LmsCourseLessonDO> newLessons = lessonMapper.selectListByCourseId(id);
+        assertEquals(2, newLessons.size());
+        LmsCourseLessonDO newHomework = newLessons.get(0);
+        assertEquals("", newHomework.getUrl());
+        assertEquals("作业要求", newHomework.getContent());
+        assertEquals(0, newHomework.getDuration());
+        assertFalse(newHomework.getPreview());
+        assertTrue(newHomework.getCompleteOnSubmit());
+        LmsCourseLessonDO newLink = newLessons.get(1);
+        assertEquals("https://www.iocoder.cn/y", newLink.getUrl());
+        assertEquals("", newLink.getContent());
+        assertFalse(newLink.getCompleteOnSubmit());
+    }
+
+    @Test
+    public void testImportCoursePackage_nameTruncated() throws Exception {
+        // 准备参数：课程名称超长
+        LmsCoursePackageBO coursePackage = new LmsCoursePackageBO().setName(StrUtil.repeat('安', 200));
+
+        // 调用
+        Long id = courseService.importCoursePackage(new ByteArrayInputStream(
+                buildPackageZip("course.json", JsonUtils.toJsonByte(coursePackage))));
+        // 断言：名称截断到最大长度，没有章节与课时
+        LmsCourseDO newCourse = courseMapper.selectById(id);
+        assertEquals(StrUtil.repeat('安', LmsCourseDO.NAME_MAX_LENGTH), newCourse.getName());
+        assertEquals(0, newCourse.getLessonCount());
+        assertTrue(chapterMapper.selectListByCourseId(id).isEmpty());
+    }
+
+    @Test
+    public void testImportCoursePackage_invalid() throws Exception {
+        // 调用，并断言异常：不是 ZIP 文件
+        assertServiceException(() -> courseService.importCoursePackage(new ByteArrayInputStream(
+                "not a zip".getBytes(StandardCharsets.UTF_8))), COURSE_PACKAGE_INVALID, "缺少 course.json");
+
+        // 调用，并断言异常：缺少 course.json
+        byte[] otherZip = buildPackageZip("other.json", "{}".getBytes(StandardCharsets.UTF_8));
+        assertServiceException(() -> courseService.importCoursePackage(new ByteArrayInputStream(otherZip)),
+                COURSE_PACKAGE_INVALID, "缺少 course.json");
+
+        // 调用，并断言异常：JSON 解析失败
+        byte[] brokenZip = buildPackageZip("course.json", "{".getBytes(StandardCharsets.UTF_8));
+        assertServiceException(() -> courseService.importCoursePackage(new ByteArrayInputStream(brokenZip)),
+                COURSE_PACKAGE_INVALID, "course.json 解析失败");
+
+        // 调用，并断言异常：课程名称为空
+        byte[] blankNameZip = buildPackageZip("course.json", JsonUtils.toJsonByte(new LmsCoursePackageBO().setName(" ")));
+        assertServiceException(() -> courseService.importCoursePackage(new ByteArrayInputStream(blankNameZip)),
+                COURSE_PACKAGE_INVALID, "课程名称不能为空");
+
+        // 调用，并断言异常：课时类型无效
+        LmsCoursePackageBO invalidTypePackage = new LmsCoursePackageBO().setName("安全生产")
+                .setChapters(Collections.singletonList(new LmsCoursePackageBO.Chapter().setName("第一章")
+                        .setLessons(Collections.singletonList(new LmsCoursePackageBO.Lesson().setName("课时1").setType(99)))));
+        byte[] invalidTypeZip = buildPackageZip("course.json", JsonUtils.toJsonByte(invalidTypePackage));
+        assertServiceException(() -> courseService.importCoursePackage(new ByteArrayInputStream(invalidTypeZip)),
+                COURSE_PACKAGE_INVALID, "课时【课时1】的类型无效");
+        // 断言：没有插入课程
+        assertEquals(0L, courseMapper.selectCount());
+    }
+
+    @Test
+    public void testImportCoursePackage_tooLarge() throws Exception {
+        // 准备参数：course.json 超过 10 MB
+        byte[] content = new byte[10 * 1024 * 1024 + 1];
+        Arrays.fill(content, (byte) ' ');
+        byte[] zip = buildPackageZip("course.json", content);
+
+        // 调用，并断言异常
+        assertServiceException(() -> courseService.importCoursePackage(new ByteArrayInputStream(zip)),
+                COURSE_PACKAGE_TOO_LARGE);
+    }
+
+    @Test
+    public void testSearchCatalogCourseList() {
+        // mock 数据
+        LmsCourseDO nameCourse = createCourse(new LmsCourseDO().setName("安全生产")); // 名称命中，全员可见
+        LmsCourseDO introCourse = createCourse(new LmsCourseDO().setName("消防演练").setIntroduction("安全知识")
+                .setDeptIds(Collections.singletonList(PARENT_DEPT_ID))); // 简介命中，上级部门可见
+        createCourse(new LmsCourseDO().setName("安全A").setDeptIds(Collections.singletonList(OTHER_DEPT_ID))); // 其他部门，不可见
+        createCourse(new LmsCourseDO().setName("安全B").setStatus(LmsCourseStatusEnum.DRAFT.getStatus())); // 草稿，不返回
+        createCourse(new LmsCourseDO().setName("安全C").setStatus(LmsCourseStatusEnum.OFFLINE.getStatus())); // 已下架，不返回
+        createCourse(new LmsCourseDO().setName("安全D").setPublishTime(LocalDateTime.now().plusDays(1))); // 未到上架时间，不返回
+        createCourse(new LmsCourseDO().setName("安全E").setDisableSelfLearning(true)); // 禁止自主选课，不返回
+        createCourse(new LmsCourseDO().setName("消防")); // 未命中
+        // mock 方法
+        mockStudentDept();
+
+        // 调用
+        List<LmsCourseDO> list = courseService.searchCatalogCourseList("安全", STUDENT_ID, 10);
+        // 断言：显示顺序相同时按编号倒序
+        assertEquals(Arrays.asList(introCourse.getId(), nameCourse.getId()), convertList(list, LmsCourseDO::getId));
+
+        // 调用
+        List<LmsCourseDO> limitList = courseService.searchCatalogCourseList("安全", STUDENT_ID, 1);
+        // 断言：按数量截取
+        assertEquals(Collections.singletonList(introCourse.getId()), convertList(limitList, LmsCourseDO::getId));
+    }
+
+    @Test
+    public void testGetVisibleCatalogCourseIdList() {
+        // mock 数据
+        LmsCourseDO course = createCourse(); // 已上架
+        LmsCourseDO pastUpcoming = createCourse(new LmsCourseDO().setUpcoming(true)
+                .setPublishTime(LocalDateTime.now().minusDays(1))); // 预告但已到上架时间
+        createCourse(new LmsCourseDO().setUpcoming(true)); // 预告中，课时未开放
+        createCourse(new LmsCourseDO().setPublishTime(LocalDateTime.now().plusDays(1))); // 未到上架时间
+        createCourse(new LmsCourseDO().setDeptIds(Collections.singletonList(OTHER_DEPT_ID))); // 不可见
+        createDraftCourse(); // 草稿
+        // mock 方法
+        mockStudentDept();
+
+        // 调用
+        List<Long> ids = courseService.getVisibleCatalogCourseIdList(STUDENT_ID);
+        // 断言
+        assertEquals(new HashSet<>(Arrays.asList(course.getId(), pastUpcoming.getId())), new HashSet<>(ids));
+    }
+
+    private static byte[] buildPackageZip(String entryName, byte[] content) throws IOException {
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        try (ZipOutputStream zipOutputStream = new ZipOutputStream(outputStream)) {
+            zipOutputStream.putNextEntry(new ZipEntry(entryName));
+            zipOutputStream.write(content);
+            zipOutputStream.closeEntry();
+        }
+        return outputStream.toByteArray();
     }
 
     private LmsCourseDO createDraftCourse() {

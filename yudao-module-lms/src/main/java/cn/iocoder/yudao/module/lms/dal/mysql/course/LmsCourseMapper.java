@@ -151,6 +151,29 @@ public interface LmsCourseMapper extends BaseMapperX<LmsCourseDO> {
         return selectList(query);
     }
 
+    default List<LmsCourseDO> selectListByPublishedAndSelfLearning(Collection<Long> userDeptIds, LocalDateTime now) {
+        LambdaQueryWrapperX<LmsCourseDO> query = new LambdaQueryWrapperX<LmsCourseDO>()
+                .eq(LmsCourseDO::getStatus, LmsCourseStatusEnum.PUBLISHED.getStatus())
+                .eq(LmsCourseDO::getDisableSelfLearning, false);
+        appendDeptVisibleCondition(query, userDeptIds);
+        appendCatalogPublishCondition(query, now);
+        return selectList(query);
+    }
+
+    default List<LmsCourseDO> selectSearchListByPublishedAndSelfLearning(String keyword, Collection<Long> userDeptIds,
+                                                                         LocalDateTime now, int limit) {
+        LambdaQueryWrapperX<LmsCourseDO> query = new LambdaQueryWrapperX<LmsCourseDO>()
+                .eq(LmsCourseDO::getStatus, LmsCourseStatusEnum.PUBLISHED.getStatus())
+                .eq(LmsCourseDO::getDisableSelfLearning, false);
+        appendDeptVisibleCondition(query, userDeptIds);
+        appendCatalogPublishCondition(query, now);
+        query.and(w -> w.like(LmsCourseDO::getName, keyword)
+                        .or().like(LmsCourseDO::getIntroduction, keyword))
+                .orderByAsc(LmsCourseDO::getSort)
+                .orderByDesc(LmsCourseDO::getId);
+        return selectListLimitN(query, limit);
+    }
+
     default List<LmsCourseDO> selectListByNameLike(String name) {
         return selectList(new LambdaQueryWrapperX<LmsCourseDO>().like(LmsCourseDO::getName, name));
     }

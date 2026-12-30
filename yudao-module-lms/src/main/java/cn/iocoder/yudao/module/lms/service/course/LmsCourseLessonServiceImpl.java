@@ -273,4 +273,12 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
         return lessonMapper.selectCountByChapterId(chapterId);
     }
 
+    @Override
+    public List<LmsCourseLessonDO> searchPublishedLessonList(Collection<Long> courseIds, String keyword, int limit) {
+        if (CollUtil.isEmpty(courseIds)) {
+            return Collections.emptyList();
+        }
+        return lessonMapper.selectSearchPublishedListByCourseIds(courseIds, keyword, limit);
+    }
+
 }

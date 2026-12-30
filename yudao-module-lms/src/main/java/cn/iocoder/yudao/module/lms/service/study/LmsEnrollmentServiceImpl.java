@@ -681,6 +681,12 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
     }
 
     @Override
+    public List<Long> getActiveCourseIdListByUserId(Long userId) {
+        List<LmsEnrollmentDO> enrollments = enrollmentMapper.selectActiveListByUserId(userId);
+        return CollUtil.distinct(convertList(enrollments, LmsEnrollmentDO::getCourseId));
+    }
+
+    @Override
     public List<LmsEnrollmentDO> getEnrollmentListByPlanIdAndUserIds(Long planId, Collection<Long> userIds) {
         if (CollUtil.isEmpty(userIds)) {
             return Collections.emptyList();

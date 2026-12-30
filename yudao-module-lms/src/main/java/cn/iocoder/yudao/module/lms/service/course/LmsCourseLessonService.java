@@ -142,4 +142,14 @@ public interface LmsCourseLessonService {
      */
     Long getLessonCountByChapterId(Long chapterId);
 
+    /**
+     * 在指定课程内，按名称或正文检索已发布的课时，按编号倒序
+     *
+     * @param courseIds 课程编号列表；为空时返回空列表
+     * @param keyword   关键词
+     * @param limit     数量
+     * @return 课时列表
+     */
+    List<LmsCourseLessonDO> searchPublishedLessonList(Collection<Long> courseIds, String keyword, int limit);
+
 }

@@ -49,6 +49,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
@@ -544,6 +545,36 @@ public class LmsPlanUserServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> planUserService.validateCatalogPlan(plan.getId(), STUDENT_ID), PORTAL_PLAN_OUT_OF_SCOPE);
+    }
+
+    @Test
+    public void testSearchCatalogPlanList() {
+        // mock 数据
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        LmsPlanDO namePlan = createDeptPlan(DEPT_ID);
+        planMapper.updateById(new LmsPlanDO().setId(namePlan.getId()).setName("Safety 安全周")
+                .setStartTime(now.minusDays(2))); // 名称命中，忽略大小写
+        LmsPlanDO descriptionPlan = createSelfPlan(0, 0);
+        planMapper.updateById(new LmsPlanDO().setId(descriptionPlan.getId()).setDescription("年度 SAFETY 演练")
+                .setStartTime(now.minusDays(1))); // 说明命中，全员范围
+        LmsPlanDO outScopePlan = createDeptPlan(OTHER_DEPT_ID);
+        planMapper.updateById(new LmsPlanDO().setId(outScopePlan.getId()).setName("safety 外部")); // 不在人群范围内
+        LmsPlanDO assignPlan = createPlan(LmsPlanStatusEnum.PUBLISHED);
+        planMapper.updateById(new LmsPlanDO().setId(assignPlan.getId()).setName("safety 指派")); // 不开放报名
+        LmsPlanDO draftPlan = createSelfPlan(0, 0);
+        planMapper.updateById(new LmsPlanDO().setId(draftPlan.getId()).setName("safety 草稿")
+                .setStatus(LmsPlanStatusEnum.DRAFT.getStatus())); // 未发布
+        createSelfPlan(0, 0); // 未命中
+
+        // 调用
+        List<LmsPlanDO> list = planUserService.searchCatalogPlanList("safety", STUDENT_ID, 10);
+        // 断言：按开始时间正序
+        assertEquals(Arrays.asList(namePlan.getId(), descriptionPlan.getId()), convertList(list, LmsPlanDO::getId));
+
+        // 调用
+        List<LmsPlanDO> limitList = planUserService.searchCatalogPlanList("safety", STUDENT_ID, 1);
+        // 断言：按数量截取
+        assertEquals(Collections.singletonList(namePlan.getId()), convertList(limitList, LmsPlanDO::getId));
     }
 
     private LmsPlanDO createSelfPlan(Integer maxCount, Integer enrolledCount) {

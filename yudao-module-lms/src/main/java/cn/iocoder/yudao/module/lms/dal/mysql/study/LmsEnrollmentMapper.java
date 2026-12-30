@@ -135,6 +135,19 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
                 .ge(LmsEnrollmentDO::getPlanId, LmsEnrollmentDO.PLAN_ID_NONE));
     }
 
+    /**
+     * 查询学员的有效选课，不含退课与试学
+     *
+     * @param userId 学员用户编号
+     * @return 选课列表
+     */
+    default List<LmsEnrollmentDO> selectActiveListByUserId(Long userId) {
+        return selectList(new LambdaQueryWrapperX<LmsEnrollmentDO>()
+                .eq(LmsEnrollmentDO::getUserId, userId)
+                .in(LmsEnrollmentDO::getStatus, LmsEnrollmentStatusEnum.ACTIVE_STATUSES)
+                .ge(LmsEnrollmentDO::getPlanId, LmsEnrollmentDO.PLAN_ID_NONE));
+    }
+
     default Long selectCountByCourseId(Long courseId) {
         return selectCount(new LambdaQueryWrapperX<LmsEnrollmentDO>()
                 .eq(LmsEnrollmentDO::getCourseId, courseId)

@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -35,6 +36,15 @@ public interface LmsCourseLessonMapper extends BaseMapperX<LmsCourseLessonDO> {
 
     default int deleteListByCourseId(Long courseId) {
         return delete(LmsCourseLessonDO::getCourseId, courseId);
+    }
+
+    default List<LmsCourseLessonDO> selectSearchPublishedListByCourseIds(Collection<Long> courseIds, String keyword, int limit) {
+        return selectListLimitN(new LambdaQueryWrapperX<LmsCourseLessonDO>()
+                .in(LmsCourseLessonDO::getCourseId, courseIds)
+                .eq(LmsCourseLessonDO::getPublished, true)
+                .and(w -> w.like(LmsCourseLessonDO::getName, keyword)
+                        .or().like(LmsCourseLessonDO::getContent, keyword))
+                .orderByDesc(LmsCourseLessonDO::getId), limit);
     }
 
 }
