@@ -50,6 +50,14 @@ public interface TmsTripMapper extends BaseMapperX<TmsTripDO> {
         return selectJoinPage(reqVO, TmsTripDO.class, query);
     }
 
+    /**
+     * 获得在途车次分页，支持按最新节点来源、停滞超时、货主过滤
+     *
+     * @param reqVO 分页查询
+     * @param keywordTripIds 关键字命中订单的派车单编号数组
+     * @param delayedTime 停滞超时的界限，发车和在途节点都早于该时间算停滞
+     * @return 派车单分页
+     */
     default PageResult<TmsTripDO> selectTrackPage(TmsTrackTripPageReqVO reqVO, Collection<Long> keywordTripIds,
                                                   LocalDateTime delayedTime) {
         MPJLambdaWrapperX<TmsTripDO> query = new MPJLambdaWrapperX<TmsTripDO>()
