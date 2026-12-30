@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.lms.service.study;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalHeartbeatReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordVerifyReqVO;
@@ -26,6 +27,8 @@ import cn.iocoder.yudao.module.lms.service.study.bo.LmsLearnRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsLessonAccessRespBO;
 import cn.iocoder.yudao.module.lms.service.teaching.LmsHomeworkService;
 import com.google.common.annotations.VisibleForTesting;
+import com.mzt.logapi.context.LogRecordContext;
+import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -49,6 +52,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.findFirst;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
+import static cn.iocoder.yudao.module.lms.enums.LmsLogRecordConstants.*;
 
 /**
  * LMS 课时学习 Service 实现类
@@ -221,6 +225,29 @@ public class LmsLearnServiceImpl implements LmsLearnService {
         // 3. 计算未解锁的课时
         Set<Long> lockedLessonIds = getLockedLessonIds(course, enrollment, lessons, recordMap);
         return new LmsLearnRespBO(enrollment, course, chapters, lessons, records, lockedLessonIds);
+    }
+
+    @Override
+    @LogRecord(type = LMS_COURSE_ATTACHMENT_TYPE, subType = LMS_COURSE_ATTACHMENT_DOWNLOAD_SUB_TYPE,
+            bizNo = "{{#courseId}}", success = LMS_COURSE_ATTACHMENT_DOWNLOAD_SUCCESS,
+            condition = "{{#recordLog}}")
+    public void recordAttachmentDownload(Long enrollmentId, String url, Long userId) {
+        // 1.1 校验选课
+        LmsEnrollmentDO enrollment = validateEnrollmentAccess(enrollmentId, userId);
+        LmsCourseDO course = courseService.validateCourseExists(enrollment.getCourseId());
+        // 1.2 校验附件属于该课程，避免伪造地址刷日志
+        LmsCourseDO.Attachment attachment = findFirst(course.getAttachments(), item -> ObjUtil.equal(item.getUrl(), url));
+        if (attachment == null) {
+            throw exception(COURSE_ATTACHMENT_NOT_EXISTS);
+        }
+
+        // 2. 记录操作日志上下文；学员视角试学不记录，避免污染真实下载日志
+        String fileName = StrUtil.isNotBlank(attachment.getName()) ? attachment.getName()
+                : StrUtil.blankToDefault(StrUtil.subAfter(url, '/', true), url);
+        LogRecordContext.putVariable("courseId", course.getId());
+        LogRecordContext.putVariable("courseName", course.getName());
+        LogRecordContext.putVariable("fileName", fileName);
+        LogRecordContext.putVariable("recordLog", !LmsEnrollmentDO.PLAN_ID_PREVIEW.equals(enrollment.getPlanId()));
     }
 
     @Override

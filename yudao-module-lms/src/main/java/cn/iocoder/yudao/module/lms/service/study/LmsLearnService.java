@@ -65,6 +65,15 @@ public interface LmsLearnService {
     void completeLesson(Long enrollmentId, Long lessonId, Long userId);
 
     /**
+     * 记录课程附件下载日志；附件需属于选课所属课程，学员视角试学不记录
+     *
+     * @param enrollmentId 选课编号
+     * @param url          附件地址
+     * @param userId       学员用户编号
+     */
+    void recordAttachmentDownload(Long enrollmentId, String url, Long userId);
+
+    /**
      * 查询课时学习记录，不存在则创建
      *
      * @param enrollment 选课

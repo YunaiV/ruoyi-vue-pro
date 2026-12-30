@@ -50,7 +50,10 @@ import cn.iocoder.yudao.module.lms.service.teaching.LmsHomeworkService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import com.mzt.logapi.context.LogRecordContext;
 import jakarta.annotation.Resource;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -142,6 +145,16 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private LmsHomeworkService homeworkService;
 
+    @BeforeEach
+    public void setUp() {
+        LogRecordContext.putEmptySpan();
+    }
+
+    @AfterEach
+    public void tearDown() {
+        LogRecordContext.clear();
+    }
+
     @Test
     public void testValidateEnrollmentAccess_notOwner() {
         // mock 数据
@@ -198,6 +211,80 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
         LmsEnrollmentDO enrollment = learnService.validateEnrollmentAccess(preview.getId(), STUDENT_ID);
         // 断言：不校验培训计划
         assertEquals(preview.getId(), enrollment.getId());
+    }
+
+    @Test
+    public void testRecordAttachmentDownload_success() {
+        // mock 数据：课程有两个附件，其中一个没有文件名
+        LmsCourseDO course = createCourse(new LmsCourseDO().setAttachments(Arrays.asList(
+                new LmsCourseDO.Attachment().setName("手册.pdf").setUrl("http://files.test/handbook.pdf"),
+                new LmsCourseDO.Attachment().setUrl("http://files.test/guide.pdf"))));
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+
+        // 调用
+        learnService.recordAttachmentDownload(enrollment.getId(), "http://files.test/handbook.pdf", STUDENT_ID);
+        // 断言：记录课程与附件名称
+        assertEquals(course.getId(), LogRecordContext.getVariable("courseId"));
+        assertEquals("安全生产", LogRecordContext.getVariable("courseName"));
+        assertEquals("手册.pdf", LogRecordContext.getVariable("fileName"));
+        assertEquals(Boolean.TRUE, LogRecordContext.getVariable("recordLog"));
+
+        // 调用：附件没有文件名
+        learnService.recordAttachmentDownload(enrollment.getId(), "http://files.test/guide.pdf", STUDENT_ID);
+        // 断言：取地址最后一段作为文件名
+        assertEquals("guide.pdf", LogRecordContext.getVariable("fileName"));
+    }
+
+    @Test
+    public void testRecordAttachmentDownload_preview() {
+        // mock 数据：学员视角试学的选课
+        LmsCourseDO course = createCourse(new LmsCourseDO().setAttachments(Collections.singletonList(
+                new LmsCourseDO.Attachment().setName("手册.pdf").setUrl("http://files.test/handbook.pdf"))));
+        LmsEnrollmentDO preview = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_PREVIEW);
+
+        // 调用
+        learnService.recordAttachmentDownload(preview.getId(), "http://files.test/handbook.pdf", STUDENT_ID);
+        // 断言：试学不记录日志
+        assertEquals(Boolean.FALSE, LogRecordContext.getVariable("recordLog"));
+    }
+
+    @Test
+    public void testRecordAttachmentDownload_attachmentNotExists() {
+        // mock 数据
+        LmsCourseDO course = createCourse(new LmsCourseDO().setAttachments(Collections.singletonList(
+                new LmsCourseDO.Attachment().setName("手册.pdf").setUrl("http://files.test/handbook.pdf"))));
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+
+        // 调用，并断言异常：附件地址不属于该课程
+        assertServiceException(() -> learnService.recordAttachmentDownload(enrollment.getId(),
+                "http://files.test/other.pdf", STUDENT_ID), COURSE_ATTACHMENT_NOT_EXISTS);
+        // 断言：没有记录日志上下文
+        assertNull(LogRecordContext.getVariable("recordLog"));
+    }
+
+    @Test
+    public void testRecordAttachmentDownload_notOwner() {
+        // mock 数据
+        LmsCourseDO course = createCourse(new LmsCourseDO().setAttachments(Collections.singletonList(
+                new LmsCourseDO.Attachment().setName("手册.pdf").setUrl("http://files.test/handbook.pdf"))));
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+
+        // 调用，并断言异常：他人的选课按不存在处理
+        assertServiceException(() -> learnService.recordAttachmentDownload(enrollment.getId(),
+                "http://files.test/handbook.pdf", OTHER_STUDENT_ID), ENROLLMENT_NOT_EXISTS);
+    }
+
+    @Test
+    public void testRecordAttachmentDownload_withdrawn() {
+        // mock 数据：已退课的选课
+        LmsCourseDO course = createCourse(new LmsCourseDO().setAttachments(Collections.singletonList(
+                new LmsCourseDO.Attachment().setName("手册.pdf").setUrl("http://files.test/handbook.pdf"))));
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+        enrollmentMapper.updateWithdrawByIdAndUnfinished(enrollment.getId(), LocalDateTime.now());
+
+        // 调用，并断言异常
+        assertServiceException(() -> learnService.recordAttachmentDownload(enrollment.getId(),
+                "http://files.test/handbook.pdf", STUDENT_ID), ENROLLMENT_WITHDRAWN);
     }
 
     @Test

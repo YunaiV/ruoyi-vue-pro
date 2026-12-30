@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.file.LmsFileRespVO;
+import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalAttachmentDownloadReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalHeartbeatReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalHeartbeatRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalLearnRespVO;
@@ -85,6 +86,14 @@ public class LmsPortalLearnController {
     @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query', 'lms:course:query')")
     public CommonResult<Boolean> completeLesson(@Valid @RequestBody LmsPortalLessonCompleteReqVO reqVO) {
         learnService.completeLesson(reqVO.getEnrollmentId(), reqVO.getLessonId(), getLoginUserId());
+        return success(true);
+    }
+
+    @PostMapping("/record-attachment-download")
+    @Operation(summary = "记录课程附件下载日志")
+    @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query', 'lms:course:query')")
+    public CommonResult<Boolean> recordAttachmentDownload(@Valid @RequestBody LmsPortalAttachmentDownloadReqVO reqVO) {
+        learnService.recordAttachmentDownload(reqVO.getEnrollmentId(), reqVO.getUrl(), getLoginUserId());
         return success(true);
     }
 
