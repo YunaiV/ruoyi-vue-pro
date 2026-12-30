@@ -26,7 +26,7 @@
         <mybatis.version>3.5.19</mybatis.version>
         <mybatis-plus.version>3.5.19</mybatis-plus.version>
         <jsqlparser.version>5.4</jsqlparser.version>
-        <mybatis-plus-join.version>1.5.9</mybatis-plus-join.version>
+        <mybatis-plus-join.version>1.5.11</mybatis-plus-join.version>
         <easy-es.version>3.0.2</easy-es.version>
         <elasticsearch-client.version>7.17.29</elasticsearch-client.version>
         <jakarta-json.version>2.1.3</jakarta-json.version>
