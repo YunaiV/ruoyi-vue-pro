@@ -56,6 +56,7 @@ import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
 import cn.iocoder.yudao.module.survey.util.SurveyAnswerExportUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyAnswerUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyClientInfoUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyItemUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyPrivacyUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyQuestionUtils;
@@ -341,6 +342,9 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
             respVO.setLevelName(getLevelName(schemaMap.get(respVO.getVersion()), respVO.getTotalScore()));
             MapUtils.findAndThen(userMap, respVO.getUserId(), user -> respVO.setUserName(user.getNickname()));
             MapUtils.findAndThen(deptMap, respVO.getDeptId(), dept -> respVO.setDeptName(dept.getName()));
+            respVO.setIpRegion(SurveyClientInfoUtils.getIpRegion(respVO.getUserIp()));
+            respVO.setOs(SurveyClientInfoUtils.getOsName(respVO.getUserAgent()));
+            respVO.setBrowser(SurveyClientInfoUtils.getBrowserName(respVO.getUserAgent()));
         });
     }
 

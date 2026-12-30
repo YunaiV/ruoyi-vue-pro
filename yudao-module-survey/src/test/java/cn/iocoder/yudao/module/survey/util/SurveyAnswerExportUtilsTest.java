@@ -59,11 +59,11 @@ public class SurveyAnswerExportUtilsTest {
         // 准备参数
         SurveyDO survey = SurveyDO.builder().id(SURVEY_ID).build();
         List<String> columnKeys = Arrays.asList("$status", "$id", "$channel", "$user", "$dept", "$startTime",
-                "$userIp", "$userAgent", "$extValue", "q_1");
+                "$userIp", "$ipRegion", "$userAgent", "$os", "$browser", "$extValue", "q_1");
 
         // 调用，并断言：实名问卷只输出指定的列，顺序固定
         assertEquals(Arrays.asList("$id", "$status", "$channel", "$user", "$dept", "$startTime", "$userIp",
-                "$userAgent", "$extValue"), convertList(SurveyAnswerExportUtils.buildBaseColumns(
+                "$ipRegion", "$userAgent", "$os", "$browser", "$extValue"), convertList(SurveyAnswerExportUtils.buildBaseColumns(
                 survey, false, true, columnKeys), BaseColumn::getKey));
 
         // 调用，并断言：匿名问卷指定了身份列也不输出
@@ -71,9 +71,24 @@ public class SurveyAnswerExportUtilsTest {
                 survey, true, true, columnKeys), BaseColumn::getKey));
 
         // 调用，并断言：没有指定时输出全部
-        assertEquals(15, SurveyAnswerExportUtils.buildBaseColumns(survey, false, true, null).size());
+        assertEquals(18, SurveyAnswerExportUtils.buildBaseColumns(survey, false, true, null).size());
         assertEquals(7, SurveyAnswerExportUtils.buildBaseColumns(
                 survey, true, true, Collections.emptyList()).size());
+    }
+
+    @Test
+    public void testBuildBaseColumns_clientInfo() {
+        // 准备参数
+        SurveyAnswerRespVO answer = new SurveyAnswerRespVO();
+        answer.setIpRegion("湖北省 襄阳市").setOs("Windows").setBrowser("Chrome");
+
+        // 调用
+        List<BaseColumn> columns = SurveyAnswerExportUtils.buildBaseColumns(SurveyDO.builder().id(SURVEY_ID).build(),
+                false, false, Arrays.asList("$ipRegion", "$os", "$browser"));
+        // 断言
+        assertEquals(Arrays.asList("IP 归属地", "操作系统", "浏览器"), convertList(columns, BaseColumn::getTitle));
+        assertEquals(Arrays.asList("湖北省 襄阳市", "Windows", "Chrome"),
+                convertList(columns, column -> column.getValueFunction().apply(answer)));
     }
 
     @Test

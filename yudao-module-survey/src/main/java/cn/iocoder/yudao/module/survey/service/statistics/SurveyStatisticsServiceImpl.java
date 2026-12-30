@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.survey.service.statistics;
 
 import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.module.survey.controller.admin.home.vo.SurveyHomeSummaryRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.home.vo.SurveyHomeTrendRespVO;
@@ -35,6 +36,7 @@ import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyRespondentService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
+import cn.iocoder.yudao.module.survey.util.SurveyClientInfoUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyItemUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyPrivacyUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyRespondentUtils;
@@ -56,6 +58,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -128,26 +131,39 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
                 .setViewCount(survey.getViewCount().longValue());
         fillRecoveryRate(respVO, survey);
 
-        // 2. 平均用时，渠道与设备分布；匿名答卷隐藏身份后没有渠道与设备
+        // 2. 平均用时，渠道、设备、地域、操作系统与浏览器分布；匿名答卷隐藏身份后没有这些分布
         LongSummaryStatistics durations = new LongSummaryStatistics();
         Map<String, Long> channelCounts = new HashMap<>();
         Map<String, Long> deviceCounts = new HashMap<>();
+        Map<String, Long> regionCounts = new HashMap<>();
+        Map<String, Long> osCounts = new HashMap<>();
+        Map<String, Long> browserCounts = new HashMap<>();
         answerQueryService.forEachSimpleAnswerBatch(buildValidQuery(surveyId), answers -> {
             for (SurveyAnswerDO answer : SurveyPrivacyUtils.hideIdentity(answers)) {
                 durations.accept(ObjUtil.defaultIfNull(answer.getDuration(), 0));
-                if (answer.getChannelCode() != null) {
-                    channelCounts.merge(answer.getChannelCode(), 1L, Long::sum);
-                }
-                Integer device = SurveyItemUtils.getDevice(answer.getUserAgent());
-                if (device != null) {
-                    deviceCounts.merge(String.valueOf(device), 1L, Long::sum);
-                }
+                increase(channelCounts, answer.getChannelCode());
+                increase(deviceCounts, StrUtil.toStringOrNull(SurveyItemUtils.getDevice(answer.getUserAgent())));
+                increase(regionCounts, SurveyClientInfoUtils.getProvinceName(answer.getUserIp()));
+                increase(osCounts, SurveyClientInfoUtils.getOsName(answer.getUserAgent()));
+                increase(browserCounts, SurveyClientInfoUtils.getBrowserName(answer.getUserAgent()));
             }
         });
         return respVO.setAvgDuration(SurveyStatUtils.divide(BigDecimal.valueOf(durations.getSum()), durations.getCount(), 0))
                 .setChannels(buildItems(channelCounts, SurveySettingUtils.getChannelNameMap(survey.getChannels())))
                 .setDevices(buildItems(deviceCounts, convertMap(Arrays.asList(SurveyDeviceEnum.values()),
-                        device -> String.valueOf(device.getDevice()), SurveyDeviceEnum::getName)));
+                        device -> String.valueOf(device.getDevice()), SurveyDeviceEnum::getName)))
+                .setRegions(buildItems(regionCounts, Collections.emptyMap()))
+                .setOses(buildItems(osCounts, Collections.emptyMap()))
+                .setBrowsers(buildItems(browserCounts, Collections.emptyMap()));
+    }
+
+    /**
+     * 累加一份答卷，取值为空时忽略
+     */
+    private static void increase(Map<String, Long> counts, String code) {
+        if (code != null) {
+            counts.merge(code, 1L, Long::sum);
+        }
     }
 
     /**
@@ -181,7 +197,7 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
     }
 
     /**
-     * 构建分布列表，按答卷数降序
+     * 构建分布列表，按答卷数降序；没有对应名称时，名称同编码
      */
     private static List<SurveyStatisticsOverviewRespVO.Item> buildItems(Map<String, Long> counts, Map<String, String> names) {
         List<SurveyStatisticsOverviewRespVO.Item> items = convertList(counts.entrySet(),

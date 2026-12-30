@@ -60,7 +60,10 @@ public class SurveyAnswerExportUtils {
     public static final String COLUMN_END_TIME = "$endTime";
     public static final String COLUMN_DURATION = "$duration";
     public static final String COLUMN_USER_IP = "$userIp";
+    public static final String COLUMN_IP_REGION = "$ipRegion";
     public static final String COLUMN_USER_AGENT = "$userAgent";
+    public static final String COLUMN_OS = "$os";
+    public static final String COLUMN_BROWSER = "$browser";
     public static final String COLUMN_EXT_VALUE = "$extValue";
     public static final String COLUMN_TOTAL_SCORE = "$totalScore";
     public static final String COLUMN_LEVEL_NAME = "$levelName";
@@ -582,7 +585,7 @@ public class SurveyAnswerExportUtils {
     // ==================== 答卷 Excel、CSV ====================
 
     /**
-     * 构建固定列；匿名问卷不输出答卷编号、渠道、提交人、部门、开始时间、IP、浏览器标识与外部参数
+     * 构建固定列；匿名问卷不输出答卷编号、渠道、提交人、部门、开始时间、IP 与归属地、浏览器标识与系统信息、外部参数
      *
      * @param survey 问卷
      * @param anonymous 答卷是否按匿名处理
@@ -613,7 +616,10 @@ public class SurveyAnswerExportUtils {
         columns.add(new BaseColumn(COLUMN_DURATION, "用时（秒）", answer -> toDecimal(answer.getDuration())));
         if (!anonymous) {
             columns.add(new BaseColumn(COLUMN_USER_IP, "IP", SurveyAnswerRespVO::getUserIp));
+            columns.add(new BaseColumn(COLUMN_IP_REGION, "IP 归属地", SurveyAnswerRespVO::getIpRegion));
             columns.add(new BaseColumn(COLUMN_USER_AGENT, "浏览器标识", SurveyAnswerRespVO::getUserAgent));
+            columns.add(new BaseColumn(COLUMN_OS, "操作系统", SurveyAnswerRespVO::getOs));
+            columns.add(new BaseColumn(COLUMN_BROWSER, "浏览器", SurveyAnswerRespVO::getBrowser));
             columns.add(new BaseColumn(COLUMN_EXT_VALUE, "外部参数", SurveyAnswerRespVO::getExtValue));
         }
         if (evaluation) {

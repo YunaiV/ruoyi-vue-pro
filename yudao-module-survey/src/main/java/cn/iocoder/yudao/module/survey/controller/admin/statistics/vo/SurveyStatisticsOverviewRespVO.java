@@ -48,6 +48,15 @@ public class SurveyStatisticsOverviewRespVO {
     @Schema(description = "设备分布，编码参见 SurveyDeviceEnum 枚举；匿名问卷为空列表", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<Item> devices;
 
+    @Schema(description = "地域分布，按省份聚合，另含国家与内网；匿名问卷为空列表", requiredMode = Schema.RequiredMode.REQUIRED)
+    private List<Item> regions;
+
+    @Schema(description = "操作系统分布；匿名问卷为空列表", requiredMode = Schema.RequiredMode.REQUIRED)
+    private List<Item> oses;
+
+    @Schema(description = "浏览器分布；匿名问卷为空列表", requiredMode = Schema.RequiredMode.REQUIRED)
+    private List<Item> browsers;
+
     @Schema(description = "分布项")
     @Data
     @NoArgsConstructor

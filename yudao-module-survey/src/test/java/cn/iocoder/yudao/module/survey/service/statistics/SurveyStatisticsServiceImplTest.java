@@ -157,6 +157,32 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testGetOverview_clientInfo() {
+        // mock 数据：同省不同城市、海外、内网、IPv6
+        String windowsChrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                + "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+        String iphoneWechat = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X) AppleWebKit/605.1.15 "
+                + "(KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.43";
+        insertAnswer(buildAnswer(VERSION).setUserIp("202.96.134.133").setUserAgent(windowsChrome));
+        insertAnswer(buildAnswer(VERSION).setUserIp("120.202.4.50").setUserAgent(iphoneWechat));
+        insertAnswer(buildAnswer(VERSION).setUserIp("120.202.4.51").setUserAgent(windowsChrome));
+        insertAnswer(buildAnswer(VERSION).setUserIp("120.202.4.52").setUserAgent(iphoneWechat));
+        insertAnswer(buildAnswer(VERSION).setUserIp("8.8.8.8").setUserAgent(windowsChrome));
+        insertAnswer(buildAnswer(VERSION).setUserIp("8.8.4.4").setUserAgent(null));
+        insertAnswer(buildAnswer(VERSION).setUserIp("240e::1").setUserAgent("Mozilla"));
+        // mock 数据：作废的答卷不统计
+        insertAnswer(buildAnswer(VERSION).setUserIp("223.5.5.5").setUserAgent(windowsChrome)
+                .setStatus(SurveyAnswerStatusEnum.INVALID.getStatus()));
+
+        // 调用
+        SurveyStatisticsOverviewRespVO overview = statisticsService.getOverview(SURVEY_ID, USER_ID);
+        // 断言：按答卷数降序，无法解析的不计入地域
+        assertItems(overview.getRegions(), "湖北省", 3L, "美国", 2L, "广东省", 1L);
+        assertItems(overview.getOses(), "Windows", 3L, "iOS", 2L, "其他", 1L);
+        assertItems(overview.getBrowsers(), "Chrome", 3L, "微信", 2L, "其他", 1L);
+    }
+
+    @Test
     public void testGetOverview_recoveryRate() {
         // mock 数据：答卷 8 份，浏览 6 次
         insertSamples();
@@ -175,11 +201,14 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         SurveyStatisticsOverviewRespVO overview = statisticsService.getOverview(SURVEY_ID, USER_ID);
-        // 断言：只有汇总数量，没有渠道与设备分布
+        // 断言：只有汇总数量，没有渠道、设备、地域、操作系统与浏览器分布
         assertEquals(1L, overview.getAnswerCount());
         assertDecimal("20", overview.getAvgDuration());
         assertTrue(overview.getChannels().isEmpty());
         assertTrue(overview.getDevices().isEmpty());
+        assertTrue(overview.getRegions().isEmpty());
+        assertTrue(overview.getOses().isEmpty());
+        assertTrue(overview.getBrowsers().isEmpty());
     }
 
     @Test
@@ -893,6 +922,17 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
                 buildAnswer(VERSION, "q_1", choice("m"), "q_2", choice("q"), "q_3", 6,
                         "q_8", map("paths", Arrays.asList("b", "b1"))),
                 buildAnswer(OLD_VERSION, "q_1", choice("x"), "q_3", 8, "q_old", choice("o1")));
+    }
+
+    /**
+     * 断言分布列表
+     *
+     * @param expected 名称与答卷数交替，按顺序排列
+     */
+    private static void assertItems(List<SurveyStatisticsOverviewRespVO.Item> items, Object... expected) {
+        List<Object> actual = new ArrayList<>();
+        items.forEach(item -> Collections.addAll(actual, item.getName(), item.getCount()));
+        assertEquals(Arrays.asList(expected), actual);
     }
 
     private List<SurveyAnswerDO> insertSamples() {

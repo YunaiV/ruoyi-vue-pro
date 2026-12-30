@@ -57,8 +57,17 @@ public class SurveyAnswerRespVO {
     @Schema(description = "提交 IP；匿名为空", example = "127.0.0.1")
     private String userIp;
 
+    @Schema(description = "IP 归属地；匿名为空", example = "浙江省 杭州市")
+    private String ipRegion;
+
     @Schema(description = "浏览器标识；匿名为空", example = "Mozilla/5.0")
     private String userAgent;
+
+    @Schema(description = "操作系统；匿名为空", example = "macOS")
+    private String os;
+
+    @Schema(description = "浏览器；匿名为空", example = "Chrome")
+    private String browser;
 
     @Schema(description = "外部参数；匿名为空", example = "A001")
     private String extValue;

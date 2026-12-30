@@ -150,7 +150,9 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
     public void testGetAnswerPage_success() {
         // mock 数据
         SurveyAnswerDO first = insertAnswer(buildAnswer(VERSION, "q_1", choice("m"), "q_3", 9));
-        SurveyAnswerDO second = insertAnswer(buildAnswer(OLD_VERSION, "q_1", choice("x")));
+        SurveyAnswerDO second = insertAnswer(buildAnswer(OLD_VERSION, "q_1", choice("x"))
+                .setUserIp("120.202.4.50").setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                        + "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"));
         insertAnswer(buildAnswer(VERSION).setSurveyId(2048L)); // 其它问卷
         insertAnswer(buildAnswer(VERSION).setStatus(SurveyAnswerStatusEnum.INVALID.getStatus()));
         // 准备参数
@@ -170,6 +172,13 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(9, ((Number) respVO.getAnswers().get("q_3")).intValue());
         assertEquals("127.0.0.1", respVO.getUserIp());
         assertFalse(respVO.getAnonymous());
+        // 断言：由 IP 与浏览器标识解析的信息
+        assertEquals("内网IP", respVO.getIpRegion());
+        assertEquals("其他", respVO.getOs());
+        assertEquals("其他", respVO.getBrowser());
+        assertEquals("湖北省 襄阳市", page.getList().get(0).getIpRegion());
+        assertEquals("Windows", page.getList().get(0).getOs());
+        assertEquals("Chrome", page.getList().get(0).getBrowser());
     }
 
     @Test
@@ -406,6 +415,9 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         // 断言：得分 10，维度得分率 100%
         assertNull(detail.getPrevId());
         assertEquals(prev.getId(), detail.getNextId());
+        assertEquals("内网IP", detail.getIpRegion());
+        assertEquals("其他", detail.getOs());
+        assertEquals("其他", detail.getBrowser());
         assertEquals(13, detail.getSchema().getQuestions().size());
         assertEquals(0, BigDecimal.TEN.compareTo(detail.getEvaluation().getTotal()));
         assertEquals("优秀", detail.getEvaluation().getLevelName());
@@ -578,8 +590,8 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         try (Workbook workbook = writeExcel(excel)) {
             Sheet sheet = workbook.getSheetAt(0);
             Map<String, Integer> columns = getColumns(sheet);
-            for (String title : Arrays.asList("答卷编号", "渠道", "提交人", "部门", "开始时间", "IP", "浏览器标识",
-                    "外部参数")) {
+            for (String title : Arrays.asList("答卷编号", "渠道", "提交人", "部门", "开始时间", "IP", "IP 归属地",
+                    "浏览器标识", "操作系统", "浏览器", "外部参数")) {
                 assertFalse(columns.containsKey(title + "|" + title), title);
             }
             assertEquals("2026-01-10", getText(sheet.getRow(2), columns, "提交时间", "提交时间"));
@@ -1015,6 +1027,9 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         assertNull(respVO.getChannelCode());
         assertNull(respVO.getUserIp());
         assertNull(respVO.getUserAgent());
+        assertNull(respVO.getIpRegion());
+        assertNull(respVO.getOs());
+        assertNull(respVO.getBrowser());
         assertNull(respVO.getStartTime());
         assertNull(respVO.getExtValue());
         assertEquals(respVO.getEndTime().toLocalDate().atStartOfDay(), respVO.getEndTime());
