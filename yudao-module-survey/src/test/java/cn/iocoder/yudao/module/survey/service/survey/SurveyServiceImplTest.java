@@ -1752,13 +1752,14 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         createSettingSurvey();
         // 准备参数
         SurveySettingUpdateEvaluationReqVO reqVO = new SurveySettingUpdateEvaluationReqVO().setSurveyId(settingSurvey.getId())
-                .setEvaluation(new SurveyEvaluationConfig().setEnabled(false));
+                .setEvaluation(new SurveyEvaluationConfig().setEnabled(false).setShowQuestionDetail(true));
 
         // 调用
         surveyService.updateEvaluation(reqVO, OWNER_ID);
         // 断言：写入草稿，其余内容保留
         SurveySchema content = getSurvey().getContent();
         assertFalse(content.getEvaluation().getEnabled());
+        assertTrue(content.getEvaluation().getShowQuestionDetail());
         assertEquals(settingSurvey.getContent().getQuestions().size(), content.getQuestions().size());
     }
 

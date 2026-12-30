@@ -37,6 +37,7 @@ import cn.iocoder.yudao.module.survey.framework.ai.core.SurveyAiClient;
 import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
+import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreResult;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlot;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUtils;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerSubmitReqBO;
@@ -643,6 +644,36 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(1, optionQuotaMapper.selectById(quota.getId()).getUsedCount());
         verify(webhookLogService).createWebhookLogList(any(), any(),
                 eq(SurveyWebhookEventEnum.ANSWER_SUBMIT), eq("create"));
+    }
+
+    @Test
+    public void testSubmit_questionDetail() {
+        // mock 数据：结果页展示测评结果
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setResultType(SurveyResultTypeEnum.EVALUATION.getType())));
+
+        // 调用，并断言：未开启时不返回逐题得分
+        SurveySubmitRespVO respVO = answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("b")));
+        assertNull(respVO.getEvaluation().getQuestions());
+
+        // mock 方法：开启逐题得分
+        when(versionService.getSchema(any(), any())).thenAnswer(invocation -> {
+            SurveySchema schema = buildSchema();
+            schema.getEvaluation().setShowQuestionDetail(true);
+            return schema;
+        });
+
+        // 调用
+        respVO = answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("b")));
+        // 断言
+        assertEquals(1, respVO.getEvaluation().getQuestions().size());
+        SurveyScoreResult.Question question = respVO.getEvaluation().getQuestions().get(0);
+        assertEquals("q_radio", question.getQuestionKey());
+        assertEquals(1, question.getNumber());
+        assertEquals("选择", question.getTitle());
+        assertEquals("乙", question.getAnswerText());
+        assertEquals(0, BigDecimal.valueOf(5).compareTo(question.getScore()));
+        assertEquals(0, BigDecimal.TEN.compareTo(question.getMax()));
+        assertFalse(question.getFullScore());
     }
 
     @Test

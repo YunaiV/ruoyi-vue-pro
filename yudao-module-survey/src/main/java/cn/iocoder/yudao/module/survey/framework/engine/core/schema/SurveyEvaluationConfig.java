@@ -17,6 +17,10 @@ public class SurveyEvaluationConfig {
      */
     private Boolean enabled;
     /**
+     * 交卷后是否展示逐题得分明细
+     */
+    private Boolean showQuestionDetail;
+    /**
      * 计分题列表
      */
     private List<SurveyEvaluationItem> items;

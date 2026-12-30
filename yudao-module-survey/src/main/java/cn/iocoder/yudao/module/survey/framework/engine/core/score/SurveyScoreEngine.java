@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyAnswerEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyEvaluateResult;
+import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyPipingEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationConfig;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationDimension;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationItem;
@@ -12,11 +13,14 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestio
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyNumberRule;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyAnswerUtils;
 import lombok.experimental.UtilityClass;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -179,6 +183,7 @@ public class SurveyScoreEngine {
         BigDecimal[] total = newScore();
         List<BigDecimal[]> dimensionScores = new ArrayList<>();
         dimensions.forEach(dimension -> dimensionScores.add(newScore()));
+        Map<String, BigDecimal[]> questionScores = new HashMap<>();
         // 2. 逐题累加
         for (SurveyEvaluationItem item : CollUtil.emptyIfNull(evaluation.getItems())) {
             SurveyQuestion question = questionMap.get(item.getQuestionKey());
@@ -189,6 +194,7 @@ public class SurveyScoreEngine {
             Object answer = result != null ? SurveyAnswerEngine.getVisibleAnswer(question, result, answers) : null;
             score[0] = answer != null ? getItemScore(question, item, answer) : BigDecimal.ZERO;
             addScore(total, score);
+            addScore(questionScores.computeIfAbsent(question.getKey(), key -> newScore()), score);
             for (int i = 0; i < dimensions.size(); i++) {
                 if (Objects.equals(dimensions.get(i).getKey(), item.getDimensionKey())) {
                     addScore(dimensionScores.get(i), score);
@@ -206,7 +212,53 @@ public class SurveyScoreEngine {
         for (int i = 0; i < dimensions.size(); i++) {
             scoreResult.getDimensions().add(buildDimension(dimensions.get(i), dimensionScores.get(i)));
         }
+        // 4. 组装逐题得分明细；只算理论分时没有答案，不组装
+        if (answers != null && Boolean.TRUE.equals(evaluation.getShowQuestionDetail())) {
+            scoreResult.setQuestions(buildQuestions(schema, result, answers, questionScores));
+        }
         return scoreResult;
+    }
+
+    /**
+     * 构建逐题得分明细，按题序只返回可见的计分题
+     *
+     * @param questionScores 各计分题的得分与理论分，Key 为题目 Key
+     */
+    private static List<SurveyScoreResult.Question> buildQuestions(SurveySchema schema, SurveyEvaluateResult result,
+                                                                   Map<String, Object> answers,
+                                                                   Map<String, BigDecimal[]> questionScores) {
+        Map<String, SurveyQuestion> questionMap = SurveySchemaUtils.getQuestionMap(schema);
+        List<SurveyScoreResult.Question> questions = new ArrayList<>();
+        int number = 0;
+        for (String key : result.getVisibleKeys()) {
+            SurveyQuestion question = questionMap.get(key);
+            if (!SurveySchemaUtils.isAnswerable(question.getType())) {
+                continue;
+            }
+            // 不计分的题目同样占用题号，与答案校验提示的题号一致
+            number++;
+            BigDecimal[] score = questionScores.get(key);
+            if (score == null) {
+                continue;
+            }
+            // 先替换 Piping 再取纯文本，题干里不出现 {{q_key}}
+            String title = SurveyTextUtils.toPlainText(
+                    SurveyPipingEngine.render(question.getTitle(), schema, answers, result, true));
+            Object answer = SurveyAnswerEngine.getVisibleAnswer(question, result, answers);
+            questions.add(buildQuestion(score).setQuestionKey(key).setNumber(number).setTitle(title)
+                    .setAnswerText(SurveyAnswerUtils.format(question, answer)));
+        }
+        return questions;
+    }
+
+    /**
+     * 构建单题的得分，按展示的两位小数判断是否满分
+     */
+    private static SurveyScoreResult.Question buildQuestion(BigDecimal[] score) {
+        SurveyScoreResult.Question question = new SurveyScoreResult.Question()
+                .setScore(round(score[0])).setMin(round(score[1])).setMax(round(score[2]));
+        return question.setFullScore(question.getMax().signum() > 0
+                && question.getScore().compareTo(question.getMax()) >= 0);
     }
 
     /**

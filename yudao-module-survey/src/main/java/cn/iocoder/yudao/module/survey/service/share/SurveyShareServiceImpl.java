@@ -69,6 +69,7 @@ import com.anji.captcha.model.vo.CaptchaVO;
 import com.anji.captcha.service.CaptchaService;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -150,7 +151,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     private SurveyAnswerUpdateService answerUpdateService;
     @Resource
     private SurveyOptionQuotaService optionQuotaService;
-    @Resource
+    @Autowired(required = false) // 由于 yudao.captcha.enable 配置项，可以关闭验证码的功能，所以这里只能不强制注入
     private CaptchaService captchaService;
 
     @Resource
@@ -175,7 +176,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             surveyService.increaseViewCount(survey.getId());
             SurveyCollectStateRespBO state = answerQueryService.getCollectState(survey);
             return respVO.setState(state.getState().getState()).setMessage(state.getMessage())
-                    .setCaptcha(answerQueryService.isCaptchaRequired(survey, ip))
+                    .setCaptcha(captchaService != null && answerQueryService.isCaptchaRequired(survey, ip))
                     .setDeviceLimited(answerQueryService.isDeviceLimited(survey, deviceId));
         });
     }
@@ -305,6 +306,11 @@ public class SurveyShareServiceImpl implements SurveyShareService {
      */
     @VisibleForTesting
     void validateCaptcha(String captchaVerification) {
+        // 如果验证码关闭，则不进行校验
+        if (captchaService == null) {
+            return;
+        }
+
         // 1. 未完成滑块验证
         if (StrUtil.isBlank(captchaVerification)) {
             throw exception(SHARE_CAPTCHA_ERROR);

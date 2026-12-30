@@ -82,6 +82,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Duration;
 import java.util.*;
@@ -499,6 +500,22 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         // 断言
         verify(captchaService, times(2)).verification(argThat(captchaVO ->
                 CaptchaTypeEnum.BLOCKPUZZLE.getCodeValue().equals(captchaVO.getCaptchaType())));
+    }
+
+    @Test
+    public void testCaptcha_disabled() {
+        // mock 数据：问卷开启了滑块验证
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setCaptchaEnabled(true)));
+        // mock 方法：yudao.captcha.enable 关闭时，没有 CaptchaService Bean
+        ReflectionTestUtils.setField(shareService, "captchaService", null);
+
+        try {
+            // 调用，并断言：不要求滑块验证，没有凭证也能通过校验
+            assertFalse(shareService.getSurvey(survey.getCode(), ip, deviceId).getCaptcha());
+            assertDoesNotThrow(() -> shareService.validateCaptcha(null));
+        } finally {
+            ReflectionTestUtils.setField(shareService, "captchaService", captchaService);
+        }
     }
 
     @Test

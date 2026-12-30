@@ -41,6 +41,10 @@ public class SurveyScoreResult {
      * 维度得分列表
      */
     private List<Dimension> dimensions;
+    /**
+     * 逐题得分明细；仅开启 showQuestionDetail 时返回
+     */
+    private List<Question> questions;
 
     /**
      * 维度得分
@@ -86,6 +90,49 @@ public class SurveyScoreResult {
          * 评语
          */
         private String levelDescription;
+
+    }
+
+    /**
+     * 逐题得分明细
+     *
+     * @author 芋道源码
+     */
+    @Data
+    public static class Question {
+
+        /**
+         * 题目 Key
+         */
+        private String questionKey;
+        /**
+         * 题号；按填报人可见的可作答题顺序，从 1 开始
+         */
+        private Integer number;
+        /**
+         * 纯文本题干
+         */
+        private String title;
+        /**
+         * 得分
+         */
+        private BigDecimal score;
+        /**
+         * 理论最低分
+         */
+        private BigDecimal min;
+        /**
+         * 理论最高分
+         */
+        private BigDecimal max;
+        /**
+         * 作答的可读文本；未作答时为空串
+         */
+        private String answerText;
+        /**
+         * 是否得满分；理论最高分不大于 0 时为否
+         */
+        private Boolean fullScore;
 
     }
 
