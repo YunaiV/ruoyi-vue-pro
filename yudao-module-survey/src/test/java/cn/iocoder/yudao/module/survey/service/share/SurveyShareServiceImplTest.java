@@ -29,6 +29,7 @@ import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyOptionQuotaMapper;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyPreviewTokenRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyShareFailRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
@@ -67,6 +68,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -78,9 +80,11 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.survey.dal.redis.RedisKeyConstants.PREVIEW_TOKEN;
 import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.survey.service.answer.SurveySubmitTestData.*;
 import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.OTHER_TENANT_ID;
+import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.OWNER_ID;
 import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.TENANT_ID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -94,9 +98,9 @@ import static org.mockito.Mockito.*;
  */
 @Import({SurveyShareServiceImpl.class, SurveyServiceImpl.class, SurveyAnswerQueryServiceImpl.class,
         SurveyAnswerUpdateServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyShareFailRedisDAO.class, SurveyIpLimitRedisDAO.class,
-        SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
+        SurveyPreviewTokenRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
 @ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，连表查询按返回类型映射时需要
-@MockitoBean(types = {SurveyPermissionService.class, SurveyWebhookLogService.class, SurveyStatisticsService.class,
+@MockitoBean(types = {SurveyWebhookLogService.class, SurveyStatisticsService.class,
         SurveyGroupService.class, SurveyTemplateService.class, SurveyAiClient.class, AdminUserApi.class,
         DeptApi.class, FileApi.class, MailSendApi.class, WebProperties.class})
 @TestPropertySource(properties = "spring.servlet.multipart.max-file-size=16MB")
@@ -118,7 +122,11 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     private SurveyAnswerMapper answerMapper;
     @Resource
     private SurveyOptionQuotaMapper optionQuotaMapper;
+    @Resource
+    private StringRedisTemplate stringRedisTemplate;
 
+    @MockitoBean
+    private SurveyPermissionService permissionService;
     @MockitoBean
     private SurveyVersionService versionService;
     @MockitoBean
@@ -392,6 +400,91 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         // 断言
         verify(captchaService, times(2)).verification(argThat(captchaVO ->
                 CaptchaTypeEnum.BLOCKPUZZLE.getCodeValue().equals(captchaVO.getCaptchaType())));
+    }
+
+    @Test
+    public void testGetPreviewForm_draft() {
+        // mock 数据：未发布的草稿，名额已占满
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect())
+                .setStatus(SurveyStatusEnum.DRAFT.getStatus()).setVersion(null).setTitle("草稿标题"));
+        TenantUtils.execute(OTHER_TENANT_ID, () -> {
+            optionQuotaMapper.insertBatch(Arrays.asList(
+                    buildQuota(survey.getId(), SurveySlotKeyUtils.option("q_radio", "a"), 3, 3),
+                    buildQuota(survey.getId(), SurveySlotKeyUtils.option("q_radio", "removed"), 3, 0)));
+        });
+        // 准备参数
+        String token = createPreviewToken(survey);
+
+        // 调用：请求没有租户上下文
+        SurveyFormRespVO respVO = shareService.getPreviewForm(token);
+        // 断言：返回草稿内容，不含计分规则
+        assertNull(respVO.getVersion());
+        assertEquals("草稿标题", respVO.getTitle());
+        assertFalse(respVO.getAnonymous());
+        assertEquals(buildSchema().getQuestions().size(), respVO.getSchema().getQuestions().size());
+        assertNull(respVO.getSchema().getEvaluation());
+        // 断言：名额按上限演示，不返回已删除的选项
+        assertEquals(1, respVO.getQuotas().size());
+        assertEquals("a", respVO.getQuotas().get(0).getItemKey());
+        assertEquals(3, respVO.getQuotas().get(0).getRemain());
+        assertFalse(respVO.getQuotas().get(0).getFull());
+        // 断言：不累计浏览数，且恢复租户上下文
+        assertEquals(0, TenantUtils.execute(OTHER_TENANT_ID, () -> surveyMapper.selectById(survey.getId())).getViewCount());
+        assertNull(TenantContextHolder.getTenantId());
+    }
+
+    @Test
+    public void testGetPreviewForm_published() {
+        // mock 数据：已发布后又修改了草稿
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        TenantUtils.execute(OTHER_TENANT_ID, () -> {
+            surveyMapper.updateById(new SurveyDO().setId(survey.getId()).setTitle("新标题")
+                    .setContent(new SurveySchema().setQuestions(Collections.singletonList(
+                            question("q_new", "input_text", "新题目")))));
+        });
+
+        // 调用
+        SurveyFormRespVO respVO = shareService.getPreviewForm(createPreviewToken(survey));
+        // 断言：取最新草稿，不取线上版本
+        assertEquals("新标题", respVO.getTitle());
+        assertEquals(Collections.singletonList("q_new"),
+                convertList(respVO.getSchema().getQuestions(), SurveyQuestion::getKey));
+    }
+
+    @Test
+    public void testGetPreviewForm_invalid() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        SurveyDO recycled = createSurvey(buildSurvey(new SurveyDO.Collect())
+                .setStatus(SurveyStatusEnum.RECYCLED.getStatus()));
+        // 准备参数
+        String token = createPreviewToken(survey);
+        String expiredToken = createPreviewToken(survey);
+        String recycledToken = createPreviewToken(recycled);
+        Long expire = stringRedisTemplate.getExpire(String.format(PREVIEW_TOKEN, token));
+        stringRedisTemplate.delete(String.format(PREVIEW_TOKEN, expiredToken));
+
+        // 断言：令牌 30 分钟后过期
+        assertTrue(expire > 29 * 60 && expire <= 30 * 60);
+        // 调用，并断言异常：不存在、已过期、问卷在回收站中
+        assertServiceException(() -> shareService.getPreviewForm("notExists"), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.getPreviewForm(expiredToken), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.getPreviewForm(recycledToken), SHARE_CODE_INVALID);
+
+        // mock 方法：租户停用
+        doThrow(new ServiceException(1, "租户已停用")).when(tenantCommonApi).validateTenant(eq(OTHER_TENANT_ID));
+
+        // 调用，并断言异常
+        assertServiceException(() -> shareService.getPreviewForm(token), SHARE_CODE_INVALID);
+    }
+
+    @Test
+    public void testCreatePreviewToken_noPermission() {
+        // mock 方法
+        when(permissionService.validateSurveyReadable(eq(1L), eq(OWNER_ID))).thenThrow(exception(SURVEY_NO_PERMISSION));
+
+        // 调用，并断言异常
+        assertServiceException(() -> shareService.createPreviewToken(1L, OWNER_ID), SURVEY_NO_PERMISSION);
     }
 
     @Test
@@ -817,6 +910,15 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(ANSWER_INVALID.getCode(), exception.getCode());
         assertFalse(exception.getMessage().contains("机密"));
         assertAnswerNotUpdated();
+    }
+
+    /**
+     * 以负责人身份生成预览令牌
+     */
+    private String createPreviewToken(SurveyDO survey) {
+        when(permissionService.validateSurveyReadable(eq(survey.getId()), eq(OWNER_ID)))
+                .thenReturn(TenantUtils.execute(OTHER_TENANT_ID, () -> surveyMapper.selectById(survey.getId())));
+        return shareService.createPreviewToken(survey.getId(), OWNER_ID);
     }
 
     private SurveyDO createSurvey(SurveyDO survey) {

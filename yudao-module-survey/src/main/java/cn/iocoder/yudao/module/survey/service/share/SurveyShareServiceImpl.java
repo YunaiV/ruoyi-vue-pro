@@ -24,6 +24,8 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
+import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyPreviewTokenRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyPreviewTokenRedisDAO.SurveyPreviewToken;
 import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyShareFailRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
@@ -36,6 +38,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestio
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreResult;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryService;
@@ -68,6 +71,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -77,7 +81,10 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 
 /**
- * 问卷分享 Service 实现类
+ * 问卷分享 Service 实现类：公开填报、草稿预览、公开查询
+ *
+ * 除生成预览令牌外无需登录，由短码、查询码或预览令牌定位问卷，切换到问卷所属租户后执行。
+ * 公开填报、公开查询会校验门禁，并拒绝内部问卷
  *
  * @author 芋道源码
  */
@@ -109,6 +116,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
 
     @Resource
     private SurveyShareFailRedisDAO shareFailRedisDAO;
+    @Resource
+    private SurveyPreviewTokenRedisDAO previewTokenRedisDAO;
 
     @Resource
     private SurveyService surveyService;
@@ -283,14 +292,52 @@ public class SurveyShareServiceImpl implements SurveyShareService {
         if (survey == null || !code.equals(survey.getCode()) || !SurveyContentUtils.isPublished(survey)) {
             throw exception(SHARE_CODE_INVALID);
         }
-        // 2. 校验租户
+        // 2. 切换租户执行
+        return executeByTenant(survey.getTenantId(), () -> function.apply(survey));
+    }
+
+    /**
+     * 校验租户有效后，切换到该租户执行；租户停用时提示链接无效
+     */
+    private <T> T executeByTenant(Long tenantId, Callable<T> callable) {
+        // 1. 校验租户
         try {
-            tenantCommonApi.validateTenant(survey.getTenantId());
+            tenantCommonApi.validateTenant(tenantId);
         } catch (ServiceException e) {
             throw exception(SHARE_CODE_INVALID);
         }
-        // 3. 切换租户执行
-        return TenantUtils.execute(survey.getTenantId(), () -> function.apply(survey));
+        // 2. 切换租户执行
+        return TenantUtils.execute(tenantId, callable);
+    }
+
+    // ========== 草稿预览 ==========
+
+    @Override
+    public String createPreviewToken(Long id, Long userId) {
+        SurveyDO survey = surveyService.getSurvey(id, userId);
+        return previewTokenRedisDAO.create(survey.getTenantId(), survey.getId());
+    }
+
+    @Override
+    public SurveyFormRespVO getPreviewForm(String token) {
+        // 1. 校验令牌
+        SurveyPreviewToken previewToken = previewTokenRedisDAO.get(token);
+        if (previewToken == null) {
+            throw exception(SHARE_CODE_INVALID);
+        }
+
+        // 2. 获得草稿；标题、说明与匿名设置同样取草稿态，不取线上版本
+        return executeByTenant(previewToken.getTenantId(), () -> {
+            SurveyDO survey = surveyService.getActiveSurvey(previewToken.getSurveyId());
+            if (survey == null) {
+                throw exception(SHARE_CODE_INVALID);
+            }
+            SurveySchema schema = SurveySchemaUtils.stripForPublic(survey.getContent());
+            return new SurveyFormRespVO().setCode(survey.getCode()).setVersion(survey.getVersion())
+                    .setTitle(survey.getTitle()).setDescription(survey.getDescription()).setAnonymous(survey.getAnonymous())
+                    .setSchema(schema).setQuotas(optionQuotaService.getPreviewQuotaList(survey.getId(), schema))
+                    .setMaxUploadMb(answerQueryService.getMaxUploadMb()).setServerTime(LocalDateTime.now());
+        });
     }
 
     // ========== 公开查询 ==========

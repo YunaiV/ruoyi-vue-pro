@@ -627,7 +627,6 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
                 .setRequestUrl("http://127.0.0.1/old").setRequestBody("{\"a\":1}")
                 .setStatus(status.getStatus()).setSendCount(3)
                 .setNextRetryTime(EXACT_TIME).setLastSendTime(EXACT_TIME);
-        webhookLog.setCreator("");
         webhookLog.setCreateTime(EXACT_TIME);
         webhookLogMapper.insert(webhookLog);
         return webhookLog;
@@ -691,13 +690,11 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
     private SurveyWebhookLogDO createLog(SurveyWebhookPresetEnum preset, SurveyWebhookLogStatusEnum status,
                                          int sendCount) {
         SurveyDO survey = SurveyTestData.buildSurvey().setWebhooks(Collections.singletonList(buildServerWebhook(preset)));
-        survey.setCreator("");
         surveyMapper.insert(survey);
         SurveyWebhookLogDO webhookLog = new SurveyWebhookLogDO().setSurveyId(survey.getId()).setWebhookId("w_1")
                 .setPreset(preset.getPreset()).setEventType(SurveyWebhookEventEnum.ANSWER_SUBMIT.getType()).setAnswerId(1L)
                 .setRequestUrl("http://127.0.0.1/***").setRequestBody("{\"a\":1}")
                 .setStatus(status.getStatus()).setSendCount(sendCount);
-        webhookLog.setCreator("");
         webhookLogMapper.insert(webhookLog);
         return webhookLog;
     }

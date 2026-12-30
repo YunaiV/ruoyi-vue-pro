@@ -10,9 +10,7 @@ import jakarta.validation.Valid;
 import java.util.List;
 
 /**
- * 问卷分享 Service 接口：公开填报、公开查询
- *
- * 无需登录，由短码或查询码定位问卷，切换到问卷所属租户后执行，并校验门禁；拒绝内部问卷
+ * 问卷分享 Service 接口
  *
  * @author 芋道源码
  */
@@ -64,6 +62,25 @@ public interface SurveyShareService {
      * @return 提交结果
      */
     SurveySubmitRespVO submit(@Valid SurveyShareSubmitReqVO reqVO, String ip, String userAgent);
+
+    // ========== 草稿预览 ==========
+
+    /**
+     * 生成草稿预览令牌，要求问卷的可见权限
+     *
+     * @param id 问卷编号
+     * @param userId 用户编号
+     * @return 预览令牌，30 分钟内有效
+     */
+    String createPreviewToken(Long id, Long userId);
+
+    /**
+     * 获得草稿预览表单；不要求已发布，不累计浏览数，名额按设置的上限演示
+     *
+     * @param token 预览令牌
+     * @return 填报表单；尚未发布时版本号为空
+     */
+    SurveyFormRespVO getPreviewForm(String token);
 
     // ========== 公开查询 ==========
 

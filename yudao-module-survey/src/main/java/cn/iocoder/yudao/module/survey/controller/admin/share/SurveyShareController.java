@@ -78,6 +78,15 @@ public class SurveyShareController {
         return success(shareService.submit(reqVO, getClientIP(), getUserAgent()));
     }
 
+    // ========== 草稿预览 ==========
+
+    @GetMapping("/preview")
+    @Operation(summary = "查询草稿预览表单")
+    @Parameter(name = "token", description = "预览令牌", required = true, example = "0d5f1c7e9a3b4c6d8e2f1a0b9c8d7e6f")
+    public CommonResult<SurveyFormRespVO> getPreviewForm(@RequestParam("token") String token) {
+        return success(shareService.getPreviewForm(token));
+    }
+
     // ========== 公开查询 ==========
 
     @GetMapping("/query/get")

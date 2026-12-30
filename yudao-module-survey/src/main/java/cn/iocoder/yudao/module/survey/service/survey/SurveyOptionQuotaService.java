@@ -110,6 +110,15 @@ public interface SurveyOptionQuotaService {
     List<SurveyQuotaRespVO> getPublicQuotaList(Long surveyId, SurveySchema schema);
 
     /**
+     * 获得草稿预览的名额，按设置的上限演示，不使用真实占用
+     *
+     * @param surveyId 问卷编号
+     * @param schema 草稿内容
+     * @return 名额余量列表
+     */
+    List<SurveyQuotaRespVO> getPreviewQuotaList(Long surveyId, SurveySchema schema);
+
+    /**
      * 是否有「满额停收」的名额已满
      *
      * @param surveyId 问卷编号

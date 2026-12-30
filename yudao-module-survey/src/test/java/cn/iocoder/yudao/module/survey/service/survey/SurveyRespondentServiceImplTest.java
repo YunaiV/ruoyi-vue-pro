@@ -879,7 +879,6 @@ public class SurveyRespondentServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyRespondentDO respondent = new SurveyRespondentDO().setSurveyId(survey.getId())
                 .setType(SurveyRespondentTypeEnum.INTERNAL.getType()).setSource(source.getSource()).setUserId(userId)
                 .setSubmitCount(submitCount);
-        respondent.setCreator("");
         respondentMapper.insert(respondent);
         return respondent;
     }
@@ -890,7 +889,6 @@ public class SurveyRespondentServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setType(SurveyRespondentTypeEnum.EXTERNAL.getType()).setSource(source.getSource())
                 .setExtKey(extKey).setExtName("张三")
                 .setExtEmail("test@example.com").setSubmitCount(submitCount);
-        respondent.setCreator("");
         respondentMapper.insert(respondent);
         return respondent;
     }

@@ -25,4 +25,13 @@ public interface RedisKeyConstants {
      */
     String SHARE_FAIL = "survey:share_fail:%s:%s";
 
+    /**
+     * 草稿预览令牌
+     *
+     * KEY 格式：survey:preview_token:{token}
+     * VALUE 数据类型：String 格式为 {tenantId}:{surveyId}
+     * 过期时间：30 分钟
+     */
+    String PREVIEW_TOKEN = "survey:preview_token:%s";
+
 }

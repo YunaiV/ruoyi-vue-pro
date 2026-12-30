@@ -904,7 +904,6 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
         } else {
             respondent.setExtKey(RandomUtil.randomString(16));
         }
-        respondent.setCreator("");
         respondentMapper.insert(respondent);
     }
 

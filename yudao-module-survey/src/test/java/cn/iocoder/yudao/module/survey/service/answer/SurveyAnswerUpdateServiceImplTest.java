@@ -1343,7 +1343,6 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     private SurveyRespondentDO createRespondent(Integer submitCount) {
         SurveyRespondentDO newRespondent = new SurveyRespondentDO().setSurveyId(submittedSurvey.getId()).setType(1).setSource(1)
                 .setUserId(USER_ID).setSubmitCount(submitCount);
-        newRespondent.setCreator("");
         respondentMapper.insert(newRespondent);
         return newRespondent;
     }

@@ -358,6 +358,19 @@ public class SurveyOptionQuotaServiceImpl implements SurveyOptionQuotaService {
     }
 
     @Override
+    public List<SurveyQuotaRespVO> getPreviewQuotaList(Long surveyId, SurveySchema schema) {
+        // 1. 查询名额，跳过草稿中已删除的题目或选项
+        Map<String, SurveyQuestion> questionMap = SurveySchemaUtils.getQuestionMap(schema);
+        List<SurveyOptionQuotaDO> quotas = filterList(optionQuotaMapper.selectListBySurveyId(surveyId, null),
+                quota -> SurveySlotUtils.exists(questionMap, buildSlot(quota)));
+
+        // 2. 按上限构建名额余量
+        return convertList(quotas, quota -> new SurveyQuotaRespVO().setQuestionKey(quota.getQuestionKey())
+                .setType(quota.getType()).setItemKey(quota.getItemKey())
+                .setRemain(quota.getLimitCount()).setFull(quota.getLimitCount() <= 0).setExpired(false));
+    }
+
+    @Override
     public boolean isCollectStopped(Long surveyId, SurveySchema schema) {
         List<SurveyOptionQuotaDO> quotas = optionQuotaMapper.selectListBySurveyIdAndFull(surveyId,
                 SurveyQuotaFullStrategyEnum.STOP_COLLECT.getStrategy());

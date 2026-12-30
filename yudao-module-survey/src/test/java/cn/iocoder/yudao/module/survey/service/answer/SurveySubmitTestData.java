@@ -91,7 +91,6 @@ public class SurveySubmitTestData {
     public static SurveyDO buildSurvey(SurveyDO.Collect collect) {
         SurveyDO survey = SurveyTestData.buildSurvey().setStatus(SurveyStatusEnum.COLLECTING.getStatus())
                 .setVersion(VERSION).setContent(buildSchema()).setCollect(collect);
-        survey.setCreator("");
         return survey;
     }
 
@@ -107,7 +106,6 @@ public class SurveySubmitTestData {
         SurveyRespondentDO respondent = new SurveyRespondentDO().setSurveyId(surveyId).setUserId(userId)
                 .setType(SurveyRespondentTypeEnum.INTERNAL.getType()).setSource(source.getSource())
                 .setSubmitCount(submitCount).setLastSubmitTime(submitCount > 0 ? LocalDateTime.now() : null);
-        respondent.setCreator("");
         return respondent;
     }
 
@@ -124,7 +122,6 @@ public class SurveySubmitTestData {
                 .setQuestionKey(slot.getQuestionKey()).setType(slot.getType()).setItemKey(slot.getItemKey())
                 .setLimitCount(limitCount).setUsedCount(usedCount)
                 .setFullStrategy(SurveyQuotaFullStrategyEnum.DISABLE_OPTION.getStrategy());
-        quota.setCreator("");
         return quota;
     }
 
@@ -153,7 +150,6 @@ public class SurveySubmitTestData {
                 .setVersion(VERSION).setChannelCode("default").setStatus(SurveyAnswerStatusEnum.VALID.getStatus())
                 .setAnswers(map(answers))
                 .setEndTime(LocalDateTime.now()).setDuration(60).setAnonymous(false);
-        answer.setCreator("");
         return answer;
     }
 

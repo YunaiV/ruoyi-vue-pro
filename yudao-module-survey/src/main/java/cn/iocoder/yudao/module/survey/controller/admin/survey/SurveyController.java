@@ -21,6 +21,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveyS
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.*;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
+import cn.iocoder.yudao.module.survey.service.share.SurveyShareService;
 import cn.iocoder.yudao.module.survey.service.survey.*;
 import cn.iocoder.yudao.module.survey.util.SurveyContentUtils;
 import io.swagger.v3.oas.annotations.Operation;
@@ -55,6 +56,8 @@ public class SurveyController {
     private SurveyVersionService versionService;
     @Resource
     private SurveyPermissionService permissionService;
+    @Resource
+    private SurveyShareService shareService;
 
     // ========== 问卷 ==========
 
@@ -196,6 +199,14 @@ public class SurveyController {
     public CommonResult<Boolean> saveDraft(@Valid @RequestBody SurveyDraftSaveReqVO saveReqVO) {
         surveyService.saveDraft(saveReqVO, getLoginUserId());
         return success(true);
+    }
+
+    @PostMapping("/create-preview-token")
+    @Operation(summary = "生成草稿预览令牌")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('survey:survey:query')")
+    public CommonResult<String> createPreviewToken(@RequestParam("id") Long id) {
+        return success(shareService.createPreviewToken(id, getLoginUserId()));
     }
 
     @PostMapping("/publish-check")
