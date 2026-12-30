@@ -65,6 +65,18 @@ public interface ExamAnswerMapper extends BaseMapperX<ExamAnswerDO> {
                 .orderByAsc(ExamAnswerDO::getAttemptIndex));
     }
 
+    default List<ExamAnswerDO> selectListByExaminationId(Long examinationId) {
+        return selectList(ExamAnswerDO::getExaminationId, examinationId);
+    }
+
+    default List<ExamAnswerDO> selectListByExaminationIdAndStatusAndSubmitTime(Long examinationId, Integer status,
+                                                                               LocalDateTime[] submitTime) {
+        return selectList(new LambdaQueryWrapperX<ExamAnswerDO>()
+                .eqIfPresent(ExamAnswerDO::getExaminationId, examinationId)
+                .eq(ExamAnswerDO::getStatus, status)
+                .betweenIfPresent(ExamAnswerDO::getSubmitTime, submitTime));
+    }
+
     default List<ExamAnswerDO> selectListByExaminationIdAndStatuses(Long examinationId, Collection<Integer> statuses) {
         return selectList(new LambdaQueryWrapperX<ExamAnswerDO>()
                 .eq(ExamAnswerDO::getExaminationId, examinationId)

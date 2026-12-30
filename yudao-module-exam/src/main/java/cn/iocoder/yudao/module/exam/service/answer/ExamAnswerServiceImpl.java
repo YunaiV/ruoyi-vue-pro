@@ -10,6 +10,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
 import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.monitor.ExamMonitorAnswerPageReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamCheatEventPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.home.vo.ExamHomeRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerBaseReqVO;
@@ -977,6 +978,17 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
     }
 
     @Override
+    public List<ExamAnswerDO> getAnswerListByExaminationId(Long examinationId) {
+        return answerMapper.selectListByExaminationId(examinationId);
+    }
+
+    @Override
+    public List<ExamAnswerDO> getFinishedAnswerListBySubmitTime(Long examinationId, LocalDateTime[] submitTime) {
+        return answerMapper.selectListByExaminationIdAndStatusAndSubmitTime(
+                examinationId, ExamAnswerStatusEnum.FINISHED.getStatus(), submitTime);
+    }
+
+    @Override
     public PageResult<ExamAnswerDO> getSubmittedAnswerPage(PageParam pageParam, Long userId) {
         return answerMapper.selectPageByUserIdAndNotStatus(pageParam, userId,
                 ExamAnswerStatusEnum.ANSWERING.getStatus());
@@ -1116,6 +1128,11 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
     }
 
     @Override
+    public List<ExamAnswerQuestionDO> getAnsweredQuestionListByExaminationId(Long examinationId) {
+        return answerQuestionMapper.selectAnsweredListByExaminationId(examinationId, ExamAnswerQuestionDO.EMPTY_ANSWER);
+    }
+
+    @Override
     public List<ExamQuestionScoreStatRespBO> getQuestionScoreStatList(Long examinationId) {
         return answerQuestionMapper.selectScoreStatListByExaminationId(examinationId, ExamAnswerStatusEnum.FINISHED.getStatus());
     }
@@ -1130,6 +1147,16 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
     @Override
     public List<ExamAnswerEventDO> getAnswerEventList(Long answerId) {
         return answerEventMapper.selectListByAnswerId(answerId);
+    }
+
+    @Override
+    public PageResult<ExamAnswerEventDO> getCheatEventPage(ExamCheatEventPageReqVO pageReqVO) {
+        return answerEventMapper.selectPageByEventTypes(pageReqVO, ExamEventTypeEnum.CHEAT_TYPES);
+    }
+
+    @Override
+    public Map<Integer, Long> getAnswerEventCountMap(Long examinationId) {
+        return answerEventMapper.selectCountMapGroupByEventType(examinationId);
     }
 
 }

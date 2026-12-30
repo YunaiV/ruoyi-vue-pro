@@ -514,6 +514,7 @@ INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_i
 (26031, '试卷管理', '', 2, 1, 26030, 'paper', 'ep:tickets', 'exam/paper/index', 'ExamPaper', 0, b'1', b'1', b'1', '1', '1'),
 (26032, '考试管理', '', 2, 2, 26030, 'examination', 'ep:timer', 'exam/examination/index', 'ExamExamination', 0, b'1', b'1', b'1', '1', '1'),
 (26033, '阅卷工作台', '', 2, 3, 26030, 'mark', 'ep:edit-pen', 'exam/mark/index', 'ExamMarkWorkbench', 0, b'1', b'1', b'1', '1', '1'),
+(26034, '成绩查询', '', 2, 4, 26030, 'score', 'ep:data-analysis', 'exam/score/index', 'ExamScore', 0, b'1', b'1', b'1', '1', '1'),
 (26050, '证书管理', '', 1, 30, 26000, 'certificate', 'ep:medal', NULL, 'ExamCertDir', 0, b'1', b'1', b'1', '1', '1'),
 (26051, '证书模板', '', 2, 1, 26050, 'template', 'ep:postcard', 'exam/certificate/template/index', 'ExamCertificateTemplate', 0, b'1', b'1', b'1', '1', '1'),
 (26052, '证书记录', '', 2, 2, 26050, 'record', 'ep:trophy', 'exam/certificate/record/index', 'ExamCertificate', 0, b'1', b'1', b'1', '1', '1'),
@@ -566,7 +567,9 @@ INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_i
 (26141, '证书记录颁发', 'exam:certificate:issue', 3, 2, 26052, '', '', '', '', 0, b'1', b'1', b'1', '1', '1'),
 (26142, '证书记录吊销', 'exam:certificate:revoke', 3, 3, 26052, '', '', '', '', 0, b'1', b'1', b'1', '1', '1'),
 (26144, '证书记录下载', 'exam:certificate:download', 3, 5, 26052, '', '', '', '', 0, b'1', b'1', b'1', '1', '1'),
-(26145, '证书记录导出', 'exam:certificate:export', 3, 6, 26052, '', '', '', '', 0, b'1', b'1', b'1', '1', '1');
+(26145, '证书记录导出', 'exam:certificate:export', 3, 6, 26052, '', '', '', '', 0, b'1', b'1', b'1', '1', '1'),
+(26146, '成绩查询', 'exam:score:query', 3, 1, 26034, '', '', '', '', 0, b'1', b'1', b'1', '1', '1'),
+(26147, '成绩导出', 'exam:score:export', 3, 2, 26034, '', '', '', '', 0, b'1', b'1', b'1', '1', '1');
 
 -- ----------------------------
 -- 字典（类型编号段 26001 ~ 26016，数据编号段 26001 ~ 26060）

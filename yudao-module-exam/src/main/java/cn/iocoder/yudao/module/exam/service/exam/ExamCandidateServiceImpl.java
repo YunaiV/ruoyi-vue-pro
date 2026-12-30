@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandi
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidateImportExcelVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidateImportRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidatePageReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamScorePageReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamCandidateDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
@@ -485,6 +486,15 @@ public class ExamCandidateServiceImpl implements ExamCandidateService {
             userIds = userIds == null ? deptUserIds : CollUtil.intersectionDistinct(userIds, deptUserIds);
         }
         return userIds;
+    }
+
+    @Override
+    public PageResult<ExamCandidateDO> getScoreCandidatePage(ExamScorePageReqVO pageReqVO, Collection<Long> userIds,
+                                                             Collection<Long> validAnswerIds) {
+        if ((userIds != null && userIds.isEmpty()) || (validAnswerIds != null && validAnswerIds.isEmpty())) {
+            return PageResult.empty();
+        }
+        return candidateMapper.selectPageByScore(pageReqVO, userIds, validAnswerIds);
     }
 
     @Override

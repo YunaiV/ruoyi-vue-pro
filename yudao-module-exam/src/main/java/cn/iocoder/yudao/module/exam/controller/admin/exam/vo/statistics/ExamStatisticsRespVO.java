@@ -58,6 +58,15 @@ public class ExamStatisticsRespVO {
         @Schema(description = "最低分", example = "40")
         private BigDecimal minScore;
 
+        @Schema(description = "总体标准差，不包含违纪；没有出分的考生时为空", example = "12.35")
+        private BigDecimal sdScore;
+
+        @Schema(description = "切屏总次数", requiredMode = Schema.RequiredMode.REQUIRED, example = "15")
+        private Long switchCount;
+
+        @Schema(description = "监考警告总次数", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+        private Long warnCount;
+
     }
 
     @Schema(description = "得分率分段")

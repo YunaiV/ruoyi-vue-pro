@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.exam.service.answer;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.monitor.ExamMonitorAnswerPageReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamCheatEventPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.home.vo.ExamHomeRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerBaseReqVO;
@@ -317,6 +318,23 @@ public interface ExamAnswerService {
     Map<Long, List<ExamAnswerDO>> getAnswerListMapByCandidateIds(Collection<Long> candidateIds);
 
     /**
+     * 查询考试的全部答卷列表，包含答题中、已作废
+     *
+     * @param examinationId 考试编号
+     * @return 答卷列表
+     */
+    List<ExamAnswerDO> getAnswerListByExaminationId(Long examinationId);
+
+    /**
+     * 按交卷时间，查询已完成的答卷列表
+     *
+     * @param examinationId 考试编号；为空时查询全部考试
+     * @param submitTime 交卷时间范围
+     * @return 答卷列表
+     */
+    List<ExamAnswerDO> getFinishedAnswerListBySubmitTime(Long examinationId, LocalDateTime[] submitTime);
+
+    /**
      * 查询本人的已交卷答卷分页
      *
      * @param pageParam 分页参数
@@ -472,6 +490,14 @@ public interface ExamAnswerService {
     ExamAnswerQuestionDO getAnswerQuestionByExaminationIdAndQuestionId(Long examinationId, Long questionId);
 
     /**
+     * 查询考试中已作答的答卷试题列表，只包含答卷编号与更新时间
+     *
+     * @param examinationId 考试编号
+     * @return 答卷试题列表
+     */
+    List<ExamAnswerQuestionDO> getAnsweredQuestionListByExaminationId(Long examinationId);
+
+    /**
      * 查询考试的单题得分统计
      *
      * @param examinationId 考试编号
@@ -496,5 +522,21 @@ public interface ExamAnswerService {
      * @return 事件列表
      */
     List<ExamAnswerEventDO> getAnswerEventList(Long answerId);
+
+    /**
+     * 查询作弊与违纪的事件分页，按发生时间倒序
+     *
+     * @param pageReqVO 分页查询
+     * @return 事件分页
+     */
+    PageResult<ExamAnswerEventDO> getCheatEventPage(ExamCheatEventPageReqVO pageReqVO);
+
+    /**
+     * 查询考试的事件数量
+     *
+     * @param examinationId 考试编号
+     * @return 事件类型与数量的映射；没有发生的类型不返回
+     */
+    Map<Integer, Long> getAnswerEventCountMap(Long examinationId);
 
 }

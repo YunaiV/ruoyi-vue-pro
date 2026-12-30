@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandi
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidateImportExcelVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidateImportRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidatePageReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamScorePageReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamCandidateDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
@@ -185,6 +186,17 @@ public interface ExamCandidateService {
      * @return 考生分页
      */
     PageResult<ExamCandidateDO> getCandidatePage(ExamCandidatePageReqVO pageReqVO);
+
+    /**
+     * 查询成绩的考生分页，只包含正常考生；不传考试编号时查询全部考试
+     *
+     * @param pageReqVO 分页查询
+     * @param userIds 用户编号数组；为 null 时不过滤，为空数组时没有匹配的考生
+     * @param validAnswerIds 有效答卷编号数组；为 null 时不过滤，为空数组时没有匹配的考生
+     * @return 考生分页
+     */
+    PageResult<ExamCandidateDO> getScoreCandidatePage(ExamScorePageReqVO pageReqVO, Collection<Long> userIds,
+                                                      Collection<Long> validAnswerIds);
 
     /**
      * 查询已及格、未持证的考生分页

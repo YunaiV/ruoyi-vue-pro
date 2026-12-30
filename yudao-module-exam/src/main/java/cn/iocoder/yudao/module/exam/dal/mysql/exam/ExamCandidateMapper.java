@@ -7,6 +7,7 @@ import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.MPJLambdaWrapperX;
 import cn.iocoder.yudao.module.exam.controller.admin.certificate.vo.certificate.ExamCertificatePendingUserPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidatePageReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamScorePageReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.certificate.ExamCertificateDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamCandidateDO;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamCandidateStatusEnum;
@@ -44,6 +45,17 @@ public interface ExamCandidateMapper extends BaseMapperX<ExamCandidateDO> {
             query.eq(ExamCandidateDO::getAttemptCount, 0);
         }
         return selectPage(reqVO, query);
+    }
+
+    default PageResult<ExamCandidateDO> selectPageByScore(ExamScorePageReqVO reqVO, Collection<Long> userIds,
+                                                           Collection<Long> validAnswerIds) {
+        return selectPage(reqVO, new LambdaQueryWrapperX<ExamCandidateDO>()
+                .eqIfPresent(ExamCandidateDO::getExaminationId, reqVO.getExaminationId())
+                .inIfPresent(ExamCandidateDO::getUserId, userIds)
+                .inIfPresent(ExamCandidateDO::getValidAnswerId, validAnswerIds)
+                .eqIfPresent(ExamCandidateDO::getPassStatus, reqVO.getPassStatus())
+                .eq(ExamCandidateDO::getStatus, ExamCandidateStatusEnum.NORMAL.getStatus())
+                .orderByDesc(ExamCandidateDO::getId));
     }
 
     default ExamCandidateDO selectByIdForUpdate(Long id) {

@@ -1,13 +1,27 @@
 package cn.iocoder.yudao.module.exam.service.exam;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
+import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
 import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.monitor.ExamMonitorSummaryRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamAnswerActivityRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamCheatEventPageReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamCheatEventRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamQuestionOptionStatRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamRankRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamScorePageReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamScoreRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamStatisticsRespVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerDO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerEventDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamCandidateDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
@@ -15,6 +29,7 @@ import cn.iocoder.yudao.module.exam.dal.dataobject.paper.ExamPaperQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerResultEnum;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerStatusEnum;
+import cn.iocoder.yudao.module.exam.enums.answer.ExamEventTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamPassStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionTypeEnum;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
@@ -25,6 +40,7 @@ import cn.iocoder.yudao.module.exam.util.ExamAnswerUtils;
 import cn.iocoder.yudao.module.exam.util.ExamHtmlUtils;
 import cn.iocoder.yudao.module.exam.util.ExamQuestionUtils;
 import cn.iocoder.yudao.module.exam.util.ExamScoreUtils;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
@@ -32,8 +48,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -85,6 +103,10 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
      * 考生可见的排行榜，最多返回的条数
      */
     private static final int RANK_LIST_LIMIT = 50;
+    /**
+     * 答题活跃度最多的时段数，避免图表过密
+     */
+    private static final int ACTIVITY_BUCKET_LIMIT = 120;
 
     @Resource
     private ExamExaminationService examService;
@@ -99,6 +121,8 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
 
     @Resource
     private AdminUserApi adminUserApi;
+    @Resource
+    private DeptApi deptApi;
 
     // ========== 在考监控 ==========
 
@@ -137,6 +161,7 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
         int failCount = countByPassStatus(candidates, ExamPassStatusEnum.FAILED);
         int violationCount = countByPassStatus(candidates, ExamPassStatusEnum.VIOLATION);
         List<BigDecimal> scores = getScoreList(candidates);
+        Map<Integer, Long> eventCountMap = answerService.getAnswerEventCountMap(exam.getId());
         return new ExamStatisticsRespVO.Overview().setCandidateCount(candidates.size())
                 .setAttendCount(countAttend(candidates))
                 // 未开考，且已经不能再进场，才算缺考
@@ -145,7 +170,29 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
                 .setPassCount(passCount).setFailCount(failCount).setViolationCount(violationCount)
                 .setPassRate(NumberUtils.percent(passCount, passCount + failCount + violationCount))
                 .setAvgScore(NumberUtils.average(scores)).setMaxScore(CollUtil.isEmpty(scores) ? null : Collections.max(scores))
-                .setMinScore(CollUtil.isEmpty(scores) ? null : Collections.min(scores));
+                .setMinScore(CollUtil.isEmpty(scores) ? null : Collections.min(scores))
+                .setSdScore(calculateStandardDeviation(scores))
+                .setSwitchCount(eventCountMap.getOrDefault(ExamEventTypeEnum.SWITCH_SCREEN.getType(), 0L))
+                .setWarnCount(eventCountMap.getOrDefault(ExamEventTypeEnum.WARN.getType(), 0L));
+    }
+
+    /**
+     * 计算总体标准差，保留两位小数并四舍五入
+     *
+     * 使用等价公式 √(n∑x² - (∑x)²) / n，根号内全程精确计算，避免平均分先舍入带来误差
+     *
+     * @param scores 成绩列表
+     * @return 标准差；没有成绩时返回 null
+     */
+    private BigDecimal calculateStandardDeviation(List<BigDecimal> scores) {
+        if (CollUtil.isEmpty(scores)) {
+            return null;
+        }
+        BigDecimal count = BigDecimal.valueOf(scores.size());
+        BigDecimal sum = scores.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal squareSum = scores.stream().map(score -> score.multiply(score)).reduce(BigDecimal.ZERO, BigDecimal::add);
+        double squareRoot = Math.sqrt(count.multiply(squareSum).subtract(sum.multiply(sum)).doubleValue());
+        return BigDecimal.valueOf(squareRoot).divide(count, 2, RoundingMode.HALF_UP);
     }
 
     /**
@@ -313,6 +360,205 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
         ExamAnswerQuestionDO question = answerService.getAnswerQuestionByExaminationIdAndQuestionId(
                 exam.getId(), questionId);
         return question != null ? question.getSnapshot() : null;
+    }
+
+    // ========== 答题活跃度 ==========
+
+    @Override
+    public ExamAnswerActivityRespVO getAnswerActivity(Long examinationId) {
+        // 1. 查询进场、交卷与作答的时间
+        ExamExaminationDO exam = examService.validateExamExists(examinationId);
+        List<ExamAnswerDO> answers = answerService.getAnswerListByExaminationId(examinationId);
+        List<ExamAnswerQuestionDO> questions = answerService.getAnsweredQuestionListByExaminationId(examinationId);
+        Map<Long, ExamAnswerDO> answerMap = convertMap(answers, ExamAnswerDO::getId);
+        List<LocalDateTime> entryTimes = convertList(answers, ExamAnswerDO::getStartTime);
+        List<LocalDateTime> submitTimes = convertList(answers, ExamAnswerDO::getSubmitTime);
+        List<LocalDateTime> answerTimes = convertList(questions,
+                question -> getAnswerTime(question, answerMap.get(question.getAnswerId())));
+
+        // 2. 计算时间范围：取实际答卷的最早进场、最晚活动时间；没有答卷时，取考试的起止时间
+        LocalDateTime beginTime = exam.getStartTime();
+        LocalDateTime endTime = exam.getEndTime();
+        if (CollUtil.isNotEmpty(answers)) {
+            List<LocalDateTime> times = new ArrayList<>(entryTimes);
+            times.addAll(submitTimes);
+            times.addAll(answerTimes);
+            beginTime = Collections.min(times);
+            endTime = Collections.max(times);
+        }
+
+        // 3. 按时长选择粒度，并把首个时段对齐到粒度的整数倍；末尾刚好多出 1 个时段时，并入最后的时段
+        beginTime = beginTime.truncatedTo(ChronoUnit.MINUTES);
+        int intervalMinutes = getActivityIntervalMinutes(Duration.between(beginTime,
+                endTime.truncatedTo(ChronoUnit.MINUTES)).toMinutes());
+        int beginMinutes = beginTime.toLocalTime().toSecondOfDay() / 60;
+        beginTime = beginTime.toLocalDate().atStartOfDay()
+                .plusMinutes((long) beginMinutes / intervalMinutes * intervalMinutes);
+        int bucketCount = (int) Math.min(ACTIVITY_BUCKET_LIMIT,
+                Duration.between(beginTime, endTime).toMinutes() / intervalMinutes + 1);
+
+        // 4. 按时段计数
+        return new ExamAnswerActivityRespVO().setIntervalMinutes(intervalMinutes)
+                .setTimeLabels(buildActivityTimeLabels(beginTime, endTime, intervalMinutes, bucketCount))
+                .setEntryCounts(countByBucket(entryTimes, beginTime, intervalMinutes, bucketCount))
+                .setSubmitCounts(countByBucket(submitTimes, beginTime, intervalMinutes, bucketCount))
+                .setAnswerCounts(countByBucket(answerTimes, beginTime, intervalMinutes, bucketCount));
+    }
+
+    /**
+     * 获得试题的作答时间：取最后更新时间，最晚不超过交卷时间
+     *
+     * 交卷判分、人工阅卷、勘误也会刷新更新时间，不能算作考生在交卷后仍在作答
+     */
+    private LocalDateTime getAnswerTime(ExamAnswerQuestionDO question, ExamAnswerDO answer) {
+        if (answer == null) {
+            return null;
+        }
+        LocalDateTime submitTime = answer.getSubmitTime();
+        return submitTime != null && question.getUpdateTime().isAfter(submitTime) ? submitTime : question.getUpdateTime();
+    }
+
+    /**
+     * 获得答题活跃度的时间粒度：2 小时内为 1 分钟，1 天内为 5 分钟，7 天内为 1 小时，更长为 1 天
+     *
+     * 时段数超过 {@link #ACTIVITY_BUCKET_LIMIT} 时，按基础粒度的整数倍放大
+     *
+     * @param totalMinutes 总时长，单位：分钟
+     * @return 粒度，单位：分钟
+     */
+    private int getActivityIntervalMinutes(long totalMinutes) {
+        int baseMinutes;
+        if (totalMinutes <= Duration.ofHours(2).toMinutes()) {
+            baseMinutes = 1;
+        } else if (totalMinutes <= Duration.ofDays(1).toMinutes()) {
+            baseMinutes = 5;
+        } else if (totalMinutes <= Duration.ofDays(7).toMinutes()) {
+            baseMinutes = 60;
+        } else {
+            baseMinutes = (int) Duration.ofDays(1).toMinutes();
+        }
+        int multiple = (int) Math.ceil((double) totalMinutes / baseMinutes / ACTIVITY_BUCKET_LIMIT);
+        return baseMinutes * Math.max(multiple, 1);
+    }
+
+    /**
+     * 构建时段的标签：粒度不小于 1 天时只展示日期，跨天时展示日期与时间，否则只展示时间
+     */
+    private List<String> buildActivityTimeLabels(LocalDateTime beginTime, LocalDateTime endTime,
+                                                 int intervalMinutes, int bucketCount) {
+        String pattern;
+        if (intervalMinutes >= Duration.ofDays(1).toMinutes()) {
+            pattern = DatePattern.NORM_DATE_PATTERN;
+        } else if (beginTime.toLocalDate().isEqual(endTime.toLocalDate())) {
+            pattern = "HH:mm";
+        } else {
+            pattern = "MM-dd HH:mm";
+        }
+        List<String> labels = new ArrayList<>(bucketCount);
+        for (int i = 0; i < bucketCount; i++) {
+            labels.add(LocalDateTimeUtil.format(beginTime.plusMinutes((long) i * intervalMinutes), pattern));
+        }
+        return labels;
+    }
+
+    private List<Integer> countByBucket(List<LocalDateTime> times, LocalDateTime beginTime,
+                                        int intervalMinutes, int bucketCount) {
+        List<Integer> counts = new ArrayList<>(Collections.nCopies(bucketCount, 0));
+        for (LocalDateTime time : times) {
+            int index = (int) Math.min(bucketCount - 1, Duration.between(beginTime, time).toMinutes() / intervalMinutes);
+            counts.set(index, counts.get(index) + 1);
+        }
+        return counts;
+    }
+
+    // ========== 作弊与违纪 ==========
+
+    @Override
+    public PageResult<ExamCheatEventRespVO> getCheatEventPage(ExamCheatEventPageReqVO pageReqVO) {
+        // 1. 校验考试存在
+        examService.validateExamExists(pageReqVO.getExaminationId());
+
+        // 2. 查询事件分页，并补充考生编号与事件内容
+        PageResult<ExamAnswerEventDO> pageResult = answerService.getCheatEventPage(pageReqVO);
+        Map<Long, ExamAnswerDO> answerMap = answerService.getAnswerMap(
+                convertSet(pageResult.getList(), ExamAnswerEventDO::getAnswerId));
+        List<ExamCheatEventRespVO> list = convertList(pageResult.getList(), event -> {
+            ExamCheatEventRespVO respVO = BeanUtils.toBean(event, ExamCheatEventRespVO.class);
+            if (event.getPayload() != null) {
+                respVO.setMessage(event.getPayload().getMessage());
+            }
+            MapUtils.findAndThen(answerMap, event.getAnswerId(), answer -> respVO.setUserId(answer.getUserId()));
+            return respVO;
+        });
+        return new PageResult<>(list, pageResult.getTotal());
+    }
+
+    // ========== 成绩查询 ==========
+
+    @Override
+    public PageResult<ExamScoreRespVO> getScorePage(ExamScorePageReqVO pageReqVO) {
+        // 1.1 按部门、姓名或账号，筛选用户
+        Set<Long> userIds = getUserIds(pageReqVO.getUserKeyword(), pageReqVO.getDeptId());
+        if (userIds != null && CollUtil.isEmpty(userIds)) {
+            return PageResult.empty();
+        }
+        // 1.2 按交卷时间，筛选已完成的答卷；是否为有效答卷，由考生的有效答卷编号匹配
+        Set<Long> validAnswerIds = null;
+        if (LocalDateTimeUtils.isTimeRangePresent(pageReqVO.getSubmitTime())) {
+            List<ExamAnswerDO> answers = answerService.getFinishedAnswerListBySubmitTime(
+                    pageReqVO.getExaminationId(), pageReqVO.getSubmitTime());
+            validAnswerIds = convertSet(answers, ExamAnswerDO::getId);
+        }
+
+        // 2. 查询考生分页，以及对应的考试、有效答卷
+        PageResult<ExamCandidateDO> pageResult = candidateService.getScoreCandidatePage(pageReqVO, userIds, validAnswerIds);
+        List<ExamCandidateDO> candidates = pageResult.getList();
+        Map<Long, ExamExaminationDO> examMap = examService.getExamMap(
+                convertSet(candidates, ExamCandidateDO::getExaminationId));
+        Map<Long, ExamAnswerDO> answerMap = answerService.getAnswerMap(
+                convertSet(candidates, ExamCandidateDO::getValidAnswerId));
+
+        // 3. 拼接结果
+        List<ExamScoreRespVO> list = convertList(candidates, candidate -> buildScore(candidate,
+                examMap.get(candidate.getExaminationId()), answerMap.get(candidate.getValidAnswerId())));
+        return new PageResult<>(list, pageResult.getTotal());
+    }
+
+    /**
+     * 按姓名或账号、部门（包含下级部门），查询用户编号集合；没有筛选条件时返回 null，和没有匹配的用户区分
+     */
+    private Set<Long> getUserIds(String userKeyword, Long deptId) {
+        if (StrUtil.isBlank(userKeyword) && deptId == null) {
+            return null;
+        }
+        // 1. 查询部门的用户；没有选择部门时查询全部用户，包含已停用的用户，他们的历史成绩仍可查询
+        List<AdminUserRespDTO> users;
+        if (deptId != null) {
+            Set<Long> deptIds = deptApi.getSelfAndChildDeptIdList(Collections.singleton(deptId));
+            users = adminUserApi.getUserListByDeptIds(deptIds);
+        } else {
+            users = new ArrayList<>(adminUserApi.getUserListByStatus(CommonStatusEnum.ENABLE.getStatus()));
+            users.addAll(adminUserApi.getUserListByStatus(CommonStatusEnum.DISABLE.getStatus()));
+        }
+
+        // 2. 按姓名或账号过滤；用户 API 只支持按昵称模糊查询，所以在内存中匹配
+        if (StrUtil.isNotBlank(userKeyword)) {
+            users = filterList(users, user -> StrUtil.containsIgnoreCase(user.getNickname(), userKeyword)
+                    || StrUtil.containsIgnoreCase(user.getUsername(), userKeyword));
+        }
+        return convertSet(users, AdminUserRespDTO::getId);
+    }
+
+    private ExamScoreRespVO buildScore(ExamCandidateDO candidate, ExamExaminationDO exam, ExamAnswerDO answer) {
+        ExamScoreRespVO respVO = BeanUtils.toBean(candidate, ExamScoreRespVO.class);
+        if (exam != null) {
+            respVO.setExaminationName(exam.getName()).setTotalScore(exam.getFullScore()).setPassScore(exam.getPassScore());
+        }
+        if (answer != null) {
+            respVO.setBestAnswerId(answer.getId()).setSubmitTime(answer.getSubmitTime())
+                    .setUsedSeconds(getDurationSeconds(answer)).setSwitchCount(answer.getSwitchCount());
+        }
+        return respVO;
     }
 
     // ========== 成绩排名 ==========

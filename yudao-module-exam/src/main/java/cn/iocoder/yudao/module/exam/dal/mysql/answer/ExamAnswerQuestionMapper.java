@@ -53,6 +53,17 @@ public interface ExamAnswerQuestionMapper extends BaseMapperX<ExamAnswerQuestion
                 .orderByAsc(ExamAnswerQuestionDO::getId));
     }
 
+    /**
+     * 查询考试中已作答的试题；试题快照较大，只返回答卷编号与更新时间
+     */
+    default List<ExamAnswerQuestionDO> selectAnsweredListByExaminationId(Long examinationId, String emptyAnswer) {
+        return selectList(new QueryWrapper<ExamAnswerQuestionDO>()
+                .select("answer_id", "update_time")
+                .eq("examination_id", examinationId)
+                .isNotNull("user_answer")
+                .ne("user_answer", emptyAnswer));
+    }
+
     default ExamAnswerQuestionDO selectFirstByExaminationIdAndQuestionId(Long examinationId, Long questionId) {
         return selectFirstOne(ExamAnswerQuestionDO::getExaminationId, examinationId,
                 ExamAnswerQuestionDO::getQuestionId, questionId);
