@@ -27,6 +27,7 @@ import cn.iocoder.yudao.module.lms.service.course.LmsCourseServiceImpl;
 import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentGroupStatRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserSummaryRespBO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
@@ -705,6 +706,64 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
         // 断言
         assertEquals(1, pageResult.getTotal());
         assertEquals(Collections.singletonList(enrollment.getId()), convertList(pageResult.getList(), LmsEnrollmentDO::getId));
+    }
+
+    @Test
+    public void testGetEnrollmentPage_userIdAndFinishTime() {
+        // mock 数据：一条满足全部条件的选课
+        LocalDateTime finishTime = LocalDateTime.of(2026, 12, 20, 10, 0);
+        LmsEnrollmentDO enrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(1L)
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()).setFinishTime(finishTime));
+        // mock 数据：学员不匹配
+        createEnrollment(new LmsEnrollmentDO().setUserId(OTHER_STUDENT_ID).setCourseId(1L)
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()).setFinishTime(finishTime));
+        // mock 数据：完课时间不在范围内
+        createEnrollment(new LmsEnrollmentDO().setCourseId(2L)
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()).setFinishTime(finishTime.minusDays(10)));
+        // mock 数据：未完课
+        createEnrollment(new LmsEnrollmentDO().setCourseId(3L));
+        // 准备参数
+        LmsEnrollmentPageReqVO reqVO = new LmsEnrollmentPageReqVO().setUserId(STUDENT_ID)
+                .setFinishTime(new LocalDateTime[]{finishTime.minusDays(1), finishTime.plusDays(1)});
+
+        // 调用
+        PageResult<LmsEnrollmentDO> pageResult = enrollmentService.getEnrollmentPage(reqVO);
+        // 断言：只返回该学员在范围内完课的选课
+        assertEquals(1, pageResult.getTotal());
+        assertEquals(Collections.singletonList(enrollment.getId()), convertList(pageResult.getList(), LmsEnrollmentDO::getId));
+    }
+
+    @Test
+    public void testGetEnrollmentUserSummary() {
+        // mock 数据：学员已完成、学习中、未开始的选课
+        createEnrollment(new LmsEnrollmentDO().setCourseId(1L)
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()).setEffectiveDuration(100));
+        createEnrollment(new LmsEnrollmentDO().setCourseId(2L)
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()).setEffectiveDuration(50));
+        createEnrollment(new LmsEnrollmentDO().setCourseId(3L).setEffectiveDuration(0));
+        // mock 数据：已退课、试学的选课，以及其他学员的选课，均不统计
+        createEnrollment(new LmsEnrollmentDO().setCourseId(4L)
+                .setStatus(LmsEnrollmentStatusEnum.WITHDRAWN.getStatus()).setEffectiveDuration(30));
+        createEnrollment(new LmsEnrollmentDO().setCourseId(1L).setPlanId(LmsEnrollmentDO.PLAN_ID_PREVIEW)
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()).setEffectiveDuration(20));
+        createEnrollment(new LmsEnrollmentDO().setUserId(OTHER_STUDENT_ID).setCourseId(1L)
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()).setEffectiveDuration(70));
+
+        // 调用
+        LmsEnrollmentUserSummaryRespBO summary = enrollmentService.getEnrollmentUserSummary(STUDENT_ID);
+        // 断言：只统计学员的有效选课
+        assertEquals(3, summary.getTotalCourseCount());
+        assertEquals(1, summary.getFinishedCourseCount());
+        assertEquals(1, summary.getLearningCourseCount());
+        assertEquals(150L, summary.getTotalEffectiveDuration());
+
+        // 调用：没有选课的学员
+        LmsEnrollmentUserSummaryRespBO emptySummary = enrollmentService.getEnrollmentUserSummary(1024L);
+        // 断言：各项为 0
+        assertEquals(0, emptySummary.getTotalCourseCount());
+        assertEquals(0, emptySummary.getFinishedCourseCount());
+        assertEquals(0, emptySummary.getLearningCourseCount());
+        assertEquals(0L, emptySummary.getTotalEffectiveDuration());
     }
 
     @Test

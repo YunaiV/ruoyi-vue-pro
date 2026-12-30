@@ -2,14 +2,17 @@ package cn.iocoder.yudao.module.lms.dal.mysql.study;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordPageReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsLessonRecordDO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -20,6 +23,18 @@ import java.util.Map;
  */
 @Mapper
 public interface LmsLessonRecordMapper extends BaseMapperX<LmsLessonRecordDO> {
+
+    default PageResult<LmsLessonRecordDO> selectPage(LmsLessonRecordPageReqVO reqVO, Collection<Long> userIds) {
+        return selectPage(reqVO, new LambdaQueryWrapperX<LmsLessonRecordDO>()
+                .eqIfPresent(LmsLessonRecordDO::getCourseId, reqVO.getCourseId())
+                .eqIfPresent(LmsLessonRecordDO::getLessonId, reqVO.getLessonId())
+                .inIfPresent(LmsLessonRecordDO::getUserId, userIds)
+                .eqIfPresent(LmsLessonRecordDO::getFinished, reqVO.getFinished())
+                .betweenIfPresent(LmsLessonRecordDO::getFinishTime, reqVO.getFinishTime())
+                .ge(LmsLessonRecordDO::getPlanId, LmsEnrollmentDO.PLAN_ID_NONE) // 排除试学记录
+                .orderByDesc(LmsLessonRecordDO::getLastHeartbeatTime)
+                .orderByDesc(LmsLessonRecordDO::getId));
+    }
 
     default List<LmsLessonRecordDO> selectListByEnrollmentId(Long enrollmentId) {
         return selectList(LmsLessonRecordDO::getEnrollmentId, enrollmentId);

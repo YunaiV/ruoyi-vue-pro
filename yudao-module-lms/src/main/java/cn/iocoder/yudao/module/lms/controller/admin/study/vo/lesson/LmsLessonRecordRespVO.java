@@ -10,6 +10,37 @@ import java.time.LocalDateTime;
 @Data
 public class LmsLessonRecordRespVO {
 
+    // ========== 仅观看记录分页返回 ==========
+
+    @Schema(description = "课时记录编号", example = "1024")
+    private Long id;
+
+    @Schema(description = "选课编号", example = "1024")
+    private Long enrollmentId;
+
+    @Schema(description = "学员用户编号", example = "1")
+    private Long userId;
+
+    @Schema(description = "学员昵称", example = "张三")
+    private String nickname;
+
+    @Schema(description = "部门名称", example = "研发部")
+    private String deptName;
+
+    @Schema(description = "课程编号", example = "1024")
+    private Long courseId;
+
+    @Schema(description = "课程名称", example = "信息安全必修课")
+    private String courseName;
+
+    @Schema(description = "计划编号，0 表示自主选课", example = "0")
+    private Long planId;
+
+    @Schema(description = "计划名称", example = "新员工培训")
+    private String planName;
+
+    // ========== 课时学习明细 ==========
+
     @Schema(description = "课时编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long lessonId;
 

@@ -3,8 +3,10 @@ package cn.iocoder.yudao.module.lms.service.study;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalHeartbeatReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordVerifyReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
@@ -26,6 +28,10 @@ import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsLearnRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsLessonAccessRespBO;
 import cn.iocoder.yudao.module.lms.service.teaching.LmsHomeworkService;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
@@ -102,6 +108,11 @@ public class LmsLearnServiceImpl implements LmsLearnService {
     @Resource
     @Lazy // 延迟，避免循环依赖报错
     private LmsHomeworkService homeworkService;
+
+    @Resource
+    private AdminUserApi adminUserApi;
+    @Resource
+    private DeptApi deptApi;
 
     @Override
     public LmsEnrollmentDO validateEnrollmentAccess(Long enrollmentId, Long userId) {
@@ -503,6 +514,34 @@ public class LmsLearnServiceImpl implements LmsLearnService {
     @Override
     public List<LmsLessonRecordDO> getLessonRecordListByEnrollmentId(Long enrollmentId) {
         return lessonRecordMapper.selectListByEnrollmentId(enrollmentId);
+    }
+
+    @Override
+    public PageResult<LmsLessonRecordDO> getLessonRecordPage(LmsLessonRecordPageReqVO pageReqVO) {
+        // 1.1 按昵称过滤学员
+        Set<Long> userIds = null;
+        if (StrUtil.isNotBlank(pageReqVO.getNickname())) {
+            List<AdminUserRespDTO> users = adminUserApi.getUserListByNickname(pageReqVO.getNickname());
+            userIds = convertSet(users, AdminUserRespDTO::getId);
+        }
+        // 1.2 按部门过滤学员，包含子部门；课时记录没有冗余部门，按部门下的用户过滤，与昵称同时传入时取交集
+        if (pageReqVO.getDeptId() != null) {
+            List<DeptRespDTO> childDepts = deptApi.getChildDeptList(pageReqVO.getDeptId());
+            Set<Long> deptIds = convertSet(childDepts, DeptRespDTO::getId);
+            deptIds.add(pageReqVO.getDeptId());
+            Set<Long> deptUserIds = convertSet(adminUserApi.getUserListByDeptIds(deptIds), AdminUserRespDTO::getId);
+            if (userIds == null) {
+                userIds = deptUserIds;
+            } else {
+                userIds.retainAll(deptUserIds);
+            }
+        }
+        if (userIds != null && userIds.isEmpty()) {
+            return PageResult.empty();
+        }
+
+        // 2. 查询课时观看记录分页
+        return lessonRecordMapper.selectPage(pageReqVO, userIds);
     }
 
     @Override

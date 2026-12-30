@@ -16,6 +16,9 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @Data
 public class LmsEnrollmentPageReqVO extends PageParam {
 
+    @Schema(description = "学员用户编号", example = "1")
+    private Long userId;
+
     @Schema(description = "学员昵称，模糊匹配", example = "张")
     private String nickname;
 
@@ -36,5 +39,10 @@ public class LmsEnrollmentPageReqVO extends PageParam {
     @Size(min = 2, max = 2, message = "选课时间范围格式不正确")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime[] createTime;
+
+    @Schema(description = "完课时间")
+    @Size(min = 2, max = 2, message = "完课时间范围格式不正确")
+    @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
+    private LocalDateTime[] finishTime;
 
 }

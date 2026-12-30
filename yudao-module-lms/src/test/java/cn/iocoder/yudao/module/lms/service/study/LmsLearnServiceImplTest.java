@@ -1,7 +1,9 @@
 package cn.iocoder.yudao.module.lms.service.study;
 
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalHeartbeatReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordVerifyReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.certificate.LmsCertificateTemplateDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
@@ -48,8 +50,10 @@ import cn.iocoder.yudao.module.lms.service.study.bo.LmsLearnRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsLessonAccessRespBO;
 import cn.iocoder.yudao.module.lms.service.teaching.LmsHomeworkService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.mzt.logapi.context.LogRecordContext;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
@@ -62,14 +66,17 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * {@link LmsLearnServiceImpl} 的单元测试类
@@ -904,6 +911,82 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
         assertNull(getLessonRecord(enrollment, lesson).getVerifyUserId());
     }
 
+    @Test
+    public void testGetLessonRecordPage() {
+        // mock 数据：一条满足全部条件的观看记录
+        LocalDateTime finishTime = LocalDateTime.of(2026, 12, 20, 10, 0);
+        LmsLessonRecordDO record = createLessonRecord(new LmsLessonRecordDO().setFinished(true).setFinishTime(finishTime));
+        // mock 数据：课程不匹配
+        LmsLessonRecordDO otherCourseRecord = createLessonRecord(new LmsLessonRecordDO().setCourseId(2L)
+                .setFinished(true).setFinishTime(finishTime));
+        // mock 数据：课时不匹配
+        LmsLessonRecordDO otherLessonRecord = createLessonRecord(new LmsLessonRecordDO().setLessonId(2L)
+                .setFinished(true).setFinishTime(finishTime));
+        // mock 数据：未完成
+        LmsLessonRecordDO unfinishedRecord = createLessonRecord(new LmsLessonRecordDO().setUserId(OTHER_STUDENT_ID));
+        // mock 数据：完成时间不在范围内
+        LmsLessonRecordDO outOfRangeRecord = createLessonRecord(new LmsLessonRecordDO().setUserId(102L)
+                .setFinished(true).setFinishTime(finishTime.minusDays(10)));
+        // mock 数据：学员视角试学记录
+        createLessonRecord(new LmsLessonRecordDO().setPlanId(LmsEnrollmentDO.PLAN_ID_PREVIEW)
+                .setFinished(true).setFinishTime(finishTime));
+        // 准备参数
+        LmsLessonRecordPageReqVO reqVO = new LmsLessonRecordPageReqVO().setCourseId(1L).setLessonId(1L).setFinished(true)
+                .setFinishTime(new LocalDateTime[]{finishTime.minusDays(1), finishTime.plusDays(1)});
+
+        // 调用
+        PageResult<LmsLessonRecordDO> pageResult = learnService.getLessonRecordPage(reqVO);
+        // 断言：只返回满足条件的非试学记录
+        assertEquals(1, pageResult.getTotal());
+        assertEquals(Collections.singletonList(record.getId()), convertList(pageResult.getList(), LmsLessonRecordDO::getId));
+
+        // 调用：不带筛选条件
+        PageResult<LmsLessonRecordDO> allResult = learnService.getLessonRecordPage(new LmsLessonRecordPageReqVO());
+        // 断言：排除试学记录；最后心跳时间相同时按编号倒序
+        assertEquals(5, allResult.getTotal());
+        assertEquals(5, allResult.getList().size());
+        assertEquals(Arrays.asList(outOfRangeRecord.getId(), unfinishedRecord.getId(), otherLessonRecord.getId(),
+                otherCourseRecord.getId(), record.getId()), convertList(allResult.getList(), LmsLessonRecordDO::getId));
+    }
+
+    @Test
+    public void testGetLessonRecordPage_nicknameAndDeptId() {
+        // mock 数据：三名学员观看同一课时
+        LmsLessonRecordDO record = createLessonRecord(new LmsLessonRecordDO());
+        LmsLessonRecordDO otherRecord = createLessonRecord(new LmsLessonRecordDO().setUserId(OTHER_STUDENT_ID));
+        LmsLessonRecordDO thirdRecord = createLessonRecord(new LmsLessonRecordDO().setUserId(102L));
+        // mock 方法：昵称匹配前两名学员；部门及子部门下为后两名学员
+        when(adminUserApi.getUserListByNickname(eq("张"))).thenReturn(Arrays.asList(
+                new AdminUserRespDTO().setId(STUDENT_ID), new AdminUserRespDTO().setId(OTHER_STUDENT_ID)));
+        when(deptApi.getChildDeptList(eq(DEPT_ID))).thenReturn(Collections.singletonList(new DeptRespDTO().setId(11L)));
+        when(adminUserApi.getUserListByDeptIds(eq(new HashSet<>(Arrays.asList(DEPT_ID, 11L))))).thenReturn(Arrays.asList(
+                new AdminUserRespDTO().setId(OTHER_STUDENT_ID), new AdminUserRespDTO().setId(102L)));
+
+        // 调用：按昵称筛选
+        PageResult<LmsLessonRecordDO> nicknameResult = learnService.getLessonRecordPage(new LmsLessonRecordPageReqVO().setNickname("张"));
+        // 断言
+        assertEquals(new HashSet<>(Arrays.asList(record.getId(), otherRecord.getId())),
+                convertSet(nicknameResult.getList(), LmsLessonRecordDO::getId));
+
+        // 调用：按部门筛选，包含子部门
+        PageResult<LmsLessonRecordDO> deptResult = learnService.getLessonRecordPage(new LmsLessonRecordPageReqVO().setDeptId(DEPT_ID));
+        // 断言
+        assertEquals(new HashSet<>(Arrays.asList(otherRecord.getId(), thirdRecord.getId())),
+                convertSet(deptResult.getList(), LmsLessonRecordDO::getId));
+
+        // 调用：同时按昵称与部门筛选
+        PageResult<LmsLessonRecordDO> bothResult = learnService.getLessonRecordPage(new LmsLessonRecordPageReqVO()
+                .setNickname("张").setDeptId(DEPT_ID));
+        // 断言：取交集
+        assertEquals(Collections.singletonList(otherRecord.getId()), convertList(bothResult.getList(), LmsLessonRecordDO::getId));
+
+        // 调用：昵称没有匹配的学员
+        PageResult<LmsLessonRecordDO> emptyResult = learnService.getLessonRecordPage(new LmsLessonRecordPageReqVO().setNickname("无"));
+        // 断言：返回空分页
+        assertEquals(0, emptyResult.getTotal());
+        assertTrue(emptyResult.getList().isEmpty());
+    }
+
     private LmsCourseDO createCourse() {
         return createCourse(new LmsCourseDO());
     }
@@ -929,6 +1012,32 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
                 .setPlanId(planId).setStatus(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus()).setProgress(BigDecimal.ZERO);
         enrollmentMapper.insert(enrollment);
         return enrollment;
+    }
+
+    /**
+     * 创建观看记录；没有设置时，使用默认选课、学员、课程、课时，自主选课、未完成
+     */
+    private LmsLessonRecordDO createLessonRecord(LmsLessonRecordDO record) {
+        if (record.getEnrollmentId() == null) {
+            record.setEnrollmentId(1L);
+        }
+        if (record.getUserId() == null) {
+            record.setUserId(STUDENT_ID);
+        }
+        if (record.getCourseId() == null) {
+            record.setCourseId(1L);
+        }
+        if (record.getPlanId() == null) {
+            record.setPlanId(LmsEnrollmentDO.PLAN_ID_NONE);
+        }
+        if (record.getLessonId() == null) {
+            record.setLessonId(1L);
+        }
+        if (record.getFinished() == null) {
+            record.setFinished(false);
+        }
+        lessonRecordMapper.insert(record);
+        return record;
     }
 
     private LmsPlanDO createPlan(LmsPlanDO plan) {

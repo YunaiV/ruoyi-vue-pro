@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentGroupStatRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserSummaryRespBO;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -175,6 +176,14 @@ public interface LmsEnrollmentService {
      * @return 选课分页
      */
     PageResult<LmsEnrollmentDO> getMyEnrollmentPage(LmsPortalMyCoursePageReqVO pageReqVO, Long userId);
+
+    /**
+     * 查询学员的学习总览，不含退课与试学
+     *
+     * @param userId 学员用户编号
+     * @return 学习总览；没有选课时各项为 0
+     */
+    LmsEnrollmentUserSummaryRespBO getEnrollmentUserSummary(Long userId);
 
     /**
      * 查询课程的选课数量

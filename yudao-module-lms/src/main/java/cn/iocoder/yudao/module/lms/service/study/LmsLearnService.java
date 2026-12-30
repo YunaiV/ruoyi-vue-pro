@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.lms.service.study;
 
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalHeartbeatReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordVerifyReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
@@ -119,6 +121,14 @@ public interface LmsLearnService {
      * @return 课时学习记录列表
      */
     List<LmsLessonRecordDO> getLessonRecordListByEnrollmentId(Long enrollmentId);
+
+    /**
+     * 查询课时观看记录分页，不含学员视角试学记录
+     *
+     * @param pageReqVO 分页查询
+     * @return 课时观看记录分页
+     */
+    PageResult<LmsLessonRecordDO> getLessonRecordPage(LmsLessonRecordPageReqVO pageReqVO);
 
     /**
      * 查询课时学习记录

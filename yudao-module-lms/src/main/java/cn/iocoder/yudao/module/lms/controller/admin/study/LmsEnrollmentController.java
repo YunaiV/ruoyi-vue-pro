@@ -11,17 +11,20 @@ import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentIdReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentRespVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentUserSummaryRespVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanService;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserSummaryRespBO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
@@ -32,6 +35,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
@@ -78,6 +82,24 @@ public class LmsEnrollmentController {
         PageResult<LmsEnrollmentDO> pageResult = enrollmentService.getEnrollmentPage(pageReqVO);
         List<LmsEnrollmentDO> list = pageResult.getList();
         ExcelUtils.write(response, "学习档案.xls", "数据", LmsEnrollmentRespVO.class, buildEnrollmentList(list));
+    }
+
+    // TODO @AI：按照 agents md 规范，需要有 get 前缀么？
+    @GetMapping("/user-summary")
+    @Operation(summary = "查询学员学习总览")
+    @Parameter(name = "userId", description = "学员用户编号", required = true, example = "1")
+    @PreAuthorize("@ss.hasPermission('lms:study-archive:query')")
+    public CommonResult<LmsEnrollmentUserSummaryRespVO> getEnrollmentUserSummary(@RequestParam("userId") Long userId) {
+        LmsEnrollmentUserSummaryRespBO summary = enrollmentService.getEnrollmentUserSummary(userId);
+        // 拼接学员与部门
+        LmsEnrollmentUserSummaryRespVO respVO = BeanUtils.toBean(summary, LmsEnrollmentUserSummaryRespVO.class).setUserId(userId);
+        AdminUserRespDTO user = adminUserApi.getUser(userId);
+        if (user != null) {
+            respVO.setNickname(user.getNickname());
+            DeptRespDTO dept = user.getDeptId() != null ? deptApi.getDept(user.getDeptId()) : null;
+            respVO.setDeptName(dept != null ? dept.getName() : null);
+        }
+        return success(respVO);
     }
 
     @PutMapping("/withdraw")

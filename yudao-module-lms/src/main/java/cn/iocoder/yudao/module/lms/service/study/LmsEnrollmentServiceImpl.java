@@ -21,6 +21,7 @@ import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentGroupStatRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserSummaryRespBO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -491,6 +492,11 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
 
         // 2. 查询本人选课
         return enrollmentMapper.selectPageByUserIdAndCourseIds(pageReqVO, userId, courseIds);
+    }
+
+    @Override
+    public LmsEnrollmentUserSummaryRespBO getEnrollmentUserSummary(Long userId) {
+        return enrollmentMapper.selectUserSummaryByUserId(userId);
     }
 
     @Override

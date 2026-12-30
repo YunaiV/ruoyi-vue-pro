@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.lms.dal.mysql.study;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
@@ -13,6 +14,7 @@ import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrol
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentGroupStatRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserSummaryRespBO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -37,12 +39,14 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
 
     default PageResult<LmsEnrollmentDO> selectPage(LmsEnrollmentPageReqVO reqVO, Collection<Long> userIds, Collection<Long> deptIds) {
         return selectPage(reqVO, new LambdaQueryWrapperX<LmsEnrollmentDO>()
+                .eqIfPresent(LmsEnrollmentDO::getUserId, reqVO.getUserId())
                 .inIfPresent(LmsEnrollmentDO::getUserId, userIds)
                 .inIfPresent(LmsEnrollmentDO::getDeptId, deptIds)
                 .eqIfPresent(LmsEnrollmentDO::getCourseId, reqVO.getCourseId())
                 .eqIfPresent(LmsEnrollmentDO::getPlanId, reqVO.getPlanId())
                 .eqIfPresent(LmsEnrollmentDO::getStatus, reqVO.getStatus())
                 .betweenIfPresent(LmsEnrollmentDO::getCreateTime, reqVO.getCreateTime())
+                .betweenIfPresent(LmsEnrollmentDO::getFinishTime, reqVO.getFinishTime())
                 .ge(LmsEnrollmentDO::getPlanId, LmsEnrollmentDO.PLAN_ID_NONE)
                 .orderByDesc(LmsEnrollmentDO::getId));
     }
@@ -197,6 +201,30 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
                 .ge("plan_id", LmsEnrollmentDO.PLAN_ID_NONE)
                 .groupBy("dept_id"));
         return BeanUtils.toBean(rows, LmsEnrollmentGroupStatRespBO.class);
+    }
+
+    /**
+     * 统计学员的学习总览，不含退课与试学
+     *
+     * @param userId 学员用户编号
+     * @return 学习总览；没有选课时各项为 0
+     */
+    default LmsEnrollmentUserSummaryRespBO selectUserSummaryByUserId(Long userId) {
+        List<Map<String, Object>> rows = selectMaps(new QueryWrapper<LmsEnrollmentDO>()
+                .select("COUNT(*) AS totalCourseCount",
+                        "COALESCE(SUM(CASE WHEN status = " + LmsEnrollmentStatusEnum.FINISHED.getStatus() + " THEN 1 ELSE 0 END), 0) AS finishedCourseCount",
+                        "COALESCE(SUM(CASE WHEN status = " + LmsEnrollmentStatusEnum.LEARNING.getStatus() + " THEN 1 ELSE 0 END), 0) AS learningCourseCount",
+                        "COALESCE(SUM(effective_duration), 0) AS totalEffectiveDuration")
+                .eq("user_id", userId)
+                .in("status", LmsEnrollmentStatusEnum.ACTIVE_STATUSES)
+                .ge("plan_id", LmsEnrollmentDO.PLAN_ID_NONE));
+        // 不同数据库的聚合结果类型不同（Long、BigDecimal 等），统一按数字转换
+        Map<String, Object> row = CollUtil.getFirst(rows);
+        return new LmsEnrollmentUserSummaryRespBO()
+                .setTotalCourseCount(MapUtil.getInt(row, "totalCourseCount", 0))
+                .setFinishedCourseCount(MapUtil.getInt(row, "finishedCourseCount", 0))
+                .setLearningCourseCount(MapUtil.getInt(row, "learningCourseCount", 0))
+                .setTotalEffectiveDuration(MapUtil.getLong(row, "totalEffectiveDuration", 0L));
     }
 
     /**
