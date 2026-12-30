@@ -24,9 +24,12 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuota
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyDraftSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveySystemKeyEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyCollectStateEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
@@ -55,6 +58,7 @@ import cn.iocoder.yudao.module.survey.util.SurveyItemUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyPrivacyUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyQuestionUtils;
 import cn.iocoder.yudao.module.survey.util.SurveySettingUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyShareQueryUtils;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -98,6 +102,9 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
 
     @Resource
     private SurveyAnswerMapper answerMapper;
+
+    @Resource
+    private SurveyAnswerDraftRedisDAO answerDraftRedisDAO;
 
     @Resource
     private SurveyPermissionService permissionService;
@@ -557,13 +564,62 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
 
     @Override
     public SurveyFormRespVO getForm(SurveyDO survey) {
+        return getForm(survey, null, null);
+    }
+
+    @Override
+    public SurveyFormRespVO getForm(SurveyDO survey, Long userId, SurveyRespondentDO respondent) {
+        // 1. 构建表单
         SurveyVersionDO version = versionService.getVersion(survey.getId(), survey.getVersion());
         SurveySchema schema = versionService.getSchema(survey.getId(), survey.getVersion());
-        return new SurveyFormRespVO().setCode(survey.getCode()).setVersion(version.getVersion())
+        SurveyFormRespVO respVO = new SurveyFormRespVO().setCode(survey.getCode()).setVersion(version.getVersion())
                 .setTitle(version.getTitle()).setDescription(version.getDescription()).setAnonymous(version.getAnonymous())
                 .setQuotas(optionQuotaService.getPublicQuotaList(survey.getId(), schema))
                 .setSchema(SurveySchemaUtils.stripForPublic(schema))
                 .setMaxUploadMb(getMaxUploadMb()).setServerTime(LocalDateTime.now());
+
+        // 2. 填充预填答案
+        fillDraft(respVO, survey, schema, userId, respondent);
+        return respVO;
+    }
+
+    /**
+     * 填充预填答案：优先取云端暂存草稿，其次取上次提交的有效答卷；当前版本已删除的题目不返回
+     */
+    private void fillDraft(SurveyFormRespVO respVO, SurveyDO survey, SurveySchema schema,
+                           Long userId, SurveyRespondentDO respondent) {
+        String identity = SurveyAnswerDraftRedisDAO.buildIdentity(userId, respondent);
+        boolean tempSaveEnabled = identity != null && SurveySettingUtils.isTempSaveEnabled(survey);
+        respVO.setTempSaveEnabled(tempSaveEnabled);
+        if (identity == null) {
+            return;
+        }
+        Set<String> questionKeys = SurveySchemaUtils.getQuestionMap(schema).keySet();
+        // 1. 云端暂存草稿
+        SurveyAnswerDraftRedisDAO.DraftData draft = tempSaveEnabled
+                ? answerDraftRedisDAO.get(survey.getId(), identity) : null;
+        if (draft != null) {
+            Map<String, Object> draftAnswers = SurveyShareQueryUtils.filterAnswers(draft.getAnswers(), questionKeys);
+            if (MapUtil.isNotEmpty(draftAnswers)) {
+                respVO.setDraftAnswers(draftAnswers).setDraftSource(SurveyDraftSourceEnum.DRAFT.getSource())
+                        .setDraftDuration(draft.getDuration());
+                return;
+            }
+        }
+        // 2. 上次提交的有效答卷
+        if (!SurveySettingUtils.isFillLastAnswer(survey)) {
+            return;
+        }
+        SurveyAnswerDO lastAnswer = userId != null
+                ? answerMapper.selectLatestValidBySurveyIdAndUserId(survey.getId(), userId)
+                : answerMapper.selectLatestValidBySurveyIdAndRespondentId(survey.getId(), respondent.getId());
+        if (lastAnswer == null) {
+            return;
+        }
+        Map<String, Object> lastAnswers = SurveyShareQueryUtils.filterAnswers(lastAnswer.getAnswers(), questionKeys);
+        if (MapUtil.isNotEmpty(lastAnswers)) {
+            respVO.setDraftAnswers(lastAnswers).setDraftSource(SurveyDraftSourceEnum.LAST_ANSWER.getSource());
+        }
     }
 
     @Override

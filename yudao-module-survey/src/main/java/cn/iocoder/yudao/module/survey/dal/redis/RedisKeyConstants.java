@@ -34,4 +34,13 @@ public interface RedisKeyConstants {
      */
     String PREVIEW_TOKEN = "survey:preview_token:%s";
 
+    /**
+     * 填写人在云端暂存的答卷草稿
+     *
+     * KEY 格式：survey:answer_draft:{surveyId}:{填写人标识}，标识为 u:{userId} 或 r:{respondentId}
+     * VALUE 数据类型：String 草稿 JSON，包含版本号、答案、作答用时与保存时间
+     * 过期时间：7 天，每次暂存重新计算
+     */
+    String ANSWER_DRAFT = "survey:answer_draft:%d:%s";
+
 }

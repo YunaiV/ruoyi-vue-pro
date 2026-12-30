@@ -78,6 +78,20 @@ public class SurveySettingUtilsTest {
         assertEquals(SurveyResultTypeEnum.THANKS.getType(), defaultCollect.getResultType());
         assertFalse(defaultCollect.getCaptchaEnabled());
         assertFalse(defaultCollect.getOwnerMailEnabled());
+        assertFalse(defaultCollect.getTempSaveEnabled());
+        assertFalse(defaultCollect.getFillLastAnswer());
+    }
+
+    @Test
+    public void testBuildPortableCollect_draft() {
+        // 准备参数
+        SurveyDO.Collect collect = new SurveyDO.Collect().setTempSaveEnabled(true).setFillLastAnswer(true);
+
+        // 调用
+        SurveyDO.Collect result = SurveySettingUtils.buildPortableCollect(collect);
+        // 断言：新问卷为公开访问，不复制暂存与回填
+        assertFalse(result.getTempSaveEnabled());
+        assertFalse(result.getFillLastAnswer());
     }
 
     private static SurveyDO.Channel buildChannel(String code, String name) {

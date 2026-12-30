@@ -27,6 +27,7 @@ import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyPermissionMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyRespondentMapper;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyPermissionLevelEnum;
@@ -84,9 +85,10 @@ import static org.mockito.Mockito.when;
  */
 @Import({SurveyStatisticsServiceImpl.class, SurveyAnswerQueryServiceImpl.class, SurveyRespondentServiceImpl.class,
         SurveyServiceImpl.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
-@MockitoBean(types = {SurveyOptionQuotaService.class, SurveyAnswerUpdateService.class, SurveyWebhookLogService.class,
-        SurveyGroupService.class, SurveyTemplateService.class, SurveyAiClient.class, AdminUserApi.class, FileApi.class,
-        MailSendApi.class, NotifyMessageSendApi.class, WebProperties.class})
+@MockitoBean(types = {SurveyAnswerDraftRedisDAO.class, SurveyOptionQuotaService.class, SurveyAnswerUpdateService.class,
+        SurveyWebhookLogService.class, SurveyGroupService.class, SurveyTemplateService.class, SurveyAiClient.class,
+        AdminUserApi.class, FileApi.class, MailSendApi.class, NotifyMessageSendApi.class,
+        WebProperties.class})
 public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
 
     private static final Long USER_ID = 1L;

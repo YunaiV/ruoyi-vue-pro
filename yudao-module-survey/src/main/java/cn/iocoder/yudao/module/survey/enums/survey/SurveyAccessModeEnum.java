@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.survey.enums.survey;
 
 import cn.iocoder.yudao.framework.common.core.ArrayValuable;
+import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -34,6 +35,13 @@ public enum SurveyAccessModeEnum implements ArrayValuable<Integer> {
     @Override
     public Integer[] array() {
         return ARRAYS;
+    }
+
+    /**
+     * 是否能识别填写人；公开、密码访问不能识别
+     */
+    public static boolean isIdentified(Integer mode) {
+        return ObjectUtils.equalsAny(mode, PRIVATE.mode, WHITELIST.mode);
     }
 
 }

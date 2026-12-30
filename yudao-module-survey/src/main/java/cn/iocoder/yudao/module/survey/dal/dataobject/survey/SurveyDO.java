@@ -218,6 +218,14 @@ public class SurveyDO extends TenantBaseDO {
          * 是否邮件通知负责人
          */
         private Boolean ownerMailEnabled;
+        /**
+         * 是否允许云端暂存续填
+         */
+        private Boolean tempSaveEnabled;
+        /**
+         * 再次填写时，是否自动回填上次提交的答卷
+         */
+        private Boolean fillLastAnswer;
 
     }
 

@@ -46,6 +46,7 @@ import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyPermissionMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyRespondentMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyVersionMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.webhook.SurveyWebhookLogMapper;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
@@ -127,7 +128,7 @@ import static org.mockito.Mockito.*;
 @Import({SurveyServiceImpl.class, SurveyPermissionServiceImpl.class, SurveyGroupServiceImpl.class,
         SurveyVersionServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyRespondentServiceImpl.class,
         SurveyAnswerQueryServiceImpl.class, SurveyAnswerUpdateServiceImpl.class, SurveyWebhookLogServiceImpl.class,
-        SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
+        SurveyAnswerDraftRedisDAO.class, SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
 @ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，连表查询按返回类型映射时需要
 @MockitoBean(types = {SurveyStatisticsService.class, DeptApi.class, FileApi.class,
         MailSendApi.class, NotifyMessageSendApi.class, WebProperties.class})
@@ -1492,6 +1493,64 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testUpdateCollect_draft() {
+        // mock 数据：已发布，并已回收 5 份答卷
+        createSettingSurvey();
+        // 准备参数：开启云端暂存与自动回填
+        SurveySettingUpdateCollectReqVO reqVO = buildCollectReqVO(new SurveyDO.Collect()
+                .setTempSaveEnabled(true).setFillLastAnswer(true))
+                .setRespondentScope(SurveyRespondentScopeEnum.ALL.getScope());
+
+        // 调用，并断言：能识别填写人时，两个开关都生效
+        surveyService.updateCollect(reqVO.setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode()), OWNER_ID);
+        assertDraftSetting(true, true);
+        surveyService.updateCollect(reqVO.setAccessMode(SurveyAccessModeEnum.WHITELIST.getMode()), OWNER_ID);
+        assertDraftSetting(true, true);
+
+        // 调用，并断言：公开访问无法识别填写人，两个开关都关闭
+        surveyService.updateCollect(reqVO.setAccessMode(SurveyAccessModeEnum.PUBLIC.getMode()), OWNER_ID);
+        assertDraftSetting(false, false);
+
+        // 调用，并断言：密码访问同样关闭
+        reqVO.getCollect().setPassword("123456");
+        surveyService.updateCollect(reqVO.setAccessMode(SurveyAccessModeEnum.PASSWORD.getMode()), OWNER_ID);
+        assertDraftSetting(false, false);
+
+        // 调用，并断言：没有传入时，默认关闭
+        surveyService.updateCollect(buildCollectReqVO().setAccessMode(SurveyAccessModeEnum.WHITELIST.getMode()), OWNER_ID);
+        assertDraftSetting(false, false);
+    }
+
+    @Test
+    public void testUpdateCollect_draftAnonymous() {
+        // mock 数据：已发布，并已回收 5 份答卷；匿名问卷
+        createSettingSurvey();
+        surveyMapper.updateById(new SurveyDO().setId(settingSurvey.getId()).setAnonymous(true));
+        // 准备参数
+        SurveySettingUpdateCollectReqVO reqVO = buildCollectReqVO(new SurveyDO.Collect()
+                .setTempSaveEnabled(true).setFillLastAnswer(true))
+                .setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode())
+                .setRespondentScope(SurveyRespondentScopeEnum.ALL.getScope());
+
+        // 调用
+        surveyService.updateCollect(reqVO, OWNER_ID);
+        // 断言：可以暂存，不能回填
+        assertDraftSetting(true, false);
+    }
+
+    @Test
+    public void testGetSurveySetting_draftDefault() {
+        // mock 数据：历史问卷，收集设置中没有暂存与回填
+        createSettingSurvey();
+
+        // 调用
+        SurveySettingRespVO respVO = surveyService.getSurveySetting(settingSurvey.getId(), OWNER_ID);
+        // 断言：返回关闭而不是空
+        assertFalse(respVO.getCollect().getTempSaveEnabled());
+        assertFalse(respVO.getCollect().getFillLastAnswer());
+    }
+
+    @Test
     public void testUpdateCollect_result() {
         // mock 数据：已发布，并已回收 5 份答卷
         createSettingSurvey();
@@ -2265,6 +2324,18 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private SurveyDO getSurvey() {
         return surveyMapper.selectById(settingSurvey.getId());
+    }
+
+    /**
+     * 断言云端暂存与自动回填的开关，保存与查询结果一致
+     */
+    private void assertDraftSetting(boolean tempSaveEnabled, boolean fillLastAnswer) {
+        SurveyDO.Collect dbCollect = getSurvey().getCollect();
+        assertEquals(tempSaveEnabled, dbCollect.getTempSaveEnabled());
+        assertEquals(fillLastAnswer, dbCollect.getFillLastAnswer());
+        SurveySettingRespVO.Collect collect = surveyService.getSurveySetting(settingSurvey.getId(), OWNER_ID).getCollect();
+        assertEquals(tempSaveEnabled, collect.getTempSaveEnabled());
+        assertEquals(fillLastAnswer, collect.getFillLastAnswer());
     }
 
     private void updateMaxAnswerCount(Integer maxAnswerCount) {

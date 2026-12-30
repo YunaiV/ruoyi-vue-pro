@@ -670,8 +670,11 @@ public class SurveyServiceImpl implements SurveyService {
         SurveySettingUtils.validateMaxAnswerCount(survey, maxAnswerCount);
 
         // 3. 更新；不适用的字段清空，避免切换模式后残留
-        boolean identified = internal || SurveyAccessModeEnum.WHITELIST.getMode().equals(accessMode);
-        surveyMapper.updateCollectById(survey.setCollect(collect).setAccessMode(accessMode)
+        boolean identified = SurveyAccessModeEnum.isIdentified(accessMode);
+        survey.setCollect(collect).setAccessMode(accessMode);
+        collect.setTempSaveEnabled(SurveySettingUtils.isTempSaveEnabled(survey))
+                .setFillLastAnswer(SurveySettingUtils.isFillLastAnswer(survey));
+        surveyMapper.updateCollectById(survey
                 .setRespondentScope(internal ? updateReqVO.getRespondentScope() : null)
                 // 公开与密码访问无法识别填写人，只能按 IP 限次
                 .setPerRespondentLimit(identified ? updateReqVO.getPerRespondentLimit() : null)

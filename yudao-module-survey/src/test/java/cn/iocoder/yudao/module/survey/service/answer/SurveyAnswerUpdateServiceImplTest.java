@@ -20,6 +20,7 @@ import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyOptionQuotaMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyRespondentMapper;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveySubmitOutcomeEnum;
@@ -27,6 +28,7 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyIpLimitPeriodEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentScopeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentSourceEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookEventEnum;
@@ -105,8 +107,8 @@ import static org.mockito.Mockito.*;
  */
 @ExtendWith(OutputCaptureExtension.class)
 @Import({SurveyAnswerUpdateServiceImpl.class, SurveyAnswerQueryServiceImpl.class, SurveyServiceImpl.class,
-        SurveyRespondentServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyIpLimitRedisDAO.class,
-        SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
+        SurveyRespondentServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyAnswerDraftRedisDAO.class,
+        SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
 @MockitoBean(types = {SurveyGroupService.class, SurveyTemplateService.class, SurveyAiClient.class,
         DeptApi.class, NotifyMessageSendApi.class})
 public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
@@ -128,6 +130,8 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     private SurveyOptionQuotaMapper optionQuotaMapper;
     @Resource
     private SurveyRespondentMapper respondentMapper;
+    @MockitoSpyBean
+    private SurveyAnswerDraftRedisDAO answerDraftRedisDAO;
 
     @MockitoBean
     private SurveyPermissionService permissionService;
@@ -1224,6 +1228,119 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testSaveAnswerDraft_internal() {
+        // mock 数据：全员问卷，每人 1 次
+        SurveyDO survey = createSurvey(buildDraftSurvey(SurveyAccessModeEnum.PRIVATE));
+        when(adminUserApi.getUser(eq(USER_ID))).thenReturn(new AdminUserRespDTO().setId(USER_ID).setDeptId(10L));
+
+        // 调用：重复暂存
+        answerUpdateService.saveAnswerDraft(buildSubmitBO(survey, "q_name", "张").setUserId(USER_ID));
+        answerUpdateService.saveAnswerDraft(buildSubmitBO(survey, "q_name", "张三").setUserId(USER_ID).setDuration(90));
+        // 断言：保留最后一次；不校验必填，不产生答卷，不登记填报对象
+        SurveyAnswerDraftRedisDAO.DraftData draft = answerDraftRedisDAO.get(survey.getId(), "u:" + USER_ID);
+        assertEquals(SurveySubmitTestData.VERSION, draft.getVersion());
+        assertEquals(map("q_name", "张三"), draft.getAnswers());
+        assertEquals(90, draft.getDuration());
+        assertNotNull(draft.getSavedAt());
+        assertEquals(0L, answerMapper.selectCount());
+        assertEquals(0L, respondentMapper.selectCount());
+
+        // 调用：提交
+        answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a")).setUserId(USER_ID));
+        // 断言：自动清除草稿
+        assertNull(answerDraftRedisDAO.get(survey.getId(), "u:" + USER_ID));
+
+        // 调用，并断言异常：已达限填次数，不能再暂存
+        SurveyRespondentDO respondent = respondentMapper.selectBySurveyIdAndUserId(survey.getId(), USER_ID);
+        assertServiceException(() -> answerUpdateService.saveAnswerDraft(buildSubmitBO(survey, "q_name", "张三")
+                .setUserId(USER_ID).setRespondent(respondent)), SHARE_LIMIT_EXCEEDED);
+    }
+
+    @Test
+    public void testSaveAnswerDraft_whitelist() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildDraftSurvey(SurveyAccessModeEnum.WHITELIST));
+        SurveyRespondentDO respondent = new SurveyRespondentDO().setSurveyId(survey.getId()).setExtKey("1001")
+                .setType(SurveyRespondentTypeEnum.EXTERNAL.getType())
+                .setSource(SurveyRespondentSourceEnum.ASSIGNED.getSource()).setSubmitCount(0);
+        respondentMapper.insert(respondent);
+        String identity = "r:" + respondent.getId();
+
+        // 调用
+        answerUpdateService.saveAnswerDraft(buildSubmitBO(survey, "q_name", "张三").setRespondent(respondent));
+        // 断言
+        assertEquals(map("q_name", "张三"), answerDraftRedisDAO.get(survey.getId(), identity).getAnswers());
+
+        // 调用：提交失败
+        assertAnswerInvalid(buildSubmitBO(survey, "q_name", "张三").setRespondent(respondent));
+        // 断言：草稿保留
+        assertNotNull(answerDraftRedisDAO.get(survey.getId(), identity));
+
+        // 调用：提交成功
+        answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a")).setRespondent(respondent));
+        // 断言：自动清除草稿
+        assertNull(answerDraftRedisDAO.get(survey.getId(), identity));
+    }
+
+    @Test
+    public void testSaveAnswerDraft_notAllowed() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildDraftSurvey(SurveyAccessModeEnum.PRIVATE));
+        SurveyDO publicSurvey = createSurvey(buildDraftSurvey(SurveyAccessModeEnum.PUBLIC));
+        SurveyDO disabledSurvey = createSurvey(buildDraftSurvey(SurveyAccessModeEnum.PRIVATE)
+                .setCollect(new SurveyDO.Collect()));
+        SurveyDO pausedSurvey = createSurvey(buildDraftSurvey(SurveyAccessModeEnum.PRIVATE)
+                .setStatus(SurveyStatusEnum.PAUSED.getStatus()));
+
+        // 调用，并断言异常：无法识别填写人、公开访问、未开启暂存
+        assertServiceException(() -> answerUpdateService.saveAnswerDraft(buildSubmitBO(survey)), SHARE_DRAFT_DISABLED);
+        assertServiceException(() -> answerUpdateService.saveAnswerDraft(buildSubmitBO(publicSurvey)
+                .setUserId(USER_ID)), SHARE_DRAFT_DISABLED);
+        assertServiceException(() -> answerUpdateService.saveAnswerDraft(buildSubmitBO(disabledSurvey)
+                .setUserId(USER_ID)), SHARE_DRAFT_DISABLED);
+
+        // 调用，并断言异常：已暂停收集、版本不存在
+        assertThrows(ServiceException.class, () -> answerUpdateService.saveAnswerDraft(buildSubmitBO(pausedSurvey)
+                .setUserId(USER_ID)));
+        assertServiceException(() -> answerUpdateService.saveAnswerDraft(buildSubmitBO(survey)
+                .setUserId(USER_ID).setVersion(999)), SHARE_VERSION_OUTDATED);
+        verify(answerDraftRedisDAO, never()).save(any(), any(), any());
+    }
+
+    @Test
+    public void testDeleteAnswerDraft() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildDraftSurvey(SurveyAccessModeEnum.PRIVATE));
+        answerUpdateService.saveAnswerDraft(buildSubmitBO(survey, "q_name", "张三").setUserId(USER_ID));
+        answerUpdateService.saveAnswerDraft(buildSubmitBO(survey, "q_name", "李四").setUserId(2L));
+
+        // 调用
+        answerUpdateService.deleteAnswerDraft(survey.getId(), null, USER_ID);
+        // 断言：只清除本人的草稿
+        assertNull(answerDraftRedisDAO.get(survey.getId(), "u:" + USER_ID));
+        assertNotNull(answerDraftRedisDAO.get(survey.getId(), "u:2"));
+
+        // 调用，并断言：没有稳定身份时不处理
+        assertDoesNotThrow(() -> answerUpdateService.deleteAnswerDraft(survey.getId(), null, null));
+    }
+
+    @Test
+    public void testSubmit_clearDraftFailure() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildDraftSurvey(SurveyAccessModeEnum.PRIVATE));
+        when(adminUserApi.getUser(eq(USER_ID))).thenReturn(new AdminUserRespDTO().setId(USER_ID).setDeptId(10L));
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a")).setUserId(USER_ID);
+        // mock 方法
+        doThrow(new IllegalStateException("Redis 异常")).when(answerDraftRedisDAO).delete(any(), any());
+
+        // 调用
+        SurveySubmitRespVO respVO = answerUpdateService.submit(submitBO);
+        // 断言：答卷已提交成功，不受清除失败影响
+        assertEquals(SurveySubmitOutcomeEnum.SUBMITTED.getOutcome(), respVO.getOutcome());
+        assertNotNull(getAnswer(submitBO));
+    }
+
+    @Test
     public void testUploadFile_success() {
         // mock 数据
         SurveyDO survey = createUploadSurvey();
@@ -1396,6 +1513,14 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         surveyMapper.insert(survey);
         when(versionService.getVersion(survey.getId(), SurveySubmitTestData.VERSION)).thenReturn(buildVersion(survey));
         return survey;
+    }
+
+    /**
+     * 构建开启云端暂存的问卷，每人限填 1 次
+     */
+    private static SurveyDO buildDraftSurvey(SurveyAccessModeEnum accessMode) {
+        return buildInternalSurvey(SurveyRespondentScopeEnum.ALL, null).setAccessMode(accessMode.getMode())
+                .setCollect(new SurveyDO.Collect().setTempSaveEnabled(true));
     }
 
     private SurveyOptionQuotaDO createQuota(SurveyDO survey, String optionKey, int limitCount) {

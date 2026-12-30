@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuota
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyUploadRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareDraftSaveReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareGateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerDetailRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerReqVO;
@@ -168,7 +169,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             answerQueryService.validateShareOpen(survey);
             SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
             // 2. 获得表单
-            return answerQueryService.getForm(survey);
+            return answerQueryService.getForm(survey, null, respondent);
         });
     }
 
@@ -208,6 +209,27 @@ public class SurveyShareServiceImpl implements SurveyShareService {
                 submitBO.setCaptchaValidator(() -> validateCaptcha(reqVO.getCaptchaVerification()));
             }
             return answerUpdateService.submit(submitBO);
+        });
+    }
+
+    @Override
+    public void saveDraft(SurveyShareDraftSaveReqVO reqVO, String ip) {
+        executeByCode(reqVO.getCode(), survey -> {
+            // 1. 校验门禁；是否开启暂存、收集状态与填写次数由暂存逻辑校验
+            SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_CHANGED);
+            // 2. 暂存
+            answerUpdateService.saveAnswerDraft(new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
+                    .setVersion(reqVO.getVersion()).setAnswers(reqVO.getAnswers()).setDuration(reqVO.getDuration()));
+            return null;
+        });
+    }
+
+    @Override
+    public void deleteDraft(SurveyShareGateReqVO reqVO, String ip) {
+        executeByCode(reqVO.getCode(), survey -> {
+            SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_CHANGED);
+            answerUpdateService.deleteAnswerDraft(survey.getId(), respondent, null);
+            return null;
         });
     }
 

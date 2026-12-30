@@ -10,17 +10,22 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerColumnRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerDetailRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerExportReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerPageReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyDraftSourceEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
@@ -39,6 +44,7 @@ import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.github.yulichang.autoconfigure.MybatisPlusJoinAutoConfiguration;
 import jakarta.annotation.Resource;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -49,6 +55,7 @@ import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -83,9 +90,11 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import({SurveyAnswerQueryServiceImpl.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
+@Import({SurveyAnswerQueryServiceImpl.class, SurveyAnswerDraftRedisDAO.class, SurveyProperties.class,
+        SurveyTestData.TenantConfiguration.class})
+@ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，连表查询按返回类型映射时需要
 @MockitoBean(types = SurveyOptionQuotaService.class)
-public class SurveyAnswerQueryServiceImplTest extends BaseDbUnitTest {
+public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static final Long USER_ID = 1L;
     private static final String URL_PREFIX = "http://127.0.0.1:48080/admin-api/infra/file/4/get/20260110/";
@@ -95,6 +104,8 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbUnitTest {
 
     @Resource
     private SurveyAnswerMapper answerMapper;
+    @Resource
+    private SurveyAnswerDraftRedisDAO answerDraftRedisDAO;
 
     @MockitoBean
     private SurveyPermissionService permissionService;
@@ -683,6 +694,120 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：文件全部读取失败
         assertServiceException(() -> answerQueryService.exportAnswerAttachment(SURVEY_ID, null, USER_ID),
                 EXPORT_ATTACHMENT_EMPTY);
+    }
+
+    @Test
+    public void testGetForm_draft() {
+        // mock 数据：上次提交的答卷，以及之后暂存的草稿；草稿中含已删除的题目
+        SurveyDO survey = buildFormSurvey(SurveyAccessModeEnum.PRIVATE, false, true, true);
+        insertAnswer(buildAnswer(VERSION, "q_4", "上次"));
+        saveDraft("u:100", "q_4", "草稿", "q_old", choice("o1"));
+
+        // 调用
+        SurveyFormRespVO respVO = answerQueryService.getForm(survey, 100L, null);
+        // 断言：优先恢复草稿，过滤已删除的题目
+        assertTrue(respVO.getTempSaveEnabled());
+        assertDraft(respVO, SurveyDraftSourceEnum.DRAFT, map("q_4", "草稿"), 60);
+
+        // 调用，并断言：草稿不会串到其他填写人，也不返回给未识别的访问
+        assertDraft(answerQueryService.getForm(survey, 101L, null), null, null, null);
+        SurveyFormRespVO publicRespVO = answerQueryService.getForm(survey);
+        assertFalse(publicRespVO.getTempSaveEnabled());
+        assertDraft(publicRespVO, null, null, null);
+
+        // mock 数据：草稿只剩已删除的题目
+        saveDraft("u:100", "q_old", choice("o1"));
+
+        // 调用，并断言：改为回填上次答卷
+        assertDraft(answerQueryService.getForm(survey, 100L, null),
+                SurveyDraftSourceEnum.LAST_ANSWER, map("q_4", "上次"), null);
+    }
+
+    @Test
+    public void testGetForm_draftDisabled() {
+        // mock 数据：曾经暂存草稿，之后关闭了暂存
+        SurveyDO survey = buildFormSurvey(SurveyAccessModeEnum.PRIVATE, false, false, false);
+        insertAnswer(buildAnswer(VERSION, "q_4", "上次"));
+        saveDraft("u:100", "q_4", "草稿");
+
+        // 调用
+        SurveyFormRespVO respVO = answerQueryService.getForm(survey, 100L, null);
+        // 断言：两个开关都关闭时，不返回预填答案
+        assertFalse(respVO.getTempSaveEnabled());
+        assertDraft(respVO, null, null, null);
+    }
+
+    @Test
+    public void testGetForm_draftWhitelist() {
+        // mock 数据
+        SurveyDO survey = buildFormSurvey(SurveyAccessModeEnum.WHITELIST, false, true, true);
+        SurveyRespondentDO respondent = new SurveyRespondentDO().setId(200L);
+        insertAnswer(buildAnswer(VERSION, "q_4", "上次").setUserId(null).setRespondentId(200L));
+        insertAnswer(buildAnswer(VERSION, "q_4", "他人").setUserId(null).setRespondentId(201L));
+
+        // 调用，并断言：没有草稿时，回填该对象上次提交的答卷
+        assertDraft(answerQueryService.getForm(survey, null, respondent),
+                SurveyDraftSourceEnum.LAST_ANSWER, map("q_4", "上次"), null);
+
+        // mock 数据：暂存草稿
+        saveDraft("r:200", "q_4", "草稿");
+
+        // 调用，并断言：优先恢复草稿
+        assertDraft(answerQueryService.getForm(survey, null, respondent),
+                SurveyDraftSourceEnum.DRAFT, map("q_4", "草稿"), 60);
+    }
+
+    @Test
+    public void testGetForm_lastAnswer() {
+        // mock 数据：最近一份已作废，取之前最新的有效答卷；历史版本中有已删除的题目
+        SurveyDO survey = buildFormSurvey(SurveyAccessModeEnum.PRIVATE, false, false, true);
+        insertAnswer(buildAnswer(OLD_VERSION, "q_3", 6));
+        insertAnswer(buildAnswer(OLD_VERSION, "q_3", 9, "q_old", choice("o1")));
+        insertAnswer(buildAnswer(VERSION, "q_3", 1).setStatus(SurveyAnswerStatusEnum.INVALID.getStatus()));
+
+        // 调用
+        SurveyFormRespVO respVO = answerQueryService.getForm(survey, 100L, null);
+        // 断言
+        assertFalse(respVO.getTempSaveEnabled());
+        assertDraft(respVO, SurveyDraftSourceEnum.LAST_ANSWER, map("q_3", 9), null);
+    }
+
+    @Test
+    public void testGetForm_lastAnswerAnonymous() {
+        // mock 数据：匿名问卷，提交时仍保存了用户编号
+        SurveyDO survey = buildFormSurvey(SurveyAccessModeEnum.PRIVATE, true, true, true);
+        insertAnswer(buildAnswer(VERSION, "q_4", "上次").setAnonymous(true));
+
+        // 调用
+        SurveyFormRespVO respVO = answerQueryService.getForm(survey, 100L, null);
+        // 断言：不回填上次答卷，仍然可以暂存
+        assertTrue(respVO.getTempSaveEnabled());
+        assertDraft(respVO, null, null, null);
+    }
+
+    /**
+     * 构建填报的问卷；单测共用一个内存 Redis，清空该问卷上个用例的草稿
+     */
+    private SurveyDO buildFormSurvey(SurveyAccessModeEnum accessMode, boolean anonymous,
+                                     boolean tempSaveEnabled, boolean fillLastAnswer) {
+        answerDraftRedisDAO.delete(SURVEY_ID, "u:100");
+        answerDraftRedisDAO.delete(SURVEY_ID, "r:200");
+        when(versionService.getVersion(eq(SURVEY_ID), eq(VERSION))).thenReturn(buildVersions(anonymous).get(0));
+        return SurveyDO.builder().id(SURVEY_ID).code("aB3dE6gH").version(VERSION).anonymous(anonymous)
+                .accessMode(accessMode.getMode()).collect(new SurveyDO.Collect()
+                        .setTempSaveEnabled(tempSaveEnabled).setFillLastAnswer(fillLastAnswer)).build();
+    }
+
+    private void saveDraft(String identity, Object... answers) {
+        answerDraftRedisDAO.save(SURVEY_ID, identity, new SurveyAnswerDraftRedisDAO.DraftData().setVersion(OLD_VERSION)
+                .setAnswers(map(answers)).setDuration(60).setSavedAt(LocalDateTime.now()));
+    }
+
+    private static void assertDraft(SurveyFormRespVO respVO, SurveyDraftSourceEnum source,
+                                    Map<String, Object> answers, Integer duration) {
+        assertEquals(source != null ? source.getSource() : null, respVO.getDraftSource());
+        assertEquals(answers, respVO.getDraftAnswers());
+        assertEquals(duration, respVO.getDraftDuration());
     }
 
     private void mockAnonymous(boolean anonymous) {

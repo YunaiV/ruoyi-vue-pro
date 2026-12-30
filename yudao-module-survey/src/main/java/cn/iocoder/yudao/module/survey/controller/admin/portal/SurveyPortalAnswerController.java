@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespV
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalAnswerDetailRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalAnswerRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalDraftSaveReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalSubmitReqVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
@@ -79,7 +80,7 @@ public class SurveyPortalAnswerController {
         SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
 
         // 2. 获得表单
-        return success(answerQueryService.getForm(survey).setSurveyId(id));
+        return success(answerQueryService.getForm(survey, getLoginUserId(), respondent).setSurveyId(id));
     }
 
     @GetMapping("/get-quota")
@@ -107,6 +108,32 @@ public class SurveyPortalAnswerController {
                 .setUserId(getLoginUserId()).setClientAnswerId(reqVO.getClientAnswerId())
                 .setVersion(reqVO.getVersion()).setAnswers(reqVO.getAnswers()).setExt(reqVO.getExt())
                 .setDuration(reqVO.getDuration()).setUserIp(getClientIP()).setUserAgent(getUserAgent())));
+    }
+
+    @PostMapping("/save-draft")
+    @Operation(summary = "云端暂存内部问卷草稿")
+    @PreAuthorize("@ss.hasPermission('survey:portal-survey:query')")
+    @ApiAccessLog(enable = false, sanitizeKeys = {"answers"}) // 关闭入库后，控制台仍会打印请求参数
+    public CommonResult<Boolean> saveDraft(@Valid @RequestBody SurveyPortalDraftSaveReqVO reqVO) {
+        // 1. 校验；是否开启暂存、开放状态与限次由暂存逻辑校验
+        SurveyDO survey = surveyService.validateInternalSurvey(reqVO.getSurveyId());
+        SurveyRespondentDO respondent = respondentService.validateUserRespondent(survey, getLoginUserId());
+
+        // 2. 暂存
+        answerUpdateService.saveAnswerDraft(new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
+                .setUserId(getLoginUserId()).setVersion(reqVO.getVersion()).setAnswers(reqVO.getAnswers())
+                .setDuration(reqVO.getDuration()));
+        return success(true);
+    }
+
+    @DeleteMapping("/delete-draft")
+    @Operation(summary = "删除我在云端暂存的内部问卷草稿")
+    @Parameter(name = "surveyId", description = "问卷编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('survey:portal-survey:query')")
+    @ApiAccessLog(enable = false)
+    public CommonResult<Boolean> deleteDraft(@RequestParam("surveyId") Long surveyId) {
+        answerUpdateService.deleteAnswerDraft(surveyId, null, getLoginUserId());
+        return success(true);
     }
 
     @GetMapping("/list")

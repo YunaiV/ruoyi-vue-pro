@@ -6,6 +6,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 @Schema(description = "管理后台 - 问卷填报表单 Response VO")
 @Data
@@ -40,5 +41,17 @@ public class SurveyFormRespVO {
 
     @Schema(description = "单文件上传上限，单位：MB", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer maxUploadMb;
+
+    @Schema(description = "是否支持云端暂存；问卷已开启，且能识别当前填写人时支持", example = "true")
+    private Boolean tempSaveEnabled;
+
+    @Schema(description = "预填答案，来自云端暂存草稿或上次提交的答卷；没有时为空", example = "{\"q1\":\"张三\"}")
+    private Map<String, Object> draftAnswers;
+
+    @Schema(description = "预填答案的来源，参见 SurveyDraftSourceEnum 枚举；没有预填答案时为空", example = "draft")
+    private String draftSource;
+
+    @Schema(description = "云端暂存时已累计的作答用时，单位：秒；仅来源为云端暂存草稿时返回", example = "120")
+    private Integer draftDuration;
 
 }

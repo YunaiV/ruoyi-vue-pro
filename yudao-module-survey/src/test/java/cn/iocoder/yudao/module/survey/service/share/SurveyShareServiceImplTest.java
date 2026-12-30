@@ -11,6 +11,7 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.framework.web.config.WebProperties;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareDraftSaveReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareGateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerDetailRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerReqVO;
@@ -28,10 +29,12 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyOptionQuotaMapper;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyPreviewTokenRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyShareFailRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyDraftSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyCollectStateEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentSourceEnum;
@@ -97,8 +100,8 @@ import static org.mockito.Mockito.*;
  * @author 芋道源码
  */
 @Import({SurveyShareServiceImpl.class, SurveyServiceImpl.class, SurveyAnswerQueryServiceImpl.class,
-        SurveyAnswerUpdateServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyShareFailRedisDAO.class, SurveyIpLimitRedisDAO.class,
-        SurveyPreviewTokenRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
+        SurveyAnswerUpdateServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyShareFailRedisDAO.class,
+        SurveyIpLimitRedisDAO.class, SurveyAnswerDraftRedisDAO.class, SurveyPreviewTokenRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
 @ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，连表查询按返回类型映射时需要
 @MockitoBean(types = {SurveyWebhookLogService.class, SurveyStatisticsService.class,
         SurveyGroupService.class, SurveyTemplateService.class, SurveyAiClient.class, AdminUserApi.class,
@@ -378,6 +381,51 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常：切换租户后保持原错误码
         assertServiceException(() -> shareService.submit(reqVO, ip, ""), SHARE_LIMIT_EXCEEDED);
+    }
+
+    @Test
+    public void testSaveDraft_whitelist() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setTempSaveEnabled(true))
+                .setAccessMode(SurveyAccessModeEnum.WHITELIST.getMode()));
+        // mock 方法
+        when(respondentService.getRespondentByExtKey(eq(survey.getId()), eq("1001"))).thenReturn(
+                new SurveyRespondentDO().setId(1L).setSubmitCount(0)
+                        .setSource(SurveyRespondentSourceEnum.ASSIGNED.getSource()));
+        // 准备参数
+        SurveyShareDraftSaveReqVO reqVO = buildDraftReqVO(survey);
+        SurveyShareGateReqVO gateReqVO = buildGateReqVO(survey).setExtKey("1001");
+
+        // 调用，并断言异常：不在名单
+        reqVO.setExtKey("1002");
+        assertServiceException(() -> shareService.saveDraft(reqVO, ip), SHARE_IDENTITY_INVALID);
+
+        // 调用
+        reqVO.setExtKey("1001");
+        shareService.saveDraft(reqVO, ip);
+        // 断言：换设备后，用相同的凭证恢复
+        SurveyFormRespVO respVO = shareService.getForm(gateReqVO, randomIp());
+        assertTrue(respVO.getTempSaveEnabled());
+        assertEquals(SurveyDraftSourceEnum.DRAFT.getSource(), respVO.getDraftSource());
+        assertEquals(map("q_name", "张三"), respVO.getDraftAnswers());
+        assertEquals(60, respVO.getDraftDuration());
+
+        // 调用
+        shareService.deleteDraft(gateReqVO, ip);
+        // 断言
+        assertNull(shareService.getForm(gateReqVO, ip).getDraftSource());
+    }
+
+    @Test
+    public void testSaveDraft_public() {
+        // mock 数据：公开问卷，残留了暂存开关
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setTempSaveEnabled(true)));
+
+        // 调用，并断言异常：无法识别填写人
+        assertServiceException(() -> shareService.saveDraft(buildDraftReqVO(survey), ip), SHARE_DRAFT_DISABLED);
+
+        // 调用，并断言：表单不展示暂存
+        assertFalse(shareService.getForm(buildGateReqVO(survey), ip).getTempSaveEnabled());
     }
 
     @Test
@@ -927,6 +975,13 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         });
         when(versionService.getVersion(survey.getId(), VERSION)).thenReturn(buildVersion(survey));
         return survey;
+    }
+
+    private static SurveyShareDraftSaveReqVO buildDraftReqVO(SurveyDO survey) {
+        SurveyShareDraftSaveReqVO reqVO = new SurveyShareDraftSaveReqVO().setVersion(VERSION)
+                .setAnswers(map("q_name", "张三")).setDuration(60);
+        reqVO.setCode(survey.getCode());
+        return reqVO;
     }
 
     private static SurveyShareGateReqVO buildGateReqVO(SurveyDO survey) {

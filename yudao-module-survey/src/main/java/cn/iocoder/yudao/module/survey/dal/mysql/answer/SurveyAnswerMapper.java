@@ -74,6 +74,28 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
     }
 
     /**
+     * 查询内部员工最近一份有效答卷；允许多次填写时会有多份，取最新的一份
+     */
+    default SurveyAnswerDO selectLatestValidBySurveyIdAndUserId(Long surveyId, Long userId) {
+        return selectFirstOne(new LambdaQueryWrapperX<SurveyAnswerDO>()
+                .eq(SurveyAnswerDO::getSurveyId, surveyId)
+                .eq(SurveyAnswerDO::getUserId, userId)
+                .eq(SurveyAnswerDO::getStatus, SurveyAnswerStatusEnum.VALID.getStatus())
+                .orderByDesc(SurveyAnswerDO::getId));
+    }
+
+    /**
+     * 查询填报对象最近一份有效答卷；允许多次填写时会有多份，取最新的一份
+     */
+    default SurveyAnswerDO selectLatestValidBySurveyIdAndRespondentId(Long surveyId, Long respondentId) {
+        return selectFirstOne(new LambdaQueryWrapperX<SurveyAnswerDO>()
+                .eq(SurveyAnswerDO::getSurveyId, surveyId)
+                .eq(SurveyAnswerDO::getRespondentId, respondentId)
+                .eq(SurveyAnswerDO::getStatus, SurveyAnswerStatusEnum.VALID.getStatus())
+                .orderByDesc(SurveyAnswerDO::getId));
+    }
+
+    /**
      * 查询被答卷引用的填报对象，只返回对象编号；包含作废的答卷，它们还可以恢复
      */
     default List<SurveyAnswerDO> selectRespondentListBySurveyIdAndRespondentIds(Long surveyId,

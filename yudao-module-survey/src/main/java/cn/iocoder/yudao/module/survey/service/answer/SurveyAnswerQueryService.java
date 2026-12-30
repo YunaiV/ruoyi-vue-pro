@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuota
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryReqBO;
@@ -111,12 +112,22 @@ public interface SurveyAnswerQueryService {
     void validateShareOpen(SurveyDO survey);
 
     /**
-     * 获得填报表单
+     * 获得填报表单，不识别填写人，不返回预填答案
      *
      * @param survey 问卷
      * @return 填报表单
      */
     SurveyFormRespVO getForm(SurveyDO survey);
+
+    /**
+     * 获得填报表单，并按填写人返回预填答案；优先取云端暂存草稿，其次取上次提交的有效答卷
+     *
+     * @param survey 问卷
+     * @param userId 内部员工编号，公开填报为空
+     * @param respondent 填报对象，可为空
+     * @return 填报表单
+     */
+    SurveyFormRespVO getForm(SurveyDO survey, Long userId, SurveyRespondentDO respondent);
 
     /**
      * 获得名额余量

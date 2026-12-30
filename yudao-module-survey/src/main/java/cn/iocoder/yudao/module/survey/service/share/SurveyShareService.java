@@ -63,6 +63,22 @@ public interface SurveyShareService {
      */
     SurveySubmitRespVO submit(@Valid SurveyShareSubmitReqVO reqVO, String ip, String userAgent);
 
+    /**
+     * 通过门禁后云端暂存答卷草稿；仅外部白名单支持，其它访问模式无法识别填写人，抛出异常
+     *
+     * @param reqVO 门禁信息与答案
+     * @param ip 用户 IP
+     */
+    void saveDraft(@Valid SurveyShareDraftSaveReqVO reqVO, String ip);
+
+    /**
+     * 通过门禁后删除云端暂存的答卷草稿
+     *
+     * @param reqVO 门禁信息
+     * @param ip 用户 IP
+     */
+    void deleteDraft(@Valid SurveyShareGateReqVO reqVO, String ip);
+
     // ========== 草稿预览 ==========
 
     /**

@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuota
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyUploadRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareDraftSaveReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareGateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerDetailRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerReqVO;
@@ -76,6 +77,20 @@ public class SurveyShareController {
     @Operation(summary = "提交答卷")
     public CommonResult<SurveySubmitRespVO> submit(@Valid @RequestBody SurveyShareSubmitReqVO reqVO) {
         return success(shareService.submit(reqVO, getClientIP(), getUserAgent()));
+    }
+
+    @PostMapping("/save-draft")
+    @Operation(summary = "云端暂存答卷草稿", description = "仅外部白名单支持")
+    public CommonResult<Boolean> saveDraft(@Valid @RequestBody SurveyShareDraftSaveReqVO reqVO) {
+        shareService.saveDraft(reqVO, getClientIP());
+        return success(true);
+    }
+
+    @PostMapping("/delete-draft")
+    @Operation(summary = "删除云端暂存的答卷草稿")
+    public CommonResult<Boolean> deleteDraft(@Valid @RequestBody SurveyShareGateReqVO reqVO) {
+        shareService.deleteDraft(reqVO, getClientIP());
+        return success(true);
     }
 
     // ========== 草稿预览 ==========

@@ -113,6 +113,7 @@ public interface ErrorCodeConstants {
     ErrorCode SHARE_UPLOAD_INVALID = new ErrorCode(1_061_013_012, "文件不符合要求：{}");
     ErrorCode INTERNAL_NOT_RESPONDENT = new ErrorCode(1_061_013_014, "您不在该问卷的填报范围内");
     ErrorCode SHARE_RATE_LIMITED = new ErrorCode(1_061_013_015, "请求过于频繁，请稍后重试");
+    ErrorCode SHARE_DRAFT_DISABLED = new ErrorCode(1_061_013_016, "该问卷未开启云端暂存");
 
     // ========== 公开查询 1-061-014-000 ==========
     ErrorCode SHARE_QUERY_INVALID = new ErrorCode(1_061_014_000, "查询链接无效或已关闭");

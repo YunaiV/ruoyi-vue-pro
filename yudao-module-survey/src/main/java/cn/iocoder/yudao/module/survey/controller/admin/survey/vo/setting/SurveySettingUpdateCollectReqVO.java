@@ -102,6 +102,12 @@ public class SurveySettingUpdateCollectReqVO {
         @NotNull(message = "是否邮件通知负责人不能为空")
         private Boolean ownerMailEnabled;
 
+        @Schema(description = "是否允许云端暂存续填，为空表示关闭；仅内部员工、外部白名单模式生效", example = "false")
+        private Boolean tempSaveEnabled;
+
+        @Schema(description = "再次填写时，是否自动回填上次提交的答卷，为空表示关闭；仅内部员工、外部白名单模式的非匿名问卷生效", example = "false")
+        private Boolean fillLastAnswer;
+
         @AssertTrue(message = "请选择 IP 限次周期")
         @JsonIgnore
         public boolean isIpLimitValid() {

@@ -19,6 +19,7 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyOptionQuotaDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyOptionQuotaMapper;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyOptionQuotaTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuotaFullStrategyEnum;
@@ -64,8 +65,8 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-@Import({SurveyOptionQuotaServiceImpl.class, SurveyAnswerQueryServiceImpl.class, SurveyProperties.class,
-        SurveyTestData.TenantConfiguration.class})
+@Import({SurveyOptionQuotaServiceImpl.class, SurveyAnswerQueryServiceImpl.class, SurveyAnswerDraftRedisDAO.class,
+        SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
 @MockitoBean(types = {AdminUserApi.class, DeptApi.class, FileApi.class})
 public class SurveyOptionQuotaServiceImplTest extends BaseDbAndRedisUnitTest {
 

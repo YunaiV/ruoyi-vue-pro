@@ -89,6 +89,12 @@ public class SurveySettingRespVO {
         @Schema(description = "是否邮件通知负责人", example = "true")
         private Boolean ownerMailEnabled;
 
+        @Schema(description = "是否允许云端暂存续填", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+        private Boolean tempSaveEnabled;
+
+        @Schema(description = "再次填写时，是否自动回填上次提交的答卷", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+        private Boolean fillLastAnswer;
+
     }
 
     @Schema(description = "投放渠道")

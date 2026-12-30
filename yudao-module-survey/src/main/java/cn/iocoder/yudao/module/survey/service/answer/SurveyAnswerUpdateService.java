@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRes
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyUploadRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
 import jakarta.validation.Valid;
 import org.springframework.web.multipart.MultipartFile;
@@ -67,6 +68,24 @@ public interface SurveyAnswerUpdateService {
      * @return 提交结果；重复提交时只返回重复标识，不返回得分
      */
     SurveySubmitRespVO submit(SurveySubmitReqBO submitBO);
+
+    /**
+     * 云端暂存答卷草稿，覆盖该填写人原有的草稿；不校验答案，不计入答卷
+     * <p>
+     * 调用前需完成身份校验；没有稳定身份或问卷未开启暂存时，抛出异常
+     *
+     * @param submitBO 填写内容，只使用问卷、身份、版本号、答案与作答用时
+     */
+    void saveAnswerDraft(SurveySubmitReqBO submitBO);
+
+    /**
+     * 删除填写人在云端暂存的答卷草稿；没有稳定身份时不处理
+     *
+     * @param surveyId 问卷编号
+     * @param respondent 填报对象，可为空
+     * @param userId 内部员工编号，公开填报为空
+     */
+    void deleteAnswerDraft(Long surveyId, SurveyRespondentDO respondent, Long userId);
 
     /**
      * 自助修改有效答卷的答案，同步更新名额并写入投递日志

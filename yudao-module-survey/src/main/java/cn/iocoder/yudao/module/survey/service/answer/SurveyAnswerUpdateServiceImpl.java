@@ -20,6 +20,7 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.MessageTemplateConstants;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
@@ -110,6 +111,8 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
 
     @Resource
     private SurveyIpLimitRedisDAO ipLimitRedisDAO;
+    @Resource
+    private SurveyAnswerDraftRedisDAO answerDraftRedisDAO;
 
     @Resource
     private SurveyAnswerQueryService answerQueryService;
@@ -419,7 +422,8 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         answerSubmitBO.getAnswer().setRespondentId(respondent != null ? respondent.getId() : null);
         // 3. 落库
         submitAnswerWithIpLimit(submitBO, collect, answerSubmitBO);
-        // 4. 提醒负责人，并构建提交结果
+        // 4. 清除云端草稿，提醒负责人，并构建提交结果
+        clearAnswerDraft(submitBO);
         if (SurveyAnswerStatusEnum.VALID.getStatus().equals(answerSubmitBO.getAnswer().getStatus())) {
             sendOwnerMail(survey, collect);
         }
@@ -568,6 +572,18 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     }
 
     /**
+     * 清除填写人的云端草稿；答卷已经提交成功，清除失败只记录日志，草稿到期后自动删除
+     */
+    private void clearAnswerDraft(SurveySubmitReqBO submitBO) {
+        Long surveyId = submitBO.getSurvey().getId();
+        try {
+            deleteAnswerDraft(surveyId, submitBO.getRespondent(), submitBO.getUserId());
+        } catch (Exception e) {
+            log.error("[clearAnswerDraft][问卷({}) 清除云端草稿失败]", surveyId, e);
+        }
+    }
+
+    /**
      * 提醒负责人有新答卷；答卷已经提交成功，提醒失败只记录日志
      */
     private void sendOwnerMail(SurveyDO survey, SurveyDO.Collect collect) {
@@ -650,6 +666,36 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
             Map<String, Object> answers = answerSubmitBO.getAnswer().getAnswers();
             respVO.setEvaluation(SurveyScoreEngine.score(schema, SurveyLogicEngine.evaluate(schema, answers), answers))
                     .setResultType(resultType);
+        }
+    }
+
+    // ========== 云端暂存 ==========
+
+    @Override
+    public void saveAnswerDraft(SurveySubmitReqBO submitBO) {
+        // 1.1 校验问卷已开启暂存，且能识别填写人
+        SurveyDO survey = submitBO.getSurvey();
+        String identity = SurveyAnswerDraftRedisDAO.buildIdentity(submitBO.getUserId(), submitBO.getRespondent());
+        if (identity == null || !SurveySettingUtils.isTempSaveEnabled(survey)) {
+            throw exception(SHARE_DRAFT_DISABLED);
+        }
+        // 1.2 校验收集状态、限次与版本；不能再提交时，暂存没有意义
+        answerQueryService.validateShareOpen(survey);
+        SurveyRespondentUtils.validateRespondentLimit(survey, submitBO.getRespondent());
+        SurveyVersionDO version = validateVersion(survey, submitBO.getVersion());
+
+        // 2. 保存草稿
+        SurveyAnswerDraftRedisDAO.DraftData draft = new SurveyAnswerDraftRedisDAO.DraftData()
+                .setVersion(version.getVersion()).setAnswers(submitBO.getAnswers())
+                .setDuration(submitBO.getDuration()).setSavedAt(LocalDateTime.now());
+        answerDraftRedisDAO.save(survey.getId(), identity, draft);
+    }
+
+    @Override
+    public void deleteAnswerDraft(Long surveyId, SurveyRespondentDO respondent, Long userId) {
+        String identity = SurveyAnswerDraftRedisDAO.buildIdentity(userId, respondent);
+        if (identity != null) {
+            answerDraftRedisDAO.delete(surveyId, identity);
         }
     }
 

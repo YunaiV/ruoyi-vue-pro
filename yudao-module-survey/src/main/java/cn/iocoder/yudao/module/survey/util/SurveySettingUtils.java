@@ -81,6 +81,23 @@ public class SurveySettingUtils {
     }
 
     /**
+     * 是否开启云端暂存续填；公开、密码访问无法识别填写人，始终关闭
+     */
+    public static boolean isTempSaveEnabled(SurveyDO survey) {
+        return SurveyAccessModeEnum.isIdentified(survey.getAccessMode())
+                && Boolean.TRUE.equals(getCollect(survey).getTempSaveEnabled());
+    }
+
+    /**
+     * 是否开启自动回填上次提交的答卷；公开、密码访问与匿名问卷始终关闭
+     */
+    public static boolean isFillLastAnswer(SurveyDO survey) {
+        return SurveyAccessModeEnum.isIdentified(survey.getAccessMode())
+                && !Boolean.TRUE.equals(survey.getAnonymous())
+                && Boolean.TRUE.equals(getCollect(survey).getFillLastAnswer());
+    }
+
+    /**
      * 是否为系统保留的渠道码
      */
     public static boolean isReservedChannel(String code) {
@@ -108,8 +125,9 @@ public class SurveySettingUtils {
      * @return 新的收集设置
      */
     public static SurveyDO.Collect buildPortableCollect(SurveyDO.Collect collect) {
-        // 1. 没有收集设置时，使用默认值：关闭验证码与负责人邮件，提交后展示感谢页
+        // 1. 没有收集设置时，使用默认值：关闭所有开关，提交后展示感谢页；新问卷为公开访问，暂存与回填不复制
         SurveyDO.Collect result = new SurveyDO.Collect().setCaptchaEnabled(false).setOwnerMailEnabled(false)
+                .setTempSaveEnabled(false).setFillLastAnswer(false)
                 .setResultType(SurveyResultTypeEnum.THANKS.getType());
         if (collect == null) {
             return result;
@@ -163,7 +181,8 @@ public class SurveySettingUtils {
                 .setEndTime(survey.getEndTime()).setMaxAnswerCount(survey.getMaxAnswerCount())
                 .setAnonymous(survey.getAnonymous())
                 .setCollect(BeanUtils.toBean(collect, SurveySettingRespVO.Collect.class)
-                        .setHasPassword(StrUtil.isNotEmpty(collect.getPassword())))
+                        .setHasPassword(StrUtil.isNotEmpty(collect.getPassword()))
+                        .setTempSaveEnabled(isTempSaveEnabled(survey)).setFillLastAnswer(isFillLastAnswer(survey)))
                 .setChannels(convertList(survey.getChannels(),
                         channel -> BeanUtils.toBean(channel, SurveySettingRespVO.Channel.class)))
                 .setEvaluation(survey.getContent().getEvaluation())
