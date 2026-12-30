@@ -351,11 +351,17 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
      */
     static class LimitedToolCallback implements AiToolCallback {
 
+        /**
+         * 原工具
+         */
         private final AiToolCallback delegate;
         /**
          * 本次执行的工具调用总次数，各工具共用
          */
         private final AtomicInteger callCount;
+        /**
+         * 最多允许的调用次数
+         */
         private final int maxCalls;
 
         LimitedToolCallback(AiToolCallback delegate, AtomicInteger callCount, int maxCalls) {

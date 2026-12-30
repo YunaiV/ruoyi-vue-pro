@@ -32,7 +32,7 @@ public class MesWmMiscReceiptDetailDO extends BaseDO {
     @TableId
     private Long id;
     /**
-     * 入库单ID
+     * 入库单 ID
      *
      * 关联 {@link MesWmMiscReceiptDO#getId()}
      */

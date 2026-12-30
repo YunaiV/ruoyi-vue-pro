@@ -50,8 +50,17 @@ import static org.mockito.Mockito.*;
  */
 public class MidjourneyApiUnitTest extends BaseMockitoUnitTest {
 
+    /**
+     * 测试用的接口地址
+     */
     private static final String BASE_URL = "https://mj-proxy.example.com/mj";
+    /**
+     * 测试用的 API Key
+     */
     private static final String API_KEY = "test-mj-api-secret";
+    /**
+     * 测试用的回调地址
+     */
     private static final String NOTIFY_URL = "https://admin.example.com/admin-api/ai/image/midjourney/notify";
 
     @Mock

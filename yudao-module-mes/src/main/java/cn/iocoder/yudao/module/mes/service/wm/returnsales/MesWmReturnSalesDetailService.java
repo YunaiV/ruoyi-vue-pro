@@ -46,7 +46,7 @@ public interface MesWmReturnSalesDetailService {
     /**
      * 按行编号查询明细列表
      *
-     * @param lineId 行ID
+     * @param lineId 行 ID
      * @return 明细列表
      */
     List<MesWmReturnSalesDetailDO> getReturnSalesDetailListByLineId(Long lineId);

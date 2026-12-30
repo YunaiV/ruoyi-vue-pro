@@ -63,7 +63,13 @@ import static org.mockito.Mockito.*;
  */
 public class PayWalletRechargeServiceImplTest extends BaseMockitoUnitTest {
 
+    /**
+     * 充值记录编号
+     */
     private static final long RECHARGE_ID = 41L;
+    /**
+     * 钱包编号
+     */
     private static final long WALLET_ID = 1L;
     /**
      * 充值记录绑定的支付单编号
@@ -73,8 +79,17 @@ public class PayWalletRechargeServiceImplTest extends BaseMockitoUnitTest {
      * 其它支付单编号，例如说其它支付应用中，相同商户订单编号、金额的支付单
      */
     private static final long OTHER_PAY_ORDER_ID = 200L;
+    /**
+     * 实付金额，单位：分
+     */
     private static final int PAY_PRICE = 500;
+    /**
+     * 到账总金额，包含赠送金额，单位：分
+     */
     private static final int TOTAL_PRICE = 600;
+    /**
+     * 支付渠道编码
+     */
     private static final String CHANNEL_CODE = "wx_lite";
     /**
      * 充值记录绑定的退款单编号
@@ -84,10 +99,25 @@ public class PayWalletRechargeServiceImplTest extends BaseMockitoUnitTest {
      * 其它退款单编号
      */
     private static final long OTHER_PAY_REFUND_ID = 400L;
+    /**
+     * 商户退款单号
+     */
     private static final String MERCHANT_REFUND_ID = RECHARGE_ID + "-refund";
+    /**
+     * 用户编号
+     */
     private static final long USER_ID = 10L;
+    /**
+     * 用户类型
+     */
     private static final Integer USER_TYPE = UserTypeEnum.MEMBER.getValue();
+    /**
+     * 用户 IP
+     */
     private static final String USER_IP = "127.0.0.1";
+    /**
+     * 钱包支付的应用标识
+     */
     private static final String WALLET_PAY_APP_KEY = "wallet";
 
     @InjectMocks

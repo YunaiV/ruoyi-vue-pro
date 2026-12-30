@@ -10,7 +10,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * MES 产品SOP DO
+ * MES 产品 SOP DO
  *
  * @author 芋道源码
  */

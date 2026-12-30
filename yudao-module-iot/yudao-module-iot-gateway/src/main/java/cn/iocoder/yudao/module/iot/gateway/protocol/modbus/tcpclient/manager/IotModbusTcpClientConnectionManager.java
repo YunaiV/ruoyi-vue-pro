@@ -41,6 +41,9 @@ import static cn.iocoder.yudao.module.iot.gateway.enums.ErrorCodeConstants.MODBU
 @Slf4j
 public class IotModbusTcpClientConnectionManager {
 
+    /**
+     * 连接的分布式锁 key 前缀，后接 ip:port
+     */
     private static final String LOCK_KEY_PREFIX = "iot:modbus-tcp:connection:";
 
     private final RedissonClient redissonClient;
@@ -309,9 +312,21 @@ public class IotModbusTcpClientConnectionManager {
     @Data
     public static class ModbusConnection {
 
+        /**
+         * 连接 key，格式为 ip:port
+         */
         private String connectionKey;
+        /**
+         * j2mod 的 TCP 主站连接
+         */
         private TCPMasterConnection tcpConnection;
+        /**
+         * 超时时间，单位：毫秒
+         */
         private Integer timeout;
+        /**
+         * 重试间隔，单位：毫秒
+         */
         private Integer retryInterval;
         /**
          * 设备 ID 到 slave ID 的映射

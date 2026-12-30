@@ -24,6 +24,7 @@ function formatResult(result: ${importRespVOType}) {
   return `导入成功数量：${result.successCount}；导入失败数量：${result.failureCount}；${failures}`
 }
 
+/** 供父组件打开导入弹窗 */
 defineExpose({ open })
 </script>
 

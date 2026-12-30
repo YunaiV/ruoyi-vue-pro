@@ -31,7 +31,13 @@ import java.time.Duration;
 @Slf4j
 public class DeepSeekTranscriptionModel implements TranscriptionModel {
 
+    /**
+     * 默认的接口地址
+     */
     public static final String DEFAULT_BASE_URL = "https://api.deepseek.com";
+    /**
+     * 接口路径
+     */
     private static final String PATH = "/v1/tools/asr";
 
     /**

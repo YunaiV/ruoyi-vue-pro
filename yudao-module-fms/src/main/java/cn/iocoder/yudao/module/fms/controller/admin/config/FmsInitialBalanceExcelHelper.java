@@ -51,6 +51,9 @@ import static cn.iocoder.yudao.framework.excel.core.util.PoiExcelUtils.writeText
 @UtilityClass
 public final class FmsInitialBalanceExcelHelper {
 
+    /**
+     * 初始余额导入模板的工作表名称
+     */
     private static final String TEMPLATE_SHEET_NAME = "初始余额模板";
 
     /**

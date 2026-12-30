@@ -30,7 +30,13 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class AiTextToSpeechUtilsTest {
 
+    /**
+     * 测试用的最小语速
+     */
     private static final BigDecimal MIN = new BigDecimal("0.5");
+    /**
+     * 测试用的最大语速
+     */
     private static final BigDecimal MAX = new BigDecimal("2");
 
     @Test

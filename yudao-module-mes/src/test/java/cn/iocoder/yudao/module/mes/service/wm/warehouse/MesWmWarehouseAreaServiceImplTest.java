@@ -23,8 +23,17 @@ import static org.mockito.Mockito.when;
  */
 public class MesWmWarehouseAreaServiceImplTest extends BaseMockitoUnitTest {
 
+    /**
+     * 仓库编号
+     */
     private static final Long WAREHOUSE_ID = 1L;
+    /**
+     * 库区编号
+     */
     private static final Long LOCATION_ID = 10L;
+    /**
+     * 库位编号
+     */
     private static final Long AREA_ID = 100L;
 
     @InjectMocks

@@ -30,10 +30,22 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class TencentOcrModelTest {
 
+    /**
+     * 测试用的 SecretId
+     */
     private static final String SECRET_ID = "AKIDtencentTestId001";
+    /**
+     * 测试用的 SecretKey
+     */
     private static final String SECRET_KEY = "tencentTestSecretKey001";
+    /**
+     * 测试用的 API Key：由 SecretId 和 SecretKey 拼接
+     */
     private static final String API_KEY = SECRET_ID + "|" + SECRET_KEY;
 
+    /**
+     * 测试用的图片
+     */
     private static final byte[] IMAGE = ResourceUtil.readBytes("ocr/yudao-ocr-2026.png");
 
     private OcrStubServer server;

@@ -30,6 +30,9 @@ import java.util.Map;
  */
 public class TongYiWanVideoApi {
 
+    /**
+     * 平台标识
+     */
     public static final String PLATFORM = "tongyi-wan";
 
     /**
@@ -54,13 +57,22 @@ public class TongYiWanVideoApi {
         I2V_LEGACY
     }
 
+    /**
+     * 旧版文生视频的模型
+     */
     public static final List<String> LEGACY_T2V_MODELS = ListUtil.of("wan2.6-t2v", "wan2.5-t2v-preview",
             "wan2.2-t2v-plus", "wanx2.1-t2v-turbo", "wanx2.1-t2v-plus");
     /**
      * 2.6 及更早文生：各档位可选的 size（宽*高）
      */
     private static final List<String> SIZES_480P = ListUtil.of("832*480", "480*832", "624*624");
+    /**
+     * 720P 支持的尺寸
+     */
     private static final List<String> SIZES_720P = ListUtil.of("1280*720", "720*1280", "960*960", "1088*832", "832*1088");
+    /**
+     * 1080P 支持的尺寸
+     */
     private static final List<String> SIZES_1080P = ListUtil.of("1920*1080", "1080*1920", "1440*1440", "1632*1248", "1248*1632");
     /**
      * 2.6 及更早文生：模型 → 可选 size
@@ -99,17 +111,38 @@ public class TongYiWanVideoApi {
         LEGACY_DURATIONS.put("wanx2.1-i2v-plus", ListUtil.of(5));
     }
 
+    /**
+     * 2.7 模型支持的分辨率
+     */
     public static final List<String> V27_RESOLUTIONS = ListUtil.of("720P", "1080P");
+    /**
+     * 2.7 模型支持的宽高比
+     */
     public static final List<String> V27_RATIOS = ListUtil.of("16:9", "9:16", "1:1", "4:3", "3:4");
+    /**
+     * 支持的镜头类型：单镜头、多镜头
+     */
     public static final List<String> SHOT_TYPES = ListUtil.of("single", "multi");
 
     /**
      * 提示词上限：2.7 为 5000 字符，2.6 / 2.5 为 1500 字符，2.2 / 2.1 为 800 字符；超出部分会被服务端静默截断，所以提前校验
      */
     private static final int MAX_PROMPT_LENGTH_V27 = 5000;
+    /**
+     * 旧版模型提示词的最大长度
+     */
     private static final int MAX_PROMPT_LENGTH_LEGACY = 1500;
+    /**
+     * 2.2 模型提示词的最大长度
+     */
     private static final int MAX_PROMPT_LENGTH_V22 = 800;
+    /**
+     * 反向提示词的最大长度
+     */
     private static final int MAX_NEGATIVE_PROMPT_LENGTH = 500;
+    /**
+     * 随机种子的最大值
+     */
     private static final long MAX_SEED = 2147483647L;
 
     private final DashScopeVideoTaskClient client;

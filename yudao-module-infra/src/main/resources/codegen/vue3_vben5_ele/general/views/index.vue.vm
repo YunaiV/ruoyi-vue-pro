@@ -18,32 +18,30 @@ import { ref, h, reactive, onMounted } from 'vue';
 import { confirm, ContentWrap, Page, useVbenModal } from '@vben/common-ui';
 import { DICT_TYPE } from '@vben/constants';
 import { getBoolDictOptions, getIntDictOptions, getStringDictOptions } from '@vben/hooks';
-import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
-import { cloneDeep#if ($exportEnable), download#end#if ($formatDateTimeEnable), formatDateTime#end } from '@vben/utils';
-import { ElButton, ElMessage, ElLoading,#if ($table.templateType == 11 || $table.templateType == 12) ElTabs, ElTabPane,#end#if ($table.templateType != 2) ElPagination,#end ElForm, ElFormItem,#if ($datePickerEnable) ElDatePicker,#end ElSelect, ElOption, ElInput } from 'element-plus';
-import ${simpleClassName}Form from './modules/form.vue';
 import { #if ($exportEnable)Download, #{end}Plus#if ($table.templateType != 2 && $deleteBatchEnable), Trash2#end } from '@vben/icons';
-import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
+import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
+import { cloneDeep#if ($exportEnable), download#end#if ($formatDateTimeEnable), formatDateTime#end, isEmpty } from '@vben/utils';
+import { ElButton, ElMessage, ElLoading,#if ($table.templateType == 11 || $table.templateType == 12) ElTabs, ElTabPane,#end#if ($table.templateType != 2) ElPagination,#end ElForm, ElFormItem,#if ($datePickerEnable) ElDatePicker,#end ElSelect, ElOption, ElInput } from 'element-plus';
 
+import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
+#if (${table.templateType} == 2)## 树表接口
+import { get${simpleClassName}List, delete${simpleClassName}#if ($exportEnable), export${simpleClassName}#end } from '#/api/${frontModuleName}/${frontBusinessName}';
+#else## 标准表接口
+import { get${simpleClassName}Page, delete${simpleClassName}#if ($deleteBatchEnable), delete${simpleClassName}List#end#if ($exportEnable), export${simpleClassName}#end } from '#/api/${frontModuleName}/${frontBusinessName}';
+#end
+import { $t } from '#/locales';
+
+import ${simpleClassName}Form from './modules/form.vue';
+#if ($importEnable)
+import ${simpleClassName}Import from './modules/import-form.vue';
+#end
 ## 特殊：主子表专属逻辑
 #if ( $table.templateType == 11 || $table.templateType == 12 )
     #foreach ($subSimpleClassName in $subSimpleClassNames)
     #set ($index = $foreach.count - 1)
     #set ($subSimpleClassName_strikeCase = $subSimpleClassName_strikeCases.get($index))
-    import ${subSimpleClassName}List from './modules/${subSimpleClassName_strikeCase}-list.vue'
+import ${subSimpleClassName}List from './modules/${subSimpleClassName_strikeCase}-list.vue';
     #end
-#end
-
-import { $t } from '#/locales';
-#if (${table.templateType} == 2)## 树表接口
-import { isEmpty } from '@vben/utils';
-import { get${simpleClassName}List, delete${simpleClassName}#if ($exportEnable), export${simpleClassName}#end } from '#/api/${frontModuleName}/${frontBusinessName}';
-#else## 标准表接口
-import { isEmpty } from '@vben/utils';
-import { get${simpleClassName}Page, delete${simpleClassName}#if ($deleteBatchEnable), delete${simpleClassName}List#end#if ($exportEnable), export${simpleClassName}#end } from '#/api/${frontModuleName}/${frontBusinessName}';
-#end
-#if ($importEnable)
-import ${simpleClassName}Import from './modules/import-form.vue';
 #end
 
 #if ($table.templateType == 12 || $table.templateType == 11)## 内嵌和erp情况
@@ -52,15 +50,15 @@ const subTabsName = ref('$subClassNameVars.get(0)')
 const select${simpleClassName} = ref<${respVOType}>();
 #end
 #end
-const loading = ref(true) // 列表的加载中
+const loading = ref(true)
 #if ( $table.templateType == 2 )
 const list = ref<any[]>([]) // 树列表的数据
 #else
-const list = ref<${respVOType}[]>([]) // 列表的数据
+const list = ref<${respVOType}[]>([])
 #end
 ## 特殊：树表专属逻辑（树不需要分页接口）
 #if ( $table.templateType != 2 )
-const total = ref(0) // 列表的总页数
+const total = ref(0)
 #end
 const queryParams = reactive({
 ## 特殊：树表专属逻辑（树不需要分页接口）
@@ -74,9 +72,9 @@ const queryParams = reactive({
     #end
 #end
 })
-const queryFormRef = ref() // 搜索的表单
+const queryFormRef = ref()
 #if ($exportEnable)
-const exportLoading = ref(false) // 导出的加载中
+const exportLoading = ref(false)
 #end
 #if ($table.templateType != 2 && $deleteBatchEnable)
 const checkedIds = ref<number[]>([])
@@ -249,7 +247,6 @@ function handleToggleExpandAll() {
 }
 #end
 
-/** 初始化 */
 const { hiddenSearchBar, tableToolbarRef, tableRef } = useTableToolbar();
 function setTableToolbarRef(el: any) {
   tableToolbarRef.value = el;
@@ -257,6 +254,8 @@ function setTableToolbarRef(el: any) {
 function setTableRef(el: any) {
   tableRef.value = el;
 }
+
+/** 初始化 */
 onMounted(handleRefresh);
 </script>
 

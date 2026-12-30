@@ -36,6 +36,9 @@ public class AiChannelUtils {
      */
     private static final int PATH_TOKEN_MIN_LENGTH = 16;
 
+    /**
+     * 内容超长被截断时追加的后缀
+     */
     private static final String TRUNCATED_SUFFIX = "…（内容过长，已截断）";
 
     /**

@@ -33,14 +33,29 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class TongYiStreamErrorListenerTest {
 
+    /**
+     * 等待结果的超时时间，单位：秒
+     */
     private static final long TIMEOUT_SECONDS = 10;
 
+    /**
+     * 文本片段的数据帧
+     */
     private static final String CHUNK_TEXT = "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"qwen-plus\","
             + "\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"半\"},\"finish_reason\":null}]}\n\n";
+    /**
+     * 结束片段的数据帧
+     */
     private static final String CHUNK_FINISH = "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"qwen-plus\","
             + "\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+    /**
+     * 错误信息嵌套在 error 中的响应
+     */
     private static final String NESTED_ERROR = "{\"error\":{\"code\":\"context_length_exceeded\","
             + "\"message\":\"Range of input length should be [1, 129024]\",\"type\":\"invalid_request_error\"}}";
+    /**
+     * 错误信息平铺在顶层的响应
+     */
     private static final String FLAT_ERROR = "{\"code\":\"context_length_exceeded\","
             + "\"message\":\"Range of input length should be [1, 129024]\",\"request_id\":\"req-1\"}";
 
@@ -136,8 +151,17 @@ public class TongYiStreamErrorListenerTest {
      */
     private static class RecordingListener implements ServerSentEventListener {
 
+        /**
+         * 收到的事件数量
+         */
         private final AtomicInteger events = new AtomicInteger();
+        /**
+         * 收到的关闭次数
+         */
         private final AtomicInteger closes = new AtomicInteger();
+        /**
+         * 收到的异常
+         */
         private final List<Throwable> errors = new CopyOnWriteArrayList<>();
 
         @Override
@@ -162,6 +186,9 @@ public class TongYiStreamErrorListenerTest {
      */
     private static class RecordingHandle implements ServerSentEventParsingHandle {
 
+        /**
+         * 取消次数
+         */
         private final AtomicInteger cancels = new AtomicInteger();
 
         @Override
@@ -181,9 +208,21 @@ public class TongYiStreamErrorListenerTest {
      */
     private static class RecordingHandler implements StreamingChatResponseHandler {
 
+        /**
+         * 收到的文本片段
+         */
         private final List<String> texts = new CopyOnWriteArrayList<>();
+        /**
+         * 收到的异常
+         */
         private final List<Throwable> errors = new CopyOnWriteArrayList<>();
+        /**
+         * 完成回调的次数
+         */
         private final AtomicInteger completes = new AtomicInteger();
+        /**
+         * 最终结果
+         */
         private final CompletableFuture<ChatResponse> future = new CompletableFuture<>();
 
         @Override

@@ -35,19 +35,37 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class BaiduOcrModelTest {
 
+    /**
+     * 测试用的 Client ID
+     */
     private static final String CLIENT_ID = "baidu-ak-test";
+    /**
+     * 测试用的 Client Secret
+     */
     private static final String CLIENT_SECRET = "baidu-sk-secret-789";
+    /**
+     * 测试用的 API Key：由 Client ID 和 Client Secret 拼接，两侧带空格
+     */
     private static final String API_KEY = " " + CLIENT_ID + " | " + CLIENT_SECRET + " ";
     /**
      * 新版 API Key（单段，Bearer 鉴权）
      */
     private static final String API_KEY_V3 = "bce-v3/ALTAK-ocrTestAk001/ocrTestSecretPart002";
 
+    /**
+     * 获取访问令牌的响应
+     */
     private static final String TOKEN_RESPONSE = "{\"refresh_token\":\"r\",\"expires_in\":2592000,"
             + "\"scope\":\"public\",\"access_token\":\"%s\"}";
+    /**
+     * 文字识别成功的响应
+     */
     private static final String OCR_RESPONSE = "{\"log_id\":1390582998516105216,\"words_result_num\":2,"
             + "\"words_result\":[{\"words\":\" OCR\"},{\"words\":\"百度通用文字识别高精度版\"}]}";
 
+    /**
+     * 测试用的图片
+     */
     private static final byte[] IMAGE = ResourceUtil.readBytes("ocr/yudao-ocr-2026.png");
 
     private OcrStubServer server;
@@ -375,6 +393,9 @@ public class BaiduOcrModelTest {
      */
     private static class MutableClock extends Clock {
 
+        /**
+         * 当前时间
+         */
         private Instant now;
 
         MutableClock(Instant now) {

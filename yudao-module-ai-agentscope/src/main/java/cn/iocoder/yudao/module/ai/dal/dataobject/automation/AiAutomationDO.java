@@ -74,9 +74,9 @@ public class AiAutomationDO extends TenantBaseDO {
      */
     private Long notifyChannelId;
     /**
-     * 所属用户编号
+     * 所属用户编号；以该用户的身份执行
      *
-     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}；以该用户的身份执行
+     * 关联 AdminUserDO 的 id 字段
      */
     private Long userId;
     /**

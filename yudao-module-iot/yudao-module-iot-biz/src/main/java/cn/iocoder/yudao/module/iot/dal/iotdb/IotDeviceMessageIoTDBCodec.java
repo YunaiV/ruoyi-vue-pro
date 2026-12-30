@@ -20,11 +20,26 @@ import cn.iocoder.yudao.module.iot.dal.dataobject.device.IotDeviceMessageDO;
  */
 public class IotDeviceMessageIoTDBCodec {
 
+    /**
+     * 布尔值的编码：空值
+     */
     public static final int BOOLEAN_NULL = -1;
+    /**
+     * 布尔值的编码：false
+     */
     public static final int BOOLEAN_FALSE = 0;
+    /**
+     * 布尔值的编码：true
+     */
     public static final int BOOLEAN_TRUE = 1;
 
+    /**
+     * 文本编码的前缀：空值
+     */
     public static final String PREFIX_NULL = "n:";
+    /**
+     * 文本编码的前缀：有值
+     */
     public static final String PREFIX_VALUE = "v:";
 
     // ========== 消息 ==========

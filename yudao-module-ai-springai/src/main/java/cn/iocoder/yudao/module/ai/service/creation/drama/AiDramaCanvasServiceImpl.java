@@ -50,25 +50,49 @@ public class AiDramaCanvasServiceImpl implements AiDramaCanvasService {
      * 画布文档的上限：大小（字节）、节点数、连线数
      */
     private static final int CANVAS_MAX_BYTES = 2 * 1024 * 1024;
+    /**
+     * 画布的最多节点数
+     */
     private static final int CANVAS_MAX_NODES = 500;
+    /**
+     * 画布的最多连线数
+     */
     private static final int CANVAS_MAX_EDGES = 1500;
 
     /**
      * 导演工程：对象类型、白模动作、关节、插值方式
      */
     private static final Set<String> DIRECTOR_OBJECT_KINDS = asSet("actor", "box", "wall", "door", "castle", "cannon");
+    /**
+     * 导演工程支持的人物动作
+     */
     private static final Set<String> DIRECTOR_ACTIONS = asSet("idle", "walk", "run", "wave", "sit", "reach", "point",
             "nod", "shakeHead", "crouch", "bow", "talk");
+    /**
+     * 导演工程支持的人物关节
+     */
     private static final Set<String> DIRECTOR_JOINTS = asSet("pelvis", "torso", "head", "leftShoulder", "rightShoulder",
             "leftArm", "leftElbow", "rightArm", "rightElbow", "leftHand", "rightHand", "leftLeg", "leftKnee", "rightLeg",
             "rightKnee", "leftFoot", "rightFoot");
+    /**
+     * 导演工程支持的关键帧缓动
+     */
     private static final Set<String> DIRECTOR_EASES = asSet("linear", "smooth", "hold");
     /**
      * 导演工程的上限：大小（字节）、对象数；帧率固定 24
      */
     private static final int DIRECTOR_MAX_BYTES = 1024 * 1024;
+    /**
+     * 导演工程的最多对象数
+     */
     private static final int DIRECTOR_MAX_OBJECTS = 80;
+    /**
+     * 导演工程的帧率
+     */
     private static final int DIRECTOR_FPS = 24;
+    /**
+     * 导演工程中编号的格式
+     */
     private static final String ID_PATTERN = "[a-zA-Z0-9_-]{1,100}";
 
     @Resource

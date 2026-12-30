@@ -49,7 +49,7 @@ public class AppProductSpuController {
     @Operation(summary = "查询指定编号的商品 SPU 列表")
     @Parameter(name = "ids", description = "编号列表", required = true)
     @PermitAll
-    public CommonResult<List<AppProductSpuRespVO>> getSpuList(@RequestParam("ids") Set<Long> ids) {
+    public CommonResult<List<AppProductSpuRespVO>> getSpuListByIds(@RequestParam("ids") Set<Long> ids) {
         List<ProductSpuDO> list = productSpuService.getSpuList(ids);
         if (CollUtil.isEmpty(list)) {
             return success(Collections.emptyList());

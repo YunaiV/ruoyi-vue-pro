@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
  * IM 好友申请记录 DO
  * <p>
  * 配合「申请 - 审批」流程：
- * - 发起方调 apply 接口落库（handleResult=UNHANDLED）
+ * - 发起方调 apply 接口落库（handleResult = UNHANDLED）
  * - 接收方调 agree / refuse 处理（更新 handleResult / handleTime / handleContent）
  * - 申请通过后，displayName / addSource 同步写入 {@link ImFriendDO}
  *
@@ -39,13 +39,13 @@ public class ImFriendRequestDO extends BaseDO {
     /**
      * 发起方用户编号
      * <p>
-     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
+     * 关联 AdminUserDO 的 id 字段
      */
     private Long fromUserId;
     /**
      * 接收方用户编号
      * <p>
-     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
+     * 关联 AdminUserDO 的 id 字段
      */
     private Long toUserId;
 

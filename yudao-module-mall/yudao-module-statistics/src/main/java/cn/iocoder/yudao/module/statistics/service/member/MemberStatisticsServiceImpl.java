@@ -93,7 +93,7 @@ public class MemberStatisticsServiceImpl implements MemberStatisticsService {
         // 当前数据
         MemberAnalyseDataRespVO vo = getMemberAnalyseData(beginTime, endTime);
         // 对照数据
-        LocalDateTime referenceEndDate = beginTime.minusDays(1); // 减少1天，防止出现时间重叠
+        LocalDateTime referenceEndDate = beginTime.minusDays(1); // 减少 1 天，防止出现时间重叠
         LocalDateTime referenceBeginDate = referenceEndDate.minus(Duration.between(beginTime, endTime));
         MemberAnalyseDataRespVO reference = getMemberAnalyseData(
                 LocalDateTimeUtil.beginOfDay(referenceBeginDate), LocalDateTimeUtil.endOfDay(referenceEndDate));

@@ -2,7 +2,6 @@ package cn.iocoder.yudao.module.oa.dal.dataobject.discussion;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import cn.iocoder.yudao.module.oa.enums.discussion.OaDiscussionTypeEnum;
-import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -31,7 +30,7 @@ public class OaDiscussionDO extends BaseDO {
     /**
      * 发布人用户编号
      *
-     * 关联 {@link AdminUserDO#getId()}
+     * 关联 AdminUserDO 的 id 字段
      */
     private Long userId;
     /**

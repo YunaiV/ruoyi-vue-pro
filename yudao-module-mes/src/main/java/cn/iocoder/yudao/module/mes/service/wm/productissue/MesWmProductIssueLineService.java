@@ -54,7 +54,7 @@ public interface MesWmProductIssueLineService {
     /**
      * 按领料单编号查询领料出库单行列表
      *
-     * @param issueId 领料单ID
+     * @param issueId 领料单 ID
      * @return 领料出库单行列表
      */
     List<MesWmProductIssueLineDO> getProductIssueLineListByIssueId(Long issueId);

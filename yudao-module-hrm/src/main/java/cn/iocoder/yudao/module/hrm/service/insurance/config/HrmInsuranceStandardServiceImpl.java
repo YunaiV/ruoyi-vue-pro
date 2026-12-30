@@ -42,11 +42,20 @@ import static cn.iocoder.yudao.module.hrm.dal.redis.RedisKeyConstants.INSURANCE_
 @Slf4j
 public class HrmInsuranceStandardServiceImpl implements HrmInsuranceStandardService {
 
+    /**
+     * 查询地区社保类型的第三方接口地址
+     */
     private static final String INSURANCE_TYPE_URL =
             "https://user.1renshi.com/Home/GetSocialTypeAndHouseRange";
+    /**
+     * 查询社保缴费比例的第三方接口地址
+     */
     private static final String INSURANCE_SCALE_URL =
             "https://www.shebao100.cn/user/funbasequery";
 
+    /**
+     * 调用第三方接口的超时时间，单位：毫秒
+     */
     private static final int HTTP_TIMEOUT_MILLIS = 5000;
 
     /**

@@ -30,13 +30,25 @@ public class VideoMockServer implements AutoCloseable {
      */
     public static final class Request {
 
+        /**
+         * 请求方法
+         */
         private final String method;
+        /**
+         * 请求路径
+         */
         private final String path;
+        /**
+         * 查询参数
+         */
         private final String query;
         /**
          * 请求头，key 为小写
          */
         private final Map<String, String> headers;
+        /**
+         * 请求内容
+         */
         private final byte[] body;
 
         Request(String method, String path, String query, Map<String, String> headers, byte[] body) {
@@ -82,10 +94,25 @@ public class VideoMockServer implements AutoCloseable {
      */
     public static final class Response {
 
+        /**
+         * 响应状态码
+         */
         private final int status;
+        /**
+         * 响应内容
+         */
         private final byte[] body;
+        /**
+         * 响应头
+         */
         private final Map<String, String> headers = new LinkedHashMap<>();
+        /**
+         * 响应前的延迟时间，单位：毫秒
+         */
         private long delayMillis;
+        /**
+         * 是否直接断开连接
+         */
         private boolean disconnect;
 
         public Response(int status, byte[] body) {

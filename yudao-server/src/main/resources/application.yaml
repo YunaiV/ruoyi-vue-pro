@@ -46,6 +46,7 @@ springdoc:
     enabled: true
     path: /swagger-ui
   default-flat-param-object: true # 参见 https://doc.xiaominfo.com/docs/faq/v4/knife4j-parameterobject-flat-param 文档
+  enable-kotlin: false # 项目接口使用 Java，避免解析 fastjson2 JSONObject 时触发 Kotlin 反射异常（参考 https://t.zsxq.com/Y6oA6）
 
 knife4j:
   enable: true

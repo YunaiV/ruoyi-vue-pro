@@ -34,17 +34,35 @@ import java.util.stream.IntStream;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class IotScriptUtils {
 
+    /**
+     * 解码函数名
+     */
     public static final String FUNCTION_DECODE = "decode";
+    /**
+     * 编码函数名
+     */
     public static final String FUNCTION_ENCODE = "encode";
 
     /**
      * 消息 params / data 序列化后的最大 UTF-8 字节数
      */
     public static final int MAX_FIELD_BYTES = 8192;
+    /**
+     * 请求编号的最大长度
+     */
     public static final int MAX_REQUEST_ID_LENGTH = 50;
+    /**
+     * 标识符的最大长度
+     */
     public static final int MAX_IDENTIFIER_LENGTH = 100;
+    /**
+     * 消息内容的最大长度
+     */
     public static final int MAX_MSG_LENGTH = 256;
 
+    /**
+     * 编码结果顶层允许的键
+     */
     private static final Set<String> TOP_ENCODE_KEYS = new HashSet<>(Arrays.asList("bytes", "standard"));
     /**
      * decode 输出的消息允许的键：身份、路由与可信字段（deviceId、tenantId、serverId、productKey、deviceName、id、reportTime、raw）

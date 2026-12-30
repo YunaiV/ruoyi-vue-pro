@@ -17,7 +17,13 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class TongYiTextToSpeechModelTest {
 
+    /**
+     * 测试用的 API Key
+     */
     private static final String API_KEY = "sk-tongyi-test-key";
+    /**
+     * 测试用的模型标识
+     */
     private static final String MODEL = "qwen3-tts-flash";
 
     private static TongYiTextToSpeechModel createModel(SpeechMockServer server) {

@@ -57,7 +57,13 @@ import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.HOME_METRIC_I
 @Validated
 public class FmsHomeServiceImpl implements FmsHomeService {
 
+    /**
+     * 首页趋势展示的会计期间数量
+     */
     private static final int TREND_MONTH_COUNT = 12;
+    /**
+     * 行次公式里的单个行次引用，例如 +L1
+     */
     private static final Pattern LINE_FORMULA_PATTERN = Pattern.compile("([+-]?)L(\\d+)");
 
     @Resource

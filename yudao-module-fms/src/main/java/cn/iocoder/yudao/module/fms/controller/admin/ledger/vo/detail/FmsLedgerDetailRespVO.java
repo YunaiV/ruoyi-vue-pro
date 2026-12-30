@@ -15,10 +15,25 @@ import java.util.Map;
 @ExcelIgnoreUnannotated
 public class FmsLedgerDetailRespVO {
 
+    /**
+     * 行类型：期初余额
+     */
     public static final Integer ROW_TYPE_OPENING = 1;
+    /**
+     * 行类型：凭证
+     */
     public static final Integer ROW_TYPE_VOUCHER = 2;
+    /**
+     * 行类型：本期合计
+     */
     public static final Integer ROW_TYPE_PERIOD_TOTAL = 3;
+    /**
+     * 行类型：本年累计
+     */
     public static final Integer ROW_TYPE_YEAR_TOTAL = 4;
+    /**
+     * 行类型：期末余额
+     */
     public static final Integer ROW_TYPE_ENDING = 5;
 
     @Schema(description = "行类型：1 期初余额，2 凭证分录，3 本期合计，4 本年累计，5 期末余额（仅多栏账）", example = "2")

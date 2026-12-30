@@ -676,7 +676,7 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
         FmsSubjectDO subject = subjectMap.get(row.getSubjectCode());
         if (subject == null) {
             row.addError("科目编码不存在");
-        } else if (ObjUtil.notEqual(subject.getStatus(), CommonStatusEnum.ENABLE.getStatus())) {
+        } else if (CommonStatusEnum.isDisable(subject.getStatus())) {
             row.addError("科目已停用");
         } else if (parentSubjectIds.contains(subject.getId())) {
             row.addError("只能导入末级科目");
@@ -736,7 +736,7 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
             FmsAuxiliaryItemDO item = auxiliaryItemMap.get(buildAuxiliaryItemKey(auxiliaryTypeId, code));
             String typeName = auxiliaryTypeMap.get(auxiliaryTypeId).getName();
             if (StrUtil.isBlank(code) || item == null
-                    || ObjUtil.notEqual(item.getStatus(), CommonStatusEnum.ENABLE.getStatus())) {
+                    || CommonStatusEnum.isDisable(item.getStatus())) {
                 row.addError(typeName + "辅助核算项目不存在或未填写");
             }
         }
@@ -1000,7 +1000,7 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
         if (subject == null) {
             throw exception(SUBJECT_NOT_EXISTS);
         }
-        if (ObjUtil.notEqual(subject.getStatus(), CommonStatusEnum.ENABLE.getStatus())) {
+        if (CommonStatusEnum.isDisable(subject.getStatus())) {
             throw exception(VOUCHER_SUBJECT_DISABLED);
         }
         if (parentIds.contains(subject.getId())) {
@@ -1066,7 +1066,7 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
             FmsAuxiliaryItemDO item = requestItem == null ? null
                     : auxiliaryItemMap.get(requestItem.getItemId());
             if (item == null || ObjUtil.notEqual(item.getAuxiliaryTypeId(), auxiliaryTypeId)
-                    || ObjUtil.notEqual(item.getStatus(), CommonStatusEnum.ENABLE.getStatus())) {
+                    || !CommonStatusEnum.isEnable(item.getStatus())) {
                 throw exception(VOUCHER_AUXILIARY_REQUIRED);
             }
             auxiliaries.add(FmsVoucherEntryDO.AuxiliaryItem.builder()

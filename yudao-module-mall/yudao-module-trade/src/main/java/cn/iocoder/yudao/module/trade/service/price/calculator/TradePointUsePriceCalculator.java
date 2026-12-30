@@ -115,7 +115,7 @@ public class TradePointUsePriceCalculator implements TradePriceCalculator {
             // 禁止 0 元购
             throw exception(PRICE_CALCULATE_PAY_PRICE_ILLEGAL);
         }
-//        // 允许0 元购!!!：用户积分比较多时，积分可以抵扣的金额要大于支付金额，这时需要根据支付金额反推使用多少积分
+//        // 允许 0 元购！！！：用户积分比较多时，积分可以抵扣的金额要大于支付金额，这时需要根据支付金额反推使用多少积分
 //        if (result.getPrice().getPayPrice() < pointPrice) {
 //            pointPrice = result.getPrice().getPayPrice();
 //            // 反推需要扣除的积分

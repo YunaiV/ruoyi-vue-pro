@@ -57,7 +57,13 @@ public final class AjPdfSanitizer {
      * 关联文件（PDF 2.0）、PDF 包
      */
     private static final COSName AF = COSName.getPDFName("AF");
+    /**
+     * PDF 文档目录中的附件集合键
+     */
     private static final COSName COLLECTION = COSName.getPDFName("Collection");
+    /**
+     * 文档内跳转动作
+     */
     private static final COSName GO_TO = COSName.getPDFName("GoTo");
 
     private AjPdfSanitizer() {

@@ -46,10 +46,25 @@ import static org.mockito.Mockito.when;
 @Import({MesWmTransactionServiceImpl.class, MesWmMaterialStockServiceImpl.class})
 public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
 
+    /**
+     * 物料编号
+     */
     private static final Long ITEM_ID = 2L;
+    /**
+     * 物料分类编号
+     */
     private static final Long ITEM_TYPE_ID = 7L;
+    /**
+     * 仓库编号
+     */
     private static final Long WAREHOUSE_ID = 10L;
+    /**
+     * 库区编号
+     */
     private static final Long LOCATION_ID = 20L;
+    /**
+     * 库位编号
+     */
     private static final Long AREA_ID = 30L;
 
     @Resource

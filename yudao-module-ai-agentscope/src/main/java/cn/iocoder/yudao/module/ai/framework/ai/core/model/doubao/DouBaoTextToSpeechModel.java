@@ -33,8 +33,8 @@ import java.util.UUID;
  * 1. POST {baseUrl}/api/v3/tts/unidirectional（普通 HTTP 分块响应，不是 SSE）；
  *    请求头 X-Api-Key（新版控制台）、X-Api-Resource-Id（即绑定的模型）、X-Api-Request-Id（每次新生成的 UUID）
  * 2. 响应体是首尾相接的多个 JSON 对象，不假设按行或按 HTTP 分块切分：按字节扫描出完整对象后再按 UTF-8 解析
- * 3. code=0 的帧：data 为 base64 音频，逐帧解码后追加字节（不拼接 base64 字符串）；data 为 null 的句子帧跳过。
- *    code=20000000 为结束帧：可选的 data 照常处理，之后不能再有其它帧。其它 code 为失败
+ * 3. code = 0 的帧：data 为 base64 音频，逐帧解码后追加字节（不拼接 base64 字符串）；data 为 null 的句子帧跳过。
+ *    code = 20000000 为结束帧：可选的 data 照常处理，之后不能再有其它帧。其它 code 为失败
  * 4. 没收到结束帧就断开、格式错误、或没有任何音频，都按失败处理并丢弃已收到的部分音频
  * 5. 服务端的 X-Tt-Logid、客户端的请求编号只用于排查，不是可轮询的任务编号
  *

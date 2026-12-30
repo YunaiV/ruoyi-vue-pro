@@ -47,7 +47,9 @@ const rules = reactive<FormRules>({
 /** 加载学生班主任，不存在时保留可编辑的空表单 */
 async function load(studentId: number) {
   const data = await getStudentTeacherByStudentId(studentId);
-  if (!data) return;
+  if (!data) {
+    return;
+  }
   formData.value = data;
 }
 

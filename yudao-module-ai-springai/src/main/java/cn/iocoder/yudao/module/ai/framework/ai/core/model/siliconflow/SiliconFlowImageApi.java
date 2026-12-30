@@ -110,14 +110,41 @@ public class SiliconFlowImageApi {
 	@JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
 	public static class SiliconflowImageRequest {
 
+		/**
+		 * 提示词
+		 */
 		@JsonProperty("prompt") String prompt;
+		/**
+		 * 模型标识
+		 */
 		@JsonProperty("model") String model;
+		/**
+		 * 图片尺寸
+		 */
 		@JsonProperty("image_size") String imageSize;
+		/**
+		 * 生成数量
+		 */
 		@JsonProperty("batch_size") Integer batchSize;
+		/**
+		 * 反向提示词
+		 */
 		@JsonProperty("negative_prompt") String negativePrompt;
+		/**
+		 * 随机种子
+		 */
 		@JsonProperty("seed") Long seed;
+		/**
+		 * 推理步数
+		 */
 		@JsonProperty("num_inference_steps") Integer numInferenceSteps;
+		/**
+		 * 提示词引导强度
+		 */
 		@JsonProperty("guidance_scale") Float guidanceScale;
+		/**
+		 * 参考图
+		 */
 		@JsonProperty("image") String image;
 
 		public SiliconflowImageRequest(String prompt, String model) {
@@ -135,7 +162,13 @@ public class SiliconFlowImageApi {
 	@JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
 	public static class SiliconFlowImageResponse {
 
+		/**
+		 * 创建时间
+		 */
 		@JsonProperty("created") Long created;
+		/**
+		 * 图片列表
+		 */
 		@JsonProperty("data") List<Data> data;
 
 		@Value
@@ -145,8 +178,17 @@ public class SiliconFlowImageApi {
 		@JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
 		public static class Data {
 
+			/**
+			 * 图片地址
+			 */
 			@JsonProperty("url") String url;
+			/**
+			 * 图片的 Base64 内容
+			 */
 			@JsonProperty("b64_json") String b64Json;
+			/**
+			 * 优化后的提示词
+			 */
 			@JsonProperty("revised_prompt") String revisedPrompt;
 
 		}

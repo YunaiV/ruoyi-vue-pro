@@ -35,7 +35,13 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class AiModelFactoryImplImageModelTest {
 
+    /**
+     * Stability 出图成功的响应
+     */
     private static final String STABILITY_OK = "{\"artifacts\":[{\"base64\":\"aGVsbG8=\",\"seed\":1,\"finishReason\":\"SUCCESS\"}]}";
+    /**
+     * OpenAI 返回 Base64 图片的响应
+     */
     private static final String OPENAI_B64_OK = "{\"created\":1,\"data\":[{\"b64_json\":\"aGVsbG8=\"}]}";
 
     private final AiModelFactoryImpl modelFactory = new AiModelFactoryImpl();

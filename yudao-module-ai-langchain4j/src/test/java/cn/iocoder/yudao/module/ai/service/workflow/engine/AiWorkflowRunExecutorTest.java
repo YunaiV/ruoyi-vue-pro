@@ -341,7 +341,13 @@ public class AiWorkflowRunExecutorTest {
      */
     private static class FixedLlmNodeHandler implements AiWorkflowNodeHandler {
 
+        /**
+         * 收到的节点输入
+         */
         private final Map<String, Object> input;
+        /**
+         * 固定返回的节点输出
+         */
         private final Map<String, Object> output;
 
         private FixedLlmNodeHandler(Map<String, Object> input, Map<String, Object> output) {
@@ -442,6 +448,9 @@ public class AiWorkflowRunExecutorTest {
      */
     private static class FakeLlmNodeHandler implements AiWorkflowNodeHandler {
 
+        /**
+         * 执行线程：节点编号 → 线程名
+         */
         private final Map<String, String> threadNameMap = new ConcurrentHashMap<>();
 
         @Override

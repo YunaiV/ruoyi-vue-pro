@@ -34,16 +34,34 @@ public class AiA2aUtils {
      * 各项的长度、数量上限
      */
     private static final int AGENT_NAME_MAX_LENGTH = 64;
+    /**
+     * 服务地址的最大长度
+     */
     private static final int BASE_URL_MAX_LENGTH = 500;
+    /**
+     * AgentCard 路径的最大长度
+     */
     private static final int CARD_PATH_MAX_LENGTH = 200;
+    /**
+     * 键值配置的最多条数
+     */
     private static final int ENTRY_MAX_COUNT = 20;
+    /**
+     * 键值配置中键的最大长度
+     */
     private static final int ENTRY_KEY_MAX_LENGTH = 100;
+    /**
+     * 键值配置中值的最大长度
+     */
     private static final int ENTRY_VALUE_MAX_LENGTH = 2000;
 
     /**
-     * 允许填写的 Nacos 连接参数：只放开连接与鉴权相关的，不接受其它客户端参数
+     * Nacos 连接参数：服务端地址，必填
      */
     private static final String NACOS_SERVER_ADDR = "serverAddr";
+    /**
+     * 允许填写的 Nacos 连接参数：只放开连接与鉴权相关的，不接受其它客户端参数
+     */
     private static final Set<String> NACOS_PROPERTY_NAMES = ImmutableSet.of(NACOS_SERVER_ADDR, "namespace", "username", "password",
             "accessKey", "secretKey", "endpoint", "endpointPort", "contextPath", "clusterName");
 

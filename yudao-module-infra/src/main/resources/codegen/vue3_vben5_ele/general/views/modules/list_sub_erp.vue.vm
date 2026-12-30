@@ -50,10 +50,10 @@ const props = defineProps<{
       ${subJoinColumn.javaField}?: ${subJoinTsType} // ${subJoinColumn.columnComment}（主表的关联字段）
 }>()
 
-  const loading = ref(true) // 列表的加载中
-  const list = ref<${subSimpleClassName}[]>([]) // 列表的数据
+  const loading = ref(true)
+  const list = ref<${subSimpleClassName}[]>([])
 #if ($table.templateType == 11)## erp
-  const total = ref(0) // 列表的总页数
+  const total = ref(0)
 #end
 #if ($table.templateType == 11)## erp
   const queryParams = reactive({
@@ -178,7 +178,6 @@ watch(
 );
 
 #if ($table.templateType == 11)## erp
-/** 初始化 */
 const { tableToolbarRef, tableRef } = useTableToolbar();
 function setTableToolbarRef(el: any) {
   tableToolbarRef.value = el;
@@ -186,6 +185,8 @@ function setTableToolbarRef(el: any) {
 function setTableRef(el: any) {
   tableRef.value = el;
 }
+
+/** 初始化 */
 onMounted(handleRefresh);
 #end
 </script>

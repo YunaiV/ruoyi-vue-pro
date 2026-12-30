@@ -101,7 +101,7 @@ public class ProductSpuDO extends BaseDO {
     /**
      * 商品价格，单位使用：分
      *
-     * 基于其对应的 {@link ProductSkuDO#getPrice()} sku单价最低的商品的
+     * 基于其对应的 {@link ProductSkuDO#getPrice()} SKU 单价最低的商品的
      */
     private Integer price;
     /**

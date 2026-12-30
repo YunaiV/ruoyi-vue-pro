@@ -131,7 +131,7 @@ public class ImPrivateMessageServiceImpl implements ImPrivateMessageService {
             privateMessageMapper.insert(message);
         }
 
-        // 2. WebSocket 异步推送：双向（默认）；单边语义（persistent=false）下仅推 sender 多端，对方不感知
+        // 2. WebSocket 异步推送：双向（默认）；单边语义（persistent = false）下仅推 sender 多端，对方不感知
         ImPrivateMessageNotification notification = ImPrivateMessageNotification.ofSend(message);
         if (persistent) {
             imWebSocketService.sendNotificationAsync(dto.getReceiverId(), ImConversationTypeEnum.PRIVATE.getType(),

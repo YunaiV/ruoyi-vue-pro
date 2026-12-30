@@ -9,6 +9,9 @@ import jakarta.validation.constraints.NotEmpty;
 @Data
 public class MpOpenHandleMessageReqVO {
 
+    /**
+     * 加密类型：AES 加密
+     */
     public static final String ENCRYPT_TYPE_AES = "aes";
 
     @Schema(description = "微信加密签名", requiredMode = Schema.RequiredMode.REQUIRED, example = "490eb57f448b87bd5f20ccef58aa4de46aa1908e")

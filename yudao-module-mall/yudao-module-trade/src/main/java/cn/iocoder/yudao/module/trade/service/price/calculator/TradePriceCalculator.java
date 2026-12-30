@@ -13,14 +13,38 @@ import cn.iocoder.yudao.module.trade.service.price.bo.TradePriceCalculateRespBO;
  */
 public interface TradePriceCalculator {
 
+    /**
+     * 计算顺序：秒杀活动
+     */
     int ORDER_SECKILL_ACTIVITY = 8;
+    /**
+     * 计算顺序：砍价活动
+     */
     int ORDER_BARGAIN_ACTIVITY = 8;
+    /**
+     * 计算顺序：拼团活动
+     */
     int ORDER_COMBINATION_ACTIVITY = 8;
+    /**
+     * 计算顺序：积分商城活动
+     */
     int ORDER_POINT_ACTIVITY = 8;
 
+    /**
+     * 计算顺序：限时折扣活动
+     */
     int ORDER_DISCOUNT_ACTIVITY = 10;
+    /**
+     * 计算顺序：满减送活动
+     */
     int ORDER_REWARD_ACTIVITY = 20;
+    /**
+     * 计算顺序：优惠劵
+     */
     int ORDER_COUPON = 30;
+    /**
+     * 计算顺序：积分抵扣
+     */
     int ORDER_POINT_USE = 40;
     /**
      * 快递运费的计算

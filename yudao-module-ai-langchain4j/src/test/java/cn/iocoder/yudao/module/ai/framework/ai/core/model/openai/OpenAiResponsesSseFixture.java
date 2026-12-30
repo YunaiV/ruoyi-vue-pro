@@ -13,6 +13,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  */
 public class OpenAiResponsesSseFixture {
 
+    /**
+     * JSON 解析器
+     */
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private final String responseId;

@@ -21,7 +21,13 @@ import static org.mockito.Mockito.*;
  */
 public class AjDashboardImageUtilsTest extends BaseMockitoUnitTest {
 
+    /**
+     * 文件服务中的图片地址
+     */
     private static final String URL = "http://files.test/a.png";
+    /**
+     * 图片内容
+     */
     private static final byte[] CONTENT = {1, 2, 3};
 
     @Mock

@@ -24,8 +24,17 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class TencentTranscriptionModelTest {
 
+    /**
+     * 测试用的 SecretId
+     */
     private static final String SECRET_ID = "AKIDtencentAsrTestId001";
+    /**
+     * 测试用的 SecretKey
+     */
     private static final String SECRET_KEY = "tencentAsrTestSecretKey001";
+    /**
+     * 测试用的 API Key：由 SecretId 和 SecretKey 拼接
+     */
     private static final String API_KEY = SECRET_ID + "|" + SECRET_KEY;
 
     private OcrStubServer server;

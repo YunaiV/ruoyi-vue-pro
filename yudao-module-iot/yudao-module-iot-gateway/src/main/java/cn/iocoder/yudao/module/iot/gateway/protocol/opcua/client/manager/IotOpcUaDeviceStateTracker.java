@@ -205,6 +205,9 @@ public class IotOpcUaDeviceStateTracker {
      */
     private static class DeviceState {
 
+        /**
+         * 设备配置
+         */
         private IotOpcUaDeviceConfigRespDTO config;
         /**
          * 期望状态：true 在线，false 离线
@@ -218,7 +221,13 @@ public class IotOpcUaDeviceStateTracker {
          * 是否已移除：离线消息发送成功后不再跟踪
          */
         private boolean removed;
+        /**
+         * 是否正在发送状态
+         */
         private boolean sending;
+        /**
+         * 上次发送是否失败
+         */
         private boolean failed;
 
     }

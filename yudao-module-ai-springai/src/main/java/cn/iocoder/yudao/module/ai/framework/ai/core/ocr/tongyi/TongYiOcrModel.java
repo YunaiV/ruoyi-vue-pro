@@ -43,12 +43,18 @@ import java.util.stream.Collectors;
  */
 public class TongYiOcrModel implements OcrModel {
 
+    /**
+     * 平台标识
+     */
     public static final String PLATFORM = "ALIBABA";
 
     /**
      * 默认地址：与 DashScope 的 baseUrl 写法一致，SDK 的 /api/v1 拼在后面
      */
     public static final String DEFAULT_BASE_URL = "https://dashscope.aliyuncs.com";
+    /**
+     * 接口路径前缀
+     */
     private static final String API_PATH = "/api/v1";
 
     /**
@@ -71,7 +77,13 @@ public class TongYiOcrModel implements OcrModel {
      */
     static final long MAX_DATA_URL_LENGTH = 10L * 1024 * 1024;
 
+    /**
+     * 默认的连接超时时间
+     */
     static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(10);
+    /**
+     * 默认的读取超时时间
+     */
     static final Duration DEFAULT_READ_TIMEOUT = Duration.ofSeconds(60);
 
     private final String apiKey;

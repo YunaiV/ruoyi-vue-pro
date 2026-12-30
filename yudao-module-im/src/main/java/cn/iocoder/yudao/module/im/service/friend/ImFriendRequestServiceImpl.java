@@ -214,7 +214,7 @@ public class ImFriendRequestServiceImpl implements ImFriendRequestService {
         // 1. 校验申请存在 + 未处理 + 操作人是接收方（fail-fast；并发场景仍由下面的乐观锁兜底）
         ImFriendRequestDO request = validateRequestForHandle(userId, requestId);
 
-        // 2. 乐观锁更新申请：handleResult=REFUSED + handleContent + handleTime；并发拒绝会有一方 affectedRows=0
+        // 2. 乐观锁更新申请：handleResult = REFUSED + handleContent + handleTime；并发拒绝会有一方 affectedRows = 0
         ImFriendRequestDO updateObj = new ImFriendRequestDO()
                 .setHandleResult(ImFriendRequestHandleResultEnum.REFUSED.getResult())
                 .setHandleContent(handleContent).setHandleTime(LocalDateTime.now());

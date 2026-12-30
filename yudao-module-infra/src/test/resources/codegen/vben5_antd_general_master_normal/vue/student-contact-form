@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import type { VxeTableInstance } from '#/adapter/vxe-table';
 import type { StudentContact } from '#/api/infra/demo';
 
 import { ref, h } from 'vue';
@@ -9,7 +10,6 @@ import { getBoolDictOptions, getIntDictOptions } from '@vben/hooks';
 import { message, Button, Input, Textarea, Select, RadioGroup, Radio, DatePicker } from 'ant-design-vue';
 import { $t } from '#/locales';
 
-import type { VxeTableInstance } from '#/adapter/vxe-table';
 import { Plus } from "@vben/icons";
 import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
 import { getStudentContactListByStudentId } from '#/api/infra/demo';

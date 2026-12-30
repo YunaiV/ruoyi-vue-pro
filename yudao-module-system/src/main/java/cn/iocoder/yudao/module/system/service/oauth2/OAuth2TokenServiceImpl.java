@@ -61,6 +61,9 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 @Slf4j
 public class OAuth2TokenServiceImpl implements OAuth2TokenService {
 
+    /**
+     * 批量移除后台用户令牌时，每批处理的数量
+     */
     private static final int REMOVE_ADMIN_USER_TOKENS_BATCH_SIZE = 500;
 
     @Resource
