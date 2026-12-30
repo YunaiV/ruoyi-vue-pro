@@ -16,7 +16,7 @@ import cn.iocoder.yudao.module.tms.dal.dataobject.md.carrier.TmsCarrierDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.vehicle.TmsVehicleDO;
 import cn.iocoder.yudao.module.tms.service.md.carrier.TmsCarrierService;
 import cn.iocoder.yudao.module.tms.service.md.cert.TmsCertService;
-import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCapacityStateBO;
+import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCapacityStateRespBO;
 import cn.iocoder.yudao.module.tms.service.md.vehicle.TmsVehicleService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -159,12 +159,12 @@ public class TmsVehicleController {
                 convertSet(list, TmsVehicleDO::getCarrierId, vehicle -> vehicle.getCarrierId() != null));
         Map<Long, TmsVehicleDO> trailerMap = vehicleService.getVehicleMap(
                 convertSet(list, TmsVehicleDO::getDefaultTrailerId, vehicle -> vehicle.getDefaultTrailerId() != null));
-        Map<Long, TmsCapacityStateBO> stateMap = certService.getVehicleStateMap(list, LocalDate.now());
+        Map<Long, TmsCapacityStateRespBO> stateMap = certService.getVehicleStateMap(list, LocalDate.now());
         return BeanUtils.toBean(list, TmsVehicleRespVO.class, vo -> {
             MapUtils.findAndThen(carrierMap, vo.getCarrierId(), carrier -> vo.setCarrierName(carrier.getName()));
             MapUtils.findAndThen(trailerMap, vo.getDefaultTrailerId(),
                     trailer -> vo.setDefaultTrailerPlateNo(trailer.getPlateNo()));
-            TmsCapacityStateBO state = stateMap.get(vo.getId());
+            TmsCapacityStateRespBO state = stateMap.get(vo.getId());
             vo.setCertState(state.getCertState()).setCertRemainDays(state.getCertRemainDays())
                     .setDispatchable(CollUtil.isEmpty(state.getBlocks()))
                     .setReasons(CollUtil.unionAll(state.getBlocks(), state.getWarns())); // 禁派原因在前

@@ -1,19 +1,17 @@
 package cn.iocoder.yudao.module.tms.dal.mysql.order;
 
-import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaUpdateWrapperX;
+import cn.iocoder.yudao.framework.mybatis.core.query.MPJLambdaWrapperX;
 import cn.iocoder.yudao.module.tms.controller.admin.dispatch.workbench.vo.TmsDispatchOrderPageReqVO;
 import cn.iocoder.yudao.module.tms.controller.admin.order.vo.TmsOrderPageReqVO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.order.TmsOrderDO;
 import cn.iocoder.yudao.module.tms.enums.order.TmsOrderStatusEnum;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
@@ -34,30 +32,31 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface TmsOrderMapper extends BaseMapperX<TmsOrderDO> {
 
     default PageResult<TmsOrderDO> selectPage(TmsOrderPageReqVO reqVO) {
-        LambdaQueryWrapperX<TmsOrderDO> query = new LambdaQueryWrapperX<>();
-        appendPageCondition(query, reqVO);
-        query.eqIfPresent(TmsOrderDO::getStatus, reqVO.getStatus())
+        MPJLambdaWrapperX<TmsOrderDO> query = new MPJLambdaWrapperX<TmsOrderDO>()
+                .selectAll(TmsOrderDO.class)
+                .eqIfPresent(TmsOrderDO::getStatus, reqVO.getStatus())
                 .orderByDesc(TmsOrderDO::getId);
-        return selectPage(reqVO, query);
+        appendPageCondition(query, reqVO);
+        return selectJoinPage(reqVO, TmsOrderDO.class, query);
     }
 
     default Map<Integer, Long> selectCountGroupByStatus(TmsOrderPageReqVO reqVO) {
-        QueryWrapper<TmsOrderDO> query = new QueryWrapper<TmsOrderDO>()
-                .select("status", "COUNT(*) AS total").groupBy("status");
-        appendPageCondition(query.lambda(), reqVO);
+        MPJLambdaWrapperX<TmsOrderDO> query = new MPJLambdaWrapperX<TmsOrderDO>()
+                .selectAs(TmsOrderDO::getStatus, "status")
+                .selectCount(TmsOrderDO::getId, "total");
+        appendPageCondition(query, reqVO);
+        query.groupBy(TmsOrderDO::getStatus);
         return convertMap(selectMaps(query), row -> ((Number) row.get("status")).intValue(),
                 row -> ((Number) row.get("total")).longValue());
     }
 
-    static void appendPageCondition(LambdaQueryWrapper<TmsOrderDO> query, TmsOrderPageReqVO reqVO) {
+    static void appendPageCondition(MPJLambdaWrapperX<TmsOrderDO> query, TmsOrderPageReqVO reqVO) {
         String orderNo = reqVO.getOrderNo();
-        LocalDateTime[] createTime = reqVO.getCreateTime();
-        query.eq(reqVO.getCustomerId() != null, TmsOrderDO::getCustomerId, reqVO.getCustomerId())
-                .eq(reqVO.getTransportMode() != null, TmsOrderDO::getTransportMode, reqVO.getTransportMode())
-                .eq(reqVO.getSettlementStatus() != null, TmsOrderDO::getSettlementStatus, reqVO.getSettlementStatus())
-                .in(CollUtil.isNotEmpty(reqVO.getIds()), TmsOrderDO::getId, reqVO.getIds());
-        query.ge(ArrayUtil.get(createTime, 0) != null, TmsOrderDO::getCreateTime, ArrayUtil.get(createTime, 0))
-                .le(ArrayUtil.get(createTime, 1) != null, TmsOrderDO::getCreateTime, ArrayUtil.get(createTime, 1));
+        query.eqIfPresent(TmsOrderDO::getCustomerId, reqVO.getCustomerId())
+                .eqIfPresent(TmsOrderDO::getTransportMode, reqVO.getTransportMode())
+                .eqIfPresent(TmsOrderDO::getSettlementStatus, reqVO.getSettlementStatus())
+                .inIfPresent(TmsOrderDO::getId, reqVO.getIds())
+                .betweenIfPresent(TmsOrderDO::getCreateTime, reqVO.getCreateTime());
         query.and(StrUtil.isNotEmpty(orderNo), item -> item.like(TmsOrderDO::getNo, orderNo)
                 .or().like(TmsOrderDO::getSourceNo, orderNo));
     }
@@ -119,10 +118,10 @@ public interface TmsOrderMapper extends BaseMapperX<TmsOrderDO> {
                 .in(TmsOrderDO::getStatus, TmsOrderStatusEnum.ACTIVE_STATUSES));
     }
 
-    default List<TmsOrderDO> selectListByNoLike(String no) {
+    default List<TmsOrderDO> selectListByNoLike(String no, int limit) {
         return selectListLimitN(new LambdaQueryWrapperX<TmsOrderDO>()
                 .like(TmsOrderDO::getNo, no)
-                .orderByDesc(TmsOrderDO::getId), 1000);
+                .orderByDesc(TmsOrderDO::getId), limit);
     }
 
     default int updateDispatchedMeasure(Long id, BigDecimal deltaMeasure) {

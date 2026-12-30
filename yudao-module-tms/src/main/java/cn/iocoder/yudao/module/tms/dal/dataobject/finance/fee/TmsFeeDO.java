@@ -35,6 +35,11 @@ import java.util.List;
 public class TmsFeeDO extends TenantBaseDO {
 
     /**
+     * 往来方名称的最大长度
+     */
+    public static final int PARTY_NAME_MAX_LENGTH = 64;
+
+    /**
      * 编号
      */
     @TableId

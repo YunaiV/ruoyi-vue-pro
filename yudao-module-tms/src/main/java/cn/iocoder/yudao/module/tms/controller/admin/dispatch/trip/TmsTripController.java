@@ -27,6 +27,7 @@ import cn.iocoder.yudao.module.tms.dal.dataobject.dispatch.trip.TmsTripStopDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.carrier.TmsCarrierDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.order.TmsOrderDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.transit.receipt.TmsReceiptDO;
+import cn.iocoder.yudao.module.tms.enums.PermissionConstants;
 import cn.iocoder.yudao.module.tms.service.dispatch.trip.TmsTripService;
 import cn.iocoder.yudao.module.tms.service.finance.fee.TmsProfitService;
 import cn.iocoder.yudao.module.tms.service.md.carrier.TmsCarrierService;
@@ -216,6 +217,7 @@ public class TmsTripController {
         }
         // 只返回在途操作需要的字段，排除成本、联系方式和站点凭证
         TmsTripRespVO data = buildTripDetail(trip);
+        // TODO DONE @AI：看看为什么 beanutils 为什么不用噢。什么出发点噢？是因为 agents md 没声明么？；规范已有声明（BE-VO-007），这里是有意手动组装白名单：在途权限不含成本、司机手机号和站点凭证，整对象拷贝会带出这些字段，后续新增敏感字段也会默认泄露
         return new TmsTripRespVO().setId(data.getId()).setNo(data.getNo()).setStatus(data.getStatus())
                 .setDriverName(data.getDriverName()).setVehicleNo(data.getVehicleNo())
                 .setDepartTime(data.getDepartTime()).setFinishTime(data.getFinishTime())
@@ -238,7 +240,8 @@ public class TmsTripController {
         Map<Long, List<TmsTripOrderDO>> tripOrderMap = tripService.getTripOrderMapByTripIds(tripIds);
         Map<Long, TmsCarrierDO> carrierMap = carrierService.getCarrierMap(
                 convertSet(list, TmsTripDO::getCarrierId, trip -> trip.getCarrierId() != null));
-        boolean costVisible = securityFrameworkService.hasPermission("tms:trip:query-cost");
+        // TODO DONE @AI：代码里，不要写死 permission，一定要静态枚举，agents md 看看呢；已新增 PermissionConstants，TMS 内 4 处 hasPermission 都改为引用常量，AGENTS.md 方案 B 第 9 条已约束
+        boolean costVisible = securityFrameworkService.hasPermission(PermissionConstants.TRIP_QUERY_COST);
         Map<Long, Map<Long, Long>> allocatedCostMap = costVisible
                 ? profitService.getAllocatedCostMap(tripIds) : Collections.emptyMap();
         // 2. 拼接结果

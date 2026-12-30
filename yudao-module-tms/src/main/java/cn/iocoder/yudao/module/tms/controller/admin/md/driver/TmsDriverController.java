@@ -26,7 +26,7 @@ import cn.iocoder.yudao.module.tms.enums.md.TmsDriverAccountStateEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsPartyTypeEnum;
 import cn.iocoder.yudao.module.tms.service.md.carrier.TmsCarrierService;
 import cn.iocoder.yudao.module.tms.service.md.cert.TmsCertService;
-import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCapacityStateBO;
+import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCapacityStateRespBO;
 import cn.iocoder.yudao.module.tms.service.md.driver.TmsDriverService;
 import cn.iocoder.yudao.module.tms.service.md.partyuser.TmsPartyUserService;
 import cn.iocoder.yudao.module.tms.service.md.vehicle.TmsVehicleService;
@@ -180,7 +180,7 @@ public class TmsDriverController {
                 convertSet(list, TmsDriverDO::getCarrierId, driver -> driver.getCarrierId() != null));
         Map<Long, TmsVehicleDO> vehicleMap = vehicleService.getVehicleMap(
                 convertSet(list, TmsDriverDO::getDefaultVehicleId, driver -> driver.getDefaultVehicleId() != null));
-        Map<Long, TmsCapacityStateBO> stateMap = certService.getDriverStateMap(list, LocalDate.now());
+        Map<Long, TmsCapacityStateRespBO> stateMap = certService.getDriverStateMap(list, LocalDate.now());
         Map<Long, TmsPartyUserDO> partyUserMap = partyUserService.getPartyUserMapByPartyIds(
                 TmsPartyTypeEnum.DRIVER.getType(), convertSet(list, TmsDriverDO::getId));
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(
@@ -191,7 +191,7 @@ public class TmsDriverController {
             MapUtils.findAndThen(vehicleMap, vo.getDefaultVehicleId(),
                     vehicle -> vo.setDefaultVehiclePlateNo(vehicle.getPlateNo()));
             // 2. 拼接可派状态
-            TmsCapacityStateBO state = stateMap.get(vo.getId());
+            TmsCapacityStateRespBO state = stateMap.get(vo.getId());
             vo.setCertState(state.getCertState()).setCertRemainDays(state.getCertRemainDays())
                     .setDispatchable(CollUtil.isEmpty(state.getBlocks()))
                     .setReasons(CollUtil.unionAll(state.getBlocks(), state.getWarns())); // 禁派原因在前

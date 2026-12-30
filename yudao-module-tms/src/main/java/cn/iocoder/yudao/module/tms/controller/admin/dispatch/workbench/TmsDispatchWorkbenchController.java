@@ -23,7 +23,7 @@ import cn.iocoder.yudao.module.tms.dal.dataobject.order.TmsOrderDO;
 import cn.iocoder.yudao.module.tms.enums.md.TmsVehicleCategoryEnum;
 import cn.iocoder.yudao.module.tms.service.dispatch.trip.TmsTripService;
 import cn.iocoder.yudao.module.tms.service.md.cert.TmsCertService;
-import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCapacityStateBO;
+import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCapacityStateRespBO;
 import cn.iocoder.yudao.module.tms.service.md.driver.TmsDriverService;
 import cn.iocoder.yudao.module.tms.service.md.vehicle.TmsVehicleService;
 import cn.iocoder.yudao.module.tms.service.order.TmsOrderService;
@@ -85,7 +85,7 @@ public class TmsDispatchWorkbenchController {
                 vehicle -> ObjUtil.equal(vehicle.getCarrierId(), reqVO.getCarrierId())
                         || (TmsVehicleCategoryEnum.TRAILER.getCategory().equals(vehicle.getVehicleCategory())
                         && vehicle.getCarrierId() == null)); // 外协主车，允许搭配自有挂车
-        Map<Long, TmsCapacityStateBO> stateMap = certService.getVehicleStateMap(list,
+        Map<Long, TmsCapacityStateRespBO> stateMap = certService.getVehicleStateMap(list,
                 getCheckDate(reqVO.getPlanDepartTime()));
         return success(BeanUtils.toBean(list, TmsDispatchVehicleRespVO.class, vo -> vo
                 .setDispatchable(CollUtil.isEmpty(stateMap.get(vo.getId()).getBlocks()))
@@ -101,7 +101,7 @@ public class TmsDispatchWorkbenchController {
                 reqVO.getCarrierId());
         List<TmsDriverDO> list = filterList(drivers,
                 driver -> ObjUtil.equal(driver.getCarrierId(), reqVO.getCarrierId()));
-        Map<Long, TmsCapacityStateBO> stateMap = certService.getDriverStateMap(list,
+        Map<Long, TmsCapacityStateRespBO> stateMap = certService.getDriverStateMap(list,
                 getCheckDate(reqVO.getPlanDepartTime()));
         return success(BeanUtils.toBean(list, TmsDispatchDriverRespVO.class, vo -> vo
                 .setDispatchable(CollUtil.isEmpty(stateMap.get(vo.getId()).getBlocks()))

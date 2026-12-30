@@ -27,6 +27,7 @@ import cn.iocoder.yudao.module.tms.dal.dataobject.order.TmsOrderItemDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.order.agreement.TmsPriceAgreementDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.transit.exception.TmsExceptionDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.transit.receipt.TmsReceiptDO;
+import cn.iocoder.yudao.module.tms.enums.PermissionConstants;
 import cn.iocoder.yudao.module.tms.enums.dispatch.TmsTripStatusEnum;
 import cn.iocoder.yudao.module.tms.enums.order.TmsMeasureTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.order.TmsOrderSourceTypeEnum;
@@ -251,7 +252,7 @@ public class TmsOrderController {
             vo.setPriceAgreementNo(agreement != null ? agreement.getNo() : null);
         }
         // 2. 查询派车单、异常
-        boolean profitVisible = securityFrameworkService.hasPermission("tms:fee:profit");
+        boolean profitVisible = securityFrameworkService.hasPermission(PermissionConstants.FEE_PROFIT);
         vo.setTrips(buildTripVOList(order.getId(), profitVisible));
         List<TmsExceptionDO> exceptions = exceptionService.getExceptionListByOrderId(order.getId());
         vo.setExceptions(BeanUtils.toBean(exceptions, TmsOrderDetailRespVO.ExceptionItem.class));

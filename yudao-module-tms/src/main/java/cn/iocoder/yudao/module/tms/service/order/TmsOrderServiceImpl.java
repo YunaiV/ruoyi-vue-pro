@@ -91,6 +91,11 @@ import static cn.iocoder.yudao.module.tms.enums.LogRecordConstants.*;
 @Slf4j
 public class TmsOrderServiceImpl implements TmsOrderService {
 
+    /**
+     * 按单号模糊匹配订单的最大条数，避免编号集合过大
+     */
+    private static final int NO_LIKE_MAX_COUNT = 1000;
+
     @Resource
     private TmsOrderMapper orderMapper;
     @Resource
@@ -116,7 +121,7 @@ public class TmsOrderServiceImpl implements TmsOrderService {
     @Lazy // 延迟加载，避免循环依赖
     private TmsFeeService feeService;
     @Resource
-    @Lazy // 结算重算时需要读取订单
+    @Lazy // 延迟加载，避免循环依赖
     private TmsStatementService statementService;
 
     @Override
@@ -685,7 +690,7 @@ public class TmsOrderServiceImpl implements TmsOrderService {
         if (StrUtil.isEmpty(no)) {
             return null;
         }
-        List<TmsOrderDO> orders = orderMapper.selectListByNoLike(no);
+        List<TmsOrderDO> orders = orderMapper.selectListByNoLike(no, NO_LIKE_MAX_COUNT);
         return convertSet(orders, TmsOrderDO::getId);
     }
 

@@ -6,12 +6,12 @@ import lombok.Data;
 import java.util.List;
 
 /**
- * TMS 运力可派状态 BO
+ * TMS 运力可派状态 Response BO
  *
  * @author 芋道源码
  */
 @Data
-public class TmsCapacityStateBO {
+public class TmsCapacityStateRespBO {
 
     /**
      * 证照状态

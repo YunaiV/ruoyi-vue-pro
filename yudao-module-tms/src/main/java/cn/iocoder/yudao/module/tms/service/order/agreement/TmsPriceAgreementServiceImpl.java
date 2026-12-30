@@ -97,7 +97,7 @@ public class TmsPriceAgreementServiceImpl implements TmsPriceAgreementService {
     @Lazy // 延迟加载，避免循环依赖
     private TmsTripService tripService;
     @Resource
-    @Lazy // 回单核收时需要校准协议运费
+    @Lazy // 延迟加载，避免循环依赖
     private TmsReceiptService receiptService;
 
     @Override

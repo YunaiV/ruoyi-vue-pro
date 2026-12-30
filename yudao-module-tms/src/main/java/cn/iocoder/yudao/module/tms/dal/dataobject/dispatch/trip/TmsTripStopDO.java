@@ -24,6 +24,19 @@ import java.util.List;
 public class TmsTripStopDO extends TenantBaseDO {
 
     /**
+     * 联系人的最大长度
+     */
+    public static final int CONTACT_NAME_MAX_LENGTH = 64;
+    /**
+     * 联系电话的最大长度
+     */
+    public static final int CONTACT_MOBILE_MAX_LENGTH = 20;
+    /**
+     * 详细地址的最大长度
+     */
+    public static final int ADDRESS_MAX_LENGTH = 255;
+
+    /**
      * 编号
      */
     @TableId

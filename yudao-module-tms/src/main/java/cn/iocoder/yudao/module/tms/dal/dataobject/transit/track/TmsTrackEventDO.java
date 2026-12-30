@@ -27,6 +27,11 @@ import java.util.List;
 public class TmsTrackEventDO extends TenantBaseDO {
 
     /**
+     * 位置描述的最大长度
+     */
+    public static final int ADDRESS_MAX_LENGTH = 255;
+
+    /**
      * 编号
      */
     @TableId

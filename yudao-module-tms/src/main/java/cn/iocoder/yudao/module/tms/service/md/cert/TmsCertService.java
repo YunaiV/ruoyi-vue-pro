@@ -10,8 +10,8 @@ import cn.iocoder.yudao.module.tms.dal.dataobject.md.cert.TmsCertDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.driver.TmsDriverDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.vehicle.TmsVehicleDO;
 import cn.iocoder.yudao.module.tms.enums.md.TmsCertOwnerTypeEnum;
-import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCapacityStateBO;
-import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCertStateBO;
+import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCapacityStateRespBO;
+import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCertStateRespBO;
 import jakarta.validation.Valid;
 
 import java.time.LocalDate;
@@ -88,7 +88,7 @@ public interface TmsCertService {
      * @param checkDate 检查日期
      * @return 证照状态 Map，key 为归属对象编号
      */
-    Map<Long, TmsCertStateBO> getCertStateMap(TmsCertOwnerTypeEnum ownerType, Collection<Long> ownerIds,
+    Map<Long, TmsCertStateRespBO> getCertStateMap(TmsCertOwnerTypeEnum ownerType, Collection<Long> ownerIds,
                                               Collection<Long> trailerIds, LocalDate checkDate);
 
     /**
@@ -129,7 +129,7 @@ public interface TmsCertService {
      * @param checkDate 检查日期
      * @return 可派状态 Map，key 为承运商编号
      */
-    Map<Long, TmsCapacityStateBO> getCarrierStateMap(Collection<TmsCarrierDO> carriers, LocalDate checkDate);
+    Map<Long, TmsCapacityStateRespBO> getCarrierStateMap(Collection<TmsCarrierDO> carriers, LocalDate checkDate);
 
     /**
      * 获得车辆的可派状态，外协车同时计入承运商
@@ -138,7 +138,7 @@ public interface TmsCertService {
      * @param checkDate 检查日期
      * @return 可派状态 Map，key 为车辆编号
      */
-    Map<Long, TmsCapacityStateBO> getVehicleStateMap(Collection<TmsVehicleDO> vehicles, LocalDate checkDate);
+    Map<Long, TmsCapacityStateRespBO> getVehicleStateMap(Collection<TmsVehicleDO> vehicles, LocalDate checkDate);
 
     /**
      * 获得司机的可派状态，外协司机同时计入承运商
@@ -147,6 +147,6 @@ public interface TmsCertService {
      * @param checkDate 检查日期
      * @return 可派状态 Map，key 为司机编号
      */
-    Map<Long, TmsCapacityStateBO> getDriverStateMap(Collection<TmsDriverDO> drivers, LocalDate checkDate);
+    Map<Long, TmsCapacityStateRespBO> getDriverStateMap(Collection<TmsDriverDO> drivers, LocalDate checkDate);
 
 }

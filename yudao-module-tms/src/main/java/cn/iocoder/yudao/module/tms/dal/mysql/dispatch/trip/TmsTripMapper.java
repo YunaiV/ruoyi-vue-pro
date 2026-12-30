@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.tms.controller.admin.transit.track.vo.TmsTrackTri
 import cn.iocoder.yudao.module.tms.dal.dataobject.dispatch.trip.TmsTripDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.dispatch.trip.TmsTripOrderDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.order.TmsOrderDO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.transit.track.TmsTrackEventDO;
 import cn.iocoder.yudao.module.tms.enums.dispatch.TmsTripStatusEnum;
 import org.apache.ibatis.annotations.Mapper;
 
@@ -27,17 +28,6 @@ import java.util.List;
  */
 @Mapper
 public interface TmsTripMapper extends BaseMapperX<TmsTripDO> {
-
-    /**
-     * 派车单最新节点的操作来源
-     */
-    String LATEST_SOURCE_SQL = "(SELECT e.operator_source FROM tms_track_event e WHERE e.deleted = 0 "
-            + "AND e.trip_id = t.id ORDER BY e.event_time DESC, e.id DESC LIMIT 1) = {0}";
-    /**
-     * 派车单最新节点早于指定时间
-     */
-    String DELAYED_SQL = "COALESCE((SELECT MAX(e.event_time) FROM tms_track_event e WHERE e.deleted = 0 "
-            + "AND e.trip_id = t.id), t.depart_time) < {0}";
 
     default PageResult<TmsTripDO> selectPage(TmsTripPageReqVO reqVO) {
         MPJLambdaWrapperX<TmsTripDO> query = new MPJLambdaWrapperX<TmsTripDO>()
@@ -68,13 +58,31 @@ public interface TmsTripMapper extends BaseMapperX<TmsTripDO> {
                 .eqIfPresent(TmsTripDO::getStatus, reqVO.getStatus())
                 .orderByDesc(TmsTripDO::getId);
         query.in(reqVO.getStatus() == null, TmsTripDO::getStatus, TmsTripStatusEnum.ACTIVE_STATUSES)
-                .eq(Boolean.TRUE.equals(reqVO.getDelayed()), TmsTripDO::getStatus,
-                        TmsTripStatusEnum.RUNNING.getStatus())
-                .apply(Boolean.TRUE.equals(reqVO.getDelayed()), DELAYED_SQL, delayedTime)
-                .apply(reqVO.getOperatorSource() != null, LATEST_SOURCE_SQL, reqVO.getOperatorSource())
                 .and(StrUtil.isNotEmpty(reqVO.getKeyword()), item -> item
                         .like(TmsTripDO::getNo, reqVO.getKeyword())
                         .or(CollUtil.isNotEmpty(keywordTripIds), or -> or.in(TmsTripDO::getId, keywordTripIds)));
+        // 按最新节点的操作来源过滤，关联在途节点；发生时间相同时，编号大的为最新
+        if (reqVO.getOperatorSource() != null) {
+            query.innerJoin(TmsTrackEventDO.class, "latest", TmsTrackEventDO::getTripId, TmsTripDO::getId)
+                    .eq("latest", TmsTrackEventDO::getOperatorSource, reqVO.getOperatorSource())
+                    .notExists(TmsTrackEventDO.class, event -> event
+                            .select(TmsTrackEventDO::getId) // 必须指定查询列，否则 MySQL 语法错误
+                            .eq(TmsTrackEventDO::getTripId, TmsTripDO::getId)
+                            .and(item -> item
+                                    .gt(TmsTrackEventDO::getEventTime, "latest", TmsTrackEventDO::getEventTime)
+                                    .or(same -> same
+                                            .eq(TmsTrackEventDO::getEventTime, "latest", TmsTrackEventDO::getEventTime)
+                                            .gt(TmsTrackEventDO::getId, "latest", TmsTrackEventDO::getId))));
+        }
+        // 按停滞超时过滤：运输中，并且发车和全部在途节点都早于指定时间
+        if (Boolean.TRUE.equals(reqVO.getDelayed())) {
+            query.eq(TmsTripDO::getStatus, TmsTripStatusEnum.RUNNING.getStatus())
+                    .lt(TmsTripDO::getDepartTime, delayedTime)
+                    .notExists(TmsTrackEventDO.class, event -> event
+                            .select(TmsTrackEventDO::getId) // 必须指定查询列，否则 MySQL 语法错误
+                            .eq(TmsTrackEventDO::getTripId, TmsTripDO::getId)
+                            .ge(TmsTrackEventDO::getEventTime, delayedTime));
+        }
         // 按货主过滤，关联配载、订单
         if (reqVO.getCustomerId() != null) {
             query.innerJoin(TmsTripOrderDO.class, TmsTripOrderDO::getTripId, TmsTripDO::getId)
@@ -136,10 +144,10 @@ public interface TmsTripMapper extends BaseMapperX<TmsTripDO> {
                 .orderByDesc(TmsTripDO::getId));
     }
 
-    default List<TmsTripDO> selectListByNoLike(String no) {
+    default List<TmsTripDO> selectListByNoLike(String no, int limit) {
         return selectListLimitN(new LambdaQueryWrapperX<TmsTripDO>()
                 .like(TmsTripDO::getNo, no)
-                .orderByDesc(TmsTripDO::getId), 1000);
+                .orderByDesc(TmsTripDO::getId), limit);
     }
 
     default int updateByIdAndStatus(Long id, Integer status, TmsTripDO updateObj) {

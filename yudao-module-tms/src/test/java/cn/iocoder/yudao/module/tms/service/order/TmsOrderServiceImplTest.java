@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.tms.controller.admin.order.vo.TmsOrderAcceptReqVO
 import cn.iocoder.yudao.module.tms.controller.admin.order.vo.TmsOrderCancelReqVO;
 import cn.iocoder.yudao.module.tms.controller.admin.order.vo.TmsOrderImportExcelVO;
 import cn.iocoder.yudao.module.tms.controller.admin.order.vo.TmsOrderImportRespVO;
+import cn.iocoder.yudao.module.tms.controller.admin.order.vo.TmsOrderPageReqVO;
 import cn.iocoder.yudao.module.tms.controller.admin.order.vo.TmsOrderSaveReqVO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.dispatch.trip.TmsTripDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.finance.fee.TmsFeeDO;
@@ -59,6 +60,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -214,6 +216,48 @@ public class TmsOrderServiceImplTest extends BaseDbAndRedisUnitTest {
         // 断言
         assertTrue(ex.getMessage().contains("发货地区不存在"));
         assertTrue(ex.getMessage().contains("收货地区不存在"));
+    }
+
+    @Test
+    public void testGetOrderPage() {
+        // 准备参数：同货主两个订单，其中一个已取消；其它货主一个订单，不应该被查到
+        Long customerId = createCustomer("华东特钢", TmsSettlementMethodEnum.CASH);
+        Long orderId1 = createOrder(customerId, TmsTransportModeEnum.LTL, "5", "3", 10, 100000L);
+        Long orderId2 = createOrder(customerId, TmsTransportModeEnum.LTL, "5", "3", 10, 100000L);
+        orderService.cancelOrder(new TmsOrderCancelReqVO().setId(orderId2).setCancelReason("货主取消"));
+        createOrder(createCustomer("江南电子", TmsSettlementMethodEnum.CASH), TmsTransportModeEnum.LTL, "5", "3", 10,
+                100000L);
+        Integer activeStatus = orderService.getOrder(orderId1).getStatus();
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime[] createTime = new LocalDateTime[]{now.minusHours(1), now.plusHours(1)};
+        TmsOrderPageReqVO reqVO = new TmsOrderPageReqVO().setCustomerId(customerId).setCreateTime(createTime);
+
+        // 调用，并断言：按货主、创建时间过滤，编号倒序
+        assertEquals(Arrays.asList(orderId2, orderId1), getOrderPageIds(reqVO));
+
+        // 调用，并断言：按状态统计
+        Map<Integer, Long> statusCounts = orderService.getOrderStatusCount(reqVO);
+        assertEquals(1L, statusCounts.get(activeStatus));
+        assertEquals(1L, statusCounts.get(TmsOrderStatusEnum.CANCELED.getStatus()));
+        assertEquals(2L, statusCounts.values().stream().mapToLong(Long::longValue).sum());
+
+        // 调用，并断言：列表按状态过滤，状态统计不受影响
+        reqVO.setStatus(activeStatus);
+        assertEquals(Arrays.asList(orderId1), getOrderPageIds(reqVO));
+        assertEquals(statusCounts, orderService.getOrderStatusCount(reqVO));
+
+        // 调用，并断言：按订单号过滤，与其它条件取交集
+        reqVO.setStatus(null).setOrderNo(orderService.getOrder(orderId2).getNo());
+        assertEquals(Arrays.asList(orderId2), getOrderPageIds(reqVO));
+
+        // 调用，并断言：创建时间不在范围内，查询不到
+        reqVO.setOrderNo(null).setCreateTime(new LocalDateTime[]{now.plusHours(1), now.plusHours(2)});
+        assertEquals(0, getOrderPageIds(reqVO).size());
+        assertEquals(0L, orderService.getOrderStatusCount(reqVO).values().stream().mapToLong(Long::longValue).sum());
+    }
+
+    private List<Long> getOrderPageIds(TmsOrderPageReqVO reqVO) {
+        return convertList(orderService.getOrderPage(reqVO).getList(), TmsOrderDO::getId);
     }
 
     @Test

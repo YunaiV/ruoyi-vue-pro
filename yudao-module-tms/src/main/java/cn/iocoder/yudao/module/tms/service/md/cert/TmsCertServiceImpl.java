@@ -23,8 +23,8 @@ import cn.iocoder.yudao.module.tms.enums.md.TmsCertTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsVehicleCategoryEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsVehicleTypeEnum;
 import cn.iocoder.yudao.module.tms.service.md.carrier.TmsCarrierService;
-import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCapacityStateBO;
-import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCertStateBO;
+import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCapacityStateRespBO;
+import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCertStateRespBO;
 import cn.iocoder.yudao.module.tms.service.md.driver.TmsDriverService;
 import cn.iocoder.yudao.module.tms.service.md.vehicle.TmsVehicleService;
 import com.google.common.annotations.VisibleForTesting;
@@ -201,7 +201,7 @@ public class TmsCertServiceImpl implements TmsCertService {
     }
 
     @Override
-    public Map<Long, TmsCertStateBO> getCertStateMap(TmsCertOwnerTypeEnum ownerType, Collection<Long> ownerIds,
+    public Map<Long, TmsCertStateRespBO> getCertStateMap(TmsCertOwnerTypeEnum ownerType, Collection<Long> ownerIds,
                                                      Collection<Long> trailerIds, LocalDate checkDate) {
         if (CollUtil.isEmpty(ownerIds)) {
             return Collections.emptyMap();
@@ -211,10 +211,10 @@ public class TmsCertServiceImpl implements TmsCertService {
                 certMapper.selectListByOwner(ownerType.getType(), ownerIds), TmsCertDO::getOwnerId);
 
         // 2. 逐个对象、逐个类型计算状态
-        Map<Long, TmsCertStateBO> stateMap = new HashMap<>();
+        Map<Long, TmsCertStateRespBO> stateMap = new HashMap<>();
         for (Long ownerId : ownerIds) {
             Map<Integer, TmsCertDO> typeMap = convertMap(certMap.get(ownerId), TmsCertDO::getCertificateType);
-            List<TmsCertStateBO.Item> items = convertList(
+            List<TmsCertStateRespBO.Item> items = convertList(
                     TmsCertTypeEnum.getCheckTypes(ownerType, CollUtil.contains(trailerIds, ownerId)),
                     type -> buildCertStateItem(type, typeMap.get(type.getType()), checkDate));
             stateMap.put(ownerId, buildCertState(items));
@@ -222,8 +222,8 @@ public class TmsCertServiceImpl implements TmsCertService {
         return stateMap;
     }
 
-    private TmsCertStateBO.Item buildCertStateItem(TmsCertTypeEnum type, TmsCertDO cert, LocalDate checkDate) {
-        TmsCertStateBO.Item item = new TmsCertStateBO.Item().setType(type);
+    private TmsCertStateRespBO.Item buildCertStateItem(TmsCertTypeEnum type, TmsCertDO cert, LocalDate checkDate) {
+        TmsCertStateRespBO.Item item = new TmsCertStateRespBO.Item().setType(type);
         if (cert == null) {
             return item.setState(TmsCertStateEnum.MISSING.getState());
         }
@@ -241,14 +241,14 @@ public class TmsCertServiceImpl implements TmsCertService {
      * @param items 各类型证照的状态
      * @return 证照状态
      */
-    private TmsCertStateBO buildCertState(List<TmsCertStateBO.Item> items) {
-        TmsCertStateBO bo = new TmsCertStateBO().setItems(items);
+    private TmsCertStateRespBO buildCertState(List<TmsCertStateRespBO.Item> items) {
+        TmsCertStateRespBO bo = new TmsCertStateRespBO().setItems(items);
         // 1. 已过期
-        List<TmsCertStateBO.Item> expiredItems = filterList(items,
+        List<TmsCertStateRespBO.Item> expiredItems = filterList(items,
                 item -> TmsCertStateEnum.EXPIRED.getState().equals(item.getState()));
         if (CollUtil.isNotEmpty(expiredItems)) {
             bo.setState(TmsCertStateEnum.EXPIRED.getState())
-                    .setRemainDays(getMinValue(expiredItems, TmsCertStateBO.Item::getRemainDays));
+                    .setRemainDays(getMinValue(expiredItems, TmsCertStateRespBO.Item::getRemainDays));
             return bo;
         }
         // 2. 未录入；商业险为选填，未录入不提醒
@@ -257,11 +257,11 @@ public class TmsCertServiceImpl implements TmsCertService {
             return bo;
         }
         // 3. 临期
-        List<TmsCertStateBO.Item> expiringItems = filterList(items,
+        List<TmsCertStateRespBO.Item> expiringItems = filterList(items,
                 item -> TmsCertStateEnum.EXPIRING.getState().equals(item.getState()));
         if (CollUtil.isNotEmpty(expiringItems)) {
             bo.setState(TmsCertStateEnum.EXPIRING.getState())
-                    .setRemainDays(getMinValue(expiringItems, TmsCertStateBO.Item::getRemainDays));
+                    .setRemainDays(getMinValue(expiringItems, TmsCertStateRespBO.Item::getRemainDays));
             return bo;
         }
         // 4. 正常
@@ -269,7 +269,7 @@ public class TmsCertServiceImpl implements TmsCertService {
         return bo;
     }
 
-    private static boolean isMissingWarned(TmsCertStateBO.Item item) {
+    private static boolean isMissingWarned(TmsCertStateRespBO.Item item) {
         return TmsCertStateEnum.MISSING.getState().equals(item.getState())
                 && item.getType() != TmsCertTypeEnum.VEHICLE_COMMERCIAL;
     }
@@ -314,7 +314,7 @@ public class TmsCertServiceImpl implements TmsCertService {
         }
 
         // 2. 计算明细
-        Map<Long, TmsCertStateBO> stateMap = getCertStateMap(ownerType, ownerNames.keySet(), trailerIds, today);
+        Map<Long, TmsCertStateRespBO> stateMap = getCertStateMap(ownerType, ownerNames.keySet(), trailerIds, today);
         List<TmsCertExpireRespVO> list = new ArrayList<>();
         ownerNames.forEach((ownerId, ownerName) -> stateMap.get(ownerId).getItems().stream()
                 .filter(item -> isExpireMatched(item, reqVO))
@@ -326,7 +326,7 @@ public class TmsCertServiceImpl implements TmsCertService {
         return list;
     }
 
-    private boolean isExpireMatched(TmsCertStateBO.Item item, TmsCertExpirePageReqVO reqVO) {
+    private boolean isExpireMatched(TmsCertStateRespBO.Item item, TmsCertExpirePageReqVO reqVO) {
         if (reqVO.getCertificateType() != null
                 && ObjUtil.notEqual(reqVO.getCertificateType(), item.getType().getType())) {
             return false;
@@ -432,28 +432,28 @@ public class TmsCertServiceImpl implements TmsCertService {
                 blocks, warns);
     }
 
-    private void appendCapacityState(TmsCapacityStateBO state, Set<String> blocks, Set<String> warns) {
+    private void appendCapacityState(TmsCapacityStateRespBO state, Set<String> blocks, Set<String> warns) {
         blocks.addAll(state.getBlocks());
         warns.addAll(state.getWarns());
     }
 
     @Override
-    public Map<Long, TmsCapacityStateBO> getCarrierStateMap(Collection<TmsCarrierDO> carriers, LocalDate checkDate) {
-        Map<Long, TmsCertStateBO> certStateMap = getCertStateMap(TmsCertOwnerTypeEnum.CARRIER,
+    public Map<Long, TmsCapacityStateRespBO> getCarrierStateMap(Collection<TmsCarrierDO> carriers, LocalDate checkDate) {
+        Map<Long, TmsCertStateRespBO> certStateMap = getCertStateMap(TmsCertOwnerTypeEnum.CARRIER,
                 convertSet(carriers, TmsCarrierDO::getId), Collections.emptySet(), checkDate);
         return convertMap(carriers, TmsCarrierDO::getId, carrier -> buildCapacityState(
                 "承运商【" + carrier.getName() + "】", carrier.getStatus(), certStateMap.get(carrier.getId())));
     }
 
     @Override
-    public Map<Long, TmsCapacityStateBO> getVehicleStateMap(Collection<TmsVehicleDO> vehicles, LocalDate checkDate) {
+    public Map<Long, TmsCapacityStateRespBO> getVehicleStateMap(Collection<TmsVehicleDO> vehicles, LocalDate checkDate) {
         // 1. 计算车辆自身的证照状态
-        Map<Long, TmsCertStateBO> certStateMap = getCertStateMap(TmsCertOwnerTypeEnum.VEHICLE,
+        Map<Long, TmsCertStateRespBO> certStateMap = getCertStateMap(TmsCertOwnerTypeEnum.VEHICLE,
                 convertSet(vehicles, TmsVehicleDO::getId), convertSet(vehicles, TmsVehicleDO::getId,
                         vehicle -> TmsVehicleCategoryEnum.TRAILER.getCategory().equals(vehicle.getVehicleCategory())),
                 checkDate);
         // 2. 合并承运商的可派状态
-        Map<Long, TmsCapacityStateBO> carrierStateMap = getCarrierStateMapByIds(
+        Map<Long, TmsCapacityStateRespBO> carrierStateMap = getCarrierStateMapByIds(
                 convertSet(vehicles, TmsVehicleDO::getCarrierId, vehicle -> vehicle.getCarrierId() != null), checkDate);
         return convertMap(vehicles, TmsVehicleDO::getId, vehicle -> {
             String label = (TmsVehicleCategoryEnum.TRAILER.getCategory().equals(vehicle.getVehicleCategory())
@@ -464,12 +464,12 @@ public class TmsCertServiceImpl implements TmsCertService {
     }
 
     @Override
-    public Map<Long, TmsCapacityStateBO> getDriverStateMap(Collection<TmsDriverDO> drivers, LocalDate checkDate) {
+    public Map<Long, TmsCapacityStateRespBO> getDriverStateMap(Collection<TmsDriverDO> drivers, LocalDate checkDate) {
         // 1. 计算司机自身的证照状态
-        Map<Long, TmsCertStateBO> certStateMap = getCertStateMap(TmsCertOwnerTypeEnum.DRIVER,
+        Map<Long, TmsCertStateRespBO> certStateMap = getCertStateMap(TmsCertOwnerTypeEnum.DRIVER,
                 convertSet(drivers, TmsDriverDO::getId), Collections.emptySet(), checkDate);
         // 2. 合并承运商的可派状态
-        Map<Long, TmsCapacityStateBO> carrierStateMap = getCarrierStateMapByIds(
+        Map<Long, TmsCapacityStateRespBO> carrierStateMap = getCarrierStateMapByIds(
                 convertSet(drivers, TmsDriverDO::getCarrierId, driver -> driver.getCarrierId() != null), checkDate);
         return convertMap(drivers, TmsDriverDO::getId, driver -> mergeCarrierState(
                 buildCapacityState("司机【" + driver.getName() + "】", driver.getStatus(),
@@ -477,11 +477,11 @@ public class TmsCertServiceImpl implements TmsCertService {
                 carrierStateMap.get(driver.getCarrierId())));
     }
 
-    private Map<Long, TmsCapacityStateBO> getCarrierStateMapByIds(Set<Long> carrierIds, LocalDate checkDate) {
+    private Map<Long, TmsCapacityStateRespBO> getCarrierStateMapByIds(Set<Long> carrierIds, LocalDate checkDate) {
         return getCarrierStateMap(carrierService.getCarrierList(carrierIds), checkDate);
     }
 
-    private TmsCapacityStateBO mergeCarrierState(TmsCapacityStateBO state, TmsCapacityStateBO carrierState) {
+    private TmsCapacityStateRespBO mergeCarrierState(TmsCapacityStateRespBO state, TmsCapacityStateRespBO carrierState) {
         if (carrierState != null) {
             state.getBlocks().addAll(carrierState.getBlocks());
             state.getWarns().addAll(carrierState.getWarns());
@@ -497,8 +497,8 @@ public class TmsCertServiceImpl implements TmsCertService {
      * @param certState 证照状态
      * @return 可派状态
      */
-    private TmsCapacityStateBO buildCapacityState(String label, Integer status, TmsCertStateBO certState) {
-        TmsCapacityStateBO state = new TmsCapacityStateBO().setCertState(certState.getState())
+    private TmsCapacityStateRespBO buildCapacityState(String label, Integer status, TmsCertStateRespBO certState) {
+        TmsCapacityStateRespBO state = new TmsCapacityStateRespBO().setCertState(certState.getState())
                 .setCertRemainDays(certState.getRemainDays())
                 .setBlocks(new ArrayList<>()).setWarns(new ArrayList<>());
         // 1. 停用禁派
@@ -506,13 +506,13 @@ public class TmsCertServiceImpl implements TmsCertService {
             state.getBlocks().add(label + "已停用");
         }
         // 2. 证照禁派或提醒
-        for (TmsCertStateBO.Item item : certState.getItems()) {
+        for (TmsCertStateRespBO.Item item : certState.getItems()) {
             appendCertReason(state, label, item);
         }
         return state;
     }
 
-    private void appendCertReason(TmsCapacityStateBO state, String label, TmsCertStateBO.Item item) {
+    private void appendCertReason(TmsCapacityStateRespBO state, String label, TmsCertStateRespBO.Item item) {
         String name = label + "的" + item.getType().getName();
         // 情况一：已过期，一律禁派
         if (TmsCertStateEnum.EXPIRED.getState().equals(item.getState())) {

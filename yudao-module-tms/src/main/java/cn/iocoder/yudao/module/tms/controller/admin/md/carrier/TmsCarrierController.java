@@ -16,9 +16,10 @@ import cn.iocoder.yudao.module.tms.controller.admin.md.carrier.vo.TmsCarrierUpda
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.carrier.TmsCarrierDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.driver.TmsDriverDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.vehicle.TmsVehicleDO;
+import cn.iocoder.yudao.module.tms.enums.PermissionConstants;
 import cn.iocoder.yudao.module.tms.service.md.carrier.TmsCarrierService;
 import cn.iocoder.yudao.module.tms.service.md.cert.TmsCertService;
-import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCapacityStateBO;
+import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCapacityStateRespBO;
 import cn.iocoder.yudao.module.tms.service.md.driver.TmsDriverService;
 import cn.iocoder.yudao.module.tms.service.md.vehicle.TmsVehicleService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -107,7 +108,7 @@ public class TmsCarrierController {
     public CommonResult<TmsCarrierRespVO> getCarrier(@RequestParam("id") Long id) {
         TmsCarrierDO carrier = carrierService.getCarrier(id);
         TmsCarrierRespVO vo = buildCarrierDetail(carrier);
-        if (vo != null && securityFrameworkService.hasPermission("tms:carrier:update")) {
+        if (vo != null && securityFrameworkService.hasPermission(PermissionConstants.CARRIER_UPDATE)) {
             vo.setBankAccount(carrier.getBankAccount());
         }
         return success(vo);
@@ -127,7 +128,7 @@ public class TmsCarrierController {
     public CommonResult<List<TmsCarrierRespVO>> getSimpleCarrierList(
             @RequestParam(value = "status", required = false) Integer status) {
         List<TmsCarrierDO> list = carrierService.getSimpleCarrierList(status);
-        Map<Long, TmsCapacityStateBO> stateMap = certService.getCarrierStateMap(list, LocalDate.now());
+        Map<Long, TmsCapacityStateRespBO> stateMap = certService.getCarrierStateMap(list, LocalDate.now());
         return success(convertList(list, carrier -> new TmsCarrierRespVO().setId(carrier.getId()).setStatus(carrier.getStatus())
                 .setCode(carrier.getCode()).setName(carrier.getName())
                 .setSettlementMethod(carrier.getSettlementMethod())
@@ -162,7 +163,7 @@ public class TmsCarrierController {
         Set<Long> carrierIds = convertSet(list, TmsCarrierDO::getId);
         Map<Long, List<TmsVehicleDO>> vehicleMap = vehicleService.getVehicleMapByCarrierIds(carrierIds);
         Map<Long, List<TmsDriverDO>> driverMap = driverService.getDriverMapByCarrierIds(carrierIds);
-        Map<Long, TmsCapacityStateBO> stateMap = certService.getCarrierStateMap(list, LocalDate.now());
+        Map<Long, TmsCapacityStateRespBO> stateMap = certService.getCarrierStateMap(list, LocalDate.now());
         return BeanUtils.toBean(list, TmsCarrierRespVO.class, vo -> vo
                 .setBankAccount(DesensitizedUtil.bankCard(vo.getBankAccount()))
                 .setVehicleCount((long) CollUtil.size(vehicleMap.get(vo.getId())))

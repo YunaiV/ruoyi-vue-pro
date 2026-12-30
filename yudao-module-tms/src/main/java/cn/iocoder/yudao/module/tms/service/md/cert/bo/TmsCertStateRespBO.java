@@ -8,14 +8,14 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * TMS 证照状态 BO
+ * TMS 证照状态 Response BO
  *
  * 按检查日期实时计算，不落库
  *
  * @author 芋道源码
  */
 @Data
-public class TmsCertStateBO {
+public class TmsCertStateRespBO {
 
     /**
      * 最严重的证照状态

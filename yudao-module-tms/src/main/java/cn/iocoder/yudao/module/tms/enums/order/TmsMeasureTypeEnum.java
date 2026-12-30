@@ -15,9 +15,9 @@ import java.util.Arrays;
 @AllArgsConstructor
 public enum TmsMeasureTypeEnum implements ArrayValuable<Integer> {
 
-    WEIGHT(1, "重量"),
-    VOLUME(2, "体积"),
-    COUNT(3, "件数");
+    WEIGHT(1, "重量", 3),
+    VOLUME(2, "体积", 3),
+    COUNT(3, "件数", 0);
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(TmsMeasureTypeEnum::getType)
             .toArray(Integer[]::new);
@@ -30,6 +30,10 @@ public enum TmsMeasureTypeEnum implements ArrayValuable<Integer> {
      * 名称
      */
     private final String name;
+    /**
+     * 小数位数
+     */
+    private final Integer scale;
 
     @Override
     public Integer[] array() {

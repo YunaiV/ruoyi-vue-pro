@@ -43,7 +43,7 @@ import cn.iocoder.yudao.module.tms.enums.order.TmsMeasureTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.order.TmsOrderStatusEnum;
 import cn.iocoder.yudao.module.tms.enums.order.TmsTransportModeEnum;
 import cn.iocoder.yudao.module.tms.enums.transit.TmsExceptionStatusEnum;
-import cn.iocoder.yudao.module.tms.service.dispatch.trip.bo.TmsTripPlanBO;
+import cn.iocoder.yudao.module.tms.service.dispatch.trip.bo.TmsTripPlanRespBO;
 import cn.iocoder.yudao.module.tms.service.finance.fee.TmsFeeService;
 import cn.iocoder.yudao.module.tms.service.md.cert.TmsCertService;
 import cn.iocoder.yudao.module.tms.service.md.driver.TmsDriverService;
@@ -97,6 +97,11 @@ import static cn.iocoder.yudao.module.tms.enums.LogRecordConstants.*;
 @Validated
 public class TmsTripServiceImpl implements TmsTripService {
 
+    /**
+     * 按单号模糊匹配派车单的最大条数，避免编号集合过大
+     */
+    private static final int NO_LIKE_MAX_COUNT = 1000;
+
     @Resource
     private TmsTripMapper tripMapper;
     @Resource
@@ -110,7 +115,7 @@ public class TmsTripServiceImpl implements TmsTripService {
     @Resource
     private TmsOrderService orderService;
     @Resource
-    @Lazy // 协议试算需要读取派车单
+    @Lazy // 延迟加载，避免循环依赖
     private TmsPriceAgreementService priceAgreementService;
     @Resource
     private TmsVehicleService vehicleService;
@@ -160,9 +165,11 @@ public class TmsTripServiceImpl implements TmsTripService {
                         .setPlanArriveTime(order.getRequireDeliveryTime()), order.getId()));
         stops.addAll(unloadStopMap.values());
         // 3. 联系人、电话按经停站的长度截断
-        stops.forEach(stop -> stop.setContactName(StrUtil.sub(stop.getContactName(), 0, 64))
-                .setContactMobile(StrUtil.sub(stop.getContactMobile(), 0, 20))
-                .setAddress(StrUtil.sub(stop.getAddress(), 0, 255)));
+        // TODO DONE @AI：最大值 64，,20，,255 这种应该在 DO 里噢。agents md 加下，其它也看看呢。；已改为引用 TmsTripStopDO 的长度常量，在途节点地址、费用往来方名称的截断长度也归口到对应 DO，AGENTS.md 方案 B 第 9 条已约束
+        stops.forEach(stop -> stop
+                .setContactName(StrUtil.sub(stop.getContactName(), 0, TmsTripStopDO.CONTACT_NAME_MAX_LENGTH))
+                .setContactMobile(StrUtil.sub(stop.getContactMobile(), 0, TmsTripStopDO.CONTACT_MOBILE_MAX_LENGTH))
+                .setAddress(StrUtil.sub(stop.getAddress(), 0, TmsTripStopDO.ADDRESS_MAX_LENGTH)));
         return stops;
     }
 
@@ -184,7 +191,7 @@ public class TmsTripServiceImpl implements TmsTripService {
         Map<Long, TmsOrderDO> orderMap = orderService.getOrderMap(
                 convertSet(reqVO.getOrders(), TmsTripCreateReqVO.Order::getOrderId));
         // 2. 校验
-        TmsTripPlanBO plan = buildTripPlan(reqVO, orderMap, null, Collections.emptyMap());
+        TmsTripPlanRespBO plan = buildTripPlan(reqVO, orderMap, null, Collections.emptyMap());
         return new TmsDispatchCheckRespVO().setErrors(plan.getErrors()).setWarnings(plan.getWarnings());
     }
 
@@ -196,7 +203,7 @@ public class TmsTripServiceImpl implements TmsTripService {
                 convertSet(createReqVO.getOrders(), TmsTripCreateReqVO.Order::getOrderId));
         Map<Long, TmsOrderDO> orderMap = convertMap(orders, TmsOrderDO::getId);
         // 1.2 校验派车方案
-        TmsTripPlanBO plan = buildTripPlan(createReqVO, orderMap, null, Collections.emptyMap());
+        TmsTripPlanRespBO plan = buildTripPlan(createReqVO, orderMap, null, Collections.emptyMap());
         validateTripPlan(plan, createReqVO.getConfirmWarnings());
         // 1.3 校验应付协议，按计划发车日期判断有效期；金额在生成干线应付时，按实际方案重算校验
         if (createReqVO.getPriceAgreementId() != null) {
@@ -283,9 +290,9 @@ public class TmsTripServiceImpl implements TmsTripService {
      * @param oldMeasureMap 编辑前本车的实装量，key 为订单编号
      * @return 派车方案
      */
-    private TmsTripPlanBO buildTripPlan(TmsTripCreateReqVO reqVO, Map<Long, TmsOrderDO> orderMap, Long tripId,
+    private TmsTripPlanRespBO buildTripPlan(TmsTripCreateReqVO reqVO, Map<Long, TmsOrderDO> orderMap, Long tripId,
                                         Map<Long, BigDecimal> oldMeasureMap) {
-        TmsTripPlanBO plan = new TmsTripPlanBO().setTripOrders(new ArrayList<>())
+        TmsTripPlanRespBO plan = new TmsTripPlanRespBO().setTripOrders(new ArrayList<>())
                 .setErrors(new ArrayList<>()).setWarnings(new ArrayList<>());
         // 1. 校验订单
         for (TmsTripCreateReqVO.Order item : reqVO.getOrders()) {
@@ -332,6 +339,7 @@ public class TmsTripServiceImpl implements TmsTripService {
      * @param tripOrder 配载
      * @return 配载
      */
+    // TODO DONE @AI：3 这个是不是有哪里枚举下？应该是个比较全局的？类似这种，agents md 看看怎么处理；可以让 ai 先把结论写这里；再具体怎么弄噢。；结论：小数位数由计量维度决定，已在 TmsMeasureTypeEnum 增加 scale（重量 3、体积 3、件数 0），这里统一引用，AGENTS.md 方案 B 第 9 条已约束
     private TmsTripOrderDO buildTripOrder(TmsOrderDO order, TmsTripOrderDO tripOrder) {
         BigDecimal measure = tripOrder.getLoadedMeasure();
         // 1. 按计划量的比例，带出未填写的维度
@@ -345,15 +353,15 @@ public class TmsTripServiceImpl implements TmsTripService {
         }
         if (tripOrder.getLoadedWeight() == null && order.getPlannedWeight().signum() > 0) {
             tripOrder.setLoadedWeight(order.getPlannedWeight().multiply(measure)
-                    .divide(plannedMeasure, 3, RoundingMode.HALF_UP));
+                    .divide(plannedMeasure, TmsMeasureTypeEnum.WEIGHT.getScale(), RoundingMode.HALF_UP));
         }
         if (tripOrder.getLoadedVolume() == null && order.getPlannedVolume().signum() > 0) {
             tripOrder.setLoadedVolume(order.getPlannedVolume().multiply(measure)
-                    .divide(plannedMeasure, 3, RoundingMode.HALF_UP));
+                    .divide(plannedMeasure, TmsMeasureTypeEnum.VOLUME.getScale(), RoundingMode.HALF_UP));
         }
         if (tripOrder.getLoadedCount() == null && order.getPlannedCount() > 0) {
             tripOrder.setLoadedCount(BigDecimal.valueOf(order.getPlannedCount()).multiply(measure)
-                    .divide(plannedMeasure, 0, RoundingMode.HALF_UP).intValue());
+                    .divide(plannedMeasure, TmsMeasureTypeEnum.COUNT.getScale(), RoundingMode.HALF_UP).intValue());
         }
         // 2. 主计量对应的维度，以实装主计量为准
         if (TmsMeasureTypeEnum.WEIGHT.getType().equals(order.getMeasureType())) {
@@ -361,7 +369,7 @@ public class TmsTripServiceImpl implements TmsTripService {
         } else if (TmsMeasureTypeEnum.VOLUME.getType().equals(order.getMeasureType())) {
             tripOrder.setLoadedVolume(measure);
         } else {
-            if (measure.stripTrailingZeros().scale() > 0) {
+            if (measure.stripTrailingZeros().scale() > TmsMeasureTypeEnum.COUNT.getScale()) {
                 throw exception(ORDER_COUNT_MEASURE_INVALID);
             }
             tripOrder.setLoadedCount(measure.intValue());
@@ -370,7 +378,7 @@ public class TmsTripServiceImpl implements TmsTripService {
     }
 
     @VisibleForTesting
-    void validateTripStops(TmsTripPlanBO plan, Map<Long, TmsOrderDO> orderMap) {
+    void validateTripStops(TmsTripPlanRespBO plan, Map<Long, TmsOrderDO> orderMap) {
         // 1. 汇总每个订单的装货站、卸货站位置
         Map<Long, List<Integer>> loadIndexMap = new HashMap<>();
         Map<Long, List<Integer>> unloadIndexMap = new HashMap<>();
@@ -396,7 +404,15 @@ public class TmsTripServiceImpl implements TmsTripService {
         }
     }
 
-    private void checkTripCapacity(TmsTripPlanBO plan, TmsTripCreateReqVO reqVO, Long tripId) {
+    /**
+     * 检查运力能否派车：证照不合规时禁派，存在其它未完成的派车单时只提醒
+     *
+     * @param plan 派车方案，检查结果追加到禁派原因、提醒
+     * @param reqVO 派车信息
+     * @param tripId 派车单编号，创建时为空
+     */
+    // TODO DONE @AI：应该让 ai 定个规范，agents md；private 什么情况下不写注释，以及方法内注释应该怎么写（什么时候需要写）；规范见 AGENTS.md 方案 B 第 9 条：名称和参数已自解释的省略，封装非直观规则、边界或副作用的写简短 Javadoc，多步流程写步骤编号；本方法属于后者，已补 Javadoc
+    private void checkTripCapacity(TmsTripPlanRespBO plan, TmsTripCreateReqVO reqVO, Long tripId) {
         // 1. 校验归属、启用状态、证照
         TmsCertDispatchCheckRespVO check = certService.checkCapacity(reqVO.getCarrierId(),
                 reqVO.getVehicleId(), reqVO.getTrailerId(), reqVO.getDriverId(),
@@ -427,7 +443,7 @@ public class TmsTripServiceImpl implements TmsTripService {
      * @param plan 派车方案
      * @param vehicle 承载货物的车辆
      */
-    private void checkTripLoad(TmsTripPlanBO plan, TmsVehicleDO vehicle) {
+    private void checkTripLoad(TmsTripPlanRespBO plan, TmsVehicleDO vehicle) {
         if (vehicle == null) {
             return;
         }
@@ -450,7 +466,7 @@ public class TmsTripServiceImpl implements TmsTripService {
     }
 
     @VisibleForTesting
-    void validateTripPlan(TmsTripPlanBO plan, Boolean confirmWarnings) {
+    void validateTripPlan(TmsTripPlanRespBO plan, Boolean confirmWarnings) {
         if (CollUtil.isNotEmpty(plan.getErrors())) {
             throw exception(TRIP_CHECK_FAIL, String.join("；", plan.getErrors()));
         }
@@ -481,7 +497,7 @@ public class TmsTripServiceImpl implements TmsTripService {
         TmsTripCreateReqVO reqVO = BeanUtils.toBean(trip, TmsTripCreateReqVO.class)
                 .setPlanDepartTime(updateReqVO.getPlanDepartTime()).setOrders(updateReqVO.getOrders())
                 .setStops(updateReqVO.getStops());
-        TmsTripPlanBO plan = buildTripPlan(reqVO, MapUtil.filter(orderMap, entry -> orderIds.contains(entry.getKey())),
+        TmsTripPlanRespBO plan = buildTripPlan(reqVO, MapUtil.filter(orderMap, entry -> orderIds.contains(entry.getKey())),
                 trip.getId(), convertMap(oldTripOrderMap.values(), TmsTripOrderDO::getOrderId,
                         TmsTripOrderDO::getLoadedMeasure));
         validateTripPlan(plan, updateReqVO.getConfirmWarnings());
@@ -600,7 +616,7 @@ public class TmsTripServiceImpl implements TmsTripService {
         boolean running = TmsTripStatusEnum.RUNNING.getStatus().equals(trip.getStatus());
         // 1. 校验证照、超载
         List<TmsTripOrderDO> tripOrders = tripOrderMapper.selectListByTripIds(Collections.singleton(trip.getId()));
-        TmsTripPlanBO plan = new TmsTripPlanBO().setTripOrders(tripOrders)
+        TmsTripPlanRespBO plan = new TmsTripPlanRespBO().setTripOrders(tripOrders)
                 .setErrors(new ArrayList<>()).setWarnings(new ArrayList<>());
         TmsTripCreateReqVO checkReqVO = new TmsTripCreateReqVO().setCarrierId(newTrip.getCarrierId())
                 .setVehicleId(newTrip.getVehicleId()).setTrailerId(newTrip.getTrailerId())
@@ -848,7 +864,7 @@ public class TmsTripServiceImpl implements TmsTripService {
         if (StrUtil.isEmpty(no)) {
             return null;
         }
-        List<TmsTripDO> trips = tripMapper.selectListByNoLike(no);
+        List<TmsTripDO> trips = tripMapper.selectListByNoLike(no, NO_LIKE_MAX_COUNT);
         return convertSet(trips, TmsTripDO::getId);
     }
 
@@ -950,7 +966,7 @@ public class TmsTripServiceImpl implements TmsTripService {
         }
         Map<Long, TmsOrderDO> orderMap = orderService.getOrderMap(
                 convertSet(reqVO.getOrders(), TmsTripCreateReqVO.Order::getOrderId));
-        TmsTripPlanBO plan = buildTripPlan(reqVO, orderMap, null, Collections.emptyMap());
+        TmsTripPlanRespBO plan = buildTripPlan(reqVO, orderMap, null, Collections.emptyMap());
         validateTripPlan(plan, true);
         TmsPriceCalculateReqVO calculateReqVO = priceAgreementService.buildTripCalculateReqVO(
                 BeanUtils.toBean(reqVO, TmsTripDO.class), BeanUtils.toBean(plan.getStops(), TmsTripStopDO.class),
