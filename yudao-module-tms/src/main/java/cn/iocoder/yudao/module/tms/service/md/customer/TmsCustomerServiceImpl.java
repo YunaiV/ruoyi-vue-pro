@@ -155,7 +155,8 @@ public class TmsCustomerServiceImpl implements TmsCustomerService {
         // 校验存在
         validateCustomerExists(id);
         // 更新状态
-        customerMapper.updateById(new TmsCustomerDO().setId(id).setStatus(status));
+        TmsCustomerDO updateObj = new TmsCustomerDO().setId(id).setStatus(status);
+        customerMapper.updateById(updateObj);
     }
 
     @Override

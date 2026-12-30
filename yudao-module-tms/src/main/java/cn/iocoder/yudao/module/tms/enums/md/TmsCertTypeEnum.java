@@ -17,13 +17,13 @@ import java.util.stream.Collectors;
 @AllArgsConstructor
 public enum TmsCertTypeEnum implements ArrayValuable<Integer> {
 
-    CARRIER_LICENSE(11, "道路运输经营许可证", TmsCertOwnerTypeEnum.CARRIER, false),
-    VEHICLE_LICENSE(21, "行驶证", TmsCertOwnerTypeEnum.VEHICLE, true),
-    VEHICLE_TRANSPORT(22, "道路运输证", TmsCertOwnerTypeEnum.VEHICLE, false),
-    VEHICLE_COMPULSORY(23, "交强险", TmsCertOwnerTypeEnum.VEHICLE, false),
-    VEHICLE_COMMERCIAL(24, "商业险", TmsCertOwnerTypeEnum.VEHICLE, false),
-    DRIVER_LICENSE(31, "驾驶证", TmsCertOwnerTypeEnum.DRIVER, true),
-    DRIVER_QUALIFICATION(32, "从业资格证", TmsCertOwnerTypeEnum.DRIVER, false);
+    CARRIER_LICENSE(11, "道路运输经营许可证", TmsCertOwnerTypeEnum.CARRIER),
+    VEHICLE_LICENSE(21, "行驶证", TmsCertOwnerTypeEnum.VEHICLE),
+    VEHICLE_TRANSPORT(22, "道路运输证", TmsCertOwnerTypeEnum.VEHICLE),
+    VEHICLE_COMPULSORY(23, "交强险", TmsCertOwnerTypeEnum.VEHICLE),
+    VEHICLE_COMMERCIAL(24, "商业险", TmsCertOwnerTypeEnum.VEHICLE),
+    DRIVER_LICENSE(31, "驾驶证", TmsCertOwnerTypeEnum.DRIVER),
+    DRIVER_QUALIFICATION(32, "从业资格证", TmsCertOwnerTypeEnum.DRIVER);
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(TmsCertTypeEnum::getType)
             .toArray(Integer[]::new);
@@ -40,10 +40,6 @@ public enum TmsCertTypeEnum implements ArrayValuable<Integer> {
      * 归属类型
      */
     private final TmsCertOwnerTypeEnum ownerType;
-    /**
-     * 未录入时是否禁派
-     */
-    private final boolean missingBlocked;
 
     @Override
     public Integer[] array() {

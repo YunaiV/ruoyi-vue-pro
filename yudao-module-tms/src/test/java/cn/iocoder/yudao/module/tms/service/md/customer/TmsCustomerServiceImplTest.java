@@ -19,7 +19,6 @@ import cn.iocoder.yudao.module.tms.enums.md.TmsSettlementMethodEnum;
 import cn.iocoder.yudao.module.tms.enums.order.TmsMeasureTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.order.TmsOrderSourceTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.order.TmsTransportModeEnum;
-import cn.iocoder.yudao.module.tms.service.dispatch.cost.TmsCostAllocateService;
 import cn.iocoder.yudao.module.tms.service.dispatch.trip.TmsTripService;
 import cn.iocoder.yudao.module.tms.service.finance.fee.TmsFeeServiceImpl;
 import cn.iocoder.yudao.module.tms.service.finance.statement.TmsStatementServiceImpl;
@@ -93,8 +92,6 @@ public class TmsCustomerServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @MockitoBean
     private TmsCertService certService;
-    @MockitoBean
-    private TmsCostAllocateService costAllocateService;
     @MockitoBean
     private TmsExceptionService exceptionService;
     @MockitoBean

@@ -5,7 +5,6 @@ import cn.iocoder.yudao.module.tms.dal.dataobject.md.carrier.TmsCarrierDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.driver.TmsDriverDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.vehicle.TmsVehicleDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.order.agreement.TmsPriceAgreementDO;
-import cn.iocoder.yudao.module.tms.enums.dispatch.TmsCostAllocateRuleEnum;
 import cn.iocoder.yudao.module.tms.enums.dispatch.TmsTripStatusEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -105,16 +104,6 @@ public class TmsTripDO extends TenantBaseDO {
      * 完成时间
      */
     private LocalDateTime finishTime;
-    /**
-     * 成本分摊规则
-     *
-     * 枚举 {@link TmsCostAllocateRuleEnum}
-     */
-    private Integer costAllocateRule;
-    /**
-     * 共享应付总额，单位：分
-     */
-    private Long sharedCost;
     /**
      * 作废时间
      */

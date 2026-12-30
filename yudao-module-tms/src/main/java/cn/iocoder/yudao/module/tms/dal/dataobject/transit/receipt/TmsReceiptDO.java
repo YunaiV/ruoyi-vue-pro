@@ -75,10 +75,6 @@ public class TmsReceiptDO extends TenantBaseDO {
      */
     private BigDecimal receiveWeight;
     /**
-     * 允许损耗率，单位：‰
-     */
-    private BigDecimal lossTolerance;
-    /**
      * 审核人
      *
      * 关联 AdminUserDO 的 id 字段

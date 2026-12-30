@@ -10,7 +10,6 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
@@ -63,10 +62,6 @@ public class TmsPriceAgreementDO extends TenantBaseDO {
      * 枚举 {@link CommonStatusEnum}
      */
     private Integer status;
-    /**
-     * 默认大宗允耗率，单位：‰
-     */
-    private BigDecimal lossTolerance;
     /**
      * 备注
      */

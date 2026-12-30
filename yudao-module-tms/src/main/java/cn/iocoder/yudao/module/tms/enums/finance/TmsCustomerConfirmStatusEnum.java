@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * TMS 货主确认状态枚举
@@ -22,6 +23,17 @@ public enum TmsCustomerConfirmStatusEnum implements ArrayValuable<Integer> {
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(TmsCustomerConfirmStatusEnum::getStatus)
             .toArray(Integer[]::new);
+
+    /**
+     * 货主可见的确认状态
+     */
+    public static final List<Integer> CUSTOMER_VISIBLE_STATUSES = Arrays.asList(
+            PENDING.getStatus(), CONFIRMED.getStatus(), DISPUTED.getStatus());
+    /**
+     * 可以核销的确认状态
+     */
+    public static final List<Integer> SETTLEABLE_STATUSES = Arrays.asList(
+            NOT_SENT.getStatus(), PENDING.getStatus(), CONFIRMED.getStatus());
 
     /**
      * 货主确认状态

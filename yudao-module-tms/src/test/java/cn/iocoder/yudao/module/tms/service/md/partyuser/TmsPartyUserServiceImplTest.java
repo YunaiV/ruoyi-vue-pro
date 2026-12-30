@@ -1,16 +1,20 @@
 package cn.iocoder.yudao.module.tms.service.md.partyuser;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.tms.controller.admin.md.carrier.vo.TmsCarrierSaveReqVO;
 import cn.iocoder.yudao.module.tms.controller.admin.md.cert.vo.TmsCertSaveReqVO;
 import cn.iocoder.yudao.module.tms.controller.admin.md.customer.vo.TmsCustomerSaveReqVO;
+import cn.iocoder.yudao.module.tms.controller.admin.md.driver.vo.TmsDriverPageReqVO;
 import cn.iocoder.yudao.module.tms.controller.admin.md.driver.vo.TmsDriverSaveReqVO;
 import cn.iocoder.yudao.module.tms.controller.admin.md.partyuser.vo.TmsPartyUserBindReqVO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.driver.TmsDriverDO;
 import cn.iocoder.yudao.module.tms.dal.redis.no.TmsNoRedisDAO;
 import cn.iocoder.yudao.module.tms.enums.md.TmsCertOwnerTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsCertTypeEnum;
+import cn.iocoder.yudao.module.tms.enums.md.TmsDriverAccountStateEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsOwnershipTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsPartyTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsSettlementMethodEnum;
@@ -152,6 +156,31 @@ public class TmsPartyUserServiceImplTest extends BaseDbAndRedisUnitTest {
                 TmsPartyTypeEnum.CUSTOMER.getType()), PARTY_USER_NO_BINDING);
     }
 
+    @Test
+    public void testGetDriverPage_accountState() {
+        // 准备参数：未开通、已开通、已停用的司机；货主账号不影响司机
+        Long unboundDriverId = createDriver(null, "未开通");
+        Long enabledDriverId = createDriver(null, "已开通");
+        bindPartyUser(TmsPartyTypeEnum.DRIVER, enabledDriverId, 100L);
+        Long disabledDriverId = createDriver(null, "已停用");
+        Long disabledId = bindPartyUser(TmsPartyTypeEnum.DRIVER, disabledDriverId, 101L);
+        partyUserService.updatePartyUserStatus(disabledId, CommonStatusEnum.DISABLE.getStatus());
+        bindPartyUser(TmsPartyTypeEnum.CUSTOMER, createCustomer("华东特钢", TmsSettlementMethodEnum.CASH), 102L);
+
+        // 调用，并断言
+        assertDriverPage(TmsDriverAccountStateEnum.UNBOUND, unboundDriverId);
+        assertDriverPage(TmsDriverAccountStateEnum.ENABLED, enabledDriverId);
+        assertDriverPage(TmsDriverAccountStateEnum.DISABLED, disabledDriverId);
+        assertEquals(3L, driverService.getDriverPage(new TmsDriverPageReqVO()).getTotal());
+    }
+
+    private void assertDriverPage(TmsDriverAccountStateEnum accountState, Long driverId) {
+        PageResult<TmsDriverDO> pageResult = driverService.getDriverPage(new TmsDriverPageReqVO()
+                .setAccountState(accountState.getState()));
+        assertEquals(1L, pageResult.getTotal());
+        assertEquals(driverId, pageResult.getList().get(0).getId());
+    }
+
     private Long createCustomer(String name, TmsSettlementMethodEnum settlementMethod) {
         return customerService.createCustomer(new TmsCustomerSaveReqVO().setName(name)
                 .setSettlementMethod(settlementMethod.getMethod())
@@ -162,8 +191,7 @@ public class TmsPartyUserServiceImplTest extends BaseDbAndRedisUnitTest {
         Long carrierId = carrierService.createCarrier(new TmsCarrierSaveReqVO().setName(name)
                 .setCarrierType(1).setContactName("陈经理")
                 .setContactMobile("13800000000").setSettlementMethod(settlementMethod.getMethod())
-                .setAccountPeriodDays(settlementMethod == TmsSettlementMethodEnum.MONTHLY ? 30 : 0)
-                .setStatus(CommonStatusEnum.ENABLE.getStatus()));
+                .setAccountPeriodDays(settlementMethod == TmsSettlementMethodEnum.MONTHLY ? 30 : 0));
         createCert(TmsCertOwnerTypeEnum.CARRIER, carrierId, TmsCertTypeEnum.CARRIER_LICENSE,
                 LocalDate.now().plusYears(1));
         return carrierId;
@@ -172,7 +200,7 @@ public class TmsPartyUserServiceImplTest extends BaseDbAndRedisUnitTest {
     private Long createDriver(Long carrierId, String name) {
         Long driverId = driverService.createDriver(new TmsDriverSaveReqVO().setName(name)
                 .setMobile("1380000" + SEQUENCE.incrementAndGet()).setOwnershipType(getOwnershipType(carrierId))
-                .setCarrierId(carrierId).setLicenseType("A2").setStatus(CommonStatusEnum.ENABLE.getStatus()));
+                .setCarrierId(carrierId).setLicenseType("A2"));
         createCert(TmsCertOwnerTypeEnum.DRIVER, driverId, TmsCertTypeEnum.DRIVER_LICENSE, LocalDate.now().plusYears(1));
         createCert(TmsCertOwnerTypeEnum.DRIVER, driverId, TmsCertTypeEnum.DRIVER_QUALIFICATION,
                 LocalDate.now().plusYears(1));

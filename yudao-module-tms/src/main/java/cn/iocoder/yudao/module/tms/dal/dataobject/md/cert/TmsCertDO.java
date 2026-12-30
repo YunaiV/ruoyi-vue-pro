@@ -64,7 +64,7 @@ public class TmsCertDO extends TenantBaseDO {
      */
     private LocalDate startDate;
     /**
-     * 到期日期，为空表示长期有效
+     * 到期日期；为空表示长期有效
      */
     private LocalDate expireDate;
     /**

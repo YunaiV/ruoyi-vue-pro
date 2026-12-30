@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * TMS 运输订单状态枚举
@@ -25,6 +26,29 @@ public enum TmsOrderStatusEnum implements ArrayValuable<Integer> {
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(TmsOrderStatusEnum::getStatus)
             .toArray(Integer[]::new);
+
+    /**
+     * 可以修改、取消的订单状态
+     */
+    public static final List<Integer> EDITABLE_STATUSES = Arrays.asList(
+            PENDING_ACCEPT.getStatus(), PENDING_DISPATCH.getStatus());
+    /**
+     * 可以派车的订单状态
+     */
+    public static final List<Integer> DISPATCHABLE_STATUSES = Arrays.asList(
+            PENDING_DISPATCH.getStatus(), PART_DISPATCHED.getStatus());
+    /**
+     * 已受理、且未取消的订单状态
+     */
+    public static final List<Integer> ACCEPTED_STATUSES = Arrays.asList(
+            PENDING_DISPATCH.getStatus(), PART_DISPATCHED.getStatus(), DISPATCHED.getStatus(), IN_TRANSIT.getStatus(),
+            SIGNED.getStatus());
+    /**
+     * 未取消的订单状态
+     */
+    public static final List<Integer> ACTIVE_STATUSES = Arrays.asList(
+            PENDING_ACCEPT.getStatus(), PENDING_DISPATCH.getStatus(), PART_DISPATCHED.getStatus(),
+            DISPATCHED.getStatus(), IN_TRANSIT.getStatus(), SIGNED.getStatus());
 
     /**
      * 运输订单状态

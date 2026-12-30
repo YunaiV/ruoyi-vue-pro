@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * TMS 结算状态枚举
@@ -21,6 +22,11 @@ public enum TmsSettlementStatusEnum implements ArrayValuable<Integer> {
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(TmsSettlementStatusEnum::getStatus)
             .toArray(Integer[]::new);
+
+    /**
+     * 未结清的结算状态
+     */
+    public static final List<Integer> UNSETTLED_STATUSES = Arrays.asList(NONE.getStatus(), PART.getStatus());
 
     /**
      * 结算状态

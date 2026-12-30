@@ -18,8 +18,7 @@ public enum TmsCertStateEnum implements ArrayValuable<Integer> {
     NORMAL(0, "正常"),
     EXPIRING(10, "临期"),
     EXPIRED(20, "已过期"),
-    MISSING(30, "未录入"),
-    NOT_EFFECTIVE(40, "未生效");
+    MISSING(30, "未录入");
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(TmsCertStateEnum::getState)
             .toArray(Integer[]::new);

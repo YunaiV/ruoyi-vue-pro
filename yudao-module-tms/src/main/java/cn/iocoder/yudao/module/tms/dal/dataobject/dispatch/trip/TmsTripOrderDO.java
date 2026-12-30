@@ -69,10 +69,6 @@ public class TmsTripOrderDO extends TenantBaseDO {
      */
     private BigDecimal unloadedMeasure;
     /**
-     * 分摊成本，单位：分
-     */
-    private Long allocatedCost;
-    /**
      * 备注
      */
     private String remark;

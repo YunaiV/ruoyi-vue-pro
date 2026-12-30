@@ -73,9 +73,4 @@ public class TmsPriceAgreementItemDO extends TenantBaseDO {
      * 单价，单位：分
      */
     private Long unitPrice;
-    /**
-     * 最低收费，单位：分
-     */
-    private Long minPrice;
-
 }

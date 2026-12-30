@@ -7,6 +7,9 @@ import jakarta.validation.Valid;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
 /**
  * TMS 协同账号绑定 Service 接口
@@ -54,6 +57,17 @@ public interface TmsPartyUserService {
      * @return 绑定列表
      */
     List<TmsPartyUserDO> getPartyUserList(Integer partyType, Collection<Long> partyIds);
+
+    /**
+     * 获得协同方的绑定 Map
+     *
+     * @param partyType 协同方类型
+     * @param partyIds 协同方编号数组
+     * @return 绑定 Map，key 为协同方编号
+     */
+    default Map<Long, TmsPartyUserDO> getPartyUserMapByPartyIds(Integer partyType, Collection<Long> partyIds) {
+        return convertMap(getPartyUserList(partyType, partyIds), TmsPartyUserDO::getPartyId);
+    }
 
     /**
      * 获得协同方的绑定数量

@@ -9,13 +9,6 @@ package cn.iocoder.yudao.module.tms.enums;
  */
 public interface LogRecordConstants {
 
-    // ======================= TMS_CARRIER 承运商 =======================
-
-    String TMS_CARRIER_TYPE = "TMS 承运商";
-    String TMS_CARRIER_UPDATE_BANK_SUB_TYPE = "更新收款信息";
-    String TMS_CARRIER_UPDATE_BANK_SUCCESS = "更新了承运商【{{#carrier.name}}】的收款信息：户名【{{#bankAccountName}}】，"
-            + "账号【{{#maskedBankAccount}}】";
-
     // ======================= TMS_CERT 运力证照 =======================
 
     String TMS_CERT_TYPE = "TMS 运力证照";
@@ -36,8 +29,6 @@ public interface LogRecordConstants {
     String TMS_TRIP_UPDATE_LOADED_SUCCESS = "修正了派车单【{{#trip.no}}】的实装量：{{#loadedDiff}}，原因：{{#reqVO.reason}}";
     String TMS_TRIP_CANCEL_SUB_TYPE = "作废";
     String TMS_TRIP_CANCEL_SUCCESS = "作废了派车单【{{#trip.no}}】，原因：{{#reqVO.reason}}";
-    String TMS_TRIP_SHARED_COST_CANCEL_SUB_TYPE = "作废共享应付";
-    String TMS_TRIP_SHARED_COST_CANCEL_SUCCESS = "作废了派车单【{{#trip.no}}】的共享应付【{{#fee.amount}} 分】，原因：{{#reqVO.reason}}";
 
     // ======================= TMS_ORDER 运输订单 =======================
 
@@ -58,6 +49,12 @@ public interface LogRecordConstants {
     String TMS_EXCEPTION_TYPE = "TMS 异常理赔";
     String TMS_EXCEPTION_REVOKE_SUB_TYPE = "撤销定责";
     String TMS_EXCEPTION_REVOKE_SUCCESS = "撤销了异常单【{{#tmsException.no}}】的定责，原因：{{#reqVO.reason}}";
+
+    // ======================= TMS_FEE 费用流水 =======================
+
+    String TMS_FEE_TYPE = "TMS 费用流水";
+    String TMS_FEE_DELETE_SUB_TYPE = "删除";
+    String TMS_FEE_DELETE_SUCCESS = "删除了往来方【{{#fee.partyName}}】的费用【{{#fee.amount}} 分】，备注：{{#fee.remark}}";
 
     // ======================= TMS_STATEMENT 对账单 =======================
 

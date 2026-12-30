@@ -16,8 +16,7 @@ import java.util.Arrays;
 public enum TmsExceptionReportSourceEnum implements ArrayValuable<Integer> {
 
     DRIVER(10, "司机"),
-    DISPATCHER(20, "调度"),
-    RECEIPT(30, "回单核收");
+    DISPATCHER(20, "调度");
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(TmsExceptionReportSourceEnum::getSource)
             .toArray(Integer[]::new);

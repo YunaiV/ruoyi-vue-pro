@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * TMS 费用类型枚举
@@ -25,6 +26,12 @@ public enum TmsFeeTypeEnum implements ArrayValuable<Integer> {
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(TmsFeeTypeEnum::getType)
             .toArray(Integer[]::new);
+
+    /**
+     * 不受回单核收限制的费用类型
+     */
+    public static final List<Integer> RECEIPT_FREE_TYPES = Arrays.asList(
+            PREPAY.getType(), EMPTY_RUN.getType(), CANCEL.getType(), EXCEPTION.getType());
 
     /**
      * 费用类型

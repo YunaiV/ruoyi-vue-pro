@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * TMS 派车单状态枚举
@@ -22,6 +23,12 @@ public enum TmsTripStatusEnum implements ArrayValuable<Integer> {
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(TmsTripStatusEnum::getStatus)
             .toArray(Integer[]::new);
+
+    /**
+     * 未作废的派车单状态
+     */
+    public static final List<Integer> ACTIVE_STATUSES = Arrays.asList(
+            PENDING_DEPART.getStatus(), RUNNING.getStatus(), FINISHED.getStatus());
 
     /**
      * 派车单状态

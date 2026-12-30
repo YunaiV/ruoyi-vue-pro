@@ -18,31 +18,31 @@ CREATE TABLE tms_order (
   source_type           TINYINT       NOT NULL DEFAULT 1 COMMENT '来源：1手工 2导入 3货主端',
   source_no             VARCHAR(64)   DEFAULT NULL COMMENT '外部/客户委托单号(软关联0耦合)',
   customer_id           BIGINT        NOT NULL COMMENT '货主客户编号(tms_customer.id)',
-  customer_name         VARCHAR(128)  NOT NULL COMMENT '货主名称快照',
+  customer_name         VARCHAR(128)  NOT NULL COMMENT '货主名称',
   goods_type            TINYINT       DEFAULT NULL COMMENT '货物类型(与tms_price_agreement_item字典同源)',
   require_pickup_time   DATETIME      DEFAULT NULL COMMENT '要求提货时间',
   require_delivery_time DATETIME      DEFAULT NULL COMMENT '要求送达时间',
   require_vehicle_type  TINYINT       DEFAULT NULL COMMENT '要求车型(与tms_vehicle/价格协议字典同源)',
   customer_remark       VARCHAR(512)  DEFAULT NULL COMMENT '货主可见备注(与内部remark物理隔离)',
   remark                VARCHAR(512)  DEFAULT NULL COMMENT '内部备注(门户VO永不返回)',
-  sender_name           VARCHAR(128)  NOT NULL COMMENT '发货单位/人快照',
+  sender_name           VARCHAR(128)  NOT NULL COMMENT '发货单位/人',
   sender_contact        VARCHAR(64)   DEFAULT NULL COMMENT '发货联系人',
   sender_mobile         VARCHAR(32)   NOT NULL COMMENT '发货联系电话',
   sender_area_id        INT           DEFAULT NULL COMMENT '发货省市区编号',
   sender_address        VARCHAR(256)  NOT NULL COMMENT '发货详细地址',
-  receiver_name         VARCHAR(128)  NOT NULL COMMENT '收货单位/人快照',
+  receiver_name         VARCHAR(128)  NOT NULL COMMENT '收货单位/人',
   receiver_contact      VARCHAR(64)   DEFAULT NULL COMMENT '收货联系人',
   receiver_mobile       VARCHAR(32)   NOT NULL COMMENT '收货联系电话',
   receiver_area_id      INT           DEFAULT NULL COMMENT '收货省市区编号',
   receiver_address      VARCHAR(256)  NOT NULL COMMENT '收货详细地址',
   measure_type          TINYINT       NOT NULL DEFAULT 1 COMMENT '主计量维度：1重量(吨) 2体积(方) 3件数',
-  planned_count         INT           NOT NULL DEFAULT 0 COMMENT '原计划总件数快照',
-  planned_weight        DECIMAL(12,3) NOT NULL DEFAULT 0.000 COMMENT '原计划总重量快照(吨)',
-  planned_volume        DECIMAL(12,3) NOT NULL DEFAULT 0.000 COMMENT '原计划总体积快照(方)',
+  planned_count         INT           NOT NULL DEFAULT 0 COMMENT '原计划总件数',
+  planned_weight        DECIMAL(12,3) NOT NULL DEFAULT 0.000 COMMENT '原计划总重量，单位：吨',
+  planned_volume        DECIMAL(12,3) NOT NULL DEFAULT 0.000 COMMENT '原计划总体积，单位：方',
   planned_measure       DECIMAL(12,3) NOT NULL DEFAULT 0.000 COMMENT '当前有效计划主计量(防超派上限;大宗结清余量时调平)',
   dispatched_measure    DECIMAL(12,3) NOT NULL DEFAULT 0.000 COMMENT '已派主计量(单维防超派原子锁列)',
-  price_agreement_id    BIGINT        DEFAULT NULL COMMENT '命中应收价格协议编号快照',
-  receivable_amount     BIGINT        NOT NULL DEFAULT 0 COMMENT '计划应收估价(分,仅报价快照;财务对账以tms_fee为唯一真相源)',
+  price_agreement_id    BIGINT        DEFAULT NULL COMMENT '命中应收价格协议编号',
+  receivable_amount     BIGINT        NOT NULL DEFAULT 0 COMMENT '计划应收估价，单位：分',
   settlement_method     TINYINT       NOT NULL DEFAULT 3 COMMENT '结算方式：1现结 2到付 3月结 4回单付',
   settlement_status     TINYINT       NOT NULL DEFAULT 0 COMMENT '应收结算状态：0未结算 10部分结算 20已结清(由TmsStatementSettleService回写)',
   status                TINYINT       NOT NULL DEFAULT 10 COMMENT '执行状态：5待受理(仅货主自建) 10待调度 20部分调度 30已调度 40运输中 50已签收 60已取消',
@@ -73,7 +73,6 @@ CREATE TABLE tms_order_item (
   weight         DECIMAL(12,3) NOT NULL DEFAULT 0.000 COMMENT '重量(吨)',
   volume         DECIMAL(12,3) NOT NULL DEFAULT 0.000 COMMENT '体积(方)',
   amount         BIGINT        DEFAULT NULL COMMENT '行金额(分)',
-  remark         VARCHAR(256)  DEFAULT NULL COMMENT '货物备注',
   creator        VARCHAR(64)   DEFAULT '' COMMENT '创建者',
   create_time    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   updater        VARCHAR(64)   DEFAULT '' COMMENT '更新者',
@@ -94,7 +93,6 @@ CREATE TABLE tms_price_agreement (
     effective_start_date date         NOT NULL COMMENT '生效开始日期',
     effective_end_date   date         NOT NULL COMMENT '生效结束日期',
     status               tinyint      NOT NULL DEFAULT 1 COMMENT '状态：0 启用，1 停用',
-    loss_tolerance       decimal(7,3) DEFAULT NULL COMMENT '默认大宗允耗率(‰)，回单核收默认带出',
     remark               varchar(500) DEFAULT NULL COMMENT '备注',
     creator              varchar(64)  DEFAULT '' COMMENT '创建者',
     create_time          datetime     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -119,7 +117,6 @@ CREATE TABLE tms_price_agreement_item (
     measure_min   decimal(12, 3) NOT NULL DEFAULT 0 COMMENT '阶梯下限(吨/方/件)，包含',
     measure_max   decimal(12, 3) DEFAULT NULL COMMENT '阶梯上限(吨/方/件)，不包含，空表示无上限',
     unit_price    bigint         NOT NULL COMMENT '单价，单位：分(分/吨、分/方、分/件或一口价)',
-    min_price     bigint         NOT NULL DEFAULT 0 COMMENT '最低收费，单位：分',
     creator       varchar(64)    DEFAULT '' COMMENT '创建者',
     create_time   datetime       NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     updater       varchar(64)    DEFAULT '' COMMENT '更新者',
@@ -135,19 +132,17 @@ CREATE TABLE tms_trip (
     no               varchar(64)  NOT NULL COMMENT '派车单号',
     status           tinyint      NOT NULL DEFAULT 10 COMMENT '状态：10 待发车，20 运输中，30 已完成，40 已作废',
     carrier_id       bigint       DEFAULT NULL COMMENT '承运商编号，空表示自营',
-    price_agreement_id bigint     DEFAULT NULL COMMENT '命中应付价格协议编号快照(防改版漂移)',
+    price_agreement_id bigint     DEFAULT NULL COMMENT '命中应付价格协议编号',
     vehicle_id       bigint       NOT NULL COMMENT '主车编号',
-    vehicle_no       varchar(20)  NOT NULL COMMENT '主车车牌快照',
+    vehicle_no       varchar(20)  NOT NULL COMMENT '主车车牌号',
     trailer_id       bigint       DEFAULT NULL COMMENT '挂车编号',
-    trailer_no       varchar(20)  DEFAULT NULL COMMENT '挂车车牌快照',
+    trailer_no       varchar(20)  DEFAULT NULL COMMENT '挂车车牌号',
     driver_id        bigint       NOT NULL COMMENT '司机编号',
-    driver_name      varchar(64)  NOT NULL COMMENT '司机姓名快照',
-    driver_mobile    varchar(20)  DEFAULT NULL COMMENT '司机电话快照',
+    driver_name      varchar(64)  NOT NULL COMMENT '司机姓名',
+    driver_mobile    varchar(20)  DEFAULT NULL COMMENT '司机电话',
     plan_depart_time datetime     NOT NULL COMMENT '计划发车时间',
     depart_time      datetime     DEFAULT NULL COMMENT '实际发车时间',
     finish_time      datetime     DEFAULT NULL COMMENT '完成时间',
-    cost_allocate_rule  tinyint      NOT NULL DEFAULT 1 COMMENT '成本分摊规则：1 重量，2 体积，3 件数，4 均摊',
-    shared_cost      bigint       NOT NULL DEFAULT 0 COMMENT '共享应付总额，单位：分',
     cancel_time      datetime     DEFAULT NULL COMMENT '作废时间',
     cancel_reason    varchar(255) DEFAULT NULL COMMENT '作废原因',
     remark           varchar(500) DEFAULT NULL COMMENT '备注',
@@ -201,7 +196,6 @@ CREATE TABLE tms_trip_order (
     loaded_volume    decimal(12, 3) DEFAULT NULL COMMENT '实装体积，单位：m³',
     loaded_count  int            DEFAULT NULL COMMENT '实装件数',
     unloaded_measure decimal(12, 3) DEFAULT NULL COMMENT '实卸主计量(吨/方/件，由TmsTransitExecutionService同步自tms_receipt)',
-    allocated_cost   bigint         NOT NULL DEFAULT 0 COMMENT '分摊成本，单位：分',
     remark           varchar(500)   DEFAULT NULL COMMENT '备注',
     creator          varchar(64)    DEFAULT '' COMMENT '创建者',
     create_time      datetime       NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -249,7 +243,6 @@ CREATE TABLE tms_receipt (
   pound_file_urls       VARCHAR(2000) DEFAULT NULL COMMENT '磅单照片',
   load_weight           DECIMAL(12,3) DEFAULT NULL COMMENT '装货净重，单位：吨',
   receive_weight        DECIMAL(12,3) DEFAULT NULL COMMENT '实收净重，单位：吨',
-  loss_tolerance        DECIMAL(7,3)  DEFAULT NULL COMMENT '允许损耗率，单位：千分之一',
   audit_user_id         BIGINT        DEFAULT NULL COMMENT '审核人',
   audit_time            DATETIME      DEFAULT NULL COMMENT '审核时间',
   audit_remark          VARCHAR(500)  DEFAULT NULL COMMENT '审核意见',
@@ -304,14 +297,14 @@ CREATE TABLE tms_fee (
   trip_id       BIGINT       DEFAULT NULL COMMENT '车次编号(共享应付必填且order_id为空;大宗按车应收与order_id同填)',
   party_type    TINYINT      DEFAULT NULL COMMENT '往来方类型：1 货主 2 承运商 3 司机',
   party_id      BIGINT       DEFAULT NULL COMMENT '往来方编号',
-  party_name    VARCHAR(64)  DEFAULT NULL COMMENT '往来方名称快照',
+  party_name    VARCHAR(64)  DEFAULT NULL COMMENT '往来方名称；保留原因：财务留档，不随档案改名变化',
   fee_type      TINYINT      NOT NULL COMMENT '费用类型：10运费 20预付款 30放空费 40压车费 50取消费 60异常理赔 90其他',
   source_type   TINYINT      NOT NULL COMMENT '来源：1订单计价 2车次派车 3人工增补扣款 4异常定责 5大宗回单核收',
   source_id     BIGINT       DEFAULT NULL COMMENT '来源单编号',
   amount        BIGINT       NOT NULL COMMENT '金额，单位分，负数为扣款',
   need_receipt_status     BIT    NOT NULL DEFAULT TRUE COMMENT '是否受电子回单核收闸门限制(预付/现结/到付/放空/取消/异常=FALSE)',
-  price_agreement_item_id BIGINT DEFAULT NULL COMMENT '命中协议明细ID快照(防改版漂移)',
-  unit_price              BIGINT DEFAULT NULL COMMENT '生成时快照单价(分)',
+  price_agreement_item_id BIGINT DEFAULT NULL COMMENT '命中协议明细编号',
+  unit_price              BIGINT DEFAULT NULL COMMENT '协议单价，单位：分',
   occur_time    DATETIME     NOT NULL COMMENT '发生时间',
   statement_id  BIGINT       DEFAULT NULL COMMENT '对账单编号，空为未入账',
   voucher_urls  VARCHAR(2000) DEFAULT NULL COMMENT '凭证地址，逗号分隔',
@@ -336,7 +329,7 @@ CREATE TABLE tms_statement (
   direction         TINYINT      NOT NULL COMMENT '方向：1 应收 2 应付',
   party_type        TINYINT      NOT NULL COMMENT '往来方类型：1 货主 2 承运商 3 司机',
   party_id          BIGINT       NOT NULL COMMENT '往来方编号',
-  party_name        VARCHAR(64)  NOT NULL COMMENT '往来方名称快照',
+  party_name        VARCHAR(64)  NOT NULL COMMENT '往来方名称；保留原因：财务留档，不随档案改名变化',
   period_start      DATE         NOT NULL COMMENT '账期开始',
   period_end        DATE         NOT NULL COMMENT '账期截止',
   due_date          DATE         DEFAULT NULL COMMENT '到期日',
@@ -391,7 +384,7 @@ CREATE TABLE tms_payment (
   direction      TINYINT      NOT NULL COMMENT '方向：1 收款 2 付款',
   party_type     TINYINT      NOT NULL COMMENT '往来方类型：1 货主 2 承运商 3 司机',
   party_id       BIGINT       NOT NULL COMMENT '往来方编号',
-  party_name     VARCHAR(64)  NOT NULL COMMENT '往来方名称快照',
+  party_name     VARCHAR(64)  NOT NULL COMMENT '往来方名称；保留原因：财务留档，不随档案改名变化',
   amount         BIGINT       NOT NULL COMMENT '金额，单位分',
   payment_method TINYINT      NOT NULL COMMENT '收付方式',
   bank_flow_no   VARCHAR(64)  DEFAULT NULL COMMENT '银行流水号，重复仅提示',
@@ -620,7 +613,6 @@ INSERT INTO `system_dict_type` (`id`, `name`, `type`, `status`, `remark`, `creat
 INSERT INTO `system_dict_type` (`id`, `name`, `type`, `status`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `deleted_time`) VALUES (718, 'TMS 派车单状态', 'tms_trip_status', 0, '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0', '1970-01-01 00:00:00');
 INSERT INTO `system_dict_type` (`id`, `name`, `type`, `status`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `deleted_time`) VALUES (719, 'TMS 经停站类型', 'tms_trip_stop_type', 0, '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0', '1970-01-01 00:00:00');
 INSERT INTO `system_dict_type` (`id`, `name`, `type`, `status`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `deleted_time`) VALUES (720, 'TMS 经停站状态', 'tms_trip_stop_status', 0, '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0', '1970-01-01 00:00:00');
-INSERT INTO `system_dict_type` (`id`, `name`, `type`, `status`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `deleted_time`) VALUES (721, 'TMS 成本分摊规则', 'tms_cost_allocate_rule', 0, '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0', '1970-01-01 00:00:00');
 INSERT INTO `system_dict_type` (`id`, `name`, `type`, `status`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `deleted_time`) VALUES (722, 'TMS 在途节点类型', 'tms_track_event_type', 0, '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0', '1970-01-01 00:00:00');
 INSERT INTO `system_dict_type` (`id`, `name`, `type`, `status`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `deleted_time`) VALUES (724, 'TMS 回单状态', 'tms_receipt_status', 0, '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0', '1970-01-01 00:00:00');
 INSERT INTO `system_dict_type` (`id`, `name`, `type`, `status`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `deleted_time`) VALUES (727, 'TMS 异常类型', 'tms_exception_type', 0, '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0', '1970-01-01 00:00:00');
@@ -657,7 +649,6 @@ INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `st
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3319, 2, '临期', '10', 'tms_cert_state', 0, 'warning', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3320, 3, '已过期', '20', 'tms_cert_state', 0, 'danger', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3321, 4, '未录入', '30', 'tms_cert_state', 0, 'info', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
-INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3322, 5, '未生效', '40', 'tms_cert_state', 0, 'info', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3323, 1, '蓝牌', '1', 'tms_plate_color', 0, 'primary', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3324, 2, '黄牌', '2', 'tms_plate_color', 0, 'warning', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3325, 3, '绿牌', '3', 'tms_plate_color', 0, 'success', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
@@ -709,10 +700,6 @@ INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `st
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3372, 1, '待到达', '10', 'tms_trip_stop_status', 0, 'info', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3373, 2, '已到达', '20', 'tms_trip_stop_status', 0, 'warning', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3374, 3, '已完成', '30', 'tms_trip_stop_status', 0, 'success', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
-INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3375, 1, '按重量', '1', 'tms_cost_allocate_rule', 0, 'primary', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
-INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3376, 2, '按体积', '2', 'tms_cost_allocate_rule', 0, 'success', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
-INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3377, 3, '按件数', '3', 'tms_cost_allocate_rule', 0, 'warning', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
-INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3378, 4, '均摊', '4', 'tms_cost_allocate_rule', 0, 'info', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3379, 1, '装货', '10', 'tms_track_event_type', 0, 'primary', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3380, 2, '发车', '20', 'tms_track_event_type', 0, 'primary', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3381, 3, '途经', '30', 'tms_track_event_type', 0, 'info', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
@@ -738,7 +725,6 @@ INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `st
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3410, 4, '我方/不可抗力', '40', 'tms_exception_liable_type', 0, 'info', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3411, 1, '司机', '10', 'tms_exception_report_source', 0, 'success', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3412, 2, '调度', '20', 'tms_exception_report_source', 0, 'primary', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
-INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3413, 3, '回单核收', '30', 'tms_exception_report_source', 0, 'warning', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3414, 1, '运费', '10', 'tms_fee_type', 0, 'primary', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3415, 2, '预付款', '20', 'tms_fee_type', 0, 'success', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3416, 3, '放空费', '30', 'tms_fee_type', 0, 'warning', '', '', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
@@ -853,7 +839,6 @@ INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_i
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25759, '费用创建', 'tms:fee:create', 3, 2, 25757, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25760, '费用更新', 'tms:fee:update', 3, 3, 25757, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25761, '费用删除', 'tms:fee:delete', 3, 4, 25757, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25762, '费用重新分摊', 'tms:fee:reallocate', 3, 5, 25757, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25763, '费用毛利查看', 'tms:fee:profit', 3, 6, 25757, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25764, '费用导出', 'tms:fee:export', 3, 7, 25757, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25765, '对账单', '', 2, 2, 25756, 'statement', 'ep:notebook', 'tms/finance/statement/index', 'TmsStatement', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
@@ -866,7 +851,6 @@ INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_i
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25772, '收付款核销', '', 2, 3, 25756, 'payment', 'ep:wallet', 'tms/finance/payment/index', 'TmsPayment', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25773, '收付款查询', 'tms:payment:query', 3, 1, 25772, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25774, '收付款创建', 'tms:payment:create', 3, 2, 25772, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25775, '收付款更新', 'tms:payment:update', 3, 3, 25772, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25776, '收付款作废', 'tms:payment:void', 3, 4, 25772, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25777, '收付款导出', 'tms:payment:export', 3, 5, 25772, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25778, '基础数据', '', 1, 6, 25700, 'md', 'ep:files', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
@@ -883,7 +867,6 @@ INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_i
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25789, '承运商创建', 'tms:carrier:create', 3, 2, 25787, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25790, '承运商更新', 'tms:carrier:update', 3, 3, 25787, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25791, '承运商删除', 'tms:carrier:delete', 3, 4, 25787, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25792, '承运商收款账户维护', 'tms:carrier:update-bank', 3, 5, 25787, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25793, '承运商导出', 'tms:carrier:export', 3, 6, 25787, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25794, '证照查询', 'tms:cert:query', 3, 7, 25787, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25795, '证照创建', 'tms:cert:create', 3, 8, 25787, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
@@ -901,7 +884,7 @@ INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_i
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25807, '司机更新', 'tms:driver:update', 3, 3, 25804, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25808, '司机删除', 'tms:driver:delete', 3, 4, 25804, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25809, '司机导出', 'tms:driver:export', 3, 5, 25804, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25810, '货主门户', '', 1, 7, 25700, 'portal/shipper', 'ep:suitcase', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25810, 'TMS 货主端', '', 1, 7, 25700, 'portal/shipper', 'ep:suitcase', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25811, '我的运单', '', 2, 1, 25810, 'order', 'ep:document-add', 'tms/portal/shipper/order/index', 'TmsShipperPortalOrder', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25812, '货主运单查询', 'tms:portal-shipper-order:query', 3, 1, 25811, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25813, '货主运单创建', 'tms:portal-shipper-order:create', 3, 2, 25811, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
@@ -915,9 +898,11 @@ INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_i
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25821, '货主对账单确认', 'tms:portal-shipper-statement:confirm', 3, 2, 25819, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25822, '货主对账单异议', 'tms:portal-shipper-statement:dispute', 3, 3, 25819, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25823, '货主对账单导出', 'tms:portal-shipper-statement:export', 3, 4, 25819, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25824, '司机端（移动端）', '', 1, 8, 25700, 'portal/driver', 'ep:iphone', '', '', 0, b'0', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25825, '司机任务查询', 'tms:portal-driver-task:query', 3, 1, 25824, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25826, '司机任务节点操作', 'tms:portal-driver-task:operate', 3, 2, 25824, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25827, '司机任务上传', 'tms:portal-driver-task:upload', 3, 3, 25824, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25828, '司机异常查询', 'tms:portal-driver-exception:query', 3, 4, 25824, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25829, '司机异常创建', 'tms:portal-driver-exception:create', 3, 5, 25824, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25824, 'TMS 司机端', '', 1, 8, 25700, 'portal/driver', 'ep:iphone', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25825, '司机任务查询', 'tms:portal-driver-task:query', 3, 1, 25830, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25826, '司机任务节点操作', 'tms:portal-driver-task:operate', 3, 2, 25830, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25827, '司机任务上传', 'tms:portal-driver-task:upload', 3, 3, 25830, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25828, '司机异常查询', 'tms:portal-driver-exception:query', 3, 4, 25831, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25829, '司机异常创建', 'tms:portal-driver-exception:create', 3, 5, 25831, '', '', '', '', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25830, '我的任务', '', 2, 1, 25824, 'task', 'ep:van', 'tms/portal/driver/task/index', 'TmsDriverPortalTask', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25831, '异常上报', '', 2, 2, 25824, 'exception', 'ep:warning', 'tms/portal/driver/exception/index', 'TmsDriverPortalException', 0, b'1', b'1', b'1', '1', '2026-12-24 00:00:00', '1', '2026-12-24 00:00:00', b'0');

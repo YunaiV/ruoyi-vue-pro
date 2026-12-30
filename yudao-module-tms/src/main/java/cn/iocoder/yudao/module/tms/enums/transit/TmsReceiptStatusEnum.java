@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * TMS 回单状态枚举
@@ -23,6 +24,17 @@ public enum TmsReceiptStatusEnum implements ArrayValuable<Integer> {
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(TmsReceiptStatusEnum::getStatus)
             .toArray(Integer[]::new);
+
+    /**
+     * 可以上传的回单状态
+     */
+    public static final List<Integer> UPLOADABLE_STATUSES = Arrays.asList(
+            PENDING_UPLOAD.getStatus(), REJECTED.getStatus());
+    /**
+     * 未放行的回单状态
+     */
+    public static final List<Integer> UNPASSED_STATUSES = Arrays.asList(
+            PENDING_UPLOAD.getStatus(), PENDING_AUDIT.getStatus(), REJECTED.getStatus());
 
     /**
      * 回单状态

@@ -61,9 +61,4 @@ public class TmsOrderItemDO extends TenantBaseDO {
      * 行金额，单位：分
      */
     private Long amount;
-    /**
-     * 货物备注
-     */
-    private String remark;
-
 }

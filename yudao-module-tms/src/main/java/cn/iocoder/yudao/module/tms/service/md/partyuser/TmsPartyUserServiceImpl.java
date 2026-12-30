@@ -92,7 +92,8 @@ public class TmsPartyUserServiceImpl implements TmsPartyUserService {
         // 校验存在
         validatePartyUserExists(id);
         // 更新状态
-        partyUserMapper.updateById(new TmsPartyUserDO().setId(id).setStatus(status));
+        TmsPartyUserDO updateObj = new TmsPartyUserDO().setId(id).setStatus(status);
+        partyUserMapper.updateById(updateObj);
     }
 
     @Override

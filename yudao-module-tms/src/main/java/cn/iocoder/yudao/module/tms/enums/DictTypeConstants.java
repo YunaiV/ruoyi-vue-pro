@@ -27,7 +27,6 @@ public interface DictTypeConstants {
     String TRIP_STATUS = "tms_trip_status"; // 派车单状态
     String TRIP_STOP_TYPE = "tms_trip_stop_type"; // 经停站类型
     String TRIP_STOP_STATUS = "tms_trip_stop_status"; // 经停站状态
-    String COST_ALLOCATE_RULE = "tms_cost_allocate_rule"; // 成本分摊规则
     String TRACK_EVENT_TYPE = "tms_track_event_type"; // 在途节点类型
     String RECEIPT_STATUS = "tms_receipt_status"; // 回单状态
     String EXCEPTION_TYPE = "tms_exception_type"; // 异常类型
