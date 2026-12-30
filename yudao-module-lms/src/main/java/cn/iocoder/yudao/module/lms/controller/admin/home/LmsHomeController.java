@@ -2,7 +2,9 @@ package cn.iocoder.yudao.module.lms.controller.admin.home;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.home.vo.LmsHomeSummaryRespVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
@@ -15,8 +17,11 @@ import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
 import cn.iocoder.yudao.module.lms.service.study.LmsLearnService;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentGroupStatRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserRankRespBO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -58,6 +63,10 @@ public class LmsHomeController {
      * 热门课程排行的课程数量
      */
     private static final int HOT_COURSE_SIZE = 5;
+    /**
+     * 学习时长排行的学员数量
+     */
+    private static final int TOP_LEARNER_SIZE = 10;
 
     @Resource
     private LmsCourseService courseService;
@@ -70,6 +79,8 @@ public class LmsHomeController {
     @Resource
     private LmsLearnService learnService;
 
+    @Resource
+    private AdminUserApi adminUserApi;
     @Resource
     private DeptApi deptApi;
 
@@ -95,10 +106,11 @@ public class LmsHomeController {
         List<LmsHomeSummaryRespVO.Trend> trends = buildTrendList(today);
         List<LmsHomeSummaryRespVO.DeptRank> deptRanks = buildDeptRankList();
         List<LmsHomeSummaryRespVO.HotCourse> hotCourses = buildHotCourseList();
+        List<LmsHomeSummaryRespVO.TopLearner> topLearners = buildTopLearnerList();
         return new LmsHomeSummaryRespVO().setStatTime(now)
                 .setPublishedCourseCount(publishedCourseCount).setRunningPlanCount((long) runningPlans.size())
                 .setPlanFinishRate(planFinishRate).setEffectiveDuration(effectiveDuration)
-                .setTrends(trends).setDeptRanks(deptRanks).setHotCourses(hotCourses);
+                .setTrends(trends).setDeptRanks(deptRanks).setHotCourses(hotCourses).setTopLearners(topLearners);
     }
 
     /**
@@ -192,6 +204,28 @@ public class LmsHomeController {
                     .setEnrollCount(stat.getTotal()).setFinishCount(stat.getFinishTotal())
                     .setFinishRate(NumberUtils.getRate(stat.getFinishTotal(), stat.getTotal(), 1));
         });
+    }
+
+    /**
+     * 构建学员学习时长排行
+     *
+     * @return 前 {@link #TOP_LEARNER_SIZE} 名学员，按有效学习时长倒序
+     */
+    private List<LmsHomeSummaryRespVO.TopLearner> buildTopLearnerList() {
+        // 1. 查询学习时长最多的学员，以及学员与部门
+        List<LmsEnrollmentUserRankRespBO> ranks = enrollmentService.getTopDurationUserList(TOP_LEARNER_SIZE);
+        if (CollUtil.isEmpty(ranks)) {
+            return Collections.emptyList();
+        }
+        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(ranks, LmsEnrollmentUserRankRespBO::getUserId));
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(userMap.values(), AdminUserRespDTO::getDeptId));
+
+        // 2. 拼接学员昵称与部门名称
+        return BeanUtils.toBean(ranks, LmsHomeSummaryRespVO.TopLearner.class, learner ->
+                MapUtils.findAndThen(userMap, learner.getUserId(), user -> {
+                    learner.setNickname(user.getNickname());
+                    MapUtils.findAndThen(deptMap, user.getDeptId(), dept -> learner.setDeptName(dept.getName()));
+                }));
     }
 
 }

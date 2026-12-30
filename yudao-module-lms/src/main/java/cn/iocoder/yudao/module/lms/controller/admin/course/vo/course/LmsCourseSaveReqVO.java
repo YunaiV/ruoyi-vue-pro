@@ -64,6 +64,16 @@ public class LmsCourseSaveReqVO {
     @NotNull(message = "是否允许倍速播放不能为空")
     private Boolean allowSpeed;
 
+    @Schema(description = "是否需要学员完课合规承诺", example = "false")
+    private Boolean requireAcknowledgement;
+
+    @Schema(description = "合规承诺文案，空时使用默认承诺文案", example = "本人已认真学习全部内容，并承诺遵守相关规定")
+    @Size(max = 500, message = "合规承诺文案长度不能超过 500 个字符")
+    private String acknowledgementText;
+
+    @Schema(description = "是否需要讲师当面签字核验", example = "false")
+    private Boolean requireSignOff;
+
     @Schema(description = "完课奖励学分，0 表示不奖励", requiredMode = Schema.RequiredMode.REQUIRED, example = "1.5")
     @NotNull(message = "完课奖励学分不能为空")
     @Min(value = 0, message = "完课奖励学分不能小于 0")

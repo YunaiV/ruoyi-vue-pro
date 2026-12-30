@@ -338,4 +338,14 @@ public class LmsCertificateServiceImpl implements LmsCertificateService {
         return certificate;
     }
 
+    @Override
+    public LmsCertificateDO getCourseCertificateByEnrollmentId(Long enrollmentId) {
+        return certificateMapper.selectBySourceTypeAndSourceId(LmsCertificateSourceTypeEnum.COURSE.getType(), enrollmentId);
+    }
+
+    @Override
+    public Long getValidCertificateCountByUserId(Long userId) {
+        return certificateMapper.selectValidCountByUserId(userId, LocalDateTime.now());
+    }
+
 }

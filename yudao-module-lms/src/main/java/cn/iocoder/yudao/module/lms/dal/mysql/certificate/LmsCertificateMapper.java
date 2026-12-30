@@ -68,6 +68,21 @@ public interface LmsCertificateMapper extends BaseMapperX<LmsCertificateDO> {
                 .in(LmsCertificateDO::getSourceId, sourceIds));
     }
 
+    /**
+     * 统计学员有效的证书数量：未撤销，且永久有效或未到期
+     *
+     * @param userId 学员用户编号
+     * @param now    当前时间
+     * @return 证书数量
+     */
+    default Long selectValidCountByUserId(Long userId, LocalDateTime now) {
+        return selectCount(new LambdaQueryWrapperX<LmsCertificateDO>()
+                .eq(LmsCertificateDO::getUserId, userId)
+                .eq(LmsCertificateDO::getRevoked, false)
+                .and(wrapper -> wrapper.isNull(LmsCertificateDO::getExpireTime)
+                        .or().gt(LmsCertificateDO::getExpireTime, now)));
+    }
+
     default LmsCertificateDO selectByVerifyCode(String verifyCode) {
         return selectOne(LmsCertificateDO::getVerifyCode, verifyCode);
     }

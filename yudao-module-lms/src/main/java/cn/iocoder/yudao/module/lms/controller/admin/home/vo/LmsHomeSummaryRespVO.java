@@ -39,6 +39,9 @@ public class LmsHomeSummaryRespVO {
     @Schema(description = "热门课程", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<HotCourse> hotCourses;
 
+    @Schema(description = "学习时长 Top 学员", requiredMode = Schema.RequiredMode.REQUIRED)
+    private List<TopLearner> topLearners;
+
     @Schema(description = "每日趋势")
     @Data
     public static class Trend {
@@ -94,6 +97,30 @@ public class LmsHomeSummaryRespVO {
 
         @Schema(description = "完课率百分比", requiredMode = Schema.RequiredMode.REQUIRED, example = "71.3")
         private BigDecimal finishRate;
+
+    }
+
+    @Schema(description = "学习时长 Top 学员")
+    @Data
+    public static class TopLearner {
+
+        @Schema(description = "学员用户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+        private Long userId;
+
+        @Schema(description = "学员昵称", example = "张三")
+        private String nickname;
+
+        @Schema(description = "部门名称", example = "研发部")
+        private String deptName;
+
+        @Schema(description = "有效学习时长，单位：秒", requiredMode = Schema.RequiredMode.REQUIRED, example = "36000")
+        private Long effectiveDuration;
+
+        @Schema(description = "完成课程数", requiredMode = Schema.RequiredMode.REQUIRED, example = "8")
+        private Long finishedCourseCount;
+
+        @Schema(description = "选课总数", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
+        private Long totalCourseCount;
 
     }
 

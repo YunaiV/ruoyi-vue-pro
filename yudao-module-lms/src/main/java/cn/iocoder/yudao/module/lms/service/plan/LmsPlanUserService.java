@@ -227,4 +227,12 @@ public interface LmsPlanUserService {
      */
     Long getPlanUserCountByPlanIdsAndStatuses(Collection<Long> planIds, Collection<Integer> statuses);
 
+    /**
+     * 查询学员有效的计划学员列表，不包含已退班
+     *
+     * @param userId 学员用户编号
+     * @return 计划学员列表
+     */
+    List<LmsPlanUserDO> getActivePlanUserListByUserId(Long userId);
+
 }

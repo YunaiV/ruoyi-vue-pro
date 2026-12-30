@@ -11,8 +11,10 @@ import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsLessonRecordDO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsLearnRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsLessonAccessRespBO;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 /**
  * LMS 课时学习 Service 接口
@@ -178,5 +180,16 @@ public interface LmsLearnService {
      * @return 有效学习时长，单位：秒
      */
     Long getEffectiveDurationSum(LocalDateTime beginTime);
+
+    /**
+     * 按日期统计学员的学习活跃课时数，不含学员视角试学记录
+     *
+     * 同一课时记录在学习心跳日、完课日各计 1 次，同一天只计 1 次
+     *
+     * @param userId    学员用户编号
+     * @param beginTime 开始时间
+     * @return 活跃课时数 Map，KEY 为日期；没有活跃的日期不返回
+     */
+    Map<LocalDate, Integer> getDailyActivityCountMapByUserId(Long userId, LocalDateTime beginTime);
 
 }

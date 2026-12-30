@@ -64,11 +64,14 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
@@ -1049,6 +1052,40 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
         // 断言：返回空分页
         assertEquals(0, emptyResult.getTotal());
         assertTrue(emptyResult.getList().isEmpty());
+    }
+
+    @Test
+    public void testGetDailyActivityCountMapByUserId() {
+        LocalDateTime beginTime = LocalDateTime.of(2026, 10, 1, 0, 0);
+        // mock 数据：同一天心跳与完课的记录、心跳与完课在不同日期的记录、未完成的记录
+        createLessonRecord(new LmsLessonRecordDO().setLessonId(1L).setFinished(true)
+                .setLastHeartbeatTime(LocalDateTime.of(2026, 12, 20, 10, 0))
+                .setFinishTime(LocalDateTime.of(2026, 12, 20, 11, 0)));
+        createLessonRecord(new LmsLessonRecordDO().setLessonId(2L).setFinished(true)
+                .setLastHeartbeatTime(LocalDateTime.of(2026, 12, 21, 9, 0))
+                .setFinishTime(LocalDateTime.of(2026, 12, 20, 15, 0)));
+        createLessonRecord(new LmsLessonRecordDO().setLessonId(3L)
+                .setLastHeartbeatTime(LocalDateTime.of(2026, 12, 21, 10, 0)));
+        // mock 数据：心跳在开始时间之前、完课在开始时间之后的记录
+        createLessonRecord(new LmsLessonRecordDO().setLessonId(4L).setFinished(true)
+                .setLastHeartbeatTime(LocalDateTime.of(2026, 9, 1, 10, 0))
+                .setFinishTime(LocalDateTime.of(2026, 10, 2, 10, 0)));
+        // mock 数据：开始时间之前、学员视角试学、其他学员的记录不统计
+        createLessonRecord(new LmsLessonRecordDO().setLessonId(5L)
+                .setLastHeartbeatTime(LocalDateTime.of(2026, 9, 30, 10, 0)));
+        createLessonRecord(new LmsLessonRecordDO().setLessonId(6L).setPlanId(LmsEnrollmentDO.PLAN_ID_PREVIEW)
+                .setLastHeartbeatTime(LocalDateTime.of(2026, 12, 21, 10, 0)));
+        createLessonRecord(new LmsLessonRecordDO().setLessonId(7L).setUserId(OTHER_STUDENT_ID)
+                .setLastHeartbeatTime(LocalDateTime.of(2026, 12, 21, 10, 0)));
+
+        // 调用
+        Map<LocalDate, Integer> countMap = learnService.getDailyActivityCountMapByUserId(STUDENT_ID, beginTime);
+        // 断言：同一记录在同一天只计 1 次，心跳日与完课日分别计数
+        Map<LocalDate, Integer> expected = new HashMap<>();
+        expected.put(LocalDate.of(2026, 10, 2), 1);
+        expected.put(LocalDate.of(2026, 12, 20), 2);
+        expected.put(LocalDate.of(2026, 12, 21), 2);
+        assertEquals(expected, countMap);
     }
 
     private LmsCourseDO createCourse() {

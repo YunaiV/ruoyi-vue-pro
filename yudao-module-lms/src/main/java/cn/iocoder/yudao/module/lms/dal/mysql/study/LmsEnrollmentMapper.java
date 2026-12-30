@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrol
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentGroupStatRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserRankRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserSummaryRespBO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -145,7 +146,7 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
     }
 
     /**
-     * 重置选课：状态、进度与学习时间恢复为未学习
+     * 重置选课：状态、进度与学习时间恢复为未学习，同时清空合规承诺与讲师签字核验
      *
      * @param id     选课编号
      * @param planId 计划编号
@@ -156,7 +157,8 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
                 .setProgress(BigDecimal.ZERO).setFinishedLessonCount(0).setEffectiveDuration(0);
         return update(updateObj, new LambdaUpdateWrapperX<LmsEnrollmentDO>()
                 .setNullIfAbsent(updateObj, LmsEnrollmentDO::getLastLessonId, LmsEnrollmentDO::getStartTime,
-                        LmsEnrollmentDO::getLastStudyTime, LmsEnrollmentDO::getFinishTime)
+                        LmsEnrollmentDO::getLastStudyTime, LmsEnrollmentDO::getFinishTime,
+                        LmsEnrollmentDO::getAcknowledgeTime, LmsEnrollmentDO::getSignOffUserId, LmsEnrollmentDO::getSignOffTime)
                 .eq(LmsEnrollmentDO::getId, id)
                 .eq(LmsEnrollmentDO::getPlanId, planId));
     }
@@ -292,6 +294,41 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
                 .groupBy("course_id")
                 .orderByDesc("total").orderByAsc("course_id")).getRecords();
         return BeanUtils.toBean(rows, LmsEnrollmentGroupStatRespBO.class);
+    }
+
+    /**
+     * 按学员统计有效学习时长、完成课程数与选课总数，不含退课与试学；只返回学习时长最多的前几名学员
+     *
+     * @param limit 学员数量
+     * @return 统计结果，按学习时长倒序
+     */
+    default List<LmsEnrollmentUserRankRespBO> selectTopDurationGroupByUserId(int limit) {
+        List<Map<String, Object>> rows = selectMapsPage(new Page<Map<String, Object>>(1, limit, false), new QueryWrapper<LmsEnrollmentDO>()
+                .select("user_id AS userId", "SUM(effective_duration) AS effectiveDuration",
+                        "SUM(CASE WHEN status = " + LmsEnrollmentStatusEnum.FINISHED.getStatus() + " THEN 1 ELSE 0 END) AS finishedCourseCount",
+                        "COUNT(*) AS totalCourseCount")
+                .in("status", LmsEnrollmentStatusEnum.ACTIVE_STATUSES)
+                .ge("plan_id", LmsEnrollmentDO.PLAN_ID_NONE)
+                .groupBy("user_id")
+                .having("SUM(effective_duration) > 0")
+                .orderByDesc("effectiveDuration").orderByDesc("finishedCourseCount").orderByAsc("user_id")).getRecords();
+        return BeanUtils.toBean(rows, LmsEnrollmentUserRankRespBO.class);
+    }
+
+    /**
+     * 查询学员未完成的有效选课，不含退课与试学；按最近学习时间倒序
+     *
+     * @param userId 学员用户编号
+     * @param limit  数量
+     * @return 选课列表
+     */
+    default List<LmsEnrollmentDO> selectUnfinishedListByUserId(Long userId, int limit) {
+        return selectListLimitN(new LambdaQueryWrapperX<LmsEnrollmentDO>()
+                .eq(LmsEnrollmentDO::getUserId, userId)
+                .in(LmsEnrollmentDO::getStatus, LmsEnrollmentStatusEnum.UNFINISHED_STATUSES)
+                .ge(LmsEnrollmentDO::getPlanId, LmsEnrollmentDO.PLAN_ID_NONE)
+                .orderByDesc(LmsEnrollmentDO::getLastStudyTime)
+                .orderByDesc(LmsEnrollmentDO::getId), limit);
     }
 
 }

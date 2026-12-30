@@ -45,12 +45,14 @@ import org.springframework.validation.annotation.Validated;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -594,6 +596,24 @@ public class LmsLearnServiceImpl implements LmsLearnService {
     @Override
     public Long getEffectiveDurationSum(LocalDateTime beginTime) {
         return lessonRecordMapper.selectSumEffectiveDurationByCreateTime(beginTime);
+    }
+
+    @Override
+    public Map<LocalDate, Integer> getDailyActivityCountMapByUserId(Long userId, LocalDateTime beginTime) {
+        List<LmsLessonRecordDO> records = lessonRecordMapper.selectListByUserIdAndActiveTime(userId, beginTime);
+        Map<LocalDate, Integer> countMap = new TreeMap<>();
+        for (LmsLessonRecordDO record : records) {
+            // 同一课时记录在学习心跳日、完课日各计 1 次，同一天只计 1 次
+            Set<LocalDate> dates = new HashSet<>();
+            if (record.getLastHeartbeatTime() != null && !record.getLastHeartbeatTime().isBefore(beginTime)) {
+                dates.add(record.getLastHeartbeatTime().toLocalDate());
+            }
+            if (record.getFinishTime() != null && !record.getFinishTime().isBefore(beginTime)) {
+                dates.add(record.getFinishTime().toLocalDate());
+            }
+            dates.forEach(date -> countMap.merge(date, 1, Integer::sum));
+        }
+        return countMap;
     }
 
 }

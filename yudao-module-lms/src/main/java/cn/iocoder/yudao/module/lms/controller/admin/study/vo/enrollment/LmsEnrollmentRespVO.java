@@ -84,6 +84,27 @@ public class LmsEnrollmentRespVO {
     @ExcelProperty("完成时间")
     private LocalDateTime finishTime;
 
+    @Schema(description = "是否需要学员完课合规承诺", example = "true")
+    private Boolean requireAcknowledgement;
+
+    @Schema(description = "学员合规承诺确认时间")
+    @ExcelProperty("合规承诺时间")
+    private LocalDateTime acknowledgeTime;
+
+    @Schema(description = "是否需要讲师当面签字核验", example = "true")
+    private Boolean requireSignOff;
+
+    @Schema(description = "讲师签字核验人用户编号", example = "1")
+    private Long signOffUserId;
+
+    @Schema(description = "讲师签字核验人昵称", example = "李四")
+    @ExcelProperty("签字核验人")
+    private String signOffUserNickname;
+
+    @Schema(description = "讲师签字核验时间")
+    @ExcelProperty("签字核验时间")
+    private LocalDateTime signOffTime;
+
     @Schema(description = "选课时间", requiredMode = Schema.RequiredMode.REQUIRED)
     @ExcelProperty("选课时间")
     private LocalDateTime createTime;

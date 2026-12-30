@@ -85,4 +85,20 @@ public interface LmsCertificateService {
      */
     LmsCertificateDO getCertificateByVerifyCode(String verifyCode);
 
+    /**
+     * 查询选课颁发的课程证书
+     *
+     * @param enrollmentId 选课编号
+     * @return 课程证书；未颁发时返回 null
+     */
+    LmsCertificateDO getCourseCertificateByEnrollmentId(Long enrollmentId);
+
+    /**
+     * 统计学员有效的证书数量：未撤销，且永久有效或未到期
+     *
+     * @param userId 学员用户编号
+     * @return 证书数量
+     */
+    Long getValidCertificateCountByUserId(Long userId);
+
 }

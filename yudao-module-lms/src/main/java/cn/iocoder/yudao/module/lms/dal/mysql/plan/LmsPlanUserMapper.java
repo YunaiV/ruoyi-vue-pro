@@ -90,6 +90,12 @@ public interface LmsPlanUserMapper extends BaseMapperX<LmsPlanUserDO> {
                 .in(LmsPlanUserDO::getPlanId, planIds));
     }
 
+    default List<LmsPlanUserDO> selectListByUserIdAndStatuses(Long userId, Collection<Integer> statuses) {
+        return selectList(new LambdaQueryWrapperX<LmsPlanUserDO>()
+                .eq(LmsPlanUserDO::getUserId, userId)
+                .in(LmsPlanUserDO::getStatus, statuses));
+    }
+
     default int updateByIdAndStatus(Long id, Integer status, LmsPlanUserDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<LmsPlanUserDO>()
                 .eq(LmsPlanUserDO::getId, id).eq(LmsPlanUserDO::getStatus, status));

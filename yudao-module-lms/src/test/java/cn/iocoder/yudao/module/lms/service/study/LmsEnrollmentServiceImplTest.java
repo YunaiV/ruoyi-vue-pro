@@ -33,6 +33,7 @@ import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentGroupStatRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentMatrixRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserRankRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserSummaryRespBO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
@@ -671,6 +672,10 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
         updateEnrollmentLearned(enrollment.getId());
         updateEnrollmentLearned(planEnrollment.getId());
         updateEnrollmentLearned(preview.getId());
+        // mock 数据：已完成的自主选课已确认合规承诺、已签字核验
+        LocalDateTime signTime = LocalDateTime.of(2026, 12, 21, 10, 0);
+        enrollmentMapper.updateById(new LmsEnrollmentDO().setId(enrollment.getId()).setAcknowledgeTime(signTime)
+                .setSignOffUserId(1L).setSignOffTime(signTime));
 
         // 调用：包含重复与不存在的编号
         Integer resetCount = enrollmentService.resetEnrollments(Arrays.asList(enrollment.getId(), planEnrollment.getId(),
@@ -692,6 +697,9 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
             assertNull(dbEnrollment.getStartTime());
             assertNull(dbEnrollment.getLastStudyTime());
             assertNull(dbEnrollment.getFinishTime());
+            assertNull(dbEnrollment.getAcknowledgeTime());
+            assertNull(dbEnrollment.getSignOffUserId());
+            assertNull(dbEnrollment.getSignOffTime());
         }
         // 断言：重算计划学员的进度
         verify(planUserService).recalculatePlanUser(eq(PLAN_ID), eq(STUDENT_ID));
@@ -1245,6 +1253,179 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
         Map<LocalDate, Long> countMap = enrollmentService.getEnrollmentCreateCountMapGroupByDate(createTime.minusDays(1));
         // 断言：按选课日期统计，开始时间之前的不统计
         assertEquals(Collections.singletonMap(createTime.toLocalDate(), 2L), countMap);
+    }
+
+    @Test
+    public void testGetTopDurationUserList() {
+        // mock 数据：学员 102 学习 300 秒；默认学员两门课共 150 秒、完成 1 门；学员 101 一门课 150 秒、未完成
+        createEnrollment(new LmsEnrollmentDO().setUserId(102L).setCourseId(1L).setEffectiveDuration(300));
+        createEnrollment(new LmsEnrollmentDO().setCourseId(1L).setEffectiveDuration(100)
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
+        createEnrollment(new LmsEnrollmentDO().setCourseId(2L).setEffectiveDuration(50));
+        createEnrollment(new LmsEnrollmentDO().setUserId(OTHER_STUDENT_ID).setCourseId(1L).setEffectiveDuration(150));
+        // mock 数据：已退课、学员视角试学、学习时长为 0 的学员不参与排行
+        createEnrollment(new LmsEnrollmentDO().setUserId(103L).setCourseId(1L).setEffectiveDuration(1000)
+                .setStatus(LmsEnrollmentStatusEnum.WITHDRAWN.getStatus()));
+        createEnrollment(new LmsEnrollmentDO().setUserId(104L).setCourseId(1L).setEffectiveDuration(1000)
+                .setPlanId(LmsEnrollmentDO.PLAN_ID_PREVIEW));
+        createEnrollment(new LmsEnrollmentDO().setUserId(105L).setCourseId(1L).setEffectiveDuration(0));
+
+        // 调用
+        List<LmsEnrollmentUserRankRespBO> ranks = enrollmentService.getTopDurationUserList(10);
+        // 断言：按学习时长倒序，时长相同时完成课程数多的在前
+        assertEquals(Arrays.asList(102L, STUDENT_ID, OTHER_STUDENT_ID), convertList(ranks, LmsEnrollmentUserRankRespBO::getUserId));
+        LmsEnrollmentUserRankRespBO rank = ranks.get(1);
+        assertEquals(150L, rank.getEffectiveDuration());
+        assertEquals(1L, rank.getFinishedCourseCount());
+        assertEquals(2L, rank.getTotalCourseCount());
+
+        // 调用：只返回前 2 名
+        List<LmsEnrollmentUserRankRespBO> topRanks = enrollmentService.getTopDurationUserList(2);
+        // 断言
+        assertEquals(Arrays.asList(102L, STUDENT_ID), convertList(topRanks, LmsEnrollmentUserRankRespBO::getUserId));
+    }
+
+    @Test
+    public void testGetActiveUnfinishedListByUserId() {
+        // mock 数据：学习中、未开始、学习中（最近学习）的选课
+        LmsEnrollmentDO learning = createEnrollment(new LmsEnrollmentDO().setCourseId(1L)
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()));
+        LmsEnrollmentDO notStarted = createEnrollment(new LmsEnrollmentDO().setCourseId(2L));
+        LmsEnrollmentDO latest = createEnrollment(new LmsEnrollmentDO().setCourseId(3L)
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()));
+        LocalDateTime time = LocalDateTime.of(2026, 12, 20, 10, 0);
+        enrollmentMapper.updateById(new LmsEnrollmentDO().setId(learning.getId()).setLastStudyTime(time));
+        enrollmentMapper.updateById(new LmsEnrollmentDO().setId(latest.getId()).setLastStudyTime(time.plusDays(1)));
+        // mock 数据：已完成、已退课、学员视角试学、其他学员的选课不返回
+        createEnrollment(new LmsEnrollmentDO().setCourseId(4L).setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
+        createEnrollment(new LmsEnrollmentDO().setCourseId(5L).setStatus(LmsEnrollmentStatusEnum.WITHDRAWN.getStatus()));
+        createEnrollment(new LmsEnrollmentDO().setCourseId(6L).setPlanId(LmsEnrollmentDO.PLAN_ID_PREVIEW)
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()));
+        createEnrollment(new LmsEnrollmentDO().setUserId(OTHER_STUDENT_ID).setCourseId(1L)
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()));
+
+        // 调用
+        List<LmsEnrollmentDO> list = enrollmentService.getActiveUnfinishedListByUserId(STUDENT_ID, 10);
+        // 断言：按最近学习时间倒序，没有学习时间的排在最后
+        assertEquals(Arrays.asList(latest.getId(), learning.getId(), notStarted.getId()), convertList(list, LmsEnrollmentDO::getId));
+
+        // 调用：限制数量
+        List<LmsEnrollmentDO> limitList = enrollmentService.getActiveUnfinishedListByUserId(STUDENT_ID, 1);
+        // 断言
+        assertEquals(Collections.singletonList(latest.getId()), convertList(limitList, LmsEnrollmentDO::getId));
+    }
+
+    @Test
+    public void testAcknowledgeEnrollment_success() {
+        // mock 数据：开启合规承诺的课程，已完成的选课
+        LmsCourseDO course = createCourse(new LmsCourseDO().setRequireAcknowledgement(true));
+        LmsEnrollmentDO enrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId())
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
+
+        // 调用
+        enrollmentService.acknowledgeEnrollment(enrollment.getId(), STUDENT_ID);
+        // 断言：记录确认时间
+        assertNotNull(enrollmentMapper.selectById(enrollment.getId()).getAcknowledgeTime());
+    }
+
+    @Test
+    public void testAcknowledgeEnrollment_idempotent() {
+        // mock 数据：开启合规承诺的课程，已确认的选课
+        LmsCourseDO course = createCourse(new LmsCourseDO().setRequireAcknowledgement(true));
+        LmsEnrollmentDO enrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId())
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
+        LocalDateTime acknowledgeTime = LocalDateTime.of(2026, 12, 20, 10, 0);
+        enrollmentMapper.updateById(new LmsEnrollmentDO().setId(enrollment.getId()).setAcknowledgeTime(acknowledgeTime));
+
+        // 调用
+        enrollmentService.acknowledgeEnrollment(enrollment.getId(), STUDENT_ID);
+        // 断言：确认时间不变
+        assertEquals(acknowledgeTime, enrollmentMapper.selectById(enrollment.getId()).getAcknowledgeTime());
+    }
+
+    @Test
+    public void testAcknowledgeEnrollment_notFinished() {
+        // mock 数据：开启合规承诺的课程，学习中的选课
+        LmsCourseDO course = createCourse(new LmsCourseDO().setRequireAcknowledgement(true));
+        LmsEnrollmentDO enrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId())
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> enrollmentService.acknowledgeEnrollment(enrollment.getId(), STUDENT_ID),
+                ENROLLMENT_ACKNOWLEDGE_NOT_ALLOWED);
+        // 断言：未记录确认时间
+        assertNull(enrollmentMapper.selectById(enrollment.getId()).getAcknowledgeTime());
+    }
+
+    @Test
+    public void testAcknowledgeEnrollment_notEnabled() {
+        // mock 数据：未开启合规承诺的课程，已完成的选课
+        LmsCourseDO course = createCourse(new LmsCourseDO().setRequireAcknowledgement(false));
+        LmsEnrollmentDO enrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId())
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> enrollmentService.acknowledgeEnrollment(enrollment.getId(), STUDENT_ID),
+                ENROLLMENT_ACKNOWLEDGE_NOT_ALLOWED);
+    }
+
+    @Test
+    public void testSignOffEnrollment_success() {
+        // mock 数据：只开启讲师签字核验的课程，已完成的选课
+        LmsCourseDO course = createCourse(new LmsCourseDO().setRequireSignOff(true));
+        LmsEnrollmentDO enrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId())
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
+
+        // 调用
+        enrollmentService.signOffEnrollment(enrollment.getId(), 1L);
+        // 断言：记录核验人与核验时间
+        LmsEnrollmentDO dbEnrollment = enrollmentMapper.selectById(enrollment.getId());
+        assertEquals(1L, dbEnrollment.getSignOffUserId());
+        assertNotNull(dbEnrollment.getSignOffTime());
+    }
+
+    @Test
+    public void testSignOffEnrollment_idempotent() {
+        // mock 数据：开启讲师签字核验的课程，已核验的选课
+        LmsCourseDO course = createCourse(new LmsCourseDO().setRequireSignOff(true));
+        LmsEnrollmentDO enrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId())
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
+        LocalDateTime signOffTime = LocalDateTime.of(2026, 12, 20, 10, 0);
+        enrollmentMapper.updateById(new LmsEnrollmentDO().setId(enrollment.getId()).setSignOffUserId(2L)
+                .setSignOffTime(signOffTime));
+
+        // 调用
+        enrollmentService.signOffEnrollment(enrollment.getId(), 1L);
+        // 断言：核验人与核验时间不变
+        LmsEnrollmentDO dbEnrollment = enrollmentMapper.selectById(enrollment.getId());
+        assertEquals(2L, dbEnrollment.getSignOffUserId());
+        assertEquals(signOffTime, dbEnrollment.getSignOffTime());
+    }
+
+    @Test
+    public void testSignOffEnrollment_waitAcknowledge() {
+        // mock 数据：同时开启合规承诺与讲师签字核验的课程，已完成但未确认承诺的选课
+        LmsCourseDO course = createCourse(new LmsCourseDO().setRequireAcknowledgement(true).setRequireSignOff(true));
+        LmsEnrollmentDO enrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId())
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> enrollmentService.signOffEnrollment(enrollment.getId(), 1L),
+                ENROLLMENT_SIGN_OFF_WAIT_ACKNOWLEDGE);
+        // 断言：未记录核验
+        assertNull(enrollmentMapper.selectById(enrollment.getId()).getSignOffTime());
+    }
+
+    @Test
+    public void testSignOffEnrollment_notFinished() {
+        // mock 数据：开启讲师签字核验的课程，学习中的选课
+        LmsCourseDO course = createCourse(new LmsCourseDO().setRequireSignOff(true));
+        LmsEnrollmentDO enrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId())
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> enrollmentService.signOffEnrollment(enrollment.getId(), 1L),
+                ENROLLMENT_SIGN_OFF_NOT_ALLOWED);
     }
 
     private static AdminUserRespDTO buildUser(Long id, String nickname, Long deptId, Integer status) {

@@ -733,4 +733,9 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
         return CollUtil.isEmpty(planIds) ? 0L : planUserMapper.selectCountByPlanIdsAndStatuses(planIds, statuses);
     }
 
+    @Override
+    public List<LmsPlanUserDO> getActivePlanUserListByUserId(Long userId) {
+        return planUserMapper.selectListByUserIdAndStatuses(userId, LmsPlanUserStatusEnum.ACTIVE_STATUSES);
+    }
+
 }

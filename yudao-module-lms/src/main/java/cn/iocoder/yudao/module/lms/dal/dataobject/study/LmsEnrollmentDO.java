@@ -108,6 +108,20 @@ public class LmsEnrollmentDO extends TenantBaseDO {
      */
     private LocalDateTime finishTime;
     /**
+     * 学员合规承诺确认时间
+     */
+    private LocalDateTime acknowledgeTime;
+    /**
+     * 讲师签字核验人用户编号
+     *
+     * 关联 AdminUserDO 的 id 字段
+     */
+    private Long signOffUserId;
+    /**
+     * 讲师签字核验时间
+     */
+    private LocalDateTime signOffTime;
+    /**
      * 退课时间
      */
     private LocalDateTime withdrawTime;

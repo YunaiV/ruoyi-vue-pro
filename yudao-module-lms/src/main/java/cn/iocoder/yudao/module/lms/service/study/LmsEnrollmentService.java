@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentGroupStatRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentMatrixRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserRankRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserSummaryRespBO;
 
 import java.time.LocalDate;
@@ -116,6 +117,22 @@ public interface LmsEnrollmentService {
      * @param id 选课编号
      */
     void refreshEnrollmentProgressAfterReset(Long id);
+
+    /**
+     * 学员确认完课合规承诺；已确认时直接返回
+     *
+     * @param id     选课编号
+     * @param userId 学员用户编号
+     */
+    void acknowledgeEnrollment(Long id, Long userId);
+
+    /**
+     * 讲师当面签字核验学员完课；已核验时直接返回
+     *
+     * @param id             选课编号
+     * @param operatorUserId 核验人用户编号
+     */
+    void signOffEnrollment(Long id, Long operatorUserId);
 
     /**
      * 校验选课存在
@@ -267,5 +284,22 @@ public interface LmsEnrollmentService {
      * @return 统计结果，分组编号为课程编号，按选课人次倒序
      */
     List<LmsEnrollmentGroupStatRespBO> getTopEnrollmentCountGroupByCourseId(int limit);
+
+    /**
+     * 按学员统计有效学习时长，不含退课与试学；只返回学习时长最多的前几名学员
+     *
+     * @param limit 学员数量
+     * @return 统计结果，按学习时长倒序
+     */
+    List<LmsEnrollmentUserRankRespBO> getTopDurationUserList(int limit);
+
+    /**
+     * 查询学员未完成的有效选课，不含退课与试学；按最近学习时间倒序
+     *
+     * @param userId 学员用户编号
+     * @param limit  数量
+     * @return 选课列表
+     */
+    List<LmsEnrollmentDO> getActiveUnfinishedListByUserId(Long userId, int limit);
 
 }

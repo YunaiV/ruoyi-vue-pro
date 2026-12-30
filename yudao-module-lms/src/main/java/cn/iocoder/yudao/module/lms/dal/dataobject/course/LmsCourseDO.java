@@ -110,6 +110,18 @@ public class LmsCourseDO extends TenantBaseDO {
      */
     private Boolean allowSpeed;
     /**
+     * 是否需要学员完课合规承诺
+     */
+    private Boolean requireAcknowledgement;
+    /**
+     * 合规承诺文案；空时使用默认承诺文案
+     */
+    private String acknowledgementText;
+    /**
+     * 是否需要讲师当面签字核验
+     */
+    private Boolean requireSignOff;
+    /**
      * 完课奖励学分；0 表示不奖励
      */
     private BigDecimal credit;

@@ -160,6 +160,9 @@ public class LmsCourseServiceImpl implements LmsCourseService {
                 .setLecturerIds(CollUtil.emptyIfNull(reqVO.getLecturerIds()))
                 .setDeptIds(CollUtil.distinct(CollUtil.emptyIfNull(reqVO.getDeptIds())))
                 .setUpcoming(ObjUtil.defaultIfNull(reqVO.getUpcoming(), Boolean.FALSE))
+                .setRequireAcknowledgement(ObjUtil.defaultIfNull(reqVO.getRequireAcknowledgement(), Boolean.FALSE))
+                .setAcknowledgementText(StrUtil.nullToEmpty(reqVO.getAcknowledgementText()))
+                .setRequireSignOff(ObjUtil.defaultIfNull(reqVO.getRequireSignOff(), Boolean.FALSE))
                 .setAttachments(CollUtil.emptyIfNull(attachments)));
     }
 

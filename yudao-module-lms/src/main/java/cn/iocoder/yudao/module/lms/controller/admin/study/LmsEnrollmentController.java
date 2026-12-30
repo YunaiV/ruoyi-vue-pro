@@ -53,12 +53,14 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
+import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 @Tag(name = "管理后台 - LMS 学习档案")
 @RestController
@@ -181,23 +183,36 @@ public class LmsEnrollmentController {
         return success(enrollmentService.resetEnrollments(reqVO.getIds()));
     }
 
+    @PutMapping("/sign-off")
+    @Operation(summary = "讲师当面签字核验", description = "课程开启讲师签字核验且学员已完成全部课时后可核验；重复核验直接返回")
+    @PreAuthorize("@ss.hasPermission('lms:study-archive:update')")
+    public CommonResult<Boolean> signOffEnrollment(@Valid @RequestBody LmsEnrollmentIdReqVO reqVO) {
+        enrollmentService.signOffEnrollment(reqVO.getId(), getLoginUserId());
+        return success(true);
+    }
+
     // ========== VO 拼装 ==========
 
     private List<LmsEnrollmentRespVO> buildEnrollmentList(List<LmsEnrollmentDO> list) {
         if (CollUtil.isEmpty(list)) {
             return Collections.emptyList();
         }
-        // 1. 查询课程、计划、用户与部门
+        // 1. 查询课程、计划、用户与部门；学员与签字核验人合并为一次查询
         Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(list, LmsEnrollmentDO::getCourseId));
         Map<Long, LmsPlanDO> planMap = planService.getPlanMap(convertSet(list, LmsEnrollmentDO::getPlanId));
-        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(list, LmsEnrollmentDO::getUserId));
+        Set<Long> userIds = convertSet(list, LmsEnrollmentDO::getUserId);
+        userIds.addAll(convertSet(list, LmsEnrollmentDO::getSignOffUserId));
+        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(userIds);
         Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(list, LmsEnrollmentDO::getDeptId));
         // 2. 拼接数据
         return BeanUtils.toBean(list, LmsEnrollmentRespVO.class, enrollment -> {
             MapUtils.findAndThen(courseMap, enrollment.getCourseId(), course ->
-                    enrollment.setCourseName(course.getName()).setLessonCount(course.getLessonCount()));
+                    enrollment.setCourseName(course.getName()).setLessonCount(course.getLessonCount())
+                            .setRequireAcknowledgement(course.getRequireAcknowledgement())
+                            .setRequireSignOff(course.getRequireSignOff()));
             MapUtils.findAndThen(planMap, enrollment.getPlanId(), plan -> enrollment.setPlanName(plan.getName()));
             MapUtils.findAndThen(userMap, enrollment.getUserId(), user -> enrollment.setNickname(user.getNickname()));
+            MapUtils.findAndThen(userMap, enrollment.getSignOffUserId(), user -> enrollment.setSignOffUserNickname(user.getNickname()));
             MapUtils.findAndThen(deptMap, enrollment.getDeptId(), dept -> enrollment.setDeptName(dept.getName()));
         });
     }

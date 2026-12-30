@@ -28,6 +28,7 @@ import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentGroupStatRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentMatrixRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserRankRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserSummaryRespBO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
@@ -417,6 +418,64 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
     }
 
     @Override
+    public void acknowledgeEnrollment(Long id, Long userId) {
+        // 1.1 校验存在、归属本人且未退课；他人的选课与学员视角试学按不存在处理
+        LmsEnrollmentDO enrollment = validateEnrollmentExists(id);
+        if (ObjUtil.notEqual(enrollment.getUserId(), userId)
+                || LmsEnrollmentDO.PLAN_ID_PREVIEW.equals(enrollment.getPlanId())) {
+            throw exception(ENROLLMENT_NOT_EXISTS);
+        }
+        if (LmsEnrollmentStatusEnum.WITHDRAWN.getStatus().equals(enrollment.getStatus())) {
+            throw exception(ENROLLMENT_WITHDRAWN);
+        }
+        // 1.2 校验课程开启合规承诺，且已完成全部课时
+        LmsCourseDO course = courseService.getCourse(enrollment.getCourseId());
+        boolean allowed = course != null && Boolean.TRUE.equals(course.getRequireAcknowledgement())
+                && LmsEnrollmentStatusEnum.FINISHED.getStatus().equals(enrollment.getStatus());
+        if (!allowed) {
+            throw exception(ENROLLMENT_ACKNOWLEDGE_NOT_ALLOWED);
+        }
+        // 1.3 已确认时，直接幂等返回
+        if (enrollment.getAcknowledgeTime() != null) {
+            return;
+        }
+
+        // 2. 记录合规承诺确认时间
+        enrollmentMapper.updateById(new LmsEnrollmentDO().setId(id).setAcknowledgeTime(LocalDateTime.now()));
+    }
+
+    @Override
+    public void signOffEnrollment(Long id, Long operatorUserId) {
+        // 1.1 校验存在且未退课；学员视角试学按不存在处理
+        LmsEnrollmentDO enrollment = validateEnrollmentExists(id);
+        if (LmsEnrollmentDO.PLAN_ID_PREVIEW.equals(enrollment.getPlanId())) {
+            throw exception(ENROLLMENT_NOT_EXISTS);
+        }
+        if (LmsEnrollmentStatusEnum.WITHDRAWN.getStatus().equals(enrollment.getStatus())) {
+            throw exception(ENROLLMENT_WITHDRAWN);
+        }
+        // 1.2 校验课程开启讲师签字核验，且已完成全部课时
+        LmsCourseDO course = courseService.getCourse(enrollment.getCourseId());
+        boolean allowed = course != null && Boolean.TRUE.equals(course.getRequireSignOff())
+                && LmsEnrollmentStatusEnum.FINISHED.getStatus().equals(enrollment.getStatus());
+        if (!allowed) {
+            throw exception(ENROLLMENT_SIGN_OFF_NOT_ALLOWED);
+        }
+        // 1.3 课程同时开启合规承诺时，需学员先完成确认
+        if (Boolean.TRUE.equals(course.getRequireAcknowledgement()) && enrollment.getAcknowledgeTime() == null) {
+            throw exception(ENROLLMENT_SIGN_OFF_WAIT_ACKNOWLEDGE);
+        }
+        // 1.4 已核验时，直接幂等返回
+        if (enrollment.getSignOffTime() != null) {
+            return;
+        }
+
+        // 2. 记录签字核验人与核验时间
+        enrollmentMapper.updateById(new LmsEnrollmentDO().setId(id).setSignOffUserId(operatorUserId)
+                .setSignOffTime(LocalDateTime.now()));
+    }
+
+    @Override
     public LmsEnrollmentDO validateEnrollmentExists(Long id) {
         LmsEnrollmentDO enrollment = enrollmentMapper.selectById(id);
         if (enrollment == null) {
@@ -766,6 +825,16 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
     @Override
     public List<LmsEnrollmentGroupStatRespBO> getTopEnrollmentCountGroupByCourseId(int limit) {
         return enrollmentMapper.selectTopCountGroupByCourseId(limit);
+    }
+
+    @Override
+    public List<LmsEnrollmentUserRankRespBO> getTopDurationUserList(int limit) {
+        return enrollmentMapper.selectTopDurationGroupByUserId(limit);
+    }
+
+    @Override
+    public List<LmsEnrollmentDO> getActiveUnfinishedListByUserId(Long userId, int limit) {
+        return enrollmentMapper.selectUnfinishedListByUserId(userId, limit);
     }
 
     /**

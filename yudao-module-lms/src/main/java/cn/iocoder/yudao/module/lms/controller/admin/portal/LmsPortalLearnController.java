@@ -10,13 +10,19 @@ import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalHea
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalLearnRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalLessonCompleteReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.learn.LmsPortalLessonRespVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentIdReqVO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.certificate.LmsCertificateDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsLessonRecordDO;
+import cn.iocoder.yudao.module.lms.service.certificate.LmsCertificateService;
+import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
 import cn.iocoder.yudao.module.lms.service.study.LmsLearnService;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsLearnRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsLessonAccessRespBO;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
@@ -27,6 +33,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -50,6 +57,13 @@ public class LmsPortalLearnController {
 
     @Resource
     private LmsLearnService learnService;
+    @Resource
+    private LmsEnrollmentService enrollmentService;
+    @Resource
+    private LmsCertificateService certificateService;
+
+    @Resource
+    private AdminUserApi adminUserApi;
 
     @GetMapping("/get")
     @Operation(summary = "查询选课学习详情")
@@ -97,14 +111,26 @@ public class LmsPortalLearnController {
         return success(true);
     }
 
+    @PutMapping("/acknowledge")
+    @Operation(summary = "确认完课合规承诺", description = "课程开启合规承诺且已完成全部课时后可确认；重复确认直接返回")
+    @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query', 'lms:course:query')")
+    public CommonResult<Boolean> acknowledgeEnrollment(@Valid @RequestBody LmsEnrollmentIdReqVO reqVO) {
+        enrollmentService.acknowledgeEnrollment(reqVO.getId(), getLoginUserId());
+        return success(true);
+    }
+
     // ========== VO 拼装 ==========
 
-    private static LmsPortalLearnRespVO buildLearn(LmsLearnRespBO learn) {
-        // 1. 按章节分组课时，并索引学习记录
+    private LmsPortalLearnRespVO buildLearn(LmsLearnRespBO learn) {
+        // 1.1 按章节分组课时，并索引学习记录
         LmsCourseDO course = learn.getCourse();
         LmsEnrollmentDO enrollment = learn.getEnrollment();
         Map<Long, List<LmsCourseLessonDO>> lessonMap = convertMultiMap(learn.getLessons(), LmsCourseLessonDO::getChapterId);
         Map<Long, LmsLessonRecordDO> recordMap = convertMap(learn.getRecords(), LmsLessonRecordDO::getLessonId);
+        // 1.2 查询课程证书与签字核验人
+        LmsCertificateDO certificate = certificateService.getCourseCertificateByEnrollmentId(enrollment.getId());
+        AdminUserRespDTO signOffUser = enrollment.getSignOffUserId() == null ? null
+                : adminUserApi.getUser(enrollment.getSignOffUserId());
 
         // 2. 拼接数据
         LmsPortalLearnRespVO respVO = BeanUtils.toBean(course, LmsPortalLearnRespVO.class);
@@ -112,6 +138,12 @@ public class LmsPortalLearnController {
                 .setCourseId(course.getId()).setCourseName(course.getName())
                 .setStatus(enrollment.getStatus()).setProgress(enrollment.getProgress())
                 .setLastLessonId(enrollment.getLastLessonId())
+                .setEffectiveDuration(enrollment.getEffectiveDuration())
+                .setFinishedLessonCount(enrollment.getFinishedLessonCount()).setLessonCount(course.getLessonCount())
+                .setHasCertificate(certificate != null && Boolean.FALSE.equals(certificate.getRevoked()))
+                .setAcknowledgeTime(enrollment.getAcknowledgeTime())
+                .setSignOffUserNickname(signOffUser == null ? null : signOffUser.getNickname())
+                .setSignOffTime(enrollment.getSignOffTime())
                 .setPreview(LmsEnrollmentDO.PLAN_ID_PREVIEW.equals(enrollment.getPlanId()))
                 .setAttachments(BeanUtils.toBean(course.getAttachments(), LmsFileRespVO.class))
                 .setChapters(convertList(learn.getChapters(), chapter -> new LmsPortalLearnRespVO.Chapter()

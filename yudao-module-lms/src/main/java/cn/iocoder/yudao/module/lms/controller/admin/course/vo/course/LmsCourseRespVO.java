@@ -54,6 +54,15 @@ public class LmsCourseRespVO {
     @Schema(description = "是否允许倍速播放", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean allowSpeed;
 
+    @Schema(description = "是否需要学员完课合规承诺", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+    private Boolean requireAcknowledgement;
+
+    @Schema(description = "合规承诺文案", requiredMode = Schema.RequiredMode.REQUIRED, example = "本人已认真学习全部内容，并承诺遵守相关规定")
+    private String acknowledgementText;
+
+    @Schema(description = "是否需要讲师当面签字核验", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+    private Boolean requireSignOff;
+
     @Schema(description = "完课奖励学分", requiredMode = Schema.RequiredMode.REQUIRED, example = "1.5")
     private BigDecimal credit;
 

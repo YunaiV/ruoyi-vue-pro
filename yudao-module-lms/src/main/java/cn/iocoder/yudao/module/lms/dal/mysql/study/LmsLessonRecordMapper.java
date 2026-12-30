@@ -59,6 +59,21 @@ public interface LmsLessonRecordMapper extends BaseMapperX<LmsLessonRecordDO> {
         return result == null ? 0L : MapUtil.getLong(result, "total", 0L);
     }
 
+    /**
+     * 查询学员在指定时间之后有学习心跳或完课的课时记录，不含试学
+     *
+     * @param userId    学员用户编号
+     * @param beginTime 开始时间
+     * @return 课时记录列表
+     */
+    default List<LmsLessonRecordDO> selectListByUserIdAndActiveTime(Long userId, LocalDateTime beginTime) {
+        return selectList(new LambdaQueryWrapperX<LmsLessonRecordDO>()
+                .eq(LmsLessonRecordDO::getUserId, userId)
+                .ge(LmsLessonRecordDO::getPlanId, LmsEnrollmentDO.PLAN_ID_NONE)
+                .and(wrapper -> wrapper.ge(LmsLessonRecordDO::getLastHeartbeatTime, beginTime)
+                        .or().ge(LmsLessonRecordDO::getFinishTime, beginTime)));
+    }
+
     default int deleteListByEnrollmentIdAndPlanId(Long enrollmentId, Long planId) {
         return delete(new LambdaQueryWrapperX<LmsLessonRecordDO>()
                 .eq(LmsLessonRecordDO::getEnrollmentId, enrollmentId)
