@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.category.ExamCategoryDO;
 import cn.iocoder.yudao.module.exam.dal.mysql.bank.ExamBankMapper;
 import cn.iocoder.yudao.module.exam.enums.category.ExamCategoryTypeEnum;
+import cn.iocoder.yudao.module.exam.service.bank.ExamBankDocumentService;
 import cn.iocoder.yudao.module.exam.service.bank.ExamBankServiceImpl;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
@@ -43,6 +44,8 @@ public class ExamCategoryServiceImplTest extends BaseDbUnitTest {
     @Resource
     private ExamBankMapper bankMapper;
 
+    @MockitoBean
+    private ExamBankDocumentService bankDocumentService;
     @MockitoBean
     private ExamQuestionService questionService;
     @MockitoBean

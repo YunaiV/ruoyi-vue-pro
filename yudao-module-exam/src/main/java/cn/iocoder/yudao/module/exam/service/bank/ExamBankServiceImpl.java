@@ -57,6 +57,9 @@ public class ExamBankServiceImpl implements ExamBankService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private ExamPaperService paperService;
+    @Resource
+    @Lazy // 延迟加载，避免循环依赖
+    private ExamBankDocumentService bankDocumentService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -156,6 +159,11 @@ public class ExamBankServiceImpl implements ExamBankService {
         Long ruleCount = paperService.getPaperRuleCountByBankId(id);
         if (ruleCount > 0) {
             throw exception(BANK_USED_BY_PAPER, ruleCount);
+        }
+        // 1.4 校验没有参考资料，包含已停用的参考资料
+        Long documentCount = bankDocumentService.getDocumentCountByBankId(id);
+        if (documentCount > 0) {
+            throw exception(BANK_HAS_DOCUMENT, documentCount);
         }
 
         // 2. 删除

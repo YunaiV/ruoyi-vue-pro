@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamExaminationStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.favorite.ExamFavoriteBizTypeEnum;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
+import cn.iocoder.yudao.module.exam.service.bank.ExamBankDocumentService;
 import cn.iocoder.yudao.module.exam.service.bank.ExamBankService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamCandidateService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
@@ -61,6 +62,8 @@ public class ExamPortalFavoriteController {
     private ExamAnswerService answerService;
     @Resource
     private ExamBankService bankService;
+    @Resource
+    private ExamBankDocumentService bankDocumentService;
     @Resource
     private ExamQuestionService questionService;
     @Resource
@@ -148,8 +151,9 @@ public class ExamPortalFavoriteController {
         Map<Long, Map<Integer, Long>> resultCountMap = practiceService.getPracticeResultCountMap(userId);
         Map<Long, Long> wrongCountMap = userQuestionService.getWrongCountMapByBankId(userId);
         Map<Long, Long> favoriteQuestionCountMap = userQuestionService.getFavoriteQuestionCountMap(userId);
-        List<ExamPortalPracticeBankRespVO> list = ExamPortalUtils.buildPracticeBankList(
-                banks, typeCountMap, practicedCountMap, resultCountMap, wrongCountMap, favoriteQuestionCountMap);
+        Map<Long, Long> documentCountMap = bankDocumentService.getEnableDocumentCountMapByBankIds(bankIds);
+        List<ExamPortalPracticeBankRespVO> list = ExamPortalUtils.buildPracticeBankList(banks, typeCountMap,
+                practicedCountMap, resultCountMap, wrongCountMap, favoriteQuestionCountMap, documentCountMap);
 
         // 2. 填充收藏与热度
         Map<Long, Long> practiceUserCountMap = practiceService.getPracticeUserCountMapByBankIds(bankIds);

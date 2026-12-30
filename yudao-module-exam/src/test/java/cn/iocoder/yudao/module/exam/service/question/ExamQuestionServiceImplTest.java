@@ -43,6 +43,7 @@ import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionDifficultyEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionTypeEnum;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerServiceImpl;
+import cn.iocoder.yudao.module.exam.service.bank.ExamBankDocumentService;
 import cn.iocoder.yudao.module.exam.service.bank.ExamBankServiceImpl;
 import cn.iocoder.yudao.module.exam.service.category.ExamCategoryServiceImpl;
 import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateService;
@@ -134,6 +135,8 @@ public class ExamQuestionServiceImplTest extends BaseDbAndRedisUnitTest {
     @Resource
     private ExamAnswerQuestionMapper answerQuestionMapper;
 
+    @MockitoBean
+    private ExamBankDocumentService bankDocumentService;
     @MockitoBean
     private AdminUserApi adminUserApi;
     @MockitoBean

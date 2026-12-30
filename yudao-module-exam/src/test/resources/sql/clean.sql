@@ -13,5 +13,6 @@ DELETE FROM "exam_paper_question";
 DELETE FROM "exam_paper_rule";
 DELETE FROM "exam_paper";
 DELETE FROM "exam_question";
+DELETE FROM "exam_bank_document";
 DELETE FROM "exam_bank";
 DELETE FROM "exam_category";

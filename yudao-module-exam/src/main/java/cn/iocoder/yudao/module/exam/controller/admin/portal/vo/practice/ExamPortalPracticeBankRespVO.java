@@ -25,6 +25,9 @@ public class ExamPortalPracticeBankRespVO {
     @Schema(description = "题型与试题数的映射", requiredMode = Schema.RequiredMode.REQUIRED)
     private Map<Integer, Long> typeCounts;
 
+    @Schema(description = "启用的参考资料数", requiredMode = Schema.RequiredMode.REQUIRED, example = "6")
+    private Long documentCount;
+
     @Schema(description = "练习过的试题数", requiredMode = Schema.RequiredMode.REQUIRED, example = "56")
     private Long practicedCount;
 

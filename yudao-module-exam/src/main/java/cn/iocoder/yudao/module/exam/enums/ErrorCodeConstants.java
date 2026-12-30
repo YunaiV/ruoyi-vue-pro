@@ -26,6 +26,7 @@ public interface ErrorCodeConstants {
     ErrorCode BANK_HAS_QUESTION = new ErrorCode(1_075_001_002, "题库下存在 {} 道试题，无法删除");
     ErrorCode BANK_USED_BY_PAPER = new ErrorCode(1_075_001_003, "题库已被 {} 条试卷抽题规则使用，无法删除");
     ErrorCode BANK_DISABLED = new ErrorCode(1_075_001_004, "题库【{}】已停用");
+    ErrorCode BANK_HAS_DOCUMENT = new ErrorCode(1_075_001_005, "题库下存在 {} 份参考资料，无法删除");
 
     // ========== 试题 1-075-002-000 ==========
     ErrorCode QUESTION_NOT_EXISTS = new ErrorCode(1_075_002_000, "试题不存在");
@@ -123,5 +124,12 @@ public interface ErrorCodeConstants {
     ErrorCode PRACTICE_RECORD_NOT_EXISTS = new ErrorCode(1_075_009_003, "刷题记录不存在，或不需要自评");
     ErrorCode PRACTICE_UNPRACTICED_EMPTY = new ErrorCode(1_075_009_004, "该题库的试题已全部练完");
     ErrorCode PRACTICE_RECITE_ANSWER_NOT_ALLOWED = new ErrorCode(1_075_009_005, "背题模式不支持作答");
+
+    // ========== 参考资料 1-075-010-000 ==========
+    ErrorCode BANK_DOCUMENT_NOT_EXISTS = new ErrorCode(1_075_010_000, "参考资料不存在");
+    ErrorCode BANK_DOCUMENT_FILE_TYPE_INVALID = new ErrorCode(1_075_010_001, "只支持提取 {} 格式文件的正文");
+    ErrorCode BANK_DOCUMENT_FILE_SIZE_EXCEED = new ErrorCode(1_075_010_002, "提取正文的文件不能超过 {} MB");
+    ErrorCode BANK_DOCUMENT_FILE_INVALID = new ErrorCode(1_075_010_003, "文件无法解析，可能已损坏或加密，请手动填写正文");
+    ErrorCode BANK_DOCUMENT_TEXT_EMPTY = new ErrorCode(1_075_010_004, "文件中没有可以提取的文字，请手动填写正文");
 
 }

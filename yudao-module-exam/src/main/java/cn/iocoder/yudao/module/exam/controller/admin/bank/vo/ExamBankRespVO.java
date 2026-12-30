@@ -40,6 +40,9 @@ public class ExamBankRespVO {
     @ExcelProperty("启用题数")
     private Long questionCount;
 
+    @Schema(description = "参考资料数，包含停用的参考资料", example = "6")
+    private Long documentCount;
+
     @Schema(description = "是否开放刷题", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     @ExcelProperty(value = "开放刷题", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.BOOLEAN_STRING)

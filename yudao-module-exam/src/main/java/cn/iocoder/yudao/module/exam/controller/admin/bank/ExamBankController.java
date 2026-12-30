@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.exam.controller.admin.bank.vo.ExamBankRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.bank.vo.ExamBankSaveReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.category.ExamCategoryDO;
+import cn.iocoder.yudao.module.exam.service.bank.ExamBankDocumentService;
 import cn.iocoder.yudao.module.exam.service.bank.ExamBankService;
 import cn.iocoder.yudao.module.exam.service.category.ExamCategoryService;
 import cn.iocoder.yudao.module.exam.service.question.ExamQuestionService;
@@ -59,6 +60,8 @@ public class ExamBankController {
     private ExamCategoryService categoryService;
     @Resource
     private ExamQuestionService questionService;
+    @Resource
+    private ExamBankDocumentService bankDocumentService;
 
     @Resource
     private DeptApi deptApi;
@@ -131,7 +134,7 @@ public class ExamBankController {
     // ========== VO 拼装 ==========
 
     /**
-     * 拼接单个题库的分类名称、归属部门名称与启用试题数
+     * 拼接单个题库的分类名称、归属部门名称、启用试题数与参考资料数
      *
      * @param bank 题库
      * @return 题库响应；题库为空时返回 null
@@ -144,7 +147,7 @@ public class ExamBankController {
     }
 
     /**
-     * 拼接题库列表的分类名称、归属部门名称与启用试题数
+     * 拼接题库列表的分类名称、归属部门名称、启用试题数与参考资料数
      *
      * @param list 题库列表
      * @return 题库响应列表
@@ -156,13 +159,15 @@ public class ExamBankController {
         Map<Long, ExamCategoryDO> categoryMap = categoryService.getCategoryMap(
                 convertSet(list, ExamBankDO::getCategoryId));
         Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(list, ExamBankDO::getDeptId));
-        Map<Long, Long> countMap = questionService.getEnableQuestionCountMapByBankIds(
-                convertList(list, ExamBankDO::getId));
+        List<Long> bankIds = convertList(list, ExamBankDO::getId);
+        Map<Long, Long> countMap = questionService.getEnableQuestionCountMapByBankIds(bankIds);
+        Map<Long, Long> documentCountMap = bankDocumentService.getDocumentCountMapByBankIds(bankIds);
         return BeanUtils.toBean(list, ExamBankRespVO.class, bank -> {
             MapUtils.findAndThen(categoryMap, bank.getCategoryId(),
                     category -> bank.setCategoryName(category.getName()));
             MapUtils.findAndThen(deptMap, bank.getDeptId(), dept -> bank.setDeptName(dept.getName()));
-            bank.setQuestionCount(countMap.getOrDefault(bank.getId(), 0L));
+            bank.setQuestionCount(countMap.getOrDefault(bank.getId(), 0L))
+                    .setDocumentCount(documentCountMap.getOrDefault(bank.getId(), 0L));
         });
     }
 

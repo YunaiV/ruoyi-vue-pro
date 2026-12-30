@@ -4,8 +4,10 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.exam.controller.admin.bank.vo.ExamBankSaveReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDocumentDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.category.ExamCategoryDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
+import cn.iocoder.yudao.module.exam.dal.mysql.bank.ExamBankDocumentMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.bank.ExamBankMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.category.ExamCategoryMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.question.ExamQuestionMapper;
@@ -38,6 +40,7 @@ import java.util.Set;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.BANK_HAS_DOCUMENT;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.BANK_HAS_QUESTION;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.BANK_NAME_DUPLICATE;
 import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.CATEGORY_DISABLED;
@@ -59,7 +62,8 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-@Import({ExamBankServiceImpl.class, ExamCategoryServiceImpl.class, ExamQuestionServiceImpl.class})
+@Import({ExamBankServiceImpl.class, ExamBankDocumentServiceImpl.class, ExamCategoryServiceImpl.class,
+        ExamQuestionServiceImpl.class})
 public class ExamBankServiceImplTest extends BaseDbUnitTest {
 
     private static final Long USER_ID_A = 101L;
@@ -70,6 +74,8 @@ public class ExamBankServiceImplTest extends BaseDbUnitTest {
 
     @Resource
     private ExamBankMapper bankMapper;
+    @Resource
+    private ExamBankDocumentMapper bankDocumentMapper;
     @Resource
     private ExamCategoryMapper categoryMapper;
     @Resource
@@ -267,6 +273,24 @@ public class ExamBankServiceImplTest extends BaseDbUnitTest {
     public void testDeleteBank_hasQuestion() {
         // 调用，并断言异常
         assertServiceException(() -> bankService.deleteBank(defaultBankId), BANK_HAS_QUESTION, 4L);
+    }
+
+    @Test
+    public void testDeleteBank_hasDocument() {
+        // mock 数据：题库没有试题，只有 1 份停用的参考资料
+        Long bankId = createBank("资料题库", true);
+        ExamBankDocumentDO document = new ExamBankDocumentDO().setBankId(bankId).setTitle("消防手册")
+                .setSort(0).setStatus(CommonStatusEnum.DISABLE.getStatus());
+        bankDocumentMapper.insert(document);
+
+        // 调用，并断言异常
+        assertServiceException(() -> bankService.deleteBank(bankId), BANK_HAS_DOCUMENT, 1L);
+
+        // 调用：删除参考资料后，可以删除题库
+        bankDocumentMapper.deleteById(document.getId());
+        bankService.deleteBank(bankId);
+        // 断言
+        assertNull(bankMapper.selectById(bankId));
     }
 
     @Test

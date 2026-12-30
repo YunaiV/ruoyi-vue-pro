@@ -60,7 +60,7 @@ public class ExamPortalUtilsTest {
         List<ExamPortalPracticeBankRespVO> list = ExamPortalUtils.buildPracticeBankList(banks,
                 Collections.singletonMap(1L, typeCounts), Collections.singletonMap(1L, 5L),
                 Collections.singletonMap(1L, resultCounts), Collections.singletonMap(1L, 1L),
-                Collections.singletonMap(1L, 2L));
+                Collections.singletonMap(1L, 2L), Collections.singletonMap(1L, 3L));
         ExamPortalUtils.fillPracticeBankHeat(list, Collections.singletonList(2L),
                 Collections.singletonMap(1L, 6L), Collections.singletonMap(2L, 1L));
         // 断言：题库 1
@@ -71,6 +71,7 @@ public class ExamPortalUtilsTest {
         assertEquals(0, new BigDecimal("75").compareTo(bank1.getRightRate()));
         assertEquals(1L, bank1.getWrongCount());
         assertEquals(2L, bank1.getFavoriteQuestionCount());
+        assertEquals(3L, bank1.getDocumentCount());
         assertFalse(bank1.getFavorite());
         assertEquals(6L, bank1.getPracticeUserCount());
         assertEquals(0L, bank1.getFavoriteCount());
@@ -79,6 +80,7 @@ public class ExamPortalUtilsTest {
         assertFalse(bank2.getAllDept());
         assertEquals(0L, bank2.getQuestionCount());
         assertEquals(0L, bank2.getFavoriteQuestionCount());
+        assertEquals(0L, bank2.getDocumentCount());
         assertTrue(bank2.getFavorite());
         assertEquals(0L, bank2.getPracticeUserCount());
         assertEquals(1L, bank2.getFavoriteCount());

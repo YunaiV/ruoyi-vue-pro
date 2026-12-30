@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.exam.enums.exam.ExamCandidateStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamExaminationStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.favorite.ExamFavoriteBizTypeEnum;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerServiceImpl;
+import cn.iocoder.yudao.module.exam.service.bank.ExamBankDocumentService;
 import cn.iocoder.yudao.module.exam.service.bank.ExamBankServiceImpl;
 import cn.iocoder.yudao.module.exam.service.category.ExamCategoryServiceImpl;
 import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateService;
@@ -75,6 +76,8 @@ public class ExamUserFavoriteServiceImplTest extends BaseDbAndRedisUnitTest {
     @Resource
     private ExamBankMapper bankMapper;
 
+    @MockitoBean
+    private ExamBankDocumentService bankDocumentService;
     @MockitoBean
     private AdminUserApi adminUserApi;
     @MockitoBean

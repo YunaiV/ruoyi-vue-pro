@@ -44,6 +44,7 @@ import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionTypeEnum;
 import cn.iocoder.yudao.module.exam.framework.pdf.core.ExamCertificatePdfRenderer;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerServiceImpl;
+import cn.iocoder.yudao.module.exam.service.bank.ExamBankDocumentService;
 import cn.iocoder.yudao.module.exam.service.bank.ExamBankServiceImpl;
 import cn.iocoder.yudao.module.exam.service.category.ExamCategoryServiceImpl;
 import cn.iocoder.yudao.module.exam.service.exam.ExamCandidateService;
@@ -143,6 +144,8 @@ public class ExamCertificateServiceImplTest extends BaseDbAndRedisUnitTest {
     @Resource
     private StringRedisTemplate stringRedisTemplate;
 
+    @MockitoBean
+    private ExamBankDocumentService bankDocumentService;
     @MockitoBean
     private AdminUserApi adminUserApi;
     @MockitoBean

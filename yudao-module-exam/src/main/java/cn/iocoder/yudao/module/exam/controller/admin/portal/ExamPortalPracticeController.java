@@ -2,26 +2,32 @@ package cn.iocoder.yudao.module.exam.controller.admin.portal;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeAnswerReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeAnswerRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeBankRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeDocumentRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeQuestionRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeSelfJudgeReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeStartReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeStartRespVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
+import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDocumentDO;
 import cn.iocoder.yudao.module.exam.enums.favorite.ExamFavoriteBizTypeEnum;
+import cn.iocoder.yudao.module.exam.service.bank.ExamBankDocumentService;
 import cn.iocoder.yudao.module.exam.service.bank.ExamBankService;
 import cn.iocoder.yudao.module.exam.service.favorite.ExamUserFavoriteService;
 import cn.iocoder.yudao.module.exam.service.practice.ExamPracticeService;
 import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionService;
 import cn.iocoder.yudao.module.exam.service.question.ExamQuestionService;
+import cn.iocoder.yudao.module.exam.util.ExamBankDocumentUtils;
 import cn.iocoder.yudao.module.exam.util.ExamPortalUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -54,6 +60,8 @@ public class ExamPortalPracticeController {
     @Resource
     private ExamBankService bankService;
     @Resource
+    private ExamBankDocumentService bankDocumentService;
+    @Resource
     private ExamQuestionService questionService;
     @Resource
     private ExamUserFavoriteService userFavoriteService;
@@ -66,6 +74,21 @@ public class ExamPortalPracticeController {
         Long userId = getLoginUserId();
         List<ExamBankDO> banks = bankService.getPracticeBankList(userId);
         return success(buildPracticeBankList(banks, userId));
+    }
+
+    @GetMapping("/document-list")
+    @Operation(summary = "查询题库的参考资料列表", description = "只返回启用的参考资料")
+    @Parameter(name = "bankId", description = "题库编号", required = true, example = "1024")
+    @Parameter(name = "keyword", description = "关键词，匹配标题或正文", example = "灭火器")
+    @PreAuthorize("@ss.hasAnyPermissions('exam:portal-practice:query', 'exam:portal-user-question:query', "
+            + "'exam:portal-favorite:query')")
+    public CommonResult<List<ExamPortalPracticeDocumentRespVO>> getPracticeDocumentList(
+            @RequestParam("bankId") Long bankId,
+            @RequestParam(value = "keyword", required = false)
+            @Size(max = 100, message = "关键词长度不能超过 100 个字符") String keyword) {
+        List<ExamBankDocumentDO> documents = bankDocumentService.getPracticeDocumentList(
+                bankId, keyword, getLoginUserId());
+        return success(buildPracticeDocumentList(documents, keyword));
     }
 
     @PostMapping("/start")
@@ -118,9 +141,9 @@ public class ExamPortalPracticeController {
         Map<Long, Map<Integer, Long>> resultCountMap = practiceService.getPracticeResultCountMap(userId);
         Map<Long, Long> wrongCountMap = userQuestionService.getWrongCountMapByBankId(userId);
         Map<Long, Long> favoriteQuestionCountMap = userQuestionService.getFavoriteQuestionCountMap(userId);
-
-        List<ExamPortalPracticeBankRespVO> list = ExamPortalUtils.buildPracticeBankList(
-                banks, typeCountMap, practicedCountMap, resultCountMap, wrongCountMap, favoriteQuestionCountMap);
+        Map<Long, Long> documentCountMap = bankDocumentService.getEnableDocumentCountMapByBankIds(bankIds);
+        List<ExamPortalPracticeBankRespVO> list = ExamPortalUtils.buildPracticeBankList(banks, typeCountMap,
+                practicedCountMap, resultCountMap, wrongCountMap, favoriteQuestionCountMap, documentCountMap);
 
         // 2. 填充收藏与热度
         List<Long> favoriteBankIds = userFavoriteService.getFavoriteBizIds(
@@ -130,6 +153,13 @@ public class ExamPortalPracticeController {
                 ExamFavoriteBizTypeEnum.BANK.getType(), bankIds);
         ExamPortalUtils.fillPracticeBankHeat(list, favoriteBankIds, practiceUserCountMap, favoriteCountMap);
         return list;
+    }
+
+    private List<ExamPortalPracticeDocumentRespVO> buildPracticeDocumentList(List<ExamBankDocumentDO> documents,
+                                                                             String keyword) {
+        return BeanUtils.toBean(documents, ExamPortalPracticeDocumentRespVO.class, document -> document
+                .setSummary(ExamBankDocumentUtils.buildSummary(document.getContent()))
+                .setSnippets(ExamBankDocumentUtils.buildSnippets(document.getContent(), keyword)));
     }
 
 }

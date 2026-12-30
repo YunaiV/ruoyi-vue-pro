@@ -1,4 +1,4 @@
--- EXAM 在线考试：17 张表、菜单、字典、定时任务（MySQL 8.0+）
+-- EXAM 在线考试：18 张表、菜单、字典、定时任务（MySQL 8.0+）
 -- 全部表使用逻辑删除，不建唯一索引：唯一性由 Service 先查后插等业务校验保证
 
 SET NAMES utf8mb4;
@@ -50,6 +50,30 @@ CREATE TABLE `exam_bank` (
   KEY `idx_tenant_category` (`tenant_id`, `category_id`) USING BTREE,
   KEY `idx_tenant_dept` (`tenant_id`, `dept_id`) USING BTREE
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '考试题库';
+
+-- ----------------------------
+-- 题库参考资料
+-- ----------------------------
+DROP TABLE IF EXISTS `exam_bank_document`;
+CREATE TABLE `exam_bank_document` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '资料编号',
+  `bank_id` bigint NOT NULL COMMENT '题库编号',
+  `title` varchar(200) NOT NULL COMMENT '资料标题',
+  `file_url` varchar(512) NULL DEFAULT NULL COMMENT '附件地址',
+  `file_name` varchar(255) NULL DEFAULT NULL COMMENT '附件原文件名',
+  `content` mediumtext NULL COMMENT '资料正文（支持手填或自动提取文本，用于关键词检索）',
+  `sort` int NOT NULL DEFAULT 0 COMMENT '显示顺序',
+  `status` tinyint NOT NULL DEFAULT 0 COMMENT '状态（枚举 CommonStatusEnum）',
+  `remark` varchar(500) NULL DEFAULT '' COMMENT '备注',
+  `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `idx_tenant_bank_status` (`tenant_id`, `bank_id`, `status`) USING BTREE
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '题库参考资料';
 
 -- ----------------------------
 -- 考试试题
@@ -510,6 +534,7 @@ INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_i
 (26011, '分类管理', '', 2, 1, 26010, 'category', 'ep:folder', 'exam/category/index', 'ExamCategory', 0, b'1', b'1', b'1', '1', '1'),
 (26012, '题库管理', '', 2, 2, 26010, 'bank', 'ep:files', 'exam/bank/index', 'ExamBank', 0, b'1', b'1', b'1', '1', '1'),
 (26013, '试题管理', '', 2, 3, 26010, 'question', 'ep:document', 'exam/question/index', 'ExamQuestion', 0, b'1', b'1', b'1', '1', '1'),
+(26014, '参考资料', '', 2, 4, 26010, 'document', 'ep:notebook', 'exam/document/index', 'ExamDocument', 0, b'1', b'1', b'1', '1', '1'),
 (26030, '试卷与考务', '', 1, 20, 26000, 'manage', 'ep:calendar', NULL, 'ExamManageDir', 0, b'1', b'1', b'1', '1', '1'),
 (26031, '试卷管理', '', 2, 1, 26030, 'paper', 'ep:tickets', 'exam/paper/index', 'ExamPaper', 0, b'1', b'1', b'1', '1', '1'),
 (26032, '考试管理', '', 2, 2, 26030, 'examination', 'ep:timer', 'exam/examination/index', 'ExamExamination', 0, b'1', b'1', b'1', '1', '1'),
@@ -569,7 +594,11 @@ INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_i
 (26144, '证书记录下载', 'exam:certificate:download', 3, 5, 26052, '', '', '', '', 0, b'1', b'1', b'1', '1', '1'),
 (26145, '证书记录导出', 'exam:certificate:export', 3, 6, 26052, '', '', '', '', 0, b'1', b'1', b'1', '1', '1'),
 (26146, '成绩查询', 'exam:score:query', 3, 1, 26034, '', '', '', '', 0, b'1', b'1', b'1', '1', '1'),
-(26147, '成绩导出', 'exam:score:export', 3, 2, 26034, '', '', '', '', 0, b'1', b'1', b'1', '1', '1');
+(26147, '成绩导出', 'exam:score:export', 3, 2, 26034, '', '', '', '', 0, b'1', b'1', b'1', '1', '1'),
+(26149, '参考资料查询', 'exam:bank-document:query', 3, 1, 26014, '', '', '', '', 0, b'1', b'1', b'1', '1', '1'),
+(26150, '参考资料新增', 'exam:bank-document:create', 3, 2, 26014, '', '', '', '', 0, b'1', b'1', b'1', '1', '1'),
+(26151, '参考资料更新', 'exam:bank-document:update', 3, 3, 26014, '', '', '', '', 0, b'1', b'1', b'1', '1', '1'),
+(26152, '参考资料删除', 'exam:bank-document:delete', 3, 4, 26014, '', '', '', '', 0, b'1', b'1', b'1', '1', '1');
 
 -- ----------------------------
 -- 字典（类型编号段 26001 ~ 26016，数据编号段 26001 ~ 26060）

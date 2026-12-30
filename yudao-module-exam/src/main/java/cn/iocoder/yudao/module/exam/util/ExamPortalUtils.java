@@ -91,6 +91,7 @@ public final class ExamPortalUtils {
      * @param resultCountMap 题库编号与（本人的判分结果与刷题次数的映射）的映射
      * @param wrongCountMap 题库编号与本人错题数的映射
      * @param favoriteQuestionCountMap 题库编号与本人收藏的启用试题数的映射
+     * @param documentCountMap 题库编号与启用的参考资料数的映射
      * @return 题库 VO 列表
      */
     public static List<ExamPortalPracticeBankRespVO> buildPracticeBankList(List<ExamBankDO> banks,
@@ -98,7 +99,8 @@ public final class ExamPortalUtils {
                                                                            Map<Long, Long> practicedCountMap,
                                                                            Map<Long, Map<Integer, Long>> resultCountMap,
                                                                            Map<Long, Long> wrongCountMap,
-                                                                           Map<Long, Long> favoriteQuestionCountMap) {
+                                                                           Map<Long, Long> favoriteQuestionCountMap,
+                                                                           Map<Long, Long> documentCountMap) {
         return convertList(banks, bank -> {
             Map<Integer, Long> typeCounts = typeCountMap.getOrDefault(bank.getId(), Collections.emptyMap());
             return new ExamPortalPracticeBankRespVO().setId(bank.getId()).setName(bank.getName())
@@ -106,6 +108,7 @@ public final class ExamPortalUtils {
                             && CollUtil.isEmpty(bank.getPracticeUserIds()))
                     .setQuestionCount(typeCounts.values().stream().mapToLong(Long::longValue).sum())
                     .setTypeCounts(typeCounts)
+                    .setDocumentCount(documentCountMap.getOrDefault(bank.getId(), 0L))
                     .setPracticedCount(practicedCountMap.getOrDefault(bank.getId(), 0L))
                     .setRightRate(getRightRate(resultCountMap.getOrDefault(bank.getId(), Collections.emptyMap())))
                     .setWrongCount(wrongCountMap.getOrDefault(bank.getId(), 0L))
