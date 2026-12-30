@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.exam.enums.exam.ExamScoreVisibleTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionTypeEnum;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
@@ -199,6 +200,22 @@ public class ExamAnswerUtilsTest {
         assertEquals("按空给分，不要求顺序", ExamAnswerUtils.getRuleText(new ExamQuestionDO.Snapshot()
                 .setType(ExamQuestionTypeEnum.BLANK.getType())
                 .setScoreRule(new ExamQuestionDO.ScoreRule().setBlankOrdered(false))));
+
+        // 调用，并断言：填空题配置包含匹配与每空权重
+        ExamQuestionDO.Snapshot blank = new ExamQuestionDO.Snapshot().setType(ExamQuestionTypeEnum.BLANK.getType())
+                .setStandardAnswer(new ExamQuestionDO.StandardAnswer().setBlanks(
+                        Arrays.asList(Collections.singletonList("甲"), Collections.singletonList("乙"))))
+                .setScoreRule(new ExamQuestionDO.ScoreRule().setBlankOrdered(false).setBlankContain(true)
+                        .setBlankWeights(Arrays.asList(BigDecimal.ONE, BigDecimal.TEN)));
+        assertEquals("按空权重给分，不要求顺序，包含正确答案即可得分", ExamAnswerUtils.getRuleText(blank));
+
+        // 调用，并断言：简答题只在按得分点权重判分时说明
+        ExamQuestionDO.Snapshot essay = new ExamQuestionDO.Snapshot().setType(ExamQuestionTypeEnum.ESSAY.getType())
+                .setStandardAnswer(new ExamQuestionDO.StandardAnswer().setKeywords(Arrays.asList("断电|拉闸", "120")))
+                .setScoreRule(new ExamQuestionDO.ScoreRule().setKeywordAutoScore(true));
+        assertNull(ExamAnswerUtils.getRuleText(essay));
+        essay.getScoreRule().setKeywordWeights(Arrays.asList(BigDecimal.ONE, BigDecimal.TEN));
+        assertEquals("按得分点权重给分", ExamAnswerUtils.getRuleText(essay));
 
         // 调用，并断言：没有规则
         assertNull(ExamAnswerUtils.getRuleText(new ExamQuestionDO.Snapshot()

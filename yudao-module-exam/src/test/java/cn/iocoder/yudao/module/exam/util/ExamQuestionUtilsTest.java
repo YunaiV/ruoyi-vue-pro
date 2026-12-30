@@ -160,6 +160,92 @@ public class ExamQuestionUtilsTest {
     }
 
     @Test
+    public void testNormalizeScoreRule_blank() {
+        // 调用，并断言：没有规则时补齐默认值，与历史试题的判分方式一致
+        ExamQuestionDO.ScoreRule rule = ExamQuestionUtils.normalizeScoreRule(ExamQuestionTypeEnum.BLANK.getType(), null);
+        assertTrue(rule.getBlankOrdered());
+        assertTrue(rule.getIgnoreCase());
+        assertFalse(rule.getBlankContain());
+        assertNull(rule.getBlankWeights());
+
+        // 调用，并断言：权重为空数组、全部未填写时，归一为 null
+        for (List<BigDecimal> weights : Arrays.asList(Collections.<BigDecimal>emptyList(), Arrays.<BigDecimal>asList(null, null))) {
+            assertNull(ExamQuestionUtils.normalizeScoreRule(ExamQuestionTypeEnum.BLANK.getType(),
+                    new ExamQuestionDO.ScoreRule().setBlankWeights(weights)).getBlankWeights());
+            assertNull(ExamQuestionUtils.normalizeScoreRule(ExamQuestionTypeEnum.ESSAY.getType(),
+                    new ExamQuestionDO.ScoreRule().setKeywordWeights(weights)).getKeywordWeights());
+        }
+
+        // 调用，并断言：清空与题型无关的字段
+        ExamQuestionDO.ScoreRule source = new ExamQuestionDO.ScoreRule().setBlankContain(true)
+                .setBlankWeights(buildWeights("1")).setKeywordWeights(buildWeights("2"));
+        rule = ExamQuestionUtils.normalizeScoreRule(ExamQuestionTypeEnum.BLANK.getType(), source);
+        assertTrue(rule.getBlankContain());
+        assertEquals(buildWeights("1"), rule.getBlankWeights());
+        assertNull(rule.getKeywordWeights());
+        rule = ExamQuestionUtils.normalizeScoreRule(ExamQuestionTypeEnum.ESSAY.getType(), source);
+        assertNull(rule.getBlankContain());
+        assertNull(rule.getBlankWeights());
+        assertEquals(buildWeights("2"), rule.getKeywordWeights());
+    }
+
+    @Test
+    public void testNormalize_keywordSynonyms() {
+        // 准备参数：中文竖线、空白同义词、重复同义词、空白关键词、重复关键词
+        ExamQuestionSaveReqVO reqVO = buildEssay(" 断电 ｜切断电源| |断电", "|｜ ", "", "120", "断电|切断电源");
+
+        // 调用
+        ExamQuestionUtils.normalize(reqVO);
+        // 断言
+        assertEquals(Arrays.asList("断电|切断电源", "120"), reqVO.getStandardAnswer().getKeywords());
+    }
+
+    @Test
+    public void testSplitSynonyms() {
+        // 调用，并断言
+        assertEquals(Arrays.asList("断电", "拉闸"), ExamQuestionUtils.splitSynonyms("断电｜ 拉闸 ||断电"));
+        assertTrue(ExamQuestionUtils.splitSynonyms(null).isEmpty());
+        assertTrue(ExamQuestionUtils.splitSynonyms(" | ").isEmpty());
+    }
+
+    @Test
+    public void testValidate_blankWeights() {
+        // 调用，并断言：数量不一致
+        assertError(buildBlank(buildWeights("1")), "每空权重有 1 个，空位有 2 个");
+
+        // 调用，并断言：部分未填写、不大于 0、超过上限、超过 2 位小数
+        for (BigDecimal weight : Arrays.asList(null, BigDecimal.ZERO, new BigDecimal("-1"),
+                new BigDecimal("1000.01"), new BigDecimal("1.234"))) {
+            assertError(buildBlank(Arrays.asList(BigDecimal.ONE, weight)), "每空权重必须全部填写");
+        }
+
+        // 调用，并断言：合法；末尾的 0 不计入小数位数
+        assertTrue(validate(buildBlank(buildWeights("0.01", "1000"))).isEmpty());
+        assertTrue(validate(buildBlank(buildWeights("1.500", "2"))).isEmpty());
+        assertTrue(validate(buildBlank(null)).isEmpty());
+    }
+
+    @Test
+    public void testValidate_keywordWeights() {
+        // 调用，并断言：数量不一致；重复的关键词去重后再比较
+        ExamQuestionSaveReqVO reqVO = buildEssay("断电", "断电");
+        reqVO.setScoreRule(new ExamQuestionDO.ScoreRule().setKeywordAutoScore(true).setKeywordWeights(buildWeights("1", "2")));
+        assertError(reqVO, "关键词权重有 2 个，去重后的关键词有 1 个");
+
+        // 调用，并断言：部分未填写、不大于 0
+        for (BigDecimal weight : Arrays.asList(null, BigDecimal.ZERO)) {
+            reqVO = buildEssay("断电|拉闸", "120");
+            reqVO.setScoreRule(new ExamQuestionDO.ScoreRule().setKeywordAutoScore(true)
+                    .setKeywordWeights(Arrays.asList(BigDecimal.ONE, weight)));
+            assertError(reqVO, "关键词权重必须全部填写");
+        }
+
+        // 调用，并断言：合法
+        reqVO.getScoreRule().setKeywordWeights(buildWeights("3", "1.5"));
+        assertTrue(validate(reqVO).isEmpty());
+    }
+
+    @Test
     public void testValidate_score() {
         // 调用，并断言
         assertError(buildChoice(ExamQuestionTypeEnum.SINGLE, "A", "A", "B").setDefaultScore(BigDecimal.ZERO), "分值必须");
@@ -425,6 +511,43 @@ public class ExamQuestionUtilsTest {
     }
 
     @Test
+    public void testParseScoreRule_synonymAndContain() {
+        // 准备参数
+        ExamQuestionSaveReqVO question = buildEssay();
+
+        // 调用：竖线分隔同义词，逗号、顿号分隔得分点
+        assertTrue(ExamQuestionUtils.parseScoreRule("关键词:断电|切断电源｜拉闸,施救、120", question).isEmpty());
+        ExamQuestionUtils.normalize(question);
+        // 断言
+        assertEquals(Arrays.asList("断电|切断电源|拉闸", "施救", "120"), question.getStandardAnswer().getKeywords());
+        assertTrue(question.getScoreRule().getKeywordAutoScore());
+
+        // 调用，并断言：包含匹配，可以与其它规则组合
+        for (String text : Arrays.asList("无序；包含", "无序,包含匹配")) {
+            assertTrue(ExamQuestionUtils.parseScoreRule(text, question).isEmpty());
+            assertTrue(question.getScoreRule().getBlankContain());
+            assertFalse(question.getScoreRule().getBlankOrdered());
+        }
+    }
+
+    @Test
+    public void testParse_synonymAndContain() {
+        // 调用，并断言：填空题的规则行、题干标记
+        for (String text : Arrays.asList("1. 首都是____\n答案：北京\n规则：包含匹配", "1. [填空][包含匹配] 首都是____\n答案：北京")) {
+            ExamQuestionImportItemRespVO item = parseOne(text);
+            assertTrue(item.getErrors().isEmpty(), item.getErrors().toString());
+            assertEquals("首都是____", item.getQuestion().getStem());
+            assertTrue(item.getQuestion().getScoreRule().getBlankContain());
+        }
+
+        // 调用：简答题的关键词行，竖线两侧包含空格
+        ExamQuestionSaveReqVO question = parseOne("1. [简答] 简述触电急救\n答案：先断电\n关键词：断电 ｜ 切断电源；施救，120").getQuestion();
+        ExamQuestionUtils.normalize(question);
+        // 断言
+        assertEquals(Arrays.asList("断电|切断电源", "施救", "120"), question.getStandardAnswer().getKeywords());
+    }
+
+    @Test
     public void testParseScoreRule_partialScore() {
         // 准备参数
         ExamQuestionSaveReqVO question = new ExamQuestionSaveReqVO();
@@ -475,6 +598,26 @@ public class ExamQuestionUtilsTest {
     private ExamQuestionSaveReqVO buildChoice(ExamQuestionTypeEnum type, String answer, String... keys) {
         return new ExamQuestionSaveReqVO().setType(type.getType()).setStem("题干").setOptions(buildOptions(keys))
                 .setStandardAnswer(new ExamQuestionDO.StandardAnswer().setValues(Arrays.asList(answer.split(""))));
+    }
+
+    private ExamQuestionSaveReqVO buildBlank(List<BigDecimal> weights) {
+        return new ExamQuestionSaveReqVO().setType(ExamQuestionTypeEnum.BLANK.getType()).setStem("____和____")
+                .setStandardAnswer(new ExamQuestionDO.StandardAnswer().setBlanks(
+                        Arrays.asList(Collections.singletonList("甲"), Collections.singletonList("乙"))))
+                .setScoreRule(new ExamQuestionDO.ScoreRule().setBlankWeights(weights));
+    }
+
+    private ExamQuestionSaveReqVO buildEssay(String... keywords) {
+        return new ExamQuestionSaveReqVO().setType(ExamQuestionTypeEnum.ESSAY.getType()).setStem("题干")
+                .setStandardAnswer(new ExamQuestionDO.StandardAnswer().setText("参考答案").setKeywords(Arrays.asList(keywords)));
+    }
+
+    private List<BigDecimal> buildWeights(String... weights) {
+        List<BigDecimal> result = new ArrayList<>();
+        for (String weight : weights) {
+            result.add(new BigDecimal(weight));
+        }
+        return result;
     }
 
     private List<ExamQuestionDO.Option> buildOptions(String... keys) {

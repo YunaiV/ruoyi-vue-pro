@@ -358,8 +358,24 @@ public final class ExamAnswerUtils {
                     .filter(mode -> mode.getMode().equals(rule.getPartialScoreMode()))
                     .map(ExamPartialScoreModeEnum::getName).findFirst().orElse(null);
         }
+        ExamQuestionDO.StandardAnswer answer = ObjUtil.defaultIfNull(
+                snapshot.getStandardAnswer(), new ExamQuestionDO.StandardAnswer());
         if (ObjUtil.equal(snapshot.getType(), ExamQuestionTypeEnum.BLANK.getType())) {
-            return Boolean.FALSE.equals(rule.getBlankOrdered()) ? "按空给分，不要求顺序" : "按空给分";
+            List<String> texts = new ArrayList<>();
+            texts.add(ExamScoreUtils.isWeighted(rule.getBlankWeights(), CollUtil.size(answer.getBlanks()))
+                    ? "按空权重给分" : "按空给分");
+            if (Boolean.FALSE.equals(rule.getBlankOrdered())) {
+                texts.add("不要求顺序");
+            }
+            if (Boolean.TRUE.equals(rule.getBlankContain())) {
+                texts.add("包含正确答案即可得分");
+            }
+            return String.join("，", texts);
+        }
+        if (ObjUtil.equal(snapshot.getType(), ExamQuestionTypeEnum.ESSAY.getType())
+                && Boolean.TRUE.equals(rule.getKeywordAutoScore())
+                && ExamScoreUtils.isWeighted(rule.getKeywordWeights(), CollUtil.size(answer.getKeywords()))) {
+            return "按得分点权重给分";
         }
         return null;
     }

@@ -10,9 +10,11 @@ import cn.iocoder.yudao.module.exam.service.answer.bo.ExamScoreResultRespBO;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -199,6 +201,142 @@ public class ExamScoreUtilsTest {
     }
 
     @Test
+    public void testEvaluate_blankContain() {
+        // 准备参数：第 1 空包含空白的备选答案
+        ExamQuestionDO.StandardAnswer answer = blanks(Arrays.asList("Java", " "), Collections.singletonList("氧气"));
+
+        // 调用，并断言：默认精确匹配
+        assertResult(evaluate(ExamQuestionTypeEnum.BLANK, answer, null, "4", answer("使用 java 语言", "氧气")),
+                ExamAnswerResultEnum.PARTIAL, "2");
+
+        // 调用，并断言：包含匹配，默认忽略大小写
+        ExamQuestionDO.ScoreRule rule = new ExamQuestionDO.ScoreRule().setBlankContain(true);
+        assertResult(evaluate(ExamQuestionTypeEnum.BLANK, answer, rule, "4", answer("使用 java 语言", "纯氧")),
+                ExamAnswerResultEnum.PARTIAL, "2");
+        assertResult(evaluate(ExamQuestionTypeEnum.BLANK, answer, rule, "4", answer("使用 java 语言", "是氧气。")),
+                ExamAnswerResultEnum.RIGHT, "4");
+
+        // 调用，并断言：空白的作答、空白的备选答案，都不会命中
+        assertResult(evaluate(ExamQuestionTypeEnum.BLANK, answer, rule, "4", answer("C 语言", " ")),
+                ExamAnswerResultEnum.WRONG, "0");
+
+        // 调用，并断言：包含匹配，区分大小写
+        rule.setIgnoreCase(false);
+        assertResult(evaluate(ExamQuestionTypeEnum.BLANK, answer, rule, "4", answer("使用 java 语言", "")),
+                ExamAnswerResultEnum.WRONG, "0");
+        assertResult(evaluate(ExamQuestionTypeEnum.BLANK, answer, rule, "4", answer("使用 Java 语言", "")),
+                ExamAnswerResultEnum.PARTIAL, "2");
+    }
+
+    @Test
+    public void testEvaluate_blankWeights() {
+        // 准备参数
+        ExamQuestionDO.StandardAnswer answer = blanks(Collections.singletonList("甲"), Collections.singletonList("乙"),
+                Collections.singletonList("丙"));
+        ExamQuestionDO.ScoreRule rule = new ExamQuestionDO.ScoreRule().setBlankWeights(weights("1", "2", "3"));
+
+        // 调用，并断言：按填对的权重占比得分，判分说明仍为空数
+        ExamScoreResultRespBO result = evaluate(ExamQuestionTypeEnum.BLANK, answer, rule, "6", answer("甲", "错", "丙"));
+        assertResult(result, ExamAnswerResultEnum.PARTIAL, "4");
+        assertEquals("填对部分空（命中 2/3）", result.getScoreRemark());
+
+        // 调用，并断言：全部填对、没有填对
+        assertResult(evaluate(ExamQuestionTypeEnum.BLANK, answer, rule, "6", answer("甲", "乙", "丙")),
+                ExamAnswerResultEnum.RIGHT, "6");
+        assertResult(evaluate(ExamQuestionTypeEnum.BLANK, answer, rule, "6", answer("乙", "甲", "错")),
+                ExamAnswerResultEnum.WRONG, "0");
+
+        // 调用，并断言：试卷修改分值后，按权重等比换算，四舍五入保留 2 位小数
+        assertResult(evaluate(ExamQuestionTypeEnum.BLANK, answer, rule, "10", answer("甲", "", "")),
+                ExamAnswerResultEnum.PARTIAL, "1.67");
+        assertResult(evaluate(ExamQuestionTypeEnum.BLANK, answer, rule, "10", answer("", "", "丙")),
+                ExamAnswerResultEnum.PARTIAL, "5");
+    }
+
+    @Test
+    public void testEvaluate_blankWeightsFallback() {
+        // 准备参数
+        ExamQuestionDO.StandardAnswer answer = blanks(Collections.singletonList("甲"), Collections.singletonList("乙"));
+
+        // 调用，并断言：权重为空，或与空位数量不一致时，每空均分
+        for (List<BigDecimal> weights : Arrays.asList(null, Collections.<BigDecimal>emptyList(), weights("1", "2", "3"))) {
+            assertResult(evaluate(ExamQuestionTypeEnum.BLANK, answer,
+                            new ExamQuestionDO.ScoreRule().setBlankWeights(weights), "4", answer("甲", "错")),
+                    ExamAnswerResultEnum.PARTIAL, "2");
+        }
+    }
+
+    @Test
+    public void testEvaluate_blankUnorderedWeights() {
+        // 准备参数：“甲”同时符合权重 1 和权重 9 的空
+        ExamQuestionDO.StandardAnswer answer = blanks(Arrays.asList("甲", "乙"), Collections.singletonList("甲"));
+        ExamQuestionDO.ScoreRule rule = new ExamQuestionDO.ScoreRule().setBlankOrdered(false)
+                .setBlankWeights(weights("1", "9"));
+
+        // 调用，并断言：优先匹配高权重的空，与作答的位置无关
+        assertResult(evaluate(ExamQuestionTypeEnum.BLANK, answer, rule, "10", answer("甲", "错")),
+                ExamAnswerResultEnum.PARTIAL, "9");
+        assertResult(evaluate(ExamQuestionTypeEnum.BLANK, answer, rule, "10", answer("错", "甲")),
+                ExamAnswerResultEnum.PARTIAL, "9");
+        assertResult(evaluate(ExamQuestionTypeEnum.BLANK, answer, rule, "10", answer("甲", "乙")),
+                ExamAnswerResultEnum.RIGHT, "10");
+
+        // 调用，并断言：高权重的空先占用“甲”后，需要让给只符合“甲”的空，自己换成“乙”
+        ExamQuestionDO.StandardAnswer answer2 = blanks(Arrays.asList("甲", "乙"), Collections.singletonList("甲"),
+                Collections.singletonList("丙"));
+        rule.setBlankWeights(weights("5", "3", "2"));
+        assertResult(evaluate(ExamQuestionTypeEnum.BLANK, answer2, rule, "10", answer("甲", "乙", "错")),
+                ExamAnswerResultEnum.PARTIAL, "8");
+    }
+
+    @Test
+    public void testEvaluate_blankUnorderedWeightsOptimal() {
+        // 准备参数：固定种子，随机生成 4 个空位的备选答案、权重与作答
+        Random random = new Random(7L);
+        for (int round = 0; round < 300; round++) {
+            List<List<String>> blanks = new ArrayList<>();
+            List<BigDecimal> weights = new ArrayList<>();
+            List<String> userAnswer = new ArrayList<>();
+            int totalWeight = 0;
+            for (int i = 0; i < 4; i++) {
+                blanks.add(answer("答案" + random.nextInt(5), "答案" + random.nextInt(5)));
+                int weight = random.nextInt(9) + 1;
+                weights.add(BigDecimal.valueOf(weight));
+                totalWeight += weight;
+                userAnswer.add("答案" + random.nextInt(5));
+            }
+            ExamQuestionDO.ScoreRule rule = new ExamQuestionDO.ScoreRule().setBlankOrdered(false).setBlankWeights(weights);
+
+            // 调用：满分等于总权重，因此得分就是命中的权重之和
+            ExamScoreResultRespBO result = evaluate(ExamQuestionTypeEnum.BLANK,
+                    new ExamQuestionDO.StandardAnswer().setBlanks(blanks), rule, String.valueOf(totalWeight), userAnswer);
+            // 断言：与穷举全部匹配方式的最大权重一致
+            assertEquals(0, getMaxWeight(blanks, weights, userAnswer, 0, new boolean[4]).compareTo(result.getScore()),
+                    "空位：" + blanks + "，权重：" + weights + "，作答：" + userAnswer);
+        }
+    }
+
+    /**
+     * 穷举从第 blankIndex 个空位开始的全部匹配方式，返回最大的权重之和
+     */
+    private static BigDecimal getMaxWeight(List<List<String>> blanks, List<BigDecimal> weights, List<String> userAnswer,
+                                           int blankIndex, boolean[] used) {
+        if (blankIndex == blanks.size()) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal max = getMaxWeight(blanks, weights, userAnswer, blankIndex + 1, used);
+        for (int i = 0; i < userAnswer.size(); i++) {
+            if (used[i] || !blanks.get(blankIndex).contains(userAnswer.get(i))) {
+                continue;
+            }
+            used[i] = true;
+            max = max.max(weights.get(blankIndex).add(getMaxWeight(blanks, weights, userAnswer, blankIndex + 1, used)));
+            used[i] = false;
+        }
+        return max;
+    }
+
+    @Test
     public void testEvaluate_essayManual() {
         // 调用
         ExamScoreResultRespBO result = evaluate(ExamQuestionTypeEnum.ESSAY,
@@ -225,6 +363,52 @@ public class ExamScoreUtilsTest {
         // 调用，并断言：关键词出现在标签属性、附件地址时，不得分
         assertResult(evaluate(ExamQuestionTypeEnum.ESSAY, answer, rule, "10",
                 answer("<a title=\"断电\">无</a>", "https://127.0.0.1/断电.png")), ExamAnswerResultEnum.WRONG, "0");
+    }
+
+    @Test
+    public void testEvaluate_essaySynonym() {
+        // 准备参数：第 1 个得分点有 3 个同义词，中英文竖线混用，并包含空白项
+        ExamQuestionDO.StandardAnswer answer = new ExamQuestionDO.StandardAnswer()
+                .setKeywords(answer("断电|切断电源｜Power Off| ", "120"));
+        ExamQuestionDO.ScoreRule rule = new ExamQuestionDO.ScoreRule().setKeywordAutoScore(true);
+
+        // 调用，并断言：命中任一同义词即可，忽略大小写；命中多个同义词只算 1 个得分点
+        for (String text : Arrays.asList("先断电", "先切断电源", "power off first", "断电，即切断电源")) {
+            ExamScoreResultRespBO result = evaluate(ExamQuestionTypeEnum.ESSAY, answer, rule, "10", answer(text));
+            assertResult(result, ExamAnswerResultEnum.PARTIAL, "5");
+            assertEquals("命中部分关键词（命中 1/2）", result.getScoreRemark());
+        }
+        assertResult(evaluate(ExamQuestionTypeEnum.ESSAY, answer, rule, "10", answer("<p>切断电源，拨打 120</p>")),
+                ExamAnswerResultEnum.RIGHT, "10");
+
+        // 调用，并断言：空白的同义词不会命中
+        assertResult(evaluate(ExamQuestionTypeEnum.ESSAY, answer, rule, "10", answer("不 知 道")),
+                ExamAnswerResultEnum.WRONG, "0");
+    }
+
+    @Test
+    public void testEvaluate_essayWeights() {
+        // 准备参数
+        ExamQuestionDO.StandardAnswer answer = new ExamQuestionDO.StandardAnswer()
+                .setKeywords(answer("断电|切断电源", "施救", "120"));
+        ExamQuestionDO.ScoreRule rule = new ExamQuestionDO.ScoreRule().setKeywordAutoScore(true)
+                .setKeywordWeights(weights("5", "3", "1"));
+
+        // 调用，并断言：按命中的权重占比得分
+        ExamScoreResultRespBO result = evaluate(ExamQuestionTypeEnum.ESSAY, answer, rule, "10", answer("切断电源后拨打 120"));
+        assertResult(result, ExamAnswerResultEnum.PARTIAL, "6.67");
+        assertEquals("命中部分关键词（命中 2/3）", result.getScoreRemark());
+
+        // 调用，并断言：全部命中、没有命中
+        assertResult(evaluate(ExamQuestionTypeEnum.ESSAY, answer, rule, "10", answer("断电，施救，120")),
+                ExamAnswerResultEnum.RIGHT, "10");
+        assertResult(evaluate(ExamQuestionTypeEnum.ESSAY, answer, rule, "10", answer("不知道")),
+                ExamAnswerResultEnum.WRONG, "0");
+
+        // 调用，并断言：权重与得分点数量不一致时，按均分处理
+        rule.setKeywordWeights(weights("5", "3"));
+        assertResult(evaluate(ExamQuestionTypeEnum.ESSAY, answer, rule, "10", answer("断电")),
+                ExamAnswerResultEnum.PARTIAL, "3.33");
     }
 
     @Test
@@ -301,6 +485,14 @@ public class ExamScoreUtilsTest {
     @SafeVarargs
     private static ExamQuestionDO.StandardAnswer blanks(List<String>... blanks) {
         return new ExamQuestionDO.StandardAnswer().setBlanks(Arrays.asList(blanks));
+    }
+
+    private static List<BigDecimal> weights(String... weights) {
+        List<BigDecimal> result = new ArrayList<>();
+        for (String weight : weights) {
+            result.add(new BigDecimal(weight));
+        }
+        return result;
     }
 
     private static List<String> answer(String... values) {

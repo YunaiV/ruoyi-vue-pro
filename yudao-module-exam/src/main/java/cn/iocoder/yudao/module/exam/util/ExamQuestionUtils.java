@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -63,7 +64,7 @@ public final class ExamQuestionUtils {
      */
     private static final BigDecimal DEFAULT_SCORE = new BigDecimal("2");
     /**
-     * 分值上限
+     * 分值、权重的上限
      */
     private static final BigDecimal MAX_SCORE = new BigDecimal("1000");
     /**
@@ -173,7 +174,7 @@ public final class ExamQuestionUtils {
             answer.setBlanks(convertList(source.getBlanks(), ExamQuestionUtils::trimList));
         } else if (essay) {
             answer.setText(StrUtil.trimToEmpty(source.getText()))
-                    .setKeywords(trimList(source.getKeywords()));
+                    .setKeywords(normalizeKeywords(source.getKeywords()));
         } else {
             List<String> values = trimList(source.getValues());
             values.sort(String::compareTo);
@@ -199,11 +200,38 @@ public final class ExamQuestionUtils {
                     ExamPartialScoreModeEnum.HALF.getMode()));
         } else if (isType(type, ExamQuestionTypeEnum.BLANK)) {
             rule.setBlankOrdered(ObjUtil.defaultIfNull(sourceRule.getBlankOrdered(), true))
-                    .setIgnoreCase(ObjUtil.defaultIfNull(sourceRule.getIgnoreCase(), true));
+                    .setIgnoreCase(ObjUtil.defaultIfNull(sourceRule.getIgnoreCase(), true))
+                    .setBlankContain(Boolean.TRUE.equals(sourceRule.getBlankContain()))
+                    .setBlankWeights(normalizeWeights(sourceRule.getBlankWeights()));
         } else if (isType(type, ExamQuestionTypeEnum.ESSAY)) {
-            rule.setKeywordAutoScore(Boolean.TRUE.equals(sourceRule.getKeywordAutoScore()));
+            rule.setKeywordAutoScore(Boolean.TRUE.equals(sourceRule.getKeywordAutoScore()))
+                    .setKeywordWeights(normalizeWeights(sourceRule.getKeywordWeights()));
         }
         return rule;
+    }
+
+    /**
+     * 规范化权重：全部未填写时返回 null，表示均分；部分未填写时原样返回，由校验提示
+     */
+    private static List<BigDecimal> normalizeWeights(List<BigDecimal> weights) {
+        return weights == null || weights.stream().allMatch(Objects::isNull) ? null : weights;
+    }
+
+    /**
+     * 规范化关键词：每个关键词的同义词统一用 | 分隔，并去掉空白、重复的同义词与关键词
+     */
+    private static List<String> normalizeKeywords(List<String> keywords) {
+        return trimList(convertList(keywords, keyword -> String.join("|", splitSynonyms(keyword))));
+    }
+
+    /**
+     * 拆分关键词中的同义词，支持中英文竖线分隔
+     *
+     * @param keyword 关键词，例如：断电|切断电源
+     * @return 同义词列表，不包含空白与重复项
+     */
+    public static List<String> splitSynonyms(String keyword) {
+        return trimList(StrUtil.split(StrUtil.nullToEmpty(keyword).replace('｜', '|'), '|'));
     }
 
     /**
@@ -211,7 +239,7 @@ public final class ExamQuestionUtils {
      *
      * @param type 题型
      * @param rule 判分规则
-     * @param answer 标准答案，用于校验简答题的关键词
+     * @param answer 标准答案，用于校验简答题的关键词，以及权重的数量
      * @return 错误列表；为空表示通过
      */
     public static List<String> validateScoreRule(Integer type, ExamQuestionDO.ScoreRule rule,
@@ -225,7 +253,46 @@ public final class ExamQuestionUtils {
                 && (answer == null || CollUtil.isEmpty(answer.getKeywords()))) {
             errors.add("开启关键词初评时，至少填写 1 个关键词");
         }
+        if (isType(type, ExamQuestionTypeEnum.BLANK)) {
+            validateWeights("每空权重", rule.getBlankWeights(),
+                    "空位", answer == null ? 0 : CollUtil.size(answer.getBlanks()), errors);
+        }
+        if (isType(type, ExamQuestionTypeEnum.ESSAY)) {
+            validateWeights("关键词权重", rule.getKeywordWeights(),
+                    "去重后的关键词", answer == null ? 0 : CollUtil.size(answer.getKeywords()), errors);
+        }
         return errors;
+    }
+
+    /**
+     * 校验权重：为空表示均分，不校验；否则数量必须一致，且每一项都合法
+     *
+     * @param name 权重名称，用于错误提示
+     * @param weights 权重数组
+     * @param targetName 权重对应的内容名称，用于错误提示
+     * @param targetCount 权重对应的内容数量
+     * @param errors 错误列表，校验失败时写入
+     */
+    private static void validateWeights(String name, List<BigDecimal> weights, String targetName, int targetCount,
+                                        List<String> errors) {
+        if (CollUtil.isEmpty(weights)) {
+            return;
+        }
+        if (weights.size() != targetCount) {
+            errors.add(StrUtil.format("{}有 {} 个，{}有 {} 个，数量必须一致", name, weights.size(), targetName, targetCount));
+            return;
+        }
+        if (!weights.stream().allMatch(ExamQuestionUtils::isScoreValid)) {
+            errors.add(StrUtil.format("{}必须全部填写，且大于 0、不超过 1000，最多 2 位小数", name));
+        }
+    }
+
+    /**
+     * 判断分值、权重是否合法：大于 0、不超过上限，且最多 2 位小数
+     */
+    private static boolean isScoreValid(BigDecimal score) {
+        return score != null && score.signum() > 0 && score.compareTo(MAX_SCORE) <= 0
+                && score.stripTrailingZeros().scale() <= 2;
     }
 
     /**
@@ -244,8 +311,7 @@ public final class ExamQuestionUtils {
             errors.add("题型不能为空");
             return errors;
         }
-        if (reqVO.getDefaultScore().signum() <= 0 || reqVO.getDefaultScore().compareTo(MAX_SCORE) > 0
-                || reqVO.getDefaultScore().stripTrailingZeros().scale() > 2) {
+        if (!isScoreValid(reqVO.getDefaultScore())) {
             errors.add("分值必须大于 0、不超过 1000，且最多 2 位小数");
         }
         // 2. 按题型校验
@@ -324,6 +390,7 @@ public final class ExamQuestionUtils {
                 errors.add(StrUtil.format("第 {} 空的标准答案不能为空", i + 1));
             }
         }
+        errors.addAll(validateScoreRule(reqVO.getType(), reqVO.getScoreRule(), reqVO.getStandardAnswer()));
     }
 
     private static void validateEssay(ExamQuestionSaveReqVO reqVO, List<String> errors) {
@@ -614,14 +681,14 @@ public final class ExamQuestionUtils {
     /**
      * 解析判分规则文本，多个规则用逗号、分号或空格分隔
      *
-     * @param text 规则文本，例如：漏选得半分；无序；关键词:断电,隔离
+     * @param text 规则文本，例如：漏选得半分；无序；包含匹配；关键词:断电|切断电源,隔离
      * @param question 试题，解析结果写入其中的判分规则、关键词与是否允许附件
      * @return 不能识别的规则
      */
     public static List<String> parseScoreRule(String text, ExamQuestionSaveReqVO question) {
         Draft draft = new Draft(0, null);
         List<String> errors = new ArrayList<>();
-        // 关键词单独成段：它的内容可能包含逗号
+        // 关键词单独成段：它的内容可能包含逗号；竖线用于分隔同义词，不拆分
         List<String> rules = new ArrayList<>();
         List<String> parts = StrUtil.splitTrim(StrUtil.nullToEmpty(text).replace('；', ';'), ';');
         for (String part : parts) {
@@ -679,6 +746,10 @@ public final class ExamQuestionUtils {
                 return true;
             case "忽略大小写":
                 rule.setIgnoreCase(true);
+                return true;
+            case "包含":
+            case "包含匹配":
+                rule.setBlankContain(true);
                 return true;
             case "允许附件":
                 draft.allowAttachment = true;

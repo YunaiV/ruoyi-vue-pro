@@ -16,8 +16,10 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -161,10 +163,10 @@ public final class ExamScoreUtils {
     }
 
     /**
-     * 判分填空题：按填对的空数占比得分
+     * 判分填空题：按填对的空数占比得分；配置每空权重时，按填对的权重占比得分
      *
      * @param answer 标准答案，每个空可以有多个备选答案
-     * @param rule 判分规则：是否要求顺序、是否忽略大小写
+     * @param rule 判分规则：是否要求顺序、是否忽略大小写、是否包含匹配、每空权重
      * @param userAnswer 考生作答，每个元素对应一个空
      * @param fullScore 本题满分
      * @return 判分结果
@@ -173,78 +175,94 @@ public final class ExamScoreUtils {
                                                        List<String> userAnswer, BigDecimal fullScore) {
         List<List<String>> blanks = CollUtil.emptyIfNull(answer.getBlanks());
         int totalCount = blanks.size();
-        int hitCount = Boolean.FALSE.equals(rule.getBlankOrdered())
-                ? getUnorderedHitCount(blanks, rule, userAnswer) : getOrderedHitCount(blanks, rule, userAnswer);
+        List<Integer> hitIndexes = Boolean.FALSE.equals(rule.getBlankOrdered())
+                ? getUnorderedHitIndexes(blanks, rule, userAnswer) : getOrderedHitIndexes(blanks, rule, userAnswer);
+        int hitCount = hitIndexes.size();
         if (hitCount == 0) {
             return wrong("没有填对的空");
         }
         if (hitCount == totalCount) {
             return right("全部填对", fullScore);
         }
-        return partial("填对部分空", hitCount, totalCount, getRatioScore(fullScore, hitCount, totalCount));
+        return partial("填对部分空", hitCount, totalCount,
+                getHitScore(fullScore, rule.getBlankWeights(), hitIndexes, totalCount));
     }
 
     /**
-     * 计算要求顺序时的命中数：第 i 个作答只和第 i 个空比较
+     * 计算要求顺序时填对的空位：第 i 个作答只和第 i 个空比较
      *
      * @param blanks 每个空的备选答案
      * @param rule 判分规则
      * @param userAnswer 考生作答
-     * @return 填对的空数
+     * @return 填对的空位下标
      */
-    private static int getOrderedHitCount(List<List<String>> blanks, ExamQuestionDO.ScoreRule rule, List<String> userAnswer) {
-        int hitCount = 0;
+    private static List<Integer> getOrderedHitIndexes(List<List<String>> blanks, ExamQuestionDO.ScoreRule rule,
+                                                      List<String> userAnswer) {
+        List<Integer> hitIndexes = new ArrayList<>();
         for (int i = 0; i < Math.min(blanks.size(), userAnswer.size()); i++) {
             if (isBlankMatched(blanks.get(i), userAnswer.get(i), rule)) {
-                hitCount++;
+                hitIndexes.add(i);
             }
         }
-        return hitCount;
+        return hitIndexes;
     }
 
     /**
-     * 计算不要求顺序时的命中数：同一个作答可能符合多个空，因此计算最大匹配，避免先占用后少算
+     * 计算不要求顺序时填对的空位：同一个作答可能符合多个空，因此计算最大匹配，避免先占用后少算
+     *
+     * 权重只与空位有关，且增广时已匹配的空位不会失去匹配，因此按权重从高到低依次匹配空位，得到的就是权重之和最大的匹配
      *
      * @param blanks 每个空的备选答案
      * @param rule 判分规则
      * @param userAnswer 考生作答
-     * @return 填对的空数
+     * @return 填对的空位下标
      */
-    private static int getUnorderedHitCount(List<List<String>> blanks, ExamQuestionDO.ScoreRule rule, List<String> userAnswer) {
-        int[] matchedAnswers = new int[blanks.size()];
-        Arrays.fill(matchedAnswers, -1);
-        int hitCount = 0;
-        int count = Math.min(blanks.size(), userAnswer.size());
-        for (int i = 0; i < count; i++) {
-            if (matchBlank(blanks, rule, userAnswer, i, matchedAnswers, new boolean[blanks.size()])) {
-                hitCount++;
+    private static List<Integer> getUnorderedHitIndexes(List<List<String>> blanks, ExamQuestionDO.ScoreRule rule,
+                                                        List<String> userAnswer) {
+        // 1. 空位的匹配顺序：配置权重时，权重高的优先
+        List<Integer> blankIndexes = new ArrayList<>();
+        for (int i = 0; i < blanks.size(); i++) {
+            blankIndexes.add(i);
+        }
+        List<BigDecimal> weights = rule.getBlankWeights();
+        if (isWeighted(weights, blanks.size())) {
+            blankIndexes.sort(Comparator.comparing(weights::get, Comparator.reverseOrder()));
+        }
+
+        // 2. 依次为每个空位寻找作答；多于空位数量的作答不参与匹配
+        int[] matchedBlanks = new int[Math.min(blanks.size(), userAnswer.size())];
+        Arrays.fill(matchedBlanks, -1);
+        List<Integer> hitIndexes = new ArrayList<>();
+        for (Integer blankIndex : blankIndexes) {
+            if (matchAnswer(blanks, rule, userAnswer, blankIndex, matchedBlanks, new boolean[matchedBlanks.length])) {
+                hitIndexes.add(blankIndex);
             }
         }
-        return hitCount;
+        return hitIndexes;
     }
 
     /**
-     * 为第 answerIndex 个作答寻找可匹配的空位（二分图最大匹配的增广路径）
+     * 为第 blankIndex 个空位寻找可匹配的作答（二分图最大匹配的增广路径）
      *
      * @param blanks 每个空的备选答案
      * @param rule 判分规则
      * @param userAnswer 考生作答
-     * @param answerIndex 本次匹配的作答下标
-     * @param matchedAnswers 输出参数，每个空位已匹配的作答下标；-1 表示未匹配
-     * @param visited 本轮已尝试过的空位，避免重复递归
+     * @param blankIndex 本次匹配的空位下标
+     * @param matchedBlanks 输出参数，每个作答已匹配的空位下标；-1 表示未匹配
+     * @param visited 本轮已尝试过的作答，避免重复递归
      * @return 是否匹配成功
      */
-    private static boolean matchBlank(List<List<String>> blanks, ExamQuestionDO.ScoreRule rule, List<String> userAnswer,
-                                      int answerIndex, int[] matchedAnswers, boolean[] visited) {
-        for (int i = 0; i < blanks.size(); i++) {
-            if (visited[i] || !isBlankMatched(blanks.get(i), userAnswer.get(answerIndex), rule)) {
+    private static boolean matchAnswer(List<List<String>> blanks, ExamQuestionDO.ScoreRule rule, List<String> userAnswer,
+                                       int blankIndex, int[] matchedBlanks, boolean[] visited) {
+        for (int i = 0; i < matchedBlanks.length; i++) {
+            if (visited[i] || !isBlankMatched(blanks.get(blankIndex), userAnswer.get(i), rule)) {
                 continue;
             }
             visited[i] = true;
-            // 空位没有被占用，或占用它的作答可以换到其它空位
-            if (matchedAnswers[i] < 0
-                    || matchBlank(blanks, rule, userAnswer, matchedAnswers[i], matchedAnswers, visited)) {
-                matchedAnswers[i] = answerIndex;
+            // 作答没有被占用，或占用它的空位可以换到其它作答
+            if (matchedBlanks[i] < 0
+                    || matchAnswer(blanks, rule, userAnswer, matchedBlanks[i], matchedBlanks, visited)) {
+                matchedBlanks[i] = blankIndex;
                 return true;
             }
         }
@@ -252,7 +270,7 @@ public final class ExamScoreUtils {
     }
 
     /**
-     * 判断作答是否填对某个空：规范化后与任一备选答案相等；空白作答视为未填
+     * 判断作答是否填对某个空：规范化后与任一备选答案相等，开启包含匹配时包含任一备选答案即可；空白作答视为未填
      *
      * @param answers 该空的备选答案
      * @param value 作答
@@ -261,8 +279,12 @@ public final class ExamScoreUtils {
      */
     private static boolean isBlankMatched(List<String> answers, String value, ExamQuestionDO.ScoreRule rule) {
         String text = normalizeBlank(value, rule);
-        return StrUtil.isNotBlank(text)
-                && answers.stream().anyMatch(answer -> text.equals(normalizeBlank(answer, rule)));
+        if (StrUtil.isBlank(text)) {
+            return false;
+        }
+        boolean contain = Boolean.TRUE.equals(rule.getBlankContain());
+        return answers.stream().map(answer -> normalizeBlank(answer, rule)).filter(StrUtil::isNotBlank)
+                .anyMatch(answer -> contain ? text.contains(answer) : text.equals(answer));
     }
 
     /**
@@ -278,9 +300,9 @@ public final class ExamScoreUtils {
     }
 
     /**
-     * 判分简答题：开启关键词初评时，按命中的关键词比例得分；否则等待人工阅卷
+     * 判分简答题：开启关键词初评时，按命中的关键词比例得分，配置权重时按命中的权重占比得分；否则等待人工阅卷
      *
-     * @param answer 标准答案，包含关键词
+     * @param answer 标准答案，包含关键词；每个关键词是 1 个得分点，命中它的任一同义词即可
      * @param rule 判分规则
      * @param userAnswer 考生作答，第 1 个元素为正文（HTML 格式）
      * @param fullScore 本题满分
@@ -294,9 +316,17 @@ public final class ExamScoreUtils {
             return new ExamScoreResultRespBO(ExamAnswerResultEnum.NONE.getResult(), BigDecimal.ZERO,
                     "等待人工阅卷", true);
         }
-        // 2. 按命中的关键词比例得分
+        // 2. 计算命中的关键词
         String text = ExamHtmlUtils.toText(userAnswer.get(0));
-        int hitCount = (int) keywords.stream().filter(keyword -> StrUtil.containsIgnoreCase(text, keyword)).count();
+        List<Integer> hitIndexes = new ArrayList<>();
+        for (int i = 0; i < keywords.size(); i++) {
+            List<String> synonyms = ExamQuestionUtils.splitSynonyms(keywords.get(i));
+            if (synonyms.stream().anyMatch(synonym -> StrUtil.containsIgnoreCase(text, synonym))) {
+                hitIndexes.add(i);
+            }
+        }
+        // 3. 按命中的关键词比例或权重得分
+        int hitCount = hitIndexes.size();
         if (hitCount == 0) {
             return wrong("没有命中关键词");
         }
@@ -304,7 +334,37 @@ public final class ExamScoreUtils {
             return right("命中全部关键词", fullScore);
         }
         return partial("命中部分关键词", hitCount, keywords.size(),
-                getRatioScore(fullScore, hitCount, keywords.size()));
+                getHitScore(fullScore, rule.getKeywordWeights(), hitIndexes, keywords.size()));
+    }
+
+    /**
+     * 判断是否按权重计分：权重与空位、得分点一一对应时才生效，否则按均分处理
+     *
+     * @param weights 权重数组
+     * @param totalCount 空位数或得分点数
+     * @return 是否按权重计分
+     */
+    public static boolean isWeighted(List<BigDecimal> weights, int totalCount) {
+        return CollUtil.isNotEmpty(weights) && weights.size() == totalCount;
+    }
+
+    /**
+     * 计算部分命中时的得分：配置权重时，满分 × 命中权重 ÷ 总权重；否则按命中比例计算
+     *
+     * @param fullScore 本题满分
+     * @param weights 权重数组
+     * @param hitIndexes 命中的空位或得分点下标
+     * @param totalCount 空位数或得分点数
+     * @return 得分，保留 2 位小数
+     */
+    private static BigDecimal getHitScore(BigDecimal fullScore, List<BigDecimal> weights, List<Integer> hitIndexes,
+                                          int totalCount) {
+        if (!isWeighted(weights, totalCount)) {
+            return getRatioScore(fullScore, hitIndexes.size(), totalCount);
+        }
+        BigDecimal totalWeight = weights.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal hitWeight = hitIndexes.stream().map(weights::get).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return fullScore.multiply(hitWeight).divide(totalWeight, SCORE_SCALE, RoundingMode.HALF_UP);
     }
 
     /**

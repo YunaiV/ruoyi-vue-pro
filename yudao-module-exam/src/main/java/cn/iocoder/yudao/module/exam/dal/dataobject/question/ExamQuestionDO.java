@@ -149,7 +149,7 @@ public class ExamQuestionDO extends TenantBaseDO {
          */
         private String text;
         /**
-         * 得分关键词数组；简答题使用
+         * 得分关键词数组；简答题使用，每个元素为 1 个得分点，多个同义词用 | 分隔
          */
         private List<String> keywords;
 
@@ -176,9 +176,21 @@ public class ExamQuestionDO extends TenantBaseDO {
          */
         private Boolean ignoreCase;
         /**
+         * 填空题是否按包含匹配；默认 false 为精确匹配，true 时作答包含任一标准答案即算该空答对
+         */
+        private Boolean blankContain;
+        /**
+         * 填空题各空的权重数组，与 {@link StandardAnswer#getBlanks()} 一一对应；为空时每空均分
+         */
+        private List<BigDecimal> blankWeights;
+        /**
          * 简答题是否按关键词判分
          */
         private Boolean keywordAutoScore;
+        /**
+         * 简答题各得分点的权重数组，与 {@link StandardAnswer#getKeywords()} 一一对应；为空时各得分点均分
+         */
+        private List<BigDecimal> keywordWeights;
 
     }
 

@@ -228,6 +228,70 @@ public class ExamQuestionServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateQuestion_blankWeights() {
+        // 准备参数
+        ExamQuestionSaveReqVO reqVO = buildBlankReqVO(blank.getBankId(), new BigDecimal("1.5"), new BigDecimal("3"));
+        reqVO.getScoreRule().setBlankContain(true);
+
+        // 调用
+        Long questionId = questionService.createQuestion(reqVO);
+        // 断言：包含匹配、每空权重随判分规则存储
+        ExamQuestionDO.ScoreRule scoreRule = questionMapper.selectById(questionId).getScoreRule();
+        assertTrue(scoreRule.getBlankContain());
+        assertEquals(2, scoreRule.getBlankWeights().size());
+        assertEquals(0, new BigDecimal("1.5").compareTo(scoreRule.getBlankWeights().get(0)));
+        assertEquals(0, new BigDecimal("3").compareTo(scoreRule.getBlankWeights().get(1)));
+    }
+
+    @Test
+    public void testCreateQuestion_blankWeightsInvalid() {
+        // 调用，并断言异常：数量与空位不一致
+        assertServiceException(() -> questionService.createQuestion(
+                        buildBlankReqVO(blank.getBankId(), new BigDecimal("1"))),
+                QUESTION_INVALID, "每空权重有 1 个，空位有 2 个，数量必须一致");
+
+        // 调用，并断言异常：只填写了一部分
+        assertServiceException(() -> questionService.createQuestion(
+                        buildBlankReqVO(blank.getBankId(), new BigDecimal("1"), null)),
+                QUESTION_INVALID, "每空权重必须全部填写，且大于 0、不超过 1000，最多 2 位小数");
+    }
+
+    @Test
+    public void testUpdateQuestion_keywordWeights() {
+        // 准备参数：关键词包含中文竖线
+        ExamQuestionSaveReqVO reqVO = new ExamQuestionSaveReqVO().setId(essay.getId()).setBankId(essay.getBankId())
+                .setStem("简述触电急救").setStandardAnswer(new ExamQuestionDO.StandardAnswer().setText("先断电")
+                        .setKeywords(Arrays.asList("断电｜切断电源", "120")))
+                .setScoreRule(new ExamQuestionDO.ScoreRule().setKeywordAutoScore(true)
+                        .setKeywordWeights(Arrays.asList(new BigDecimal("2"), new BigDecimal("1"))));
+
+        // 调用
+        questionService.updateQuestion(reqVO);
+        // 断言
+        ExamQuestionDO question = questionMapper.selectById(essay.getId());
+        assertEquals(Arrays.asList("断电|切断电源", "120"), question.getStandardAnswer().getKeywords());
+        assertEquals(2, question.getScoreRule().getKeywordWeights().size());
+        assertEquals(0, new BigDecimal("2").compareTo(question.getScoreRule().getKeywordWeights().get(0)));
+    }
+
+    @Test
+    public void testSubmitAnswer_blankWeights() {
+        // mock 数据：填空题的权重为 1、3，考生只答对第 1 空
+        blank.setScoreRule(new ExamQuestionDO.ScoreRule().setBlankWeights(
+                Arrays.asList(new BigDecimal("1"), new BigDecimal("3"))));
+        questionMapper.updateById(new ExamQuestionDO().setId(blank.getId()).setScoreRule(blank.getScoreRule()));
+        Long examinationId = createExam(false, reqVO -> {
+        });
+
+        // 调用
+        Long answerId = submitAnswer(examinationId, USER_ID_A, false);
+        // 断言：试卷分值为 4 分，按权重得 1 分
+        ExamAnswerQuestionDO answerQuestion = getAnswerQuestion(answerId, blank);
+        assertEquals(ExamAnswerResultEnum.PARTIAL.getResult(), answerQuestion.getResult());
+        assertEquals(0, BigDecimal.ONE.compareTo(answerQuestion.getFinalScore()));
+    }
+
+    @Test
     public void testCreateQuestion_bankDisabled() {
         // mock 数据
         Long bankId = createDisabledBank("停用题库");
@@ -562,6 +626,25 @@ public class ExamQuestionServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testParseQuestionExcel_scoreRule() throws IOException {
+        // 准备参数：填空题包含匹配，简答题关键词包含同义词
+        List<ExamQuestionImportExcelVO> rows = readExcelRows(
+                buildExcelRow("填空题", "燃烧需要____", null, null, "氧气|助燃物").setScoreRule("无序；包含匹配"),
+                buildExcelRow("简答题", "简述触电急救", null, null, "先断电").setScoreRule("关键词:断电|切断电源｜拉闸,施救"));
+
+        // 调用
+        ExamQuestionImportRespVO respVO = questionService.parseQuestionExcel(blank.getBankId(), rows);
+        // 断言
+        assertEquals(2, respVO.getValidCount(), respVO.toString());
+        ExamQuestionSaveReqVO blankQuestion = respVO.getItems().get(0).getQuestion();
+        assertTrue(blankQuestion.getScoreRule().getBlankContain());
+        assertFalse(blankQuestion.getScoreRule().getBlankOrdered());
+        ExamQuestionSaveReqVO essayQuestion = respVO.getItems().get(1).getQuestion();
+        assertEquals(Arrays.asList("断电|切断电源|拉闸", "施救"), essayQuestion.getStandardAnswer().getKeywords());
+        assertTrue(essayQuestion.getScoreRule().getKeywordAutoScore());
+    }
+
+    @Test
     public void testParseQuestionExcel() throws IOException {
         // 准备参数：第 1 行合法，第 2 行缺少答案
         Long bankId = createBank("Excel 预检题库", false);
@@ -644,6 +727,13 @@ public class ExamQuestionServiceImplTest extends BaseDbUnitTest {
                 .setStandardAnswer(new ExamQuestionDO.StandardAnswer().setValues(Collections.singletonList("B")))
                 .setAnalysis("火警电话为 119").setDefaultScore(new BigDecimal("2"))
                 .setStatus(CommonStatusEnum.ENABLE.getStatus());
+    }
+
+    private ExamQuestionSaveReqVO buildBlankReqVO(Long bankId, BigDecimal... weights) {
+        return new ExamQuestionSaveReqVO().setBankId(bankId).setType(ExamQuestionTypeEnum.BLANK.getType())
+                .setStem("燃烧需要____和____").setStandardAnswer(new ExamQuestionDO.StandardAnswer().setBlanks(
+                        Arrays.asList(Collections.singletonList("可燃物"), Collections.singletonList("助燃物"))))
+                .setScoreRule(new ExamQuestionDO.ScoreRule().setBlankWeights(Arrays.asList(weights)));
     }
 
     private Long createDisabledBank(String name) {

@@ -280,6 +280,25 @@ public class ExamPaperServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testPublishPaper_scoreRuleInvalid() {
+        // mock 数据：覆写填空题的每空权重后，原题删除了 1 个空位
+        ExamQuestionDO blank = createQuestion(single.getBankId(), ExamQuestionTypeEnum.BLANK,
+                new ExamQuestionDO.StandardAnswer().setBlanks(
+                        Arrays.asList(Collections.singletonList("甲"), Collections.singletonList("乙"))),
+                new ExamQuestionDO.ScoreRule());
+        Long paperId = createDraftPaper();
+        ExamPaperComposeSaveReqVO reqVO = buildFixedComposeReqVO(paperId, Collections.singletonList(blank));
+        reqVO.getQuestions().get(0).setScoreRule(new ExamQuestionDO.ScoreRule()
+                .setBlankWeights(Arrays.asList(new BigDecimal("1"), new BigDecimal("2"))));
+        paperService.updatePaperCompose(reqVO);
+        blank.getStandardAnswer().setBlanks(Collections.singletonList(Collections.singletonList("甲")));
+
+        // 调用，并断言异常
+        assertServiceException(() -> paperService.publishPaper(paperId), PAPER_QUESTION_INVALID,
+                "第 1 道固定试题的判分规则已失效，请重新设置：每空权重有 2 个，空位有 1 个，数量必须一致");
+    }
+
+    @Test
     public void testPublishPaper_randomDrawLive() {
         // mock 数据：题池 10 题，随机抽 4 题
         Long bankId = createBank();

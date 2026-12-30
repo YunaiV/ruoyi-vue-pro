@@ -498,7 +498,7 @@ public class ExamPaperServiceImpl implements ExamPaperService {
     }
 
     /**
-     * 校验固定试题：原题必须启用、题型未变更；开启关键词初评的简答题，原题必须配置关键词
+     * 校验固定试题：原题必须启用、题型未变更；开启关键词初评的简答题，原题必须配置关键词；覆写的判分规则与原题的答案匹配
      *
      * @param questions 固定试题列表
      * @param questionMap 固定试题对应的最新试题 Map
@@ -519,6 +519,15 @@ public class ExamPaperServiceImpl implements ExamPaperService {
                     && (latest.getStandardAnswer() == null || CollUtil.isEmpty(latest.getStandardAnswer().getKeywords()))) {
                 throw exception(PAPER_QUESTION_INVALID,
                         StrUtil.format("第 {} 道固定简答题开启关键词自动判分时，原题必须配置关键词", i + 1));
+            }
+            // 组卷后原题可能增删空位、关键词，导致覆写的权重与答案不再对应
+            if (question.getScoreRule() != null) {
+                List<String> errors = ExamQuestionUtils.validateScoreRule(
+                        latest.getType(), question.getScoreRule(), latest.getStandardAnswer());
+                if (CollUtil.isNotEmpty(errors)) {
+                    throw exception(PAPER_QUESTION_INVALID, StrUtil.format("第 {} 道固定试题的判分规则已失效，请重新设置：{}",
+                            i + 1, String.join("；", errors)));
+                }
             }
         }
     }

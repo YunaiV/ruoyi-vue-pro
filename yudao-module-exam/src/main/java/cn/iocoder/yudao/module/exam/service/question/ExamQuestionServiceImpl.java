@@ -445,7 +445,7 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
                         .setScoreRule("无序"),
                 new ExamQuestionImportExcelVO().setType("简答题").setDifficulty("困难").setDefaultScore("10")
                         .setStem("简述触电事故的现场处置步骤。").setAnswer("先断电，再施救，并拨打 120。")
-                        .setScoreRule("关键词:断电,施救,120").setAllowAttachment("否"));
+                        .setScoreRule("关键词:断电|切断电源,施救,120").setAllowAttachment("否"));
     }
 
     // ========== 预检与入库 ==========
