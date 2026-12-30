@@ -262,7 +262,7 @@ public class SurveyItemProjector {
     private static void addText(List<SurveyItem> items, String questionKey, String rowKey, String colKey, String value) {
         SurveyItem item = new SurveyItem().setQuestionKey(questionKey).setRowKey(rowKey).setColKey(colKey).setValue(value);
         if (SurveyTextUtils.getCodePointLength(value) > VALUE_MAX_LENGTH) {
-            item.setColKey(COL_LONG).setValue("1");
+            item.setColKey(COL_LONG).setLongColKey(colKey).setValue("1");
         }
         items.add(item);
     }

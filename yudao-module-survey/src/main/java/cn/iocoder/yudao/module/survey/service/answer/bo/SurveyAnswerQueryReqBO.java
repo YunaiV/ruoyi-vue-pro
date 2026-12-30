@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.survey.service.answer.bo;
 
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterLogicEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import lombok.Data;
 
@@ -35,8 +36,12 @@ public class SurveyAnswerQueryReqBO {
      */
     private LocalDateTime[] endTime;
     /**
-     * 按题目筛选的条件，之间是「且」；数据库只用它缩小范围，精确匹配由调用方在内存中完成
+     * 按题目筛选的条件；数据库只用它缩小范围，精确匹配由调用方在内存中完成
      */
     private List<SurveyAnswerFilterReqBO> filters;
+    /**
+     * 题目条件之间的关系，枚举 {@link SurveyAnswerFilterLogicEnum}；为空时按「且」处理
+     */
+    private String filterLogic;
 
 }

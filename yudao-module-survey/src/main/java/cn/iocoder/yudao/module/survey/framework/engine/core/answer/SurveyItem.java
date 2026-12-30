@@ -29,9 +29,15 @@ public class SurveyItem {
      */
     private String colKey = "";
     /**
+     * 超长文本所在的列 Key；仅超长文本有值，此时 colKey 固定为 {@link SurveyItemProjector#COL_LONG}
+     */
+    // TODO @AI：是不是不要缩写？column？longColumnKey？其它类似的，也一起处理下，包括静态变量啥的；
+    private String longColKey;
+    /**
      * 值
      */
     private String value = "";
+    // TODO @AI：numberValue？是不是其它类似也处理下？
     /**
      * 数值
      */

@@ -1,14 +1,26 @@
 package cn.iocoder.yudao.module.survey.util;
 
+import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterLogicEnum;
+import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyItem;
+import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyItemProjector;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerFilterReqBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 import static cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerTestData.map;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.ANSWER_FILTER_INVALID;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * {@link SurveyAnswerUtils} 的单元测试类
@@ -42,6 +54,75 @@ public class SurveyAnswerUtilsTest {
         // 调用，并断言
         assertEquals("1 分（座位偏少）", SurveyAnswerUtils.formatColumn(question,
                 Collections.singletonList(map("s1", map("value", 1, "reason", "座位偏少"))), "s1"));
+    }
+
+    @Test
+    public void testMatchFilters_time() {
+        // 准备参数
+        SurveyQuestion question = new SurveyQuestion().setKey("q_1").setType("time");
+
+        // 调用，并断言：时间区间含两端
+        assertTrue(matchFilter(question, "10:00", null, "between", "09:00", "10:00"));
+        assertTrue(matchFilter(question, "09:00", null, "between", "09:00", "10:00"));
+        assertFalse(matchFilter(question, "10:01", null, "between", "09:00", "10:00"));
+        assertFalse(matchFilter(question, null, null, "between", "09:00", "10:00"));
+
+        // 调用，并断言异常：起止倒置、不是时间、日期与时间混用
+        for (String value2 : Arrays.asList("08:59", "abc", "2026-01-10")) {
+            ServiceException exception = assertThrows(ServiceException.class,
+                    () -> matchFilter(question, "10:00", null, "between", "09:00", value2));
+            assertEquals(ANSWER_FILTER_INVALID.getCode(), exception.getCode());
+        }
+    }
+
+    @Test
+    public void testMatchFilters_longText() {
+        // 准备参数：第一空是超长文本，第二空没有填写
+        SurveyQuestion question = new SurveyQuestion().setKey("q_1").setType("multi_blank").setBlanks(Arrays.asList(
+                new SurveyAxis().setKey("b1").setLabel("优点"), new SurveyAxis().setKey("b2").setLabel("缺点")));
+        Object answer = map("b1", StrUtil.repeat("好", 129));
+
+        // 调用，并断言：超长文本算已作答，且只影响所在的空
+        assertFalse(matchFilter(question, answer, "b1", "is_null", null, null));
+        assertTrue(matchFilter(question, answer, "b1", "not_null", null, null));
+        assertTrue(matchFilter(question, answer, "b2", "is_null", null, null));
+        assertFalse(matchFilter(question, answer, "b2", "not_null", null, null));
+        assertTrue(matchFilter(question, answer, null, "not_null", null, null));
+
+        // 调用，并断言：没有原文，一定不等于，无法确认不包含
+        assertTrue(matchFilter(question, answer, "b1", "ne", "好", null));
+        assertFalse(matchFilter(question, answer, "b1", "eq", "1", null));
+        assertFalse(matchFilter(question, answer, "b1", "like", "1", null));
+        assertFalse(matchFilter(question, answer, "b1", "not_like", "差", null));
+        assertTrue(matchFilter(question, answer, "b2", "not_like", "差", null));
+    }
+
+    @Test
+    public void testMatchFilters_logic() {
+        // 准备参数：第一个条件满足，第二个条件不满足
+        List<SurveyAnswerFilterReqBO> filters = Arrays.asList(
+                new SurveyAnswerFilterReqBO().setQuestionKey("q_1").setOp("eq").setValue("a"),
+                new SurveyAnswerFilterReqBO().setQuestionKey("q_2").setOp("not_null"));
+        List<SurveyItem> items = Collections.singletonList(new SurveyItem().setQuestionKey("q_1").setValue("a"));
+
+        // 调用，并断言
+        assertFalse(SurveyAnswerUtils.matchFilters(filters, items));
+        assertFalse(SurveyAnswerUtils.matchFilters(filters, null, items));
+        assertFalse(SurveyAnswerUtils.matchFilters(filters, SurveyAnswerFilterLogicEnum.AND.getLogic(), items));
+        assertTrue(SurveyAnswerUtils.matchFilters(filters, SurveyAnswerFilterLogicEnum.OR.getLogic(), items));
+    }
+
+    /**
+     * 解析单个条件，并匹配只有一道题的答卷
+     */
+    private static boolean matchFilter(SurveyQuestion question, Object answer, String colKey, String op,
+                                       String value, String value2) {
+        String json = JsonUtils.toJsonString(Collections.singletonList(map("questionKey", question.getKey(),
+                "colKey", colKey, "op", op, "value", value, "value2", value2)));
+        List<SurveyAnswerFilterReqBO> filters = SurveyAnswerUtils.parseFilters(json,
+                Collections.singletonMap(question.getKey(), new SurveyMergedQuestionRespBO().setQuestion(question)));
+        return SurveyAnswerUtils.matchFilters(filters, SurveyItemProjector.project(
+                new SurveySchema().setQuestions(Collections.singletonList(question)), map(question.getKey(), answer)));
     }
 
 }

@@ -15,6 +15,7 @@ import cn.iocoder.yudao.framework.mybatis.core.util.SqlDialectUtils;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyPermissionDO;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterLogicEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterOperatorEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveySystemKeyEnum;
@@ -239,7 +240,10 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
                 .eqIfPresent("status", query.getStatus())
                 .eqIfPresent("channel_code", query.getChannelCode())
                 .betweenIfPresent("end_time", query.getEndTime());
-        CollUtil.emptyIfNull(query.getFilters()).forEach(filter -> appendFilter(wrapper, filter));
+        // 「或」的任一条件都可能命中，逐个拼接会漏掉答卷，全部交给内存匹配
+        if (!SurveyAnswerFilterLogicEnum.isOr(query.getFilterLogic())) {
+            CollUtil.emptyIfNull(query.getFilters()).forEach(filter -> appendFilter(wrapper, filter));
+        }
         return wrapper;
     }
 
@@ -249,7 +253,12 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
      * 答案以 JSON 保存，题型、行列与数值大小无法用通用 SQL 精确比较，仍由调用方在内存中匹配。因此这里只能放宽，不能漏掉答卷
      */
     static void appendFilter(QueryWrapperX<SurveyAnswerDO> wrapper, SurveyAnswerFilterReqBO filter) {
-        // 1. 题目：答案中必须有该题；按文本、选项比较时，还必须包含比较值
+        // 1. 未作答也满足的条件不能初筛，否则会漏掉没有该题答案的答卷
+        SurveyAnswerFilterOperatorEnum operator = SurveyAnswerFilterOperatorEnum.of(filter.getOp());
+        if (operator.isMatchUnanswered()) {
+            return;
+        }
+        // 2. 题目：答案中必须有该题；按文本、选项比较时，还必须包含比较值
         SurveySystemKeyEnum systemKey = SurveySystemKeyEnum.of(filter.getQuestionKey());
         if (systemKey == null) {
             wrapper.like("answers", "\"" + filter.getQuestionKey() + "\"");
@@ -258,10 +267,10 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
             }
             return;
         }
-        // 2. 系统键：匿名答卷不产出渠道、部门、设备，直接排除
+        // 3. 系统键：匿名答卷不产出渠道、部门、设备，直接排除
         switch (systemKey) {
             case CHANNEL:
-                wrapper.eq("anonymous", false).eq("channel_code", filter.getValue());
+                wrapper.eq("anonymous", false).eqIfPresent("channel_code", filter.getValue());
                 break;
             case DEPT:
                 wrapper.eq("anonymous", false).eqIfPresent("dept_id", Convert.toLong(filter.getValue()));
@@ -303,14 +312,30 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
      */
     static void appendNumberFilter(QueryWrapperX<SurveyAnswerDO> wrapper, String column, SurveyAnswerFilterReqBO filter) {
         switch (SurveyAnswerFilterOperatorEnum.of(filter.getOp())) {
+            case EQ:
+                wrapper.eq(column, filter.getNumValue());
+                break;
+            case GT:
+                wrapper.gt(column, filter.getNumValue());
+                break;
             case GTE:
                 wrapper.ge(column, filter.getNumValue());
+                break;
+            case LT:
+                wrapper.lt(column, filter.getNumValue());
                 break;
             case LTE:
                 wrapper.le(column, filter.getNumValue());
                 break;
+            case BETWEEN:
+                wrapper.between(column, filter.getNumValue(), filter.getNumValue2());
+                break;
+            case NOT_NULL:
+                wrapper.isNotNull(column);
+                break;
             default:
-                wrapper.eq(column, filter.getNumValue());
+                // 其它操作符不初筛，由内存匹配
+                break;
         }
     }
 

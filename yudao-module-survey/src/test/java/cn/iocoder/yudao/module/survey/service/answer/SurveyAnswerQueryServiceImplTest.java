@@ -23,6 +23,7 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterLogicEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyDraftSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
@@ -227,6 +228,76 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testGetAnswerPage_filterOperators() {
+        // mock 数据：最后一份没有作答
+        SurveyAnswerDO first = insertAnswer(buildAnswer(VERSION, "q_1", choice("m"), "q_2", choice("p", "q"),
+                "q_4", "服务很好", "q_9", map("start", "2026-01-10", "end", "2026-01-12"), "q_12", 9));
+        SurveyAnswerDO second = insertAnswer(buildAnswer(VERSION, "q_1", choice("f"), "q_2", choice("q"),
+                "q_4", "价格偏高", "q_9", map("start", "2026-02-01", "end", "2026-02-03"), "q_12", 30));
+        SurveyAnswerDO third = insertAnswer(buildAnswer(VERSION));
+
+        // 调用，并断言：不等于、不包含，未作答也满足；多选题须没有选中该项
+        assertFilter(filter("q_1", "ne", "m"), third, second);
+        assertFilter(filter("q_2", "ne", "p"), third, second);
+        assertFilter(filter("q_2", "ne", "q"), third);
+        assertFilter(filter("q_12", "ne", "9.0"), third, second);
+        assertFilter(filter("q_4", "not_like", "服务"), third, second);
+
+        // 调用，并断言：为空、不为空，不需要比较值
+        assertFilter(filter("q_1", "is_null", null), third);
+        assertFilter(filter("q_1", "not_null", null), second, first);
+        assertFilter(filter("q_12", "is_null", ""), third);
+        assertFilter(filter("q_4", "not_null", "忽略"), second, first);
+
+        // 调用，并断言：数字按大小比较，不含边界
+        assertFilter(filter("q_12", "gt", "9"), second);
+        assertFilter(filter("q_12", "lt", "30"), first);
+
+        // 调用，并断言：区间含两端
+        assertFilter(rangeFilter("q_12", null, "9", "30"), second, first);
+        assertFilter(rangeFilter("q_12", null, "9.5", "30"), second);
+        assertFilter(rangeFilter("q_9", "start", "2026-01-10", "2026-01-31"), first);
+        assertFilter(rangeFilter("q_9", "end", "2026-01-12", "2026-02-03"), second, first);
+    }
+
+    @Test
+    public void testGetAnswerPage_filterLogic() {
+        // mock 数据
+        SurveyAnswerDO first = insertAnswer(buildAnswer(VERSION, "q_1", choice("m"), "q_4", "服务很好", "q_12", 9));
+        SurveyAnswerDO second = insertAnswer(buildAnswer(VERSION, "q_1", choice("f"), "q_12", 30));
+        SurveyAnswerDO third = insertAnswer(buildAnswer(VERSION, "q_1", choice("f"), "q_12", 20));
+        SurveyAnswerDO fourth = insertAnswer(buildAnswer(VERSION));
+        String filters = "[" + filter("q_4", "like", "服务") + "," + filter("q_12", "gt", "20") + "]";
+        String or = SurveyAnswerFilterLogicEnum.OR.getLogic();
+
+        // 调用，并断言：默认须满足全部条件
+        assertFilterLogic(filters, null);
+        assertFilterLogic(filters, SurveyAnswerFilterLogicEnum.AND.getLogic());
+
+        // 调用，并断言：满足任一条件，不会被数据库初筛漏掉
+        assertFilterLogic(filters, or, second, first);
+        assertFilterLogic("[" + filter("q_4", "like", "服务") + "," + filter("q_12", "is_null", null) + "]", or,
+                fourth, first);
+        assertFilterLogic("[" + filter("$duration", "gt", "9999") + "," + filter("q_12", "eq", "20") + "]", or, third);
+
+        // 调用：按相同条件导出
+        SurveyAnswerExportReqVO exportReqVO = buildExportReqVO(false).setColumns(Collections.singletonList("$id"));
+        exportReqVO.setFilters(filters).setFilterLogic(or);
+        SurveyExportExcelRespBO excel = answerQueryService.getAnswerExcel(exportReqVO, USER_ID);
+        // 断言
+        assertEquals(Arrays.asList(String.valueOf(second.getId()), String.valueOf(first.getId())),
+                convertList(excel.getRows(), row -> row.get(0)));
+    }
+
+    private void assertFilterLogic(String filters, String filterLogic, SurveyAnswerDO... expected) {
+        PageResult<SurveyAnswerRespVO> page = answerQueryService.getAnswerPage(
+                buildPageReqVO(filters).setFilterLogic(filterLogic), USER_ID);
+        assertEquals(convertList(Arrays.asList(expected), SurveyAnswerDO::getId),
+                convertList(page.getList(), SurveyAnswerRespVO::getId), filters);
+        assertEquals((long) expected.length, page.getTotal(), filters);
+    }
+
+    @Test
     public void testGetAnswerPage_filterPage() {
         // mock 数据：跨 2 个读取批次，偶数份选「男」
         List<SurveyAnswerDO> answers = new ArrayList<>();
@@ -282,6 +353,19 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         assertFilter(filter("$dept", "eq", "10"), first);
         assertFilter(filter("$channel", "eq", "wechat"), second);
         assertFilter(filter("$device", "eq", "9"));
+
+        // 调用，并断言：扩展的操作符
+        assertFilter(filter("$duration", "gt", "30"), second);
+        assertFilter(filter("$duration", "lt", "60"), first);
+        assertFilter(filter("$duration", "ne", "60"), first);
+        assertFilter(rangeFilter("$duration", null, "30", "60"), second, first);
+        assertFilter(filter("$duration", "not_null", null), second, first);
+        assertFilter(filter("$dept", "ne", "10"), second);
+        assertFilter(filter("$dept", "is_null", null));
+        assertFilter(filter("$channel", "ne", "wechat"), first);
+        assertFilter(filter("$channel", "not_null", null), second, first);
+        assertFilter(rangeFilter("$total", "score", "10", "10"), second, first);
+        assertFilter(filter("$total", "not_null", null), second, first);
     }
 
     @Test
@@ -289,7 +373,7 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         // mock 数据
         SurveyAnswerDO first = insertAnswer(buildAnswer(VERSION, "q_4", "服务很好").setDuration(30));
         SurveyAnswerDO second = insertAnswer(buildAnswer(VERSION, "q_4", "价格偏高").setDuration(60));
-        insertAnswer(buildAnswer(VERSION, "q_1", choice("m")).setDuration(90));
+        SurveyAnswerDO third = insertAnswer(buildAnswer(VERSION, "q_1", choice("m")).setDuration(90));
 
         // 调用，并断言：由数据库排除不可能符合的答卷，而不是全部读入内存
         assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("q_4").setOp("like").setValue("服务"), first);
@@ -299,6 +383,18 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         // 数值题只能确定答卷答过该题
         assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("q_4").setOp("gte").setValue("1")
                 .setNumValue(BigDecimal.ONE), second, first);
+        assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("q_4").setOp("not_null"), second, first);
+        assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("$duration").setOp("between")
+                .setValue("60").setNumValue(new BigDecimal("60"))
+                .setValue2("90").setNumValue2(new BigDecimal("90")), third, second);
+
+        // 调用，并断言：未作答也满足的条件不初筛
+        for (String op : Arrays.asList("ne", "not_like", "is_null")) {
+            assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("q_4").setOp(op).setValue("服务"),
+                    third, second, first);
+        }
+        assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("$duration").setOp("ne").setValue("60")
+                .setNumValue(new BigDecimal("60")), third, second, first);
     }
 
     private void assertSelected(SurveyAnswerFilterReqBO filter, SurveyAnswerDO... expected) {
@@ -331,6 +427,18 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         assertFilterInvalid("[" + filter("q_1", "eq", "") + "]");
         assertFilterInvalid("[" + filter("q_3", "gte", "abc") + "]");
         assertFilterInvalid("not json");
+
+        // 调用，并断言异常：题型不支持的操作符
+        assertFilterInvalid("[" + filter("q_1", "not_like", "m") + "]");
+        assertFilterInvalid("[" + rangeFilter("q_4", null, "a", "b") + "]");
+
+        // 调用，并断言异常：区间缺少一端、不是合法的数字或日期、起止倒置
+        assertFilterInvalid("[" + filter("q_12", "between", "1") + "]");
+        assertFilterInvalid("[" + rangeFilter("q_12", null, "", "1") + "]");
+        assertFilterInvalid("[" + rangeFilter("q_12", null, "1", "abc") + "]");
+        assertFilterInvalid("[" + rangeFilter("q_12", null, "10", "9") + "]");
+        assertFilterInvalid("[" + rangeFilter("q_9", "start", "2026-01-10", "2026-02-30") + "]");
+        assertFilterInvalid("[" + rangeFilter("q_9", "start", "2026-01-11", "2026-01-10") + "]");
     }
 
     @Test
@@ -1083,12 +1191,13 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         return JsonUtils.toJsonString(map("questionKey", questionKey, "op", op, "value", value));
     }
 
+    private static String rangeFilter(String questionKey, String colKey, String value, String value2) {
+        return JsonUtils.toJsonString(map("questionKey", questionKey, "colKey", colKey, "op", "between",
+                "value", value, "value2", value2));
+    }
+
     private void assertFilter(String filters, SurveyAnswerDO... expected) {
-        PageResult<SurveyAnswerRespVO> page = answerQueryService.getAnswerPage(
-                buildPageReqVO("[" + filters + "]"), USER_ID);
-        assertEquals(convertList(Arrays.asList(expected), SurveyAnswerDO::getId),
-                convertList(page.getList(), SurveyAnswerRespVO::getId), filters);
-        assertEquals((long) expected.length, page.getTotal(), filters);
+        assertFilterLogic("[" + filters + "]", null, expected);
     }
 
     private void assertFilterInvalid(String filters) {

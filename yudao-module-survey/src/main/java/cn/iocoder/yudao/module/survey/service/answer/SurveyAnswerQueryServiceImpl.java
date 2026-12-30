@@ -30,6 +30,7 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterLogicEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyDraftSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveySystemKeyEnum;
@@ -205,7 +206,8 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         if (query.getStatus() != null && ObjUtil.notEqual(query.getStatus(), validStatus)) {
             return null;
         }
-        return query.setStatus(validStatus).setFilters(filters);
+        return query.setStatus(validStatus).setFilters(filters).setFilterLogic(ObjUtil.defaultIfNull(
+                reqVO.getFilterLogic(), SurveyAnswerFilterLogicEnum.AND.getLogic()));
     }
 
     /**
@@ -224,7 +226,7 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         answerMapper.forEachBatch(query, answers -> answers.forEach(answer -> {
             SurveySchema schema = schemaMap.computeIfAbsent(answer.getVersion(),
                     version -> versionService.getSchema(query.getSurveyId(), version));
-            if (SurveyAnswerUtils.matchFilters(query.getFilters(),
+            if (SurveyAnswerUtils.matchFilters(query.getFilters(), query.getFilterLogic(),
                     SurveyItemUtils.buildItemList(answer, schema, needScore))) {
                 matchedAnswers.add(new SurveyAnswerDO().setId(answer.getId())
                         .setClientAnswerId(answer.getClientAnswerId()).setEndTime(answer.getEndTime()));

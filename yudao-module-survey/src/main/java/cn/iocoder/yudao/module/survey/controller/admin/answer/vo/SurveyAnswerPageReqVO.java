@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.survey.controller.admin.answer.vo;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterLogicEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -37,5 +38,9 @@ public class SurveyAnswerPageReqVO extends PageParam {
             example = "[{\"questionKey\":\"q_1\",\"op\":\"eq\",\"value\":\"q_1_o1\"}]")
     @Size(max = 4000, message = "筛选条件过长")
     private String filters;
+
+    @Schema(description = "题目条件之间的关系，参见 SurveyAnswerFilterLogicEnum 枚举；为空时须满足全部条件", example = "and")
+    @InEnum(value = SurveyAnswerFilterLogicEnum.class, message = "条件关系必须是 {value}")
+    private String filterLogic;
 
 }
