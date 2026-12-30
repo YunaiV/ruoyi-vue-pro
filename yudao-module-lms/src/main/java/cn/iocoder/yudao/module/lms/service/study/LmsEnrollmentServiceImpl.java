@@ -4,10 +4,14 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
+import cn.iocoder.yudao.framework.common.util.object.PageUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.course.LmsPortalMyCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentAssignReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentMatrixPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentUpdateDeadlineReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
@@ -23,6 +27,7 @@ import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentGroupStatRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentMatrixRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserSummaryRespBO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
@@ -43,13 +48,16 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BinaryOperator;
 import java.util.function.Function;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
@@ -69,6 +77,23 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
      * 批量刷新选课进度时，每批查询的数量
      */
     private static final int REFRESH_BATCH_SIZE = 100;
+    /**
+     * 学习进度矩阵未指定课程时，默认展示的热门课程数量
+     */
+    private static final int MATRIX_DEFAULT_COURSE_COUNT = 10;
+    /**
+     * 学习进度矩阵最多展示的课程数量
+     */
+    private static final int MATRIX_MAX_COURSE_COUNT = 20;
+    /**
+     * 学习进度矩阵中，同一学员同一课程有多条选课（自主选课与计划选课）时，挑选最优的一条：
+     * 依次比较进度、是否已完成、已完成课时数、编号，越大越优
+     */
+    private static final Comparator<LmsEnrollmentDO> MATRIX_ENROLLMENT_COMPARATOR = Comparator
+            .comparing(LmsEnrollmentDO::getProgress, Comparator.nullsFirst(Comparator.<BigDecimal>naturalOrder()))
+            .thenComparing(enrollment -> LmsEnrollmentStatusEnum.FINISHED.getStatus().equals(enrollment.getStatus()))
+            .thenComparing(enrollment -> ObjUtil.defaultIfNull(enrollment.getFinishedLessonCount(), 0))
+            .thenComparing(LmsEnrollmentDO::getId);
 
     @Resource
     private LmsEnrollmentMapper enrollmentMapper;
@@ -605,6 +630,96 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
 
         // 2. 查询选课分页
         return enrollmentMapper.selectPage(pageReqVO, userIds, deptIds);
+    }
+
+    @Override
+    public LmsEnrollmentMatrixRespBO getEnrollmentMatrixPage(LmsEnrollmentMatrixPageReqVO pageReqVO) {
+        // 1.1 查询符合条件的学员；按部门、编号排序，保证分页稳定
+        List<AdminUserRespDTO> users = getMatrixUserList(pageReqVO.getDeptId(), pageReqVO.getNickname());
+        users.sort(Comparator.comparing(AdminUserRespDTO::getDeptId, Comparator.nullsLast(Comparator.<Long>naturalOrder()))
+                .thenComparing(AdminUserRespDTO::getId));
+        // 1.2 在内存中分页
+        List<AdminUserRespDTO> pageUsers = users;
+        if (ObjUtil.notEqual(pageReqVO.getPageSize(), PageParam.PAGE_SIZE_NONE)) {
+            int start = PageUtils.getStart(pageReqVO);
+            pageUsers = CollUtil.sub(users, start, start + pageReqVO.getPageSize());
+        }
+        // 1.3 查询展示的课程
+        List<LmsCourseDO> courses = getMatrixCourseList(pageReqVO.getCourseIds());
+
+        // 2. 一次查询当前页学员的选课；同一学员同一课程有多条选课时，取进度最优的一条
+        Map<Long, Map<Long, LmsEnrollmentDO>> enrollmentMap = new HashMap<>(); // key：学员用户编号；value：选课 Map，key 为课程编号
+        if (CollUtil.isNotEmpty(pageUsers) && CollUtil.isNotEmpty(courses)) {
+            List<LmsEnrollmentDO> enrollments = enrollmentMapper.selectListByUserIdsAndCourseIds(
+                    convertSet(pageUsers, AdminUserRespDTO::getId), convertSet(courses, LmsCourseDO::getId));
+            enrollments.forEach(enrollment -> enrollmentMap.computeIfAbsent(enrollment.getUserId(), key -> new HashMap<>())
+                    .merge(enrollment.getCourseId(), enrollment, BinaryOperator.maxBy(MATRIX_ENROLLMENT_COMPARATOR)));
+        }
+
+        // 3. 拼接学员行
+        List<LmsEnrollmentMatrixRespBO.Row> rows = convertList(pageUsers, user -> buildMatrixRow(user,
+                enrollmentMap.getOrDefault(user.getId(), Collections.emptyMap())));
+        return new LmsEnrollmentMatrixRespBO().setCourses(courses).setList(rows).setTotal((long) users.size());
+    }
+
+    /**
+     * 获得学习进度矩阵的学员列表，只包含启用的学员
+     *
+     * @param deptId   部门编号，包含子部门；为空时不按部门过滤
+     * @param nickname 学员昵称，模糊匹配；为空时不按昵称过滤
+     * @return 学员列表，可修改
+     */
+    private List<AdminUserRespDTO> getMatrixUserList(Long deptId, String nickname) {
+        // 情况一：按部门过滤，包含子部门；传入昵称时再按昵称过滤
+        if (deptId != null) {
+            Set<Long> deptIds = convertSet(deptApi.getChildDeptList(deptId), DeptRespDTO::getId);
+            deptIds.add(deptId);
+            return filterList(adminUserApi.getUserListByDeptIds(deptIds),
+                    user -> CommonStatusEnum.isEnable(user.getStatus())
+                            && (StrUtil.isBlank(nickname) || StrUtil.containsIgnoreCase(user.getNickname(), nickname)));
+        }
+        // 情况二：只按昵称过滤
+        if (StrUtil.isNotBlank(nickname)) {
+            return filterList(adminUserApi.getUserListByNickname(nickname),
+                    user -> CommonStatusEnum.isEnable(user.getStatus()));
+        }
+        // 情况三：不过滤，查询全部启用的学员
+        return new ArrayList<>(adminUserApi.getUserListByStatus(CommonStatusEnum.ENABLE.getStatus()));
+    }
+
+    /**
+     * 获得学习进度矩阵展示的课程列表
+     *
+     * @param courseIds 指定的课程编号列表；为空时取热门的已发布课程
+     * @return 课程列表；指定课程时按请求顺序排列，并去重、截取前 {@link #MATRIX_MAX_COURSE_COUNT} 门、过滤不存在的课程
+     */
+    private List<LmsCourseDO> getMatrixCourseList(List<Long> courseIds) {
+        if (CollUtil.isEmpty(courseIds)) {
+            return courseService.getPublishedCourseList(MATRIX_DEFAULT_COURSE_COUNT);
+        }
+        List<Long> ids = CollUtil.sub(CollUtil.distinct(courseIds), 0, MATRIX_MAX_COURSE_COUNT);
+        Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(ids);
+        return convertList(ids, courseMap::get);
+    }
+
+    /**
+     * 构建学习进度矩阵的学员行，汇总已选课程数、已完成课程数与平均进度
+     *
+     * @param user          学员
+     * @param enrollmentMap 学员的选课 Map，KEY 为课程编号
+     * @return 学员行
+     */
+    private static LmsEnrollmentMatrixRespBO.Row buildMatrixRow(AdminUserRespDTO user, Map<Long, LmsEnrollmentDO> enrollmentMap) {
+        int finishedCount = filterList(enrollmentMap.values(),
+                enrollment -> LmsEnrollmentStatusEnum.FINISHED.getStatus().equals(enrollment.getStatus())).size();
+        BigDecimal totalProgress = enrollmentMap.values().stream()
+                .map(enrollment -> ObjUtil.defaultIfNull(enrollment.getProgress(), BigDecimal.ZERO))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal avgProgress = enrollmentMap.isEmpty() ? BigDecimal.ZERO
+                : totalProgress.divide(BigDecimal.valueOf(enrollmentMap.size()), 2, RoundingMode.DOWN);
+        return new LmsEnrollmentMatrixRespBO.Row().setUserId(user.getId()).setNickname(user.getNickname())
+                .setDeptId(user.getDeptId()).setEnrolledCourseCount(enrollmentMap.size())
+                .setFinishedCourseCount(finishedCount).setAvgProgress(avgProgress).setEnrollmentMap(enrollmentMap);
     }
 
     @Override

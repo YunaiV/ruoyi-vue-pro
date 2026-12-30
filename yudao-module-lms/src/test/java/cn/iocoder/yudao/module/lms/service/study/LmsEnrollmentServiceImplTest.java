@@ -1,9 +1,12 @@
 package cn.iocoder.yudao.module.lms.service.study;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.course.LmsPortalMyCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentAssignReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentMatrixPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentUpdateDeadlineReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
@@ -29,8 +32,10 @@ import cn.iocoder.yudao.module.lms.service.course.LmsCourseServiceImpl;
 import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentGroupStatRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentMatrixRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserSummaryRespBO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
@@ -983,6 +988,166 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testGetEnrollmentMatrixPage_deptAndNickname() {
+        // mock 数据：两门学习人次相同的热门课程、一门冷门课程，以及一门学习人次最多但已下架的课程
+        LmsCourseDO hotCourse = createCourse(new LmsCourseDO().setStudentCount(5));
+        LmsCourseDO otherHotCourse = createCourse(new LmsCourseDO().setStudentCount(5));
+        LmsCourseDO coldCourse = createCourse(new LmsCourseDO().setStudentCount(1));
+        createCourse(new LmsCourseDO().setStudentCount(100).setStatus(LmsCourseStatusEnum.OFFLINE.getStatus()));
+        // mock 数据：学员 101 学习中一门、完成一门；学员 100 学习中一门；学员 102 没有选课
+        LmsEnrollmentDO learning = createEnrollment(new LmsEnrollmentDO().setUserId(OTHER_STUDENT_ID)
+                .setCourseId(otherHotCourse.getId()).setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()));
+        LmsEnrollmentDO finished = createEnrollment(new LmsEnrollmentDO().setUserId(OTHER_STUDENT_ID)
+                .setCourseId(coldCourse.getId()).setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
+        LmsEnrollmentDO otherDeptLearning = createEnrollment(new LmsEnrollmentDO().setUserId(STUDENT_ID).setDeptId(OTHER_DEPT_ID)
+                .setCourseId(hotCourse.getId()).setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()));
+        updateEnrollmentProgress(learning.getId(), "50", 1);
+        updateEnrollmentProgress(finished.getId(), "100", 2);
+        updateEnrollmentProgress(otherDeptLearning.getId(), "20", 1);
+        // mock 方法：子部门；部门下的学员包含昵称不匹配的、已禁用的
+        when(deptApi.getChildDeptList(eq(DEPT_ID))).thenReturn(Collections.singletonList(new DeptRespDTO().setId(OTHER_DEPT_ID)));
+        when(adminUserApi.getUserListByDeptIds(eq(new HashSet<>(Arrays.asList(DEPT_ID, OTHER_DEPT_ID))))).thenReturn(Arrays.asList(
+                buildUser(STUDENT_ID, "张三", OTHER_DEPT_ID, CommonStatusEnum.ENABLE.getStatus()),
+                buildUser(102L, "张五", DEPT_ID, CommonStatusEnum.ENABLE.getStatus()),
+                buildUser(OTHER_STUDENT_ID, "张四", DEPT_ID, CommonStatusEnum.ENABLE.getStatus()),
+                buildUser(103L, "李四", DEPT_ID, CommonStatusEnum.ENABLE.getStatus()),
+                buildUser(104L, "张六", DEPT_ID, CommonStatusEnum.DISABLE.getStatus())));
+        // 准备参数：第一页，每页 2 名学员
+        LmsEnrollmentMatrixPageReqVO reqVO = new LmsEnrollmentMatrixPageReqVO().setDeptId(DEPT_ID).setNickname("张");
+        reqVO.setPageNo(1);
+        reqVO.setPageSize(2);
+
+        // 调用
+        LmsEnrollmentMatrixRespBO matrix = enrollmentService.getEnrollmentMatrixPage(reqVO);
+        // 断言：默认取已发布的热门课程，按学习人次、编号倒序
+        assertEquals(Arrays.asList(otherHotCourse.getId(), hotCourse.getId(), coldCourse.getId()),
+                convertList(matrix.getCourses(), LmsCourseDO::getId));
+        // 断言：只包含启用且昵称匹配的学员，按部门、编号排序后分页
+        assertEquals(3L, matrix.getTotal());
+        assertEquals(2, matrix.getList().size());
+        assertEquals(Arrays.asList(OTHER_STUDENT_ID, 102L), convertList(matrix.getList(), LmsEnrollmentMatrixRespBO.Row::getUserId));
+        // 断言：学员 101 已选两门、完成一门，平均进度为两门的平均值
+        LmsEnrollmentMatrixRespBO.Row row = matrix.getList().get(0);
+        assertEquals("张四", row.getNickname());
+        assertEquals(DEPT_ID, row.getDeptId());
+        assertEquals(2, row.getEnrolledCourseCount());
+        assertEquals(1, row.getFinishedCourseCount());
+        assertEquals(0, new BigDecimal("75").compareTo(row.getAvgProgress()));
+        assertEquals(2, row.getEnrollmentMap().size());
+        assertEquals(learning.getId(), row.getEnrollmentMap().get(otherHotCourse.getId()).getId());
+        assertEquals(finished.getId(), row.getEnrollmentMap().get(coldCourse.getId()).getId());
+        // 断言：学员 102 没有选课，平均进度为 0
+        LmsEnrollmentMatrixRespBO.Row emptyRow = matrix.getList().get(1);
+        assertEquals(0, emptyRow.getEnrolledCourseCount());
+        assertEquals(0, emptyRow.getFinishedCourseCount());
+        assertEquals(0, BigDecimal.ZERO.compareTo(emptyRow.getAvgProgress()));
+        assertTrue(emptyRow.getEnrollmentMap().isEmpty());
+
+        // 准备参数：第二页
+        reqVO.setPageNo(2);
+
+        // 调用
+        LmsEnrollmentMatrixRespBO secondMatrix = enrollmentService.getEnrollmentMatrixPage(reqVO);
+        // 断言：子部门的学员排在后面
+        assertEquals(3L, secondMatrix.getTotal());
+        assertEquals(1, secondMatrix.getList().size());
+        LmsEnrollmentMatrixRespBO.Row otherDeptRow = secondMatrix.getList().get(0);
+        assertEquals(STUDENT_ID, otherDeptRow.getUserId());
+        assertEquals(OTHER_DEPT_ID, otherDeptRow.getDeptId());
+        assertEquals(1, otherDeptRow.getEnrolledCourseCount());
+        assertEquals(0, new BigDecimal("20").compareTo(otherDeptRow.getAvgProgress()));
+        assertEquals(otherDeptLearning.getId(), otherDeptRow.getEnrollmentMap().get(hotCourse.getId()).getId());
+    }
+
+    @Test
+    public void testGetEnrollmentMatrixPage_courseIds() {
+        // mock 数据：两门课程，一门已下架
+        LmsCourseDO course = createCourse(new LmsCourseDO());
+        LmsCourseDO offlineCourse = createCourse(new LmsCourseDO().setStatus(LmsCourseStatusEnum.OFFLINE.getStatus()));
+        // mock 数据：已下架的课程有自主选课与计划选课，以及进度更高的试学选课
+        LmsEnrollmentDO selfEnrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(offlineCourse.getId())
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()));
+        LmsEnrollmentDO planEnrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(offlineCourse.getId()).setPlanId(PLAN_ID)
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()));
+        LmsEnrollmentDO preview = createEnrollment(new LmsEnrollmentDO().setCourseId(offlineCourse.getId())
+                .setPlanId(LmsEnrollmentDO.PLAN_ID_PREVIEW).setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
+        updateEnrollmentProgress(selfEnrollment.getId(), "20", 1);
+        updateEnrollmentProgress(planEnrollment.getId(), "33.33", 1);
+        updateEnrollmentProgress(preview.getId(), "100", 3);
+        // mock 数据：另一课程有两条进度相同的选课，以及进度更高的已退课选课
+        LmsEnrollmentDO selfNotStarted = createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId()));
+        LmsEnrollmentDO planNotStarted = createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId()).setPlanId(PLAN_ID));
+        LmsEnrollmentDO withdrawn = createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId()).setPlanId(PLAN_ID + 1)
+                .setStatus(LmsEnrollmentStatusEnum.WITHDRAWN.getStatus()));
+        updateEnrollmentProgress(withdrawn.getId(), "90", 2);
+        // mock 方法：全部启用的学员，学员 100 没有部门
+        when(adminUserApi.getUserListByStatus(eq(CommonStatusEnum.ENABLE.getStatus()))).thenReturn(Arrays.asList(
+                buildUser(STUDENT_ID, "张三", null, CommonStatusEnum.ENABLE.getStatus()),
+                buildUser(OTHER_STUDENT_ID, "李四", DEPT_ID, CommonStatusEnum.ENABLE.getStatus())));
+        // 准备参数：指定课程，包含重复与不存在的课程；不分页
+        LmsEnrollmentMatrixPageReqVO reqVO = new LmsEnrollmentMatrixPageReqVO()
+                .setCourseIds(Arrays.asList(offlineCourse.getId(), course.getId(), offlineCourse.getId(), 1024L));
+        reqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
+
+        // 调用
+        LmsEnrollmentMatrixRespBO matrix = enrollmentService.getEnrollmentMatrixPage(reqVO);
+        // 断言：按请求顺序展示课程，去重并过滤不存在的课程
+        assertEquals(Arrays.asList(offlineCourse.getId(), course.getId()), convertList(matrix.getCourses(), LmsCourseDO::getId));
+        // 断言：没有部门的学员排在后面
+        assertEquals(2L, matrix.getTotal());
+        assertEquals(2, matrix.getList().size());
+        assertEquals(Arrays.asList(OTHER_STUDENT_ID, STUDENT_ID), convertList(matrix.getList(), LmsEnrollmentMatrixRespBO.Row::getUserId));
+        // 断言：同一课程取进度最优的选课；进度相同时取编号大的；不含试学与退课
+        LmsEnrollmentMatrixRespBO.Row row = matrix.getList().get(1);
+        assertEquals(2, row.getEnrollmentMap().size());
+        assertEquals(planEnrollment.getId(), row.getEnrollmentMap().get(offlineCourse.getId()).getId());
+        assertEquals(planNotStarted.getId(), row.getEnrollmentMap().get(course.getId()).getId());
+        assertNotEquals(selfNotStarted.getId(), row.getEnrollmentMap().get(course.getId()).getId());
+        // 断言：平均进度保留 2 位小数，向下取整
+        assertEquals(2, row.getEnrolledCourseCount());
+        assertEquals(0, row.getFinishedCourseCount());
+        assertEquals(0, new BigDecimal("16.66").compareTo(row.getAvgProgress()));
+        // 断言：没有选课的学员
+        assertTrue(matrix.getList().get(0).getEnrollmentMap().isEmpty());
+    }
+
+    @Test
+    public void testGetEnrollmentMatrixPage_empty() {
+        // mock 数据：一门已发布课程，学员 100 已选课
+        LmsCourseDO course = createCourse(new LmsCourseDO());
+        createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId()));
+        // 准备参数：部门下没有学员
+        LmsEnrollmentMatrixPageReqVO reqVO = new LmsEnrollmentMatrixPageReqVO().setDeptId(OTHER_DEPT_ID);
+
+        // 调用
+        LmsEnrollmentMatrixRespBO matrix = enrollmentService.getEnrollmentMatrixPage(reqVO);
+        // 断言：没有学员行，课程仍然返回
+        assertEquals(0L, matrix.getTotal());
+        assertTrue(matrix.getList().isEmpty());
+        assertEquals(Collections.singletonList(course.getId()), convertList(matrix.getCourses(), LmsCourseDO::getId));
+
+        // mock 方法：按昵称查询到启用与禁用的学员
+        when(adminUserApi.getUserListByNickname(eq("张"))).thenReturn(Arrays.asList(
+                buildUser(STUDENT_ID, "张三", DEPT_ID, CommonStatusEnum.ENABLE.getStatus()),
+                buildUser(OTHER_STUDENT_ID, "张四", DEPT_ID, CommonStatusEnum.DISABLE.getStatus())));
+        // 准备参数：指定的课程都不存在
+        LmsEnrollmentMatrixPageReqVO noCourseReqVO = new LmsEnrollmentMatrixPageReqVO().setNickname("张")
+                .setCourseIds(Collections.singletonList(1024L));
+
+        // 调用
+        LmsEnrollmentMatrixRespBO noCourseMatrix = enrollmentService.getEnrollmentMatrixPage(noCourseReqVO);
+        // 断言：没有课程列，学员行没有选课
+        assertTrue(noCourseMatrix.getCourses().isEmpty());
+        assertEquals(1L, noCourseMatrix.getTotal());
+        assertEquals(1, noCourseMatrix.getList().size());
+        LmsEnrollmentMatrixRespBO.Row row = noCourseMatrix.getList().get(0);
+        assertEquals(STUDENT_ID, row.getUserId());
+        assertEquals(0, row.getEnrolledCourseCount());
+        assertEquals(0, BigDecimal.ZERO.compareTo(row.getAvgProgress()));
+        assertTrue(row.getEnrollmentMap().isEmpty());
+    }
+
+    @Test
     public void testGetEnrollmentUserSummary() {
         // mock 数据：学员已完成、学习中、未开始的选课
         createEnrollment(new LmsEnrollmentDO().setCourseId(1L)
@@ -1080,6 +1245,18 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
         Map<LocalDate, Long> countMap = enrollmentService.getEnrollmentCreateCountMapGroupByDate(createTime.minusDays(1));
         // 断言：按选课日期统计，开始时间之前的不统计
         assertEquals(Collections.singletonMap(createTime.toLocalDate(), 2L), countMap);
+    }
+
+    private static AdminUserRespDTO buildUser(Long id, String nickname, Long deptId, Integer status) {
+        return new AdminUserRespDTO().setId(id).setNickname(nickname).setDeptId(deptId).setStatus(status);
+    }
+
+    /**
+     * 模拟选课的学习进度与已完成课时数
+     */
+    private void updateEnrollmentProgress(Long id, String progress, Integer finishedLessonCount) {
+        enrollmentMapper.updateById(new LmsEnrollmentDO().setId(id).setProgress(new BigDecimal(progress))
+                .setFinishedLessonCount(finishedLessonCount));
     }
 
     private void mockUserDept() {

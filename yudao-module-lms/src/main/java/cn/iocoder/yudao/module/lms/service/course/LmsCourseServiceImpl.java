@@ -458,6 +458,11 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     }
 
     @Override
+    public List<LmsCourseDO> getPublishedCourseList(int limit) {
+        return courseMapper.selectListByPublished(limit);
+    }
+
+    @Override
     public Long getCourseCountByCertificateTemplateId(Long certificateTemplateId) {
         return courseMapper.selectCountByCertificateTemplateId(certificateTemplateId);
     }

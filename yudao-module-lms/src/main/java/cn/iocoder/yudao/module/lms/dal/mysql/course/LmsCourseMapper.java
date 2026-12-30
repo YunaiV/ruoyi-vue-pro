@@ -156,6 +156,19 @@ public interface LmsCourseMapper extends BaseMapperX<LmsCourseDO> {
     }
 
     /**
+     * 查询已发布的热门课程，按学习人次倒序
+     *
+     * @param limit 数量
+     * @return 课程列表
+     */
+    default List<LmsCourseDO> selectListByPublished(int limit) {
+        return selectListLimitN(new LambdaQueryWrapperX<LmsCourseDO>()
+                .eq(LmsCourseDO::getStatus, LmsCourseStatusEnum.PUBLISHED.getStatus())
+                .orderByDesc(LmsCourseDO::getStudentCount)
+                .orderByDesc(LmsCourseDO::getId), limit);
+    }
+
+    /**
      * 添加可见部门的查询条件：未设置可见部门的课程全员可见，否则可见部门需包含用户所在部门或其上级部门
      *
      * @param query       查询条件

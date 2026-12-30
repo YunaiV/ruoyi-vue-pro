@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.lms.controller.admin.study;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
@@ -10,6 +11,8 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentAssignReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentIdReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentMatrixPageReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentMatrixRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentResetReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentRespVO;
@@ -21,6 +24,7 @@ import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanService;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentMatrixRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserSummaryRespBO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
@@ -43,12 +47,17 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 
 @Tag(name = "管理后台 - LMS 学习档案")
@@ -86,6 +95,42 @@ public class LmsEnrollmentController {
         PageResult<LmsEnrollmentDO> pageResult = enrollmentService.getEnrollmentPage(pageReqVO);
         List<LmsEnrollmentDO> list = pageResult.getList();
         ExcelUtils.write(response, "学习档案.xls", "数据", LmsEnrollmentRespVO.class, buildEnrollmentList(list));
+    }
+
+    @GetMapping("/matrix-page")
+    @Operation(summary = "查询部门学习进度矩阵分页")
+    @PreAuthorize("@ss.hasPermission('lms:study-archive:query')")
+    public CommonResult<LmsEnrollmentMatrixRespVO> getEnrollmentMatrixPage(@Valid LmsEnrollmentMatrixPageReqVO pageReqVO) {
+        LmsEnrollmentMatrixRespBO matrix = enrollmentService.getEnrollmentMatrixPage(pageReqVO);
+        return success(buildEnrollmentMatrix(matrix));
+    }
+
+    @GetMapping("/export-matrix-excel")
+    @Operation(summary = "导出部门学习进度矩阵 Excel")
+    @PreAuthorize("@ss.hasPermission('lms:study-archive:export')")
+    @ApiAccessLog(operateType = EXPORT)
+    public void exportEnrollmentMatrixExcel(@Valid LmsEnrollmentMatrixPageReqVO pageReqVO,
+                                            HttpServletResponse response) throws IOException {
+        pageReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
+        LmsEnrollmentMatrixRespVO matrix = buildEnrollmentMatrix(enrollmentService.getEnrollmentMatrixPage(pageReqVO));
+        // 1. 动态表头：固定列，以及每门课程一列
+        List<List<String>> head = new ArrayList<>(Arrays.asList(Collections.singletonList("学员"),
+                Collections.singletonList("部门"), Collections.singletonList("已选课程数"),
+                Collections.singletonList("已完课程数"), Collections.singletonList("平均进度")));
+        matrix.getCourses().forEach(course -> head.add(Collections.singletonList(course.getName())));
+        // 2. 行数据：未选课的课程填「未选课」
+        List<List<Object>> data = convertList(matrix.getList(), row -> {
+            List<Object> line = new ArrayList<>(Arrays.asList(StrUtil.nullToEmpty(row.getNickname()),
+                    StrUtil.nullToEmpty(row.getDeptName()), row.getEnrolledCourseCount(), row.getFinishedCourseCount(),
+                    row.getAvgProgress().stripTrailingZeros().toPlainString() + "%"));
+            matrix.getCourses().forEach(course -> {
+                LmsEnrollmentMatrixRespVO.Cell cell = row.getCourseProgressMap().get(course.getId());
+                line.add(cell == null ? "未选课" : cell.getProgress().stripTrailingZeros().toPlainString()
+                        + "% (" + cell.getFinishedLessonCount() + "/" + cell.getLessonCount() + ")");
+            });
+            return line;
+        });
+        ExcelUtils.write(response, "部门学习进度矩阵.xls", "进度矩阵", head, data);
     }
 
     // TODO @AI：按照 agents md 规范，需要有 get 前缀么？
@@ -155,6 +200,33 @@ public class LmsEnrollmentController {
             MapUtils.findAndThen(userMap, enrollment.getUserId(), user -> enrollment.setNickname(user.getNickname()));
             MapUtils.findAndThen(deptMap, enrollment.getDeptId(), dept -> enrollment.setDeptName(dept.getName()));
         });
+    }
+
+    private LmsEnrollmentMatrixRespVO buildEnrollmentMatrix(LmsEnrollmentMatrixRespBO matrix) {
+        // 1. 课程列
+        List<LmsEnrollmentMatrixRespVO.Course> courses = convertList(matrix.getCourses(), course ->
+                new LmsEnrollmentMatrixRespVO.Course().setId(course.getId()).setName(course.getName())
+                        .setLessonCount(course.getLessonCount()));
+        Map<Long, LmsCourseDO> courseMap = convertMap(matrix.getCourses(), LmsCourseDO::getId);
+        // 2. 学员行：批量查询部门，逐行拼接课程学习进度
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(matrix.getList(), LmsEnrollmentMatrixRespBO.Row::getDeptId));
+        List<LmsEnrollmentMatrixRespVO.Row> rows = convertList(matrix.getList(), row -> {
+            Map<Long, LmsEnrollmentMatrixRespVO.Cell> cellMap = new HashMap<>();
+            row.getEnrollmentMap().forEach((courseId, enrollment) -> {
+                LmsEnrollmentMatrixRespVO.Cell cell = new LmsEnrollmentMatrixRespVO.Cell().setEnrollmentId(enrollment.getId())
+                        .setStatus(enrollment.getStatus()).setProgress(enrollment.getProgress())
+                        .setFinishedLessonCount(enrollment.getFinishedLessonCount());
+                MapUtils.findAndThen(courseMap, courseId, course -> cell.setLessonCount(course.getLessonCount()));
+                cellMap.put(courseId, cell);
+            });
+            LmsEnrollmentMatrixRespVO.Row respRow = new LmsEnrollmentMatrixRespVO.Row().setUserId(row.getUserId())
+                    .setNickname(row.getNickname()).setEnrolledCourseCount(row.getEnrolledCourseCount())
+                    .setFinishedCourseCount(row.getFinishedCourseCount()).setAvgProgress(row.getAvgProgress())
+                    .setCourseProgressMap(cellMap);
+            MapUtils.findAndThen(deptMap, row.getDeptId(), dept -> respRow.setDeptName(dept.getName()));
+            return respRow;
+        });
+        return new LmsEnrollmentMatrixRespVO().setCourses(courses).setList(rows).setTotal(matrix.getTotal());
     }
 
 }

@@ -231,6 +231,14 @@ public interface LmsCourseService {
     List<LmsCourseDO> getCourseListByName(String name);
 
     /**
+     * 查询已发布的热门课程列表，按学习人次倒序，学习人次相同时按编号倒序
+     *
+     * @param limit 数量
+     * @return 课程列表
+     */
+    List<LmsCourseDO> getPublishedCourseList(int limit);
+
+    /**
      * 查询使用证书模板的课程数量
      *
      * @param certificateTemplateId 证书模板编号
