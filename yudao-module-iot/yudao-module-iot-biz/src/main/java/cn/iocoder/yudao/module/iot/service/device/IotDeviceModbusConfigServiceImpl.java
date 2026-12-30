@@ -18,7 +18,8 @@ import org.springframework.validation.annotation.Validated;
 
 import java.util.List;
 
-import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.invalidParamException;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.*;
 
 /**
  * IoT 设备 Modbus 连接配置 Service 实现类
@@ -87,23 +88,23 @@ public class IotDeviceModbusConfigServiceImpl implements IotDeviceModbusConfigSe
         }
         if (protocolTypeEnum == IotProtocolTypeEnum.MODBUS_TCP_CLIENT) {
             if (StrUtil.isEmpty(saveReqVO.getIp())) {
-                throw invalidParamException("Client 模式下，IP 地址不能为空");
+                throw exception(DEVICE_MODBUS_CONFIG_IP_REQUIRED);
             }
             if (saveReqVO.getPort() == null) {
-                throw invalidParamException("Client 模式下，端口不能为空");
+                throw exception(DEVICE_MODBUS_CONFIG_PORT_REQUIRED);
             }
             if (saveReqVO.getTimeout() == null) {
-                throw invalidParamException("Client 模式下，连接超时时间不能为空");
+                throw exception(DEVICE_MODBUS_CONFIG_TIMEOUT_REQUIRED);
             }
             if (saveReqVO.getRetryInterval() == null) {
-                throw invalidParamException("Client 模式下，重试间隔不能为空");
+                throw exception(DEVICE_MODBUS_CONFIG_RETRY_INTERVAL_REQUIRED);
             }
         } else if (protocolTypeEnum == IotProtocolTypeEnum.MODBUS_TCP_SERVER) {
             if (saveReqVO.getMode() == null) {
-                throw invalidParamException("Server 模式下，工作模式不能为空");
+                throw exception(DEVICE_MODBUS_CONFIG_MODE_REQUIRED);
             }
             if (saveReqVO.getFrameFormat() == null) {
-                throw invalidParamException("Server 模式下，数据帧格式不能为空");
+                throw exception(DEVICE_MODBUS_CONFIG_FRAME_FORMAT_REQUIRED);
             }
         }
     }

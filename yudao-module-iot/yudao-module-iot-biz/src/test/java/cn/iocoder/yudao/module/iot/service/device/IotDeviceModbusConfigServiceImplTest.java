@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
+import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
@@ -76,37 +76,37 @@ public class IotDeviceModbusConfigServiceImplTest extends BaseDbUnitTest {
     public void testSaveDeviceModbusConfig_clientParamMissing() {
         // 逐个缺少 Client 模式的必填参数
         assertSaveParamInvalid(newClientSaveReqVO().setIp(null),
-                IotProtocolTypeEnum.MODBUS_TCP_CLIENT, "Client 模式下，IP 地址不能为空");
+                IotProtocolTypeEnum.MODBUS_TCP_CLIENT, DEVICE_MODBUS_CONFIG_IP_REQUIRED);
         assertSaveParamInvalid(newClientSaveReqVO().setIp(""),
-                IotProtocolTypeEnum.MODBUS_TCP_CLIENT, "Client 模式下，IP 地址不能为空");
+                IotProtocolTypeEnum.MODBUS_TCP_CLIENT, DEVICE_MODBUS_CONFIG_IP_REQUIRED);
         assertSaveParamInvalid(newClientSaveReqVO().setPort(null),
-                IotProtocolTypeEnum.MODBUS_TCP_CLIENT, "Client 模式下，端口不能为空");
+                IotProtocolTypeEnum.MODBUS_TCP_CLIENT, DEVICE_MODBUS_CONFIG_PORT_REQUIRED);
         assertSaveParamInvalid(newClientSaveReqVO().setTimeout(null),
-                IotProtocolTypeEnum.MODBUS_TCP_CLIENT, "Client 模式下，连接超时时间不能为空");
+                IotProtocolTypeEnum.MODBUS_TCP_CLIENT, DEVICE_MODBUS_CONFIG_TIMEOUT_REQUIRED);
         assertSaveParamInvalid(newClientSaveReqVO().setRetryInterval(null),
-                IotProtocolTypeEnum.MODBUS_TCP_CLIENT, "Client 模式下，重试间隔不能为空");
+                IotProtocolTypeEnum.MODBUS_TCP_CLIENT, DEVICE_MODBUS_CONFIG_RETRY_INTERVAL_REQUIRED);
     }
 
     @Test
     public void testSaveDeviceModbusConfig_serverParamMissing() {
         // 逐个缺少 Server 模式的必填参数
         assertSaveParamInvalid(newServerSaveReqVO().setMode(null),
-                IotProtocolTypeEnum.MODBUS_TCP_SERVER, "Server 模式下，工作模式不能为空");
+                IotProtocolTypeEnum.MODBUS_TCP_SERVER, DEVICE_MODBUS_CONFIG_MODE_REQUIRED);
         assertSaveParamInvalid(newServerSaveReqVO().setFrameFormat(null),
-                IotProtocolTypeEnum.MODBUS_TCP_SERVER, "Server 模式下，数据帧格式不能为空");
+                IotProtocolTypeEnum.MODBUS_TCP_SERVER, DEVICE_MODBUS_CONFIG_FRAME_FORMAT_REQUIRED);
     }
 
     /**
      * 断言保存时返回统一的参数错误，并且没有写库
      */
     private void assertSaveParamInvalid(IotDeviceModbusConfigSaveReqVO reqVO, IotProtocolTypeEnum protocolType,
-                                        String message) {
+                                        ErrorCode errorCode) {
         // mock 方法
         mockDevice(reqVO.getDeviceId(), protocolType);
 
         // 调用，并断言异常
         assertServiceException(() -> modbusConfigService.saveDeviceModbusConfig(reqVO),
-                new ErrorCode(BAD_REQUEST.getCode(), message));
+                errorCode);
         // 断言：没有插入
         assertEquals(0, modbusConfigMapper.selectCount());
     }
