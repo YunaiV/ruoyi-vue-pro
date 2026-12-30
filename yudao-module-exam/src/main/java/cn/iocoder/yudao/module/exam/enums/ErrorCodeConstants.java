@@ -89,6 +89,9 @@ public interface ErrorCodeConstants {
     ErrorCode ANSWER_NOT_VISIBLE = new ErrorCode(1_075_006_012, "成绩未公布，暂时不能查看答卷");
     ErrorCode ANSWER_PASSED = new ErrorCode(1_075_006_013, "您已通过考试，无需再考");
     ErrorCode ANSWER_CONTENT_INVALID = new ErrorCode(1_075_006_014, "作答内容不正确");
+    ErrorCode ANSWER_AUDIO_PLAY_EXCEED = new ErrorCode(1_075_006_015, "听力音频播放次数已达上限");
+    ErrorCode ANSWER_SESSION_INVALID = new ErrorCode(1_075_006_016, "考场会话已失效，请重新进入考场");
+    ErrorCode ANSWER_AUDIO_NOT_EXISTS = new ErrorCode(1_075_006_017, "试题没有听力音频");
 
     // ========== 阅卷 1-075-007-000 ==========
     ErrorCode MARK_NO_PERMISSION = new ErrorCode(1_075_007_000, "没有该考试的阅卷权限");

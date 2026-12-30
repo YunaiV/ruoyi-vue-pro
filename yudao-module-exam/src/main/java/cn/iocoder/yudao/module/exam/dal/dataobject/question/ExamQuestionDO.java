@@ -43,6 +43,14 @@ public class ExamQuestionDO extends TenantBaseDO {
      * Excel 导入的行数上限
      */
     public static final int EXCEL_IMPORT_MAX_COUNT = 1000;
+    /**
+     * 题干音频、视频地址的最大长度
+     */
+    public static final int MEDIA_URL_MAX_LENGTH = 512;
+    /**
+     * 考场听力播放次数的上限
+     */
+    public static final int AUDIO_PLAY_LIMIT_MAX = 20;
 
     /**
      * 试题编号
@@ -92,6 +100,11 @@ public class ExamQuestionDO extends TenantBaseDO {
      */
     @TableField(typeHandler = JacksonTypeHandler.class)
     private ScoreRule scoreRule;
+    /**
+     * 多媒体配置；未配置音频、视频时，为空或空对象
+     */
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private MediaConfig mediaConfig;
     /**
      * 答案解析（HTML 格式）
      */
@@ -195,6 +208,27 @@ public class ExamQuestionDO extends TenantBaseDO {
     }
 
     /**
+     * 多媒体配置
+     */
+    @Data
+    public static class MediaConfig {
+
+        /**
+         * 题干音频地址
+         */
+        private String audioUrl;
+        /**
+         * 考场听力最大播放次数，范围为 1 到 {@link #AUDIO_PLAY_LIMIT_MAX}；为空或小于等于 0 表示不限制
+         */
+        private Integer audioPlayLimit;
+        /**
+         * 题干视频地址
+         */
+        private String videoUrl;
+
+    }
+
+    /**
      * 试题快照
      *
      * 使用方：
@@ -202,7 +236,7 @@ public class ExamQuestionDO extends TenantBaseDO {
      * 2. {@link ExamAnswerQuestionDO#getSnapshot()}：考生开考抽题时，从试卷试题的快照复制
      * 3. ExamPracticeServiceImpl：刷题判分时，由 {@link ExamQuestionDO} 临时转换后传入判分引擎，不存储
      *
-     * 与 {@link ExamQuestionDO} 的差异：只保留作答、展示、判分所需的 7 个字段，
+     * 与 {@link ExamQuestionDO} 的差异：只保留作答、展示、判分所需的 8 个字段，
      * 不含 id、bankId、knowledgeId、difficulty、defaultScore、status 等题库管理字段，
      * 避免原题修改或删除后，影响历史试卷与答卷
      */
@@ -231,6 +265,10 @@ public class ExamQuestionDO extends TenantBaseDO {
          * 判分规则
          */
         private ScoreRule scoreRule;
+        /**
+         * 多媒体配置
+         */
+        private MediaConfig mediaConfig;
         /**
          * 答案解析（HTML 格式）
          */

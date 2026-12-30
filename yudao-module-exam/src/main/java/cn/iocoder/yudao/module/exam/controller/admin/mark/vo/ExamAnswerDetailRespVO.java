@@ -109,6 +109,9 @@ public class ExamAnswerDetailRespVO {
         @Schema(description = "题干", requiredMode = Schema.RequiredMode.REQUIRED, example = "简述应急处置步骤")
         private String stem;
 
+        @Schema(description = "多媒体配置")
+        private ExamQuestionDO.MediaConfig mediaConfig;
+
         @Schema(description = "选项列表，按考生看到的顺序")
         private List<ExamQuestionDO.Option> options;
 

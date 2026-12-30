@@ -22,6 +22,9 @@ public class ExamPortalPracticeQuestionRespVO {
     @Schema(description = "题干", requiredMode = Schema.RequiredMode.REQUIRED, example = "火警电话是？")
     private String stem;
 
+    @Schema(description = "多媒体配置")
+    private ExamQuestionDO.MediaConfig mediaConfig;
+
     @Schema(description = "选项列表")
     private List<ExamQuestionDO.Option> options;
 

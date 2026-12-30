@@ -101,7 +101,8 @@ public class ExamPortalUserQuestionController {
                 return respVO;
             }
             respVO.setStemText(ExamHtmlUtils.toSummary(question.getStem()))
-                    .setStem(question.getStem()).setOptions(question.getOptions());
+                    .setStem(question.getStem()).setMediaConfig(question.getMediaConfig())
+                    .setOptions(question.getOptions());
             if (answerVisibleMap.getOrDefault(userQuestion.getId(), false)) {
                 respVO.setStandardAnswer(question.getStandardAnswer()).setAnalysis(question.getAnalysis());
             }

@@ -12,6 +12,8 @@ import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortal
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerDetailRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerEnterReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerEnterRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerPlayAudioReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerPlayAudioRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerStartReqVO;
@@ -126,6 +128,13 @@ public class ExamPortalAnswerController {
     @PreAuthorize("@ss.hasPermission('exam:portal-exam:query')")
     public CommonResult<ExamPortalAnswerStateRespVO> reportSwitch(@Valid @RequestBody ExamPortalAnswerBaseReqVO reqVO) {
         return success(answerService.reportSwitch(reqVO, ServletUtils.getClientIP(), getLoginUserId()));
+    }
+
+    @PostMapping("/play-audio")
+    @Operation(summary = "播放听力音频", description = "每次开始播放前调用，记录 1 次播放；达到播放上限时报错")
+    @PreAuthorize("@ss.hasPermission('exam:portal-exam:query')")
+    public CommonResult<ExamPortalAnswerPlayAudioRespVO> playAudio(@Valid @RequestBody ExamPortalAnswerPlayAudioReqVO reqVO) {
+        return success(answerService.playAudio(reqVO, getLoginUserId()));
     }
 
     @PostMapping("/submit")
@@ -243,6 +252,7 @@ public class ExamPortalAnswerController {
         ExamPortalAnswerDetailRespVO.Question respVO = new ExamPortalAnswerDetailRespVO.Question()
                 .setId(question.getId()).setSectionKey(question.getSectionKey()).setSort(question.getSort())
                 .setType(question.getQuestionType()).setFullScore(question.getFullScore()).setStem(snapshot.getStem())
+                .setMediaConfig(snapshot.getMediaConfig())
                 .setOptions(convertList(question.getOptionOrder(), optionMap::get))
                 .setUserAnswer(question.getUserAnswer());
         // 答案不可见时，逐题的得分与对错也会泄露答案，因此一并隐藏

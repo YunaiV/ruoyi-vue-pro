@@ -3,7 +3,7 @@ package cn.iocoder.yudao.module.exam.service.question;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminationSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperComposeSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperSaveReqVO;
@@ -30,6 +30,7 @@ import cn.iocoder.yudao.module.exam.dal.mysql.bank.ExamBankMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.category.ExamCategoryMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.practice.ExamUserQuestionMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.question.ExamQuestionMapper;
+import cn.iocoder.yudao.module.exam.dal.redis.answer.ExamAnswerAudioRedisDAO;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerResultEnum;
 import cn.iocoder.yudao.module.exam.enums.category.ExamCategoryTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScopeTypeEnum;
@@ -57,6 +58,7 @@ import cn.iocoder.yudao.module.infra.api.config.ConfigApi;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.github.yulichang.autoconfigure.MybatisPlusJoinAutoConfiguration;
 import jakarta.annotation.Resource;
 import org.apache.fesod.sheet.FesodSheet;
 import org.junit.jupiter.api.BeforeEach;
@@ -102,11 +104,13 @@ import static org.mockito.Mockito.lenient;
  *
  * @author 芋道源码
  */
-@ImportAutoConfiguration(TransactionAutoConfiguration.class) // 开启事务，使 @Transactional 与 TransactionTemplate 生效
+@ImportAutoConfiguration({TransactionAutoConfiguration.class, // 开启事务，使 @Transactional 与 TransactionTemplate 生效
+        MybatisPlusJoinAutoConfiguration.class}) // 支持联表查询；需要在 MyBatis Plus 之后加载，所以不放在 @Import 中
 @Import({ExamCategoryServiceImpl.class, ExamBankServiceImpl.class, ExamQuestionServiceImpl.class,
         ExamPaperServiceImpl.class, ExamExaminationServiceImpl.class, ExamCandidateServiceImpl.class,
-        ExamAnswerServiceImpl.class, ExamUserQuestionServiceImpl.class})
-public class ExamQuestionServiceImplTest extends BaseDbUnitTest {
+        ExamAnswerServiceImpl.class, ExamUserQuestionServiceImpl.class,
+        ExamAnswerAudioRedisDAO.class})
+public class ExamQuestionServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static final Long USER_ID_A = 101L;
     private static final Long USER_ID_B = 102L;
@@ -292,6 +296,55 @@ public class ExamQuestionServiceImplTest extends BaseDbUnitTest {
         ExamAnswerQuestionDO answerQuestion = getAnswerQuestion(answerId, blank);
         assertEquals(ExamAnswerResultEnum.PARTIAL.getResult(), answerQuestion.getResult());
         assertEquals(0, BigDecimal.ONE.compareTo(answerQuestion.getFinalScore()));
+    }
+
+    @Test
+    public void testCreateQuestion_mediaConfig() {
+        // 准备参数：地址的首尾有空白
+        ExamQuestionSaveReqVO reqVO = buildSingleReqVO(single.getBankId()).setMediaConfig(new ExamQuestionDO.MediaConfig()
+                .setAudioUrl(" https://www.iocoder.cn/listen.mp3 ").setAudioPlayLimit(2).setVideoUrl("/video.mp4"));
+
+        // 调用
+        Long questionId = questionService.createQuestion(reqVO);
+        // 断言：去掉空白后存储
+        ExamQuestionDO.MediaConfig mediaConfig = questionMapper.selectById(questionId).getMediaConfig();
+        assertEquals("https://www.iocoder.cn/listen.mp3", mediaConfig.getAudioUrl());
+        assertEquals(2, mediaConfig.getAudioPlayLimit());
+        assertEquals("/video.mp4", mediaConfig.getVideoUrl());
+    }
+
+    @Test
+    public void testCreateQuestion_mediaConfigInvalid() {
+        // 准备参数：音频地址的协议、播放上限都不正确
+        ExamQuestionSaveReqVO reqVO = buildSingleReqVO(single.getBankId()).setMediaConfig(new ExamQuestionDO.MediaConfig()
+                .setAudioUrl("javascript:alert(1)").setAudioPlayLimit(21));
+
+        // 调用，并断言异常
+        assertServiceException(() -> questionService.createQuestion(reqVO), QUESTION_INVALID,
+                "题干音频地址必须以 http://、https:// 或 / 开头；听力限播次数必须在 1 到 20 之间");
+    }
+
+    @Test
+    public void testUpdateQuestion_clearMediaConfig() {
+        // mock 数据：配置了音频与视频的试题
+        Long questionId = questionService.createQuestion(buildSingleReqVO(single.getBankId())
+                .setMediaConfig(new ExamQuestionDO.MediaConfig().setAudioUrl("/listen.mp3").setAudioPlayLimit(2)
+                        .setVideoUrl("/video.mp4")));
+
+        // 调用：只删除音频
+        questionService.updateQuestion(buildSingleReqVO(single.getBankId()).setId(questionId)
+                .setMediaConfig(new ExamQuestionDO.MediaConfig().setAudioUrl("").setAudioPlayLimit(2)
+                        .setVideoUrl("/video.mp4")));
+        // 断言：播放上限随音频一起清空，视频保留
+        ExamQuestionDO.MediaConfig mediaConfig = questionMapper.selectById(questionId).getMediaConfig();
+        assertNull(mediaConfig.getAudioUrl());
+        assertNull(mediaConfig.getAudioPlayLimit());
+        assertEquals("/video.mp4", mediaConfig.getVideoUrl());
+
+        // 调用：音频、视频都删除
+        questionService.updateQuestion(buildSingleReqVO(single.getBankId()).setId(questionId).setMediaConfig(null));
+        // 断言：不残留旧的地址
+        assertEquals(new ExamQuestionDO.MediaConfig(), questionMapper.selectById(questionId).getMediaConfig());
     }
 
     @Test

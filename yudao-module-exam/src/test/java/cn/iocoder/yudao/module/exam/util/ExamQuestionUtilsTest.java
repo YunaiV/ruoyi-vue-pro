@@ -114,6 +114,50 @@ public class ExamQuestionUtilsTest {
     }
 
     @Test
+    public void testNormalize_mediaConfig() {
+        // 准备参数：没有音频，但填写了播放上限
+        ExamQuestionSaveReqVO reqVO = buildChoice(ExamQuestionTypeEnum.SINGLE, "A", "A", "B")
+                .setMediaConfig(new ExamQuestionDO.MediaConfig().setAudioUrl(" ").setAudioPlayLimit(2).setVideoUrl(" /video.mp4 "));
+
+        // 调用
+        ExamQuestionUtils.normalize(reqVO);
+        // 断言：空白地址归一为 null，并清空播放上限
+        assertEquals(new ExamQuestionDO.MediaConfig().setVideoUrl("/video.mp4"), reqVO.getMediaConfig());
+
+        // 调用：音频、视频都没有
+        reqVO.setMediaConfig(new ExamQuestionDO.MediaConfig().setAudioUrl("").setVideoUrl(" "));
+        ExamQuestionUtils.normalize(reqVO);
+        // 断言
+        assertNull(reqVO.getMediaConfig());
+    }
+
+    @Test
+    public void testValidate_mediaConfig() {
+        // 准备参数
+        ExamQuestionSaveReqVO reqVO = buildChoice(ExamQuestionTypeEnum.SINGLE, "A", "A", "B");
+        String maxLengthUrl = "/" + "a".repeat(ExamQuestionDO.MEDIA_URL_MAX_LENGTH - 1);
+
+        // 调用，并断言：地址长度、播放上限在边界上时通过
+        reqVO.setMediaConfig(new ExamQuestionDO.MediaConfig().setAudioUrl(maxLengthUrl).setAudioPlayLimit(1)
+                .setVideoUrl("http://www.iocoder.cn/video.mp4"));
+        assertTrue(validate(reqVO).isEmpty());
+        reqVO.getMediaConfig().setAudioPlayLimit(ExamQuestionDO.AUDIO_PLAY_LIMIT_MAX);
+        assertTrue(validate(reqVO).isEmpty());
+
+        // 调用，并断言：播放上限超出范围
+        reqVO.getMediaConfig().setAudioPlayLimit(0);
+        assertError(reqVO, "听力限播次数必须在 1 到 20 之间");
+        reqVO.getMediaConfig().setAudioPlayLimit(ExamQuestionDO.AUDIO_PLAY_LIMIT_MAX + 1);
+        assertError(reqVO, "听力限播次数必须在 1 到 20 之间");
+
+        // 调用，并断言：地址超长、协议不正确
+        reqVO.setMediaConfig(new ExamQuestionDO.MediaConfig().setAudioUrl(maxLengthUrl + "a"));
+        assertError(reqVO, "题干音频地址长度不能超过 512 个字符");
+        reqVO.setMediaConfig(new ExamQuestionDO.MediaConfig().setVideoUrl("ftp://www.iocoder.cn/video.mp4"));
+        assertError(reqVO, "题干视频地址必须以");
+    }
+
+    @Test
     public void testValidate_judge() {
         // 准备参数
         ExamQuestionSaveReqVO reqVO = new ExamQuestionSaveReqVO().setType(ExamQuestionTypeEnum.JUDGE.getType())

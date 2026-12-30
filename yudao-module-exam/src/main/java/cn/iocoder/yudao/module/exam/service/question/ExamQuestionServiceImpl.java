@@ -104,10 +104,13 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
         updateReqVO.setType(question.getType());
         validateQuestionContent(updateReqVO);
 
-        // 2. 更新；选项为空时也写入空数组，避免残留旧选项
+        // 2. 更新；选项、多媒体配置为空时也写入空数组、空对象，避免残留旧内容
         ExamQuestionDO updateObj = buildQuestion(updateReqVO);
         if (updateObj.getOptions() == null) {
             updateObj.setOptions(Collections.emptyList());
+        }
+        if (updateObj.getMediaConfig() == null) {
+            updateObj.setMediaConfig(new ExamQuestionDO.MediaConfig());
         }
         questionMapper.updateById(updateObj);
 
@@ -142,7 +145,7 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
         ExamQuestionDO question = BeanUtils.toBean(reqVO, ExamQuestionDO.class);
         // 复杂对象直接引用，避免属性复制时丢失泛型
         question.setOptions(reqVO.getOptions()).setStandardAnswer(reqVO.getStandardAnswer())
-                .setScoreRule(reqVO.getScoreRule());
+                .setScoreRule(reqVO.getScoreRule()).setMediaConfig(reqVO.getMediaConfig());
         return question;
     }
 

@@ -288,7 +288,8 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
                     .forEach(key -> optionCounts.merge(key, 1, Integer::sum));
         }
         return new ExamQuestionOptionStatRespVO().setQuestionId(questionId).setQuestionType(snapshot.getType())
-                .setStem(snapshot.getStem()).setOptions(snapshot.getOptions()).setStandardAnswer(snapshot.getStandardAnswer())
+                .setStem(snapshot.getStem()).setMediaConfig(snapshot.getMediaConfig())
+                .setOptions(snapshot.getOptions()).setStandardAnswer(snapshot.getStandardAnswer())
                 .setAnswerCount(questions.size()).setOptionCounts(optionCounts)
                 .setEmptyCount(filterList(questions, question ->
                         ExamScoreUtils.isEmptyAnswer(question.getUserAnswer())).size());

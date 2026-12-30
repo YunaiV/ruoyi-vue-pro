@@ -175,7 +175,8 @@ public class ExamPracticeServiceImpl implements ExamPracticeService {
         // 逐个设置字段，避免返回答案与解析
         ExamPortalPracticeQuestionRespVO respVO = new ExamPortalPracticeQuestionRespVO()
                 .setId(question.getId()).setType(question.getType())
-                .setDifficulty(question.getDifficulty()).setStem(question.getStem()).setOptions(question.getOptions())
+                .setDifficulty(question.getDifficulty()).setStem(question.getStem())
+                .setMediaConfig(question.getMediaConfig()).setOptions(question.getOptions())
                 .setBlankCount(ObjUtil.equal(question.getType(), ExamQuestionTypeEnum.BLANK.getType())
                         ? ExamQuestionUtils.getBlankCount(question.getStem()) : null)
                 .setFavorite(userQuestion != null && userQuestion.getFavorite());

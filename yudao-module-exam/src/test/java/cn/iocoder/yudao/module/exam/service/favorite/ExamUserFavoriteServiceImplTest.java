@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.exam.service.favorite;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamCandidateDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.exam.dal.mysql.bank.ExamBankMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.exam.ExamCandidateMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.exam.ExamExaminationMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.favorite.ExamUserFavoriteMapper;
+import cn.iocoder.yudao.module.exam.dal.redis.answer.ExamAnswerAudioRedisDAO;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamCandidateStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamExaminationStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.favorite.ExamFavoriteBizTypeEnum;
@@ -25,6 +26,7 @@ import cn.iocoder.yudao.module.exam.service.question.ExamQuestionServiceImpl;
 import cn.iocoder.yudao.module.infra.api.config.ConfigApi;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import com.github.yulichang.autoconfigure.MybatisPlusJoinAutoConfiguration;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -48,11 +50,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * @author 芋道源码
  */
-@ImportAutoConfiguration(TransactionAutoConfiguration.class) // 开启事务，使 @Transactional 与 TransactionTemplate 生效
+@ImportAutoConfiguration({TransactionAutoConfiguration.class, // 开启事务，使 @Transactional 与 TransactionTemplate 生效
+        MybatisPlusJoinAutoConfiguration.class}) // 支持联表查询；需要在 MyBatis Plus 之后加载，所以不放在 @Import 中
 @Import({ExamCategoryServiceImpl.class, ExamBankServiceImpl.class, ExamQuestionServiceImpl.class,
         ExamPaperServiceImpl.class, ExamExaminationServiceImpl.class, ExamCandidateServiceImpl.class,
-        ExamAnswerServiceImpl.class, ExamUserQuestionServiceImpl.class, ExamUserFavoriteServiceImpl.class})
-public class ExamUserFavoriteServiceImplTest extends BaseDbUnitTest {
+        ExamAnswerServiceImpl.class, ExamUserQuestionServiceImpl.class, ExamUserFavoriteServiceImpl.class,
+        ExamAnswerAudioRedisDAO.class})
+public class ExamUserFavoriteServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static final Long USER_ID_A = 101L;
     private static final Long USER_ID_B = 102L;

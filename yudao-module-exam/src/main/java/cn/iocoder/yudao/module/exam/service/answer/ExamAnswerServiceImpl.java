@@ -17,6 +17,8 @@ import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortal
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerEnterRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerItemReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerNoticeRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerPlayAudioReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerPlayAudioRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerStartReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerStateRespVO;
@@ -31,6 +33,7 @@ import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.mysql.answer.ExamAnswerEventMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.answer.ExamAnswerMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.answer.ExamAnswerQuestionMapper;
+import cn.iocoder.yudao.module.exam.dal.redis.answer.ExamAnswerAudioRedisDAO;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerMarkStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerResultEnum;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerStatusEnum;
@@ -118,6 +121,9 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
     private ExamAnswerQuestionMapper answerQuestionMapper;
     @Resource
     private ExamAnswerEventMapper answerEventMapper;
+
+    @Resource
+    private ExamAnswerAudioRedisDAO answerAudioRedisDAO;
 
     @Resource
     private ExamExaminationService examService;
@@ -306,6 +312,7 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
         // 3. 拼接试题
         ExamPaperDO paper = paperService.getPaper(answer.getPaperId());
         List<ExamAnswerQuestionDO> questions = answerQuestionMapper.selectListByAnswerId(answer.getId());
+        Map<Long, Integer> audioPlayCountMap = answerAudioRedisDAO.getPlayCountMap(answer.getId());
         respVO.setSessionToken(sessionToken).setExaminationId(exam.getId()).setExamName(exam.getName())
                 .setFullScore(answer.getFullScore())
                 .setMinSubmitTime(answer.getStartTime().plusMinutes(exam.getMinSubmitMinutes()))
@@ -313,17 +320,27 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
                 .setForbidCopy(ExamAnswerUtils.isForbidCopy(exam))
                 .setSections(convertList(paper.getSections(), section -> new ExamPortalAnswerEnterRespVO.Section()
                         .setKey(section.getKey()).setTitle(section.getTitle())))
-                .setQuestions(convertList(questions, this::buildPortalAnswerQuestion));
+                .setQuestions(convertList(questions, question -> buildPortalAnswerQuestion(
+                        question, audioPlayCountMap.getOrDefault(question.getId(), 0))));
         return respVO;
     }
 
-    private ExamPortalAnswerEnterRespVO.Question buildPortalAnswerQuestion(ExamAnswerQuestionDO question) {
+    /**
+     * 构建考场试题：只包含答题需要的字段，不返回标准答案、解析与判分规则
+     *
+     * @param question 答卷试题
+     * @param audioPlayCount 听力音频已播放次数
+     * @return 考场试题
+     */
+    private ExamPortalAnswerEnterRespVO.Question buildPortalAnswerQuestion(ExamAnswerQuestionDO question,
+                                                                           Integer audioPlayCount) {
         ExamQuestionDO.Snapshot snapshot = question.getSnapshot();
         Map<String, ExamQuestionDO.Option> optionMap = convertMap(snapshot.getOptions(), ExamQuestionDO.Option::getKey);
         boolean blank = ObjUtil.equal(question.getQuestionType(), ExamQuestionTypeEnum.BLANK.getType());
         return new ExamPortalAnswerEnterRespVO.Question().setId(question.getId()).setSectionKey(question.getSectionKey())
                 .setSort(question.getSort()).setType(question.getQuestionType()).setFullScore(question.getFullScore())
                 .setRuleText(ExamAnswerUtils.getRuleText(snapshot)).setStem(snapshot.getStem())
+                .setMediaConfig(snapshot.getMediaConfig()).setAudioPlayCount(audioPlayCount)
                 .setOptions(convertList(question.getOptionOrder(), optionMap::get))
                 .setBlankCount(blank ? ExamQuestionUtils.getBlankCount(snapshot.getStem()) : null)
                 .setAllowAttachment(snapshot.getAllowAttachment()).setUserAnswer(question.getUserAnswer())
@@ -422,6 +439,35 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
         }
         submitAnswer(answer.getId(), ExamSubmitTypeEnum.SWITCH.getType());
         return true;
+    }
+
+    @Override
+    public ExamPortalAnswerPlayAudioRespVO playAudio(ExamPortalAnswerPlayAudioReqVO reqVO, Long userId) {
+        // 1.1 校验本人的答卷，且在答题中、会话有效
+        ExamAnswerDO answer = validateAnswer(reqVO.getAnswerId(), userId);
+        Integer result = getSessionResult(answer, reqVO.getSessionToken());
+        if (ExamPortalAnswerResultEnum.SUBMITTED.getResult().equals(result)) {
+            throw exception(ANSWER_NOT_ANSWERING);
+        }
+        if (ExamPortalAnswerResultEnum.KICKED.getResult().equals(result)) {
+            throw exception(ANSWER_SESSION_INVALID);
+        }
+        // 1.2 校验试题属于该答卷，且有听力音频
+        ExamAnswerQuestionDO question = answerQuestionMapper.selectByIdAndAnswerId(reqVO.getQuestionId(), answer.getId());
+        ExamQuestionDO.MediaConfig mediaConfig = question != null ? question.getSnapshot().getMediaConfig() : null;
+        if (mediaConfig == null || StrUtil.isEmpty(mediaConfig.getAudioUrl())) {
+            throw exception(ANSWER_AUDIO_NOT_EXISTS);
+        }
+
+        // 2. 增加播放次数；超过上限时不增加
+        Integer limit = mediaConfig.getAudioPlayLimit();
+        int playCount = answerAudioRedisDAO.incrementPlayCount(answer.getId(), question.getId(), limit);
+        if (playCount < 0) {
+            throw exception(ANSWER_AUDIO_PLAY_EXCEED);
+        }
+        boolean limited = limit != null && limit > 0;
+        return new ExamPortalAnswerPlayAudioRespVO().setAudioPlayCount(playCount)
+                .setAudioPlayLimit(limited ? limit : null).setRemainingCount(limited ? limit - playCount : null);
     }
 
     // ========== 考生作答：交卷 ==========

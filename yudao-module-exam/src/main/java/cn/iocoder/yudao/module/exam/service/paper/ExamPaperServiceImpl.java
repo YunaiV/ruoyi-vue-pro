@@ -583,8 +583,8 @@ public class ExamPaperServiceImpl implements ExamPaperService {
     private ExamQuestionDO.Snapshot buildSnapshot(ExamQuestionDO question, ExamQuestionDO.ScoreRule scoreRule) {
         return new ExamQuestionDO.Snapshot().setType(question.getType()).setStem(question.getStem())
                 .setOptions(question.getOptions()).setStandardAnswer(question.getStandardAnswer())
-                .setScoreRule(getScoreRule(scoreRule, question)).setAnalysis(question.getAnalysis())
-                .setAllowAttachment(question.getAllowAttachment());
+                .setScoreRule(getScoreRule(scoreRule, question)).setMediaConfig(question.getMediaConfig())
+                .setAnalysis(question.getAnalysis()).setAllowAttachment(question.getAllowAttachment());
     }
 
     @Override
@@ -662,9 +662,10 @@ public class ExamPaperServiceImpl implements ExamPaperService {
         ExamQuestionDO.Snapshot snapshot = item.getSnapshot();
         return new ExamPaperPreviewRespVO.Question()
                 .setQuestionId(item.getQuestionId()).setSort(sort).setType(snapshot.getType())
-                .setScore(item.getScore()).setStem(snapshot.getStem()).setOptions(snapshot.getOptions())
-                .setAllowAttachment(snapshot.getAllowAttachment()).setStandardAnswer(snapshot.getStandardAnswer())
-                .setScoreRule(snapshot.getScoreRule()).setAnalysis(snapshot.getAnalysis());
+                .setScore(item.getScore()).setStem(snapshot.getStem()).setMediaConfig(snapshot.getMediaConfig())
+                .setOptions(snapshot.getOptions()).setAllowAttachment(snapshot.getAllowAttachment())
+                .setStandardAnswer(snapshot.getStandardAnswer()).setScoreRule(snapshot.getScoreRule())
+                .setAnalysis(snapshot.getAnalysis());
     }
 
     @Override

@@ -3,7 +3,7 @@ package cn.iocoder.yudao.module.exam.service.practice;
 import cn.hutool.core.util.IdUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminationSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperComposeSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.paper.vo.ExamPaperSaveReqVO;
@@ -30,6 +30,7 @@ import cn.iocoder.yudao.module.exam.dal.mysql.exam.ExamExaminationMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.practice.ExamPracticeRecordMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.practice.ExamUserQuestionMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.question.ExamQuestionMapper;
+import cn.iocoder.yudao.module.exam.dal.redis.answer.ExamAnswerAudioRedisDAO;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerResultEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScopeTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamScoreStrategyEnum;
@@ -56,6 +57,7 @@ import cn.iocoder.yudao.module.infra.api.config.ConfigApi;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.github.yulichang.autoconfigure.MybatisPlusJoinAutoConfiguration;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -95,11 +97,13 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-@ImportAutoConfiguration(TransactionAutoConfiguration.class) // 开启事务，使 @Transactional 与 TransactionTemplate 生效
+@ImportAutoConfiguration({TransactionAutoConfiguration.class, // 开启事务，使 @Transactional 与 TransactionTemplate 生效
+        MybatisPlusJoinAutoConfiguration.class}) // 支持联表查询；需要在 MyBatis Plus 之后加载，所以不放在 @Import 中
 @Import({ExamCategoryServiceImpl.class, ExamBankServiceImpl.class, ExamQuestionServiceImpl.class,
         ExamPaperServiceImpl.class, ExamExaminationServiceImpl.class, ExamCandidateServiceImpl.class,
-        ExamAnswerServiceImpl.class, ExamUserQuestionServiceImpl.class, ExamPracticeServiceImpl.class})
-public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
+        ExamAnswerServiceImpl.class, ExamUserQuestionServiceImpl.class, ExamPracticeServiceImpl.class,
+        ExamAnswerAudioRedisDAO.class})
+public class ExamPracticeServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static final Long USER_ID_A = 101L;
     private static final Long USER_ID_B = 102L;
@@ -252,6 +256,24 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
             assertNull(respVO.getAnalysis(), mode.getName());
             assertFalse(JsonUtils.toJsonString(respVO).contains("机密解析"), mode.getName());
             assertEquals(2, respVO.getBlankCount());
+        }
+    }
+
+    @Test
+    public void testGetPracticeQuestion_mediaConfig() {
+        // mock 数据：填空题配置了音频与视频，在错题本中，且已收藏，使 6 种模式都可以取题
+        questionMapper.updateById(new ExamQuestionDO().setId(blank.getId()).setMediaConfig(new ExamQuestionDO.MediaConfig()
+                .setAudioUrl("https://www.iocoder.cn/listen.mp3").setAudioPlayLimit(2).setVideoUrl("/video.mp4")));
+        answer(ExamPracticeModeEnum.ORDER, newGroupUuid(), blank, "错误", "错误");
+        userQuestionService.updateFavorite(blank.getId(), true, USER_ID_A);
+
+        for (ExamPracticeModeEnum mode : ExamPracticeModeEnum.values()) {
+            // 调用
+            ExamPortalPracticeQuestionRespVO respVO = practiceService.getPracticeQuestion(blank.getId(), mode.getMode(), USER_ID_A);
+            // 断言
+            assertEquals("https://www.iocoder.cn/listen.mp3", respVO.getMediaConfig().getAudioUrl(), mode.getName());
+            assertEquals(2, respVO.getMediaConfig().getAudioPlayLimit(), mode.getName());
+            assertEquals("/video.mp4", respVO.getMediaConfig().getVideoUrl(), mode.getName());
         }
     }
 

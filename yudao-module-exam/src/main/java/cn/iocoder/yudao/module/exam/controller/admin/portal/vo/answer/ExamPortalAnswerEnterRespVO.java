@@ -85,6 +85,12 @@ public class ExamPortalAnswerEnterRespVO extends ExamPortalAnswerStateRespVO {
         @Schema(description = "题干", requiredMode = Schema.RequiredMode.REQUIRED, example = "火警电话是？")
         private String stem;
 
+        @Schema(description = "多媒体配置")
+        private ExamQuestionDO.MediaConfig mediaConfig;
+
+        @Schema(description = "听力音频已播放次数", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+        private Integer audioPlayCount;
+
         @Schema(description = "选项列表，已按乱序排列；作答时提交选项标识")
         private List<ExamQuestionDO.Option> options;
 

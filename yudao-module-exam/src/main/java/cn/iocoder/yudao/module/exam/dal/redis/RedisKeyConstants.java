@@ -16,4 +16,13 @@ public interface RedisKeyConstants {
      */
     String CERTIFICATE_NO = "exam:certificate_no:%d:%s";
 
+    /**
+     * 考场听力音频的已播放次数
+     *
+     * KEY 格式：exam:answer_audio_play:{answerId}
+     * VALUE 数据格式：Hash，field 为答卷试题编号，value 为已播放次数
+     * 过期时间：7 天
+     */
+    String ANSWER_AUDIO_PLAY = "exam:answer_audio_play:%d";
+
 }

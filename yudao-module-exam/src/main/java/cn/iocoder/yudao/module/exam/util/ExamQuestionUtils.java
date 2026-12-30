@@ -68,6 +68,10 @@ public final class ExamQuestionUtils {
      */
     private static final BigDecimal MAX_SCORE = new BigDecimal("1000");
     /**
+     * 题干音频、视频地址允许的前缀
+     */
+    private static final String[] MEDIA_URL_PREFIXES = {"http://", "https://", "/"};
+    /**
      * 题干中的空位：连续 3 个及以上的下划线；文本解析时也用于推断填空题
      */
     private static final Pattern BLANK_PATTERN = Pattern.compile("_{3,}");
@@ -183,6 +187,27 @@ public final class ExamQuestionUtils {
         reqVO.setStandardAnswer(answer);
         // 4. 判分规则
         reqVO.setScoreRule(normalizeScoreRule(reqVO.getType(), reqVO.getScoreRule()));
+        // 5. 多媒体配置
+        reqVO.setMediaConfig(normalizeMediaConfig(reqVO.getMediaConfig()));
+    }
+
+    /**
+     * 规范化多媒体配置：去掉地址的首尾空白；没有音频时，清空听力播放上限
+     *
+     * @param source 多媒体配置，允许为空
+     * @return 规范化后的多媒体配置；音频、视频都没有时返回 null
+     */
+    private static ExamQuestionDO.MediaConfig normalizeMediaConfig(ExamQuestionDO.MediaConfig source) {
+        if (source == null) {
+            return null;
+        }
+        String audioUrl = StrUtil.trimToNull(source.getAudioUrl());
+        String videoUrl = StrUtil.trimToNull(source.getVideoUrl());
+        if (audioUrl == null && videoUrl == null) {
+            return null;
+        }
+        return new ExamQuestionDO.MediaConfig().setAudioUrl(audioUrl)
+                .setAudioPlayLimit(audioUrl != null ? source.getAudioPlayLimit() : null).setVideoUrl(videoUrl);
     }
 
     /**
@@ -307,6 +332,7 @@ public final class ExamQuestionUtils {
         if (StrUtil.isEmpty(ExamHtmlUtils.toText(reqVO.getStem()))) {
             errors.add("题干不能为空");
         }
+        validateMediaConfig(reqVO.getMediaConfig(), errors);
         if (reqVO.getType() == null) {
             errors.add("题型不能为空");
             return errors;
@@ -327,6 +353,43 @@ public final class ExamQuestionUtils {
             errors.add("题型不正确");
         }
         return errors;
+    }
+
+    /**
+     * 校验多媒体配置：为空表示没有音频、视频，不校验
+     *
+     * @param mediaConfig 多媒体配置
+     * @param errors 错误列表，校验失败时写入
+     */
+    private static void validateMediaConfig(ExamQuestionDO.MediaConfig mediaConfig, List<String> errors) {
+        if (mediaConfig == null) {
+            return;
+        }
+        validateMediaUrl("题干音频", mediaConfig.getAudioUrl(), errors);
+        validateMediaUrl("题干视频", mediaConfig.getVideoUrl(), errors);
+        Integer audioPlayLimit = mediaConfig.getAudioPlayLimit();
+        if (audioPlayLimit != null && (audioPlayLimit < 1 || audioPlayLimit > ExamQuestionDO.AUDIO_PLAY_LIMIT_MAX)) {
+            errors.add(StrUtil.format("听力限播次数必须在 1 到 {} 之间", ExamQuestionDO.AUDIO_PLAY_LIMIT_MAX));
+        }
+    }
+
+    /**
+     * 校验音频、视频地址：为空表示没有配置，不校验
+     *
+     * @param name 地址名称，用于错误提示
+     * @param url 地址
+     * @param errors 错误列表，校验失败时写入
+     */
+    private static void validateMediaUrl(String name, String url, List<String> errors) {
+        if (url == null) {
+            return;
+        }
+        if (!StrUtil.startWithAny(url, MEDIA_URL_PREFIXES)) {
+            errors.add(StrUtil.format("{}地址必须以 http://、https:// 或 / 开头", name));
+        }
+        if (url.length() > ExamQuestionDO.MEDIA_URL_MAX_LENGTH) {
+            errors.add(StrUtil.format("{}地址长度不能超过 {} 个字符", name, ExamQuestionDO.MEDIA_URL_MAX_LENGTH));
+        }
     }
 
     private static void validateChoice(ExamQuestionSaveReqVO reqVO, List<String> errors) {

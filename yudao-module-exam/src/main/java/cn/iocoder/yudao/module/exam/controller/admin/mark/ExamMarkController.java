@@ -297,7 +297,7 @@ public class ExamMarkController {
     }
 
     /**
-     * 拼装答卷试题：题干、选项、标准答案、判分规则与解析取自答卷中冻结的快照，选项按考生看到的乱序排列
+     * 拼装答卷试题：题干、多媒体、选项、标准答案、判分规则与解析取自答卷中冻结的快照，选项按考生看到的乱序排列
      *
      * @param question 答卷试题
      * @return 答卷试题 VO
@@ -306,7 +306,7 @@ public class ExamMarkController {
         ExamQuestionDO.Snapshot snapshot = question.getSnapshot();
         Map<String, ExamQuestionDO.Option> optionMap = convertMap(snapshot.getOptions(), ExamQuestionDO.Option::getKey);
         return BeanUtils.toBean(question, ExamAnswerDetailRespVO.Question.class)
-                .setType(question.getQuestionType()).setStem(snapshot.getStem())
+                .setType(question.getQuestionType()).setStem(snapshot.getStem()).setMediaConfig(snapshot.getMediaConfig())
                 .setOptions(convertList(question.getOptionOrder(), optionMap::get)).setStandardAnswer(snapshot.getStandardAnswer())
                 .setScoreRule(snapshot.getScoreRule()).setAnalysis(snapshot.getAnalysis());
     }

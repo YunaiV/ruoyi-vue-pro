@@ -248,7 +248,8 @@ public class ExamPaperServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testPublishPaper_freezeFixedSnapshot() {
-        // mock 数据：发布固定卷
+        // mock 数据：发布固定卷，单选题配置了听力音频
+        single.setMediaConfig(new ExamQuestionDO.MediaConfig().setAudioUrl("/listen.mp3").setAudioPlayLimit(2));
         Long paperId = createFixedPaper();
         ExamPaperDO paper = paperMapper.selectById(paperId);
         assertEquals(ExamPaperStatusEnum.PUBLISHED.getStatus(), paper.getStatus());
@@ -257,11 +258,13 @@ public class ExamPaperServiceImplTest extends BaseDbUnitTest {
         assertEquals(0, new BigDecimal("6").compareTo(paper.getTotalScore()));
 
         // 调用：发布后修改、停用原题
-        single.setStem("修改后的题干").setStatus(CommonStatusEnum.DISABLE.getStatus());
+        single.setStem("修改后的题干").setMediaConfig(null).setStatus(CommonStatusEnum.DISABLE.getStatus());
         List<ExamPaperQuestionDO> questions = paperService.drawPaperQuestionList(paper, 7L);
         // 断言：使用冻结的快照
         assertEquals(2, questions.size());
         assertEquals("单选题____和____", questions.get(0).getSnapshot().getStem());
+        assertEquals("/listen.mp3", questions.get(0).getSnapshot().getMediaConfig().getAudioUrl());
+        assertEquals(2, questions.get(0).getSnapshot().getMediaConfig().getAudioPlayLimit());
     }
 
     @Test
@@ -395,7 +398,8 @@ public class ExamPaperServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetPaperPreview_withAnswer() {
-        // mock 数据
+        // mock 数据：单选题配置了题干视频
+        single.setMediaConfig(new ExamQuestionDO.MediaConfig().setVideoUrl("/video.mp4"));
         Long paperId = createFixedPaper();
 
         // 调用
@@ -405,6 +409,7 @@ public class ExamPaperServiceImplTest extends BaseDbUnitTest {
         List<ExamPaperPreviewRespVO.Question> questions = respVO.getSections().get(0).getQuestions();
         assertEquals(2, questions.size());
         assertEquals(1, questions.get(0).getSort());
+        assertEquals("/video.mp4", questions.get(0).getMediaConfig().getVideoUrl());
         questions.forEach(question -> {
             assertNotNull(question.getStandardAnswer());
             assertEquals("机密解析", question.getAnalysis());

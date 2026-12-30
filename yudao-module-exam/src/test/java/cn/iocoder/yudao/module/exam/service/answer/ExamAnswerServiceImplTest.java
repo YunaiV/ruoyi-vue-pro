@@ -4,7 +4,7 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.candidate.ExamCandidateAdjustReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.exam.ExamExaminationSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.monitor.ExamMonitorAnswerPageReqVO;
@@ -14,6 +14,8 @@ import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortal
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerEnterReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerEnterRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerItemReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerPlayAudioReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerPlayAudioRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerStartReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerStateRespVO;
@@ -30,6 +32,7 @@ import cn.iocoder.yudao.module.exam.dal.mysql.bank.ExamBankMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.exam.ExamCandidateMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.exam.ExamExaminationMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.question.ExamQuestionMapper;
+import cn.iocoder.yudao.module.exam.dal.redis.answer.ExamAnswerAudioRedisDAO;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamEventTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamPortalExamStatusEnum;
@@ -63,11 +66,13 @@ import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.transaction.TransactionAutoConfiguration;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -82,6 +87,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -115,8 +121,8 @@ import static org.mockito.Mockito.when;
 @ImportAutoConfiguration(TransactionAutoConfiguration.class) // 开启事务，使 @Transactional 与 TransactionTemplate 生效
 @Import({ExamCategoryServiceImpl.class, ExamBankServiceImpl.class, ExamQuestionServiceImpl.class,
         ExamPaperServiceImpl.class, ExamExaminationServiceImpl.class, ExamCandidateServiceImpl.class,
-        ExamAnswerServiceImpl.class, ExamUserQuestionServiceImpl.class})
-public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
+        ExamAnswerServiceImpl.class, ExamUserQuestionServiceImpl.class, ExamAnswerAudioRedisDAO.class})
+public class ExamAnswerServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static final Long USER_ID_A = 101L;
     private static final Long USER_ID_B = 102L;
@@ -170,6 +176,16 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
 
     @Resource
     private ExamExaminationMapper examMapper;
+
+    @Resource
+    private StringRedisTemplate stringRedisTemplate;
+
+    @AfterEach
+    public void tearDown() {
+        // 答卷编号在每次运行时从头自增，清理播放次数，避免影响下次运行
+        Set<String> keys = stringRedisTemplate.keys("exam:answer_audio_play:*");
+        stringRedisTemplate.delete(keys);
+    }
 
     @BeforeEach
     public void setUp() {
@@ -718,6 +734,109 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testPlayAudio_limit() {
+        // mock 数据：单选题的听力限播 2 次；开考后，原题调整为不限播
+        updateMediaConfig(single, "/listen.mp3", 2);
+        Long answerId = startAnswer(createExam(false, exam -> {}), USER_ID_A);
+        updateMediaConfig(single, "/new.mp3", null);
+        ExamPortalAnswerEnterReqVO enterReqVO = new ExamPortalAnswerEnterReqVO();
+        enterReqVO.setAnswerId(answerId);
+
+        // 调用，并断言：进入考场时返回冻结的多媒体配置，还没有播放过
+        ExamPortalAnswerEnterRespVO enterRespVO = answerService.enterAnswer(enterReqVO, USER_ID_A);
+        ExamPortalAnswerEnterRespVO.Question question = enterRespVO.getQuestions().get(0);
+        assertEquals("/listen.mp3", question.getMediaConfig().getAudioUrl());
+        assertEquals(2, question.getMediaConfig().getAudioPlayLimit());
+        assertEquals(0, question.getAudioPlayCount());
+
+        // 调用，并断言：第 1、2 次播放成功，剩余次数递减
+        ExamPortalAnswerPlayAudioReqVO reqVO = buildPlayAudioReqVO(answerId, enterRespVO.getSessionToken(), question.getId());
+        for (int i = 1; i <= 2; i++) {
+            ExamPortalAnswerPlayAudioRespVO respVO = answerService.playAudio(reqVO, USER_ID_A);
+            assertEquals(i, respVO.getAudioPlayCount());
+            assertEquals(2, respVO.getAudioPlayLimit());
+            assertEquals(2 - i, respVO.getRemainingCount());
+        }
+
+        // 调用，并断言异常：达到上限
+        assertServiceException(() -> answerService.playAudio(reqVO, USER_ID_A), ANSWER_AUDIO_PLAY_EXCEED);
+
+        // 调用，并断言：重新进入考场后，播放次数不丢失，且不影响其它试题
+        enterRespVO = answerService.enterAnswer(enterReqVO, USER_ID_A);
+        assertEquals(2, enterRespVO.getQuestions().get(0).getAudioPlayCount());
+        assertEquals(0, enterRespVO.getQuestions().get(1).getAudioPlayCount());
+    }
+
+    @Test
+    public void testPlayAudio_unlimited() {
+        // mock 数据：没有配置播放上限
+        updateMediaConfig(single, "/listen.mp3", null);
+        Long answerId = startAnswer(createExam(false, exam -> {}), USER_ID_A);
+        ExamPortalAnswerPlayAudioReqVO reqVO = buildPlayAudioReqVO(answerId, enterAnswer(answerId, USER_ID_A),
+                getAnswerQuestion(answerId, single).getId());
+
+        // 调用，并断言：只记录次数
+        for (int i = 1; i <= 3; i++) {
+            ExamPortalAnswerPlayAudioRespVO respVO = answerService.playAudio(reqVO, USER_ID_A);
+            assertEquals(i, respVO.getAudioPlayCount());
+            assertNull(respVO.getAudioPlayLimit());
+            assertNull(respVO.getRemainingCount());
+        }
+    }
+
+    @Test
+    public void testPlayAudio_invalid() {
+        // mock 数据：用户 A、B 都已开考
+        updateMediaConfig(single, "/listen.mp3", 1);
+        Long examinationId = createExam(false, exam -> {});
+        Long answerId = startAnswer(examinationId, USER_ID_A);
+        Long otherAnswerId = startAnswer(examinationId, USER_ID_B);
+        String oldToken = enterAnswer(answerId, USER_ID_A);
+        String token = enterAnswer(answerId, USER_ID_A);
+        Long questionId = getAnswerQuestion(answerId, single).getId();
+
+        // 调用，并断言异常：其他人的答卷
+        assertServiceException(() -> answerService.playAudio(buildPlayAudioReqVO(answerId, token, questionId), USER_ID_B),
+                ANSWER_NOT_EXISTS);
+
+        // 调用，并断言异常：原设备的令牌已失效
+        assertServiceException(() -> answerService.playAudio(buildPlayAudioReqVO(answerId, oldToken, questionId), USER_ID_A),
+                ANSWER_SESSION_INVALID);
+
+        // 调用，并断言异常：试题没有听力音频
+        assertServiceException(() -> answerService.playAudio(buildPlayAudioReqVO(answerId, token,
+                getAnswerQuestion(answerId, multiple).getId()), USER_ID_A), ANSWER_AUDIO_NOT_EXISTS);
+
+        // 调用，并断言异常：试题属于其他人的答卷
+        assertServiceException(() -> answerService.playAudio(buildPlayAudioReqVO(answerId, token,
+                getAnswerQuestion(otherAnswerId, single).getId()), USER_ID_A), ANSWER_AUDIO_NOT_EXISTS);
+
+        // 调用，并断言：以上请求都没有扣减次数
+        assertEquals(0, answerService.playAudio(buildPlayAudioReqVO(answerId, token, questionId), USER_ID_A)
+                .getRemainingCount());
+    }
+
+    @Test
+    public void testPlayAudio_notAnswering() {
+        // mock 数据：用户 A 已交卷，用户 B 已超时
+        updateMediaConfig(single, "/listen.mp3", 1);
+        Long examinationId = createExam(false, exam -> {});
+        Long submittedAnswerId = startAnswer(examinationId, USER_ID_A);
+        String submittedToken = enterAnswer(submittedAnswerId, USER_ID_A);
+        answerService.submitAnswer(buildBaseReqVO(submittedAnswerId, submittedToken), USER_ID_A);
+        Long timeoutAnswerId = startAnswer(examinationId, USER_ID_B);
+        String timeoutToken = enterAnswer(timeoutAnswerId, USER_ID_B);
+        answerMapper.updateById(new ExamAnswerDO().setId(timeoutAnswerId)
+                .setDeadlineTime(LocalDateTime.now().minusMinutes(1)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerService.playAudio(buildPlayAudioReqVO(submittedAnswerId, submittedToken,
+                getAnswerQuestion(submittedAnswerId, single).getId()), USER_ID_A), ANSWER_NOT_ANSWERING);
+        assertServiceException(() -> answerService.playAudio(buildPlayAudioReqVO(timeoutAnswerId, timeoutToken,
+                getAnswerQuestion(timeoutAnswerId, single).getId()), USER_ID_B), ANSWER_NOT_ANSWERING);
+    }
+
+    @Test
     public void testSubmitAnswer_success() {
         // 准备参数
         Long examinationId = createExam(false, exam -> {});
@@ -966,6 +1085,18 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
         reqVO.setAnswerId(answerId);
         reqVO.setSessionToken(sessionToken);
         return reqVO;
+    }
+
+    private ExamPortalAnswerPlayAudioReqVO buildPlayAudioReqVO(Long answerId, String sessionToken, Long questionId) {
+        ExamPortalAnswerPlayAudioReqVO reqVO = new ExamPortalAnswerPlayAudioReqVO().setQuestionId(questionId);
+        reqVO.setAnswerId(answerId);
+        reqVO.setSessionToken(sessionToken);
+        return reqVO;
+    }
+
+    private void updateMediaConfig(ExamQuestionDO question, String audioUrl, Integer audioPlayLimit) {
+        questionMapper.updateById(new ExamQuestionDO().setId(question.getId()).setMediaConfig(
+                new ExamQuestionDO.MediaConfig().setAudioUrl(audioUrl).setAudioPlayLimit(audioPlayLimit)));
     }
 
     /**

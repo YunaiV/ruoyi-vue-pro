@@ -65,6 +65,7 @@ CREATE TABLE `exam_question` (
   `options` text NULL COMMENT '选项列表',
   `standard_answer` text NOT NULL COMMENT '标准答案',
   `score_rule` text NOT NULL COMMENT '判分规则',
+  `media_config` text NULL COMMENT '多媒体配置（音频、视频、听力播放上限）',
   `analysis` text NULL COMMENT '答案解析（HTML 格式）',
   `allow_attachment` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否允许上传附件；仅简答题使用',
   `default_score` decimal(8,2) NOT NULL DEFAULT 2.00 COMMENT '默认分值',

@@ -8,6 +8,8 @@ import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerBaseReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerEnterReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerEnterRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerPlayAudioReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerPlayAudioRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerSaveReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerStartReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerStateRespVO;
@@ -83,6 +85,15 @@ public interface ExamAnswerService {
      * @return 考场状态
      */
     ExamPortalAnswerStateRespVO reportSwitch(@Valid ExamPortalAnswerBaseReqVO reqVO, String userIp, Long userId);
+
+    /**
+     * 播放听力音频，记录 1 次播放；达到播放上限时抛出异常
+     *
+     * @param reqVO 请求信息
+     * @param userId 用户编号
+     * @return 播放次数
+     */
+    ExamPortalAnswerPlayAudioRespVO playAudio(@Valid ExamPortalAnswerPlayAudioReqVO reqVO, Long userId);
 
     /**
      * 考生主动交卷

@@ -37,6 +37,11 @@ public interface ExamAnswerQuestionMapper extends BaseMapperX<ExamAnswerQuestion
                 .in(ExamAnswerQuestionDO::getId, ids));
     }
 
+    default ExamAnswerQuestionDO selectByIdAndAnswerId(Long id, Long answerId) {
+        return selectOne(ExamAnswerQuestionDO::getId, id,
+                ExamAnswerQuestionDO::getAnswerId, answerId);
+    }
+
     default List<ExamAnswerQuestionDO> selectListByExaminationIdAndQuestionIdAndStatuses(Long examinationId, Long questionId,
                                                                                          Collection<Integer> statuses) {
         return selectJoinList(ExamAnswerQuestionDO.class, new MPJLambdaWrapper<ExamAnswerQuestionDO>()

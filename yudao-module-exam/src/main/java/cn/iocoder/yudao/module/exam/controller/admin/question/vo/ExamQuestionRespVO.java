@@ -60,6 +60,9 @@ public class ExamQuestionRespVO {
     @Schema(description = "判分规则")
     private ExamQuestionDO.ScoreRule scoreRule;
 
+    @Schema(description = "多媒体配置，包含题干音频、视频与听力播放上限")
+    private ExamQuestionDO.MediaConfig mediaConfig;
+
     @Schema(description = "答案解析，列表中不返回", example = "火警电话为 119")
     private String analysis;
 

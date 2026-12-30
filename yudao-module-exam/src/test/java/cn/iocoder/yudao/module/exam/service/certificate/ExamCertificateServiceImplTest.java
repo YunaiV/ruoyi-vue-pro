@@ -28,6 +28,7 @@ import cn.iocoder.yudao.module.exam.dal.mysql.answer.ExamAnswerQuestionMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.bank.ExamBankMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.certificate.ExamCertificateMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.question.ExamQuestionMapper;
+import cn.iocoder.yudao.module.exam.dal.redis.answer.ExamAnswerAudioRedisDAO;
 import cn.iocoder.yudao.module.exam.dal.redis.no.ExamNoRedisDAO;
 import cn.iocoder.yudao.module.exam.enums.certificate.ExamCertificateBackgroundEnum;
 import cn.iocoder.yudao.module.exam.enums.certificate.ExamCertificateIssueTypeEnum;
@@ -116,7 +117,8 @@ import static org.mockito.Mockito.when;
 @Import({ExamCategoryServiceImpl.class, ExamBankServiceImpl.class, ExamQuestionServiceImpl.class,
         ExamPaperServiceImpl.class, ExamExaminationServiceImpl.class, ExamCandidateServiceImpl.class,
         ExamAnswerServiceImpl.class, ExamUserQuestionServiceImpl.class, ExamCertificateServiceImpl.class,
-        ExamCertificateTemplateServiceImpl.class, ExamMarkServiceImpl.class, ExamNoRedisDAO.class})
+        ExamCertificateTemplateServiceImpl.class, ExamMarkServiceImpl.class, ExamNoRedisDAO.class,
+        ExamAnswerAudioRedisDAO.class})
 public class ExamCertificateServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static final Long USER_ID_A = 101L;

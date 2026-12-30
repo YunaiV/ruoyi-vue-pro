@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS "exam_question" (
     "options" text,
     "standard_answer" text NOT NULL,
     "score_rule" text NOT NULL,
+    "media_config" text,
     "analysis" text,
     "allow_attachment" bit NOT NULL DEFAULT FALSE,
     "default_score" decimal(8,2) NOT NULL DEFAULT 2.00,
