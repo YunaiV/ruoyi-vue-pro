@@ -16,3 +16,4 @@ DELETE FROM `lms_enrollment`;
 DELETE FROM `lms_lesson_record`;
 DELETE FROM `lms_credit_record`;
 DELETE FROM `lms_favorite`;
+DELETE FROM `lms_lesson_note`;

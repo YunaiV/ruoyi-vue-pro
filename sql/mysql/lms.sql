@@ -1,5 +1,5 @@
 -- ==============================================================================
--- yudao-module-lms V1.0 终审冻结版全量 DDL（18 张物理表 · 10 项 P0 全部闭环）
+-- yudao-module-lms V1.0 终审冻结版全量 DDL（19 张物理表 · 10 项 P0 全部闭环）
 -- 规范基线：0 外键 / 0 CHECK / 0 生成列（100% 兼容 MySQL 5.7/8.0、PG、达梦、人大金仓）
 -- 唯一性约定：所有表都不建业务唯一索引，由 Service 常规校验保证
 -- 删除策略硬约定（严禁违背）：
@@ -10,7 +10,7 @@
 --   2. 常规逻辑删除：
 --      lms_category / lms_course / lms_course_chapter / lms_course_lesson /
 --      lms_lecturer / lms_plan / lms_plan_course / lms_plan_schedule / lms_course_qa /
---      lms_certificate_template / lms_favorite
+--      lms_certificate_template / lms_favorite / lms_lesson_note
 -- ==============================================================================
 
 -- ==================== 一、课程与讲师域（5 表） ====================
@@ -386,7 +386,7 @@ CREATE TABLE IF NOT EXISTS `lms_certificate` (
   KEY `idx_tenant_plan` (`tenant_id`, `plan_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='LMS 证书表（永不删行）';
 
--- ==================== 五、学习档案、学分与收藏域（4 表） ====================
+-- ==================== 五、学习档案、学分、收藏与笔记域（5 表） ====================
 
 CREATE TABLE IF NOT EXISTS `lms_enrollment` (
   `id`                    bigint       NOT NULL AUTO_INCREMENT COMMENT '选课编号',
@@ -492,6 +492,26 @@ CREATE TABLE IF NOT EXISTS `lms_favorite` (
   KEY `idx_tenant_user_time` (`tenant_id`, `user_id`, `create_time`),
   KEY `idx_tenant_course` (`tenant_id`, `course_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='LMS 课程收藏表';
+
+CREATE TABLE IF NOT EXISTS `lms_lesson_note` (
+  `id`          bigint        NOT NULL AUTO_INCREMENT COMMENT '笔记编号',
+  `user_id`     bigint        NOT NULL COMMENT '学员用户编号',
+  `course_id`   bigint        NOT NULL COMMENT '课程编号',
+  `lesson_id`   bigint        NOT NULL COMMENT '课时编号',
+  `content`     varchar(2000) NOT NULL DEFAULT '' COMMENT '笔记内容',
+  `quote_text`  varchar(500)  NOT NULL DEFAULT '' COMMENT '图文划词摘录原文；为空表示普通笔记',
+  `color`       varchar(16)   NOT NULL DEFAULT '' COMMENT '高亮颜色：yellow/green/blue/pink/purple；为空表示无高亮',
+  `video_time`  int           NOT NULL DEFAULT 0 COMMENT '音视频记录时间点，单位：秒；0 表示无时间点',
+  `creator`     varchar(64)   DEFAULT '' COMMENT '创建者',
+  `create_time` datetime      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater`     varchar(64)   DEFAULT '' COMMENT '更新者',
+  `update_time` datetime      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted`     bit(1)        NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  `tenant_id`   bigint        NOT NULL DEFAULT 0 COMMENT '租户编号',
+  PRIMARY KEY (`id`),
+  KEY `idx_tenant_user_lesson` (`tenant_id`, `user_id`, `lesson_id`),
+  KEY `idx_tenant_user_course` (`tenant_id`, `user_id`, `course_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='LMS 课时学习笔记表';
 
 -- ----------------------------
 -- LMS 种子数据（可重复执行，已存在时保留原配置）

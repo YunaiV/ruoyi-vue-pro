@@ -113,6 +113,8 @@ public interface ErrorCodeConstants {
     ErrorCode ENROLLMENT_ACKNOWLEDGE_NOT_ALLOWED = new ErrorCode(1_081_005_108, "该课程未开启合规承诺或尚未完成全部课时");
     ErrorCode ENROLLMENT_SIGN_OFF_NOT_ALLOWED = new ErrorCode(1_081_005_109, "该课程未开启讲师签字核验或尚未完成全部课时");
     ErrorCode ENROLLMENT_SIGN_OFF_WAIT_ACKNOWLEDGE = new ErrorCode(1_081_005_110, "请等待学员先完成合规承诺确认");
+    ErrorCode LESSON_NOTE_NOT_EXISTS = new ErrorCode(1_081_005_111, "学习笔记不存在");
+    ErrorCode LESSON_NOTE_CONTENT_EMPTY = new ErrorCode(1_081_005_112, "笔记内容与划词摘录不能同时为空");
 
     // ========== 学习中心 1-081-006-000 ==========
     ErrorCode PORTAL_COURSE_NOT_OPEN = new ErrorCode(1_081_006_000, "该课程未开放自主选课");
