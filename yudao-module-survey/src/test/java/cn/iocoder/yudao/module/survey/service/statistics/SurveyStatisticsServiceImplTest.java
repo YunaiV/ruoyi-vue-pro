@@ -995,8 +995,8 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
                 .setStartTime(startTime).setEndTime(endTime);
     }
 
-    private static SurveyStatisticsCrossReqVO buildCrossReqVO(String rowKey, String colKey) {
-        return new SurveyStatisticsCrossReqVO().setSurveyId(SURVEY_ID).setRowKey(rowKey).setColKey(colKey);
+    private static SurveyStatisticsCrossReqVO buildCrossReqVO(String rowKey, String columnKey) {
+        return new SurveyStatisticsCrossReqVO().setSurveyId(SURVEY_ID).setRowKey(rowKey).setColumnKey(columnKey);
     }
 
     private static void assertOption(SurveyQuestionStatRespVO.Option option, String key, Long count, String rate,

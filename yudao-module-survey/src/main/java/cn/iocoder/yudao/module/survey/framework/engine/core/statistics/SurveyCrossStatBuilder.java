@@ -120,7 +120,7 @@ public class SurveyCrossStatBuilder {
          */
         private Set<String> getValues(List<SurveyItem> items) {
             return convertSet(items, SurveyItem::getValue, item -> itemKey.equals(
-                    Arrays.asList(item.getQuestionKey(), item.getRowKey(), item.getColKey())));
+                    Arrays.asList(item.getQuestionKey(), item.getRowKey(), item.getColumnKey())));
         }
 
     }
@@ -158,7 +158,7 @@ public class SurveyCrossStatBuilder {
         }
         if (systemKey == SurveySystemKeyEnum.LEVEL) {
             return new Axis(code, systemKey.getName(), Arrays.asList(SurveySystemKeyEnum.TOTAL.getKey(), "",
-                    SurveyItemProjector.COL_LEVEL), null, Collections.emptySet());
+                    SurveyItemProjector.COLUMN_LEVEL), null, Collections.emptySet());
         }
         return parseQuestionAxis(code);
     }
@@ -210,7 +210,7 @@ public class SurveyCrossStatBuilder {
             case MATRIX_CHECKBOX:
                 return new Axis(code, title + " - " + getRowLabel(question, subKey, title),
                         Arrays.asList(questionKey, subKey, ""),
-                        getLabels(SurveyAnswerUtils.getColAsOptions(question)), merged.getRemovedColKeys());
+                        getLabels(SurveyAnswerUtils.getColAsOptions(question)), merged.getRemovedColumnKeys());
             case MATRIX_SCALE:
             case MATRIX_RATE:
             case MATRIX_SLIDER:

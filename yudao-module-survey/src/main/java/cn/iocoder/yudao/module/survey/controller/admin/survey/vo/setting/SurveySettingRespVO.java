@@ -49,6 +49,9 @@ public class SurveySettingRespVO {
     @Schema(description = "公开查询列表，只读权限时为空")
     private List<ShareQuery> shareQueries;
 
+    @Schema(description = "开放数据同步 API，只读权限时为空")
+    private SyncApi syncApi;
+
     @Schema(description = "测评设置")
     private SurveyEvaluationConfig evaluation;
 
@@ -143,11 +146,14 @@ public class SurveySettingRespVO {
         @Schema(description = "订阅事件，参见 SurveyWebhookEventEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "[0]")
         private List<Integer> events;
 
-        @Schema(description = "打码后的推送地址", requiredMode = Schema.RequiredMode.REQUIRED, example = "https://www.iocoder.cn/******")
-        private String urlMask;
+        @Schema(description = "请求方式，参见 SurveyWebhookMethodEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "POST")
+        private String method;
 
-        @Schema(description = "签名密钥后四位", example = "8a6f")
-        private String secretTail;
+        @Schema(description = "推送地址", requiredMode = Schema.RequiredMode.REQUIRED, example = "https://www.iocoder.cn/webhook")
+        private String url;
+
+        @Schema(description = "签名密钥；未设置时为空", example = "SEC123456")
+        private String secret;
 
     }
 
@@ -181,6 +187,18 @@ public class SurveySettingRespVO {
 
         @Schema(description = "是否允许自助修改", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
         private Boolean allowUpdate;
+
+    }
+
+    @Schema(description = "开放数据同步 API")
+    @Data
+    public static class SyncApi {
+
+        @Schema(description = "是否开启", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+        private Boolean enabled;
+
+        @Schema(description = "密钥，尚未生成时为空", example = "9f8e7d6c5b4a39281706f5e4d3c28a6f")
+        private String apiKey;
 
     }
 

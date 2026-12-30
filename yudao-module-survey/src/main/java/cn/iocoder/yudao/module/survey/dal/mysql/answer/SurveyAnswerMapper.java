@@ -254,7 +254,7 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
      */
     static void appendFilter(QueryWrapperX<SurveyAnswerDO> wrapper, SurveyAnswerFilterReqBO filter) {
         // 1. 未作答也满足的条件不能初筛，否则会漏掉没有该题答案的答卷
-        SurveyAnswerFilterOperatorEnum operator = SurveyAnswerFilterOperatorEnum.of(filter.getOp());
+        SurveyAnswerFilterOperatorEnum operator = SurveyAnswerFilterOperatorEnum.of(filter.getOperator());
         if (operator.isMatchUnanswered()) {
             return;
         }
@@ -285,7 +285,7 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
             case DIM:
                 // 等级与维度没有落库，只能确定答卷有总分
                 wrapper.isNotNull("total_score");
-                if (systemKey == SurveySystemKeyEnum.TOTAL && filter.getNumValue() != null) {
+                if (systemKey == SurveySystemKeyEnum.TOTAL && filter.getNumberValue() != null) {
                     appendNumberFilter(wrapper, "total_score", filter);
                 }
                 break;
@@ -298,7 +298,7 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
      * 判断能否用比较值匹配答案 JSON：只支持「等于」「包含」文本，且比较值在 JSON 里不需要转义
      */
     static boolean isValueLikeable(SurveyAnswerFilterReqBO filter) {
-        if (filter.getNumValue() != null || !StrUtil.equalsAny(filter.getOp(),
+        if (filter.getNumberValue() != null || !StrUtil.equalsAny(filter.getOperator(),
                 SurveyAnswerFilterOperatorEnum.EQ.getOperator(), SurveyAnswerFilterOperatorEnum.LIKE.getOperator())) {
             return false;
         }
@@ -311,24 +311,24 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
      * 按数值列拼接比较条件
      */
     static void appendNumberFilter(QueryWrapperX<SurveyAnswerDO> wrapper, String column, SurveyAnswerFilterReqBO filter) {
-        switch (SurveyAnswerFilterOperatorEnum.of(filter.getOp())) {
+        switch (SurveyAnswerFilterOperatorEnum.of(filter.getOperator())) {
             case EQ:
-                wrapper.eq(column, filter.getNumValue());
+                wrapper.eq(column, filter.getNumberValue());
                 break;
             case GT:
-                wrapper.gt(column, filter.getNumValue());
+                wrapper.gt(column, filter.getNumberValue());
                 break;
             case GTE:
-                wrapper.ge(column, filter.getNumValue());
+                wrapper.ge(column, filter.getNumberValue());
                 break;
             case LT:
-                wrapper.lt(column, filter.getNumValue());
+                wrapper.lt(column, filter.getNumberValue());
                 break;
             case LTE:
-                wrapper.le(column, filter.getNumValue());
+                wrapper.le(column, filter.getNumberValue());
                 break;
             case BETWEEN:
-                wrapper.between(column, filter.getNumValue(), filter.getNumValue2());
+                wrapper.between(column, filter.getNumberValue(), filter.getNumberValue2());
                 break;
             case NOT_NULL:
                 wrapper.isNotNull(column);

@@ -5,6 +5,7 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
+import cn.hutool.http.HttpRequest;
 import cn.hutool.http.HttpResponse;
 import cn.hutool.http.HttpUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
@@ -20,6 +21,7 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.webhook.SurveyWebhookLogDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.webhook.SurveyWebhookLogMapper;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookEventEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookLogStatusEnum;
+import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookMethodEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
@@ -162,7 +164,7 @@ public class SurveyWebhookLogServiceImpl implements SurveyWebhookLogService {
             return;
         }
         webhookLog.setSendCount(sendCount + 1);
-        // 2. 发送；地址与密钥取问卷的当前配置
+        // 2. 发送；请求方式、地址与密钥取问卷的当前配置
         SurveyDO survey = surveyService.getActiveSurvey(webhookLog.getSurveyId());
         SurveyDO.Webhook webhook = survey != null ? findFirst(CollUtil.emptyIfNull(survey.getWebhooks()),
                 item -> item.getId().equals(webhookLog.getWebhookId())) : null;
@@ -174,7 +176,8 @@ public class SurveyWebhookLogServiceImpl implements SurveyWebhookLogService {
             updateResult(webhookLog, new SurveyWebhookSendRespBO().setErrorMessage("订阅的渠道预设已变更"), false);
             return;
         }
-        SurveyWebhookSendRespBO result = sendRequest(webhook.getPreset(), webhook.getUrl(), webhook.getSecret(),
+        SurveyWebhookSendRespBO result = sendRequest(webhook.getPreset(),
+                SurveyWebhookMethodEnum.normalize(webhook.getPreset(), webhook.getMethod()), webhook.getUrl(), webhook.getSecret(),
                 String.valueOf(id), String.valueOf(webhookLog.getEventType()), webhookLog.getRequestBody());
         // 3. 回写结果
         updateResult(webhookLog, result, true);
@@ -225,26 +228,29 @@ public class SurveyWebhookLogServiceImpl implements SurveyWebhookLogService {
      * 发送一次请求，不抛出异常
      *
      * @param preset 渠道预设
+     * @param method 请求方式，枚举 {@link SurveyWebhookMethodEnum}
      * @param url 地址
      * @param secret 签名密钥，可为空
      * @param deliveryId 投递编号
      * @param event 事件类型
-     * @param body 请求体
+     * @param payload 载荷
      * @return 发送结果
      */
     @VisibleForTesting
-    SurveyWebhookSendRespBO sendRequest(Integer preset, String url, String secret, String deliveryId,
-                                          String event, String body) {
+    SurveyWebhookSendRespBO sendRequest(Integer preset, String method, String url, String secret, String deliveryId,
+                                        String event, String payload) {
         SurveyWebhookSendRespBO result = new SurveyWebhookSendRespBO();
         try {
             // 1. 校验地址
             SurveyWebhookUtils.validateUrl(url);
 
             // 2. 发送；不跟随重定向，避免签名与载荷被转发到未配置的地址
-            SurveyWebhookRequestBuildRespBO request = SurveyWebhookUtils.buildRequest(preset, url, secret, deliveryId,
-                    event, body, System.currentTimeMillis());
-            try (HttpResponse response = HttpUtil.createPost(request.getUrl()).setFollowRedirects(false)
-                    .timeout(REQUEST_TIMEOUT).addHeaders(request.getHeaders()).body(request.getBody()).execute()) {
+            SurveyWebhookRequestBuildRespBO request = SurveyWebhookUtils.buildRequest(preset, method, url, secret, deliveryId,
+                    event, payload, System.currentTimeMillis());
+            HttpRequest httpRequest = SurveyWebhookMethodEnum.GET.getMethod().equals(request.getMethod())
+                    ? HttpUtil.createGet(request.getUrl()) : HttpUtil.createPost(request.getUrl()).body(request.getBody());
+            try (HttpResponse response = httpRequest.setFollowRedirects(false)
+                    .timeout(REQUEST_TIMEOUT).addHeaders(request.getHeaders()).execute()) {
                 result.setHttpStatus(response.getStatus())
                         .setResponseBody(StrUtil.maxLength(response.body(), RESPONSE_MAX_LENGTH));
                 if (!response.isOk()) {
@@ -340,19 +346,22 @@ public class SurveyWebhookLogServiceImpl implements SurveyWebhookLogService {
 
     @Override
     public SurveyWebhookTestRespVO testWebhook(SurveyWebhookTestReqVO reqVO, Long userId) {
-        // 1. 未填写的地址、密钥取已保存的值
+        // 1. 未填写的请求方式、地址、密钥取已保存的值
         SurveyDO survey = permissionService.validateSurveyWritable(reqVO.getSurveyId(), userId);
+        String method = reqVO.getMethod();
         String url = reqVO.getUrl();
         String secret = reqVO.getSecret();
         if (StrUtil.isNotEmpty(reqVO.getWebhookId())) {
             SurveyDO.Webhook webhook = validateWebhookExists(survey, reqVO.getWebhookId());
+            method = StrUtil.isNotEmpty(method) ? method : webhook.getMethod();
             url = StrUtil.isNotBlank(url) ? url : webhook.getUrl();
             secret = secret != null ? secret : webhook.getSecret();
         }
         SurveyWebhookUtils.validateUrl(url);
         // 2. 发送
         long startTime = System.currentTimeMillis();
-        SurveyWebhookSendRespBO result = sendRequest(reqVO.getPreset(), url, secret,
+        SurveyWebhookSendRespBO result = sendRequest(reqVO.getPreset(),
+                SurveyWebhookMethodEnum.normalize(reqVO.getPreset(), method), url, secret,
                 IdUtil.fastSimpleUUID(), SurveyWebhookUtils.EVENT_TEST,
                 SurveyWebhookUtils.buildTestPayload(reqVO.getPreset(), survey));
         String message = result.getSuccess() ? result.getResponseBody()

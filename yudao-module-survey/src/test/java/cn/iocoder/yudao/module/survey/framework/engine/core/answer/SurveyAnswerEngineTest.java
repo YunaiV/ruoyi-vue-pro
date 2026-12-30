@@ -135,7 +135,7 @@ public class SurveyAnswerEngineTest {
         // 断言：只投影分值，不含补充说明
         assertEquals(Arrays.asList("q1", "q2", "f1"), convertList(items, SurveyItem::getQuestionKey));
         assertEquals(Arrays.asList("1", "4", "14"), convertList(items, SurveyItem::getValue));
-        assertEquals(0, BigDecimal.ONE.compareTo(items.get(0).getNumValue()));
+        assertEquals(0, BigDecimal.ONE.compareTo(items.get(0).getNumberValue()));
     }
 
     @Test

@@ -24,12 +24,11 @@ public class SurveyAnswerFilterReqBO {
     /**
      * 列 Key；为空时不限列
      */
-    private String colKey;
+    private String columnKey;
     /**
      * 操作符，枚举 {@link SurveyAnswerFilterOperatorEnum}
      */
-    // TODO @AI：op 是不是不要缩写；operator；其它类似的也处理下；
-    private String op;
+    private String operator;
     /**
      * 比较值，按投影规则归一化；区间时为起始值，「为空」「不为空」时没有值
      */
@@ -41,10 +40,10 @@ public class SurveyAnswerFilterReqBO {
     /**
      * 数值比较值；不为空时按数值列比较
      */
-    private BigDecimal numValue;
+    private BigDecimal numberValue;
     /**
      * 区间的结束数值；仅数值区间有值
      */
-    private BigDecimal numValue2;
+    private BigDecimal numberValue2;
 
 }

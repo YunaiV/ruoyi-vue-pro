@@ -176,23 +176,23 @@ public class SurveyAnswerUtils {
      *
      * @param question 题目
      * @param answer 答案
-     * @param colKey 填空项、列或子题 Key
+     * @param columnKey 填空项、列或子题 Key
      * @return 文本；多行时按分隔符连接
      */
-    public static String formatColumn(SurveyQuestion question, Object answer, String colKey) {
+    public static String formatColumn(SurveyQuestion question, Object answer, String columnKey) {
         if (answer instanceof Collection) {
-            List<String> texts = convertList(asList(answer), row -> formatCell(question, colKey, asMap(row).get(colKey)));
+            List<String> texts = convertList(asList(answer), row -> formatCell(question, columnKey, asMap(row).get(columnKey)));
             texts.removeIf(StrUtil::isEmpty);
             return StrUtil.join(GROUP_SEPARATOR, texts);
         }
         Map<String, Object> answers = asMap(answer);
-        if (answers.containsKey(colKey)) {
-            return formatCell(question, colKey, answers.get(colKey));
+        if (answers.containsKey(columnKey)) {
+            return formatCell(question, columnKey, answers.get(columnKey));
         }
         List<String> texts = new ArrayList<>();
         for (Object row : answers.values()) {
             if (row instanceof Map) {
-                texts.add(formatCell(question, colKey, asMap(row).get(colKey)));
+                texts.add(formatCell(question, columnKey, asMap(row).get(columnKey)));
             }
         }
         texts.removeIf(StrUtil::isEmpty);
@@ -203,23 +203,23 @@ public class SurveyAnswerUtils {
      * 翻译矩阵单元格、填空项或子表单子题的值
      *
      * @param question 所属题目
-     * @param colKey 列、填空项或子题 Key
+     * @param columnKey 列、填空项或子题 Key
      * @param value 值
      * @return 文本
      */
-    public static String formatCell(SurveyQuestion question, String colKey, Object value) {
+    public static String formatCell(SurveyQuestion question, String columnKey, Object value) {
         if (value == null) {
             return "";
         }
         // 1. 子表单：按子题的题型翻译
         SurveyQuestion child = CollUtil.findOne(CollUtil.emptyIfNull(question.getChildren()),
-                item -> StrUtil.equals(item.getKey(), colKey));
+                item -> StrUtil.equals(item.getKey(), columnKey));
         if (child != null) {
             return format(child, value);
         }
         // 2. 矩阵：列有自己的选项时用列选项，否则用题目的公共选项
         SurveyAxis col = CollUtil.findOne(CollUtil.emptyIfNull(question.getCols()),
-                item -> StrUtil.equals(item.getKey(), colKey));
+                item -> StrUtil.equals(item.getKey(), columnKey));
         List<SurveyOption> options = getCellOptions(question, col);
         if (CollUtil.isNotEmpty(options)) {
             return formatChoice(options, value);
@@ -440,8 +440,8 @@ public class SurveyAnswerUtils {
     private static String formatRowCells(SurveyQuestion question, Map<String, Object> cells) {
         Map<String, String> colLabels = getColLabels(question);
         List<String> texts = new ArrayList<>();
-        colLabels.forEach((colKey, label) -> {
-            String text = formatCell(question, colKey, cells.get(colKey));
+        colLabels.forEach((columnKey, label) -> {
+            String text = formatCell(question, columnKey, cells.get(columnKey));
             if (StrUtil.isNotEmpty(text)) {
                 texts.add(label + "：" + text);
             }
@@ -572,7 +572,7 @@ public class SurveyAnswerUtils {
         }
         List<SurveyAnswerFilterReqBO> result = new ArrayList<>();
         for (SurveyAnswerFilterReqBO filter : filters) {
-            if (filter == null || StrUtil.hasEmpty(filter.getQuestionKey(), filter.getOp())) {
+            if (filter == null || StrUtil.hasEmpty(filter.getQuestionKey(), filter.getOperator())) {
                 throw exception(ANSWER_FILTER_INVALID, "题目、比较方式不能为空");
             }
             result.add(buildFilter(filter, questionMap));
@@ -581,7 +581,7 @@ public class SurveyAnswerUtils {
     }
 
     /**
-     * 校验单个条件，并把比较值归一化为投影的写法；数值由服务端计算，不采用前端传入的 numValue
+     * 校验单个条件，并把比较值归一化为投影的写法；数值由服务端计算，不采用前端传入的 numberValue
      */
     private static SurveyAnswerFilterReqBO buildFilter(SurveyAnswerFilterReqBO filter,
                                                        Map<String, SurveyMergedQuestionRespBO> questionMap) {
@@ -595,32 +595,32 @@ public class SurveyAnswerUtils {
             }
             question = merged.getQuestion();
         }
-        ValueKind kind = question != null ? getValueKind(question, filter.getColKey())
-                : getSystemValueKind(questionKey, filter.getColKey());
-        SurveyAnswerFilterOperatorEnum operator = SurveyAnswerFilterOperatorEnum.of(filter.getOp());
+        ValueKind kind = question != null ? getValueKind(question, filter.getColumnKey())
+                : getSystemValueKind(questionKey, filter.getColumnKey());
+        SurveyAnswerFilterOperatorEnum operator = SurveyAnswerFilterOperatorEnum.of(filter.getOperator());
         if (!kind.operators.contains(operator)) {
             throw exception(ANSWER_FILTER_INVALID, "题目不支持该比较方式");
         }
 
         // 2. 归一化比较值；「为空」「不为空」忽略传入的比较值
         SurveyAnswerFilterReqBO result = new SurveyAnswerFilterReqBO().setQuestionKey(questionKey)
-                .setRowKey(filter.getRowKey()).setColKey(filter.getColKey()).setOp(filter.getOp());
+                .setRowKey(filter.getRowKey()).setColumnKey(filter.getColumnKey()).setOperator(filter.getOperator());
         if (operator.isUnary()) {
             return result;
         }
         if (kind == ValueKind.NUMBER) {
             BigDecimal number = parseNumber(filter.getValue());
-            result.setNumValue(number).setValue(toText(number));
+            result.setNumberValue(number).setValue(toText(number));
             if (operator.isRange()) {
                 BigDecimal endNumber = parseNumber(filter.getValue2());
                 validateRange(number.compareTo(endNumber) <= 0);
-                result.setNumValue2(endNumber).setValue2(toText(endNumber));
+                result.setNumberValue2(endNumber).setValue2(toText(endNumber));
             }
             return result;
         }
-        result.setValue(parseValue(question, filter.getColKey(), filter.getValue()));
+        result.setValue(parseValue(question, filter.getColumnKey(), filter.getValue()));
         if (operator.isRange()) {
-            String endValue = parseValue(question, filter.getColKey(), filter.getValue2());
+            String endValue = parseValue(question, filter.getColumnKey(), filter.getValue2());
             if (!isDateOrTimePair(result.getValue(), endValue)) {
                 throw exception(ANSWER_FILTER_INVALID, "起始值、结束值必须是日期或时间");
             }
@@ -646,9 +646,9 @@ public class SurveyAnswerUtils {
      *
      * @param question 题目；系统投影键没有题目，为空
      */
-    private static String parseValue(SurveyQuestion question, String colKey, String value) {
+    private static String parseValue(SurveyQuestion question, String columnKey, String value) {
         validateValueNotEmpty(value);
-        String result = question != null ? normalizeValue(question, colKey, value) : value;
+        String result = question != null ? normalizeValue(question, columnKey, value) : value;
         if (result.isEmpty() || result.codePointCount(0, result.length()) > FILTER_VALUE_MAX_LENGTH) {
             throw exception(ANSWER_FILTER_INVALID, "比较值长度必须在 1 到 " + FILTER_VALUE_MAX_LENGTH + " 之间");
         }
@@ -678,7 +678,7 @@ public class SurveyAnswerUtils {
     /**
      * 获得题目（或其某一列）的值种类
      */
-    private static ValueKind getValueKind(SurveyQuestion question, String colKey) {
+    private static ValueKind getValueKind(SurveyQuestion question, String columnKey) {
         SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
         if (type == null) {
             return ValueKind.TEXT;
@@ -713,12 +713,12 @@ public class SurveyAnswerUtils {
                 return ValueKind.DATE;
             case MULTI_BLANK:
             case HORZ_BLANK:
-                return getAxisValueKind(question.getBlanks(), colKey);
+                return getAxisValueKind(question.getBlanks(), columnKey);
             case MATRIX_MIXED:
             case MATRIX_AUTO:
-                return getAxisValueKind(question.getCols(), colKey);
+                return getAxisValueKind(question.getCols(), columnKey);
             case SUBFORM:
-                SurveyQuestion child = getChild(question, colKey);
+                SurveyQuestion child = getChild(question, columnKey);
                 return child != null ? getValueKind(child, null) : ValueKind.TEXT;
             default:
                 return ValueKind.TEXT;
@@ -728,8 +728,8 @@ public class SurveyAnswerUtils {
     /**
      * 按列类型获得值种类；未指定列时各列类型不一，只按文本匹配
      */
-    private static ValueKind getAxisValueKind(List<SurveyAxis> axes, String colKey) {
-        SurveyAxis axis = findAxis(axes, colKey);
+    private static ValueKind getAxisValueKind(List<SurveyAxis> axes, String columnKey) {
+        SurveyAxis axis = findAxis(axes, columnKey);
         SurveyCellTypeEnum type = axis != null ? SurveyCellTypeEnum.of(axis.getType()) : null;
         if (type == null) {
             return ValueKind.TEXT;
@@ -751,7 +751,7 @@ public class SurveyAnswerUtils {
     /**
      * 获得系统投影键的值种类
      */
-    private static ValueKind getSystemValueKind(String questionKey, String colKey) {
+    private static ValueKind getSystemValueKind(String questionKey, String columnKey) {
         SurveySystemKeyEnum systemKey = SurveySystemKeyEnum.of(questionKey);
         if (systemKey == null) {
             throw exception(ANSWER_FILTER_INVALID, "题目不存在");
@@ -762,7 +762,7 @@ public class SurveyAnswerUtils {
             case DEPT:
                 return ValueKind.OPTION;
             case TOTAL:
-                return SurveyItemProjector.COL_LEVEL.equals(colKey) ? ValueKind.OPTION : ValueKind.NUMBER;
+                return SurveyItemProjector.COLUMN_LEVEL.equals(columnKey) ? ValueKind.OPTION : ValueKind.NUMBER;
             case DURATION:
             case DIM:
                 return ValueKind.NUMBER;
@@ -774,8 +774,8 @@ public class SurveyAnswerUtils {
     /**
      * 按投影规则归一化比较值：手机号去空格与短横线，邮箱转小写，证件号去空格转大写
      */
-    private static String normalizeValue(SurveyQuestion question, String colKey, String value) {
-        SurveyQuestion child = getChild(question, colKey);
+    private static String normalizeValue(SurveyQuestion question, String columnKey, String value) {
+        SurveyQuestion child = getChild(question, columnKey);
         SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(child != null ? child.getType() : question.getType());
         if (type == null) {
             return value;
@@ -795,9 +795,9 @@ public class SurveyAnswerUtils {
     /**
      * 获得子表单的子题，不存在时返回 null
      */
-    private static SurveyQuestion getChild(SurveyQuestion question, String colKey) {
+    private static SurveyQuestion getChild(SurveyQuestion question, String columnKey) {
         return CollUtil.findOne(CollUtil.emptyIfNull(question.getChildren()),
-                item -> StrUtil.equals(item.getKey(), colKey));
+                item -> StrUtil.equals(item.getKey(), columnKey));
     }
 
     /**
@@ -832,7 +832,7 @@ public class SurveyAnswerUtils {
      */
     private static boolean matchFilterCondition(SurveyAnswerFilterReqBO filter, Collection<SurveyItem> items) {
         List<SurveyItem> targets = filterList(items, item -> isFilterTarget(filter, item));
-        SurveyAnswerFilterOperatorEnum operator = SurveyAnswerFilterOperatorEnum.of(filter.getOp());
+        SurveyAnswerFilterOperatorEnum operator = SurveyAnswerFilterOperatorEnum.of(filter.getOperator());
         switch (operator) {
             case IS_NULL:
                 return !anyMatch(targets, item -> StrUtil.isNotEmpty(item.getValue()));
@@ -855,18 +855,18 @@ public class SurveyAnswerUtils {
      * 判断明细是否为条件指定的题目、行、列；未指定行、列时不限制
      */
     private static boolean isFilterTarget(SurveyAnswerFilterReqBO filter, SurveyItem item) {
-        String colKey = isLongText(item) ? item.getLongColKey() : item.getColKey();
+        String columnKey = isLongText(item) ? item.getLongColumnKey() : item.getColumnKey();
         return filter.getQuestionKey().equals(item.getQuestionKey())
                 && (StrUtil.isEmpty(filter.getRowKey()) || filter.getRowKey().equals(item.getRowKey()))
-                && (StrUtil.isEmpty(filter.getColKey()) || filter.getColKey().equals(colKey));
+                && (StrUtil.isEmpty(filter.getColumnKey()) || filter.getColumnKey().equals(columnKey));
     }
 
     private static boolean isLongText(SurveyItem item) {
-        return SurveyItemProjector.COL_LONG.equals(item.getColKey());
+        return SurveyItemProjector.COLUMN_LONG.equals(item.getColumnKey());
     }
 
     /**
-     * 判断一行明细是否符合比较值；数值条件按 numValue 比较，其余按 value 比较，超长文本没有原文，总是不符合
+     * 判断一行明细是否符合比较值；数值条件按 numberValue 比较，其余按 value 比较，超长文本没有原文，总是不符合
      */
     private static boolean matchItem(SurveyAnswerFilterReqBO filter, SurveyAnswerFilterOperatorEnum operator,
                                      SurveyItem item) {
@@ -876,11 +876,11 @@ public class SurveyAnswerUtils {
         if (operator == SurveyAnswerFilterOperatorEnum.LIKE) {
             return item.getValue().contains(filter.getValue());
         }
-        boolean number = filter.getNumValue() != null;
-        if (number && item.getNumValue() == null) {
+        boolean number = filter.getNumberValue() != null;
+        if (number && item.getNumberValue() == null) {
             return false;
         }
-        int compare = number ? item.getNumValue().compareTo(filter.getNumValue())
+        int compare = number ? item.getNumberValue().compareTo(filter.getNumberValue())
                 : item.getValue().compareTo(filter.getValue());
         switch (operator) {
             case GT:
@@ -892,7 +892,7 @@ public class SurveyAnswerUtils {
             case LTE:
                 return compare <= 0;
             case BETWEEN:
-                return compare >= 0 && (number ? item.getNumValue().compareTo(filter.getNumValue2())
+                return compare >= 0 && (number ? item.getNumberValue().compareTo(filter.getNumberValue2())
                         : item.getValue().compareTo(filter.getValue2())) <= 0;
             default:
                 return compare == 0;

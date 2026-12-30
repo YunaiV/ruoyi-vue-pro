@@ -21,6 +21,6 @@ public class SurveyStatisticsCrossReqVO {
     @Schema(description = "列变量，取值同行变量，不能与行变量是同一道题", requiredMode = Schema.RequiredMode.REQUIRED,
             example = "q_2")
     @NotEmpty(message = "列变量不能为空")
-    private String colKey;
+    private String columnKey;
 
 }

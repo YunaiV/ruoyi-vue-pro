@@ -202,9 +202,9 @@ class SurveyEngineCasesTest {
             SurveyItem item = items.get(0);
             assertEquals("q1", item.getQuestionKey());
             assertEquals("", item.getRowKey());
-            assertEquals("", item.getColKey());
+            assertEquals("", item.getColumnKey());
             assertEquals("", item.getValue());
-            assertNull(item.getNumValue());
+            assertNull(item.getNumberValue());
             JsonNode tree = JsonUtils.parseTree(JsonUtils.toJsonString(cleaned));
             assertEquals(120.15, tree.at("/q1/lng").asDouble());
             assertEquals(30.28, tree.at("/q1/lat").asDouble());

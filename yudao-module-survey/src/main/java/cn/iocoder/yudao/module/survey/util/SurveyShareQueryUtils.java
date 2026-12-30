@@ -162,7 +162,7 @@ public class SurveyShareQueryUtils {
                 || !getItemValues(conditionItems).equals(getItemValues(projectAnswer(question, answer)))) {
             return false;
         }
-        return !anyMatch(conditionItems, item -> SurveyItemProjector.COL_LONG.equals(item.getColKey()))
+        return !anyMatch(conditionItems, item -> SurveyItemProjector.COLUMN_LONG.equals(item.getColumnKey()))
                 || Objects.equals(JsonUtils.toJsonString(conditionAnswer),
                         JsonUtils.toJsonString(SurveyAnswerNormalizer.normalize(question, answer)));
     }
@@ -179,7 +179,7 @@ public class SurveyShareQueryUtils {
      * 获得答案明细的行、列与值，用于比较答案
      */
     private static Set<List<String>> getItemValues(List<SurveyItem> items) {
-        return convertSet(items, item -> Arrays.asList(item.getRowKey(), item.getColKey(), item.getValue()));
+        return convertSet(items, item -> Arrays.asList(item.getRowKey(), item.getColumnKey(), item.getValue()));
     }
 
     // ========== 自助修改 ==========

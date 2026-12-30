@@ -43,12 +43,15 @@ public class SurveySettingUtilsTest {
         SurveyDO.Collect collect = new SurveyDO.Collect().setPassword("123456").setCaptchaEnabled(true)
                 .setIpLimitPeriod(SurveyIpLimitPeriodEnum.DAY.getPeriod()).setIpLimitCount(3)
                 .setResultType(SurveyResultTypeEnum.REDIRECT.getType()).setRedirectUrl("https://www.iocoder.cn")
-                .setClosedMessage("已结束").setResultMessage("<p>谢谢</p><script>alert(1)</script>");
+                .setClosedMessage("已结束").setResultMessage("<p>谢谢</p><script>alert(1)</script>")
+                .setSyncApiEnabled(true).setSyncApiKey("sync-key");
 
         // 调用
         SurveyDO.Collect result = SurveySettingUtils.buildPortableCollect(collect);
-        // 断言：去掉访问密码，文案清洗，其余保留；不修改入参
+        // 断言：去掉访问密码与数据同步 API 密钥，文案清洗，其余保留；不修改入参
         assertNull(result.getPassword());
+        assertNull(result.getSyncApiEnabled());
+        assertNull(result.getSyncApiKey());
         assertTrue(result.getCaptchaEnabled());
         assertFalse(result.getOwnerMailEnabled());
         assertEquals(SurveyIpLimitPeriodEnum.DAY.getPeriod(), result.getIpLimitPeriod());
@@ -58,6 +61,7 @@ public class SurveySettingUtilsTest {
         assertEquals("已结束", result.getClosedMessage());
         assertFalse(result.getResultMessage().contains("script"));
         assertEquals("123456", collect.getPassword());
+        assertEquals("sync-key", collect.getSyncApiKey());
     }
 
     @Test

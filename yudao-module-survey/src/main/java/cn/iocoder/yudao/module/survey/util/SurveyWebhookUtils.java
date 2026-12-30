@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.survey.util;
 
 import cn.hutool.core.codec.Base64;
+import cn.hutool.core.collection.ListUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.exceptions.UtilException;
 import cn.hutool.core.map.MapUtil;
@@ -13,12 +14,14 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookEventEnum;
+import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookMethodEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookPresetEnum;
 import cn.iocoder.yudao.module.survey.service.webhook.bo.SurveyWebhookRequestBuildRespBO;
 import lombok.experimental.UtilityClass;
 
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.*;
 
 import static cn.hutool.core.date.DatePattern.NORM_DATETIME_PATTERN;
@@ -49,6 +52,10 @@ public class SurveyWebhookUtils {
      * 推送动作：作废的答卷被恢复
      */
     public static final String ACTION_RESTORE = "restore";
+    /**
+     * 推送动作：答卷被删除
+     */
+    public static final String ACTION_DELETE = "delete";
 
     /**
      * 测试推送的事件类型
@@ -69,6 +76,15 @@ public class SurveyWebhookUtils {
      */
     private static final int URL_MAX_LENGTH = 500;
     /**
+     * GET 推送的完整地址的最大长度，超过时不带 payload 参数，避免接收方返回 414
+     */
+    private static final int GET_URL_MAX_LENGTH = 2048;
+    /**
+     * GET 推送时，从载荷中取出并拼接到地址上的字段
+     */
+    private static final List<String> GET_PARAM_KEYS = ListUtil.of("action", "surveyId", "surveyCode",
+            "answerId", "status", "endTime", "totalScore");
+    /**
      * 打码后的内容
      */
     private static final String MASK = "******";
@@ -78,7 +94,8 @@ public class SurveyWebhookUtils {
      */
     private static final Map<String, String> ACTION_NAMES = MapUtil.<String, String>builder()
             .put(ACTION_CREATE, "收到新答卷").put(ACTION_UPDATE, "答卷已修改")
-            .put(ACTION_INVALID, "答卷已作废").put(ACTION_RESTORE, "答卷已恢复").build();
+            .put(ACTION_INVALID, "答卷已作废").put(ACTION_RESTORE, "答卷已恢复")
+            .put(ACTION_DELETE, "答卷已删除").build();
 
     // ========== 地址 ==========
 
@@ -144,15 +161,23 @@ public class SurveyWebhookUtils {
     /**
      * 组装载荷。通用推送带答案明细，由接收方系统处理；群机器人的消息对全群可见，只带概要，不带答案
      *
+     * 删除事件只带删除概要，避免已删除的答案继续留在日志中，或再次发给外部
+     *
      * @param answer 答卷；匿名答卷须先隐藏身份，参见 {@link SurveyPrivacyUtils#hideIdentity(SurveyAnswerDO)}
      */
     public static String buildPayload(Integer preset, SurveyDO survey,
                                       SurveyAnswerDO answer, SurveyWebhookEventEnum event, String action) {
+        boolean deleted = SurveyWebhookEventEnum.ANSWER_DELETE.equals(event);
         if (!isRobot(preset)) {
-            return JsonUtils.toJsonString(buildGenericPayload(survey, answer, event, action));
+            return JsonUtils.toJsonString(deleted ? buildGenericDeletePayload(survey, answer, event, action)
+                    : buildGenericPayload(survey, answer, event, action));
         }
         List<String> lines = new ArrayList<>();
         lines.add("答卷编号：" + answer.getId());
+        if (deleted) {
+            lines.add("删除时间：" + LocalDateTimeUtil.format(LocalDateTime.now(), NORM_DATETIME_PATTERN));
+            return buildRobotPayload(preset, survey.getTitle(), ACTION_NAMES.get(action), lines);
+        }
         lines.add("提交时间：" + LocalDateTimeUtil.format(answer.getEndTime(), NORM_DATETIME_PATTERN));
         if (answer.getTotalScore() != null) {
             lines.add("总分：" + answer.getTotalScore().stripTrailingZeros().toPlainString());
@@ -183,6 +208,25 @@ public class SurveyWebhookUtils {
         payload.put("userId", answer.getUserId());
         payload.put("ext", answer.getExtValue());
         payload.put("answers", answer.getAnswers());
+        return payload;
+    }
+
+    /**
+     * 构建通用格式的删除事件内容：只含删除概要，不含答案与填写人
+     */
+    private static Map<String, Object> buildGenericDeletePayload(SurveyDO survey,
+                                                                 SurveyAnswerDO answer, SurveyWebhookEventEnum event,
+                                                                 String action) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("event", event.getType());
+        payload.put("action", action);
+        payload.put("surveyId", survey.getId());
+        payload.put("surveyCode", survey.getCode());
+        payload.put("surveyTitle", survey.getTitle());
+        payload.put("answerId", answer.getId());
+        payload.put("status", answer.getStatus());
+        payload.put("anonymous", answer.getAnonymous());
+        payload.put("deletedAt", LocalDateTimeUtil.format(LocalDateTime.now(), NORM_DATETIME_PATTERN));
         return payload;
     }
 
@@ -248,6 +292,7 @@ public class SurveyWebhookUtils {
      * 组装带签名的请求；签名带时间戳，必须在每次发送时生成
      *
      * @param preset 渠道预设
+     * @param method 请求方式，枚举 {@link SurveyWebhookMethodEnum}；群机器人固定使用 POST
      * @param url 地址
      * @param secret 签名密钥，可为空
      * @param deliveryId 投递编号，供接收方去重
@@ -256,8 +301,9 @@ public class SurveyWebhookUtils {
      * @param timestamp 毫秒时间戳
      * @return 请求
      */
-    public static SurveyWebhookRequestBuildRespBO buildRequest(Integer preset, String url, String secret, String deliveryId,
-                                                               String event, String payload, long timestamp) {
+    public static SurveyWebhookRequestBuildRespBO buildRequest(Integer preset, String method, String url, String secret,
+                                                               String deliveryId, String event, String payload, long timestamp) {
+        String post = SurveyWebhookMethodEnum.POST.getMethod();
         Map<String, String> headers = new LinkedHashMap<>();
         if (!isRobot(preset)) {
             headers.put("X-Survey-Delivery", deliveryId);
@@ -267,15 +313,19 @@ public class SurveyWebhookUtils {
                 headers.put("X-Survey-Signature", "sha256=" + DigestUtil.hmac(HmacAlgorithm.HmacSHA256,
                         secret.getBytes(StandardCharsets.UTF_8)).digestHex(timestamp + "." + payload));
             }
-            return new SurveyWebhookRequestBuildRespBO(url, headers, payload);
+            // GET 没有请求体，内容拼接到地址上；签名规则与 POST 相同
+            if (SurveyWebhookMethodEnum.GET.getMethod().equals(method)) {
+                return new SurveyWebhookRequestBuildRespBO(method, buildGetUrl(url, deliveryId, event, payload), headers, null);
+            }
+            return new SurveyWebhookRequestBuildRespBO(post, url, headers, payload);
         }
         if (StrUtil.isEmpty(secret)) {
-            return new SurveyWebhookRequestBuildRespBO(url, headers, payload);
+            return new SurveyWebhookRequestBuildRespBO(post, url, headers, payload);
         }
         if (SurveyWebhookPresetEnum.DINGTALK.getPreset().equals(preset)) {
             String sign = Base64.encode(DigestUtil.hmac(HmacAlgorithm.HmacSHA256,
                     secret.getBytes(StandardCharsets.UTF_8)).digest(timestamp + "\n" + secret));
-            return new SurveyWebhookRequestBuildRespBO(url + (url.contains("?") ? "&" : "?") + "timestamp=" + timestamp
+            return new SurveyWebhookRequestBuildRespBO(post, url + (url.contains("?") ? "&" : "?") + "timestamp=" + timestamp
                     + "&sign=" + HttpUtils.encodeUtf8(sign), headers, payload);
         }
         if (SurveyWebhookPresetEnum.FEISHU.getPreset().equals(preset)) {
@@ -286,9 +336,38 @@ public class SurveyWebhookUtils {
             body.put("sign", Base64.encode(DigestUtil.hmac(HmacAlgorithm.HmacSHA256,
                     (seconds + "\n" + secret).getBytes(StandardCharsets.UTF_8)).digest(new byte[0])));
             body.putAll(JsonUtils.parseMap(payload));
-            return new SurveyWebhookRequestBuildRespBO(url, headers, JsonUtils.toJsonString(body));
+            return new SurveyWebhookRequestBuildRespBO(post, url, headers, JsonUtils.toJsonString(body));
         }
-        return new SurveyWebhookRequestBuildRespBO(url, headers, payload);
+        return new SurveyWebhookRequestBuildRespBO(post, url, headers, payload);
+    }
+
+    /**
+     * 构建 GET 推送的地址：拼接核心字段与完整载荷；地址过长时省略载荷，只保留核心字段
+     */
+    private static String buildGetUrl(String url, String deliveryId, String event, String payload) {
+        // 1. 拼接核心字段，没有值的不拼接；锚点不会发给接收方，须去掉，否则参数会被拼到锚点里
+        Map<String, Object> payloadMap = JsonUtils.parseMap(payload);
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("deliveryId", deliveryId);
+        params.put("event", event);
+        GET_PARAM_KEYS.forEach(key -> params.put(key, payloadMap.get(key)));
+        StringBuilder result = new StringBuilder(StrUtil.subBefore(url, "#", false));
+        params.forEach((key, value) -> {
+            if (value != null) {
+                appendParam(result, key, String.valueOf(value));
+            }
+        });
+        // 2. 拼接完整载荷
+        String summaryUrl = result.toString();
+        appendParam(result, "payload", payload);
+        return result.length() <= GET_URL_MAX_LENGTH ? result.toString() : summaryUrl;
+    }
+
+    /**
+     * 拼接一个查询参数，值会被编码
+     */
+    private static void appendParam(StringBuilder url, String key, String value) {
+        url.append(url.indexOf("?") >= 0 ? "&" : "?").append(key).append("=").append(HttpUtils.encodeUtf8(value));
     }
 
     /**

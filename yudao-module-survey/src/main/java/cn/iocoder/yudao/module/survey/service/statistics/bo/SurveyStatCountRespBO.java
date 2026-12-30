@@ -19,7 +19,7 @@ public class SurveyStatCountRespBO {
     /**
      * 列 Key；按题目、行聚合时为空
      */
-    private String colKey;
+    private String columnKey;
     /**
      * 值；只在按值聚合时不为空
      */

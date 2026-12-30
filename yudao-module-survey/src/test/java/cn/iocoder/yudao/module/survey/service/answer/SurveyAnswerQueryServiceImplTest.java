@@ -18,6 +18,8 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerExp
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerPageReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerPageReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
@@ -217,7 +219,7 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         assertFilter(filter("q_12", "lte", "9.5"), first);
 
         // 调用，并断言：矩阵按行
-        assertFilter("{\"questionKey\":\"q_5\",\"rowKey\":\"r2\",\"op\":\"gte\",\"value\":\"4\"}", second);
+        assertFilter("{\"questionKey\":\"q_5\",\"rowKey\":\"r2\",\"operator\":\"gte\",\"value\":\"4\"}", second);
 
         // 调用，并断言：多个条件取交集
         assertFilter(filter("q_2", "eq", "q") + "," + filter("q_3", "gte", "9"), first);
@@ -376,25 +378,25 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyAnswerDO third = insertAnswer(buildAnswer(VERSION, "q_1", choice("m")).setDuration(90));
 
         // 调用，并断言：由数据库排除不可能符合的答卷，而不是全部读入内存
-        assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("q_4").setOp("like").setValue("服务"), first);
-        assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("q_4").setOp("eq").setValue("价格偏高"), second);
-        assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("$duration").setOp("eq").setValue("60")
-                .setNumValue(new BigDecimal("60")), second);
+        assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("q_4").setOperator("like").setValue("服务"), first);
+        assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("q_4").setOperator("eq").setValue("价格偏高"), second);
+        assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("$duration").setOperator("eq").setValue("60")
+                .setNumberValue(new BigDecimal("60")), second);
         // 数值题只能确定答卷答过该题
-        assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("q_4").setOp("gte").setValue("1")
-                .setNumValue(BigDecimal.ONE), second, first);
-        assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("q_4").setOp("not_null"), second, first);
-        assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("$duration").setOp("between")
-                .setValue("60").setNumValue(new BigDecimal("60"))
-                .setValue2("90").setNumValue2(new BigDecimal("90")), third, second);
+        assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("q_4").setOperator("gte").setValue("1")
+                .setNumberValue(BigDecimal.ONE), second, first);
+        assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("q_4").setOperator("not_null"), second, first);
+        assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("$duration").setOperator("between")
+                .setValue("60").setNumberValue(new BigDecimal("60"))
+                .setValue2("90").setNumberValue2(new BigDecimal("90")), third, second);
 
         // 调用，并断言：未作答也满足的条件不初筛
-        for (String op : Arrays.asList("ne", "not_like", "is_null")) {
-            assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("q_4").setOp(op).setValue("服务"),
+        for (String operator : Arrays.asList("ne", "not_like", "is_null")) {
+            assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("q_4").setOperator(operator).setValue("服务"),
                     third, second, first);
         }
-        assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("$duration").setOp("ne").setValue("60")
-                .setNumValue(new BigDecimal("60")), third, second, first);
+        assertSelected(new SurveyAnswerFilterReqBO().setQuestionKey("$duration").setOperator("ne").setValue("60")
+                .setNumberValue(new BigDecimal("60")), third, second, first);
     }
 
     private void assertSelected(SurveyAnswerFilterReqBO filter, SurveyAnswerDO... expected) {
@@ -479,6 +481,83 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用，并断言：忽略渠道条件，避免借此推断填写人
         assertEquals(3L, answerQueryService.getAnswerPage(
                 buildPageReqVO(null).setChannelCode("team01"), USER_ID).getTotal());
+    }
+
+    @Test
+    public void testGetSyncAnswerPage_success() {
+        // mock 数据：新旧版本各一份有效答卷，另有一份作废的
+        SurveyAnswerDO oldAnswer = insertAnswer(buildAnswer(OLD_VERSION, "q_1", choice("x")));
+        SurveyAnswerDO answer = insertAnswer(buildAnswer(VERSION, "q_1", choice("m"), "q_4", "很好"));
+        insertAnswer(buildAnswer(VERSION, "q_1", choice("f")).setStatus(SurveyAnswerStatusEnum.INVALID.getStatus()));
+        // 准备参数
+        SurveyShareSyncAnswerPageReqVO reqVO = new SurveyShareSyncAnswerPageReqVO();
+
+        // 调用
+        PageResult<SurveyShareSyncAnswerRespVO> pageResult = answerQueryService.getSyncAnswerPage(SURVEY_ID, reqVO);
+        // 断言：只返回有效答卷，按编号倒序
+        assertEquals(2, pageResult.getTotal());
+        assertEquals(Arrays.asList(answer.getId(), oldAnswer.getId()),
+                convertList(pageResult.getList(), SurveyShareSyncAnswerRespVO::getId));
+        // 断言：实名答卷返回提交人信息
+        SurveyShareSyncAnswerRespVO respVO = pageResult.getList().get(0);
+        assertFalse(respVO.getAnonymous());
+        assertEquals(100L, respVO.getUserId());
+        assertEquals("127.0.0.1", respVO.getUserIp());
+        assertEquals("default", respVO.getChannelCode());
+        assertEquals("ext", respVO.getExtValue());
+        assertEquals(SUBMIT_TIME, respVO.getEndTime());
+        assertEquals(120, respVO.getDuration());
+        assertEquals(0, BigDecimal.TEN.compareTo(respVO.getTotalScore()));
+        // 断言：按答卷所属版本翻译，不含未作答的题目
+        assertEquals(answer.getAnswers(), respVO.getAnswers());
+        assertEquals(map("q_1", "男", "q_4", "很好"), respVO.getAnswerTexts());
+        assertEquals(map("q_1", "保密"), pageResult.getList().get(1).getAnswerTexts());
+    }
+
+    @Test
+    public void testGetSyncAnswerPage_time() {
+        // mock 数据
+        SurveyAnswerDO first = insertAnswer(buildAnswer(VERSION));
+        SurveyAnswerDO second = insertAnswer(buildAnswer(VERSION).setEndTime(SUBMIT_TIME.plusHours(1)));
+        SurveyAnswerDO third = insertAnswer(buildAnswer(VERSION).setEndTime(SUBMIT_TIME.plusDays(1)));
+
+        // 调用，并断言：两端均包含，可以只传一端
+        assertSyncAnswer(SUBMIT_TIME.plusHours(1), null, third, second);
+        assertSyncAnswer(null, SUBMIT_TIME.plusHours(1), second, first);
+        assertSyncAnswer(SUBMIT_TIME.plusMinutes(1), SUBMIT_TIME.plusHours(2), second);
+        assertSyncAnswer(SUBMIT_TIME.plusDays(2), null);
+    }
+
+    @Test
+    public void testGetSyncAnswerPage_anonymous() {
+        // mock 数据：提交标识与提交先后相反
+        mockAnonymous(true);
+        SurveyAnswerDO first = insertAnswer(buildAnswer(VERSION, "q_1", choice("m"))
+                .setAnonymous(true).setClientAnswerId("b"));
+        SurveyAnswerDO second = insertAnswer(buildAnswer(VERSION).setAnonymous(true).setClientAnswerId("a"));
+        SurveyAnswerDO nextDay = insertAnswer(buildAnswer(VERSION).setAnonymous(true).setClientAnswerId("0")
+                .setEndTime(SUBMIT_TIME.plusDays(1)));
+
+        // 调用，并断言：时间条件按天取整，同一天内按提交标识排序
+        assertSyncAnswer(SUBMIT_TIME.plusHours(1), null, nextDay, first, second);
+        assertSyncAnswer(null, SUBMIT_TIME.minusHours(1), first, second);
+
+        // 调用
+        PageResult<SurveyShareSyncAnswerRespVO> pageResult = answerQueryService.getSyncAnswerPage(SURVEY_ID,
+                new SurveyShareSyncAnswerPageReqVO());
+        // 断言：身份信息全部为空，时间只到天，答案保留
+        for (SurveyShareSyncAnswerRespVO respVO : pageResult.getList()) {
+            assertTrue(respVO.getAnonymous());
+            assertNull(respVO.getChannelCode());
+            assertNull(respVO.getUserId());
+            assertNull(respVO.getUserIp());
+            assertNull(respVO.getIpRegion());
+            assertNull(respVO.getOs());
+            assertNull(respVO.getBrowser());
+            assertNull(respVO.getExtValue());
+            assertEquals(respVO.getEndTime().toLocalDate().atStartOfDay(), respVO.getEndTime());
+        }
+        assertEquals(map("q_1", "男"), pageResult.getList().get(1).getAnswerTexts());
     }
 
     @Test
@@ -1187,12 +1266,12 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         return new SurveyAnswerPageReqVO().setSurveyId(SURVEY_ID).setFilters(filters);
     }
 
-    private static String filter(String questionKey, String op, String value) {
-        return JsonUtils.toJsonString(map("questionKey", questionKey, "op", op, "value", value));
+    private static String filter(String questionKey, String operator, String value) {
+        return JsonUtils.toJsonString(map("questionKey", questionKey, "operator", operator, "value", value));
     }
 
-    private static String rangeFilter(String questionKey, String colKey, String value, String value2) {
-        return JsonUtils.toJsonString(map("questionKey", questionKey, "colKey", colKey, "op", "between",
+    private static String rangeFilter(String questionKey, String columnKey, String value, String value2) {
+        return JsonUtils.toJsonString(map("questionKey", questionKey, "columnKey", columnKey, "operator", "between",
                 "value", value, "value2", value2));
     }
 
@@ -1204,6 +1283,14 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> answerQueryService.getAnswerPage(buildPageReqVO(filters), USER_ID), filters);
         assertEquals(ANSWER_FILTER_INVALID.getCode(), exception.getCode());
+    }
+
+    private void assertSyncAnswer(LocalDateTime startTime, LocalDateTime endTime, SurveyAnswerDO... expected) {
+        PageResult<SurveyShareSyncAnswerRespVO> pageResult = answerQueryService.getSyncAnswerPage(SURVEY_ID,
+                new SurveyShareSyncAnswerPageReqVO().setStartTime(startTime).setEndTime(endTime));
+        assertEquals(expected.length, pageResult.getTotal());
+        assertEquals(convertList(Arrays.asList(expected), SurveyAnswerDO::getId),
+                convertList(pageResult.getList(), SurveyShareSyncAnswerRespVO::getId));
     }
 
     private static void assertAnonymous(SurveyAnswerRespVO respVO) {

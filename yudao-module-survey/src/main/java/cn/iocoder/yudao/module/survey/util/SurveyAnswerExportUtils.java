@@ -263,7 +263,7 @@ public class SurveyAnswerExportUtils {
                 case MULTI_BLANK:
                 case HORZ_BLANK:
                     for (SurveyAxis blank : CollUtil.emptyIfNull(question.getBlanks())) {
-                        add(question, getSubTitle(blank.getLabel(), merged.getRemovedColKeys().contains(blank.getKey())),
+                        add(question, getSubTitle(blank.getLabel(), merged.getRemovedColumnKeys().contains(blank.getKey())),
                                 (current, scores, answer) -> getCellValue(current, blank,
                                         SurveyValueUtils.asMap(answer).get(blank.getKey())));
                     }
@@ -341,7 +341,7 @@ public class SurveyAnswerExportUtils {
             for (SurveyAxis row : CollUtil.emptyIfNull(question.getRows())) {
                 for (SurveyAxis col : CollUtil.emptyIfNull(question.getCols())) {
                     boolean removed = merged.getRemovedRowKeys().contains(row.getKey())
-                            || merged.getRemovedColKeys().contains(col.getKey());
+                            || merged.getRemovedColumnKeys().contains(col.getKey());
                     String label = SurveyAnswerUtils.toSingleLineText(row.getLabel()) + " - "
                             + SurveyAnswerUtils.toSingleLineText(col.getLabel());
                     add(question, getSubTitle(label, removed), (current, scores, answer) ->

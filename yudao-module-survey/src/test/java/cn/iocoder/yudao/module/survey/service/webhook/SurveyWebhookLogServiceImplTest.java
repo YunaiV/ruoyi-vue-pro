@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.survey.service.webhook;
 
 import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.crypto.SecureUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
@@ -19,6 +20,7 @@ import cn.iocoder.yudao.module.survey.dal.mysql.webhook.SurveyWebhookLogMapper;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookEventEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookLogStatusEnum;
+import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookMethodEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookPresetEnum;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
@@ -97,6 +99,14 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
      * 桩收到的签名
      */
     private final List<String> signatures = new CopyOnWriteArrayList<>();
+    /**
+     * 桩收到的签名时间戳
+     */
+    private final List<String> timestamps = new CopyOnWriteArrayList<>();
+    /**
+     * 桩收到的请求方式
+     */
+    private final List<String> requestMethods = new CopyOnWriteArrayList<>();
     /**
      * 桩收到的请求体
      */
@@ -177,6 +187,30 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
         String requestBody = getLogList().get(0).getRequestBody();
         assertFalse(requestBody.contains("team01"));
         assertFalse(requestBody.contains("ext-1"));
+    }
+
+    @Test
+    public void testCreateWebhookLogList_delete() {
+        // mock 数据：同一答卷已有提交事件的日志
+        survey.getWebhooks().get(0).setEvents(Arrays.asList(SurveyWebhookEventEnum.ANSWER_SUBMIT.getType(),
+                SurveyWebhookEventEnum.ANSWER_DELETE.getType()));
+        SurveyAnswerDO answer = buildAnswer(false);
+        webhookLogService.createWebhookLogList(survey, answer, SurveyWebhookEventEnum.ANSWER_SUBMIT, "create");
+
+        // 调用：先清空，再写入删除事件
+        webhookLogService.clearRequestBodyByAnswerId(answer.getId());
+        webhookLogService.createWebhookLogList(survey, answer, SurveyWebhookEventEnum.ANSWER_DELETE, "delete");
+        // 断言：提交事件已清空；删除事件等待发送，且不含渠道与外部参数
+        List<SurveyWebhookLogDO> logs = getLogList();
+        assertEquals(2, logs.size());
+        assertEquals("{}", logs.get(0).getRequestBody());
+        assertEquals(SurveyWebhookLogStatusEnum.FAILED.getStatus(), logs.get(0).getStatus());
+        SurveyWebhookLogDO deleteLog = logs.get(1);
+        assertEquals(SurveyWebhookEventEnum.ANSWER_DELETE.getType(), deleteLog.getEventType());
+        assertEquals(SurveyWebhookLogStatusEnum.PENDING.getStatus(), deleteLog.getStatus());
+        assertTrue(deleteLog.getRequestBody().contains("deletedAt"));
+        assertFalse(deleteLog.getRequestBody().contains("team01"));
+        assertFalse(deleteLog.getRequestBody().contains("ext-1"));
     }
 
     @Test
@@ -334,22 +368,30 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testTestWebhook_savedConfig() {
-        // 准备参数：地址、密钥都不填
+        // mock 数据
+        survey.getWebhooks().get(0).setMethod(SurveyWebhookMethodEnum.GET.getMethod());
+        // 准备参数：请求方式、地址、密钥都不填
         SurveyWebhookTestReqVO reqVO = new SurveyWebhookTestReqVO().setSurveyId(survey.getId()).setWebhookId("w_1")
                 .setPreset(SurveyWebhookPresetEnum.GENERIC.getPreset());
         // mock 方法
         doReturn(new SurveyWebhookSendRespBO().setHttpStatus(500).setErrorMessage("HTTP 状态码 500").setResponseBody("error"))
-                .when(webhookLogService).sendRequest(any(), any(), any(), any(), any(), any());
+                .when(webhookLogService).sendRequest(any(), any(), any(), any(), any(), any(), any());
 
         // 调用
         SurveyWebhookTestRespVO respVO = webhookLogService.testWebhook(reqVO, USER_ID);
-        // 断言：取已保存的地址与密钥，且不写入投递日志
+        // 断言：取已保存的请求方式、地址与密钥，且不写入投递日志
         assertFalse(respVO.getSuccess());
         assertEquals(500, respVO.getHttpStatus());
         assertEquals("HTTP 状态码 500；error", respVO.getMessage());
         verify(webhookLogService).sendRequest(eq(SurveyWebhookPresetEnum.GENERIC.getPreset()),
-                eq("https://1.1.1.1/hook"), eq("SEC123"), anyString(), anyString(), anyString());
+                eq("GET"), eq("https://1.1.1.1/hook"), eq("SEC123"), anyString(), anyString(), anyString());
         assertTrue(getLogList().isEmpty());
+
+        // 调用：填写了请求方式
+        webhookLogService.testWebhook(reqVO.setMethod(SurveyWebhookMethodEnum.POST.getMethod()), USER_ID);
+        // 断言：使用填写的值
+        verify(webhookLogService).sendRequest(eq(SurveyWebhookPresetEnum.GENERIC.getPreset()),
+                eq("POST"), eq("https://1.1.1.1/hook"), eq("SEC123"), anyString(), anyString(), anyString());
     }
 
     @Test
@@ -371,7 +413,54 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
         assertNull(dbLog.getNextRetryTime());
         assertNotNull(dbLog.getLastSendTime());
         assertEquals(Collections.singletonList("{\"a\":1}"), requestBodies);
+        assertEquals(Collections.singletonList("POST"), requestMethods);
         assertTrue(signatures.get(0).startsWith("sha256="));
+    }
+
+    @Test
+    public void testSendWebhook_get() throws IOException {
+        // mock 方法
+        startServer();
+        // mock 数据：载荷含空格、加号、百分号与中文等需要编码的字符
+        String payload = "{\"action\":\"create\",\"answers\":{\"q_1\":\"a+b & c=d %25 100% #中文/?\"}}";
+        SurveyWebhookLogDO webhookLog = createLog(SurveyWebhookPresetEnum.GENERIC, SurveyWebhookLogStatusEnum.PENDING, 0);
+        webhookLogMapper.updateById(new SurveyWebhookLogDO().setId(webhookLog.getId()).setRequestBody(payload));
+        SurveyDO.Webhook webhook = buildServerWebhook(SurveyWebhookPresetEnum.GENERIC)
+                .setMethod(SurveyWebhookMethodEnum.GET.getMethod());
+        updateWebhooks(webhookLog, Collections.singletonList(webhook.setUrl(webhook.getUrl() + "?token=x%2By")));
+
+        // 调用
+        webhookLogService.sendWebhook(webhookLog.getId());
+        // 断言：以 GET 发送，没有请求体，原有参数不变
+        assertEquals(SurveyWebhookLogStatusEnum.SUCCESS.getStatus(),
+                webhookLogMapper.selectById(webhookLog.getId()).getStatus());
+        assertEquals(Collections.singletonList("GET"), requestMethods);
+        assertEquals(Collections.singletonList(""), requestBodies);
+        assertEquals("x+y", getQueryParam("token"));
+        assertEquals(String.valueOf(webhookLog.getId()), getQueryParam("deliveryId"));
+        assertEquals("create", getQueryParam("action"));
+        // 断言：接收方解码后的载荷与原文一致，可以验签
+        assertEquals(payload, getQueryParam("payload"));
+        assertEquals("sha256=" + SecureUtil.hmacSha256("SEC123").digestHex(timestamps.get(0) + "." + payload),
+                signatures.get(0));
+    }
+
+    @Test
+    public void testSendWebhook_getTooLong() throws IOException {
+        // mock 方法
+        startServer();
+        // mock 数据：拼接载荷后超过 2048 个字符
+        SurveyWebhookLogDO webhookLog = createLog(SurveyWebhookPresetEnum.GENERIC, SurveyWebhookLogStatusEnum.PENDING, 0);
+        webhookLogMapper.updateById(new SurveyWebhookLogDO().setId(webhookLog.getId())
+                .setRequestBody("{\"answerId\":2048,\"answers\":{\"q_1\":\"" + StrUtil.repeat('a', 2048) + "\"}}"));
+        updateWebhooks(webhookLog, Collections.singletonList(buildServerWebhook(SurveyWebhookPresetEnum.GENERIC)
+                .setMethod(SurveyWebhookMethodEnum.GET.getMethod())));
+
+        // 调用
+        webhookLogService.sendWebhook(webhookLog.getId());
+        // 断言：省略载荷，只保留核心字段
+        assertEquals("2048", getQueryParam("answerId"));
+        assertNull(getQueryParam("payload"));
     }
 
     @Test
@@ -458,7 +547,8 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
         String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/hook?" + query;
 
         // 调用
-        webhookLogService.sendRequest(SurveyWebhookPresetEnum.DINGTALK.getPreset(), url, null, "1", "TEST", "{}");
+        webhookLogService.sendRequest(SurveyWebhookPresetEnum.DINGTALK.getPreset(),
+                SurveyWebhookMethodEnum.POST.getMethod(), url, null, "1", "TEST", "{}");
         // 断言：参数解码后不变，且请求体类型为 JSON
         assertEquals(HttpUtils.decodeUtf8(query), HttpUtils.decodeUtf8(requestQueries.get(0)));
         assertTrue(contentTypes.get(0).startsWith("application/json"));
@@ -640,9 +730,11 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
         server.createContext("/", exchange -> {
             String signature = exchange.getRequestHeaders().getFirst("X-Survey-Signature");
             signatures.add(signature != null ? signature : "");
+            timestamps.add(String.valueOf(exchange.getRequestHeaders().getFirst("X-Survey-Timestamp")));
+            requestMethods.add(exchange.getRequestMethod());
             requestBodies.add(IoUtil.readUtf8(exchange.getRequestBody()));
             requestQueries.add(String.valueOf(exchange.getRequestURI().getRawQuery()));
-            contentTypes.add(exchange.getRequestHeaders().getFirst("Content-Type"));
+            contentTypes.add(String.valueOf(exchange.getRequestHeaders().getFirst("Content-Type")));
             beforeAnswer.run();
             byte[] body = responseBody.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Location", "/redirect");
@@ -651,6 +743,18 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
             exchange.close();
         });
         server.start();
+    }
+
+    /**
+     * 获得桩收到的第一个请求的查询参数，已解码；没有该参数时返回 null
+     */
+    private String getQueryParam(String name) {
+        for (String param : requestQueries.get(0).split("&")) {
+            if (param.startsWith(name + "=")) {
+                return HttpUtils.decodeUtf8(param.substring(name.length() + 1));
+            }
+        }
+        return null;
     }
 
     private void assertRetry(Long id, int sendCount, int delaySeconds) {

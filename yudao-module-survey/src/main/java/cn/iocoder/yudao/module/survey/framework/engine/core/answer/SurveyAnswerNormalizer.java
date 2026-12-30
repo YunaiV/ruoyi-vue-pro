@@ -270,17 +270,17 @@ public class SurveyAnswerNormalizer {
     private static Map<String, Object> normalizeMatrix(SurveyQuestion question, SurveyQuestionTypeEnum type,
                                                        Object value, List<String> rowKeys) {
         Map<String, Object> source = asMap(value);
-        List<String> colKeys = getAxisKeys(question.getCols());
+        List<String> columnKeys = getAxisKeys(question.getCols());
         Map<String, Object> result = new LinkedHashMap<>();
         for (String rowKey : rowKeys) {
             Object row;
             switch (type) {
                 case MATRIX_RADIO:
-                    String colKey = toText(source.get(rowKey));
-                    row = colKeys.contains(colKey) ? colKey : null;
+                    String columnKey = toText(source.get(rowKey));
+                    row = columnKeys.contains(columnKey) ? columnKey : null;
                     break;
                 case MATRIX_CHECKBOX:
-                    row = emptyToNull(orderKeys(asKeys(source.get(rowKey)), colKeys));
+                    row = emptyToNull(orderKeys(asKeys(source.get(rowKey)), columnKeys));
                     break;
                 case MATRIX_RATE:
                     row = normalizeRate(source.get(rowKey));

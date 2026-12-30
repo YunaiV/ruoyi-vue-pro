@@ -65,11 +65,11 @@ public interface SurveyStatisticsService {
      *
      * @param surveyId 问卷编号
      * @param questionKey 题目 Key
-     * @param colKey 填空项、列或子题 Key，可为空
+     * @param columnKey 填空项、列或子题 Key，可为空
      * @param userId 用户编号
      * @return 作答内容列表，最多 20 条
      */
-    List<SurveyTextStatRespVO> getTextStatList(Long surveyId, String questionKey, String colKey, Long userId);
+    List<SurveyTextStatRespVO> getTextStatList(Long surveyId, String questionKey, String columnKey, Long userId);
 
     /**
      * 获得交叉分析

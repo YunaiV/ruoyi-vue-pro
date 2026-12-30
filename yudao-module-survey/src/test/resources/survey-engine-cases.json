@@ -13,7 +13,7 @@
           {
             "questionKey": "q1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "REQUIRED",
             "message": "第 1 题「姓名」不能为空"
           }
@@ -30,7 +30,7 @@
           {
             "questionKey": "q1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "REQUIRED",
             "message": "第 1 题「姓名」不能为空"
           }
@@ -67,7 +67,7 @@
           {
             "questionKey": "q3",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FORMAT",
             "message": "第 2 题「手机号」格式不正确"
           }
@@ -88,14 +88,14 @@
           {
             "questionKey": "q1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FORMAT",
             "message": "第 1 题「邮箱」格式不正确"
           },
           {
             "questionKey": "q2",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FORMAT",
             "message": "第 2 题「身份证」格式不正确"
           }
@@ -115,7 +115,7 @@
           {
             "questionKey": "q1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FORMAT",
             "message": "第 1 题「主页」格式不正确"
           }
@@ -136,14 +136,14 @@
           {
             "questionKey": "q1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "LENGTH",
             "message": "第 1 题「短」至少输入 2 个字"
           },
           {
             "questionKey": "q2",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "LENGTH",
             "message": "第 2 题「长」最多输入 3 个字"
           }
@@ -184,42 +184,42 @@
           {
             "questionKey": "n1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "RANGE",
             "message": "第 1 题「甲」不能大于 10"
           },
           {
             "questionKey": "n2",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "RANGE",
             "message": "第 2 题「乙」不能小于 0"
           },
           {
             "questionKey": "n3",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FORMAT",
             "message": "第 3 题「丙」只能填写整数"
           },
           {
             "questionKey": "n4",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FORMAT",
             "message": "第 4 题「丁」最多保留 2 位小数"
           },
           {
             "questionKey": "n5",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "RANGE",
             "message": "第 5 题「戊」数值超出范围"
           },
           {
             "questionKey": "n6",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FORMAT",
             "message": "第 6 题「己」格式不正确"
           }
@@ -251,21 +251,21 @@
           {
             "questionKey": "n1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FORMAT",
             "message": "第 1 题「滑块」取值不符合步长 3"
           },
           {
             "questionKey": "n2",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FORMAT",
             "message": "第 2 题「星级」取值不符合步长 1"
           },
           {
             "questionKey": "n3",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "RANGE",
             "message": "第 3 题「推荐」不能大于 10"
           }
@@ -282,7 +282,7 @@
           {
             "questionKey": "n1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "REQUIRED",
             "message": "第 1 题「星级」不能为空"
           }
@@ -336,14 +336,14 @@
           {
             "questionKey": "n1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "REQUIRED",
             "message": "第 1 题「甲」请填写补充说明"
           },
           {
             "questionKey": "n2",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "REQUIRED",
             "message": "第 2 题「乙」请填写补充说明"
           }
@@ -374,35 +374,35 @@
           {
             "questionKey": "n1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "REQUIRED",
             "message": "第 1 题「甲」不能为空"
           },
           {
             "questionKey": "n2",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "REQUIRED",
             "message": "第 2 题「乙」不能为空"
           },
           {
             "questionKey": "n3",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FORMAT",
             "message": "第 3 题「丙」格式不正确"
           },
           {
             "questionKey": "n4",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "RANGE",
             "message": "第 4 题「丁」不能大于 5"
           },
           {
             "questionKey": "n5",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "RANGE",
             "message": "第 5 题「戊」不能小于 1"
           }
@@ -476,28 +476,28 @@
           {
             "questionKey": "c1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "OPTION",
             "message": "第 1 题「甲」包含无效的选项"
           },
           {
             "questionKey": "c2",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "OPTION",
             "message": "第 2 题「乙」互斥选项不能与其他选项同时选择"
           },
           {
             "questionKey": "c3",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "COUNT",
             "message": "第 3 题「丙」至少选择 2 项"
           },
           {
             "questionKey": "c4",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "COUNT",
             "message": "第 4 题「丁」最多选择 2 项"
           }
@@ -525,7 +525,7 @@
           {
             "questionKey": "q1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "COUNT",
             "message": "第 1 题「单选」只能选择 1 项"
           }
@@ -591,7 +591,7 @@
           {
             "questionKey": "t1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "OPTION",
             "message": "第 2 题「甲」包含无效的选项"
           }
@@ -625,14 +625,14 @@
           {
             "questionKey": "q1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FORMAT",
             "message": "第 1 题「q1」请选择到最后一级"
           },
           {
             "questionKey": "q2",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "OPTION",
             "message": "第 2 题「q2」包含无效的选项"
           }
@@ -657,14 +657,14 @@
           {
             "questionKey": "q1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FORMAT",
             "message": "第 1 题「q1」格式不正确"
           },
           {
             "questionKey": "q3",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FORMAT",
             "message": "第 3 题「q3」格式不正确"
           }
@@ -692,7 +692,7 @@
           {
             "questionKey": "q1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "COUNT",
             "message": "第 1 题「排序」需要对全部选项排序"
           }
@@ -743,14 +743,14 @@
           {
             "questionKey": "q1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "TOTAL",
             "message": "第 1 题「甲」各项合计必须等于 100"
           },
           {
             "questionKey": "q2",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FORMAT",
             "message": "第 2 题「乙」各项须为不小于 0 且最多 2 位小数的数字"
           }
@@ -781,35 +781,35 @@
           {
             "questionKey": "d1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FORMAT",
             "message": "第 1 题「甲」格式不正确"
           },
           {
             "questionKey": "d2",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "RANGE",
             "message": "第 2 题「乙」不能早于 2026-07-01"
           },
           {
             "questionKey": "t1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "RANGE",
             "message": "第 3 题「丙」不能晚于 18:00"
           },
           {
             "questionKey": "r1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "RANGE",
             "message": "第 4 题「丁」开始日期不能晚于结束日期"
           },
           {
             "questionKey": "r2",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FORMAT",
             "message": "第 5 题「戊」格式不正确"
           }
@@ -841,7 +841,7 @@
           {
             "questionKey": "q1",
             "rowKey": "r2",
-            "colKey": "",
+            "columnKey": "",
             "code": "REQUIRED",
             "message": "第 1 题「评价」的「行二」不能为空"
           }
@@ -872,7 +872,7 @@
           {
             "questionKey": "q1",
             "rowKey": "r2",
-            "colKey": "",
+            "columnKey": "",
             "code": "REQUIRED",
             "message": "第 1 题「评价」的「行二」不能为空"
           }
@@ -902,14 +902,14 @@
           {
             "questionKey": "q1",
             "rowKey": "r1",
-            "colKey": "k1",
+            "columnKey": "k1",
             "code": "FORMAT",
             "message": "第 1 题「数量」的「行一 / 列一」只能填写整数"
           },
           {
             "questionKey": "q1",
             "rowKey": "r1",
-            "colKey": "k2",
+            "columnKey": "k2",
             "code": "REQUIRED",
             "message": "第 1 题「数量」的「行一 / 列二」不能为空"
           }
@@ -966,21 +966,21 @@
           {
             "questionKey": "q1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "ROW",
             "message": "第 1 题「甲」包含无效的行"
           },
           {
             "questionKey": "q2",
             "rowKey": "r1",
-            "colKey": "",
+            "columnKey": "",
             "code": "OPTION",
             "message": "第 2 题「乙」的「行一」包含无效的选项"
           },
           {
             "questionKey": "q3",
             "rowKey": "r1",
-            "colKey": "",
+            "columnKey": "",
             "code": "OPTION",
             "message": "第 3 题「丙」的「行一」包含无效的列"
           }
@@ -1016,14 +1016,14 @@
           {
             "questionKey": "q1",
             "rowKey": "",
-            "colKey": "b2",
+            "columnKey": "b2",
             "code": "REQUIRED",
             "message": "第 1 题「甲」的「年龄」不能为空"
           },
           {
             "questionKey": "q2",
             "rowKey": "",
-            "colKey": "b2",
+            "columnKey": "b2",
             "code": "FORMAT",
             "message": "第 2 题「乙」的「年龄」格式不正确"
           }
@@ -1051,14 +1051,14 @@
           {
             "questionKey": "q1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "COUNT",
             "message": "第 1 题「明细」至少填写 2 行"
           },
           {
             "questionKey": "q1",
             "rowKey": "#2",
-            "colKey": "k2",
+            "columnKey": "k2",
             "code": "REQUIRED",
             "message": "第 1 题「明细」的「第 2 行 / 列二」不能为空"
           }
@@ -1104,21 +1104,21 @@
           {
             "questionKey": "q1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "COUNT",
             "message": "第 1 题「甲」最多填写 1 行"
           },
           {
             "questionKey": "q2",
             "rowKey": "#2",
-            "colKey": "c1",
+            "columnKey": "c1",
             "code": "FORMAT",
             "message": "第 2 题「乙」的「第 2 行 / 手机号」格式不正确"
           },
           {
             "questionKey": "q2",
             "rowKey": "#2",
-            "colKey": "c2",
+            "columnKey": "c2",
             "code": "REQUIRED",
             "message": "第 2 题「乙」的「第 2 行 / 性别」不能为空"
           }
@@ -1141,14 +1141,14 @@
           {
             "questionKey": "q1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FORMAT",
             "message": "第 1 题「甲」预约时段格式不正确"
           },
           {
             "questionKey": "q2",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FORMAT",
             "message": "第 2 题「乙」预约时段格式不正确"
           }
@@ -1180,28 +1180,28 @@
           {
             "questionKey": "u1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "COUNT",
             "message": "第 1 题「甲」最多上传 1 个文件"
           },
           {
             "questionKey": "u2",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FILE",
             "message": "第 2 题「乙」文件地址不正确"
           },
           {
             "questionKey": "u3",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FILE",
             "message": "第 3 题「丙」文件类型不支持"
           },
           {
             "questionKey": "u4",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FILE",
             "message": "第 4 题「丁」单个文件不能超过 1 MB"
           }
@@ -1224,14 +1224,14 @@
           {
             "questionKey": "q1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FILE",
             "message": "第 1 题「签名」签名图片地址不正确"
           },
           {
             "questionKey": "q2",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FORMAT",
             "message": "第 2 题「定位」格式不正确"
           }
@@ -1251,7 +1251,7 @@
           {
             "questionKey": "q2",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "FORMAT",
             "message": "第 2 题「张三的手机号」格式不正确"
           }
@@ -1275,7 +1275,7 @@
           {
             "questionKey": "q1",
             "rowKey": "",
-            "colKey": "",
+            "columnKey": "",
             "code": "REQUIRED",
             "message": "第 1 题「题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题…」不能为空"
           }

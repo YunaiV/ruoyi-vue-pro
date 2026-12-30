@@ -33,31 +33,31 @@ public class SurveyItemProjector {
     /**
      * 超长文本的列标记，只计入作答人数，原文仍在答案 JSON
      */
-    public static final String COL_LONG = "#long";
+    public static final String COLUMN_LONG = "#long";
     /**
      * 文件数量的列标记
      */
-    public static final String COL_COUNT = "#count";
+    public static final String COLUMN_COUNT = "#count";
 
     /**
      * 测评得分的列标记，用于总分与维度
      */
-    public static final String COL_SCORE = "score";
+    public static final String COLUMN_SCORE = "score";
     /**
      * 测评等级的列标记，用于总分
      */
-    public static final String COL_LEVEL = "level";
+    public static final String COLUMN_LEVEL = "level";
     /**
      * 测评得分率的列标记，用于维度
      */
-    public static final String COL_RATE = "rate";
+    public static final String COLUMN_RATE = "rate";
 
     /**
-     * value 列的最大码点数
+     * value 的最大码点数
      */
     private static final int VALUE_MAX_LENGTH = 128;
     /**
-     * num_value 列的小数位
+     * numberValue 的小数位
      */
     private static final int NUMBER_SCALE = 4;
     /**
@@ -102,14 +102,16 @@ public class SurveyItemProjector {
         }
         SurveyScoreResult score = context.getScore();
         if (score != null) {
-            addNumber(items, SurveySystemKeyEnum.TOTAL.getKey(), "", COL_SCORE, score.getTotal());
+            addNumber(items, SurveySystemKeyEnum.TOTAL.getKey(), "", COLUMN_SCORE, score.getTotal());
             if (StrUtil.isNotEmpty(score.getLevelKey())) {
-                addText(items, SurveySystemKeyEnum.TOTAL.getKey(), "", COL_LEVEL, score.getLevelKey());
+                addText(items, SurveySystemKeyEnum.TOTAL.getKey(), "", COLUMN_LEVEL, score.getLevelKey());
             }
             for (SurveyScoreResult.Dimension dimension : CollUtil.emptyIfNull(score.getDimensions())) {
-                addNumber(items, SurveySystemKeyEnum.DIM.getKey(), dimension.getKey(), COL_SCORE, dimension.getScore());
+                addNumber(items, SurveySystemKeyEnum.DIM.getKey(), dimension.getKey(),
+                        COLUMN_SCORE, dimension.getScore());
                 if (dimension.getRate() != null) {
-                    addNumber(items, SurveySystemKeyEnum.DIM.getKey(), dimension.getKey(), COL_RATE, dimension.getRate());
+                    addNumber(items, SurveySystemKeyEnum.DIM.getKey(), dimension.getKey(),
+                            COLUMN_RATE, dimension.getRate());
                 }
             }
         }
@@ -183,10 +185,10 @@ public class SurveyItemProjector {
                 addText(items, key, "", toText(asMap(answer).get("date")), toText(asMap(answer).get("slot")));
                 break;
             case UPLOAD:
-                addNumber(items, key, "", COL_COUNT, BigDecimal.valueOf(asList(answer).size()));
+                addNumber(items, key, "", COLUMN_COUNT, BigDecimal.valueOf(asList(answer).size()));
                 break;
             case SIGNATURE:
-                addNumber(items, key, "", COL_COUNT, BigDecimal.ONE);
+                addNumber(items, key, "", COLUMN_COUNT, BigDecimal.ONE);
                 break;
             case LOCATION:
                 // 没有地址时投影空串：保留已答人数，且精确坐标不进入统计明细
@@ -201,15 +203,15 @@ public class SurveyItemProjector {
     /**
      * 投影单值题与子表单子题：选择类每个选中项 1 行，其余 1 行；评分、NPS 只投影分值，不含补充说明
      */
-    private static void projectValue(List<SurveyItem> items, String questionKey, String rowKey, String colKey,
+    private static void projectValue(List<SurveyItem> items, String questionKey, String rowKey, String columnKey,
                                      SurveyQuestion question, Object answer) {
         SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
         if (type.isChoice()) {
-            asKeys(asMap(answer).get("keys")).forEach(key -> addText(items, questionKey, rowKey, colKey, key));
+            asKeys(asMap(answer).get("keys")).forEach(key -> addText(items, questionKey, rowKey, columnKey, key));
         } else if (type.isNumber() || type == SurveyQuestionTypeEnum.FORMULA) {
-            addNumber(items, questionKey, rowKey, colKey, getScoreValue(answer));
+            addNumber(items, questionKey, rowKey, columnKey, getScoreValue(answer));
         } else {
-            addText(items, questionKey, rowKey, colKey, toText(answer));
+            addText(items, questionKey, rowKey, columnKey, toText(answer));
         }
     }
 
@@ -223,7 +225,7 @@ public class SurveyItemProjector {
                 addText(items, question.getKey(), rowKey, "", toText(row));
                 break;
             case MATRIX_CHECKBOX:
-                asKeys(row).forEach(colKey -> addText(items, question.getKey(), rowKey, "", colKey));
+                asKeys(row).forEach(columnKey -> addText(items, question.getKey(), rowKey, "", columnKey));
                 break;
             case MATRIX_SCALE:
             case MATRIX_RATE:
@@ -259,10 +261,12 @@ public class SurveyItemProjector {
     /**
      * 添加文本明细，超过长度时只记录长文本标记
      */
-    private static void addText(List<SurveyItem> items, String questionKey, String rowKey, String colKey, String value) {
-        SurveyItem item = new SurveyItem().setQuestionKey(questionKey).setRowKey(rowKey).setColKey(colKey).setValue(value);
+    private static void addText(List<SurveyItem> items, String questionKey, String rowKey,
+                                String columnKey, String value) {
+        SurveyItem item = new SurveyItem().setQuestionKey(questionKey).setRowKey(rowKey)
+                .setColumnKey(columnKey).setValue(value);
         if (SurveyTextUtils.getCodePointLength(value) > VALUE_MAX_LENGTH) {
-            item.setColKey(COL_LONG).setLongColKey(colKey).setValue("1");
+            item.setColumnKey(COLUMN_LONG).setLongColumnKey(columnKey).setValue("1");
         }
         items.add(item);
     }
@@ -270,10 +274,11 @@ public class SurveyItemProjector {
     /**
      * 添加数字明细，超出存储范围时不写入数值列
      */
-    private static void addNumber(List<SurveyItem> items, String questionKey, String rowKey, String colKey, BigDecimal value) {
+    private static void addNumber(List<SurveyItem> items, String questionKey, String rowKey,
+                                  String columnKey, BigDecimal value) {
         BigDecimal number = value.scale() > NUMBER_SCALE ? value.setScale(NUMBER_SCALE, RoundingMode.HALF_UP) : value;
-        items.add(new SurveyItem().setQuestionKey(questionKey).setRowKey(rowKey).setColKey(colKey)
-                .setValue(formatNumber(value)).setNumValue(isStorable(number) ? toCanonicalDecimal(number) : null));
+        items.add(new SurveyItem().setQuestionKey(questionKey).setRowKey(rowKey).setColumnKey(columnKey)
+                .setValue(formatNumber(value)).setNumberValue(isStorable(number) ? toCanonicalDecimal(number) : null));
     }
 
 }

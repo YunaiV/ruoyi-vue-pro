@@ -58,12 +58,12 @@ public class SurveyStatCounter {
                 continue;
             }
             String rowKey = item.getRowKey();
-            String colKey = item.getColKey();
+            String columnKey = item.getColumnKey();
             addItem(counts, answeredCounts, item, Collections.emptyList());
             addItem(counts, answeredCounts, item, Collections.singletonList(rowKey));
-            addItem(counts, answeredCounts, item, Arrays.asList(rowKey, colKey));
+            addItem(counts, answeredCounts, item, Arrays.asList(rowKey, columnKey));
             if (valueQuestionKeys.contains(item.getQuestionKey())) {
-                addItem(counts, answeredCounts, item, Arrays.asList(rowKey, colKey, item.getValue()));
+                addItem(counts, answeredCounts, item, Arrays.asList(rowKey, columnKey, item.getValue()));
             }
         }
     }
@@ -74,11 +74,11 @@ public class SurveyStatCounter {
     private static void addItem(Map<List<String>, SurveyStatCountRespBO> counts, Set<SurveyStatCountRespBO> answeredCounts,
                                 SurveyItem item, List<String> groupKey) {
         SurveyStatCountRespBO count = counts.computeIfAbsent(groupKey, key -> new SurveyStatCountRespBO()
-                .setRowKey(CollUtil.get(key, 0)).setColKey(CollUtil.get(key, 1)).setValue(CollUtil.get(key, 2)));
+                .setRowKey(CollUtil.get(key, 0)).setColumnKey(CollUtil.get(key, 1)).setValue(CollUtil.get(key, 2)));
         if (answeredCounts.add(count)) {
             count.setAnswerCount(count.getAnswerCount() + 1);
         }
-        BigDecimal number = item.getNumValue();
+        BigDecimal number = item.getNumberValue();
         if (number != null) {
             count.setNumCount(count.getNumCount() + 1).setSumValue(NumberUtil.add(count.getSumValue(), number))
                     .setMinValue(count.getMinValue() == null ? number : count.getMinValue().min(number))
@@ -103,8 +103,8 @@ public class SurveyStatCounter {
     /**
      * 获得题目某一格的聚合结果；没有作答时，返回人数为 0 的空结果
      */
-    public SurveyStatCountRespBO getCellCount(String questionKey, String rowKey, String colKey) {
-        return getCount(questionKey, Arrays.asList(rowKey, colKey));
+    public SurveyStatCountRespBO getCellCount(String questionKey, String rowKey, String columnKey) {
+        return getCount(questionKey, Arrays.asList(rowKey, columnKey));
     }
 
     private SurveyStatCountRespBO getCount(String questionKey, List<String> groupKey) {

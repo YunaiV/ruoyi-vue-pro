@@ -449,7 +449,13 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         // 断言：有效答卷删除后释放占用
         assertNull(answerMapper.selectById(submittedAnswer.getId()));
         assertUsed(0, 0, 0, 0);
-        verify(webhookLogService).clearRequestBodyByAnswerId(eq(submittedAnswer.getId()));
+        // 断言：先清空历史日志，再写入删除事件，否则删除事件会被一并清空
+        InOrder inOrder = inOrder(webhookLogService);
+        inOrder.verify(webhookLogService).clearRequestBodyByAnswerId(eq(submittedAnswer.getId()));
+        inOrder.verify(webhookLogService).createWebhookLogList(
+                argThat(survey -> submittedSurvey.getId().equals(survey.getId())),
+                argThat(answer -> submittedAnswer.getId().equals(answer.getId())),
+                eq(SurveyWebhookEventEnum.ANSWER_DELETE), eq("delete"));
     }
 
     @Test
@@ -480,7 +486,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         assertUsed(0, 1, 1, 1);
         verify(webhookLogService).createWebhookLogList(any(),
                 argThat(log -> map("q_radio", choice("b")).equals(log.getAnswers())),
-                eq(SurveyWebhookEventEnum.ANSWER_SUBMIT), eq("update"));
+                eq(SurveyWebhookEventEnum.ANSWER_UPDATE), eq("update"));
 
         // 调用：答案没有变化
         updateAnswer("b");

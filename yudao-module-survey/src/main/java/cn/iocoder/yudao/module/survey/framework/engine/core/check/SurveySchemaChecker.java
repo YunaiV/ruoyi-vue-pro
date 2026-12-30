@@ -605,13 +605,13 @@ public class SurveySchemaChecker {
         }
         // 1. 行、列、填空项、选项
         String rowKey = condition.getRowKey();
-        String colKey = condition.getColKey();
-        String subKey = StrUtil.isNotEmpty(colKey) ? colKey : rowKey;
+        String columnKey = condition.getColKey();
+        String subKey = StrUtil.isNotEmpty(columnKey) ? columnKey : rowKey;
         if (type.isFixedMatrix()) {
             if (StrUtil.isNotEmpty(rowKey) && findAxis(question.getRows(), rowKey) == null) {
                 return "引用了不存在的矩阵行";
             }
-            if (StrUtil.isNotEmpty(colKey) && findAxis(question.getCols(), colKey) == null) {
+            if (StrUtil.isNotEmpty(columnKey) && findAxis(question.getCols(), columnKey) == null) {
                 return "引用了不存在的矩阵列";
             }
         } else if (StrUtil.isNotEmpty(subKey)) {
@@ -627,7 +627,7 @@ public class SurveySchemaChecker {
         if (ObjectUtils.equalsAny(operator, SurveyLogicOperatorEnum.ANSWERED, SurveyLogicOperatorEnum.NOT_ANSWERED)) {
             return null;
         }
-        if (!SurveyConditionMatcher.getOperators(question, rowKey, colKey).contains(operator)) {
+        if (!SurveyConditionMatcher.getOperators(question, rowKey, columnKey).contains(operator)) {
             return "的条件不适用于该题型";
         }
         Object value = condition.getValue();
@@ -636,7 +636,7 @@ public class SurveySchemaChecker {
         if (missing || (operator == SurveyLogicOperatorEnum.BETWEEN && values.size() != 2)) {
             return "缺少比较值";
         }
-        List<String> keys = SurveyConditionMatcher.getValueKeys(question, colKey);
+        List<String> keys = SurveyConditionMatcher.getValueKeys(question, columnKey);
         return keys != null && !keys.containsAll(asKeys(values)) ? "引用了不存在的选项" : null;
     }
 

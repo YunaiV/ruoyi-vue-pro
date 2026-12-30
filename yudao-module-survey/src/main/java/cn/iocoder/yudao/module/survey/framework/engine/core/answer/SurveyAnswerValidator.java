@@ -97,7 +97,7 @@ public class SurveyAnswerValidator {
         /**
          * 列 Key；不涉及列时为空串
          */
-        private final String colKey;
+        private final String columnKey;
         /**
          * 位置文案，拼在题目标题之后
          */
@@ -763,7 +763,7 @@ public class SurveyAnswerValidator {
      */
     private void addError(String code, String text, Location location) {
         errors.add(new SurveyAnswerError().setQuestionKey(rootQuestion.getKey())
-                .setRowKey(location.rowKey).setColKey(location.colKey)
+                .setRowKey(location.rowKey).setColumnKey(location.columnKey)
                 .setCode(code).setMessage(prefix + location.label + text));
     }
 

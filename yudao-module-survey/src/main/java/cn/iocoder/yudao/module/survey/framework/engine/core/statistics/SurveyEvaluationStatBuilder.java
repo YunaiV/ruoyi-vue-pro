@@ -28,9 +28,9 @@ import java.util.SortedMap;
 import java.util.TreeMap;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
-import static cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyItemProjector.COL_LEVEL;
-import static cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyItemProjector.COL_RATE;
-import static cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyItemProjector.COL_SCORE;
+import static cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyItemProjector.COLUMN_LEVEL;
+import static cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyItemProjector.COLUMN_RATE;
+import static cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyItemProjector.COLUMN_SCORE;
 
 /**
  * 测评汇总计算
@@ -96,7 +96,7 @@ public class SurveyEvaluationStatBuilder {
         respVO.setTheoryMin(range.getMin()).setTheoryMax(range.getMax());
         SortedMap<BigDecimal, Long> frequencies = new TreeMap<>();
         for (SurveyStatCountRespBO count : counter.getValueCountList(TOTAL_KEY)) {
-            if (COL_SCORE.equals(count.getColKey()) && NumberUtil.isNumber(count.getValue())) {
+            if (COLUMN_SCORE.equals(count.getColumnKey()) && NumberUtil.isNumber(count.getValue())) {
                 frequencies.merge(new BigDecimal(count.getValue()), count.getAnswerCount(), Long::sum);
             }
         }
@@ -143,7 +143,7 @@ public class SurveyEvaluationStatBuilder {
     private List<SurveyEvaluationStatRespVO.Level> buildLevels(long total) {
         Map<String, Long> countMap = new HashMap<>();
         for (SurveyStatCountRespBO count : counter.getValueCountList(TOTAL_KEY)) {
-            if (COL_LEVEL.equals(count.getColKey())) {
+            if (COLUMN_LEVEL.equals(count.getColumnKey())) {
                 countMap.merge(count.getValue(), count.getAnswerCount(), Long::sum);
             }
         }
@@ -167,10 +167,10 @@ public class SurveyEvaluationStatBuilder {
                 SurveyEvaluationDimension::getKey);
         List<SurveyEvaluationStatRespVO.Dimension> dimensions = new ArrayList<>();
         getDimensionNameMap().forEach((key, name) -> {
-            BigDecimal avgScore = getDimensionAvg(key, COL_SCORE);
+            BigDecimal avgScore = getDimensionAvg(key, COLUMN_SCORE);
             if (latestKeys.contains(key) || avgScore != null) {
                 dimensions.add(new SurveyEvaluationStatRespVO.Dimension(key, name, avgScore,
-                        getDimensionAvg(key, COL_RATE)));
+                        getDimensionAvg(key, COLUMN_RATE)));
             }
         });
         return dimensions;
@@ -179,8 +179,8 @@ public class SurveyEvaluationStatBuilder {
     /**
      * 获得维度某一列的平均值，没有样本时返回 null
      */
-    private BigDecimal getDimensionAvg(String dimensionKey, String colKey) {
-        SurveyStatCountRespBO count = counter.getCellCount(DIM_KEY, dimensionKey, colKey);
+    private BigDecimal getDimensionAvg(String dimensionKey, String columnKey) {
+        SurveyStatCountRespBO count = counter.getCellCount(DIM_KEY, dimensionKey, columnKey);
         return SurveyStatUtils.divide(count.getSumValue(), count.getNumCount(), 2);
     }
 

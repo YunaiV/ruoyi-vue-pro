@@ -101,8 +101,8 @@ public class SurveyAnswerUtilsTest {
     public void testMatchFilters_logic() {
         // 准备参数：第一个条件满足，第二个条件不满足
         List<SurveyAnswerFilterReqBO> filters = Arrays.asList(
-                new SurveyAnswerFilterReqBO().setQuestionKey("q_1").setOp("eq").setValue("a"),
-                new SurveyAnswerFilterReqBO().setQuestionKey("q_2").setOp("not_null"));
+                new SurveyAnswerFilterReqBO().setQuestionKey("q_1").setOperator("eq").setValue("a"),
+                new SurveyAnswerFilterReqBO().setQuestionKey("q_2").setOperator("not_null"));
         List<SurveyItem> items = Collections.singletonList(new SurveyItem().setQuestionKey("q_1").setValue("a"));
 
         // 调用，并断言
@@ -115,10 +115,10 @@ public class SurveyAnswerUtilsTest {
     /**
      * 解析单个条件，并匹配只有一道题的答卷
      */
-    private static boolean matchFilter(SurveyQuestion question, Object answer, String colKey, String op,
+    private static boolean matchFilter(SurveyQuestion question, Object answer, String columnKey, String operator,
                                        String value, String value2) {
         String json = JsonUtils.toJsonString(Collections.singletonList(map("questionKey", question.getKey(),
-                "colKey", colKey, "op", op, "value", value, "value2", value2)));
+                "columnKey", columnKey, "operator", operator, "value", value, "value2", value2)));
         List<SurveyAnswerFilterReqBO> filters = SurveyAnswerUtils.parseFilters(json,
                 Collections.singletonMap(question.getKey(), new SurveyMergedQuestionRespBO().setQuestion(question)));
         return SurveyAnswerUtils.matchFilters(filters, SurveyItemProjector.project(

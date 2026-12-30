@@ -76,9 +76,9 @@ public class SurveyQuestionUtils {
         question.setOptions(mergeOptions(question.getOptions(), history.getOptions(), merged.getRemovedOptionKeys()))
                 .setRows(mergeAxes(question.getRows(), history.getRows(), merged.getRemovedRowKeys(),
                         merged.getRemovedOptionKeys()))
-                .setCols(mergeAxes(question.getCols(), history.getCols(), merged.getRemovedColKeys(),
+                .setCols(mergeAxes(question.getCols(), history.getCols(), merged.getRemovedColumnKeys(),
                         merged.getRemovedOptionKeys()))
-                .setBlanks(mergeAxes(question.getBlanks(), history.getBlanks(), merged.getRemovedColKeys(),
+                .setBlanks(mergeAxes(question.getBlanks(), history.getBlanks(), merged.getRemovedColumnKeys(),
                         merged.getRemovedOptionKeys()))
                 .setChildren(mergeChildren(question.getChildren(), history.getChildren(), merged));
     }
@@ -149,7 +149,7 @@ public class SurveyQuestionUtils {
             SurveyQuestion child = result.get(history.getKey());
             if (child == null) {
                 result.put(history.getKey(), history);
-                merged.getRemovedColKeys().add(history.getKey());
+                merged.getRemovedColumnKeys().add(history.getKey());
                 continue;
             }
             child.setOptions(mergeOptions(child.getOptions(), history.getOptions(), merged.getRemovedOptionKeys()));
@@ -167,10 +167,10 @@ public class SurveyQuestionUtils {
         Set<String> removedOptionKeys = merged.getRemovedOptionKeys();
         markRemovedOptions(question.getOptions(), removedOptionKeys);
         markRemovedAxes(question.getRows(), merged.getRemovedRowKeys(), removedOptionKeys);
-        markRemovedAxes(question.getCols(), merged.getRemovedColKeys(), removedOptionKeys);
-        markRemovedAxes(question.getBlanks(), merged.getRemovedColKeys(), removedOptionKeys);
+        markRemovedAxes(question.getCols(), merged.getRemovedColumnKeys(), removedOptionKeys);
+        markRemovedAxes(question.getBlanks(), merged.getRemovedColumnKeys(), removedOptionKeys);
         for (SurveyQuestion child : CollUtil.emptyIfNull(question.getChildren())) {
-            if (merged.getRemovedColKeys().contains(child.getKey())) {
+            if (merged.getRemovedColumnKeys().contains(child.getKey())) {
                 child.setTitle(getRemovedLabel(child.getKey(), child.getTitle()));
             } else {
                 markRemovedOptions(child.getOptions(), removedOptionKeys);

@@ -24,6 +24,8 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerPag
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuotaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerPageReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
@@ -191,9 +193,7 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
                 .setAnonymous(anonymous).setStatus(reqVO.getStatus())
                 .setChannelCode(anonymous ? null : StrUtil.emptyToNull(reqVO.getChannelCode()));
         if (ArrayUtil.isNotEmpty(reqVO.getEndTime())) {
-            query.setEndTime(!anonymous ? reqVO.getEndTime() : new LocalDateTime[]{
-                    LocalDateTimeUtil.beginOfDay(reqVO.getEndTime()[0]),
-                    LocalDateTimeUtil.endOfDay(reqVO.getEndTime()[1], true)});
+            query.setEndTime(buildEndTimeRange(anonymous, reqVO.getEndTime()[0], reqVO.getEndTime()[1]));
         }
         // 2. 题目条件，只查有效答卷
         List<SurveyAnswerFilterReqBO> filters = StrUtil.isBlank(reqVO.getFilters()) ? Collections.emptyList()
@@ -208,6 +208,18 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         }
         return query.setStatus(validStatus).setFilters(filters).setFilterLogic(ObjUtil.defaultIfNull(
                 reqVO.getFilterLogic(), SurveyAnswerFilterLogicEnum.AND.getLogic()));
+    }
+
+    /**
+     * 构建提交时间范围；匿名问卷按天取整，避免借筛选条件推断精确的提交时间
+     *
+     * @param beginTime 开始时间，为空时不限
+     * @param endTime 结束时间，为空时不限
+     */
+    private static LocalDateTime[] buildEndTimeRange(boolean anonymous, LocalDateTime beginTime, LocalDateTime endTime) {
+        return !anonymous ? new LocalDateTime[]{beginTime, endTime} : new LocalDateTime[]{
+                beginTime != null ? LocalDateTimeUtil.beginOfDay(beginTime) : null,
+                endTime != null ? LocalDateTimeUtil.endOfDay(endTime, true) : null};
     }
 
     /**
@@ -749,6 +761,41 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
     @Override
     public SurveyAnswerDO getAnswerByClientAnswerId(Long surveyId, String clientAnswerId, Long userId) {
         return answerMapper.selectBySurveyIdAndClientAnswerIdAndUserId(surveyId, clientAnswerId, userId);
+    }
+
+    @Override
+    public PageResult<SurveyShareSyncAnswerRespVO> getSyncAnswerPage(Long surveyId,
+                                                                     SurveyShareSyncAnswerPageReqVO pageReqVO) {
+        // 1. 查询当前页的答卷编号
+        boolean anonymous = isAnonymousSurvey(surveyId);
+        SurveyAnswerQueryReqBO query = new SurveyAnswerQueryReqBO().setSurveyId(surveyId).setAnonymous(anonymous)
+                .setStatus(SurveyAnswerStatusEnum.VALID.getStatus())
+                .setEndTime(buildEndTimeRange(anonymous, pageReqVO.getStartTime(), pageReqVO.getEndTime()));
+        PageResult<SurveyAnswerDO> pageResult = answerMapper.selectIdPage(pageReqVO, query);
+        if (CollUtil.isEmpty(pageResult.getList())) {
+            return PageResult.empty(pageResult.getTotal());
+        }
+
+        // 2. 查询完整答卷，此时已隐藏匿名答卷的身份；答案按所属版本翻译为文本
+        List<SurveyAnswerRespVO> answers = getAnswerList(convertList(pageResult.getList(), SurveyAnswerDO::getId));
+        Map<Integer, Map<String, SurveyQuestion>> versionQuestionMap = new HashMap<>();
+        return new PageResult<>(BeanUtils.toBean(answers, SurveyShareSyncAnswerRespVO.class, respVO ->
+                respVO.setAnswerTexts(buildAnswerTexts(versionQuestionMap.computeIfAbsent(respVO.getVersion(),
+                        version -> getQuestionMap(surveyId, version)), respVO.getAnswers()))), pageResult.getTotal());
+    }
+
+    /**
+     * 把答案翻译为文本，按题序排列，不含未作答的题目
+     */
+    private static Map<String, String> buildAnswerTexts(Map<String, SurveyQuestion> questionMap, Map<String, Object> answers) {
+        Map<String, String> texts = new LinkedHashMap<>();
+        questionMap.forEach((key, question) -> {
+            Object answer = answers.get(key);
+            if (answer != null) {
+                texts.put(key, SurveyAnswerUtils.format(question, answer));
+            }
+        });
+        return texts;
     }
 
     @Override

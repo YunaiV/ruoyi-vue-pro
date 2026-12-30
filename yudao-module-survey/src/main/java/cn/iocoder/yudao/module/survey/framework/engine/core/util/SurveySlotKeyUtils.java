@@ -47,8 +47,8 @@ public class SurveySlotKeyUtils {
     /**
      * 构建矩阵格的槽位
      */
-    public static SurveySlot matrix(String questionKey, String rowKey, String colKey) {
-        return new SurveySlot(questionKey, SurveyOptionQuotaTypeEnum.MATRIX.getType(), rowKey + SEPARATOR + colKey);
+    public static SurveySlot matrix(String questionKey, String rowKey, String columnKey) {
+        return new SurveySlot(questionKey, SurveyOptionQuotaTypeEnum.MATRIX.getType(), rowKey + SEPARATOR + columnKey);
     }
 
     /**
@@ -112,11 +112,11 @@ public class SurveySlotKeyUtils {
             Map<String, Object> value = asMap(answer);
             switch (SurveyQuestionTypeEnum.of(question.getType())) {
                 case MATRIX_RADIO:
-                    value.forEach((rowKey, colKey) -> slots.add(matrix(key, rowKey, toText(colKey))));
+                    value.forEach((rowKey, columnKey) -> slots.add(matrix(key, rowKey, toText(columnKey))));
                     break;
                 case MATRIX_CHECKBOX:
-                    value.forEach((rowKey, colKeys) -> asKeys(colKeys)
-                            .forEach(colKey -> slots.add(matrix(key, rowKey, colKey))));
+                    value.forEach((rowKey, columnKeys) -> asKeys(columnKeys)
+                            .forEach(columnKey -> slots.add(matrix(key, rowKey, columnKey))));
                     break;
                 case BOOKING:
                     slots.add(booking(key, toText(value.get("date")), toText(value.get("slot"))));

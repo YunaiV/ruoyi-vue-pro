@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.survey.controller.admin.webhook.vo;
 
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookMethodEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookPresetEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -22,6 +23,10 @@ public class SurveyWebhookTestReqVO {
     @NotNull(message = "渠道预设不能为空")
     @InEnum(SurveyWebhookPresetEnum.class)
     private Integer preset;
+
+    @Schema(description = "请求方式，参见 SurveyWebhookMethodEnum 枚举；为空时使用该订阅已保存的值", example = "POST")
+    @InEnum(value = SurveyWebhookMethodEnum.class, message = "请求方式必须是 {value}")
+    private String method;
 
     @Schema(description = "推送地址", example = "https://example.com/hook")
     @Size(max = 500, message = "推送地址长度不能超过 500 个字符")

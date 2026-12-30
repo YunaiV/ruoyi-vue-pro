@@ -13,8 +13,8 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveyS
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateCollectReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateEvaluationReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateShareQueriesReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateSyncApiReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksReqVO;
-import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyCreateFromTemplateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyCreateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyExportRespVO;
@@ -287,9 +287,8 @@ public interface SurveyService {
      *
      * @param updateReqVO 更新信息
      * @param userId 用户编号
-     * @return 本次新生成的签名密钥
      */
-    SurveySettingUpdateWebhooksRespVO updateWebhooks(@Valid SurveySettingUpdateWebhooksReqVO updateReqVO, Long userId);
+    void updateWebhooks(@Valid SurveySettingUpdateWebhooksReqVO updateReqVO, Long userId);
 
     /**
      * 更新公开查询列表
@@ -298,6 +297,14 @@ public interface SurveyService {
      * @param userId 用户编号
      */
     void updateShareQueries(@Valid SurveySettingUpdateShareQueriesReqVO updateReqVO, Long userId);
+
+    /**
+     * 更新开放数据同步 API；首次开启或要求重置时生成密钥
+     *
+     * @param updateReqVO 更新信息
+     * @param userId 用户编号
+     */
+    void updateSyncApi(@Valid SurveySettingUpdateSyncApiReqVO updateReqVO, Long userId);
 
     // ========== 导入导出 ==========
 

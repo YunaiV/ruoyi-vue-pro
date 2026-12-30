@@ -37,7 +37,7 @@ public class SurveyMergedQuestionRespBO {
     /**
      * 已从最新版本删除的矩阵列、填空项、子题 Key
      */
-    private Set<String> removedColKeys = new HashSet<>();
+    private Set<String> removedColumnKeys = new HashSet<>();
     /**
      * 历史版本是否有「其他」选项；最新版本取消后，历史答卷的补充文本仍要导出
      */

@@ -84,6 +84,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
 import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.survey.util.SurveyWebhookUtils.ACTION_CREATE;
+import static cn.iocoder.yudao.module.survey.util.SurveyWebhookUtils.ACTION_DELETE;
 import static cn.iocoder.yudao.module.survey.util.SurveyWebhookUtils.ACTION_INVALID;
 import static cn.iocoder.yudao.module.survey.util.SurveyWebhookUtils.ACTION_RESTORE;
 import static cn.iocoder.yudao.module.survey.util.SurveyWebhookUtils.ACTION_UPDATE;
@@ -243,7 +244,7 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         answerMapper.updateById(updateObj);
         // 3. 写入投递日志
         webhookLogService.createWebhookLogList(survey, answerMapper.selectById(id),
-                SurveyWebhookEventEnum.ANSWER_SUBMIT, ACTION_UPDATE);
+                SurveyWebhookEventEnum.ANSWER_UPDATE, ACTION_UPDATE);
     }
 
     /**
@@ -348,15 +349,17 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     public void deleteAnswerAndRelease(Long id) {
         // 1. 删除答卷，有效答卷同时释放占用
         SurveyAnswerDO answer = answerQueryService.validateAnswerExists(id);
-        surveyService.validateSurveyExists(answer.getSurveyId());
+        SurveyDO survey = surveyService.validateSurveyExists(answer.getSurveyId());
         if (answerMapper.deleteByIdAndStatus(id, answer.getStatus()) == 0) {
             throw exception(ANSWER_NOT_EXISTS);
         }
         if (SurveyAnswerStatusEnum.VALID.getStatus().equals(answer.getStatus())) {
             releaseAnswer(answer);
         }
-        // 2. 清空投递日志中的答卷内容
+        // 2.1 清空投递日志中的答卷内容，并终止未完成的投递
         webhookLogService.clearRequestBodyByAnswerId(id);
+        // 2.2 写入删除事件的投递日志；必须在清空之后，否则会被一并清空
+        webhookLogService.createWebhookLogList(survey, answer, SurveyWebhookEventEnum.ANSWER_DELETE, ACTION_DELETE);
     }
 
     // ========== 上传附件 ==========

@@ -36,6 +36,13 @@ public class DateUtils {
      */
     public static final String FORMAT_YEAR_MONTH_DAY_HOUR = "yyyy-MM-dd HH:00";
 
+    public static final String FORMAT_HOUR_MINUTE = "HH:mm";
+
+    /**
+     * {@link #FORMAT_HOUR_MINUTE} 格式的正则，小时为 00~23
+     */
+    public static final String REGEX_HOUR_MINUTE = "^([01]\\d|2[0-3]):[0-5]\\d$";
+
     /**
      * 将 LocalDateTime 转换成 Date
      *

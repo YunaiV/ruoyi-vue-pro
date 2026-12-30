@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.survey.controller.admin.share;
 
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuotaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
@@ -17,10 +18,14 @@ import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQuery
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryUpdateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSubmitReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerPageReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncFieldsRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareUploadReqVO;
 import cn.iocoder.yudao.module.survey.service.share.SurveyShareService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.annotation.security.PermitAll;
@@ -130,6 +135,27 @@ public class SurveyShareController {
     public CommonResult<Boolean> updateQueryAnswer(@Valid @RequestBody SurveyShareQueryUpdateReqVO reqVO) {
         shareService.updateQueryAnswer(reqVO, getClientIP());
         return success(true);
+    }
+
+    // ========== 开放数据同步 ==========
+
+    @GetMapping("/sync/fields")
+    @Operation(summary = "拉取题目字段", description = "供外部系统调用")
+    @Parameters({
+            @Parameter(name = "code", description = "问卷短码", required = true, example = "aB3dE6gH"),
+            @Parameter(name = "apiKey", description = "密钥", required = true, example = "9f8e7d6c5b4a39281706f5e4d3c28a6f")
+    })
+    public CommonResult<SurveyShareSyncFieldsRespVO> getSyncFields(@RequestParam("code") String code,
+                                                                   @RequestParam("apiKey") String apiKey) {
+        return success(shareService.getSyncFields(code, apiKey, getClientIP()));
+    }
+
+    @GetMapping("/sync/answers")
+    @Operation(summary = "拉取有效答卷分页", description = "供外部系统调用")
+    @Parameter(name = "apiKey", description = "密钥", required = true, example = "9f8e7d6c5b4a39281706f5e4d3c28a6f")
+    public CommonResult<PageResult<SurveyShareSyncAnswerRespVO>> getSyncAnswerPage(
+            @Valid SurveyShareSyncAnswerPageReqVO reqVO, @RequestParam("apiKey") String apiKey) {
+        return success(shareService.getSyncAnswerPage(reqVO, apiKey, getClientIP()));
     }
 
 }

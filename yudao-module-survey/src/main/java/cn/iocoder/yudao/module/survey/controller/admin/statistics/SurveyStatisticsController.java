@@ -69,13 +69,13 @@ public class SurveyStatisticsController {
     @Operation(summary = "查询题目最近的作答内容", description = "最多 20 条")
     @Parameter(name = "surveyId", description = "问卷编号", required = true, example = "1024")
     @Parameter(name = "questionKey", description = "题目 Key", required = true, example = "q_1")
-    @Parameter(name = "colKey", description = "填空项、列或子题 Key", example = "q_1_b1")
+    @Parameter(name = "columnKey", description = "填空项、列或子题 Key", example = "q_1_b1")
     @PreAuthorize("@ss.hasPermission('survey:answer:query')")
     public CommonResult<List<SurveyTextStatRespVO>> getTextStatList(
             @RequestParam("surveyId") Long surveyId,
             @RequestParam("questionKey") String questionKey,
-            @RequestParam(value = "colKey", required = false) String colKey) {
-        return success(statisticsService.getTextStatList(surveyId, questionKey, colKey, getLoginUserId()));
+            @RequestParam(value = "columnKey", required = false) String columnKey) {
+        return success(statisticsService.getTextStatList(surveyId, questionKey, columnKey, getLoginUserId()));
     }
 
     @GetMapping("/cross")

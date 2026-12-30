@@ -312,10 +312,10 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
     }
 
     @Override
-    public List<SurveyTextStatRespVO> getTextStatList(Long surveyId, String questionKey, String colKey, Long userId) {
+    public List<SurveyTextStatRespVO> getTextStatList(Long surveyId, String questionKey, String columnKey, Long userId) {
         permissionService.validateSurveyReadable(surveyId, userId);
         validateQuestionExists(versionService.getMergedQuestionMap(surveyId), questionKey);
-        SurveyTextStatBuilder builder = new SurveyTextStatBuilder(questionKey, colKey,
+        SurveyTextStatBuilder builder = new SurveyTextStatBuilder(questionKey, columnKey,
                 answerQueryService.isAnonymousSurvey(surveyId));
         answerQueryService.forEachValidAnswer(surveyId, builder::add);
         return builder.build();
@@ -343,9 +343,9 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
         SurveyDO survey = permissionService.validateSurveyReadable(surveyId, userId);
         // 2. 统计；只有按等级分析时才需要计分
         SurveyCrossStatBuilder builder = new SurveyCrossStatBuilder(versionService.getMergedQuestionMap(surveyId),
-                answerQueryService.isAnonymousSurvey(surveyId), reqVO.getRowKey(), reqVO.getColKey());
+                answerQueryService.isAnonymousSurvey(surveyId), reqVO.getRowKey(), reqVO.getColumnKey());
         String levelKey = SurveySystemKeyEnum.LEVEL.getKey();
-        boolean needScore = levelKey.equals(reqVO.getRowKey()) || levelKey.equals(reqVO.getColKey());
+        boolean needScore = levelKey.equals(reqVO.getRowKey()) || levelKey.equals(reqVO.getColumnKey());
         answerQueryService.forEachValidAnswer(surveyId, (answer, schema) ->
                 builder.add(SurveyItemUtils.buildItemList(answer, schema, needScore)));
         return builder.build((systemKey, values) -> getSystemLabelMap(survey, systemKey, values));

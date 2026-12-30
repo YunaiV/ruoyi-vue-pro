@@ -81,4 +81,19 @@ public class SurveyShareFailRedisDAOTest extends BaseRedisUnitTest {
         assertTrue(stringRedisTemplate.getExpire(key) > 0);
     }
 
+    @Test
+    public void testClearAttempt() {
+        // 准备参数
+        String object = IdUtil.fastSimpleUUID();
+        for (int i = 0; i < 5; i++) {
+            assertTrue(shareFailRedisDAO.tryAttempt("test", object, 5, TIMEOUT));
+        }
+
+        // 调用
+        shareFailRedisDAO.clearAttempt("test", object);
+        // 断言：重新开始计数
+        assertNotEquals(Boolean.TRUE, stringRedisTemplate.hasKey(String.format(SHARE_FAIL, "test", object)));
+        assertTrue(shareFailRedisDAO.tryAttempt("test", object, 5, TIMEOUT));
+    }
+
 }

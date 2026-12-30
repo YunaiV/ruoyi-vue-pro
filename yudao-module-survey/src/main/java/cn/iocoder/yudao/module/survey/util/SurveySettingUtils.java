@@ -8,6 +8,7 @@ import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.ReUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.util.date.DateUtils;
 import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
 import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -16,7 +17,6 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveyS
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateCollectReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateShareQueriesReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksReqVO;
-import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyIpLimitPeriodEnum;
@@ -24,6 +24,7 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyPermissionLevelEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyShareQueryFieldPermissionEnum;
+import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookMethodEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookPresetEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
@@ -74,10 +75,6 @@ public class SurveySettingUtils {
      * 自动生成的 Webhook 签名密钥长度
      */
     private static final int SECRET_LENGTH = 32;
-    /**
-     * 签名密钥脱敏后，保留的末尾长度
-     */
-    private static final int SECRET_TAIL_LENGTH = 4;
     /**
      * 查询码中随机串的长度
      */
@@ -209,7 +206,7 @@ public class SurveySettingUtils {
     }
 
     /**
-     * 构建可迁移到其他问卷的收集设置：去掉访问密码，不合法的取值恢复默认
+     * 构建可迁移到其他问卷的收集设置：去掉访问密码与数据同步 API 密钥，不合法的取值恢复默认
      *
      * @param collect 收集设置，可为空；不会被修改
      * @return 新的收集设置
@@ -223,7 +220,7 @@ public class SurveySettingUtils {
             return result;
         }
 
-        // 2. 复制开关与文案；访问密码不复制，文案重新清洗
+        // 2. 复制开关与文案；访问密码、数据同步 API 的开关与密钥不复制，文案重新清洗
         result.setCaptchaEnabled(Boolean.TRUE.equals(collect.getCaptchaEnabled()))
                 .setOwnerMailEnabled(Boolean.TRUE.equals(collect.getOwnerMailEnabled()))
                 .setClosedMessage(cleanMessage(collect.getClosedMessage()))
@@ -267,7 +264,8 @@ public class SurveySettingUtils {
      * 每日可填时段是否合法：格式均为 HH:mm，且开始时间早于结束时间
      */
     private static boolean isDailyTimeValid(String startTime, String endTime) {
-        return ReUtil.isMatch(SurveyDO.DAILY_TIME_REGEX, startTime) && ReUtil.isMatch(SurveyDO.DAILY_TIME_REGEX, endTime)
+        return ReUtil.isMatch(DateUtils.REGEX_HOUR_MINUTE, startTime)
+                && ReUtil.isMatch(DateUtils.REGEX_HOUR_MINUTE, endTime)
                 && startTime.compareTo(endTime) < 0;
     }
 
@@ -279,11 +277,11 @@ public class SurveySettingUtils {
     }
 
     /**
-     * 构建投放设置，密码、地址与密钥均已脱敏
+     * 构建投放设置；访问密码与查询密码只返回是否已设置
      *
      * @param survey 问卷
      * @param permissionLevel 用户的权限级别
-     * @return 投放设置；只读权限时不返回 Webhook 与公开查询
+     * @return 投放设置；只读权限时不返回 Webhook、公开查询与数据同步 API
      */
     public static SurveySettingRespVO buildSetting(SurveyDO survey, Integer permissionLevel) {
         // 1. 收集设置与投放渠道
@@ -300,17 +298,18 @@ public class SurveySettingUtils {
                         channel -> BeanUtils.toBean(channel, SurveySettingRespVO.Channel.class)))
                 .setEvaluation(survey.getContent().getEvaluation())
                 .setPermissionLevel(permissionLevel);
-        // 2. Webhook 与公开查询会把答卷提供给外部，只读时不返回
+        // 2. Webhook、公开查询与数据同步 API 会把答卷提供给外部，只读时不返回
         if (!SurveyPermissionLevelEnum.canWrite(permissionLevel)) {
             return respVO;
         }
         return respVO.setWebhooks(convertList(survey.getWebhooks(),
                         webhook -> BeanUtils.toBean(webhook, SurveySettingRespVO.Webhook.class)
-                                .setUrlMask(SurveyWebhookUtils.maskUrl(webhook.getUrl()))
-                                .setSecretTail(StrUtil.subSufByLength(webhook.getSecret(), SECRET_TAIL_LENGTH))))
+                                .setMethod(SurveyWebhookMethodEnum.normalize(webhook.getPreset(), webhook.getMethod()))))
                 .setShareQueries(convertList(survey.getShareQueries(),
                         shareQuery -> BeanUtils.toBean(shareQuery, SurveySettingRespVO.ShareQuery.class)
-                                .setHasPassword(StrUtil.isNotEmpty(shareQuery.getPassword()))));
+                                .setHasPassword(StrUtil.isNotEmpty(shareQuery.getPassword()))))
+                .setSyncApi(new SurveySettingRespVO.SyncApi().setEnabled(Boolean.TRUE.equals(collect.getSyncApiEnabled()))
+                        .setApiKey(collect.getSyncApiKey()));
     }
 
     /**
@@ -376,39 +375,40 @@ public class SurveySettingUtils {
     }
 
     /**
-     * 构建 Webhook 订阅，未填写地址、密钥时沿用原值
+     * 构建 Webhook 订阅
      *
      * @param oldWebhook 原订阅，新增时为空
      * @param item 更新信息
-     * @param secrets 本次新生成的签名密钥，自动追加
      * @return Webhook 订阅
      */
-    public static SurveyDO.Webhook buildWebhook(SurveyDO.Webhook oldWebhook, SurveySettingUpdateWebhooksReqVO.Webhook item,
-                                                List<SurveySettingUpdateWebhooksRespVO.Secret> secrets) {
-        SurveyDO.Webhook webhook = new SurveyDO.Webhook()
+    public static SurveyDO.Webhook buildWebhook(SurveyDO.Webhook oldWebhook, SurveySettingUpdateWebhooksReqVO.Webhook item) {
+        SurveyWebhookUtils.validateUrl(item.getUrl());
+        return new SurveyDO.Webhook()
                 .setId(oldWebhook != null ? oldWebhook.getId() : IdUtil.fastSimpleUUID())
                 .setName(item.getName()).setPreset(item.getPreset()).setEnabled(item.getEnabled())
-                .setEvents(CollUtil.distinct(item.getEvents()));
-        // 1. 推送地址
-        String url = StrUtil.trim(item.getUrl());
-        if (StrUtil.isNotEmpty(url)) {
-            SurveyWebhookUtils.validateUrl(url);
-        }
-        webhook.setUrl(mergeSecret(oldWebhook != null ? oldWebhook.getUrl() : null, url));
-        if (StrUtil.isEmpty(webhook.getUrl())) {
-            throw exception(WEBHOOK_URL_INVALID, "请填写「" + item.getName() + "」的推送地址");
-        }
+                .setEvents(CollUtil.distinct(item.getEvents()))
+                .setMethod(SurveyWebhookMethodEnum.normalize(item.getPreset(), item.getMethod()))
+                .setUrl(item.getUrl()).setSecret(buildWebhookSecret(oldWebhook, item));
+    }
 
-        // 2.1 签名密钥；切换预设后，原密钥属于另一个平台，不再沿用
-        boolean samePreset = oldWebhook != null && ObjUtil.equal(oldWebhook.getPreset(), item.getPreset());
-        webhook.setSecret(mergeSecret(samePreset ? oldWebhook.getSecret() : null, item.getSecret()));
-        // 2.2 通用 JSON 必须签名，没有密钥或要求重置时自动生成
-        if (SurveyWebhookPresetEnum.GENERIC.getPreset().equals(item.getPreset()) && StrUtil.isEmpty(item.getSecret())
-                && (Boolean.TRUE.equals(item.getResetSecret()) || StrUtil.isEmpty(webhook.getSecret()))) {
-            webhook.setSecret(RandomUtil.randomString(SECRET_LENGTH));
-            secrets.add(new SurveySettingUpdateWebhooksRespVO.Secret(webhook.getId(), webhook.getSecret()));
+    /**
+     * 构建签名密钥：群机器人的密钥由平台提供，按传入值保存；通用 JSON 必须签名，没有密钥或要求重置时自动生成
+     */
+    private static String buildWebhookSecret(SurveyDO.Webhook oldWebhook, SurveySettingUpdateWebhooksReqVO.Webhook item) {
+        // 情况一：群机器人，为空表示不加签
+        if (ObjUtil.notEqual(item.getPreset(), SurveyWebhookPresetEnum.GENERIC.getPreset())) {
+            return StrUtil.emptyToNull(item.getSecret());
         }
-        return webhook;
+        // 情况二：通用 JSON。已有密钥只能通过重置更换，避免他人重置后，被页面上的旧密钥覆盖
+        if (Boolean.TRUE.equals(item.getResetSecret())) {
+            return RandomUtil.randomString(SECRET_LENGTH);
+        }
+        // 切换预设后，原密钥属于另一个平台，不再沿用
+        if (oldWebhook != null && ObjUtil.equal(oldWebhook.getPreset(), item.getPreset())
+                && StrUtil.isNotEmpty(oldWebhook.getSecret())) {
+            return oldWebhook.getSecret();
+        }
+        return StrUtil.isNotEmpty(item.getSecret()) ? item.getSecret() : RandomUtil.randomString(SECRET_LENGTH);
     }
 
     /**
@@ -528,7 +528,7 @@ public class SurveySettingUtils {
     }
 
     /**
-     * 合并密码、推送地址等保密内容
+     * 合并访问密码、查询密码
      *
      * @param oldValue 原值
      * @param value 新值，null 为不修改，空串为清除

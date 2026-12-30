@@ -120,7 +120,7 @@ public class SurveyConditionMatcher {
      *
      * @return 左值；对应的行、列、填空项未答时返回 null
      */
-    private static Operand getOperand(SurveyQuestion question, Object answer, String rowKey, String colKey) {
+    private static Operand getOperand(SurveyQuestion question, Object answer, String rowKey, String columnKey) {
         SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
         if (type.isChoice()) {
             return new Operand(Operand.Kind.KEYS, asKeys(asMap(answer).get("keys")));
@@ -132,9 +132,9 @@ public class SurveyConditionMatcher {
             return new Operand(Operand.Kind.TEXT, answer);
         }
         if (type.isFixedMatrix()) {
-            return getMatrixOperand(question, type, answer, rowKey, colKey);
+            return getMatrixOperand(question, type, answer, rowKey, columnKey);
         }
-        String subKey = StrUtil.isNotEmpty(colKey) ? colKey : rowKey;
+        String subKey = StrUtil.isNotEmpty(columnKey) ? columnKey : rowKey;
         switch (type) {
             case DATE:
             case TIME:
@@ -171,7 +171,7 @@ public class SurveyConditionMatcher {
      * 获得矩阵题中，条件指定行列的取值
      */
     private static Operand getMatrixOperand(SurveyQuestion question, SurveyQuestionTypeEnum type, Object answer,
-                                            String rowKey, String colKey) {
+                                            String rowKey, String columnKey) {
         if (StrUtil.isEmpty(rowKey)) {
             return new Operand(Operand.Kind.NONE, null);
         }
@@ -189,10 +189,10 @@ public class SurveyConditionMatcher {
             case MATRIX_SLIDER:
                 return new Operand(Operand.Kind.NUMBER, toDecimal(row));
             default:
-                if (StrUtil.isEmpty(colKey)) {
+                if (StrUtil.isEmpty(columnKey)) {
                     return new Operand(Operand.Kind.NONE, null);
                 }
-                return getCellOperand(question, findAxis(question.getCols(), colKey), asMap(row).get(colKey));
+                return getCellOperand(question, findAxis(question.getCols(), columnKey), asMap(row).get(columnKey));
         }
     }
 
@@ -374,7 +374,7 @@ public class SurveyConditionMatcher {
      *
      * @return 操作符列表；只能判断是否已答时为空
      */
-    public static List<SurveyLogicOperatorEnum> getOperators(SurveyQuestion question, String rowKey, String colKey) {
+    public static List<SurveyLogicOperatorEnum> getOperators(SurveyQuestion question, String rowKey, String columnKey) {
         SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
         if (type.isChoice() || type.isText()) {
             return KEY_OPERATORS;
@@ -382,7 +382,7 @@ public class SurveyConditionMatcher {
         if (type.isNumber()) {
             return NUMBER_OPERATORS;
         }
-        String subKey = StrUtil.isNotEmpty(colKey) ? colKey : rowKey;
+        String subKey = StrUtil.isNotEmpty(columnKey) ? columnKey : rowKey;
         boolean hasRow = StrUtil.isNotEmpty(rowKey);
         switch (type) {
             case CASCADER:
@@ -410,7 +410,7 @@ public class SurveyConditionMatcher {
             case MATRIX_NUMBER:
             case MATRIX_SELECT:
             case MATRIX_MIXED:
-                return hasRow ? getCellOperators(question, findAxis(question.getCols(), colKey)) : Collections.emptyList();
+                return hasRow ? getCellOperators(question, findAxis(question.getCols(), columnKey)) : Collections.emptyList();
             default:
                 return Collections.emptyList();
         }
@@ -432,7 +432,7 @@ public class SurveyConditionMatcher {
      *
      * @return 选项或矩阵列的 Key；条件值不是 Key 时返回 null
      */
-    public static List<String> getValueKeys(SurveyQuestion question, String colKey) {
+    public static List<String> getValueKeys(SurveyQuestion question, String columnKey) {
         SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
         if (type == null) {
             return null;
@@ -450,7 +450,7 @@ public class SurveyConditionMatcher {
                 return getAxisKeys(question.getCols());
             case MATRIX_SELECT:
             case MATRIX_MIXED:
-                SurveyAxis col = findAxis(question.getCols(), colKey);
+                SurveyAxis col = findAxis(question.getCols(), columnKey);
                 return col != null && getCellType(question, col).isChoice()
                         ? getOptionKeys(getCellOptions(question, col)) : null;
             default:

@@ -179,7 +179,7 @@ public class SurveyQuestionStatBuilder {
             case MATRIX_CHECKBOX:
                 List<SurveyOption> cols = SurveyAnswerUtils.getColAsOptions(question);
                 return convertList(question.getRows(), row -> buildMatrixRow(merged, row, null)
-                        .setCells(buildOptions(cols, merged.getRemovedColKeys(),
+                        .setCells(buildOptions(cols, merged.getRemovedColumnKeys(),
                                 getValueCountMap(question.getKey(), row.getKey(), ""),
                                 counter.getRowAnswerCount(question.getKey(), row.getKey()))));
             case MATRIX_SELECT:
@@ -245,7 +245,7 @@ public class SurveyQuestionStatBuilder {
         }
         return new SurveyQuestionStatRespVO.MatrixRow().setKey(row.getKey() + "." + col.getKey())
                 .setLabel(rowLabel + " - " + SurveyAnswerUtils.toSingleLineText(col.getLabel()))
-                .setRemoved(removed || merged.getRemovedColKeys().contains(col.getKey()));
+                .setRemoved(removed || merged.getRemovedColumnKeys().contains(col.getKey()));
     }
 
     // ==================== 评分、数字 ====================
@@ -389,18 +389,18 @@ public class SurveyQuestionStatBuilder {
     /**
      * 获得某一格的「值 → 人数」
      */
-    private Map<String, Long> getValueCountMap(String questionKey, String rowKey, String colKey) {
+    private Map<String, Long> getValueCountMap(String questionKey, String rowKey, String columnKey) {
         return convertMap(filterList(counter.getValueCountList(questionKey),
-                        count -> count.getRowKey().equals(rowKey) && count.getColKey().equals(colKey)),
+                        count -> count.getRowKey().equals(rowKey) && count.getColumnKey().equals(columnKey)),
                 SurveyStatCountRespBO::getValue, SurveyStatCountRespBO::getAnswerCount);
     }
 
     /**
      * 获得某一列的「数值 → 人数」，按数值升序
      */
-    private SortedMap<BigDecimal, Long> getFrequencies(String questionKey, String colKey) {
+    private SortedMap<BigDecimal, Long> getFrequencies(String questionKey, String columnKey) {
         SortedMap<BigDecimal, Long> frequencies = new TreeMap<>();
-        getValueCountMap(questionKey, "", colKey).forEach((value, count) -> {
+        getValueCountMap(questionKey, "", columnKey).forEach((value, count) -> {
             if (NumberUtil.isNumber(value)) {
                 frequencies.merge(new BigDecimal(value), count, Long::sum);
             }

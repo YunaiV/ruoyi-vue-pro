@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting;
 
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookEventEnum;
+import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookMethodEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookPresetEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -52,11 +53,16 @@ public class SurveySettingUpdateWebhooksReqVO {
         @InEnum(value = SurveyWebhookEventEnum.class, message = "订阅事件必须是 {value}")
         private List<Integer> events;
 
-        @Schema(description = "推送地址，缺省时不修改", example = "https://www.iocoder.cn/webhook")
+        @Schema(description = "请求方式，参见 SurveyWebhookMethodEnum 枚举；为空时按 POST 处理，群机器人固定为 POST", example = "POST")
+        @InEnum(value = SurveyWebhookMethodEnum.class, message = "请求方式必须是 {value}")
+        private String method;
+
+        @Schema(description = "推送地址", requiredMode = Schema.RequiredMode.REQUIRED, example = "https://www.iocoder.cn/webhook")
+        @NotBlank(message = "推送地址不能为空")
         @Size(max = 500, message = "推送地址长度不能超过 500 个字符")
         private String url;
 
-        @Schema(description = "签名密钥，缺省时不修改，空串时清除", example = "SEC123456")
+        @Schema(description = "签名密钥；通用 JSON 新增时为空则自动生成，修改时沿用原密钥；钉钉、飞书为空时不加签", example = "SEC123456")
         @Size(max = 128, message = "签名密钥长度不能超过 128 个字符")
         private String secret;
 

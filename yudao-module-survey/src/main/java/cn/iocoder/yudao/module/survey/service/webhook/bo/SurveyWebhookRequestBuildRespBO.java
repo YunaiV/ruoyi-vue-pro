@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.survey.service.webhook.bo;
 
+import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookMethodEnum;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
@@ -15,6 +16,10 @@ import java.util.Map;
 public class SurveyWebhookRequestBuildRespBO {
 
     /**
+     * 请求方式，枚举 {@link SurveyWebhookMethodEnum}
+     */
+    private String method;
+    /**
      * 地址
      */
     private String url;
@@ -23,7 +28,7 @@ public class SurveyWebhookRequestBuildRespBO {
      */
     private Map<String, String> headers;
     /**
-     * 请求体
+     * 请求体；GET 时为空
      */
     private String body;
 

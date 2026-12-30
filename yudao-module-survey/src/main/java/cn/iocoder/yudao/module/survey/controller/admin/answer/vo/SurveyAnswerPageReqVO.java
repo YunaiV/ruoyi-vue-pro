@@ -35,7 +35,7 @@ public class SurveyAnswerPageReqVO extends PageParam {
     private LocalDateTime[] endTime;
 
     @Schema(description = "按题目筛选，JSON 数组，最多 5 个；只查有效答卷",
-            example = "[{\"questionKey\":\"q_1\",\"op\":\"eq\",\"value\":\"q_1_o1\"}]")
+            example = "[{\"questionKey\":\"q_1\",\"operator\":\"eq\",\"value\":\"q_1_o1\"}]")
     @Size(max = 4000, message = "筛选条件过长")
     private String filters;
 

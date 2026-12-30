@@ -16,8 +16,8 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveyS
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateCollectReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateEvaluationReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateShareQueriesReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateSyncApiReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksReqVO;
-import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.*;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
@@ -263,9 +263,9 @@ public class SurveyController {
     @Operation(summary = "更新 Webhook 列表")
     @PreAuthorize("@ss.hasPermission('survey:survey:update')")
     @ApiAccessLog(sanitizeKeys = {"url", "secret"}) // 群机器人的地址自带访问令牌
-    public CommonResult<SurveySettingUpdateWebhooksRespVO> updateWebhooks(
-            @Valid @RequestBody SurveySettingUpdateWebhooksReqVO updateReqVO) {
-        return success(surveyService.updateWebhooks(updateReqVO, getLoginUserId()));
+    public CommonResult<Boolean> updateWebhooks(@Valid @RequestBody SurveySettingUpdateWebhooksReqVO updateReqVO) {
+        surveyService.updateWebhooks(updateReqVO, getLoginUserId());
+        return success(true);
     }
 
     @PutMapping("/update-share-queries")
@@ -274,6 +274,14 @@ public class SurveyController {
     public CommonResult<Boolean> updateShareQueries(
             @Valid @RequestBody SurveySettingUpdateShareQueriesReqVO updateReqVO) {
         surveyService.updateShareQueries(updateReqVO, getLoginUserId());
+        return success(true);
+    }
+
+    @PutMapping("/update-sync-api")
+    @Operation(summary = "更新开放数据同步 API")
+    @PreAuthorize("@ss.hasPermission('survey:survey:update')")
+    public CommonResult<Boolean> updateSyncApi(@Valid @RequestBody SurveySettingUpdateSyncApiReqVO updateReqVO) {
+        surveyService.updateSyncApi(updateReqVO, getLoginUserId());
         return success(true);
     }
 

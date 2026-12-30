@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.survey.service.share;
 
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuotaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRespVO;
@@ -133,5 +134,28 @@ public interface SurveyShareService {
      * @param ip 用户 IP
      */
     void updateQueryAnswer(@Valid SurveyShareQueryUpdateReqVO reqVO, String ip);
+
+    // ========== 开放数据同步 ==========
+
+    /**
+     * 获得题目字段，覆盖历史版本已删除的题目；未开启或密钥不正确时抛出异常，并计入失败次数
+     *
+     * @param code 问卷短码
+     * @param apiKey 密钥
+     * @param ip 用户 IP
+     * @return 题目字段；尚未发布时字段为空列表
+     */
+    SurveyShareSyncFieldsRespVO getSyncFields(String code, String apiKey, String ip);
+
+    /**
+     * 获得有效答卷分页，匿名答卷已隐藏身份；未开启或密钥不正确时抛出异常，并计入失败次数
+     *
+     * @param reqVO 分页查询
+     * @param apiKey 密钥
+     * @param ip 用户 IP
+     * @return 答卷分页
+     */
+    PageResult<SurveyShareSyncAnswerRespVO> getSyncAnswerPage(@Valid SurveyShareSyncAnswerPageReqVO reqVO,
+                                                              String apiKey, String ip);
 
 }

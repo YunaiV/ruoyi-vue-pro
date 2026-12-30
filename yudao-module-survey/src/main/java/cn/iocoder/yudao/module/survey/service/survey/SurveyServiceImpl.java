@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.survey.service.survey;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
@@ -23,8 +24,8 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveyS
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateCollectReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateEvaluationReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateShareQueriesReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateSyncApiReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksReqVO;
-import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyCreateFromTemplateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyCreateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyExportRespVO;
@@ -103,6 +104,11 @@ public class SurveyServiceImpl implements SurveyService {
      * 短码重复时，最多生成的次数
      */
     private static final int CODE_RETRY_COUNT = 5;
+
+    /**
+     * 开放数据同步 API 密钥的长度
+     */
+    private static final int SYNC_API_KEY_LENGTH = 32;
 
     /**
      * 复制问卷时，追加在标题后的后缀
@@ -656,7 +662,8 @@ public class SurveyServiceImpl implements SurveyService {
         collect.setPassword(SurveySettingUtils.mergeSecret(oldCollect.getPassword(), collect.getPassword()))
                 .setClosedMessage(SurveyContentUtils.cleanHtml(collect.getClosedMessage()))
                 .setResultMessage(SurveyContentUtils.cleanHtml(collect.getResultMessage()))
-                .setAllowedWeekdays(SurveySettingUtils.normalizeWeekdays(collect.getAllowedWeekdays()));
+                .setAllowedWeekdays(SurveySettingUtils.normalizeWeekdays(collect.getAllowedWeekdays()))
+                .setSyncApiEnabled(oldCollect.getSyncApiEnabled()).setSyncApiKey(oldCollect.getSyncApiKey());
         Integer accessMode = updateReqVO.getAccessMode();
         boolean internal = SurveyAccessModeEnum.PRIVATE.getMode().equals(accessMode);
         // 内部员工按账号限次，同一出口 IP 会有多名员工
@@ -714,13 +721,12 @@ public class SurveyServiceImpl implements SurveyService {
     }
 
     @Override
-    public SurveySettingUpdateWebhooksRespVO updateWebhooks(SurveySettingUpdateWebhooksReqVO updateReqVO, Long userId) {
+    public void updateWebhooks(SurveySettingUpdateWebhooksReqVO updateReqVO, Long userId) {
         // 1. 校验
         SurveyDO survey = permissionService.validateSurveyWritable(updateReqVO.getSurveyId(), userId);
 
         // 2. 构建订阅
         Map<String, SurveyDO.Webhook> oldWebhookMap = convertMap(survey.getWebhooks(), SurveyDO.Webhook::getId);
-        List<SurveySettingUpdateWebhooksRespVO.Secret> secrets = new ArrayList<>();
         List<SurveyDO.Webhook> webhooks = new ArrayList<>();
         for (SurveySettingUpdateWebhooksReqVO.Webhook item : updateReqVO.getWebhooks()) {
             // 移除后的编号不会重复出现，避免同一编号提交两次
@@ -728,13 +734,12 @@ public class SurveyServiceImpl implements SurveyService {
             if (oldWebhook == null && StrUtil.isNotEmpty(item.getId())) {
                 throw exception(WEBHOOK_NOT_EXISTS);
             }
-            webhooks.add(SurveySettingUtils.buildWebhook(oldWebhook, item, secrets));
+            webhooks.add(SurveySettingUtils.buildWebhook(oldWebhook, item));
         }
 
         // 3. 更新
         SurveyDO updateObj = new SurveyDO().setId(survey.getId()).setWebhooks(webhooks);
         surveyMapper.updateById(updateObj);
-        return new SurveySettingUpdateWebhooksRespVO(secrets);
     }
 
     @Override
@@ -758,6 +763,24 @@ public class SurveyServiceImpl implements SurveyService {
 
         // 3. 更新
         SurveyDO updateObj = new SurveyDO().setId(survey.getId()).setShareQueries(shareQueries);
+        surveyMapper.updateById(updateObj);
+    }
+
+    @Override
+    public void updateSyncApi(SurveySettingUpdateSyncApiReqVO updateReqVO, Long userId) {
+        // 1. 校验
+        SurveyDO survey = permissionService.validateSurveyWritable(updateReqVO.getSurveyId(), userId);
+
+        // 2. 构建设置；首次开启或要求重置时生成密钥，关闭后保留密钥，再次开启时继续使用
+        boolean enabled = Boolean.TRUE.equals(updateReqVO.getEnabled());
+        SurveyDO.Collect collect = SurveySettingUtils.getCollect(survey).setSyncApiEnabled(enabled);
+        if (Boolean.TRUE.equals(updateReqVO.getResetApiKey())
+                || (enabled && StrUtil.isEmpty(collect.getSyncApiKey()))) {
+            collect.setSyncApiKey(RandomUtil.randomString(SYNC_API_KEY_LENGTH));
+        }
+
+        // 3. 更新
+        SurveyDO updateObj = new SurveyDO().setId(survey.getId()).setCollect(collect);
         surveyMapper.updateById(updateObj);
     }
 

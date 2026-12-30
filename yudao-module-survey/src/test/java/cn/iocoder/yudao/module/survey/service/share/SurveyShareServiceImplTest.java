@@ -4,6 +4,7 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.biz.system.tenant.TenantCommonApi;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
@@ -21,6 +22,9 @@ import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQuery
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryUpdateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSubmitReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerPageReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncFieldsRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareUploadReqVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
@@ -41,11 +45,13 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.ai.core.SurveyAiClient;
 import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUtils;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryServiceImpl;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateServiceImpl;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
@@ -113,6 +119,10 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
      * 历史版本号
      */
     private static final Integer OLD_VERSION = 999;
+    /**
+     * 数据同步 API 的密钥
+     */
+    private static final String SYNC_API_KEY = "0123456789abcdef0123456789abcdef";
 
     @Resource
     private SurveyShareServiceImpl shareService;
@@ -988,6 +998,151 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static SurveyShareGateReqVO buildGateReqVO(SurveyDO survey) {
         return new SurveyShareGateReqVO().setCode(survey.getCode());
+    }
+
+    @Test
+    public void testGetSyncFields_success() {
+        // mock 数据：内部问卷同样可以拉取
+        SurveyDO survey = createSurvey(buildSyncSurvey().setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode()));
+        SurveyQuestion radio = question("q_radio", "radio", "<p>选择</p>").setOptions(new ArrayList<>(Arrays.asList(
+                option("a", "甲"), option("b", "乙"))));
+        SurveyMergedQuestionRespBO merged = new SurveyMergedQuestionRespBO().setQuestion(radio).setRemoved(false);
+        merged.getRemovedOptionKeys().add("b");
+        SurveyQuestion matrix = question("q_matrix", "matrix_radio", "评价")
+                .setRows(Collections.singletonList(new SurveyAxis().setKey("r1").setLabel("服务")))
+                .setCols(Collections.singletonList(new SurveyAxis().setKey("c1").setLabel("满意")));
+        // mock 方法
+        Map<String, SurveyMergedQuestionRespBO> questionMap = new LinkedHashMap<>();
+        questionMap.put("q_radio", merged);
+        questionMap.put("q_matrix", new SurveyMergedQuestionRespBO().setQuestion(matrix).setRemoved(true));
+        when(versionService.getMergedQuestionMap(eq(survey.getId()))).thenReturn(questionMap);
+        when(versionService.getPublishedTitle(any())).thenReturn("线上标题");
+
+        // 调用：请求没有租户上下文
+        SurveyShareSyncFieldsRespVO respVO = shareService.getSyncFields(survey.getCode(), SYNC_API_KEY, ip);
+        // 断言：问卷
+        assertEquals(survey.getId(), respVO.getSurveyId());
+        assertEquals(survey.getCode(), respVO.getCode());
+        assertEquals("线上标题", respVO.getTitle());
+        assertEquals(VERSION, respVO.getVersion());
+        assertFalse(respVO.getAnonymous());
+        assertNull(TenantContextHolder.getTenantId());
+        // 断言：题目
+        assertEquals(2, respVO.getFields().size());
+        SurveyShareSyncFieldsRespVO.Field radioField = respVO.getFields().get(0);
+        assertEquals("q_radio", radioField.getKey());
+        assertEquals("选择", radioField.getTitle());
+        assertEquals("radio", radioField.getType());
+        assertFalse(radioField.getRemoved());
+        assertEquals(Arrays.asList(new SurveyShareSyncFieldsRespVO.Option("a", "甲"),
+                new SurveyShareSyncFieldsRespVO.Option("b", "乙（已删除）")), radioField.getOptions());
+        SurveyShareSyncFieldsRespVO.Field matrixField = respVO.getFields().get(1);
+        assertTrue(matrixField.getRemoved());
+        assertEquals(Collections.singletonList(new SurveyShareSyncFieldsRespVO.Option("r1", "服务")), matrixField.getRows());
+        assertEquals(Collections.singletonList(new SurveyShareSyncFieldsRespVO.Option("c1", "满意")), matrixField.getCols());
+    }
+
+    @Test
+    public void testGetSyncFields_status() {
+        // mock 数据
+        SurveyDO draft = createSurvey(buildSyncSurvey().setStatus(SurveyStatusEnum.DRAFT.getStatus()).setVersion(null));
+        SurveyDO paused = createSurvey(buildSyncSurvey().setStatus(SurveyStatusEnum.PAUSED.getStatus()));
+        SurveyDO recycled = createSurvey(buildSyncSurvey().setStatus(SurveyStatusEnum.RECYCLED.getStatus()));
+        SurveyDO deleted = createSurvey(buildSyncSurvey());
+        TenantUtils.execute(OTHER_TENANT_ID, () -> {
+            surveyMapper.deleteById(deleted.getId());
+        });
+
+        // 调用，并断言：草稿返回空的题目，已暂停可以拉取
+        assertTrue(shareService.getSyncFields(draft.getCode(), SYNC_API_KEY, ip).getFields().isEmpty());
+        assertEquals(paused.getId(), shareService.getSyncFields(paused.getCode(), SYNC_API_KEY, ip).getSurveyId());
+
+        // 调用，并断言异常：不存在、在回收站中、已删除
+        assertServiceException(() -> shareService.getSyncFields("notExists", SYNC_API_KEY, ip), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.getSyncFields(recycled.getCode(), SYNC_API_KEY, ip), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.getSyncFields(deleted.getCode(), SYNC_API_KEY, ip), SHARE_CODE_INVALID);
+
+        // mock 方法：租户停用
+        doThrow(new ServiceException(1, "租户已停用")).when(tenantCommonApi).validateTenant(eq(OTHER_TENANT_ID));
+
+        // 调用，并断言异常
+        assertServiceException(() -> shareService.getSyncFields(paused.getCode(), SYNC_API_KEY, ip), SHARE_CODE_INVALID);
+    }
+
+    @Test
+    public void testGetSyncAnswerPage_success() {
+        // mock 数据：两个问卷各有一份有效答卷，另有一份作废的
+        SurveyDO survey = createSurvey(buildSyncSurvey());
+        SurveyDO otherSurvey = createSurvey(buildSyncSurvey());
+        SurveyAnswerDO answer = buildAnswer(survey.getId(), "q_radio", choice("a"), "q_name", "芋艿");
+        TenantUtils.execute(OTHER_TENANT_ID, () -> {
+            answerMapper.insert(answer);
+            answerMapper.insert(buildAnswer(survey.getId()).setStatus(SurveyAnswerStatusEnum.INVALID.getStatus()));
+            answerMapper.insert(buildAnswer(otherSurvey.getId()));
+        });
+
+        // 调用
+        PageResult<SurveyShareSyncAnswerRespVO> pageResult = shareService.getSyncAnswerPage(
+                buildSyncPageReqVO(survey), SYNC_API_KEY, ip);
+        // 断言：在问卷所属租户内查询，只返回该问卷的有效答卷
+        assertEquals(1, pageResult.getTotal());
+        SurveyShareSyncAnswerRespVO respVO = pageResult.getList().get(0);
+        assertEquals(answer.getId(), respVO.getId());
+        assertEquals(map("q_radio", "甲", "q_name", "芋艿"), respVO.getAnswerTexts());
+        assertEquals(OTHER_TENANT_ID, tenantId.get());
+        assertNull(TenantContextHolder.getTenantId());
+    }
+
+    @Test
+    public void testGetSyncAnswerPage_unauthorized() {
+        // mock 数据：已开启、已关闭、从未开启
+        SurveyDO survey = createSurvey(buildSyncSurvey());
+        SurveyDO disabled = createSurvey(buildSurvey(new SurveyDO.Collect().setSyncApiEnabled(false).setSyncApiKey(SYNC_API_KEY)));
+        SurveyDO unset = createSurvey(buildSurvey(new SurveyDO.Collect()));
+
+        // 调用，并断言异常：密钥为空、不正确，或未开启
+        assertServiceException(() -> shareService.getSyncAnswerPage(buildSyncPageReqVO(survey), null, ip),
+                SHARE_SYNC_API_UNAUTHORIZED);
+        assertServiceException(() -> shareService.getSyncAnswerPage(buildSyncPageReqVO(survey), "wrong", ip),
+                SHARE_SYNC_API_UNAUTHORIZED);
+        assertServiceException(() -> shareService.getSyncAnswerPage(buildSyncPageReqVO(disabled), SYNC_API_KEY, ip),
+                SHARE_SYNC_API_UNAUTHORIZED);
+        assertServiceException(() -> shareService.getSyncAnswerPage(buildSyncPageReqVO(unset), null, ip),
+                SHARE_SYNC_API_UNAUTHORIZED);
+    }
+
+    @Test
+    public void testGetSyncFields_rateLimited() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSyncSurvey());
+
+        // 调用：失败 9 次后成功一次，清除失败次数
+        for (int i = 0; i < 9; i++) {
+            assertServiceException(() -> shareService.getSyncFields(survey.getCode(), "wrong", ip), SHARE_SYNC_API_UNAUTHORIZED);
+        }
+        shareService.getSyncFields(survey.getCode(), SYNC_API_KEY, ip);
+
+        // 调用，并断言异常：重新计数，失败 10 次后锁定，密钥正确也不能拉取
+        for (int i = 0; i < 10; i++) {
+            assertServiceException(() -> shareService.getSyncFields(survey.getCode(), "wrong", ip), SHARE_SYNC_API_UNAUTHORIZED);
+        }
+        assertServiceException(() -> shareService.getSyncFields(survey.getCode(), SYNC_API_KEY, ip), SHARE_RATE_LIMITED);
+        assertServiceException(() -> shareService.getSyncAnswerPage(buildSyncPageReqVO(survey), SYNC_API_KEY, ip),
+                SHARE_RATE_LIMITED);
+
+        // 调用，并断言：其它 IP 不受影响
+        assertNotNull(shareService.getSyncFields(survey.getCode(), SYNC_API_KEY, randomIp()));
+    }
+
+    /**
+     * 构建已开启数据同步 API 的问卷
+     */
+    private static SurveyDO buildSyncSurvey() {
+        return buildSurvey(new SurveyDO.Collect().setSyncApiEnabled(true).setSyncApiKey(SYNC_API_KEY));
+    }
+
+    private static SurveyShareSyncAnswerPageReqVO buildSyncPageReqVO(SurveyDO survey) {
+        return new SurveyShareSyncAnswerPageReqVO().setCode(survey.getCode());
     }
 
     /**

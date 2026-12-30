@@ -21,7 +21,7 @@ public class SurveyAnswerError {
     /**
      * 列 Key
      */
-    private String colKey;
+    private String columnKey;
     /**
      * 错误编码
      */

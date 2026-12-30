@@ -72,7 +72,7 @@ public class SurveyTextStatBuilder {
     /**
      * 填空项、列或子题 Key，为空时取整题
      */
-    private final String colKey;
+    private final String columnKey;
 
     /**
      * 是否匿名问卷
@@ -90,12 +90,12 @@ public class SurveyTextStatBuilder {
 
     /**
      * @param questionKey 题目 Key
-     * @param colKey 填空项、列或子题 Key，为空时取整题
+     * @param columnKey 填空项、列或子题 Key，为空时取整题
      * @param anonymous 是否匿名问卷
      */
-    public SurveyTextStatBuilder(String questionKey, String colKey, boolean anonymous) {
+    public SurveyTextStatBuilder(String questionKey, String columnKey, boolean anonymous) {
         this.questionKey = questionKey;
-        this.colKey = colKey;
+        this.columnKey = columnKey;
         this.anonymous = anonymous;
         // 编号反映提交先后，匿名时同一天内改按随机的提交标识排序；入选也按该顺序，避免对比前后两次结果找出最新的提交
         this.textMap = new TreeMap<>(anonymous
@@ -126,7 +126,7 @@ public class SurveyTextStatBuilder {
         if (textMap.size() >= MAX_COUNT && textMap.comparator().compare(answer, textMap.lastKey()) >= 0) {
             return;
         }
-        String text = formatText(question, value, colKey);
+        String text = formatText(question, value, columnKey);
         if (StrUtil.isNotBlank(text)) {
             textMap.put(answer, text);
             if (textMap.size() > MAX_COUNT) {
@@ -172,12 +172,12 @@ public class SurveyTextStatBuilder {
     /**
      * 翻译统计展示的作答内容；定位题只展示地址，没有地址时返回空串，不展示经纬度
      */
-    private static String formatText(SurveyQuestion question, Object value, String colKey) {
+    private static String formatText(SurveyQuestion question, Object value, String columnKey) {
         if (SurveyQuestionTypeEnum.LOCATION.getType().equals(question.getType())) {
             return SurveyValueUtils.toText(SurveyValueUtils.asMap(value).get("addr"));
         }
-        return StrUtil.isEmpty(colKey) ? SurveyAnswerUtils.format(question, value)
-                : SurveyAnswerUtils.formatColumn(question, value, colKey);
+        return StrUtil.isEmpty(columnKey) ? SurveyAnswerUtils.format(question, value)
+                : SurveyAnswerUtils.formatColumn(question, value, columnKey);
     }
 
     /**

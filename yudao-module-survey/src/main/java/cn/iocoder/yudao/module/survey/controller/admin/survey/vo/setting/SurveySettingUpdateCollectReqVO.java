@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting;
 
+import cn.iocoder.yudao.framework.common.util.date.DateUtils;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
@@ -126,11 +127,11 @@ public class SurveySettingUpdateCollectReqVO {
         @Max(value = 7, message = "星期不正确") Integer> allowedWeekdays;
 
         @Schema(description = "每日可填的开始时间，HH:mm 格式；为空表示全天可填", example = "09:00")
-        @Pattern(regexp = SurveyDO.DAILY_TIME_REGEX, message = "每日开始时间格式不正确")
+        @Pattern(regexp = DateUtils.REGEX_HOUR_MINUTE, message = "每日开始时间格式不正确")
         private String dailyStartTime;
 
         @Schema(description = "每日可填的结束时间，HH:mm 格式；为空表示全天可填", example = "18:00")
-        @Pattern(regexp = SurveyDO.DAILY_TIME_REGEX, message = "每日结束时间格式不正确")
+        @Pattern(regexp = DateUtils.REGEX_HOUR_MINUTE, message = "每日结束时间格式不正确")
         private String dailyEndTime;
 
         @AssertTrue(message = "请选择 IP 限次周期")

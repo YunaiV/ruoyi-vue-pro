@@ -107,8 +107,8 @@ class SurveyGoldenVectorsTest {
     }
 
     static Map<String, Object> buildItem(SurveyItem item) {
-        return newMap("questionKey", item.getQuestionKey(), "rowKey", item.getRowKey(), "colKey", item.getColKey(),
-                "value", item.getValue(), "numValue", format(item.getNumValue()));
+        return newMap("questionKey", item.getQuestionKey(), "rowKey", item.getRowKey(), "colKey", item.getColumnKey(),
+                "value", item.getValue(), "numValue", format(item.getNumberValue()));
     }
 
     static Map<String, Object> buildScore(SurveyScoreResult score) {

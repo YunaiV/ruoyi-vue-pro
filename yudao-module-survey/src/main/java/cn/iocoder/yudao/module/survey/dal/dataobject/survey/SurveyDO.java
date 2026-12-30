@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyShareQueryFieldPermissionEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookEventEnum;
+import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookMethodEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookPresetEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import com.baomidou.mybatisplus.annotation.KeySequence;
@@ -53,11 +54,6 @@ public class SurveyDO extends TenantBaseDO {
      * 最短答题时长的最大值，单位：秒
      */
     public static final int MIN_ANSWER_DURATION_MAX = 3600;
-    /**
-     * 每日可填时段的时间格式；HH:mm
-     */
-    // TODO @AI：这个是不是 DateUtils  噢，更统一点？！
-    public static final String DAILY_TIME_REGEX = "^([01]\\d|2[0-3]):[0-5]\\d$";
 
     /**
      * 问卷编号
@@ -259,6 +255,14 @@ public class SurveyDO extends TenantBaseDO {
          * 每日可填的结束时间（HH:mm 格式）；NULL 表示全天可填
          */
         private String dailyEndTime;
+        /**
+         * 是否开启开放数据同步 API
+         */
+        private Boolean syncApiEnabled;
+        /**
+         * 开放数据同步 API 密钥；NULL 表示尚未生成
+         */
+        private String syncApiKey;
 
     }
 
@@ -313,6 +317,12 @@ public class SurveyDO extends TenantBaseDO {
          * 枚举 {@link SurveyWebhookEventEnum}
          */
         private List<Integer> events;
+        /**
+         * 请求方式；NULL 表示 POST
+         *
+         * 枚举 {@link SurveyWebhookMethodEnum}
+         */
+        private String method;
         /**
          * 推送地址
          */
