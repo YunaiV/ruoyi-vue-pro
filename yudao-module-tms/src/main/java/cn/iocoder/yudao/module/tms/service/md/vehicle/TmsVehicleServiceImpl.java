@@ -55,7 +55,6 @@ public class TmsVehicleServiceImpl implements TmsVehicleService {
     @Lazy // 延迟加载，避免循环依赖
     private TmsTripService tripService;
 
-    // TODO DONE @AI：看看我在别的模块写的类似 TODO 噢；已按方案 B 删除 buildSaveVehicle，共同校验抽到 validateVehicleSaveData，转换和落库在 create / update 里展开
     @Override
     public Long createVehicle(TmsVehicleSaveReqVO createReqVO) {
         // 1. 校验保存数据
@@ -64,7 +63,7 @@ public class TmsVehicleServiceImpl implements TmsVehicleService {
         // 2. 插入车辆
         TmsVehicleDO vehicle = BeanUtils.toBean(createReqVO, TmsVehicleDO.class)
                 .setPlateNo(createReqVO.getPlateNo().toUpperCase())
-                .setVin(StrUtil.isNotBlank(createReqVO.getVin()) ? createReqVO.getVin().toUpperCase() : null)
+                .setVin(StrUtil.isNotEmpty(createReqVO.getVin()) ? createReqVO.getVin().toUpperCase() : null)
                 .setCarrierId(calculateCarrierId(createReqVO))
                 .setStatus(CommonStatusEnum.ENABLE.getStatus());
         vehicleMapper.insert(vehicle);
@@ -94,7 +93,7 @@ public class TmsVehicleServiceImpl implements TmsVehicleService {
         // 2. 更新车辆
         TmsVehicleDO updateObj = BeanUtils.toBean(updateReqVO, TmsVehicleDO.class)
                 .setPlateNo(updateReqVO.getPlateNo().toUpperCase())
-                .setVin(StrUtil.isNotBlank(updateReqVO.getVin()) ? updateReqVO.getVin().toUpperCase() : null)
+                .setVin(StrUtil.isNotEmpty(updateReqVO.getVin()) ? updateReqVO.getVin().toUpperCase() : null)
                 .setCarrierId(carrierId);
         vehicleMapper.updateForSave(updateObj);
     }

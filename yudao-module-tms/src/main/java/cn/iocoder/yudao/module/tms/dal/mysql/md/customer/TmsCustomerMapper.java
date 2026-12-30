@@ -25,7 +25,7 @@ public interface TmsCustomerMapper extends BaseMapperX<TmsCustomerDO> {
                 .eqIfPresent(TmsCustomerDO::getSettlementMethod, reqVO.getSettlementMethod())
                 .eqIfPresent(TmsCustomerDO::getPrincipalUserId, reqVO.getPrincipalUserId())
                 .eqIfPresent(TmsCustomerDO::getStatus, reqVO.getStatus())
-                .and(StrUtil.isNotBlank(reqVO.getKeyword()), query -> query
+                .and(StrUtil.isNotEmpty(reqVO.getKeyword()), query -> query
                         .like(TmsCustomerDO::getName, reqVO.getKeyword())
                         .or().like(TmsCustomerDO::getShortName, reqVO.getKeyword())
                         .or().like(TmsCustomerDO::getCode, reqVO.getKeyword()))

@@ -179,8 +179,9 @@ public class TmsPriceAgreementServiceImpl implements TmsPriceAgreementService {
         if (CommonStatusEnum.isEnable(agreement.getStatus())) {
             return;
         }
+        // 1.2 校验往来对象
         validatePartner(agreement.getDirection(), agreement.getPartnerId());
-        // 1.2 校验与已启用协议的生效日期不重叠；调价时，需要先停用旧协议
+        // 1.3 校验与已启用协议的生效日期不重叠；调价时，需要先停用旧协议
         List<TmsPriceAgreementDO> enabledAgreements = priceAgreementMapper.selectListByPartnerAndStatus(
                 agreement.getDirection(), agreement.getPartnerId(), CommonStatusEnum.ENABLE.getStatus());
         TmsPriceAgreementDO overlapAgreement = findFirst(enabledAgreements, item ->

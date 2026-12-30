@@ -106,6 +106,16 @@ public interface TmsCustomerService {
     List<TmsCustomerDO> getCustomerListByCodes(Collection<String> codes);
 
     /**
+     * 按编码获得货主 Map
+     *
+     * @param codes 编码数组
+     * @return 货主 Map，key 为编码
+     */
+    default Map<String, TmsCustomerDO> getCustomerMapByCodes(Collection<String> codes) {
+        return convertMap(getCustomerListByCodes(codes), TmsCustomerDO::getCode);
+    }
+
+    /**
      * 获得货主 Map
      *
      * @param ids 编号数组

@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.tms.dal.mysql.order.agreement;
 
 import cn.hutool.core.util.ArrayUtil;
-import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
@@ -25,7 +24,7 @@ public interface TmsPriceAgreementMapper extends BaseMapperX<TmsPriceAgreementDO
         LocalDate[] effectiveDate = reqVO.getEffectiveDate();
         return selectPage(reqVO, new LambdaQueryWrapperX<TmsPriceAgreementDO>()
                 .eqIfPresent(TmsPriceAgreementDO::getDirection, reqVO.getDirection())
-                .likeIfPresent(TmsPriceAgreementDO::getNo, StrUtil.trim(reqVO.getNo()))
+                .likeIfPresent(TmsPriceAgreementDO::getNo, reqVO.getNo())
                 .likeIfPresent(TmsPriceAgreementDO::getName, reqVO.getName())
                 .eqIfPresent(TmsPriceAgreementDO::getPartnerId, reqVO.getPartnerId())
                 .eqIfPresent(TmsPriceAgreementDO::getStatus, reqVO.getStatus())

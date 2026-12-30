@@ -24,7 +24,6 @@ import cn.iocoder.yudao.module.tms.enums.order.TmsTransportModeEnum;
 import cn.iocoder.yudao.module.tms.service.dispatch.trip.TmsTripService;
 import cn.iocoder.yudao.module.tms.service.finance.fee.TmsFeeServiceImpl;
 import cn.iocoder.yudao.module.tms.service.finance.statement.TmsStatementServiceImpl;
-import cn.iocoder.yudao.module.tms.service.finance.statement.TmsStatementSettleServiceImpl;
 import cn.iocoder.yudao.module.tms.service.md.carrier.TmsCarrierServiceImpl;
 import cn.iocoder.yudao.module.tms.service.md.cert.TmsCertService;
 import cn.iocoder.yudao.module.tms.service.md.driver.TmsDriverServiceImpl;
@@ -33,7 +32,6 @@ import cn.iocoder.yudao.module.tms.service.md.vehicle.TmsVehicleService;
 import cn.iocoder.yudao.module.tms.service.order.TmsOrderServiceImpl;
 import cn.iocoder.yudao.module.tms.service.order.agreement.TmsPriceAgreementService;
 import cn.iocoder.yudao.module.tms.service.transit.exception.TmsExceptionService;
-import cn.iocoder.yudao.module.tms.service.transit.receipt.TmsReceiptAuditService;
 import cn.iocoder.yudao.module.tms.service.transit.receipt.TmsReceiptService;
 import jakarta.annotation.Resource;
 import jakarta.validation.ConstraintViolationException;
@@ -67,8 +65,7 @@ import static org.mockito.Mockito.when;
  */
 @Import({TmsCustomerServiceImpl.class, TmsCustomerAddressServiceImpl.class, TmsPartyUserServiceImpl.class,
         TmsCarrierServiceImpl.class, TmsDriverServiceImpl.class, TmsOrderServiceImpl.class, TmsFeeServiceImpl.class,
-        TmsStatementServiceImpl.class, TmsStatementSettleServiceImpl.class, TmsNoRedisDAO.class,
-        ValidationAutoConfiguration.class})
+        TmsStatementServiceImpl.class, TmsNoRedisDAO.class, ValidationAutoConfiguration.class})
 public class TmsCustomerServiceImplTest extends BaseDbAndRedisUnitTest {
 
     /**
@@ -102,8 +99,6 @@ public class TmsCustomerServiceImplTest extends BaseDbAndRedisUnitTest {
     private TmsExceptionService exceptionService;
     @MockitoBean
     private TmsPriceAgreementService priceAgreementService;
-    @MockitoBean
-    private TmsReceiptAuditService receiptAuditService;
     @MockitoBean
     private TmsReceiptService receiptService;
     @MockitoBean

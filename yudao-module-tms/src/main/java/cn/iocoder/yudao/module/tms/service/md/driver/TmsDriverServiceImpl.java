@@ -65,7 +65,7 @@ public class TmsDriverServiceImpl implements TmsDriverService {
     @Override
     public Long createDriver(TmsDriverSaveReqVO createReqVO) {
         // 1. 校验保存数据
-        String idCardNo = StrUtil.isNotBlank(createReqVO.getIdCardNo()) ? createReqVO.getIdCardNo().toUpperCase() : null;
+        String idCardNo = StrUtil.isNotEmpty(createReqVO.getIdCardNo()) ? createReqVO.getIdCardNo().toUpperCase() : null;
         validateDriverSaveData(null, createReqVO, idCardNo);
 
         // 2. 插入司机
@@ -82,7 +82,7 @@ public class TmsDriverServiceImpl implements TmsDriverService {
         // 1.1 校验存在
         TmsDriverDO driver = validateDriverExists(updateReqVO.getId());
         // 1.2 校验保存数据
-        String idCardNo = StrUtil.isNotBlank(updateReqVO.getIdCardNo()) ? updateReqVO.getIdCardNo().toUpperCase() : null;
+        String idCardNo = StrUtil.isNotEmpty(updateReqVO.getIdCardNo()) ? updateReqVO.getIdCardNo().toUpperCase() : null;
         validateDriverSaveData(updateReqVO.getId(), updateReqVO, idCardNo);
         // 1.3 校验运输中不能修改归属
         Long carrierId = calculateCarrierId(updateReqVO);
@@ -108,14 +108,15 @@ public class TmsDriverServiceImpl implements TmsDriverService {
 
     @VisibleForTesting
     void validateDriverSaveData(Long id, TmsDriverSaveReqVO reqVO, String idCardNo) {
-        // 1. 校验手机号、身份证号唯一
+        // 1. 校验手机号唯一
         validateDriverMobileUnique(id, reqVO.getMobile());
+        // 2. 校验身份证号唯一
         validateDriverIdCardNoUnique(id, idCardNo);
-        // 2. 校验归属承运商
+        // 3. 校验归属承运商
         if (TmsOwnershipTypeEnum.OUTSOURCE.getType().equals(reqVO.getOwnershipType())) {
             carrierService.validateCarrierEnabled(reqVO.getCarrierId());
         }
-        // 3. 校验默认车辆
+        // 4. 校验默认车辆
         validateDriverDefaultVehicle(reqVO.getDefaultVehicleId(), calculateCarrierId(reqVO));
     }
 
@@ -141,7 +142,7 @@ public class TmsDriverServiceImpl implements TmsDriverService {
      */
     @VisibleForTesting
     void validateDriverIdCardNoUnique(Long id, String idCardNo) {
-        if (StrUtil.isBlank(idCardNo)) {
+        if (StrUtil.isEmpty(idCardNo)) {
             return;
         }
         TmsDriverDO driver = driverMapper.selectByIdCardNo(idCardNo);

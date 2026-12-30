@@ -74,14 +74,15 @@ public class TmsCarrierServiceImpl implements TmsCarrierService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createCarrier(TmsCarrierSaveReqVO createReqVO) {
-        // 1.1 校验名称、税号唯一
+        // 1.1 校验名称唯一
         validateCarrierNameUnique(null, createReqVO.getName());
-        // TODO @AI：目前项目里，默认使用 isEmpty 居多，前后端都是，如果是这样的话，我们要不要使用 isNotBlank？还是 isEmpty 足够，不用过度了；
-        String taxNo = StrUtil.isNotBlank(createReqVO.getTaxNo()) ? createReqVO.getTaxNo().toUpperCase() : null;
+        // 1.2 校验税号唯一
+        // TODO DONE @AI：目前项目里，默认使用 isEmpty 居多，前后端都是，如果是这样的话，我们要不要使用 isNotBlank？还是 isEmpty 足够，不用过度了；isEmpty 足够，TMS 各模块已统一改为 isEmpty / isNotEmpty / emptyToDefault
+        String taxNo = StrUtil.isNotEmpty(createReqVO.getTaxNo()) ? createReqVO.getTaxNo().toUpperCase() : null;
         validateCarrierTaxNoUnique(null, taxNo);
-        // 1.2 生成编码，并校验唯一
+        // 1.3 生成编码，并校验唯一
         String code = createReqVO.getCode();
-        if (StrUtil.isBlank(code)) {
+        if (StrUtil.isEmpty(code)) {
             code = noRedisDAO.generate(TmsNoRedisDAO.CARRIER_NO_PREFIX);
         }
         validateCarrierCodeUnique(null, code);
@@ -99,12 +100,14 @@ public class TmsCarrierServiceImpl implements TmsCarrierService {
     public void updateCarrier(TmsCarrierSaveReqVO updateReqVO) {
         // 1.1 校验存在
         TmsCarrierDO carrier = validateCarrierExists(updateReqVO.getId());
-        // 1.2 校验名称、税号、编码唯一，未传编码时沿用原编码
+        // 1.2 校验名称唯一
         validateCarrierNameUnique(updateReqVO.getId(), updateReqVO.getName());
-        String taxNo = StrUtil.isNotBlank(updateReqVO.getTaxNo()) ? updateReqVO.getTaxNo().toUpperCase() : null;
+        // 1.3 校验税号唯一
+        String taxNo = StrUtil.isNotEmpty(updateReqVO.getTaxNo()) ? updateReqVO.getTaxNo().toUpperCase() : null;
         validateCarrierTaxNoUnique(updateReqVO.getId(), taxNo);
-        // TODO @AI：每个校验，是不是独立一个 1.2 1.3 这样噢？agents md 里加下？
-        String code = StrUtil.blankToDefault(updateReqVO.getCode(), carrier.getCode());
+        // 1.4 校验编码唯一，未传时沿用原编码
+        // TODO DONE @AI：每个校验，是不是独立一个 1.2 1.3 这样噢？agents md 里加下？；是，每个独立校验已各占一个 1.x 编号，AGENTS.md 已补充该规则
+        String code = StrUtil.emptyToDefault(updateReqVO.getCode(), carrier.getCode());
         validateCarrierCodeUnique(updateReqVO.getId(), code);
 
         // 2. 更新承运商
@@ -147,7 +150,7 @@ public class TmsCarrierServiceImpl implements TmsCarrierService {
      */
     @VisibleForTesting
     void validateCarrierTaxNoUnique(Long id, String taxNo) {
-        if (StrUtil.isBlank(taxNo)) {
+        if (StrUtil.isEmpty(taxNo)) {
             return;
         }
         TmsCarrierDO carrier = carrierMapper.selectByTaxNo(taxNo);

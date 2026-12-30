@@ -88,8 +88,8 @@ public class TmsCarrierSaveReqVO {
     @AssertTrue(message = "收款户名、开户行、收款账号需要同时填写或同时为空")
     @JsonIgnore
     public boolean isBankValid() {
-        return StrUtil.isAllBlank(bankAccountName, bankName, bankAccount)
-                || StrUtil.isAllNotBlank(bankAccountName, bankName, bankAccount);
+        return StrUtil.isAllEmpty(bankAccountName, bankName, bankAccount)
+                || StrUtil.isAllNotEmpty(bankAccountName, bankName, bankAccount);
     }
 
 }

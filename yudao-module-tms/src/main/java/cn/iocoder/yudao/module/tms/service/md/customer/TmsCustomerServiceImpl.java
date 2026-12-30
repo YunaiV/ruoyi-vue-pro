@@ -75,7 +75,7 @@ public class TmsCustomerServiceImpl implements TmsCustomerService {
         validateCustomerPrincipalUser(createReqVO.getPrincipalUserId());
         // 1.3 生成编码，并校验唯一
         String code = createReqVO.getCode();
-        if (StrUtil.isBlank(code)) {
+        if (StrUtil.isEmpty(code)) {
             code = noRedisDAO.generate(TmsNoRedisDAO.CUSTOMER_NO_PREFIX);
         }
         validateCustomerCodeUnique(null, code);
@@ -93,11 +93,12 @@ public class TmsCustomerServiceImpl implements TmsCustomerService {
     public void updateCustomer(TmsCustomerSaveReqVO updateReqVO) {
         // 1.1 校验存在
         TmsCustomerDO customer = validateCustomerExists(updateReqVO.getId());
-        // 1.2 校验名称、编码唯一，未传编码时沿用原编码
+        // 1.2 校验名称唯一
         validateCustomerNameUnique(updateReqVO.getId(), updateReqVO.getName());
-        String code = StrUtil.blankToDefault(updateReqVO.getCode(), customer.getCode());
+        // 1.3 校验编码唯一，未传时沿用原编码
+        String code = StrUtil.emptyToDefault(updateReqVO.getCode(), customer.getCode());
         validateCustomerCodeUnique(updateReqVO.getId(), code);
-        // 1.3 校验负责业务员
+        // 1.4 校验负责业务员
         validateCustomerPrincipalUser(updateReqVO.getPrincipalUserId());
 
         // 2. 更新货主

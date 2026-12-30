@@ -49,7 +49,6 @@ import cn.iocoder.yudao.module.tms.enums.order.TmsTransportModeEnum;
 import cn.iocoder.yudao.module.tms.service.dispatch.trip.TmsTripServiceImpl;
 import cn.iocoder.yudao.module.tms.service.finance.fee.TmsFeeServiceImpl;
 import cn.iocoder.yudao.module.tms.service.finance.statement.TmsStatementServiceImpl;
-import cn.iocoder.yudao.module.tms.service.finance.statement.TmsStatementSettleServiceImpl;
 import cn.iocoder.yudao.module.tms.service.md.carrier.TmsCarrierServiceImpl;
 import cn.iocoder.yudao.module.tms.service.md.cert.TmsCertServiceImpl;
 import cn.iocoder.yudao.module.tms.service.md.customer.TmsCustomerAddressService;
@@ -60,7 +59,6 @@ import cn.iocoder.yudao.module.tms.service.md.vehicle.TmsVehicleServiceImpl;
 import cn.iocoder.yudao.module.tms.service.order.TmsOrderServiceImpl;
 import cn.iocoder.yudao.module.tms.service.transit.exception.TmsExceptionService;
 import cn.iocoder.yudao.module.tms.service.transit.execution.TmsTransitExecutionServiceImpl;
-import cn.iocoder.yudao.module.tms.service.transit.receipt.TmsReceiptAuditServiceImpl;
 import cn.iocoder.yudao.module.tms.service.transit.receipt.TmsReceiptServiceImpl;
 import cn.iocoder.yudao.module.tms.service.transit.track.TmsTrackEventServiceImpl;
 import jakarta.annotation.Resource;
@@ -100,9 +98,8 @@ import static org.mockito.Mockito.when;
         TmsCarrierServiceImpl.class, TmsCertServiceImpl.class, TmsVehicleServiceImpl.class, TmsDriverServiceImpl.class,
         TmsOrderServiceImpl.class, TmsTripServiceImpl.class,
         TmsTransitExecutionServiceImpl.class, TmsTrackEventServiceImpl.class,
-        TmsReceiptServiceImpl.class, TmsReceiptAuditServiceImpl.class, TmsFeeServiceImpl.class,
-        TmsStatementServiceImpl.class, TmsStatementSettleServiceImpl.class, TmsNoRedisDAO.class,
-        ValidationAutoConfiguration.class})
+        TmsReceiptServiceImpl.class, TmsFeeServiceImpl.class, TmsStatementServiceImpl.class,
+        TmsNoRedisDAO.class, ValidationAutoConfiguration.class})
 public class TmsPriceAgreementServiceImplTest extends BaseDbAndRedisUnitTest {
 
     /**
@@ -146,8 +143,6 @@ public class TmsPriceAgreementServiceImplTest extends BaseDbAndRedisUnitTest {
     private TmsTransitExecutionServiceImpl transitExecutionService;
     @Resource
     private TmsReceiptServiceImpl receiptService;
-    @Resource
-    private TmsReceiptAuditServiceImpl receiptAuditService;
     @Resource
     private TmsFeeServiceImpl feeService;
 
@@ -429,9 +424,10 @@ public class TmsPriceAgreementServiceImplTest extends BaseDbAndRedisUnitTest {
                 TRIP_CHECK_FAIL, "协议价已变化，请重新试算");
 
         // 调用，并断言异常：没有应付金额
-        assertServiceException(() -> createAgreementTrip(carrierId, orderId, null, agreementId),
-                TRIP_CHECK_FAIL, "采用协议价时，干线应付不能为空");
+        ConstraintViolationException ex = assertThrows(ConstraintViolationException.class,
+                () -> createAgreementTrip(carrierId, orderId, null, agreementId));
         // 断言：全部回滚
+        assertTrue(ex.getMessage().contains("采用协议价时，干线应付不能为空"));
         assertNotDispatched(orderId);
     }
 
@@ -535,7 +531,7 @@ public class TmsPriceAgreementServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(expected, feeService.getPayableFeeListByTripId(tripId).get(0).getAmount());
         if (editRemark || freight == null) {
             updateCostRemark(tripId);
-            receiptAuditService.cancelConfirmReceipt(new TmsReceiptCancelConfirmReqVO()
+            receiptService.cancelConfirmReceipt(new TmsReceiptCancelConfirmReqVO()
                     .setId(receiptService.getReceipt(orderId, tripId).getId()).setReason("磅单复查"));
             assertEquals(298000L, feeService.getPayableFeeListByTripId(tripId).get(0).getAmount());
         }
@@ -678,7 +674,7 @@ public class TmsPriceAgreementServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private void confirmReceipt(Long receiptId) {
         TmsReceiptDO receipt = receiptService.getReceipt(receiptId);
-        receiptAuditService.confirmReceipt(new TmsReceiptConfirmReqVO().setId(receiptId)
+        receiptService.confirmReceipt(new TmsReceiptConfirmReqVO().setId(receiptId)
                 .setLoadWeight(receipt.getLoadWeight()).setReceiveWeight(receipt.getReceiveWeight()), USER_ID);
     }
 

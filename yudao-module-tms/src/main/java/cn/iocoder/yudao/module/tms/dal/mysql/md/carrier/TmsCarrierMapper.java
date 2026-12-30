@@ -25,7 +25,7 @@ public interface TmsCarrierMapper extends BaseMapperX<TmsCarrierDO> {
                 .likeIfPresent(TmsCarrierDO::getContactMobile, reqVO.getContactMobile())
                 .eqIfPresent(TmsCarrierDO::getSettlementMethod, reqVO.getSettlementMethod())
                 .eqIfPresent(TmsCarrierDO::getStatus, reqVO.getStatus())
-                .and(StrUtil.isNotBlank(reqVO.getKeyword()), wrapper -> wrapper
+                .and(StrUtil.isNotEmpty(reqVO.getKeyword()), wrapper -> wrapper
                         .like(TmsCarrierDO::getName, reqVO.getKeyword())
                         .or().like(TmsCarrierDO::getCode, reqVO.getKeyword()))
                 .orderByDesc(TmsCarrierDO::getId));

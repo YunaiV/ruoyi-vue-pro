@@ -69,11 +69,8 @@ public interface ErrorCodeConstants {
 
     // ========== 运输订单 1-061-010-000 ==========
     ErrorCode ORDER_NOT_EXISTS = new ErrorCode(1_061_010_000, "运输订单不存在");
-    ErrorCode ORDER_ITEM_MEASURE_REQUIRED = new ErrorCode(1_061_010_001, "货物明细的主计量合计需要大于 0");
-    ErrorCode ORDER_TIME_INVALID = new ErrorCode(1_061_010_002, "要求送达时间不能早于要求提货时间");
     ErrorCode ORDER_ACCEPT_FAIL_STATUS = new ErrorCode(1_061_010_005, "只有待受理的订单可以受理");
     ErrorCode ORDER_CANCEL_FAIL_STATUS = new ErrorCode(1_061_010_006, "只有待受理、待调度的订单可以取消，部分调度的订单可以结清余量");
-    ErrorCode ORDER_DELETE_FAIL_STATUS = new ErrorCode(1_061_010_007, "只有未派车、未入账、没有异常的订单可以删除");
     ErrorCode ORDER_CONCURRENT_UPDATE = new ErrorCode(1_061_010_008, "订单已被他人处理，请刷新后重试");
     ErrorCode ORDER_FEE_BILLED = new ErrorCode(1_061_010_009, "订单费用已入账，不能修改运费或取消");
     ErrorCode ORDER_REMAINING_NOT_ENOUGH = new ErrorCode(1_061_010_010, "订单【{}】的剩余可派量不足");
@@ -81,9 +78,12 @@ public interface ErrorCodeConstants {
     ErrorCode ORDER_IMPORT_COUNT_EXCEED = new ErrorCode(1_061_010_012, "单次最多导入 {} 行");
     ErrorCode ORDER_COUNT_MEASURE_INVALID = new ErrorCode(1_061_010_013, "主计量为件数时，数量需要是整数");
     ErrorCode ORDER_AGREEMENT_INVALID = new ErrorCode(1_061_010_014, "应收价格协议不属于该货主");
-    ErrorCode ORDER_BULK_MEASURE_INVALID = new ErrorCode(1_061_010_015, "大宗订单的主计量需要是重量");
     ErrorCode ORDER_CUSTOMER_CHANGE_FORBIDDEN = new ErrorCode(1_061_010_016, "货主自建的订单不能更换货主");
     ErrorCode ORDER_CANCEL_FAIL_TRIP = new ErrorCode(1_061_010_017, "订单存在有效的派车单【{}】，不能取消，请先作废派车单；仅放弃未派量时，请结清余量");
+    ErrorCode ORDER_NO_DUPLICATE = new ErrorCode(1_061_010_018, "已存在编号为【{}】的运输订单");
+    ErrorCode ORDER_DELETE_FAIL_TRIP_EXISTS = new ErrorCode(1_061_010_019, "订单已被派车单引用，不能删除");
+    ErrorCode ORDER_DELETE_FAIL_EXCEPTION_EXISTS = new ErrorCode(1_061_010_020, "订单已被异常单引用，不能删除");
+    ErrorCode ORDER_DELETE_FAIL_FEE_BILLED = new ErrorCode(1_061_010_021, "订单费用已入账，不能删除");
 
     // ========== 价格协议 1-061-011-000 ==========
     ErrorCode PRICE_AGREEMENT_NOT_EXISTS = new ErrorCode(1_061_011_000, "价格协议不存在");
@@ -104,7 +104,6 @@ public interface ErrorCodeConstants {
     ErrorCode TRIP_CHECK_FAIL = new ErrorCode(1_061_020_001, "派车校验未通过：{}");
     ErrorCode TRIP_WARNING_NOT_CONFIRMED = new ErrorCode(1_061_020_002, "存在需要确认的提醒：{}");
     ErrorCode TRIP_ORDER_NOT_DISPATCHABLE = new ErrorCode(1_061_020_003, "订单【{}】当前状态不能派车");
-    ErrorCode TRIP_ORDER_DUPLICATE = new ErrorCode(1_061_020_004, "同一订单不能重复配载到一辆车");
     ErrorCode TRIP_STOP_INVALID = new ErrorCode(1_061_020_005, "订单【{}】需要恰好一个装货站和一个卸货站，且先装后卸");
     ErrorCode TRIP_STATUS_NOT_ALLOW = new ErrorCode(1_061_020_007, "派车单当前状态为【{}】，不能{}");
     ErrorCode TRIP_STOP_NOT_EXISTS = new ErrorCode(1_061_020_008, "经停站不存在");
@@ -120,11 +119,11 @@ public interface ErrorCodeConstants {
     ErrorCode TRIP_ORDER_NOT_EXISTS = new ErrorCode(1_061_020_019, "订单不在该派车单中");
     ErrorCode TRIP_LOADED_MEASURE_REQUIRED = new ErrorCode(1_061_020_022, "订单【{}】的实装量需要大于 0");
     ErrorCode TRIP_CANCEL_FAIL_EXCEPTION = new ErrorCode(1_061_020_024, "派车单存在未关闭的异常，不能作废");
+    ErrorCode TRIP_NO_DUPLICATE = new ErrorCode(1_061_020_025, "已存在编号为【{}】的派车单");
 
     // ========== 在途跟踪 1-061-030-000 ==========
     ErrorCode TRACK_EVENT_TIME_INVALID = new ErrorCode(1_061_030_000, "发生时间不能晚于当前时间 5 分钟以上");
     ErrorCode TRACK_EVENT_REMARK_REQUIRED = new ErrorCode(1_061_030_001, "调度代操作需要填写备注");
-    ErrorCode TRACK_EVENT_TYPE_NOT_SUPPORT = new ErrorCode(1_061_030_003, "只支持登记途经节点；发车、到达、装卸请使用派车单操作，签收请使用签收登记");
     ErrorCode TRACK_SIGN_NOT_LOADED = new ErrorCode(1_061_030_005, "订单尚未装货，不能签收");
     ErrorCode TRACK_SIGN_DUPLICATE = new ErrorCode(1_061_030_006, "订单已签收，不能重复签收");
 
@@ -140,8 +139,6 @@ public interface ErrorCodeConstants {
 
     // ========== 异常理赔 1-061-032-000 ==========
     ErrorCode EXCEPTION_NOT_EXISTS = new ErrorCode(1_061_032_000, "异常单不存在");
-    ErrorCode EXCEPTION_TARGET_REQUIRED = new ErrorCode(1_061_032_001, "异常单需要关联订单或派车单");
-    ErrorCode EXCEPTION_FILE_REQUIRED = new ErrorCode(1_061_032_002, "货损、短少需要至少上传 1 张照片");
     ErrorCode EXCEPTION_TYPE_NOT_SUPPORT = new ErrorCode(1_061_032_003, "不能直接新建该类型的异常");
     ErrorCode EXCEPTION_STATUS_NOT_ALLOW = new ErrorCode(1_061_032_004, "异常单已被处理，请刷新后重试");
     ErrorCode EXCEPTION_LIABLE_NOT_ALLOW = new ErrorCode(1_061_032_005, "该异常类型不支持所选责任方");
@@ -150,14 +147,13 @@ public interface ErrorCodeConstants {
     ErrorCode EXCEPTION_ORDER_NOT_IN_TRIP = new ErrorCode(1_061_032_008, "订单不在该派车单中");
     ErrorCode EXCEPTION_FEE_BILLED = new ErrorCode(1_061_032_009, "关联费用已入账，不能撤销定责；请先将费用移出对账单");
     ErrorCode EXCEPTION_LIABLE_MISSING = new ErrorCode(1_061_032_013, "异常单没有锁定的{}，不能选择该责任方");
+    ErrorCode EXCEPTION_NO_DUPLICATE = new ErrorCode(1_061_032_014, "已存在编号为【{}】的异常单");
 
     // ========== 费用流水 1-061-040-000 ==========
     ErrorCode FEE_NOT_EXISTS = new ErrorCode(1_061_040_000, "费用不存在");
     ErrorCode FEE_UPDATE_FAIL_SOURCE = new ErrorCode(1_061_040_001, "只有人工录入、派车应付的费用可以修改或删除");
     ErrorCode FEE_BILLED = new ErrorCode(1_061_040_002, "费用已入账，不能修改或删除");
     ErrorCode FEE_AMOUNT_ZERO = new ErrorCode(1_061_040_003, "费用金额不能为 0");
-    ErrorCode FEE_RECEIVABLE_ORDER_REQUIRED = new ErrorCode(1_061_040_004, "应收费用只能归属到订单");
-    ErrorCode FEE_PAYABLE_TARGET_INVALID = new ErrorCode(1_061_040_005, "应付费用需要在订单、派车单中选择其一");
     ErrorCode FEE_PARTY_INVALID = new ErrorCode(1_061_040_006, "往来方不正确");
     ErrorCode FEE_TARGET_CANCELED = new ErrorCode(1_061_040_007, "所选订单或派车单已取消，不能录入费用");
     ErrorCode FEE_TRIP_FREIGHT_EXISTS = new ErrorCode(1_061_040_008, "派车单已有干线运费，请先处理原费用");
@@ -176,21 +172,19 @@ public interface ErrorCodeConstants {
     ErrorCode STATEMENT_NOT_CONFIRMED = new ErrorCode(1_061_041_010, "只有已确认的对账单可以操作");
     ErrorCode STATEMENT_UNCONFIRM_FAIL_PAID = new ErrorCode(1_061_041_011, "对账单已有核销，不能反确认");
     ErrorCode STATEMENT_CUSTOMER_DISPUTED = new ErrorCode(1_061_041_012, "货主有异议，需要反确认处理后重新确认");
-    ErrorCode STATEMENT_ADJUST_ZERO = new ErrorCode(1_061_041_013, "调差金额不能为 0");
     ErrorCode STATEMENT_PORTAL_STATUS_INVALID = new ErrorCode(1_061_041_019, "对账单当前状态不能确认或提出异议");
+    ErrorCode STATEMENT_NO_DUPLICATE = new ErrorCode(1_061_041_020, "已存在编号为【{}】的对账单");
 
     // ========== 收付款 1-061-042-000 ==========
     ErrorCode PAYMENT_NOT_EXISTS = new ErrorCode(1_061_042_000, "收付款单不存在");
-    ErrorCode PAYMENT_AMOUNT_NOT_MATCH = new ErrorCode(1_061_042_001, "核销金额合计【{}】与收付金额【{}】不一致");
-    ErrorCode PAYMENT_STATEMENT_DUPLICATE = new ErrorCode(1_061_042_002, "核销明细中存在重复的对账单");
     ErrorCode PAYMENT_STATEMENT_MISMATCH = new ErrorCode(1_061_042_003, "对账单【{}】的方向或往来方与收付款单不一致");
     ErrorCode PAYMENT_STATEMENT_NOT_SETTLEABLE = new ErrorCode(1_061_042_004, "对账单【{}】未确认、余额不足或已被他人核销，请刷新后重试");
     ErrorCode PAYMENT_VOIDED = new ErrorCode(1_061_042_005, "收付款单已作废");
     ErrorCode PAYMENT_TIME_INVALID = new ErrorCode(1_061_042_006, "收付时间不能晚于当前时间");
+    ErrorCode PAYMENT_NO_DUPLICATE = new ErrorCode(1_061_042_007, "已存在编号为【{}】的收付款单");
 
     // ========== 门户 1-061-050-000 ==========
     ErrorCode PORTAL_FILE_NOT_EXISTS = new ErrorCode(1_061_050_002, "文件不存在");
-    ErrorCode PORTAL_ORDER_ADDRESS_INCOMPLETE = new ErrorCode(1_061_050_003, "请完整填写{}的单位、电话、地区和详细地址");
     ErrorCode PORTAL_STOP_SKIP_FORBIDDEN = new ErrorCode(1_061_050_005, "请按顺序完成前面的站点");
     ErrorCode PORTAL_TRIP_FINISHED_TIMEOUT = new ErrorCode(1_061_050_009, "车次完成已超过 24 小时，请联系调度处理");
 
