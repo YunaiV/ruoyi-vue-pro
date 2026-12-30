@@ -57,6 +57,15 @@ public interface LmsPlanMapper extends BaseMapperX<LmsPlanDO> {
                 .le(LmsPlanDO::getEndTime, endTime));
     }
 
+    default List<LmsPlanDO> selectListByStatusAndRemindSentAndStartTimeBetween(Integer status, Boolean remindSent,
+                                                                              LocalDateTime startTimeBegin,
+                                                                              LocalDateTime startTimeEnd) {
+        return selectList(new LambdaQueryWrapperX<LmsPlanDO>()
+                .eq(LmsPlanDO::getStatus, status)
+                .eq(LmsPlanDO::getRemindSent, remindSent)
+                .between(LmsPlanDO::getStartTime, startTimeBegin, startTimeEnd));
+    }
+
     default List<LmsPlanDO> selectListByStatus(Integer status) {
         return selectList(LmsPlanDO::getStatus, status);
     }
@@ -64,6 +73,11 @@ public interface LmsPlanMapper extends BaseMapperX<LmsPlanDO> {
     default int updateByIdAndStatus(Long id, Integer status, LmsPlanDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<LmsPlanDO>()
                 .eq(LmsPlanDO::getId, id).eq(LmsPlanDO::getStatus, status));
+    }
+
+    default int updateRemindSentByIdAndRemindSent(Long id, Boolean oldRemindSent, Boolean newRemindSent) {
+        return update(new LmsPlanDO().setRemindSent(newRemindSent), new LambdaUpdateWrapper<LmsPlanDO>()
+                .eq(LmsPlanDO::getId, id).eq(LmsPlanDO::getRemindSent, oldRemindSent));
     }
 
     /**

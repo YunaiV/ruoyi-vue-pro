@@ -113,6 +113,7 @@ CREATE TABLE IF NOT EXISTS `lms_plan` (
     `end_time` datetime NOT NULL,
     `status` tinyint NOT NULL DEFAULT 0,
     `publish_time` datetime NULL,
+    `remind_sent` bit NOT NULL DEFAULT FALSE,
     `join_mode` tinyint NOT NULL DEFAULT 1,
     `enroll_end_time` datetime NULL,
     `max_count` int NOT NULL DEFAULT 0,

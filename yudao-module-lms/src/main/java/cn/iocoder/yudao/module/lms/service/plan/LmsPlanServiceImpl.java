@@ -8,6 +8,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
+import cn.iocoder.yudao.framework.mybatis.core.util.JdbcUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.course.LmsPlanCourseSaveReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.plan.LmsPlanPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.plan.LmsPlanSaveReqVO;
@@ -94,7 +95,7 @@ public class LmsPlanServiceImpl implements LmsPlanService {
 
         // 2. 插入草稿；归属部门取负责人的部门
         LmsPlanDO plan = BeanUtils.toBean(createReqVO, LmsPlanDO.class)
-                .setStatus(LmsPlanStatusEnum.DRAFT.getStatus()).setEnrolledCount(0)
+                .setStatus(LmsPlanStatusEnum.DRAFT.getStatus()).setEnrolledCount(0).setRemindSent(false)
                 .setTrainMode(ObjUtil.defaultIfNull(createReqVO.getTrainMode(), LmsPlanTrainModeEnum.ONLINE.getMode()))
                 .setNoticeTime(StrUtil.isBlank(createReqVO.getNotice()) ? null : LocalDateTime.now());
         fillOwner(plan, ObjUtil.defaultIfNull(createReqVO.getOwnerUserId(), userId));
@@ -214,9 +215,11 @@ public class LmsPlanServiceImpl implements LmsPlanService {
             throw exception(PLAN_STATUS_NOT_DRAFT);
         }
 
-        // 3. 展开名单与选课
+        // 3.1 展开名单与选课
         LmsPlanDO publishedPlan = planMapper.selectById(id);
         planUserService.createPlanUsersForPublish(publishedPlan);
+        // 3.2 提交后通知在训学员；发送失败不影响发布
+        JdbcUtils.executeAfterCommit(() -> planUserService.sendPlanPublishNotice(publishedPlan));
     }
 
     @Override
@@ -289,6 +292,29 @@ public class LmsPlanServiceImpl implements LmsPlanService {
     }
 
     @Override
+    public int sendStartRemindPlans() {
+        int count = 0;
+        LocalDateTime now = LocalDateTime.now();
+        List<LmsPlanDO> plans = planMapper.selectListByStatusAndRemindSentAndStartTimeBetween(
+                LmsPlanStatusEnum.PUBLISHED.getStatus(), Boolean.FALSE, now, now.plusDays(1));
+        for (LmsPlanDO plan : plans) {
+            try {
+                // 先标记已提醒再发送，避免并发执行时重复提醒
+                int updateCount = planMapper.updateRemindSentByIdAndRemindSent(plan.getId(), Boolean.FALSE, Boolean.TRUE);
+                if (updateCount == 0) {
+                    continue;
+                }
+                planUserService.sendPlanStartRemindNotice(plan);
+                count++;
+            } catch (Exception ex) {
+                // 单个计划失败不影响其他计划
+                log.error("[sendStartRemindPlans][培训计划({}) 发送开班提醒失败]", plan.getId(), ex);
+            }
+        }
+        return count;
+    }
+
+    @Override
     public void cancelPlan(Long id) {
         // 1. 校验存在与状态
         LmsPlanDO plan = validatePlanExists(id);
@@ -315,7 +341,7 @@ public class LmsPlanServiceImpl implements LmsPlanService {
         int nameMaxLength = LmsPlanDO.NAME_MAX_LENGTH - COPY_NAME_SUFFIX.length() - "...".length();
         String name = StrUtil.maxLength(source.getName(), nameMaxLength) + COPY_NAME_SUFFIX;
         LmsPlanDO plan = BeanUtils.toBean(source, LmsPlanDO.class, item -> item.setId(null).setName(name)
-                .setStatus(LmsPlanStatusEnum.DRAFT.getStatus()).setPublishTime(null).setEnrolledCount(0)
+                .setStatus(LmsPlanStatusEnum.DRAFT.getStatus()).setPublishTime(null).setEnrolledCount(0).setRemindSent(false)
                 .setNotice(null).setNoticeTime(null).setSourcePlanId(source.getId()).clean());
         fillOwner(plan, userId);
         planMapper.insert(plan);

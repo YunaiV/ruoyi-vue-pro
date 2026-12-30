@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanCourseMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanUserMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.study.LmsEnrollmentMapper;
+import cn.iocoder.yudao.module.lms.enums.LmsNotifyTemplateConstants;
 import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanJoinModeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanScopeTypeEnum;
@@ -52,7 +53,10 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -384,6 +388,44 @@ public class LmsPlanServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testSendStartRemindPlans() {
+        // mock 数据：① 24 小时内开班且未提醒；② 已提醒；③ 3 天后开班；④ 已开班
+        LocalDateTime now = LocalDateTime.now();
+        LmsPlanDO plan01 = createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus())
+                .setStartTime(now.plusHours(12)));
+        LmsPlanDO plan02 = createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus())
+                .setStartTime(now.plusHours(12)).setRemindSent(true));
+        LmsPlanDO plan03 = createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus())
+                .setStartTime(now.plusDays(3)));
+        LmsPlanDO plan04 = createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus())
+                .setStartTime(now.minusHours(1)));
+        // mock 数据：仅计划① 的学员为 STUDENT_ID，其余计划为 OTHER_STUDENT_ID
+        createPlanUser(plan01.getId(), STUDENT_ID);
+        createPlanUser(plan02.getId(), OTHER_STUDENT_ID);
+        createPlanUser(plan03.getId(), OTHER_STUDENT_ID);
+        createPlanUser(plan04.getId(), OTHER_STUDENT_ID);
+
+        // 调用
+        int count = planService.sendStartRemindPlans();
+        // 断言：只提醒计划①，并标记已提醒
+        assertEquals(1, count);
+        assertTrue(planMapper.selectById(plan01.getId()).getRemindSent());
+        assertTrue(planMapper.selectById(plan02.getId()).getRemindSent());
+        assertFalse(planMapper.selectById(plan03.getId()).getRemindSent());
+        assertFalse(planMapper.selectById(plan04.getId()).getRemindSent());
+        // 断言：仅对计划① 的学员发送 1 次开班提醒
+        verify(notifyMessageSendApi, times(1)).sendSingleMessageToAdmin(any());
+        verify(notifyMessageSendApi).sendSingleMessageToAdmin(argThat(reqDTO -> STUDENT_ID.equals(reqDTO.getUserId())
+                && LmsNotifyTemplateConstants.PLAN_START_REMIND.equals(reqDTO.getTemplateCode())));
+
+        // 调用：再次执行
+        int secondCount = planService.sendStartRemindPlans();
+        // 断言：幂等，不重复提醒
+        assertEquals(0, secondCount);
+        verify(notifyMessageSendApi, times(1)).sendSingleMessageToAdmin(any());
+    }
+
+    @Test
     public void testFinishExpiredPlan_notExpired() {
         // mock 数据：计划已被延期
         LmsPlanDO plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
@@ -421,7 +463,7 @@ public class LmsPlanServiceImplTest extends BaseDbUnitTest {
     public void testCopyPlan() {
         // mock 数据：已发布的计划，包含一门课程与一名学员
         LmsPlanDO source = createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus())
-                .setPublishTime(LocalDateTime.now()).setEnrolledCount(1));
+                .setPublishTime(LocalDateTime.now()).setEnrolledCount(1).setRemindSent(true));
         LmsCourseDO course = createCourse();
         createPlanCourse(source.getId(), course.getId(), true, 0);
         createPlanUser(source.getId(), STUDENT_ID);
@@ -439,6 +481,7 @@ public class LmsPlanServiceImplTest extends BaseDbUnitTest {
         assertEquals(source.getEndTime(), plan.getEndTime());
         assertNull(plan.getPublishTime());
         assertEquals(0, plan.getEnrolledCount());
+        assertFalse(plan.getRemindSent());
         // 断言：复制课程，不复制学员；原计划的课程不变
         List<LmsPlanCourseDO> planCourses = planCourseMapper.selectListByPlanId(id);
         assertEquals(1, planCourses.size());

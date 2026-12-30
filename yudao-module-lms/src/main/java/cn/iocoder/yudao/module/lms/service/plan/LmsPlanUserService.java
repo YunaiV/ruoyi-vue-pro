@@ -55,6 +55,20 @@ public interface LmsPlanUserService {
     Integer urgePlanUsers(LmsPlanUserUrgeReqVO urgeReqVO);
 
     /**
+     * 向在训学员发送计划发布站内信；单个学员发送失败，不影响其他学员
+     *
+     * @param plan 已发布的培训计划
+     */
+    void sendPlanPublishNotice(LmsPlanDO plan);
+
+    /**
+     * 向在训学员发送开班前提醒站内信；单个学员发送失败，不影响其他学员
+     *
+     * @param plan 培训计划
+     */
+    void sendPlanStartRemindNotice(LmsPlanDO plan);
+
+    /**
      * 学员自助报名
      *
      * @param planId 计划编号

@@ -90,6 +90,13 @@ public interface LmsPlanService {
     int finishExpiredPlans();
 
     /**
+     * 为未来 24 小时内开班的进行中计划发送开班前提醒，每个计划只提醒一次，用于定时任务
+     *
+     * @return 发送提醒的计划数
+     */
+    int sendStartRemindPlans();
+
+    /**
      * 占用计划名额；名额不足时抛出异常
      *
      * @param id    计划编号

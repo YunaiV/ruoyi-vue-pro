@@ -337,6 +337,44 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
     }
 
     @Override
+    public void sendPlanPublishNotice(LmsPlanDO plan) {
+        List<LmsPlanUserDO> planUsers = getTrainingPlanUserList(plan.getId());
+        if (CollUtil.isEmpty(planUsers)) {
+            return;
+        }
+        sendPlanNotice(plan, planUsers, LmsNotifyTemplateConstants.PLAN_PUBLISH);
+    }
+
+    @Override
+    public void sendPlanStartRemindNotice(LmsPlanDO plan) {
+        List<LmsPlanUserDO> planUsers = getTrainingPlanUserList(plan.getId());
+        if (CollUtil.isEmpty(planUsers)) {
+            return;
+        }
+        sendPlanNotice(plan, planUsers, LmsNotifyTemplateConstants.PLAN_START_REMIND);
+    }
+
+    /**
+     * 逐个向学员发送计划站内信；单个学员发送失败，不影响其他学员
+     *
+     * @param plan         培训计划
+     * @param planUsers    计划学员列表
+     * @param templateCode 站内信模板编码
+     */
+    private void sendPlanNotice(LmsPlanDO plan, List<LmsPlanUserDO> planUsers, String templateCode) {
+        Map<String, Object> templateParams = MapUtil.<String, Object>builder("planName", plan.getName())
+                .put("startTime", LocalDateTimeUtil.formatNormal(plan.getStartTime())).build();
+        for (LmsPlanUserDO planUser : planUsers) {
+            try {
+                notifyMessageSendApi.sendSingleMessageToAdmin(new NotifySendSingleToUserReqDTO()
+                        .setUserId(planUser.getUserId()).setTemplateCode(templateCode).setTemplateParams(templateParams));
+            } catch (Exception ex) {
+                log.error("[sendPlanNotice][计划({}) 学员({}) 发送站内信({})失败]", plan.getId(), planUser.getUserId(), templateCode, ex);
+            }
+        }
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public void enrollPlan(Long planId, Long userId) {
         // 1.1 校验计划开放报名、未截止且在人群范围内

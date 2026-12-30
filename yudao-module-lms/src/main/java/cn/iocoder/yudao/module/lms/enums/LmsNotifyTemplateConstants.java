@@ -19,5 +19,13 @@ public interface LmsNotifyTemplateConstants {
      * 答疑回复
      */
     String QA_REPLY = "lms_qa_reply";
+    /**
+     * 培训计划发布
+     */
+    String PLAN_PUBLISH = "lms_plan_publish";
+    /**
+     * 培训计划开班提醒
+     */
+    String PLAN_START_REMIND = "lms_plan_start_remind";
 
 }

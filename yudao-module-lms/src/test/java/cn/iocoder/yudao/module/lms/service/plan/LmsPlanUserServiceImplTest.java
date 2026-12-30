@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.lms.service.plan;
 
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.plan.vo.user.LmsPlanUserAssignReqVO;
@@ -447,6 +448,52 @@ public class LmsPlanUserServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> planUserService.urgePlanUsers(reqVO), PLAN_USER_URGE_FAILED);
         // 断言：恢复原催学时间，不占用催学间隔
         assertEquals(lastRemindTime, planUserMapper.selectById(planUserId).getLastRemindTime());
+    }
+
+    @Test
+    public void testSendPlanPublishNotice() {
+        // mock 数据：两名在训学员，一名已退班学员
+        Long quitUserId = 102L;
+        LmsPlanDO plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
+        createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserSourceEnum.ASSIGN, LmsPlanUserStatusEnum.TRAINING);
+        createPlanUser(plan.getId(), OTHER_STUDENT_ID, LmsPlanUserSourceEnum.ASSIGN, LmsPlanUserStatusEnum.TRAINING);
+        createPlanUser(plan.getId(), quitUserId, LmsPlanUserSourceEnum.ASSIGN, LmsPlanUserStatusEnum.QUIT);
+        // mock 方法：第一名学员发送失败
+        when(notifyMessageSendApi.sendSingleMessageToAdmin(argThat(message -> STUDENT_ID.equals(message.getUserId()))))
+                .thenThrow(new IllegalStateException("发送失败"));
+
+        // 调用
+        planUserService.sendPlanPublishNotice(plan);
+        // 断言：单人失败不中断，仍通知其余在训学员
+        String startTime = LocalDateTimeUtil.formatNormal(plan.getStartTime());
+        verify(notifyMessageSendApi).sendSingleMessageToAdmin(argThat(message -> STUDENT_ID.equals(message.getUserId())
+                && LmsNotifyTemplateConstants.PLAN_PUBLISH.equals(message.getTemplateCode())
+                && plan.getName().equals(message.getTemplateParams().get("planName"))
+                && startTime.equals(message.getTemplateParams().get("startTime"))));
+        verify(notifyMessageSendApi).sendSingleMessageToAdmin(argThat(message -> OTHER_STUDENT_ID.equals(message.getUserId())
+                && LmsNotifyTemplateConstants.PLAN_PUBLISH.equals(message.getTemplateCode())
+                && plan.getName().equals(message.getTemplateParams().get("planName"))
+                && startTime.equals(message.getTemplateParams().get("startTime"))));
+        // 断言：不通知已退班学员
+        verify(notifyMessageSendApi, never()).sendSingleMessageToAdmin(argThat(message -> quitUserId.equals(message.getUserId())));
+    }
+
+    @Test
+    public void testSendPlanStartRemindNotice() {
+        // mock 数据：一名在训学员，一名已退班学员
+        LmsPlanDO plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
+        createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserSourceEnum.ASSIGN, LmsPlanUserStatusEnum.TRAINING);
+        createPlanUser(plan.getId(), OTHER_STUDENT_ID, LmsPlanUserSourceEnum.ASSIGN, LmsPlanUserStatusEnum.QUIT);
+
+        // 调用
+        planUserService.sendPlanStartRemindNotice(plan);
+        // 断言：只通知在训学员
+        String startTime = LocalDateTimeUtil.formatNormal(plan.getStartTime());
+        verify(notifyMessageSendApi).sendSingleMessageToAdmin(argThat(message -> STUDENT_ID.equals(message.getUserId())
+                && LmsNotifyTemplateConstants.PLAN_START_REMIND.equals(message.getTemplateCode())
+                && plan.getName().equals(message.getTemplateParams().get("planName"))
+                && startTime.equals(message.getTemplateParams().get("startTime"))));
+        verify(notifyMessageSendApi, never()).sendSingleMessageToAdmin(argThat(message -> OTHER_STUDENT_ID.equals(message.getUserId())));
     }
 
     @Test

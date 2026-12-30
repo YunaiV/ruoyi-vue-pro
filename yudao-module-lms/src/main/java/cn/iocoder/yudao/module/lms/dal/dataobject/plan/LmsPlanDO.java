@@ -98,6 +98,10 @@ public class LmsPlanDO extends TenantBaseDO {
      */
     private LocalDateTime publishTime;
     /**
+     * 是否已发送开班前提醒
+     */
+    private Boolean remindSent;
+    /**
      * 入班方式
      *
      * 枚举 {@link LmsPlanJoinModeEnum}

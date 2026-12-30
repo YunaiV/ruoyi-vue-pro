@@ -140,6 +140,7 @@ CREATE TABLE IF NOT EXISTS `lms_plan` (
   `end_time`                datetime     NOT NULL COMMENT '结束时间',
   `status`                  tinyint      NOT NULL DEFAULT 0 COMMENT '状态：0 草稿 1 已发布 2 已结束 3 已取消',
   `publish_time`            datetime     NULL COMMENT '发布时间',
+  `remind_sent`             bit(1)       NOT NULL DEFAULT b'0' COMMENT '是否已发送开班前提醒',
   `join_mode`               tinyint      NOT NULL DEFAULT 1 COMMENT '入班方式：1 仅指派 2 仅自主报名 3 两者皆可',
   `enroll_end_time`         datetime     NULL COMMENT '报名截止时间（空取 end_time）',
   `max_count`               int          NOT NULL DEFAULT 0 COMMENT '名额上限（0 不限）',
@@ -665,6 +666,10 @@ INSERT INTO `infra_job` (`name`, `status`, `handler_name`, `handler_param`, `cro
 SELECT 'LMS 培训计划到期结算 Job', 2, 'lmsPlanExpireJob', '', '0 0 2 * * ?', 0, 0, 0, '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'
 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `infra_job` WHERE `handler_name` = 'lmsPlanExpireJob' AND `deleted` = b'0');
 
+INSERT INTO `infra_job` (`name`, `status`, `handler_name`, `handler_param`, `cron_expression`, `retry_count`, `retry_interval`, `monitor_timeout`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+SELECT 'LMS 培训计划开班提醒 Job', 2, 'lmsPlanStartRemindJob', '', '0 0 9 * * ?', 0, 0, 0, '1', '2026-12-29 00:00:00', '1', '2026-12-29 00:00:00', b'0'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `infra_job` WHERE `handler_name` = 'lmsPlanStartRemindJob' AND `deleted` = b'0');
+
 -- 站内信模板：已存在时保留原配置
 
 INSERT INTO `system_notify_template` (`name`, `code`, `nickname`, `content`, `type`, `params`, `status`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
@@ -678,3 +683,11 @@ FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `system_notify_template` WHERE `code` 
 INSERT INTO `system_notify_template` (`name`, `code`, `nickname`, `content`, `type`, `params`, `status`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
 SELECT 'LMS 答疑回复', 'lms_qa_reply', '培训中心', '您在课程【{courseName}】的提问“{question}”已收到回复，请前往课程答疑查看。', 1, '["courseName","question"]', 0, '', '1', '2026-12-26 00:00:00', '1', '2026-12-26 00:00:00', b'0'
 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `system_notify_template` WHERE `code` = 'lms_qa_reply' AND `deleted` = b'0');
+
+INSERT INTO `system_notify_template` (`name`, `code`, `nickname`, `content`, `type`, `params`, `status`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+SELECT 'LMS 培训计划发布', 'lms_plan_publish', '培训中心', '培训计划【{planName}】已发布，开班时间为 {startTime}，请按时参加学习。', 1, '["planName","startTime"]', 0, '', '1', '2026-12-29 00:00:00', '1', '2026-12-29 00:00:00', b'0'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `system_notify_template` WHERE `code` = 'lms_plan_publish' AND `deleted` = b'0');
+
+INSERT INTO `system_notify_template` (`name`, `code`, `nickname`, `content`, `type`, `params`, `status`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+SELECT 'LMS 培训计划开班提醒', 'lms_plan_start_remind', '培训中心', '您参加的培训计划【{planName}】将于 {startTime} 开班，请提前安排时间按时参加。', 1, '["planName","startTime"]', 0, '', '1', '2026-12-29 00:00:00', '1', '2026-12-29 00:00:00', b'0'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `system_notify_template` WHERE `code` = 'lms_plan_start_remind' AND `deleted` = b'0');
