@@ -13,6 +13,7 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.List;
 
 /**
  * LMS 证书 Mapper
@@ -59,6 +60,12 @@ public interface LmsCertificateMapper extends BaseMapperX<LmsCertificateDO> {
 
     default LmsCertificateDO selectBySourceTypeAndSourceId(Integer sourceType, Long sourceId) {
         return selectOne(LmsCertificateDO::getSourceType, sourceType, LmsCertificateDO::getSourceId, sourceId);
+    }
+
+    default List<LmsCertificateDO> selectListBySourceTypeAndSourceIds(Integer sourceType, Collection<Long> sourceIds) {
+        return selectList(new LambdaQueryWrapperX<LmsCertificateDO>()
+                .eq(LmsCertificateDO::getSourceType, sourceType)
+                .in(LmsCertificateDO::getSourceId, sourceIds));
     }
 
     default LmsCertificateDO selectByVerifyCode(String verifyCode) {

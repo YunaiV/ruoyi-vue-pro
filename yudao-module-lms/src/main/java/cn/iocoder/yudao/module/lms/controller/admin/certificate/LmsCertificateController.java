@@ -11,6 +11,7 @@ import cn.iocoder.yudao.framework.ratelimiter.core.annotation.RateLimiter;
 import cn.iocoder.yudao.framework.ratelimiter.core.keyresolver.impl.ClientIpRateLimiterKeyResolver;
 import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
+import cn.iocoder.yudao.module.lms.controller.admin.certificate.vo.certificate.LmsCertificateBatchIssueRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.certificate.vo.certificate.LmsCertificateIssueReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.certificate.vo.certificate.LmsCertificatePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.certificate.vo.certificate.LmsCertificateRespVO;
@@ -76,6 +77,14 @@ public class LmsCertificateController {
     @PreAuthorize("@ss.hasPermission('lms:certificate:issue')")
     public CommonResult<Long> issueCertificate(@Valid @RequestBody LmsCertificateIssueReqVO issueReqVO) {
         return success(certificateService.issueCertificate(issueReqVO));
+    }
+
+    @PostMapping("/batch-issue-plan")
+    @Operation(summary = "一键批量颁发计划结业证书")
+    @Parameter(name = "planId", description = "培训计划编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('lms:certificate:issue')")
+    public CommonResult<LmsCertificateBatchIssueRespVO> batchIssuePlanCertificates(@RequestParam("planId") Long planId) {
+        return success(certificateService.batchIssuePlanCertificates(planId));
     }
 
     @PutMapping("/revoke")

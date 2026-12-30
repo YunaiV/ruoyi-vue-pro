@@ -92,13 +92,15 @@ public interface LmsPlanScheduleService {
     List<LmsPlanScheduleDO> getScheduleListByPlanIds(Collection<Long> planIds);
 
     /**
-     * 查询授课安排分页
+     * 查询授课安排分页，匹配讲师或协作者/助教的计划
      *
      * @param pageReqVO   分页查询
-     * @param lecturerIds 讲师编号列表，为空表示不限制讲师，空集合表示没有数据
+     * @param lecturerIds 讲师编号列表
+     * @param planIds     协作者/助教的计划编号列表；与讲师编号均为 null 表示不限制，均为空表示没有数据
      * @return 排课分页
      */
-    PageResult<LmsPlanScheduleDO> getTeachingSchedulePage(LmsTeachingSchedulePageReqVO pageReqVO, Collection<Long> lecturerIds);
+    PageResult<LmsPlanScheduleDO> getTeachingSchedulePage(LmsTeachingSchedulePageReqVO pageReqVO, Collection<Long> lecturerIds,
+                                                          Collection<Long> planIds);
 
     /**
      * 查询讲师的排课数量

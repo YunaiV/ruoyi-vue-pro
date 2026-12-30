@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.lms.service.certificate;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.lms.controller.admin.certificate.vo.certificate.LmsCertificateBatchIssueRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.certificate.vo.certificate.LmsCertificateIssueReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.certificate.vo.certificate.LmsCertificatePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.certificate.vo.certificate.LmsCertificateRevokeReqVO;
@@ -49,6 +50,7 @@ import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServic
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
@@ -73,6 +75,14 @@ public class LmsCertificateServiceImplTest extends BaseDbUnitTest {
      * 另一学员用户编号
      */
     private static final Long OTHER_STUDENT_ID = 101L;
+    /**
+     * 颁发失败的学员用户编号
+     */
+    private static final Long FAILURE_STUDENT_ID = 102L;
+    /**
+     * 在训学员用户编号
+     */
+    private static final Long TRAINING_STUDENT_ID = 103L;
 
     @Resource
     private LmsCertificateServiceImpl certificateService;
@@ -167,6 +177,75 @@ public class LmsCertificateServiceImplTest extends BaseDbUnitTest {
                 LmsCertificateSourceTypeEnum.PLAN.getType(), planUser.getId());
         assertEquals(plan.getId(), certificate.getPlanId());
         assertEquals(plan.getName(), certificate.getPlanTitle());
+    }
+
+    @Test
+    public void testBatchIssuePlanCertificates_success() {
+        // mock 数据：已颁发、待颁发、颁发失败的结业学员各一名，以及一名在训学员
+        LmsPlanDO plan = buildPlan(createCertificateTemplate().getId());
+        LmsPlanUserDO issuedUser = createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserStatusEnum.PASSED);
+        LmsPlanUserDO pendingUser = createPlanUser(plan.getId(), OTHER_STUDENT_ID, LmsPlanUserStatusEnum.PASSED);
+        LmsPlanUserDO failureUser = createPlanUser(plan.getId(), FAILURE_STUDENT_ID, LmsPlanUserStatusEnum.PASSED);
+        createPlanUser(plan.getId(), TRAINING_STUDENT_ID, LmsPlanUserStatusEnum.TRAINING);
+        // mock 方法
+        when(planService.validatePlanExists(eq(plan.getId()))).thenReturn(plan);
+        when(planService.getPlan(eq(plan.getId()))).thenReturn(plan);
+        when(adminUserApi.getUserMap(any())).thenReturn(Collections.singletonMap(FAILURE_STUDENT_ID,
+                buildUser(FAILURE_STUDENT_ID, "王五")));
+        when(adminUserApi.getUser(eq(FAILURE_STUDENT_ID))).thenThrow(new RuntimeException("用户服务不可用"));
+        // mock 数据：其中一名学员已颁发证书
+        certificateService.issuePlanCertificate(issuedUser.getId());
+
+        // 调用
+        LmsCertificateBatchIssueRespVO result = certificateService.batchIssuePlanCertificates(plan.getId());
+        // 断言：结果汇总，只统计结业学员
+        assertEquals(3, result.getTotalCount());
+        assertEquals(1, result.getSuccessCount());
+        assertEquals(1, result.getSkipCount());
+        assertEquals(1, result.getFailureCount());
+        assertEquals(Collections.singletonList("王五：用户服务不可用"), result.getFailureReasons());
+        // 断言：待颁发的学员新颁发证书；已颁发的不重复颁发；失败的学员没有证书
+        assertEquals(2, certificateMapper.selectCount());
+        LmsCertificateDO certificate = certificateMapper.selectBySourceTypeAndSourceId(
+                LmsCertificateSourceTypeEnum.PLAN.getType(), pendingUser.getId());
+        assertEquals(OTHER_STUDENT_ID, certificate.getUserId());
+        assertEquals(plan.getId(), certificate.getPlanId());
+        assertEquals(plan.getName(), certificate.getPlanTitle());
+        assertEquals("培训证书", certificate.getTemplateSnapshot().getTitle());
+        assertNull(certificateMapper.selectBySourceTypeAndSourceId(LmsCertificateSourceTypeEnum.PLAN.getType(), failureUser.getId()));
+    }
+
+    @Test
+    public void testBatchIssuePlanCertificates_noPassedUser() {
+        // mock 数据：只有在训学员
+        LmsPlanDO plan = buildPlan(createCertificateTemplate().getId());
+        createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserStatusEnum.TRAINING);
+        // mock 方法
+        when(planService.validatePlanExists(eq(plan.getId()))).thenReturn(plan);
+
+        // 调用
+        LmsCertificateBatchIssueRespVO result = certificateService.batchIssuePlanCertificates(plan.getId());
+        // 断言：全部为 0，且没有发证
+        assertEquals(0, result.getTotalCount());
+        assertEquals(0, result.getSuccessCount());
+        assertEquals(0, result.getSkipCount());
+        assertEquals(0, result.getFailureCount());
+        assertTrue(result.getFailureReasons().isEmpty());
+        assertEquals(0, certificateMapper.selectCount());
+    }
+
+    @Test
+    public void testBatchIssuePlanCertificates_templateNotBound() {
+        // mock 数据：计划没有绑定证书模板，有结业学员
+        LmsPlanDO plan = buildPlan(0L);
+        createPlanUser(plan.getId(), STUDENT_ID, LmsPlanUserStatusEnum.PASSED);
+        // mock 方法
+        when(planService.validatePlanExists(eq(plan.getId()))).thenReturn(plan);
+
+        // 调用，并断言异常
+        assertServiceException(() -> certificateService.batchIssuePlanCertificates(plan.getId()), CERTIFICATE_SOURCE_INVALID);
+        // 断言：没有发证
+        assertEquals(0, certificateMapper.selectCount());
     }
 
     @Test
@@ -396,6 +475,19 @@ public class LmsCertificateServiceImplTest extends BaseDbUnitTest {
                 .setTitle("培训证书").setContent("{userName} 已完成 {sourceTitle}").setIssuerName("培训中心");
         certificateTemplateMapper.insert(template);
         return template;
+    }
+
+    private static LmsPlanDO buildPlan(Long templateId) {
+        return new LmsPlanDO().setId(randomLongId()).setName("新员工培训")
+                .setCertificateTemplateId(templateId).setCertificateValidDays(0);
+    }
+
+    private LmsPlanUserDO createPlanUser(Long planId, Long userId, LmsPlanUserStatusEnum status) {
+        LmsPlanUserDO planUser = new LmsPlanUserDO().setPlanId(planId).setUserId(userId).setDeptId(10L)
+                .setSource(LmsPlanUserSourceEnum.ASSIGN.getSource()).setStatus(status.getStatus())
+                .setEnrollTime(LocalDateTime.now());
+        planUserMapper.insert(planUser);
+        return planUser;
     }
 
     private LmsCertificateDO createCourseCertificate(Long templateId, Integer validDays) {

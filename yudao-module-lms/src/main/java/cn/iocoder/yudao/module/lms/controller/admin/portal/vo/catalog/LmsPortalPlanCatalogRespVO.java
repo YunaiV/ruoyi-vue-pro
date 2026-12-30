@@ -35,6 +35,9 @@ public class LmsPortalPlanCatalogRespVO {
     @Schema(description = "报名截止时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime enrollEndTime;
 
+    @Schema(description = "开班后是否允许延迟报名", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+    private Boolean allowLateEnroll;
+
     @Schema(description = "名额上限，0 表示不限", requiredMode = Schema.RequiredMode.REQUIRED, example = "50")
     private Integer maxCount;
 

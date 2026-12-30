@@ -97,7 +97,9 @@ public class LmsPlanServiceImpl implements LmsPlanService {
         LmsPlanDO plan = BeanUtils.toBean(createReqVO, LmsPlanDO.class)
                 .setStatus(LmsPlanStatusEnum.DRAFT.getStatus()).setEnrolledCount(0).setRemindSent(false)
                 .setTrainMode(ObjUtil.defaultIfNull(createReqVO.getTrainMode(), LmsPlanTrainModeEnum.ONLINE.getMode()))
-                .setNoticeTime(StrUtil.isBlank(createReqVO.getNotice()) ? null : LocalDateTime.now());
+                .setNoticeTime(StrUtil.isBlank(createReqVO.getNotice()) ? null : LocalDateTime.now())
+                .setAllowLateEnroll(ObjUtil.defaultIfNull(createReqVO.getAllowLateEnroll(), Boolean.TRUE))
+                .setAssistantUserIds(CollUtil.distinct(CollUtil.emptyIfNull(createReqVO.getAssistantUserIds())));
         fillOwner(plan, ObjUtil.defaultIfNull(createReqVO.getOwnerUserId(), userId));
         planMapper.insert(plan);
         return plan.getId();
@@ -122,6 +124,10 @@ public class LmsPlanServiceImpl implements LmsPlanService {
         }
         // 2. 校验证书模板
         certificateTemplateService.validateCertificateTemplate(reqVO.getCertificateTemplateId());
+        // 3. 校验协作者/助教
+        if (CollUtil.isNotEmpty(reqVO.getAssistantUserIds())) {
+            adminUserApi.validateUserList(reqVO.getAssistantUserIds());
+        }
     }
 
     @Override
@@ -146,7 +152,9 @@ public class LmsPlanServiceImpl implements LmsPlanService {
         LmsPlanDO updateObj = BeanUtils.toBean(updateReqVO, LmsPlanDO.class)
                 .setContent(StrUtil.nullToEmpty(updateReqVO.getContent()))
                 .setNotice(StrUtil.nullToEmpty(updateReqVO.getNotice()))
-                .setScopeIds(CollUtil.emptyIfNull(updateReqVO.getScopeIds())); // 空集合才会更新，用于清空原人群范围
+                .setScopeIds(CollUtil.emptyIfNull(updateReqVO.getScopeIds())) // 空集合才会更新，用于清空原人群范围
+                .setAllowLateEnroll(ObjUtil.defaultIfNull(updateReqVO.getAllowLateEnroll(), Boolean.TRUE))
+                .setAssistantUserIds(CollUtil.distinct(CollUtil.emptyIfNull(updateReqVO.getAssistantUserIds()))); // 空集合用于清空原协作者/助教
         if (ObjUtil.notEqual(StrUtil.nullToEmpty(plan.getNotice()), updateObj.getNotice())) {
             updateObj.setNoticeTime(LocalDateTime.now());
         }
@@ -495,6 +503,11 @@ public class LmsPlanServiceImpl implements LmsPlanService {
     @Override
     public List<LmsPlanDO> getPlanListByStatus(Integer status) {
         return planMapper.selectListByStatus(status);
+    }
+
+    @Override
+    public List<LmsPlanDO> getPlanListByAssistantUserId(Long userId) {
+        return planMapper.selectListByAssistantUserId(userId);
     }
 
     @Override

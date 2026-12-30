@@ -67,8 +67,10 @@ public class LmsPlanAttendanceServiceImpl implements LmsPlanAttendanceService {
 
     @Override
     public PageResult<LmsPlanScheduleDO> getTeachingSchedulePage(LmsTeachingSchedulePageReqVO pageReqVO, Long userId) {
+        // 查看全部时均为 null，不限制；否则匹配本人讲师的场次，或本人作为协作者/助教的计划的场次
         Set<Long> lecturerIds = teachingPermissionService.getLecturerIds(pageReqVO.getQueryAll(), userId);
-        return scheduleService.getTeachingSchedulePage(pageReqVO, lecturerIds);
+        Set<Long> assistantPlanIds = lecturerIds != null ? teachingPermissionService.getAssistantPlanIds(false, userId) : null;
+        return scheduleService.getTeachingSchedulePage(pageReqVO, lecturerIds, assistantPlanIds);
     }
 
     @Override

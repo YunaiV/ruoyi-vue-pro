@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.lms.dal.dataobject.plan;
 
+import cn.iocoder.yudao.framework.mybatis.core.type.LongListTypeHandler;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.certificate.LmsCertificateTemplateDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCategoryDO;
@@ -112,6 +113,10 @@ public class LmsPlanDO extends TenantBaseDO {
      */
     private LocalDateTime enrollEndTime;
     /**
+     * 开班后是否允许延迟报名
+     */
+    private Boolean allowLateEnroll;
+    /**
      * 名额上限；0 表示不限
      */
     private Integer maxCount;
@@ -159,6 +164,13 @@ public class LmsPlanDO extends TenantBaseDO {
      * 关联 AdminUserDO 的 id 字段
      */
     private Long ownerUserId;
+    /**
+     * 协作者/助教用户编号数组
+     *
+     * 关联 AdminUserDO 的 id 字段
+     */
+    @TableField(typeHandler = LongListTypeHandler.class)
+    private List<Long> assistantUserIds;
     /**
      * 归属部门编号；取负责人的部门，负责人调岗后不变，用于历史统计
      *

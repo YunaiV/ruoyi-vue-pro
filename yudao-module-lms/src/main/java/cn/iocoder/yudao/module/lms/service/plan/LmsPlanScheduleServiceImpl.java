@@ -225,11 +225,13 @@ public class LmsPlanScheduleServiceImpl implements LmsPlanScheduleService {
     }
 
     @Override
-    public PageResult<LmsPlanScheduleDO> getTeachingSchedulePage(LmsTeachingSchedulePageReqVO pageReqVO, Collection<Long> lecturerIds) {
-        if (lecturerIds != null && lecturerIds.isEmpty()) {
+    public PageResult<LmsPlanScheduleDO> getTeachingSchedulePage(LmsTeachingSchedulePageReqVO pageReqVO, Collection<Long> lecturerIds,
+                                                                 Collection<Long> planIds) {
+        boolean unlimited = lecturerIds == null && planIds == null;
+        if (!unlimited && CollUtil.isEmpty(lecturerIds) && CollUtil.isEmpty(planIds)) {
             return PageResult.empty();
         }
-        return scheduleMapper.selectPage(pageReqVO, lecturerIds);
+        return scheduleMapper.selectTeachingPage(pageReqVO, lecturerIds, planIds);
     }
 
     @Override

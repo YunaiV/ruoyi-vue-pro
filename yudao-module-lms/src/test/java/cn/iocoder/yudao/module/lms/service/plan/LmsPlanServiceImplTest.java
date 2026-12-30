@@ -144,9 +144,54 @@ public class LmsPlanServiceImplTest extends BaseDbUnitTest {
         // 断言：负责人默认为创建人，归属部门取负责人的部门
         assertEquals(ADMIN_ID, plan.getOwnerUserId());
         assertEquals(DEPT_ID, plan.getDeptId());
+        // 断言：默认允许延迟报名，没有协作者/助教
+        assertTrue(plan.getAllowLateEnroll());
+        assertTrue(plan.getAssistantUserIds().isEmpty());
         // 断言：校验了分类与证书模板
         verify(categoryService).validateCategoryEnabled(eq(2L));
         verify(certificateTemplateService).validateCertificateTemplate(eq(0L));
+    }
+
+    @Test
+    public void testCreatePlan_assistantUserIds() {
+        // 准备参数：不允许延迟报名，协作者/助教包含重复的编号
+        LmsPlanSaveReqVO reqVO = buildSaveReqVO().setAllowLateEnroll(false).setAssistantUserIds(Arrays.asList(2L, 3L, 2L));
+        // mock 方法
+        when(adminUserApi.validateUser(eq(ADMIN_ID))).thenReturn(buildUser(ADMIN_ID));
+
+        // 调用
+        Long id = planService.createPlan(reqVO, ADMIN_ID);
+        // 断言：保存延迟报名开关，协作者/助教去重
+        LmsPlanDO plan = planMapper.selectById(id);
+        assertFalse(plan.getAllowLateEnroll());
+        assertEquals(Arrays.asList(2L, 3L), plan.getAssistantUserIds());
+        // 断言：校验了协作者/助教
+        verify(adminUserApi).validateUserList(eq(Arrays.asList(2L, 3L, 2L)));
+    }
+
+    @Test
+    public void testUpdatePlan_allowLateEnrollAndAssistantUserIds() {
+        // mock 数据：进行中的计划
+        LmsPlanDO plan = createPlan(LmsPlanStatusEnum.PUBLISHED);
+        // 准备参数
+        LmsPlanSaveReqVO reqVO = buildUpdateReqVO(plan);
+        // mock 方法
+        when(adminUserApi.validateUser(eq(ADMIN_ID))).thenReturn(buildUser(ADMIN_ID));
+
+        // 调用：发布后关闭延迟报名，并设置协作者/助教，包含重复的编号
+        planService.updatePlan(reqVO.setAllowLateEnroll(false).setAssistantUserIds(Arrays.asList(3L, 4L, 3L)));
+        // 断言：发布后允许修改，协作者/助教去重
+        LmsPlanDO dbPlan = planMapper.selectById(plan.getId());
+        assertFalse(dbPlan.getAllowLateEnroll());
+        assertEquals(Arrays.asList(3L, 4L), dbPlan.getAssistantUserIds());
+        verify(adminUserApi).validateUserList(eq(Arrays.asList(3L, 4L, 3L)));
+
+        // 调用：不传延迟报名开关与协作者/助教
+        planService.updatePlan(reqVO.setAllowLateEnroll(null).setAssistantUserIds(null));
+        // 断言：恢复默认允许延迟报名，清空协作者/助教
+        dbPlan = planMapper.selectById(plan.getId());
+        assertTrue(dbPlan.getAllowLateEnroll());
+        assertTrue(dbPlan.getAssistantUserIds().isEmpty());
     }
 
     @Test
@@ -461,9 +506,10 @@ public class LmsPlanServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCopyPlan() {
-        // mock 数据：已发布的计划，包含一门课程与一名学员
+        // mock 数据：已发布的计划，不允许延迟报名，有协作者/助教，包含一门课程与一名学员
         LmsPlanDO source = createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus())
-                .setPublishTime(LocalDateTime.now()).setEnrolledCount(1).setRemindSent(true));
+                .setPublishTime(LocalDateTime.now()).setEnrolledCount(1).setRemindSent(true)
+                .setAllowLateEnroll(false).setAssistantUserIds(Arrays.asList(2L, 3L)));
         LmsCourseDO course = createCourse();
         createPlanCourse(source.getId(), course.getId(), true, 0);
         createPlanUser(source.getId(), STUDENT_ID);
@@ -482,6 +528,9 @@ public class LmsPlanServiceImplTest extends BaseDbUnitTest {
         assertNull(plan.getPublishTime());
         assertEquals(0, plan.getEnrolledCount());
         assertFalse(plan.getRemindSent());
+        // 断言：保留延迟报名开关与协作者/助教
+        assertFalse(plan.getAllowLateEnroll());
+        assertEquals(Arrays.asList(2L, 3L), plan.getAssistantUserIds());
         // 断言：复制课程，不复制学员；原计划的课程不变
         List<LmsPlanCourseDO> planCourses = planCourseMapper.selectListByPlanId(id);
         assertEquals(1, planCourses.size());

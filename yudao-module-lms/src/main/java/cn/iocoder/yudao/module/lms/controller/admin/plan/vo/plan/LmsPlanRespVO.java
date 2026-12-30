@@ -58,6 +58,9 @@ public class LmsPlanRespVO {
     @Schema(description = "报名截止时间")
     private LocalDateTime enrollEndTime;
 
+    @Schema(description = "开班后是否允许延迟报名", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+    private Boolean allowLateEnroll;
+
     @Schema(description = "名额上限", requiredMode = Schema.RequiredMode.REQUIRED, example = "50")
     private Integer maxCount;
 
@@ -87,6 +90,12 @@ public class LmsPlanRespVO {
 
     @Schema(description = "负责人昵称", example = "张三")
     private String ownerUserNickname;
+
+    @Schema(description = "协作者/助教用户编号数组", example = "[2, 3]")
+    private List<Long> assistantUserIds;
+
+    @Schema(description = "协作者/助教昵称数组", example = "[\"李四\", \"王五\"]")
+    private List<String> assistantUserNicknames;
 
     @Schema(description = "归属部门编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long deptId;

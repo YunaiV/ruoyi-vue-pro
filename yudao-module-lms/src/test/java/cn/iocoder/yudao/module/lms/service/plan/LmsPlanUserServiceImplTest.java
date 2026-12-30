@@ -227,6 +227,36 @@ public class LmsPlanUserServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testEnrollPlan_lateEnrollDenied() {
+        // mock 数据：已开班，报名截止时间未到，但不允许延迟报名
+        LmsPlanDO plan = createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus())
+                .setScopeType(LmsPlanScopeTypeEnum.ALL.getType()).setJoinMode(LmsPlanJoinModeEnum.SELF.getMode())
+                .setEnrollEndTime(LocalDateTime.now().plusDays(1)).setAllowLateEnroll(false));
+
+        // 调用，并断言异常：报名截止到开班时间
+        assertServiceException(() -> planUserService.enrollPlan(plan.getId(), STUDENT_ID), PORTAL_PLAN_ENROLL_ENDED);
+        // 断言：没有入班，也没有占用名额
+        assertEquals(0, planUserMapper.selectCount());
+        assertEquals(0, planMapper.selectById(plan.getId()).getEnrolledCount());
+    }
+
+    @Test
+    public void testEnrollPlan_lateEnrollAllowed() {
+        // mock 数据：已开班，报名截止时间未到，允许延迟报名
+        LmsPlanDO plan = createPlan(new LmsPlanDO().setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus())
+                .setScopeType(LmsPlanScopeTypeEnum.ALL.getType()).setJoinMode(LmsPlanJoinModeEnum.SELF.getMode())
+                .setEnrollEndTime(LocalDateTime.now().plusDays(1)).setAllowLateEnroll(true));
+
+        // 调用
+        planUserService.enrollPlan(plan.getId(), STUDENT_ID);
+        // 断言：开班后仍可报名入班
+        LmsPlanUserDO planUser = planUserMapper.selectByPlanIdAndUserId(plan.getId(), STUDENT_ID);
+        assertEquals(LmsPlanUserStatusEnum.TRAINING.getStatus(), planUser.getStatus());
+        assertEquals(LmsPlanUserSourceEnum.SELF.getSource(), planUser.getSource());
+        assertEquals(1, planMapper.selectById(plan.getId()).getEnrolledCount());
+    }
+
+    @Test
     public void testEnrollPlan_outOfScope() {
         // mock 数据：学员不在部门范围内
         LmsPlanDO plan = createDeptPlan(OTHER_DEPT_ID);

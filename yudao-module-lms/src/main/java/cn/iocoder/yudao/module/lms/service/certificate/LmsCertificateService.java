@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.lms.service.certificate;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.lms.controller.admin.certificate.vo.certificate.LmsCertificateBatchIssueRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.certificate.vo.certificate.LmsCertificateIssueReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.certificate.vo.certificate.LmsCertificatePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.certificate.vo.certificate.LmsCertificateRevokeReqVO;
@@ -35,6 +36,14 @@ public interface LmsCertificateService {
      * @return 证书编号
      */
     Long issueCertificate(LmsCertificateIssueReqVO issueReqVO);
+
+    /**
+     * 一键批量颁发计划结业证书；已颁发的学员跳过，单个学员颁发失败不影响其他学员
+     *
+     * @param planId 计划编号
+     * @return 颁发结果汇总
+     */
+    LmsCertificateBatchIssueRespVO batchIssuePlanCertificates(Long planId);
 
     /**
      * 撤销证书

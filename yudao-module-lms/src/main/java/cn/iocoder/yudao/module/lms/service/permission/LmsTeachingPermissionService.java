@@ -21,6 +21,15 @@ public interface LmsTeachingPermissionService {
     Set<Long> getLecturerIds(Boolean queryAll, Long userId);
 
     /**
+     * 查询用户作为协作者/助教的计划编号
+     *
+     * @param queryAll 是否查看全部
+     * @param userId   用户编号
+     * @return 计划编号；返回 null 表示不限制
+     */
+    Set<Long> getAssistantPlanIds(Boolean queryAll, Long userId);
+
+    /**
      * 查询用户允许查看的课程编号
      *
      * @param queryAll   是否查看全部

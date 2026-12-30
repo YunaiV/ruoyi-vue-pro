@@ -69,6 +69,9 @@ public class LmsPlanSaveReqVO {
     @Schema(description = "报名截止时间，为空时使用结束时间")
     private LocalDateTime enrollEndTime;
 
+    @Schema(description = "开班后是否允许延迟报名", example = "true")
+    private Boolean allowLateEnroll;
+
     @Schema(description = "名额上限，0 表示不限", requiredMode = Schema.RequiredMode.REQUIRED, example = "50")
     @NotNull(message = "名额上限不能为空")
     @Min(value = 0, message = "名额上限不能小于 0")
@@ -98,6 +101,10 @@ public class LmsPlanSaveReqVO {
 
     @Schema(description = "负责人用户编号，为空时使用当前用户", example = "1")
     private Long ownerUserId;
+
+    @Schema(description = "协作者/助教用户编号数组", example = "[2, 3]")
+    @Size(max = 20, message = "协作者/助教不能超过 20 人")
+    private List<Long> assistantUserIds;
 
     @AssertTrue(message = "结束时间必须晚于开始时间")
     @JsonIgnore

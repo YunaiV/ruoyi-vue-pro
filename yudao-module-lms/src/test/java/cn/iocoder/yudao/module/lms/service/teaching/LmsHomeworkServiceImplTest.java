@@ -12,6 +12,8 @@ import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.lecturer.LmsLecturerDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanCourseDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.teaching.LmsHomeworkRecordDO;
 import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseChapterMapper;
@@ -418,6 +420,24 @@ public class LmsHomeworkServiceImplTest extends BaseDbUnitTest {
         // 断言：作业仍待批改，课时未完成
         assertHomeworkPending(id);
         assertFalse(lessonRecordMapper.selectByEnrollmentIdAndLessonId(enrollment.getId(), lesson.getId()).getFinished());
+    }
+
+    @Test
+    public void testApproveHomework_assistant() {
+        // mock 数据
+        Long id = homeworkService.submitHomework(buildSubmitReqVO("作业"), STUDENT_ID);
+        // mock 方法：另一讲师是包含该课程的计划的协作者/助教
+        LmsPlanDO plan = new LmsPlanDO().setId(1024L);
+        when(planService.getPlanListByAssistantUserId(eq(OTHER_TEACHER_ID))).thenReturn(Collections.singletonList(plan));
+        when(planService.getPlanCourseListByPlanIds(eq(Collections.singleton(plan.getId())))).thenReturn(Collections.singletonList(
+                new LmsPlanCourseDO().setPlanId(plan.getId()).setCourseId(enrollment.getCourseId())));
+
+        // 调用
+        homeworkService.approveHomework(buildApproveReqVO(id), OTHER_TEACHER_ID);
+        // 断言：协作者/助教可以批改
+        LmsHomeworkRecordDO homework = homeworkRecordMapper.selectById(id);
+        assertEquals(LmsHomeworkStatusEnum.APPROVED.getStatus(), homework.getStatus());
+        assertEquals(OTHER_TEACHER_ID, homework.getGraderUserId());
     }
 
     @Test

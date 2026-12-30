@@ -33,12 +33,16 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSetByFlatMap;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 @Tag(name = "管理后台 - LMS 培训计划基本信息")
@@ -143,14 +147,20 @@ public class LmsPlanController {
         if (CollUtil.isEmpty(list)) {
             return Collections.emptyList();
         }
-        // 1. 查询分类、负责人与归属部门
+        // 1. 查询分类、负责人与协作者/助教、归属部门
         Map<Long, LmsCategoryDO> categoryMap = categoryService.getCategoryMap(convertSet(list, LmsPlanDO::getCategoryId));
-        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(list, LmsPlanDO::getOwnerUserId));
+        Set<Long> userIds = convertSet(list, LmsPlanDO::getOwnerUserId);
+        userIds.addAll(convertSetByFlatMap(list, LmsPlanDO::getAssistantUserIds, Collection::stream));
+        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(userIds);
         Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(list, LmsPlanDO::getDeptId));
         // 2. 拼接数据
         return BeanUtils.toBean(list, LmsPlanRespVO.class, plan -> {
             MapUtils.findAndThen(categoryMap, plan.getCategoryId(), category -> plan.setCategoryName(category.getName()));
             MapUtils.findAndThen(userMap, plan.getOwnerUserId(), user -> plan.setOwnerUserNickname(user.getNickname()));
+            plan.setAssistantUserNicknames(convertList(plan.getAssistantUserIds(), assistantUserId -> {
+                AdminUserRespDTO user = userMap.get(assistantUserId);
+                return user != null ? user.getNickname() : null;
+            }));
             MapUtils.findAndThen(deptMap, plan.getDeptId(), dept -> plan.setDeptName(dept.getName()));
         });
     }

@@ -132,6 +132,15 @@ public interface LmsPlanUserService {
     List<LmsPlanUserDO> getTrainingPlanUserList(Long planId);
 
     /**
+     * 查询计划下指定状态的学员列表
+     *
+     * @param planId 计划编号
+     * @param status 学员状态
+     * @return 计划学员列表
+     */
+    List<LmsPlanUserDO> getPlanUserListByPlanIdAndStatus(Long planId, Integer status);
+
+    /**
      * 查询多个学员在计划中的记录列表
      *
      * @param planId  计划编号

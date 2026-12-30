@@ -70,6 +70,11 @@ public interface LmsPlanMapper extends BaseMapperX<LmsPlanDO> {
         return selectList(LmsPlanDO::getStatus, status);
     }
 
+    default List<LmsPlanDO> selectListByAssistantUserId(Long userId) {
+        return selectList(new LambdaQueryWrapperX<LmsPlanDO>()
+                .findInSet(LmsPlanDO::getAssistantUserIds, userId));
+    }
+
     default int updateByIdAndStatus(Long id, Integer status, LmsPlanDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<LmsPlanDO>()
                 .eq(LmsPlanDO::getId, id).eq(LmsPlanDO::getStatus, status));

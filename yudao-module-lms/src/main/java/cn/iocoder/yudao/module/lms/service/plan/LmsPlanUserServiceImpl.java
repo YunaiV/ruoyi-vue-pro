@@ -383,7 +383,13 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
         if (!isOpenForEnroll(plan, now)) {
             throw exception(PORTAL_PLAN_NOT_OPEN);
         }
-        if (now.isAfter(ObjUtil.defaultIfNull(plan.getEnrollEndTime(), plan.getEndTime()))) {
+        // 报名截止时间为空时取结束时间；不允许延迟报名时，最晚截止到开班时间
+        LocalDateTime enrollDeadline = ObjUtil.defaultIfNull(plan.getEnrollEndTime(), plan.getEndTime());
+        if (Boolean.FALSE.equals(plan.getAllowLateEnroll()) && plan.getStartTime() != null
+                && plan.getStartTime().isBefore(enrollDeadline)) {
+            enrollDeadline = plan.getStartTime();
+        }
+        if (now.isAfter(enrollDeadline)) {
             throw exception(PORTAL_PLAN_ENROLL_ENDED);
         }
         AdminUserRespDTO user = adminUserApi.validateUser(userId);
@@ -636,6 +642,11 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
     @Override
     public List<LmsPlanUserDO> getTrainingPlanUserList(Long planId) {
         return planUserMapper.selectListByPlanIdAndStatus(planId, LmsPlanUserStatusEnum.TRAINING.getStatus());
+    }
+
+    @Override
+    public List<LmsPlanUserDO> getPlanUserListByPlanIdAndStatus(Long planId, Integer status) {
+        return planUserMapper.selectListByPlanIdAndStatus(planId, status);
     }
 
     @Override

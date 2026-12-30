@@ -8,6 +8,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
+import cn.iocoder.yudao.module.lms.controller.admin.certificate.vo.certificate.LmsCertificateBatchIssueRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.certificate.vo.certificate.LmsCertificateIssueReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.certificate.vo.certificate.LmsCertificatePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.certificate.vo.certificate.LmsCertificateRevokeReqVO;
@@ -29,13 +30,16 @@ import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -49,6 +53,7 @@ import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
  */
 @Service
 @Validated
+@Slf4j
 public class LmsCertificateServiceImpl implements LmsCertificateService {
 
     @Resource
@@ -86,6 +91,55 @@ public class LmsCertificateServiceImpl implements LmsCertificateService {
         return LmsCertificateSourceTypeEnum.COURSE.getType().equals(issueReqVO.getSourceType())
                 ? issueCourseCertificate0(issueReqVO.getSourceId(), true)
                 : issuePlanCertificate0(issueReqVO.getSourceId(), true);
+    }
+
+    @Override
+    public LmsCertificateBatchIssueRespVO batchIssuePlanCertificates(Long planId) {
+        // 1. 校验计划存在，且绑定证书模板
+        LmsPlanDO plan = planService.validatePlanExists(planId);
+        if (plan.getCertificateTemplateId() == null || plan.getCertificateTemplateId() <= 0) {
+            throw exception(CERTIFICATE_SOURCE_INVALID);
+        }
+
+        // 2. 查询已结业的学员
+        List<LmsPlanUserDO> passedUsers = planUserService.getPlanUserListByPlanIdAndStatus(
+                planId, LmsPlanUserStatusEnum.PASSED.getStatus());
+        List<String> failureReasons = new ArrayList<>();
+        LmsCertificateBatchIssueRespVO result = new LmsCertificateBatchIssueRespVO().setTotalCount(passedUsers.size())
+                .setSuccessCount(0).setSkipCount(0).setFailureCount(0).setFailureReasons(failureReasons);
+        if (CollUtil.isEmpty(passedUsers)) {
+            return result;
+        }
+
+        // 3. 批量查询已颁发的证书，以及学员昵称
+        List<LmsCertificateDO> issuedCertificates = certificateMapper.selectListBySourceTypeAndSourceIds(
+                LmsCertificateSourceTypeEnum.PLAN.getType(), convertSet(passedUsers, LmsPlanUserDO::getId));
+        Set<Long> issuedSourceIds = convertSet(issuedCertificates, LmsCertificateDO::getSourceId);
+        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(passedUsers, LmsPlanUserDO::getUserId));
+
+        // 4. 逐个颁发；不使用事务，每张证书单独落库，单个学员失败不影响其他学员
+        int successCount = 0;
+        int skipCount = 0;
+        for (LmsPlanUserDO planUser : passedUsers) {
+            if (issuedSourceIds.contains(planUser.getId())) {
+                skipCount++;
+                continue;
+            }
+            try {
+                createCertificate(new LmsCertificateDO()
+                                .setSourceType(LmsCertificateSourceTypeEnum.PLAN.getType()).setSourceId(planUser.getId())
+                                .setUserId(planUser.getUserId()).setDeptId(planUser.getDeptId())
+                                .setPlanId(plan.getId()).setPlanTitle(plan.getName()),
+                        plan.getCertificateTemplateId(), plan.getCertificateValidDays(), true);
+                successCount++;
+            } catch (Exception ex) {
+                log.error("[batchIssuePlanCertificates][计划({}) 学员({}) 颁发证书失败]", planId, planUser.getUserId(), ex);
+                AdminUserRespDTO user = userMap.get(planUser.getUserId());
+                String nickname = user != null ? user.getNickname() : String.valueOf(planUser.getUserId());
+                failureReasons.add(nickname + "：" + ex.getMessage());
+            }
+        }
+        return result.setSuccessCount(successCount).setSkipCount(skipCount).setFailureCount(failureReasons.size());
     }
 
     /**

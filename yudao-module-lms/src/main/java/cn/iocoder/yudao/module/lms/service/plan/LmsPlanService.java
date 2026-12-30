@@ -163,6 +163,14 @@ public interface LmsPlanService {
     List<LmsPlanDO> getPlanListByStatus(Integer status);
 
     /**
+     * 查询用户作为协作者/助教的培训计划列表
+     *
+     * @param userId 用户编号
+     * @return 培训计划列表
+     */
+    List<LmsPlanDO> getPlanListByAssistantUserId(Long userId);
+
+    /**
      * 按编号查询培训计划列表
      *
      * @param ids 计划编号列表

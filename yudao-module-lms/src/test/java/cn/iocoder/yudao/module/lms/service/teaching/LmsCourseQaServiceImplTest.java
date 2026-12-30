@@ -11,6 +11,8 @@ import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.qa.LmsTeachingQa
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.qa.LmsTeachingQaTopReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.lecturer.LmsLecturerDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanCourseDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.teaching.LmsCourseQaDO;
 import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseMapper;
@@ -340,6 +342,26 @@ public class LmsCourseQaServiceImplTest extends BaseDbUnitTest {
         assertFalse(question.getReplied());
         assertEquals(0, question.getReplyCount());
         verify(notifyMessageSendApi, never()).sendSingleMessageToAdmin(any());
+    }
+
+    @Test
+    public void testReplyQuestion_assistant() {
+        // mock 数据
+        Long id = courseQaService.createQuestion(buildCreateReqVO(null), STUDENT_ID);
+        // mock 方法：另一讲师是包含该课程的计划的协作者/助教
+        LmsPlanDO plan = new LmsPlanDO().setId(1024L);
+        when(planService.getPlanListByAssistantUserId(eq(OTHER_TEACHER_ID))).thenReturn(Collections.singletonList(plan));
+        when(planService.getPlanCourseListByPlanIds(eq(Collections.singleton(plan.getId())))).thenReturn(Collections.singletonList(
+                new LmsPlanCourseDO().setPlanId(plan.getId()).setCourseId(course.getId())));
+
+        // 调用，并断言：协作者/助教可以看到该课程的提问
+        assertTeachingQaPage(new LmsTeachingQaPageReqVO(), OTHER_TEACHER_ID, Collections.singletonList(id));
+
+        // 调用：协作者/助教回复
+        Long replyId = courseQaService.replyQuestion(buildReplyReqVO(id), OTHER_TEACHER_ID);
+        // 断言：插入回复，提问变为已回复
+        assertEquals(OTHER_TEACHER_ID, courseQaMapper.selectById(replyId).getUserId());
+        assertTrue(courseQaMapper.selectById(id).getReplied());
     }
 
     @Test

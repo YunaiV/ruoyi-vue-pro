@@ -88,6 +88,10 @@ public class LmsPlanAttendanceServiceImplTest extends BaseDbAndRedisUnitTest {
      */
     private static final Long OTHER_TEACHER_ID = 201L;
     /**
+     * 计划协作者/助教用户编号
+     */
+    private static final Long ASSISTANT_ID = 300L;
+    /**
      * 学员所在的部门编号
      */
     private static final Long DEPT_ID = 10L;
@@ -198,6 +202,35 @@ public class LmsPlanAttendanceServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常：没有权限时，不能通过参数查看全部
         assertServiceException(() -> attendanceService.getTeachingSchedulePage(reqVO, OTHER_TEACHER_ID), TEACHING_QUERY_ALL_DENIED);
+    }
+
+    @Test
+    public void testGetTeachingSchedulePage_assistant() {
+        // mock 数据：当前计划的协作者/助教
+        updatePlanAssistantUserIds(Collections.singletonList(ASSISTANT_ID));
+        // mock 数据：讲师作为协作者/助教的另一计划，由外聘讲师授课
+        LmsPlanDO otherPlan = new LmsPlanDO().setName("管理培训").setOwnerUserId(1L).setDeptId(DEPT_ID)
+                .setStatus(LmsPlanStatusEnum.PUBLISHED.getStatus()).setStartTime(plan.getStartTime()).setEndTime(plan.getEndTime())
+                .setScopeType(LmsPlanScopeTypeEnum.USER.getType()).setJoinMode(LmsPlanJoinModeEnum.ASSIGN.getMode())
+                .setAssistantUserIds(Collections.singletonList(TEACHER_ID));
+        planMapper.insert(otherPlan);
+        LmsLecturerDO otherLecturer = new LmsLecturerDO().setName("外聘讲师").setStatus(CommonStatusEnum.ENABLE.getStatus());
+        lecturerMapper.insert(otherLecturer);
+        LmsPlanScheduleDO otherSchedule = createSchedule(otherPlan.getId(), otherLecturer, LocalDateTime.now().plusDays(1));
+        // 准备参数
+        LmsTeachingSchedulePageReqVO reqVO = new LmsTeachingSchedulePageReqVO();
+
+        // 调用：协作者/助教查询
+        PageResult<LmsPlanScheduleDO> pageResult = attendanceService.getTeachingSchedulePage(reqVO, ASSISTANT_ID);
+        // 断言：只返回协作计划的场次
+        assertEquals(1, pageResult.getTotal());
+        assertEquals(Collections.singletonList(schedule.getId()), convertList(pageResult.getList(), LmsPlanScheduleDO::getId));
+
+        // 调用：讲师查询
+        pageResult = attendanceService.getTeachingSchedulePage(reqVO, TEACHER_ID);
+        // 断言：返回本人授课的场次，以及协作计划的场次，按开始时间倒序
+        assertEquals(2, pageResult.getTotal());
+        assertEquals(Arrays.asList(otherSchedule.getId(), schedule.getId()), convertList(pageResult.getList(), LmsPlanScheduleDO::getId));
     }
 
     @Test
@@ -385,6 +418,29 @@ public class LmsPlanAttendanceServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testUpdateAttendance_assistant() {
+        // mock 数据：当前计划的协作者/助教
+        updatePlanAssistantUserIds(Collections.singletonList(ASSISTANT_ID));
+        // 准备参数
+        LmsTeachingAttendanceUpdateReqVO reqVO = buildAttendanceUpdateReqVO(
+                Collections.singletonList(STUDENT_ID), LmsAttendanceStatusEnum.ABSENT);
+
+        // 调用
+        attendanceService.updateAttendance(reqVO, ASSISTANT_ID);
+        // 断言：协作者/助教可以登记考勤
+        LmsPlanAttendanceDO attendance = attendanceMapper.selectByScheduleIdAndUserId(schedule.getId(), STUDENT_ID);
+        assertEquals(LmsAttendanceStatusEnum.ABSENT.getStatus(), attendance.getStatus());
+
+        // mock 数据：移除协作者/助教
+        updatePlanAssistantUserIds(Collections.emptyList());
+
+        // 调用，并断言异常：移除后立即失去权限
+        assertServiceException(() -> attendanceService.createSignToken(schedule.getId(), ASSISTANT_ID), TEACHING_NOT_OWNER);
+        // 断言：没有写入签到口令
+        assertNull(signTokenRedisDAO.get(schedule.getId()));
+    }
+
+    @Test
     public void testUpdateAttendance_notInPlan() {
         // 准备参数：包含不在计划内的用户
         LmsTeachingAttendanceUpdateReqVO reqVO = buildAttendanceUpdateReqVO(
@@ -426,11 +482,19 @@ public class LmsPlanAttendanceServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(replayUrl, scheduleMapper.selectById(schedule.getId()).getReplayUrl());
     }
 
+    private void updatePlanAssistantUserIds(List<Long> assistantUserIds) {
+        planMapper.updateById(new LmsPlanDO().setId(plan.getId()).setAssistantUserIds(assistantUserIds));
+    }
+
     private LmsPlanScheduleDO createSchedule(LocalDateTime startTime) {
-        LmsPlanScheduleDO schedule = new LmsPlanScheduleDO().setPlanId(plan.getId()).setCourseId(0L).setTitle("线下授课")
+        return createSchedule(plan.getId(), lecturer, startTime);
+    }
+
+    private LmsPlanScheduleDO createSchedule(Long planId, LmsLecturerDO scheduleLecturer, LocalDateTime startTime) {
+        LmsPlanScheduleDO schedule = new LmsPlanScheduleDO().setPlanId(planId).setCourseId(0L).setTitle("线下授课")
                 .setType(LmsPlanScheduleTypeEnum.OFFLINE.getType()).setRequired(true)
                 .setStartTime(startTime).setEndTime(startTime.plusHours(2)).setLateMinutes(0)
-                .setLecturerId(lecturer.getId()).setLecturerName(lecturer.getName())
+                .setLecturerId(scheduleLecturer.getId()).setLecturerName(scheduleLecturer.getName())
                 .setStatus(LmsPlanScheduleStatusEnum.NORMAL.getStatus());
         scheduleMapper.insert(schedule);
         return schedule;

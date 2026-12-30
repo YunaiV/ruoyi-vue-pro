@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.lms.dal.mysql.plan;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
@@ -21,15 +22,33 @@ import java.util.List;
 @Mapper
 public interface LmsPlanScheduleMapper extends BaseMapperX<LmsPlanScheduleDO> {
 
-    default PageResult<LmsPlanScheduleDO> selectPage(LmsTeachingSchedulePageReqVO reqVO, Collection<Long> lecturerIds) {
-        return selectPage(reqVO, new LambdaQueryWrapperX<LmsPlanScheduleDO>()
+    /**
+     * 查询授课安排分页；讲师编号与计划编号均为空时不限制，否则匹配任一条件
+     *
+     * @param reqVO       分页查询
+     * @param lecturerIds 讲师编号，允许为空
+     * @param planIds     协作者/助教的计划编号，允许为空
+     * @return 排课分页
+     */
+    default PageResult<LmsPlanScheduleDO> selectTeachingPage(LmsTeachingSchedulePageReqVO reqVO, Collection<Long> lecturerIds,
+                                                             Collection<Long> planIds) {
+        LambdaQueryWrapperX<LmsPlanScheduleDO> query = new LambdaQueryWrapperX<LmsPlanScheduleDO>()
                 .likeIfPresent(LmsPlanScheduleDO::getTitle, reqVO.getTitle())
                 .eqIfPresent(LmsPlanScheduleDO::getType, reqVO.getType())
                 .eqIfPresent(LmsPlanScheduleDO::getStatus, reqVO.getStatus())
-                .betweenIfPresent(LmsPlanScheduleDO::getStartTime, reqVO.getStartTime())
-                .inIfPresent(LmsPlanScheduleDO::getLecturerId, lecturerIds)
-                .orderByDesc(LmsPlanScheduleDO::getStartTime)
-                .orderByDesc(LmsPlanScheduleDO::getId));
+                .betweenIfPresent(LmsPlanScheduleDO::getStartTime, reqVO.getStartTime());
+        boolean lecturerPresent = CollUtil.isNotEmpty(lecturerIds);
+        boolean planPresent = CollUtil.isNotEmpty(planIds);
+        if (lecturerPresent && planPresent) {
+            query.and(wrapper -> wrapper.in(LmsPlanScheduleDO::getLecturerId, lecturerIds)
+                    .or().in(LmsPlanScheduleDO::getPlanId, planIds));
+        } else if (lecturerPresent) {
+            query.in(LmsPlanScheduleDO::getLecturerId, lecturerIds);
+        } else if (planPresent) {
+            query.in(LmsPlanScheduleDO::getPlanId, planIds);
+        }
+        query.orderByDesc(LmsPlanScheduleDO::getStartTime).orderByDesc(LmsPlanScheduleDO::getId);
+        return selectPage(reqVO, query);
     }
 
     default List<LmsPlanScheduleDO> selectListByPlanIds(Collection<Long> planIds) {
