@@ -6,7 +6,6 @@ import lombok.Data;
 
 import java.util.List;
 
-// TODO DONE @AI：应该拆分 reqBO、resoBO，看看为什么没有遵循噢。agents md 检查下；本类只是 buildTripPlan 的输出，没有对应入参，已改名为 TmsTripPlanRespBO，不需要拆分；其余未带后缀的 BO 一并按用途改名
 /**
  * TMS 派车方案 Response BO
  *
