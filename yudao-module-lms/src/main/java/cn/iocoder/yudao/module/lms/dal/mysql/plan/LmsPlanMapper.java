@@ -100,6 +100,21 @@ public interface LmsPlanMapper extends BaseMapperX<LmsPlanDO> {
                 .apply("({0} = 0 OR enrolled_count <= {0})", updateObj.getMaxCount()));
     }
 
+    /**
+     * 更新计划的最新班务公告，支持清空公告发布时间
+     *
+     * @param id         计划编号
+     * @param notice     公告内容
+     * @param noticeTime 公告发布时间
+     * @return 更新的行数
+     */
+    default int updateLatestNotice(Long id, String notice, LocalDateTime noticeTime) {
+        LmsPlanDO updateObj = new LmsPlanDO().setNotice(notice).setNoticeTime(noticeTime);
+        return update(updateObj, new LambdaUpdateWrapperX<LmsPlanDO>()
+                .setNullIfAbsent(updateObj, LmsPlanDO::getNoticeTime)
+                .eq(LmsPlanDO::getId, id));
+    }
+
     default int deleteByIdAndStatus(Long id, Integer status) {
         return delete(new LambdaQueryWrapperX<LmsPlanDO>()
                 .eq(LmsPlanDO::getId, id).eq(LmsPlanDO::getStatus, status));

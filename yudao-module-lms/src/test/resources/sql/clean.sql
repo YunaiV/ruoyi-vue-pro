@@ -8,6 +8,8 @@ DELETE FROM `lms_plan_course`;
 DELETE FROM `lms_plan_user`;
 DELETE FROM `lms_plan_schedule`;
 DELETE FROM `lms_plan_attendance`;
+DELETE FROM `lms_plan_notice`;
+DELETE FROM `lms_plan_discussion`;
 DELETE FROM `lms_homework_record`;
 DELETE FROM `lms_course_qa`;
 DELETE FROM `lms_certificate_template`;

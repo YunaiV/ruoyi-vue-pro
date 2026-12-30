@@ -113,6 +113,15 @@ public interface LmsPlanService {
     void updatePlanEnrolledCountDecr(Long id, int count);
 
     /**
+     * 更新计划的最新班务公告，兼容单条公告的展示
+     *
+     * @param id         计划编号
+     * @param notice     公告内容，为空时清空公告
+     * @param noticeTime 公告发布时间，为空时清空发布时间
+     */
+    void updatePlanLatestNotice(Long id, String notice, LocalDateTime noticeTime);
+
+    /**
      * 校验培训计划存在
      *
      * @param id 计划编号

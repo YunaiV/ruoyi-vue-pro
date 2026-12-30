@@ -76,6 +76,12 @@ public interface ErrorCodeConstants {
     ErrorCode ATTENDANCE_SIGN_NOT_OPEN = new ErrorCode(1_081_002_301, "当前不在签到时间内");
     ErrorCode ATTENDANCE_SIGN_CODE_INVALID = new ErrorCode(1_081_002_302, "签到口令不正确，或已失效");
     ErrorCode ATTENDANCE_ALREADY_SIGNED = new ErrorCode(1_081_002_304, "已签到，请勿重复签到");
+    ErrorCode PLAN_NOTICE_NOT_EXISTS = new ErrorCode(1_081_002_400, "培训计划公告不存在");
+    ErrorCode PLAN_DISCUSSION_NOT_EXISTS = new ErrorCode(1_081_002_500, "培训计划讨论不存在");
+    ErrorCode PLAN_DISCUSSION_NOT_TOPIC = new ErrorCode(1_081_002_501, "只能对讨论主题执行该操作");
+    ErrorCode PLAN_DISCUSSION_HIDDEN = new ErrorCode(1_081_002_502, "该讨论已被隐藏");
+    ErrorCode PLAN_DISCUSSION_DELETE_DENIED = new ErrorCode(1_081_002_503, "只能删除本人发布的讨论");
+    ErrorCode PLAN_DISCUSSION_NO_ACCESS = new ErrorCode(1_081_002_504, "仅本培训计划的学员可参与班级讨论");
 
     // ========== 教学管理 1-081-003-000 ==========
     ErrorCode HOMEWORK_NOT_EXISTS = new ErrorCode(1_081_003_000, "作业提交记录不存在");

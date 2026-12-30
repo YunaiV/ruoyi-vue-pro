@@ -27,5 +27,13 @@ public interface LmsNotifyTemplateConstants {
      * 培训计划开班提醒
      */
     String PLAN_START_REMIND = "lms_plan_start_remind";
+    /**
+     * 培训计划公告
+     */
+    String PLAN_NOTICE = "lms_plan_notice";
+    /**
+     * 培训计划讨论提及
+     */
+    String PLAN_DISCUSSION_MENTION = "lms_plan_discussion_mention";
 
 }

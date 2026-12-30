@@ -245,4 +245,21 @@ public interface LmsPlanUserService {
      */
     List<LmsPlanUserDO> getActivePlanUserListByUserId(Long userId);
 
+    /**
+     * 查询计划有效的学员列表，不包含已退班
+     *
+     * @param planId 计划编号
+     * @return 计划学员列表
+     */
+    List<LmsPlanUserDO> getActivePlanUserListByPlanId(Long planId);
+
+    /**
+     * 校验用户是计划的有效学员，不包含已退班；用于学员端的公告与班级讨论
+     *
+     * @param planId 计划编号
+     * @param userId 学员用户编号
+     * @return 计划学员
+     */
+    LmsPlanUserDO validateActivePlanUser(Long planId, Long userId);
+
 }

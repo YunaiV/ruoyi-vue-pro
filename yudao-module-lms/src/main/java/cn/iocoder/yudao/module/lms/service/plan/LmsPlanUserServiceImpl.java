@@ -758,4 +758,18 @@ public class LmsPlanUserServiceImpl implements LmsPlanUserService {
         return planUserMapper.selectListByUserIdAndStatuses(userId, LmsPlanUserStatusEnum.ACTIVE_STATUSES);
     }
 
+    @Override
+    public List<LmsPlanUserDO> getActivePlanUserListByPlanId(Long planId) {
+        return planUserMapper.selectListByPlanIdAndStatuses(planId, LmsPlanUserStatusEnum.ACTIVE_STATUSES);
+    }
+
+    @Override
+    public LmsPlanUserDO validateActivePlanUser(Long planId, Long userId) {
+        LmsPlanUserDO planUser = planUserMapper.selectByPlanIdAndUserId(planId, userId);
+        if (planUser == null || !LmsPlanUserStatusEnum.ACTIVE_STATUSES.contains(planUser.getStatus())) {
+            throw exception(PLAN_DISCUSSION_NO_ACCESS);
+        }
+        return planUser;
+    }
+
 }

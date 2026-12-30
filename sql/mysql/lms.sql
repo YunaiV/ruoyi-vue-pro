@@ -1,5 +1,5 @@
 -- ==============================================================================
--- yudao-module-lms V1.0 终审冻结版全量 DDL（19 张物理表 · 10 项 P0 全部闭环）
+-- yudao-module-lms V1.0 终审冻结版全量 DDL（21 张物理表 · 10 项 P0 全部闭环）
 -- 规范基线：0 外键 / 0 CHECK / 0 生成列（100% 兼容 MySQL 5.7/8.0、PG、达梦、人大金仓）
 -- 唯一性约定：所有表都不建业务唯一索引，由 Service 常规校验保证
 -- 删除策略硬约定（严禁违背）：
@@ -10,7 +10,7 @@
 --   2. 常规逻辑删除：
 --      lms_category / lms_course / lms_course_chapter / lms_course_lesson /
 --      lms_lecturer / lms_plan / lms_plan_course / lms_plan_schedule / lms_course_qa /
---      lms_certificate_template / lms_favorite / lms_lesson_note
+--      lms_certificate_template / lms_favorite / lms_lesson_note / lms_plan_notice / lms_plan_discussion
 -- ==============================================================================
 
 -- ==================== 一、课程与讲师域（5 表） ====================
@@ -130,7 +130,7 @@ CREATE TABLE IF NOT EXISTS `lms_lecturer` (
   KEY `idx_tenant_name` (`tenant_id`, `name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='LMS 讲师表（独立菜单）';
 
--- ==================== 二、培训实施域（5 表 · 方案 A 合一） ====================
+-- ==================== 二、培训实施域（7 表 · 方案 A 合一） ====================
 
 CREATE TABLE IF NOT EXISTS `lms_plan` (
   `id`                      bigint       NOT NULL AUTO_INCREMENT COMMENT '计划编号',
@@ -268,6 +268,48 @@ CREATE TABLE IF NOT EXISTS `lms_plan_attendance` (
   KEY `idx_schedule_user` (`tenant_id`, `schedule_id`, `user_id`),
   KEY `idx_plan_user_status` (`tenant_id`, `plan_id`, `user_id`, `status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='LMS 培训签到表（永不删行）';
+
+CREATE TABLE IF NOT EXISTS `lms_plan_notice` (
+  `id`                bigint        NOT NULL AUTO_INCREMENT COMMENT '公告编号',
+  `plan_id`           bigint        NOT NULL COMMENT '计划编号',
+  `title`             varchar(100)  NOT NULL COMMENT '公告标题',
+  `content`           varchar(2000) NOT NULL COMMENT '公告内容',
+  `top`               bit(1)        NOT NULL DEFAULT b'0' COMMENT '是否置顶',
+  `send_notify`       bit(1)        NOT NULL DEFAULT b'0' COMMENT '是否向在训学员发送站内信',
+  `notify_count`      int           NOT NULL DEFAULT 0 COMMENT '站内信发送成功人数',
+  `publisher_user_id` bigint        NOT NULL COMMENT '发布人用户编号',
+  `creator`           varchar(64)   DEFAULT '' COMMENT '创建者',
+  `create_time`       datetime      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater`           varchar(64)   DEFAULT '' COMMENT '更新者',
+  `update_time`       datetime      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted`           bit(1)        NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  `tenant_id`         bigint        NOT NULL DEFAULT 0 COMMENT '租户编号',
+  PRIMARY KEY (`id`),
+  KEY `idx_tenant_plan_top_time` (`tenant_id`, `plan_id`, `top`, `create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='LMS 培训计划公告表';
+
+CREATE TABLE IF NOT EXISTS `lms_plan_discussion` (
+  `id`               bigint        NOT NULL AUTO_INCREMENT COMMENT '讨论编号',
+  `plan_id`          bigint        NOT NULL COMMENT '计划编号',
+  `parent_id`        bigint        NOT NULL DEFAULT 0 COMMENT '所属主题编号，0 表示主题',
+  `user_id`          bigint        NOT NULL COMMENT '发布人用户编号',
+  `title`            varchar(100)  NOT NULL DEFAULT '' COMMENT '主题标题；回复为空',
+  `content`          varchar(2000) NOT NULL COMMENT '内容',
+  `mention_user_ids` json          NULL COMMENT '提及的用户编号数组',
+  `reply_count`      int           NOT NULL DEFAULT 0 COMMENT '未隐藏回复数（仅主题维护）',
+  `last_reply_time`  datetime      NULL DEFAULT NULL COMMENT '最近回复时间（仅主题维护，发布时取发布时间）',
+  `top`              bit(1)        NOT NULL DEFAULT b'0' COMMENT '是否置顶（仅主题）',
+  `hidden`           bit(1)        NOT NULL DEFAULT b'0' COMMENT '是否隐藏',
+  `creator`          varchar(64)   DEFAULT '' COMMENT '创建者',
+  `create_time`      datetime      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater`          varchar(64)   DEFAULT '' COMMENT '更新者',
+  `update_time`      datetime      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted`          bit(1)        NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  `tenant_id`        bigint        NOT NULL DEFAULT 0 COMMENT '租户编号',
+  PRIMARY KEY (`id`),
+  KEY `idx_tenant_plan_parent_top_time` (`tenant_id`, `plan_id`, `parent_id`, `top`, `last_reply_time`),
+  KEY `idx_tenant_parent` (`tenant_id`, `parent_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='LMS 培训计划讨论表';
 
 -- ==================== 三、教学互动域（2 表） ====================
 
@@ -723,3 +765,11 @@ FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `system_notify_template` WHERE `code` 
 INSERT INTO `system_notify_template` (`name`, `code`, `nickname`, `content`, `type`, `params`, `status`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
 SELECT 'LMS 培训计划开班提醒', 'lms_plan_start_remind', '培训中心', '您参加的培训计划【{planName}】将于 {startTime} 开班，请提前安排时间按时参加。', 1, '["planName","startTime"]', 0, '', '1', '2026-12-29 00:00:00', '1', '2026-12-29 00:00:00', b'0'
 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `system_notify_template` WHERE `code` = 'lms_plan_start_remind' AND `deleted` = b'0');
+
+INSERT INTO `system_notify_template` (`name`, `code`, `nickname`, `content`, `type`, `params`, `status`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+SELECT 'LMS 培训计划公告', 'lms_plan_notice', '培训中心', '培训计划【{planName}】发布新公告「{title}」：{content}', 1, '["planName","title","content"]', 0, '', '1', '2026-12-30 00:00:00', '1', '2026-12-30 00:00:00', b'0'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `system_notify_template` WHERE `code` = 'lms_plan_notice' AND `deleted` = b'0');
+
+INSERT INTO `system_notify_template` (`name`, `code`, `nickname`, `content`, `type`, `params`, `status`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+SELECT 'LMS 培训计划讨论提及', 'lms_plan_discussion_mention', '培训中心', '{senderName} 在培训计划【{planName}】的讨论中提到了你：{content}', 1, '["senderName","planName","content"]', 0, '', '1', '2026-12-30 00:00:00', '1', '2026-12-30 00:00:00', b'0'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `system_notify_template` WHERE `code` = 'lms_plan_discussion_mention' AND `deleted` = b'0');

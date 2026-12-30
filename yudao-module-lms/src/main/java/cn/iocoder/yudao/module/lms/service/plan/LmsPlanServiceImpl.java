@@ -461,6 +461,11 @@ public class LmsPlanServiceImpl implements LmsPlanService {
     }
 
     @Override
+    public void updatePlanLatestNotice(Long id, String notice, LocalDateTime noticeTime) {
+        planMapper.updateLatestNotice(id, StrUtil.nullToEmpty(notice), noticeTime);
+    }
+
+    @Override
     public LmsPlanDO validatePlanExists(Long id) {
         LmsPlanDO plan = planMapper.selectById(id);
         if (plan == null) {
