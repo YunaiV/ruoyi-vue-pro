@@ -7,12 +7,15 @@ import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
 import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.framework.common.util.object.PageUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.course.LmsPortalMyCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentAssignReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentFunnelReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentMatrixPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentPageReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentRiskPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentUpdateDeadlineReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
@@ -21,15 +24,20 @@ import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsLessonRecordDO;
 import cn.iocoder.yudao.module.lms.dal.mysql.study.LmsEnrollmentMapper;
+import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentRiskTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
 import cn.iocoder.yudao.module.lms.service.certificate.LmsCertificateService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentFunnelRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentGroupStatRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentMatrixRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentRiskRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserRankRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserSummaryRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsLessonRecordStatRespBO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -46,6 +54,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -60,6 +69,7 @@ import java.util.function.Function;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
@@ -95,6 +105,18 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
             .thenComparing(enrollment -> LmsEnrollmentStatusEnum.FINISHED.getStatus().equals(enrollment.getStatus()))
             .thenComparing(enrollment -> ObjUtil.defaultIfNull(enrollment.getFinishedLessonCount(), 0))
             .thenComparing(LmsEnrollmentDO::getId);
+    /**
+     * 静默天数阈值的默认值，单位：天
+     */
+    private static final int DEFAULT_SILENT_DAYS = 7;
+    /**
+     * 临期预警的天数，截止时间在该天数内的未完成选课为临期预警
+     */
+    private static final int EXPIRING_DAYS = 3;
+    /**
+     * 进度过半的百分比
+     */
+    private static final BigDecimal HALF_PROGRESS = new BigDecimal("50");
 
     @Resource
     private LmsEnrollmentMapper enrollmentMapper;
@@ -114,6 +136,9 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
     private LmsCertificateService certificateService;
     @Resource
     private LmsCreditRecordService creditRecordService;
+    @Resource
+    @Lazy // 延迟，避免循环依赖报错
+    private LmsPlanService planService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -680,12 +705,7 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
             userIds = convertSet(users, AdminUserRespDTO::getId);
         }
         // 1.2 按部门过滤学员，包含子部门
-        Set<Long> deptIds = null;
-        if (pageReqVO.getDeptId() != null) {
-            List<DeptRespDTO> childDepts = deptApi.getChildDeptList(pageReqVO.getDeptId());
-            deptIds = convertSet(childDepts, DeptRespDTO::getId);
-            deptIds.add(pageReqVO.getDeptId());
-        }
+        Set<Long> deptIds = getDeptIdsWithChildren(pageReqVO.getDeptId());
 
         // 2. 查询选课分页
         return enrollmentMapper.selectPage(pageReqVO, userIds, deptIds);
@@ -779,6 +799,207 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
         return new LmsEnrollmentMatrixRespBO.Row().setUserId(user.getId()).setNickname(user.getNickname())
                 .setDeptId(user.getDeptId()).setEnrolledCourseCount(enrollmentMap.size())
                 .setFinishedCourseCount(finishedCount).setAvgProgress(avgProgress).setEnrollmentMap(enrollmentMap);
+    }
+
+    @Override
+    public LmsEnrollmentFunnelRespBO getEnrollmentFunnel(LmsEnrollmentFunnelReqVO reqVO) {
+        // 1. 查询有效选课；按部门过滤时包含子部门
+        List<LmsEnrollmentDO> enrollments = enrollmentMapper.selectActiveList(reqVO.getCourseId(), reqVO.getPlanId(),
+                getDeptIdsWithChildren(reqVO.getDeptId()));
+
+        // 2.1 汇总转化漏斗：选课、开课、进度过半、完课
+        int enrolledCount = enrollments.size();
+        int startedCount = filterList(enrollments, LmsEnrollmentServiceImpl::isStarted).size();
+        int halfFinishedCount = filterList(enrollments, enrollment -> isFinished(enrollment)
+                || NumberUtils.zeroIfNull(enrollment.getProgress()).compareTo(HALF_PROGRESS) >= 0).size();
+        int finishedCount = filterList(enrollments, LmsEnrollmentServiceImpl::isFinished).size();
+        // 2.2 汇总未完成选课的风险：静默未学、已逾期、临期预警；风险总人数按选课去重
+        int silentDays = ObjUtil.defaultIfNull(reqVO.getSilentDays(), DEFAULT_SILENT_DAYS);
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime silentThreshold = now.minusDays(silentDays);
+        LocalDateTime expiringThreshold = now.plusDays(EXPIRING_DAYS);
+        Map<Integer, Integer> riskCountMap = new HashMap<>(); // key：风险类型；value：人数
+        int riskCount = 0;
+        List<LmsEnrollmentDO> unfinishedEnrollments = filterList(enrollments,
+                enrollment -> LmsEnrollmentStatusEnum.UNFINISHED_STATUSES.contains(enrollment.getStatus()));
+        for (LmsEnrollmentDO enrollment : unfinishedEnrollments) {
+            List<Integer> riskTypes = getRiskTypes(enrollment, now, silentThreshold, expiringThreshold);
+            riskTypes.forEach(riskType -> riskCountMap.merge(riskType, 1, Integer::sum));
+            if (CollUtil.isNotEmpty(riskTypes)) {
+                riskCount++;
+            }
+        }
+
+        // 3. 拼接漏斗；指定课程时返回逐课时流失分布，只指定计划时返回计划内逐课程完课分布
+        LmsEnrollmentFunnelRespBO funnel = new LmsEnrollmentFunnelRespBO().setEnrolledCount(enrolledCount)
+                .setStartedCount(startedCount).setHalfFinishedCount(halfFinishedCount).setFinishedCount(finishedCount)
+                .setStartRate(getConversionRate(startedCount, enrolledCount))
+                .setHalfFinishRate(getConversionRate(halfFinishedCount, enrolledCount))
+                .setFinishRate(getConversionRate(finishedCount, enrolledCount))
+                .setSilentCount(riskCountMap.getOrDefault(LmsEnrollmentRiskTypeEnum.SILENT.getType(), 0))
+                .setOverdueCount(riskCountMap.getOrDefault(LmsEnrollmentRiskTypeEnum.OVERDUE.getType(), 0))
+                .setExpiringCount(riskCountMap.getOrDefault(LmsEnrollmentRiskTypeEnum.EXPIRING.getType(), 0))
+                .setRiskCount(riskCount).setSilentDays(silentDays)
+                .setLessonDropoffs(Collections.emptyList()).setCourseDropoffs(Collections.emptyList());
+        if (reqVO.getCourseId() != null) {
+            funnel.setLessonDropoffs(buildLessonDropoffList(reqVO.getCourseId(), enrollments));
+        } else if (reqVO.getPlanId() != null) {
+            funnel.setCourseDropoffs(buildCourseDropoffList(reqVO.getPlanId(), enrollments));
+        }
+        return funnel;
+    }
+
+    /**
+     * 构建单课程逐课时流失分布，按章节与课时顺序；只统计已发布的课时
+     *
+     * @param courseId    课程编号
+     * @param enrollments 课程的有效选课列表
+     * @return 逐课时流失分布
+     */
+    private List<LmsEnrollmentFunnelRespBO.LessonDropoff> buildLessonDropoffList(Long courseId, List<LmsEnrollmentDO> enrollments) {
+        // 1. 查询课时，以及按课时统计的学习记录
+        List<LmsCourseLessonDO> lessons = courseLessonService.getPublishedLessonListByCourseId(courseId);
+        Map<Long, LmsLessonRecordStatRespBO> statMap = learnService.getLessonRecordStatMapByCourseIdAndEnrollmentIds(
+                courseId, convertSet(enrollments, LmsEnrollmentDO::getId));
+
+        // 2. 逐课时计算完成率与流失人数；第 1 课时以有效选课总数为基准，后续以上一课时的完成人数为基准
+        List<LmsEnrollmentFunnelRespBO.LessonDropoff> dropoffs = new ArrayList<>(lessons.size());
+        int prevFinishedCount = enrollments.size();
+        for (LmsCourseLessonDO lesson : lessons) {
+            LmsLessonRecordStatRespBO stat = statMap.get(lesson.getId());
+            int lessonStartedCount = stat != null ? ObjUtil.defaultIfNull(stat.getStartedCount(), 0) : 0;
+            int lessonFinishedCount = stat != null ? ObjUtil.defaultIfNull(stat.getFinishedCount(), 0) : 0;
+            dropoffs.add(new LmsEnrollmentFunnelRespBO.LessonDropoff().setLessonId(lesson.getId())
+                    .setLessonName(lesson.getName()).setChapterId(lesson.getChapterId())
+                    .setStartedCount(lessonStartedCount).setFinishedCount(lessonFinishedCount)
+                    .setFinishRate(getConversionRate(lessonFinishedCount, enrollments.size()))
+                    .setDropoffCount(Math.max(prevFinishedCount - lessonFinishedCount, 0)));
+            prevFinishedCount = lessonFinishedCount;
+        }
+        return dropoffs;
+    }
+
+    /**
+     * 构建培训计划内逐课程完课分布，按计划课程顺序；计划不存在或没有课程时返回空列表
+     *
+     * @param planId      计划编号
+     * @param enrollments 计划的有效选课列表
+     * @return 逐课程完课分布
+     */
+    private List<LmsEnrollmentFunnelRespBO.CourseDropoff> buildCourseDropoffList(Long planId, List<LmsEnrollmentDO> enrollments) {
+        List<LmsPlanCourseDO> planCourses = planService.getPlanCourseListByPlanIds(Collections.singleton(planId));
+        Map<Long, List<LmsEnrollmentDO>> enrollmentMap = convertMultiMap(enrollments, LmsEnrollmentDO::getCourseId);
+        return convertList(planCourses, planCourse -> {
+            List<LmsEnrollmentDO> courseEnrollments = enrollmentMap.getOrDefault(planCourse.getCourseId(), Collections.emptyList());
+            int courseFinishedCount = filterList(courseEnrollments, LmsEnrollmentServiceImpl::isFinished).size();
+            return new LmsEnrollmentFunnelRespBO.CourseDropoff().setCourseId(planCourse.getCourseId())
+                    .setRequired(planCourse.getRequired()).setEnrolledCount(courseEnrollments.size())
+                    .setStartedCount(filterList(courseEnrollments, LmsEnrollmentServiceImpl::isStarted).size())
+                    .setFinishedCount(courseFinishedCount)
+                    .setFinishRate(getConversionRate(courseFinishedCount, courseEnrollments.size()));
+        });
+    }
+
+    @Override
+    public PageResult<LmsEnrollmentRiskRespBO> getEnrollmentRiskPage(LmsEnrollmentRiskPageReqVO pageReqVO) {
+        // 1.1 按昵称过滤学员
+        Set<Long> userIds = null;
+        if (StrUtil.isNotBlank(pageReqVO.getNickname())) {
+            List<AdminUserRespDTO> users = adminUserApi.getUserListByNickname(pageReqVO.getNickname());
+            if (CollUtil.isEmpty(users)) {
+                return PageResult.empty();
+            }
+            userIds = convertSet(users, AdminUserRespDTO::getId);
+        }
+        // 1.2 计算风险的时间阈值
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime silentThreshold = now.minusDays(ObjUtil.defaultIfNull(pageReqVO.getSilentDays(), DEFAULT_SILENT_DAYS));
+        LocalDateTime expiringThreshold = now.plusDays(EXPIRING_DAYS);
+
+        // 2. 查询风险选课分页；按部门过滤时包含子部门
+        PageResult<LmsEnrollmentDO> pageResult = enrollmentMapper.selectRiskPage(pageReqVO, userIds,
+                getDeptIdsWithChildren(pageReqVO.getDeptId()), silentThreshold, now, expiringThreshold);
+
+        // 3. 计算已静默天数与命中的风险类型
+        List<LmsEnrollmentRiskRespBO> list = convertList(pageResult.getList(), enrollment -> new LmsEnrollmentRiskRespBO()
+                .setEnrollment(enrollment).setInactiveDays(getInactiveDays(enrollment, now))
+                .setRiskTypes(getRiskTypes(enrollment, now, silentThreshold, expiringThreshold)));
+        return new PageResult<>(list, pageResult.getTotal());
+    }
+
+    /**
+     * 获得部门及其子部门的编号集合
+     *
+     * @param deptId 部门编号
+     * @return 部门编号集合；部门编号为空时返回 null，表示不按部门过滤
+     */
+    private Set<Long> getDeptIdsWithChildren(Long deptId) {
+        if (deptId == null) {
+            return null;
+        }
+        Set<Long> deptIds = convertSet(deptApi.getChildDeptList(deptId), DeptRespDTO::getId);
+        deptIds.add(deptId);
+        return deptIds;
+    }
+
+    /**
+     * 获得未完成选课命中的风险类型，按已逾期、临期预警、静默未学排序
+     *
+     * @param enrollment        未完成的选课
+     * @param now               当前时间
+     * @param silentThreshold   静默时间阈值
+     * @param expiringThreshold 临期时间阈值
+     * @return 风险类型列表；没有命中时为空列表
+     */
+    private static List<Integer> getRiskTypes(LmsEnrollmentDO enrollment, LocalDateTime now,
+                                              LocalDateTime silentThreshold, LocalDateTime expiringThreshold) {
+        List<Integer> riskTypes = new ArrayList<>();
+        // 已逾期：截止时间早于当前时间；临期预警：截止时间在当前时间与临期时间阈值之间
+        LocalDateTime deadline = enrollment.getDeadline();
+        if (deadline != null) {
+            if (deadline.isBefore(now)) {
+                riskTypes.add(LmsEnrollmentRiskTypeEnum.OVERDUE.getType());
+            } else if (LocalDateTimeUtils.isBeforeOrEqual(deadline, expiringThreshold)) {
+                riskTypes.add(LmsEnrollmentRiskTypeEnum.EXPIRING.getType());
+            }
+        }
+        // 静默未学：最近学习时间（从未学习时为选课时间）不晚于静默时间阈值
+        LocalDateTime baseTime = ObjUtil.defaultIfNull(enrollment.getLastStudyTime(), enrollment.getCreateTime());
+        if (baseTime != null && LocalDateTimeUtils.isBeforeOrEqual(baseTime, silentThreshold)) {
+            riskTypes.add(LmsEnrollmentRiskTypeEnum.SILENT.getType());
+        }
+        return riskTypes;
+    }
+
+    /**
+     * 获得选课的已静默天数：从最近学习时间起算，从未学习时从选课时间起算
+     *
+     * @param enrollment 选课
+     * @param now        当前时间
+     * @return 已静默天数，最小为 0
+     */
+    private static int getInactiveDays(LmsEnrollmentDO enrollment, LocalDateTime now) {
+        LocalDateTime baseTime = ObjUtil.defaultIfNull(enrollment.getLastStudyTime(), enrollment.getCreateTime());
+        return baseTime == null ? 0 : (int) Math.max(ChronoUnit.DAYS.between(baseTime, now), 0);
+    }
+
+    /**
+     * 计算转化率，单位：%，保留 2 位小数并四舍五入
+     *
+     * @param count 数量
+     * @param total 总数，为 0 时返回 {@link BigDecimal#ZERO}
+     * @return 转化率
+     */
+    private static BigDecimal getConversionRate(int count, int total) {
+        return NumberUtils.getRate((long) count, (long) total, 2);
+    }
+
+    private static boolean isStarted(LmsEnrollmentDO enrollment) {
+        return LmsEnrollmentStatusEnum.LEARNING.getStatus().equals(enrollment.getStatus()) || isFinished(enrollment);
+    }
+
+    private static boolean isFinished(LmsEnrollmentDO enrollment) {
+        return LmsEnrollmentStatusEnum.FINISHED.getStatus().equals(enrollment.getStatus());
     }
 
     @Override

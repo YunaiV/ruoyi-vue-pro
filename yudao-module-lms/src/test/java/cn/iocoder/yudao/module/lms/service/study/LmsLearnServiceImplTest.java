@@ -49,6 +49,7 @@ import cn.iocoder.yudao.module.lms.service.plan.LmsPlanServiceImpl;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserServiceImpl;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsLearnRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsLessonAccessRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsLessonRecordStatRespBO;
 import cn.iocoder.yudao.module.lms.service.teaching.LmsHomeworkService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
@@ -1086,6 +1087,33 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
         expected.put(LocalDate.of(2026, 12, 20), 2);
         expected.put(LocalDate.of(2026, 12, 21), 2);
         assertEquals(expected, countMap);
+    }
+
+    @Test
+    public void testGetLessonRecordStatMapByCourseIdAndEnrollmentIds() {
+        // mock 数据：选课 1、2 在课时 1 的记录（1 条已完成），选课 2 在课时 2 的已完成记录
+        createLessonRecord(new LmsLessonRecordDO().setEnrollmentId(1L).setLessonId(1L).setFinished(true));
+        createLessonRecord(new LmsLessonRecordDO().setEnrollmentId(2L).setUserId(OTHER_STUDENT_ID).setLessonId(1L));
+        createLessonRecord(new LmsLessonRecordDO().setEnrollmentId(2L).setUserId(OTHER_STUDENT_ID).setLessonId(2L).setFinished(true));
+        // mock 数据：未指定的选课、其他课程的记录不统计
+        createLessonRecord(new LmsLessonRecordDO().setEnrollmentId(3L).setUserId(102L).setLessonId(1L).setFinished(true));
+        createLessonRecord(new LmsLessonRecordDO().setEnrollmentId(1L).setCourseId(2L).setLessonId(3L).setFinished(true));
+
+        // 调用
+        Map<Long, LmsLessonRecordStatRespBO> statMap = learnService.getLessonRecordStatMapByCourseIdAndEnrollmentIds(1L,
+                Arrays.asList(1L, 2L));
+        // 断言：按课时统计开始学习人数与完成人数
+        assertEquals(new HashSet<>(Arrays.asList(1L, 2L)), statMap.keySet());
+        assertEquals(2, statMap.get(1L).getStartedCount());
+        assertEquals(1, statMap.get(1L).getFinishedCount());
+        assertEquals(1, statMap.get(2L).getStartedCount());
+        assertEquals(1, statMap.get(2L).getFinishedCount());
+
+        // 调用：选课编号为空
+        Map<Long, LmsLessonRecordStatRespBO> emptyMap = learnService.getLessonRecordStatMapByCourseIdAndEnrollmentIds(1L,
+                Collections.emptyList());
+        // 断言：返回空 Map
+        assertTrue(emptyMap.isEmpty());
     }
 
     private LmsCourseDO createCourse() {

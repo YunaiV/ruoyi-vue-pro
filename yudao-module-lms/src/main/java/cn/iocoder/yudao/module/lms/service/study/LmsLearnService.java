@@ -10,9 +10,11 @@ import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsLessonRecordDO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsLearnRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsLessonAccessRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsLessonRecordStatRespBO;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -191,5 +193,15 @@ public interface LmsLearnService {
      * @return 活跃课时数 Map，KEY 为日期；没有活跃的日期不返回
      */
     Map<LocalDate, Integer> getDailyActivityCountMapByUserId(Long userId, LocalDateTime beginTime);
+
+    /**
+     * 按课时统计指定选课在课程下的开始学习人数与完成人数
+     *
+     * @param courseId      课程编号
+     * @param enrollmentIds 选课编号列表
+     * @return 统计 Map，KEY 为课时编号；没有学习记录的课时不返回
+     */
+    Map<Long, LmsLessonRecordStatRespBO> getLessonRecordStatMapByCourseIdAndEnrollmentIds(Long courseId,
+                                                                                         Collection<Long> enrollmentIds);
 
 }

@@ -3,11 +3,13 @@ package cn.iocoder.yudao.module.lms.dal.mysql.study;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.lesson.LmsLessonRecordPageReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsLessonRecordDO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsLessonRecordStatRespBO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
@@ -72,6 +74,23 @@ public interface LmsLessonRecordMapper extends BaseMapperX<LmsLessonRecordDO> {
                 .ge(LmsLessonRecordDO::getPlanId, LmsEnrollmentDO.PLAN_ID_NONE)
                 .and(wrapper -> wrapper.ge(LmsLessonRecordDO::getLastHeartbeatTime, beginTime)
                         .or().ge(LmsLessonRecordDO::getFinishTime, beginTime)));
+    }
+
+    /**
+     * 按课时统计指定选课在课程下的开始学习人数与完成人数
+     *
+     * @param courseId      课程编号
+     * @param enrollmentIds 选课编号列表，不能为空
+     * @return 统计结果
+     */
+    default List<LmsLessonRecordStatRespBO> selectStatGroupByLessonId(Long courseId, Collection<Long> enrollmentIds) {
+        List<Map<String, Object>> rows = selectMaps(new QueryWrapper<LmsLessonRecordDO>()
+                .select("lesson_id AS lessonId", "COUNT(*) AS startedCount",
+                        "COALESCE(SUM(CASE WHEN finished = true THEN 1 ELSE 0 END), 0) AS finishedCount")
+                .eq("course_id", courseId)
+                .in("enrollment_id", enrollmentIds)
+                .groupBy("lesson_id"));
+        return BeanUtils.toBean(rows, LmsLessonRecordStatRespBO.class);
     }
 
     default int deleteListByEnrollmentIdAndPlanId(Long enrollmentId, Long planId) {

@@ -11,11 +11,14 @@ import cn.iocoder.yudao.framework.mybatis.core.query.LambdaUpdateWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.util.SqlDialectUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.course.LmsPortalMyCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentPageReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentRiskPageReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
+import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentRiskTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentGroupStatRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserRankRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserSummaryRespBO;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -27,6 +30,7 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
@@ -329,6 +333,72 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
                 .ge(LmsEnrollmentDO::getPlanId, LmsEnrollmentDO.PLAN_ID_NONE)
                 .orderByDesc(LmsEnrollmentDO::getLastStudyTime)
                 .orderByDesc(LmsEnrollmentDO::getId), limit);
+    }
+
+    /**
+     * 查询有效选课，不含退课与试学
+     *
+     * @param courseId 课程编号；为空时不过滤
+     * @param planId   计划编号；为空时不过滤
+     * @param deptIds  部门编号列表；为空时不过滤
+     * @return 选课列表
+     */
+    default List<LmsEnrollmentDO> selectActiveList(Long courseId, Long planId, Collection<Long> deptIds) {
+        return selectList(new LambdaQueryWrapperX<LmsEnrollmentDO>()
+                .eqIfPresent(LmsEnrollmentDO::getCourseId, courseId)
+                .eqIfPresent(LmsEnrollmentDO::getPlanId, planId)
+                .inIfPresent(LmsEnrollmentDO::getDeptId, deptIds)
+                .in(LmsEnrollmentDO::getStatus, LmsEnrollmentStatusEnum.ACTIVE_STATUSES)
+                .ge(LmsEnrollmentDO::getPlanId, LmsEnrollmentDO.PLAN_ID_NONE));
+    }
+
+    /**
+     * 查询静默与风险的未完成选课分页，不含退课与试学；按最近学习时间、选课时间、编号升序，从未学习与静默最久的在前
+     *
+     * @param reqVO             分页查询
+     * @param userIds           学员用户编号列表；为空时不过滤
+     * @param deptIds           部门编号列表；为空时不过滤
+     * @param silentThreshold   静默时间阈值，最近学习时间（从未学习时为选课时间）不晚于它的为静默未学
+     * @param now               当前时间，截止时间早于它的为已逾期
+     * @param expiringThreshold 临期时间阈值，截止时间不早于当前时间且不晚于它的为临期预警
+     * @return 选课分页
+     */
+    default PageResult<LmsEnrollmentDO> selectRiskPage(LmsEnrollmentRiskPageReqVO reqVO, Collection<Long> userIds,
+                                                       Collection<Long> deptIds, LocalDateTime silentThreshold,
+                                                       LocalDateTime now, LocalDateTime expiringThreshold) {
+        // 1. 风险条件：静默未学、已逾期、临期预警
+        Consumer<LambdaQueryWrapper<LmsEnrollmentDO>> silent = wrapper -> wrapper
+                .le(LmsEnrollmentDO::getLastStudyTime, silentThreshold)
+                .or(nullWrapper -> nullWrapper.isNull(LmsEnrollmentDO::getLastStudyTime)
+                        .le(LmsEnrollmentDO::getCreateTime, silentThreshold));
+        Consumer<LambdaQueryWrapper<LmsEnrollmentDO>> overdue = wrapper -> wrapper
+                .lt(LmsEnrollmentDO::getDeadline, now);
+        Consumer<LambdaQueryWrapper<LmsEnrollmentDO>> expiring = wrapper -> wrapper
+                .ge(LmsEnrollmentDO::getDeadline, now)
+                .le(LmsEnrollmentDO::getDeadline, expiringThreshold);
+        Consumer<LambdaQueryWrapper<LmsEnrollmentDO>> risk;
+        if (LmsEnrollmentRiskTypeEnum.SILENT.getType().equals(reqVO.getRiskType())) {
+            risk = silent;
+        } else if (LmsEnrollmentRiskTypeEnum.OVERDUE.getType().equals(reqVO.getRiskType())) {
+            risk = overdue;
+        } else if (LmsEnrollmentRiskTypeEnum.EXPIRING.getType().equals(reqVO.getRiskType())) {
+            risk = expiring;
+        } else {
+            risk = wrapper -> wrapper.nested(silent).or(overdue).or(expiring);
+        }
+
+        // 2. 查询分页
+        return selectPage(reqVO, new LambdaQueryWrapperX<LmsEnrollmentDO>()
+                .eqIfPresent(LmsEnrollmentDO::getCourseId, reqVO.getCourseId())
+                .eqIfPresent(LmsEnrollmentDO::getPlanId, reqVO.getPlanId())
+                .inIfPresent(LmsEnrollmentDO::getUserId, userIds)
+                .inIfPresent(LmsEnrollmentDO::getDeptId, deptIds)
+                .in(LmsEnrollmentDO::getStatus, LmsEnrollmentStatusEnum.UNFINISHED_STATUSES)
+                .ge(LmsEnrollmentDO::getPlanId, LmsEnrollmentDO.PLAN_ID_NONE)
+                .and(risk)
+                .orderByAsc(LmsEnrollmentDO::getLastStudyTime)
+                .orderByAsc(LmsEnrollmentDO::getCreateTime)
+                .orderByAsc(LmsEnrollmentDO::getId));
     }
 
 }

@@ -10,21 +10,29 @@ import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentAssignReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentFunnelReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentFunnelRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentIdReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentMatrixPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentMatrixRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentResetReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentRespVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentRiskPageReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentRiskRespVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentUpdateDeadlineReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentUserSummaryRespVO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
+import cn.iocoder.yudao.module.lms.service.course.LmsCourseChapterService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanService;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentFunnelRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentMatrixRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentRiskRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserSummaryRespBO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
@@ -72,6 +80,8 @@ public class LmsEnrollmentController {
     private LmsEnrollmentService enrollmentService;
     @Resource
     private LmsCourseService courseService;
+    @Resource
+    private LmsCourseChapterService courseChapterService;
     @Resource
     private LmsPlanService planService;
 
@@ -133,6 +143,23 @@ public class LmsEnrollmentController {
             return line;
         });
         ExcelUtils.write(response, "部门学习进度矩阵.xls", "进度矩阵", head, data);
+    }
+
+    // TODO @AI：按照 agents md 规范，需要有 get 前缀么？
+    @GetMapping("/funnel")
+    @Operation(summary = "查询完课转化漏斗与逐课时流失分布")
+    @PreAuthorize("@ss.hasPermission('lms:study-archive:query')")
+    public CommonResult<LmsEnrollmentFunnelRespVO> getEnrollmentFunnel(@Valid LmsEnrollmentFunnelReqVO reqVO) {
+        LmsEnrollmentFunnelRespBO funnel = enrollmentService.getEnrollmentFunnel(reqVO);
+        return success(buildEnrollmentFunnel(funnel, reqVO.getCourseId()));
+    }
+
+    @GetMapping("/risk-page")
+    @Operation(summary = "查询静默与风险学员分页")
+    @PreAuthorize("@ss.hasPermission('lms:study-archive:query')")
+    public CommonResult<PageResult<LmsEnrollmentRiskRespVO>> getEnrollmentRiskPage(@Valid LmsEnrollmentRiskPageReqVO pageReqVO) {
+        PageResult<LmsEnrollmentRiskRespBO> pageResult = enrollmentService.getEnrollmentRiskPage(pageReqVO);
+        return success(new PageResult<>(buildEnrollmentRiskList(pageResult.getList()), pageResult.getTotal()));
     }
 
     // TODO @AI：按照 agents md 规范，需要有 get 前缀么？
@@ -242,6 +269,49 @@ public class LmsEnrollmentController {
             return respRow;
         });
         return new LmsEnrollmentMatrixRespVO().setCourses(courses).setList(rows).setTotal(matrix.getTotal());
+    }
+
+    private LmsEnrollmentFunnelRespVO buildEnrollmentFunnel(LmsEnrollmentFunnelRespBO funnel, Long courseId) {
+        LmsEnrollmentFunnelRespVO respVO = BeanUtils.toBean(funnel, LmsEnrollmentFunnelRespVO.class);
+        // 1. 逐课时流失：拼接章节名称
+        Map<Long, LmsCourseChapterDO> chapterMap = CollUtil.isEmpty(funnel.getLessonDropoffs()) ? Collections.emptyMap()
+                : convertMap(courseChapterService.getChapterListByCourseId(courseId), LmsCourseChapterDO::getId);
+        respVO.setLessonDropoffs(convertList(funnel.getLessonDropoffs(), dropoff -> {
+            LmsEnrollmentFunnelRespVO.LessonDropoff lessonDropoff = BeanUtils.toBean(dropoff, LmsEnrollmentFunnelRespVO.LessonDropoff.class);
+            MapUtils.findAndThen(chapterMap, dropoff.getChapterId(), chapter -> lessonDropoff.setChapterName(chapter.getName()));
+            return lessonDropoff;
+        }));
+        // 2. 计划内逐课程完课：拼接课程名称
+        Map<Long, LmsCourseDO> courseMap = CollUtil.isEmpty(funnel.getCourseDropoffs()) ? Collections.emptyMap()
+                : courseService.getCourseMap(convertSet(funnel.getCourseDropoffs(), LmsEnrollmentFunnelRespBO.CourseDropoff::getCourseId));
+        respVO.setCourseDropoffs(BeanUtils.toBean(funnel.getCourseDropoffs(), LmsEnrollmentFunnelRespVO.CourseDropoff.class,
+                courseDropoff -> MapUtils.findAndThen(courseMap, courseDropoff.getCourseId(),
+                        course -> courseDropoff.setCourseName(course.getName()))));
+        return respVO;
+    }
+
+    private List<LmsEnrollmentRiskRespVO> buildEnrollmentRiskList(List<LmsEnrollmentRiskRespBO> list) {
+        if (CollUtil.isEmpty(list)) {
+            return Collections.emptyList();
+        }
+        // 1. 查询课程、计划、学员与部门
+        List<LmsEnrollmentDO> enrollments = convertList(list, LmsEnrollmentRiskRespBO::getEnrollment);
+        Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(convertSet(enrollments, LmsEnrollmentDO::getCourseId));
+        Map<Long, LmsPlanDO> planMap = planService.getPlanMap(convertSet(enrollments, LmsEnrollmentDO::getPlanId));
+        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(enrollments, LmsEnrollmentDO::getUserId));
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(enrollments, LmsEnrollmentDO::getDeptId));
+        // 2. 拼接数据
+        return convertList(list, risk -> {
+            LmsEnrollmentDO enrollment = risk.getEnrollment();
+            LmsEnrollmentRiskRespVO respVO = BeanUtils.toBean(enrollment, LmsEnrollmentRiskRespVO.class)
+                    .setInactiveDays(risk.getInactiveDays()).setRiskTypes(risk.getRiskTypes());
+            MapUtils.findAndThen(courseMap, enrollment.getCourseId(), course ->
+                    respVO.setCourseName(course.getName()).setLessonCount(course.getLessonCount()));
+            MapUtils.findAndThen(planMap, enrollment.getPlanId(), plan -> respVO.setPlanName(plan.getName()));
+            MapUtils.findAndThen(userMap, enrollment.getUserId(), user -> respVO.setNickname(user.getNickname()));
+            MapUtils.findAndThen(deptMap, enrollment.getDeptId(), dept -> respVO.setDeptName(dept.getName()));
+            return respVO;
+        });
     }
 
 }

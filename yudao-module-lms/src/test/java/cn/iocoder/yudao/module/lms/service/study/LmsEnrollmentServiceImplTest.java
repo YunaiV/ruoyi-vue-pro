@@ -6,8 +6,10 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.course.LmsPortalMyCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentAssignReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentFunnelReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentMatrixPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentPageReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentRiskPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentUpdateDeadlineReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseChapterDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
@@ -22,6 +24,7 @@ import cn.iocoder.yudao.module.lms.dal.mysql.course.LmsCourseMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.study.LmsEnrollmentMapper;
 import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.course.LmsLessonTypeEnum;
+import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentRiskTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.study.LmsEnrollmentStatusEnum;
 import cn.iocoder.yudao.module.lms.service.certificate.LmsCertificateService;
 import cn.iocoder.yudao.module.lms.service.certificate.LmsCertificateTemplateService;
@@ -30,11 +33,15 @@ import cn.iocoder.yudao.module.lms.service.course.LmsCourseChapterServiceImpl;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseLessonServiceImpl;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseServiceImpl;
 import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerService;
+import cn.iocoder.yudao.module.lms.service.plan.LmsPlanService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentFunnelRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentGroupStatRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentMatrixRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentRiskRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserRankRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserSummaryRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsLessonRecordStatRespBO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -121,6 +128,8 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
     private LmsCertificateService certificateService;
     @MockitoBean
     private LmsCreditRecordService creditRecordService;
+    @MockitoBean
+    private LmsPlanService planService;
     @MockitoBean
     private AdminUserApi adminUserApi;
     @MockitoBean
@@ -1426,6 +1435,311 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> enrollmentService.signOffEnrollment(enrollment.getId(), 1L),
                 ENROLLMENT_SIGN_OFF_NOT_ALLOWED);
+    }
+
+    @Test
+    public void testGetEnrollmentFunnel_global() {
+        LocalDateTime now = LocalDateTime.now();
+        // mock 数据：从未学习且选课超过 7 天（静默）
+        createEnrollment(new LmsEnrollmentDO().setCourseId(1L), now.minusDays(10));
+        // mock 数据：学习中、进度过半、近期学习、已逾期
+        LmsEnrollmentDO overdue = createEnrollment(new LmsEnrollmentDO().setCourseId(2L)
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus())
+                .setLastStudyTime(now.minusDays(1)).setDeadline(now.minusDays(1)));
+        updateEnrollmentProgress(overdue.getId(), "60", 3);
+        // mock 数据：学习中、8 天未学习（静默）、2 天后截止（临期），同时命中两种风险
+        LmsEnrollmentDO multiRisk = createEnrollment(new LmsEnrollmentDO().setCourseId(3L)
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus())
+                .setLastStudyTime(now.minusDays(8)).setDeadline(now.plusDays(2)));
+        updateEnrollmentProgress(multiRisk.getId(), "20", 1);
+        // mock 数据：已完成的选课，即使已逾期、长期未学习也不计入风险
+        LmsEnrollmentDO finished = createEnrollment(new LmsEnrollmentDO().setCourseId(4L)
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus())
+                .setLastStudyTime(now.minusDays(30)).setDeadline(now.minusDays(5)));
+        updateEnrollmentProgress(finished.getId(), "100", 5);
+        // mock 数据：已退课、学员视角试学不统计
+        createEnrollment(new LmsEnrollmentDO().setCourseId(5L).setStatus(LmsEnrollmentStatusEnum.WITHDRAWN.getStatus()),
+                now.minusDays(10));
+        createEnrollment(new LmsEnrollmentDO().setCourseId(6L).setPlanId(LmsEnrollmentDO.PLAN_ID_PREVIEW), now.minusDays(10));
+
+        // 调用
+        LmsEnrollmentFunnelRespBO funnel = enrollmentService.getEnrollmentFunnel(new LmsEnrollmentFunnelReqVO());
+        // 断言：转化漏斗
+        assertEquals(4, funnel.getEnrolledCount());
+        assertEquals(3, funnel.getStartedCount());
+        assertEquals(2, funnel.getHalfFinishedCount());
+        assertEquals(1, funnel.getFinishedCount());
+        assertEquals(new BigDecimal("75.00"), funnel.getStartRate());
+        assertEquals(new BigDecimal("50.00"), funnel.getHalfFinishRate());
+        assertEquals(new BigDecimal("25.00"), funnel.getFinishRate());
+        // 断言：风险人数，同时命中多种风险的选课只计 1 次风险总人数
+        assertEquals(2, funnel.getSilentCount());
+        assertEquals(1, funnel.getOverdueCount());
+        assertEquals(1, funnel.getExpiringCount());
+        assertEquals(3, funnel.getRiskCount());
+        assertEquals(7, funnel.getSilentDays());
+        // 断言：未指定课程与计划时，不返回分布
+        assertTrue(funnel.getLessonDropoffs().isEmpty());
+        assertTrue(funnel.getCourseDropoffs().isEmpty());
+
+        // 调用：静默天数阈值调整为 30 天
+        LmsEnrollmentFunnelRespBO silentFunnel = enrollmentService.getEnrollmentFunnel(new LmsEnrollmentFunnelReqVO().setSilentDays(30));
+        // 断言：不再有静默学员
+        assertEquals(0, silentFunnel.getSilentCount());
+        assertEquals(2, silentFunnel.getRiskCount());
+        assertEquals(30, silentFunnel.getSilentDays());
+    }
+
+    @Test
+    public void testGetEnrollmentFunnel_course() {
+        // mock 数据：课程的 3 个课时
+        LmsCourseDO course = createCourse(new LmsCourseDO());
+        LmsCourseLessonDO lesson1 = createLesson(course.getId(), 1);
+        LmsCourseLessonDO lesson2 = createLesson(course.getId(), 2);
+        LmsCourseLessonDO lesson3 = createLesson(course.getId(), 3);
+        // mock 数据：课程的 4 条有效选课，以及其他课程的选课
+        LmsEnrollmentDO enrollment1 = createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId())
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
+        LmsEnrollmentDO enrollment2 = createEnrollment(new LmsEnrollmentDO().setUserId(OTHER_STUDENT_ID).setCourseId(course.getId())
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()));
+        LmsEnrollmentDO enrollment3 = createEnrollment(new LmsEnrollmentDO().setUserId(102L).setCourseId(course.getId())
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()));
+        LmsEnrollmentDO enrollment4 = createEnrollment(new LmsEnrollmentDO().setUserId(103L).setCourseId(course.getId()));
+        createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId() + 100));
+        // mock 方法：课时 1 有 3 人开始且全部完成，课时 2 有 2 人开始、1 人完成，课时 3 没有学习记录
+        Map<Long, LmsLessonRecordStatRespBO> statMap = new HashMap<>();
+        statMap.put(lesson1.getId(), new LmsLessonRecordStatRespBO().setLessonId(lesson1.getId()).setStartedCount(3).setFinishedCount(3));
+        statMap.put(lesson2.getId(), new LmsLessonRecordStatRespBO().setLessonId(lesson2.getId()).setStartedCount(2).setFinishedCount(1));
+        when(learnService.getLessonRecordStatMapByCourseIdAndEnrollmentIds(eq(course.getId()), eq(new HashSet<>(Arrays.asList(
+                enrollment1.getId(), enrollment2.getId(), enrollment3.getId(), enrollment4.getId()))))).thenReturn(statMap);
+
+        // 调用
+        LmsEnrollmentFunnelRespBO funnel = enrollmentService.getEnrollmentFunnel(new LmsEnrollmentFunnelReqVO().setCourseId(course.getId()));
+        // 断言：只统计课程的选课
+        assertEquals(4, funnel.getEnrolledCount());
+        assertEquals(3, funnel.getStartedCount());
+        assertEquals(1, funnel.getFinishedCount());
+        // 断言：逐课时流失，按章节与课时顺序；第 1 课时以有效选课总数为基准
+        List<LmsEnrollmentFunnelRespBO.LessonDropoff> dropoffs = funnel.getLessonDropoffs();
+        assertEquals(3, dropoffs.size());
+        assertLessonDropoff(dropoffs.get(0), lesson1, 3, 3, "75.00", 1);
+        assertLessonDropoff(dropoffs.get(1), lesson2, 2, 1, "25.00", 2);
+        assertLessonDropoff(dropoffs.get(2), lesson3, 0, 0, "0.00", 1);
+        // 断言：指定课程时，不返回计划内逐课程分布
+        assertTrue(funnel.getCourseDropoffs().isEmpty());
+    }
+
+    @Test
+    public void testGetEnrollmentFunnel_plan() {
+        // mock 数据：计划内课程 1 有 2 条选课（1 条已完成），课程 2 有 1 条未开始的选课，课程 3 没有选课
+        createEnrollment(new LmsEnrollmentDO().setCourseId(1L).setPlanId(PLAN_ID)
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
+        createEnrollment(new LmsEnrollmentDO().setUserId(OTHER_STUDENT_ID).setCourseId(1L).setPlanId(PLAN_ID)
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()));
+        createEnrollment(new LmsEnrollmentDO().setCourseId(2L).setPlanId(PLAN_ID));
+        // mock 数据：其他计划、自主选课不统计
+        createEnrollment(new LmsEnrollmentDO().setCourseId(1L).setPlanId(PLAN_ID + 1));
+        createEnrollment(new LmsEnrollmentDO().setCourseId(1L));
+        // mock 方法：计划课程按学习顺序排列
+        when(planService.getPlanCourseListByPlanIds(eq(Collections.singleton(PLAN_ID)))).thenReturn(Arrays.asList(
+                new LmsPlanCourseDO().setPlanId(PLAN_ID).setCourseId(1L).setRequired(true).setSort(1),
+                new LmsPlanCourseDO().setPlanId(PLAN_ID).setCourseId(2L).setRequired(false).setSort(2),
+                new LmsPlanCourseDO().setPlanId(PLAN_ID).setCourseId(3L).setRequired(true).setSort(3)));
+
+        // 调用
+        LmsEnrollmentFunnelRespBO funnel = enrollmentService.getEnrollmentFunnel(new LmsEnrollmentFunnelReqVO().setPlanId(PLAN_ID));
+        // 断言：只统计计划的选课
+        assertEquals(3, funnel.getEnrolledCount());
+        assertEquals(2, funnel.getStartedCount());
+        assertEquals(1, funnel.getFinishedCount());
+        // 断言：计划内逐课程完课分布，按计划课程顺序
+        List<LmsEnrollmentFunnelRespBO.CourseDropoff> dropoffs = funnel.getCourseDropoffs();
+        assertEquals(Arrays.asList(1L, 2L, 3L), convertList(dropoffs, LmsEnrollmentFunnelRespBO.CourseDropoff::getCourseId));
+        assertCourseDropoff(dropoffs.get(0), true, 2, 2, 1, new BigDecimal("50.00"));
+        assertCourseDropoff(dropoffs.get(1), false, 1, 0, 0, new BigDecimal("0.00"));
+        assertCourseDropoff(dropoffs.get(2), true, 0, 0, 0, BigDecimal.ZERO);
+        // 断言：未指定课程时，不返回逐课时流失分布
+        assertTrue(funnel.getLessonDropoffs().isEmpty());
+
+        // 调用：不存在的计划
+        LmsEnrollmentFunnelRespBO emptyFunnel = enrollmentService.getEnrollmentFunnel(new LmsEnrollmentFunnelReqVO().setPlanId(999L));
+        // 断言：返回空分布
+        assertEquals(0, emptyFunnel.getEnrolledCount());
+        assertTrue(emptyFunnel.getCourseDropoffs().isEmpty());
+    }
+
+    @Test
+    public void testGetEnrollmentFunnel_dept() {
+        // mock 数据：本部门、子部门、其他部门的选课
+        createEnrollment(new LmsEnrollmentDO().setCourseId(1L).setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
+        createEnrollment(new LmsEnrollmentDO().setUserId(OTHER_STUDENT_ID).setDeptId(12L).setCourseId(1L));
+        createEnrollment(new LmsEnrollmentDO().setUserId(102L).setDeptId(OTHER_DEPT_ID).setCourseId(1L));
+        // mock 方法：子部门
+        when(deptApi.getChildDeptList(eq(DEPT_ID))).thenReturn(Collections.singletonList(new DeptRespDTO().setId(12L)));
+
+        // 调用
+        LmsEnrollmentFunnelRespBO funnel = enrollmentService.getEnrollmentFunnel(new LmsEnrollmentFunnelReqVO().setDeptId(DEPT_ID));
+        // 断言：包含子部门，不含其他部门
+        assertEquals(2, funnel.getEnrolledCount());
+        assertEquals(1, funnel.getFinishedCount());
+        assertEquals(new BigDecimal("50.00"), funnel.getFinishRate());
+    }
+
+    @Test
+    public void testGetEnrollmentFunnel_empty() {
+        // mock 数据：没有课时的课程，且没有选课
+        LmsCourseDO course = createCourse(new LmsCourseDO());
+
+        // 调用
+        LmsEnrollmentFunnelRespBO funnel = enrollmentService.getEnrollmentFunnel(new LmsEnrollmentFunnelReqVO().setCourseId(course.getId()));
+        // 断言：各项为 0，转化率为 0
+        assertEquals(0, funnel.getEnrolledCount());
+        assertEquals(0, funnel.getStartedCount());
+        assertEquals(0, funnel.getHalfFinishedCount());
+        assertEquals(0, funnel.getFinishedCount());
+        assertEquals(BigDecimal.ZERO, funnel.getStartRate());
+        assertEquals(BigDecimal.ZERO, funnel.getHalfFinishRate());
+        assertEquals(BigDecimal.ZERO, funnel.getFinishRate());
+        assertEquals(0, funnel.getRiskCount());
+        assertTrue(funnel.getLessonDropoffs().isEmpty());
+        assertTrue(funnel.getCourseDropoffs().isEmpty());
+    }
+
+    @Test
+    public void testGetEnrollmentRiskPage_success() {
+        LocalDateTime now = LocalDateTime.now();
+        LmsEnrollmentDO silent = createRiskEnrollments(now);
+
+        // 调用
+        PageResult<LmsEnrollmentRiskRespBO> pageResult = enrollmentService.getEnrollmentRiskPage(new LmsEnrollmentRiskPageReqVO());
+        // 断言：只返回命中风险的未完成选课；从未学习的在前，其余按最近学习时间升序
+        assertEquals(3, pageResult.getTotal());
+        assertEquals(3, pageResult.getList().size());
+        LmsEnrollmentRiskRespBO silentRisk = pageResult.getList().get(0);
+        assertEquals(silent.getId(), silentRisk.getEnrollment().getId());
+        assertEquals(Collections.singletonList(LmsEnrollmentRiskTypeEnum.SILENT.getType()), silentRisk.getRiskTypes());
+        assertEquals(10, silentRisk.getInactiveDays());
+        LmsEnrollmentRiskRespBO multiRisk = pageResult.getList().get(1);
+        assertEquals(3L, multiRisk.getEnrollment().getCourseId());
+        assertEquals(Arrays.asList(LmsEnrollmentRiskTypeEnum.EXPIRING.getType(), LmsEnrollmentRiskTypeEnum.SILENT.getType()),
+                multiRisk.getRiskTypes());
+        assertEquals(8, multiRisk.getInactiveDays());
+        LmsEnrollmentRiskRespBO overdueRisk = pageResult.getList().get(2);
+        assertEquals(2L, overdueRisk.getEnrollment().getCourseId());
+        assertEquals(Collections.singletonList(LmsEnrollmentRiskTypeEnum.OVERDUE.getType()), overdueRisk.getRiskTypes());
+        assertEquals(1, overdueRisk.getInactiveDays());
+    }
+
+    @Test
+    public void testGetEnrollmentRiskPage_riskType() {
+        LocalDateTime now = LocalDateTime.now();
+        LmsEnrollmentDO silent = createRiskEnrollments(now);
+
+        // 调用：静默未学
+        PageResult<LmsEnrollmentRiskRespBO> silentResult = enrollmentService.getEnrollmentRiskPage(
+                new LmsEnrollmentRiskPageReqVO().setRiskType(LmsEnrollmentRiskTypeEnum.SILENT.getType()));
+        // 断言
+        assertEquals(2, silentResult.getTotal());
+        assertEquals(Arrays.asList(silent.getCourseId(), 3L), convertList(silentResult.getList(), risk -> risk.getEnrollment().getCourseId()));
+
+        // 调用：已逾期
+        PageResult<LmsEnrollmentRiskRespBO> overdueResult = enrollmentService.getEnrollmentRiskPage(
+                new LmsEnrollmentRiskPageReqVO().setRiskType(LmsEnrollmentRiskTypeEnum.OVERDUE.getType()));
+        // 断言
+        assertEquals(1, overdueResult.getTotal());
+        assertEquals(Collections.singletonList(2L), convertList(overdueResult.getList(), risk -> risk.getEnrollment().getCourseId()));
+
+        // 调用：临期预警
+        PageResult<LmsEnrollmentRiskRespBO> expiringResult = enrollmentService.getEnrollmentRiskPage(
+                new LmsEnrollmentRiskPageReqVO().setRiskType(LmsEnrollmentRiskTypeEnum.EXPIRING.getType()));
+        // 断言
+        assertEquals(1, expiringResult.getTotal());
+        assertEquals(Collections.singletonList(3L), convertList(expiringResult.getList(), risk -> risk.getEnrollment().getCourseId()));
+
+        // 调用：静默未学，静默天数阈值调整为 30 天
+        PageResult<LmsEnrollmentRiskRespBO> longSilentResult = enrollmentService.getEnrollmentRiskPage(
+                new LmsEnrollmentRiskPageReqVO().setRiskType(LmsEnrollmentRiskTypeEnum.SILENT.getType()).setSilentDays(30));
+        // 断言：没有静默学员
+        assertEquals(0, longSilentResult.getTotal());
+        assertTrue(longSilentResult.getList().isEmpty());
+    }
+
+    @Test
+    public void testGetEnrollmentRiskPage_nickname() {
+        LocalDateTime now = LocalDateTime.now();
+        // mock 数据：学员与另一学员都是静默选课
+        LmsEnrollmentDO enrollment = createEnrollment(new LmsEnrollmentDO().setCourseId(1L)
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()).setLastStudyTime(now.minusDays(10)));
+        createEnrollment(new LmsEnrollmentDO().setUserId(OTHER_STUDENT_ID).setCourseId(1L)
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()).setLastStudyTime(now.minusDays(10)));
+        // mock 方法：按昵称匹配学员
+        when(adminUserApi.getUserListByNickname(eq("张"))).thenReturn(Collections.singletonList(
+                buildUser(STUDENT_ID, "张三", DEPT_ID, CommonStatusEnum.ENABLE.getStatus())));
+
+        // 调用
+        PageResult<LmsEnrollmentRiskRespBO> pageResult = enrollmentService.getEnrollmentRiskPage(
+                new LmsEnrollmentRiskPageReqVO().setNickname("张"));
+        // 断言：只返回匹配学员的选课
+        assertEquals(1, pageResult.getTotal());
+        assertEquals(1, pageResult.getList().size());
+        assertEquals(enrollment.getId(), pageResult.getList().get(0).getEnrollment().getId());
+
+        // 调用：昵称没有匹配的学员
+        PageResult<LmsEnrollmentRiskRespBO> emptyResult = enrollmentService.getEnrollmentRiskPage(
+                new LmsEnrollmentRiskPageReqVO().setNickname("无"));
+        // 断言：返回空分页
+        assertEquals(0, emptyResult.getTotal());
+        assertTrue(emptyResult.getList().isEmpty());
+    }
+
+    /**
+     * 创建风险分页的选课：静默、已逾期、静默且临期的风险选课各 1 条，以及不命中风险或不统计的选课
+     *
+     * @param now 当前时间
+     * @return 静默的选课
+     */
+    private LmsEnrollmentDO createRiskEnrollments(LocalDateTime now) {
+        // 静默：从未学习，选课 10 天
+        LmsEnrollmentDO silent = new LmsEnrollmentDO().setCourseId(1L);
+        createEnrollment(silent, now.minusDays(10));
+        // 已逾期：1 天前学习，1 天前截止
+        createEnrollment(new LmsEnrollmentDO().setUserId(OTHER_STUDENT_ID).setCourseId(2L)
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus())
+                .setLastStudyTime(now.minusDays(1)).setDeadline(now.minusDays(1)));
+        // 静默且临期：8 天前学习，2 天后截止
+        createEnrollment(new LmsEnrollmentDO().setUserId(102L).setCourseId(3L)
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus())
+                .setLastStudyTime(now.minusDays(8)).setDeadline(now.plusDays(2)));
+        // 不命中风险：近期学习、没有截止时间
+        createEnrollment(new LmsEnrollmentDO().setCourseId(4L).setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus())
+                .setLastStudyTime(now.minusDays(1)));
+        // 不统计：已完成、已退课、学员视角试学
+        createEnrollment(new LmsEnrollmentDO().setCourseId(5L).setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus())
+                .setLastStudyTime(now.minusDays(30)).setDeadline(now.minusDays(5)));
+        createEnrollment(new LmsEnrollmentDO().setCourseId(6L).setStatus(LmsEnrollmentStatusEnum.WITHDRAWN.getStatus()),
+                now.minusDays(10));
+        createEnrollment(new LmsEnrollmentDO().setCourseId(7L).setPlanId(LmsEnrollmentDO.PLAN_ID_PREVIEW), now.minusDays(10));
+        return silent;
+    }
+
+    private static void assertLessonDropoff(LmsEnrollmentFunnelRespBO.LessonDropoff dropoff, LmsCourseLessonDO lesson,
+                                            int startedCount, int finishedCount, String finishRate, int dropoffCount) {
+        assertEquals(lesson.getId(), dropoff.getLessonId());
+        assertEquals(lesson.getName(), dropoff.getLessonName());
+        assertEquals(lesson.getChapterId(), dropoff.getChapterId());
+        assertEquals(startedCount, dropoff.getStartedCount());
+        assertEquals(finishedCount, dropoff.getFinishedCount());
+        assertEquals(new BigDecimal(finishRate), dropoff.getFinishRate());
+        assertEquals(dropoffCount, dropoff.getDropoffCount());
+    }
+
+    private static void assertCourseDropoff(LmsEnrollmentFunnelRespBO.CourseDropoff dropoff, Boolean required,
+                                            int enrolledCount, int startedCount, int finishedCount, BigDecimal finishRate) {
+        assertEquals(required, dropoff.getRequired());
+        assertEquals(enrolledCount, dropoff.getEnrolledCount());
+        assertEquals(startedCount, dropoff.getStartedCount());
+        assertEquals(finishedCount, dropoff.getFinishedCount());
+        assertEquals(finishRate, dropoff.getFinishRate());
     }
 
     private static AdminUserRespDTO buildUser(Long id, String nickname, Long deptId, Integer status) {

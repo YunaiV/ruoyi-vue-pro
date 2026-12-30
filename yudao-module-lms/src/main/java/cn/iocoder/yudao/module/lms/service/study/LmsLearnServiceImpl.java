@@ -28,12 +28,14 @@ import cn.iocoder.yudao.module.lms.service.plan.LmsPlanService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsLearnRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsLessonAccessRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsLessonRecordStatRespBO;
 import cn.iocoder.yudao.module.lms.service.teaching.LmsHomeworkService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.google.common.annotations.VisibleForTesting;
+import com.google.common.collect.Lists;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
@@ -47,7 +49,10 @@ import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -92,6 +97,10 @@ public class LmsLearnServiceImpl implements LmsLearnService {
      * 不允许拖动时，播放位置的容差，单位：秒
      */
     private static final int HEARTBEAT_POSITION_TOLERANCE_SECONDS = 5;
+    /**
+     * 按课时统计学习记录时，每批查询的选课数量
+     */
+    private static final int STAT_BATCH_SIZE = 500;
 
     @Resource
     private LmsLessonRecordMapper lessonRecordMapper;
@@ -614,6 +623,26 @@ public class LmsLearnServiceImpl implements LmsLearnService {
             dates.forEach(date -> countMap.merge(date, 1, Integer::sum));
         }
         return countMap;
+    }
+
+    // TODO @AI：链式调用？
+    @Override
+    public Map<Long, LmsLessonRecordStatRespBO> getLessonRecordStatMapByCourseIdAndEnrollmentIds(Long courseId,
+                                                                                                Collection<Long> enrollmentIds) {
+        if (CollUtil.isEmpty(enrollmentIds)) {
+            return Collections.emptyMap();
+        }
+        // 分批统计，避免 IN 条件过长；同一课时的多批结果累加合并
+        Map<Long, LmsLessonRecordStatRespBO> statMap = new HashMap<>();
+        for (List<Long> ids : Lists.partition(new ArrayList<>(enrollmentIds), STAT_BATCH_SIZE)) {
+            lessonRecordMapper.selectStatGroupByLessonId(courseId, ids).forEach(stat ->
+                    statMap.merge(stat.getLessonId(), stat, (oldStat, newStat) -> {
+                        oldStat.setStartedCount(oldStat.getStartedCount() + newStat.getStartedCount());
+                        oldStat.setFinishedCount(oldStat.getFinishedCount() + newStat.getFinishedCount());
+                        return oldStat;
+                    }));
+        }
+        return statMap;
     }
 
 }

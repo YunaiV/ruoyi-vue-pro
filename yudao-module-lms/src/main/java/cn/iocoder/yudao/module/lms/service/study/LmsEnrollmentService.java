@@ -3,14 +3,18 @@ package cn.iocoder.yudao.module.lms.service.study;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.course.LmsPortalMyCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentAssignReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentFunnelReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentMatrixPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentPageReqVO;
+import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentRiskPageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.study.vo.enrollment.LmsEnrollmentUpdateDeadlineReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentFunnelRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentGroupStatRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentMatrixRespBO;
+import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentRiskRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserRankRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsEnrollmentUserSummaryRespBO;
 
@@ -228,6 +232,22 @@ public interface LmsEnrollmentService {
      * @return 学习进度矩阵
      */
     LmsEnrollmentMatrixRespBO getEnrollmentMatrixPage(LmsEnrollmentMatrixPageReqVO pageReqVO);
+
+    /**
+     * 查询完课转化漏斗，以及逐课时流失分布或计划内逐课程完课分布；不含退课与试学
+     *
+     * @param reqVO 查询条件
+     * @return 完课转化漏斗
+     */
+    LmsEnrollmentFunnelRespBO getEnrollmentFunnel(LmsEnrollmentFunnelReqVO reqVO);
+
+    /**
+     * 查询静默与风险学员分页，即命中静默未学、已逾期或临期预警的未完成选课；不含退课与试学
+     *
+     * @param pageReqVO 分页查询
+     * @return 风险学员分页
+     */
+    PageResult<LmsEnrollmentRiskRespBO> getEnrollmentRiskPage(LmsEnrollmentRiskPageReqVO pageReqVO);
 
     /**
      * 查询学员本人的选课分页
