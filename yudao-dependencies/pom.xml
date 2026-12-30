@@ -14,7 +14,7 @@
     <url>https://github.com/YunaiV/ruoyi-vue-pro</url>
 
     <properties>
-        <revision>2026.11-jdk25-SNAPSHOT</revision>
+        <revision>2026.12-jdk25-SNAPSHOT</revision>
         <flatten-maven-plugin.version>1.7.2</flatten-maven-plugin.version>
         <!-- 统一依赖管理 -->
         <spring.boot.version>4.1.2</spring.boot.version>
@@ -23,7 +23,7 @@
         <knife4j.version>4.5.0</knife4j.version>
         <!-- DB 相关 -->
         <druid.version>1.2.28</druid.version>
-        <mybatis.version>3.5.19</mybatis.version>
+        <mybatis.version>3.5.20</mybatis.version>
         <mybatis-plus.version>3.5.19</mybatis-plus.version>
         <jsqlparser.version>5.4</jsqlparser.version>
         <mybatis-plus-join.version>1.5.11</mybatis-plus-join.version>
@@ -47,7 +47,7 @@
         <!-- 监控相关 -->
         <skywalking.version>9.8.0</skywalking.version>
         <spring-boot-admin.version>4.2.0</spring-boot-admin.version>
-        <opentelemetry.version>1.68.0</opentelemetry.version>
+        <opentelemetry.version>1.69.1</opentelemetry.version>
         <!-- Test 测试相关 -->
         <podam.version>8.0.2.RELEASE</podam.version>
         <jedis-mock.version>1.1.21</jedis-mock.version>
@@ -60,41 +60,41 @@
         <sensitive-word.version>0.29.5</sensitive-word.version>
         <pinyin4j.version>2.5.1</pinyin4j.version>
         <lombok.version>1.18.48</lombok.version>
-        <mapstruct.version>1.7.0.Beta2</mapstruct.version>
+        <mapstruct.version>1.7.0</mapstruct.version>
         <hutool-5.version>5.8.48</hutool-5.version>
         <hutool-6.version>6.0.0-M22</hutool-6.version>
         <fesod.version>2.1.0-incubating</fesod.version>
         <aviator.version>5.4.4</aviator.version>
-        <velocity.version>2.4.1</velocity.version>
-        <fastjson2.version>2.0.66</fastjson2.version>
+        <velocity.version>2.5</velocity.version>
+        <fastjson2.version>2.0.67</fastjson2.version>
         <guava.version>33.8.0-jre</guava.version>
         <transmittable-thread-local.version>2.14.5</transmittable-thread-local.version>
         <commons-net.version>3.13.0</commons-net.version>
         <commons-lang3.version>3.22.0</commons-lang3.version>
-        <jsch.version>2.28.8</jsch.version>
+        <jsch.version>2.28.10</jsch.version>
         <tika-core.version>4.0.0</tika-core.version> <!-- 与 yudao-spring-ai jdk25 线一致，其 TikaDocumentReader 基于 Tika 4.x -->
         <pdfbox.version>3.0.8</pdfbox.version>
         <ip2region.version>2.7.0</ip2region.version>
         <bizlog-sdk.version>3.0.6</bizlog-sdk.version>
-        <netty.version>4.2.21.Final</netty.version>
+        <netty.version>4.2.22.Final</netty.version>
         <mqtt.version>1.2.5</mqtt.version>
         <vertx.version>5.2.5</vertx.version>
         <okhttp.version>5.5.1</okhttp.version>
-        <okio.version>3.18.1</okio.version>
+        <okio.version>3.19.0</okio.version>
         <californium.version>3.14.0</californium.version>
         <j2mod.version>3.4.0</j2mod.version>
         <rhino.version>1.9.2</rhino.version>
-        <nashorn.version>15.6</nashorn.version>
+        <nashorn.version>15.7</nashorn.version>
         <!-- 三方云服务相关 -->
-        <awssdk.version>2.59.4</awssdk.version>
+        <awssdk.version>2.61.7</awssdk.version>
         <justauth.version>1.16.7</justauth.version>
         <justauth-starter.version>1.4.0</justauth-starter.version>
         <jimureport.version>2.6.0</jimureport.version>
         <jimubi.version>2.6.0</jimubi.version>
         <ureport2.version>4.0.1</ureport2.version>
-        <weixin-java.version>4.8.6-20261108.214338</weixin-java.version>
+        <weixin-java.version>4.8.7.B</weixin-java.version>
         <bouncycastle.version>1.87</bouncycastle.version>
-        <alipay-sdk-java.version>4.40.1067.ALL</alipay-sdk-java.version>
+        <alipay-sdk-java.version>4.40.1129.ALL</alipay-sdk-java.version>
         <!-- AI 相关 -->
         <spring-ai.version>2.1.2-jdk25-preview-20261218</spring-ai.version>
         <spring-ai-alibaba.version>2.1.0.2-jdk25-preview-20261218</spring-ai-alibaba.version>
@@ -105,13 +105,13 @@
         <mcp-sdk.version>2.2.0</mcp-sdk.version>
         <a2a-java-sdk.version>1.5.1.Final</a2a-java-sdk.version>
         <jgit.version>7.6.0.202603022253-r</jgit.version>
-        <nacos-client.version>3.3.0</nacos-client.version>
-        <volcengine-ark-runtime.version>2.0.34</volcengine-ark-runtime.version>
+        <nacos-client.version>3.3.1</nacos-client.version>
+        <volcengine-ark-runtime.version>2.0.44</volcengine-ark-runtime.version>
         <tencentcloud-sdk.version>3.1.1373</tencentcloud-sdk.version>
-        <volc-sdk.version>1.0.221</volc-sdk.version>
+        <volc-sdk.version>1.0.295</volc-sdk.version>
         <!-- https://mvnrepository.com/artifact/com.alibaba/dashscope-sdk-java -->
         <!-- 注意：显式声明，覆盖 TinyFlow（agents-flex-image-qwen）间接引入的 2.18.2 -->
-        <dashscope-sdk.version>2.23.6</dashscope-sdk.version>
+        <dashscope-sdk.version>2.23.8</dashscope-sdk.version>
     </properties>
 
     <dependencyManagement>
