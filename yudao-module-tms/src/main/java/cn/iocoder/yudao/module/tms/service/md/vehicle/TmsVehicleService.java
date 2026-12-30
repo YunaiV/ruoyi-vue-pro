@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
 
 /**
  * TMS 车辆 Service 接口
@@ -48,6 +49,14 @@ public interface TmsVehicleService {
      * @param id 编号
      */
     void deleteVehicle(Long id);
+
+    /**
+     * 校验车辆存在
+     *
+     * @param id 编号
+     * @return 车辆
+     */
+    TmsVehicleDO validateVehicleExists(Long id);
 
     /**
      * 获得车辆
@@ -102,5 +111,15 @@ public interface TmsVehicleService {
      * @return 车辆列表
      */
     List<TmsVehicleDO> getVehicleListByCarrierIds(Collection<Long> carrierIds);
+
+    /**
+     * 获得承运商名下的车辆 Map
+     *
+     * @param carrierIds 承运商编号数组
+     * @return 车辆列表 Map，key 为承运商编号
+     */
+    default Map<Long, List<TmsVehicleDO>> getVehicleMapByCarrierIds(Collection<Long> carrierIds) {
+        return convertMultiMap(getVehicleListByCarrierIds(carrierIds), TmsVehicleDO::getCarrierId);
+    }
 
 }

@@ -50,7 +50,6 @@ import cn.iocoder.yudao.module.tms.service.dispatch.trip.TmsTripServiceImpl;
 import cn.iocoder.yudao.module.tms.service.finance.fee.TmsFeeServiceImpl;
 import cn.iocoder.yudao.module.tms.service.finance.statement.TmsStatementServiceImpl;
 import cn.iocoder.yudao.module.tms.service.finance.statement.TmsStatementSettleServiceImpl;
-import cn.iocoder.yudao.module.tms.service.md.capacity.TmsCapacityCheckServiceImpl;
 import cn.iocoder.yudao.module.tms.service.md.carrier.TmsCarrierServiceImpl;
 import cn.iocoder.yudao.module.tms.service.md.cert.TmsCertServiceImpl;
 import cn.iocoder.yudao.module.tms.service.md.customer.TmsCustomerAddressService;
@@ -99,7 +98,7 @@ import static org.mockito.Mockito.when;
  */
 @Import({TmsPriceAgreementServiceImpl.class, TmsCustomerServiceImpl.class, TmsPartyUserServiceImpl.class,
         TmsCarrierServiceImpl.class, TmsCertServiceImpl.class, TmsVehicleServiceImpl.class, TmsDriverServiceImpl.class,
-        TmsCapacityCheckServiceImpl.class, TmsOrderServiceImpl.class, TmsTripServiceImpl.class,
+        TmsOrderServiceImpl.class, TmsTripServiceImpl.class,
         TmsTransitExecutionServiceImpl.class, TmsTrackEventServiceImpl.class,
         TmsReceiptServiceImpl.class, TmsReceiptAuditServiceImpl.class, TmsFeeServiceImpl.class,
         TmsStatementServiceImpl.class, TmsStatementSettleServiceImpl.class, TmsNoRedisDAO.class,
@@ -247,6 +246,55 @@ public class TmsPriceAgreementServiceImplTest extends BaseDbAndRedisUnitTest {
         // 断言
         assertTrue(ex.getMessage().contains("始发地区不存在"));
         assertTrue(ex.getMessage().contains("目的地区不存在"));
+    }
+
+    @Test
+    public void testCreatePriceAgreement_dateInvalid() {
+        // 准备参数：生效结束日期早于开始日期
+        Long customerId = createCustomer("华东特钢", TmsSettlementMethodEnum.CASH);
+        TmsPriceAgreementSaveReqVO reqVO = buildAgreement(customerId,
+                buildItem(TmsPriceTypeEnum.WEIGHT, "0", null, 10000L))
+                .setEffectiveStartDate(LocalDate.now()).setEffectiveEndDate(LocalDate.now().minusDays(1));
+
+        // 调用，并断言异常
+        ConstraintViolationException ex = assertThrows(ConstraintViolationException.class,
+                () -> priceAgreementService.createPriceAgreement(reqVO));
+        // 断言
+        assertTrue(ex.getMessage().contains("生效结束日期不能早于开始日期"));
+    }
+
+    @Test
+    public void testValidatePriceAgreementNoUnique() {
+        // 准备参数
+        Long customerId = createCustomer("华东特钢", TmsSettlementMethodEnum.CASH);
+        Long agreementId = priceAgreementService.createPriceAgreement(buildAgreement(customerId,
+                buildItem(TmsPriceTypeEnum.WEIGHT, "0", null, 10000L)));
+        String no = priceAgreementService.getPriceAgreement(agreementId).getNo();
+
+        // 调用：排除自己时不重复
+        priceAgreementService.validatePriceAgreementNoUnique(agreementId, no);
+        // 调用，并断言异常：新增时重复
+        assertServiceException(() -> priceAgreementService.validatePriceAgreementNoUnique(null, no),
+                PRICE_AGREEMENT_NO_DUPLICATE, no);
+    }
+
+    @Test
+    public void testUpdatePriceAgreement_success() {
+        // 准备参数：已停用的协议，原有两档
+        Long customerId = createCustomer("华东特钢", TmsSettlementMethodEnum.CASH);
+        Long agreementId = priceAgreementService.createPriceAgreement(buildAgreement(customerId,
+                buildItem(TmsPriceTypeEnum.WEIGHT, "0", "10", 10000L),
+                buildItem(TmsPriceTypeEnum.WEIGHT, "10", null, 8000L)).setEnable(false));
+        String no = priceAgreementService.getPriceAgreement(agreementId).getNo();
+
+        // 调用：改为一档，并启用
+        priceAgreementService.updatePriceAgreement(buildAgreement(customerId,
+                buildItem(TmsPriceTypeEnum.WEIGHT, "0", null, 9000L)).setId(agreementId));
+        // 断言：编号不变，明细全量替换，按新价格计价
+        assertEquals(no, priceAgreementService.getPriceAgreement(agreementId).getNo());
+        assertEquals(1, priceAgreementService.getPriceAgreementItemList(agreementId).size());
+        assertEquals(90000L, calculatePrice(customerId, "10").getPrice());
+        assertEquals("90.00 元/吨 × 10 吨 = 900.00 元", calculatePrice(customerId, "10").getFormula());
     }
 
     @Test

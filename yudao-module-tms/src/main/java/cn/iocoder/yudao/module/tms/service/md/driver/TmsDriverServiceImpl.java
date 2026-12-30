@@ -64,9 +64,14 @@ public class TmsDriverServiceImpl implements TmsDriverService {
 
     @Override
     public Long createDriver(TmsDriverSaveReqVO createReqVO) {
-        // 校验并归一化数据
-        TmsDriverDO driver = buildSaveDriver(null, createReqVO).setStatus(CommonStatusEnum.ENABLE.getStatus());
-        // 插入司机
+        // 1. 校验保存数据
+        String idCardNo = StrUtil.isNotBlank(createReqVO.getIdCardNo()) ? createReqVO.getIdCardNo().toUpperCase() : null;
+        validateDriverSaveData(null, createReqVO, idCardNo);
+
+        // 2. 插入司机
+        TmsDriverDO driver = BeanUtils.toBean(createReqVO, TmsDriverDO.class)
+                .setIdCardNo(idCardNo).setCarrierId(calculateCarrierId(createReqVO))
+                .setStatus(CommonStatusEnum.ENABLE.getStatus());
         driverMapper.insert(driver);
         return driver.getId();
     }
@@ -76,57 +81,92 @@ public class TmsDriverServiceImpl implements TmsDriverService {
     public void updateDriver(TmsDriverSaveReqVO updateReqVO) {
         // 1.1 校验存在
         TmsDriverDO driver = validateDriverExists(updateReqVO.getId());
-        // 1.2 校验并归一化数据
-        TmsDriverDO updateObj = buildSaveDriver(updateReqVO.getId(), updateReqVO);
+        // 1.2 校验保存数据
+        String idCardNo = StrUtil.isNotBlank(updateReqVO.getIdCardNo()) ? updateReqVO.getIdCardNo().toUpperCase() : null;
+        validateDriverSaveData(updateReqVO.getId(), updateReqVO, idCardNo);
         // 1.3 校验运输中不能修改归属
-        if (ObjUtil.notEqual(driver.getCarrierId(), updateObj.getCarrierId())) {
+        Long carrierId = calculateCarrierId(updateReqVO);
+        if (ObjUtil.notEqual(driver.getCarrierId(), carrierId)) {
             validateDriverNotRunning(driver.getId());
         }
 
         // 2. 更新司机
+        TmsDriverDO updateObj = BeanUtils.toBean(updateReqVO, TmsDriverDO.class)
+                .setIdCardNo(idCardNo).setCarrierId(carrierId);
         driverMapper.updateForSave(updateObj);
     }
 
     /**
-     * 校验保存数据，并归一化身份证号、归属
+     * 计算承运商编号，自有司机不关联承运商
+     *
+     * @param reqVO 保存信息
+     * @return 承运商编号，自有时为空
+     */
+    private Long calculateCarrierId(TmsDriverSaveReqVO reqVO) {
+        return TmsOwnershipTypeEnum.OUTSOURCE.getType().equals(reqVO.getOwnershipType()) ? reqVO.getCarrierId() : null;
+    }
+
+    @VisibleForTesting
+    void validateDriverSaveData(Long id, TmsDriverSaveReqVO reqVO, String idCardNo) {
+        // 1. 校验手机号、身份证号唯一
+        validateDriverMobileUnique(id, reqVO.getMobile());
+        validateDriverIdCardNoUnique(id, idCardNo);
+        // 2. 校验归属承运商
+        if (TmsOwnershipTypeEnum.OUTSOURCE.getType().equals(reqVO.getOwnershipType())) {
+            carrierService.validateCarrierEnabled(reqVO.getCarrierId());
+        }
+        // 3. 校验默认车辆
+        validateDriverDefaultVehicle(reqVO.getDefaultVehicleId(), calculateCarrierId(reqVO));
+    }
+
+    /**
+     * 校验司机手机号唯一
      *
      * @param id 编号，新增时为空
-     * @param reqVO 保存信息
-     * @return 司机
+     * @param mobile 手机号
      */
-    private TmsDriverDO buildSaveDriver(Long id, TmsDriverSaveReqVO reqVO) {
-        TmsDriverDO driver = BeanUtils.toBean(reqVO, TmsDriverDO.class)
-                .setIdCardNo(StrUtil.emptyToNull(StrUtil.trimToEmpty(reqVO.getIdCardNo()).toUpperCase()));
-        // 1. 校验手机号、身份证号唯一
-        TmsDriverDO sameMobileDriver = driverMapper.selectByMobile(driver.getMobile());
-        if (sameMobileDriver != null && ObjUtil.notEqual(sameMobileDriver.getId(), id)) {
-            throw exception(DRIVER_MOBILE_DUPLICATE, driver.getMobile());
+    @VisibleForTesting
+    void validateDriverMobileUnique(Long id, String mobile) {
+        TmsDriverDO driver = driverMapper.selectByMobile(mobile);
+        if (driver != null && ObjUtil.notEqual(driver.getId(), id)) {
+            throw exception(DRIVER_MOBILE_DUPLICATE, mobile);
         }
-        if (driver.getIdCardNo() != null) {
-            TmsDriverDO sameIdCardDriver = driverMapper.selectByIdCardNo(driver.getIdCardNo());
-            if (sameIdCardDriver != null && ObjUtil.notEqual(sameIdCardDriver.getId(), id)) {
-                throw exception(DRIVER_ID_CARD_NO_DUPLICATE);
-            }
+    }
+
+    /**
+     * 校验司机身份证号唯一
+     *
+     * @param id 编号，新增时为空
+     * @param idCardNo 身份证号，可为空
+     */
+    @VisibleForTesting
+    void validateDriverIdCardNoUnique(Long id, String idCardNo) {
+        if (StrUtil.isBlank(idCardNo)) {
+            return;
         }
-        // 2. 校验归属：外协必须选择承运商，自有强制清空
-        if (TmsOwnershipTypeEnum.OUTSOURCE.getType().equals(driver.getOwnershipType())) {
-            if (driver.getCarrierId() == null) {
-                throw exception(VEHICLE_CARRIER_REQUIRED);
-            }
-            carrierService.validateCarrierEnabled(driver.getCarrierId());
-        } else {
-            driver.setCarrierId(null);
+        TmsDriverDO driver = driverMapper.selectByIdCardNo(idCardNo);
+        if (driver != null && ObjUtil.notEqual(driver.getId(), id)) {
+            throw exception(DRIVER_ID_CARD_NO_DUPLICATE);
         }
-        // 3. 校验默认车辆：需要是归属一致的主车，多个司机可以默认同一辆车
-        if (driver.getDefaultVehicleId() != null) {
-            TmsVehicleDO vehicle = vehicleService.getVehicle(driver.getDefaultVehicleId());
-            if (vehicle == null || CommonStatusEnum.isDisable(vehicle.getStatus())
-                    || ObjUtil.notEqual(vehicle.getCarrierId(), driver.getCarrierId())
-                    || ObjUtil.notEqual(vehicle.getVehicleCategory(), TmsVehicleCategoryEnum.MAIN.getCategory())) {
-                throw exception(DRIVER_DEFAULT_VEHICLE_INVALID);
-            }
+    }
+
+    /**
+     * 校验默认车辆：需要是归属一致、已启用的主车，多个司机可以默认同一辆车
+     *
+     * @param defaultVehicleId 默认车辆编号，可为空
+     * @param carrierId 司机的承运商编号，自有时为空
+     */
+    @VisibleForTesting
+    void validateDriverDefaultVehicle(Long defaultVehicleId, Long carrierId) {
+        if (defaultVehicleId == null) {
+            return;
         }
-        return driver;
+        TmsVehicleDO vehicle = vehicleService.validateVehicleExists(defaultVehicleId);
+        if (CommonStatusEnum.isDisable(vehicle.getStatus())
+                || ObjUtil.notEqual(vehicle.getCarrierId(), carrierId)
+                || ObjUtil.notEqual(vehicle.getVehicleCategory(), TmsVehicleCategoryEnum.MAIN.getCategory())) {
+            throw exception(DRIVER_DEFAULT_VEHICLE_INVALID);
+        }
     }
 
     @VisibleForTesting
@@ -158,13 +198,13 @@ public class TmsDriverServiceImpl implements TmsDriverService {
         validateDriverExists(id);
         // 1.2 校验未被使用
         if (tripService.getTripCountByDriverId(id) > 0) {
-            throw exception(DRIVER_DELETE_FAIL_USED, "派车单");
+            throw exception(DRIVER_DELETE_FAIL_TRIP_EXISTS);
         }
         if (partyUserService.getPartyUserCount(TmsPartyTypeEnum.DRIVER.getType(), id) > 0) {
-            throw exception(DRIVER_DELETE_FAIL_USED, "App 账号");
+            throw exception(DRIVER_DELETE_FAIL_PARTY_USER_EXISTS);
         }
         if (feeService.getFeeCountByParty(TmsPartyTypeEnum.DRIVER.getType(), id) > 0) {
-            throw exception(DRIVER_DELETE_FAIL_USED, "费用");
+            throw exception(DRIVER_DELETE_FAIL_FEE_EXISTS);
         }
 
         // 2.1 删除司机
@@ -173,8 +213,8 @@ public class TmsDriverServiceImpl implements TmsDriverService {
         certService.deleteCertListByOwner(TmsCertOwnerTypeEnum.DRIVER.getType(), id);
     }
 
-    @VisibleForTesting
-    TmsDriverDO validateDriverExists(Long id) {
+    @Override
+    public TmsDriverDO validateDriverExists(Long id) {
         TmsDriverDO driver = driverMapper.selectById(id);
         if (driver == null) {
             throw exception(DRIVER_NOT_EXISTS);
@@ -207,6 +247,9 @@ public class TmsDriverServiceImpl implements TmsDriverService {
 
     @Override
     public List<TmsDriverDO> getDriverListByCarrierIds(Collection<Long> carrierIds) {
+        if (CollUtil.isEmpty(carrierIds)) {
+            return Collections.emptyList();
+        }
         return driverMapper.selectListByCarrierIds(carrierIds);
     }
 

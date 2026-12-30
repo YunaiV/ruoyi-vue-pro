@@ -4,7 +4,6 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.biz.system.dict.DictDataCommonApi;
 import cn.iocoder.yudao.framework.common.biz.system.dict.dto.DictDataRespDTO;
-import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.dict.core.DictFrameworkUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -12,8 +11,11 @@ import cn.iocoder.yudao.module.tms.controller.admin.md.customer.vo.TmsCustomerAd
 import cn.iocoder.yudao.module.tms.controller.admin.md.customer.vo.TmsCustomerSaveReqVO;
 import cn.iocoder.yudao.module.tms.controller.admin.md.partyuser.vo.TmsPartyUserBindReqVO;
 import cn.iocoder.yudao.module.tms.controller.admin.order.vo.TmsOrderSaveReqVO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.finance.fee.TmsFeeDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.customer.TmsCustomerDO;
+import cn.iocoder.yudao.module.tms.dal.mysql.finance.fee.TmsFeeMapper;
 import cn.iocoder.yudao.module.tms.dal.redis.no.TmsNoRedisDAO;
+import cn.iocoder.yudao.module.tms.enums.finance.TmsFeeDirectionEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsPartyTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsSettlementMethodEnum;
 import cn.iocoder.yudao.module.tms.enums.order.TmsMeasureTypeEnum;
@@ -46,6 +48,7 @@ import java.util.Arrays;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.tms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -89,6 +92,9 @@ public class TmsCustomerServiceImplTest extends BaseDbAndRedisUnitTest {
     private TmsCustomerAddressServiceImpl customerAddressService;
     @Resource
     private TmsPartyUserServiceImpl partyUserService;
+
+    @Resource
+    private TmsFeeMapper feeMapper;
 
     @MockitoBean
     private TmsCertService certService;
@@ -145,20 +151,61 @@ public class TmsCustomerServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setSettlementMethod(TmsSettlementMethodEnum.MONTHLY.getMethod()).setAccountPeriodDays(0);
 
         // 调用，并断言异常
-        assertServiceException(() -> customerService.createCustomer(reqVO), ACCOUNT_PERIOD_DAYS_REQUIRED);
+        ConstraintViolationException ex = assertThrows(ConstraintViolationException.class,
+                () -> customerService.createCustomer(reqVO));
+        // 断言
+        assertTrue(ex.getMessage().contains("月结时，账期天数需要在 1~365 之间"));
     }
 
     @Test
-    public void testDeleteCustomer_used() {
+    public void testUpdateCustomer_success() {
+        // 准备参数：月结的货主
+        Long customerId = createCustomer("华东特钢", TmsSettlementMethodEnum.MONTHLY);
+        String code = customerService.getCustomer(customerId).getCode();
+
+        // 调用：改为现结，仍传入账期，不传编码
+        customerService.updateCustomer(new TmsCustomerSaveReqVO().setId(customerId).setName("华东特钢")
+                .setSettlementMethod(TmsSettlementMethodEnum.CASH.getMethod()).setAccountPeriodDays(30));
+        // 断言：非月结时账期清零，编码沿用
+        TmsCustomerDO customer = customerService.getCustomer(customerId);
+        assertEquals(0, customer.getAccountPeriodDays());
+        assertEquals(code, customer.getCode());
+    }
+
+    @Test
+    public void testDeleteCustomer_orderExists() {
         // 准备参数
         Long customerId = createCustomer("华东特钢", TmsSettlementMethodEnum.CASH);
         createOrder(customerId, TmsTransportModeEnum.FTL, "10", "20", 5, 100000L);
 
         // 调用，并断言异常
-        ServiceException ex = assertThrows(ServiceException.class, () -> customerService.deleteCustomer(customerId));
+        assertServiceException(() -> customerService.deleteCustomer(customerId), CUSTOMER_DELETE_FAIL_ORDER_EXISTS);
         // 断言
-        assertEquals(CUSTOMER_DELETE_FAIL_USED.getCode(), ex.getCode());
         assertNotNull(customerService.getCustomer(customerId));
+    }
+
+    @Test
+    public void testDeleteCustomer_agreementExists() {
+        // 准备参数
+        Long customerId = createCustomer("华东特钢", TmsSettlementMethodEnum.CASH);
+        // mock 方法
+        when(priceAgreementService.getPriceAgreementCount(TmsFeeDirectionEnum.RECEIVABLE.getDirection(), customerId))
+                .thenReturn(1L);
+
+        // 调用，并断言异常
+        assertServiceException(() -> customerService.deleteCustomer(customerId),
+                CUSTOMER_DELETE_FAIL_AGREEMENT_EXISTS);
+    }
+
+    @Test
+    public void testDeleteCustomer_feeExists() {
+        // 准备参数：只有费用，没有订单
+        Long customerId = createCustomer("华东特钢", TmsSettlementMethodEnum.CASH);
+        feeMapper.insert(randomPojo(TmsFeeDO.class, fee -> fee.setDirection(TmsFeeDirectionEnum.RECEIVABLE.getDirection())
+                .setPartyType(TmsPartyTypeEnum.CUSTOMER.getType()).setPartyId(customerId)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> customerService.deleteCustomer(customerId), CUSTOMER_DELETE_FAIL_FEE_EXISTS);
     }
 
     @Test

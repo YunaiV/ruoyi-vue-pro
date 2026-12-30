@@ -2,22 +2,28 @@ package cn.iocoder.yudao.module.tms.service.md.cert;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.framework.common.util.object.PageUtils;
+import cn.iocoder.yudao.module.tms.controller.admin.md.cert.vo.TmsCertDispatchCheckRespVO;
 import cn.iocoder.yudao.module.tms.controller.admin.md.cert.vo.TmsCertExpirePageReqVO;
 import cn.iocoder.yudao.module.tms.controller.admin.md.cert.vo.TmsCertExpireRespVO;
 import cn.iocoder.yudao.module.tms.controller.admin.md.cert.vo.TmsCertSaveReqVO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.carrier.TmsCarrierDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.cert.TmsCertDO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.driver.TmsDriverDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.vehicle.TmsVehicleDO;
 import cn.iocoder.yudao.module.tms.dal.mysql.md.cert.TmsCertMapper;
 import cn.iocoder.yudao.module.tms.enums.md.TmsCertOwnerTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsCertStateEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsCertTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsVehicleCategoryEnum;
+import cn.iocoder.yudao.module.tms.enums.md.TmsVehicleTypeEnum;
 import cn.iocoder.yudao.module.tms.service.md.carrier.TmsCarrierService;
+import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCapacityStateBO;
 import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCertStateBO;
 import cn.iocoder.yudao.module.tms.service.md.driver.TmsDriverService;
 import cn.iocoder.yudao.module.tms.service.md.vehicle.TmsVehicleService;
@@ -38,22 +44,20 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.anyMatch;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.getMinValue;
 import static cn.iocoder.yudao.module.tms.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.tms.enums.LogRecordConstants.*;
 
 /**
  * TMS 运力证照 Service 实现类
+ *
+ * 派车、改派、发车的唯一合规入口；证照过期一律禁派，未录入时仅提醒
  *
  * @author 芋道源码
  */
@@ -76,15 +80,14 @@ public class TmsCertServiceImpl implements TmsCertService {
 
     @Override
     public Long createCert(TmsCertSaveReqVO createReqVO) {
-        // 1.1 校验数据
-        TmsCertDO cert = buildSaveCert(createReqVO);
+        // 1.1 校验归属对象
+        validateOwner(TmsCertTypeEnum.valueOfType(createReqVO.getCertificateType()), createReqVO.getOwnerId());
         // 1.2 校验同类型证照只保留一份
-        if (anyMatch(getCertList(cert.getOwnerType(), cert.getOwnerId()),
-                item -> item.getCertificateType().equals(cert.getCertificateType()))) {
-            throw exception(CERT_TYPE_DUPLICATE);
-        }
+        validateCertTypeUnique(null, createReqVO.getOwnerType(), createReqVO.getOwnerId(),
+                createReqVO.getCertificateType());
 
         // 2. 插入证照
+        TmsCertDO cert = BeanUtils.toBean(createReqVO, TmsCertDO.class);
         certMapper.insert(cert);
         return cert.getId();
     }
@@ -93,18 +96,12 @@ public class TmsCertServiceImpl implements TmsCertService {
     @LogRecord(type = TMS_CERT_TYPE, subType = TMS_CERT_UPDATE_SUB_TYPE, bizNo = "{{#updateReqVO.id}}",
             success = TMS_CERT_UPDATE_SUCCESS)
     public void updateCert(TmsCertSaveReqVO updateReqVO) {
-        // 1.1 校验存在
+        // 1. 校验存在
         TmsCertDO cert = validateCertExists(updateReqVO.getId());
-        // 1.2 校验归属对象、类型不变
-        if (ObjUtil.notEqual(cert.getOwnerType(), updateReqVO.getOwnerType())
-                || ObjUtil.notEqual(cert.getOwnerId(), updateReqVO.getOwnerId())
-                || ObjUtil.notEqual(cert.getCertificateType(), updateReqVO.getCertificateType())) {
-            throw exception(CERT_OWNER_CHANGE_FORBIDDEN);
-        }
-        // 1.3 校验数据
-        TmsCertDO updateObj = buildSaveCert(updateReqVO);
 
         // 2. 更新证照
+        TmsCertDO updateObj = BeanUtils.toBean(updateReqVO, TmsCertDO.class)
+                .setOwnerType(null).setOwnerId(null).setCertificateType(null); // 不更新归属对象、类型
         certMapper.updateForSave(updateObj);
 
         // 3. 记录操作日志上下文
@@ -112,48 +109,43 @@ public class TmsCertServiceImpl implements TmsCertService {
     }
 
     /**
-     * 校验保存数据
+     * 校验归属对象存在，且可以录入该类型的证照
      *
-     * @param reqVO 保存信息
-     * @return 证照
+     * @param type 证照类型
+     * @param ownerId 归属对象编号
      */
-    private TmsCertDO buildSaveCert(TmsCertSaveReqVO reqVO) {
-        // 1. 校验类型与归属对象匹配
-        TmsCertTypeEnum type = TmsCertTypeEnum.valueOfType(reqVO.getCertificateType());
-        if (type == null || ObjUtil.notEqual(type.getOwnerType().getType(), reqVO.getOwnerType())) {
-            throw exception(CERT_TYPE_NOT_MATCH);
-        }
-        validateOwner(type, reqVO.getOwnerId());
-        // 2. 校验日期；到期日期为空，表示长期有效
-        if (reqVO.getStartDate() != null && reqVO.getExpireDate() != null
-                && reqVO.getStartDate().isAfter(reqVO.getExpireDate())) {
-            throw exception(CERT_DATE_INVALID);
-        }
-        return BeanUtils.toBean(reqVO, TmsCertDO.class);
-    }
-
     @VisibleForTesting
     void validateOwner(TmsCertTypeEnum type, Long ownerId) {
         switch (type.getOwnerType()) {
             case CARRIER:
-                if (carrierService.getCarrier(ownerId) == null) {
-                    throw exception(CARRIER_NOT_EXISTS);
-                }
+                carrierService.validateCarrierExists(ownerId);
                 return;
             case VEHICLE:
-                TmsVehicleDO vehicle = vehicleService.getVehicle(ownerId);
-                if (vehicle == null) {
-                    throw exception(VEHICLE_NOT_EXISTS);
-                }
+                TmsVehicleDO vehicle = vehicleService.validateVehicleExists(ownerId);
                 if (TmsVehicleCategoryEnum.TRAILER.getCategory().equals(vehicle.getVehicleCategory())
-                        && (type == TmsCertTypeEnum.VEHICLE_COMPULSORY || type == TmsCertTypeEnum.VEHICLE_COMMERCIAL)) {
+                        && ObjectUtils.equalsAny(type,
+                                TmsCertTypeEnum.VEHICLE_COMPULSORY, TmsCertTypeEnum.VEHICLE_COMMERCIAL)) {
                     throw exception(CERT_TRAILER_INSURANCE_FORBIDDEN);
                 }
                 return;
             default:
-                if (driverService.getDriver(ownerId) == null) {
-                    throw exception(DRIVER_NOT_EXISTS);
-                }
+                driverService.validateDriverExists(ownerId);
+        }
+    }
+
+    /**
+     * 校验同一归属对象的同类型证照唯一
+     *
+     * @param id 编号，新增时为空
+     * @param ownerType 归属类型
+     * @param ownerId 归属对象编号
+     * @param certificateType 证照类型
+     */
+    @VisibleForTesting
+    void validateCertTypeUnique(Long id, Integer ownerType, Long ownerId, Integer certificateType) {
+        if (anyMatch(getCertList(ownerType, ownerId), cert -> cert.getCertificateType().equals(certificateType)
+                && ObjUtil.notEqual(cert.getId(), id))) {
+            throw exception(CERT_TYPE_DUPLICATE);
         }
     }
 
@@ -357,6 +349,186 @@ public class TmsCertServiceImpl implements TmsCertService {
         int fromIndex = Math.min(PageUtils.getStart(pageReqVO), list.size());
         int toIndex = Math.min(fromIndex + pageReqVO.getPageSize(), list.size());
         return new PageResult<>(new ArrayList<>(list.subList(fromIndex, toIndex)), (long) list.size());
+    }
+
+    // ========== 运力合规检查 ==========
+
+    @Override
+    public TmsCertDispatchCheckRespVO checkCapacity(Long carrierId, Long vehicleId, Long trailerId, Long driverId,
+                                                    LocalDate checkDate) {
+        Set<String> blocks = new LinkedHashSet<>();
+        Set<String> warns = new LinkedHashSet<>();
+        // 1. 检查承运商
+        if (carrierId != null) {
+            TmsCarrierDO carrier = carrierService.getCarrier(carrierId);
+            if (carrier == null) {
+                blocks.add("承运商不存在");
+            } else {
+                appendCapacityState(getCarrierStateMap(Collections.singleton(carrier), checkDate).get(carrierId),
+                        blocks, warns);
+            }
+        }
+        // 2. 检查主车
+        TmsVehicleDO vehicle = vehicleService.getVehicle(vehicleId);
+        if (vehicle == null) {
+            blocks.add("主车不存在");
+        } else {
+            checkCapacityVehicle(vehicle, carrierId, blocks);
+            appendCapacityState(getVehicleStateMap(Collections.singleton(vehicle), checkDate).get(vehicleId),
+                    blocks, warns);
+        }
+        // 3. 检查挂车
+        checkCapacityTrailer(vehicle, trailerId, carrierId, checkDate, blocks, warns);
+        // 4. 检查司机
+        TmsDriverDO driver = driverService.getDriver(driverId);
+        if (driver == null) {
+            blocks.add("司机不存在");
+        } else {
+            if (ObjUtil.notEqual(driver.getCarrierId(), carrierId)) {
+                blocks.add(StrUtil.format("司机【{}】的归属与所选承运商不一致", driver.getName()));
+            }
+            appendCapacityState(getDriverStateMap(Collections.singleton(driver), checkDate).get(driverId),
+                    blocks, warns);
+        }
+        return new TmsCertDispatchCheckRespVO().setPass(blocks.isEmpty())
+                .setBlocks(new ArrayList<>(blocks)).setWarns(new ArrayList<>(warns));
+    }
+
+    private void checkCapacityVehicle(TmsVehicleDO vehicle, Long carrierId, Set<String> blocks) {
+        if (ObjUtil.notEqual(vehicle.getVehicleCategory(), TmsVehicleCategoryEnum.MAIN.getCategory())) {
+            blocks.add(StrUtil.format("车辆【{}】是挂车，不能作为主车", vehicle.getPlateNo()));
+        }
+        if (ObjUtil.notEqual(vehicle.getCarrierId(), carrierId)) {
+            blocks.add(StrUtil.format("主车【{}】的归属与所选承运商不一致", vehicle.getPlateNo()));
+        }
+    }
+
+    private void checkCapacityTrailer(TmsVehicleDO vehicle, Long trailerId, Long carrierId, LocalDate checkDate,
+                                      Set<String> blocks, Set<String> warns) {
+        boolean tractor = vehicle != null && TmsVehicleTypeEnum.TRACTOR.getType().equals(vehicle.getVehicleType());
+        // 情况一：没有挂车，牵引车必须选择挂车
+        if (trailerId == null) {
+            if (tractor) {
+                blocks.add(StrUtil.format("牵引车【{}】需要选择挂车", vehicle.getPlateNo()));
+            }
+            return;
+        }
+        // 情况二：有挂车。允许承运商的主车搭配自有挂车
+        TmsVehicleDO trailer = vehicleService.getVehicle(trailerId);
+        if (trailer == null) {
+            blocks.add("挂车不存在");
+            return;
+        }
+        if (ObjUtil.notEqual(trailer.getVehicleCategory(), TmsVehicleCategoryEnum.TRAILER.getCategory())) {
+            blocks.add(StrUtil.format("车辆【{}】是主车，不能作为挂车", trailer.getPlateNo()));
+        }
+        if (vehicle != null && !tractor) {
+            blocks.add(StrUtil.format("主车【{}】不是牵引车，不能搭配挂车", vehicle.getPlateNo()));
+        }
+        if (trailer.getCarrierId() != null && ObjUtil.notEqual(trailer.getCarrierId(), carrierId)) {
+            blocks.add(StrUtil.format("挂车【{}】的归属与所选承运商不一致", trailer.getPlateNo()));
+        }
+        appendCapacityState(getVehicleStateMap(Collections.singleton(trailer), checkDate).get(trailerId),
+                blocks, warns);
+    }
+
+    private void appendCapacityState(TmsCapacityStateBO state, Set<String> blocks, Set<String> warns) {
+        blocks.addAll(state.getBlocks());
+        warns.addAll(state.getWarns());
+    }
+
+    @Override
+    public Map<Long, TmsCapacityStateBO> getCarrierStateMap(Collection<TmsCarrierDO> carriers, LocalDate checkDate) {
+        Map<Long, TmsCertStateBO> certStateMap = getCertStateMap(TmsCertOwnerTypeEnum.CARRIER,
+                convertSet(carriers, TmsCarrierDO::getId), Collections.emptySet(), checkDate);
+        return convertMap(carriers, TmsCarrierDO::getId, carrier -> buildCapacityState(
+                "承运商【" + carrier.getName() + "】", carrier.getStatus(), certStateMap.get(carrier.getId())));
+    }
+
+    @Override
+    public Map<Long, TmsCapacityStateBO> getVehicleStateMap(Collection<TmsVehicleDO> vehicles, LocalDate checkDate) {
+        // 1. 计算车辆自身的证照状态
+        Map<Long, TmsCertStateBO> certStateMap = getCertStateMap(TmsCertOwnerTypeEnum.VEHICLE,
+                convertSet(vehicles, TmsVehicleDO::getId), convertSet(vehicles, TmsVehicleDO::getId,
+                        vehicle -> TmsVehicleCategoryEnum.TRAILER.getCategory().equals(vehicle.getVehicleCategory())),
+                checkDate);
+        // 2. 合并承运商的可派状态
+        Map<Long, TmsCapacityStateBO> carrierStateMap = getCarrierStateMapByIds(
+                convertSet(vehicles, TmsVehicleDO::getCarrierId, vehicle -> vehicle.getCarrierId() != null), checkDate);
+        return convertMap(vehicles, TmsVehicleDO::getId, vehicle -> {
+            String label = (TmsVehicleCategoryEnum.TRAILER.getCategory().equals(vehicle.getVehicleCategory())
+                    ? "挂车【" : "主车【") + vehicle.getPlateNo() + "】";
+            return mergeCarrierState(buildCapacityState(label, vehicle.getStatus(), certStateMap.get(vehicle.getId())),
+                    carrierStateMap.get(vehicle.getCarrierId()));
+        });
+    }
+
+    @Override
+    public Map<Long, TmsCapacityStateBO> getDriverStateMap(Collection<TmsDriverDO> drivers, LocalDate checkDate) {
+        // 1. 计算司机自身的证照状态
+        Map<Long, TmsCertStateBO> certStateMap = getCertStateMap(TmsCertOwnerTypeEnum.DRIVER,
+                convertSet(drivers, TmsDriverDO::getId), Collections.emptySet(), checkDate);
+        // 2. 合并承运商的可派状态
+        Map<Long, TmsCapacityStateBO> carrierStateMap = getCarrierStateMapByIds(
+                convertSet(drivers, TmsDriverDO::getCarrierId, driver -> driver.getCarrierId() != null), checkDate);
+        return convertMap(drivers, TmsDriverDO::getId, driver -> mergeCarrierState(
+                buildCapacityState("司机【" + driver.getName() + "】", driver.getStatus(),
+                        certStateMap.get(driver.getId())),
+                carrierStateMap.get(driver.getCarrierId())));
+    }
+
+    private Map<Long, TmsCapacityStateBO> getCarrierStateMapByIds(Set<Long> carrierIds, LocalDate checkDate) {
+        return getCarrierStateMap(carrierService.getCarrierList(carrierIds), checkDate);
+    }
+
+    private TmsCapacityStateBO mergeCarrierState(TmsCapacityStateBO state, TmsCapacityStateBO carrierState) {
+        if (carrierState != null) {
+            state.getBlocks().addAll(carrierState.getBlocks());
+            state.getWarns().addAll(carrierState.getWarns());
+        }
+        return state;
+    }
+
+    /**
+     * 构建可派状态
+     *
+     * @param label 对象名称，用于原因说明
+     * @param status 启用状态
+     * @param certState 证照状态
+     * @return 可派状态
+     */
+    private TmsCapacityStateBO buildCapacityState(String label, Integer status, TmsCertStateBO certState) {
+        TmsCapacityStateBO state = new TmsCapacityStateBO().setCertState(certState.getState())
+                .setCertRemainDays(certState.getRemainDays())
+                .setBlocks(new ArrayList<>()).setWarns(new ArrayList<>());
+        // 1. 停用禁派
+        if (CommonStatusEnum.isDisable(status)) {
+            state.getBlocks().add(label + "已停用");
+        }
+        // 2. 证照禁派或提醒
+        for (TmsCertStateBO.Item item : certState.getItems()) {
+            appendCertReason(state, label, item);
+        }
+        return state;
+    }
+
+    private void appendCertReason(TmsCapacityStateBO state, String label, TmsCertStateBO.Item item) {
+        String name = label + "的" + item.getType().getName();
+        // 情况一：已过期，一律禁派
+        if (TmsCertStateEnum.EXPIRED.getState().equals(item.getState())) {
+            state.getBlocks().add(StrUtil.format("{}已于 {} 到期", name, item.getExpireDate()));
+            return;
+        }
+        // 情况二：临期，只提醒
+        if (TmsCertStateEnum.EXPIRING.getState().equals(item.getState())) {
+            state.getWarns().add(StrUtil.format("{}将于 {} 到期，剩余 {} 天", name, item.getExpireDate(),
+                    item.getRemainDays()));
+            return;
+        }
+        // 情况三：未录入，只提醒；商业险为选填，不提醒
+        if (isMissingWarned(item)) {
+            state.getWarns().add(name + "未录入");
+        }
     }
 
 }

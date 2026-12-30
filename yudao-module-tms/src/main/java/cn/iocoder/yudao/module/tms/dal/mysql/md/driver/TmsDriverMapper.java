@@ -1,13 +1,14 @@
 package cn.iocoder.yudao.module.tms.dal.mysql.md.driver;
 
-import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaUpdateWrapperX;
+import cn.iocoder.yudao.framework.mybatis.core.query.MPJLambdaWrapperX;
 import cn.iocoder.yudao.module.tms.controller.admin.md.driver.vo.TmsDriverPageReqVO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.driver.TmsDriverDO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.partyuser.TmsPartyUserDO;
 import cn.iocoder.yudao.module.tms.enums.md.TmsDriverAccountStateEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsPartyTypeEnum;
 import org.apache.ibatis.annotations.Mapper;
@@ -23,30 +24,31 @@ import java.util.List;
 @Mapper
 public interface TmsDriverMapper extends BaseMapperX<TmsDriverDO> {
 
-    /**
-     * 未删除的司机账号绑定
-     */
-    String PARTY_USER_SQL = "SELECT 1 FROM tms_party_user pu WHERE pu.deleted = 0 AND pu.party_type = {0} "
-            + "AND pu.party_id = tms_driver.id";
-
     default PageResult<TmsDriverDO> selectPage(TmsDriverPageReqVO reqVO) {
-        Integer accountState = reqVO.getAccountState();
-        return selectPage(reqVO, new LambdaQueryWrapperX<TmsDriverDO>()
+        MPJLambdaWrapperX<TmsDriverDO> query = new MPJLambdaWrapperX<TmsDriverDO>()
+                .selectAll(TmsDriverDO.class)
                 .likeIfPresent(TmsDriverDO::getName, reqVO.getName())
                 .likeIfPresent(TmsDriverDO::getMobile, reqVO.getMobile())
                 .eqIfPresent(TmsDriverDO::getOwnershipType, reqVO.getOwnershipType())
                 .eqIfPresent(TmsDriverDO::getCarrierId, reqVO.getCarrierId())
                 .eqIfPresent(TmsDriverDO::getLicenseType, reqVO.getLicenseType())
                 .eqIfPresent(TmsDriverDO::getStatus, reqVO.getStatus())
-                .notExists(ObjUtil.equal(accountState, TmsDriverAccountStateEnum.UNBOUND.getState()),
-                        PARTY_USER_SQL, TmsPartyTypeEnum.DRIVER.getType())
-                .exists(ObjUtil.equal(accountState, TmsDriverAccountStateEnum.ENABLED.getState()),
-                        PARTY_USER_SQL + " AND pu.status = {1}", TmsPartyTypeEnum.DRIVER.getType(),
-                        CommonStatusEnum.ENABLE.getStatus())
-                .exists(ObjUtil.equal(accountState, TmsDriverAccountStateEnum.DISABLED.getState()),
-                        PARTY_USER_SQL + " AND pu.status = {1}", TmsPartyTypeEnum.DRIVER.getType(),
-                        CommonStatusEnum.DISABLE.getStatus())
-                .orderByDesc(TmsDriverDO::getId));
+                .orderByDesc(TmsDriverDO::getId);
+        // 拼接账号状态查询条件；一个司机最多绑定一个账号，连接后不会重复
+        Integer accountState = reqVO.getAccountState();
+        if (accountState != null) {
+            query.leftJoin(TmsPartyUserDO.class, on -> on
+                    .eq(TmsPartyUserDO::getPartyId, TmsDriverDO::getId)
+                    .eq(TmsPartyUserDO::getPartyType, TmsPartyTypeEnum.DRIVER.getType()));
+        }
+        if (TmsDriverAccountStateEnum.UNBOUND.getState().equals(accountState)) {
+            query.isNull(TmsPartyUserDO::getId);
+        } else if (TmsDriverAccountStateEnum.ENABLED.getState().equals(accountState)) {
+            query.eq(TmsPartyUserDO::getStatus, CommonStatusEnum.ENABLE.getStatus());
+        } else if (TmsDriverAccountStateEnum.DISABLED.getState().equals(accountState)) {
+            query.eq(TmsPartyUserDO::getStatus, CommonStatusEnum.DISABLE.getStatus());
+        }
+        return selectJoinPage(reqVO, TmsDriverDO.class, query);
     }
 
     default List<TmsDriverDO> selectListByStatus(Integer status, Integer ownershipType, Long carrierId) {

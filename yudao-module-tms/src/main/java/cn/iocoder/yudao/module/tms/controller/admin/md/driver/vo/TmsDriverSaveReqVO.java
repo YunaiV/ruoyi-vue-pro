@@ -1,8 +1,11 @@
 package cn.iocoder.yudao.module.tms.controller.admin.md.driver.vo;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsOwnershipTypeEnum;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -49,5 +52,11 @@ public class TmsDriverSaveReqVO {
     @Schema(description = "备注", example = "随便")
     @Size(max = 500, message = "备注长度不能超过 500 个字符")
     private String remark;
+
+    @AssertTrue(message = "外协时，需要选择承运商")
+    @JsonIgnore
+    public boolean isCarrierIdValid() {
+        return ObjUtil.notEqual(ownershipType, TmsOwnershipTypeEnum.OUTSOURCE.getType()) || carrierId != null;
+    }
 
 }

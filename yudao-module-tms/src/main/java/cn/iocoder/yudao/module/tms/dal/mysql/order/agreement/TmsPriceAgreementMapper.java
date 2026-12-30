@@ -2,7 +2,6 @@ package cn.iocoder.yudao.module.tms.dal.mysql.order.agreement;
 
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
-import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
@@ -49,10 +48,14 @@ public interface TmsPriceAgreementMapper extends BaseMapperX<TmsPriceAgreementDO
                 .eq(TmsPriceAgreementDO::getPartnerId, partnerId));
     }
 
-    default int updateForSave(TmsPriceAgreementDO updateObj) {
+    default TmsPriceAgreementDO selectByNo(String no) {
+        return selectOne(TmsPriceAgreementDO::getNo, no);
+    }
+
+    default int updateForSaveByIdAndStatus(TmsPriceAgreementDO updateObj, Integer status) {
         return update(updateObj, new LambdaUpdateWrapperX<TmsPriceAgreementDO>()
                 .eq(TmsPriceAgreementDO::getId, updateObj.getId())
-                .eq(TmsPriceAgreementDO::getStatus, CommonStatusEnum.DISABLE.getStatus())
+                .eq(TmsPriceAgreementDO::getStatus, status)
                 .setNullIfAbsent(updateObj, TmsPriceAgreementDO::getRemark));
     }
 

@@ -16,10 +16,11 @@ public interface ErrorCodeConstants {
     ErrorCode CUSTOMER_NAME_DUPLICATE = new ErrorCode(1_061_000_001, "已存在名称为【{}】的货主");
     ErrorCode CUSTOMER_CODE_DUPLICATE = new ErrorCode(1_061_000_002, "已存在编码为【{}】的货主");
     ErrorCode CUSTOMER_NOT_ENABLE = new ErrorCode(1_061_000_003, "货主【{}】已停用");
-    ErrorCode CUSTOMER_DELETE_FAIL_USED = new ErrorCode(1_061_000_004, "货主已被{}使用，不能删除");
-    ErrorCode ACCOUNT_PERIOD_DAYS_REQUIRED = new ErrorCode(1_061_000_005, "月结时，账期天数需要在 1~365 之间");
     ErrorCode CUSTOMER_ADDRESS_NOT_EXISTS = new ErrorCode(1_061_000_010, "常用地址不存在");
     ErrorCode AREA_NOT_EXISTS = new ErrorCode(1_061_000_012, "地区【{}】不存在");
+    ErrorCode CUSTOMER_DELETE_FAIL_ORDER_EXISTS = new ErrorCode(1_061_000_013, "货主已被运输订单引用，不能删除");
+    ErrorCode CUSTOMER_DELETE_FAIL_AGREEMENT_EXISTS = new ErrorCode(1_061_000_014, "货主已被价格协议引用，不能删除");
+    ErrorCode CUSTOMER_DELETE_FAIL_FEE_EXISTS = new ErrorCode(1_061_000_015, "货主已被费用引用，不能删除");
 
     // ========== 协同账号 1-061-001-000 ==========
     ErrorCode PARTY_USER_NOT_EXISTS = new ErrorCode(1_061_001_000, "协同账号绑定不存在");
@@ -33,15 +34,15 @@ public interface ErrorCodeConstants {
     ErrorCode CARRIER_NAME_DUPLICATE = new ErrorCode(1_061_002_001, "已存在名称为【{}】的承运商");
     ErrorCode CARRIER_CODE_DUPLICATE = new ErrorCode(1_061_002_002, "已存在编码为【{}】的承运商");
     ErrorCode CARRIER_TAX_NO_DUPLICATE = new ErrorCode(1_061_002_003, "已存在统一社会信用代码为【{}】的承运商");
-    ErrorCode CARRIER_BANK_INCOMPLETE = new ErrorCode(1_061_002_004, "收款户名、开户行、收款账号需要同时填写或同时为空");
-    ErrorCode CARRIER_DELETE_FAIL_USED = new ErrorCode(1_061_002_005, "承运商已被{}使用，不能删除");
     ErrorCode CARRIER_NOT_ENABLE = new ErrorCode(1_061_002_006, "承运商【{}】已停用");
+    ErrorCode CARRIER_DELETE_FAIL_VEHICLE_EXISTS = new ErrorCode(1_061_002_007, "承运商已被车辆引用，不能删除");
+    ErrorCode CARRIER_DELETE_FAIL_DRIVER_EXISTS = new ErrorCode(1_061_002_008, "承运商已被司机引用，不能删除");
+    ErrorCode CARRIER_DELETE_FAIL_TRIP_EXISTS = new ErrorCode(1_061_002_009, "承运商已被派车单引用，不能删除");
+    ErrorCode CARRIER_DELETE_FAIL_AGREEMENT_EXISTS = new ErrorCode(1_061_002_010, "承运商已被价格协议引用，不能删除");
+    ErrorCode CARRIER_DELETE_FAIL_FEE_EXISTS = new ErrorCode(1_061_002_011, "承运商已被费用引用，不能删除");
 
     // ========== 运力证照 1-061-003-000 ==========
     ErrorCode CERT_NOT_EXISTS = new ErrorCode(1_061_003_000, "证照不存在");
-    ErrorCode CERT_TYPE_NOT_MATCH = new ErrorCode(1_061_003_001, "证照类型与归属对象不匹配");
-    ErrorCode CERT_DATE_INVALID = new ErrorCode(1_061_003_003, "生效日期不能晚于到期日期");
-    ErrorCode CERT_OWNER_CHANGE_FORBIDDEN = new ErrorCode(1_061_003_004, "证照的归属对象、类型不能修改");
     ErrorCode CERT_DELETE_FAIL_EXPIRED = new ErrorCode(1_061_003_005, "已过期的证照不能删除，请更新到期日期");
     ErrorCode CERT_TRAILER_INSURANCE_FORBIDDEN = new ErrorCode(1_061_003_006, "挂车不需要录入保险");
     ErrorCode CERT_TYPE_DUPLICATE = new ErrorCode(1_061_003_007, "已存在同类型的证照，请编辑原证照");
@@ -49,12 +50,12 @@ public interface ErrorCodeConstants {
     // ========== 车辆 1-061-004-000 ==========
     ErrorCode VEHICLE_NOT_EXISTS = new ErrorCode(1_061_004_000, "车辆不存在");
     ErrorCode VEHICLE_PLATE_NO_DUPLICATE = new ErrorCode(1_061_004_001, "已存在车牌号为【{}】的车辆");
-    ErrorCode VEHICLE_CARRIER_REQUIRED = new ErrorCode(1_061_004_002, "外协时，需要选择承运商");
-    ErrorCode VEHICLE_LOAD_WEIGHT_REQUIRED = new ErrorCode(1_061_004_003, "核载吨位需要大于 0");
     ErrorCode VEHICLE_DEFAULT_TRAILER_INVALID = new ErrorCode(1_061_004_004, "只有牵引车可以设置默认挂车，且挂车需要已启用");
     ErrorCode VEHICLE_CATEGORY_CHANGE_FORBIDDEN = new ErrorCode(1_061_004_005, "车辆已被派车单或默认挂车引用，不能修改类别");
     ErrorCode VEHICLE_RUNNING_FORBIDDEN = new ErrorCode(1_061_004_006, "车辆正在运输中，不能修改归属或停用");
-    ErrorCode VEHICLE_DELETE_FAIL_USED = new ErrorCode(1_061_004_007, "车辆已被{}使用，不能删除");
+    ErrorCode VEHICLE_DELETE_FAIL_TRIP_EXISTS = new ErrorCode(1_061_004_008, "车辆已被派车单引用，不能删除");
+    ErrorCode VEHICLE_DELETE_FAIL_TRAILER_EXISTS = new ErrorCode(1_061_004_009, "车辆已被牵引车设为默认挂车，不能删除");
+    ErrorCode VEHICLE_DELETE_FAIL_DRIVER_EXISTS = new ErrorCode(1_061_004_010, "车辆已被司机设为默认车辆，不能删除");
 
     // ========== 司机 1-061-005-000 ==========
     ErrorCode DRIVER_NOT_EXISTS = new ErrorCode(1_061_005_000, "司机不存在");
@@ -62,7 +63,9 @@ public interface ErrorCodeConstants {
     ErrorCode DRIVER_ID_CARD_NO_DUPLICATE = new ErrorCode(1_061_005_002, "已存在相同身份证号的司机");
     ErrorCode DRIVER_DEFAULT_VEHICLE_INVALID = new ErrorCode(1_061_005_003, "默认车辆需要是归属一致且已启用的主车");
     ErrorCode DRIVER_RUNNING_FORBIDDEN = new ErrorCode(1_061_005_004, "司机正在运输中，不能修改归属或停用");
-    ErrorCode DRIVER_DELETE_FAIL_USED = new ErrorCode(1_061_005_005, "司机已被{}使用，不能删除");
+    ErrorCode DRIVER_DELETE_FAIL_TRIP_EXISTS = new ErrorCode(1_061_005_006, "司机已被派车单引用，不能删除");
+    ErrorCode DRIVER_DELETE_FAIL_PARTY_USER_EXISTS = new ErrorCode(1_061_005_007, "司机已绑定 App 账号，不能删除");
+    ErrorCode DRIVER_DELETE_FAIL_FEE_EXISTS = new ErrorCode(1_061_005_008, "司机已被费用引用，不能删除");
 
     // ========== 运输订单 1-061-010-000 ==========
     ErrorCode ORDER_NOT_EXISTS = new ErrorCode(1_061_010_000, "运输订单不存在");
@@ -84,7 +87,6 @@ public interface ErrorCodeConstants {
 
     // ========== 价格协议 1-061-011-000 ==========
     ErrorCode PRICE_AGREEMENT_NOT_EXISTS = new ErrorCode(1_061_011_000, "价格协议不存在");
-    ErrorCode PRICE_AGREEMENT_DATE_INVALID = new ErrorCode(1_061_011_001, "生效结束日期不能早于开始日期");
     ErrorCode PRICE_AGREEMENT_ENABLED_FORBIDDEN = new ErrorCode(1_061_011_002, "协议已启用或已被使用，不能修改或删除；调价时，请停用后新建协议");
     ErrorCode PRICE_AGREEMENT_OVERLAP = new ErrorCode(1_061_011_004, "与已启用的协议【{}】生效日期重叠");
     ErrorCode PRICE_AGREEMENT_TIER_INVALID = new ErrorCode(1_061_011_006, "第 {} 组明细的阶梯上限需要大于下限、各档不能重叠，且只有最后一档可以不封顶");
@@ -95,6 +97,7 @@ public interface ErrorCodeConstants {
     ErrorCode PRICE_AGREEMENT_MEASURE_REQUIRED = new ErrorCode(1_061_011_011, "缺少计价所需的{}");
     ErrorCode PRICE_AGREEMENT_PAYABLE_AREA_REQUIRED = new ErrorCode(1_061_011_012, "派车单缺少装货站或卸货站，不能试算");
     ErrorCode PRICE_AGREEMENT_SELF_OPERATED = new ErrorCode(1_061_011_013, "自营车次没有承运商，不能按协议试算");
+    ErrorCode PRICE_AGREEMENT_NO_DUPLICATE = new ErrorCode(1_061_011_014, "已存在编号为【{}】的价格协议");
 
     // ========== 派车单 1-061-020-000 ==========
     ErrorCode TRIP_NOT_EXISTS = new ErrorCode(1_061_020_000, "派车单不存在");

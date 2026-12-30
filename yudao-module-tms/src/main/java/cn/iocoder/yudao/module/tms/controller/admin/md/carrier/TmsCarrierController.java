@@ -16,9 +16,9 @@ import cn.iocoder.yudao.module.tms.controller.admin.md.carrier.vo.TmsCarrierUpda
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.carrier.TmsCarrierDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.driver.TmsDriverDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.vehicle.TmsVehicleDO;
-import cn.iocoder.yudao.module.tms.service.md.capacity.TmsCapacityCheckService;
-import cn.iocoder.yudao.module.tms.service.md.capacity.bo.TmsCapacityStateBO;
 import cn.iocoder.yudao.module.tms.service.md.carrier.TmsCarrierService;
+import cn.iocoder.yudao.module.tms.service.md.cert.TmsCertService;
+import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCapacityStateBO;
 import cn.iocoder.yudao.module.tms.service.md.driver.TmsDriverService;
 import cn.iocoder.yudao.module.tms.service.md.vehicle.TmsVehicleService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -48,7 +48,6 @@ import java.util.Set;
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 
 @Tag(name = "管理后台 - TMS 承运商")
@@ -64,7 +63,7 @@ public class TmsCarrierController {
     @Resource
     private TmsDriverService driverService;
     @Resource
-    private TmsCapacityCheckService capacityCheckService;
+    private TmsCertService certService;
 
     @Resource
     private SecurityFrameworkService securityFrameworkService;
@@ -107,11 +106,8 @@ public class TmsCarrierController {
     @PreAuthorize("@ss.hasPermission('tms:carrier:query')")
     public CommonResult<TmsCarrierRespVO> getCarrier(@RequestParam("id") Long id) {
         TmsCarrierDO carrier = carrierService.getCarrier(id);
-        if (carrier == null) {
-            return success(null);
-        }
-        TmsCarrierRespVO vo = buildCarrierVOList(Collections.singletonList(carrier)).get(0);
-        if (securityFrameworkService.hasPermission("tms:carrier:update")) {
+        TmsCarrierRespVO vo = buildCarrierDetail(carrier);
+        if (vo != null && securityFrameworkService.hasPermission("tms:carrier:update")) {
             vo.setBankAccount(carrier.getBankAccount());
         }
         return success(vo);
@@ -122,7 +118,7 @@ public class TmsCarrierController {
     @PreAuthorize("@ss.hasPermission('tms:carrier:query')")
     public CommonResult<PageResult<TmsCarrierRespVO>> getCarrierPage(@Valid TmsCarrierPageReqVO pageReqVO) {
         PageResult<TmsCarrierDO> pageResult = carrierService.getCarrierPage(pageReqVO);
-        return success(new PageResult<>(buildCarrierVOList(pageResult.getList()), pageResult.getTotal()));
+        return success(new PageResult<>(buildCarrierDetailList(pageResult.getList()), pageResult.getTotal()));
     }
 
     @GetMapping("/simple-list")
@@ -131,7 +127,7 @@ public class TmsCarrierController {
     public CommonResult<List<TmsCarrierRespVO>> getSimpleCarrierList(
             @RequestParam(value = "status", required = false) Integer status) {
         List<TmsCarrierDO> list = carrierService.getSimpleCarrierList(status);
-        Map<Long, TmsCapacityStateBO> stateMap = capacityCheckService.getCarrierStateMap(list, LocalDate.now());
+        Map<Long, TmsCapacityStateBO> stateMap = certService.getCarrierStateMap(list, LocalDate.now());
         return success(convertList(list, carrier -> new TmsCarrierRespVO().setId(carrier.getId()).setStatus(carrier.getStatus())
                 .setCode(carrier.getCode()).setName(carrier.getName())
                 .setSettlementMethod(carrier.getSettlementMethod())
@@ -147,21 +143,26 @@ public class TmsCarrierController {
                                    HttpServletResponse response) throws IOException {
         pageReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<TmsCarrierDO> list = carrierService.getCarrierPage(pageReqVO).getList();
-        ExcelUtils.write(response, "承运商.xls", "数据", TmsCarrierRespVO.class, buildCarrierVOList(list));
+        ExcelUtils.write(response, "承运商.xls", "数据", TmsCarrierRespVO.class, buildCarrierDetailList(list));
     }
 
-    // ==================== VO 拼装 ====================
+    // ========== VO 拼装 ==========
 
-    private List<TmsCarrierRespVO> buildCarrierVOList(List<TmsCarrierDO> list) {
+    private TmsCarrierRespVO buildCarrierDetail(TmsCarrierDO carrier) {
+        if (carrier == null) {
+            return null;
+        }
+        return buildCarrierDetailList(Collections.singletonList(carrier)).get(0);
+    }
+
+    private List<TmsCarrierRespVO> buildCarrierDetailList(List<TmsCarrierDO> list) {
         if (CollUtil.isEmpty(list)) {
             return Collections.emptyList();
         }
         Set<Long> carrierIds = convertSet(list, TmsCarrierDO::getId);
-        Map<Long, List<TmsVehicleDO>> vehicleMap = convertMultiMap(
-                vehicleService.getVehicleListByCarrierIds(carrierIds), TmsVehicleDO::getCarrierId);
-        Map<Long, List<TmsDriverDO>> driverMap = convertMultiMap(
-                driverService.getDriverListByCarrierIds(carrierIds), TmsDriverDO::getCarrierId);
-        Map<Long, TmsCapacityStateBO> stateMap = capacityCheckService.getCarrierStateMap(list, LocalDate.now());
+        Map<Long, List<TmsVehicleDO>> vehicleMap = vehicleService.getVehicleMapByCarrierIds(carrierIds);
+        Map<Long, List<TmsDriverDO>> driverMap = driverService.getDriverMapByCarrierIds(carrierIds);
+        Map<Long, TmsCapacityStateBO> stateMap = certService.getCarrierStateMap(list, LocalDate.now());
         return BeanUtils.toBean(list, TmsCarrierRespVO.class, vo -> vo
                 .setBankAccount(DesensitizedUtil.bankCard(vo.getBankAccount()))
                 .setVehicleCount((long) CollUtil.size(vehicleMap.get(vo.getId())))

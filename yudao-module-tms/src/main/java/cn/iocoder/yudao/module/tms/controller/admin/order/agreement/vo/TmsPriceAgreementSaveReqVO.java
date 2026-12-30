@@ -65,6 +65,13 @@ public class TmsPriceAgreementSaveReqVO {
     @Valid
     private List<Item> items;
 
+    @AssertTrue(message = "生效结束日期不能早于开始日期")
+    @JsonIgnore
+    public boolean isEffectiveDateValid() {
+        return effectiveStartDate == null || effectiveEndDate == null
+                || !effectiveEndDate.isBefore(effectiveStartDate);
+    }
+
     @Schema(description = "管理后台 - 价格协议明细 Request VO")
     @Data
     public static class Item {

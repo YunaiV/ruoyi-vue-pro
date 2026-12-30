@@ -53,7 +53,8 @@ public class TmsCustomerAddressServiceImpl implements TmsCustomerAddressService 
         // 2.1 取消旧的默认地址
         cancelOldDefaultAddress(address.getCustomerId(), updateReqVO);
         // 2.2 更新常用地址
-        customerAddressMapper.updateForSave(BeanUtils.toBean(updateReqVO, TmsCustomerAddressDO.class));
+        TmsCustomerAddressDO updateObj = BeanUtils.toBean(updateReqVO, TmsCustomerAddressDO.class);
+        customerAddressMapper.updateForSave(updateObj);
     }
 
     private void cancelOldDefaultAddress(Long customerId, TmsCustomerAddressSaveReqVO reqVO) {

@@ -7,7 +7,9 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
+import cn.iocoder.yudao.framework.common.util.number.MoneyUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.framework.ip.core.Area;
 import cn.iocoder.yudao.framework.ip.core.utils.AreaUtils;
 import cn.iocoder.yudao.module.tms.controller.admin.order.agreement.vo.TmsPriceAgreementPageReqVO;
@@ -44,7 +46,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -102,17 +103,21 @@ public class TmsPriceAgreementServiceImpl implements TmsPriceAgreementService {
     @Override
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public Long createPriceAgreement(TmsPriceAgreementSaveReqVO createReqVO) {
-        // 1. 校验并归一化数据
+        // 1.1 校验往来对象
         validatePartner(createReqVO.getDirection(), createReqVO.getPartnerId());
-        validateEffectiveDate(createReqVO.getEffectiveStartDate(), createReqVO.getEffectiveEndDate());
-        List<TmsPriceAgreementItemDO> items = buildSaveItems(createReqVO.getItems());
+        // 1.2 校验协议明细
+        List<TmsPriceAgreementItemDO> items = validatePriceAgreementItems(createReqVO.getItems());
+        // 1.3 生成协议编号，并校验唯一
+        String no = noRedisDAO.generate(TmsNoRedisDAO.PRICE_AGREEMENT_NO_PREFIX);
+        validatePriceAgreementNoUnique(null, no);
 
-        // 2. 插入协议、明细
+        // 2.1 插入协议
         TmsPriceAgreementDO agreement = BeanUtils.toBean(createReqVO, TmsPriceAgreementDO.class)
-                .setNo(noRedisDAO.generate(TmsNoRedisDAO.PRICE_AGREEMENT_NO_PREFIX))
-                .setStatus(CommonStatusEnum.DISABLE.getStatus());
+                .setNo(no).setStatus(CommonStatusEnum.DISABLE.getStatus());
         priceAgreementMapper.insert(agreement);
-        insertItems(agreement.getId(), items);
+        // 2.2 插入协议明细
+        items.forEach(item -> item.setAgreementId(agreement.getId()));
+        priceAgreementItemMapper.insertBatch(items);
 
         // 3. 按需启用
         if (Boolean.TRUE.equals(createReqVO.getEnable())) {
@@ -126,30 +131,27 @@ public class TmsPriceAgreementServiceImpl implements TmsPriceAgreementService {
     public void updatePriceAgreement(TmsPriceAgreementSaveReqVO updateReqVO) {
         // 1.1 校验已停用、未被使用
         TmsPriceAgreementDO agreement = validatePriceAgreementEditable(updateReqVO.getId());
-        // 1.2 校验并归一化数据
+        // 1.2 校验往来对象
         validatePartner(updateReqVO.getDirection(), updateReqVO.getPartnerId());
-        validateEffectiveDate(updateReqVO.getEffectiveStartDate(), updateReqVO.getEffectiveEndDate());
-        List<TmsPriceAgreementItemDO> items = buildSaveItems(updateReqVO.getItems());
+        // 1.3 校验协议明细
+        List<TmsPriceAgreementItemDO> items = validatePriceAgreementItems(updateReqVO.getItems());
 
         // 2.1 更新协议；按停用状态更新，防止并发启用
         TmsPriceAgreementDO updateObj = BeanUtils.toBean(updateReqVO, TmsPriceAgreementDO.class);
-        int updateCount = priceAgreementMapper.updateForSave(updateObj);
+        int updateCount = priceAgreementMapper.updateForSaveByIdAndStatus(updateObj,
+                CommonStatusEnum.DISABLE.getStatus());
         if (updateCount == 0) {
             throw exception(PRICE_AGREEMENT_ENABLED_FORBIDDEN);
         }
-        // 2.2 更新明细
+        // 2.2 更新协议明细
         priceAgreementItemMapper.deleteListByAgreementId(agreement.getId());
-        insertItems(agreement.getId(), items);
+        items.forEach(item -> item.setAgreementId(agreement.getId()));
+        priceAgreementItemMapper.insertBatch(items);
 
         // 3. 按需启用
         if (Boolean.TRUE.equals(updateReqVO.getEnable())) {
             enablePriceAgreement(agreement.getId());
         }
-    }
-
-    private void insertItems(Long agreementId, List<TmsPriceAgreementItemDO> items) {
-        items.forEach(item -> item.setAgreementId(agreementId));
-        priceAgreementItemMapper.insertBatch(items);
     }
 
     @Override
@@ -204,20 +206,28 @@ public class TmsPriceAgreementServiceImpl implements TmsPriceAgreementService {
         }
     }
 
+    /**
+     * 校验协议编号唯一
+     *
+     * @param id 编号，新增时为空
+     * @param no 协议编号
+     */
     @VisibleForTesting
-    void validateEffectiveDate(LocalDate startDate, LocalDate endDate) {
-        if (endDate.isBefore(startDate)) {
-            throw exception(PRICE_AGREEMENT_DATE_INVALID);
+    void validatePriceAgreementNoUnique(Long id, String no) {
+        TmsPriceAgreementDO agreement = priceAgreementMapper.selectByNo(no);
+        if (agreement != null && ObjUtil.notEqual(agreement.getId(), id)) {
+            throw exception(PRICE_AGREEMENT_NO_DUPLICATE, no);
         }
     }
 
     /**
-     * 校验明细，并按“始发、目的、货类、车型”分组归一化
+     * 校验协议明细，并按“始发、目的、货类、车型”分组排序
      *
      * @param items 明细
      * @return 明细列表
      */
-    private List<TmsPriceAgreementItemDO> buildSaveItems(List<TmsPriceAgreementSaveReqVO.Item> items) {
+    @VisibleForTesting
+    List<TmsPriceAgreementItemDO> validatePriceAgreementItems(List<TmsPriceAgreementSaveReqVO.Item> items) {
         // 1. 归一化明细
         List<TmsPriceAgreementItemDO> list = convertList(items, item ->
                 BeanUtils.toBean(item, TmsPriceAgreementItemDO.class).setId(null)
@@ -388,8 +398,7 @@ public class TmsPriceAgreementServiceImpl implements TmsPriceAgreementService {
 
         // 3. 计算金额，四舍五入到分
         long price = measure == null ? item.getUnitPrice()
-                : measure.multiply(BigDecimal.valueOf(item.getUnitPrice())).setScale(0, RoundingMode.HALF_UP)
-                .longValueExact();
+                : MoneyUtils.calculatePriceFen(measure, item.getUnitPrice());
         return new TmsPriceCalculateRespVO().setPrice(price)
                 .setAgreementId(agreement.getId()).setAgreementNo(agreement.getNo())
                 .setItemId(item.getId()).setPriceType(item.getPriceType())
@@ -399,8 +408,8 @@ public class TmsPriceAgreementServiceImpl implements TmsPriceAgreementService {
     private boolean isItemMatch(TmsPriceAgreementItemDO item, TmsPriceCalculateReqVO reqVO) {
         return isAreaMatch(item.getStartAreaId(), reqVO.getStartAreaId())
                 && isAreaMatch(item.getEndAreaId(), reqVO.getEndAreaId())
-                && (item.getGoodsType() == null || item.getGoodsType().equals(reqVO.getGoodsType()))
-                && (item.getVehicleType() == null || item.getVehicleType().equals(reqVO.getVehicleType()));
+                && ObjectUtils.equalsAny(item.getGoodsType(), null, reqVO.getGoodsType())
+                && ObjectUtils.equalsAny(item.getVehicleType(), null, reqVO.getVehicleType());
     }
 
     /**
@@ -460,16 +469,12 @@ public class TmsPriceAgreementServiceImpl implements TmsPriceAgreementService {
 
     private String buildFormula(TmsPriceAgreementItemDO item, BigDecimal measure, long price) {
         if (measure == null) {
-            return StrUtil.format("一口价 {} 元", formatFen(price));
+            return StrUtil.format("一口价 {} 元", MoneyUtils.fenToYuanStr(price));
         }
         String unit = TmsPriceTypeEnum.WEIGHT.getType().equals(item.getPriceType()) ? "吨"
                 : TmsPriceTypeEnum.VOLUME.getType().equals(item.getPriceType()) ? "方" : "件";
-        return StrUtil.format("{} 元/{} × {} {} = {} 元", formatFen(item.getUnitPrice()), unit,
-                measure.toPlainString(), unit, formatFen(price));
-    }
-
-    private String formatFen(long fen) {
-        return BigDecimal.valueOf(fen, 2).toPlainString();
+        return StrUtil.format("{} 元/{} × {} {} = {} 元", MoneyUtils.fenToYuanStr(item.getUnitPrice()), unit,
+                measure.toPlainString(), unit, MoneyUtils.fenToYuanStr(price));
     }
 
     @Override

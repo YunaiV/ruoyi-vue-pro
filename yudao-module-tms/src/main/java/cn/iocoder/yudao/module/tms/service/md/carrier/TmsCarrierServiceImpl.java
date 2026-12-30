@@ -14,10 +14,10 @@ import cn.iocoder.yudao.module.tms.dal.redis.no.TmsNoRedisDAO;
 import cn.iocoder.yudao.module.tms.enums.finance.TmsFeeDirectionEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsCertOwnerTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsPartyTypeEnum;
+import cn.iocoder.yudao.module.tms.enums.md.TmsSettlementMethodEnum;
 import cn.iocoder.yudao.module.tms.service.dispatch.trip.TmsTripService;
 import cn.iocoder.yudao.module.tms.service.finance.fee.TmsFeeService;
 import cn.iocoder.yudao.module.tms.service.md.cert.TmsCertService;
-import cn.iocoder.yudao.module.tms.service.md.customer.TmsCustomerServiceImpl;
 import cn.iocoder.yudao.module.tms.service.md.driver.TmsDriverService;
 import cn.iocoder.yudao.module.tms.service.md.vehicle.TmsVehicleService;
 import cn.iocoder.yudao.module.tms.service.order.agreement.TmsPriceAgreementService;
@@ -74,14 +74,22 @@ public class TmsCarrierServiceImpl implements TmsCarrierService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createCarrier(TmsCarrierSaveReqVO createReqVO) {
-        // 1. 校验并归一化数据
-        TmsCarrierDO carrier = buildSaveCarrier(null, createReqVO).setStatus(CommonStatusEnum.ENABLE.getStatus());
-        if (StrUtil.isEmpty(carrier.getCode())) {
-            carrier.setCode(noRedisDAO.generate(TmsNoRedisDAO.CARRIER_NO_PREFIX));
+        // 1.1 校验名称、税号唯一
+        validateCarrierNameUnique(null, createReqVO.getName());
+        // TODO @AI：目前项目里，默认使用 isEmpty 居多，前后端都是，如果是这样的话，我们要不要使用 isNotBlank？还是 isEmpty 足够，不用过度了；
+        String taxNo = StrUtil.isNotBlank(createReqVO.getTaxNo()) ? createReqVO.getTaxNo().toUpperCase() : null;
+        validateCarrierTaxNoUnique(null, taxNo);
+        // 1.2 生成编码，并校验唯一
+        String code = createReqVO.getCode();
+        if (StrUtil.isBlank(code)) {
+            code = noRedisDAO.generate(TmsNoRedisDAO.CARRIER_NO_PREFIX);
         }
-        validateCarrierCodeUnique(null, carrier.getCode());
+        validateCarrierCodeUnique(null, code);
 
         // 2. 插入承运商
+        TmsCarrierDO carrier = BeanUtils.toBean(createReqVO, TmsCarrierDO.class)
+                .setCode(code).setTaxNo(taxNo).setStatus(CommonStatusEnum.ENABLE.getStatus());
+        clearAccountPeriodDaysIfNotMonthly(carrier);
         carrierMapper.insert(carrier);
         return carrier.getId();
     }
@@ -90,63 +98,61 @@ public class TmsCarrierServiceImpl implements TmsCarrierService {
     @Transactional(rollbackFor = Exception.class)
     public void updateCarrier(TmsCarrierSaveReqVO updateReqVO) {
         // 1.1 校验存在
-        TmsCarrierDO oldCarrier = validateCarrierExists(updateReqVO.getId());
-        // 1.2 校验并归一化数据
-        TmsCarrierDO updateObj = buildSaveCarrier(updateReqVO.getId(), updateReqVO);
-        if (StrUtil.isEmpty(updateObj.getCode())) {
-            updateObj.setCode(oldCarrier.getCode());
-        }
-        validateCarrierCodeUnique(updateReqVO.getId(), updateObj.getCode());
+        TmsCarrierDO carrier = validateCarrierExists(updateReqVO.getId());
+        // 1.2 校验名称、税号、编码唯一，未传编码时沿用原编码
+        validateCarrierNameUnique(updateReqVO.getId(), updateReqVO.getName());
+        String taxNo = StrUtil.isNotBlank(updateReqVO.getTaxNo()) ? updateReqVO.getTaxNo().toUpperCase() : null;
+        validateCarrierTaxNoUnique(updateReqVO.getId(), taxNo);
+        // TODO @AI：每个校验，是不是独立一个 1.2 1.3 这样噢？agents md 里加下？
+        String code = StrUtil.blankToDefault(updateReqVO.getCode(), carrier.getCode());
+        validateCarrierCodeUnique(updateReqVO.getId(), code);
 
         // 2. 更新承运商
+        TmsCarrierDO updateObj = BeanUtils.toBean(updateReqVO, TmsCarrierDO.class)
+                .setCode(code).setTaxNo(taxNo);
+        clearAccountPeriodDaysIfNotMonthly(updateObj);
         carrierMapper.updateForSave(updateObj);
     }
 
     /**
-     * 校验保存数据，并归一化名称、税号、账期
-     *
-     * @param id 编号，新增时为空
-     * @param reqVO 保存信息
-     * @return 承运商
-     */
-    private TmsCarrierDO buildSaveCarrier(Long id, TmsCarrierSaveReqVO reqVO) {
-        TmsCarrierDO carrier = BeanUtils.toBean(reqVO, TmsCarrierDO.class)
-                .setName(StrUtil.trim(reqVO.getName())).setCode(StrUtil.trim(reqVO.getCode()))
-                .setTaxNo(StrUtil.emptyToNull(StrUtil.trimToEmpty(reqVO.getTaxNo()).toUpperCase()));
-        // 1. 校验名称、税号唯一
-        TmsCarrierDO sameNameCarrier = carrierMapper.selectByName(carrier.getName());
-        if (sameNameCarrier != null && ObjUtil.notEqual(sameNameCarrier.getId(), id)) {
-            throw exception(CARRIER_NAME_DUPLICATE, carrier.getName());
-        }
-        if (carrier.getTaxNo() != null) {
-            TmsCarrierDO sameTaxNoCarrier = carrierMapper.selectByTaxNo(carrier.getTaxNo());
-            if (sameTaxNoCarrier != null && ObjUtil.notEqual(sameTaxNoCarrier.getId(), id)) {
-                throw exception(CARRIER_TAX_NO_DUPLICATE, carrier.getTaxNo());
-            }
-        }
-        // 2. 非月结时，账期强制为 0
-        carrier.setAccountPeriodDays(TmsCustomerServiceImpl.normalizeAccountPeriodDays(
-                reqVO.getSettlementMethod(), reqVO.getAccountPeriodDays()));
-        // 3. 校验收款信息
-        validateBank(carrier);
-        return carrier;
-    }
-
-    /**
-     * 校验收款三项同时填写或同时为空
+     * 非月结时，账期天数清零
      *
      * @param carrier 承运商
      */
+    private void clearAccountPeriodDaysIfNotMonthly(TmsCarrierDO carrier) {
+        if (ObjUtil.notEqual(carrier.getSettlementMethod(), TmsSettlementMethodEnum.MONTHLY.getMethod())) {
+            carrier.setAccountPeriodDays(0);
+        }
+    }
+
+    /**
+     * 校验承运商名称唯一，停用的承运商仍占用名称
+     *
+     * @param id 编号，新增时为空
+     * @param name 名称
+     */
     @VisibleForTesting
-    void validateBank(TmsCarrierDO carrier) {
-        carrier.setBankAccountName(StrUtil.trimToNull(carrier.getBankAccountName()))
-                .setBankName(StrUtil.trimToNull(carrier.getBankName()))
-                .setBankAccount(StrUtil.emptyToNull(carrier.getBankAccount()));
-        boolean allEmpty = StrUtil.isAllEmpty(carrier.getBankAccountName(), carrier.getBankName(),
-                carrier.getBankAccount());
-        if (!allEmpty && StrUtil.hasEmpty(carrier.getBankAccountName(), carrier.getBankName(),
-                carrier.getBankAccount())) {
-            throw exception(CARRIER_BANK_INCOMPLETE);
+    void validateCarrierNameUnique(Long id, String name) {
+        TmsCarrierDO carrier = carrierMapper.selectByName(name);
+        if (carrier != null && ObjUtil.notEqual(carrier.getId(), id)) {
+            throw exception(CARRIER_NAME_DUPLICATE, name);
+        }
+    }
+
+    /**
+     * 校验承运商统一社会信用代码唯一
+     *
+     * @param id 编号，新增时为空
+     * @param taxNo 统一社会信用代码，可为空
+     */
+    @VisibleForTesting
+    void validateCarrierTaxNoUnique(Long id, String taxNo) {
+        if (StrUtil.isBlank(taxNo)) {
+            return;
+        }
+        TmsCarrierDO carrier = carrierMapper.selectByTaxNo(taxNo);
+        if (carrier != null && ObjUtil.notEqual(carrier.getId(), id)) {
+            throw exception(CARRIER_TAX_NO_DUPLICATE, taxNo);
         }
     }
 
@@ -181,19 +187,19 @@ public class TmsCarrierServiceImpl implements TmsCarrierService {
         // 1.2 校验未被使用
         Set<Long> ids = Collections.singleton(id);
         if (CollUtil.isNotEmpty(vehicleService.getVehicleListByCarrierIds(ids))) {
-            throw exception(CARRIER_DELETE_FAIL_USED, "车辆");
+            throw exception(CARRIER_DELETE_FAIL_VEHICLE_EXISTS);
         }
         if (CollUtil.isNotEmpty(driverService.getDriverListByCarrierIds(ids))) {
-            throw exception(CARRIER_DELETE_FAIL_USED, "司机");
+            throw exception(CARRIER_DELETE_FAIL_DRIVER_EXISTS);
         }
         if (tripService.getTripCountByCarrierId(id) > 0) {
-            throw exception(CARRIER_DELETE_FAIL_USED, "派车单");
+            throw exception(CARRIER_DELETE_FAIL_TRIP_EXISTS);
         }
         if (priceAgreementService.getPriceAgreementCount(TmsFeeDirectionEnum.PAYABLE.getDirection(), id) > 0) {
-            throw exception(CARRIER_DELETE_FAIL_USED, "价格协议");
+            throw exception(CARRIER_DELETE_FAIL_AGREEMENT_EXISTS);
         }
         if (feeService.getFeeCountByParty(TmsPartyTypeEnum.CARRIER.getType(), id) > 0) {
-            throw exception(CARRIER_DELETE_FAIL_USED, "费用");
+            throw exception(CARRIER_DELETE_FAIL_FEE_EXISTS);
         }
 
         // 2.1 删除承运商

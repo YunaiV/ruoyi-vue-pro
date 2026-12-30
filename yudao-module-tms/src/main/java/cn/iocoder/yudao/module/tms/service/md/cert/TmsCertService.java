@@ -1,11 +1,16 @@
 package cn.iocoder.yudao.module.tms.service.md.cert;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.tms.controller.admin.md.cert.vo.TmsCertDispatchCheckRespVO;
 import cn.iocoder.yudao.module.tms.controller.admin.md.cert.vo.TmsCertExpirePageReqVO;
 import cn.iocoder.yudao.module.tms.controller.admin.md.cert.vo.TmsCertExpireRespVO;
 import cn.iocoder.yudao.module.tms.controller.admin.md.cert.vo.TmsCertSaveReqVO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.carrier.TmsCarrierDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.cert.TmsCertDO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.driver.TmsDriverDO;
+import cn.iocoder.yudao.module.tms.dal.dataobject.md.vehicle.TmsVehicleDO;
 import cn.iocoder.yudao.module.tms.enums.md.TmsCertOwnerTypeEnum;
+import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCapacityStateBO;
 import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCertStateBO;
 import jakarta.validation.Valid;
 
@@ -35,7 +40,7 @@ public interface TmsCertService {
     Long createCert(@Valid TmsCertSaveReqVO createReqVO);
 
     /**
-     * 更新证照，不能修改归属对象和类型
+     * 更新证照，不更新归属对象和类型
      *
      * @param updateReqVO 更新信息
      */
@@ -101,5 +106,47 @@ public interface TmsCertService {
      * @return 预警分页
      */
     PageResult<TmsCertExpireRespVO> getCertExpirePage(TmsCertExpirePageReqVO pageReqVO);
+
+    // ========== 运力合规检查 ==========
+
+    /**
+     * 检查运力组合是否可派
+     *
+     * @param carrierId 承运商编号，自营为空
+     * @param vehicleId 主车编号
+     * @param trailerId 挂车编号，可为空
+     * @param driverId 司机编号
+     * @param checkDate 检查日期
+     * @return 检查结果
+     */
+    TmsCertDispatchCheckRespVO checkCapacity(Long carrierId, Long vehicleId, Long trailerId, Long driverId,
+                                             LocalDate checkDate);
+
+    /**
+     * 获得承运商的可派状态
+     *
+     * @param carriers 承运商列表
+     * @param checkDate 检查日期
+     * @return 可派状态 Map，key 为承运商编号
+     */
+    Map<Long, TmsCapacityStateBO> getCarrierStateMap(Collection<TmsCarrierDO> carriers, LocalDate checkDate);
+
+    /**
+     * 获得车辆的可派状态，外协车同时计入承运商
+     *
+     * @param vehicles 车辆列表
+     * @param checkDate 检查日期
+     * @return 可派状态 Map，key 为车辆编号
+     */
+    Map<Long, TmsCapacityStateBO> getVehicleStateMap(Collection<TmsVehicleDO> vehicles, LocalDate checkDate);
+
+    /**
+     * 获得司机的可派状态，外协司机同时计入承运商
+     *
+     * @param drivers 司机列表
+     * @param checkDate 检查日期
+     * @return 可派状态 Map，key 为司机编号
+     */
+    Map<Long, TmsCapacityStateBO> getDriverStateMap(Collection<TmsDriverDO> drivers, LocalDate checkDate);
 
 }

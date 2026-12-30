@@ -24,9 +24,9 @@ import cn.iocoder.yudao.module.tms.dal.dataobject.md.partyuser.TmsPartyUserDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.vehicle.TmsVehicleDO;
 import cn.iocoder.yudao.module.tms.enums.md.TmsDriverAccountStateEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsPartyTypeEnum;
-import cn.iocoder.yudao.module.tms.service.md.capacity.TmsCapacityCheckService;
-import cn.iocoder.yudao.module.tms.service.md.capacity.bo.TmsCapacityStateBO;
 import cn.iocoder.yudao.module.tms.service.md.carrier.TmsCarrierService;
+import cn.iocoder.yudao.module.tms.service.md.cert.TmsCertService;
+import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCapacityStateBO;
 import cn.iocoder.yudao.module.tms.service.md.driver.TmsDriverService;
 import cn.iocoder.yudao.module.tms.service.md.partyuser.TmsPartyUserService;
 import cn.iocoder.yudao.module.tms.service.md.vehicle.TmsVehicleService;
@@ -74,7 +74,7 @@ public class TmsDriverController {
     @Resource
     private TmsPartyUserService partyUserService;
     @Resource
-    private TmsCapacityCheckService capacityCheckService;
+    private TmsCertService certService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -117,11 +117,7 @@ public class TmsDriverController {
     @PreAuthorize("@ss.hasPermission('tms:driver:query')")
     public CommonResult<TmsDriverRespVO> getDriver(@RequestParam("id") Long id) {
         TmsDriverDO driver = driverService.getDriver(id);
-        if (driver == null) {
-            return success(null);
-        }
-        // TODO @AI：agents md 里，buildDriverVOList(Collections.singletonList(driver)).get(0) 抽方法。其它 controller 也检查下噢；
-        return success(buildDriverVOList(Collections.singletonList(driver)).get(0));
+        return success(buildDriverDetail(driver));
     }
 
     @GetMapping("/page")
@@ -129,7 +125,7 @@ public class TmsDriverController {
     @PreAuthorize("@ss.hasPermission('tms:driver:query')")
     public CommonResult<PageResult<TmsDriverRespVO>> getDriverPage(@Valid TmsDriverPageReqVO pageReqVO) {
         PageResult<TmsDriverDO> pageResult = driverService.getDriverPage(pageReqVO);
-        List<TmsDriverRespVO> list = buildDriverVOList(pageResult.getList());
+        List<TmsDriverRespVO> list = buildDriverDetailList(pageResult.getList());
         list.forEach(vo -> vo.setIdCardNo(DesensitizedUtil.idCardNum(vo.getIdCardNo(), 4, 4)));
         return success(new PageResult<>(list, pageResult.getTotal()));
     }
@@ -161,15 +157,22 @@ public class TmsDriverController {
                                   HttpServletResponse response) throws IOException {
         pageReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<TmsDriverDO> drivers = driverService.getDriverPage(pageReqVO).getList();
-        List<TmsDriverRespVO> list = buildDriverVOList(drivers);
+        List<TmsDriverRespVO> list = buildDriverDetailList(drivers);
         list.forEach(vo -> vo.setMobile(DesensitizedUtil.mobilePhone(vo.getMobile()))
                 .setIdCardNo(DesensitizedUtil.idCardNum(vo.getIdCardNo(), 4, 4)));
         ExcelUtils.write(response, "司机.xls", "数据", TmsDriverRespVO.class, list);
     }
 
-    // ==================== VO 拼装 ====================
+    // ========== VO 拼装 ==========
 
-    private List<TmsDriverRespVO> buildDriverVOList(List<TmsDriverDO> list) {
+    private TmsDriverRespVO buildDriverDetail(TmsDriverDO driver) {
+        if (driver == null) {
+            return null;
+        }
+        return buildDriverDetailList(Collections.singletonList(driver)).get(0);
+    }
+
+    private List<TmsDriverRespVO> buildDriverDetailList(List<TmsDriverDO> list) {
         if (CollUtil.isEmpty(list)) {
             return Collections.emptyList();
         }
@@ -177,7 +180,7 @@ public class TmsDriverController {
                 convertSet(list, TmsDriverDO::getCarrierId, driver -> driver.getCarrierId() != null));
         Map<Long, TmsVehicleDO> vehicleMap = vehicleService.getVehicleMap(
                 convertSet(list, TmsDriverDO::getDefaultVehicleId, driver -> driver.getDefaultVehicleId() != null));
-        Map<Long, TmsCapacityStateBO> stateMap = capacityCheckService.getDriverStateMap(list, LocalDate.now());
+        Map<Long, TmsCapacityStateBO> stateMap = certService.getDriverStateMap(list, LocalDate.now());
         Map<Long, TmsPartyUserDO> partyUserMap = partyUserService.getPartyUserMapByPartyIds(
                 TmsPartyTypeEnum.DRIVER.getType(), convertSet(list, TmsDriverDO::getId));
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(
@@ -190,7 +193,8 @@ public class TmsDriverController {
             // 2. 拼接可派状态
             TmsCapacityStateBO state = stateMap.get(vo.getId());
             vo.setCertState(state.getCertState()).setCertRemainDays(state.getCertRemainDays())
-                    .setDispatchable(state.isDispatchable()).setReasons(state.getReasons());
+                    .setDispatchable(CollUtil.isEmpty(state.getBlocks()))
+                    .setReasons(CollUtil.unionAll(state.getBlocks(), state.getWarns())); // 禁派原因在前
             // 3. 拼接账号信息，未开通账号不影响派车
             TmsPartyUserDO partyUser = partyUserMap.get(vo.getId());
             if (partyUser == null) {

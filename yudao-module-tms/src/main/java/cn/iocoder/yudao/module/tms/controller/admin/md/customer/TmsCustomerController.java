@@ -99,10 +99,7 @@ public class TmsCustomerController {
     @PreAuthorize("@ss.hasPermission('tms:customer:query')")
     public CommonResult<TmsCustomerRespVO> getCustomer(@RequestParam("id") Long id) {
         TmsCustomerDO customer = customerService.getCustomer(id);
-        if (customer == null) {
-            return success(null);
-        }
-        return success(buildCustomerVOList(Collections.singletonList(customer), false).get(0));
+        return success(buildCustomerDetail(customer));
     }
 
     @GetMapping("/page")
@@ -110,7 +107,7 @@ public class TmsCustomerController {
     @PreAuthorize("@ss.hasPermission('tms:customer:query')")
     public CommonResult<PageResult<TmsCustomerRespVO>> getCustomerPage(@Valid TmsCustomerPageReqVO pageReqVO) {
         PageResult<TmsCustomerDO> pageResult = customerService.getCustomerPage(pageReqVO);
-        return success(new PageResult<>(buildCustomerVOList(pageResult.getList(), true), pageResult.getTotal()));
+        return success(new PageResult<>(buildCustomerDetailList(pageResult.getList(), true), pageResult.getTotal()));
     }
 
     @GetMapping("/simple-list")
@@ -132,12 +129,19 @@ public class TmsCustomerController {
                                     HttpServletResponse response) throws IOException {
         pageReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<TmsCustomerDO> list = customerService.getCustomerPage(pageReqVO).getList();
-        ExcelUtils.write(response, "货主.xls", "数据", TmsCustomerRespVO.class, buildCustomerVOList(list, false));
+        ExcelUtils.write(response, "货主.xls", "数据", TmsCustomerRespVO.class, buildCustomerDetailList(list, false));
     }
 
-    // ==================== VO 拼装 ====================
+    // ========== VO 拼装 ==========
 
-    private List<TmsCustomerRespVO> buildCustomerVOList(List<TmsCustomerDO> list, boolean withPartyUserCount) {
+    private TmsCustomerRespVO buildCustomerDetail(TmsCustomerDO customer) {
+        if (customer == null) {
+            return null;
+        }
+        return buildCustomerDetailList(Collections.singletonList(customer), false).get(0);
+    }
+
+    private List<TmsCustomerRespVO> buildCustomerDetailList(List<TmsCustomerDO> list, boolean withPartyUserCount) {
         if (CollUtil.isEmpty(list)) {
             return Collections.emptyList();
         }

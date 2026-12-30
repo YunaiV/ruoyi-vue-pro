@@ -3,7 +3,9 @@ package cn.iocoder.yudao.module.tms.controller.admin.md.cert.vo;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsCertOwnerTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsCertTypeEnum;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -50,5 +52,18 @@ public class TmsCertSaveReqVO {
     @Schema(description = "附件地址，最多6张")
     @Size(max = 6, message = "附件最多 6 张")
     private List<String> fileUrls;
+
+    @AssertTrue(message = "证照类型与归属对象不匹配")
+    @JsonIgnore
+    public boolean isCertTypeMatchOwnerType() {
+        TmsCertTypeEnum type = TmsCertTypeEnum.valueOfType(certificateType);
+        return type == null || ownerType == null || type.getOwnerType().getType().equals(ownerType);
+    }
+
+    @AssertTrue(message = "生效日期不能晚于到期日期")
+    @JsonIgnore
+    public boolean isDateValid() {
+        return startDate == null || expireDate == null || !startDate.isAfter(expireDate);
+    }
 
 }

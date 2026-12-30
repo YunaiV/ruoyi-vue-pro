@@ -1,10 +1,14 @@
 package cn.iocoder.yudao.module.tms.controller.admin.md.carrier.vo;
 
+import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.framework.dict.validation.InDict;
 import cn.iocoder.yudao.module.tms.enums.DictTypeConstants;
 import cn.iocoder.yudao.module.tms.enums.md.TmsSettlementMethodEnum;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -73,5 +77,19 @@ public class TmsCarrierSaveReqVO {
     @Schema(description = "备注", example = "随便")
     @Size(max = 500, message = "备注长度不能超过 500 个字符")
     private String remark;
+
+    @AssertTrue(message = "月结时，账期天数需要在 1~365 之间")
+    @JsonIgnore
+    public boolean isAccountPeriodDaysValid() {
+        return ObjUtil.notEqual(settlementMethod, TmsSettlementMethodEnum.MONTHLY.getMethod())
+                || (accountPeriodDays != null && accountPeriodDays >= 1 && accountPeriodDays <= 365);
+    }
+
+    @AssertTrue(message = "收款户名、开户行、收款账号需要同时填写或同时为空")
+    @JsonIgnore
+    public boolean isBankValid() {
+        return StrUtil.isAllBlank(bankAccountName, bankName, bankAccount)
+                || StrUtil.isAllNotBlank(bankAccountName, bankName, bankAccount);
+    }
 
 }

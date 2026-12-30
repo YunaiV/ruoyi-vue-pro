@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.tms.dal.dataobject.md.carrier.TmsCarrierDO;
 import cn.iocoder.yudao.module.tms.enums.DictTypeConstants;
 import cn.iocoder.yudao.module.tms.enums.md.TmsOwnershipTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsVehicleCategoryEnum;
+import cn.iocoder.yudao.module.tms.enums.md.TmsVehicleTypeEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -59,7 +60,7 @@ public class TmsVehicleDO extends TenantBaseDO {
     /**
      * 车型
      *
-     * 字典 {@link DictTypeConstants#VEHICLE_TYPE}
+     * 枚举 {@link TmsVehicleTypeEnum}
      */
     private Integer vehicleType;
     /**

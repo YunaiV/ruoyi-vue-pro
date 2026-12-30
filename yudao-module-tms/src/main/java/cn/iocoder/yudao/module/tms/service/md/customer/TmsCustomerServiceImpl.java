@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.tms.dal.redis.no.TmsNoRedisDAO;
 import cn.iocoder.yudao.module.tms.enums.finance.TmsFeeDirectionEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsPartyTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsSettlementMethodEnum;
+import cn.iocoder.yudao.module.tms.service.finance.fee.TmsFeeService;
 import cn.iocoder.yudao.module.tms.service.md.partyuser.TmsPartyUserService;
 import cn.iocoder.yudao.module.tms.service.order.TmsOrderService;
 import cn.iocoder.yudao.module.tms.service.order.agreement.TmsPriceAgreementService;
@@ -58,6 +59,9 @@ public class TmsCustomerServiceImpl implements TmsCustomerService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private TmsPriceAgreementService priceAgreementService;
+    @Resource
+    @Lazy // 延迟加载，避免循环依赖
+    private TmsFeeService feeService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -65,15 +69,21 @@ public class TmsCustomerServiceImpl implements TmsCustomerService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createCustomer(TmsCustomerSaveReqVO createReqVO) {
-        // 1. 校验并归一化数据
-        TmsCustomerDO customer = buildSaveCustomer(null, createReqVO);
-        customer.setStatus(CommonStatusEnum.ENABLE.getStatus());
-        if (StrUtil.isEmpty(customer.getCode())) {
-            customer.setCode(noRedisDAO.generate(TmsNoRedisDAO.CUSTOMER_NO_PREFIX));
+        // 1.1 校验名称唯一
+        validateCustomerNameUnique(null, createReqVO.getName());
+        // 1.2 校验负责业务员
+        validateCustomerPrincipalUser(createReqVO.getPrincipalUserId());
+        // 1.3 生成编码，并校验唯一
+        String code = createReqVO.getCode();
+        if (StrUtil.isBlank(code)) {
+            code = noRedisDAO.generate(TmsNoRedisDAO.CUSTOMER_NO_PREFIX);
         }
-        validateCustomerCodeUnique(null, customer.getCode());
+        validateCustomerCodeUnique(null, code);
 
         // 2. 插入货主
+        TmsCustomerDO customer = BeanUtils.toBean(createReqVO, TmsCustomerDO.class)
+                .setCode(code).setStatus(CommonStatusEnum.ENABLE.getStatus());
+        clearAccountPeriodDaysIfNotMonthly(customer);
         customerMapper.insert(customer);
         return customer.getId();
     }
@@ -82,58 +92,52 @@ public class TmsCustomerServiceImpl implements TmsCustomerService {
     @Transactional(rollbackFor = Exception.class)
     public void updateCustomer(TmsCustomerSaveReqVO updateReqVO) {
         // 1.1 校验存在
-        TmsCustomerDO oldCustomer = validateCustomerExists(updateReqVO.getId());
-        // 1.2 校验并归一化数据
-        TmsCustomerDO updateObj = buildSaveCustomer(updateReqVO.getId(), updateReqVO);
-        if (StrUtil.isEmpty(updateObj.getCode())) {
-            updateObj.setCode(oldCustomer.getCode());
-        }
-        validateCustomerCodeUnique(updateReqVO.getId(), updateObj.getCode());
+        TmsCustomerDO customer = validateCustomerExists(updateReqVO.getId());
+        // 1.2 校验名称、编码唯一，未传编码时沿用原编码
+        validateCustomerNameUnique(updateReqVO.getId(), updateReqVO.getName());
+        String code = StrUtil.blankToDefault(updateReqVO.getCode(), customer.getCode());
+        validateCustomerCodeUnique(updateReqVO.getId(), code);
+        // 1.3 校验负责业务员
+        validateCustomerPrincipalUser(updateReqVO.getPrincipalUserId());
 
-        // 2. 更新货主，授信额度等允许清空
+        // 2. 更新货主
+        TmsCustomerDO updateObj = BeanUtils.toBean(updateReqVO, TmsCustomerDO.class)
+                .setCode(code);
+        clearAccountPeriodDaysIfNotMonthly(updateObj);
         customerMapper.updateForSave(updateObj);
     }
 
     /**
-     * 校验保存数据，并归一化名称、账期
+     * 非月结时，账期天数清零
      *
-     * @param id 编号，新增时为空
-     * @param reqVO 保存信息
-     * @return 货主
+     * @param customer 货主
      */
-    private TmsCustomerDO buildSaveCustomer(Long id, TmsCustomerSaveReqVO reqVO) {
-        TmsCustomerDO customer = BeanUtils.toBean(reqVO, TmsCustomerDO.class)
-                .setName(StrUtil.trim(reqVO.getName())).setCode(StrUtil.trim(reqVO.getCode()));
-        // 1. 校验名称唯一，停用的货主仍占用名称
-        TmsCustomerDO sameNameCustomer = customerMapper.selectByName(customer.getName());
-        if (sameNameCustomer != null && ObjUtil.notEqual(sameNameCustomer.getId(), id)) {
-            throw exception(CUSTOMER_NAME_DUPLICATE, customer.getName());
+    private void clearAccountPeriodDaysIfNotMonthly(TmsCustomerDO customer) {
+        if (ObjUtil.notEqual(customer.getSettlementMethod(), TmsSettlementMethodEnum.MONTHLY.getMethod())) {
+            customer.setAccountPeriodDays(0);
         }
-        // 2. 校验负责业务员
-        if (customer.getPrincipalUserId() != null) {
-            adminUserApi.validateUser(customer.getPrincipalUserId());
+    }
+
+    @VisibleForTesting
+    void validateCustomerPrincipalUser(Long principalUserId) {
+        if (principalUserId == null) {
+            return;
         }
-        // 3. 非月结时，账期强制为 0
-        customer.setAccountPeriodDays(normalizeAccountPeriodDays(
-                reqVO.getSettlementMethod(), reqVO.getAccountPeriodDays()));
-        return customer;
+        adminUserApi.validateUser(principalUserId);
     }
 
     /**
-     * 归一化账期天数：月结必填，其它结算方式强制为 0
+     * 校验货主名称唯一，停用的货主仍占用名称
      *
-     * @param settlementMethod 结算方式
-     * @param accountPeriodDays 账期天数
-     * @return 账期天数
+     * @param id 编号，新增时为空
+     * @param name 名称
      */
-    public static Integer normalizeAccountPeriodDays(Integer settlementMethod, Integer accountPeriodDays) {
-        if (ObjUtil.notEqual(settlementMethod, TmsSettlementMethodEnum.MONTHLY.getMethod())) {
-            return 0;
+    @VisibleForTesting
+    void validateCustomerNameUnique(Long id, String name) {
+        TmsCustomerDO customer = customerMapper.selectByName(name);
+        if (customer != null && ObjUtil.notEqual(customer.getId(), id)) {
+            throw exception(CUSTOMER_NAME_DUPLICATE, name);
         }
-        if (accountPeriodDays == null || accountPeriodDays < 1) {
-            throw exception(ACCOUNT_PERIOD_DAYS_REQUIRED);
-        }
-        return accountPeriodDays;
     }
 
     /**
@@ -166,10 +170,13 @@ public class TmsCustomerServiceImpl implements TmsCustomerService {
         validateCustomerExists(id);
         // 1.2 校验未被使用
         if (orderService.getOrderCountByCustomerId(id) > 0) {
-            throw exception(CUSTOMER_DELETE_FAIL_USED, "运输订单");
+            throw exception(CUSTOMER_DELETE_FAIL_ORDER_EXISTS);
         }
         if (priceAgreementService.getPriceAgreementCount(TmsFeeDirectionEnum.RECEIVABLE.getDirection(), id) > 0) {
-            throw exception(CUSTOMER_DELETE_FAIL_USED, "价格协议");
+            throw exception(CUSTOMER_DELETE_FAIL_AGREEMENT_EXISTS);
+        }
+        if (feeService.getFeeCountByParty(TmsPartyTypeEnum.CUSTOMER.getType(), id) > 0) {
+            throw exception(CUSTOMER_DELETE_FAIL_FEE_EXISTS);
         }
 
         // 2.1 删除货主

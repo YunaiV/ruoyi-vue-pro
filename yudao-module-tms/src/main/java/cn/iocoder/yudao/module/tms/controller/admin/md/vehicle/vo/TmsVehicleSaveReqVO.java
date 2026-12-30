@@ -1,11 +1,15 @@
 package cn.iocoder.yudao.module.tms.controller.admin.md.vehicle.vo;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.framework.dict.validation.InDict;
 import cn.iocoder.yudao.module.tms.enums.DictTypeConstants;
 import cn.iocoder.yudao.module.tms.enums.md.TmsOwnershipTypeEnum;
 import cn.iocoder.yudao.module.tms.enums.md.TmsVehicleCategoryEnum;
+import cn.iocoder.yudao.module.tms.enums.md.TmsVehicleTypeEnum;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
@@ -88,5 +92,20 @@ public class TmsVehicleSaveReqVO {
     @Schema(description = "备注", example = "随便")
     @Size(max = 500, message = "备注长度不能超过 500 个字符")
     private String remark;
+
+    @AssertTrue(message = "外协时，需要选择承运商")
+    @JsonIgnore
+    public boolean isCarrierIdValid() {
+        return ObjUtil.notEqual(ownershipType, TmsOwnershipTypeEnum.OUTSOURCE.getType()) || carrierId != null;
+    }
+
+    @AssertTrue(message = "核载吨位需要大于 0")
+    @JsonIgnore
+    public boolean isLoadWeightValid() {
+        // 牵引车的装载能力取挂车，核载吨位可为空
+        boolean tractor = TmsVehicleCategoryEnum.MAIN.getCategory().equals(vehicleCategory)
+                && TmsVehicleTypeEnum.TRACTOR.getType().equals(vehicleType);
+        return tractor || (loadWeight != null && loadWeight.signum() > 0);
+    }
 
 }

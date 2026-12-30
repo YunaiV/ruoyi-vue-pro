@@ -14,9 +14,9 @@ import cn.iocoder.yudao.module.tms.controller.admin.md.vehicle.vo.TmsVehicleSave
 import cn.iocoder.yudao.module.tms.controller.admin.md.vehicle.vo.TmsVehicleUpdateStatusReqVO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.carrier.TmsCarrierDO;
 import cn.iocoder.yudao.module.tms.dal.dataobject.md.vehicle.TmsVehicleDO;
-import cn.iocoder.yudao.module.tms.service.md.capacity.TmsCapacityCheckService;
-import cn.iocoder.yudao.module.tms.service.md.capacity.bo.TmsCapacityStateBO;
 import cn.iocoder.yudao.module.tms.service.md.carrier.TmsCarrierService;
+import cn.iocoder.yudao.module.tms.service.md.cert.TmsCertService;
+import cn.iocoder.yudao.module.tms.service.md.cert.bo.TmsCapacityStateBO;
 import cn.iocoder.yudao.module.tms.service.md.vehicle.TmsVehicleService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -58,7 +58,7 @@ public class TmsVehicleController {
     @Resource
     private TmsCarrierService carrierService;
     @Resource
-    private TmsCapacityCheckService capacityCheckService;
+    private TmsCertService certService;
 
     @PostMapping("/create")
     @Operation(summary = "新增车辆")
@@ -98,10 +98,7 @@ public class TmsVehicleController {
     @PreAuthorize("@ss.hasPermission('tms:vehicle:query')")
     public CommonResult<TmsVehicleRespVO> getVehicle(@RequestParam("id") Long id) {
         TmsVehicleDO vehicle = vehicleService.getVehicle(id);
-        if (vehicle == null) {
-            return success(null);
-        }
-        return success(buildVehicleVOList(Collections.singletonList(vehicle)).get(0));
+        return success(buildVehicleDetail(vehicle));
     }
 
     @GetMapping("/page")
@@ -109,7 +106,7 @@ public class TmsVehicleController {
     @PreAuthorize("@ss.hasPermission('tms:vehicle:query')")
     public CommonResult<PageResult<TmsVehicleRespVO>> getVehiclePage(@Valid TmsVehiclePageReqVO pageReqVO) {
         PageResult<TmsVehicleDO> pageResult = vehicleService.getVehiclePage(pageReqVO);
-        return success(new PageResult<>(buildVehicleVOList(pageResult.getList()), pageResult.getTotal()));
+        return success(new PageResult<>(buildVehicleDetailList(pageResult.getList()), pageResult.getTotal()));
     }
 
     @GetMapping("/simple-list")
@@ -142,12 +139,19 @@ public class TmsVehicleController {
                                    HttpServletResponse response) throws IOException {
         pageReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<TmsVehicleDO> list = vehicleService.getVehiclePage(pageReqVO).getList();
-        ExcelUtils.write(response, "车辆.xls", "数据", TmsVehicleRespVO.class, buildVehicleVOList(list));
+        ExcelUtils.write(response, "车辆.xls", "数据", TmsVehicleRespVO.class, buildVehicleDetailList(list));
     }
 
-    // ==================== VO 拼装 ====================
+    // ========== VO 拼装 ==========
 
-    private List<TmsVehicleRespVO> buildVehicleVOList(List<TmsVehicleDO> list) {
+    private TmsVehicleRespVO buildVehicleDetail(TmsVehicleDO vehicle) {
+        if (vehicle == null) {
+            return null;
+        }
+        return buildVehicleDetailList(Collections.singletonList(vehicle)).get(0);
+    }
+
+    private List<TmsVehicleRespVO> buildVehicleDetailList(List<TmsVehicleDO> list) {
         if (CollUtil.isEmpty(list)) {
             return Collections.emptyList();
         }
@@ -155,14 +159,15 @@ public class TmsVehicleController {
                 convertSet(list, TmsVehicleDO::getCarrierId, vehicle -> vehicle.getCarrierId() != null));
         Map<Long, TmsVehicleDO> trailerMap = vehicleService.getVehicleMap(
                 convertSet(list, TmsVehicleDO::getDefaultTrailerId, vehicle -> vehicle.getDefaultTrailerId() != null));
-        Map<Long, TmsCapacityStateBO> stateMap = capacityCheckService.getVehicleStateMap(list, LocalDate.now());
+        Map<Long, TmsCapacityStateBO> stateMap = certService.getVehicleStateMap(list, LocalDate.now());
         return BeanUtils.toBean(list, TmsVehicleRespVO.class, vo -> {
             MapUtils.findAndThen(carrierMap, vo.getCarrierId(), carrier -> vo.setCarrierName(carrier.getName()));
             MapUtils.findAndThen(trailerMap, vo.getDefaultTrailerId(),
                     trailer -> vo.setDefaultTrailerPlateNo(trailer.getPlateNo()));
             TmsCapacityStateBO state = stateMap.get(vo.getId());
             vo.setCertState(state.getCertState()).setCertRemainDays(state.getCertRemainDays())
-                    .setDispatchable(state.isDispatchable()).setReasons(state.getReasons());
+                    .setDispatchable(CollUtil.isEmpty(state.getBlocks()))
+                    .setReasons(CollUtil.unionAll(state.getBlocks(), state.getWarns())); // 禁派原因在前
         });
     }
 

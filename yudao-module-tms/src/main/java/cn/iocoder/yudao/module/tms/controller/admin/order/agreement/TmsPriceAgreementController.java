@@ -103,15 +103,7 @@ public class TmsPriceAgreementController {
     @PreAuthorize("@ss.hasPermission('tms:price-agreement:query')")
     public CommonResult<TmsPriceAgreementRespVO> getPriceAgreement(@RequestParam("id") Long id) {
         TmsPriceAgreementDO agreement = priceAgreementService.getPriceAgreement(id);
-        if (agreement == null) {
-            return success(null);
-        }
-        TmsPriceAgreementRespVO vo = buildAgreementVOList(Collections.singletonList(agreement)).get(0);
-        List<TmsPriceAgreementItemDO> items = priceAgreementService.getPriceAgreementItemList(id);
-        vo.setItems(BeanUtils.toBean(items, TmsPriceAgreementRespVO.Item.class, item -> item
-                        .setStartAreaName(AreaUtils.format(item.getStartAreaId(), "/"))
-                        .setEndAreaName(AreaUtils.format(item.getEndAreaId(), "/"))));
-        return success(vo);
+        return success(buildPriceAgreementDetail(agreement));
     }
 
     @GetMapping("/page")
@@ -120,7 +112,7 @@ public class TmsPriceAgreementController {
     public CommonResult<PageResult<TmsPriceAgreementRespVO>> getPriceAgreementPage(
             @Valid TmsPriceAgreementPageReqVO pageReqVO) {
         PageResult<TmsPriceAgreementDO> pageResult = priceAgreementService.getPriceAgreementPage(pageReqVO);
-        return success(new PageResult<>(buildAgreementVOList(pageResult.getList()), pageResult.getTotal()));
+        return success(new PageResult<>(buildPriceAgreementDetailList(pageResult.getList()), pageResult.getTotal()));
     }
 
     @PostMapping("/calculate")
@@ -147,12 +139,26 @@ public class TmsPriceAgreementController {
                                           HttpServletResponse response) throws IOException {
         pageReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<TmsPriceAgreementDO> list = priceAgreementService.getPriceAgreementPage(pageReqVO).getList();
-        ExcelUtils.write(response, "价格协议.xls", "数据", TmsPriceAgreementRespVO.class, buildAgreementVOList(list));
+        ExcelUtils.write(response, "价格协议.xls", "数据", TmsPriceAgreementRespVO.class,
+                buildPriceAgreementDetailList(list));
     }
 
-    // ==================== VO 拼装 ====================
+    // ========== VO 拼装 ==========
 
-    private List<TmsPriceAgreementRespVO> buildAgreementVOList(List<TmsPriceAgreementDO> list) {
+    private TmsPriceAgreementRespVO buildPriceAgreementDetail(TmsPriceAgreementDO agreement) {
+        if (agreement == null) {
+            return null;
+        }
+        // 1. 拼接协议
+        TmsPriceAgreementRespVO vo = buildPriceAgreementDetailList(Collections.singletonList(agreement)).get(0);
+        // 2. 拼接协议明细
+        List<TmsPriceAgreementItemDO> items = priceAgreementService.getPriceAgreementItemList(agreement.getId());
+        return vo.setItems(BeanUtils.toBean(items, TmsPriceAgreementRespVO.Item.class, item -> item
+                .setStartAreaName(AreaUtils.format(item.getStartAreaId(), "/"))
+                .setEndAreaName(AreaUtils.format(item.getEndAreaId(), "/"))));
+    }
+
+    private List<TmsPriceAgreementRespVO> buildPriceAgreementDetailList(List<TmsPriceAgreementDO> list) {
         if (CollUtil.isEmpty(list)) {
             return Collections.emptyList();
         }

@@ -174,6 +174,19 @@ public class TmsPartyUserServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(3L, driverService.getDriverPage(new TmsDriverPageReqVO()).getTotal());
     }
 
+    @Test
+    public void testGetDriverPage_unbound() {
+        // 准备参数：绑定后解绑的司机
+        Long driverId = createDriver(null, "已解绑");
+        Long id = bindPartyUser(TmsPartyTypeEnum.DRIVER, driverId, 100L);
+        partyUserService.unbindPartyUser(id);
+
+        // 调用，并断言：已删除的绑定不参与连接，司机视为未开通
+        assertDriverPage(TmsDriverAccountStateEnum.UNBOUND, driverId);
+        assertEquals(0L, driverService.getDriverPage(new TmsDriverPageReqVO()
+                .setAccountState(TmsDriverAccountStateEnum.ENABLED.getState())).getTotal());
+    }
+
     private void assertDriverPage(TmsDriverAccountStateEnum accountState, Long driverId) {
         PageResult<TmsDriverDO> pageResult = driverService.getDriverPage(new TmsDriverPageReqVO()
                 .setAccountState(accountState.getState()));

@@ -97,6 +97,29 @@ public class MoneyUtils {
     }
 
     /**
+     * 分转元（字符串），支持超出 int 范围的金额
+     *
+     * 例如说 fen 为 1 时，则结果为 0.01
+     *
+     * @param fen 分
+     * @return 元
+     */
+    public static String fenToYuanStr(long fen) {
+        return BigDecimal.valueOf(fen, PRICE_SCALE).toPlainString();
+    }
+
+    /**
+     * 按数量和单价计算金额，四舍五入到分
+     *
+     * @param count     数量，支持小数
+     * @param unitPrice 单价，单位：分
+     * @return 金额，单位：分
+     */
+    public static long calculatePriceFen(BigDecimal count, long unitPrice) {
+        return count.multiply(BigDecimal.valueOf(unitPrice)).setScale(0, RoundingMode.HALF_UP).longValueExact();
+    }
+
+    /**
      * 格式化金额，默认进行四舍五入
      *
      * 位数：{@link #PRICE_SCALE}。金额为空时，按 0 处理。

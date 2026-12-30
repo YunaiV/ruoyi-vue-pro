@@ -75,9 +75,7 @@ public class TmsPartyUserServiceImpl implements TmsPartyUserService {
         }
         // 情况二：司机，最多绑定一个账号
         if (TmsPartyTypeEnum.DRIVER.getType().equals(bindReqVO.getPartyType())) {
-            if (driverService.getDriver(bindReqVO.getPartyId()) == null) {
-                throw exception(DRIVER_NOT_EXISTS);
-            }
+            driverService.validateDriverExists(bindReqVO.getPartyId());
             if (getPartyUserCount(bindReqVO.getPartyType(), bindReqVO.getPartyId()) > 0) {
                 throw exception(PARTY_USER_DRIVER_BOUND);
             }
