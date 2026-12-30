@@ -53,11 +53,6 @@ import static cn.iocoder.yudao.module.tms.enums.ErrorCodeConstants.*;
 @Validated
 public class ShipperPortalTransitServiceImpl implements ShipperPortalTransitService {
 
-    /**
-     * 读取文件的大小上限，单位：字节
-     */
-    private static final long READ_MAX_BYTES = 50L * 1024 * 1024;
-
     @Resource
     private ShipperPortalOrderService shipperPortalOrderService;
     @Resource
@@ -228,7 +223,7 @@ public class ShipperPortalTransitServiceImpl implements ShipperPortalTransitServ
                 }
                 // 3. 只读取文件服务登记过的附件，不访问任意地址
                 String url = StrUtil.subBefore(receipt.getFileUrls().get(i), "?", false);
-                byte[] content = fileApi.getFileContentByUrl(url, READ_MAX_BYTES);
+                byte[] content = fileApi.getFileContentByUrl(url, Long.MAX_VALUE);
                 if (content == null) {
                     throw exception(PORTAL_FILE_NOT_EXISTS);
                 }

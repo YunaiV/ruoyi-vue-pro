@@ -11,9 +11,14 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.framework.ip.core.utils.AreaUtils;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
+import cn.iocoder.yudao.module.system.api.logger.OperateLogApi;
+import cn.iocoder.yudao.module.system.api.logger.dto.OperateLogPageReqDTO;
+import cn.iocoder.yudao.module.system.api.logger.dto.OperateLogRespDTO;
 import cn.iocoder.yudao.module.tms.controller.admin.dispatch.trip.vo.TmsTripCancelReqVO;
 import cn.iocoder.yudao.module.tms.controller.admin.dispatch.trip.vo.TmsTripCreateReqVO;
 import cn.iocoder.yudao.module.tms.controller.admin.dispatch.trip.vo.TmsTripDepartReqVO;
+import cn.iocoder.yudao.module.tms.controller.admin.dispatch.trip.vo.TmsTripOperateLogPageReqVO;
+import cn.iocoder.yudao.module.tms.controller.admin.dispatch.trip.vo.TmsTripOperateLogRespVO;
 import cn.iocoder.yudao.module.tms.controller.admin.dispatch.trip.vo.TmsTripPageReqVO;
 import cn.iocoder.yudao.module.tms.controller.admin.dispatch.trip.vo.TmsTripReassignReqVO;
 import cn.iocoder.yudao.module.tms.controller.admin.dispatch.trip.vo.TmsTripRespVO;
@@ -64,6 +69,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.sumBigDecimal;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
+import static cn.iocoder.yudao.module.tms.enums.LogRecordConstants.TMS_TRIP_TYPE;
 
 @Tag(name = "管理后台 - TMS 派车单")
 @RestController
@@ -86,6 +92,8 @@ public class TmsTripController {
 
     @Resource
     private SecurityFrameworkService securityFrameworkService;
+    @Resource
+    private OperateLogApi operateLogApi;
 
     @PostMapping("/create")
     @Operation(summary = "新增派车单")
@@ -200,6 +208,18 @@ public class TmsTripController {
         return success(convertList(trips,
                 trip -> new TmsTripRespVO().setId(trip.getId()).setNo(trip.getNo())
                         .setVehicleNo(trip.getVehicleNo()).setDriverName(trip.getDriverName())));
+    }
+
+    @GetMapping("/operate-log-page")
+    @Operation(summary = "获得派车单操作日志分页")
+    @PreAuthorize("@ss.hasPermission('tms:trip:query')")
+    public CommonResult<PageResult<TmsTripOperateLogRespVO>> getTripOperateLogPage(
+            @Valid TmsTripOperateLogPageReqVO pageReqVO) {
+        OperateLogPageReqDTO reqDTO = new OperateLogPageReqDTO()
+                .setType(TMS_TRIP_TYPE).setBizId(pageReqVO.getTripId());
+        reqDTO.setPageNo(pageReqVO.getPageNo()).setPageSize(pageReqVO.getPageSize());
+        PageResult<OperateLogRespDTO> pageResult = operateLogApi.getOperateLogPage(reqDTO);
+        return success(BeanUtils.toBean(pageResult, TmsTripOperateLogRespVO.class));
     }
 
     // ========== VO 拼装 ==========

@@ -46,11 +46,7 @@ public class DriverPortalExceptionServiceImpl implements DriverPortalExceptionSe
      * 完成后仍可上报的小时数
      */
     private static final int FINISHED_REPORT_HOURS = 24;
-    /**
-     * 读取文件的大小上限，单位：字节
-     */
-    // TODO @AI：不做上线噢。其它类似也检查下 agents md 看看呢；
-    private static final long READ_MAX_BYTES = 50L * 1024 * 1024;
+    // TODO DONE @AI：不做上线噢。其它类似也检查下 agents md 看看呢；已取消 READ_MAX_BYTES 上限，直接传 Long.MAX_VALUE 读取已落库附件（ShipperPortalTransitServiceImpl 同步处理），AGENTS.md 方案 B 第 9 条已约束
 
     @Resource
     private DriverPortalTaskService driverPortalTaskService;
@@ -141,7 +137,7 @@ public class DriverPortalExceptionServiceImpl implements DriverPortalExceptionSe
         }
         // 2. 只读取文件服务登记过的照片，不访问任意地址
         String url = StrUtil.subBefore(urls.get(photoId), "?", false);
-        byte[] content = fileApi.getFileContentByUrl(url, READ_MAX_BYTES);
+        byte[] content = fileApi.getFileContentByUrl(url, Long.MAX_VALUE);
         if (content == null) {
             throw exception(PORTAL_FILE_NOT_EXISTS);
         }
