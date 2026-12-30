@@ -49,6 +49,13 @@ public interface LmsCategoryService {
     LmsCategoryDO validateCategoryEnabled(Long id);
 
     /**
+     * 校验课程分类列表都存在且启用
+     *
+     * @param ids 分类编号列表
+     */
+    void validateCategoryList(Collection<Long> ids);
+
+    /**
      * 查询课程分类
      *
      * @param id 分类编号

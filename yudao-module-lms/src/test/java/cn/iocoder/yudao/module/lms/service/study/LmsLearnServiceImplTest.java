@@ -909,7 +909,7 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
     }
 
     private LmsCourseDO createCourse(LmsCourseDO course) {
-        course.setName("安全生产").setCategoryId(1L).setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus());
+        course.setName("安全生产").setCategoryIds(Collections.singletonList(1L)).setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus());
         courseMapper.insert(course);
         return course;
     }

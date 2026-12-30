@@ -132,11 +132,12 @@ public interface LmsLecturerService {
     LmsLecturerDO validateCatalogLecturer(Long id);
 
     /**
-     * 查询讲师的开放课程数：只统计已发布且开放自主选课的课程
+     * 查询讲师的开放课程数：只统计已发布、开放自主选课且学员可见的课程
      *
-     * @param ids 讲师编号列表
+     * @param ids    讲师编号列表
+     * @param userId 学员编号
      * @return 课程数 Map，KEY 为讲师编号；没有开放课程的讲师不在 Map 中
      */
-    Map<Long, Integer> getCatalogCourseCountMap(Collection<Long> ids);
+    Map<Long, Integer> getCatalogCourseCountMap(Collection<Long> ids, Long userId);
 
 }

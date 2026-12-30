@@ -19,6 +19,7 @@ import cn.iocoder.yudao.module.lms.service.plan.LmsPlanScheduleService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanServiceImpl;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
@@ -71,6 +72,8 @@ public class LmsCategoryServiceImplTest extends BaseDbUnitTest {
     private LmsEnrollmentService enrollmentService;
     @MockitoBean
     private AdminUserApi adminUserApi;
+    @MockitoBean
+    private DeptApi deptApi;
 
     @Test
     public void testCreateCategory_success() {
@@ -221,10 +224,10 @@ public class LmsCategoryServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testDeleteCategory_usedByCourse() {
-        // mock 数据
+        // mock 数据：课程有多个分类，其中之一为待删除分类
         Long id = createCategory(LmsCategoryDO.PARENT_ID_ROOT, "分类1").getId();
         LmsCourseDO course = createCourse();
-        courseMapper.updateById(new LmsCourseDO().setId(course.getId()).setCategoryId(id));
+        courseMapper.updateById(new LmsCourseDO().setId(course.getId()).setCategoryIds(Arrays.asList(1L, id)));
 
         // 调用，并断言异常
         assertServiceException(() -> categoryService.deleteCategory(id), CATEGORY_USED_BY_COURSE);
@@ -256,6 +259,26 @@ public class LmsCategoryServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常：停用的分类
         assertServiceException(() -> categoryService.validateCategoryEnabled(disabled.getId()),
+                CATEGORY_DISABLED, "分类2");
+    }
+
+    @Test
+    public void testValidateCategoryList() {
+        // mock 数据
+        LmsCategoryDO enabled = createCategory(LmsCategoryDO.PARENT_ID_ROOT, "分类1");
+        LmsCategoryDO disabled = createCategory(LmsCategoryDO.PARENT_ID_ROOT, "分类2");
+        disableCategory(disabled.getId());
+
+        // 调用，并断言：启用的分类、空列表校验通过
+        assertDoesNotThrow(() -> categoryService.validateCategoryList(Collections.singletonList(enabled.getId())));
+        assertDoesNotThrow(() -> categoryService.validateCategoryList(Collections.emptyList()));
+
+        // 调用，并断言异常：分类不存在
+        assertServiceException(() -> categoryService.validateCategoryList(Arrays.asList(enabled.getId(), 1024L)),
+                CATEGORY_NOT_EXISTS);
+
+        // 调用，并断言异常：分类停用
+        assertServiceException(() -> categoryService.validateCategoryList(Arrays.asList(enabled.getId(), disabled.getId())),
                 CATEGORY_DISABLED, "分类2");
     }
 
@@ -319,7 +342,7 @@ public class LmsCategoryServiceImplTest extends BaseDbUnitTest {
     }
 
     private LmsCourseDO createCourse() {
-        LmsCourseDO course = new LmsCourseDO().setName("安全生产").setCategoryId(1L)
+        LmsCourseDO course = new LmsCourseDO().setName("安全生产").setCategoryIds(Collections.singletonList(1L))
                 .setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus());
         courseMapper.insert(course);
         return course;

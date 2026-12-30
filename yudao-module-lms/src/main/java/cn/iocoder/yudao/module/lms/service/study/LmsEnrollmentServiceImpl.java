@@ -92,8 +92,8 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
 
     @Override
     public Long joinCourse(Long courseId, Long userId) {
-        // 1. 校验课程开放自主选课
-        courseService.validateCatalogCourse(courseId);
+        // 1. 校验课程开放自主选课，且学员在可见部门范围内
+        courseService.validateCatalogCourse(courseId, userId);
 
         // 2.1 已有选课时，已退课的原行复活，否则提示已选课
         Long deptId = getUserDeptId(userId);

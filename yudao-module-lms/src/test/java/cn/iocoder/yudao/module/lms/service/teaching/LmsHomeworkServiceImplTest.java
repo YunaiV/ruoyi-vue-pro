@@ -152,7 +152,7 @@ public class LmsHomeworkServiceImplTest extends BaseDbUnitTest {
         LmsLecturerDO lecturer = new LmsLecturerDO().setUserId(TEACHER_ID).setName("王老师")
                 .setStatus(CommonStatusEnum.ENABLE.getStatus());
         lecturerMapper.insert(lecturer);
-        LmsCourseDO course = new LmsCourseDO().setName("安全生产").setCategoryId(1L)
+        LmsCourseDO course = new LmsCourseDO().setName("安全生产").setCategoryIds(Collections.singletonList(1L))
                 .setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus())
                 .setLecturerIds(Collections.singletonList(lecturer.getId()));
         courseMapper.insert(course);

@@ -195,11 +195,11 @@ public class LmsLecturerServiceImpl implements LmsLecturerService {
     }
 
     @Override
-    public Map<Long, Integer> getCatalogCourseCountMap(Collection<Long> ids) {
+    public Map<Long, Integer> getCatalogCourseCountMap(Collection<Long> ids, Long userId) {
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptyMap();
         }
-        List<LmsCourseDO> courses = courseService.getCatalogCourseListByLecturerIds(ids);
+        List<LmsCourseDO> courses = courseService.getCatalogCourseListByLecturerIds(ids, userId);
         List<Long> lecturerIds = convertListByFlatMap(courses, LmsCourseDO::getLecturerIds,
                 courseLecturerIds -> courseLecturerIds.stream().filter(ids::contains)); // 课程可有多位讲师，只统计传入的讲师
         return convertCountMap(lecturerIds);

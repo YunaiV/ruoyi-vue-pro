@@ -13,6 +13,8 @@ import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.course.LmsLessonTypeEnum;
 import cn.iocoder.yudao.module.lms.service.certificate.LmsCertificateTemplateService;
 import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerService;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -51,6 +53,10 @@ public class LmsCourseChapterServiceImplTest extends BaseDbUnitTest {
     private LmsLecturerService lecturerService;
     @MockitoBean
     private LmsCertificateTemplateService certificateTemplateService;
+    @MockitoBean
+    private AdminUserApi adminUserApi;
+    @MockitoBean
+    private DeptApi deptApi;
 
     @Test
     public void testCreateChapter_success() {
@@ -183,7 +189,7 @@ public class LmsCourseChapterServiceImplTest extends BaseDbUnitTest {
     }
 
     private LmsCourseDO createCourse() {
-        LmsCourseDO course = new LmsCourseDO().setName("安全生产").setCategoryId(1L)
+        LmsCourseDO course = new LmsCourseDO().setName("安全生产").setCategoryIds(Collections.singletonList(1L))
                 .setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus());
         courseMapper.insert(course);
         return course;

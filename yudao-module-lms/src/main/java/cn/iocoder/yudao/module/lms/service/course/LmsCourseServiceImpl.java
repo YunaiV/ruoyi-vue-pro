@@ -21,6 +21,10 @@ import cn.iocoder.yudao.module.lms.service.plan.LmsPlanService;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
 import cn.iocoder.yudao.module.lms.service.study.LmsFavoriteService;
 import cn.iocoder.yudao.module.lms.service.teaching.LmsCourseQaService;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
@@ -37,6 +41,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 
@@ -85,12 +90,15 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     @Lazy // 延迟，避免循环依赖报错
     private LmsFavoriteService favoriteService;
 
+    @Resource
+    private AdminUserApi adminUserApi;
+    @Resource
+    private DeptApi deptApi;
+
     @Override
     public Long createCourse(LmsCourseSaveReqVO createReqVO) {
-        // 1. 校验分类、讲师与证书模板
-        categoryService.validateCategoryEnabled(createReqVO.getCategoryId());
-        lecturerService.validateLecturerList(createReqVO.getLecturerIds());
-        certificateTemplateService.validateCertificateTemplate(createReqVO.getCertificateTemplateId());
+        // 1. 校验分类、讲师、可见部门与证书模板
+        validateCourseRelations(createReqVO);
 
         // 2. 插入课程
         LmsCourseDO course = buildCourse(createReqVO)
@@ -103,14 +111,27 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     public void updateCourse(LmsCourseSaveReqVO updateReqVO) {
         // 1.1 校验存在
         validateCourseExists(updateReqVO.getId());
-        // 1.2 校验分类、讲师与证书模板
-        categoryService.validateCategoryEnabled(updateReqVO.getCategoryId());
-        lecturerService.validateLecturerList(updateReqVO.getLecturerIds());
-        certificateTemplateService.validateCertificateTemplate(updateReqVO.getCertificateTemplateId());
+        // 1.2 校验分类、讲师、可见部门与证书模板
+        validateCourseRelations(updateReqVO);
 
         // 2. 更新课程，状态与课时数不受影响
         LmsCourseDO updateObj = buildCourse(updateReqVO);
         courseMapper.updateById(updateObj);
+    }
+
+    /**
+     * 校验课程关联的分类、讲师、可见部门与证书模板
+     *
+     * @param reqVO 课程信息
+     */
+    @VisibleForTesting
+    void validateCourseRelations(LmsCourseSaveReqVO reqVO) {
+        categoryService.validateCategoryList(reqVO.getCategoryIds());
+        lecturerService.validateLecturerList(reqVO.getLecturerIds());
+        if (CollUtil.isNotEmpty(reqVO.getDeptIds())) {
+            deptApi.validateDeptList(reqVO.getDeptIds());
+        }
+        certificateTemplateService.validateCertificateTemplate(reqVO.getCertificateTemplateId());
     }
 
     /**
@@ -122,10 +143,12 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     private LmsCourseDO buildCourse(LmsCourseSaveReqVO reqVO) {
         List<LmsCourseDO.Attachment> attachments = BeanUtils.toBean(reqVO.getAttachments(), LmsCourseDO.Attachment.class);
         return BeanUtils.toBean(reqVO, LmsCourseDO.class, course -> course
+                .setCategoryIds(CollUtil.distinct(CollUtil.emptyIfNull(reqVO.getCategoryIds())))
                 .setCoverUrl(StrUtil.nullToEmpty(reqVO.getCoverUrl()))
                 .setIntroduction(StrUtil.nullToEmpty(reqVO.getIntroduction()))
                 .setDescription(StrUtil.nullToEmpty(reqVO.getDescription()))
                 .setLecturerIds(CollUtil.emptyIfNull(reqVO.getLecturerIds()))
+                .setDeptIds(CollUtil.distinct(CollUtil.emptyIfNull(reqVO.getDeptIds())))
                 .setAttachments(CollUtil.emptyIfNull(attachments)));
     }
 
@@ -279,19 +302,51 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     }
 
     @Override
-    public PageResult<LmsCourseDO> getCatalogCoursePage(LmsPortalCoursePageReqVO pageReqVO) {
+    public PageResult<LmsCourseDO> getCatalogCoursePage(LmsPortalCoursePageReqVO pageReqVO, Long userId) {
         Set<Long> categoryIds = categoryService.getCategoryIdsWithChildren(pageReqVO.getCategoryId());
-        return courseMapper.selectPageByPublishedAndSelfLearning(pageReqVO, categoryIds);
+        Set<Long> userDeptIds = getUserDeptIds(userId);
+        return courseMapper.selectPageByPublishedAndSelfLearning(pageReqVO, categoryIds, userDeptIds);
     }
 
     @Override
-    public LmsCourseDO validateCatalogCourse(Long id) {
+    public LmsCourseDO validateCatalogCourse(Long id, Long userId) {
+        // 1. 校验已发布且开放自主选课
         LmsCourseDO course = courseMapper.selectById(id);
         if (course == null || ObjUtil.notEqual(course.getStatus(), LmsCourseStatusEnum.PUBLISHED.getStatus())
                 || Boolean.TRUE.equals(course.getDisableSelfLearning())) {
             throw exception(PORTAL_COURSE_NOT_OPEN);
         }
+        // 2. 校验可见部门
+        validateCourseVisible(course, userId);
         return course;
+    }
+
+    @Override
+    public void validateCourseVisible(LmsCourseDO course, Long userId) {
+        if (CollUtil.isEmpty(course.getDeptIds())) {
+            return;
+        }
+        Set<Long> userDeptIds = getUserDeptIds(userId);
+        if (!CollUtil.containsAny(course.getDeptIds(), userDeptIds)) {
+            throw exception(PORTAL_COURSE_OUT_OF_SCOPE);
+        }
+    }
+
+    /**
+     * 查询用户所在部门及其全部上级部门的编号
+     *
+     * @param userId 用户编号
+     * @return 部门编号列表；用户没有部门时为空
+     */
+    private Set<Long> getUserDeptIds(Long userId) {
+        AdminUserRespDTO user = adminUserApi.validateUser(userId);
+        if (user.getDeptId() == null) {
+            return Collections.emptySet();
+        }
+        List<DeptRespDTO> parentDepts = deptApi.getParentDeptList(user.getDeptId());
+        Set<Long> deptIds = convertSet(parentDepts, DeptRespDTO::getId);
+        deptIds.add(user.getDeptId());
+        return deptIds;
     }
 
     @Override
@@ -317,11 +372,12 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     }
 
     @Override
-    public List<LmsCourseDO> getCatalogCourseListByLecturerIds(Collection<Long> lecturerIds) {
+    public List<LmsCourseDO> getCatalogCourseListByLecturerIds(Collection<Long> lecturerIds, Long userId) {
         if (CollUtil.isEmpty(lecturerIds)) {
             return Collections.emptyList();
         }
-        return courseMapper.selectListByPublishedAndSelfLearningAndLecturerIds(lecturerIds);
+        Set<Long> userDeptIds = getUserDeptIds(userId);
+        return courseMapper.selectListByPublishedAndSelfLearningAndLecturerIds(lecturerIds, userDeptIds);
     }
 
     @Override

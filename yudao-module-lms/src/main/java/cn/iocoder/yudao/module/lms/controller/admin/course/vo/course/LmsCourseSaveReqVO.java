@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -25,9 +26,9 @@ public class LmsCourseSaveReqVO {
     @Size(max = 128, message = "课程名称长度不能超过 128 个字符")
     private String name;
 
-    @Schema(description = "分类编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
-    @NotNull(message = "分类编号不能为空")
-    private Long categoryId;
+    @Schema(description = "分类编号数组", requiredMode = Schema.RequiredMode.REQUIRED, example = "[1024, 2048]")
+    @NotEmpty(message = "课程分类不能为空")
+    private List<Long> categoryIds;
 
     @Schema(description = "封面图地址", example = "https://www.iocoder.cn/a.png")
     @Size(max = 512, message = "封面图地址长度不能超过 512 个字符")
@@ -78,6 +79,9 @@ public class LmsCourseSaveReqVO {
 
     @Schema(description = "讲师编号列表，第一个为主讲", example = "[1, 2]")
     private List<Long> lecturerIds;
+
+    @Schema(description = "可见部门编号数组，为空表示全员可见", example = "[100, 101]")
+    private List<Long> deptIds;
 
     @Schema(description = "显示顺序", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "显示顺序不能为空")

@@ -20,6 +20,8 @@ import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
 import cn.iocoder.yudao.module.lms.service.study.LmsLearnServiceImpl;
 import cn.iocoder.yudao.module.lms.service.teaching.LmsHomeworkService;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -76,6 +78,10 @@ public class LmsCourseLessonServiceImplTest extends BaseDbUnitTest {
     private LmsPlanUserService planUserService;
     @MockitoBean
     private LmsHomeworkService homeworkService;
+    @MockitoBean
+    private AdminUserApi adminUserApi;
+    @MockitoBean
+    private DeptApi deptApi;
 
     @Test
     public void testCreateLesson() {
@@ -475,7 +481,7 @@ public class LmsCourseLessonServiceImplTest extends BaseDbUnitTest {
     }
 
     private LmsCourseDO createCourse() {
-        LmsCourseDO course = new LmsCourseDO().setName("安全生产").setCategoryId(1L)
+        LmsCourseDO course = new LmsCourseDO().setName("安全生产").setCategoryIds(Collections.singletonList(1L))
                 .setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus()).setLessonCount(2);
         courseMapper.insert(course);
         return course;

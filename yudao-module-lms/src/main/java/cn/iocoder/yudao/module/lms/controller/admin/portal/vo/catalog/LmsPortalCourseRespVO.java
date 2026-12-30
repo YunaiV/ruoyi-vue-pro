@@ -18,8 +18,11 @@ public class LmsPortalCourseRespVO {
     @Schema(description = "课程名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "信息安全必修课")
     private String name;
 
-    @Schema(description = "分类名称", example = "合规培训")
-    private String categoryName;
+    @Schema(description = "分类编号数组", example = "[1024, 2048]")
+    private List<Long> categoryIds;
+
+    @Schema(description = "分类名称数组", example = "[\"合规培训\"]")
+    private List<String> categoryNames;
 
     @Schema(description = "封面图地址", example = "https://www.iocoder.cn/a.png")
     private String coverUrl;

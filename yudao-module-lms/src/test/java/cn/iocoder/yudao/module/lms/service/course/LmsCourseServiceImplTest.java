@@ -41,7 +41,9 @@ import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentServiceImpl;
 import cn.iocoder.yudao.module.lms.service.study.LmsFavoriteService;
 import cn.iocoder.yudao.module.lms.service.teaching.LmsCourseQaService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -51,9 +53,11 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
@@ -84,6 +88,18 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
      * 另一讲师用户编号
      */
     private static final Long OTHER_TEACHER_ID = 201L;
+    /**
+     * 学员所在部门编号
+     */
+    private static final Long DEPT_ID = 101L;
+    /**
+     * 学员所在部门的上级部门编号
+     */
+    private static final Long PARENT_DEPT_ID = 100L;
+    /**
+     * 其他部门编号
+     */
+    private static final Long OTHER_DEPT_ID = 200L;
 
     @Resource
     private LmsCourseServiceImpl courseService;
@@ -335,6 +351,73 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateCourse_categoryIdsAndDeptIds() {
+        // mock 数据
+        Long categoryId = createCategory().getId();
+        Long otherCategoryId = createCategory().getId();
+        // 准备参数：分类与部门都有重复
+        LmsCourseSaveReqVO reqVO = buildSaveReqVO(categoryId, Collections.emptyList())
+                .setCategoryIds(Arrays.asList(otherCategoryId, categoryId, otherCategoryId))
+                .setDeptIds(Arrays.asList(PARENT_DEPT_ID, OTHER_DEPT_ID, PARENT_DEPT_ID));
+
+        // 调用
+        Long id = courseService.createCourse(reqVO);
+        // 断言：去重并保持传入顺序
+        LmsCourseDO course = courseMapper.selectById(id);
+        assertEquals(Arrays.asList(otherCategoryId, categoryId), course.getCategoryIds());
+        assertEquals(Arrays.asList(PARENT_DEPT_ID, OTHER_DEPT_ID), course.getDeptIds());
+        // 断言：校验了可见部门
+        verify(deptApi).validateDeptList(eq(reqVO.getDeptIds()));
+    }
+
+    @Test
+    public void testCreateCourse_categoryNotExists() {
+        // 准备参数
+        Long categoryId = createCategory().getId();
+        LmsCourseSaveReqVO reqVO = buildSaveReqVO(categoryId, Collections.emptyList())
+                .setCategoryIds(Arrays.asList(categoryId, 1024L));
+
+        // 调用，并断言异常
+        assertServiceException(() -> courseService.createCourse(reqVO), CATEGORY_NOT_EXISTS);
+    }
+
+    @Test
+    public void testUpdateCourse_categoryIds() {
+        // mock 数据
+        LmsCourseDO course = createCourse();
+        Long categoryId = createCategory().getId();
+        Long otherCategoryId = createCategory().getId();
+        // 准备参数
+        LmsCourseSaveReqVO reqVO = buildSaveReqVO(categoryId, Collections.emptyList()).setId(course.getId())
+                .setCategoryIds(Arrays.asList(categoryId, otherCategoryId, categoryId));
+
+        // 调用
+        courseService.updateCourse(reqVO);
+        // 断言：分类去重更新
+        assertEquals(Arrays.asList(categoryId, otherCategoryId), courseMapper.selectById(course.getId()).getCategoryIds());
+    }
+
+    @Test
+    public void testUpdateCourse_clearDeptIds() {
+        // mock 数据：课程仅其他部门可见
+        LmsCourseDO course = createCourse(new LmsCourseDO().setDeptIds(Collections.singletonList(OTHER_DEPT_ID)));
+        LmsCategoryDO category = createCategory();
+        // mock 方法
+        mockStudentDept();
+
+        // 调用，并断言异常：学员不可见
+        assertServiceException(() -> courseService.validateCatalogCourse(course.getId(), STUDENT_ID),
+                PORTAL_COURSE_OUT_OF_SCOPE);
+
+        // 调用：编辑时清空可见部门
+        courseService.updateCourse(buildSaveReqVO(category.getId(), Collections.emptyList()).setId(course.getId()));
+        // 断言：恢复全员可见
+        assertTrue(courseMapper.selectById(course.getId()).getDeptIds().isEmpty());
+        assertEquals(course.getId(), courseService.validateCatalogCourse(course.getId(), STUDENT_ID).getId());
+        assertEquals(1, courseService.getCatalogCoursePage(new LmsPortalCoursePageReqVO(), STUDENT_ID).getTotal());
+    }
+
+    @Test
     public void testUpdateCourse_lecturerIds() {
         // mock 数据
         Long lecturerId = createLecturer(TEACHER_ID).getId();
@@ -364,6 +447,7 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         LmsCourseDO.Attachment attachment = new LmsCourseDO.Attachment().setName("a.pdf").setExtension("pdf")
                 .setFileSize(2048L).setUrl("http://files.test/20261226/a.pdf");
         LmsCourseDO course = createCourse(new LmsCourseDO().setLecturerIds(Collections.singletonList(lecturerId))
+                .setDeptIds(Collections.singletonList(OTHER_DEPT_ID))
                 .setAttachments(Collections.singletonList(attachment)).setCoverUrl("http://files.test/20261226/cover.png")
                 .setIntroduction("课程简介").setDescription("课程详情"));
         // 准备参数：选填字段都为空
@@ -377,6 +461,7 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         assertEquals("", dbCourse.getIntroduction());
         assertEquals("", dbCourse.getDescription());
         assertTrue(dbCourse.getLecturerIds().isEmpty());
+        assertTrue(dbCourse.getDeptIds().isEmpty());
         assertTrue(dbCourse.getAttachments().isEmpty());
         // 断言：课程状态不受影响
         assertEquals(LmsCourseStatusEnum.PUBLISHED.getStatus(), dbCourse.getStatus());
@@ -458,6 +543,20 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCopyCourse_categoryIdsAndDeptIds() {
+        // mock 数据
+        LmsCourseDO course = createCourse(new LmsCourseDO().setCategoryIds(Arrays.asList(2L, 1L))
+                .setDeptIds(Arrays.asList(PARENT_DEPT_ID, OTHER_DEPT_ID)));
+
+        // 调用
+        Long id = courseService.copyCourse(course.getId());
+        // 断言：完整保留分类与可见部门
+        LmsCourseDO newCourse = courseMapper.selectById(id);
+        assertEquals(Arrays.asList(2L, 1L), newCourse.getCategoryIds());
+        assertEquals(Arrays.asList(PARENT_DEPT_ID, OTHER_DEPT_ID), newCourse.getDeptIds());
+    }
+
+    @Test
     public void testCopyCourse_outline() {
         // mock 数据
         LmsCourseDO course = createCourse(new LmsCourseDO().setPublishTime(LocalDateTime.now()));
@@ -515,14 +614,16 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         LmsCategoryDO child = new LmsCategoryDO().setParentId(category.getId()).setName("消防")
                 .setSort(0).setStatus(CommonStatusEnum.ENABLE.getStatus());
         categoryMapper.insert(child);
-        Long id = courseService.createCourse(buildSaveReqVO(child.getId(), Collections.emptyList()));
-        courseService.createCourse(buildSaveReqVO(createCategory().getId(), Collections.emptyList())); // 分类不匹配
+        LmsCategoryDO other = createCategory();
+        Long id = courseService.createCourse(buildSaveReqVO(other.getId(), Collections.emptyList())
+                .setCategoryIds(Arrays.asList(other.getId(), child.getId()))); // 多分类，其中之一为子分类
+        courseService.createCourse(buildSaveReqVO(other.getId(), Collections.emptyList())); // 分类不匹配
         // 准备参数
         LmsCoursePageReqVO reqVO = new LmsCoursePageReqVO().setCategoryId(category.getId());
 
         // 调用
         PageResult<LmsCourseDO> pageResult = courseService.getCoursePage(reqVO);
-        // 断言：包含子分类的课程
+        // 断言：按父分类检索，包含子分类的多分类课程
         assertEquals(1, pageResult.getTotal());
         assertEquals(id, pageResult.getList().get(0).getId());
     }
@@ -553,14 +654,90 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
                 .setDisableSelfLearning(true)); // 禁止自主选课，不匹配
         createCourse(new LmsCourseDO().setLecturerIds(Collections.singletonList(1L))
                 .setStatus(LmsCourseStatusEnum.DRAFT.getStatus())); // 未发布，不匹配
+        // mock 方法
+        mockStudentDept();
         // 准备参数
         LmsPortalCoursePageReqVO reqVO = new LmsPortalCoursePageReqVO().setLecturerId(1L);
 
         // 调用
-        PageResult<LmsCourseDO> pageResult = courseService.getCatalogCoursePage(reqVO);
+        PageResult<LmsCourseDO> pageResult = courseService.getCatalogCoursePage(reqVO, STUDENT_ID);
         // 断言：只返回该讲师参与的开放课程
         assertEquals(1, pageResult.getTotal());
         assertEquals(course.getId(), pageResult.getList().get(0).getId());
+    }
+
+    @Test
+    public void testGetCatalogCoursePage_deptIds() {
+        // mock 数据
+        LmsCourseDO allCourse = createCourse(); // 全员可见
+        LmsCourseDO parentCourse = createCourse(new LmsCourseDO()
+                .setDeptIds(Collections.singletonList(PARENT_DEPT_ID))); // 指定上级部门，子部门学员可见
+        createCourse(new LmsCourseDO().setDeptIds(Collections.singletonList(OTHER_DEPT_ID))); // 指定其他部门，不可见
+        createCourse(new LmsCourseDO().setDeptIds(Collections.singletonList(1010L))); // 部门编号仅部分相同，不可见
+        // mock 方法
+        mockStudentDept();
+
+        // 调用
+        PageResult<LmsCourseDO> pageResult = courseService.getCatalogCoursePage(new LmsPortalCoursePageReqVO(), STUDENT_ID);
+        // 断言：只返回全员可见与学员部门可见的课程
+        assertEquals(2, pageResult.getTotal());
+        assertEquals(new HashSet<>(Arrays.asList(allCourse.getId(), parentCourse.getId())),
+                convertSet(pageResult.getList(), LmsCourseDO::getId));
+    }
+
+    @Test
+    public void testGetCatalogCoursePage_userWithoutDept() {
+        // mock 数据
+        LmsCourseDO allCourse = createCourse(); // 全员可见
+        createCourse(new LmsCourseDO().setDeptIds(Collections.singletonList(PARENT_DEPT_ID))); // 指定部门，不可见
+        // mock 方法：学员没有部门
+        when(adminUserApi.validateUser(eq(STUDENT_ID))).thenReturn(new AdminUserRespDTO().setId(STUDENT_ID));
+
+        // 调用
+        PageResult<LmsCourseDO> pageResult = courseService.getCatalogCoursePage(new LmsPortalCoursePageReqVO(), STUDENT_ID);
+        // 断言：只返回全员可见的课程
+        assertEquals(1, pageResult.getTotal());
+        assertEquals(allCourse.getId(), pageResult.getList().get(0).getId());
+    }
+
+    @Test
+    public void testValidateCatalogCourse_deptIds() {
+        // mock 数据
+        LmsCourseDO allCourse = createCourse();
+        LmsCourseDO parentCourse = createCourse(new LmsCourseDO().setDeptIds(Collections.singletonList(PARENT_DEPT_ID)));
+        LmsCourseDO otherCourse = createCourse(new LmsCourseDO().setDeptIds(Collections.singletonList(OTHER_DEPT_ID)));
+        // mock 方法
+        mockStudentDept();
+
+        // 调用，并断言：全员可见、指定上级部门的课程均可访问
+        assertEquals(allCourse.getId(), courseService.validateCatalogCourse(allCourse.getId(), STUDENT_ID).getId());
+        assertEquals(parentCourse.getId(), courseService.validateCatalogCourse(parentCourse.getId(), STUDENT_ID).getId());
+
+        // 调用，并断言异常：不在可见部门范围内
+        assertServiceException(() -> courseService.validateCatalogCourse(otherCourse.getId(), STUDENT_ID),
+                PORTAL_COURSE_OUT_OF_SCOPE);
+    }
+
+    @Test
+    public void testValidateCatalogCourse_notOpen() {
+        // mock 数据：禁止自主选课
+        LmsCourseDO course = createCourse(new LmsCourseDO().setDisableSelfLearning(true));
+
+        // 调用，并断言异常
+        assertServiceException(() -> courseService.validateCatalogCourse(course.getId(), STUDENT_ID),
+                PORTAL_COURSE_NOT_OPEN);
+    }
+
+    @Test
+    public void testGetCourseCountByCategoryId() {
+        // mock 数据
+        createCourse(new LmsCourseDO().setCategoryIds(Arrays.asList(1L, 2L)));
+        createCourse(new LmsCourseDO().setCategoryIds(Collections.singletonList(11L))); // 分类编号仅部分相同
+
+        // 调用，并断言：多分类课程在每个分类下都计数
+        assertEquals(1L, courseService.getCourseCountByCategoryId(1L));
+        assertEquals(1L, courseService.getCourseCountByCategoryId(2L));
+        assertEquals(0L, courseService.getCourseCountByCategoryId(3L));
     }
 
     private LmsCourseDO createDraftCourse() {
@@ -578,7 +755,9 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         if (course.getStatus() == null) {
             course.setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus());
         }
-        course.setCategoryId(1L);
+        if (course.getCategoryIds() == null) {
+            course.setCategoryIds(Collections.singletonList(1L));
+        }
         courseMapper.insert(course);
         return course;
     }
@@ -633,8 +812,14 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         return category;
     }
 
+    private void mockStudentDept() {
+        // 学员在子部门，上级部门为 PARENT_DEPT_ID
+        when(adminUserApi.validateUser(eq(STUDENT_ID))).thenReturn(new AdminUserRespDTO().setId(STUDENT_ID).setDeptId(DEPT_ID));
+        when(deptApi.getParentDeptList(eq(DEPT_ID))).thenReturn(Collections.singletonList(new DeptRespDTO().setId(PARENT_DEPT_ID)));
+    }
+
     private static LmsCourseSaveReqVO buildSaveReqVO(Long categoryId, List<Long> lecturerIds) {
-        return new LmsCourseSaveReqVO().setName("安全生产").setCategoryId(categoryId).setLecturerIds(lecturerIds)
+        return new LmsCourseSaveReqVO().setName("安全生产").setCategoryIds(Collections.singletonList(categoryId)).setLecturerIds(lecturerIds)
                 .setDisableSelfLearning(false).setSequential(false).setAllowDrag(true).setAllowSpeed(true)
                 .setCredit(BigDecimal.ZERO).setCertificateTemplateId(0L).setCertificateValidDays(0).setSort(0);
     }

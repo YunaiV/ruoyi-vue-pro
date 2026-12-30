@@ -47,11 +47,12 @@ public class LmsCourseDO extends TenantBaseDO {
      */
     private String name;
     /**
-     * 分类编号
+     * 分类编号数组
      *
      * 关联 {@link LmsCategoryDO#getId()}
      */
-    private Long categoryId;
+    @TableField(typeHandler = LongListTypeHandler.class)
+    private List<Long> categoryIds;
     /**
      * 讲师编号数组；首位为主讲
      *
@@ -59,6 +60,13 @@ public class LmsCourseDO extends TenantBaseDO {
      */
     @TableField(typeHandler = LongListTypeHandler.class)
     private List<Long> lecturerIds;
+    /**
+     * 可见部门编号数组；为空表示全员可见，包含子部门
+     *
+     * 关联 DeptDO 的 id 字段
+     */
+    @TableField(typeHandler = LongListTypeHandler.class)
+    private List<Long> deptIds;
     /**
      * 封面图 URL
      */

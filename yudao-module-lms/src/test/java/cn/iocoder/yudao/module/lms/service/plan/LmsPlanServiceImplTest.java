@@ -635,7 +635,7 @@ public class LmsPlanServiceImplTest extends BaseDbUnitTest {
     }
 
     private LmsCourseDO createCourse(LmsCourseStatusEnum status) {
-        LmsCourseDO course = new LmsCourseDO().setName("安全生产").setCategoryId(1L).setStatus(status.getStatus());
+        LmsCourseDO course = new LmsCourseDO().setName("安全生产").setCategoryIds(Collections.singletonList(1L)).setStatus(status.getStatus());
         courseMapper.insert(course);
         return course;
     }

@@ -105,20 +105,30 @@ public interface LmsCourseService {
     PageResult<LmsCourseDO> getCoursePage(LmsCoursePageReqVO pageReqVO);
 
     /**
-     * 查询学员端开放自主选课的课程分页
+     * 查询学员端开放自主选课、且学员可见的课程分页
      *
      * @param pageReqVO 分页查询
+     * @param userId    学员编号
      * @return 课程分页
      */
-    PageResult<LmsCourseDO> getCatalogCoursePage(LmsPortalCoursePageReqVO pageReqVO);
+    PageResult<LmsCourseDO> getCatalogCoursePage(LmsPortalCoursePageReqVO pageReqVO, Long userId);
 
     /**
-     * 校验课程已发布且开放自主选课
+     * 校验课程已发布、开放自主选课，且学员在课程的可见部门范围内
      *
-     * @param id 课程编号
+     * @param id     课程编号
+     * @param userId 学员编号
      * @return 课程
      */
-    LmsCourseDO validateCatalogCourse(Long id);
+    LmsCourseDO validateCatalogCourse(Long id, Long userId);
+
+    /**
+     * 校验学员在课程的可见部门范围内；课程未设置可见部门时全员可见
+     *
+     * @param course 课程
+     * @param userId 学员编号
+     */
+    void validateCourseVisible(LmsCourseDO course, Long userId);
 
     /**
      * 按编号查询课程列表
@@ -148,12 +158,13 @@ public interface LmsCourseService {
     List<LmsCourseDO> getCourseListByLecturerIds(Collection<Long> lecturerIds);
 
     /**
-     * 查询讲师参与的、已发布且开放自主选课的课程列表
+     * 查询讲师参与的、已发布、开放自主选课且学员可见的课程列表
      *
      * @param lecturerIds 讲师编号列表
+     * @param userId      学员编号
      * @return 课程列表
      */
-    List<LmsCourseDO> getCatalogCourseListByLecturerIds(Collection<Long> lecturerIds);
+    List<LmsCourseDO> getCatalogCourseListByLecturerIds(Collection<Long> lecturerIds, Long userId);
 
     /**
      * 查询分类下的课程数量

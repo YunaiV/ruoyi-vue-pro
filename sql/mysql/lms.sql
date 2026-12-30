@@ -34,8 +34,9 @@ CREATE TABLE IF NOT EXISTS `lms_category` (
 CREATE TABLE IF NOT EXISTS `lms_course` (
   `id`                      bigint        NOT NULL AUTO_INCREMENT COMMENT '课程编号',
   `name`                    varchar(128)  NOT NULL COMMENT '课程名称',
-  `category_id`             bigint        NOT NULL COMMENT '分类编号',
+  `category_ids`            varchar(500)  NOT NULL DEFAULT '' COMMENT '分类编号数组，逗号分隔',
   `lecturer_ids`            varchar(256)  NOT NULL DEFAULT '' COMMENT '讲师编号数组（首位为主讲）',
+  `dept_ids`                varchar(1000) NOT NULL DEFAULT '' COMMENT '可见部门编号数组，逗号分隔；空表示全员可见（含子部门）',
   `cover_url`               varchar(512)  NOT NULL DEFAULT '' COMMENT '封面图路径/URL',
   `introduction`            varchar(512)  NOT NULL DEFAULT '' COMMENT '课程短简介',
   `description`             mediumtext    NULL COMMENT '课程详情（富文本）',
@@ -58,7 +59,6 @@ CREATE TABLE IF NOT EXISTS `lms_course` (
   `deleted`                 bit(1)        NOT NULL DEFAULT b'0' COMMENT '是否删除',
   `tenant_id`               bigint        NOT NULL DEFAULT 0 COMMENT '租户编号',
   PRIMARY KEY (`id`),
-  KEY `idx_tenant_category` (`tenant_id`, `category_id`),
   KEY `idx_tenant_status_sort` (`tenant_id`, `status`, `sort`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='LMS 课程表';
 

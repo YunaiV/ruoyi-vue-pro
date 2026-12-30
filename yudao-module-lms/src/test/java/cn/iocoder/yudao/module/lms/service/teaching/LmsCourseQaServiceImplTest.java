@@ -136,7 +136,7 @@ public class LmsCourseQaServiceImplTest extends BaseDbUnitTest {
         LmsLecturerDO lecturer = new LmsLecturerDO().setUserId(TEACHER_ID).setName("王老师")
                 .setStatus(CommonStatusEnum.ENABLE.getStatus());
         lecturerMapper.insert(lecturer);
-        course = new LmsCourseDO().setName("安全生产").setCategoryId(1L).setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus())
+        course = new LmsCourseDO().setName("安全生产").setCategoryIds(Collections.singletonList(1L)).setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus())
                 .setLecturerIds(Collections.singletonList(lecturer.getId()));
         courseMapper.insert(course);
         enrollment = createEnrollment(STUDENT_ID);

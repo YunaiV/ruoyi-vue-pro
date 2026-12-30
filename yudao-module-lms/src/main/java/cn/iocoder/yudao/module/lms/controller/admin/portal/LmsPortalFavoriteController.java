@@ -4,7 +4,6 @@ import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalCourseRespVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCategoryDO;
@@ -91,7 +90,8 @@ public class LmsPortalFavoriteController {
         // 1. 查询课程、分类、讲师与本人的有效选课
         Set<Long> courseIds = convertSet(favorites, LmsFavoriteDO::getCourseId);
         Map<Long, LmsCourseDO> courseMap = courseService.getCourseMap(courseIds);
-        Map<Long, LmsCategoryDO> categoryMap = categoryService.getCategoryMap(convertSet(courseMap.values(), LmsCourseDO::getCategoryId));
+        Set<Long> categoryIds = convertSetByFlatMap(courseMap.values(), course -> CollUtil.emptyIfNull(course.getCategoryIds()).stream());
+        Map<Long, LmsCategoryDO> categoryMap = categoryService.getCategoryMap(categoryIds);
         Set<Long> lecturerIds = convertSetByFlatMap(courseMap.values(), course -> CollUtil.emptyIfNull(course.getLecturerIds()).stream());
         Map<Long, LmsLecturerDO> lecturerMap = lecturerService.getLecturerMap(lecturerIds);
         Map<Long, Long> enrollmentIdMap = enrollmentService.getActiveEnrollmentIdMap(userId, courseIds);
@@ -101,12 +101,12 @@ public class LmsPortalFavoriteController {
             if (course == null) {
                 return null;
             }
+            List<LmsCategoryDO> categories = convertList(course.getCategoryIds(), categoryMap::get);
             List<LmsLecturerDO> lecturers = convertList(course.getLecturerIds(), lecturerMap::get);
-            LmsPortalCourseRespVO respVO = BeanUtils.toBean(course, LmsPortalCourseRespVO.class)
-                    .setDescription(null).setLecturerNames(convertList(lecturers, LmsLecturerDO::getName))
+            return BeanUtils.toBean(course, LmsPortalCourseRespVO.class)
+                    .setDescription(null).setCategoryNames(convertList(categories, LmsCategoryDO::getName))
+                    .setLecturerNames(convertList(lecturers, LmsLecturerDO::getName))
                     .setFavorite(true).setEnrollmentId(enrollmentIdMap.get(course.getId()));
-            MapUtils.findAndThen(categoryMap, course.getCategoryId(), category -> respVO.setCategoryName(category.getName()));
-            return respVO;
         });
     }
 

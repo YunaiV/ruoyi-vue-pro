@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.lms.controller.admin.course;
 import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCourseOutlineSortReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCoursePageReqVO;
@@ -18,6 +17,8 @@ import cn.iocoder.yudao.module.lms.service.course.LmsCourseChapterService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
 import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerService;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -40,7 +41,6 @@ import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSetByFlatMap;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
@@ -60,6 +60,9 @@ public class LmsCourseController {
     private LmsLecturerService lecturerService;
     @Resource
     private LmsEnrollmentService enrollmentService;
+
+    @Resource
+    private DeptApi deptApi;
 
     @GetMapping("/page")
     @Operation(summary = "查询课程分页")
@@ -156,16 +159,22 @@ public class LmsCourseController {
         if (CollUtil.isEmpty(list)) {
             return Collections.emptyList();
         }
-        // 1. 查询分类与讲师
-        Map<Long, LmsCategoryDO> categoryMap = categoryService.getCategoryMap(convertSet(list, LmsCourseDO::getCategoryId));
+        // 1. 查询分类、讲师与可见部门
+        Map<Long, LmsCategoryDO> categoryMap = categoryService.getCategoryMap(
+                convertSetByFlatMap(list, course -> CollUtil.emptyIfNull(course.getCategoryIds()).stream()));
         Map<Long, LmsLecturerDO> lecturerMap = lecturerService.getLecturerMap(
                 convertSetByFlatMap(list, course -> CollUtil.emptyIfNull(course.getLecturerIds()).stream()));
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(
+                convertSetByFlatMap(list, course -> CollUtil.emptyIfNull(course.getDeptIds()).stream()));
         // 2. 拼接数据
         return BeanUtils.toBean(list, LmsCourseRespVO.class, respVO -> {
-            MapUtils.findAndThen(categoryMap, respVO.getCategoryId(), category -> respVO.setCategoryName(category.getName()));
+            List<LmsCategoryDO> categories = convertList(respVO.getCategoryIds(), categoryMap::get);
+            respVO.setCategoryNames(convertList(categories, LmsCategoryDO::getName));
             List<LmsLecturerDO> lecturers = convertList(respVO.getLecturerIds(), lecturerMap::get);
             respVO.setLecturerIds(convertList(lecturers, LmsLecturerDO::getId))
                     .setLecturerNames(convertList(lecturers, LmsLecturerDO::getName));
+            List<DeptRespDTO> depts = convertList(respVO.getDeptIds(), deptMap::get);
+            respVO.setDeptNames(convertList(depts, DeptRespDTO::getName));
         });
     }
 

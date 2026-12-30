@@ -19,6 +19,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -154,6 +155,23 @@ public class LmsCategoryServiceImpl implements LmsCategoryService {
             throw exception(CATEGORY_DISABLED, category.getName());
         }
         return category;
+    }
+
+    @Override
+    public void validateCategoryList(Collection<Long> ids) {
+        if (CollUtil.isEmpty(ids)) {
+            return;
+        }
+        Map<Long, LmsCategoryDO> categoryMap = getCategoryMap(ids);
+        ids.forEach(id -> {
+            LmsCategoryDO category = categoryMap.get(id);
+            if (category == null) {
+                throw exception(CATEGORY_NOT_EXISTS);
+            }
+            if (CommonStatusEnum.isDisable(category.getStatus())) {
+                throw exception(CATEGORY_DISABLED, category.getName());
+            }
+        });
     }
 
     @Override

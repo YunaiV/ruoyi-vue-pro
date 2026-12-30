@@ -12,6 +12,9 @@ import cn.iocoder.yudao.module.lms.service.certificate.LmsCertificateTemplateSer
 import cn.iocoder.yudao.module.lms.service.course.LmsCategoryService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseServiceImpl;
 import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerService;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -19,11 +22,15 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.COURSE_NOT_EXISTS;
+import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.PORTAL_COURSE_OUT_OF_SCOPE;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
 
 /**
  * {@link LmsFavoriteServiceImpl} 的单元测试类
@@ -41,6 +48,14 @@ public class LmsFavoriteServiceImplTest extends BaseDbUnitTest {
      * 另一学员用户编号
      */
     private static final Long OTHER_STUDENT_ID = 101L;
+    /**
+     * 学员所在部门编号
+     */
+    private static final Long DEPT_ID = 10L;
+    /**
+     * 其他部门编号
+     */
+    private static final Long OTHER_DEPT_ID = 99L;
 
     @Resource
     private LmsFavoriteServiceImpl favoriteService;
@@ -56,6 +71,12 @@ public class LmsFavoriteServiceImplTest extends BaseDbUnitTest {
     private LmsLecturerService lecturerService;
     @MockitoBean
     private LmsCertificateTemplateService certificateTemplateService;
+    @MockitoBean
+    private LmsEnrollmentService enrollmentService;
+    @MockitoBean
+    private AdminUserApi adminUserApi;
+    @MockitoBean
+    private DeptApi deptApi;
 
     @Test
     public void testCreateFavorite_success() {
@@ -81,6 +102,33 @@ public class LmsFavoriteServiceImplTest extends BaseDbUnitTest {
         // 断言：返回原收藏，不重复插入
         assertEquals(favorite.getId(), id);
         assertEquals(1, favoriteMapper.selectCount());
+    }
+
+    @Test
+    public void testCreateFavorite_outOfScope() {
+        // mock 数据：课程仅其他部门可见
+        LmsCourseDO course = createCourse(Collections.singletonList(OTHER_DEPT_ID));
+        // mock 方法：学员没有该课程的选课
+        when(adminUserApi.validateUser(eq(STUDENT_ID))).thenReturn(new AdminUserRespDTO().setId(STUDENT_ID).setDeptId(DEPT_ID));
+
+        // 调用，并断言异常
+        assertServiceException(() -> favoriteService.createFavorite(course.getId(), STUDENT_ID), PORTAL_COURSE_OUT_OF_SCOPE);
+        // 断言：没有新增收藏
+        assertEquals(0, favoriteMapper.selectCount());
+    }
+
+    @Test
+    public void testCreateFavorite_outOfScopeWithEnrollment() {
+        // mock 数据：课程仅其他部门可见
+        LmsCourseDO course = createCourse(Collections.singletonList(OTHER_DEPT_ID));
+        // mock 方法：学员已通过培训计划选课
+        when(enrollmentService.getActiveEnrollmentIdMap(eq(STUDENT_ID), eq(Collections.singleton(course.getId()))))
+                .thenReturn(Collections.singletonMap(course.getId(), 1L));
+
+        // 调用
+        Long id = favoriteService.createFavorite(course.getId(), STUDENT_ID);
+        // 断言：已选课的学员允许收藏
+        assertEquals(course.getId(), favoriteMapper.selectById(id).getCourseId());
     }
 
     @Test
@@ -165,8 +213,12 @@ public class LmsFavoriteServiceImplTest extends BaseDbUnitTest {
     }
 
     private LmsCourseDO createCourse() {
-        LmsCourseDO course = new LmsCourseDO().setName("安全生产").setCategoryId(1L)
-                .setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus());
+        return createCourse(Collections.emptyList());
+    }
+
+    private LmsCourseDO createCourse(List<Long> deptIds) {
+        LmsCourseDO course = new LmsCourseDO().setName("安全生产").setCategoryIds(Collections.singletonList(1L))
+                .setDeptIds(deptIds).setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus());
         courseMapper.insert(course);
         return course;
     }

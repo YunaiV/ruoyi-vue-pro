@@ -15,7 +15,9 @@ import cn.iocoder.yudao.module.lms.service.certificate.LmsCertificateTemplateSer
 import cn.iocoder.yudao.module.lms.service.course.LmsCategoryService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseServiceImpl;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanScheduleService;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -58,6 +60,18 @@ public class LmsLecturerServiceImplTest extends BaseDbUnitTest {
      * 另一讲师用户编号
      */
     private static final Long OTHER_TEACHER_ID = 201L;
+    /**
+     * 学员用户编号
+     */
+    private static final Long STUDENT_ID = 100L;
+    /**
+     * 学员所在部门编号
+     */
+    private static final Long DEPT_ID = 10L;
+    /**
+     * 其他部门编号
+     */
+    private static final Long OTHER_DEPT_ID = 99L;
 
     @Resource
     private LmsLecturerServiceImpl lecturerService;
@@ -75,6 +89,8 @@ public class LmsLecturerServiceImplTest extends BaseDbUnitTest {
     private LmsPlanScheduleService planScheduleService;
     @MockitoBean
     private AdminUserApi adminUserApi;
+    @MockitoBean
+    private DeptApi deptApi;
 
     @Test
     public void testCreateLecturer_internal() {
@@ -406,16 +422,20 @@ public class LmsLecturerServiceImplTest extends BaseDbUnitTest {
                 .setStatus(LmsCourseStatusEnum.OFFLINE.getStatus())); // 已下架，不统计
         createCourse(new LmsCourseDO().setLecturerIds(Collections.singletonList(2L))
                 .setDisableSelfLearning(true)); // 仅计划指派，不统计
+        createCourse(new LmsCourseDO().setLecturerIds(Collections.singletonList(2L))
+                .setDeptIds(Collections.singletonList(OTHER_DEPT_ID))); // 学员不在可见部门，不统计
+        // mock 方法
+        when(adminUserApi.validateUser(eq(STUDENT_ID))).thenReturn(new AdminUserRespDTO().setId(STUDENT_ID).setDeptId(DEPT_ID));
 
         // 调用
-        Map<Long, Integer> courseCountMap = lecturerService.getCatalogCourseCountMap(Arrays.asList(1L, 2L, 4L));
-        // 断言：只统计已发布且开放自主选课的课程，没有开放课程的讲师不返回
+        Map<Long, Integer> courseCountMap = lecturerService.getCatalogCourseCountMap(Arrays.asList(1L, 2L, 4L), STUDENT_ID);
+        // 断言：只统计已发布、开放自主选课且学员可见的课程，没有开放课程的讲师不返回
         assertEquals(2, courseCountMap.size());
         assertEquals(2, courseCountMap.get(1L));
         assertEquals(1, courseCountMap.get(2L));
 
         // 调用，并断言：编号为空时返回空 Map
-        assertTrue(lecturerService.getCatalogCourseCountMap(Collections.<Long>emptySet()).isEmpty());
+        assertTrue(lecturerService.getCatalogCourseCountMap(Collections.<Long>emptySet(), STUDENT_ID).isEmpty());
     }
 
     private static LmsLecturerSaveReqVO buildSaveReqVO(Long id, Long userId) {
@@ -435,7 +455,7 @@ public class LmsLecturerServiceImplTest extends BaseDbUnitTest {
         if (course.getStatus() == null) {
             course.setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus());
         }
-        course.setName("安全生产").setCategoryId(1L);
+        course.setName("安全生产").setCategoryIds(Collections.singletonList(1L));
         courseMapper.insert(course);
     }
 

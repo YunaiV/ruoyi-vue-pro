@@ -116,5 +116,6 @@ public interface ErrorCodeConstants {
     ErrorCode PORTAL_PLAN_ENROLL_ENDED = new ErrorCode(1_081_006_002, "报名已截止");
     ErrorCode PORTAL_PLAN_OUT_OF_SCOPE = new ErrorCode(1_081_006_003, "不在该培训计划的报名范围内");
     ErrorCode PORTAL_PLAN_CANNOT_QUIT = new ErrorCode(1_081_006_004, "只有自主报名且未结业的培训计划允许退班");
+    ErrorCode PORTAL_COURSE_OUT_OF_SCOPE = new ErrorCode(1_081_006_005, "不在该课程的可见部门范围内");
 
 }

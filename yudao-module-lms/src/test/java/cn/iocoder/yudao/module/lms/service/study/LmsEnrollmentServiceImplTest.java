@@ -156,6 +156,19 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testJoinCourse_outOfScope() {
+        // mock 数据：仅其他部门可见的课程
+        LmsCourseDO course = createCourse(new LmsCourseDO().setDeptIds(Collections.singletonList(OTHER_DEPT_ID)));
+        // mock 方法
+        when(adminUserApi.validateUser(eq(STUDENT_ID))).thenReturn(new AdminUserRespDTO().setId(STUDENT_ID).setDeptId(DEPT_ID));
+
+        // 调用，并断言异常
+        assertServiceException(() -> enrollmentService.joinCourse(course.getId(), STUDENT_ID), PORTAL_COURSE_OUT_OF_SCOPE);
+        // 断言：没有新增选课
+        assertEquals(0, enrollmentMapper.selectCount());
+    }
+
+    @Test
     public void testJoinCourse_exists() {
         // mock 数据：已选过该课程，正在学习
         LmsCourseDO course = createCourse(new LmsCourseDO());
@@ -688,7 +701,7 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
         if (course.getStatus() == null) {
             course.setStatus(LmsCourseStatusEnum.PUBLISHED.getStatus());
         }
-        course.setCategoryId(1L);
+        course.setCategoryIds(Collections.singletonList(1L));
         courseMapper.insert(course);
         return course;
     }

@@ -92,7 +92,7 @@ public class LmsPortalCatalogController {
     @Operation(summary = "查询开放选课的课程分页")
     @PreAuthorize("@ss.hasPermission('lms:portal-catalog:query')")
     public CommonResult<PageResult<LmsPortalCourseRespVO>> getCoursePage(@Valid LmsPortalCoursePageReqVO pageReqVO) {
-        PageResult<LmsCourseDO> pageResult = courseService.getCatalogCoursePage(pageReqVO);
+        PageResult<LmsCourseDO> pageResult = courseService.getCatalogCoursePage(pageReqVO, getLoginUserId());
         return success(new PageResult<>(buildCourseList(pageResult.getList(), getLoginUserId()), pageResult.getTotal()));
     }
 
@@ -101,7 +101,7 @@ public class LmsPortalCatalogController {
     @Parameter(name = "id", description = "课程编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('lms:portal-catalog:query')")
     public CommonResult<LmsPortalCourseRespVO> getCourse(@RequestParam("id") Long id) {
-        LmsCourseDO course = courseService.validateCatalogCourse(id);
+        LmsCourseDO course = courseService.validateCatalogCourse(id, getLoginUserId());
         return success(buildCourseDetail(course, getLoginUserId()));
     }
 
@@ -114,7 +114,7 @@ public class LmsPortalCatalogController {
     @PreAuthorize("@ss.hasPermission('lms:portal-catalog:query')")
     public CommonResult<LmsCourseLessonRespVO> getLessonPreview(@RequestParam("courseId") Long courseId,
                                                                 @RequestParam("lessonId") Long lessonId) {
-        courseService.validateCatalogCourse(courseId);
+        courseService.validateCatalogCourse(courseId, getLoginUserId());
         LmsCourseLessonDO lesson = courseLessonService.validatePreviewLesson(courseId, lessonId);
         // 讲师备注严禁返回学员端
         return success(BeanUtils.toBean(lesson, LmsCourseLessonRespVO.class, respVO -> respVO.setInstructorNotes(null)));
@@ -126,7 +126,7 @@ public class LmsPortalCatalogController {
     public CommonResult<PageResult<LmsLecturerRespVO>> getLecturerPage(@Valid LmsPortalLecturerPageReqVO pageReqVO) {
         PageResult<LmsLecturerDO> pageResult = lecturerService.getCatalogLecturerPage(pageReqVO);
         Map<Long, Integer> courseCountMap = lecturerService.getCatalogCourseCountMap(
-                convertSet(pageResult.getList(), LmsLecturerDO::getId));
+                convertSet(pageResult.getList(), LmsLecturerDO::getId), getLoginUserId());
         return success(new PageResult<>(convertList(pageResult.getList(), lecturer ->
                 buildPortalLecturer(lecturer, courseCountMap.getOrDefault(lecturer.getId(), 0))), pageResult.getTotal()));
     }
@@ -137,7 +137,7 @@ public class LmsPortalCatalogController {
     @PreAuthorize("@ss.hasPermission('lms:portal-catalog:query')")
     public CommonResult<LmsLecturerRespVO> getLecturer(@RequestParam("id") Long id) {
         LmsLecturerDO lecturer = lecturerService.validateCatalogLecturer(id);
-        Map<Long, Integer> courseCountMap = lecturerService.getCatalogCourseCountMap(Collections.singleton(id));
+        Map<Long, Integer> courseCountMap = lecturerService.getCatalogCourseCountMap(Collections.singleton(id), getLoginUserId());
         return success(buildPortalLecturer(lecturer, courseCountMap.getOrDefault(id, 0)));
     }
 
@@ -191,24 +191,27 @@ public class LmsPortalCatalogController {
             return Collections.emptyList();
         }
         // 1. 查询分类、讲师与本人的收藏、选课
-        Map<Long, LmsCategoryDO> categoryMap = categoryService.getCategoryMap(convertSet(list, LmsCourseDO::getCategoryId));
+        Set<Long> categoryIds = convertSetByFlatMap(list, course -> CollUtil.emptyIfNull(course.getCategoryIds()).stream());
+        Map<Long, LmsCategoryDO> categoryMap = categoryService.getCategoryMap(categoryIds);
         Set<Long> lecturerIds = convertSetByFlatMap(list, course -> CollUtil.emptyIfNull(course.getLecturerIds()).stream());
         Map<Long, LmsLecturerDO> lecturerMap = lecturerService.getLecturerMap(lecturerIds);
         Set<Long> favoriteIds = favoriteService.getFavoriteCourseIds(userId);
         Map<Long, Long> enrollmentIdMap = enrollmentService.getSelfEnrollmentIdMap(userId, convertSet(list, LmsCourseDO::getId));
         // 2. 拼接数据；列表不返回富文本详情
         return convertList(list, course -> {
+            List<LmsCategoryDO> categories = convertList(course.getCategoryIds(), categoryMap::get);
             List<LmsLecturerDO> lecturers = convertList(course.getLecturerIds(), lecturerMap::get);
-            LmsPortalCourseRespVO respVO = BeanUtils.toBean(course, LmsPortalCourseRespVO.class)
-                    .setDescription(null).setLecturerNames(convertList(lecturers, LmsLecturerDO::getName))
+            return BeanUtils.toBean(course, LmsPortalCourseRespVO.class)
+                    .setDescription(null).setCategoryNames(convertList(categories, LmsCategoryDO::getName))
+                    .setLecturerNames(convertList(lecturers, LmsLecturerDO::getName))
                     .setFavorite(favoriteIds.contains(course.getId())).setEnrollmentId(enrollmentIdMap.get(course.getId()));
-            MapUtils.findAndThen(categoryMap, course.getCategoryId(), category -> respVO.setCategoryName(category.getName()));
-            return respVO;
         });
     }
 
     private LmsPortalCourseRespVO buildCourseDetail(LmsCourseDO course, Long userId) {
-        // 1. 查询讲师、大纲与本人的收藏、选课
+        // 1. 查询分类、讲师、大纲与本人的收藏、选课
+        Map<Long, LmsCategoryDO> categoryMap = categoryService.getCategoryMap(course.getCategoryIds());
+        List<LmsCategoryDO> categories = convertList(course.getCategoryIds(), categoryMap::get);
         Map<Long, LmsLecturerDO> lecturerMap = lecturerService.getLecturerMap(course.getLecturerIds());
         List<LmsLecturerDO> lecturers = convertList(course.getLecturerIds(), lecturerMap::get);
         List<LmsCourseChapterDO> chapters = courseChapterService.getChapterListByCourseId(course.getId());
@@ -217,6 +220,7 @@ public class LmsPortalCatalogController {
         Map<Long, Long> enrollmentIdMap = enrollmentService.getSelfEnrollmentIdMap(userId, Collections.singleton(course.getId()));
         // 2. 拼接数据
         return BeanUtils.toBean(course, LmsPortalCourseRespVO.class)
+                .setCategoryNames(convertList(categories, LmsCategoryDO::getName))
                 .setHasCertificate(course.getCertificateTemplateId() != null && course.getCertificateTemplateId() > 0)
                 .setFavorite(favoriteIds.contains(course.getId()))
                 .setEnrollmentId(enrollmentIdMap.get(course.getId()))
