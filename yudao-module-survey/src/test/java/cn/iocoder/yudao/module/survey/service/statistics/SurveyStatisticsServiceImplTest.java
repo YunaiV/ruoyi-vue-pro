@@ -546,6 +546,28 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testGetQuestionStatList_words() {
+        // mock 数据：25 份有效答卷，超过作答内容的条数上限；另有 1 份作废
+        for (int i = 1; i <= 25; i++) {
+            insertAnswer(buildAnswer(VERSION, "q_4", i <= 5 ? "延长开放，增加座位" : "增加座位",
+                    "q_10", "13800138000", "q_1", choice("m")));
+        }
+        insertAnswer(buildAnswer(VERSION, "q_4", "增加座位").setStatus(SurveyAnswerStatusEnum.INVALID.getStatus()));
+
+        // 调用
+        List<SurveyQuestionStatRespVO> stats = statisticsService.getQuestionStatList(SURVEY_ID,
+                Arrays.asList("q_4", "q_10", "q_1"), USER_ID);
+        // 断言：最近作答只有 20 条，高频词统计全部有效答卷
+        assertEquals(20, stats.get(0).getTexts().size());
+        assertEquals(Arrays.asList(new SurveyQuestionStatRespVO.WordItem("增加座位", 25L),
+                new SurveyQuestionStatRespVO.WordItem("延长开放", 5L)), stats.get(0).getWords());
+        // 断言：手机号等非文本题没有高频词，选择题不返回
+        assertEquals(20, stats.get(1).getTexts().size());
+        assertTrue(stats.get(1).getWords().isEmpty());
+        assertNull(stats.get(2).getWords());
+    }
+
+    @Test
     public void testGetQuestionStatList_locationWithoutAddress() {
         // mock 数据：一份有地址，一份只有坐标
         insertLocationAnswer("杭州市");

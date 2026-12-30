@@ -1,7 +1,9 @@
 package cn.iocoder.yudao.module.survey.controller.admin.statistics.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -51,6 +53,9 @@ public class SurveyQuestionStatRespVO {
 
     @Schema(description = "最近的作答内容，列表卡返回，最多 20 条")
     private List<SurveyTextStatRespVO> texts;
+
+    @Schema(description = "高频词统计，文本类题目返回，按频次降序，最多 50 项")
+    private List<WordItem> words;
 
     @Schema(description = "选项分布")
     @Data
@@ -191,6 +196,20 @@ public class SurveyQuestionStatRespVO {
 
         @Schema(description = "是否已从最新版本删除", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
         private Boolean removed;
+
+    }
+
+    @Schema(description = "高频词")
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class WordItem {
+
+        @Schema(description = "词语或短文本", requiredMode = Schema.RequiredMode.REQUIRED, example = "非常满意")
+        private String word;
+
+        @Schema(description = "出现次数", requiredMode = Schema.RequiredMode.REQUIRED, example = "12")
+        private Long count;
 
     }
 

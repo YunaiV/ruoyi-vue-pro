@@ -245,7 +245,7 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
     @Override
     public List<SurveyQuestionStatRespVO> getQuestionStatList(Long surveyId, Collection<String> questionKeys, Long userId) {
         permissionService.validateSurveyReadable(surveyId, userId);
-        // 1. 分题统计，列表类题目同时收集最近的作答内容
+        // 1. 分题统计，列表类题目同时收集最近的作答内容与高频词
         Map<String, SurveyMergedQuestionRespBO> questionMap = versionService.getMergedQuestionMap(surveyId);
         List<SurveyMergedQuestionRespBO> questions = convertList(new LinkedHashSet<>(questionKeys),
                 key -> validateQuestionExists(questionMap, key));
@@ -263,7 +263,7 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
         Map<String, SurveyTextStatBuilder> textBuilderMap = convertMap(textBuilders, SurveyTextStatBuilder::getQuestionKey);
         List<SurveyQuestionStatRespVO> stats = builder.build();
         stats.forEach(stat -> MapUtils.findAndThen(textBuilderMap, stat.getQuestionKey(),
-                textBuilder -> stat.setTexts(textBuilder.build())));
+                textBuilder -> stat.setTexts(textBuilder.build()).setWords(textBuilder.buildWords())));
         return stats;
     }
 

@@ -74,5 +74,9 @@ public class SurveyStyleConfig {
      * 分页模式：single 单页、page 按分页符、one_by_one 一题一页
      */
     private String paginationMode;
+    /**
+     * 是否随机题目顺序
+     */
+    private Boolean shuffleQuestions;
 
 }

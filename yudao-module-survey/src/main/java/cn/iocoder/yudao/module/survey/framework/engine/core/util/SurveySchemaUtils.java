@@ -72,7 +72,7 @@ public class SurveySchemaUtils {
         return new SurveyStyleConfig().setTheme("blue")
                 .setPrimaryColor("#1677FF").setProgressColor("#1677FF").setBackgroundColor("#EFF5FF")
                 .setShowNumber(true).setShowProgress(true).setShowTypeLabel(false).setShowDescription(true)
-                .setPaginationMode("page");
+                .setPaginationMode("page").setShuffleQuestions(false);
     }
 
     /**

@@ -949,6 +949,31 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testPublish_shuffle() {
+        // mock 数据
+        Long id = createSurvey(buildSurvey());
+        // 准备参数：开启题目与选项的随机排序
+        SurveySchema schema = buildSchema();
+        schema.getStyle().setShuffleQuestions(true);
+        schema.getQuestions().get(0).setProps(Collections.singletonMap("shuffleOptions", true));
+
+        // 调用：保存草稿
+        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("随机排序").setContent(schema), OWNER_ID);
+        // 断言：设置保留，题目与选项仍按原顺序存储
+        assertEquals(schema, surveyMapper.selectById(id).getContent());
+
+        // 调用：发布，再关闭草稿的随机排序
+        Integer version = surveyService.publish(id, OWNER_ID);
+        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("随机排序").setContent(buildSchema()), OWNER_ID);
+        // 断言：版本快照不受草稿影响
+        SurveySchema content = getVersion(id, version).getContent();
+        assertEquals(schema, content);
+        assertTrue(content.getStyle().getShuffleQuestions());
+        assertEquals(true, content.getQuestions().get(0).getProps().get("shuffleOptions"));
+        assertFalse(surveyMapper.selectById(id).getContent().getStyle().getShuffleQuestions());
+    }
+
+    @Test
     public void testPublish_concurrently() throws Exception {
         // mock 数据：尚未发布的草稿
         Long id = createSurvey(buildSurvey());
