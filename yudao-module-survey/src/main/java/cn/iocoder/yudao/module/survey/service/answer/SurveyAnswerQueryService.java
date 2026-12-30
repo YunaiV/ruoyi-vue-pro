@@ -78,21 +78,53 @@ public interface SurveyAnswerQueryService {
     /**
      * 获得答卷 Excel 的导出内容，列覆盖全部历史版本的题目
      *
-     * @param reqVO 查询条件，忽略分页参数
+     * @param reqVO 导出条件，忽略分页参数
      * @param userId 用户编号
      * @return 文件名、表头与数据行
      */
     SurveyExportExcelRespBO getAnswerExcel(SurveyAnswerExportReqVO reqVO, Long userId);
 
     /**
-     * 导出答卷附件（文件上传、手写签名）压缩包
+     * 导出答卷 CSV，内容同 Excel，两级表头合并为一行
+     *
+     * @param reqVO 导出条件，忽略分页参数
+     * @param userId 用户编号
+     * @return 导出文件；为临时文件，由调用方输出后删除
+     */
+    SurveyExportFileRespBO exportAnswerCsv(SurveyAnswerExportReqVO reqVO, Long userId);
+
+    /**
+     * 导出答卷 Excel 与附件的压缩包；没有附件时只包含 Excel
+     *
+     * @param reqVO 导出条件，忽略分页参数
+     * @param userId 用户编号
+     * @return 导出文件；为临时文件，由调用方输出后删除
+     */
+    SurveyExportFileRespBO exportAnswerBundle(SurveyAnswerExportReqVO reqVO, Long userId);
+
+    /**
+     * 导出答卷附件（文件上传、手写签名）压缩包，使用默认命名
      *
      * @param surveyId 问卷编号
      * @param ids 答卷编号列表，为空时导出全部正式有效答卷
      * @param userId 用户编号
      * @return 导出文件；为临时文件，由调用方输出后删除
      */
-    SurveyExportFileRespBO exportAnswerAttachment(Long surveyId, Collection<Long> ids, Long userId);
+    default SurveyExportFileRespBO exportAnswerAttachment(Long surveyId, Collection<Long> ids, Long userId) {
+        return exportAnswerAttachment(surveyId, ids, null, userId);
+    }
+
+    /**
+     * 导出答卷附件（文件上传、手写签名）压缩包
+     *
+     * @param surveyId 问卷编号
+     * @param ids 答卷编号列表，为空时导出全部正式有效答卷
+     * @param attachmentNameTemplate 附件命名模板，为空时使用默认命名
+     * @param userId 用户编号
+     * @return 导出文件；为临时文件，由调用方输出后删除
+     */
+    SurveyExportFileRespBO exportAnswerAttachment(Long surveyId, Collection<Long> ids, String attachmentNameTemplate,
+                                                  Long userId);
 
     // ========== 填报表单 ==========
 

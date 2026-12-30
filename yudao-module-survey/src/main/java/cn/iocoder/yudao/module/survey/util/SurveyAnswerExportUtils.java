@@ -5,6 +5,7 @@ import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.ReUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
@@ -14,8 +15,12 @@ import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyCellTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationConfig;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationItem;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
+import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
 import lombok.AllArgsConstructor;
@@ -27,13 +32,14 @@ import lombok.extern.slf4j.Slf4j;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
 
 /**
- * 答卷导出工具类：构建 Excel 的动态列与附件清单
+ * 答卷导出工具类：构建 Excel、CSV 的动态列与附件清单
  *
  * @author 芋道源码
  */
@@ -42,9 +48,49 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public class SurveyAnswerExportUtils {
 
     /**
+     * 固定列的 Key，供自定义导出列使用
+     */
+    public static final String COLUMN_ID = "$id";
+    public static final String COLUMN_VERSION = "$version";
+    public static final String COLUMN_STATUS = "$status";
+    public static final String COLUMN_CHANNEL = "$channel";
+    public static final String COLUMN_USER = "$user";
+    public static final String COLUMN_DEPT = "$dept";
+    public static final String COLUMN_START_TIME = "$startTime";
+    public static final String COLUMN_END_TIME = "$endTime";
+    public static final String COLUMN_DURATION = "$duration";
+    public static final String COLUMN_USER_IP = "$userIp";
+    public static final String COLUMN_USER_AGENT = "$userAgent";
+    public static final String COLUMN_EXT_VALUE = "$extValue";
+    public static final String COLUMN_TOTAL_SCORE = "$totalScore";
+    public static final String COLUMN_LEVEL_NAME = "$levelName";
+    public static final String COLUMN_REVIEW_REMARK = "$reviewRemark";
+
+    /**
+     * 记录下载失败附件的文件名
+     */
+    public static final String ATTACHMENT_FAILED_FILENAME = "未能导出的附件.txt";
+    /**
      * 压缩包内文件名的最大长度；原始文件名来自答卷，过长时会导致整个压缩包写入失败
      */
     private static final int ATTACHMENT_NAME_MAX_LENGTH = 100;
+    /**
+     * 按模板命名时，全部目录的最大总长度；加上文件名后，解压路径不超出 Windows 的 260 个字符
+     */
+    private static final int ATTACHMENT_FOLDER_MAX_LENGTH = 120;
+    /**
+     * 按模板命名时，单级目录、题目标题与提交人的最大长度
+     */
+    private static final int ATTACHMENT_SEGMENT_MAX_LENGTH = 50;
+    /**
+     * 扩展名的最大长度
+     */
+    private static final int ATTACHMENT_EXTENSION_MAX_LENGTH = 20;
+    /**
+     * 附件命名模板的变量
+     */
+    private static final Pattern ATTACHMENT_VARIABLE_PATTERN =
+            Pattern.compile("\\{(serialNo|questionTitle|userName|submitDate|sourceName)}");
 
     /**
      * 固定列
@@ -55,7 +101,10 @@ public class SurveyAnswerExportUtils {
     @AllArgsConstructor
     public static class BaseColumn {
 
-        // TODO DONE @AI：变量；已补充 Javadoc 注释
+        /**
+         * 列 Key
+         */
+        private final String key;
         /**
          * 表头
          */
@@ -68,6 +117,26 @@ public class SurveyAnswerExportUtils {
     }
 
     /**
+     * 题目列的取值函数
+     *
+     * @author 芋道源码
+     */
+    @FunctionalInterface
+    public interface QuestionValueFunction {
+
+        /**
+         * 获得单元格的值
+         *
+         * @param question 答卷所属版本的题目
+         * @param scores 答卷所属版本的选项分值，Key 为选项或矩阵列 Key；不按分值导出时为空
+         * @param answer 该题答案
+         * @return String 或 BigDecimal
+         */
+        Object apply(SurveyQuestion question, Map<String, BigDecimal> scores, Object answer);
+
+    }
+
+    /**
      * 题目列
      *
      * @author 芋道源码
@@ -76,7 +145,6 @@ public class SurveyAnswerExportUtils {
     @AllArgsConstructor
     public static class QuestionColumn {
 
-        // TODO DONE @AI：变量；已补充 Javadoc 注释
         /**
          * 题目 Key
          */
@@ -86,9 +154,9 @@ public class SurveyAnswerExportUtils {
          */
         private final List<String> heads;
         /**
-         * 取值函数：入参为答卷所属版本的题目、该题答案，返回 String 或 BigDecimal
+         * 取值函数
          */
-        private final BiFunction<SurveyQuestion, Object, Object> valueFunction;
+        private final QuestionValueFunction valueFunction;
 
     }
 
@@ -100,13 +168,11 @@ public class SurveyAnswerExportUtils {
     @RequiredArgsConstructor
     private static class QuestionColumnBuilder {
 
-        // TODO DONE @AI：变量；已补充 Javadoc 注释
         /**
          * 已删除的题目、选项、行列在表头中的标记
          */
         private static final String REMOVED_SUFFIX = "（已删除）";
 
-        // TODO DONE @AI：变量；已补充 Javadoc 注释
         /**
          * 跨版本合并后的题目
          */
@@ -115,6 +181,10 @@ public class SurveyAnswerExportUtils {
          * 多选题是否按选项展开为 0、1 列
          */
         private final boolean expandMultiple;
+        /**
+         * 要导出的列 Key，为空时导出全部
+         */
+        private final Collection<String> columnKeys;
 
         /**
          * 已构建的题目列，按题目顺序排列
@@ -138,6 +208,10 @@ public class SurveyAnswerExportUtils {
                 // 题号避免标题相同的题目被合并表头；已删除的题目不再占用题号，改带 Key 区分
                 String text = SurveyAnswerUtils.toSingleLineText(merged.getQuestion().getTitle());
                 title = merged.getRemoved() ? text + REMOVED_SUFFIX + merged.getQuestion().getKey() : no++ + ". " + text;
+                // 跳过不导出的题目；放在计算题号之后，保持与问卷题号一致
+                if (!isColumnSelected(columnKeys, merged.getQuestion().getKey())) {
+                    continue;
+                }
                 subTitles.clear();
                 addQuestion(merged);
             }
@@ -150,13 +224,19 @@ public class SurveyAnswerExportUtils {
         private void addQuestion(SurveyMergedQuestionRespBO merged) {
             SurveyQuestion question = merged.getQuestion();
             switch (SurveyQuestionTypeEnum.of(question.getType())) { // 合并后的题目均为已知题型
+                case RADIO:
+                case IMAGE_RADIO:
+                case BOOLEAN:
+                case SELECT_RADIO:
+                    addSingle(question, QuestionColumnBuilder::getChoiceValue);
+                    break;
                 case CHECKBOX:
                 case IMAGE_CHECKBOX:
                 case SELECT_CHECKBOX:
                     if (expandMultiple) {
                         addMultipleChoice(merged);
                     } else {
-                        addSingle(question, SurveyAnswerUtils::format);
+                        addSingle(question, QuestionColumnBuilder::getChoiceValue);
                     }
                     break;
                 case RATE:
@@ -165,34 +245,34 @@ public class SurveyAnswerExportUtils {
                 case SLIDER:
                 case INPUT_NUMBER:
                 case FORMULA:
-                    addSingle(question, (current, answer) -> toNumber(answer));
+                    addSingle(question, (current, scores, answer) -> toNumber(answer));
                     break;
                 case DATE_RANGE:
-                    add(question, "开始", (current, answer) -> SurveyValueUtils.toText(SurveyValueUtils.asMap(answer).get("start")));
-                    add(question, "结束", (current, answer) -> SurveyValueUtils.toText(SurveyValueUtils.asMap(answer).get("end")));
+                    add(question, "开始", (current, scores, answer) -> SurveyValueUtils.toText(SurveyValueUtils.asMap(answer).get("start")));
+                    add(question, "结束", (current, scores, answer) -> SurveyValueUtils.toText(SurveyValueUtils.asMap(answer).get("end")));
                     break;
                 case PROPORTION:
                     for (SurveyOption option : SurveyAnswerUtils.getOptions(question)) {
                         add(question, getSubTitle(option.getLabel(), merged.getRemovedOptionKeys().contains(option.getKey())),
-                                (current, answer) -> toNumber(SurveyValueUtils.asMap(answer).get(option.getKey())));
+                                (current, scores, answer) -> toNumber(SurveyValueUtils.asMap(answer).get(option.getKey())));
                     }
                     break;
                 case MULTI_BLANK:
                 case HORZ_BLANK:
                     for (SurveyAxis blank : CollUtil.emptyIfNull(question.getBlanks())) {
                         add(question, getSubTitle(blank.getLabel(), merged.getRemovedColKeys().contains(blank.getKey())),
-                                (current, answer) -> getCellValue(current, blank,
+                                (current, scores, answer) -> getCellValue(current, blank,
                                         SurveyValueUtils.asMap(answer).get(blank.getKey())));
                     }
                     break;
                 case MATRIX_RADIO:
                 case MATRIX_CHECKBOX:
-                    addMatrixRows(merged, QuestionColumnBuilder::getMatrixChoiceText);
+                    addMatrixRows(merged, QuestionColumnBuilder::getMatrixChoiceValue);
                     break;
                 case MATRIX_SCALE:
                 case MATRIX_RATE:
                 case MATRIX_SLIDER:
-                    addMatrixRows(merged, (current, value) -> toNumber(value));
+                    addMatrixRows(merged, (current, scores, value) -> toNumber(value));
                     break;
                 case MATRIX_INPUT:
                 case MATRIX_NUMBER:
@@ -201,25 +281,25 @@ public class SurveyAnswerExportUtils {
                     addMatrixCells(merged);
                     break;
                 default:
-                    addSingle(question, SurveyAnswerUtils::format);
+                    addSingle(question, (current, scores, answer) -> SurveyAnswerUtils.format(current, answer));
             }
         }
 
         /**
-         * 多选按选项展开：选中为 1，未选为 0，没作答留空；「其他」的补充文本单独一列
+         * 多选按选项展开：选中为分值，没有分值时为 1，未选为 0，没作答留空；「其他」的补充文本单独一列
          */
         private void addMultipleChoice(SurveyMergedQuestionRespBO merged) {
             SurveyQuestion question = merged.getQuestion();
             List<SurveyOption> options = SurveyAnswerUtils.getOptions(question);
             for (SurveyOption option : options) {
                 add(question, getSubTitle(option.getLabel(), merged.getRemovedOptionKeys().contains(option.getKey())),
-                        (current, answer) -> answer == null ? null
+                        (current, scores, answer) -> answer == null ? null
                                 : SurveyAnswerUtils.getChoiceKeys(answer).contains(option.getKey())
-                                ? BigDecimal.ONE : BigDecimal.ZERO);
+                                ? scores.getOrDefault(option.getKey(), BigDecimal.ONE) : BigDecimal.ZERO);
             }
             if (Boolean.TRUE.equals(merged.getHistoryOther())
                     || CollUtil.contains(options, option -> Boolean.TRUE.equals(option.getOther()))) {
-                add(question, "补充文本", (current, answer) -> StrUtil.join("，", convertList(
+                add(question, "补充文本", (current, scores, answer) -> StrUtil.join("，", convertList(
                         SurveyValueUtils.asMap(SurveyValueUtils.asMap(answer).get("texts")).values(), SurveyValueUtils::toText)));
             }
         }
@@ -227,10 +307,11 @@ public class SurveyAnswerExportUtils {
         /**
          * 矩阵每行一列
          */
-        private void addMatrixRows(SurveyMergedQuestionRespBO merged, BiFunction<SurveyQuestion, Object, Object> function) {
+        private void addMatrixRows(SurveyMergedQuestionRespBO merged, QuestionValueFunction function) {
             for (SurveyAxis row : CollUtil.emptyIfNull(merged.getQuestion().getRows())) {
                 add(merged.getQuestion(), getSubTitle(row.getLabel(), merged.getRemovedRowKeys().contains(row.getKey())),
-                        (current, answer) -> function.apply(current, SurveyValueUtils.asMap(answer).get(row.getKey())));
+                        (current, scores, answer) -> function.apply(current, scores,
+                                SurveyValueUtils.asMap(answer).get(row.getKey())));
             }
         }
 
@@ -245,7 +326,7 @@ public class SurveyAnswerExportUtils {
                             || merged.getRemovedColKeys().contains(col.getKey());
                     String label = SurveyAnswerUtils.toSingleLineText(row.getLabel()) + " - "
                             + SurveyAnswerUtils.toSingleLineText(col.getLabel());
-                    add(question, getSubTitle(label, removed), (current, answer) ->
+                    add(question, getSubTitle(label, removed), (current, scores, answer) ->
                             getCellValue(current, col, SurveyValueUtils.asMap(
                                     SurveyValueUtils.asMap(answer).get(row.getKey())).get(col.getKey())));
                 }
@@ -255,14 +336,14 @@ public class SurveyAnswerExportUtils {
         /**
          * 整题一列，两级表头相同
          */
-        private void addSingle(SurveyQuestion question, BiFunction<SurveyQuestion, Object, Object> function) {
+        private void addSingle(SurveyQuestion question, QuestionValueFunction function) {
             columns.add(new QuestionColumn(question.getKey(), Arrays.asList(title, title), function));
         }
 
         /**
          * 添加带二级表头的列
          */
-        private void add(SurveyQuestion question, String subTitle, BiFunction<SurveyQuestion, Object, Object> function) {
+        private void add(SurveyQuestion question, String subTitle, QuestionValueFunction function) {
             // 同题内二级表头重名时，表格会把相邻的合并成一格
             String uniqueTitle = subTitle;
             for (int i = 2; !subTitles.add(uniqueTitle); i++) {
@@ -279,12 +360,31 @@ public class SurveyAnswerExportUtils {
         }
 
         /**
+         * 选择题的值：没有分值时为选项文案
+         */
+        private static Object getChoiceValue(SurveyQuestion question, Map<String, BigDecimal> scores, Object answer) {
+            return CollUtil.isEmpty(scores) ? SurveyAnswerUtils.format(question, answer)
+                    : getScoreOrLabel(SurveyAnswerUtils.getOptions(question), scores, answer);
+        }
+
+        /**
          * 矩阵单选、多选的一行：列当作选项翻译
          */
-        private static Object getMatrixChoiceText(SurveyQuestion question, Object value) {
-            List<SurveyOption> options = SurveyAnswerUtils.getColAsOptions(question);
-            return StrUtil.join("，", convertList(SurveyAnswerUtils.getChoiceKeys(value),
-                    key -> SurveyAnswerUtils.getOptionLabel(options, key)));
+        private static Object getMatrixChoiceValue(SurveyQuestion question, Map<String, BigDecimal> scores, Object value) {
+            return getScoreOrLabel(SurveyAnswerUtils.getColAsOptions(question), scores, value);
+        }
+
+        /**
+         * 选中项优先输出分值，没有分值时输出文案；只选中一项且有分值时输出数值，便于统计
+         */
+        private static Object getScoreOrLabel(List<SurveyOption> options, Map<String, BigDecimal> scores, Object answer) {
+            List<String> keys = SurveyAnswerUtils.getChoiceKeys(answer);
+            if (keys.size() == 1 && scores.get(keys.get(0)) != null) {
+                return scores.get(keys.get(0));
+            }
+            return StrUtil.join("，", convertList(keys, key -> scores.get(key) != null
+                    ? SurveyValueUtils.formatNumber(scores.get(key))
+                    : SurveyAnswerUtils.formatChoiceKey(options, answer, key)));
         }
 
         /**
@@ -314,7 +414,6 @@ public class SurveyAnswerExportUtils {
     @AllArgsConstructor
     public static class Attachment {
 
-        // TODO DONE @AI：变量；已补充 Javadoc 注释
         /**
          * 附件地址，不带查询串
          */
@@ -326,7 +425,161 @@ public class SurveyAnswerExportUtils {
 
     }
 
-    // ==================== 答卷 Excel ====================
+    /**
+     * 附件收集器：逐份收集答卷的附件，并生成压缩包内不重复的路径
+     *
+     * @author 芋道源码
+     */
+    @RequiredArgsConstructor
+    public static class AttachmentCollector {
+
+        /**
+         * 问卷编号
+         */
+        private final Long surveyId;
+        /**
+         * 附件类题目的名称，参见 {@link #getAttachmentQuestionNameMap(Collection)}
+         */
+        private final Map<String, String> questionNames;
+        /**
+         * 答卷是否按匿名处理
+         */
+        private final boolean anonymous;
+        /**
+         * 附件命名模板，为空时使用默认命名
+         */
+        private final String nameTemplate;
+
+        /**
+         * 已收集的附件
+         */
+        @Getter
+        private final List<Attachment> attachments = new ArrayList<>();
+        /**
+         * 压缩包内已使用的路径；失败清单的文件名预先占用
+         */
+        private final Set<String> entryNames = new HashSet<>(Collections.singleton(ATTACHMENT_FAILED_FILENAME));
+        /**
+         * 当前答卷的导出序号，从 1 开始
+         */
+        private int no = 0;
+
+        /**
+         * 收集一份答卷的附件
+         *
+         * @param answer 答卷
+         * @param questionMap 答卷所属版本的题目，Key 为题目 Key
+         */
+        public void collect(SurveyAnswerRespVO answer, Map<String, SurveyQuestion> questionMap) {
+            no++;
+            questionNames.forEach((questionKey, questionName) ->
+                    addAttachments(answer, questionMap.get(questionKey), questionName));
+        }
+
+        /**
+         * 收集一道题的附件
+         */
+        private void addAttachments(SurveyAnswerRespVO answer, SurveyQuestion question, String questionName) {
+            Object value = isAttachmentQuestion(question) ? answer.getAnswers().get(question.getKey()) : null;
+            if (value == null) {
+                return;
+            }
+            List<Object> files = SurveyQuestionTypeEnum.UPLOAD.getType().equals(question.getType()) ? SurveyValueUtils.asList(value)
+                    : Collections.singletonList(Collections.singletonMap("url", value));
+            for (int i = 0; i < files.size(); i++) {
+                Map<String, Object> item = SurveyValueUtils.asMap(files.get(i));
+                // 文件记录按不带查询串的地址登记
+                String url = StrUtil.subBefore(StrUtil.subBefore(
+                        SurveyValueUtils.toText(item.get("url")), "?", false), "#", false);
+                if (!HttpUtils.isHttpUrl(url)) {
+                    log.warn("[addAttachments][surveyId({}) questionKey({}) 附件地址不正确，已忽略]",
+                            surveyId, question.getKey());
+                    continue;
+                }
+                // 原始文件名可能含姓名，匿名时不使用；只取文件名部分，避免解压时越出目录
+                String originalName = anonymous ? ""
+                        : FileUtil.cleanInvalid(FileUtil.getName(SurveyValueUtils.toText(item.get("name"))));
+                attachments.add(new Attachment(url, resolveAttachmentEntryName(
+                        answer, question, questionName, originalName, FileUtil.extName(url), i + 1)));
+            }
+        }
+
+        /**
+         * 获得附件在压缩包内的路径
+         *
+         * @param answer 答卷
+         * @param question 答卷所属版本的题目
+         * @param questionName 题目名称，如「第 1 题」
+         * @param originalName 原始文件名，匿名时为空
+         * @param urlExtension 附件地址的扩展名
+         * @param index 附件在该题内的序号，从 1 开始
+         * @return 路径，不与已有的重复
+         */
+        private String resolveAttachmentEntryName(SurveyAnswerRespVO answer, SurveyQuestion question, String questionName,
+                                                  String originalName, String urlExtension, int index) {
+            // 匿名时用导出序号，不输出答卷编号
+            String serialNo = String.valueOf(anonymous ? no : answer.getId());
+            // 情况一：默认命名；文件名过长时保留末尾，扩展名不丢
+            if (StrUtil.isBlank(nameTemplate)) {
+                String prefix = "答卷" + serialNo + "/" + questionName + "_";
+                String name = StrUtil.blankToDefault(StrUtil.subSufByLength(originalName, ATTACHMENT_NAME_MAX_LENGTH),
+                        index + (StrUtil.isNotEmpty(urlExtension) ? "." + urlExtension : ""));
+                String entryName = prefix + name;
+                for (int i = 2; !entryNames.add(entryName); i++) {
+                    entryName = prefix + i + "_" + name;
+                }
+                return entryName;
+            }
+
+            // 情况二：按模板命名
+            // 1. 替换变量；变量值已去除路径分隔符，不会产生新的目录
+            Map<String, String> variables = new HashMap<>();
+            variables.put("serialNo", serialNo);
+            variables.put("questionTitle", StrUtil.blankToDefault(cleanPathSegment(
+                    SurveyAnswerUtils.toSingleLineText(question.getTitle()), ATTACHMENT_SEGMENT_MAX_LENGTH), questionName));
+            variables.put("userName", anonymous ? "" : cleanPathSegment(answer.getUserName(), ATTACHMENT_SEGMENT_MAX_LENGTH));
+            variables.put("submitDate", LocalDateTimeUtil.format(answer.getEndTime(), DatePattern.PURE_DATE_PATTERN));
+            variables.put("sourceName", StrUtil.blankToDefault(cleanPathSegment(
+                    FileUtil.mainName(originalName), ATTACHMENT_NAME_MAX_LENGTH), String.valueOf(index)));
+            String path = ReUtil.replaceAll(nameTemplate, ATTACHMENT_VARIABLE_PATTERN,
+                    matcher -> Matcher.quoteReplacement(variables.get(matcher.group(1))));
+            // 2. 拼接目录；清洗后为空的层级（含 .、..）忽略，超出总长度的层级不再保留
+            List<String> segments = StrUtil.split(path.replace('\\', '/'), '/');
+            StringBuilder folder = new StringBuilder();
+            for (String segment : segments.subList(0, segments.size() - 1)) {
+                String name = cleanPathSegment(segment, ATTACHMENT_SEGMENT_MAX_LENGTH);
+                if (folder.length() + name.length() >= ATTACHMENT_FOLDER_MAX_LENGTH) {
+                    break;
+                }
+                if (StrUtil.isNotEmpty(name)) {
+                    folder.append(name).append('/');
+                }
+            }
+            // 3. 拼接文件名；没有以原扩展名结尾时补上，重名时追加序号
+            String extension = cleanPathSegment(StrUtil.blankToDefault(FileUtil.extName(originalName), urlExtension),
+                    ATTACHMENT_EXTENSION_MAX_LENGTH);
+            String suffix = StrUtil.isNotEmpty(extension) ? "." + extension : "";
+            String name = StrUtil.blankToDefault(cleanPathSegment(StrUtil.removeSuffixIgnoreCase(
+                            StrUtil.trim(segments.get(segments.size() - 1)), suffix),
+                    ATTACHMENT_NAME_MAX_LENGTH - suffix.length()), String.valueOf(index));
+            String entryName = folder + name + suffix;
+            for (int i = 2; !entryNames.add(entryName); i++) {
+                entryName = folder + name + "_" + i + suffix;
+            }
+            return entryName;
+        }
+
+        /**
+         * 清洗一级路径：去除非法字符、控制字符与截断产生的半个字符，以及首尾空白、末尾的点；因此 .、.. 返回空串
+         */
+        private static String cleanPathSegment(String text, int maxLength) {
+            String name = StrUtil.nullToEmpty(FileUtil.cleanInvalid(text)).replaceAll("\\p{Cc}", "");
+            return StrUtil.subPre(name, maxLength).replaceAll("\\p{Cs}", "").replaceAll("^\\s+|[\\s.]+$", "");
+        }
+
+    }
+
+    // ==================== 答卷 Excel、CSV ====================
 
     /**
      * 构建固定列；匿名问卷不输出答卷编号、渠道、提交人、部门、开始时间、IP、浏览器标识与外部参数
@@ -334,39 +587,48 @@ public class SurveyAnswerExportUtils {
      * @param survey 问卷
      * @param anonymous 答卷是否按匿名处理
      * @param evaluation 是否存在开启测评的版本
+     * @param columnKeys 要导出的列 Key，为空时导出全部；匿名问卷不输出的列，指定了也不输出
      * @return 固定列列表
      */
-    public static List<BaseColumn> buildBaseColumns(SurveyDO survey, boolean anonymous, boolean evaluation) {
+    public static List<BaseColumn> buildBaseColumns(SurveyDO survey, boolean anonymous, boolean evaluation,
+                                                    Collection<String> columnKeys) {
         Map<String, String> channelNames = SurveySettingUtils.getChannelNameMap(survey.getChannels());
         List<BaseColumn> columns = new ArrayList<>();
         if (!anonymous) {
             // 编号输出为文本，避免超出 Excel 数值精度
-            columns.add(new BaseColumn("答卷编号", answer -> String.valueOf(answer.getId())));
+            columns.add(new BaseColumn(COLUMN_ID, "答卷编号", answer -> String.valueOf(answer.getId())));
         }
-        columns.add(new BaseColumn("问卷版本", answer -> toDecimal(answer.getVersion())));
-        columns.add(new BaseColumn("状态", answer -> getStatusName(answer.getStatus())));
+        columns.add(new BaseColumn(COLUMN_VERSION, "问卷版本", answer -> toDecimal(answer.getVersion())));
+        columns.add(new BaseColumn(COLUMN_STATUS, "状态", answer -> getStatusName(answer.getStatus())));
         if (!anonymous) {
-            columns.add(new BaseColumn("渠道", answer ->
+            columns.add(new BaseColumn(COLUMN_CHANNEL, "渠道", answer ->
                     channelNames.getOrDefault(answer.getChannelCode(), answer.getChannelCode())));
-            columns.add(new BaseColumn("提交人", SurveyAnswerRespVO::getUserName));
-            columns.add(new BaseColumn("部门", SurveyAnswerRespVO::getDeptName));
-            columns.add(new BaseColumn("开始时间", answer ->
+            columns.add(new BaseColumn(COLUMN_USER, "提交人", SurveyAnswerRespVO::getUserName));
+            columns.add(new BaseColumn(COLUMN_DEPT, "部门", SurveyAnswerRespVO::getDeptName));
+            columns.add(new BaseColumn(COLUMN_START_TIME, "开始时间", answer ->
                     LocalDateTimeUtil.format(answer.getStartTime(), DatePattern.NORM_DATETIME_PATTERN)));
         }
-        columns.add(new BaseColumn("提交时间", answer -> LocalDateTimeUtil.format(answer.getEndTime(),
+        columns.add(new BaseColumn(COLUMN_END_TIME, "提交时间", answer -> LocalDateTimeUtil.format(answer.getEndTime(),
                 anonymous ? DatePattern.NORM_DATE_PATTERN : DatePattern.NORM_DATETIME_PATTERN)));
-        columns.add(new BaseColumn("用时（秒）", answer -> toDecimal(answer.getDuration())));
+        columns.add(new BaseColumn(COLUMN_DURATION, "用时（秒）", answer -> toDecimal(answer.getDuration())));
         if (!anonymous) {
-            columns.add(new BaseColumn("IP", SurveyAnswerRespVO::getUserIp));
-            columns.add(new BaseColumn("浏览器标识", SurveyAnswerRespVO::getUserAgent));
-            columns.add(new BaseColumn("外部参数", SurveyAnswerRespVO::getExtValue));
+            columns.add(new BaseColumn(COLUMN_USER_IP, "IP", SurveyAnswerRespVO::getUserIp));
+            columns.add(new BaseColumn(COLUMN_USER_AGENT, "浏览器标识", SurveyAnswerRespVO::getUserAgent));
+            columns.add(new BaseColumn(COLUMN_EXT_VALUE, "外部参数", SurveyAnswerRespVO::getExtValue));
         }
         if (evaluation) {
-            columns.add(new BaseColumn("测评总分", SurveyAnswerRespVO::getTotalScore));
-            columns.add(new BaseColumn("测评等级", SurveyAnswerRespVO::getLevelName));
+            columns.add(new BaseColumn(COLUMN_TOTAL_SCORE, "测评总分", SurveyAnswerRespVO::getTotalScore));
+            columns.add(new BaseColumn(COLUMN_LEVEL_NAME, "测评等级", SurveyAnswerRespVO::getLevelName));
         }
-        columns.add(new BaseColumn("审核备注", SurveyAnswerRespVO::getReviewRemark));
-        return columns;
+        columns.add(new BaseColumn(COLUMN_REVIEW_REMARK, "审核备注", SurveyAnswerRespVO::getReviewRemark));
+        return filterList(columns, column -> isColumnSelected(columnKeys, column.key));
+    }
+
+    /**
+     * 判断列是否导出；没有指定导出列时导出全部
+     */
+    private static boolean isColumnSelected(Collection<String> columnKeys, String key) {
+        return CollUtil.isEmpty(columnKeys) || columnKeys.contains(key);
     }
 
     /**
@@ -390,11 +652,29 @@ public class SurveyAnswerExportUtils {
      *
      * @param questions 跨版本合并后的题目
      * @param expandMultiple 多选题是否按选项展开为 0、1 列
+     * @param columnKeys 要导出的题目 Key，为空时导出全部
      * @return 题目列列表
      */
     public static List<QuestionColumn> buildQuestionColumns(Collection<SurveyMergedQuestionRespBO> questions,
-                                                            boolean expandMultiple) {
-        return new QuestionColumnBuilder(questions, expandMultiple).build();
+                                                            boolean expandMultiple, Collection<String> columnKeys) {
+        return new QuestionColumnBuilder(questions, expandMultiple, columnKeys).build();
+    }
+
+    /**
+     * 获得问卷内容里各题的选项分值；分值只在测评配置中维护，没有开启测评时为空
+     *
+     * @param schema 问卷内容
+     * @return 分值 Map，Key 为题目 Key，Value 的 Key 为选项或矩阵列 Key
+     */
+    public static Map<String, Map<String, BigDecimal>> getOptionScoreMap(SurveySchema schema) {
+        SurveyEvaluationConfig evaluation = schema.getEvaluation();
+        if (evaluation == null || !Boolean.TRUE.equals(evaluation.getEnabled())) {
+            return Collections.emptyMap();
+        }
+        // 只有按选项、按矩阵行计分时，选项才有分值
+        return convertMap(filterList(evaluation.getItems(), item -> item.getScores() != null && StrUtil.equalsAny(
+                        item.getMode(), SurveyScoreEngine.MODE_OPTION_SUM, SurveyScoreEngine.MODE_MATRIX_ROW)),
+                SurveyEvaluationItem::getQuestionKey, SurveyEvaluationItem::getScores);
     }
 
     /**
@@ -411,25 +691,58 @@ public class SurveyAnswerExportUtils {
     }
 
     /**
-     * 构建一份答卷的 Excel 行
+     * 构建一份答卷的数据行
      *
      * @param answer 答卷
      * @param baseColumns 固定列列表
      * @param questionColumns 题目列列表
      * @param questionMap 答卷所属版本的题目，Key 为题目 Key
+     * @param scoreMap 答卷所属版本的选项分值，参见 {@link #getOptionScoreMap(SurveySchema)}；不按分值导出时为空
      * @return 行数据，顺序同表头
      */
     public static List<Object> buildRow(SurveyAnswerRespVO answer, List<BaseColumn> baseColumns,
-                                        List<QuestionColumn> questionColumns, Map<String, SurveyQuestion> questionMap) {
+                                        List<QuestionColumn> questionColumns, Map<String, SurveyQuestion> questionMap,
+                                        Map<String, Map<String, BigDecimal>> scoreMap) {
         List<Object> row = new ArrayList<>(baseColumns.size() + questionColumns.size());
         baseColumns.forEach(column -> row.add(column.valueFunction.apply(answer)));
         // 选项文案按答卷所属版本翻译
         for (QuestionColumn column : questionColumns) {
             SurveyQuestion question = questionMap.get(column.questionKey);
             Object value = question != null ? answer.getAnswers().get(column.questionKey) : null;
-            row.add(value != null ? column.valueFunction.apply(question, value) : null);
+            row.add(value != null ? column.valueFunction.apply(question,
+                    scoreMap.getOrDefault(column.questionKey, Collections.emptyMap()), value) : null);
         }
         return ExcelUtils.toSafeRow(row);
+    }
+
+    /**
+     * 构建 CSV 内容；带 UTF-8 BOM，避免 Excel 打开时中文乱码
+     *
+     * @param heads 两级表头，参见 {@link #buildHeads(List, List)}
+     * @param rows 数据行，参见 {@link #buildRow}；公式注入已在构建表头与数据行时处理
+     * @return CSV 内容
+     */
+    public static byte[] buildCsvBytes(List<List<String>> heads, List<List<Object>> rows) {
+        StringBuilder csv = new StringBuilder("\uFEFF");
+        // 两级表头合并为一行，相同时只保留一个
+        appendCsvLine(csv, convertList(heads, head -> StrUtil.join(" - ", new LinkedHashSet<>(head))));
+        rows.forEach(row -> appendCsvLine(csv, row));
+        return StrUtil.utf8Bytes(csv);
+    }
+
+    /**
+     * 追加一行 CSV，按 RFC 4180 转义：含逗号、引号、换行的单元格用双引号包裹，内部的双引号写两遍
+     */
+    private static void appendCsvLine(StringBuilder csv, List<?> cells) {
+        for (int i = 0; i < cells.size(); i++) {
+            if (i > 0) {
+                csv.append(',');
+            }
+            String text = SurveyValueUtils.toText(cells.get(i));
+            csv.append(StrUtil.containsAny(text, ',', '"', '\r', '\n')
+                    ? '"' + text.replace("\"", "\"\"") + '"' : text);
+        }
+        csv.append("\r\n");
     }
 
     // ==================== 附件 ZIP ====================
@@ -459,48 +772,6 @@ public class SurveyAnswerExportUtils {
     private static boolean isAttachmentQuestion(SurveyQuestion question) {
         return question != null && StrUtil.equalsAny(question.getType(),
                 SurveyQuestionTypeEnum.UPLOAD.getType(), SurveyQuestionTypeEnum.SIGNATURE.getType());
-    }
-
-    /**
-     * 收集一道题的附件
-     *
-     * @param attachments 附件列表，新增的附件追加在末尾
-     * @param entryNames 压缩包内已使用的路径
-     * @param surveyId 问卷编号
-     * @param question 答卷所属版本的题目，可为空
-     * @param answer 该题答案，可为空
-     * @param prefix 压缩包内的路径前缀，含答卷目录与题号
-     * @param anonymous 答卷是否按匿名处理
-     */
-    public static void addAttachments(List<Attachment> attachments, Set<String> entryNames, Long surveyId,
-                                      SurveyQuestion question, Object answer, String prefix, boolean anonymous) {
-        if (!isAttachmentQuestion(question) || answer == null) {
-            return;
-        }
-        List<Object> files = SurveyQuestionTypeEnum.UPLOAD.getType().equals(question.getType()) ? SurveyValueUtils.asList(answer)
-                : Collections.singletonList(Collections.singletonMap("url", answer));
-        for (int i = 0; i < files.size(); i++) {
-            Map<String, Object> item = SurveyValueUtils.asMap(files.get(i));
-            // 文件记录按不带查询串的地址登记
-            String url = StrUtil.subBefore(StrUtil.subBefore(
-                    SurveyValueUtils.toText(item.get("url")), "?", false), "#", false);
-            if (!HttpUtils.isHttpUrl(url)) {
-                log.warn("[addAttachments][surveyId({}) questionKey({}) 附件地址不正确，已忽略]",
-                        surveyId, question.getKey());
-                continue;
-            }
-            String extension = FileUtil.extName(url);
-            String defaultName = (i + 1) + (StrUtil.isNotEmpty(extension) ? "." + extension : "");
-            // 只取文件名部分，避免解压时越出目录；过长时保留末尾，扩展名不丢
-            String originalName = FileUtil.cleanInvalid(FileUtil.getName(SurveyValueUtils.toText(item.get("name"))));
-            String name = anonymous ? defaultName : StrUtil.blankToDefault(
-                    StrUtil.subSufByLength(originalName, ATTACHMENT_NAME_MAX_LENGTH), defaultName);
-            String entryName = prefix + "_" + name;
-            for (int no = 2; !entryNames.add(entryName); no++) {
-                entryName = prefix + "_" + no + "_" + name;
-            }
-            attachments.add(new Attachment(url, entryName));
-        }
     }
 
     /**

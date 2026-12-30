@@ -22,6 +22,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
@@ -108,14 +109,27 @@ public class ExcelUtils {
     public static void write(HttpServletResponse response, String filename, String sheetName,
                              List<List<String>> head, List<List<Object>> data) throws IOException {
         // 输出 Excel
-        FesodSheet.write(response.getOutputStream())
-                .autoCloseStream(false) // 不要自动关闭，交给 Servlet 自己处理
-                .registerWriteHandler(new ColumnWidthMatchStyleStrategy()) // 基于 column 长度，自动适配。最大 255 宽度
-                .registerConverter(LONG_STRING_CONVERTER) // 避免 Long 类型丢失精度
-                .head(head).sheet(sheetName).doWrite(data);
+        write(response.getOutputStream(), sheetName, head, data);
         // 设置 header 和 contentType。写在最后的原因是，避免报错时，响应 contentType 已经被修改了
         response.addHeader("Content-Disposition", "attachment;filename=" + HttpUtils.encodeUtf8(filename));
         response.setContentType("application/vnd.ms-excel;charset=UTF-8");
+    }
+
+    /**
+     * 将动态表头和数据以 Excel 写入输出流
+     *
+     * @param outputStream 输出流，由调用方关闭
+     * @param sheetName Excel sheet 名
+     * @param head Excel head 头
+     * @param data 数据列表
+     */
+    public static void write(OutputStream outputStream, String sheetName,
+                             List<List<String>> head, List<List<Object>> data) {
+        FesodSheet.write(outputStream)
+                .autoCloseStream(false) // 不要自动关闭，交给调用方自己处理
+                .registerWriteHandler(new ColumnWidthMatchStyleStrategy()) // 基于 column 长度，自动适配。最大 255 宽度
+                .registerConverter(LONG_STRING_CONVERTER) // 避免 Long 类型丢失精度
+                .head(head).sheet(sheetName).doWrite(data);
     }
 
     @SuppressWarnings("unchecked")

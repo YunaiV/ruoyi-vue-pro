@@ -262,12 +262,21 @@ public class SurveyAnswerUtils {
      * 选择题：多选按顺序连接，「其他」带上补充文本
      */
     private static String formatChoice(List<SurveyOption> options, Object answer) {
-        Map<String, Object> texts = asMap(asMap(answer).get("texts"));
-        return StrUtil.join(ITEM_SEPARATOR, convertList(getChoiceKeys(answer), key -> {
-            String text = toText(texts.get(key));
-            String label = getOptionLabel(options, key);
-            return StrUtil.isEmpty(text) ? label : label + "：" + text;
-        }));
+        return StrUtil.join(ITEM_SEPARATOR, convertList(getChoiceKeys(answer), key -> formatChoiceKey(options, answer, key)));
+    }
+
+    /**
+     * 翻译选择题的一个选中项，「其他」带上补充文本
+     *
+     * @param options 选项
+     * @param answer 该题答案
+     * @param key 选中的选项 Key
+     * @return 文本
+     */
+    public static String formatChoiceKey(List<SurveyOption> options, Object answer, String key) {
+        String text = toText(asMap(asMap(answer).get("texts")).get(key));
+        String label = getOptionLabel(options, key);
+        return StrUtil.isEmpty(text) ? label : label + "：" + text;
     }
 
     /**

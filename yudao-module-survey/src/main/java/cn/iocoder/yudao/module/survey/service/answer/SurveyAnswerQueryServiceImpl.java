@@ -6,6 +6,7 @@ import cn.hutool.core.convert.Convert;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.lang.func.VoidFunc1;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.ObjUtil;
@@ -13,6 +14,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.framework.mybatis.core.query.QueryWrapperX;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerColumnRespVO;
@@ -68,10 +70,13 @@ import jakarta.annotation.Resource;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StreamUtils;
 import org.springframework.validation.annotation.Validated;
 
+import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -391,22 +396,81 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
 
     @Override
     public SurveyExportExcelRespBO getAnswerExcel(SurveyAnswerExportReqVO reqVO, Long userId) {
+        SurveyDO survey = permissionService.validateSurveyReadable(reqVO.getSurveyId(), userId);
+        return buildAnswerExcel(survey, reqVO, resolveExportAnswerIds(reqVO));
+    }
+
+    @Override
+    public SurveyExportFileRespBO exportAnswerCsv(SurveyAnswerExportReqVO reqVO, Long userId) {
+        SurveyExportExcelRespBO excel = getAnswerExcel(reqVO, userId);
+        File file = writeTempFile(".csv", outputStream -> outputStream.write(
+                SurveyAnswerExportUtils.buildCsvBytes(excel.getHeads(), excel.getRows())));
+        return new SurveyExportFileRespBO(file, FileUtil.mainName(excel.getFilename()) + ".csv");
+    }
+
+    @Override
+    public SurveyExportFileRespBO exportAnswerBundle(SurveyAnswerExportReqVO reqVO, Long userId) {
+        SurveyDO survey = permissionService.validateSurveyReadable(reqVO.getSurveyId(), userId);
+        // 1. 查询答卷与附件；共用一份答卷编号，保证两部分内容一致
+        List<Long> answerIds = resolveExportAnswerIds(reqVO);
+        SurveyExportExcelRespBO excel = buildAnswerExcel(survey, reqVO, answerIds);
+        List<SurveyAnswerExportUtils.Attachment> attachments = getAttachmentList(
+                survey.getId(), answerIds, reqVO.getAttachmentNameTemplate());
+
+        // 2. 写入压缩包；没有附件或附件全部读取失败时，仍然保留 Excel
+        File file = writeTempFile(".zip", outputStream -> {
+            try (ZipOutputStream zip = new ZipOutputStream(outputStream, StandardCharsets.UTF_8)) {
+                zip.putNextEntry(new ZipEntry(excel.getFilename()));
+                // 写 Excel 时会关闭输出流，这里避免连带关闭压缩包
+                ExcelUtils.write(StreamUtils.nonClosing(zip), "答卷", excel.getHeads(), excel.getRows());
+                zip.closeEntry();
+                writeAttachments(zip, "附件/", attachments);
+            }
+        });
+        return new SurveyExportFileRespBO(file, FileUtil.mainName(excel.getFilename()) + ".zip");
+    }
+
+    /**
+     * 获得要导出的答卷编号；指定编号时只保留属于该问卷的，否则按查询条件获得
+     */
+    private List<Long> resolveExportAnswerIds(SurveyAnswerExportReqVO reqVO) {
+        return CollUtil.isEmpty(reqVO.getIds()) ? getAnswerIdList(reqVO)
+                : filterSurveyAnswerIds(reqVO.getSurveyId(), reqVO.getIds());
+    }
+
+    /**
+     * 过滤出属于指定问卷的答卷编号，去重并保持传入的顺序
+     */
+    private List<Long> filterSurveyAnswerIds(Long surveyId, Collection<Long> ids) {
+        Set<Long> surveyAnswerIds = convertSet(answerMapper.selectSimpleListByIds(ids),
+                SurveyAnswerDO::getId, answer -> surveyId.equals(answer.getSurveyId()));
+        return filterList(new LinkedHashSet<>(ids), surveyAnswerIds::contains);
+    }
+
+    /**
+     * 构建答卷 Excel 的导出内容
+     */
+    private SurveyExportExcelRespBO buildAnswerExcel(SurveyDO survey, SurveyAnswerExportReqVO reqVO, List<Long> answerIds) {
         Long surveyId = reqVO.getSurveyId();
-        SurveyDO survey = permissionService.validateSurveyReadable(surveyId, userId);
         // 1. 构建动态表头：固定列 + 全部历史版本的题目列
         List<SurveyAnswerExportUtils.BaseColumn> baseColumns = SurveyAnswerExportUtils.buildBaseColumns(survey,
-                isAnonymousSurvey(surveyId), isEvaluationEnabled(surveyId));
+                isAnonymousSurvey(surveyId), isEvaluationEnabled(surveyId), reqVO.getColumns());
         List<SurveyAnswerExportUtils.QuestionColumn> questionColumns = SurveyAnswerExportUtils.buildQuestionColumns(
-                versionService.getMergedQuestionMap(surveyId).values(), Boolean.TRUE.equals(reqVO.getExpandMultiple()));
+                versionService.getMergedQuestionMap(surveyId).values(), Boolean.TRUE.equals(reqVO.getExpandMultiple()),
+                reqVO.getColumns());
 
         // 2. 分批查询答卷，构建数据行
         List<List<Object>> rows = new ArrayList<>();
         Map<Integer, Map<String, SurveyQuestion>> versionQuestionMap = new HashMap<>();
-        for (List<Long> batchIds : ListUtil.partition(getAnswerIdList(reqVO), SurveyAnswerMapper.BATCH_SIZE)) {
+        Map<Integer, Map<String, Map<String, BigDecimal>>> versionScoreMap = new HashMap<>();
+        for (List<Long> batchIds : ListUtil.partition(answerIds, SurveyAnswerMapper.BATCH_SIZE)) {
             for (SurveyAnswerRespVO answer : getAnswerList(batchIds)) {
                 Map<String, SurveyQuestion> questionMap = versionQuestionMap.computeIfAbsent(answer.getVersion(),
                         version -> getQuestionMap(surveyId, version));
-                rows.add(SurveyAnswerExportUtils.buildRow(answer, baseColumns, questionColumns, questionMap));
+                Map<String, Map<String, BigDecimal>> scoreMap = !Boolean.TRUE.equals(reqVO.getExportScore())
+                        ? Collections.emptyMap() : versionScoreMap.computeIfAbsent(answer.getVersion(),
+                        version -> SurveyAnswerExportUtils.getOptionScoreMap(versionService.getSchema(surveyId, version)));
+                rows.add(SurveyAnswerExportUtils.buildRow(answer, baseColumns, questionColumns, questionMap, scoreMap));
             }
         }
         return new SurveyExportExcelRespBO(SurveyAnswerExportUtils.buildFilename(survey, "答卷", ".xlsx"),
@@ -421,51 +485,70 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
     }
 
     @Override
-    @SneakyThrows
-    public SurveyExportFileRespBO exportAnswerAttachment(Long surveyId, Collection<Long> ids, Long userId) {
+    public SurveyExportFileRespBO exportAnswerAttachment(Long surveyId, Collection<Long> ids, String attachmentNameTemplate,
+                                                         Long userId) {
         SurveyDO survey = permissionService.validateSurveyReadable(surveyId, userId);
         // 1. 收集附件，没有时不生成文件
-        List<SurveyAnswerExportUtils.Attachment> attachments = getAttachmentList(surveyId, ids);
+        List<Long> answerIds = CollUtil.isNotEmpty(ids) ? filterSurveyAnswerIds(surveyId, ids)
+                : getAnswerIdList(new SurveyAnswerPageReqVO().setSurveyId(surveyId)
+                .setStatus(SurveyAnswerStatusEnum.VALID.getStatus()));
+        List<SurveyAnswerExportUtils.Attachment> attachments = getAttachmentList(surveyId, answerIds, attachmentNameTemplate);
         if (CollUtil.isEmpty(attachments)) {
             throw exception(EXPORT_ATTACHMENT_EMPTY);
         }
 
-        // 2. 逐个读取并写入临时文件，内存里最多只有一个附件，避免内存溢出
-        File file = Files.createTempFile("survey-attachment-", ".zip").toFile();
-        try {
-            writeZip(file, attachments);
-        } catch (Throwable e) {
-            FileUtil.del(file);
-            throw e;
-        }
+        // 2. 写入压缩包，全部读取失败时视为没有附件
+        File file = writeTempFile(".zip", outputStream -> {
+            try (ZipOutputStream zip = new ZipOutputStream(outputStream, StandardCharsets.UTF_8)) {
+                if (writeAttachments(zip, "", attachments) == 0) {
+                    throw exception(EXPORT_ATTACHMENT_EMPTY);
+                }
+            }
+        });
         return new SurveyExportFileRespBO(file, SurveyAnswerExportUtils.buildFilename(survey, "附件", ".zip"));
     }
 
     /**
-     * 将附件写入压缩包，并记录下载失败的文件
+     * 写入临时文件，失败时删除
      */
-    private void writeZip(File file, List<SurveyAnswerExportUtils.Attachment> attachments) throws IOException {
-        List<String> failedNames = new ArrayList<>();
-        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(file.toPath()), StandardCharsets.UTF_8)) {
-            // 1. 写入附件，读取失败的先跳过
-            for (SurveyAnswerExportUtils.Attachment attachment : attachments) {
-                byte[] content = fileApi.getFileContentByUrl(attachment.getUrl(), Long.MAX_VALUE);
-                if (ArrayUtil.isEmpty(content)) {
-                    failedNames.add(attachment.getEntryName());
-                    continue;
-                }
-                writeZipEntry(zip, attachment.getEntryName(), content);
-            }
-            if (failedNames.size() == attachments.size()) {
-                throw exception(EXPORT_ATTACHMENT_EMPTY);
-            }
-
-            // 2. 写入失败清单
-            if (CollUtil.isNotEmpty(failedNames)) {
-                log.warn("[writeZip][附件读取失败，已跳过 count({})]", failedNames.size());
-                writeZipEntry(zip, "未能导出的附件.txt", StrUtil.utf8Bytes(StrUtil.join("\r\n", failedNames)));
-            }
+    @SneakyThrows
+    private static File writeTempFile(String extension, VoidFunc1<OutputStream> writer) {
+        File file = Files.createTempFile("survey-export-", extension).toFile();
+        try (OutputStream outputStream = new BufferedOutputStream(Files.newOutputStream(file.toPath()))) {
+            writer.call(outputStream);
+        } catch (Throwable e) {
+            FileUtil.del(file);
+            throw e;
         }
+        return file;
+    }
+
+    /**
+     * 将附件写入压缩包，并记录读取失败的文件；逐个读取，内存里最多只有一个附件，避免内存溢出
+     *
+     * @param folder 附件所在目录，以 / 结尾；为空串时写入根目录
+     * @return 成功写入的附件数量
+     */
+    private int writeAttachments(ZipOutputStream zip, String folder,
+                                 List<SurveyAnswerExportUtils.Attachment> attachments) throws IOException {
+        // 1. 写入附件，读取失败的先跳过
+        List<String> failedNames = new ArrayList<>();
+        for (SurveyAnswerExportUtils.Attachment attachment : attachments) {
+            byte[] content = fileApi.getFileContentByUrl(attachment.getUrl(), Long.MAX_VALUE);
+            if (ArrayUtil.isEmpty(content)) {
+                failedNames.add(attachment.getEntryName());
+                continue;
+            }
+            writeZipEntry(zip, folder + attachment.getEntryName(), content);
+        }
+
+        // 2. 写入失败清单
+        if (CollUtil.isNotEmpty(failedNames)) {
+            log.warn("[writeAttachments][附件读取失败，已跳过 count({})]", failedNames.size());
+            writeZipEntry(zip, folder + SurveyAnswerExportUtils.ATTACHMENT_FAILED_FILENAME,
+                    StrUtil.utf8Bytes(StrUtil.join("\r\n", failedNames)));
+        }
+        return attachments.size() - failedNames.size();
     }
 
     /**
@@ -480,7 +563,8 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
     /**
      * 收集要导出的附件
      */
-    private List<SurveyAnswerExportUtils.Attachment> getAttachmentList(Long surveyId, Collection<Long> ids) {
+    private List<SurveyAnswerExportUtils.Attachment> getAttachmentList(Long surveyId, List<Long> answerIds,
+                                                                      String attachmentNameTemplate) {
         // 1. 获得附件类题目
         Map<String, String> questionNames = SurveyAnswerExportUtils.getAttachmentQuestionNameMap(
                 versionService.getMergedQuestionMap(surveyId).values());
@@ -489,37 +573,16 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         }
 
         // 2. 分批查询答卷，收集附件
-        boolean anonymous = isAnonymousSurvey(surveyId);
-        List<SurveyAnswerExportUtils.Attachment> attachments = new ArrayList<>();
-        Set<String> entryNames = new HashSet<>();
+        SurveyAnswerExportUtils.AttachmentCollector collector = new SurveyAnswerExportUtils.AttachmentCollector(
+                surveyId, questionNames, isAnonymousSurvey(surveyId), attachmentNameTemplate);
         Map<Integer, Map<String, SurveyQuestion>> versionQuestionMap = new HashMap<>();
-        int no = 0;
-        for (List<Long> batchIds : ListUtil.partition(getAttachmentAnswerIdList(surveyId, ids), SurveyAnswerMapper.BATCH_SIZE)) {
+        for (List<Long> batchIds : ListUtil.partition(answerIds, SurveyAnswerMapper.BATCH_SIZE)) {
             for (SurveyAnswerRespVO answer : getAnswerList(batchIds)) {
-                no++;
-                // 匿名时用导出序号，原始文件名也可能含姓名，均不输出
-                String folder = "答卷" + (anonymous ? no : answer.getId());
-                Map<String, SurveyQuestion> questionMap = versionQuestionMap.computeIfAbsent(answer.getVersion(),
-                        version -> getQuestionMap(surveyId, version));
-                questionNames.forEach((questionKey, questionName) -> SurveyAnswerExportUtils.addAttachments(
-                        attachments, entryNames, surveyId, questionMap.get(questionKey), answer.getAnswers().get(questionKey),
-                        folder + "/" + questionName, anonymous));
+                collector.collect(answer, versionQuestionMap.computeIfAbsent(answer.getVersion(),
+                        version -> getQuestionMap(surveyId, version)));
             }
         }
-        return attachments;
-    }
-
-    /**
-     * 获得要导出附件的答卷编号；指定编号时只保留属于该问卷的，否则为全部有效答卷
-     */
-    private List<Long> getAttachmentAnswerIdList(Long surveyId, Collection<Long> ids) {
-        if (CollUtil.isEmpty(ids)) {
-            return getAnswerIdList(new SurveyAnswerPageReqVO().setSurveyId(surveyId)
-                    .setStatus(SurveyAnswerStatusEnum.VALID.getStatus()));
-        }
-        Set<Long> surveyAnswerIds = convertSet(answerMapper.selectSimpleListByIds(ids),
-                SurveyAnswerDO::getId, answer -> surveyId.equals(answer.getSurveyId()));
-        return filterList(new LinkedHashSet<>(ids), surveyAnswerIds::contains);
+        return collector.getAttachments();
     }
 
     // ========== 填报表单 ==========

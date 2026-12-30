@@ -16,6 +16,7 @@ public enum ContentTypeEnum {
     PDF("application/pdf", "PDF 文档"),
     DOCX("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Word 文档"),
     XLSX("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Excel 文档"),
+    CSV("text/csv;charset=UTF-8", "CSV 文件"),
     ZIP("application/zip", "ZIP 压缩包"),
 
     PNG("image/png", "PNG 图片"),
