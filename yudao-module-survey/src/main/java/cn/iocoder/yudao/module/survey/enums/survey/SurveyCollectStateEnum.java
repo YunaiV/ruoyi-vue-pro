@@ -20,7 +20,8 @@ public enum SurveyCollectStateEnum implements ArrayValuable<Integer> {
     PAUSED(2, "已暂停"),
     FULL(3, "已满额"),
     ENDED(4, "已结束"),
-    NEED_LOGIN(5, "需要登录后填写");
+    NEED_LOGIN(5, "需要登录后填写"),
+    NOT_IN_PERIOD(6, "不在可填写时段");
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(SurveyCollectStateEnum::getState).toArray(Integer[]::new);
 

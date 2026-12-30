@@ -45,6 +45,19 @@ public class SurveyDO extends TenantBaseDO {
      * 问卷说明的最大长度
      */
     public static final int DESCRIPTION_MAX_LENGTH = 1000;
+    /**
+     * 答题限时的最大值，单位：分钟
+     */
+    public static final int ANSWER_TIME_LIMIT_MAX = 1440;
+    /**
+     * 最短答题时长的最大值，单位：秒
+     */
+    public static final int MIN_ANSWER_DURATION_MAX = 3600;
+    /**
+     * 每日可填时段的时间格式；HH:mm
+     */
+    // TODO @AI：这个是不是 DateUtils  噢，更统一点？！
+    public static final String DAILY_TIME_REGEX = "^([01]\\d|2[0-3]):[0-5]\\d$";
 
     /**
      * 问卷编号
@@ -226,6 +239,26 @@ public class SurveyDO extends TenantBaseDO {
          * 再次填写时，是否自动回填上次提交的答卷
          */
         private Boolean fillLastAnswer;
+        /**
+         * 答题限时，单位：分钟；NULL 表示不限时
+         */
+        private Integer answerTimeLimit;
+        /**
+         * 最短答题时长，单位：秒；NULL 表示不限
+         */
+        private Integer minAnswerDuration;
+        /**
+         * 每周可填的星期；1 至 7 对应周一至周日，NULL 表示每天可填
+         */
+        private List<Integer> allowedWeekdays;
+        /**
+         * 每日可填的开始时间（HH:mm 格式）；NULL 表示全天可填
+         */
+        private String dailyStartTime;
+        /**
+         * 每日可填的结束时间（HH:mm 格式）；NULL 表示全天可填
+         */
+        private String dailyEndTime;
 
     }
 

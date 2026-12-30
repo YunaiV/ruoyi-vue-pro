@@ -415,6 +415,7 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         SurveyVersionDO version = validateVersion(survey, submitBO.getVersion());
         // 2. 校验答案，以版本内容为准重算逻辑与得分；全员问卷的员工在提交事务之前登记为填报对象
         SurveyAnswerSubmitReqBO answerSubmitBO = buildAnswerSubmitBO(submitBO, version);
+        validateMinAnswerDuration(submitBO, answerSubmitBO.getAnswer());
         SurveyRespondentDO respondent = submitBO.getRespondent();
         if (respondent == null && submitBO.getUserId() != null) {
             respondent = respondentService.ensureRespondentExists(survey, submitBO.getUserId());
@@ -443,17 +444,44 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     }
 
     /**
+     * 是否按答题限时结束后的自动提交处理；没有设置答题限时时始终为否，避免绕过必填校验
+     */
+    private static boolean isAutoSubmit(SurveySubmitReqBO submitBO) {
+        return Boolean.TRUE.equals(submitBO.getAutoSubmit())
+                && SurveySettingUtils.getCollect(submitBO.getSurvey()).getAnswerTimeLimit() != null;
+    }
+
+    /**
+     * 校验最短答题时长；自动提交与甄别淘汰的答卷不校验
+     */
+    @VisibleForTesting
+    static void validateMinAnswerDuration(SurveySubmitReqBO submitBO, SurveyAnswerDO answer) {
+        Integer minAnswerDuration = SurveySettingUtils.getCollect(submitBO.getSurvey()).getMinAnswerDuration();
+        if (minAnswerDuration == null || isAutoSubmit(submitBO)
+                || SurveyAnswerStatusEnum.SCREENED.getStatus().equals(answer.getStatus())) {
+            return;
+        }
+        if (answer.getDuration() < minAnswerDuration) {
+            throw exception(SHARE_DURATION_TOO_SHORT, minAnswerDuration);
+        }
+    }
+
+    /**
      * 校验答案，并构建要保存的答卷
      */
     private SurveyAnswerSubmitReqBO buildAnswerSubmitBO(SurveySubmitReqBO submitBO, SurveyVersionDO version) {
         SurveyDO survey = submitBO.getSurvey();
-        // 1. 校验答案
-        Map<String, Object> rawAnswers = submitBO.getAnswers();
+        // 1. 校验答案；自动提交时不要求答完，只剔除不合法的答案
         SurveySchema schema = versionService.getSchema(survey.getId(), version.getVersion());
+        boolean autoSubmit = isAutoSubmit(submitBO);
+        Map<String, Object> rawAnswers = autoSubmit
+                ? SurveyAnswerEngine.removeInvalidAnswers(schema, submitBO.getAnswers()) : submitBO.getAnswers();
         SurveyEvaluateResult result = SurveyLogicEngine.evaluate(schema, rawAnswers);
-        SurveyAnswerError error = CollUtil.getFirst(SurveyAnswerEngine.validate(schema, result, rawAnswers));
-        if (error != null) {
-            throw exception(ANSWER_INVALID, error.getMessage());
+        if (!autoSubmit) {
+            SurveyAnswerError error = CollUtil.getFirst(SurveyAnswerEngine.validate(schema, result, rawAnswers));
+            if (error != null) {
+                throw exception(ANSWER_INVALID, error.getMessage());
+            }
         }
         Map<String, Object> answers = SurveyAnswerEngine.clean(schema, result, rawAnswers);
         // 2. 组装答卷；甄别淘汰不计分、不占名额

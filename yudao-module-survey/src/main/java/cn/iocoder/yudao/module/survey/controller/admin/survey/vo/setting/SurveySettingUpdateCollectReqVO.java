@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting;
 
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyIpLimitPeriodEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentScopeEnum;
@@ -12,10 +13,12 @@ import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Schema(description = "管理后台 - 问卷收集设置更新 Request VO")
 @Data
@@ -108,10 +111,46 @@ public class SurveySettingUpdateCollectReqVO {
         @Schema(description = "再次填写时，是否自动回填上次提交的答卷，为空表示关闭；仅内部员工、外部白名单模式的非匿名问卷生效", example = "false")
         private Boolean fillLastAnswer;
 
+        @Schema(description = "答题限时，单位：分钟；为空表示不限时", example = "30")
+        @Min(value = 1, message = "答题限时最小值为 1 分钟")
+        @Max(value = SurveyDO.ANSWER_TIME_LIMIT_MAX, message = "答题限时最大值为 {value} 分钟")
+        private Integer answerTimeLimit;
+
+        @Schema(description = "最短答题时长，单位：秒；为空表示不限", example = "60")
+        @Min(value = 1, message = "最短答题时长最小值为 1 秒")
+        @Max(value = SurveyDO.MIN_ANSWER_DURATION_MAX, message = "最短答题时长最大值为 {value} 秒")
+        private Integer minAnswerDuration;
+
+        @Schema(description = "每周可填的星期，1 至 7 对应周一至周日；为空表示每天可填", example = "[1, 2, 3, 4, 5]")
+        private List<@NotNull(message = "星期不能为空") @Min(value = 1, message = "星期不正确")
+        @Max(value = 7, message = "星期不正确") Integer> allowedWeekdays;
+
+        @Schema(description = "每日可填的开始时间，HH:mm 格式；为空表示全天可填", example = "09:00")
+        @Pattern(regexp = SurveyDO.DAILY_TIME_REGEX, message = "每日开始时间格式不正确")
+        private String dailyStartTime;
+
+        @Schema(description = "每日可填的结束时间，HH:mm 格式；为空表示全天可填", example = "18:00")
+        @Pattern(regexp = SurveyDO.DAILY_TIME_REGEX, message = "每日结束时间格式不正确")
+        private String dailyEndTime;
+
         @AssertTrue(message = "请选择 IP 限次周期")
         @JsonIgnore
         public boolean isIpLimitValid() {
             return ipLimitCount == null || ipLimitPeriod != null;
+        }
+
+        @AssertTrue(message = "每日可填时段须同时设置开始与结束时间，且开始时间早于结束时间")
+        @JsonIgnore
+        public boolean isDailyTimeValid() {
+            // HH:mm 格式按字符串比较，结果与时间先后一致
+            return (dailyStartTime == null && dailyEndTime == null)
+                    || (dailyStartTime != null && dailyEndTime != null && dailyStartTime.compareTo(dailyEndTime) < 0);
+        }
+
+        @AssertTrue(message = "最短答题时长必须小于答题限时")
+        @JsonIgnore
+        public boolean isMinAnswerDurationValid() {
+            return answerTimeLimit == null || minAnswerDuration == null || minAnswerDuration < answerTimeLimit * 60;
         }
 
     }

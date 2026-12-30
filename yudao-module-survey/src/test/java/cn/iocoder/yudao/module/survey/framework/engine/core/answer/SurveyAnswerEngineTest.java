@@ -70,6 +70,27 @@ public class SurveyAnswerEngineTest {
     }
 
     @Test
+    public void testRemoveInvalidAnswers() {
+        // 准备参数：q1 未答时才显示 q2；q3 的两行均必填
+        SurveySchema invalidSchema = SurveySchemaUtils.parse("{\"questions\":["
+                + "{\"key\":\"q1\",\"type\":\"input_number\",\"title\":\"数量\",\"required\":true,\"props\":{\"max\":5}},"
+                + "{\"key\":\"q2\",\"type\":\"input_email\",\"title\":\"邮箱\"},"
+                + "{\"key\":\"q3\",\"type\":\"matrix_radio\",\"title\":\"矩阵\",\"required\":true,"
+                + "\"rows\":[{\"key\":\"r1\",\"label\":\"甲\"},{\"key\":\"r2\",\"label\":\"乙\"}],"
+                + "\"cols\":[{\"key\":\"c1\",\"label\":\"好\"}]}],"
+                + "\"logicRules\":[{\"id\":\"l1\",\"action\":\"show\",\"targets\":[\"q2\"],\"match\":\"all\","
+                + "\"conditions\":[{\"questionKey\":\"q1\",\"op\":\"not_answered\"}]}]}");
+
+        // 调用，并断言：剔除 q1 后 q2 才显示，其格式同样不正确，一并剔除；q3 保留已填的行
+        assertEquals(newMap("q3", newMap("r1", "c1")), SurveyAnswerEngine.removeInvalidAnswers(invalidSchema,
+                newMap("q1", 9, "q2", "abc", "q3", newMap("r1", "c1"))));
+
+        // 调用，并断言：合法的答案保持不变
+        Map<String, Object> answers = newMap("q1", 5, "q3", newMap("r1", "c1", "r2", "c1"));
+        assertEquals(answers, SurveyAnswerEngine.removeInvalidAnswers(invalidSchema, answers));
+    }
+
+    @Test
     public void testValidate_scoreReason() {
         // 调用，并断言：必填的补充说明缺失
         List<SurveyAnswerError> errors = validate(newMap("q1", 1, "q2", 0));

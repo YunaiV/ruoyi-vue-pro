@@ -42,6 +42,12 @@ public class SurveyFormRespVO {
     @Schema(description = "单文件上传上限，单位：MB", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer maxUploadMb;
 
+    @Schema(description = "答题限时，单位：分钟；为空表示不限时", example = "30")
+    private Integer answerTimeLimit;
+
+    @Schema(description = "最短答题时长，单位：秒；为空表示不限", example = "60")
+    private Integer minAnswerDuration;
+
     @Schema(description = "是否支持云端暂存；问卷已开启，且能识别当前填写人时支持", example = "true")
     private Boolean tempSaveEnabled;
 

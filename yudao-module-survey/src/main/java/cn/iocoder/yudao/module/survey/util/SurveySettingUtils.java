@@ -1,11 +1,14 @@
 package cn.iocoder.yudao.module.survey.util;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.date.Week;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.RandomUtil;
+import cn.hutool.core.util.ReUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
 import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingRespVO;
@@ -26,6 +29,12 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestio
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import lombok.experimental.UtilityClass;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -33,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
@@ -98,6 +108,86 @@ public class SurveySettingUtils {
     }
 
     /**
+     * 当前是否在可填写的星期与每日时段内；没有设置时始终可填
+     *
+     * @param collect 收集设置
+     * @param now 当前时间；按分钟比较，每日开始、结束的那一分钟均可填写
+     * @return 是否可填写
+     */
+    public static boolean isInAllowedPeriod(SurveyDO.Collect collect, LocalDateTime now) {
+        // 1. 星期
+        if (CollUtil.isNotEmpty(collect.getAllowedWeekdays())
+                && !collect.getAllowedWeekdays().contains(now.getDayOfWeek().getValue())) {
+            return false;
+        }
+        // 2. 每日时段
+        if (collect.getDailyStartTime() == null || collect.getDailyEndTime() == null) {
+            return true;
+        }
+        LocalDate today = now.toLocalDate();
+        return LocalDateTimeUtils.isBetween(today.atTime(LocalTime.parse(collect.getDailyStartTime())),
+                today.atTime(LocalTime.parse(collect.getDailyEndTime())), now.truncatedTo(ChronoUnit.MINUTES));
+    }
+
+    /**
+     * 格式化可填写的星期与每日时段，如「周一至周五 09:00-18:00」「每天 09:00-18:00」「周六、周日」
+     */
+    public static String formatAllowedPeriod(SurveyDO.Collect collect) {
+        String weekdays = formatWeekdays(normalizeWeekdays(collect.getAllowedWeekdays()));
+        return collect.getDailyStartTime() == null || collect.getDailyEndTime() == null ? weekdays
+                : weekdays + " " + collect.getDailyStartTime() + "-" + collect.getDailyEndTime();
+    }
+
+    /**
+     * 格式化星期；连续 3 天及以上合并为「周一至周三」
+     */
+    private static String formatWeekdays(List<Integer> weekdays) {
+        if (CollUtil.isEmpty(weekdays) || weekdays.size() == DayOfWeek.values().length) {
+            return "每天";
+        }
+        List<String> names = new ArrayList<>();
+        int beginIndex = 0;
+        while (beginIndex < weekdays.size()) {
+            // 1. 找到从 beginIndex 起连续的最后一天
+            int endIndex = beginIndex;
+            while (endIndex + 1 < weekdays.size() && weekdays.get(endIndex + 1) == weekdays.get(endIndex) + 1) {
+                endIndex++;
+            }
+            // 2. 拼接名称
+            if (endIndex - beginIndex >= 2) {
+                names.add(getWeekdayName(weekdays.get(beginIndex)) + "至" + getWeekdayName(weekdays.get(endIndex)));
+            } else {
+                names.addAll(convertList(weekdays.subList(beginIndex, endIndex + 1), SurveySettingUtils::getWeekdayName));
+            }
+            beginIndex = endIndex + 1;
+        }
+        return StrUtil.join("、", names);
+    }
+
+    private static String getWeekdayName(Integer weekday) {
+        return Week.of(DayOfWeek.of(weekday)).toChinese("周");
+    }
+
+    /**
+     * 整理星期：去重后升序排列，忽略 1 至 7 以外的取值
+     *
+     * @param weekdays 星期，可为空
+     * @return 整理后的星期；没有有效取值时返回 null，表示每天
+     */
+    public static List<Integer> normalizeWeekdays(List<Integer> weekdays) {
+        List<Integer> result = new ArrayList<>(new TreeSet<>(filterList(weekdays,
+                weekday -> isInRange(weekday, DayOfWeek.values().length))));
+        return result.isEmpty() ? null : result;
+    }
+
+    /**
+     * 是否为 1 至 max 之间的整数
+     */
+    private static boolean isInRange(Integer value, int max) {
+        return value != null && value >= 1 && value <= max;
+    }
+
+    /**
      * 是否为系统保留的渠道码
      */
     public static boolean isReservedChannel(String code) {
@@ -155,7 +245,30 @@ public class SurveySettingUtils {
                 && (redirectValid || ObjUtil.notEqual(collect.getResultType(), SurveyResultTypeEnum.REDIRECT.getType()))) {
             result.setResultType(collect.getResultType());
         }
+
+        // 5.1 复制可填写的星期与每日时段；时段不合法时不限制
+        result.setAllowedWeekdays(normalizeWeekdays(collect.getAllowedWeekdays()));
+        if (isDailyTimeValid(collect.getDailyStartTime(), collect.getDailyEndTime())) {
+            result.setDailyStartTime(collect.getDailyStartTime()).setDailyEndTime(collect.getDailyEndTime());
+        }
+        // 5.2 复制答题限时与最短答题时长；最短时长不小于限时时，只保留限时
+        if (isInRange(collect.getAnswerTimeLimit(), SurveyDO.ANSWER_TIME_LIMIT_MAX)) {
+            result.setAnswerTimeLimit(collect.getAnswerTimeLimit());
+        }
+        if (isInRange(collect.getMinAnswerDuration(), SurveyDO.MIN_ANSWER_DURATION_MAX)
+                && (result.getAnswerTimeLimit() == null
+                || collect.getMinAnswerDuration() < result.getAnswerTimeLimit() * 60)) {
+            result.setMinAnswerDuration(collect.getMinAnswerDuration());
+        }
         return result;
+    }
+
+    /**
+     * 每日可填时段是否合法：格式均为 HH:mm，且开始时间早于结束时间
+     */
+    private static boolean isDailyTimeValid(String startTime, String endTime) {
+        return ReUtil.isMatch(SurveyDO.DAILY_TIME_REGEX, startTime) && ReUtil.isMatch(SurveyDO.DAILY_TIME_REGEX, endTime)
+                && startTime.compareTo(endTime) < 0;
     }
 
     /**

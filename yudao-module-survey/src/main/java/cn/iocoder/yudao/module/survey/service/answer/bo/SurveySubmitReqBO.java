@@ -51,6 +51,10 @@ public class SurveySubmitReqBO {
      */
     private Integer duration;
     /**
+     * 是否为答题限时结束后的自动提交；仅问卷设置了答题限时时生效
+     */
+    private Boolean autoSubmit;
+    /**
      * 滑块验证的校验逻辑，不通过时抛出异常；仅公开填报且问卷开启滑块验证时传入
      */
     private Runnable captchaValidator;

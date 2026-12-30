@@ -41,6 +41,10 @@ public class SurveyAnswerValidator {
      * 评分、NPS 补充说明的最大码点数
      */
     public static final int MAX_SCORE_REASON_LENGTH = 500;
+    /**
+     * 错误编码：必填项未填
+     */
+    public static final String CODE_REQUIRED = "REQUIRED";
 
     /**
      * 比重题各项之和的要求值
@@ -126,7 +130,7 @@ public class SurveyAnswerValidator {
         // 1. 整题未答：必填时只报一条；填空与固定矩阵继续检查各项自己的必填标记
         boolean unanswered = isUnanswered(type, raw);
         if (unanswered && Boolean.TRUE.equals(question.getRequired())) {
-            addError("REQUIRED", "不能为空", location);
+            addError(CODE_REQUIRED, "不能为空", location);
             return;
         }
         if (type.isFixedMatrix()) {
@@ -283,7 +287,7 @@ public class SurveyAnswerValidator {
         String reason = getScoreReason(raw);
         if (reason == null) {
             if (Boolean.TRUE.equals(getScoreConfig(question, value).get("required"))) {
-                addError("REQUIRED", "请填写补充说明", location);
+                addError(CODE_REQUIRED, "请填写补充说明", location);
             }
         } else if (SurveyTextUtils.getCodePointLength(reason) > MAX_SCORE_REASON_LENGTH) {
             addError("LENGTH", "补充说明最多输入 " + MAX_SCORE_REASON_LENGTH + " 个字", location);
@@ -750,7 +754,7 @@ public class SurveyAnswerValidator {
      */
     private void addRequiredError(boolean required, Location location) {
         if (required) {
-            addError("REQUIRED", "不能为空", location);
+            addError(CODE_REQUIRED, "不能为空", location);
         }
     }
 

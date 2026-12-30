@@ -36,8 +36,10 @@ public class SurveyShareSubmitReqVO extends SurveyShareGateReqVO {
     @Min(value = 0, message = "作答用时不能小于 0")
     private Integer duration;
 
+    @Schema(description = "是否为答题限时结束后的自动提交，为空表示否；仅问卷设置了答题限时时生效", example = "false")
+    private Boolean autoSubmit;
+
     @Schema(description = "滑块验证凭证", example = "PfcH6mgr8tpXuMWFjvW6YVaqrswIuwmWI5dsVZSg7sGpWtDCUbHuDEXl3cFB1+VvCC/rAkSwK8Fad52FSuncVg==")
-    // TODO DONE @AI：感觉这个是不是过度了？貌似很多地方都没弄。是不是 @ToString.Exclude 都先不搞先？；已移除问卷模块 VO、BO 的该注解
     private String captchaVerification;
 
 }

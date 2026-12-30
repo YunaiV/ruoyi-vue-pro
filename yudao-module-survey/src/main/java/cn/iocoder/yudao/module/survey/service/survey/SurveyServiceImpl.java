@@ -655,7 +655,8 @@ public class SurveyServiceImpl implements SurveyService {
         SurveyDO.Collect collect = BeanUtils.toBean(updateReqVO.getCollect(), SurveyDO.Collect.class);
         collect.setPassword(SurveySettingUtils.mergeSecret(oldCollect.getPassword(), collect.getPassword()))
                 .setClosedMessage(SurveyContentUtils.cleanHtml(collect.getClosedMessage()))
-                .setResultMessage(SurveyContentUtils.cleanHtml(collect.getResultMessage()));
+                .setResultMessage(SurveyContentUtils.cleanHtml(collect.getResultMessage()))
+                .setAllowedWeekdays(SurveySettingUtils.normalizeWeekdays(collect.getAllowedWeekdays()));
         Integer accessMode = updateReqVO.getAccessMode();
         boolean internal = SurveyAccessModeEnum.PRIVATE.getMode().equals(accessMode);
         // 内部员工按账号限次，同一出口 IP 会有多名员工

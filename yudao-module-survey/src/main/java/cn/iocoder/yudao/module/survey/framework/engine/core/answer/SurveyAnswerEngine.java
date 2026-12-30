@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.survey.framework.engine.core.answer;
 
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyEvaluateResult;
+import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyLogicEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyPipingEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
@@ -15,7 +16,9 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils.*;
 
 /**
@@ -85,6 +88,25 @@ public class SurveyAnswerEngine {
                     result.getOptions().get(key), result.getRows().get(key)));
         }
         return errors;
+    }
+
+    /**
+     * 剔除校验不通过的题目，用于答题限时结束后的自动提交；仅有必填项未填的题目，保留已填部分
+     *
+     * @param schema 问卷内容
+     * @param answers 原始答案，不会被修改
+     * @return 剔除后的答案，除必填项未填外不再有校验错误
+     */
+    public static Map<String, Object> removeInvalidAnswers(SurveySchema schema, Map<String, Object> answers) {
+        Map<String, Object> validAnswers = new LinkedHashMap<>(answers);
+        Set<String> invalidKeys;
+        do {
+            // 剔除答案会改变后续题目的显隐与有效选项，需要重新求值并校验，直到没有可剔除的题目
+            SurveyEvaluateResult result = SurveyLogicEngine.evaluate(schema, validAnswers);
+            invalidKeys = convertSet(validate(schema, result, validAnswers), SurveyAnswerError::getQuestionKey,
+                    error -> !SurveyAnswerValidator.CODE_REQUIRED.equals(error.getCode()));
+        } while (validAnswers.keySet().removeAll(invalidKeys));
+        return validAnswers;
     }
 
     /**

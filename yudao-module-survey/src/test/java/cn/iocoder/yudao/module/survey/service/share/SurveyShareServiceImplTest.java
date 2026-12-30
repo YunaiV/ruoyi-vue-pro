@@ -334,6 +334,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用
         reqVO.setPassword("123456");
+        reqVO.setAutoSubmit(true);
         shareService.submit(reqVO, ip, "agent");
         // 断言
         ArgumentCaptor<SurveySubmitReqBO> captor = ArgumentCaptor.forClass(SurveySubmitReqBO.class);
@@ -342,6 +343,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals("client-1", captor.getValue().getClientAnswerId());
         assertEquals(VERSION, captor.getValue().getVersion());
         assertEquals(ip, captor.getValue().getUserIp());
+        assertTrue(captor.getValue().getAutoSubmit());
         assertNull(captor.getValue().getUserId());
         // 断言：没有开启滑块验证时，不传入校验逻辑
         assertNull(captor.getValue().getCaptchaValidator());

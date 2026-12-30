@@ -5,6 +5,8 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyIpLimitPeriodEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -92,6 +94,86 @@ public class SurveySettingUtilsTest {
         // 断言：新问卷为公开访问，不复制暂存与回填
         assertFalse(result.getTempSaveEnabled());
         assertFalse(result.getFillLastAnswer());
+    }
+
+    @Test
+    public void testBuildPortableCollect_period() {
+        // 准备参数
+        SurveyDO.Collect collect = new SurveyDO.Collect().setAnswerTimeLimit(30).setMinAnswerDuration(60)
+                .setAllowedWeekdays(Arrays.asList(5, 1, 1)).setDailyStartTime("09:00").setDailyEndTime("18:00");
+
+        // 调用
+        SurveyDO.Collect result = SurveySettingUtils.buildPortableCollect(collect);
+        // 断言
+        assertEquals(30, result.getAnswerTimeLimit());
+        assertEquals(60, result.getMinAnswerDuration());
+        assertEquals(Arrays.asList(1, 5), result.getAllowedWeekdays());
+        assertEquals("09:00", result.getDailyStartTime());
+        assertEquals("18:00", result.getDailyEndTime());
+    }
+
+    @Test
+    public void testBuildPortableCollect_periodInvalid() {
+        // 准备参数：超出范围的取值
+        SurveyDO.Collect collect = new SurveyDO.Collect().setAnswerTimeLimit(1441).setMinAnswerDuration(0)
+                .setAllowedWeekdays(Arrays.asList(0, 8, null)).setDailyStartTime("18:00").setDailyEndTime("09:00");
+
+        // 调用
+        SurveyDO.Collect result = SurveySettingUtils.buildPortableCollect(collect);
+        // 断言：均不限制
+        assertNull(result.getAnswerTimeLimit());
+        assertNull(result.getMinAnswerDuration());
+        assertNull(result.getAllowedWeekdays());
+        assertNull(result.getDailyStartTime());
+        assertNull(result.getDailyEndTime());
+
+        // 准备参数：时段只有一半，最短时长不小于限时
+        collect = new SurveyDO.Collect().setAnswerTimeLimit(1).setMinAnswerDuration(60).setDailyStartTime("09:00");
+
+        // 调用
+        result = SurveySettingUtils.buildPortableCollect(collect);
+        // 断言
+        assertEquals(1, result.getAnswerTimeLimit());
+        assertNull(result.getMinAnswerDuration());
+        assertNull(result.getDailyStartTime());
+    }
+
+    @Test
+    public void testIsInAllowedPeriod() {
+        // 准备参数：2026-12-28 为周一
+        LocalDateTime monday = LocalDateTime.of(2026, 12, 28, 0, 0);
+        SurveyDO.Collect collect = new SurveyDO.Collect();
+
+        // 调用，并断言：没有设置时始终可填
+        assertTrue(SurveySettingUtils.isInAllowedPeriod(collect, monday));
+
+        // 调用，并断言：星期
+        collect.setAllowedWeekdays(Collections.singletonList(1));
+        assertTrue(SurveySettingUtils.isInAllowedPeriod(collect, monday));
+        assertFalse(SurveySettingUtils.isInAllowedPeriod(collect, monday.minusDays(1)));
+
+        // 调用，并断言：每日时段；结束的那一分钟内仍可填写
+        collect.setDailyStartTime("09:00").setDailyEndTime("23:59");
+        assertFalse(SurveySettingUtils.isInAllowedPeriod(collect, monday.withHour(8).withMinute(59).withSecond(59)));
+        assertTrue(SurveySettingUtils.isInAllowedPeriod(collect, monday.withHour(9)));
+        assertTrue(SurveySettingUtils.isInAllowedPeriod(collect, monday.withHour(23).withMinute(59).withSecond(59)));
+    }
+
+    @Test
+    public void testFormatAllowedPeriod() {
+        // 调用，并断言：星期
+        assertEquals("周一至周五", formatWeekdays(1, 2, 3, 4, 5));
+        assertEquals("周六、周日", formatWeekdays(6, 7));
+        assertEquals("周一至周三、周五", formatWeekdays(1, 2, 3, 5));
+        assertEquals("每天", formatWeekdays(1, 2, 3, 4, 5, 6, 7));
+
+        // 调用，并断言：每日时段
+        assertEquals("每天 09:00-18:00", SurveySettingUtils.formatAllowedPeriod(new SurveyDO.Collect()
+                .setDailyStartTime("09:00").setDailyEndTime("18:00")));
+    }
+
+    private static String formatWeekdays(Integer... weekdays) {
+        return SurveySettingUtils.formatAllowedPeriod(new SurveyDO.Collect().setAllowedWeekdays(Arrays.asList(weekdays)));
     }
 
     private static SurveyDO.Channel buildChannel(String code, String name) {

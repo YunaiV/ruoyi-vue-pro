@@ -26,12 +26,15 @@ import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyDraftSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyCollectStateEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerFilterReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryReqBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyCollectStateRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportExcelRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportFileRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
@@ -874,6 +877,77 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testGetCollectState_weekday() {
+        // 准备参数：周一至周五 09:00-18:00；2026-12-28 为周一
+        SurveyDO survey = buildCollectingSurvey(new SurveyDO.Collect().setAllowedWeekdays(Arrays.asList(1, 2, 3, 4, 5))
+                .setDailyStartTime("09:00").setDailyEndTime("18:00"));
+        LocalDateTime monday = LocalDateTime.of(2026, 12, 28, 10, 0);
+
+        // 调用，并断言：周一可填
+        assertEquals(SurveyCollectStateEnum.OPEN, answerQueryService.getCollectState(survey, monday).getState());
+
+        // 调用
+        SurveyCollectStateRespBO state = answerQueryService.getCollectState(survey, monday.plusDays(5));
+        // 断言：周六不可填，提示开放星期与时段
+        assertEquals(SurveyCollectStateEnum.NOT_IN_PERIOD, state.getState());
+        assertEquals("当前不在可填写时段（开放时间：周一至周五 09:00-18:00）", state.getMessage());
+
+        // 调用，并断言：优先使用设置的停止提示
+        survey.getCollect().setClosedMessage("周末休息");
+        assertEquals("周末休息", answerQueryService.getCollectState(survey, monday.plusDays(5)).getMessage());
+
+        // 调用，并断言：已结束时，仍提示已结束
+        survey.setEndTime(monday);
+        assertEquals(SurveyCollectStateEnum.ENDED,
+                answerQueryService.getCollectState(survey, monday.plusDays(5)).getState());
+    }
+
+    @Test
+    public void testGetCollectState_dailyTime() {
+        // 准备参数
+        SurveyDO survey = buildCollectingSurvey(new SurveyDO.Collect().setDailyStartTime("09:00").setDailyEndTime("18:00"));
+        LocalDateTime date = LocalDateTime.of(2026, 12, 28, 0, 0);
+
+        // 调用，并断言：起止时间均包含在内
+        assertEquals(SurveyCollectStateEnum.NOT_IN_PERIOD,
+                answerQueryService.getCollectState(survey, date.withHour(8).withMinute(59)).getState());
+        assertEquals(SurveyCollectStateEnum.OPEN,
+                answerQueryService.getCollectState(survey, date.withHour(9)).getState());
+        assertEquals(SurveyCollectStateEnum.OPEN,
+                answerQueryService.getCollectState(survey, date.withHour(18)).getState());
+        assertEquals(SurveyCollectStateEnum.NOT_IN_PERIOD,
+                answerQueryService.getCollectState(survey, date.withHour(18).withMinute(1)).getState());
+    }
+
+    @Test
+    public void testValidateShareOpen_notInPeriod() {
+        // 准备参数：只开放昨天对应的星期
+        int yesterday = LocalDateTime.now().minusDays(1).getDayOfWeek().getValue();
+        SurveyDO survey = buildCollectingSurvey(new SurveyDO.Collect()
+                .setAllowedWeekdays(Collections.singletonList(yesterday)).setClosedMessage("今天不开放"));
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerQueryService.validateShareOpen(survey), SHARE_NOT_OPEN, "今天不开放");
+    }
+
+    @Test
+    public void testGetForm_duration() {
+        // mock 数据
+        SurveyDO survey = buildFormSurvey(SurveyAccessModeEnum.PUBLIC, false, false, false);
+
+        // 调用，并断言：没有设置时为空
+        SurveyFormRespVO respVO = answerQueryService.getForm(survey);
+        assertNull(respVO.getAnswerTimeLimit());
+        assertNull(respVO.getMinAnswerDuration());
+
+        // 调用，并断言：返回答题限时与最短答题时长
+        survey.getCollect().setAnswerTimeLimit(30).setMinAnswerDuration(60);
+        respVO = answerQueryService.getForm(survey);
+        assertEquals(30, respVO.getAnswerTimeLimit());
+        assertEquals(60, respVO.getMinAnswerDuration());
+    }
+
+    @Test
     public void testGetForm_draft() {
         // mock 数据：上次提交的答卷，以及之后暂存的草稿；草稿中含已删除的题目
         SurveyDO survey = buildFormSurvey(SurveyAccessModeEnum.PRIVATE, false, true, true);
@@ -960,6 +1034,11 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         // 断言：不回填上次答卷，仍然可以暂存
         assertTrue(respVO.getTempSaveEnabled());
         assertDraft(respVO, null, null, null);
+    }
+
+    private static SurveyDO buildCollectingSurvey(SurveyDO.Collect collect) {
+        return SurveyDO.builder().id(SURVEY_ID).version(VERSION).status(SurveyStatusEnum.COLLECTING.getStatus())
+                .answerCount(0).maxAnswerCount(0).collect(collect).build();
     }
 
     /**

@@ -1005,6 +1005,85 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testSubmit_minAnswerDuration() {
+        // mock 数据：至少作答 30 秒
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setMinAnswerDuration(30)));
+        // 准备参数
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a")).setDuration(29);
+
+        // 调用，并断言异常：时长不足；没有设置答题限时时，自动提交标识不生效
+        assertServiceException(() -> answerUpdateService.submit(submitBO), SHARE_DURATION_TOO_SHORT, 30);
+        assertServiceException(() -> answerUpdateService.submit(submitBO.setAutoSubmit(true)), SHARE_DURATION_TOO_SHORT, 30);
+        // 断言：没有落库
+        assertEquals(0L, answerMapper.selectCount());
+
+        // 调用
+        SurveySubmitRespVO respVO = answerUpdateService.submit(submitBO.setAutoSubmit(null).setDuration(30));
+        // 断言
+        assertEquals(SurveySubmitOutcomeEnum.SUBMITTED.getOutcome(), respVO.getOutcome());
+        assertEquals(30, getAnswer(submitBO).getDuration());
+
+        // 调用
+        respVO = answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("c")).setDuration(1));
+        // 断言：甄别淘汰不受限制
+        assertEquals(SurveySubmitOutcomeEnum.SCREENED_OUT.getOutcome(), respVO.getOutcome());
+    }
+
+    @Test
+    public void testSubmit_auto() {
+        // mock 数据：限时 1 分钟，至少作答 30 秒
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setAnswerTimeLimit(1).setMinAnswerDuration(30)));
+        // 准备参数：必填的 q_radio 未填，预约与附件的格式不正确；时长不足
+        Map<String, Object> answers = map("q_name", "芋艿", "q_booking", map("date", "2026", "slot", "上午"), "q_upload", "a.pdf");
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey).setAnswers(answers).setDuration(1);
+
+        // 调用，并断言异常：不是自动提交时，仍校验必填
+        assertServiceException(() -> answerUpdateService.submit(submitBO), ANSWER_INVALID, "第 1 题「选择」不能为空");
+
+        // 调用
+        SurveySubmitRespVO respVO = answerUpdateService.submit(submitBO.setAutoSubmit(true));
+        // 断言：只保存合法的答案，计入回收数量
+        assertEquals(SurveySubmitOutcomeEnum.SUBMITTED.getOutcome(), respVO.getOutcome());
+        SurveyAnswerDO answer = getAnswer(submitBO);
+        assertEquals(SurveyAnswerStatusEnum.VALID.getStatus(), answer.getStatus());
+        assertEquals(map("q_name", "芋艿"), answer.getAnswers());
+        assertEquals(1, surveyMapper.selectById(survey.getId()).getAnswerCount());
+        // 断言：不修改入参
+        assertEquals(3, answers.size());
+    }
+
+    @Test
+    public void testSubmit_autoWithoutTimeLimit() {
+        // mock 数据：没有设置答题限时
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+
+        // 调用，并断言异常：不能绕过必填与格式校验
+        assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, "q_name", "芋艿").setAutoSubmit(true)),
+                ANSWER_INVALID, "第 1 题「选择」不能为空");
+        assertAnswerInvalid(buildSubmitBO(survey, "q_radio", choice("a"), "q_upload", "a.pdf").setAutoSubmit(true));
+        // 断言：没有落库
+        assertEquals(0L, answerMapper.selectCount());
+    }
+
+    @Test
+    public void testSubmit_autoQuota() {
+        // mock 数据：甲只有 1 个名额
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setAnswerTimeLimit(1)));
+        SurveyOptionQuotaDO quota = createQuota(survey, "a", 1);
+
+        // 调用
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a")).setAutoSubmit(true);
+        answerUpdateService.submit(submitBO);
+        // 断言：正常计分并占用名额
+        assertEquals(0, BigDecimal.TEN.compareTo(getAnswer(submitBO).getTotalScore()));
+        assertEquals(1, optionQuotaMapper.selectById(quota.getId()).getUsedCount());
+
+        // 调用，并断言异常：名额已满时同样拒绝
+        assertServiceException(() -> answerUpdateService.submit(
+                buildSubmitBO(survey, "q_radio", choice("a")).setAutoSubmit(true)), QUOTA_FULL, "1", "甲");
+    }
+
+    @Test
     public void testSubmit_ownerMail() {
         // mock 数据：开启了提醒负责人
         SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setOwnerMailEnabled(true)));

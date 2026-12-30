@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.framework.web.config.WebProperties;
@@ -89,6 +90,8 @@ import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.github.yulichang.autoconfigure.MybatisPlusJoinAutoConfiguration;
 import jakarta.annotation.Resource;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -1536,6 +1539,81 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         surveyService.updateCollect(reqVO, OWNER_ID);
         // 断言：可以暂存，不能回填
         assertDraftSetting(true, false);
+    }
+
+    @Test
+    public void testUpdateCollect_period() {
+        // mock 数据：已发布，并已回收 5 份答卷
+        createSettingSurvey();
+        // 准备参数：星期乱序且重复
+        SurveySettingUpdateCollectReqVO reqVO = buildCollectReqVO(new SurveyDO.Collect()
+                .setAnswerTimeLimit(1).setMinAnswerDuration(59).setAllowedWeekdays(Arrays.asList(5, 1, 5))
+                .setDailyStartTime("09:00").setDailyEndTime("18:00"));
+
+        // 调用
+        surveyService.updateCollect(reqVO, OWNER_ID);
+        // 断言：星期去重后升序
+        SurveySettingRespVO.Collect collect = surveyService.getSurveySetting(settingSurvey.getId(), OWNER_ID).getCollect();
+        assertEquals(1, collect.getAnswerTimeLimit());
+        assertEquals(59, collect.getMinAnswerDuration());
+        assertEquals(Arrays.asList(1, 5), collect.getAllowedWeekdays());
+        assertEquals("09:00", collect.getDailyStartTime());
+        assertEquals("18:00", collect.getDailyEndTime());
+
+        // 调用：清空
+        surveyService.updateCollect(buildCollectReqVO(new SurveyDO.Collect().setAllowedWeekdays(new ArrayList<>())), OWNER_ID);
+        // 断言：恢复为不限制
+        SurveyDO.Collect dbCollect = getSurvey().getCollect();
+        assertNull(dbCollect.getAnswerTimeLimit());
+        assertNull(dbCollect.getMinAnswerDuration());
+        assertNull(dbCollect.getAllowedWeekdays());
+        assertNull(dbCollect.getDailyStartTime());
+        assertNull(dbCollect.getDailyEndTime());
+    }
+
+    @Test
+    public void testUpdateCollect_periodInvalid() {
+        // 调用，并断言：合法的取值
+        assertCollectViolation(new SurveyDO.Collect(), null);
+        assertCollectViolation(new SurveyDO.Collect().setAnswerTimeLimit(1440).setMinAnswerDuration(3600)
+                .setAllowedWeekdays(Arrays.asList(1, 7)).setDailyStartTime("00:00").setDailyEndTime("23:59"), null);
+
+        // 调用，并断言异常：每日时段只填一半、先后颠倒、相等、格式不正确
+        String dailyTimeMessage = "每日可填时段须同时设置开始与结束时间，且开始时间早于结束时间";
+        assertCollectViolation(new SurveyDO.Collect().setDailyStartTime("09:00"), dailyTimeMessage);
+        assertCollectViolation(new SurveyDO.Collect().setDailyEndTime("18:00"), dailyTimeMessage);
+        assertCollectViolation(new SurveyDO.Collect().setDailyStartTime("18:00").setDailyEndTime("09:00"), dailyTimeMessage);
+        assertCollectViolation(new SurveyDO.Collect().setDailyStartTime("09:00").setDailyEndTime("09:00"), dailyTimeMessage);
+        assertCollectViolation(new SurveyDO.Collect().setDailyStartTime("09:00").setDailyEndTime("24:00"), "每日结束时间格式不正确");
+
+        // 调用，并断言异常：星期
+        assertCollectViolation(new SurveyDO.Collect().setAllowedWeekdays(Arrays.asList(1, 8)), "星期不正确");
+        assertCollectViolation(new SurveyDO.Collect().setAllowedWeekdays(Collections.singletonList(0)), "星期不正确");
+
+        // 调用，并断言异常：答题限时与最短答题时长
+        assertCollectViolation(new SurveyDO.Collect().setAnswerTimeLimit(1441), "答题限时最大值为 1440 分钟");
+        assertCollectViolation(new SurveyDO.Collect().setMinAnswerDuration(3601), "最短答题时长最大值为 3600 秒");
+        assertCollectViolation(new SurveyDO.Collect().setAnswerTimeLimit(1).setMinAnswerDuration(60), "最短答题时长必须小于答题限时");
+    }
+
+    /**
+     * 断言收集设置的参数校验结果
+     *
+     * @param message 错误提示，为空表示校验通过
+     */
+    private static void assertCollectViolation(SurveyDO.Collect collect, String message) {
+        collect.setCaptchaEnabled(false).setOwnerMailEnabled(false).setResultType(SurveyResultTypeEnum.THANKS.getType());
+        SurveySettingUpdateCollectReqVO reqVO = new SurveySettingUpdateCollectReqVO().setSurveyId(1L)
+                .setAccessMode(SurveyAccessModeEnum.PUBLIC.getMode())
+                .setCollect(toBean(collect, SurveySettingUpdateCollectReqVO.Collect.class));
+        if (message == null) {
+            assertDoesNotThrow(() -> ValidationUtils.validate(reqVO));
+            return;
+        }
+        ConstraintViolationException exception = assertThrows(ConstraintViolationException.class,
+                () -> ValidationUtils.validate(reqVO));
+        assertEquals(Collections.singleton(message),
+                convertSet(exception.getConstraintViolations(), ConstraintViolation::getMessage));
     }
 
     @Test

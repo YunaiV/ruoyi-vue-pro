@@ -37,4 +37,7 @@ public class SurveyPortalSubmitReqVO {
     @Min(value = 0, message = "作答用时不能小于 0")
     private Integer duration;
 
+    @Schema(description = "是否为答题限时结束后的自动提交，为空表示否；仅问卷设置了答题限时时生效", example = "false")
+    private Boolean autoSubmit;
+
 }

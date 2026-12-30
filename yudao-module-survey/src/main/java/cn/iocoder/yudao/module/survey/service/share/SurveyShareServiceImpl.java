@@ -203,7 +203,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             SurveySubmitReqBO submitBO = new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
                     .setClientAnswerId(reqVO.getClientAnswerId()).setVersion(reqVO.getVersion()).setAnswers(reqVO.getAnswers())
                     .setChannelCode(reqVO.getChannelCode()).setExt(reqVO.getExt()).setDuration(reqVO.getDuration())
-                    .setUserIp(ip).setUserAgent(userAgent);
+                    .setAutoSubmit(reqVO.getAutoSubmit()).setUserIp(ip).setUserAgent(userAgent);
             // 凭证只能核销一次，由答卷提交在幂等、状态与限次校验之后执行
             if (Boolean.TRUE.equals(SurveySettingUtils.getCollect(survey).getCaptchaEnabled())) {
                 submitBO.setCaptchaValidator(() -> validateCaptcha(reqVO.getCaptchaVerification()));

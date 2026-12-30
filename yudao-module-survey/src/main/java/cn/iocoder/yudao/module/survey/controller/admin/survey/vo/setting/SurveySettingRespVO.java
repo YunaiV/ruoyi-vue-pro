@@ -95,6 +95,21 @@ public class SurveySettingRespVO {
         @Schema(description = "再次填写时，是否自动回填上次提交的答卷", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
         private Boolean fillLastAnswer;
 
+        @Schema(description = "答题限时，单位：分钟；为空表示不限时", example = "30")
+        private Integer answerTimeLimit;
+
+        @Schema(description = "最短答题时长，单位：秒；为空表示不限", example = "60")
+        private Integer minAnswerDuration;
+
+        @Schema(description = "每周可填的星期，1 至 7 对应周一至周日；为空表示每天可填", example = "[1, 2, 3, 4, 5]")
+        private List<Integer> allowedWeekdays;
+
+        @Schema(description = "每日可填的开始时间，HH:mm 格式；为空表示全天可填", example = "09:00")
+        private String dailyStartTime;
+
+        @Schema(description = "每日可填的结束时间，HH:mm 格式；为空表示全天可填", example = "18:00")
+        private String dailyEndTime;
+
     }
 
     @Schema(description = "投放渠道")

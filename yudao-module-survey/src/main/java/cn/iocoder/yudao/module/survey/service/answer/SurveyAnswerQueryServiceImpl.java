@@ -593,7 +593,14 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
 
     @Override
     public SurveyCollectStateRespBO getCollectState(SurveyDO survey) {
-        LocalDateTime now = LocalDateTime.now();
+        return getCollectState(survey, LocalDateTime.now());
+    }
+
+    /**
+     * 获得指定时间的收集状态
+     */
+    @VisibleForTesting
+    SurveyCollectStateRespBO getCollectState(SurveyDO survey, LocalDateTime now) {
         if (!SurveyStatusEnum.COLLECTING.getStatus().equals(survey.getStatus())) {
             return buildClosedState(survey, SurveyCollectStateEnum.PAUSED, "问卷已暂停收集");
         }
@@ -603,6 +610,11 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         }
         if (survey.getEndTime() != null && !survey.getEndTime().isAfter(now)) {
             return buildClosedState(survey, SurveyCollectStateEnum.ENDED, "问卷已结束收集");
+        }
+        SurveyDO.Collect collect = SurveySettingUtils.getCollect(survey);
+        if (!SurveySettingUtils.isInAllowedPeriod(collect, now)) {
+            return buildClosedState(survey, SurveyCollectStateEnum.NOT_IN_PERIOD,
+                    "当前不在可填写时段（开放时间：" + SurveySettingUtils.formatAllowedPeriod(collect) + "）");
         }
         boolean full = survey.getMaxAnswerCount() > 0 && survey.getAnswerCount() >= survey.getMaxAnswerCount();
         if (full || optionQuotaService.isCollectStopped(survey.getId(),
@@ -639,11 +651,13 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         // 1. 构建表单
         SurveyVersionDO version = versionService.getVersion(survey.getId(), survey.getVersion());
         SurveySchema schema = versionService.getSchema(survey.getId(), survey.getVersion());
+        SurveyDO.Collect collect = SurveySettingUtils.getCollect(survey);
         SurveyFormRespVO respVO = new SurveyFormRespVO().setCode(survey.getCode()).setVersion(version.getVersion())
                 .setTitle(version.getTitle()).setDescription(version.getDescription()).setAnonymous(version.getAnonymous())
                 .setQuotas(optionQuotaService.getPublicQuotaList(survey.getId(), schema))
                 .setSchema(SurveySchemaUtils.stripForPublic(schema))
-                .setMaxUploadMb(getMaxUploadMb()).setServerTime(LocalDateTime.now());
+                .setMaxUploadMb(getMaxUploadMb()).setServerTime(LocalDateTime.now())
+                .setAnswerTimeLimit(collect.getAnswerTimeLimit()).setMinAnswerDuration(collect.getMinAnswerDuration());
 
         // 2. 填充预填答案
         fillDraft(respVO, survey, schema, userId, respondent);

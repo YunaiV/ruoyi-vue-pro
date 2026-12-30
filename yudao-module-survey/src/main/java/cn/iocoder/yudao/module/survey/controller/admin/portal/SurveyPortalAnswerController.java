@@ -107,7 +107,8 @@ public class SurveyPortalAnswerController {
         return success(answerUpdateService.submit(new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
                 .setUserId(getLoginUserId()).setClientAnswerId(reqVO.getClientAnswerId())
                 .setVersion(reqVO.getVersion()).setAnswers(reqVO.getAnswers()).setExt(reqVO.getExt())
-                .setDuration(reqVO.getDuration()).setUserIp(getClientIP()).setUserAgent(getUserAgent())));
+                .setDuration(reqVO.getDuration()).setAutoSubmit(reqVO.getAutoSubmit())
+                .setUserIp(getClientIP()).setUserAgent(getUserAgent())));
     }
 
     @PostMapping("/save-draft")
