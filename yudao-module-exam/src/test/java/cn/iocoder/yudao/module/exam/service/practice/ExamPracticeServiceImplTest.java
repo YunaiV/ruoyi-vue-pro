@@ -322,6 +322,33 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testGetPracticeUserCountMap() {
+        // 准备参数：题库 1 有 2 人刷题，其中 A 刷 2 次；题库 2 只有 A 刷题；题库 3 没有人刷题
+        Long bankId1 = single.getBankId();
+        Long bankId2 = createBank("题库 2", true);
+        Long bankId3 = createBank("题库 3", true);
+        ExamQuestionDO question = createQuestion(bankId2, ExamQuestionTypeEnum.JUDGE,
+                new ExamQuestionDO.StandardAnswer().setValues(Collections.singletonList("TRUE")), new ExamQuestionDO.ScoreRule());
+        answer(ExamPracticeModeEnum.ORDER, newGroupUuid(), single, "A");
+        answer(ExamPracticeModeEnum.ORDER, newGroupUuid(), single, "B");
+        answer(ExamPracticeModeEnum.ORDER, newGroupUuid(), question, "TRUE");
+        practiceService.answerPractice(new ExamPortalPracticeAnswerReqVO().setGroupUuid(newGroupUuid())
+                .setMode(ExamPracticeModeEnum.ORDER.getMode()).setQuestionId(single.getId())
+                .setUserAnswer(Collections.singletonList("A")), USER_ID_B);
+
+        // 调用，并断言：只统计指定的题库，同一用户只计 1 人
+        assertEquals(Collections.singletonMap(bankId1, 2L),
+                practiceService.getPracticeUserCountMapByBankIds(Arrays.asList(bankId1, bankId3)));
+        assertTrue(practiceService.getPracticeUserCountMapByBankIds(Collections.emptyList()).isEmpty());
+
+        // 调用，并断言：统计全部题库
+        Map<Long, Long> countMap = practiceService.getPracticeUserCountMap();
+        assertEquals(2, countMap.size());
+        assertEquals(2L, countMap.get(bankId1));
+        assertEquals(1L, countMap.get(bankId2));
+    }
+
+    @Test
     public void testGetUserQuestionPage() {
         // 准备参数：单选题只收藏，多选题只答错，填空题既收藏又答错
         userQuestionService.updateFavorite(single.getId(), true, USER_ID_A);

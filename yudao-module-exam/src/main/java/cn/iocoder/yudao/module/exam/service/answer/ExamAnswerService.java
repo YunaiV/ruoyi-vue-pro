@@ -367,6 +367,21 @@ public interface ExamAnswerService {
     Map<Long, Map<Integer, Long>> getAnswerCountMapByExaminationIds(Collection<Long> examinationIds);
 
     /**
+     * 查询指定考试的参考人数；同一考生多次作答只计 1 人
+     *
+     * @param examinationIds 考试编号数组
+     * @return 考试编号与参考人数的映射；没有人参考的不返回
+     */
+    Map<Long, Long> getAttemptUserCountMapByExaminationIds(Collection<Long> examinationIds);
+
+    /**
+     * 查询全部考试的参考人数；同一考生多次作答只计 1 人
+     *
+     * @return 考试编号与参考人数的映射；没有人参考的不返回
+     */
+    Map<Long, Long> getAttemptUserCountMap();
+
+    /**
      * 查询指定状态的答卷数
      *
      * @param status 状态

@@ -989,6 +989,19 @@ public class ExamAnswerServiceImpl implements ExamAnswerService {
     }
 
     @Override
+    public Map<Long, Long> getAttemptUserCountMapByExaminationIds(Collection<Long> examinationIds) {
+        if (CollUtil.isEmpty(examinationIds)) {
+            return Collections.emptyMap();
+        }
+        return answerMapper.selectUserCountMapGroupByExaminationId(examinationIds);
+    }
+
+    @Override
+    public Map<Long, Long> getAttemptUserCountMap() {
+        return answerMapper.selectUserCountMapGroupByExaminationId(null);
+    }
+
+    @Override
     public Long getAnswerCountByStatus(Integer status) {
         return answerMapper.selectCount(ExamAnswerDO::getStatus, status);
     }

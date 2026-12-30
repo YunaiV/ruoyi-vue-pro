@@ -48,6 +48,12 @@ public class ExamHomeRespVO {
     @Schema(description = "进行中的考试列表，最多 5 场")
     private List<OngoingExam> ongoingExams;
 
+    @Schema(description = "热门考试列表，最多 5 场")
+    private List<HotExam> hotExams;
+
+    @Schema(description = "热门题库列表，最多 5 个")
+    private List<HotBank> hotBanks;
+
     @Schema(description = "趋势")
     @Data
     public static class Trend {
@@ -105,6 +111,42 @@ public class ExamHomeRespVO {
 
         @Schema(description = "最早的交卷时间", requiredMode = Schema.RequiredMode.REQUIRED)
         private LocalDateTime firstSubmitTime;
+
+    }
+
+    @Schema(description = "热门考试")
+    @Data
+    public static class HotExam {
+
+        @Schema(description = "考试编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+        private Long id;
+
+        @Schema(description = "考试名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "安全生产考核")
+        private String name;
+
+        @Schema(description = "参考人数", requiredMode = Schema.RequiredMode.REQUIRED, example = "36")
+        private Long attemptUserCount;
+
+        @Schema(description = "收藏人数", requiredMode = Schema.RequiredMode.REQUIRED, example = "12")
+        private Long favoriteCount;
+
+    }
+
+    @Schema(description = "热门题库")
+    @Data
+    public static class HotBank {
+
+        @Schema(description = "题库编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+        private Long id;
+
+        @Schema(description = "题库名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "安全知识题库")
+        private String name;
+
+        @Schema(description = "刷题人数", requiredMode = Schema.RequiredMode.REQUIRED, example = "36")
+        private Long practiceUserCount;
+
+        @Schema(description = "收藏人数", requiredMode = Schema.RequiredMode.REQUIRED, example = "12")
+        private Long favoriteCount;
 
     }
 

@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.framework.mybatis.core.query.QueryWrapperX;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.monitor.ExamMonitorAnswerPageReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.home.vo.ExamHomeRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.mark.vo.ExamMarkPageReqVO;
@@ -23,6 +24,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
 /**
  * 考生答卷 Mapper
@@ -187,6 +189,22 @@ public interface ExamAnswerMapper extends BaseMapperX<ExamAnswerDO> {
         return update(null, new LambdaUpdateWrapper<ExamAnswerDO>()
                 .eq(ExamAnswerDO::getId, id)
                 .setIncrBy(ExamAnswerDO::getSwitchCount, 1));
+    }
+
+    /**
+     * 按考试编号，统计参考人数；同一考生多次作答只计 1 人
+     *
+     * @param examinationIds 考试编号数组；为空时统计全部考试
+     * @return 考试编号与参考人数的映射；没有人参考的不返回
+     */
+    default Map<Long, Long> selectUserCountMapGroupByExaminationId(Collection<Long> examinationIds) {
+        QueryWrapperX<ExamAnswerDO> query = new QueryWrapperX<>();
+        query.select("examination_id, COUNT(DISTINCT user_id) AS total_count");
+        query.inIfPresent("examination_id", examinationIds);
+        query.groupBy("examination_id");
+        List<Map<String, Object>> result = selectMaps(query);
+        return convertMap(result, row -> MapUtil.getLong(row, "examination_id"),
+                row -> MapUtil.getLong(row, "total_count", 0L));
     }
 
 }

@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.exam.dal.mysql.practice;
 import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.framework.mybatis.core.query.QueryWrapperX;
 import cn.iocoder.yudao.module.exam.dal.dataobject.practice.ExamPracticeRecordDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -10,6 +11,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -62,6 +64,22 @@ public interface ExamPracticeRecordMapper extends BaseMapperX<ExamPracticeRecord
                 .eq(ExamPracticeRecordDO::getUserId, userId)
                 .eq(ExamQuestionDO::getStatus, questionStatus)
                 .groupBy(ExamQuestionDO::getBankId));
+        return convertMap(result, row -> MapUtil.getLong(row, "bank_id"),
+                row -> MapUtil.getLong(row, "total_count", 0L));
+    }
+
+    /**
+     * 按题库编号，统计刷题人数；同一用户多次刷题只计 1 人
+     *
+     * @param bankIds 题库编号数组；为空时统计全部题库
+     * @return 题库编号与刷题人数的映射；没有人刷题的不返回
+     */
+    default Map<Long, Long> selectUserCountMapGroupByBankId(Collection<Long> bankIds) {
+        QueryWrapperX<ExamPracticeRecordDO> query = new QueryWrapperX<>();
+        query.select("bank_id, COUNT(DISTINCT user_id) AS total_count");
+        query.inIfPresent("bank_id", bankIds);
+        query.groupBy("bank_id");
+        List<Map<String, Object>> result = selectMaps(query);
         return convertMap(result, row -> MapUtil.getLong(row, "bank_id"),
                 row -> MapUtil.getLong(row, "total_count", 0L));
     }

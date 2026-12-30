@@ -24,9 +24,11 @@ import cn.iocoder.yudao.module.exam.dal.dataobject.paper.ExamPaperDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamPortalAnswerResultEnum;
+import cn.iocoder.yudao.module.exam.enums.favorite.ExamFavoriteBizTypeEnum;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamStatisticsService;
+import cn.iocoder.yudao.module.exam.service.favorite.ExamUserFavoriteService;
 import cn.iocoder.yudao.module.exam.service.mark.ExamMarkService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
 import cn.iocoder.yudao.module.exam.util.ExamAnswerUtils;
@@ -77,6 +79,8 @@ public class ExamPortalAnswerController {
     private ExamMarkService markService;
     @Resource
     private ExamStatisticsService statisticsService;
+    @Resource
+    private ExamUserFavoriteService userFavoriteService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -135,11 +139,16 @@ public class ExamPortalAnswerController {
     @Operation(summary = "查询我的历史答卷分页")
     @PreAuthorize("@ss.hasPermission('exam:portal-exam:query')")
     public CommonResult<PageResult<ExamPortalAnswerRespVO>> getAnswerPage(@Valid PageParam pageParam) {
-        PageResult<ExamAnswerDO> pageResult = answerService.getSubmittedAnswerPage(pageParam, getLoginUserId());
+        Long userId = getLoginUserId();
+        PageResult<ExamAnswerDO> pageResult = answerService.getSubmittedAnswerPage(pageParam, userId);
         Map<Long, ExamExaminationDO> examMap = examService.getExamMap(
                 convertSet(pageResult.getList(), ExamAnswerDO::getExaminationId));
+        List<Long> favoriteExaminationIds = userFavoriteService.getFavoriteBizIds(
+                userId, ExamFavoriteBizTypeEnum.EXAM.getType());
         return success(new PageResult<>(convertList(pageResult.getList(),
-                answer -> buildAnswer(answer, examMap.get(answer.getExaminationId()))), pageResult.getTotal()));
+                answer -> buildAnswer(answer, examMap.get(answer.getExaminationId()))
+                        .setFavorite(favoriteExaminationIds.contains(answer.getExaminationId()))),
+                pageResult.getTotal()));
     }
 
     @GetMapping("/get-detail")

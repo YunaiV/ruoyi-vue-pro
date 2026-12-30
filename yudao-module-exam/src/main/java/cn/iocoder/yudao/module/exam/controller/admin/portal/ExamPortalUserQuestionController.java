@@ -51,7 +51,7 @@ public class ExamPortalUserQuestionController {
 
     @GetMapping("/page")
     @Operation(summary = "查询个人题本分页", description = "按错题、收藏筛选；包含题干、答案与解析")
-    @PreAuthorize("@ss.hasPermission('exam:portal-user-question:query')")
+    @PreAuthorize("@ss.hasAnyPermissions('exam:portal-user-question:query', 'exam:portal-favorite:query')")
     public CommonResult<PageResult<ExamPortalUserQuestionRespVO>> getUserQuestionPage(
             @Valid ExamPortalUserQuestionPageReqVO pageReqVO) {
         PageResult<ExamUserQuestionDO> pageResult = userQuestionService.getUserQuestionPage(
@@ -63,7 +63,8 @@ public class ExamPortalUserQuestionController {
     @Operation(summary = "更新收藏")
     @Parameter(name = "questionId", description = "试题编号", required = true, example = "1024")
     @Parameter(name = "favorite", description = "是否收藏", required = true, example = "true")
-    @PreAuthorize("@ss.hasAnyPermissions('exam:portal-practice:query', 'exam:portal-user-question:query')")
+    @PreAuthorize("@ss.hasAnyPermissions('exam:portal-practice:query', 'exam:portal-user-question:query', "
+            + "'exam:portal-favorite:query')")
     public CommonResult<Boolean> updateFavorite(@RequestParam("questionId") Long questionId,
                                                 @RequestParam("favorite") Boolean favorite) {
         userQuestionService.updateFavorite(questionId, favorite, getLoginUserId());

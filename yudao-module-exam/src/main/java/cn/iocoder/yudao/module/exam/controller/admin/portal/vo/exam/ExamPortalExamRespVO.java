@@ -58,4 +58,16 @@ public class ExamPortalExamRespVO {
     @Schema(description = "考核结果，参见 ExamPassStatusEnum 枚举；成绩未公布时为空", example = "1")
     private Integer passStatus;
 
+    @Schema(description = "成绩排名是否可见", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+    private Boolean rankVisible;
+
+    @Schema(description = "是否已收藏；考前确认信息不返回", example = "true")
+    private Boolean favorite;
+
+    @Schema(description = "参考人数；考前确认信息不返回", example = "36")
+    private Long attemptUserCount;
+
+    @Schema(description = "收藏人数；考前确认信息不返回", example = "12")
+    private Long favoriteCount;
+
 }

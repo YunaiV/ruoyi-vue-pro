@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPort
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeStartRespVO;
 import jakarta.validation.Valid;
 
+import java.util.Collection;
 import java.util.Map;
 
 /**
@@ -32,6 +33,21 @@ public interface ExamPracticeService {
      * @return 题库编号、判分结果与次数的映射
      */
     Map<Long, Map<Integer, Long>> getPracticeResultCountMap(Long userId);
+
+    /**
+     * 查询指定题库的刷题人数；同一用户多次刷题只计 1 人
+     *
+     * @param bankIds 题库编号数组
+     * @return 题库编号与刷题人数的映射；没有人刷题的不返回
+     */
+    Map<Long, Long> getPracticeUserCountMapByBankIds(Collection<Long> bankIds);
+
+    /**
+     * 查询全部题库的刷题人数；同一用户多次刷题只计 1 人
+     *
+     * @return 题库编号与刷题人数的映射；没有人刷题的不返回
+     */
+    Map<Long, Long> getPracticeUserCountMap();
 
     /**
      * 开始刷题

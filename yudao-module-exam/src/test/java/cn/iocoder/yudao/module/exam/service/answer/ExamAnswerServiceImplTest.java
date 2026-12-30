@@ -779,6 +779,29 @@ public class ExamAnswerServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testGetAttemptUserCountMap() {
+        // 准备参数：考试 1 有 2 人参考，其中 A 考 2 次；考试 2 只有 A 参考；考试 3 没有人参考
+        Long examinationId1 = createExam(false, exam -> exam.setPassScore(new BigDecimal("9")).setMaxAttempts(2));
+        Long examinationId2 = createExam(false, exam -> {});
+        Long examinationId3 = createExam(false, exam -> {});
+        submitAnswer(examinationId1, USER_ID_A, false);
+        submitAnswer(examinationId1, USER_ID_A, false);
+        startAnswer(examinationId1, USER_ID_B);
+        submitAnswer(examinationId2, USER_ID_A, false);
+
+        // 调用，并断言：只统计指定的考试，同一考生只计 1 人
+        assertEquals(Collections.singletonMap(examinationId1, 2L),
+                answerService.getAttemptUserCountMapByExaminationIds(Arrays.asList(examinationId1, examinationId3)));
+        assertTrue(answerService.getAttemptUserCountMapByExaminationIds(Collections.emptyList()).isEmpty());
+
+        // 调用，并断言：统计全部考试
+        Map<Long, Long> countMap = answerService.getAttemptUserCountMap();
+        assertEquals(2, countMap.size());
+        assertEquals(2L, countMap.get(examinationId1));
+        assertEquals(1L, countMap.get(examinationId2));
+    }
+
+    @Test
     public void testHandleAnswerFinished_answerVisibleAfterExam() {
         // 准备参数：即时出分，答案考试结束后可见
         Long examinationId = createExam(false, exam -> exam.setStandardAnswerVisibleType(

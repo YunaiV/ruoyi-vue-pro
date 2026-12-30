@@ -1,4 +1,4 @@
--- EXAM 在线考试：16 张表、菜单、字典、定时任务（MySQL 8.0+）
+-- EXAM 在线考试：17 张表、菜单、字典、定时任务（MySQL 8.0+）
 -- 全部表使用逻辑删除，不建唯一索引：唯一性由 Service 先查后插等业务校验保证
 
 SET NAMES utf8mb4;
@@ -419,6 +419,26 @@ CREATE TABLE `exam_user_question` (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '用户错题与收藏';
 
 -- ----------------------------
+-- 用户收藏
+-- ----------------------------
+DROP TABLE IF EXISTS `exam_user_favorite`;
+CREATE TABLE `exam_user_favorite` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '编号',
+  `user_id` bigint NOT NULL COMMENT '用户编号',
+  `biz_type` tinyint NOT NULL COMMENT '业务类型（枚举 ExamFavoriteBizTypeEnum）',
+  `biz_id` bigint NOT NULL COMMENT '业务编号；考试编号或题库编号',
+  `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `idx_tenant_user_biz` (`tenant_id`, `user_id`, `biz_type`, `biz_id`) USING BTREE,
+  KEY `idx_tenant_biz` (`tenant_id`, `biz_type`, `biz_id`) USING BTREE
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '用户收藏';
+
+-- ----------------------------
 -- 电子证书模板
 -- ----------------------------
 DROP TABLE IF EXISTS `exam_certificate_template`;
@@ -501,6 +521,7 @@ INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_i
 (26072, '我的练习', 'exam:portal-practice:query', 2, 2, 26070, 'practice', 'ep:notebook', 'exam/portal/practice/index', 'ExamPortalPractice', 0, b'1', b'1', b'1', '1', '1'),
 (26074, '我的题本', 'exam:portal-user-question:query', 2, 3, 26070, 'user-question', 'ep:collection-tag', 'exam/portal/user-question/index', 'ExamPortalUserQuestion', 0, b'1', b'1', b'1', '1', '1'),
 (26073, '我的证书', 'exam:portal-certificate:query', 2, 4, 26070, 'certificate', 'ep:stamp', 'exam/portal/certificate/index', 'ExamPortalCertificate', 0, b'1', b'1', b'1', '1', '1'),
+(26075, '我的收藏', 'exam:portal-favorite:query', 2, 5, 26070, 'favorite', 'ep:star', 'exam/portal/favorite/index', 'ExamPortalFavorite', 0, b'1', b'1', b'1', '1', '1'),
 (26100, '首页查询', 'exam:home:query', 3, 1, 26001, '', '', '', '', 0, b'1', b'1', b'1', '1', '1'),
 (26101, '分类查询', 'exam:category:query', 3, 1, 26011, '', '', '', '', 0, b'1', b'1', b'1', '1', '1'),
 (26102, '分类新增', 'exam:category:create', 3, 2, 26011, '', '', '', '', 0, b'1', b'1', b'1', '1', '1'),

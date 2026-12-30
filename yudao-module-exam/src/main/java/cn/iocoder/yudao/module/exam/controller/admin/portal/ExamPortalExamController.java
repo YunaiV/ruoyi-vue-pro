@@ -2,7 +2,6 @@ package cn.iocoder.yudao.module.exam.controller.admin.portal;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
-import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.module.exam.controller.admin.exam.vo.statistics.ExamRankRespVO;
@@ -16,12 +15,15 @@ import cn.iocoder.yudao.module.exam.dal.dataobject.paper.ExamPaperDO;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamPortalExamStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamExaminationStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamPassStatusEnum;
+import cn.iocoder.yudao.module.exam.enums.favorite.ExamFavoriteBizTypeEnum;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamCandidateService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamStatisticsService;
+import cn.iocoder.yudao.module.exam.service.favorite.ExamUserFavoriteService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
 import cn.iocoder.yudao.module.exam.util.ExamAnswerUtils;
+import cn.iocoder.yudao.module.exam.util.ExamPortalUtils;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -43,6 +45,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -66,6 +69,8 @@ public class ExamPortalExamController {
     private ExamPaperService paperService;
     @Resource
     private ExamStatisticsService statisticsService;
+    @Resource
+    private ExamUserFavoriteService userFavoriteService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -77,7 +82,8 @@ public class ExamPortalExamController {
     @PreAuthorize("@ss.hasPermission('exam:portal-exam:query')")
     public CommonResult<ExamPortalExamOverviewRespVO> getExamOverview() {
         // 1. 查询本人的考试
-        List<ExamCandidateDO> candidates = candidateService.getCandidateListByUserId(getLoginUserId());
+        Long userId = getLoginUserId();
+        List<ExamCandidateDO> candidates = candidateService.getCandidateListByUserId(userId);
         Map<Long, ExamExaminationDO> examMap = examService.getExamMap(convertSet(candidates, ExamCandidateDO::getExaminationId));
         Map<Long, List<ExamAnswerDO>> answerMap = answerService.getAnswerListMapByCandidateIds(
                 convertSet(candidates, ExamCandidateDO::getId));
@@ -87,7 +93,7 @@ public class ExamPortalExamController {
             if (exam == null || ObjUtil.equal(exam.getStatus(), ExamExaminationStatusEnum.DRAFT.getStatus())) {
                 continue;
             }
-            list.add(buildExam(new ExamPortalExamRespVO(), exam, candidate,
+            list.add(ExamPortalUtils.buildExam(new ExamPortalExamRespVO(), exam, candidate,
                     answerMap.getOrDefault(candidate.getId(), Collections.emptyList())));
         }
 
@@ -99,6 +105,7 @@ public class ExamPortalExamController {
         cards.addAll(pendingList);
         cards.sort(Comparator.comparing((ExamPortalExamRespVO exam) -> !ObjUtil.equal(exam.getDisplayStatus(),
                 ExamPortalExamStatusEnum.ANSWERING.getStatus())).thenComparing(ExamPortalExamRespVO::getEndTime));
+        fillExamHeat(cards, userId);
         return success(new ExamPortalExamOverviewRespVO().setServerTime(LocalDateTime.now())
                 .setAnsweringCount(answeringList.size()).setPendingCount(pendingList.size())
                 .setFinishedCount(filterByStatus(list, ExamPortalExamStatusEnum.FINISHED,
@@ -117,7 +124,7 @@ public class ExamPortalExamController {
         ExamCandidateDO candidate = candidateService.validateCandidate(examinationId, getLoginUserId());
         List<ExamAnswerDO> answers = answerService.getAnswerListByCandidateId(candidate.getId());
         ExamPaperDO paper = paperService.getPaper(exam.getPaperId());
-        ExamPortalPreCheckRespVO respVO = buildExam(new ExamPortalPreCheckRespVO(), exam, candidate, answers);
+        ExamPortalPreCheckRespVO respVO = ExamPortalUtils.buildExam(new ExamPortalPreCheckRespVO(), exam, candidate, answers);
         respVO.setNotice(exam.getNotice()).setQuestionCount(paper != null ? paper.getQuestionCount() : null)
                 .setMinSubmitMinutes(exam.getMinSubmitMinutes())
                 .setMaxSwitchCount(ExamAnswerUtils.getMaxSwitchCount(exam))
@@ -164,29 +171,20 @@ public class ExamPortalExamController {
         return filterList(list, exam -> values.contains(exam.getDisplayStatus()));
     }
 
-    private <T extends ExamPortalExamRespVO> T buildExam(T respVO, ExamExaminationDO exam, ExamCandidateDO candidate,
-                                                         List<ExamAnswerDO> answers) {
-        Integer displayStatus = ExamAnswerUtils.getDisplayStatus(exam, candidate, answers);
-        respVO.setId(exam.getId()).setName(exam.getName()).setStartTime(exam.getStartTime())
-                .setEndTime(ExamAnswerUtils.getCandidateEndTime(exam, candidate))
-                .setEntryEndTime(ExamAnswerUtils.getEntryEndTime(exam, candidate))
-                .setDurationMinutes(ObjUtil.equal(exam.getDurationMinutes(), ExamExaminationDO.UNLIMITED)
-                        ? ExamExaminationDO.UNLIMITED : exam.getDurationMinutes() + candidate.getExtraMinutes())
-                .setFullScore(exam.getFullScore()).setPassScore(exam.getPassScore())
-                .setAttemptCount(candidate.getAttemptCount())
-                .setRemainingCount(ExamAnswerUtils.getRemainingCount(exam, candidate))
-                .setPasswordRequired(StrUtil.isNotEmpty(exam.getAccessPassword())).setDisplayStatus(displayStatus);
-        if (ObjUtil.equal(displayStatus, ExamPortalExamStatusEnum.ANSWERING.getStatus())) {
-            ExamAnswerDO answer = ExamAnswerUtils.getAnsweringAnswer(answers);
-            respVO.setAnsweringAnswerId(answer.getId()).setDeadlineTime(answer.getDeadlineTime());
+    /**
+     * 填充考试的收藏与热度
+     */
+    private void fillExamHeat(List<ExamPortalExamRespVO> exams, Long userId) {
+        if (CollUtil.isEmpty(exams)) {
+            return;
         }
-        // 成绩公布后，返回及格状态与最终成绩；违纪由管理员明确处理，未公布时也返回及格状态，但不返回成绩
-        if (ExamAnswerUtils.isScoreVisible(exam)) {
-            respVO.setPassStatus(candidate.getPassStatus()).setFinalScore(candidate.getFinalScore());
-        } else if (ObjUtil.equal(candidate.getPassStatus(), ExamPassStatusEnum.VIOLATION.getStatus())) {
-            respVO.setPassStatus(candidate.getPassStatus());
-        }
-        return respVO;
+        Set<Long> examinationIds = convertSet(exams, ExamPortalExamRespVO::getId);
+        List<Long> favoriteExaminationIds = userFavoriteService.getFavoriteBizIds(
+                userId, ExamFavoriteBizTypeEnum.EXAM.getType());
+        Map<Long, Long> attemptUserCountMap = answerService.getAttemptUserCountMapByExaminationIds(examinationIds);
+        Map<Long, Long> favoriteCountMap = userFavoriteService.getFavoriteCountMap(
+                ExamFavoriteBizTypeEnum.EXAM.getType(), examinationIds);
+        ExamPortalUtils.fillExamHeat(exams, favoriteExaminationIds, attemptUserCountMap, favoriteCountMap);
     }
 
 }

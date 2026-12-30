@@ -32,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -70,6 +71,19 @@ public class ExamPracticeServiceImpl implements ExamPracticeService {
     @Override
     public Map<Long, Map<Integer, Long>> getPracticeResultCountMap(Long userId) {
         return practiceRecordMapper.selectCountMapGroupByBankIdAndResult(userId);
+    }
+
+    @Override
+    public Map<Long, Long> getPracticeUserCountMapByBankIds(Collection<Long> bankIds) {
+        if (CollUtil.isEmpty(bankIds)) {
+            return Collections.emptyMap();
+        }
+        return practiceRecordMapper.selectUserCountMapGroupByBankId(bankIds);
+    }
+
+    @Override
+    public Map<Long, Long> getPracticeUserCountMap() {
+        return practiceRecordMapper.selectUserCountMapGroupByBankId(null);
     }
 
     // ========== 刷题 ==========

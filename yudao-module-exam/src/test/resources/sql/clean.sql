@@ -1,5 +1,6 @@
 DELETE FROM "exam_certificate";
 DELETE FROM "exam_certificate_template";
+DELETE FROM "exam_user_favorite";
 DELETE FROM "exam_user_question";
 DELETE FROM "exam_practice_record";
 DELETE FROM "exam_mark_record";

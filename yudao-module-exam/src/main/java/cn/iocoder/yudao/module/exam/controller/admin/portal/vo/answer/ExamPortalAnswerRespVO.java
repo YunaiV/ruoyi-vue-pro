@@ -45,4 +45,7 @@ public class ExamPortalAnswerRespVO {
     @Schema(description = "是否及格；未公布时为空", example = "true")
     private Boolean passed;
 
+    @Schema(description = "是否已收藏该考试", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+    private Boolean favorite;
+
 }

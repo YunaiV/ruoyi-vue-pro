@@ -11,12 +11,16 @@ import cn.iocoder.yudao.module.exam.dal.dataobject.exam.ExamExaminationDO;
 import cn.iocoder.yudao.module.exam.enums.ExamPermissionConstants;
 import cn.iocoder.yudao.module.exam.enums.answer.ExamAnswerStatusEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamExaminationDisplayStatusEnum;
+import cn.iocoder.yudao.module.exam.enums.favorite.ExamFavoriteBizTypeEnum;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.bank.ExamBankService;
 import cn.iocoder.yudao.module.exam.service.certificate.ExamCertificateService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamCandidateService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
+import cn.iocoder.yudao.module.exam.service.favorite.ExamUserFavoriteService;
+import cn.iocoder.yudao.module.exam.service.practice.ExamPracticeService;
 import cn.iocoder.yudao.module.exam.service.question.ExamQuestionService;
+import cn.iocoder.yudao.module.exam.util.ExamHomeUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -55,6 +59,10 @@ public class ExamHomeController {
      * 待办列表的最大数量
      */
     private static final int TODO_LIMIT = 5;
+    /**
+     * 热门考试、热门题库的最大数量
+     */
+    private static final int HOT_LIMIT = 5;
 
     @Resource
     private ExamExaminationService examService;
@@ -69,10 +77,14 @@ public class ExamHomeController {
     @Resource
     private ExamCertificateService certificateService;
     @Resource
+    private ExamPracticeService practiceService;
+    @Resource
+    private ExamUserFavoriteService userFavoriteService;
+    @Resource
     private SecurityFrameworkService securityFrameworkService;
 
     @GetMapping("/get-summary")
-    @Operation(summary = "查询首页汇总", description = "包含指标、近 30 天趋势与待办")
+    @Operation(summary = "查询首页汇总", description = "包含指标、近 30 天趋势、待办与热度排行")
     @PreAuthorize("@ss.hasPermission('exam:home:query')")
     public CommonResult<ExamHomeRespVO> getHomeSummary() {
         // 1. 待阅卷
@@ -106,6 +118,8 @@ public class ExamHomeController {
         respVO.setMonthCertificateCount(monthCertificateCount).setExpiringCertificateCount(expiringCertificateCount);
         // 5. 趋势
         respVO.setTrends(buildTrendList());
+        // 6. 热度排行
+        respVO.setHotExams(buildHotExamList()).setHotBanks(buildHotBankList(banks));
         return success(respVO);
     }
 
@@ -160,6 +174,28 @@ public class ExamHomeController {
                     .setCandidateCount(candidateCountMap.getOrDefault(exam.getId(), 0L))
                     .setSubmittedCount(submittedCount);
         });
+    }
+
+    /**
+     * 构建热门考试列表：只统计已发布、已归档的考试
+     */
+    private List<ExamHomeRespVO.HotExam> buildHotExamList() {
+        List<ExamExaminationDO> exams = examService.getPublishedExamList();
+        Map<Long, Long> attemptUserCountMap = answerService.getAttemptUserCountMap();
+        Map<Long, Long> favoriteCountMap = userFavoriteService.getFavoriteCountMapByBizType(
+                ExamFavoriteBizTypeEnum.EXAM.getType());
+        return ExamHomeUtils.getHotExamList(exams, attemptUserCountMap, favoriteCountMap, HOT_LIMIT);
+    }
+
+    /**
+     * 构建热门题库列表：只统计启用且开放刷题的题库
+     */
+    private List<ExamHomeRespVO.HotBank> buildHotBankList(List<ExamBankDO> enableBanks) {
+        List<ExamBankDO> banks = filterList(enableBanks, bank -> Boolean.TRUE.equals(bank.getPracticeEnabled()));
+        Map<Long, Long> practiceUserCountMap = practiceService.getPracticeUserCountMap();
+        Map<Long, Long> favoriteCountMap = userFavoriteService.getFavoriteCountMapByBizType(
+                ExamFavoriteBizTypeEnum.BANK.getType());
+        return ExamHomeUtils.getHotBankList(banks, practiceUserCountMap, favoriteCountMap, HOT_LIMIT);
     }
 
     /**
