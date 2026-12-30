@@ -18,13 +18,37 @@ public class TDengineTableField {
      */
     public static final String FIELD_TS = "ts";
 
+    /**
+     * 字段类型：8 位整数
+     */
     public static final String TYPE_TINYINT = "TINYINT";
+    /**
+     * 字段类型：32 位整数
+     */
     public static final String TYPE_INT = "INT";
+    /**
+     * 字段类型：单精度浮点
+     */
     public static final String TYPE_FLOAT = "FLOAT";
+    /**
+     * 字段类型：双精度浮点
+     */
     public static final String TYPE_DOUBLE = "DOUBLE";
+    /**
+     * 字段类型：布尔
+     */
     public static final String TYPE_BOOL = "BOOL";
+    /**
+     * 字段类型：Unicode 字符串
+     */
     public static final String TYPE_NCHAR = "NCHAR";
+    /**
+     * 字段类型：变长字符串
+     */
     public static final String TYPE_VARCHAR = "VARCHAR";
+    /**
+     * 字段类型：时间戳
+     */
     public static final String TYPE_TIMESTAMP = "TIMESTAMP";
 
     /**

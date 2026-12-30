@@ -16,11 +16,11 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface HrmRecruitPostTypeService {
 
     /**
-     * 校验招聘职位类型是否存在
+     * 校验招聘职位类型是否存在且启用
      *
      * @param id 招聘职位类型编号
      */
-    void validateRecruitPostTypeExists(Long id);
+    void validateRecruitPostTypeExistsAndEnable(Long id);
 
     /**
      * 获得招聘职位类型列表

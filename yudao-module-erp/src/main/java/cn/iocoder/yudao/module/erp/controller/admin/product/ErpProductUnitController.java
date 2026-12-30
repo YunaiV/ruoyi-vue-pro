@@ -92,10 +92,11 @@ public class ErpProductUnitController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "查询产品单位精简列表", description = "只包含被开启的单位，主要用于前端的下拉选项")
+    @Operation(summary = "查询产品单位精简列表", description = "包含启用和停用的单位，主要用于前端的下拉选项")
     public CommonResult<List<ErpProductUnitRespVO>> getSimpleProductUnitList() {
-        List<ErpProductUnitDO> list = productUnitService.getProductUnitListByStatus(CommonStatusEnum.ENABLE.getStatus());
-        return success(convertList(list, unit -> new ErpProductUnitRespVO().setId(unit.getId()).setName(unit.getName())));
+        List<ErpProductUnitDO> list = productUnitService.getProductUnitListByStatus(null);
+        return success(convertList(list, unit -> new ErpProductUnitRespVO().setId(unit.getId())
+                .setName(unit.getName()).setStatus(unit.getStatus())));
     }
 
     @GetMapping("/export-excel")

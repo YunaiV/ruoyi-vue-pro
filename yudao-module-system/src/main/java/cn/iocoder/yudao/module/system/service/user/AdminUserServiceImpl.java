@@ -46,6 +46,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -71,11 +72,18 @@ import static cn.iocoder.yudao.module.system.enums.LogRecordConstants.*;
  * @author 芋道源码
  */
 @Service("adminUserService")
+@Validated
 @Slf4j
 public class AdminUserServiceImpl implements AdminUserService {
 
+    /**
+     * 用户初始密码的参数配置键
+     */
     static final String USER_INIT_PASSWORD_KEY = "system.user.init-password";
 
+    /**
+     * 是否开启用户注册的参数配置键
+     */
     static final String USER_REGISTER_ENABLED_KEY = "system.user.register-enabled";
 
     @Resource

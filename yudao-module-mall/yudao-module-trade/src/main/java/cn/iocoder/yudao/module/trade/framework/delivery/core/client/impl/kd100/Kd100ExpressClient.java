@@ -39,6 +39,9 @@ import static cn.iocoder.yudao.module.trade.framework.delivery.core.client.conve
 @AllArgsConstructor
 public class Kd100ExpressClient implements ExpressClient {
 
+    /**
+     * 实时查询物流的接口地址
+     */
     private static final String REAL_TIME_QUERY_URL = "https://poll.kuaidi100.com/poll/query.do";
 
     private final RestTemplate restTemplate;

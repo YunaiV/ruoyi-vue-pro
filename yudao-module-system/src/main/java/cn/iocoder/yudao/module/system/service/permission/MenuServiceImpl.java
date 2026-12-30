@@ -85,9 +85,7 @@ public class MenuServiceImpl implements MenuService {
             allEntries = true) // allEntries 清空所有缓存，因为 permission 如果变更，涉及到新老两个 permission。直接清理，简单有效
     public void updateMenu(MenuSaveReqVO updateReqVO) {
         // 校验更新的菜单是否存在
-        if (menuMapper.selectById(updateReqVO.getId()) == null) {
-            throw exception(MENU_NOT_EXISTS);
-        }
+        validateMenuExists(updateReqVO.getId());
         // 校验父菜单存在
         validateParentMenu(updateReqVO.getParentId(), updateReqVO.getId());
         // 校验菜单（自己）
@@ -106,13 +104,9 @@ public class MenuServiceImpl implements MenuService {
             allEntries = true) // allEntries 清空所有缓存，因为此时不知道 id 对应的 permission 是多少。直接清理，简单有效
     public void deleteMenu(Long id) {
         // 校验是否还有子菜单
-        if (menuMapper.selectCountByParentId(id) > 0) {
-            throw exception(MENU_EXISTS_CHILDREN);
-        }
+        validateMenuNoChildren(id);
         // 校验删除的菜单是否存在
-        if (menuMapper.selectById(id) == null) {
-            throw exception(MENU_NOT_EXISTS);
-        }
+        validateMenuExists(id);
         // 标记删除
         menuMapper.deleteById(id);
         // 删除授予给角色的权限
@@ -125,11 +119,7 @@ public class MenuServiceImpl implements MenuService {
             allEntries = true) // allEntries 清空所有缓存，因为 Spring Cache 不支持按照 ids 批量删除
     public void deleteMenuList(List<Long> ids) {
         // 校验是否还有子菜单
-        ids.forEach(id -> {
-            if (menuMapper.selectCountByParentId(id) > 0) {
-                throw exception(MENU_EXISTS_CHILDREN);
-            }
-        });
+        ids.forEach(this::validateMenuNoChildren);
 
         // 标记删除
         menuMapper.deleteByIds(ids);
@@ -239,6 +229,20 @@ public class MenuServiceImpl implements MenuService {
         List<MenuDO> menus = new ArrayList<>(ids.size());
         CollUtil.split(new LinkedHashSet<>(ids), 1000).forEach(batchIds -> menus.addAll(menuMapper.selectByIds(batchIds)));
         return menus;
+    }
+
+    @VisibleForTesting
+    void validateMenuExists(Long id) {
+        if (menuMapper.selectById(id) == null) {
+            throw exception(MENU_NOT_EXISTS);
+        }
+    }
+
+    @VisibleForTesting
+    void validateMenuNoChildren(Long id) {
+        if (menuMapper.selectCountByParentId(id) > 0) {
+            throw exception(MENU_EXISTS_CHILDREN);
+        }
     }
 
     /**

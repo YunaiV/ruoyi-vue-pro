@@ -59,6 +59,7 @@ public class FmsLedgerController {
 
     @GetMapping("/detail/subject-list")
     @Operation(summary = "查询指定期间有发生额的明细账科目列表")
+    @PreAuthorize("@ss.hasPermission('fms:ledger:detail:query')")
     public CommonResult<List<FmsSubjectRespVO>> getDetailSubjectList(@Valid FmsLedgerListReqVO listReqVO) {
         List<FmsSubjectDO> list = ledgerService.getDetailSubjectList(listReqVO, getLoginUserId());
         return success(convertList(list, subject -> new FmsSubjectRespVO().setId(subject.getId())

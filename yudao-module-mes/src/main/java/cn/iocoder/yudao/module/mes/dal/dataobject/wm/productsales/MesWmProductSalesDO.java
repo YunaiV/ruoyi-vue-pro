@@ -42,7 +42,7 @@ public class MesWmProductSalesDO extends BaseDO {
      */
     private String name;
     /**
-     * 客户ID
+     * 客户 ID
      *
      * 关联 {@link MesMdClientDO#getId()}
      */

@@ -25,7 +25,13 @@ import static org.mockito.Mockito.*;
  */
 public class MemberServiceImplTest extends BaseMockitoUnitTest {
 
+    /**
+     * 项目基础包名，用于拼出 MemberUserApi 的类名
+     */
     private static final String BASE_PACKAGE = "cn.iocoder.yudao";
+    /**
+     * MemberUserApi 的类名
+     */
     private static final String MEMBER_USER_API_CLASS_NAME = "cn.iocoder.yudao.module.member.api.user.MemberUserApi";
 
     @InjectMocks
@@ -164,7 +170,13 @@ public class MemberServiceImplTest extends BaseMockitoUnitTest {
      */
     public static class FakeMemberUserRespDTO {
 
+        /**
+         * 手机号
+         */
         private final String mobile;
+        /**
+         * 邮箱
+         */
         private final String email;
 
         public FakeMemberUserRespDTO(String mobile, String email) {

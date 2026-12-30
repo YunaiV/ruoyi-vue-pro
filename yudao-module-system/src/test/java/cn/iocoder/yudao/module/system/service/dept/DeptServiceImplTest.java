@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.system.controller.admin.dept.vo.dept.DeptSaveReqV
 import cn.iocoder.yudao.module.system.dal.dataobject.dept.DeptDO;
 import cn.iocoder.yudao.module.system.dal.mysql.dept.DeptMapper;
 import cn.iocoder.yudao.module.system.service.permission.PermissionService;
+import cn.iocoder.yudao.module.system.service.user.AdminUserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.SetUtils.asSet;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
@@ -52,6 +54,8 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
 
     @MockitoBean
     private PermissionService permissionService;
+    @MockitoBean
+    private AdminUserService adminUserService;
 
     @Test
     public void testCreateDept() {
@@ -72,6 +76,59 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateDept_leaderUserIdNull() {
+        // 准备参数
+        DeptSaveReqVO reqVO = randomPojo(DeptSaveReqVO.class, o -> {
+            o.setId(null); // 防止 id 被设置
+            o.setParentId(DeptDO.PARENT_ID_ROOT);
+            o.setLeaderUserId(null);
+            o.setStatus(randomCommonStatus());
+        });
+
+        // 调用
+        Long deptId = deptService.createDept(reqVO);
+        // 断言：负责人选填，为空时不校验用户
+        assertNull(deptMapper.selectById(deptId).getLeaderUserId());
+        verifyNoInteractions(adminUserService);
+    }
+
+    @Test
+    public void testCreateDept_leaderUserDisabled() {
+        // 准备参数
+        DeptSaveReqVO reqVO = randomPojo(DeptSaveReqVO.class, o -> {
+            o.setId(null); // 防止 id 被设置
+            o.setParentId(DeptDO.PARENT_ID_ROOT);
+            o.setStatus(randomCommonStatus());
+        });
+        // mock 方法
+        when(adminUserService.validateUser(eq(reqVO.getLeaderUserId())))
+                .thenThrow(exception(USER_IS_DISABLE, "芋道"));
+
+        // 调用，并断言异常
+        assertServiceException(() -> deptService.createDept(reqVO), USER_IS_DISABLE, "芋道");
+        // 断言：部门未被新增
+        assertNull(deptMapper.selectByParentIdAndName(reqVO.getParentId(), reqVO.getName()));
+    }
+
+    @Test
+    public void testCreateDept_parentDisabled() {
+        // mock 数据
+        DeptDO parentDept = randomPojo(DeptDO.class, o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        deptMapper.insert(parentDept);
+        // 准备参数
+        DeptSaveReqVO reqVO = randomPojo(DeptSaveReqVO.class, o -> {
+            o.setId(null); // 防止 id 被设置
+            o.setParentId(parentDept.getId());
+            o.setStatus(randomCommonStatus());
+        });
+
+        // 调用，并断言异常
+        assertServiceException(() -> deptService.createDept(reqVO), DEPT_NOT_ENABLE, parentDept.getName());
+        // 断言：部门未被新增
+        assertNull(deptMapper.selectByParentIdAndName(reqVO.getParentId(), reqVO.getName()));
+    }
+
+    @Test
     public void testUpdateDept() {
         // mock 数据
         DeptDO dbDeptDO = randomPojo(DeptDO.class, o -> o.setStatus(randomCommonStatus()));
@@ -89,6 +146,51 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
         // 断言
         DeptDO deptDO = deptMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, deptDO);
+    }
+
+    @Test
+    public void testUpdateDept_leaderUserDisabled() {
+        // mock 数据
+        DeptDO dbDeptDO = randomPojo(DeptDO.class, o -> o.setStatus(randomCommonStatus()));
+        deptMapper.insert(dbDeptDO);
+        // 准备参数（负责人未改动）
+        DeptSaveReqVO reqVO = randomPojo(DeptSaveReqVO.class, o -> {
+            o.setId(dbDeptDO.getId());
+            o.setParentId(DeptDO.PARENT_ID_ROOT);
+            o.setLeaderUserId(dbDeptDO.getLeaderUserId());
+            o.setStatus(randomCommonStatus());
+        });
+        // mock 方法
+        when(adminUserService.validateUser(eq(dbDeptDO.getLeaderUserId())))
+                .thenThrow(exception(USER_IS_DISABLE, "芋道"));
+
+        // 调用，并断言异常
+        assertServiceException(() -> deptService.updateDept(reqVO), USER_IS_DISABLE, "芋道");
+        // 断言：部门未被更新
+        assertEquals(dbDeptDO.getName(), deptMapper.selectById(dbDeptDO.getId()).getName());
+    }
+
+    @Test
+    public void testUpdateDept_parentDisabled() {
+        // mock 数据
+        DeptDO parentDept = randomPojo(DeptDO.class, o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        deptMapper.insert(parentDept);
+        DeptDO dbDeptDO = randomPojo(DeptDO.class, o -> {
+            o.setParentId(parentDept.getId());
+            o.setStatus(randomCommonStatus());
+        });
+        deptMapper.insert(dbDeptDO);
+        // 准备参数（父部门未改动）
+        DeptSaveReqVO reqVO = randomPojo(DeptSaveReqVO.class, o -> {
+            o.setId(dbDeptDO.getId());
+            o.setParentId(dbDeptDO.getParentId());
+            o.setStatus(randomCommonStatus());
+        });
+
+        // 调用，并断言异常
+        assertServiceException(() -> deptService.updateDept(reqVO), DEPT_NOT_ENABLE, parentDept.getName());
+        // 断言：部门未被更新
+        assertEquals(dbDeptDO.getName(), deptMapper.selectById(dbDeptDO.getId()).getName());
     }
 
     @Test
@@ -299,6 +401,22 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testValidateParentDept_success() {
+        // mock 数据
+        DeptDO parentDept = randomPojo(DeptDO.class, o -> {
+            o.setParentId(DeptDO.PARENT_ID_ROOT);
+            o.setStatus(CommonStatusEnum.ENABLE.getStatus());
+        });
+        deptMapper.insert(parentDept);
+        // 准备参数
+        Long id = randomLongId();
+        Long parentId = parentDept.getId();
+
+        // 调用，并断言
+        assertDoesNotThrow(() -> deptService.validateParentDept(id, parentId));
+    }
+
+    @Test
     public void testValidateParentDept_parentError() {
         // 准备参数
         Long id = randomLongId();
@@ -316,6 +434,7 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
         // mock 数据（子节点）
         DeptDO childDept = randomPojo(DeptDO.class, o -> {
             o.setParentId(parentDept.getId());
+            o.setStatus(CommonStatusEnum.ENABLE.getStatus());
         });
         deptMapper.insert(childDept);
         // 准备参数

@@ -111,7 +111,7 @@ public class ErpCustomerServiceImpl implements ErpCustomerService {
 
     @Override
     public List<ErpCustomerDO> getCustomerListByStatus(Integer status) {
-        return customerMapper.selectListByStatus(status);
+        return status == null ? customerMapper.selectList() : customerMapper.selectListByStatus(status);
     }
 
     @Override

@@ -16,6 +16,7 @@ import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpWarehouseService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import com.github.yulichang.autoconfigure.MybatisPlusJoinAutoConfiguration;
 import jakarta.annotation.Resource;
@@ -65,6 +66,8 @@ public class ErpPurchaseInServiceImplIntegrationTest extends BaseDbAndRedisUnitT
     private ErpPurchaseOrderService purchaseOrderService;
     @MockitoBean
     private ErpAccountService accountService;
+    @MockitoBean
+    private ErpWarehouseService warehouseService;
     @MockitoBean
     private ErpStockRecordService stockRecordService;
 

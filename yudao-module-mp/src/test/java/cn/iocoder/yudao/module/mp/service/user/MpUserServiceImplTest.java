@@ -46,14 +46,29 @@ import static org.mockito.Mockito.when;
 @Import(MpUserServiceImpl.class)
 public class MpUserServiceImplTest extends BaseDbUnitTest {
 
+    /**
+     * 当前公众号账号编号
+     */
     private static final Long ACCOUNT_ID = 1L;
+    /**
+     * 当前公众号的 appId
+     */
     private static final String APP_ID = "wx_app";
+    /**
+     * 其它公众号账号编号
+     */
     private static final Long OTHER_ACCOUNT_ID = 2L;
+    /**
+     * 其它公众号的 appId
+     */
     private static final String OTHER_APP_ID = "wx_other";
     /**
      * 关注时间：公众号平台返回的是秒级时间戳，落库按系统时区转换
      */
     private static final Long SUBSCRIBE_TIMESTAMP = 1700000000L;
+    /**
+     * 关注时间
+     */
     private static final LocalDateTime SUBSCRIBE_TIME = LocalDateTime.ofInstant(
             Instant.ofEpochSecond(SUBSCRIBE_TIMESTAMP), ZoneId.systemDefault());
 

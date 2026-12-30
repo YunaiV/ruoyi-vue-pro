@@ -39,7 +39,7 @@ public class MesWmMiscIssueLineDO extends BaseDO {
      */
     private Long issueId;
     /**
-     * 来源单据行ID
+     * 来源单据行 ID
      */
     private Long sourceDocLineId;
     /**

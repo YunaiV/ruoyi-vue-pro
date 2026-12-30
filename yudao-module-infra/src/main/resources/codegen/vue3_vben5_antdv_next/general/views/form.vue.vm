@@ -203,7 +203,9 @@ const [Modal, modalApi] = useVbenModal<{ id?: number }>({
       return;
     }
 #else
-    if (!data?.id) return;
+    if (!data?.id) {
+      return;
+    }
 #end
     formData.value = { id: data.id };
     modalApi.lock();

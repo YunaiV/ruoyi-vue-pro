@@ -64,7 +64,7 @@ public interface FmsAuxiliaryItemMapper extends BaseMapperX<FmsAuxiliaryItemDO> 
         return selectList(new LambdaQueryWrapperX<FmsAuxiliaryItemDO>()
                 .eq(FmsAuxiliaryItemDO::getAccountSetId, accountSetId)
                 .eq(FmsAuxiliaryItemDO::getAuxiliaryTypeId, auxiliaryTypeId)
-                .eq(FmsAuxiliaryItemDO::getStatus, status)
+                .eqIfPresent(FmsAuxiliaryItemDO::getStatus, status)
                 .orderByAsc(FmsAuxiliaryItemDO::getCode)
                 .orderByAsc(FmsAuxiliaryItemDO::getId));
     }

@@ -56,10 +56,25 @@ public class IotDevicePropertyQuestDBDAO implements IotDevicePropertyDAO {
      */
     public static final String COLUMN_PREFIX_DATE = "d_";
 
+    /**
+     * 字段类型：长整数
+     */
     public static final String TYPE_LONG = "LONG";
+    /**
+     * 字段类型：单精度浮点
+     */
     public static final String TYPE_FLOAT = "FLOAT";
+    /**
+     * 字段类型：双精度浮点
+     */
     public static final String TYPE_DOUBLE = "DOUBLE";
+    /**
+     * 字段类型：变长字符串
+     */
     public static final String TYPE_VARCHAR = "VARCHAR";
+    /**
+     * 字段类型：时间戳
+     */
     public static final String TYPE_TIMESTAMP = "TIMESTAMP";
 
     /**

@@ -31,6 +31,7 @@ import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomString;
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.MAIL_TEMPLATE_CODE_EXISTS;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.MAIL_TEMPLATE_DISABLE;
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.MAIL_TEMPLATE_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -256,6 +257,39 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
         MailTemplateDO mailTemplate = mailTemplateService.getMailTemplateByCodeFromCache(code);
         // 断言
         assertPojoEquals(dbMailTemplate, mailTemplate);
+    }
+
+    @Test
+    public void testValidateMailTemplateEnabled_success() {
+        // mock 数据
+        MailTemplateDO dbMailTemplate = randomPojo(MailTemplateDO.class,
+                o -> o.setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        mailTemplateMapper.insert(dbMailTemplate);
+
+        // 调用，并断言
+        assertDoesNotThrow(() -> mailTemplateService.validateMailTemplateEnabled(dbMailTemplate.getCode()));
+    }
+
+    @Test
+    public void testValidateMailTemplateEnabled_notExists() {
+        // 准备参数
+        String code = randomString();
+
+        // 调用，并断言异常
+        assertServiceException(() -> mailTemplateService.validateMailTemplateEnabled(code),
+                MAIL_TEMPLATE_NOT_EXISTS);
+    }
+
+    @Test
+    public void testValidateMailTemplateEnabled_disable() {
+        // mock 数据
+        MailTemplateDO dbMailTemplate = randomPojo(MailTemplateDO.class,
+                o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        mailTemplateMapper.insert(dbMailTemplate);
+
+        // 调用，并断言异常
+        assertServiceException(() -> mailTemplateService.validateMailTemplateEnabled(dbMailTemplate.getCode()),
+                MAIL_TEMPLATE_DISABLE, dbMailTemplate.getName());
     }
 
     @Test

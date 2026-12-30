@@ -24,7 +24,7 @@ public class BpmTaskApproveReqVO {
     @Schema(description = "附件", example = "[https://test.yudao.iocoder.cn/20260609/test.txt]")
     private List<String> attachments;
 
-    @Schema(description = "变量实例（动态表单）", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "变量实例（动态表单）")
     private Map<String, Object> variables;
 
     @Schema(description = "下一个节点审批人", example = "{nodeId:[1, 2]}")

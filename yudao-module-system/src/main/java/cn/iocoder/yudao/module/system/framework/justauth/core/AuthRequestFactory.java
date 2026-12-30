@@ -111,7 +111,7 @@ public class AuthRequestFactory {
     private final AuthStateCache authStateCache;
 
     /**
-     * 返回当前Oauth列表
+     * 返回当前 Oauth 列表
      *
      * @return Oauth列表
      */

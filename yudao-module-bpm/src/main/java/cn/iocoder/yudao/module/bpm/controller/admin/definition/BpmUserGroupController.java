@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.bpm.controller.admin.definition;
 
-import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -81,10 +80,11 @@ public class BpmUserGroupController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "查询用户组精简列表", description = "只包含被开启的用户组，主要用于前端的下拉选项")
+    @Operation(summary = "查询用户组精简列表", description = "包含启用和停用的用户组，主要用于前端的下拉选项")
     public CommonResult<List<BpmUserGroupRespVO>> getSimpleUserGroupList() {
-        List<BpmUserGroupDO> list = userGroupService.getUserGroupListByStatus(CommonStatusEnum.ENABLE.getStatus());
-        return success(convertList(list, group -> new BpmUserGroupRespVO().setId(group.getId()).setName(group.getName())));
+        List<BpmUserGroupDO> list = userGroupService.getUserGroupListByStatus(null);
+        return success(convertList(list, group -> new BpmUserGroupRespVO()
+                .setId(group.getId()).setName(group.getName()).setStatus(group.getStatus())));
     }
 
 }

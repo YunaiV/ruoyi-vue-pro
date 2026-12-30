@@ -27,8 +27,14 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class DeepSeekOcrModelTest {
 
+    /**
+     * 测试用的 API Key
+     */
     private static final String API_KEY = "sk-deepseek-test-key-789";
 
+    /**
+     * 测试用的图片
+     */
     private static final byte[] IMAGE = ResourceUtil.readBytes("ocr/yudao-ocr-2026.png");
 
     private OcrStubServer server;

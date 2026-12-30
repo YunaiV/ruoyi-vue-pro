@@ -68,7 +68,13 @@ import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.SUBJECT_NOT_E
 @Validated
 public class FmsReportCommonServiceImpl implements FmsReportCommonService {
 
+    /**
+     * 会计期间的月份格式
+     */
     private static final DateTimeFormatter MONTH_FORMATTER = DatePattern.NORM_MONTH_FORMATTER;
+    /**
+     * 行次公式里的单个行次引用，例如 +L1
+     */
     private static final Pattern LINE_FORMULA_PATTERN = Pattern.compile("([+-]?)(L\\d+)");
 
     @Resource

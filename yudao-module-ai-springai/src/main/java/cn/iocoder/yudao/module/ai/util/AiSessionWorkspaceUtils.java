@@ -71,6 +71,9 @@ public class AiSessionWorkspaceUtils {
      * 压缩包里不解压的系统文件：macOS 打包时附带的资源目录、目录属性
      */
     private static final String ZIP_IGNORED_DIRECTORY = "__MACOSX/";
+    /**
+     * 压缩包里不解压的系统文件名：macOS 的目录属性文件
+     */
     private static final String ZIP_IGNORED_NAME = ".DS_Store";
     /**
      * 压缩包文件名的备选编码：Windows 上的压缩工具常用 GBK

@@ -46,7 +46,7 @@ public class ImGroupMemberDO extends BaseDO {
     /**
      * 用户编号
      * <p>
-     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
+     * 关联 AdminUserDO 的 id 字段
      */
     private Long userId;
     /**
@@ -84,9 +84,9 @@ public class ImGroupMemberDO extends BaseDO {
      */
     private Integer addSource;
     /**
-     * 邀请人用户编号
+     * 邀请人用户编号；用户主动申请进群时为 NULL
      * <p>
-     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}；用户主动申请进群时为 NULL
+     * 关联 AdminUserDO 的 id 字段
      */
     private Long inviterUserId;
     /**

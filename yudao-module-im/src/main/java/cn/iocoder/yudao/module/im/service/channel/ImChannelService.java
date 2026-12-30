@@ -56,6 +56,13 @@ public interface ImChannelService {
     @SuppressWarnings("UnusedReturnValue")
     ImChannelDO validateChannelExists(Long id);
 
+    /**
+     * 校验频道存在且启用
+     *
+     * @param id 频道编号
+     */
+    void validateChannelExistsAndEnable(Long id);
+
     // ==================== 管理后台 ====================
 
     /**
@@ -73,6 +80,13 @@ public interface ImChannelService {
      * @return 频道
      */
     ImChannelDO getChannel(Long id);
+
+    /**
+     * 查询全部频道列表，包含启用和停用，按 sort 升序
+     *
+     * @return 频道列表
+     */
+    List<ImChannelDO> getChannelList();
 
     /**
      * 新增频道

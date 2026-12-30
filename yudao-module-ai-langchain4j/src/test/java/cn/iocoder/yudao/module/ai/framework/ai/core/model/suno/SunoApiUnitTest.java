@@ -47,8 +47,17 @@ import static org.mockito.Mockito.*;
  */
 public class SunoApiUnitTest extends BaseMockitoUnitTest {
 
+    /**
+     * 测试用的接口地址
+     */
     private static final String BASE_URL = "https://relay.example.com/";
+    /**
+     * 测试用的 API Key
+     */
     private static final String API_KEY = "test-suno-key";
+    /**
+     * 测试用的 APIMax 接口地址
+     */
     private static final String APIMAX_BASE_URL = "https://api.apimax.ai";
 
     @Mock

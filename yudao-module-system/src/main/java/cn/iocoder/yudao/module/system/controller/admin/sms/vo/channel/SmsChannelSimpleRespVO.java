@@ -16,4 +16,7 @@ public class SmsChannelSimpleRespVO {
     @Schema(description = "渠道编码，参见 SmsChannelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "ALIYUN")
     private String code;
 
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    private Integer status;
+
 }

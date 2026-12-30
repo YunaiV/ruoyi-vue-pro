@@ -33,8 +33,17 @@ import static org.mockito.Mockito.when;
  */
 public class IotTopicDataRuleActionTest extends BaseMockitoUnitTest {
 
+    /**
+     * 来源设备编号
+     */
     private static final Long SOURCE_DEVICE_ID = 1L;
+    /**
+     * 产品编号
+     */
     private static final Long PRODUCT_ID = 100L;
+    /**
+     * 其它产品编号
+     */
     private static final Long OTHER_PRODUCT_ID = 200L;
 
     @InjectMocks

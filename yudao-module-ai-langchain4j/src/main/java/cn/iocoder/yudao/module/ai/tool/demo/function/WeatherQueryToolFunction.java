@@ -25,6 +25,9 @@ import static cn.hutool.core.date.DatePattern.NORM_DATETIME_PATTERN;
 public class WeatherQueryToolFunction
         implements Function<WeatherQueryToolFunction.Request, WeatherQueryToolFunction.Response> {
 
+    /**
+     * 随机返回的天气状况，仅用于演示
+     */
     private static final String[] WEATHER_CONDITIONS = { "晴朗", "多云", "阴天", "小雨", "大雨", "雷雨", "小雪", "大雪" };
 
     @Data

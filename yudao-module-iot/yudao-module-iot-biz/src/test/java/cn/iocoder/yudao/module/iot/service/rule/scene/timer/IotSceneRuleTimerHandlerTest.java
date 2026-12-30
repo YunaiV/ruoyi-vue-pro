@@ -45,7 +45,7 @@ public class IotSceneRuleTimerHandlerTest extends BaseMockitoUnitTest {
         // 创建定时触发器
         IotSceneRuleDO.Trigger timerTrigger = new IotSceneRuleDO.Trigger();
         timerTrigger.setType(IotSceneRuleTriggerTypeEnum.TIMER.getType());
-        timerTrigger.setCronExpression("0 0 12 * * ?"); // 每天中午12点
+        timerTrigger.setCronExpression("0 0 12 * * ?"); // 每天中午 12 点
         sceneRule.setTriggers(ListUtil.toList(timerTrigger));
 
         // 调用

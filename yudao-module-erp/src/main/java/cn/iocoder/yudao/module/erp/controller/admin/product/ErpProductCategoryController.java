@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.module.erp.controller.admin.product.vo.category.ErpProductCategoryImportExcelVO;
 import cn.iocoder.yudao.module.erp.controller.admin.product.vo.category.ErpProductCategoryListReqVO;
@@ -90,12 +91,15 @@ public class ErpProductCategoryController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "查询产品分类精简列表", description = "只包含被开启的分类，主要用于前端的下拉选项")
-    public CommonResult<List<ErpProductCategoryRespVO>> getSimpleProductCategoryList() {
+    @Operation(summary = "查询产品分类精简列表", description = "默认包含启用和停用的分类，可按状态筛选，主要用于前端的下拉选项")
+    @Parameter(name = "status", description = "状态，参见 CommonStatusEnum 枚举，不传时返回全部", example = "0")
+    public CommonResult<List<ErpProductCategoryRespVO>> getSimpleProductCategoryList(
+            @RequestParam(value = "status", required = false) @InEnum(CommonStatusEnum.class) Integer status) {
         List<ErpProductCategoryDO> list = productCategoryService.getProductCategoryList(
-                new ErpProductCategoryListReqVO().setStatus(CommonStatusEnum.ENABLE.getStatus()));
+                new ErpProductCategoryListReqVO().setStatus(status));
         return success(convertList(list, category -> new ErpProductCategoryRespVO()
-                .setId(category.getId()).setName(category.getName()).setParentId(category.getParentId())));
+                .setId(category.getId()).setName(category.getName()).setParentId(category.getParentId())
+                .setStatus(category.getStatus())));
     }
 
     @GetMapping("/export-excel")

@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.product.controller.admin.brand;
 
-import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -75,10 +74,9 @@ public class ProductBrandController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "查询品牌精简列表", description = "主要用于前端的下拉选项")
+    @Operation(summary = "查询品牌精简列表", description = "包含启用和停用的品牌，主要用于前端的下拉选项")
     public CommonResult<List<ProductBrandSimpleRespVO>> getSimpleBrandList() {
-        // 查询品牌列表，只要开启状态的
-        List<ProductBrandDO> list = brandService.getBrandListByStatus(CommonStatusEnum.ENABLE.getStatus());
+        List<ProductBrandDO> list = brandService.getBrandListByStatus(null);
         return success(BeanUtils.toBean(list, ProductBrandSimpleRespVO.class));
     }
 

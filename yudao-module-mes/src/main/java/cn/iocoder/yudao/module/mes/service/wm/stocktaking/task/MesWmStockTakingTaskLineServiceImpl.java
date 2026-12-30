@@ -24,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
@@ -163,6 +165,14 @@ public class MesWmStockTakingTaskLineServiceImpl implements MesWmStockTakingTask
     @Override
     public List<MesWmStockTakingTaskLineDO> getStockTakingTaskLineListByTaskId(Long taskId) {
         return stockTakingTaskLineMapper.selectListByTaskId(taskId);
+    }
+
+    @Override
+    public List<MesWmStockTakingTaskLineDO> getStockTakingTaskLineListByMaterialStockIds(Collection<Long> materialStockIds) {
+        if (CollUtil.isEmpty(materialStockIds)) {
+            return Collections.emptyList();
+        }
+        return stockTakingTaskLineMapper.selectListByMaterialStockIds(materialStockIds);
     }
 
     @Override

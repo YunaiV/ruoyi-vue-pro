@@ -9,6 +9,9 @@ import java.util.concurrent.ThreadPoolExecutor;
 @Configuration(proxyBeanMethods = false)
 public class PayJobConfiguration {
 
+    /**
+     * 支付通知线程池的 Bean 名称
+     */
     public static final String NOTIFY_THREAD_POOL_TASK_EXECUTOR = "NOTIFY_THREAD_POOL_TASK_EXECUTOR";
 
     @Bean(NOTIFY_THREAD_POOL_TASK_EXECUTOR)

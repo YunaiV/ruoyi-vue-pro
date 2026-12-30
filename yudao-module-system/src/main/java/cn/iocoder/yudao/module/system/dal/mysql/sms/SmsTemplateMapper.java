@@ -38,7 +38,8 @@ public interface SmsTemplateMapper extends BaseMapperX<SmsTemplateDO> {
     }
 
     default List<SmsTemplateDO> selectListByStatus(Integer status) {
-        return selectList(SmsTemplateDO::getStatus, status);
+        return selectList(new LambdaQueryWrapperX<SmsTemplateDO>()
+                .eqIfPresent(SmsTemplateDO::getStatus, status));
     }
 
 }

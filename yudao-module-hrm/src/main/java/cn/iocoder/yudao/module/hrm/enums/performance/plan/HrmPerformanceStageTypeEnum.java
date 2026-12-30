@@ -30,9 +30,15 @@ public enum HrmPerformanceStageTypeEnum implements ArrayValuable<Integer> {
     EXECUTING(9, "执行中"),
     END(10, "结束");
 
+    /**
+     * 全部类型值，用于参数校验
+     */
     public static final Integer[] ARRAYS = Arrays.stream(values())
             .map(HrmPerformanceStageTypeEnum::getType).toArray(Integer[]::new);
 
+    /**
+     * 评分类的阶段类型
+     */
     public static final List<Integer> REVIEW_TYPES = Collections.unmodifiableList(Arrays.asList(
             SELF_SCORE.getType(), OTHER_SCORE.getType()));
 

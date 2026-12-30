@@ -90,7 +90,7 @@ public class ImGroupRequestServiceImpl implements ImGroupRequestService {
         if (!Boolean.TRUE.equals(group.getJoinApproval())) {
             // 入群前校验人数上限
             groupService.validateMemberCountLimit(groupId, 1);
-            // 写群成员；addSource 来自前端入口（搜索 / 二维码 / 分享链接），inviterUserId=null（主动申请）
+            // 写群成员；addSource 来自前端入口（搜索 / 二维码 / 分享链接），inviterUserId = null（主动申请）
             groupMemberService.addGroupMember(groupId, userId,
                     ImGroupMemberRoleEnum.NORMAL.getRole(), reqVO.getAddSource(), null);
             // 推 1510 给全员；payload 含进群者 + 来源，前端按 entrantUserId 局部插入新成员

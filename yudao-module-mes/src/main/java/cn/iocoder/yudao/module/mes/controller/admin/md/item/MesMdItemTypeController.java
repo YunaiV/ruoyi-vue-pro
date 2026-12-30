@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.mes.controller.admin.md.item;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.mes.controller.admin.md.item.vo.type.MesMdItemTypeListReqVO;
 import cn.iocoder.yudao.module.mes.controller.admin.md.item.vo.type.MesMdItemTypeRespVO;
 import cn.iocoder.yudao.module.mes.controller.admin.md.item.vo.type.MesMdItemTypeSaveReqVO;
@@ -80,14 +81,16 @@ public class MesMdItemTypeController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "查询物料产品分类精简列表", description = "只包含被开启的分类，主要用于前端的下拉选项")
-    public CommonResult<List<MesMdItemTypeRespVO>> getSimpleItemTypeList() {
+    @Operation(summary = "查询物料产品分类精简列表", description = "默认包含启用和停用的分类，可按状态筛选，主要用于前端的下拉选项")
+    @Parameter(name = "status", description = "状态，参见 CommonStatusEnum 枚举", example = "0")
+    public CommonResult<List<MesMdItemTypeRespVO>> getSimpleItemTypeList(
+            @RequestParam(value = "status", required = false) @InEnum(CommonStatusEnum.class) Integer status) {
         List<MesMdItemTypeDO> list = itemTypeService.getItemTypeList(
-                new MesMdItemTypeListReqVO().setStatus(CommonStatusEnum.ENABLE.getStatus()));
+                new MesMdItemTypeListReqVO().setStatus(status));
         return success(convertList(list, itemType -> new MesMdItemTypeRespVO()
                 .setId(itemType.getId()).setName(itemType.getName()).setParentId(itemType.getParentId())
                 .setCode(itemType.getCode()).setRemark(itemType.getRemark())
-                .setItemOrProduct(itemType.getItemOrProduct())));
+                .setItemOrProduct(itemType.getItemOrProduct()).setStatus(itemType.getStatus())));
     }
 
 }

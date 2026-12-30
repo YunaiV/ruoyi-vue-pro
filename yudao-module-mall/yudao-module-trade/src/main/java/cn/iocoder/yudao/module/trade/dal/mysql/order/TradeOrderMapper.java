@@ -76,6 +76,7 @@ public interface TradeOrderMapper extends BaseMapperX<TradeOrderDO> {
                 .inIfPresent(TradeOrderDO::getPickUpStoreId, reqVO.getPickUpStoreIds())
                 .likeIfPresent(TradeOrderDO::getPickUpVerifyCode, reqVO.getPickUpVerifyCode())
                 .betweenIfPresent(TradeOrderDO::getCreateTime, reqVO.getCreateTime())
+                .eq(TradeOrderDO::getPayStatus, true) // 只统计已支付的订单，退款不会改变支付状态
                 .groupBy(TradeOrderDO::getRefundStatus)); // 按退款状态分组
     }
 

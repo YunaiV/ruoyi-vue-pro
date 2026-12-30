@@ -232,8 +232,17 @@ public class AfterSaleServiceTest {
     @Nested
     class MockitoTest extends BaseMockitoUnitTest {
 
+        /**
+         * 售后订单编号
+         */
         private static final long AFTER_SALE_ID = 5L;
+        /**
+         * 订单编号
+         */
         private static final long ORDER_ID = 1L;
+        /**
+         * 订单项编号
+         */
         private static final long ORDER_ITEM_ID = 50L;
         /**
          * 售后单绑定的退款单编号
@@ -243,6 +252,9 @@ public class AfterSaleServiceTest {
          * 其它退款单编号，例如说其它支付应用中，相同商户退款编号、金额的退款单
          */
         private static final long OTHER_PAY_REFUND_ID = 600L;
+        /**
+         * 退款金额，单位：分
+         */
         private static final int REFUND_PRICE = 300;
 
         @InjectMocks
@@ -255,6 +267,9 @@ public class AfterSaleServiceTest {
         @Mock
         private TradeOrderUpdateService tradeOrderUpdateService;
 
+        /**
+         * 售后日志工具类的静态 Mock
+         */
         private MockedStatic<AfterSaleLogUtils> afterSaleLogUtilsMockedStatic;
 
         @BeforeEach

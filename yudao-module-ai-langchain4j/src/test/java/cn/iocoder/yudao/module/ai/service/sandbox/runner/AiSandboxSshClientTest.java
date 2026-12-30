@@ -42,6 +42,9 @@ public class AiSandboxSshClientTest extends BaseMockitoUnitTest {
      * 空字节的 SHA-256 摘要，按 OpenSSH 格式（Base64 无填充）
      */
     private static final String EMPTY_FINGERPRINT = "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU";
+    /**
+     * 登录口令，用于校验异常信息不回显凭据
+     */
     private static final String PASSWORD = "secret-pass";
 
     @Mock

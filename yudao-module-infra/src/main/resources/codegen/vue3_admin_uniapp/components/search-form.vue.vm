@@ -88,7 +88,6 @@ const formData = reactive({
 #end
 }) // 搜索表单数据
 
-/** 生成搜索提示 */
 const placeholder = computed(() => {
   const conditions: string[] = []
 #foreach($column in $columns)
@@ -119,7 +118,7 @@ const placeholder = computed(() => {
   #end
 #end
   return conditions.length > 0 ? conditions.join(' | ') : '搜索${table.classComment}'
-})
+}) // 搜索提示
 
 /** 提交搜索条件 */
 function handleSearch() {

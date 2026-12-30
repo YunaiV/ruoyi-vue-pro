@@ -50,7 +50,7 @@ public class MesProAndonRecordDO extends BaseDO {
     /**
      * 发起用户编号
      *
-     * 关联 system_users#id
+     * 关联 AdminUserDO 的 id 字段
      */
     private Long userId;
     /**
@@ -90,7 +90,7 @@ public class MesProAndonRecordDO extends BaseDO {
     /**
      * 处置人编号
      *
-     * 关联 system_users#id
+     * 关联 AdminUserDO 的 id 字段
      */
     private Long handlerUserId;
     /**

@@ -52,6 +52,9 @@ import static cn.iocoder.yudao.module.pay.enums.ErrorCodeConstants.*;
 @Slf4j
 public class PayTransferServiceImpl implements PayTransferService {
 
+    /**
+     * 转账单号的前缀
+     */
     private static final String TRANSFER_NO_PREFIX = "T";
 
     /**

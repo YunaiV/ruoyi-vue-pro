@@ -29,7 +29,7 @@ import cn.iocoder.yudao.module.mes.enums.DictTypeConstants;
 public class MesWmOutsourceIssueDO extends BaseDO {
 
     /**
-     * 发料单ID
+     * 发料单 ID
      */
     @TableId
     private Long id;

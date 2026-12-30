@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.mes.dal.mysql.wm.barcode;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
@@ -46,9 +47,12 @@ public interface MesWmBarcodeMapper extends BaseMapperX<MesWmBarcodeDO> {
     }
 
     default int deleteListByBizTypeAndBizIds(Integer bizType, Collection<Long> bizIds) {
+        if (CollUtil.isEmpty(bizIds)) {
+            return 0;
+        }
         return delete(new LambdaQueryWrapperX<MesWmBarcodeDO>()
                 .eq(MesWmBarcodeDO::getBizType, bizType)
-                .inIfPresent(MesWmBarcodeDO::getBizId, bizIds));
+                .in(MesWmBarcodeDO::getBizId, bizIds));
     }
 
 }

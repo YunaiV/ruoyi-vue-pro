@@ -20,7 +20,6 @@ const formData = reactive({
   createTime: [undefined, undefined] as [number | undefined, number | undefined],
 }) // 搜索表单数据
 
-/** 生成搜索提示 */
 const placeholder = computed(() => {
   const conditions: string[] = []
   if (formData.name) {
@@ -39,7 +38,7 @@ const placeholder = computed(() => {
     conditions.push(`创建时间:${formatDate(formData.createTime[0])}~${formatDate(formData.createTime[1])}`)
   }
   return conditions.length > 0 ? conditions.join(' | ') : '搜索学生'
-})
+}) // 搜索提示
 
 /** 提交搜索条件 */
 function handleSearch() {

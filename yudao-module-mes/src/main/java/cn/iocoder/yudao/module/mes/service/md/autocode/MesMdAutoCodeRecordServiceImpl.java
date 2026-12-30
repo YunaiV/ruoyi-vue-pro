@@ -32,6 +32,9 @@ import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.*;
 @Validated
 public class MesMdAutoCodeRecordServiceImpl implements MesMdAutoCodeRecordService {
 
+    /**
+     * 生成编码的最大重试次数：编码与历史记录重复时重新生成
+     */
     private static final int GENERATE_MAX_RETRY_COUNT = 10;
 
     @Resource

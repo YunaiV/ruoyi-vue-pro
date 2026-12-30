@@ -21,6 +21,9 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class SiliconFlowImageModelTest {
 
+    /**
+     * 参考图，data URL 格式
+     */
     private static final String REFERENCE_IMAGE = "data:image/png;base64,aGVsbG8=";
 
     @Test

@@ -71,7 +71,7 @@ public interface MesWmBatchService {
     /**
      * 校验批次存在，并校验批次与物料的归属关系
      *
-     * @param batchId 批次ID
+     * @param batchId 批次 ID
      * @param itemId  物料ID
      * @return 批次记录
      */

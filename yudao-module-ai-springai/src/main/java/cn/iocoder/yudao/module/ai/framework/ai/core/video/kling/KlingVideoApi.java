@@ -43,25 +43,73 @@ import java.util.Map;
 @Slf4j
 public class KlingVideoApi {
 
+    /**
+     * 平台标识
+     */
     public static final String PLATFORM = "kling";
+    /**
+     * 默认的接口地址
+     */
     public static final String DEFAULT_BASE_URL = "https://api-singapore.klingai.com";
 
+    /**
+     * 接口路由：文生视频
+     */
     public static final String ROUTE_TEXT_TO_VIDEO = "text-to-video";
+    /**
+     * 接口路由：图生视频
+     */
     public static final String ROUTE_IMAGE_TO_VIDEO = "image-to-video";
+    /**
+     * 接口路由：旧版文生视频
+     */
     public static final String ROUTE_LEGACY_TEXT2VIDEO = "legacy/text2video";
+    /**
+     * 接口路由：旧版图生视频
+     */
     public static final String ROUTE_LEGACY_IMAGE2VIDEO = "legacy/image2video";
 
+    /**
+     * 模型标识：2.6
+     */
     public static final String MODEL_2_6 = "kling-2.6";
+    /**
+     * 模型标识：2.5 Turbo
+     */
     public static final String MODEL_2_5_TURBO = "kling-2.5-turbo";
+    /**
+     * 模型标识：4.0
+     */
     public static final String MODEL_4_0 = "kling-4.0";
 
+    /**
+     * 支持的分辨率
+     */
     public static final List<String> RESOLUTIONS = ListUtil.of("720p", "1080p");
+    /**
+     * 支持的宽高比
+     */
     public static final List<String> ASPECT_RATIOS = ListUtil.of("16:9", "9:16", "1:1");
+    /**
+     * 支持的宽高比，包含 21:9
+     */
     public static final List<String> ASPECT_RATIOS_WIDE = ListUtil.of("21:9", "16:9", "9:16", "1:1");
+    /**
+     * 支持的时长，单位：秒
+     */
     public static final List<Integer> DURATIONS = ListUtil.of(5, 10);
+    /**
+     * 旧版接口支持的生成模式
+     */
     public static final List<String> LEGACY_MODES = ListUtil.of("std", "pro");
 
+    /**
+     * 提示词的最大长度
+     */
     private static final int MAX_PROMPT_LENGTH = 2500;
+    /**
+     * 分辨率：1080P
+     */
     private static final String RESOLUTION_1080P = "1080p";
 
     private final String baseUrl;

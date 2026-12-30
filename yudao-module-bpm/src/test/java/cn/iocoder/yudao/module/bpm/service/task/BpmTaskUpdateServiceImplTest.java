@@ -37,6 +37,8 @@ import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validation;
 import org.flowable.bpmn.model.BpmnModel;
 import org.flowable.bpmn.model.FlowElement;
 import org.flowable.bpmn.model.Process;
@@ -61,6 +63,7 @@ import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.validation.beanvalidation.MethodValidationPostProcessor;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -133,6 +136,23 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
     @AfterEach
     public void tearDown() {
         springUtilMockedStatic.close();
+    }
+
+    @Test
+    public void testApproveTask_validateFail() {
+        // 准备参数：任务编号为空
+        BpmTaskApproveReqVO reqVO = new BpmTaskApproveReqVO();
+        // mock 方法：参数校验由 Spring 代理触发
+        MethodValidationPostProcessor processor = new MethodValidationPostProcessor();
+        processor.setValidator(Validation.buildDefaultValidatorFactory().getValidator());
+        processor.afterPropertiesSet();
+        BpmTaskUpdateService proxyService = (BpmTaskUpdateService) processor.postProcessAfterInitialization(
+                taskService, "taskService");
+
+        // 调用，并断言异常
+        assertThrows(ConstraintViolationException.class, () -> proxyService.approveTask(1L, reqVO));
+        // 断言：没有查询、完成任务
+        verifyNoInteractions(taskQueryService, flowableTaskService);
     }
 
     @Test

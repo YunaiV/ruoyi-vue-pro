@@ -28,6 +28,9 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class OpenAiResponsesTerminalGuardListenerTest {
 
+    /**
+     * 等待结果的超时时间
+     */
     private static final Duration TIMEOUT = Duration.ofSeconds(10);
 
     @Test
@@ -186,8 +189,17 @@ public class OpenAiResponsesTerminalGuardListenerTest {
      */
     private static class RecordingListener implements ServerSentEventListener {
 
+        /**
+         * 收到的事件数量
+         */
         private final AtomicInteger events = new AtomicInteger();
+        /**
+         * 收到的关闭次数
+         */
         private final AtomicInteger closes = new AtomicInteger();
+        /**
+         * 收到的异常
+         */
         private final List<Throwable> errors = new CopyOnWriteArrayList<>();
 
         @Override
@@ -224,6 +236,9 @@ public class OpenAiResponsesTerminalGuardListenerTest {
      */
     private static class TestHandle implements ServerSentEventParsingHandle {
 
+        /**
+         * 是否已取消
+         */
         private final boolean cancelled;
 
         TestHandle(boolean cancelled) {

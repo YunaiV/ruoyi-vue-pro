@@ -93,7 +93,7 @@ public class YudaoWebSecurityConfigurerAdapter {
      * 配置 URL 的安全配置
      *
      * anyRequest          |   匹配所有请求路径
-     * access              |   SpringEl表达式结果为true时可以访问
+     * access              |   SpringEl 表达式结果为 true 时可以访问
      * anonymous           |   匿名可以访问
      * denyAll             |   用户不能访问
      * fullyAuthenticated  |   用户完全认证可以访问（非remember-me下自动登录）

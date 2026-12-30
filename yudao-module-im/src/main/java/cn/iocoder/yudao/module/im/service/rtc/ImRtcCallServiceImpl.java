@@ -132,7 +132,7 @@ public class ImRtcCallServiceImpl implements ImRtcCallService {
      *
      * @param userId 发起人编号
      * @param reqVO  创建请求
-     * @return 通话主表（可能 status=ENDED 表示自身忙线）
+     * @return 通话主表（可能 status = ENDED 表示自身忙线）
      */
     private ImRtcCallDO createGroupCall(Long userId, ImRtcCallCreateReqVO reqVO) {
         // 1.1 同群有活跃通话 → 直接抛异常（UI 应已拦截），引导用户走 inviteCall / joinCall；避免重复开通

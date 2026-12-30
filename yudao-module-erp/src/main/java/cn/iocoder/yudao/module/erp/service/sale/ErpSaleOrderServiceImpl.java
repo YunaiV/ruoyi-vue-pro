@@ -306,6 +306,26 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
     }
 
     @Override
+    public void validateSaleOrderItemList(Long orderId, List<ErpSaleOrderItemDO> items) {
+        // 1. 查询订单的全部订单项
+        Map<Long, ErpSaleOrderItemDO> orderItemMap = convertMap(
+                saleOrderItemMapper.selectListByOrderId(orderId), ErpSaleOrderItemDO::getId);
+        // 2. 逐条校验归属和产品
+        items.forEach(item -> {
+            if (item.getId() == null) {
+                throw exception(SALE_ORDER_ITEM_ID_EMPTY);
+            }
+            ErpSaleOrderItemDO orderItem = orderItemMap.get(item.getId());
+            if (orderItem == null) {
+                throw exception(SALE_ORDER_ITEM_NOT_BELONG, item.getId());
+            }
+            if (ObjUtil.notEqual(orderItem.getProductId(), item.getProductId())) {
+                throw exception(SALE_ORDER_ITEM_PRODUCT_NOT_MATCH, item.getId());
+            }
+        });
+    }
+
+    @Override
     public PageResult<ErpSaleOrderDO> getSaleOrderPage(ErpSaleOrderPageReqVO pageReqVO) {
         return saleOrderMapper.selectPage(pageReqVO);
     }

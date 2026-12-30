@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.mes.controller.admin.dv.machinery;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.mes.controller.admin.dv.machinery.vo.type.MesDvMachineryTypeListReqVO;
 import cn.iocoder.yudao.module.mes.controller.admin.dv.machinery.vo.type.MesDvMachineryTypeRespVO;
 import cn.iocoder.yudao.module.mes.controller.admin.dv.machinery.vo.type.MesDvMachineryTypeSaveReqVO;
@@ -80,13 +81,16 @@ public class MesDvMachineryTypeController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "查询设备类型精简列表", description = "只包含被开启的类型，主要用于前端的下拉选项")
-    public CommonResult<List<MesDvMachineryTypeRespVO>> getSimpleMachineryTypeList() {
+    @Operation(summary = "查询设备类型精简列表", description = "默认包含启用和停用的类型，可按状态筛选，主要用于前端的下拉选项")
+    @Parameter(name = "status", description = "状态，参见 CommonStatusEnum 枚举", example = "0")
+    public CommonResult<List<MesDvMachineryTypeRespVO>> getSimpleMachineryTypeList(
+            @RequestParam(value = "status", required = false) @InEnum(CommonStatusEnum.class) Integer status) {
         List<MesDvMachineryTypeDO> list = machineryTypeService.getMachineryTypeList(
-                new MesDvMachineryTypeListReqVO().setStatus(CommonStatusEnum.ENABLE.getStatus()));
+                new MesDvMachineryTypeListReqVO().setStatus(status));
         return success(convertList(list, machineryType -> new MesDvMachineryTypeRespVO()
                 .setId(machineryType.getId()).setName(machineryType.getName()).setParentId(machineryType.getParentId())
-                .setCode(machineryType.getCode()).setRemark(machineryType.getRemark())));
+                .setCode(machineryType.getCode()).setRemark(machineryType.getRemark())
+                .setStatus(machineryType.getStatus())));
     }
 
 }

@@ -138,7 +138,13 @@ public class UReport2ReportDefinitionCache implements ReportDefinitionCache {
     @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
     private static class CachedReportDefinition {
 
+        /**
+         * 缓存时的报表版本
+         */
         private final String version;
+        /**
+         * 解析后的报表定义
+         */
         private final ReportDefinition reportDefinition;
 
     }

@@ -25,6 +25,9 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class StabilityAiImageModelTest {
 
+    /**
+     * 出图成功的响应
+     */
     private static final String RESPONSE_OK = "{\"artifacts\":[{\"base64\":\"aGVsbG8=\",\"seed\":1,\"finishReason\":\"SUCCESS\"}]}";
 
     private ImageStubServer server;

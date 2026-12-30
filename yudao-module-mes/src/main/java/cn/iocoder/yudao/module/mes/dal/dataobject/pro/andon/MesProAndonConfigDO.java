@@ -43,13 +43,13 @@ public class MesProAndonConfigDO extends BaseDO {
     /**
      * 处置人角色编号
      *
-     * 关联 system_role#id
+     * 关联 RoleDO 的 id 字段
      */
     private Long handlerRoleId;
     /**
      * 处置人编号
      *
-     * 关联 system_users#id
+     * 关联 AdminUserDO 的 id 字段
      */
     private Long handlerUserId;
     /**

@@ -63,6 +63,13 @@ public interface SmsTemplateService {
     SmsTemplateDO getSmsTemplateByCodeFromCache(String code);
 
     /**
+     * 校验短信模板存在且启用
+     *
+     * @param code 模板编码
+     */
+    void validateSmsTemplateEnabled(String code);
+
+    /**
      * 查询短信模板分页
      *
      * @param pageReqVO 分页查询
@@ -73,7 +80,7 @@ public interface SmsTemplateService {
     /**
      * 查询指定状态的短信模板列表
      *
-     * @param status 状态
+     * @param status 状态，允许为空，为空时查询全部状态
      * @return 短信模板列表
      */
     List<SmsTemplateDO> getSmsTemplateListByStatus(Integer status);

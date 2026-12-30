@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.iot.controller.admin.device.vo.group.IotDeviceGroupPageReqVO;
 import cn.iocoder.yudao.module.iot.controller.admin.device.vo.group.IotDeviceGroupRespVO;
 import cn.iocoder.yudao.module.iot.controller.admin.device.vo.group.IotDeviceGroupSaveReqVO;
@@ -90,11 +91,13 @@ public class IotDeviceGroupController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "查询设备分组精简列表", description = "只包含被开启的分组，主要用于前端的下拉选项")
-    public CommonResult<List<IotDeviceGroupRespVO>> getSimpleDeviceGroupList() {
-        List<IotDeviceGroupDO> list = deviceGroupService.getDeviceGroupListByStatus(CommonStatusEnum.ENABLE.getStatus());
-        return success(convertList(list, group -> // 只返回 id、name 字段
-                new IotDeviceGroupRespVO().setId(group.getId()).setName(group.getName())));
+    @Operation(summary = "查询设备分组精简列表", description = "默认包含启用和停用的分组，可按状态筛选，主要用于前端的下拉选项")
+    @Parameter(name = "status", description = "状态，参见 CommonStatusEnum 枚举，不传时返回全部", example = "0")
+    public CommonResult<List<IotDeviceGroupRespVO>> getSimpleDeviceGroupList(
+            @RequestParam(value = "status", required = false) @InEnum(CommonStatusEnum.class) Integer status) {
+        List<IotDeviceGroupDO> list = deviceGroupService.getDeviceGroupListByStatus(status);
+        return success(convertList(list, group -> // 只返回 id、name、status 字段
+                new IotDeviceGroupRespVO().setId(group.getId()).setName(group.getName()).setStatus(group.getStatus())));
     }
 
 }

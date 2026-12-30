@@ -41,6 +41,7 @@ public interface MemberUserConvert {
 
     List<MemberUserRespDTO> convertList2(List<MemberUserDO> list);
 
+    @Mapping(target = "levelId", ignore = true) // 等级只能通过专用的调整等级方法变更，避免绕开等级和经验记录
     MemberUserDO convert(MemberUserUpdateReqVO bean);
 
     PageResult<MemberUserRespVO> convertPage(PageResult<MemberUserDO> page);

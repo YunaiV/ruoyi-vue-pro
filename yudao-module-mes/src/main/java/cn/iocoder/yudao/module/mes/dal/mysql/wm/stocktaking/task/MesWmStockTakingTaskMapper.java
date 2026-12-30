@@ -7,6 +7,9 @@ import cn.iocoder.yudao.module.mes.controller.admin.wm.stocktaking.task.vo.MesWm
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.stocktaking.task.MesWmStockTakingTaskDO;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.util.Collection;
+import java.util.List;
+
 /**
  * MES 盘点任务 Mapper
  *
@@ -17,6 +20,14 @@ public interface MesWmStockTakingTaskMapper extends BaseMapperX<MesWmStockTaking
 
     default MesWmStockTakingTaskDO selectByCode(String code) {
         return selectOne(MesWmStockTakingTaskDO::getCode, code);
+    }
+
+    default List<MesWmStockTakingTaskDO> selectListByIdsAndFrozenAndStatus(Collection<Long> ids, Boolean frozen,
+                                                                           Integer status) {
+        return selectList(new LambdaQueryWrapperX<MesWmStockTakingTaskDO>()
+                .in(MesWmStockTakingTaskDO::getId, ids)
+                .eq(MesWmStockTakingTaskDO::getFrozen, frozen)
+                .eq(MesWmStockTakingTaskDO::getStatus, status));
     }
 
     default PageResult<MesWmStockTakingTaskDO> selectPage(MesWmStockTakingTaskPageReqVO reqVO) {

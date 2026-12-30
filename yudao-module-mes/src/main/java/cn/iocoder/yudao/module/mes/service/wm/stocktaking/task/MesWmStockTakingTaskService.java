@@ -6,6 +6,9 @@ import cn.iocoder.yudao.module.mes.controller.admin.wm.stocktaking.task.vo.MesWm
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.stocktaking.task.MesWmStockTakingTaskDO;
 import jakarta.validation.Valid;
 
+import java.util.Collection;
+import java.util.Set;
+
 /**
  * MES 盘点任务 Service 接口
  *
@@ -95,5 +98,13 @@ public interface MesWmStockTakingTaskService {
      * @return 盘点任务分页
      */
     PageResult<MesWmStockTakingTaskDO> getStockTakingTaskPage(MesWmStockTakingTaskPageReqVO pageReqVO);
+
+    /**
+     * 查询被【盘点中】且开启冻结的盘点任务占用的库存台账编号
+     *
+     * @param materialStockIds 库存台账编号集合
+     * @return 其中被盘点任务冻结的库存台账编号集合
+     */
+    Set<Long> getFrozenMaterialStockIds(Collection<Long> materialStockIds);
 
 }

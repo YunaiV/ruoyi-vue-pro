@@ -40,8 +40,17 @@ import static org.mockito.Mockito.when;
  */
 public class BpmTaskPageFlowableTest extends BaseFlowableUnitTest {
 
+    /**
+     * 用户编号
+     */
     private static final Long USER_ID = 9527L;
+    /**
+     * 查询的开始时间
+     */
     private static final LocalDateTime START = LocalDateTime.of(2020, 1, 1, 10, 0);
+    /**
+     * 查询的结束时间
+     */
     private static final LocalDateTime END = LocalDateTime.of(2020, 1, 1, 12, 0);
 
     @Resource

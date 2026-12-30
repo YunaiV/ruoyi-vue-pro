@@ -45,7 +45,7 @@ public class IPUtils {
      * 查询 IP 对应的地区编号
      *
      * @param ip IP 地址，格式为 127.0.0.1
-     * @return 地区id
+     * @return 地区编号
      */
     @SneakyThrows
     public static Integer getAreaId(String ip) {
@@ -55,7 +55,7 @@ public class IPUtils {
     /**
      * 查询 IP 对应的地区编号
      *
-     * @param ip IP 地址的时间戳，格式参考{@link Searcher#checkIP(String)} 的返回
+     * @param ip IP 地址的时间戳，格式参考 {@link Searcher#checkIP(String)} 的返回
      * @return 地区编号
      */
     @SneakyThrows

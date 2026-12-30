@@ -58,6 +58,9 @@ public class AiTodoWriteToolProvider implements AiToolProvider {
      */
     static final String SUCCESS_RESULT = "任务已更新。请继续按任务清单推进，并及时更新各事项的状态。";
 
+    /**
+     * 工具描述
+     */
     private static final String DESCRIPTION = "创建并维护本次回复的任务清单，让用户看到进度。用于需要 3 步及以上的复杂任务，简单任务不要使用。\n"
             + "使用说明：\n"
             + "- 每次提交完整清单，覆盖上一次；每项包含 content（要做的事）、activeForm（进行中的描述）、status（pending、in_progress、completed）\n"

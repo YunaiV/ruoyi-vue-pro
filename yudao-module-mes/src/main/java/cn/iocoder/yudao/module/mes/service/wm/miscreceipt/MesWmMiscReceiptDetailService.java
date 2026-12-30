@@ -25,7 +25,7 @@ public interface MesWmMiscReceiptDetailService {
     /**
      * 按入库单编号删除杂项入库明细
      *
-     * @param receiptId 入库单ID
+     * @param receiptId 入库单 ID
      */
     void deleteMiscReceiptDetailByReceiptId(Long receiptId);
 

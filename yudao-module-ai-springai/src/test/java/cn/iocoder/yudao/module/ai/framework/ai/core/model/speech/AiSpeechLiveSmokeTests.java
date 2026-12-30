@@ -58,6 +58,9 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 @EnabledIfEnvironmentVariable(named = "YUDAO_AI_SPEECH_LIVE", matches = "true")
 public class AiSpeechLiveSmokeTests {
 
+    /**
+     * 短文本：同步合成的平台使用
+     */
     private static final String SHORT_TEXT = "你好，这是芋道语音合成的接入测试。";
     /**
      * 腾讯云长文本：超过 150 字，验证原生异步任务不在客户端切分

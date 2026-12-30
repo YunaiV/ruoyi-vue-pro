@@ -164,6 +164,9 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
      * 默认请求头，同 AJ-Report 的 HttpClientConfig#getDefaultHeaders
      */
     static final String DEFAULT_USER_AGENT = "Mozilla/5.0 (Windows NT 6.1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/31.0.1650.16 Safari/537.36";
+    /**
+     * 默认的请求头：名称、值
+     */
     private static final String[][] DEFAULT_HEADERS = {
             {HttpHeaders.USER_AGENT, DEFAULT_USER_AGENT},
             {HttpHeaders.ACCEPT_ENCODING, "gzip,deflate"},
@@ -1166,6 +1169,9 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
      */
     static class AjRetryStrategy implements HttpRequestRetryStrategy {
 
+        /**
+         * 不重试的 IO 异常类型
+         */
         private static final List<Class<? extends IOException>> NON_RETRIABLE = Arrays.asList(
                 InterruptedIOException.class, UnknownHostException.class, ConnectException.class, SSLException.class);
 

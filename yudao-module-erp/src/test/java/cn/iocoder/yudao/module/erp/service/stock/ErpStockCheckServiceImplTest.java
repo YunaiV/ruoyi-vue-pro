@@ -96,6 +96,31 @@ public class ErpStockCheckServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testUpdateStockCheck_clearProductPrice() {
+        // 准备参数（编辑已有盘点项，清空单价）
+        ErpStockCheckSaveReqVO reqVO = new ErpStockCheckSaveReqVO().setId(1L).setItems(Collections.singletonList(
+                new ErpStockCheckSaveReqVO.Item().setId(11L).setWarehouseId(2L).setProductId(1000L)
+                        .setStockCount(new BigDecimal("8")).setActualCount(new BigDecimal("10"))
+                        .setCount(new BigDecimal("2"))));
+        // mock 方法（有合计金额的未审核盘点单、产品、有单价的原盘点项）
+        when(stockCheckMapper.selectById(1L)).thenReturn(new ErpStockCheckDO().setId(1L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()).setTotalPrice(new BigDecimal("20.00")));
+        when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(1000L).setUnitId(7L)));
+        when(stockCheckItemMapper.selectListByCheckId(1L)).thenReturn(Collections.singletonList(
+                new ErpStockCheckItemDO().setId(11L).setCheckId(1L).setProductPrice(new BigDecimal("10.00"))
+                        .setCount(new BigDecimal("2")).setTotalPrice(new BigDecimal("20.00"))));
+
+        // 调用
+        stockCheckService.updateStockCheck(reqVO);
+        // 断言：合计数量不变，合计金额清零
+        ArgumentCaptor<ErpStockCheckDO> stockCheckCaptor = ArgumentCaptor.forClass(ErpStockCheckDO.class);
+        verify(stockCheckMapper).updateById(stockCheckCaptor.capture());
+        assertEquals(new BigDecimal("2"), stockCheckCaptor.getValue().getTotalCount());
+        assertEquals(BigDecimal.ZERO, stockCheckCaptor.getValue().getTotalPrice());
+    }
+
+    @Test
     public void testUpdateStockCheckStatus_approve() {
         // mock 方法（未审核的盘点单；盘点项分别是盘盈、盘亏、无盈亏）
         when(stockCheckMapper.selectById(1L)).thenReturn(new ErpStockCheckDO().setId(1L).setNo("QCPD001")

@@ -7,7 +7,10 @@ import lombok.Data;
 @Data
 public class AppBargainRecordDetailRespVO {
 
-    public static final int HELP_ACTION_NONE = 1; // 帮砍动作 - 未帮砍，可以帮砍
+    /**
+     * 帮砍动作 - 未帮砍，可以帮砍
+     */
+    public static final int HELP_ACTION_NONE = 1;
     public static final int HELP_ACTION_FULL = 2; // 帮砍动作 - 未帮砍，无法帮砍（可帮砍次数已满)
     public static final int HELP_ACTION_SUCCESS = 3; // 帮砍动作 - 已帮砍
 

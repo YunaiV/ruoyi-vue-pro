@@ -122,7 +122,7 @@ public class ErpWarehouseServiceImpl implements ErpWarehouseService {
 
     @Override
     public List<ErpWarehouseDO> getWarehouseListByStatus(Integer status) {
-        return warehouseMapper.selectListByStatus(status);
+        return status == null ? warehouseMapper.selectList() : warehouseMapper.selectListByStatus(status);
     }
 
     @Override

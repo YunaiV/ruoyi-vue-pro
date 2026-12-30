@@ -77,6 +77,9 @@ public class AiMemoryTool {
             + "\n"
             + "要求：合并历史记忆与新对话信息，删除重复与已过时内容，保持精炼；总长度不超过 {maxLength} 字。";
 
+    /**
+     * 系统指令中长度上限的占位符
+     */
     private static final String PLACEHOLDER_MAX_LENGTH = "{maxLength}";
 
     /**

@@ -447,6 +447,10 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
         // mock 数据
         HrmSalaryMonthEmployeeRecordDO employeeRecord = randomMonthEmployeeRecord(historyMonthRecord.getId(), 1001L);
         monthEmployeeRecordMapper.insert(employeeRecord);
+        // mock 数据：同一历史月，员工不匹配
+        monthEmployeeRecordMapper.insert(randomMonthEmployeeRecord(historyMonthRecord.getId(), 1002L));
+        // mock 数据：同一员工，月度工资表编号不匹配
+        monthEmployeeRecordMapper.insert(randomMonthEmployeeRecord(2002L, employeeRecord.getEmployeeId()));
         // 准备参数
         HrmSalaryEmployeeMonthRecordPageReqVO reqVO = new HrmSalaryEmployeeMonthRecordPageReqVO();
         reqVO.setEmployeeId(employeeRecord.getEmployeeId());
@@ -457,6 +461,7 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
                 monthEmployeeRecordService.getEmployeeMonthRecordPage(reqVO);
         // 断言
         assertEquals(1, pageResult.getTotal());
+        assertEquals(1, pageResult.getList().size());
         assertEquals(employeeRecord.getId(), pageResult.getList().get(0).getId());
     }
 

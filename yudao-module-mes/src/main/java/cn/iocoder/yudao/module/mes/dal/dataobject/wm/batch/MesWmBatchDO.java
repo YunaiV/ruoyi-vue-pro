@@ -32,7 +32,7 @@ import java.time.LocalDateTime;
 public class MesWmBatchDO extends BaseDO {
 
     /**
-     * 批次ID
+     * 批次 ID
      */
     @TableId
     private Long id;

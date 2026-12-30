@@ -47,14 +47,26 @@ import java.util.regex.Pattern;
 @Slf4j
 public class TencentTtsApi {
 
+    /**
+     * 默认的接口域名
+     */
     public static final String DEFAULT_ENDPOINT = "tts.tencentcloudapi.com";
 
     /**
      * 朗读文本的最大字符数：接口上限 10 万字符（产品上限由业务层另行校验）
      */
     public static final int MAX_TEXT_LENGTH = 100000;
+    /**
+     * 支持的音频格式
+     */
     public static final List<String> FORMATS = ListUtil.of(AiTextToSpeechUtils.FORMAT_MP3, AiTextToSpeechUtils.FORMAT_WAV);
+    /**
+     * 最小语速
+     */
     public static final BigDecimal MIN_SPEED = new BigDecimal("0.6");
+    /**
+     * 最大语速
+     */
     public static final BigDecimal MAX_SPEED = new BigDecimal("2.5");
 
     /**
@@ -358,6 +370,9 @@ public class TencentTtsApi {
         SUCCESS(2),
         FAILED(3);
 
+        /**
+         * 任务状态
+         */
         private final long status;
 
         TtsTaskStatus(long status) {

@@ -69,17 +69,50 @@ import java.util.Map;
 @Slf4j
 public class JimengVisualApi {
 
+    /**
+     * 平台标识
+     */
     public static final String PLATFORM = "jimeng";
+    /**
+     * 签名鉴权的默认接口地址
+     */
     public static final String DEFAULT_SIGN_BASE_URL = "https://visual.volcengineapi.com";
+    /**
+     * API Key 鉴权的默认接口地址
+     */
     public static final String DEFAULT_API_KEY_BASE_URL = "https://openapi.cv.volces.com";
+    /**
+     * 签名使用的地域
+     */
     public static final String REGION = "cn-north-1";
+    /**
+     * 签名使用的服务标识
+     */
     public static final String SERVICE = "cv";
+    /**
+     * 接口版本
+     */
     public static final String VERSION = "2022-08-31";
 
+    /**
+     * 接口名称：同步转异步，提交任务
+     */
     public static final String ACTION_SYNC2ASYNC_SUBMIT = "CVSync2AsyncSubmitTask";
+    /**
+     * 接口名称：同步转异步，查询结果
+     */
     public static final String ACTION_SYNC2ASYNC_GET_RESULT = "CVSync2AsyncGetResult";
+    /**
+     * 接口名称：提交任务
+     */
     public static final String ACTION_SUBMIT = "CVSubmitTask";
+    /**
+     * 接口名称：查询结果
+     */
     public static final String ACTION_GET_RESULT = "CVGetResult";
+    /**
+     * 接口名称：同步处理
+     */
     public static final String ACTION_PROCESS = "CVProcess";
 
     /**
@@ -97,10 +130,25 @@ public class JimengVisualApi {
 
     // ========== req_key ==========
 
+    /**
+     * 服务标识：3.0 文生视频
+     */
     public static final String REQ_KEY_T2V_V30 = "jimeng_t2v_v30";
+    /**
+     * 服务标识：3.0 首帧图生视频
+     */
     public static final String REQ_KEY_I2V_FIRST_V30 = "jimeng_i2v_first_v30";
+    /**
+     * 服务标识：3.0 首帧图生视频 1080P
+     */
     public static final String REQ_KEY_I2V_FIRST_V30_1080 = "jimeng_i2v_first_v30_1080";
+    /**
+     * 服务标识：3.0 首尾帧图生视频
+     */
     public static final String REQ_KEY_I2V_FIRST_TAIL_V30 = "jimeng_i2v_first_tail_v30";
+    /**
+     * 服务标识：3.0 Pro 文生、图生视频
+     */
     public static final String REQ_KEY_TI2V_V30_PRO = "jimeng_ti2v_v30_pro";
     /**
      * 视频生成 req_key → [最少图片数, 最多图片数, 是否支持 aspect_ratio]
@@ -115,17 +163,47 @@ public class JimengVisualApi {
         VIDEO_REQ_KEYS.put(REQ_KEY_TI2V_V30_PRO, new int[]{0, 1, 1});
     }
 
+    /**
+     * 服务标识：OmniHuman 1.5 视频生成
+     */
     public static final String REQ_KEY_OMNI_HUMAN_V15 = "jimeng_realman_avatar_picture_omni_v15";
+    /**
+     * 服务标识：OmniHuman 1.5 主体识别
+     */
     public static final String REQ_KEY_OMNI_HUMAN_V15_SUBJECT_RECOGNITION = "jimeng_realman_avatar_picture_create_role_omni_v15";
+    /**
+     * 服务标识：OmniHuman 主体检测
+     */
     public static final String REQ_KEY_OMNI_HUMAN_SUBJECT_DETECTION = "jimeng_realman_avatar_object_detection";
+    /**
+     * 服务标识：OmniHuman 2.0 视频生成
+     */
     public static final String REQ_KEY_OMNI_HUMAN_V20 = "realman_avatar_picture_omni20_cvtob";
+    /**
+     * 服务标识：DreamActor M1 视频生成
+     */
     public static final String REQ_KEY_DREAM_ACTOR_M1 = "jimeng_dream_actor_m1_gen_video_cv";
+    /**
+     * 服务标识：DreamActor M2.0 视频生成
+     */
     public static final String REQ_KEY_DREAM_ACTOR_M20 = "jimeng_dreamactor_m20_gen_video";
 
+    /**
+     * 支持的宽高比
+     */
     public static final List<String> ASPECT_RATIOS = ListUtil.of("16:9", "4:3", "1:1", "3:4", "9:16", "21:9");
+    /**
+     * 支持的帧数
+     */
     public static final List<Integer> FRAMES = ListUtil.of(121, 241);
 
+    /**
+     * 成功的状态码
+     */
     private static final int CODE_SUCCESS = 10000;
+    /**
+     * 提示词的最大长度
+     */
     private static final int MAX_PROMPT_LENGTH = 800;
 
     /**
@@ -134,17 +212,32 @@ public class JimengVisualApi {
     @Data
     public static class SubjectRecognitionResult {
 
+        /**
+         * 任务状态
+         */
         private AiVideoTaskStatus status;
+        /**
+         * 服务商返回的原始状态
+         */
         private String rawStatus;
         /**
          * 是否包含人、类人、拟人等主体：未完成时为 null
          */
         private Boolean containsSubject;
+        /**
+         * 错误码
+         */
         private String errorCode;
+        /**
+         * 错误信息
+         */
         private String errorMessage;
 
     }
 
+    /**
+     * 请求内容类型
+     */
     private static final String CONTENT_TYPE = "application/json";
     /**
      * 官方 SDK 的签名器：无状态，只计算签名

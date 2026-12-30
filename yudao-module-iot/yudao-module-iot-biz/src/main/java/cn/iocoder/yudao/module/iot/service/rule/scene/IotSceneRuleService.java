@@ -65,8 +65,7 @@ public interface IotSceneRuleService {
     PageResult<IotSceneRuleDO> getSceneRulePage(IotSceneRulePageReqVO pageReqVO);
 
     /**
-     * 校验场景联动规则编号们是否存在。如下情况，视为无效：
-     * 1. 场景联动规则编号不存在
+     * 批量校验场景联动规则存在且启用
      *
      * @param ids 场景联动规则编号数组
      */

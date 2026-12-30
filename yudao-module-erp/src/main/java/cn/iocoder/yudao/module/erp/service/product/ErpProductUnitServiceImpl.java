@@ -123,7 +123,7 @@ public class ErpProductUnitServiceImpl implements ErpProductUnitService {
 
     @Override
     public List<ErpProductUnitDO> getProductUnitListByStatus(Integer status) {
-        return productUnitMapper.selectListByStatus(status);
+        return status == null ? productUnitMapper.selectList() : productUnitMapper.selectListByStatus(status);
     }
 
     @Override

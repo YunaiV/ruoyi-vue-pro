@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.iot.service.product;
 
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
@@ -8,6 +9,7 @@ import cn.iocoder.yudao.module.iot.controller.admin.product.vo.product.IotProduc
 import cn.iocoder.yudao.module.iot.controller.admin.product.vo.product.IotProductScriptDebugReqVO;
 import cn.iocoder.yudao.module.iot.controller.admin.product.vo.product.IotProductScriptDebugRespVO;
 import cn.iocoder.yudao.module.iot.controller.admin.product.vo.product.IotProductScriptUpdateReqVO;
+import cn.iocoder.yudao.module.iot.dal.dataobject.product.IotProductCategoryDO;
 import cn.iocoder.yudao.module.iot.dal.dataobject.product.IotProductDO;
 import cn.iocoder.yudao.module.iot.dal.mysql.product.IotProductMapper;
 import cn.iocoder.yudao.module.iot.enums.product.IotProductStatusEnum;
@@ -20,12 +22,15 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
 import java.io.Serializable;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -52,17 +57,23 @@ public class IotProductServiceImplTest extends BaseMockitoUnitTest {
     private IotDeviceService deviceService;
     @Mock
     private IotDevicePropertyService devicePropertyDataService;
+    @Mock
+    private IotProductCategoryService productCategoryService;
 
     @Test
     public void testCreateProduct_success() {
         // 准备参数
         IotProductSaveReqVO reqVO = new IotProductSaveReqVO();
         reqVO.setProductKey("pk");
+        reqVO.setCategoryId(10L);
         // mock 方法：只在当前租户内查询，不能忽略租户
         when(productMapper.selectByProductKey("pk")).thenAnswer(invocation -> {
             assertFalse(TenantContextHolder.isIgnore());
             return null;
         });
+        // mock 方法：产品分类已启用
+        when(productCategoryService.getProductCategory(10L))
+                .thenReturn(buildProductCategory(10L, CommonStatusEnum.ENABLE.getStatus()));
 
         // 调用
         productService.createProduct(reqVO);
@@ -83,6 +94,35 @@ public class IotProductServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> productService.createProduct(reqVO), PRODUCT_KEY_EXISTS);
+        verify(productMapper, never()).insert(any(IotProductDO.class));
+    }
+
+    @Test
+    public void testCreateProduct_categoryNotExists() {
+        // 准备参数
+        IotProductSaveReqVO reqVO = new IotProductSaveReqVO();
+        reqVO.setProductKey("pk");
+        reqVO.setCategoryId(10L);
+        // mock 方法：产品分类不存在
+        when(productCategoryService.getProductCategory(10L)).thenReturn(null);
+
+        // 调用，并断言异常
+        assertServiceException(() -> productService.createProduct(reqVO), PRODUCT_CATEGORY_NOT_EXISTS);
+        verify(productMapper, never()).insert(any(IotProductDO.class));
+    }
+
+    @Test
+    public void testCreateProduct_categoryDisable() {
+        // 准备参数
+        IotProductSaveReqVO reqVO = new IotProductSaveReqVO();
+        reqVO.setProductKey("pk");
+        reqVO.setCategoryId(10L);
+        // mock 方法：产品分类已停用
+        when(productCategoryService.getProductCategory(10L))
+                .thenReturn(buildProductCategory(10L, CommonStatusEnum.DISABLE.getStatus()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> productService.createProduct(reqVO), PRODUCT_CATEGORY_IS_DISABLE);
         verify(productMapper, never()).insert(any(IotProductDO.class));
     }
 
@@ -182,8 +222,11 @@ public class IotProductServiceImplTest extends BaseMockitoUnitTest {
         IotProductSaveReqVO reqVO = new IotProductSaveReqVO();
         reqVO.setId(1L);
         reqVO.setName("温湿度");
+        reqVO.setCategoryId(10L);
         // mock 方法
         when(productMapper.selectById(1L)).thenReturn(buildProduct(1L, IotProductStatusEnum.UNPUBLISHED.getStatus()));
+        when(productCategoryService.getProductCategory(10L))
+                .thenReturn(buildProductCategory(10L, CommonStatusEnum.ENABLE.getStatus()));
 
         // 调用
         productService.updateProduct(reqVO);
@@ -192,6 +235,60 @@ public class IotProductServiceImplTest extends BaseMockitoUnitTest {
         assertEquals("温湿度", updateObj.getName());
         assertNull(updateObj.getScriptContent());
         assertNull(updateObj.getScriptEnabled());
+    }
+
+    @Test
+    public void testUpdateProduct_categoryNotExists() {
+        // 准备参数
+        IotProductSaveReqVO reqVO = new IotProductSaveReqVO();
+        reqVO.setId(1L);
+        reqVO.setCategoryId(10L);
+        // mock 方法：产品分类不存在
+        when(productMapper.selectById(1L)).thenReturn(buildProduct(1L, IotProductStatusEnum.UNPUBLISHED.getStatus()));
+        when(productCategoryService.getProductCategory(10L)).thenReturn(null);
+
+        // 调用，并断言异常
+        assertServiceException(() -> productService.updateProduct(reqVO), PRODUCT_CATEGORY_NOT_EXISTS);
+        verify(productMapper, never()).updateById(any(IotProductDO.class));
+    }
+
+    @Test
+    public void testUpdateProduct_categoryDisable() {
+        // 准备参数：产品分类未变化
+        IotProductSaveReqVO reqVO = new IotProductSaveReqVO();
+        reqVO.setId(1L);
+        reqVO.setCategoryId(10L);
+        // mock 方法：原产品分类已停用
+        when(productMapper.selectById(1L)).thenReturn(
+                buildProduct(1L, IotProductStatusEnum.UNPUBLISHED.getStatus()).setCategoryId(10L));
+        when(productCategoryService.getProductCategory(10L))
+                .thenReturn(buildProductCategory(10L, CommonStatusEnum.DISABLE.getStatus()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> productService.updateProduct(reqVO), PRODUCT_CATEGORY_IS_DISABLE);
+        verify(productMapper, never()).updateById(any(IotProductDO.class));
+    }
+
+    @Test
+    public void testValidateProductList_duplicateIds() {
+        // 准备参数
+        List<Long> ids = Arrays.asList(1L, 1L);
+        // mock 方法：重复编号只查出一条
+        when(productMapper.selectByIds(ids)).thenReturn(Collections.singletonList(buildProduct(1L, null)));
+
+        // 调用，并断言
+        assertDoesNotThrow(() -> productService.validateProductList(ids));
+    }
+
+    @Test
+    public void testValidateProductList_notExists() {
+        // 准备参数
+        List<Long> ids = Arrays.asList(1L, 2L);
+        // mock 方法：编号 2 不存在
+        when(productMapper.selectByIds(ids)).thenReturn(Collections.singletonList(buildProduct(1L, null)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> productService.validateProductList(ids), PRODUCT_NOT_EXISTS);
     }
 
     @Test
@@ -408,6 +505,10 @@ public class IotProductServiceImplTest extends BaseMockitoUnitTest {
 
     private static IotProductDO buildProduct(Long id, Integer status) {
         return IotProductDO.builder().id(id).status(status).build();
+    }
+
+    private static IotProductCategoryDO buildProductCategory(Long id, Integer status) {
+        return IotProductCategoryDO.builder().id(id).status(status).build();
     }
 
 }

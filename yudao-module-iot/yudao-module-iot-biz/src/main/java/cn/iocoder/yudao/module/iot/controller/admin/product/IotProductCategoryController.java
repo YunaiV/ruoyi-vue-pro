@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.iot.controller.admin.product;
 
-import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -81,13 +80,13 @@ public class IotProductCategoryController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "查询产品分类精简列表")
+    @Operation(summary = "查询产品分类精简列表", description = "包含启用和停用的分类，主要用于前端的下拉选项")
     @PreAuthorize("@ss.hasPermission('iot:product-category:query')")
     public CommonResult<List<IotProductCategoryRespVO>> getSimpleProductCategoryList() {
-        List<IotProductCategoryDO> list = productCategoryService.getProductCategoryListByStatus(
-                CommonStatusEnum.ENABLE.getStatus());
+        List<IotProductCategoryDO> list = productCategoryService.getProductCategoryListByStatus(null);
         return success(convertList(list, category ->
-                new IotProductCategoryRespVO().setId(category.getId()).setName(category.getName())));
+                new IotProductCategoryRespVO().setId(category.getId()).setName(category.getName())
+                        .setStatus(category.getStatus())));
     }
 
 }

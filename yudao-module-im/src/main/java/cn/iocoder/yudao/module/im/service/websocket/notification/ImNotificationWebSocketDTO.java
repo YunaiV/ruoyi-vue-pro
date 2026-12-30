@@ -15,6 +15,9 @@ import lombok.experimental.Accessors;
 @Accessors(chain = true)
 public class ImNotificationWebSocketDTO {
 
+    /**
+     * WebSocket 消息类型
+     */
     public static final String TYPE = "im-notification";
 
     /**

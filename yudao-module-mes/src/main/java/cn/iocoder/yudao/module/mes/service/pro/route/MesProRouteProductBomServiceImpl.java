@@ -52,8 +52,10 @@ public class MesProRouteProductBomServiceImpl implements MesProRouteProductBomSe
 
     @Override
     public void updateRouteProductBom(MesProRouteProductBomSaveReqVO updateReqVO) {
-        // 1. 校验存在 + 校验数据
-        validateRouteProductBomExists(updateReqVO.getId());
+        // 1.1 校验存在
+        MesProRouteProductBomDO routeProductBom = validateRouteProductBomExists(updateReqVO.getId());
+        // 1.2 校验数据
+        updateReqVO.setRouteId(routeProductBom.getRouteId()); // 不允许更换工艺路线
         validateRouteProductBomSaveData(updateReqVO.getId(), updateReqVO);
 
         // 2. 更新
@@ -78,10 +80,12 @@ public class MesProRouteProductBomServiceImpl implements MesProRouteProductBomSe
      * 校验工艺路线产品 BOM 存在
      */
     @VisibleForTesting
-    void validateRouteProductBomExists(Long id) {
-        if (routeProductBomMapper.selectById(id) == null) {
+    MesProRouteProductBomDO validateRouteProductBomExists(Long id) {
+        MesProRouteProductBomDO routeProductBom = routeProductBomMapper.selectById(id);
+        if (routeProductBom == null) {
             throw exception(PRO_ROUTE_PRODUCT_BOM_NOT_EXISTS);
         }
+        return routeProductBom;
     }
 
     /**
@@ -115,11 +119,11 @@ public class MesProRouteProductBomServiceImpl implements MesProRouteProductBomSe
     }
 
     /**
-     * 校验物料存在，且属于产品的 BOM
+     * 校验物料存在且启用，且属于产品的 BOM
      */
     @VisibleForTesting
     void validateBomItemBelongsToProduct(Long productId, Long itemId) {
-        itemService.validateItemExists(itemId);
+        itemService.validateItemExistsAndEnable(itemId);
         if (!CollUtil.anyMatch(productBomService.getProductBomListByItemId(productId),
                 productBom -> ObjUtil.equal(productBom.getBomItemId(), itemId))) {
             throw exception(MD_PRODUCT_BOM_ITEM_INVALID);

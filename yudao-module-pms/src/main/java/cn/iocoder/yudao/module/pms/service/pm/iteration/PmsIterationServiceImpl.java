@@ -21,6 +21,7 @@ import cn.iocoder.yudao.module.pms.service.pm.project.PmsProjectMemberService;
 import cn.iocoder.yudao.module.pms.service.pm.workitem.PmsWorkItemActivityService;
 import cn.iocoder.yudao.module.pms.service.pm.workitem.PmsWorkItemService;
 import cn.iocoder.yudao.module.pms.service.pm.workitem.PmsWorkItemWorkLogService;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
@@ -78,6 +79,9 @@ public class PmsIterationServiceImpl implements PmsIterationService {
     @Lazy // 延迟加载，避免循环依赖
     @Resource
     private PmsWorkItemWorkLogService workItemWorkLogService;
+
+    @Resource
+    private AdminUserApi adminUserApi;
 
     @Override
     public Long createIteration(PmsIterationSaveReqVO saveReqVO, Long userId) {
@@ -384,7 +388,7 @@ public class PmsIterationServiceImpl implements PmsIterationService {
     }
 
     /**
-     * 校验迭代负责人是项目成员
+     * 校验迭代负责人是项目成员，且账号未停用
      *
      * @param projectId 项目编号
      * @param ownerUserId 负责人用户编号
@@ -393,6 +397,7 @@ public class PmsIterationServiceImpl implements PmsIterationService {
     void validateOwnerUser(Long projectId, Long ownerUserId) {
         if (ownerUserId != null) {
             projectMemberService.validateProjectMemberExists(projectId, ownerUserId);
+            adminUserApi.validateUser(ownerUserId);
         }
     }
 

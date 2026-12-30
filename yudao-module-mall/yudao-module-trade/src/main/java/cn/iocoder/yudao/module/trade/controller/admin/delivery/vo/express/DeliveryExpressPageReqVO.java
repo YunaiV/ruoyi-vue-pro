@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.trade.controller.admin.delivery.vo.express;
 
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import io.swagger.v3.oas.annotations.media.Schema;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
@@ -26,6 +27,7 @@ public class DeliveryExpressPageReqVO extends PageParam {
 
     @Schema(description = "创建时间")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
+    @Size(min = 2, max = 2, message = "创建时间范围格式不正确")
     private LocalDateTime[] createTime;
 
 }

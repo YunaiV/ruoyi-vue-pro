@@ -19,6 +19,7 @@ public interface ErrorCodeConstants {
     ErrorCode MD_ITEM_TYPE_PARENT_IS_CHILD = new ErrorCode(1_041_100_006, "不能设置自己的子分类为父分类");
     ErrorCode MD_ITEM_TYPE_EXITS_ITEM = new ErrorCode(1_041_100_007, "该分类下存在物料，无法删除");
     ErrorCode MD_ITEM_TYPE_NOT_LEAF = new ErrorCode(1_041_100_008, "只能将物料挂载到叶子分类（该分类下存在子分类）");
+    ErrorCode MD_ITEM_TYPE_IS_DISABLE = new ErrorCode(1_041_100_009, "物料分类已禁用");
 
     // ========== MES 基础数据-计量单位（1-041-101-000） ==========
     ErrorCode MD_UNIT_MEASURE_NOT_EXISTS = new ErrorCode(1_041_101_000, "计量单位不存在");
@@ -28,6 +29,7 @@ public interface ErrorCodeConstants {
     ErrorCode MD_UNIT_MEASURE_HAS_TASK_ISSUE = new ErrorCode(1_041_101_004, "该计量单位已被生产投料引用，无法删除");
     ErrorCode MD_UNIT_MEASURE_HAS_QC_TEMPLATE_INDICATOR = new ErrorCode(1_041_101_005, "该计量单位已被质检方案指标项引用，无法删除");
     ErrorCode MD_UNIT_MEASURE_HAS_QC_LINE = new ErrorCode(1_041_101_006, "该计量单位已被质检单据行引用，无法删除");
+    ErrorCode MD_UNIT_MEASURE_IS_DISABLE = new ErrorCode(1_041_101_007, "计量单位已禁用");
 
     // ========== MES 基础数据-物料（1-041-102-000） ==========
     ErrorCode MD_ITEM_NOT_EXISTS = new ErrorCode(1_041_102_000, "物料不存在");
@@ -84,6 +86,7 @@ public interface ErrorCodeConstants {
     ErrorCode MD_WORKSHOP_CODE_DUPLICATE = new ErrorCode(1_041_105_001, "车间编码已存在");
     ErrorCode MD_WORKSHOP_NAME_DUPLICATE = new ErrorCode(1_041_105_002, "车间名称已存在");
     ErrorCode MD_WORKSHOP_HAS_WORKSTATION = new ErrorCode(1_041_105_003, "车间下存在工作站，无法删除");
+    ErrorCode MD_WORKSHOP_IS_DISABLE = new ErrorCode(1_041_105_004, "车间已停用");
 
     // ========== MES 基础数据-工作站（1-041-106-000） ==========
     ErrorCode MD_WORKSTATION_NOT_EXISTS = new ErrorCode(1_041_106_000, "工作站不存在");
@@ -100,17 +103,17 @@ public interface ErrorCodeConstants {
     ErrorCode MD_WORKSTATION_WORKER_NOT_EXISTS = new ErrorCode(1_041_106_300, "人力资源记录不存在");
     ErrorCode MD_WORKSTATION_WORKER_POST_EXISTS = new ErrorCode(1_041_106_301, "该岗位已在此工作站中存在");
 
-    // ========== MES 基础数据-产品BOM（1-041-107-000） ==========
+    // ========== MES 基础数据-产品 BOM（1-041-107-000） ==========
     ErrorCode MD_PRODUCT_BOM_NOT_EXISTS = new ErrorCode(1_041_107_000, "产品BOM不存在");
     ErrorCode MD_PRODUCT_BOM_SELF_REFERENCE = new ErrorCode(1_041_107_001, "产品不能作为自身的BOM物料");
     ErrorCode MD_PRODUCT_BOM_CIRCULAR = new ErrorCode(1_041_107_002, "BOM物料存在闭环，无法新增");
     ErrorCode MD_PRODUCT_BOM_ITEM_INVALID = new ErrorCode(1_041_107_003, "选择的 BOM 物料不属于当前产品");
 
-    // ========== MES 基础数据-产品SOP（1-041-108-000） ==========
+    // ========== MES 基础数据-产品 SOP（1-041-108-000） ==========
     ErrorCode MD_PRODUCT_SOP_NOT_EXISTS = new ErrorCode(1_041_108_000, "产品SOP不存在");
     ErrorCode MD_PRODUCT_SOP_SORT_DUPLICATE = new ErrorCode(1_041_108_001, "该展示序号已存在");
 
-    // ========== MES 基础数据-产品SIP（1-041-109-000） ==========
+    // ========== MES 基础数据-产品 SIP（1-041-109-000） ==========
     ErrorCode MD_PRODUCT_SIP_NOT_EXISTS = new ErrorCode(1_041_109_000, "产品SIP不存在");
     ErrorCode MD_PRODUCT_SIP_SORT_DUPLICATE = new ErrorCode(1_041_109_001, "该展示序号已存在");
 
@@ -167,6 +170,7 @@ public interface ErrorCodeConstants {
     ErrorCode DV_MACHINERY_TYPE_CODE_DUPLICATE = new ErrorCode(1_041_300_005, "设备类型编码已存在");
     ErrorCode DV_MACHINERY_TYPE_PARENT_IS_CHILD = new ErrorCode(1_041_300_006, "不能设置自己的子类型为父类型");
     ErrorCode DV_MACHINERY_TYPE_HAS_MACHINERY = new ErrorCode(1_041_300_007, "该类型下存在设备，无法删除");
+    ErrorCode DV_MACHINERY_TYPE_IS_DISABLE = new ErrorCode(1_041_300_008, "设备类型已停用");
 
     // ========== MES 设备管理-设备台账（1-041-301-000） ==========
     ErrorCode DV_MACHINERY_NOT_EXISTS = new ErrorCode(1_041_301_000, "设备不存在");
@@ -260,7 +264,7 @@ public interface ErrorCodeConstants {
     // ========== MES 生产管理-工艺路线产品（1-041-501-200） ==========
     ErrorCode PRO_ROUTE_PRODUCT_NOT_EXISTS = new ErrorCode(1_041_501_200, "工艺路线产品不存在");
     ErrorCode PRO_ROUTE_PRODUCT_ITEM_DUPLICATE = new ErrorCode(1_041_501_201, "此产品已配置了工艺路线");
-    // ========== MES 生产管理-工艺路线产品BOM（1-041-501-300） ==========
+    // ========== MES 生产管理-工艺路线产品 BOM（1-041-501-300） ==========
     ErrorCode PRO_ROUTE_PRODUCT_BOM_NOT_EXISTS = new ErrorCode(1_041_501_300, "工艺路线产品 BOM 不存在");
     ErrorCode PRO_ROUTE_PRODUCT_BOM_DUPLICATE = new ErrorCode(1_041_501_301, "当前 BOM 物料在此工序已经配置过");
 
@@ -429,6 +433,7 @@ public interface ErrorCodeConstants {
     ErrorCode WM_WAREHOUSE_AREA_HAS_MATERIAL_STOCK = new ErrorCode(1_041_702_006, "库位下有库存记录，无法删除");
     ErrorCode WM_WAREHOUSE_AREA_WAREHOUSE_MISMATCH = new ErrorCode(1_041_702_007, "库位不属于所选仓库");
     ErrorCode WM_WAREHOUSE_AREA_IS_VIRTUAL = new ErrorCode(1_041_702_008, "虚拟库位不允许操作");
+    ErrorCode WM_WAREHOUSE_AREA_IS_DISABLE = new ErrorCode(1_041_702_009, "库位已停用");
 
     // ========== MES 仓库管理-库存（1-041-703-000） ==========
     ErrorCode WM_MATERIAL_STOCK_NOT_EXISTS = new ErrorCode(1_041_703_000, "库存记录不存在");
@@ -446,6 +451,8 @@ public interface ErrorCodeConstants {
     ErrorCode WM_TRANSACTION_BATCH_NOT_EXISTS = new ErrorCode(1_041_703_012, "批次记录不存在");
     ErrorCode WM_MATERIAL_STOCK_REQUIRED = new ErrorCode(1_041_703_013, "库存记录不能为空");
     ErrorCode WM_MATERIAL_STOCK_SELECTION_MISMATCH = new ErrorCode(1_041_703_014, "库存记录与提交的物料、批次或库位信息不一致");
+    ErrorCode WM_MATERIAL_STOCK_FROZEN = new ErrorCode(1_041_703_015, "库存已被冻结，请先解除原有冻结");
+    ErrorCode WM_MATERIAL_STOCK_TRANSFER_FROZEN = new ErrorCode(1_041_703_016, "库存已被配送转移单冻结，请先完成或取消对应的转移单");
 
     // ========== MES 仓库管理-到货通知单（1-041-704-000） ==========
     ErrorCode WM_ARRIVAL_NOTICE_NOT_EXISTS = new ErrorCode(1_041_704_000, "到货通知单不存在");
@@ -538,6 +545,8 @@ public interface ErrorCodeConstants {
     ErrorCode WM_TRANSFER_DETAIL_NOT_EXISTS = new ErrorCode(1_041_710_200, "调拨明细不存在");
     ErrorCode WM_TRANSFER_DETAIL_QUANTITY_EXCEED = new ErrorCode(1_041_710_201, "调拨明细总数量不能超过调拨单行数量");
     ErrorCode WM_TRANSFER_DETAIL_MIXED_GOODS = new ErrorCode(1_041_710_202, "同一目标仓位下已存在其他物料的明细，不允许混货");
+    ErrorCode WM_TRANSFER_STOCK_FROZEN_CONFLICT = new ErrorCode(1_041_710_010, "来源库存同时被其它配送转移单或盘点任务冻结，请先处理对应单据");
+    ErrorCode WM_TRANSFER_STOCK_NOT_FROZEN = new ErrorCode(1_041_710_011, "来源库存的冻结已丢失，无法完成转移，请取消后重新创建转移单");
 
     // ========== MES 仓库管理-供应商退货单（1-041-711-000） ==========
     ErrorCode WM_RETURN_VENDOR_NOT_EXISTS = new ErrorCode(1_041_711_000, "供应商退货单不存在");

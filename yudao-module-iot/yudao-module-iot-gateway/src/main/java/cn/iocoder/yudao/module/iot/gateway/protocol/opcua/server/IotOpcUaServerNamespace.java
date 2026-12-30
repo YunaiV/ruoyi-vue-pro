@@ -62,6 +62,9 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 public class IotOpcUaServerNamespace extends ManagedNamespaceWithLifecycle {
 
+    /**
+     * 命名空间的 URI
+     */
     public static final String NAMESPACE_URI = "urn:yudao:iot:gateway:opc-ua-server";
 
     private final SubscriptionModel subscriptionModel;
@@ -450,9 +453,21 @@ public class IotOpcUaServerNamespace extends ManagedNamespaceWithLifecycle {
      */
     private static final class NodeBinding {
 
+        /**
+         * 租户编号
+         */
         private final Long tenantId;
+        /**
+         * 属性标识符
+         */
         private final String identifier;
+        /**
+         * 数据类型
+         */
         private final String dataType;
+        /**
+         * 属性对应的变量节点
+         */
         private final UaVariableNode node;
 
         private NodeBinding(Long tenantId, String identifier, String dataType, UaVariableNode node) {
@@ -469,6 +484,9 @@ public class IotOpcUaServerNamespace extends ManagedNamespaceWithLifecycle {
      */
     private static final class ReportedValue {
 
+        /**
+         * 上报的值
+         */
         private final Object value;
         /**
          * 上报时间：SourceTimestamp

@@ -93,7 +93,7 @@ public class MesMdWorkstationServiceImpl implements MesMdWorkstationService {
     }
 
     /**
-     * 校验工作站的保存数据：编码、名称唯一，车间存在，工序存在且启用；并处理仓库层级（未指定仓库时补成虚拟线边库）
+     * 校验工作站的保存数据：编码、名称唯一，车间、工序存在且启用；并处理仓库层级（未指定仓库时补成虚拟线边库）
      */
     @VisibleForTesting
     void validateWorkstationSaveData(Long id, MesMdWorkstationSaveReqVO reqVO) {
@@ -101,8 +101,8 @@ public class MesMdWorkstationServiceImpl implements MesMdWorkstationService {
         validateWorkstationCodeUnique(id, reqVO.getCode());
         // 校验名称唯一
         validateWorkstationNameUnique(id, reqVO.getName());
-        // 校验车间存在
-        validateWorkshopExists(reqVO.getWorkshopId());
+        // 校验车间存在且启用
+        validateWorkshopExistsAndEnable(reqVO.getWorkshopId());
         // 校验工序存在
         processService.validateProcessExistsAndEnable(reqVO.getProcessId());
         // 处理仓库层级（未指定仓库时自动设置虚拟线边库）
@@ -142,13 +142,16 @@ public class MesMdWorkstationServiceImpl implements MesMdWorkstationService {
     }
 
     /**
-     * 校验车间存在
+     * 校验车间存在且启用
      */
     @VisibleForTesting
-    void validateWorkshopExists(Long workshopId) {
+    void validateWorkshopExistsAndEnable(Long workshopId) {
         MesMdWorkshopDO workshop = workshopService.getWorkshop(workshopId);
         if (workshop == null) {
             throw exception(MD_WORKSHOP_NOT_EXISTS);
+        }
+        if (CommonStatusEnum.isDisable(workshop.getStatus())) {
+            throw exception(MD_WORKSHOP_IS_DISABLE);
         }
     }
 
@@ -159,7 +162,7 @@ public class MesMdWorkstationServiceImpl implements MesMdWorkstationService {
      * 处理规则：
      * 1. 如果仓库/库区/库位都未填写，则自动设置虚拟线边库
      * 2. 如果填写了库区，必须填写仓库，且库区必须属于该仓库
-     * 3. 如果填写了库位，必须填写库区，且库位必须属于该库区
+     * 3. 如果填写了库位，库位必须启用，必须填写库区，且库位必须属于该库区
      *
      * @param reqVO 工作站保存请求对象
      */
@@ -205,8 +208,8 @@ public class MesMdWorkstationServiceImpl implements MesMdWorkstationService {
         if (areaId == null) {
             return;
         }
-        // 4.1 校验库位是否存在
-        MesWmWarehouseAreaDO area = areaService.validateWarehouseAreaExists(areaId);
+        // 4.1 校验库位存在且启用
+        MesWmWarehouseAreaDO area = areaService.validateWarehouseAreaExistsAndEnable(areaId);
         // 4.2 校验必须填写库区
         if (locationId == null) {
             throw exception(WM_WAREHOUSE_LOCATION_REQUIRED);

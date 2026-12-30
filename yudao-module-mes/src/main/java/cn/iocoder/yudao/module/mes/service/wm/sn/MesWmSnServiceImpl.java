@@ -50,8 +50,8 @@ public class MesWmSnServiceImpl implements MesWmSnService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void generateSnCodes(MesWmSnGenerateReqVO reqVO) {
-        // 校验物料是否存在
-        itemService.validateItemExists(reqVO.getItemId());
+        // 校验物料存在且启用
+        itemService.validateItemExistsAndEnable(reqVO.getItemId());
         // 校验工单是否存在
         if (reqVO.getWorkOrderId() != null) {
             workOrderService.validateWorkOrderExists(reqVO.getWorkOrderId());

@@ -176,11 +176,18 @@
                contract.name AS contract_name,
                contract.total_price,
                contract.order_date,
-               COALESCE(receivable.price, 0) AS receivable_price
+               COALESCE(receivable.receivable_price, 0) AS receivable_price
           FROM crm_customer customer
                 INNER JOIN crm_contract contract ON customer.id = contract.customer_id
-                LEFT JOIN crm_receivable receivable ON contract.id = receivable.contract_id
-         WHERE customer.deleted = 0 AND contract.deleted = 0 AND receivable.deleted = 0
+                LEFT JOIN (
+                    SELECT contract_id,
+                           SUM(price) AS receivable_price
+                      FROM crm_receivable
+                     WHERE deleted = 0
+                       AND audit_status = ${@cn.iocoder.yudao.module.crm.enums.common.CrmAuditStatusEnum@APPROVE.status}
+                     GROUP BY contract_id
+                ) receivable ON contract.id = receivable.contract_id
+         WHERE customer.deleted = 0 AND contract.deleted = 0
            AND contract.audit_status = ${@cn.iocoder.yudao.module.crm.enums.common.CrmAuditStatusEnum@APPROVE.status}
            AND customer.owner_user_id IN
                 <foreach collection="userIds" item="userId" open="(" close=")" separator=",">

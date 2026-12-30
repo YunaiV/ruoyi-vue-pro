@@ -67,12 +67,18 @@ import static cn.iocoder.yudao.module.iot.gateway.enums.ErrorCodeConstants.DEVIC
 @Slf4j
 public class IotUdpUpstreamHandler {
 
+    /**
+     * 认证的方法名
+     */
     private static final String AUTH_METHOD = "auth";
 
     /**
      * 透传报文魔术字：'I'、'R'
      */
     private static final byte RAW_MAGIC_0 = 0x49;
+    /**
+     * 透传数据的首个魔数字节
+     */
     private static final byte RAW_MAGIC_1 = 0x52;
     /**
      * 透传报文版本
@@ -521,7 +527,7 @@ public class IotUdpUpstreamHandler {
     private void writeResponse(DatagramSocket socket, InetSocketAddress address, IotDeviceMessage responseMessage) {
         try {
             byte[] serializedData = serializer.serialize(responseMessage);
-            socket.send(Buffer.buffer(serializedData), address.getPort(), address.getHostString(), result -> {
+            socket.send(Buffer.buffer(serializedData), address.getPort(), address.getHostString()).onComplete(result -> {
                 if (result.failed()) {
                     log.error("[writeResponse][发送响应失败，地址({})]",
                             sessionManager.buildAddressKey(address), result.cause());

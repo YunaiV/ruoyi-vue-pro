@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpWarehouseService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -28,6 +29,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
@@ -60,12 +62,28 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private ErpAccountService accountService;
     @Mock
+    private ErpWarehouseService warehouseService;
+    @Mock
     private ErpStockRecordService stockRecordService;
 
     @Captor
     private ArgumentCaptor<List<ErpPurchaseInItemDO>> itemsCaptor;
     @Captor
     private ArgumentCaptor<List<Long>> idsCaptor;
+
+    @Test
+    public void testValidatePurchaseInItems_warehouseNotEnable() {
+        // 准备参数
+        List<ErpPurchaseInSaveReqVO.Item> items = Collections.singletonList(
+                new ErpPurchaseInSaveReqVO.Item().setProductId(1000L).setWarehouseId(2L));
+        // mock 方法（仓库已停用）
+        when(warehouseService.validateWarehouseList(Collections.singleton(2L)))
+                .thenThrow(exception(WAREHOUSE_NOT_ENABLE, "原料仓"));
+
+        // 调用，并断言异常
+        assertServiceException(() -> purchaseInService.validatePurchaseInItems(items),
+                WAREHOUSE_NOT_ENABLE, "原料仓");
+    }
 
     @Test
     public void testCreatePurchaseIn_success() {
@@ -82,6 +100,9 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
         when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(
                 Collections.singletonList(new ErpProductDO().setId(1000L).setUnitId(7L)));
         when(noRedisDAO.generate(ErpNoRedisDAO.PURCHASE_IN_NO_PREFIX)).thenReturn("CGRK001");
+        // mock 方法（采购订单项）
+        when(purchaseOrderService.getPurchaseOrderItemListByOrderId(10L)).thenReturn(Collections.singletonList(
+                new ErpPurchaseOrderItemDO().setId(101L).setProductId(1000L).setCount(new BigDecimal("3"))));
         // mock 方法（插入时分配编号）
         doAnswer(invocation -> {
             invocation.<ErpPurchaseInDO>getArgument(0).setId(1L);
@@ -93,6 +114,9 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
         // 断言：校验结算账户
         assertEquals(1L, id);
         verify(accountService).validateAccount(20L);
+        // 断言：校验入库项与订单项匹配
+        verify(purchaseOrderService).validatePurchaseOrderItemList(10L, Collections.singletonList(
+                new ErpPurchaseOrderItemDO().setId(101L).setProductId(1000L)));
         // 断言：入库单的单号、状态、来源订单与金额（30.00 + 3.90 税额 - 3.39 优惠 + 5 其它费用）
         ArgumentCaptor<ErpPurchaseInDO> purchaseInCaptor = ArgumentCaptor.forClass(ErpPurchaseInDO.class);
         verify(purchaseInMapper).insert(purchaseInCaptor.capture());
@@ -127,6 +151,9 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
         when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(
                 Collections.singletonList(new ErpProductDO().setId(1000L).setUnitId(7L)));
         when(noRedisDAO.generate(ErpNoRedisDAO.PURCHASE_IN_NO_PREFIX)).thenReturn("CGRK001");
+        // mock 方法（采购订单项）
+        when(purchaseOrderService.getPurchaseOrderItemListByOrderId(10L)).thenReturn(Collections.singletonList(
+                new ErpPurchaseOrderItemDO().setId(101L).setProductId(1000L).setCount(new BigDecimal("3"))));
 
         // 调用
         purchaseInService.createPurchaseIn(reqVO);
@@ -153,6 +180,9 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
         when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(
                 Collections.singletonList(new ErpProductDO().setId(1000L).setUnitId(7L)));
         when(noRedisDAO.generate(ErpNoRedisDAO.PURCHASE_IN_NO_PREFIX)).thenReturn("CGRK001");
+        // mock 方法（采购订单项）
+        when(purchaseOrderService.getPurchaseOrderItemListByOrderId(10L)).thenReturn(Collections.singletonList(
+                new ErpPurchaseOrderItemDO().setId(101L).setProductId(1000L).setCount(new BigDecimal("3"))));
 
         // 调用
         purchaseInService.createPurchaseIn(reqVO);
@@ -195,13 +225,67 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testCreatePurchaseIn_splitOrderItem() {
+        // 准备参数：同一订单项分到两个仓库入库
+        ErpPurchaseInSaveReqVO reqVO = new ErpPurchaseInSaveReqVO().setOrderId(10L).setAccountId(20L)
+                .setItems(Arrays.asList(
+                        new ErpPurchaseInSaveReqVO.Item().setOrderItemId(101L).setWarehouseId(2L)
+                                .setProductId(1000L).setCount(new BigDecimal("1")),
+                        new ErpPurchaseInSaveReqVO.Item().setOrderItemId(101L).setWarehouseId(3L)
+                                .setProductId(1000L).setCount(new BigDecimal("2"))));
+        // mock 方法（采购订单、订单项、产品、单号）
+        when(purchaseOrderService.validatePurchaseOrder(10L)).thenReturn(new ErpPurchaseOrderDO().setId(10L));
+        when(purchaseOrderService.getPurchaseOrderItemListByOrderId(10L)).thenReturn(Collections.singletonList(
+                new ErpPurchaseOrderItemDO().setId(101L).setProductId(1000L).setCount(new BigDecimal("3"))));
+        when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(1000L).setUnitId(7L)));
+        when(noRedisDAO.generate(ErpNoRedisDAO.PURCHASE_IN_NO_PREFIX)).thenReturn("CGRK001");
+
+        // 调用
+        purchaseInService.createPurchaseIn(reqVO);
+        // 断言：两条入库项都参与校验
+        verify(purchaseOrderService).validatePurchaseOrderItemList(10L, Arrays.asList(
+                new ErpPurchaseOrderItemDO().setId(101L).setProductId(1000L),
+                new ErpPurchaseOrderItemDO().setId(101L).setProductId(1000L)));
+        // 断言：两条入库项都保留
+        verify(purchaseInItemMapper).insertBatch(itemsCaptor.capture());
+        List<ErpPurchaseInItemDO> items = itemsCaptor.getValue();
+        assertEquals(Arrays.asList(101L, 101L), convertList(items, ErpPurchaseInItemDO::getOrderItemId));
+        assertEquals(Arrays.asList(2L, 3L), convertList(items, ErpPurchaseInItemDO::getWarehouseId));
+    }
+
+    @Test
+    public void testCreatePurchaseIn_orderItemNotBelong() {
+        // 准备参数：订单项 201 不属于采购订单 10
+        ErpPurchaseInSaveReqVO reqVO = new ErpPurchaseInSaveReqVO().setOrderId(10L).setAccountId(20L)
+                .setItems(Collections.singletonList(new ErpPurchaseInSaveReqVO.Item().setOrderItemId(201L)
+                        .setWarehouseId(2L).setProductId(1000L).setCount(new BigDecimal("1"))));
+        // mock 方法（采购订单、产品）
+        when(purchaseOrderService.validatePurchaseOrder(10L)).thenReturn(new ErpPurchaseOrderDO().setId(10L));
+        when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(1000L).setUnitId(7L)));
+        // mock 方法（订单项不属于所选订单）
+        doThrow(exception(PURCHASE_ORDER_ITEM_NOT_BELONG, 201L)).when(purchaseOrderService)
+                .validatePurchaseOrderItemList(10L, Collections.singletonList(
+                        new ErpPurchaseOrderItemDO().setId(201L).setProductId(1000L)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> purchaseInService.createPurchaseIn(reqVO),
+                PURCHASE_ORDER_ITEM_NOT_BELONG, 201L);
+        // 断言：没有插入入库单
+        verify(purchaseInMapper, never()).insert(any(ErpPurchaseInDO.class));
+    }
+
+    @Test
     public void testUpdatePurchaseIn_orderChanged() {
         // 准备参数：改为采购订单 11；保留入库项 100，新增一个入库项，移除入库项 101
         ErpPurchaseInSaveReqVO reqVO = new ErpPurchaseInSaveReqVO().setId(1L).setOrderId(11L).setAccountId(20L)
                 .setOtherPrice(BigDecimal.ZERO)
                 .setItems(Arrays.asList(
-                        new ErpPurchaseInSaveReqVO.Item().setId(100L).setProductId(1000L).setCount(new BigDecimal("3")),
-                        new ErpPurchaseInSaveReqVO.Item().setProductId(1000L).setCount(new BigDecimal("1"))));
+                        new ErpPurchaseInSaveReqVO.Item().setId(100L).setOrderItemId(201L).setProductId(1000L)
+                                .setCount(new BigDecimal("3")),
+                        new ErpPurchaseInSaveReqVO.Item().setOrderItemId(201L).setProductId(1000L)
+                                .setCount(new BigDecimal("1"))));
         // mock 方法（未审核、原属采购订单 10 的入库单）
         when(purchaseInMapper.selectById(1L)).thenReturn(new ErpPurchaseInDO().setId(1L).setOrderId(10L)
                 .setStatus(ErpAuditStatus.PROCESS.getStatus()));
@@ -235,6 +319,10 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         purchaseInService.updatePurchaseIn(reqVO);
+        // 断言：按新的采购订单校验入库项
+        verify(purchaseOrderService).validatePurchaseOrderItemList(11L, Arrays.asList(
+                new ErpPurchaseOrderItemDO().setId(201L).setProductId(1000L),
+                new ErpPurchaseOrderItemDO().setId(201L).setProductId(1000L)));
         // 断言：入库单的来源订单、供应商随新的采购订单更新
         ArgumentCaptor<ErpPurchaseInDO> updateCaptor = ArgumentCaptor.forClass(ErpPurchaseInDO.class);
         verify(purchaseInMapper).updateById(updateCaptor.capture());
@@ -251,6 +339,30 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
         // 断言：老订单按剩下的入库单重新汇总；新订单也重新汇总，本单未审核，它算不算进新订单的入库数量待确认（清单 ERP-14）
         verify(purchaseOrderService).updatePurchaseOrderInCount(10L, oldOrderInCountMap);
         verify(purchaseOrderService).updatePurchaseOrderInCount(eq(11L), anyMap());
+    }
+
+    @Test
+    public void testUpdatePurchaseIn_orderItemProductNotMatch() {
+        // 准备参数：产品 1001 与订单项 101 的产品不一致
+        ErpPurchaseInSaveReqVO reqVO = new ErpPurchaseInSaveReqVO().setId(1L).setOrderId(10L).setAccountId(20L)
+                .setItems(Collections.singletonList(new ErpPurchaseInSaveReqVO.Item().setId(100L).setOrderItemId(101L)
+                        .setWarehouseId(2L).setProductId(1001L).setCount(new BigDecimal("1"))));
+        // mock 方法（未审核的入库单、采购订单、产品）
+        when(purchaseInMapper.selectById(1L)).thenReturn(new ErpPurchaseInDO().setId(1L).setOrderId(10L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()));
+        when(purchaseOrderService.validatePurchaseOrder(10L)).thenReturn(new ErpPurchaseOrderDO().setId(10L));
+        when(productService.validateProductList(Collections.singleton(1001L))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(1001L).setUnitId(7L)));
+        // mock 方法（产品与订单项不一致）
+        doThrow(exception(PURCHASE_ORDER_ITEM_PRODUCT_NOT_MATCH, 101L)).when(purchaseOrderService)
+                .validatePurchaseOrderItemList(10L, Collections.singletonList(
+                        new ErpPurchaseOrderItemDO().setId(101L).setProductId(1001L)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> purchaseInService.updatePurchaseIn(reqVO),
+                PURCHASE_ORDER_ITEM_PRODUCT_NOT_MATCH, 101L);
+        // 断言：入库单不更新
+        verify(purchaseInMapper, never()).updateById(any(ErpPurchaseInDO.class));
     }
 
     @Test
@@ -273,7 +385,8 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
                 .setOrderId(10L).setStatus(ErpAuditStatus.PROCESS.getStatus()).setPaymentPrice(BigDecimal.ZERO));
         when(purchaseInMapper.updateByIdAndStatus(eq(1L), eq(ErpAuditStatus.PROCESS.getStatus()), any())).thenReturn(1);
         when(purchaseInItemMapper.selectListByInId(1L)).thenReturn(Collections.singletonList(new ErpPurchaseInItemDO()
-                .setId(11L).setInId(1L).setProductId(1000L).setWarehouseId(2L).setCount(new BigDecimal("3"))));
+                .setId(11L).setInId(1L).setOrderItemId(101L).setProductId(1000L).setWarehouseId(2L)
+                .setCount(new BigDecimal("3"))));
         // mock 方法（审核后，该入库单计入采购订单的入库数量）
         when(purchaseInMapper.selectListByOrderIdAndStatus(10L, ErpAuditStatus.APPROVE.getStatus())).thenReturn(
                 Collections.singletonList(new ErpPurchaseInDO().setId(1L)));
@@ -291,11 +404,68 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
         verify(purchaseInMapper).updateByIdAndStatus(eq(1L), eq(ErpAuditStatus.PROCESS.getStatus()),
                 updateCaptor.capture());
         assertEquals(ErpAuditStatus.APPROVE.getStatus(), updateCaptor.getValue().getStatus());
+        // 断言：审核时重新校验采购订单已审核，且已保存的入库项与订单项匹配
+        verify(purchaseOrderService).validatePurchaseOrder(10L);
+        verify(purchaseOrderService).validatePurchaseOrderItemList(10L, Collections.singletonList(
+                new ErpPurchaseOrderItemDO().setId(101L).setProductId(1000L)));
         // 断言：审核时增加库存
         verify(stockRecordService).createStockRecord(new ErpStockRecordCreateReqBO(1000L, 2L, new BigDecimal("3"),
                 ErpStockRecordBizTypeEnum.PURCHASE_IN.getType(), 1L, 11L, "CGRK001"));
         // 断言：回写采购订单的入库数量
         verify(purchaseOrderService).updatePurchaseOrderInCount(10L, inCountMap);
+    }
+
+    @Test
+    public void testUpdatePurchaseInStatus_approveOrderNotApprove() {
+        // mock 方法（未审核的入库单，采购订单已被反审核）
+        when(purchaseInMapper.selectById(1L)).thenReturn(new ErpPurchaseInDO().setId(1L).setOrderId(10L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()));
+        when(purchaseOrderService.validatePurchaseOrder(10L)).thenThrow(exception(PURCHASE_ORDER_NOT_APPROVE));
+
+        // 调用，并断言异常
+        assertServiceException(() -> purchaseInService.updatePurchaseInStatus(1L, ErpAuditStatus.APPROVE.getStatus()),
+                PURCHASE_ORDER_NOT_APPROVE);
+        // 断言：状态、库存都不变
+        verify(purchaseInMapper, never()).updateByIdAndStatus(any(), any(), any());
+        verify(stockRecordService, never()).createStockRecord(any());
+    }
+
+    @Test
+    public void testUpdatePurchaseInStatus_approveOrderItemDeleted() {
+        // mock 方法（未审核的入库单，入库项关联的订单项 101 已被删除）
+        when(purchaseInMapper.selectById(1L)).thenReturn(new ErpPurchaseInDO().setId(1L).setOrderId(10L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()));
+        when(purchaseInItemMapper.selectListByInId(1L)).thenReturn(Collections.singletonList(
+                new ErpPurchaseInItemDO().setId(11L).setInId(1L).setOrderItemId(101L).setProductId(1000L)));
+        doThrow(exception(PURCHASE_ORDER_ITEM_NOT_BELONG, 101L)).when(purchaseOrderService)
+                .validatePurchaseOrderItemList(10L, Collections.singletonList(
+                        new ErpPurchaseOrderItemDO().setId(101L).setProductId(1000L)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> purchaseInService.updatePurchaseInStatus(1L, ErpAuditStatus.APPROVE.getStatus()),
+                PURCHASE_ORDER_ITEM_NOT_BELONG, 101L);
+        // 断言：状态、库存都不变
+        verify(purchaseInMapper, never()).updateByIdAndStatus(any(), any(), any());
+        verify(stockRecordService, never()).createStockRecord(any());
+    }
+
+    @Test
+    public void testUpdatePurchaseInStatus_approveProductNotMatch() {
+        // mock 方法（未审核的入库单，订单项 101 的产品已改为 1001）
+        when(purchaseInMapper.selectById(1L)).thenReturn(new ErpPurchaseInDO().setId(1L).setOrderId(10L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()));
+        when(purchaseInItemMapper.selectListByInId(1L)).thenReturn(Collections.singletonList(
+                new ErpPurchaseInItemDO().setId(11L).setInId(1L).setOrderItemId(101L).setProductId(1000L)));
+        doThrow(exception(PURCHASE_ORDER_ITEM_PRODUCT_NOT_MATCH, 101L)).when(purchaseOrderService)
+                .validatePurchaseOrderItemList(10L, Collections.singletonList(
+                        new ErpPurchaseOrderItemDO().setId(101L).setProductId(1000L)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> purchaseInService.updatePurchaseInStatus(1L, ErpAuditStatus.APPROVE.getStatus()),
+                PURCHASE_ORDER_ITEM_PRODUCT_NOT_MATCH, 101L);
+        // 断言：状态、库存都不变
+        verify(purchaseInMapper, never()).updateByIdAndStatus(any(), any(), any());
+        verify(stockRecordService, never()).createStockRecord(any());
     }
 
     @Test
@@ -309,6 +479,9 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         purchaseInService.updatePurchaseInStatus(1L, ErpAuditStatus.PROCESS.getStatus());
+        // 断言：反审核不校验采购订单和订单项，入库项没有关联订单项的历史单据也能冲回
+        verify(purchaseOrderService, never()).validatePurchaseOrder(any());
+        verify(purchaseOrderService, never()).validatePurchaseOrderItemList(any(), any());
         // 断言：反审核时扣回库存
         verify(stockRecordService).createStockRecord(new ErpStockRecordCreateReqBO(1000L, 2L, new BigDecimal("-3"),
                 ErpStockRecordBizTypeEnum.PURCHASE_IN_CANCEL.getType(), 1L, 11L, "CGRK001"));

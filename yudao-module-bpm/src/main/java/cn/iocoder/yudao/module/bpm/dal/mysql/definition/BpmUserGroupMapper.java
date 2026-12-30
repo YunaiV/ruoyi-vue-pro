@@ -26,7 +26,8 @@ public interface BpmUserGroupMapper extends BaseMapperX<BpmUserGroupDO> {
     }
 
     default List<BpmUserGroupDO> selectListByStatus(Integer status) {
-        return selectList(BpmUserGroupDO::getStatus, status);
+        return selectList(new LambdaQueryWrapperX<BpmUserGroupDO>()
+                .eqIfPresent(BpmUserGroupDO::getStatus, status));
     }
 
 }

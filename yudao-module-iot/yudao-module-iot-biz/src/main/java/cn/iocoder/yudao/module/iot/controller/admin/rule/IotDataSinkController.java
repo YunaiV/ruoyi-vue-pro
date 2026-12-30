@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.iot.controller.admin.rule;
 
-import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -81,11 +80,11 @@ public class IotDataSinkController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "查询数据目的精简列表", description = "主要用于前端的下拉选项")
+    @Operation(summary = "查询数据目的精简列表", description = "包含启用和停用的数据目的，主要用于前端的下拉选项")
     public CommonResult<List<IotDataSinkRespVO>> getSimpleDataSinkList() {
-        List<IotDataSinkDO> list = dataSinkService.getDataSinkListByStatus(CommonStatusEnum.ENABLE.getStatus());
-        return success(convertList(list, sink -> // 只返回 id、name 字段
-                new IotDataSinkRespVO().setId(sink.getId()).setName(sink.getName())));
+        List<IotDataSinkDO> list = dataSinkService.getDataSinkListByStatus(null);
+        return success(convertList(list, sink -> // 只返回 id、name、status 字段
+                new IotDataSinkRespVO().setId(sink.getId()).setName(sink.getName()).setStatus(sink.getStatus())));
     }
 
 }

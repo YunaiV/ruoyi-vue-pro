@@ -188,7 +188,7 @@ public class MesProCardServiceImpl implements MesProCardService {
     }
 
     /**
-     * 校验流转卡的保存数据：编码唯一、工单已确认、物料存在且就是工单的产品
+     * 校验流转卡的保存数据：编码唯一、工单已确认、物料存在且启用，并且就是工单的产品
      */
     @VisibleForTesting
     void validateCardSaveData(MesProCardSaveReqVO reqVO) {
@@ -196,8 +196,8 @@ public class MesProCardServiceImpl implements MesProCardService {
         validateCardCodeUnique(reqVO.getId(), reqVO.getCode());
         // 校验工单存在
         MesProWorkOrderDO workOrder = workOrderService.validateWorkOrderConfirmed(reqVO.getWorkOrderId());
-        // 校验物料存在
-        itemService.validateItemExists(reqVO.getItemId());
+        // 校验物料存在且启用
+        itemService.validateItemExistsAndEnable(reqVO.getItemId());
         if (ObjUtil.notEqual(workOrder.getProductId(), reqVO.getItemId())) {
             throw exception(PRO_WORK_ORDER_PRODUCT_MISMATCH);
         }

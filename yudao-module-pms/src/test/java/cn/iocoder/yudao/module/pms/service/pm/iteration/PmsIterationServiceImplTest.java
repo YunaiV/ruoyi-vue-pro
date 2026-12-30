@@ -21,6 +21,7 @@ import cn.iocoder.yudao.module.pms.service.pm.project.PmsProjectMemberService;
 import cn.iocoder.yudao.module.pms.service.pm.workitem.PmsWorkItemActivityService;
 import cn.iocoder.yudao.module.pms.service.pm.workitem.PmsWorkItemService;
 import cn.iocoder.yudao.module.pms.service.pm.workitem.PmsWorkItemWorkLogService;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
@@ -32,16 +33,19 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.pms.enums.ErrorCodeConstants.ITERATION_STATUS_INVALID;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.USER_IS_DISABLE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -66,6 +70,9 @@ public class PmsIterationServiceImplTest extends BaseDbUnitTest {
     private PmsWorkItemActivityService workItemActivityService;
     @MockitoBean
     private PmsWorkItemWorkLogService workItemWorkLogService;
+
+    @MockitoBean
+    private AdminUserApi adminUserApi;
 
     @Test
     public void testCreateIteration_success() {
@@ -113,6 +120,61 @@ public class PmsIterationServiceImplTest extends BaseDbUnitTest {
         assertEquals(reqVO.getName(), updatedIteration.getName());
         assertEquals(reqVO.getTarget(), updatedIteration.getTarget());
         assertEquals(iteration.getStatus(), updatedIteration.getStatus());
+    }
+
+    @Test
+    public void testCreateIteration_ownerDisabled() {
+        // 准备参数
+        Long userId = randomLongId();
+        Long projectId = randomLongId();
+        PmsIterationSaveReqVO reqVO = randomIterationSaveReqVO(projectId);
+        // mock 方法（负责人已停用）
+        when(projectMemberService.validateProjectWritable(projectId, userId)).thenReturn(randomProjectDO(projectId));
+        when(adminUserApi.validateUser(reqVO.getOwnerUserId())).thenThrow(exception(USER_IS_DISABLE, "芋艿"));
+
+        // 调用，并断言异常
+        assertServiceException(() -> iterationService.createIteration(reqVO, userId), USER_IS_DISABLE, "芋艿");
+        // 断言：没有创建迭代
+        assertEquals(0, iterationMapper.selectCount());
+    }
+
+    @Test
+    public void testCreateIteration_ownerEmpty() {
+        // 准备参数
+        Long userId = randomLongId();
+        Long projectId = randomLongId();
+        PmsIterationSaveReqVO reqVO = randomIterationSaveReqVO(projectId).setOwnerUserId(null);
+        // mock 方法
+        when(projectMemberService.validateProjectWritable(projectId, userId)).thenReturn(randomProjectDO(projectId));
+
+        // 调用
+        Long iterationId = iterationService.createIteration(reqVO, userId);
+        // 断言：负责人选填，为空时不校验用户
+        assertNull(iterationMapper.selectById(iterationId).getOwnerUserId());
+        verifyNoInteractions(adminUserApi);
+    }
+
+    @Test
+    public void testUpdateIteration_ownerDisabled() {
+        // 准备参数
+        Long userId = randomLongId();
+        Long ownerUserId = randomLongId();
+        // mock 数据
+        PmsIterationDO iteration = randomIterationDO(randomLongId(), PmsIterationStatusEnum.PLANNED.getStatus())
+                .setOwnerUserId(ownerUserId);
+        iterationMapper.insert(iteration);
+        // 准备参数（负责人保持不变）
+        PmsIterationSaveReqVO reqVO = randomIterationSaveReqVO(iteration.getProjectId())
+                .setId(iteration.getId()).setOwnerUserId(ownerUserId);
+        // mock 方法（负责人已停用）
+        when(projectMemberService.validateProjectWritable(iteration.getProjectId(), userId))
+                .thenReturn(randomProjectDO(iteration.getProjectId()));
+        when(adminUserApi.validateUser(ownerUserId)).thenThrow(exception(USER_IS_DISABLE, "芋艿"));
+
+        // 调用，并断言异常
+        assertServiceException(() -> iterationService.updateIteration(reqVO, userId), USER_IS_DISABLE, "芋艿");
+        // 断言：名称没有被修改
+        assertEquals("测试迭代", iterationMapper.selectById(iteration.getId()).getName());
     }
 
     @Test

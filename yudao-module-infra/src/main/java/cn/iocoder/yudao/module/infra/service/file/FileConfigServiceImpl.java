@@ -45,6 +45,9 @@ import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_CONFIG
 @Validated
 public class FileConfigServiceImpl implements FileConfigService {
 
+    /**
+     * 主配置在 {@link #clientCache} 中的缓存编号
+     */
     private static final Long CACHE_MASTER_ID = 0L;
 
     /**

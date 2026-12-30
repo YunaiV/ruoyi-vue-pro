@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.mes.service.pro.task;
 
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.mes.controller.admin.pro.task.vo.MesProTaskSaveReqVO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.pro.task.MesProTaskDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.pro.task.MesProTaskMapper;
 import cn.iocoder.yudao.module.mes.enums.pro.MesProTaskStatusEnum;
@@ -16,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 
@@ -25,6 +28,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.when;
 
 /**
  * {@link MesProTaskServiceImpl} 的单元测试类
@@ -68,6 +74,42 @@ public class MesProTaskServiceImplTest extends BaseDbUnitTest {
     private MesProRouteService routeService;
     @MockitoBean
     private MesMdAutoCodeRecordService autoCodeRecordService;
+
+    @Test
+    public void testCreateTask_workstationDisable() {
+        // 准备参数
+        Long workstationId = 10L;
+        MesProTaskSaveReqVO reqVO = new MesProTaskSaveReqVO().setWorkOrderId(WORK_ORDER_ID)
+                .setWorkstationId(workstationId).setQuantity(new BigDecimal("10"));
+        // mock 方法（工作站已停用）
+        ServiceException disableException = new ServiceException(1, "工作站已停用");
+        when(workstationService.validateWorkstationExistsAndEnable(workstationId)).thenThrow(disableException);
+
+        // 调用，并断言异常
+        assertSame(disableException, assertThrows(ServiceException.class, () -> taskService.createTask(reqVO)));
+        // 断言：没有新增
+        assertEquals(0, taskMapper.selectCount());
+    }
+
+    @Test
+    public void testUpdateTask_workstationDisable() {
+        // mock 数据（任务原来就使用该工作站）
+        Long workstationId = 10L;
+        MesProTaskDO task = new MesProTaskDO().setWorkOrderId(WORK_ORDER_ID).setWorkstationId(workstationId)
+                .setQuantity(new BigDecimal("10")).setStatus(MesProTaskStatusEnum.PREPARE.getStatus());
+        taskMapper.insert(task);
+        // 准备参数：工作站不变，只改数量
+        MesProTaskSaveReqVO reqVO = new MesProTaskSaveReqVO().setId(task.getId())
+                .setWorkstationId(workstationId).setQuantity(new BigDecimal("20"));
+        // mock 方法（工作站已停用）
+        ServiceException disableException = new ServiceException(1, "工作站已停用");
+        when(workstationService.validateWorkstationExistsAndEnable(workstationId)).thenThrow(disableException);
+
+        // 调用，并断言异常
+        assertSame(disableException, assertThrows(ServiceException.class, () -> taskService.updateTask(reqVO)));
+        // 断言：数量没有被修改
+        assertEquals(0, new BigDecimal("10").compareTo(taskMapper.selectById(task.getId()).getQuantity()));
+    }
 
     @Test
     public void testFinishTaskByWorkOrderId_onlyNotEndedTasks() {

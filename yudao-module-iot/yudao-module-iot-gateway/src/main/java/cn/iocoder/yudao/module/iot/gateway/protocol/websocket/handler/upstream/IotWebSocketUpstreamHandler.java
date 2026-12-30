@@ -43,6 +43,9 @@ import static cn.iocoder.yudao.module.iot.gateway.enums.ErrorCodeConstants.DEVIC
 @Slf4j
 public class IotWebSocketUpstreamHandler implements Handler<ServerWebSocket> {
 
+    /**
+     * 认证的方法名
+     */
     private static final String AUTH_METHOD = "auth";
 
     private final String serverId;

@@ -71,7 +71,7 @@ public interface IotDataSinkService {
     List<IotDataSinkDO> getDataSinkListByStatus(Integer status);
 
     /**
-     * 批量校验数据目的存在
+     * 批量校验数据目的存在且启用
      *
      * @param ids 数据目的编号集合
      */

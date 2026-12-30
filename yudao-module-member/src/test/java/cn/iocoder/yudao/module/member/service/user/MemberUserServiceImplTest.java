@@ -10,16 +10,20 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.member.controller.admin.user.vo.MemberUserPageReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.user.vo.MemberUserUpdateReqVO;
 import cn.iocoder.yudao.module.member.controller.app.user.vo.AppMemberUserResetPasswordReqVO;
+import cn.iocoder.yudao.module.member.controller.app.user.vo.AppMemberUserUpdateMobileByWeixinReqVO;
 import cn.iocoder.yudao.module.member.controller.app.user.vo.AppMemberUserUpdateMobileReqVO;
 import cn.iocoder.yudao.module.member.controller.app.user.vo.AppMemberUserUpdatePasswordReqVO;
 import cn.iocoder.yudao.module.member.controller.app.user.vo.AppMemberUserUpdateReqVO;
 import cn.iocoder.yudao.module.member.convert.user.MemberUserConvert;
+import cn.iocoder.yudao.module.member.dal.dataobject.group.MemberGroupDO;
 import cn.iocoder.yudao.module.member.dal.dataobject.user.MemberUserDO;
 import cn.iocoder.yudao.module.member.dal.mysql.user.MemberUserMapper;
 import cn.iocoder.yudao.module.member.mq.producer.user.MemberUserProducer;
+import cn.iocoder.yudao.module.member.service.group.MemberGroupService;
 import cn.iocoder.yudao.module.system.api.sms.SmsCodeApi;
 import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeUseReqDTO;
 import cn.iocoder.yudao.module.system.api.social.SocialClientApi;
+import cn.iocoder.yudao.module.system.api.social.dto.SocialWxPhoneNumberInfoRespDTO;
 import cn.iocoder.yudao.module.system.enums.sms.SmsSceneEnum;
 import jakarta.annotation.Resource;
 import jakarta.validation.Validation;
@@ -27,7 +31,9 @@ import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -44,8 +50,11 @@ import java.util.function.Consumer;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.GROUP_IS_DISABLE;
+import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.GROUP_NOT_EXISTS;
 import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.USER_EMAIL_USED;
 import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.USER_MOBILE_NOT_EXISTS;
+import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.USER_MOBILE_NOT_MAINLAND;
 import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.USER_MOBILE_USED;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -87,6 +96,8 @@ public class MemberUserServiceImplTest extends BaseDbUnitTest {
     private PasswordEncoder passwordEncoder;
     @MockitoBean
     private MemberUserProducer memberUserProducer;
+    @MockitoBean
+    private MemberGroupService memberGroupService;
 
     @Test
     public void testCreateUserIfAbsent_exists() {
@@ -312,6 +323,49 @@ public class MemberUserServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testUpdateUserMobileByWeixin_success() {
+        // mock 数据
+        MemberUserDO dbUser = insertUser(MOBILE, "芋道");
+        // 准备参数
+        AppMemberUserUpdateMobileByWeixinReqVO reqVO = new AppMemberUserUpdateMobileByWeixinReqVO();
+        reqVO.setCode("phone-code");
+        // mock 方法
+        mockWeixinPhoneNumber("phone-code", "86", OTHER_MOBILE);
+
+        // 调用
+        memberUserService.updateUserMobileByWeixin(dbUser.getId(), reqVO);
+        // 断言：手机号已更新，其它字段不变
+        MemberUserDO user = memberUserMapper.selectById(dbUser.getId());
+        assertEquals(OTHER_MOBILE, user.getMobile());
+        assertEquals("芋道", user.getNickname());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "852, 51234567", // 香港手机号
+            "1, 15601691301", // 区号不是大陆，去掉区号后恰好符合大陆号段
+            "86, 12345678901", // 区号是大陆，但号段不合法
+            "86, +8615601691301", // 手机号带区号前缀
+            "86, '14,12345678'", // 手机号第三位是逗号
+            ", 15601691301" // 没有返回区号
+    })
+    public void testUpdateUserMobileByWeixin_notMainland(String countryCode, String purePhoneNumber) {
+        // mock 数据
+        MemberUserDO dbUser = insertUser(MOBILE, "芋道");
+        // 准备参数
+        AppMemberUserUpdateMobileByWeixinReqVO reqVO = new AppMemberUserUpdateMobileByWeixinReqVO();
+        reqVO.setCode("phone-code");
+        // mock 方法
+        mockWeixinPhoneNumber("phone-code", countryCode, purePhoneNumber);
+
+        // 调用，并断言异常
+        assertServiceException(() -> memberUserService.updateUserMobileByWeixin(dbUser.getId(), reqVO),
+                USER_MOBILE_NOT_MAINLAND);
+        // 断言：手机号没有被修改
+        assertEquals(MOBILE, memberUserMapper.selectById(dbUser.getId()).getMobile());
+    }
+
+    @Test
     public void testUpdateUserPassword_success() {
         // mock 数据
         MemberUserDO dbUser = insertUser(MOBILE, "芋道");
@@ -377,6 +431,98 @@ public class MemberUserServiceImplTest extends BaseDbUnitTest {
         // 断言：用户没有被修改，也没有撤销令牌
         assertEquals(MOBILE, memberUserMapper.selectById(dbUser.getId()).getMobile());
         verifyNoInteractions(oauth2TokenApi);
+    }
+
+    @Test
+    public void testUpdateUser_admin_success() {
+        // mock 数据
+        MemberUserDO dbUser = insertUser(MOBILE, "芋道");
+        // mock 方法（分组已启用）
+        when(memberGroupService.getGroup(eq(2L))).thenReturn(new MemberGroupDO().setId(2L).setName("活跃用户")
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        // 准备参数
+        MemberUserUpdateReqVO reqVO = new MemberUserUpdateReqVO().setId(dbUser.getId())
+                .setNickname("芋道源码").setGroupId(2L);
+
+        // 调用
+        memberUserService.updateUser(reqVO);
+        // 断言
+        MemberUserDO user = memberUserMapper.selectById(dbUser.getId());
+        assertEquals("芋道源码", user.getNickname());
+        assertEquals(2L, user.getGroupId());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(longs = {0L})
+    public void testUpdateUser_admin_withoutGroup(Long emptyId) {
+        // mock 数据
+        MemberUserDO dbUser = insertUser(MOBILE, "芋道", o -> o.setGroupId(2L));
+        // 准备参数（空和 0 都表示没有分组）
+        MemberUserUpdateReqVO reqVO = new MemberUserUpdateReqVO().setId(dbUser.getId())
+                .setNickname("芋道源码").setGroupId(emptyId);
+
+        // 调用
+        memberUserService.updateUser(reqVO);
+        // 断言：不校验分组
+        verifyNoInteractions(memberGroupService);
+        // 断言：0 会落库，null 不参与更新，保留原值
+        MemberUserDO user = memberUserMapper.selectById(dbUser.getId());
+        assertEquals("芋道源码", user.getNickname());
+        assertEquals(emptyId != null ? 0L : 2L, user.getGroupId());
+    }
+
+    @Test
+    public void testUpdateUser_admin_groupNotExists() {
+        // mock 数据
+        MemberUserDO dbUser = insertUser(MOBILE, "芋道");
+        // 准备参数（分组不存在）
+        MemberUserUpdateReqVO reqVO = new MemberUserUpdateReqVO().setId(dbUser.getId())
+                .setNickname("芋道源码").setGroupId(2L);
+
+        // 调用，并断言异常
+        assertServiceException(() -> memberUserService.updateUser(reqVO), GROUP_NOT_EXISTS);
+        // 断言：用户没有被修改
+        assertEquals("芋道", memberUserMapper.selectById(dbUser.getId()).getNickname());
+    }
+
+    @Test
+    public void testUpdateUser_admin_groupDisabled() {
+        // mock 数据（用户已经在这个分组）
+        MemberUserDO dbUser = insertUser(MOBILE, "芋道", o -> o.setGroupId(2L));
+        // mock 方法（分组已停用）
+        when(memberGroupService.getGroup(eq(2L))).thenReturn(new MemberGroupDO().setId(2L).setName("活跃用户")
+                .setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        // 准备参数（分组没有变化）
+        MemberUserUpdateReqVO reqVO = new MemberUserUpdateReqVO().setId(dbUser.getId())
+                .setNickname("芋道源码").setGroupId(2L);
+
+        // 调用，并断言异常
+        assertServiceException(() -> memberUserService.updateUser(reqVO), GROUP_IS_DISABLE, "活跃用户");
+        // 断言：用户没有被修改
+        assertEquals("芋道", memberUserMapper.selectById(dbUser.getId()).getNickname());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(longs = {0L, 1L, 3L})
+    public void testUpdateUser_admin_ignoreLevel(Long levelId) {
+        // mock 数据
+        MemberUserDO dbUser = insertUser(MOBILE, "芋道", o -> o.setLevelId(1L).setExperience(200));
+        // 准备参数（等级编号分别是：空、0、原等级、其它等级）
+        MemberUserUpdateReqVO reqVO = new MemberUserUpdateReqVO().setId(dbUser.getId())
+                .setNickname("芋道源码").setLevelId(levelId);
+
+        // 调用
+        memberUserService.updateUser(reqVO);
+        // 断言：更新时不带等级和经验
+        verify(memberUserMapper).updateById(argThat((MemberUserDO user) -> user.getId().equals(dbUser.getId())
+                && user.getLevelId() == null && user.getExperience() == null));
+        // 断言：昵称已更新，等级和经验保持不变
+        MemberUserDO user = memberUserMapper.selectById(dbUser.getId());
+        assertEquals("芋道源码", user.getNickname());
+        assertEquals(1L, user.getLevelId());
+        assertEquals(200, user.getExperience());
     }
 
     @Test
@@ -545,6 +691,14 @@ public class MemberUserServiceImplTest extends BaseDbUnitTest {
         List<MemberUserDO> users = memberUserService.getUserList(Collections.<Long>emptyList());
         // 断言：编号为空时直接返回空列表
         assertTrue(users.isEmpty());
+    }
+
+    private void mockWeixinPhoneNumber(String phoneCode, String countryCode, String purePhoneNumber) {
+        SocialWxPhoneNumberInfoRespDTO phoneNumberInfo = new SocialWxPhoneNumberInfoRespDTO();
+        phoneNumberInfo.setCountryCode(countryCode);
+        phoneNumberInfo.setPurePhoneNumber(purePhoneNumber);
+        when(socialClientApi.getWxMaPhoneNumberInfo(eq(UserTypeEnum.MEMBER.getValue()), eq(phoneCode)))
+                .thenReturn(phoneNumberInfo);
     }
 
     private MemberUserDO insertUser(String mobile, String nickname) {

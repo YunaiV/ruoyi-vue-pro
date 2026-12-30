@@ -553,18 +553,45 @@ public class IotOpcUaClientDownstreamHandler {
     @AllArgsConstructor
     static class WriteTask {
 
+        /**
+         * 设备编号
+         */
         private final Long deviceId;
+        /**
+         * 提交时的会话
+         */
         private final IotOpcUaClientSession session;
+        /**
+         * 提交时的设备绑定
+         */
         private final DeviceBinding binding;
+        /**
+         * 提交时的设备配置版本
+         */
         private final long epoch;
+        /**
+         * 提交时的会话代数
+         */
         private final long generation;
         /**
          * 提交时本次激活对应的连接代数
          */
         private final long connectionEpoch;
+        /**
+         * OPC UA 客户端
+         */
         private final OpcUaClient client;
+        /**
+         * 单次读取的最多节点数
+         */
         private final int maxNodesPerRead;
+        /**
+         * 单次写入的最多节点数
+         */
         private final int maxNodesPerWrite;
+        /**
+         * 截止时间，取自 System.nanoTime()，单位：纳秒
+         */
         private final long deadlineNanos;
 
     }
@@ -575,8 +602,17 @@ public class IotOpcUaClientDownstreamHandler {
     @AllArgsConstructor
     static class WriteItem {
 
+        /**
+         * 属性标识符
+         */
         private final String identifier;
+        /**
+         * 节点编号
+         */
         private final NodeId nodeId;
+        /**
+         * 写入的值
+         */
         private final Object value;
 
     }
@@ -586,6 +622,9 @@ public class IotOpcUaClientDownstreamHandler {
      */
     private static class WriteItemException extends Exception {
 
+        /**
+         * 属性设置结果
+         */
         private final transient IotDevicePropertySetResultDTO result;
 
         WriteItemException(IotDevicePropertySetResultDTO result) {

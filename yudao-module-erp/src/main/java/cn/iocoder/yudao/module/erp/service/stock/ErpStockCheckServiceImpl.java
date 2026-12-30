@@ -93,7 +93,7 @@ public class ErpStockCheckServiceImpl implements ErpStockCheckService {
         // 2.1 更新盘点单
         ErpStockCheckDO updateObj = BeanUtils.toBean(updateReqVO, ErpStockCheckDO.class, in -> in
                 .setTotalCount(getSumValue(stockCheckItems, ErpStockCheckItemDO::getCount, BigDecimal::add))
-                .setTotalPrice(getSumValue(stockCheckItems, ErpStockCheckItemDO::getTotalPrice, BigDecimal::add)));
+                .setTotalPrice(getSumValue(stockCheckItems, ErpStockCheckItemDO::getTotalPrice, BigDecimal::add, BigDecimal.ZERO)));
         stockCheckMapper.updateById(updateObj);
         // 2.2 更新盘点单项
         updateStockCheckItemList(updateReqVO.getId(), stockCheckItems);

@@ -52,7 +52,13 @@ import static org.mockito.Mockito.when;
  */
 public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
 
+    /**
+     * 无需确认的工具名
+     */
     private static final String TOOL_NAME = "mcp_search";
+    /**
+     * 需要确认的工具名
+     */
     private static final String CONFIRM_TOOL_NAME = "mcp_delete";
 
     @InjectMocks
@@ -118,8 +124,17 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
      */
     private static class ScriptedModel implements StreamingChatModel {
 
+        /**
+         * 模型请求次数
+         */
         private final AtomicInteger requestCount = new AtomicInteger();
+        /**
+         * 首次请求携带的工具名
+         */
         private final List<String> firstRequestToolNames = new ArrayList<>();
+        /**
+         * 第二次请求携带的工具结果
+         */
         private final List<String> secondRequestToolResults = new ArrayList<>();
 
         @Override
@@ -147,7 +162,13 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
      */
     private static class CountingTool implements AiToolCallback {
 
+        /**
+         * 工具名
+         */
         private final String name;
+        /**
+         * 调用次数
+         */
         private final AtomicInteger callCount = new AtomicInteger();
 
         private CountingTool(String name) {
