@@ -11,7 +11,7 @@ import cn.iocoder.yudao.module.hrm.dal.dataobject.performance.config.HrmPerforma
 import cn.iocoder.yudao.module.hrm.dal.mysql.performance.config.HrmPerformanceAssessmentTemplateMapper;
 import cn.iocoder.yudao.module.hrm.enums.performance.plan.HrmPerformanceQuotaScoreTypeEnum;
 import cn.iocoder.yudao.module.hrm.util.HrmPerformanceUtils;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import com.google.common.annotations.VisibleForTesting;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.context.annotation.Lazy;
@@ -142,7 +142,7 @@ public class HrmPerformanceAssessmentTemplateServiceImpl implements HrmPerforman
     @Override
     public HrmPerformanceAssessmentTemplateDO validatePerformanceAssessmentTemplateEnabled(Long id) {
         HrmPerformanceAssessmentTemplateDO template = validatePerformanceAssessmentTemplateExists(id);
-        if (ObjectUtil.notEqual(template.getStatus(), CommonStatusEnum.ENABLE.getStatus())) {
+        if (CommonStatusEnum.isDisable(template.getStatus())) {
             throw exception(PERFORMANCE_ASSESSMENT_TEMPLATE_NOT_EXISTS);
         }
         return template;

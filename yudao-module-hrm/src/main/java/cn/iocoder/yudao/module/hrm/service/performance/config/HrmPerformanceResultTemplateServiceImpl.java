@@ -9,7 +9,7 @@ import cn.iocoder.yudao.module.hrm.controller.admin.performance.vo.resulttemplat
 import cn.iocoder.yudao.module.hrm.controller.admin.performance.vo.resulttemplate.HrmPerformanceResultTemplateSaveReqVO;
 import cn.iocoder.yudao.module.hrm.dal.dataobject.performance.config.HrmPerformanceResultTemplateDO;
 import cn.iocoder.yudao.module.hrm.dal.mysql.performance.config.HrmPerformanceResultTemplateMapper;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -134,7 +134,7 @@ public class HrmPerformanceResultTemplateServiceImpl implements HrmPerformanceRe
     @Override
     public HrmPerformanceResultTemplateDO validatePerformanceResultTemplateEnabled(Long id) {
         HrmPerformanceResultTemplateDO template = validatePerformanceResultTemplateExists(id);
-        if (ObjectUtil.notEqual(template.getStatus(), CommonStatusEnum.ENABLE.getStatus())) {
+        if (CommonStatusEnum.isDisable(template.getStatus())) {
             throw exception(PERFORMANCE_RESULT_TEMPLATE_NOT_EXISTS);
         }
         return template;

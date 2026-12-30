@@ -62,7 +62,7 @@ public final class AjUniverSnapshotWriter {
         snapshot.put("id", unitId);
         snapshot.put("name", stash != null && stash.get("name") instanceof String ? stash.getString("name") : "");
         snapshot.put("appVersion", stash != null && stash.get("appVersion") instanceof String ? stash.getString("appVersion") : APP_VERSION);
-        snapshot.put("locale", stash != null && stash.get("locale") instanceof String ? stash.getString("locale") : "zhCN");
+        snapshot.put("locale", stash != null && stash.get("locale") instanceof String ? stash.getString("locale") : "zh-CN");
         if (stash != null) {
             for (String key : new String[]{KEY_DEFAULT_STYLE, "calculationSettings", "dateSystem"}) {
                 if (stash.get(key) != null) {

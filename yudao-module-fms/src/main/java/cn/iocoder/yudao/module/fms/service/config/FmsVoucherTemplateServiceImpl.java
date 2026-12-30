@@ -18,7 +18,7 @@ import cn.iocoder.yudao.module.fms.dal.mysql.config.FmsVoucherTemplateMapper;
 import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -297,7 +297,7 @@ public class FmsVoucherTemplateServiceImpl implements FmsVoucherTemplateService 
         boolean saveAmount = false;
         for (FmsVoucherTemplateEntryVO entry : entries) {
             FmsSubjectDO subject = subjectMap.get(entry.getSubjectId());
-            if (ObjUtil.notEqual(subject.getStatus(), CommonStatusEnum.ENABLE.getStatus())) {
+            if (CommonStatusEnum.isDisable(subject.getStatus())) {
                 throw exception(VOUCHER_SUBJECT_DISABLED);
             }
             if (parentSubjectIds.contains(subject.getId())) {
@@ -348,7 +348,7 @@ public class FmsVoucherTemplateServiceImpl implements FmsVoucherTemplateService 
                         || ObjUtil.notEqual(auxiliaryItem.getAuxiliaryTypeId(), itemSource.getTypeId())) {
                     throw exception(AUXILIARY_ITEM_NOT_EXISTS);
                 }
-                if (ObjUtil.notEqual(auxiliaryItem.getStatus(), CommonStatusEnum.ENABLE.getStatus())) {
+                if (CommonStatusEnum.isDisable(auxiliaryItem.getStatus())) {
                     throw exception(VOUCHER_AUXILIARY_REQUIRED);
                 }
                 return BeanUtils.toBean(itemSource, FmsVoucherEntryDO.AuxiliaryItem.class)

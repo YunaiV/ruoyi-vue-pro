@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.system.dal.dataobject.dept.DeptDO;
 import cn.iocoder.yudao.module.system.dal.mysql.dept.DeptMapper;
 import cn.iocoder.yudao.module.system.dal.redis.RedisKeyConstants;
 import cn.iocoder.yudao.module.system.service.permission.PermissionService;
+import cn.iocoder.yudao.module.system.service.user.AdminUserService;
 import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
@@ -53,6 +54,9 @@ public class DeptServiceImpl implements DeptService {
     @Resource
     @Lazy // 延迟，避免循环依赖报错
     private PermissionService permissionService;
+    @Resource
+    @Lazy // 延迟，避免循环依赖报错
+    private AdminUserService adminUserService;
 
     @Override
     @CacheEvict(cacheNames = RedisKeyConstants.DEPT_CHILDREN_ID_LIST,
@@ -65,6 +69,10 @@ public class DeptServiceImpl implements DeptService {
         validateParentDept(null, createReqVO.getParentId());
         // 校验部门名的唯一性
         validateDeptNameUnique(null, createReqVO.getParentId(), createReqVO.getName());
+        // 校验负责人的有效性
+        if (createReqVO.getLeaderUserId() != null) {
+            adminUserService.validateUser(createReqVO.getLeaderUserId());
+        }
 
         // 插入部门
         DeptDO dept = BeanUtils.toBean(createReqVO, DeptDO.class);
@@ -85,6 +93,10 @@ public class DeptServiceImpl implements DeptService {
         validateParentDept(updateReqVO.getId(), updateReqVO.getParentId());
         // 校验部门名的唯一性
         validateDeptNameUnique(updateReqVO.getId(), updateReqVO.getParentId(), updateReqVO.getName());
+        // 校验负责人的有效性
+        if (updateReqVO.getLeaderUserId() != null) {
+            adminUserService.validateUser(updateReqVO.getLeaderUserId());
+        }
 
         // 更新部门
         DeptDO updateObj = BeanUtils.toBean(updateReqVO, DeptDO.class);
@@ -174,7 +186,7 @@ public class DeptServiceImpl implements DeptService {
     }
 
     /**
-     * 校验父部门是否合法：不能是自己、必须存在、不能是自己的子部门
+     * 校验父部门是否合法：不能是自己、必须存在且启用、不能是自己的子部门
      *
      * @param id 部门编号，新增时为空
      * @param parentId 父部门编号
@@ -193,17 +205,21 @@ public class DeptServiceImpl implements DeptService {
         if (parentDept == null) {
             throw exception(DEPT_PARENT_NOT_EXITS);
         }
-        // 3. 递归校验父部门，如果父部门是自己的子部门，则报错，避免形成环路
+        // 3. 父部门未启用
+        if (CommonStatusEnum.isDisable(parentDept.getStatus())) {
+            throw exception(DEPT_NOT_ENABLE, parentDept.getName());
+        }
+        // 4. 递归校验父部门，如果父部门是自己的子部门，则报错，避免形成环路
         if (id == null) { // id 为空，说明新增，不需要考虑环路
             return;
         }
         for (int i = 0; i < Short.MAX_VALUE; i++) {
-            // 3.1 校验环路
+            // 4.1 校验环路
             parentId = parentDept.getParentId();
             if (ObjUtil.equals(id, parentId)) {
                 throw exception(DEPT_PARENT_IS_CHILD);
             }
-            // 3.2 继续递归下一级父部门
+            // 4.2 继续递归下一级父部门
             if (parentId == null || DeptDO.PARENT_ID_ROOT.equals(parentId)) {
                 break;
             }

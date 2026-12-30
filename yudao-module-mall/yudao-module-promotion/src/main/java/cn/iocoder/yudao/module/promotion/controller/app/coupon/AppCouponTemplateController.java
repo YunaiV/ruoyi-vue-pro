@@ -18,9 +18,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import javax.annotation.Resource;
-import javax.validation.Valid;
-import javax.annotation.security.PermitAll;
+import jakarta.annotation.Resource;
+import jakarta.validation.Valid;
+import jakarta.annotation.security.PermitAll;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -96,7 +96,7 @@ public class AppCouponTemplateController {
     @Operation(summary = "查询指定编号的优惠券模板列表")
     @Parameter(name = "ids", description = "优惠券模板编号列表")
     @PermitAll
-    public CommonResult<List<AppCouponTemplateRespVO>> getCouponTemplateList(
+    public CommonResult<List<AppCouponTemplateRespVO>> getCouponTemplateListByIds(
             @RequestParam(value = "ids", required = false) Set<Long> ids) {
         // 1. 查询
         List<CouponTemplateDO> list = couponTemplateService.getCouponTemplateList(ids);

@@ -9,9 +9,9 @@ import cn.iocoder.yudao.module.fms.service.config.FmsFinanceIndicatorService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import javax.annotation.Resource;
-import javax.validation.Valid;
-import javax.validation.constraints.NotNull;
+import jakarta.annotation.Resource;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -47,7 +47,7 @@ public class FmsFinanceIndicatorController {
     @PutMapping("/update")
     @Operation(summary = "更新首页财务指标")
     @PreAuthorize("@ss.hasPermission('fms:config:finance-indicator:update')")
-    public CommonResult<Boolean> update(@Valid @RequestBody FmsFinanceIndicatorSaveReqVO updateReqVO) {
+    public CommonResult<Boolean> updateFinanceIndicator(@Valid @RequestBody FmsFinanceIndicatorSaveReqVO updateReqVO) {
         financeIndicatorService.updateFinanceIndicator(updateReqVO, getLoginUserId());
         return success(true);
     }
@@ -57,8 +57,8 @@ public class FmsFinanceIndicatorController {
     @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
     @Parameter(name = "id", description = "指标编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('fms:config:finance-indicator:delete')")
-    public CommonResult<Boolean> delete(@RequestParam("accountSetId") @NotNull Long accountSetId,
-                                        @RequestParam("id") @NotNull Long id) {
+    public CommonResult<Boolean> deleteFinanceIndicator(@RequestParam("accountSetId") @NotNull Long accountSetId,
+                                                        @RequestParam("id") @NotNull Long id) {
         financeIndicatorService.deleteFinanceIndicator(accountSetId, id, getLoginUserId());
         return success(true);
     }
