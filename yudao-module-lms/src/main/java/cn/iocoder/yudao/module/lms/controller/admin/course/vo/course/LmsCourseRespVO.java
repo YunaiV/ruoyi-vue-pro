@@ -36,8 +36,11 @@ public class LmsCourseRespVO {
     @Schema(description = "课程状态，参见 LmsCourseStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
-    @Schema(description = "最近发布时间")
+    @Schema(description = "上架时间；未来时间表示定时上架")
     private LocalDateTime publishTime;
+
+    @Schema(description = "是否即将上线预告", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+    private Boolean upcoming;
 
     @Schema(description = "是否禁止自主选课", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     private Boolean disableSelfLearning;
@@ -62,6 +65,12 @@ public class LmsCourseRespVO {
 
     @Schema(description = "课时总数", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer lessonCount;
+
+    @Schema(description = "课程总时长，单位：秒", requiredMode = Schema.RequiredMode.REQUIRED, example = "3600")
+    private Integer totalDuration;
+
+    @Schema(description = "学习人次", requiredMode = Schema.RequiredMode.REQUIRED, example = "128")
+    private Integer studentCount;
 
     @Schema(description = "附件列表")
     private List<LmsFileRespVO> attachments;

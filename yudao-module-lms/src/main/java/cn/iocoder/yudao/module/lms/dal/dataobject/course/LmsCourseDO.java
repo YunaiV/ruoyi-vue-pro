@@ -86,9 +86,13 @@ public class LmsCourseDO extends TenantBaseDO {
      */
     private Integer status;
     /**
-     * 最近发布时间
+     * 上架时间；未来时间表示定时上架
      */
     private LocalDateTime publishTime;
+    /**
+     * 是否即将上线预告
+     */
+    private Boolean upcoming;
     /**
      * 是否禁止自主选课；true 表示仅计划指派
      */
@@ -123,6 +127,14 @@ public class LmsCourseDO extends TenantBaseDO {
      * 课时总数
      */
     private Integer lessonCount;
+    /**
+     * 课程总时长，单位：秒；仅统计已发布的音视频课时
+     */
+    private Integer totalDuration;
+    /**
+     * 学习人次；统计有效选课人次，不含试学与退课
+     */
+    private Integer studentCount;
     /**
      * 附件数组
      */

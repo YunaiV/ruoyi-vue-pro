@@ -40,6 +40,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -131,6 +132,57 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
         assertEquals(course.getId(), enrollment.getCourseId());
         assertEquals(LmsEnrollmentDO.PLAN_ID_NONE, enrollment.getPlanId());
         assertEquals(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus(), enrollment.getStatus());
+        // 断言：增加课程学习人次
+        assertEquals(1, courseMapper.selectById(course.getId()).getStudentCount());
+    }
+
+    @Test
+    public void testJoinCourse_studentCount() {
+        // mock 数据
+        LmsCourseDO course = createCourse(new LmsCourseDO());
+        // mock 方法
+        mockUserDept();
+
+        // 调用：选课
+        Long id = enrollmentService.joinCourse(course.getId(), STUDENT_ID);
+        // 断言：学习人次加 1
+        assertEquals(1, courseMapper.selectById(course.getId()).getStudentCount());
+
+        // 调用：退课
+        enrollmentService.withdrawEnrollment(id);
+        // 断言：学习人次减 1
+        assertEquals(0, courseMapper.selectById(course.getId()).getStudentCount());
+
+        // 调用：重新选课
+        enrollmentService.joinCourse(course.getId(), STUDENT_ID);
+        // 断言：学习人次加 1
+        assertEquals(1, courseMapper.selectById(course.getId()).getStudentCount());
+    }
+
+    @Test
+    public void testJoinCourse_upcoming() {
+        // mock 数据：即将上线预告的课程，未到上架时间
+        LmsCourseDO course = createCourse(new LmsCourseDO().setUpcoming(true)
+                .setPublishTime(LocalDateTime.now().plusDays(1)));
+        LmsCourseDO nullTimeCourse = createCourse(new LmsCourseDO().setUpcoming(true)); // 未设置上架时间
+
+        // 调用，并断言异常
+        assertServiceException(() -> enrollmentService.joinCourse(course.getId(), STUDENT_ID), PORTAL_COURSE_UPCOMING);
+        assertServiceException(() -> enrollmentService.joinCourse(nullTimeCourse.getId(), STUDENT_ID), PORTAL_COURSE_UPCOMING);
+        // 断言：没有新增选课，学习人次不变
+        assertEquals(0, enrollmentMapper.selectCount());
+        assertEquals(0, courseMapper.selectById(course.getId()).getStudentCount());
+    }
+
+    @Test
+    public void testJoinCourse_scheduled() {
+        // mock 数据：定时上架的课程，未到上架时间
+        LmsCourseDO course = createCourse(new LmsCourseDO().setPublishTime(LocalDateTime.now().plusDays(1)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> enrollmentService.joinCourse(course.getId(), STUDENT_ID), PORTAL_COURSE_NOT_OPEN);
+        // 断言：没有新增选课
+        assertEquals(0, enrollmentMapper.selectCount());
     }
 
     @Test
@@ -177,9 +229,10 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> enrollmentService.joinCourse(course.getId(), STUDENT_ID), ENROLLMENT_ALREADY_EXISTS);
-        // 断言：没有新增选课，原选课状态未变
+        // 断言：没有新增选课，原选课状态未变，学习人次不变
         assertEquals(1, enrollmentMapper.selectCount());
         assertEnrollmentStatus(LmsEnrollmentStatusEnum.LEARNING, enrollment.getId());
+        assertEquals(0, courseMapper.selectById(course.getId()).getStudentCount());
     }
 
     @Test
@@ -208,6 +261,9 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
         // 断言：没有学习过的恢复为未开始，学习过的恢复为学习中
         assertEnrollmentStatus(LmsEnrollmentStatusEnum.NOT_STARTED, id);
         assertEnrollmentStatus(LmsEnrollmentStatusEnum.LEARNING, learnedId);
+        // 断言：重新选课计入学习人次
+        assertEquals(1, courseMapper.selectById(course.getId()).getStudentCount());
+        assertEquals(1, courseMapper.selectById(learnedCourse.getId()).getStudentCount());
     }
 
     @Test
@@ -233,6 +289,8 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
         assertEquals(id, secondId);
         assertEquals(2, enrollmentMapper.selectCount());
         assertEquals(LmsEnrollmentDO.PLAN_ID_NONE, enrollmentMapper.selectById(enrollment.getId()).getPlanId());
+        // 断言：试学不计入学习人次
+        assertEquals(0, courseMapper.selectById(course.getId()).getStudentCount());
     }
 
     @Test
@@ -274,6 +332,8 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
         assertEquals(LmsEnrollmentStatusEnum.FINISHED.getStatus(), dbEnrollment.getStatus());
         assertEquals(1L, dbEnrollment.getLastLessonId());
         assertNotNull(dbEnrollment.getFinishTime());
+        // 断言：重置试学不影响学习人次
+        assertEquals(0, courseMapper.selectById(course.getId()).getStudentCount());
     }
 
     @Test
@@ -354,6 +414,48 @@ public class LmsEnrollmentServiceImplTest extends BaseDbUnitTest {
         assertEquals(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus(), second.getStatus());
         assertEquals(DEPT_ID, second.getDeptId());
         assertEquals(endTime, second.getDeadline());
+    }
+
+    @Test
+    public void testCreatePlanEnrollments_studentCount() {
+        // mock 数据：第一门课程已有学习人次，学员已退课、另一学员学习中；第二门课程没有选课
+        LmsCourseDO course = createCourse(new LmsCourseDO().setStudentCount(5));
+        LmsCourseDO otherCourse = createCourse(new LmsCourseDO());
+        createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId()).setPlanId(PLAN_ID)
+                .setStatus(LmsEnrollmentStatusEnum.WITHDRAWN.getStatus()));
+        createEnrollment(new LmsEnrollmentDO().setUserId(OTHER_STUDENT_ID).setCourseId(course.getId()).setPlanId(PLAN_ID)
+                .setStatus(LmsEnrollmentStatusEnum.LEARNING.getStatus()));
+        // 准备参数
+        LmsPlanDO plan = new LmsPlanDO().setId(PLAN_ID).setEndTime(LocalDateTime.of(2026, 12, 31, 18, 0));
+        List<LmsPlanCourseDO> planCourses = Arrays.asList(
+                new LmsPlanCourseDO().setPlanId(PLAN_ID).setCourseId(course.getId()),
+                new LmsPlanCourseDO().setPlanId(PLAN_ID).setCourseId(otherCourse.getId()));
+        Map<Long, Long> userDeptMap = new HashMap<>();
+        userDeptMap.put(STUDENT_ID, DEPT_ID);
+        userDeptMap.put(OTHER_STUDENT_ID, DEPT_ID);
+
+        // 调用
+        enrollmentService.createPlanEnrollments(plan, planCourses, userDeptMap);
+        // 断言：第一门课程只计入复活的选课，已有的有效选课不重复计入
+        assertEquals(6, courseMapper.selectById(course.getId()).getStudentCount());
+        // 断言：第二门课程计入两条新增的选课
+        assertEquals(2, courseMapper.selectById(otherCourse.getId()).getStudentCount());
+    }
+
+    @Test
+    public void testWithdrawPlanEnrollments_studentCount() {
+        // mock 数据：计划内一门未开始、一门已完成
+        LmsCourseDO course = createCourse(new LmsCourseDO().setStudentCount(3));
+        LmsCourseDO finishedCourse = createCourse(new LmsCourseDO().setStudentCount(3));
+        createEnrollment(new LmsEnrollmentDO().setCourseId(course.getId()).setPlanId(PLAN_ID));
+        createEnrollment(new LmsEnrollmentDO().setCourseId(finishedCourse.getId()).setPlanId(PLAN_ID)
+                .setStatus(LmsEnrollmentStatusEnum.FINISHED.getStatus()));
+
+        // 调用
+        enrollmentService.withdrawPlanEnrollments(PLAN_ID, STUDENT_ID);
+        // 断言：只有实际退课的课程减少学习人次
+        assertEquals(2, courseMapper.selectById(course.getId()).getStudentCount());
+        assertEquals(3, courseMapper.selectById(finishedCourse.getId()).getStudentCount());
     }
 
     @Test

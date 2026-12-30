@@ -40,6 +40,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -91,9 +92,14 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
     private DeptApi deptApi;
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Long joinCourse(Long courseId, Long userId) {
-        // 1. 校验课程开放自主选课，且学员在可见部门范围内
-        courseService.validateCatalogCourse(courseId, userId);
+        // 1.1 校验课程开放自主选课，且学员在可见部门范围内
+        LmsCourseDO course = courseService.validateCatalogCourse(courseId, userId);
+        // 1.2 校验课程不在即将上线预告中
+        if (courseService.isCourseUpcoming(course)) {
+            throw exception(PORTAL_COURSE_UPCOMING);
+        }
 
         // 2.1 已有选课时，已退课的原行复活，否则提示已选课
         Long deptId = getUserDeptId(userId);
@@ -106,12 +112,15 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
             if (updateCount == 0) {
                 throw exception(ENROLLMENT_ALREADY_EXISTS);
             }
+            courseService.updateCourseStudentCountIncr(courseId, 1);
             return enrollment.getId();
         }
         // 2.2 插入选课
         enrollment = new LmsEnrollmentDO().setUserId(userId).setDeptId(deptId).setCourseId(courseId)
                 .setPlanId(LmsEnrollmentDO.PLAN_ID_NONE).setStatus(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus());
         enrollmentMapper.insert(enrollment);
+        // 2.3 增加课程学习人次
+        courseService.updateCourseStudentCountIncr(courseId, 1);
         return enrollment.getId();
     }
 
@@ -184,19 +193,27 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
 
         // 2. 新增选课，已退课的原行复活
         List<LmsEnrollmentDO> createList = new ArrayList<>();
+        Map<Long, Integer> studentCountMap = new HashMap<>(); // key：课程编号；value：新增的学习人次
         userDeptMap.forEach((userId, deptId) -> planCourses.forEach(planCourse -> {
             LocalDateTime deadline = ObjUtil.defaultIfNull(planCourse.getDeadlineTime(), plan.getEndTime());
             LmsEnrollmentDO exists = existsMap.get(userId + "_" + planCourse.getCourseId());
             if (exists == null) {
                 createList.add(new LmsEnrollmentDO().setUserId(userId).setDeptId(deptId).setCourseId(planCourse.getCourseId())
                         .setPlanId(plan.getId()).setStatus(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus()).setDeadline(deadline));
+                studentCountMap.merge(planCourse.getCourseId(), 1, Integer::sum);
             } else if (LmsEnrollmentStatusEnum.WITHDRAWN.getStatus().equals(exists.getStatus())) {
-                enrollmentMapper.updateRejoinByIdAndWithdrawn(exists.getId(), getRejoinStatus(exists), deptId, deadline);
+                int updateCount = enrollmentMapper.updateRejoinByIdAndWithdrawn(exists.getId(), getRejoinStatus(exists), deptId, deadline);
+                if (updateCount > 0) {
+                    studentCountMap.merge(planCourse.getCourseId(), 1, Integer::sum);
+                }
             }
         }));
         if (CollUtil.isNotEmpty(createList)) {
             enrollmentMapper.insertBatch(createList);
         }
+
+        // 3. 按课程增加学习人次
+        studentCountMap.forEach(courseService::updateCourseStudentCountIncr);
     }
 
     @Override
@@ -207,10 +224,21 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
 
         // 2. 逐条退课；已完成的选课不处理
         LocalDateTime now = LocalDateTime.now();
-        enrollments.forEach(enrollment -> enrollmentMapper.updateWithdrawByIdAndUnfinished(enrollment.getId(), now));
+        Map<Long, Integer> studentCountMap = new HashMap<>(); // key：课程编号；value：减少的学习人次
+        enrollments.forEach(enrollment -> {
+            int updateCount = enrollmentMapper.updateWithdrawByIdAndUnfinished(enrollment.getId(), now);
+            if (updateCount > 0) {
+                studentCountMap.merge(enrollment.getCourseId(), 1, Integer::sum);
+            }
+        });
+
+        // 3. 按课程减少学习人次
+        // TODO @AI：支持批量么？如果支持，agents md 后续都调整下；
+        studentCountMap.forEach(courseService::updateCourseStudentCountDecr);
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void withdrawEnrollment(Long id) {
         // 1.1 校验存在
         LmsEnrollmentDO enrollment = validateEnrollmentExists(id);
@@ -219,11 +247,13 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
             throw exception(ENROLLMENT_PLAN_CANNOT_WITHDRAW);
         }
 
-        // 2. 退课
+        // 2.1 退课
         int updateCount = enrollmentMapper.updateWithdrawByIdAndUnfinished(id, LocalDateTime.now());
         if (updateCount == 0) {
             throw exception(ENROLLMENT_CANNOT_WITHDRAW);
         }
+        // 2.2 减少课程学习人次
+        courseService.updateCourseStudentCountDecr(enrollment.getCourseId(), 1);
     }
 
     @Override

@@ -43,6 +43,7 @@ import java.util.Set;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.getSumValue;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 
 /**
@@ -102,7 +103,8 @@ public class LmsCourseServiceImpl implements LmsCourseService {
 
         // 2. 插入课程
         LmsCourseDO course = buildCourse(createReqVO)
-                .setStatus(LmsCourseStatusEnum.DRAFT.getStatus()).setLessonCount(0);
+                .setStatus(LmsCourseStatusEnum.DRAFT.getStatus()).setLessonCount(0)
+                .setTotalDuration(0).setStudentCount(0);
         courseMapper.insert(course);
         return course.getId();
     }
@@ -110,13 +112,21 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     @Override
     public void updateCourse(LmsCourseSaveReqVO updateReqVO) {
         // 1.1 校验存在
-        validateCourseExists(updateReqVO.getId());
+        LmsCourseDO course = validateCourseExists(updateReqVO.getId());
         // 1.2 校验分类、讲师、可见部门与证书模板
         validateCourseRelations(updateReqVO);
 
-        // 2. 更新课程，状态与课时数不受影响
+        // 2.1 构建课程，状态与统计数不受影响
         LmsCourseDO updateObj = buildCourse(updateReqVO);
-        courseMapper.updateById(updateObj);
+        // 2.2 已发布、非预告课程未填上架时间时，视为立即上架：原上架时间已生效则保留，否则取当前时间
+        if (LmsCourseStatusEnum.PUBLISHED.getStatus().equals(course.getStatus())
+                && updateObj.getPublishTime() == null && !updateObj.getUpcoming()) {
+            LocalDateTime now = LocalDateTime.now();
+            boolean effective = course.getPublishTime() != null && !course.getPublishTime().isAfter(now);
+            updateObj.setPublishTime(effective ? course.getPublishTime() : now);
+        }
+        // 2.3 更新课程；上架时间为空时显式置空
+        courseMapper.updateForSave(updateObj);
     }
 
     /**
@@ -149,6 +159,7 @@ public class LmsCourseServiceImpl implements LmsCourseService {
                 .setDescription(StrUtil.nullToEmpty(reqVO.getDescription()))
                 .setLecturerIds(CollUtil.emptyIfNull(reqVO.getLecturerIds()))
                 .setDeptIds(CollUtil.distinct(CollUtil.emptyIfNull(reqVO.getDeptIds())))
+                .setUpcoming(ObjUtil.defaultIfNull(reqVO.getUpcoming(), Boolean.FALSE))
                 .setAttachments(CollUtil.emptyIfNull(attachments)));
     }
 
@@ -161,7 +172,13 @@ public class LmsCourseServiceImpl implements LmsCourseService {
         LmsCourseDO updateObj = new LmsCourseDO().setStatus(status);
         if (LmsCourseStatusEnum.PUBLISHED.getStatus().equals(status) && !published) {
             validateCourseForPublish(course);
-            updateObj.setPublishTime(LocalDateTime.now());
+            // 上架时间在未来时保留，即定时上架；预告课程保留原上架时间（可为空）；否则立即上架
+            LocalDateTime now = LocalDateTime.now();
+            boolean scheduledOrUpcoming = (course.getPublishTime() != null && course.getPublishTime().isAfter(now))
+                    || Boolean.TRUE.equals(course.getUpcoming());
+            if (!scheduledOrUpcoming) {
+                updateObj.setPublishTime(now);
+            }
         } else if (!LmsCourseStatusEnum.OFFLINE.getStatus().equals(status) || !published) {
             throw exception(COURSE_STATUS_TRANSITION_INVALID);
         }
@@ -206,6 +223,38 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     }
 
     @Override
+    public void updateCourseTotalDurationIncr(Long id, int duration) {
+        if (duration <= 0) {
+            return;
+        }
+        courseMapper.updateTotalDurationIncr(id, duration);
+    }
+
+    @Override
+    public void updateCourseTotalDurationDecr(Long id, int duration) {
+        if (duration <= 0) {
+            return;
+        }
+        courseMapper.updateTotalDurationDecr(id, duration);
+    }
+
+    @Override
+    public void updateCourseStudentCountIncr(Long id, int count) {
+        if (count <= 0) {
+            return;
+        }
+        courseMapper.updateStudentCountIncr(id, count);
+    }
+
+    @Override
+    public void updateCourseStudentCountDecr(Long id, int count) {
+        if (count <= 0) {
+            return;
+        }
+        courseMapper.updateStudentCountDecr(id, count);
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public Long copyCourse(Long id) {
         // 1. 校验存在
@@ -213,13 +262,15 @@ public class LmsCourseServiceImpl implements LmsCourseService {
         List<LmsCourseChapterDO> chapters = courseChapterService.getChapterListByCourseId(source.getId());
         List<LmsCourseLessonDO> lessons = courseLessonService.getLessonListByCourseId(source.getId());
 
-        // 2. 复制课程；名称超长时截断，扣除后缀与省略号（StrUtil.maxLength 超长时追加 "..."）的长度；课时数只统计已发布课时
+        // 2. 复制课程；名称超长时截断，扣除后缀与省略号（StrUtil.maxLength 超长时追加 "..."）的长度；课时数、总时长只统计已发布课时
         int nameMaxLength = LmsCourseDO.NAME_MAX_LENGTH - COPY_NAME_SUFFIX.length() - "...".length();
         String name = StrUtil.maxLength(source.getName(), nameMaxLength) + COPY_NAME_SUFFIX;
-        int lessonCount = filterList(lessons, item -> Boolean.TRUE.equals(item.getPublished())).size();
+        List<LmsCourseLessonDO> publishedLessons = filterList(lessons, item -> Boolean.TRUE.equals(item.getPublished()));
+        int totalDuration = getSumValue(filterList(publishedLessons, item -> LmsLessonTypeEnum.isMedia(item.getType())),
+                LmsCourseLessonDO::getDuration, Integer::sum, 0);
         LmsCourseDO course = BeanUtils.toBean(source, LmsCourseDO.class, item -> item.setId(null)
-                .setName(name).setStatus(LmsCourseStatusEnum.DRAFT.getStatus()).setPublishTime(null)
-                .setLessonCount(lessonCount).clean());
+                .setName(name).setStatus(LmsCourseStatusEnum.DRAFT.getStatus()).setPublishTime(null).setUpcoming(Boolean.FALSE)
+                .setLessonCount(publishedLessons.size()).setTotalDuration(totalDuration).setStudentCount(0).clean());
         courseMapper.insert(course);
 
         // 3.1 复制章节
@@ -305,20 +356,31 @@ public class LmsCourseServiceImpl implements LmsCourseService {
     public PageResult<LmsCourseDO> getCatalogCoursePage(LmsPortalCoursePageReqVO pageReqVO, Long userId) {
         Set<Long> categoryIds = categoryService.getCategoryIdsWithChildren(pageReqVO.getCategoryId());
         Set<Long> userDeptIds = getUserDeptIds(userId);
-        return courseMapper.selectPageByPublishedAndSelfLearning(pageReqVO, categoryIds, userDeptIds);
+        return courseMapper.selectPageByPublishedAndSelfLearning(pageReqVO, categoryIds, userDeptIds, LocalDateTime.now());
     }
 
     @Override
     public LmsCourseDO validateCatalogCourse(Long id, Long userId) {
-        // 1. 校验已发布且开放自主选课
+        // 1.1 校验已发布且开放自主选课
         LmsCourseDO course = courseMapper.selectById(id);
         if (course == null || ObjUtil.notEqual(course.getStatus(), LmsCourseStatusEnum.PUBLISHED.getStatus())
                 || Boolean.TRUE.equals(course.getDisableSelfLearning())) {
             throw exception(PORTAL_COURSE_NOT_OPEN);
         }
+        // 1.2 校验已到上架时间；预告课程提前展示，不受限制
+        boolean upcoming = Boolean.TRUE.equals(course.getUpcoming());
+        if (!upcoming && course.getPublishTime() != null && course.getPublishTime().isAfter(LocalDateTime.now())) {
+            throw exception(PORTAL_COURSE_NOT_OPEN);
+        }
         // 2. 校验可见部门
         validateCourseVisible(course, userId);
         return course;
+    }
+
+    @Override
+    public boolean isCourseUpcoming(LmsCourseDO course) {
+        return Boolean.TRUE.equals(course.getUpcoming())
+                && (course.getPublishTime() == null || course.getPublishTime().isAfter(LocalDateTime.now()));
     }
 
     @Override
@@ -377,7 +439,7 @@ public class LmsCourseServiceImpl implements LmsCourseService {
             return Collections.emptyList();
         }
         Set<Long> userDeptIds = getUserDeptIds(userId);
-        return courseMapper.selectListByPublishedAndSelfLearningAndLecturerIds(lecturerIds, userDeptIds);
+        return courseMapper.selectListByPublishedAndSelfLearningAndLecturerIds(lecturerIds, userDeptIds, LocalDateTime.now());
     }
 
     @Override

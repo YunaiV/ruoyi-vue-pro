@@ -204,6 +204,7 @@ public class LmsPortalCatalogController {
             return BeanUtils.toBean(course, LmsPortalCourseRespVO.class)
                     .setDescription(null).setCategoryNames(convertList(categories, LmsCategoryDO::getName))
                     .setLecturerNames(convertList(lecturers, LmsLecturerDO::getName))
+                    .setUpcoming(courseService.isCourseUpcoming(course))
                     .setFavorite(favoriteIds.contains(course.getId())).setEnrollmentId(enrollmentIdMap.get(course.getId()));
         });
     }
@@ -222,6 +223,7 @@ public class LmsPortalCatalogController {
         return BeanUtils.toBean(course, LmsPortalCourseRespVO.class)
                 .setCategoryNames(convertList(categories, LmsCategoryDO::getName))
                 .setHasCertificate(course.getCertificateTemplateId() != null && course.getCertificateTemplateId() > 0)
+                .setUpcoming(courseService.isCourseUpcoming(course))
                 .setFavorite(favoriteIds.contains(course.getId()))
                 .setEnrollmentId(enrollmentIdMap.get(course.getId()))
                 .setLecturers(convertList(lecturers, lecturer -> buildPortalLecturer(lecturer, null)))

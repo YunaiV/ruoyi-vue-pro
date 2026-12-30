@@ -338,6 +338,73 @@ public class LmsCourseLessonServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateLesson_totalDuration() {
+        // mock 数据
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO lesson = createLesson(course.getId(), 1);
+
+        // 调用：新增已发布的视频课时
+        courseLessonService.createLesson(buildVideoSaveReqVO(lesson, 60));
+        // 断言：计入课程总时长
+        assertEquals(60, courseMapper.selectById(course.getId()).getTotalDuration());
+
+        // 调用：新增草稿视频课时、设置最低停留时长的图文课时
+        courseLessonService.createLesson(buildVideoSaveReqVO(lesson, 100).setPublished(false));
+        courseLessonService.createLesson(buildSaveReqVO(lesson).setDuration(30));
+        // 断言：草稿课时、非音视频课时不计入课程总时长
+        assertEquals(60, courseMapper.selectById(course.getId()).getTotalDuration());
+    }
+
+    @Test
+    public void testUpdateLesson_totalDuration() {
+        // mock 数据：已发布的视频课时
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO lesson = createLesson(course.getId(), 1);
+        Long id = courseLessonService.createLesson(buildVideoSaveReqVO(lesson, 60));
+        LmsCourseLessonDO videoLesson = lessonMapper.selectById(id);
+
+        // 调用：修改时长
+        courseLessonService.updateLesson(buildVideoSaveReqVO(videoLesson, 90).setId(id));
+        // 断言：课程总时长随之增加
+        assertEquals(90, courseMapper.selectById(course.getId()).getTotalDuration());
+
+        // 调用：转为草稿
+        courseLessonService.updateLesson(buildVideoSaveReqVO(videoLesson, 90).setId(id).setPublished(false));
+        // 断言：从课程总时长中扣除
+        assertEquals(0, courseMapper.selectById(course.getId()).getTotalDuration());
+
+        // 调用：重新发布
+        courseLessonService.updateLesson(buildVideoSaveReqVO(videoLesson, 90).setId(id).setPublished(true));
+        // 断言：重新计入课程总时长
+        assertEquals(90, courseMapper.selectById(course.getId()).getTotalDuration());
+
+        // 调用：改为 PDF 课时
+        courseLessonService.updateLesson(buildSaveReqVO(videoLesson).setId(id).setType(LmsLessonTypeEnum.PDF.getType())
+                .setUrl("lms/a.pdf").setDuration(90));
+        // 断言：非音视频课时不计入课程总时长
+        assertEquals(0, courseMapper.selectById(course.getId()).getTotalDuration());
+    }
+
+    @Test
+    public void testDeleteLesson_totalDuration() {
+        // mock 数据：已发布的视频课时、设置最低停留时长的图文课时
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO lesson = createLesson(course.getId(), 1);
+        Long videoId = courseLessonService.createLesson(buildVideoSaveReqVO(lesson, 60));
+        Long articleId = courseLessonService.createLesson(buildSaveReqVO(lesson).setDuration(30));
+
+        // 调用：删除图文课时
+        courseLessonService.deleteLesson(articleId);
+        // 断言：课程总时长不变
+        assertEquals(60, courseMapper.selectById(course.getId()).getTotalDuration());
+
+        // 调用：删除视频课时
+        courseLessonService.deleteLesson(videoId);
+        // 断言：从课程总时长中扣除
+        assertEquals(0, courseMapper.selectById(course.getId()).getTotalDuration());
+    }
+
+    @Test
     public void testDeleteLesson_hasRecord() {
         // mock 数据：已有学习记录
         LmsCourseDO course = createCourse();
@@ -519,6 +586,10 @@ public class LmsCourseLessonServiceImplTest extends BaseDbUnitTest {
     private static LmsCourseLessonSaveReqVO buildSaveReqVO(LmsCourseLessonDO lesson) {
         return new LmsCourseLessonSaveReqVO().setCourseId(lesson.getCourseId()).setChapterId(lesson.getChapterId())
                 .setName("课时").setType(lesson.getType()).setContent("课时内容");
+    }
+
+    private static LmsCourseLessonSaveReqVO buildVideoSaveReqVO(LmsCourseLessonDO lesson, Integer duration) {
+        return buildSaveReqVO(lesson).setType(LmsLessonTypeEnum.VIDEO.getType()).setUrl("lms/a.mp4").setDuration(duration);
     }
 
 }

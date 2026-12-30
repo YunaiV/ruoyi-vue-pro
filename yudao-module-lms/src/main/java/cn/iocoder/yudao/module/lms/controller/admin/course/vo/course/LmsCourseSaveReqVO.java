@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Schema(description = "管理后台 - LMS 课程新增/修改 Request VO")
@@ -40,6 +41,12 @@ public class LmsCourseSaveReqVO {
 
     @Schema(description = "课程详情，富文本", example = "<p>课程详情</p>")
     private String description;
+
+    @Schema(description = "上架时间；留空则发布时立即上架，填未来时间则定时上架")
+    private LocalDateTime publishTime;
+
+    @Schema(description = "是否即将上线预告", example = "false")
+    private Boolean upcoming;
 
     @Schema(description = "是否禁止自主选课", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     @NotNull(message = "是否禁止自主选课不能为空")

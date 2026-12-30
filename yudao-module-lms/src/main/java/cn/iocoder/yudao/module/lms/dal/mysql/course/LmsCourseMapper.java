@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.lms.dal.mysql.course;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
@@ -8,10 +9,12 @@ import cn.iocoder.yudao.framework.mybatis.core.util.MyBatisUtils;
 import cn.iocoder.yudao.module.lms.controller.admin.course.vo.course.LmsCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog.LmsPortalCoursePageReqVO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
+import cn.iocoder.yudao.module.lms.enums.course.LmsCourseSortTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
@@ -36,7 +39,7 @@ public interface LmsCourseMapper extends BaseMapperX<LmsCourseDO> {
     }
 
     default PageResult<LmsCourseDO> selectPageByPublishedAndSelfLearning(LmsPortalCoursePageReqVO reqVO, Collection<Long> categoryIds,
-                                                                         Collection<Long> userDeptIds) {
+                                                                         Collection<Long> userDeptIds, LocalDateTime now) {
         LambdaQueryWrapperX<LmsCourseDO> query = new LambdaQueryWrapperX<LmsCourseDO>()
                 .likeIfPresent(LmsCourseDO::getName, reqVO.getName())
                 .findInSetIfPresent(LmsCourseDO::getCategoryIds, categoryIds)
@@ -44,13 +47,57 @@ public interface LmsCourseMapper extends BaseMapperX<LmsCourseDO> {
                 .eq(LmsCourseDO::getDisableSelfLearning, false)
                 .findInSetIfPresent(LmsCourseDO::getLecturerIds, reqVO.getLecturerId());
         appendDeptVisibleCondition(query, userDeptIds);
-        query.orderByAsc(LmsCourseDO::getSort).orderByDesc(LmsCourseDO::getId);
+        appendCatalogPublishCondition(query, now);
+        // 排序
+        if (ObjUtil.equal(reqVO.getSortType(), LmsCourseSortTypeEnum.HOT.getType())) {
+            query.orderByDesc(LmsCourseDO::getStudentCount).orderByAsc(LmsCourseDO::getSort).orderByDesc(LmsCourseDO::getId);
+        } else if (ObjUtil.equal(reqVO.getSortType(), LmsCourseSortTypeEnum.LATEST.getType())) {
+            query.orderByDesc(LmsCourseDO::getPublishTime).orderByDesc(LmsCourseDO::getId);
+        } else {
+            query.orderByAsc(LmsCourseDO::getSort).orderByDesc(LmsCourseDO::getId);
+        }
         return selectPage(reqVO, query);
     }
 
     default int updateByIdAndStatus(Long id, Integer status, LmsCourseDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<LmsCourseDO>()
                 .eq(LmsCourseDO::getId, id).eq(LmsCourseDO::getStatus, status));
+    }
+
+    /**
+     * 表单保存课程：上架时间为空时显式置空（updateById 默认跳过 null）
+     *
+     * @param updateObj 更新对象
+     * @return 更新条数
+     */
+    default int updateForSave(LmsCourseDO updateObj) {
+        return update(updateObj, new LambdaUpdateWrapper<LmsCourseDO>()
+                .set(updateObj.getPublishTime() == null, LmsCourseDO::getPublishTime, null)
+                .eq(LmsCourseDO::getId, updateObj.getId()));
+    }
+
+    default int updateTotalDurationIncr(Long id, int duration) {
+        return update(null, new LambdaUpdateWrapper<LmsCourseDO>()
+                .setIncrBy(LmsCourseDO::getTotalDuration, duration)
+                .eq(LmsCourseDO::getId, id));
+    }
+
+    default int updateTotalDurationDecr(Long id, int duration) {
+        return update(null, new LambdaUpdateWrapper<LmsCourseDO>()
+                .setDecrBy(LmsCourseDO::getTotalDuration, duration)
+                .eq(LmsCourseDO::getId, id).ge(LmsCourseDO::getTotalDuration, duration)); // 避免减为负数
+    }
+
+    default int updateStudentCountIncr(Long id, int count) {
+        return update(null, new LambdaUpdateWrapper<LmsCourseDO>()
+                .setIncrBy(LmsCourseDO::getStudentCount, count)
+                .eq(LmsCourseDO::getId, id));
+    }
+
+    default int updateStudentCountDecr(Long id, int count) {
+        return update(null, new LambdaUpdateWrapper<LmsCourseDO>()
+                .setDecrBy(LmsCourseDO::getStudentCount, count)
+                .eq(LmsCourseDO::getId, id).ge(LmsCourseDO::getStudentCount, count)); // 避免减为负数
     }
 
     default int updateLessonCountIncr(Long id, int count) {
@@ -94,12 +141,13 @@ public interface LmsCourseMapper extends BaseMapperX<LmsCourseDO> {
     }
 
     default List<LmsCourseDO> selectListByPublishedAndSelfLearningAndLecturerIds(Collection<Long> lecturerIds,
-                                                                                Collection<Long> userDeptIds) {
+                                                                                Collection<Long> userDeptIds, LocalDateTime now) {
         LambdaQueryWrapperX<LmsCourseDO> query = new LambdaQueryWrapperX<LmsCourseDO>()
                 .eq(LmsCourseDO::getStatus, LmsCourseStatusEnum.PUBLISHED.getStatus())
                 .eq(LmsCourseDO::getDisableSelfLearning, false)
                 .findInSet(LmsCourseDO::getLecturerIds, lecturerIds);
         appendDeptVisibleCondition(query, userDeptIds);
+        appendCatalogPublishCondition(query, now);
         return selectList(query);
     }
 
@@ -120,6 +168,18 @@ public interface LmsCourseMapper extends BaseMapperX<LmsCourseDO> {
             return;
         }
         query.apply("(dept_ids = '' OR " + MyBatisUtils.findInSet("dept_ids", userDeptIds) + ")", userDeptIds.toArray());
+    }
+
+    /**
+     * 添加课程中心上架时间的查询条件：即将上线预告的课程始终展示，否则需未设置上架时间或已到上架时间
+     *
+     * @param query 查询条件
+     * @param now   当前时间
+     */
+    static void appendCatalogPublishCondition(LambdaQueryWrapperX<LmsCourseDO> query, LocalDateTime now) {
+        query.and(w -> w.eq(LmsCourseDO::getUpcoming, true)
+                .or().isNull(LmsCourseDO::getPublishTime)
+                .or().le(LmsCourseDO::getPublishTime, now));
     }
 
 }

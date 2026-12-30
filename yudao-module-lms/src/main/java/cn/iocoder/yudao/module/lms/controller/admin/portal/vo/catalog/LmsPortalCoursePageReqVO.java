@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.lms.controller.admin.portal.vo.catalog;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.lms.enums.course.LmsCourseSortTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -16,5 +18,9 @@ public class LmsPortalCoursePageReqVO extends PageParam {
 
     @Schema(description = "讲师编号", example = "1024")
     private Long lecturerId;
+
+    @Schema(description = "排序方式，参见 LmsCourseSortTypeEnum 枚举", example = "1")
+    @InEnum(value = LmsCourseSortTypeEnum.class, message = "排序方式必须是 {value}")
+    private Integer sortType;
 
 }

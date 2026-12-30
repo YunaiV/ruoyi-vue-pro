@@ -28,7 +28,7 @@ public interface LmsCourseService {
     Long createCourse(LmsCourseSaveReqVO createReqVO);
 
     /**
-     * 更新课程，不修改状态和课时数
+     * 更新课程，不修改状态和统计数（课时数、总时长、学习人次）
      *
      * @param updateReqVO 修改信息
      */
@@ -57,6 +57,38 @@ public interface LmsCourseService {
      * @param count 减少数量
      */
     void updateCourseLessonCountDecr(Long id, int count);
+
+    /**
+     * 增加课程的总时长；时长不大于 0 时忽略
+     *
+     * @param id       课程编号
+     * @param duration 增加时长，单位：秒
+     */
+    void updateCourseTotalDurationIncr(Long id, int duration);
+
+    /**
+     * 减少课程的总时长；时长不大于 0 时忽略
+     *
+     * @param id       课程编号
+     * @param duration 减少时长，单位：秒
+     */
+    void updateCourseTotalDurationDecr(Long id, int duration);
+
+    /**
+     * 增加课程的学习人次；数量不大于 0 时忽略
+     *
+     * @param id    课程编号
+     * @param count 增加数量
+     */
+    void updateCourseStudentCountIncr(Long id, int count);
+
+    /**
+     * 减少课程的学习人次；数量不大于 0 时忽略
+     *
+     * @param id    课程编号
+     * @param count 减少数量
+     */
+    void updateCourseStudentCountDecr(Long id, int count);
 
     /**
      * 复制课程为新草稿，包含章节、课时、附件与讲师
@@ -114,13 +146,21 @@ public interface LmsCourseService {
     PageResult<LmsCourseDO> getCatalogCoursePage(LmsPortalCoursePageReqVO pageReqVO, Long userId);
 
     /**
-     * 校验课程已发布、开放自主选课，且学员在课程的可见部门范围内
+     * 校验课程已发布、开放自主选课、已到上架时间（预告课程除外），且学员在课程的可见部门范围内
      *
      * @param id     课程编号
      * @param userId 学员编号
      * @return 课程
      */
     LmsCourseDO validateCatalogCourse(Long id, Long userId);
+
+    /**
+     * 判断课程是否处于即将上线预告中：开启预告，且未设置上架时间或未到上架时间
+     *
+     * @param course 课程
+     * @return 是否即将上线
+     */
+    boolean isCourseUpcoming(LmsCourseDO course);
 
     /**
      * 校验学员在课程的可见部门范围内；课程未设置可见部门时全员可见

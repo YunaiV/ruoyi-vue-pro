@@ -25,6 +25,7 @@ import cn.iocoder.yudao.module.lms.dal.mysql.lecturer.LmsLecturerMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanCourseMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.plan.LmsPlanMapper;
 import cn.iocoder.yudao.module.lms.dal.mysql.study.LmsEnrollmentMapper;
+import cn.iocoder.yudao.module.lms.enums.course.LmsCourseSortTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.course.LmsCourseStatusEnum;
 import cn.iocoder.yudao.module.lms.enums.course.LmsLessonTypeEnum;
 import cn.iocoder.yudao.module.lms.enums.plan.LmsPlanJoinModeEnum;
@@ -233,6 +234,65 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         courseService.updateCourseStatus(id, LmsCourseStatusEnum.PUBLISHED.getStatus());
         // 断言：草稿音视频课时未填时长，不影响课程发布
         assertEquals(LmsCourseStatusEnum.PUBLISHED.getStatus(), courseMapper.selectById(id).getStatus());
+    }
+
+    @Test
+    public void testUpdateCourseStatus_scheduled() {
+        // mock 数据：草稿课程设置了未来的上架时间
+        LocalDateTime publishTime = LocalDateTime.now().plusDays(1).withNano(0);
+        Long id = createCourse(new LmsCourseDO().setStatus(LmsCourseStatusEnum.DRAFT.getStatus())
+                .setPublishTime(publishTime)).getId();
+        createLesson(id, LmsLessonTypeEnum.ARTICLE, 0, 1);
+        // mock 方法
+        mockStudentDept();
+
+        // 调用：发布
+        courseService.updateCourseStatus(id, LmsCourseStatusEnum.PUBLISHED.getStatus());
+        // 断言：保留未来的上架时间，即定时上架
+        LmsCourseDO course = courseMapper.selectById(id);
+        assertEquals(LmsCourseStatusEnum.PUBLISHED.getStatus(), course.getStatus());
+        assertEquals(publishTime, course.getPublishTime());
+        // 断言：未到上架时间，课程中心不可见，也不可访问
+        assertEquals(0, courseService.getCatalogCoursePage(new LmsPortalCoursePageReqVO(), STUDENT_ID).getTotal());
+        assertServiceException(() -> courseService.validateCatalogCourse(id, STUDENT_ID), PORTAL_COURSE_NOT_OPEN);
+        assertFalse(courseService.isCourseUpcoming(course));
+
+        // mock 数据：到达上架时间
+        courseMapper.updateById(new LmsCourseDO().setId(id).setPublishTime(LocalDateTime.now().minusMinutes(1)));
+
+        // 调用，并断言：课程中心可见，且可访问
+        assertEquals(1, courseService.getCatalogCoursePage(new LmsPortalCoursePageReqVO(), STUDENT_ID).getTotal());
+        assertEquals(id, courseService.validateCatalogCourse(id, STUDENT_ID).getId());
+    }
+
+    @Test
+    public void testUpdateCourseStatus_upcoming() {
+        // mock 数据：草稿课程开启即将上线预告，未设置上架时间
+        Long id = createCourse(new LmsCourseDO().setStatus(LmsCourseStatusEnum.DRAFT.getStatus())
+                .setUpcoming(true)).getId();
+        createLesson(id, LmsLessonTypeEnum.ARTICLE, 0, 1);
+
+        // 调用：发布
+        courseService.updateCourseStatus(id, LmsCourseStatusEnum.PUBLISHED.getStatus());
+        // 断言：上架时间保持为空，课程处于预告中
+        LmsCourseDO course = courseMapper.selectById(id);
+        assertEquals(LmsCourseStatusEnum.PUBLISHED.getStatus(), course.getStatus());
+        assertNull(course.getPublishTime());
+        assertTrue(courseService.isCourseUpcoming(course));
+    }
+
+    @Test
+    public void testUpdateCourseStatus_republish() {
+        // mock 数据：已下架课程的上架时间已生效
+        LocalDateTime oldPublishTime = LocalDateTime.now().minusDays(1).withNano(0);
+        Long id = createCourse(new LmsCourseDO().setStatus(LmsCourseStatusEnum.OFFLINE.getStatus())
+                .setPublishTime(oldPublishTime)).getId();
+        createLesson(id, LmsLessonTypeEnum.ARTICLE, 0, 1);
+
+        // 调用：再次发布
+        courseService.updateCourseStatus(id, LmsCourseStatusEnum.PUBLISHED.getStatus());
+        // 断言：立即上架，上架时间更新为当前时间
+        assertTrue(courseMapper.selectById(id).getPublishTime().isAfter(oldPublishTime));
     }
 
     @Test
@@ -532,6 +592,69 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateCourse_operationFields() {
+        // 准备参数：设置未来的上架时间，未填写是否预告
+        LocalDateTime publishTime = LocalDateTime.now().plusDays(1).withNano(0);
+        LmsCourseSaveReqVO reqVO = buildSaveReqVO(createCategory().getId(), Collections.emptyList())
+                .setPublishTime(publishTime);
+
+        // 调用
+        Long id = courseService.createCourse(reqVO);
+        // 断言：保存上架时间，预告默认关闭，统计数初始为 0
+        LmsCourseDO course = courseMapper.selectById(id);
+        assertEquals(publishTime, course.getPublishTime());
+        assertFalse(course.getUpcoming());
+        assertEquals(0, course.getTotalDuration());
+        assertEquals(0, course.getStudentCount());
+    }
+
+    @Test
+    public void testUpdateCourse_publishedPublishTime() {
+        // mock 数据：已发布课程的上架时间已生效
+        LocalDateTime oldPublishTime = LocalDateTime.now().minusDays(1).withNano(0);
+        LmsCourseDO course = createCourse(new LmsCourseDO().setPublishTime(oldPublishTime));
+        LmsCourseSaveReqVO reqVO = buildSaveReqVO(createCategory().getId(), Collections.emptyList()).setId(course.getId());
+
+        // 调用：未填上架时间
+        courseService.updateCourse(reqVO);
+        // 断言：保留已生效的上架时间
+        assertEquals(oldPublishTime, courseMapper.selectById(course.getId()).getPublishTime());
+
+        // 调用：开启预告，未填上架时间
+        courseService.updateCourse(reqVO.setUpcoming(true));
+        // 断言：上架时间被清空，课程处于预告中
+        LmsCourseDO upcomingCourse = courseMapper.selectById(course.getId());
+        assertNull(upcomingCourse.getPublishTime());
+        assertTrue(courseService.isCourseUpcoming(upcomingCourse));
+
+        // 调用：关闭预告，未填上架时间
+        courseService.updateCourse(reqVO.setUpcoming(false));
+        // 断言：立即上架
+        LmsCourseDO dbCourse = courseMapper.selectById(course.getId());
+        assertNotNull(dbCourse.getPublishTime());
+        assertFalse(dbCourse.getPublishTime().isAfter(LocalDateTime.now()));
+
+        // 调用：填写未来的上架时间
+        LocalDateTime publishTime = LocalDateTime.now().plusDays(1).withNano(0);
+        courseService.updateCourse(reqVO.setPublishTime(publishTime));
+        // 断言：保存为定时上架
+        assertEquals(publishTime, courseMapper.selectById(course.getId()).getPublishTime());
+    }
+
+    @Test
+    public void testUpdateCourse_draftPublishTime() {
+        // mock 数据：草稿课程已设置上架时间
+        LmsCourseDO course = createCourse(new LmsCourseDO().setStatus(LmsCourseStatusEnum.DRAFT.getStatus())
+                .setPublishTime(LocalDateTime.now().plusDays(1)));
+        LmsCourseSaveReqVO reqVO = buildSaveReqVO(createCategory().getId(), Collections.emptyList()).setId(course.getId());
+
+        // 调用：清空上架时间
+        courseService.updateCourse(reqVO);
+        // 断言：上架时间被清空
+        assertNull(courseMapper.selectById(course.getId()).getPublishTime());
+    }
+
+    @Test
     public void testCopyCourse_lecturerIds() {
         // mock 数据
         LmsCourseDO course = createCourse(new LmsCourseDO().setLecturerIds(Arrays.asList(2L, 1L)));
@@ -605,6 +728,27 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         assertTrue(newLessons.get(0).getPreview());
         assertFalse(newLessons.get(1).getPublished());
         assertFalse(newLessons.get(1).getPreview());
+    }
+
+    @Test
+    public void testCopyCourse_operationFields() {
+        // mock 数据：预告中的课程，已有学习人次
+        LmsCourseDO course = createCourse(new LmsCourseDO().setUpcoming(true)
+                .setPublishTime(LocalDateTime.now().plusDays(1)).setTotalDuration(999).setStudentCount(8));
+        createLesson(course.getId(), LmsLessonTypeEnum.VIDEO, 60, 1);
+        createLesson(course.getId(), LmsLessonTypeEnum.AUDIO, 30, 2);
+        createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 50, 3); // 非音视频，不计入
+        LmsCourseLessonDO draft = createLesson(course.getId(), LmsLessonTypeEnum.VIDEO, 100, 4); // 草稿，不计入
+        lessonMapper.updateById(new LmsCourseLessonDO().setId(draft.getId()).setPublished(false));
+
+        // 调用
+        Long id = courseService.copyCourse(course.getId());
+        // 断言：总时长只统计已发布的音视频课时，学习人次、预告与上架时间被重置
+        LmsCourseDO newCourse = courseMapper.selectById(id);
+        assertEquals(90, newCourse.getTotalDuration());
+        assertEquals(0, newCourse.getStudentCount());
+        assertFalse(newCourse.getUpcoming());
+        assertNull(newCourse.getPublishTime());
     }
 
     @Test
@@ -726,6 +870,65 @@ public class LmsCourseServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> courseService.validateCatalogCourse(course.getId(), STUDENT_ID),
                 PORTAL_COURSE_NOT_OPEN);
+    }
+
+    @Test
+    public void testGetCatalogCoursePage_upcoming() {
+        // mock 数据
+        LmsCourseDO futureUpcoming = createCourse(new LmsCourseDO().setUpcoming(true)
+                .setPublishTime(LocalDateTime.now().plusDays(1))); // 预告且未到上架时间，可见
+        LmsCourseDO nullUpcoming = createCourse(new LmsCourseDO().setUpcoming(true)); // 预告且未设置上架时间，可见
+        LmsCourseDO pastUpcoming = createCourse(new LmsCourseDO().setUpcoming(true)
+                .setPublishTime(LocalDateTime.now().minusDays(1))); // 预告但已到上架时间，可见
+        createCourse(new LmsCourseDO().setPublishTime(LocalDateTime.now().plusDays(1))); // 定时上架未到时间，不可见
+        // mock 方法
+        mockStudentDept();
+
+        // 调用
+        PageResult<LmsCourseDO> pageResult = courseService.getCatalogCoursePage(new LmsPortalCoursePageReqVO(), STUDENT_ID);
+        // 断言：预告课程提前可见
+        assertEquals(3, pageResult.getTotal());
+        assertEquals(new HashSet<>(Arrays.asList(futureUpcoming.getId(), nullUpcoming.getId(), pastUpcoming.getId())),
+                convertSet(pageResult.getList(), LmsCourseDO::getId));
+
+        // 调用，并断言：未到上架时间的预告课程处于预告中，已到上架时间则不再预告
+        assertTrue(courseService.isCourseUpcoming(courseMapper.selectById(futureUpcoming.getId())));
+        assertTrue(courseService.isCourseUpcoming(courseMapper.selectById(nullUpcoming.getId())));
+        assertFalse(courseService.isCourseUpcoming(courseMapper.selectById(pastUpcoming.getId())));
+
+        // 调用，并断言：预告课程仍可访问详情
+        assertEquals(futureUpcoming.getId(), courseService.validateCatalogCourse(futureUpcoming.getId(), STUDENT_ID).getId());
+    }
+
+    @Test
+    public void testGetCatalogCoursePage_sortType() {
+        // mock 数据
+        LocalDateTime now = LocalDateTime.now();
+        LmsCourseDO course1 = createCourse(new LmsCourseDO().setSort(2).setStudentCount(5).setPublishTime(now.minusDays(1)));
+        LmsCourseDO course2 = createCourse(new LmsCourseDO().setSort(1).setStudentCount(10).setPublishTime(now.minusDays(3)));
+        LmsCourseDO course3 = createCourse(new LmsCourseDO().setSort(0).setStudentCount(5).setPublishTime(now.minusDays(2)));
+        // mock 方法
+        mockStudentDept();
+
+        // 调用：热门排序
+        PageResult<LmsCourseDO> hotResult = courseService.getCatalogCoursePage(new LmsPortalCoursePageReqVO()
+                .setSortType(LmsCourseSortTypeEnum.HOT.getType()), STUDENT_ID);
+        // 断言：学习人次倒序，相同时按显示顺序
+        assertEquals(Arrays.asList(course2.getId(), course3.getId(), course1.getId()),
+                convertList(hotResult.getList(), LmsCourseDO::getId));
+
+        // 调用：最新上线
+        PageResult<LmsCourseDO> latestResult = courseService.getCatalogCoursePage(new LmsPortalCoursePageReqVO()
+                .setSortType(LmsCourseSortTypeEnum.LATEST.getType()), STUDENT_ID);
+        // 断言：上架时间倒序
+        assertEquals(Arrays.asList(course1.getId(), course3.getId(), course2.getId()),
+                convertList(latestResult.getList(), LmsCourseDO::getId));
+
+        // 调用：默认排序
+        PageResult<LmsCourseDO> defaultResult = courseService.getCatalogCoursePage(new LmsPortalCoursePageReqVO(), STUDENT_ID);
+        // 断言：显示顺序正序
+        assertEquals(Arrays.asList(course3.getId(), course2.getId(), course1.getId()),
+                convertList(defaultResult.getList(), LmsCourseDO::getId));
     }
 
     @Test

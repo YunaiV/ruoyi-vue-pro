@@ -106,6 +106,7 @@ public class LmsPortalFavoriteController {
             return BeanUtils.toBean(course, LmsPortalCourseRespVO.class)
                     .setDescription(null).setCategoryNames(convertList(categories, LmsCategoryDO::getName))
                     .setLecturerNames(convertList(lecturers, LmsLecturerDO::getName))
+                    .setUpcoming(courseService.isCourseUpcoming(course))
                     .setFavorite(true).setEnrollmentId(enrollmentIdMap.get(course.getId()));
         });
     }

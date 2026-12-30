@@ -70,6 +70,8 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
             courseService.updateCourseLessonCountIncr(createReqVO.getCourseId(), 1);
             JdbcUtils.executeAfterCommit(() -> enrollmentService.refreshEnrollmentListProgressByCourseId(createReqVO.getCourseId()));
         }
+        // 2.3 已发布的音视频课时计入课程总时长
+        courseService.updateCourseTotalDurationIncr(createReqVO.getCourseId(), getPublishedMediaDuration(lesson));
         return lesson.getId();
     }
 
@@ -122,6 +124,24 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
             // 提交后分批刷新学习中的选课进度；避免学员已学完其余课时，却因转为草稿的课时一直停留在学习中
             JdbcUtils.executeAfterCommit(() -> enrollmentService.refreshEnrollmentListProgressByCourseId(lesson.getCourseId()));
         }
+        // 4. 同步课程总时长；类型、时长、发布状态的变化都体现在已发布音视频时长的差值上
+        int durationDiff = getPublishedMediaDuration(updateObj) - getPublishedMediaDuration(lesson);
+        if (durationDiff > 0) {
+            courseService.updateCourseTotalDurationIncr(lesson.getCourseId(), durationDiff);
+        } else if (durationDiff < 0) {
+            courseService.updateCourseTotalDurationDecr(lesson.getCourseId(), -durationDiff);
+        }
+    }
+
+    /**
+     * 获得课时计入课程总时长的时长：仅已发布的音视频课时计入
+     *
+     * @param lesson 课时
+     * @return 时长，单位：秒
+     */
+    private static int getPublishedMediaDuration(LmsCourseLessonDO lesson) {
+        return Boolean.TRUE.equals(lesson.getPublished()) && LmsLessonTypeEnum.isMedia(lesson.getType())
+                ? ObjUtil.defaultIfNull(lesson.getDuration(), 0) : 0;
     }
 
     @Override
@@ -184,6 +204,8 @@ public class LmsCourseLessonServiceImpl implements LmsCourseLessonService {
             courseService.updateCourseLessonCountDecr(lesson.getCourseId(), 1);
             JdbcUtils.executeAfterCommit(() -> enrollmentService.refreshEnrollmentListProgressByCourseId(lesson.getCourseId()));
         }
+        // 2.3 已发布的音视频课时从课程总时长中扣除
+        courseService.updateCourseTotalDurationDecr(lesson.getCourseId(), getPublishedMediaDuration(lesson));
     }
 
     @Override
