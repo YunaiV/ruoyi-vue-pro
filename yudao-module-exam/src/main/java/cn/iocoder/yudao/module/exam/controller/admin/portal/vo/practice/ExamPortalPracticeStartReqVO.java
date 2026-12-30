@@ -18,7 +18,7 @@ public class ExamPortalPracticeStartReqVO {
     @InEnum(ExamPracticeModeEnum.class)
     private Integer mode;
 
-    @Schema(description = "题库编号；错题重练时允许为空，表示全部错题", example = "1024")
+    @Schema(description = "题库编号；错题重练、收藏专项时允许为空，表示全部错题、全部收藏的试题", example = "1024")
     private Long bankId;
 
     @Schema(description = "顺序练习时，是否从第 1 题重新开始", example = "false")
@@ -27,7 +27,8 @@ public class ExamPortalPracticeStartReqVO {
     @AssertTrue(message = "题库编号不能为空")
     @JsonIgnore
     public boolean isBankIdValid() {
-        return mode == null || ObjUtil.equal(mode, ExamPracticeModeEnum.WRONG.getMode()) || bankId != null;
+        return mode == null || bankId != null || ObjUtil.equal(mode, ExamPracticeModeEnum.WRONG.getMode())
+                || ObjUtil.equal(mode, ExamPracticeModeEnum.FAVORITE.getMode());
     }
 
 }

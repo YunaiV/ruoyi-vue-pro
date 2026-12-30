@@ -69,6 +69,20 @@ public interface ExamPracticeRecordMapper extends BaseMapperX<ExamPracticeRecord
     }
 
     /**
+     * 查询用户在指定题库中，练习过的试题编号；重复练习只返回 1 次
+     *
+     * 按试题当前所在的题库查询，与 {@link #selectQuestionCountMapGroupByBankId(Long, Integer)} 的统计口径一致
+     */
+    default List<Long> selectPracticedQuestionIdsByUserIdAndBankId(Long userId, Long bankId) {
+        return selectJoinList(Long.class, new MPJLambdaWrapper<ExamPracticeRecordDO>()
+                .distinct()
+                .select(ExamPracticeRecordDO::getQuestionId)
+                .innerJoin(ExamQuestionDO.class, ExamQuestionDO::getId, ExamPracticeRecordDO::getQuestionId)
+                .eq(ExamPracticeRecordDO::getUserId, userId)
+                .eq(ExamQuestionDO::getBankId, bankId));
+    }
+
+    /**
      * 按题库编号，统计刷题人数；同一用户多次刷题只计 1 人
      *
      * @param bankIds 题库编号数组；为空时统计全部题库

@@ -14,8 +14,10 @@ import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortal
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.answer.ExamPortalAnswerStartReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeAnswerReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeAnswerRespVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeQuestionRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeSelfJudgeReqVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeStartReqVO;
+import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalPracticeStartRespVO;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalUserQuestionPageReqVO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.answer.ExamAnswerQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.bank.ExamBankDO;
@@ -24,6 +26,7 @@ import cn.iocoder.yudao.module.exam.dal.dataobject.practice.ExamUserQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.dataobject.question.ExamQuestionDO;
 import cn.iocoder.yudao.module.exam.dal.mysql.answer.ExamAnswerQuestionMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.bank.ExamBankMapper;
+import cn.iocoder.yudao.module.exam.dal.mysql.exam.ExamExaminationMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.practice.ExamPracticeRecordMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.practice.ExamUserQuestionMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.question.ExamQuestionMapper;
@@ -34,6 +37,7 @@ import cn.iocoder.yudao.module.exam.enums.exam.ExamScoreVisibleTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.exam.ExamStandardAnswerVisibleTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.paper.ExamPaperModeEnum;
 import cn.iocoder.yudao.module.exam.enums.practice.ExamPracticeModeEnum;
+import cn.iocoder.yudao.module.exam.enums.practice.ExamWrongSourceTypeEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamPartialScoreModeEnum;
 import cn.iocoder.yudao.module.exam.enums.question.ExamQuestionTypeEnum;
 import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
@@ -48,6 +52,7 @@ import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationServiceImpl;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperServiceImpl;
 import cn.iocoder.yudao.module.exam.service.question.ExamQuestionServiceImpl;
+import cn.iocoder.yudao.module.infra.api.config.ConfigApi;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
@@ -83,6 +88,7 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.when;
 
 /**
  * {@link ExamPracticeServiceImpl} 的单元测试；包含个人题本
@@ -114,11 +120,15 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
     private ExamQuestionMapper questionMapper;
     @Resource
     private ExamAnswerQuestionMapper answerQuestionMapper;
+    @Resource
+    private ExamExaminationMapper examMapper;
 
     @MockitoBean
     private AdminUserApi adminUserApi;
     @MockitoBean
     private DeptApi deptApi;
+    @MockitoBean
+    private ConfigApi configApi;
     @MockitoBean
     private PasswordEncoder passwordEncoder;
     @MockitoBean
@@ -226,14 +236,23 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetPracticeQuestion_noAnswerLeak() {
-        // 调用
-        String json = JsonUtils.toJsonString(practiceService.getPracticeQuestion(blank.getId(), ExamPracticeModeEnum.ORDER.getMode(),
-                USER_ID_A));
-        // 断言
-        assertFalse(json.contains("机密解析"));
-        assertFalse(json.contains("answer"));
-        assertFalse(json.contains("standardAnswer"));
-        assertTrue(json.contains("\"blankCount\":2"));
+        // 准备参数：填空题在错题本中，且已收藏，使 5 种作答模式都可以取题
+        answer(ExamPracticeModeEnum.ORDER, newGroupUuid(), blank, "错误", "错误");
+        userQuestionService.updateFavorite(blank.getId(), true, USER_ID_A);
+
+        for (ExamPracticeModeEnum mode : ExamPracticeModeEnum.values()) {
+            if (mode == ExamPracticeModeEnum.RECITE) {
+                continue;
+            }
+            // 调用
+            ExamPortalPracticeQuestionRespVO respVO = practiceService.getPracticeQuestion(blank.getId(), mode.getMode(), USER_ID_A);
+            // 断言
+            assertNull(respVO.getStandardAnswer(), mode.getName());
+            assertNull(respVO.getScoreRule(), mode.getName());
+            assertNull(respVO.getAnalysis(), mode.getName());
+            assertFalse(JsonUtils.toJsonString(respVO).contains("机密解析"), mode.getName());
+            assertEquals(2, respVO.getBlankCount());
+        }
     }
 
     @Test
@@ -276,6 +295,195 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：移出后没有错题
         assertServiceException(() -> practiceService.startPractice(new ExamPortalPracticeStartReqVO()
                 .setMode(ExamPracticeModeEnum.WRONG.getMode()), USER_ID_A), PRACTICE_QUESTION_EMPTY);
+    }
+
+    @Test
+    public void testAnswerPractice_wrongRemoveConfig() {
+        // mock 方法：连对 2 次移出
+        when(configApi.getConfigValueByKey(ExamUserQuestionServiceImpl.WRONG_REMOVE_RIGHT_STREAK_KEY)).thenReturn("2");
+        // 准备参数：答错 1 次
+        answer(ExamPracticeModeEnum.ORDER, newGroupUuid(), single, "B");
+
+        // 调用，并断言：连对 1 次，仍在错题本中
+        ExamPortalPracticeAnswerRespVO respVO = answer(ExamPracticeModeEnum.WRONG, newGroupUuid(), single, "A");
+        assertTrue(respVO.getWrong());
+        assertEquals(1, respVO.getRightStreak());
+        assertEquals(2, respVO.getWrongRemoveStreak());
+
+        // 调用，并断言：连对 2 次后移出
+        respVO = answer(ExamPracticeModeEnum.WRONG, newGroupUuid(), single, "A");
+        assertFalse(respVO.getWrong());
+        assertFalse(getUserQuestion(single).getWrong());
+    }
+
+    @Test
+    public void testStartPractice_unpracticed() {
+        // 准备参数：A 练过单选题 2 次；B 练过多选题；另有 1 道停用的试题
+        ExamPortalPracticeStartReqVO reqVO = new ExamPortalPracticeStartReqVO()
+                .setMode(ExamPracticeModeEnum.UNPRACTICED.getMode()).setBankId(single.getBankId());
+        answer(ExamPracticeModeEnum.ORDER, newGroupUuid(), single, "A");
+        answer(ExamPracticeModeEnum.RANDOM, newGroupUuid(), single, "B");
+        practiceService.answerPractice(new ExamPortalPracticeAnswerReqVO().setGroupUuid(newGroupUuid())
+                .setMode(ExamPracticeModeEnum.ORDER.getMode()).setQuestionId(multiple.getId())
+                .setUserAnswer(Collections.singletonList("A")), USER_ID_B);
+        ExamQuestionDO disabledQuestion = createJudgeQuestion(single.getBankId());
+        disableQuestion(disabledQuestion);
+
+        // 调用，并断言：只排除本人练过的试题，按题号升序
+        ExamPortalPracticeStartRespVO respVO = practiceService.startPractice(reqVO, USER_ID_A);
+        assertEquals(Arrays.asList(multiple.getId(), blank.getId(), essay.getId()), respVO.getQuestionIds());
+        assertEquals(0, respVO.getStartIndex());
+        assertEquals("题库", respVO.getBankName());
+
+        // 调用，并断言异常：全部练完
+        answer(ExamPracticeModeEnum.UNPRACTICED, newGroupUuid(), multiple, "A", "B");
+        answer(ExamPracticeModeEnum.UNPRACTICED, newGroupUuid(), blank, "甲", "乙");
+        answer(ExamPracticeModeEnum.UNPRACTICED, newGroupUuid(), essay, "我的作答");
+        assertServiceException(() -> practiceService.startPractice(reqVO, USER_ID_A), PRACTICE_UNPRACTICED_EMPTY);
+
+        // 调用，并断言异常：题库没有试题、题库未开放
+        Long emptyBankId = createBank("空题库", true);
+        assertServiceException(() -> practiceService.startPractice(new ExamPortalPracticeStartReqVO()
+                .setMode(ExamPracticeModeEnum.UNPRACTICED.getMode()).setBankId(emptyBankId), USER_ID_A), PRACTICE_QUESTION_EMPTY);
+        bankMapper.updateById(new ExamBankDO().setId(single.getBankId()).setPracticeEnabled(false));
+        assertServiceException(() -> practiceService.startPractice(reqVO, USER_ID_A), PRACTICE_BANK_NOT_OPEN);
+    }
+
+    @Test
+    public void testStartPractice_unpracticedQuestionMoved() {
+        // 准备参数：练过单选题后，把它移动到题库 2
+        Long bankId2 = createBank("题库 2", true);
+        ExamQuestionDO question = createJudgeQuestion(bankId2);
+        answer(ExamPracticeModeEnum.ORDER, newGroupUuid(), single, "A");
+        questionMapper.updateById(new ExamQuestionDO().setId(single.getId()).setBankId(bankId2));
+
+        // 调用
+        ExamPortalPracticeStartRespVO respVO = practiceService.startPractice(new ExamPortalPracticeStartReqVO()
+                .setMode(ExamPracticeModeEnum.UNPRACTICED.getMode()).setBankId(bankId2), USER_ID_A);
+        // 断言：按试题当前所在的题库排除，与题库的已练题数一致
+        assertEquals(Collections.singletonList(question.getId()), respVO.getQuestionIds());
+        assertEquals(1L, practiceService.getPracticedQuestionCountMap(USER_ID_A).get(bankId2));
+    }
+
+    @Test
+    public void testStartPractice_favorite() {
+        // 准备参数：依次收藏题库 1 的单选题、多选题，题库 2 的判断题；另收藏 1 道后续停用的试题
+        Long bankId1 = single.getBankId();
+        Long bankId2 = createBank("题库 2", true);
+        ExamQuestionDO question = createJudgeQuestion(bankId2);
+        ExamQuestionDO disabledQuestion = createJudgeQuestion(bankId1);
+        for (ExamQuestionDO item : Arrays.asList(single, multiple, question, disabledQuestion)) {
+            userQuestionService.updateFavorite(item.getId(), true, USER_ID_A);
+        }
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        updateFavoriteTime(single, now.minusMinutes(3));
+        updateFavoriteTime(multiple, now.minusMinutes(2));
+        updateFavoriteTime(question, now.minusMinutes(1));
+        disableQuestion(disabledQuestion);
+        ExamPortalPracticeStartReqVO reqVO = new ExamPortalPracticeStartReqVO()
+                .setMode(ExamPracticeModeEnum.FAVORITE.getMode());
+
+        // 调用，并断言：全部收藏，最近收藏的在前，不返回题库名
+        ExamPortalPracticeStartRespVO respVO = practiceService.startPractice(reqVO, USER_ID_A);
+        assertEquals(Arrays.asList(question.getId(), multiple.getId(), single.getId()), respVO.getQuestionIds());
+        assertNull(respVO.getBankName());
+
+        // 调用，并断言：题库关闭刷题后，仍可以按题库练习本人收藏的试题
+        bankMapper.updateById(new ExamBankDO().setId(bankId1).setPracticeEnabled(false));
+        respVO = practiceService.startPractice(reqVO.setBankId(bankId1), USER_ID_A);
+        assertEquals(Arrays.asList(multiple.getId(), single.getId()), respVO.getQuestionIds());
+        assertEquals("题库", respVO.getBankName());
+        assertEquals(single.getId(), practiceService.getPracticeQuestion(single.getId(),
+                ExamPracticeModeEnum.FAVORITE.getMode(), USER_ID_A).getId());
+        assertEquals(ExamAnswerResultEnum.RIGHT.getResult(),
+                answer(ExamPracticeModeEnum.FAVORITE, newGroupUuid(), single, "A").getResult());
+
+        // 调用，并断言异常：没有收藏的用户，不能开始，也不会返回题库名
+        assertServiceException(() -> practiceService.startPractice(reqVO, USER_ID_B), PRACTICE_QUESTION_EMPTY);
+    }
+
+    @Test
+    public void testFavoritePractice_notFavorite() {
+        // 准备参数：多选题答错后在题本中，但没有收藏；填空题收藏后取消；单选题不在题本中
+        answer(ExamPracticeModeEnum.ORDER, newGroupUuid(), multiple, "C");
+        userQuestionService.updateFavorite(blank.getId(), true, USER_ID_A);
+        userQuestionService.updateFavorite(blank.getId(), false, USER_ID_A);
+
+        // 调用，并断言异常：伪造收藏模式，不能取题、作答
+        for (ExamQuestionDO question : Arrays.asList(single, multiple, blank)) {
+            assertServiceException(() -> practiceService.getPracticeQuestion(question.getId(),
+                    ExamPracticeModeEnum.FAVORITE.getMode(), USER_ID_A), PRACTICE_QUESTION_NOT_ACCESSIBLE);
+            assertServiceException(() -> answer(ExamPracticeModeEnum.FAVORITE, newGroupUuid(), question, "A"),
+                    PRACTICE_QUESTION_NOT_ACCESSIBLE);
+        }
+        // 断言：没有新增刷题记录
+        assertEquals(1L, practiceRecordMapper.selectCount());
+    }
+
+    @Test
+    public void testFavoritePractice_answerNotVisible() {
+        // 准备参数：考试中答错填空题并收藏，之后考试答案改为不可见
+        Long examinationId = createExam(false, exam -> {});
+        Long answerId = submitAnswer(examinationId, USER_ID_A, false);
+        userQuestionService.updateFavorite(blank.getId(), true, USER_ID_A);
+        examMapper.updateById(new ExamExaminationDO().setId(examinationId)
+                .setStandardAnswerVisibleType(ExamStandardAnswerVisibleTypeEnum.NEVER.getType()));
+
+        // 调用，并断言：连续答错 2 次，都不返回答案与解析，且保留考试来源
+        for (int i = 0; i < 2; i++) {
+            ExamPortalPracticeAnswerRespVO respVO = answer(ExamPracticeModeEnum.FAVORITE, newGroupUuid(), blank, "错误", "错误");
+            assertEquals(ExamAnswerResultEnum.WRONG.getResult(), respVO.getResult());
+            assertNull(respVO.getStandardAnswer());
+            assertNull(respVO.getAnalysis());
+        }
+        assertEquals(ExamWrongSourceTypeEnum.EXAM.getType(), getUserQuestion(blank).getLastWrongSourceType());
+        assertEquals(answerId, getUserQuestion(blank).getLastWrongSourceId());
+    }
+
+    @Test
+    public void testFavoritePractice_wrong() {
+        // 准备参数：只收藏，没有答错过
+        userQuestionService.updateFavorite(single.getId(), true, USER_ID_A);
+
+        // 调用
+        ExamPortalPracticeAnswerRespVO respVO = answer(ExamPracticeModeEnum.FAVORITE, newGroupUuid(), single, "B");
+        // 断言：进入错题本，来源为刷题；收藏不受影响
+        assertTrue(respVO.getWrong());
+        assertEquals(Collections.singletonList("A"), respVO.getStandardAnswer().getValues());
+        assertEquals(ExamWrongSourceTypeEnum.PRACTICE.getType(), getUserQuestion(single).getLastWrongSourceType());
+        assertTrue(getUserQuestion(single).getFavorite());
+    }
+
+    @Test
+    public void testRecitePractice() {
+        // 准备参数：已顺序练习第 1 题
+        answer(ExamPracticeModeEnum.ORDER, newGroupUuid(), single, "A");
+        Integer reciteMode = ExamPracticeModeEnum.RECITE.getMode();
+        ExamPortalPracticeStartReqVO reqVO = new ExamPortalPracticeStartReqVO().setMode(reciteMode).setBankId(single.getBankId());
+
+        // 调用，并断言：返回全部启用的试题，从第 1 题开始
+        ExamPortalPracticeStartRespVO startRespVO = practiceService.startPractice(reqVO, USER_ID_A);
+        assertEquals(Arrays.asList(single.getId(), multiple.getId(), blank.getId(), essay.getId()), startRespVO.getQuestionIds());
+        assertEquals(0, startRespVO.getStartIndex());
+
+        // 调用，并断言：返回答案、判分规则与解析
+        ExamPortalPracticeQuestionRespVO questionRespVO = practiceService.getPracticeQuestion(multiple.getId(), reciteMode, USER_ID_A);
+        assertEquals(Arrays.asList("A", "B"), questionRespVO.getStandardAnswer().getValues());
+        assertEquals(ExamPartialScoreModeEnum.HALF.getMode(), questionRespVO.getScoreRule().getPartialScoreMode());
+        assertEquals("机密解析", questionRespVO.getAnalysis());
+
+        // 调用，并断言异常：不能作答
+        assertServiceException(() -> answer(ExamPracticeModeEnum.RECITE, newGroupUuid(), multiple, "C"),
+                PRACTICE_RECITE_ANSWER_NOT_ALLOWED);
+        // 断言：不写入刷题记录与错题本
+        assertEquals(1L, practiceRecordMapper.selectCount());
+        assertEquals(0L, userQuestionMapper.selectCount());
+
+        // 调用，并断言异常：题库关闭刷题后，不能开始，也不能获取答案
+        bankMapper.updateById(new ExamBankDO().setId(single.getBankId()).setPracticeEnabled(false));
+        assertServiceException(() -> practiceService.startPractice(reqVO, USER_ID_A), PRACTICE_BANK_NOT_OPEN);
+        assertServiceException(() -> practiceService.getPracticeQuestion(multiple.getId(), reciteMode, USER_ID_A),
+                PRACTICE_BANK_NOT_OPEN);
     }
 
     @Test
@@ -459,6 +667,20 @@ public class ExamPracticeServiceImplTest extends BaseDbUnitTest {
                                             String... userAnswer) {
         return practiceService.answerPractice(new ExamPortalPracticeAnswerReqVO().setGroupUuid(groupUuid)
                 .setMode(mode.getMode()).setQuestionId(question.getId()).setUserAnswer(Arrays.asList(userAnswer)), USER_ID_A);
+    }
+
+    private ExamQuestionDO createJudgeQuestion(Long bankId) {
+        return createQuestion(bankId, ExamQuestionTypeEnum.JUDGE,
+                new ExamQuestionDO.StandardAnswer().setValues(Collections.singletonList("TRUE")), new ExamQuestionDO.ScoreRule());
+    }
+
+    private void disableQuestion(ExamQuestionDO question) {
+        questionMapper.updateById(new ExamQuestionDO().setId(question.getId())
+                .setStatus(CommonStatusEnum.DISABLE.getStatus()));
+    }
+
+    private void updateFavoriteTime(ExamQuestionDO question, LocalDateTime favoriteTime) {
+        userQuestionMapper.updateFavoriteById(getUserQuestion(question).getId(), true, favoriteTime);
     }
 
     private String newGroupUuid() {

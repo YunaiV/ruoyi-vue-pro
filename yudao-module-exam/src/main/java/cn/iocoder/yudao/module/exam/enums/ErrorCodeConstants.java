@@ -118,5 +118,7 @@ public interface ErrorCodeConstants {
     ErrorCode PRACTICE_QUESTION_EMPTY = new ErrorCode(1_075_009_001, "没有可以练习的试题");
     ErrorCode PRACTICE_QUESTION_NOT_ACCESSIBLE = new ErrorCode(1_075_009_002, "试题不存在");
     ErrorCode PRACTICE_RECORD_NOT_EXISTS = new ErrorCode(1_075_009_003, "刷题记录不存在，或不需要自评");
+    ErrorCode PRACTICE_UNPRACTICED_EMPTY = new ErrorCode(1_075_009_004, "该题库的试题已全部练完");
+    ErrorCode PRACTICE_RECITE_ANSWER_NOT_ALLOWED = new ErrorCode(1_075_009_005, "背题模式不支持作答");
 
 }

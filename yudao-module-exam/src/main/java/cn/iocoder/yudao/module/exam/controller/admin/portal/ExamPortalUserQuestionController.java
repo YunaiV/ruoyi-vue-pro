@@ -91,8 +91,10 @@ public class ExamPortalUserQuestionController {
         Map<Long, ExamBankDO> bankMap = bankService.getBankMap(convertSet(list, ExamUserQuestionDO::getBankId));
         // 错题来自考试、且考试答案未公布时，不返回答案与解析
         Map<Long, Boolean> answerVisibleMap = userQuestionService.getAnswerVisibleMap(list);
+        Integer wrongRemoveStreak = userQuestionService.getWrongRemoveRightStreak();
         return convertList(list, userQuestion -> {
-            ExamPortalUserQuestionRespVO respVO = BeanUtils.toBean(userQuestion, ExamPortalUserQuestionRespVO.class);
+            ExamPortalUserQuestionRespVO respVO = BeanUtils.toBean(userQuestion, ExamPortalUserQuestionRespVO.class)
+                    .setWrongRemoveStreak(wrongRemoveStreak);
             MapUtils.findAndThen(bankMap, userQuestion.getBankId(), bank -> respVO.setBankName(bank.getName()));
             ExamQuestionDO question = questionMap.get(userQuestion.getQuestionId());
             if (question == null) {

@@ -34,6 +34,9 @@ public class ExamPortalPracticeBankRespVO {
     @Schema(description = "错题数", requiredMode = Schema.RequiredMode.REQUIRED, example = "6")
     private Long wrongCount;
 
+    @Schema(description = "本人收藏的启用试题数", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    private Long favoriteQuestionCount;
+
     @Schema(description = "是否已收藏", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean favorite;
 

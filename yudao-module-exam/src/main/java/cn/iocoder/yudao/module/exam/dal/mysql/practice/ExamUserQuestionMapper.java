@@ -67,6 +67,15 @@ public interface ExamUserQuestionMapper extends BaseMapperX<ExamUserQuestionDO> 
                 .orderByDesc(ExamUserQuestionDO::getLastWrongTime));
     }
 
+    default List<ExamUserQuestionDO> selectListByFavorite(Long userId, Long bankId) {
+        return selectList(new LambdaQueryWrapperX<ExamUserQuestionDO>()
+                .eq(ExamUserQuestionDO::getUserId, userId)
+                .eq(ExamUserQuestionDO::getFavorite, true)
+                .eqIfPresent(ExamUserQuestionDO::getBankId, bankId)
+                .orderByDesc(ExamUserQuestionDO::getFavoriteTime)
+                .orderByDesc(ExamUserQuestionDO::getId));
+    }
+
     default Map<Long, Long> selectWrongCountMapGroupByBankId(Long userId) {
         List<Map<String, Object>> result = selectJoinMaps(new MPJLambdaWrapper<ExamUserQuestionDO>()
                 .selectAs(ExamUserQuestionDO::getBankId, "bank_id")
@@ -74,6 +83,19 @@ public interface ExamUserQuestionMapper extends BaseMapperX<ExamUserQuestionDO> 
                 .innerJoin(ExamQuestionDO.class, ExamQuestionDO::getId, ExamUserQuestionDO::getQuestionId)
                 .eq(ExamUserQuestionDO::getUserId, userId)
                 .eq(ExamUserQuestionDO::getWrong, true)
+                .groupBy(ExamUserQuestionDO::getBankId));
+        return convertMap(result, row -> MapUtil.getLong(row, "bank_id"),
+                row -> MapUtil.getLong(row, "total_count", 0L));
+    }
+
+    default Map<Long, Long> selectFavoriteCountMapGroupByBankId(Long userId, Integer questionStatus) {
+        List<Map<String, Object>> result = selectJoinMaps(new MPJLambdaWrapper<ExamUserQuestionDO>()
+                .selectAs(ExamUserQuestionDO::getBankId, "bank_id")
+                .selectCount(ExamUserQuestionDO::getId, "total_count")
+                .innerJoin(ExamQuestionDO.class, ExamQuestionDO::getId, ExamUserQuestionDO::getQuestionId)
+                .eq(ExamUserQuestionDO::getUserId, userId)
+                .eq(ExamUserQuestionDO::getFavorite, true)
+                .eq(ExamQuestionDO::getStatus, questionStatus)
                 .groupBy(ExamUserQuestionDO::getBankId));
         return convertMap(result, row -> MapUtil.getLong(row, "bank_id"),
                 row -> MapUtil.getLong(row, "total_count", 0L));

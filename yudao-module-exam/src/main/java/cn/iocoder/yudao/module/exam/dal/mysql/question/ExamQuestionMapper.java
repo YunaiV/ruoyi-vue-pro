@@ -50,14 +50,15 @@ public interface ExamQuestionMapper extends BaseMapperX<ExamQuestionDO> {
     }
 
     /**
-     * 按编号批量查询试题基础归属信息，只包含编号、题库与题型，避免高并发同步错题加载大文本字段
+     * 按编号批量查询试题基础归属信息，只包含编号、题库、题型与状态，避免高并发同步错题加载大文本字段
      *
      * @param ids 试题编号数组
      * @return 试题精简列表
      */
     default List<ExamQuestionDO> selectSimpleListByIds(Collection<Long> ids) {
         return selectList(new LambdaQueryWrapperX<ExamQuestionDO>()
-                .select(ExamQuestionDO::getId, ExamQuestionDO::getBankId, ExamQuestionDO::getType)
+                .select(ExamQuestionDO::getId, ExamQuestionDO::getBankId, ExamQuestionDO::getType,
+                        ExamQuestionDO::getStatus)
                 .in(ExamQuestionDO::getId, ids));
     }
 

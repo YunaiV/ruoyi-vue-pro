@@ -55,6 +55,7 @@ import cn.iocoder.yudao.module.exam.service.paper.ExamPaperService;
 import cn.iocoder.yudao.module.exam.service.paper.ExamPaperServiceImpl;
 import cn.iocoder.yudao.module.exam.service.practice.ExamUserQuestionServiceImpl;
 import cn.iocoder.yudao.module.exam.service.question.ExamQuestionServiceImpl;
+import cn.iocoder.yudao.module.infra.api.config.ConfigApi;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
@@ -144,6 +145,8 @@ public class ExamCertificateServiceImplTest extends BaseDbAndRedisUnitTest {
     private AdminUserApi adminUserApi;
     @MockitoBean
     private DeptApi deptApi;
+    @MockitoBean
+    private ConfigApi configApi;
     @MockitoBean
     private PasswordEncoder passwordEncoder;
     @MockitoBean

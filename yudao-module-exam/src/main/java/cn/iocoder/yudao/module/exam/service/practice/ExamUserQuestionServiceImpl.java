@@ -1,7 +1,9 @@
 package cn.iocoder.yudao.module.exam.service.practice;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.exam.controller.admin.portal.vo.practice.ExamPortalUserQuestionPageReqVO;
@@ -18,6 +20,7 @@ import cn.iocoder.yudao.module.exam.service.answer.ExamAnswerService;
 import cn.iocoder.yudao.module.exam.service.bank.ExamBankService;
 import cn.iocoder.yudao.module.exam.service.exam.ExamExaminationService;
 import cn.iocoder.yudao.module.exam.service.question.ExamQuestionService;
+import cn.iocoder.yudao.module.infra.api.config.ConfigApi;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -49,9 +52,17 @@ import static cn.iocoder.yudao.module.exam.enums.ErrorCodeConstants.PRACTICE_QUE
 public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
 
     /**
-     * 错题重练连对多少次后，移出错题
+     * 参数配置键：错题重练连对多少次后，移出错题
      */
-    private static final int WRONG_REMOVE_RIGHT_STREAK = 3;
+    public static final String WRONG_REMOVE_RIGHT_STREAK_KEY = "exam.practice.wrong.remove.streak";
+    /**
+     * 移出错题的连对次数：默认值；未配置或配置不合法时使用
+     */
+    public static final int DEFAULT_WRONG_REMOVE_RIGHT_STREAK = 3;
+    /**
+     * 移出错题的连对次数：最大值
+     */
+    private static final int MAX_WRONG_REMOVE_RIGHT_STREAK = 20;
 
     @Resource
     private ExamUserQuestionMapper userQuestionMapper;
@@ -64,6 +75,9 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
     private ExamAnswerService answerService;
     @Resource
     private ExamExaminationService examService;
+
+    @Resource
+    private ConfigApi configApi;
 
     // ========== 错题 ==========
 
@@ -125,7 +139,18 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
     @Transactional(rollbackFor = Exception.class)
     public void updateWrongQuestionRight(Long questionId, Long userId) {
         userQuestionMapper.updateRightStreakIncr(userId, questionId);
-        userQuestionMapper.updateWrongRemoveByRightStreakGe(userId, questionId, WRONG_REMOVE_RIGHT_STREAK);
+        userQuestionMapper.updateWrongRemoveByRightStreakGe(userId, questionId, getWrongRemoveRightStreak());
+    }
+
+    @Override
+    public Integer getWrongRemoveRightStreak() {
+        String value = StrUtil.trim(configApi.getConfigValueByKey(WRONG_REMOVE_RIGHT_STREAK_KEY));
+        if (!NumberUtil.isInteger(value)) {
+            return DEFAULT_WRONG_REMOVE_RIGHT_STREAK;
+        }
+        int rightStreak = Integer.parseInt(value);
+        return rightStreak >= 1 && rightStreak <= MAX_WRONG_REMOVE_RIGHT_STREAK
+                ? rightStreak : DEFAULT_WRONG_REMOVE_RIGHT_STREAK;
     }
 
     @Override
@@ -289,6 +314,23 @@ public class ExamUserQuestionServiceImpl implements ExamUserQuestionService {
         // 过滤已删除的试题
         Map<Long, ExamQuestionDO> questionMap = questionService.getQuestionSimpleMap(questionIds);
         return filterList(questionIds, questionId -> ObjUtil.isNotNull(questionMap.get(questionId)));
+    }
+
+    @Override
+    public List<Long> getFavoriteQuestionIdList(Long bankId, Long userId) {
+        List<ExamUserQuestionDO> favoriteList = userQuestionMapper.selectListByFavorite(userId, bankId);
+        List<Long> questionIds = convertList(favoriteList, ExamUserQuestionDO::getQuestionId);
+        // 过滤已删除、已停用的试题
+        Map<Long, ExamQuestionDO> questionMap = questionService.getQuestionSimpleMap(questionIds);
+        return filterList(questionIds, questionId -> {
+            ExamQuestionDO question = questionMap.get(questionId);
+            return question != null && CommonStatusEnum.isEnable(question.getStatus());
+        });
+    }
+
+    @Override
+    public Map<Long, Long> getFavoriteQuestionCountMap(Long userId) {
+        return userQuestionMapper.selectFavoriteCountMapGroupByBankId(userId, CommonStatusEnum.ENABLE.getStatus());
     }
 
     @Override

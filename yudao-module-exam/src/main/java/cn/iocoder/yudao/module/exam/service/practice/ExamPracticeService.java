@@ -59,7 +59,7 @@ public interface ExamPracticeService {
     ExamPortalPracticeStartRespVO startPractice(@Valid ExamPortalPracticeStartReqVO startReqVO, Long userId);
 
     /**
-     * 查询刷题的试题，不包含答案
+     * 查询刷题的试题；只有背题模式包含答案与解析
      *
      * @param questionId 试题编号
      * @param mode 模式

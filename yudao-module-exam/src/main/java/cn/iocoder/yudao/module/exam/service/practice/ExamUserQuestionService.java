@@ -37,12 +37,19 @@ public interface ExamUserQuestionService {
     void createWrongQuestion(Long userId, ExamQuestionDO question, Integer sourceType, Long sourceId);
 
     /**
-     * 错题重练答对后，增加连对次数；连对 3 次时移出错题
+     * 错题重练答对后，增加连对次数；连对次数达到 {@link #getWrongRemoveRightStreak()} 时移出错题
      *
      * @param questionId 试题编号
      * @param userId 用户编号
      */
     void updateWrongQuestionRight(Long questionId, Long userId);
+
+    /**
+     * 查询错题重练连对多少次后，移出错题
+     *
+     * @return 连对次数
+     */
+    Integer getWrongRemoveRightStreak();
 
     /**
      * 改分、勘误后答对的试题，移出由该答卷产生的错题
@@ -129,6 +136,23 @@ public interface ExamUserQuestionService {
      * @return 试题编号列表
      */
     List<Long> getWrongQuestionIdList(Long bankId, Long userId);
+
+    /**
+     * 查询本人收藏且启用的试题编号，最近收藏的排在前面
+     *
+     * @param bankId 题库编号，为空表示全部
+     * @param userId 用户编号
+     * @return 试题编号列表
+     */
+    List<Long> getFavoriteQuestionIdList(Long bankId, Long userId);
+
+    /**
+     * 查询用户在每个题库收藏的启用试题数
+     *
+     * @param userId 用户编号
+     * @return 题库编号与试题数的映射；没有收藏的不返回
+     */
+    Map<Long, Long> getFavoriteQuestionCountMap(Long userId);
 
     /**
      * 查询用户在每个题库的错题数

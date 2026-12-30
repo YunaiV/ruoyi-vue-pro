@@ -31,4 +31,7 @@ public class ExamPortalPracticeAnswerRespVO {
     @Schema(description = "错题重练的连对次数", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer rightStreak;
 
+    @Schema(description = "错题重练连对多少次后，移出错题", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    private Integer wrongRemoveStreak;
+
 }

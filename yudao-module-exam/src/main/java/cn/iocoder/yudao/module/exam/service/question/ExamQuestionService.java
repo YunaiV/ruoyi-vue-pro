@@ -95,7 +95,7 @@ public interface ExamQuestionService {
     }
 
     /**
-     * 查询试题精简 Map（仅包含编号、题库编号与题型）
+     * 查询试题精简 Map（仅包含编号、题库编号、题型与状态）
      *
      * @param ids 编号数组
      * @return 试题精简 Map

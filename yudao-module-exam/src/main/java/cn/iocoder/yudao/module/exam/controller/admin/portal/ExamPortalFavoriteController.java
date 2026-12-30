@@ -147,8 +147,9 @@ public class ExamPortalFavoriteController {
         Map<Long, Long> practicedCountMap = practiceService.getPracticedQuestionCountMap(userId);
         Map<Long, Map<Integer, Long>> resultCountMap = practiceService.getPracticeResultCountMap(userId);
         Map<Long, Long> wrongCountMap = userQuestionService.getWrongCountMapByBankId(userId);
+        Map<Long, Long> favoriteQuestionCountMap = userQuestionService.getFavoriteQuestionCountMap(userId);
         List<ExamPortalPracticeBankRespVO> list = ExamPortalUtils.buildPracticeBankList(
-                banks, typeCountMap, practicedCountMap, resultCountMap, wrongCountMap);
+                banks, typeCountMap, practicedCountMap, resultCountMap, wrongCountMap, favoriteQuestionCountMap);
 
         // 2. 填充收藏与热度
         Map<Long, Long> practiceUserCountMap = practiceService.getPracticeUserCountMapByBankIds(bankIds);

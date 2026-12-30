@@ -90,13 +90,15 @@ public final class ExamPortalUtils {
      * @param practicedCountMap 题库编号与本人练习过的试题数的映射
      * @param resultCountMap 题库编号与（本人的判分结果与刷题次数的映射）的映射
      * @param wrongCountMap 题库编号与本人错题数的映射
+     * @param favoriteQuestionCountMap 题库编号与本人收藏的启用试题数的映射
      * @return 题库 VO 列表
      */
     public static List<ExamPortalPracticeBankRespVO> buildPracticeBankList(List<ExamBankDO> banks,
                                                                            Map<Long, Map<Integer, Long>> typeCountMap,
                                                                            Map<Long, Long> practicedCountMap,
                                                                            Map<Long, Map<Integer, Long>> resultCountMap,
-                                                                           Map<Long, Long> wrongCountMap) {
+                                                                           Map<Long, Long> wrongCountMap,
+                                                                           Map<Long, Long> favoriteQuestionCountMap) {
         return convertList(banks, bank -> {
             Map<Integer, Long> typeCounts = typeCountMap.getOrDefault(bank.getId(), Collections.emptyMap());
             return new ExamPortalPracticeBankRespVO().setId(bank.getId()).setName(bank.getName())
@@ -106,7 +108,8 @@ public final class ExamPortalUtils {
                     .setTypeCounts(typeCounts)
                     .setPracticedCount(practicedCountMap.getOrDefault(bank.getId(), 0L))
                     .setRightRate(getRightRate(resultCountMap.getOrDefault(bank.getId(), Collections.emptyMap())))
-                    .setWrongCount(wrongCountMap.getOrDefault(bank.getId(), 0L));
+                    .setWrongCount(wrongCountMap.getOrDefault(bank.getId(), 0L))
+                    .setFavoriteQuestionCount(favoriteQuestionCountMap.getOrDefault(bank.getId(), 0L));
         });
     }
 

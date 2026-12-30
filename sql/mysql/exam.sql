@@ -657,4 +657,10 @@ INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `st
 INSERT INTO `infra_job` (`name`, `status`, `handler_name`, `handler_param`, `cron_expression`, `retry_count`, `retry_interval`, `monitor_timeout`, `creator`, `updater`) VALUES
 ('EXAM 自动收卷 Job', 2, 'examAnswerAutoSubmitJob', '', '0 * * * * ?', 0, 0, 0, '1', '1');
 
+-- ----------------------------
+-- 参数配置：错题重练连对多少次后移出错题，范围 1 ~ 20；可选，未配置或配置不合法时默认 3
+-- ----------------------------
+INSERT INTO `infra_config` (`category`, `type`, `name`, `config_key`, `value`, `visible`, `remark`, `creator`, `updater`) VALUES
+('exam', 2, 'EXAM 错题移出的连对次数', 'exam.practice.wrong.remove.streak', '3', b'0', '错题重练连对多少次后移出错题，范围 1 ~ 20', '1', '1');
+
 SET FOREIGN_KEY_CHECKS = 1;

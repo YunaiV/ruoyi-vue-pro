@@ -70,16 +70,18 @@ public class ExamPortalPracticeController {
 
     @PostMapping("/start")
     @Operation(summary = "开始刷题")
-    @PreAuthorize("@ss.hasAnyPermissions('exam:portal-practice:query', 'exam:portal-user-question:query')")
+    @PreAuthorize("@ss.hasAnyPermissions('exam:portal-practice:query', 'exam:portal-user-question:query', "
+            + "'exam:portal-favorite:query')")
     public CommonResult<ExamPortalPracticeStartRespVO> startPractice(@Valid @RequestBody ExamPortalPracticeStartReqVO startReqVO) {
         return success(practiceService.startPractice(startReqVO, getLoginUserId()));
     }
 
     @GetMapping("/get-question")
-    @Operation(summary = "查询刷题的试题", description = "不包含答案与解析")
+    @Operation(summary = "查询刷题的试题", description = "只有背题模式包含答案与解析")
     @Parameter(name = "questionId", description = "试题编号", required = true, example = "1024")
     @Parameter(name = "mode", description = "模式，参见 ExamPracticeModeEnum 枚举", required = true, example = "1")
-    @PreAuthorize("@ss.hasAnyPermissions('exam:portal-practice:query', 'exam:portal-user-question:query')")
+    @PreAuthorize("@ss.hasAnyPermissions('exam:portal-practice:query', 'exam:portal-user-question:query', "
+            + "'exam:portal-favorite:query')")
     public CommonResult<ExamPortalPracticeQuestionRespVO> getPracticeQuestion(
             @RequestParam("questionId") Long questionId, @RequestParam("mode") Integer mode) {
         return success(practiceService.getPracticeQuestion(questionId, mode, getLoginUserId()));
@@ -87,7 +89,8 @@ public class ExamPortalPracticeController {
 
     @PostMapping("/answer")
     @Operation(summary = "刷题作答", description = "返回判分结果、答案与解析")
-    @PreAuthorize("@ss.hasAnyPermissions('exam:portal-practice:query', 'exam:portal-user-question:query')")
+    @PreAuthorize("@ss.hasAnyPermissions('exam:portal-practice:query', 'exam:portal-user-question:query', "
+            + "'exam:portal-favorite:query')")
     public CommonResult<ExamPortalPracticeAnswerRespVO> answerPractice(
             @Valid @RequestBody ExamPortalPracticeAnswerReqVO answerReqVO) {
         return success(practiceService.answerPractice(answerReqVO, getLoginUserId()));
@@ -95,7 +98,8 @@ public class ExamPortalPracticeController {
 
     @PutMapping("/self-judge")
     @Operation(summary = "简答题自评")
-    @PreAuthorize("@ss.hasAnyPermissions('exam:portal-practice:query', 'exam:portal-user-question:query')")
+    @PreAuthorize("@ss.hasAnyPermissions('exam:portal-practice:query', 'exam:portal-user-question:query', "
+            + "'exam:portal-favorite:query')")
     public CommonResult<ExamPortalPracticeAnswerRespVO> selfJudgePractice(
             @Valid @RequestBody ExamPortalPracticeSelfJudgeReqVO judgeReqVO) {
         return success(practiceService.selfJudgePractice(judgeReqVO, getLoginUserId()));
@@ -113,9 +117,10 @@ public class ExamPortalPracticeController {
         Map<Long, Long> practicedCountMap = practiceService.getPracticedQuestionCountMap(userId);
         Map<Long, Map<Integer, Long>> resultCountMap = practiceService.getPracticeResultCountMap(userId);
         Map<Long, Long> wrongCountMap = userQuestionService.getWrongCountMapByBankId(userId);
+        Map<Long, Long> favoriteQuestionCountMap = userQuestionService.getFavoriteQuestionCountMap(userId);
 
         List<ExamPortalPracticeBankRespVO> list = ExamPortalUtils.buildPracticeBankList(
-                banks, typeCountMap, practicedCountMap, resultCountMap, wrongCountMap);
+                banks, typeCountMap, practicedCountMap, resultCountMap, wrongCountMap, favoriteQuestionCountMap);
 
         // 2. 填充收藏与热度
         List<Long> favoriteBankIds = userFavoriteService.getFavoriteBizIds(
