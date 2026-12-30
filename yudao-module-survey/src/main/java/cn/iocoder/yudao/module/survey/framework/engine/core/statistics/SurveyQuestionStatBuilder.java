@@ -274,17 +274,22 @@ public class SurveyQuestionStatBuilder {
             return score;
         }
 
-        // 3. NPS：推荐者占比 - 贬损者占比
+        // 3. NPS：推荐者占比 - 贬损者占比，人群边界随分值范围变化
+        int min = SurveyValueUtils.getIntProp(question, "min", 0);
+        int max = SurveyValueUtils.getIntProp(question, "max", 10);
+        int promoterMin = SurveyStatUtils.getPromoterMin(min, max);
+        int detractorMax = SurveyStatUtils.getDetractorMax(min, max);
         long promoters = 0;
         long detractors = 0;
         for (Map.Entry<BigDecimal, Long> entry : frequencies.entrySet()) {
-            if (SurveyStatUtils.isPromoter(entry.getKey())) {
+            if (entry.getKey().compareTo(BigDecimal.valueOf(promoterMin)) >= 0) {
                 promoters += entry.getValue();
-            } else if (SurveyStatUtils.isDetractor(entry.getKey())) {
+            } else if (entry.getKey().compareTo(BigDecimal.valueOf(detractorMax)) <= 0) {
                 detractors += entry.getValue();
             }
         }
         return score.setPromoters(promoters).setDetractors(detractors).setPassives(total - promoters - detractors)
+                .setPromoterMin(promoterMin).setDetractorMax(detractorMax)
                 .setNps(SurveyStatUtils.nps(promoters, detractors, total));
     }
 
@@ -297,8 +302,8 @@ public class SurveyQuestionStatBuilder {
         int max;
         switch (getType(question)) {
             case NPS:
-                min = 0;
-                max = 10;
+                min = SurveyValueUtils.getIntProp(question, "min", 0);
+                max = SurveyValueUtils.getIntProp(question, "max", 10);
                 break;
             case RATE:
             case MATRIX_RATE:

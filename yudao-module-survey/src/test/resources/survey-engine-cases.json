@@ -289,6 +289,126 @@
         ]
       },
       {
+        "desc": "评分的补充说明：必填缺失、空白，与未开启追问的分值",
+        "schema": {
+          "questions": [
+            {
+              "key": "n1",
+              "type": "rate",
+              "title": "甲",
+              "props": { "scoreConfigs": { "1": { "showInput": true, "required": true } } }
+            },
+            {
+              "key": "n2",
+              "type": "nps",
+              "title": "乙",
+              "props": { "scoreConfigs": { "0": { "showInput": true, "required": true } } }
+            },
+            {
+              "key": "n3",
+              "type": "rate",
+              "title": "丙",
+              "props": { "scoreConfigs": { "1": { "showInput": true } } }
+            },
+            {
+              "key": "n4",
+              "type": "rate",
+              "title": "丁",
+              "props": { "scoreConfigs": { "1": { "showInput": true, "required": true } } }
+            },
+            {
+              "key": "n5",
+              "type": "rate",
+              "title": "戊",
+              "props": { "scoreConfigs": { "1": { "showInput": false, "required": true } } }
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "n1": 1,
+          "n2": { "value": 0, "reason": "  " },
+          "n3": 1,
+          "n4": { "value": 1, "reason": "座位偏少" },
+          "n5": 1
+        },
+        "expected": [
+          {
+            "questionKey": "n1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "REQUIRED",
+            "message": "第 1 题「甲」请填写补充说明"
+          },
+          {
+            "questionKey": "n2",
+            "rowKey": "",
+            "colKey": "",
+            "code": "REQUIRED",
+            "message": "第 2 题「乙」请填写补充说明"
+          }
+        ]
+      },
+      {
+        "desc": "评分对象答案按分值校验必填、格式与范围",
+        "schema": {
+          "questions": [
+            { "key": "n1", "type": "rate", "title": "甲", "required": true },
+            { "key": "n2", "type": "nps", "title": "乙", "required": true },
+            { "key": "n3", "type": "nps", "title": "丙" },
+            { "key": "n4", "type": "nps", "title": "丁", "props": { "min": 1, "max": 5 } },
+            { "key": "n5", "type": "nps", "title": "戊", "props": { "min": 1, "max": 5 } },
+            { "key": "n6", "type": "nps", "title": "己", "props": { "min": 1, "max": 5 } }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "n1": { "value": 0, "reason": "说明" },
+          "n2": { "reason": "说明" },
+          "n3": { "value": "abc" },
+          "n4": { "value": 6, "reason": "说明" },
+          "n5": 0,
+          "n6": 5
+        },
+        "expected": [
+          {
+            "questionKey": "n1",
+            "rowKey": "",
+            "colKey": "",
+            "code": "REQUIRED",
+            "message": "第 1 题「甲」不能为空"
+          },
+          {
+            "questionKey": "n2",
+            "rowKey": "",
+            "colKey": "",
+            "code": "REQUIRED",
+            "message": "第 2 题「乙」不能为空"
+          },
+          {
+            "questionKey": "n3",
+            "rowKey": "",
+            "colKey": "",
+            "code": "FORMAT",
+            "message": "第 3 题「丙」格式不正确"
+          },
+          {
+            "questionKey": "n4",
+            "rowKey": "",
+            "colKey": "",
+            "code": "RANGE",
+            "message": "第 4 题「丁」不能大于 5"
+          },
+          {
+            "questionKey": "n5",
+            "rowKey": "",
+            "colKey": "",
+            "code": "RANGE",
+            "message": "第 5 题「戊」不能小于 1"
+          }
+        ]
+      },
+      {
         "desc": "多选的无效选项、互斥与选择数",
         "schema": {
           "questions": [
@@ -1673,6 +1793,88 @@
             "target": "question",
             "message": "第 6 题的最多文件数须为 1 到 9",
             "questionKey": "q6"
+          }
+        ]
+      },
+      {
+        "desc": "NPS 分值范围、评分图标与分值设置",
+        "schema": {
+          "questions": [
+            { "key": "q1", "type": "nps", "title": "甲", "props": { "min": 1.5, "max": 10 } },
+            { "key": "q2", "type": "nps", "title": "乙", "props": { "min": 0, "max": 11 } },
+            { "key": "q3", "type": "nps", "title": "丙", "props": { "min": 5, "max": 5 } },
+            { "key": "q4", "type": "nps", "title": "丁", "props": { "min": 1, "max": 5 } },
+            { "key": "q5", "type": "rate", "title": "戊", "props": { "icon": "moon" } },
+            {
+              "key": "q6",
+              "type": "rate",
+              "title": "己",
+              "props": {
+                "icon": "heart",
+                "scoreConfigs": {
+                  "1": { "explain": "差", "showInput": true, "placeholder": "请填写原因", "required": true }
+                }
+              }
+            },
+            { "key": "q7", "type": "rate", "title": "庚", "props": { "scoreConfigs": [] } },
+            {
+              "key": "q8",
+              "type": "nps",
+              "title": "辛",
+              "props": {
+                "scoreConfigs": {
+                  "low": { "explain": "差" },
+                  "9": {
+                    "explain": "五十一个字的释义五十一个字的释义五十一个字的释义五十一个字的释义五十一个字的释义五十一个字的释义一二三"
+                  }
+                }
+              }
+            }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题的最小值与最大值须为整数",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的分值范围须为 0 到 10",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 3 题的最大值必须大于最小值",
+            "questionKey": "q3"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 5 题的图标样式不正确",
+            "questionKey": "q5"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 7 题的分值设置格式不正确",
+            "questionKey": "q7"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 8 题的分值 low 设置格式不正确",
+            "questionKey": "q8"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 8 题的分值 9 释义不能超过 50 个字",
+            "questionKey": "q8"
           }
         ]
       },

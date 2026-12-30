@@ -40,12 +40,27 @@ public class SurveyStatUtilsTest {
         assertEquals(new BigDecimal("33.33"), SurveyStatUtils.nps(2, 1, 3));
         assertEquals(new BigDecimal("-100"), SurveyStatUtils.nps(0, 3, 3));
         assertNull(SurveyStatUtils.nps(0, 0, 0));
+    }
 
-        // 调用，并断言：分界
-        assertTrue(SurveyStatUtils.isPromoter(BigDecimal.valueOf(9)));
-        assertFalse(SurveyStatUtils.isPromoter(BigDecimal.valueOf(8)));
-        assertTrue(SurveyStatUtils.isDetractor(BigDecimal.valueOf(6)));
-        assertFalse(SurveyStatUtils.isDetractor(BigDecimal.valueOf(7)));
+    @Test
+    public void testGetNpsBoundary() {
+        // 准备参数：最小分值、最大分值、推荐者最低分、贬损者最高分
+        int[][] cases = {{0, 10, 9, 6}, {0, 5, 5, 3}, {1, 5, 5, 3}, {1, 10, 9, 6}, {4, 5, 5, 4}, {5, 5, 5, 5}};
+
+        // 调用，并断言
+        for (int[] item : cases) {
+            String name = item[0] + "~" + item[1];
+            assertEquals(item[2], SurveyStatUtils.getPromoterMin(item[0], item[1]), name);
+            assertEquals(item[3], SurveyStatUtils.getDetractorMax(item[0], item[1]), name);
+        }
+
+        // 调用，并断言：任意合法范围内，推荐者与贬损者都不重叠
+        for (int min = 0; min < 10; min++) {
+            for (int max = min + 1; max <= 10; max++) {
+                assertTrue(SurveyStatUtils.getPromoterMin(min, max) > SurveyStatUtils.getDetractorMax(min, max));
+                assertTrue(SurveyStatUtils.getPromoterMin(min, max) <= max);
+            }
+        }
     }
 
     @Test

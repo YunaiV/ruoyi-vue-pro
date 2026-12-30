@@ -10,10 +10,11 @@ import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionResp
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * {@link SurveyQuestionUtils} 的单元测试类
@@ -21,6 +22,20 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * @author 芋道源码
  */
 public class SurveyQuestionUtilsTest {
+
+    @Test
+    public void testMergeQuestionMap_historyScoreInput() {
+        // 准备参数：只有历史版本的 1 分开启追问
+        SurveyQuestion history = buildQuestion(SurveyQuestionTypeEnum.RATE).setProps(Collections.singletonMap(
+                "scoreConfigs", Collections.singletonMap("1", Collections.singletonMap("showInput", true))));
+
+        // 调用，并断言：答案形态相同的题型可以合并，形态不同时不登记
+        assertTrue(merge(buildQuestion(SurveyQuestionTypeEnum.RATE), history).getHistoryScoreInput());
+        assertTrue(merge(buildQuestion(SurveyQuestionTypeEnum.SCALE), history).getHistoryScoreInput());
+        assertFalse(merge(buildQuestion(SurveyQuestionTypeEnum.INPUT_TEXT), history).getHistoryScoreInput());
+        assertFalse(merge(buildQuestion(SurveyQuestionTypeEnum.RATE),
+                buildQuestion(SurveyQuestionTypeEnum.RATE)).getHistoryScoreInput());
+    }
 
     @Test
     public void testMarkRemoved_cascader() {

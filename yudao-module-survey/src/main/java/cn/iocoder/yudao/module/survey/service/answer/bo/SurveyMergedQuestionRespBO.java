@@ -42,5 +42,9 @@ public class SurveyMergedQuestionRespBO {
      * 历史版本是否有「其他」选项；最新版本取消后，历史答卷的补充文本仍要导出
      */
     private Boolean historyOther = false;
+    /**
+     * 历史版本是否有分值开启追问；最新版本关闭后，历史答卷的补充说明仍要导出
+     */
+    private Boolean historyScoreInput = false;
 
 }

@@ -66,7 +66,8 @@ public class SurveyNumberRule {
                 return rule.setMin(getDecimalProp(question, "min", 1)).setMax(getDecimalProp(question, "max", 5))
                         .setStep(BigDecimal.ONE);
             case NPS:
-                return rule.setMin(BigDecimal.ZERO).setMax(BigDecimal.TEN).setStep(BigDecimal.ONE);
+                return rule.setMin(getDecimalProp(question, "min", 0)).setMax(getDecimalProp(question, "max", 10))
+                        .setStep(BigDecimal.ONE);
             case SLIDER:
             case MATRIX_SLIDER:
                 BigDecimal min = getDecimalProp(question, "min", 0);

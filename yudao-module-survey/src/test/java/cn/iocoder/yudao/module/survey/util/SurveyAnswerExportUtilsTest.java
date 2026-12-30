@@ -102,6 +102,35 @@ public class SurveyAnswerExportUtilsTest {
     }
 
     @Test
+    public void testBuildQuestionColumns_scoreInput() {
+        // 准备参数：q_1 当前开启追问，q_2 仅历史版本开启，q_3 只有释义
+        SurveyQuestion rate = new SurveyQuestion().setKey("q_1").setType("rate").setTitle("评分")
+                .setProps(map("scoreConfigs", map("1", map("explain", "差", "showInput", true))));
+        SurveyQuestion nps = new SurveyQuestion().setKey("q_2").setType("nps").setTitle("推荐");
+        SurveyQuestion plain = new SurveyQuestion().setKey("q_3").setType("rate").setTitle("环境")
+                .setProps(map("scoreConfigs", map("1", map("explain", "差", "showInput", false))));
+        List<SurveyMergedQuestionRespBO> questions = Arrays.asList(
+                new SurveyMergedQuestionRespBO().setQuestion(rate).setRemoved(false),
+                new SurveyMergedQuestionRespBO().setQuestion(nps).setRemoved(false).setHistoryScoreInput(true),
+                new SurveyMergedQuestionRespBO().setQuestion(plain).setRemoved(false));
+
+        // 调用
+        List<QuestionColumn> columns = SurveyAnswerExportUtils.buildQuestionColumns(questions, false, null);
+        // 断言：开启追问的拆成分值与补充说明两列，未开启的保持单列
+        assertEquals(Arrays.asList(Arrays.asList("1. 评分", "分值"), Arrays.asList("1. 评分", "补充说明"),
+                Arrays.asList("2. 推荐", "分值"), Arrays.asList("2. 推荐", "补充说明"),
+                Arrays.asList("3. 环境", "3. 环境")), convertList(columns, QuestionColumn::getHeads));
+
+        // 调用，并断言：分值始终为数值；没有补充说明或没有作答时留空
+        Map<String, SurveyQuestion> questionMap = new HashMap<>();
+        questions.forEach(merged -> questionMap.put(merged.getQuestion().getKey(), merged.getQuestion()));
+        SurveyAnswerRespVO answer = new SurveyAnswerRespVO().setAnswers(map("q_1",
+                map("value", new BigDecimal("1"), "reason", "座位偏少"), "q_2", new BigDecimal("9")));
+        assertEquals(Arrays.asList(new BigDecimal("1"), "座位偏少", new BigDecimal("9"), "", ""),
+                SurveyAnswerExportUtils.buildRow(answer, Collections.emptyList(), columns, questionMap, Collections.emptyMap()));
+    }
+
+    @Test
     public void testBuildRow_score() {
         // 单选：有分值时为数值；没有分值时为文案，并保留补充文本
         assertRow(false, true, map("q_1", choice("a")), new BigDecimal("2.5"), "", "", "");

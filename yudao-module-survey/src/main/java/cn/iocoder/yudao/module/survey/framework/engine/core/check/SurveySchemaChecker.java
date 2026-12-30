@@ -30,6 +30,7 @@ import lombok.experimental.UtilityClass;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -81,6 +82,23 @@ public class SurveySchemaChecker {
      * 测评维度的数量上限
      */
     private static final int MAX_DIMENSIONS = 10;
+
+    /**
+     * 评分题可用的图标样式：星星、爱心、数字
+     */
+    private static final Set<String> RATE_ICONS = new HashSet<>(Arrays.asList("star", "heart", "number"));
+    /**
+     * NPS 分值的上限
+     */
+    private static final BigDecimal NPS_MAX = BigDecimal.TEN;
+    /**
+     * 分值释义的最大码点数
+     */
+    private static final int MAX_SCORE_EXPLAIN_LENGTH = 50;
+    /**
+     * 追问提示的最大码点数
+     */
+    private static final int MAX_SCORE_PLACEHOLDER_LENGTH = 100;
 
     /**
      * 检查问卷内容
@@ -289,7 +307,9 @@ public class SurveySchemaChecker {
         String max = toText(getProp(question, "max"));
         boolean dateRange = type == SurveyQuestionTypeEnum.DATE || type == SurveyQuestionTypeEnum.DATE_RANGE
                 || type == SurveyQuestionTypeEnum.TIME;
-        if ((rule.getMin() != null && rule.getMax() != null && rule.getMin().compareTo(rule.getMax()) > 0)
+        if (type == SurveyQuestionTypeEnum.NPS) {
+            checkNpsRange(context, index, question, rule);
+        } else if ((rule.getMin() != null && rule.getMax() != null && rule.getMin().compareTo(rule.getMax()) > 0)
                 || (dateRange && !min.isEmpty() && !max.isEmpty() && min.compareTo(max) > 0)) {
             context.addQuestionItem(CODE_STRUCTURE, index, "的最小值不能大于最大值");
         } else if (!SurveyAnswerValidator.hasValidNumber(rule)) {
@@ -311,6 +331,75 @@ public class SurveySchemaChecker {
         if (type == SurveyQuestionTypeEnum.UPLOAD) {
             checkCountProp(context, index, question, "maxCount", SurveyAnswerValidator.MAX_UPLOAD_COUNT, "最多文件数");
         }
+        if (type == SurveyQuestionTypeEnum.RATE) {
+            Object icon = getProp(question, "icon");
+            if (!isEmptyValue(icon) && !RATE_ICONS.contains(toText(icon))) {
+                context.addQuestionItem(CODE_STRUCTURE, index, "的图标样式不正确");
+            }
+        }
+        if (type == SurveyQuestionTypeEnum.RATE || type == SurveyQuestionTypeEnum.NPS) {
+            checkScoreConfigs(context, index, question);
+        }
+    }
+
+    /**
+     * 检查 NPS 的分值范围；未设置时按 0 到 10 处理
+     */
+    private static void checkNpsRange(CheckContext context, int index, SurveyQuestion question, SurveyNumberRule rule) {
+        if (!isIntegerProp(question, "min") || !isIntegerProp(question, "max")) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的最小值与最大值须为整数");
+        } else if (rule.getMin().signum() < 0 || rule.getMax().compareTo(NPS_MAX) > 0) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的分值范围须为 0 到 " + NPS_MAX);
+        } else if (rule.getMin().compareTo(rule.getMax()) >= 0) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的最大值必须大于最小值");
+        }
+    }
+
+    /**
+     * 判断属性是否为整数，未设置时视为符合
+     */
+    private static boolean isIntegerProp(SurveyQuestion question, String name) {
+        if (getProp(question, name) == null) {
+            return true;
+        }
+        BigDecimal value = getDecimalProp(question, name);
+        return value != null && value.stripTrailingZeros().scale() <= 0;
+    }
+
+    /**
+     * 检查评分、NPS 各分值的释义与追问设置；调整范围后多出的分值不生效，不报错
+     */
+    private static void checkScoreConfigs(CheckContext context, int index, SurveyQuestion question) {
+        Object configs = getProp(question, PROP_SCORE_CONFIGS);
+        if (configs == null) {
+            return;
+        }
+        if (!(configs instanceof Map)) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的分值设置格式不正确");
+            return;
+        }
+        for (Map.Entry<String, Object> entry : asMap(configs).entrySet()) {
+            String name = "的分值 " + entry.getKey();
+            if (toDecimal(entry.getKey()) == null || !(entry.getValue() instanceof Map)) {
+                context.addQuestionItem(CODE_STRUCTURE, index, name + " 设置格式不正确");
+                continue;
+            }
+            Map<String, Object> config = asMap(entry.getValue());
+            if (getPlainLength(config.get("explain")) > MAX_SCORE_EXPLAIN_LENGTH) {
+                context.addQuestionItem(CODE_STRUCTURE, index, name + " 释义不能超过 " + MAX_SCORE_EXPLAIN_LENGTH + " 个字");
+            }
+            if (getPlainLength(config.get("placeholder")) > MAX_SCORE_PLACEHOLDER_LENGTH) {
+                context.addQuestionItem(CODE_STRUCTURE, index,
+                        name + " 追问提示不能超过 " + MAX_SCORE_PLACEHOLDER_LENGTH + " 个字");
+            }
+        }
+    }
+
+    /**
+     * 获得文案的字数；保存时特殊字符已转义，需按纯文本计算
+     */
+    private static int getPlainLength(Object text) {
+        return SurveyTextUtils.getCodePointLength(SurveyTextUtils.toPlainText(toText(text)));
     }
 
     /**

@@ -270,7 +270,7 @@ public class SurveyScoreEngine {
             return correct ? defaultZero(item.getFullScore()) : BigDecimal.ZERO;
         }
         if (MODE_NUMBER_VALUE.equals(item.getMode())) {
-            return isNumberQuestion(question) ? toDecimal(answer).multiply(getFactor(item)) : BigDecimal.ZERO;
+            return isNumberQuestion(question) ? getScoreValue(answer).multiply(getFactor(item)) : BigDecimal.ZERO;
         }
         if (MODE_OPTION_SUM.equals(item.getMode()) && SurveyQuestionTypeEnum.of(question.getType()).isChoice()) {
             return sumScores(item, asKeys(asMap(answer).get("keys")));

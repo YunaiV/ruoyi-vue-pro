@@ -199,7 +199,7 @@ public class SurveyItemProjector {
     }
 
     /**
-     * 投影单值题与子表单子题：选择类每个选中项 1 行，其余 1 行
+     * 投影单值题与子表单子题：选择类每个选中项 1 行，其余 1 行；评分、NPS 只投影分值，不含补充说明
      */
     private static void projectValue(List<SurveyItem> items, String questionKey, String rowKey, String colKey,
                                      SurveyQuestion question, Object answer) {
@@ -207,7 +207,7 @@ public class SurveyItemProjector {
         if (type.isChoice()) {
             asKeys(asMap(answer).get("keys")).forEach(key -> addText(items, questionKey, rowKey, colKey, key));
         } else if (type.isNumber() || type == SurveyQuestionTypeEnum.FORMULA) {
-            addNumber(items, questionKey, rowKey, colKey, toDecimal(answer));
+            addNumber(items, questionKey, rowKey, colKey, getScoreValue(answer));
         } else {
             addText(items, questionKey, rowKey, colKey, toText(answer));
         }

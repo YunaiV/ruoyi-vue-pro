@@ -68,12 +68,13 @@ public class SurveyAnswerNormalizer {
                 return normalizeText(question.getType(), value);
             case INPUT_NUMBER:
             case SCALE:
-            case NPS:
             case SLIDER:
             case FORMULA:
                 return toCanonicalDecimal(value);
             case RATE:
-                return normalizeRate(value);
+                return normalizeScore(question, normalizeRate(getScoreValue(value)), value);
+            case NPS:
+                return normalizeScore(question, getScoreValue(value), value);
             case CASCADER:
                 return normalizeCascader(question, value);
             case ADDRESS:
@@ -129,6 +130,24 @@ public class SurveyAnswerNormalizer {
     private static BigDecimal normalizeRate(Object value) {
         BigDecimal number = toCanonicalDecimal(value);
         return number == null || number.signum() == 0 ? null : number;
+    }
+
+    /**
+     * 规范化评分、NPS 答案：分值开启追问且填写了补充说明时为 {value, reason}，否则为纯数值
+     *
+     * @param question 题目
+     * @param score 规范化的分值，可为空
+     * @param value 原始答案，用于读取补充说明
+     * @return 归一化后的答案；没有分值时返回 null
+     */
+    private static Object normalizeScore(SurveyQuestion question, BigDecimal score, Object value) {
+        String reason = isScoreInputShown(question, score) ? getScoreReason(value) : null;
+        if (reason == null) {
+            return score;
+        }
+        Map<String, Object> result = newMap("value", score);
+        result.put("reason", reason);
+        return result;
     }
 
     /**

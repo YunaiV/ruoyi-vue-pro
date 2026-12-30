@@ -37,6 +37,10 @@ public class SurveyAnswerValidator {
      * 单题最大文件数
      */
     public static final int MAX_UPLOAD_COUNT = 9;
+    /**
+     * 评分、NPS 补充说明的最大码点数
+     */
+    public static final int MAX_SCORE_REASON_LENGTH = 500;
 
     /**
      * 比重题各项之和的要求值
@@ -142,6 +146,10 @@ public class SurveyAnswerValidator {
             validateChoice(question, type, raw, options, location);
             return;
         }
+        if (type == SurveyQuestionTypeEnum.RATE || type == SurveyQuestionTypeEnum.NPS) {
+            validateScore(question, raw, location);
+            return;
+        }
         if (type.isNumber()) {
             validateNumber(SurveyNumberRule.of(question), raw, location);
             return;
@@ -199,9 +207,12 @@ public class SurveyAnswerValidator {
     }
 
     /**
-     * 是否未答；选择类只看选中项，级联只看路径，星级 0 分等同未评
+     * 是否未答；选择类只看选中项，级联只看路径，评分、NPS 只看分值，星级 0 分等同未评
      */
     private static boolean isUnanswered(SurveyQuestionTypeEnum type, Object raw) {
+        if (raw instanceof Map && (type == SurveyQuestionTypeEnum.RATE || type == SurveyQuestionTypeEnum.NPS)) {
+            return isUnanswered(type, ((Map<?, ?>) raw).get("value"));
+        }
         if (raw instanceof Map && type.isChoice()) {
             return isEmptyValue(((Map<?, ?>) raw).get("keys"));
         }
@@ -255,6 +266,27 @@ public class SurveyAnswerValidator {
             addError("LENGTH", "至少输入 " + minLength + " 个字", location);
         } else if (maxLength > 0 && length > maxLength) {
             addError("LENGTH", "最多输入 " + maxLength + " 个字", location);
+        }
+    }
+
+    /**
+     * 校验评分、NPS 的分值，以及该分值开启追问时的补充说明
+     */
+    private void validateScore(SurveyQuestion question, Object raw, Location location) {
+        // 1. 校验分值
+        validateNumber(SurveyNumberRule.of(question), raw instanceof Map ? asMap(raw).get("value") : raw, location);
+        // 2. 校验补充说明；分值未开启追问时，多余的内容由归一化丢弃
+        BigDecimal value = getScoreValue(raw);
+        if (!isScoreInputShown(question, value)) {
+            return;
+        }
+        String reason = getScoreReason(raw);
+        if (reason == null) {
+            if (Boolean.TRUE.equals(getScoreConfig(question, value).get("required"))) {
+                addError("REQUIRED", "请填写补充说明", location);
+            }
+        } else if (SurveyTextUtils.getCodePointLength(reason) > MAX_SCORE_REASON_LENGTH) {
+            addError("LENGTH", "补充说明最多输入 " + MAX_SCORE_REASON_LENGTH + " 个字", location);
         }
     }
 

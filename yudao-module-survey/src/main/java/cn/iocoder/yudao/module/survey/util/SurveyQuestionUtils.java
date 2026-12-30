@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
 import lombok.experimental.UtilityClass;
 
@@ -68,6 +69,9 @@ public class SurveyQuestionUtils {
         // 只登记标记，不改最新版本选项的「其他」属性
         if (CollUtil.contains(history.getOptions(), option -> Boolean.TRUE.equals(option.getOther()))) {
             merged.setHistoryOther(true);
+        }
+        if (SurveyValueUtils.hasScoreInput(history)) {
+            merged.setHistoryScoreInput(true);
         }
         question.setOptions(mergeOptions(question.getOptions(), history.getOptions(), merged.getRemovedOptionKeys()))
                 .setRows(mergeAxes(question.getRows(), history.getRows(), merged.getRemovedRowKeys(),

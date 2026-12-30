@@ -16,13 +16,13 @@ import java.util.SortedMap;
 public class SurveyStatUtils {
 
     /**
-     * NPS 推荐者的最低分
+     * NPS 推荐者的最低分在分值跨度中的位置，单位：%
      */
-    private static final BigDecimal NPS_PROMOTER_MIN = BigDecimal.valueOf(9);
+    private static final int NPS_PROMOTER_PERCENT = 85;
     /**
-     * NPS 中立者的最低分
+     * NPS 贬损者的最高分在分值跨度中的位置，单位：%
      */
-    private static final BigDecimal NPS_PASSIVE_MIN = BigDecimal.valueOf(7);
+    private static final int NPS_DETRACTOR_PERCENT = 60;
 
     /**
      * 相除并四舍五入
@@ -112,17 +112,27 @@ public class SurveyStatUtils {
     }
 
     /**
-     * 判断分值是否为 NPS 推荐者
+     * 获得 NPS 推荐者的最低分，如 0 至 10 分制为 9 分、0 至 5 分制为 5 分
+     *
+     * @param min 最小分值
+     * @param max 最大分值
+     * @return 推荐者的最低分，始终大于贬损者的最高分
      */
-    public static boolean isPromoter(BigDecimal value) {
-        return value.compareTo(NPS_PROMOTER_MIN) >= 0;
+    public static int getPromoterMin(int min, int max) {
+        int span = max - min;
+        return span <= 1 ? max : min + (span * NPS_PROMOTER_PERCENT + 99) / 100; // 向上取整
     }
 
     /**
-     * 判断分值是否为 NPS 贬损者
+     * 获得 NPS 贬损者的最高分，如 0 至 10 分制为 6 分、0 至 5 分制为 3 分
+     *
+     * @param min 最小分值
+     * @param max 最大分值
+     * @return 贬损者的最高分
      */
-    public static boolean isDetractor(BigDecimal value) {
-        return value.compareTo(NPS_PASSIVE_MIN) < 0;
+    public static int getDetractorMax(int min, int max) {
+        int span = max - min;
+        return span <= 1 ? min : min + span * NPS_DETRACTOR_PERCENT / 100; // 向下取整
     }
 
     /**

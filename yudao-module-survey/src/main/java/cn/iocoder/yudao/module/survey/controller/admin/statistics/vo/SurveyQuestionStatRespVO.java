@@ -127,14 +127,20 @@ public class SurveyQuestionStatRespVO {
         @Schema(description = "NPS 净推荐值，-100 至 100；非 NPS 题或没有样本时为空", example = "35.5")
         private BigDecimal nps;
 
-        @Schema(description = "推荐者人数，9 至 10 分；非 NPS 题为空", example = "50")
+        @Schema(description = "推荐者人数，不低于 promoterMin 分；非 NPS 题为空", example = "50")
         private Long promoters;
 
-        @Schema(description = "中立者人数，7 至 8 分；非 NPS 题为空", example = "30")
+        @Schema(description = "中立者人数，介于 detractorMax 与 promoterMin 之间；非 NPS 题为空", example = "30")
         private Long passives;
 
-        @Schema(description = "贬损者人数，0 至 6 分；非 NPS 题为空", example = "20")
+        @Schema(description = "贬损者人数，不高于 detractorMax 分；非 NPS 题为空", example = "20")
         private Long detractors;
+
+        @Schema(description = "推荐者的最低分，随分值范围变化；非 NPS 题为空", example = "9")
+        private Integer promoterMin;
+
+        @Schema(description = "贬损者的最高分，随分值范围变化；非 NPS 题为空", example = "6")
+        private Integer detractorMax;
 
         @Schema(description = "分值分布，按分值升序", requiredMode = Schema.RequiredMode.REQUIRED)
         private List<ScoreItem> distributions;

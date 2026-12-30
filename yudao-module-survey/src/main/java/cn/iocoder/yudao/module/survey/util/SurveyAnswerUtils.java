@@ -108,6 +108,9 @@ public class SurveyAnswerUtils {
             return formatChoice(getOptions(question), answer);
         }
         switch (type) {
+            case RATE:
+            case NPS:
+                return formatScore(answer);
             case CASCADER:
                 return formatCascader(question.getOptions(), asList(asMap(answer).get("paths")));
             case ADDRESS:
@@ -147,6 +150,15 @@ public class SurveyAnswerUtils {
             default:
                 return toText(answer);
         }
+    }
+
+    /**
+     * 翻译评分、NPS 答案；有补充说明时一并展示
+     */
+    private static String formatScore(Object answer) {
+        String reason = getScoreReason(answer);
+        return reason != null ? toText(getScoreValue(answer)) + " 分（" + reason + "）"
+                : toText(answer instanceof Map ? getScoreValue(answer) : answer);
     }
 
     /**

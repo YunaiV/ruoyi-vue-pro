@@ -127,7 +127,7 @@ public class SurveyAnswerEngine {
         }
         if (type.isNumber() || type.isText() || type == SurveyQuestionTypeEnum.FORMULA
                 || type == SurveyQuestionTypeEnum.DATE || type == SurveyQuestionTypeEnum.TIME) {
-            String text = toText(value);
+            String text = toText(type.isNumber() ? getScoreValue(value) : value);
             return text.isEmpty() ? Collections.emptyList() : Collections.singletonList(text);
         }
         return null;

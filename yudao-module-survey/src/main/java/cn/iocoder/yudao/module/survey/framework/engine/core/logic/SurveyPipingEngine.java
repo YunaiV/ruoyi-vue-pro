@@ -179,6 +179,9 @@ public class SurveyPipingEngine {
                 return asMap(answer).get("start") + " 至 " + asMap(answer).get("end");
             case BOOKING:
                 return SurveySlotKeyUtils.formatBooking(toText(asMap(answer).get("date")), toText(asMap(answer).get("slot")));
+            case RATE:
+            case NPS:
+                return toText(getScoreValue(answer)); // 只引用分值，不带补充说明
             default:
                 return type.isPipeable() ? SurveyTextUtils.trimBlank(toText(answer)) : "";
         }

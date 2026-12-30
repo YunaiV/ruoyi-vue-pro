@@ -26,6 +26,11 @@ import java.util.regex.Pattern;
 public class SurveyValueUtils {
 
     /**
+     * 评分、NPS 题的属性名：各分值的释义与追问设置，Key 为分值
+     */
+    public static final String PROP_SCORE_CONFIGS = "scoreConfigs";
+
+    /**
      * 普通十进制数字文本，整数、小数部分均不超过 40 位，不支持科学计数法
      */
     private static final Pattern NUMBER_PATTERN = Pattern.compile("-?\\d{1,40}(\\.\\d{1,40})?");
@@ -162,6 +167,56 @@ public class SurveyValueUtils {
      */
     public static boolean isTrueProp(SurveyQuestion question, String name) {
         return Boolean.TRUE.equals(getProp(question, name));
+    }
+
+    /**
+     * 获得评分、NPS 答案的分值；兼容纯数值与 {value, reason} 两种形态
+     *
+     * @param raw 答案
+     * @return 规范化的分值；不是数值时返回 null
+     */
+    public static BigDecimal getScoreValue(Object raw) {
+        return toCanonicalDecimal(raw instanceof Map ? ((Map<?, ?>) raw).get("value") : raw);
+    }
+
+    /**
+     * 获得评分、NPS 答案的补充说明，已去除首尾空白
+     *
+     * @param raw 答案
+     * @return 补充说明；纯数值答案或内容为空时返回 null
+     */
+    public static String getScoreReason(Object raw) {
+        String reason = SurveyTextUtils.trimBlank(toText(asMap(raw).get("reason")));
+        return reason.isEmpty() ? null : reason;
+    }
+
+    /**
+     * 获得评分、NPS 题指定分值的释义与追问设置
+     *
+     * @param question 题目
+     * @param value 分值，可为空
+     * @return 分值设置；未设置时返回空 Map
+     */
+    public static Map<String, Object> getScoreConfig(SurveyQuestion question, BigDecimal value) {
+        return value != null ? asMap(asMap(getProp(question, PROP_SCORE_CONFIGS)).get(formatNumber(value)))
+                : Collections.<String, Object>emptyMap();
+    }
+
+    /**
+     * 判断评分、NPS 题的指定分值是否开启追问
+     */
+    public static boolean isScoreInputShown(SurveyQuestion question, BigDecimal value) {
+        return Boolean.TRUE.equals(getScoreConfig(question, value).get("showInput"));
+    }
+
+    /**
+     * 判断评分、NPS 题是否有任一分值开启追问
+     */
+    public static boolean hasScoreInput(SurveyQuestion question) {
+        SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
+        return (type == SurveyQuestionTypeEnum.RATE || type == SurveyQuestionTypeEnum.NPS)
+                && asMap(getProp(question, PROP_SCORE_CONFIGS)).values().stream()
+                .anyMatch(config -> Boolean.TRUE.equals(asMap(config).get("showInput")));
     }
 
     /**

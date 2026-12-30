@@ -126,7 +126,7 @@ public class SurveyConditionMatcher {
             return new Operand(Operand.Kind.KEYS, asKeys(asMap(answer).get("keys")));
         }
         if (type.isNumber() || type == SurveyQuestionTypeEnum.FORMULA) {
-            return new Operand(Operand.Kind.NUMBER, toDecimal(answer));
+            return new Operand(Operand.Kind.NUMBER, getScoreValue(answer));
         }
         if (type.isText()) {
             return new Operand(Operand.Kind.TEXT, answer);

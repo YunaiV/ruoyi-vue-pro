@@ -70,6 +70,17 @@ class SurveyPipingEngineTest {
     }
 
     @Test
+    void testRender_scoreReason() {
+        // 准备参数
+        SurveySchema schema = parseSchema("{\"key\":\"q1\",\"type\":\"rate\",\"title\":\"评分\","
+                + "\"props\":{\"scoreConfigs\":{\"1\":{\"showInput\":true}}}}");
+
+        // 调用，并断言：只引用分值，不带补充说明
+        assertEquals("1", render("{{q1}}", schema, newMap("value", 1, "reason", "座位偏少"), false));
+        assertEquals("4", render("{{q1}}", schema, 4, false));
+    }
+
+    @Test
     void testRender_truncateBeforeEscape() {
         // 准备参数
         SurveySchema schema = parseSchema("{\"key\":\"q1\",\"type\":\"input_text\",\"title\":\"类型\"}");

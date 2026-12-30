@@ -248,7 +248,7 @@ public class SurveyAnswerExportUtils {
                 case SLIDER:
                 case INPUT_NUMBER:
                 case FORMULA:
-                    addSingle(question, (current, scores, answer) -> toNumber(answer));
+                    addNumber(merged);
                     break;
                 case DATE_RANGE:
                     add(question, "开始", (current, scores, answer) -> SurveyValueUtils.toText(SurveyValueUtils.asMap(answer).get("start")));
@@ -286,6 +286,21 @@ public class SurveyAnswerExportUtils {
                 default:
                     addSingle(question, (current, scores, answer) -> SurveyAnswerUtils.format(current, answer));
             }
+        }
+
+        /**
+         * 数值题一列；评分、NPS 的任一版本开启追问时，拆成分值与补充说明两列
+         */
+        private void addNumber(SurveyMergedQuestionRespBO merged) {
+            SurveyQuestion question = merged.getQuestion();
+            QuestionValueFunction scoreFunction = (current, scores, answer) ->
+                    toNumber(answer instanceof Map ? SurveyValueUtils.getScoreValue(answer) : answer);
+            if (!Boolean.TRUE.equals(merged.getHistoryScoreInput()) && !SurveyValueUtils.hasScoreInput(question)) {
+                addSingle(question, scoreFunction);
+                return;
+            }
+            add(question, "分值", scoreFunction);
+            add(question, "补充说明", (current, scores, answer) -> StrUtil.nullToEmpty(SurveyValueUtils.getScoreReason(answer)));
         }
 
         /**

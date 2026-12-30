@@ -236,7 +236,7 @@ public class SurveyFormulaEngine {
             for (String subKey : reference.getSubKeys()) {
                 value = asMap(value).get(subKey);
             }
-            BigDecimal number = toDecimal(value);
+            BigDecimal number = getScoreValue(value);
             if (number != null) {
                 values.add(number);
             }
