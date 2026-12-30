@@ -142,7 +142,7 @@ public class HrmPerformanceAssessmentTemplateServiceImpl implements HrmPerforman
     @Override
     public HrmPerformanceAssessmentTemplateDO validatePerformanceAssessmentTemplateEnabled(Long id) {
         HrmPerformanceAssessmentTemplateDO template = validatePerformanceAssessmentTemplateExists(id);
-        if (ObjectUtil.notEqual(template.getStatus(), CommonStatusEnum.ENABLE.getStatus())) {
+        if (CommonStatusEnum.isDisable(template.getStatus())) {
             throw exception(PERFORMANCE_ASSESSMENT_TEMPLATE_NOT_EXISTS);
         }
         return template;

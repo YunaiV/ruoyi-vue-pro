@@ -96,7 +96,7 @@ public class AppCouponTemplateController {
     @Operation(summary = "查询指定编号的优惠券模板列表")
     @Parameter(name = "ids", description = "优惠券模板编号列表")
     @PermitAll
-    public CommonResult<List<AppCouponTemplateRespVO>> getCouponTemplateList(
+    public CommonResult<List<AppCouponTemplateRespVO>> getCouponTemplateListByIds(
             @RequestParam(value = "ids", required = false) Set<Long> ids) {
         // 1. 查询
         List<CouponTemplateDO> list = couponTemplateService.getCouponTemplateList(ids);

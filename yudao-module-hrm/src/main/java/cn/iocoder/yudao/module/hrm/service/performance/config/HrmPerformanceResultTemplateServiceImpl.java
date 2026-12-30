@@ -134,7 +134,7 @@ public class HrmPerformanceResultTemplateServiceImpl implements HrmPerformanceRe
     @Override
     public HrmPerformanceResultTemplateDO validatePerformanceResultTemplateEnabled(Long id) {
         HrmPerformanceResultTemplateDO template = validatePerformanceResultTemplateExists(id);
-        if (ObjectUtil.notEqual(template.getStatus(), CommonStatusEnum.ENABLE.getStatus())) {
+        if (CommonStatusEnum.isDisable(template.getStatus())) {
             throw exception(PERFORMANCE_RESULT_TEMPLATE_NOT_EXISTS);
         }
         return template;

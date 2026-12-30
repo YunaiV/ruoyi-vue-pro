@@ -1,11 +1,14 @@
 package cn.iocoder.yudao.module.infra.enums.config;
 
+import cn.iocoder.yudao.framework.common.core.ArrayValuable;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
+import java.util.Arrays;
+
 @Getter
 @AllArgsConstructor
-public enum ConfigTypeEnum {
+public enum ConfigTypeEnum implements ArrayValuable<Integer> {
 
     /**
      * 系统配置
@@ -16,9 +19,16 @@ public enum ConfigTypeEnum {
      */
     CUSTOM(2);
 
+    public static final Integer[] ARRAYS = Arrays.stream(values()).map(ConfigTypeEnum::getType).toArray(Integer[]::new);
+
     /**
      * 类型
      */
     private final Integer type;
+
+    @Override
+    public Integer[] array() {
+        return ARRAYS;
+    }
 
 }

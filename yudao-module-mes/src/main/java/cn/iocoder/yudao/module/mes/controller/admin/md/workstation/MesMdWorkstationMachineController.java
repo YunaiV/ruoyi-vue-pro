@@ -63,7 +63,7 @@ public class MesMdWorkstationMachineController {
     @Operation(summary = "查询设备资源列表")
     @Parameter(name = "workstationId", description = "工作站编号", required = true)
     @PreAuthorize("@ss.hasPermission('mes:md-workstation:query')")
-    public CommonResult<List<MesMdWorkstationMachineRespVO>> getWorkstationMachineList(
+    public CommonResult<List<MesMdWorkstationMachineRespVO>> getWorkstationMachineListByWorkstation(
             @RequestParam("workstationId") Long workstationId) {
         List<MesMdWorkstationMachineDO> list = workstationMachineService.getWorkstationMachineListByWorkstationId(workstationId);
         return success(buildWorkstationMachineRespVOList(list));

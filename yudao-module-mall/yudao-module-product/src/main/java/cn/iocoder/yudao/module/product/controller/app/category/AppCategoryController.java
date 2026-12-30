@@ -45,7 +45,7 @@ public class AppCategoryController {
     @Operation(summary = "查询指定编号的商品分类列表")
     @Parameter(name = "ids", description = "商品分类编号数组", required = true)
     @PermitAll
-    public CommonResult<List<AppCategoryRespVO>> getProductCategoryList(@RequestParam("ids") List<Long> ids) {
+    public CommonResult<List<AppCategoryRespVO>> getProductCategoryListByIds(@RequestParam("ids") List<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return success(Collections.emptyList());
         }

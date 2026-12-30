@@ -26,7 +26,7 @@ public final class AjUniverSnapshotUtil {
     /**
      * 快照的 appVersion：前端外置运行时锁定的 Univer 版本
      */
-    public static final String APP_VERSION = "1.6.2";
+    public static final String APP_VERSION = "1.7.0";
     /**
      * 格式版本号，写在快照的 custom.ajFormat.version；结构不兼容时递增
      */

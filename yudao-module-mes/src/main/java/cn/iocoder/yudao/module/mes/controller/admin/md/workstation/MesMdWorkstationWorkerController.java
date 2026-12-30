@@ -73,7 +73,7 @@ public class MesMdWorkstationWorkerController {
     @Operation(summary = "查询人力资源列表")
     @Parameter(name = "workstationId", description = "工作站编号", required = true)
     @PreAuthorize("@ss.hasPermission('mes:md-workstation:query')")
-    public CommonResult<List<MesMdWorkstationWorkerRespVO>> getWorkstationWorkerList(
+    public CommonResult<List<MesMdWorkstationWorkerRespVO>> getWorkstationWorkerListByWorkstation(
             @RequestParam("workstationId") Long workstationId) {
         List<MesMdWorkstationWorkerDO> list = workstationWorkerService.getWorkstationWorkerListByWorkstationId(workstationId);
         return success(buildWorkstationWorkerRespVOList(list));

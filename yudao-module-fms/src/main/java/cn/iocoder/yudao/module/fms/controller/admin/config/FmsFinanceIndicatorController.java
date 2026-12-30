@@ -47,7 +47,7 @@ public class FmsFinanceIndicatorController {
     @PutMapping("/update")
     @Operation(summary = "更新首页财务指标")
     @PreAuthorize("@ss.hasPermission('fms:config:finance-indicator:update')")
-    public CommonResult<Boolean> update(@Valid @RequestBody FmsFinanceIndicatorSaveReqVO updateReqVO) {
+    public CommonResult<Boolean> updateFinanceIndicator(@Valid @RequestBody FmsFinanceIndicatorSaveReqVO updateReqVO) {
         financeIndicatorService.updateFinanceIndicator(updateReqVO, getLoginUserId());
         return success(true);
     }
@@ -57,8 +57,8 @@ public class FmsFinanceIndicatorController {
     @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
     @Parameter(name = "id", description = "指标编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('fms:config:finance-indicator:delete')")
-    public CommonResult<Boolean> delete(@RequestParam("accountSetId") @NotNull Long accountSetId,
-                                        @RequestParam("id") @NotNull Long id) {
+    public CommonResult<Boolean> deleteFinanceIndicator(@RequestParam("accountSetId") @NotNull Long accountSetId,
+                                                        @RequestParam("id") @NotNull Long id) {
         financeIndicatorService.deleteFinanceIndicator(accountSetId, id, getLoginUserId());
         return success(true);
     }
