@@ -35,12 +35,27 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class VolcEngineOcrModelTest {
 
+    /**
+     * 测试用的 Access Key ID
+     */
     private static final String ACCESS_KEY_ID = "AKLTvolcTestId001";
+    /**
+     * 测试用的 Secret Access Key
+     */
     private static final String SECRET_ACCESS_KEY = "volcTestSecretKey001==";
+    /**
+     * 测试用的 API Key：由 Access Key ID 和 Secret Access Key 拼接
+     */
     private static final String API_KEY = ACCESS_KEY_ID + "|" + SECRET_ACCESS_KEY;
 
+    /**
+     * 文字识别成功的响应
+     */
     private static final String SUCCESS_RESPONSE = "{\"code\":10000,\"data\":{\"line_texts\":[\"火山引擎\",\"通用文字识别 \"],\"line_rects\":[]},\"message\":\"Success\",\"request_id\":\"req-volc-1\",\"time_elapsed\":\"20ms\"}";
 
+    /**
+     * 测试用的图片
+     */
     private static final byte[] IMAGE = ResourceUtil.readBytes("ocr/yudao-ocr-2026.png");
 
     private OcrStubServer server;

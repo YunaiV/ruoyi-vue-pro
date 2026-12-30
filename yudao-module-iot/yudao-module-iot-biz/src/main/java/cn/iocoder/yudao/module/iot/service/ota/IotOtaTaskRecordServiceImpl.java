@@ -156,8 +156,9 @@ public class IotOtaTaskRecordServiceImpl implements IotOtaTaskRecordService {
             return true;
         } catch (Exception ex) {
             log.error("[pushOtaTaskRecord][推送 OTA 任务记录({}) 失败]", record.getId(), ex);
-            otaTaskRecordMapper.updateById(IotOtaTaskRecordDO.builder().id(record.getId())
-                    .description(StrUtil.format("推送失败，错误信息({})", ex.getMessage())).build());
+            // 只更新仍待推送的记录，避免覆盖推送期间已取消等最新状态的描述
+            otaTaskRecordMapper.updateByIdAndStatus(record.getId(), IotOtaTaskRecordStatusEnum.PENDING.getStatus(),
+                    IotOtaTaskRecordDO.builder().description(StrUtil.format("推送失败，错误信息({})", ex.getMessage())).build());
             return false;
         }
     }

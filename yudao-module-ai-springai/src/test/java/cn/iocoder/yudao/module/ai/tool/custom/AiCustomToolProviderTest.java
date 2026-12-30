@@ -81,7 +81,7 @@ public class AiCustomToolProviderTest extends BaseMockitoUnitTest {
         AiAgentDO agent = buildAgent();
         AiToolDO tool = buildTool(1L, "weather", false);
         when(toolService.getUsableToolList(agent, USER_ID)).thenReturn(ImmutableList.of(tool));
-        ServiceException cause = new ServiceException(new ErrorCode(1_040_000_000, "接口返回 500"));
+        ServiceException cause = new ServiceException(new ErrorCode(1_042_000_000, "接口返回 500"));
         when(toolService.executeTool(eq(tool), any())).thenThrow(cause);
         ToolCallback callback = provider.getToolCallbacks(buildContext(agent)).get(0);
 

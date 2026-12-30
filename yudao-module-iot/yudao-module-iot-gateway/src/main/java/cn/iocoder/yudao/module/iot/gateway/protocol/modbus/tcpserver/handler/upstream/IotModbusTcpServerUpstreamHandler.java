@@ -58,6 +58,9 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 @Slf4j
 public class IotModbusTcpServerUpstreamHandler {
 
+    /**
+     * 自定义功能码帧的认证方法名
+     */
     private static final String METHOD_AUTH = "auth";
 
     private final IotDeviceCommonApi deviceApi;

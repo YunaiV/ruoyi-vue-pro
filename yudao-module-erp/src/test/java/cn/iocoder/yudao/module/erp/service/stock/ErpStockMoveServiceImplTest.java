@@ -95,6 +95,30 @@ public class ErpStockMoveServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testUpdateStockMove_clearProductPrice() {
+        // 准备参数（编辑已有调拨项，清空单价）
+        ErpStockMoveSaveReqVO reqVO = new ErpStockMoveSaveReqVO().setId(1L).setItems(Collections.singletonList(
+                new ErpStockMoveSaveReqVO.Item().setId(11L).setFromWarehouseId(2L).setToWarehouseId(3L)
+                        .setProductId(1000L).setCount(new BigDecimal("3"))));
+        // mock 方法（有合计金额的未审核调拨单、产品、有单价的原调拨项）
+        when(stockMoveMapper.selectById(1L)).thenReturn(new ErpStockMoveDO().setId(1L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()).setTotalPrice(new BigDecimal("30.00")));
+        when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(1000L).setUnitId(7L)));
+        when(stockMoveItemMapper.selectListByMoveId(1L)).thenReturn(Collections.singletonList(
+                new ErpStockMoveItemDO().setId(11L).setMoveId(1L).setProductPrice(new BigDecimal("10.00"))
+                        .setCount(new BigDecimal("3")).setTotalPrice(new BigDecimal("30.00"))));
+
+        // 调用
+        stockMoveService.updateStockMove(reqVO);
+        // 断言：合计数量不变，合计金额清零
+        ArgumentCaptor<ErpStockMoveDO> stockMoveCaptor = ArgumentCaptor.forClass(ErpStockMoveDO.class);
+        verify(stockMoveMapper).updateById(stockMoveCaptor.capture());
+        assertEquals(new BigDecimal("3"), stockMoveCaptor.getValue().getTotalCount());
+        assertEquals(BigDecimal.ZERO, stockMoveCaptor.getValue().getTotalPrice());
+    }
+
+    @Test
     public void testUpdateStockMoveStatus_approve() {
         // mock 方法（未审核的调拨单、调拨项）
         when(stockMoveMapper.selectById(1L)).thenReturn(new ErpStockMoveDO().setId(1L).setNo("QCDB001")

@@ -22,6 +22,7 @@ import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomCommon
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.product.dal.dataobject.category.ProductCategoryDO.PARENT_ID_NULL;
+import static cn.iocoder.yudao.module.product.enums.ErrorCodeConstants.CATEGORY_DISABLED;
 import static cn.iocoder.yudao.module.product.enums.ErrorCodeConstants.CATEGORY_EXISTS_CHILDREN;
 import static cn.iocoder.yudao.module.product.enums.ErrorCodeConstants.CATEGORY_HAVE_BIND_SPU;
 import static cn.iocoder.yudao.module.product.enums.ErrorCodeConstants.CATEGORY_NOT_EXISTS;
@@ -56,6 +57,7 @@ public class ProductCategoryServiceImplTest extends BaseDbUnitTest {
         ProductCategoryDO parentCategory = randomPojo(ProductCategoryDO.class, o -> {
             o.setId(null);
             o.setParentId(PARENT_ID_NULL);
+            o.setStatus(CommonStatusEnum.ENABLE.getStatus());
         });
         productCategoryMapper.insert(parentCategory);
         // 准备参数
@@ -101,6 +103,29 @@ public class ProductCategoryServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateCategory_parentDisabled() {
+        // mock 数据（停用的一级父分类）
+        ProductCategoryDO parentCategory = randomPojo(ProductCategoryDO.class, o -> {
+            o.setId(null);
+            o.setParentId(PARENT_ID_NULL);
+            o.setStatus(CommonStatusEnum.DISABLE.getStatus());
+        });
+        productCategoryMapper.insert(parentCategory);
+        // 准备参数
+        ProductCategorySaveReqVO reqVO = randomPojo(ProductCategorySaveReqVO.class, o -> {
+            o.setStatus(randomCommonStatus());
+            o.setId(null);
+            o.setParentId(parentCategory.getId());
+        });
+
+        // 调用，并断言异常
+        assertServiceException(() -> productCategoryService.createCategory(reqVO),
+                CATEGORY_DISABLED, parentCategory.getName());
+        // 断言：未新增分类
+        assertEquals(1L, productCategoryMapper.selectCount());
+    }
+
+    @Test
     public void testUpdateCategory_success() {
         // mock 数据
         ProductCategoryDO dbCategory = randomPojo(ProductCategoryDO.class, o -> o.setId(null));
@@ -109,6 +134,7 @@ public class ProductCategoryServiceImplTest extends BaseDbUnitTest {
         ProductCategoryDO parentCategory = randomPojo(ProductCategoryDO.class, o -> {
             o.setId(null);
             o.setParentId(PARENT_ID_NULL);
+            o.setStatus(CommonStatusEnum.ENABLE.getStatus());
         });
         productCategoryMapper.insert(parentCategory);
         // 准备参数
@@ -123,6 +149,34 @@ public class ProductCategoryServiceImplTest extends BaseDbUnitTest {
         // 断言：校验是否更新正确
         ProductCategoryDO category = productCategoryMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, category);
+    }
+
+    @Test
+    public void testUpdateCategory_parentDisabled() {
+        // mock 数据（停用的一级父分类及其二级分类）
+        ProductCategoryDO parentCategory = randomPojo(ProductCategoryDO.class, o -> {
+            o.setId(null);
+            o.setParentId(PARENT_ID_NULL);
+            o.setStatus(CommonStatusEnum.DISABLE.getStatus());
+        });
+        productCategoryMapper.insert(parentCategory);
+        ProductCategoryDO dbCategory = randomPojo(ProductCategoryDO.class, o -> {
+            o.setId(null);
+            o.setParentId(parentCategory.getId());
+        });
+        productCategoryMapper.insert(dbCategory);
+        // 准备参数：父分类保持不变
+        ProductCategorySaveReqVO reqVO = randomPojo(ProductCategorySaveReqVO.class, o -> {
+            o.setStatus(randomCommonStatus());
+            o.setId(dbCategory.getId());
+            o.setParentId(parentCategory.getId());
+        });
+
+        // 调用，并断言异常
+        assertServiceException(() -> productCategoryService.updateCategory(reqVO),
+                CATEGORY_DISABLED, parentCategory.getName());
+        // 断言：分类未被修改
+        assertPojoEquals(dbCategory, productCategoryMapper.selectById(dbCategory.getId()));
     }
 
     @Test

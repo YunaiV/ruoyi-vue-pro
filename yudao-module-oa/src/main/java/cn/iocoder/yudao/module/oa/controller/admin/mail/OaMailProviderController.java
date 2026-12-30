@@ -23,7 +23,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -47,9 +46,9 @@ public class OaMailProviderController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得邮箱服务配置精简列表")
+    @Operation(summary = "获得邮箱服务配置精简列表", description = "包含启用和停用的邮箱服务配置，主要用于前端的下拉选项")
     public CommonResult<List<OaMailProviderRespVO>> getSimpleMailProviderList() {
-        List<OaMailProviderDO> providers = mailProviderService.getMailProviderList(CommonStatusEnum.ENABLE.getStatus());
+        List<OaMailProviderDO> providers = mailProviderService.getMailProviderList(null);
         return success(convertList(providers, provider -> new OaMailProviderRespVO()
                 .setId(provider.getId()).setName(provider.getName()).setStatus(provider.getStatus())));
     }

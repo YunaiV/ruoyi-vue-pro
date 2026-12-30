@@ -343,7 +343,13 @@ public class IotModbusTcpClientPollScheduler extends AbstractIotModbusPollSchedu
     @AllArgsConstructor
     static class SegmentGroupKey {
 
+        /**
+         * 读功能码
+         */
         private Integer functionCode;
+        /**
+         * 轮询间隔，单位：毫秒
+         */
         private Integer pollInterval;
 
     }
@@ -355,10 +361,25 @@ public class IotModbusTcpClientPollScheduler extends AbstractIotModbusPollSchedu
     @AllArgsConstructor
     static class ReadSegment {
 
+        /**
+         * 读功能码
+         */
         private Integer functionCode;
+        /**
+         * 轮询间隔，单位：毫秒
+         */
         private Integer pollInterval;
+        /**
+         * 起始寄存器地址
+         */
         private Integer startAddress;
+        /**
+         * 寄存器数量
+         */
         private Integer registerCount;
+        /**
+         * 读取段包含的点位
+         */
         private List<IotModbusPointRespDTO> points;
 
         String getKey() {

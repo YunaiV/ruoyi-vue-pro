@@ -81,7 +81,13 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class AiModelFactoryImplChatModelTest {
 
+    /**
+     * JSON 解析器
+     */
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    /**
+     * 测试用的对话消息
+     */
     private static final List<ChatMessage> MESSAGES = ImmutableList.of(UserMessage.from("你好"));
     /**
      * 固定使用官方地址的平台：传入该地址时应被忽略
@@ -208,9 +214,9 @@ public class AiModelFactoryImplChatModelTest {
                 "https://demo.openai.azure.com/openai/v1", null, null);
         // 断言：请求没有型号时使用平台默认型号；Azure 的部署名必须由请求指定，不设默认型号
         assertEquals("gpt-6-luna", openAi.defaultRequestParameters().modelName());
-        assertEquals("qwen-plus", alibaba.defaultRequestParameters().modelName());
-        assertEquals("deepseek-v4-flash", deepSeek.defaultRequestParameters().modelName());
-        assertEquals("claude-haiku-4-5", anthropic.defaultRequestParameters().modelName());
+        assertEquals("qwen3.8-flash", alibaba.defaultRequestParameters().modelName());
+        assertEquals("deepseek-flash", deepSeek.defaultRequestParameters().modelName());
+        assertEquals("claude-haiku-5-5", anthropic.defaultRequestParameters().modelName());
         assertNull(azure.defaultRequestParameters().modelName());
         // 断言：OpenAI 官方端点、Azure v1 接口地址走 Responses，包装委托供应商标识
         assertInstanceOf(OpenAiResponsesDelegateStreamingChatModel.class, openAi);
@@ -870,9 +876,21 @@ public class AiModelFactoryImplChatModelTest {
     @Accessors(fluent = true)
     private static class ProviderCase {
 
+        /**
+         * 模型平台
+         */
         AiPlatformEnum platform;
+        /**
+         * 平台的接口地址
+         */
         String url;
+        /**
+         * 预期创建的模型类型
+         */
         Class<? extends StreamingChatModel> modelClass;
+        /**
+         * 模型标识
+         */
         String model;
 
     }
@@ -889,9 +907,21 @@ public class AiModelFactoryImplChatModelTest {
     @Accessors(fluent = true)
     private static class RecordedRequest {
 
+        /**
+         * 请求路径
+         */
         String path;
+        /**
+         * 查询参数
+         */
         String query;
+        /**
+         * 请求头
+         */
         Map<String, String> headers;
+        /**
+         * 请求内容
+         */
         JsonNode body;
 
         String header(String name) {
@@ -905,6 +935,9 @@ public class AiModelFactoryImplChatModelTest {
      */
     private static class RecordingStreamingChatModel implements StreamingChatModel {
 
+        /**
+         * 收到的对话请求
+         */
         private final List<ChatRequest> requests = new ArrayList<>();
         /**
          * 默认请求参数，为空时使用接口的默认值

@@ -25,6 +25,9 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class TongYiTranscriptionModelTest {
 
+    /**
+     * 测试用的 API Key
+     */
     private static final String API_KEY = "sk-tongyi-asr-test";
 
     private OcrStubServer server;

@@ -42,11 +42,29 @@ import static org.mockito.Mockito.when;
 @Import(CombinationRecordServiceImpl.class)
 public class CombinationRecordServiceImplTest extends BaseDbUnitTest {
 
+    /**
+     * 用户编号
+     */
     private static final Long USER_ID = 100L;
+    /**
+     * 拼团活动编号
+     */
     private static final Long ACTIVITY_ID = 200L;
+    /**
+     * 商品 SPU 编号
+     */
     private static final Long SPU_ID = 300L;
+    /**
+     * 商品 SKU 编号
+     */
     private static final Long SKU_ID = 400L;
+    /**
+     * 团长的拼团记录编号
+     */
     private static final Long HEAD_ID = 500L;
+    /**
+     * 订单编号
+     */
     private static final Long ORDER_ID = 600L;
 
     @Resource

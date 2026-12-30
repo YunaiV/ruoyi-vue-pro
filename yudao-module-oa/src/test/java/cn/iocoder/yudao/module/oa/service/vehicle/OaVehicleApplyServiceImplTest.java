@@ -407,15 +407,23 @@ public class OaVehicleApplyServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setVehicleNo("12345").setDeptId(40L).setStatus(2).setReturnStatus(1)
                 .setCreateTime(new LocalDateTime[]{createTime, createTime});
 
-        // 调用，并断言：筛选不扩大本人范围，部门和创建时间独立生效
+        // 调用，并断言：筛选不扩大本人范围，各条件独立生效
         assertEquals(1, vehicleApplyService.getVehicleApplyPage(10L, reqVO).getTotal());
         assertEquals(0, vehicleApplyService.getVehicleApplyPage(11L, reqVO).getTotal());
         reqVO.setDeptId(41L);
         assertEquals(0, vehicleApplyService.getVehicleApplyPage(10L, reqVO).getTotal());
         reqVO.setDeptId(40L).setCreateTime(new LocalDateTime[]{createTime.plusSeconds(1), createTime.plusDays(1)});
         assertEquals(0, vehicleApplyService.getVehicleApplyPage(10L, reqVO).getTotal());
-        reqVO.setCreateTime(null).setVehicleNo("99999");
+        reqVO.setCreateTime(new LocalDateTime[]{createTime, createTime}).setVehicleNo("99999");
         assertEquals(0, vehicleApplyService.getVehicleApplyPage(10L, reqVO).getTotal());
+        reqVO.setVehicleNo("12345").setNo("20260913");
+        assertEquals(0, vehicleApplyService.getVehicleApplyPage(10L, reqVO).getTotal());
+        reqVO.setNo("20260912").setStatus(1);
+        assertEquals(0, vehicleApplyService.getVehicleApplyPage(10L, reqVO).getTotal());
+        reqVO.setStatus(2).setReturnStatus(2);
+        assertEquals(0, vehicleApplyService.getVehicleApplyPage(10L, reqVO).getTotal());
+        reqVO.setReturnStatus(1);
+        assertEquals(1, vehicleApplyService.getVehicleApplyPage(10L, reqVO).getTotal());
     }
 
     @Test

@@ -31,13 +31,13 @@ const formData = ref<Partial<InfraCategorySaveReqVO>>({
   id: undefined,
   name: '',
   parentId: parseId(props.parentId),
-}) // 表单数据
-const formLoading = ref(false) // 表单加载或提交中
+})
+const formLoading = ref(false)
 const formSchema = createFormSchema({
   name: [{ required: true, message: '名字不能为空' }],
   parentId: [{ required: true, message: '父编号不能为空' }],
-}) // 表单校验规则
-const formRef = ref<FormInstance>() // 表单组件引用
+})
+const formRef = ref<FormInstance>()
 const treeData = ref<InfraCategoryRespVO[]>([]) // 上级分类树
 
 /** 返回上一页 */
@@ -58,9 +58,13 @@ async function getTree() {
 
 /** 加载分类详情 */
 async function getDetail() {
-  if (props.id == null) return
+  if (props.id == null) {
+    return
+  }
   const id = parseId(props.id)
-  if (!id) return handleBack()
+  if (!id) {
+    return handleBack()
+  }
   formData.value.id = id
   formLoading.value = true
   try {
@@ -80,10 +84,14 @@ async function getDetail() {
 
 /** 提交表单 */
 async function handleSubmit() {
-  if (props.id != null && !formData.value.id) return
+  if (props.id != null && !formData.value.id) {
+    return
+  }
   // 校验表单
   const { valid } = await formRef.value.validate()
-  if (!valid) return
+  if (!valid) {
+    return
+  }
   formLoading.value = true
   try {
     // 提交请求

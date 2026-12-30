@@ -335,8 +335,14 @@ public enum ImContentTypeEnum implements ArrayValuable<Integer> {
      */
     GROUP_BANNED(1533, "群封禁变更", true, false);
 
+    /**
+     * 全部类型值，用于参数校验
+     */
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(ImContentTypeEnum::getType).toArray(Integer[]::new);
 
+    /**
+     * 好友类通知的类型
+     */
     private static final Set<Integer> FRIEND_NOTIFICATION_TYPES = CollUtil.newHashSet(
             FRIEND_REQUEST_APPROVED.type,
             FRIEND_REQUEST_REJECTED.type,
@@ -348,11 +354,17 @@ public enum ImContentTypeEnum implements ArrayValuable<Integer> {
             FRIEND_INFO_UPDATED.type,
             FRIEND_UPDATE.type);
 
+    /**
+     * 加群申请类通知的类型
+     */
     private static final Set<Integer> GROUP_REQUEST_NOTIFICATION_TYPES = CollUtil.newHashSet(
             GROUP_REQUEST_RECEIVED.type,
             GROUP_REQUEST_APPROVED.type,
             GROUP_REQUEST_REJECTED.type);
 
+    /**
+     * 音视频通话类通知的类型
+     */
     private static final Set<Integer> RTC_NOTIFICATION_TYPES = CollUtil.newHashSet(
             RTC_CALL.type,
             RTC_PARTICIPANT_CONNECTED.type,
@@ -387,13 +399,23 @@ public enum ImContentTypeEnum implements ArrayValuable<Integer> {
     }
 
     /**
+     * 按消息类型编号查找对应枚举（未注册时返回 null，供校验逻辑安全判断）
+     *
+     * @param type 消息类型
+     * @return 枚举实例，未注册时返回 null
+     */
+    public static ImContentTypeEnum valueOf(Integer type) {
+        return ArrayUtil.firstMatch(item -> item.type.equals(type), values());
+    }
+
+    /**
      * 校验 type 已注册，并返回对应枚举；未注册立刻抛异常，避免新增 type 时漏配 persistent / normal 属性
      *
      * @param type 消息类型
      * @return 枚举实例
      */
     public static ImContentTypeEnum validate(Integer type) {
-        ImContentTypeEnum result = ArrayUtil.firstMatch(item -> item.type.equals(type), values());
+        ImContentTypeEnum result = valueOf(type);
         Assert.notNull(result, "未注册的消息类型 type={}", type);
         return result;
     }

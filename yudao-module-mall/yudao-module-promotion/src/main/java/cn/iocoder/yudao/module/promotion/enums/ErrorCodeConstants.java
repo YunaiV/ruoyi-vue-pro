@@ -28,6 +28,7 @@ public interface ErrorCodeConstants {
     ErrorCode COUPON_TEMPLATE_USER_ALREADY_TAKE = new ErrorCode(1_013_004_003, "用户已领取过此优惠券");
     ErrorCode COUPON_TEMPLATE_EXPIRED = new ErrorCode(1_013_004_004, "优惠券已过期");
     ErrorCode COUPON_TEMPLATE_CANNOT_TAKE = new ErrorCode(1_013_004_005, "领取方式不正确");
+    ErrorCode COUPON_TEMPLATE_IS_DISABLE = new ErrorCode(1_013_004_006, "优惠券模板已停用");
 
     // ========== 优惠券 1-013-005-000 ==========
     ErrorCode COUPON_NOT_EXISTS = new ErrorCode(1_013_005_000, "优惠券不存在");
@@ -119,6 +120,7 @@ public interface ErrorCodeConstants {
     // ========== 文章分类 1-013-015-000 ==========
     ErrorCode ARTICLE_CATEGORY_NOT_EXISTS = new ErrorCode(1_013_015_000, "文章分类不存在");
     ErrorCode ARTICLE_CATEGORY_DELETE_FAIL_HAVE_ARTICLES = new ErrorCode(1_013_015_001, "文章分类删除失败，存在关联文章");
+    ErrorCode ARTICLE_CATEGORY_IS_DISABLE = new ErrorCode(1_013_015_002, "文章分类已停用");
 
     // ========== 文章管理 1-013-016-000 ==========
     ErrorCode ARTICLE_NOT_EXISTS = new ErrorCode(1_013_016_000, "文章不存在");

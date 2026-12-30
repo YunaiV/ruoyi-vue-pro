@@ -395,7 +395,7 @@ public class BpmProcessInstanceQueryServiceImpl implements BpmProcessInstanceQue
         if (historicProcessInstance == null) {
             throw exception(PROCESS_INSTANCE_NOT_EXISTS);
         }
-        // 1.3 校验BpmnModel
+        // 1.3 校验 BpmnModel
         BpmnModel bpmnModel = processDefinitionService.getProcessDefinitionBpmnModel(task.getProcessDefinitionId());
         if (bpmnModel == null) {
             return null;

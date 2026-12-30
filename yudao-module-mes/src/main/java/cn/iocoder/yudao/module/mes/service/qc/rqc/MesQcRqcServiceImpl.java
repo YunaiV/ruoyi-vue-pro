@@ -77,7 +77,7 @@ public class MesQcRqcServiceImpl implements MesQcRqcService {
     @Transactional(rollbackFor = Exception.class)
     public Long createRqc(MesQcRqcSaveReqVO createReqVO) {
         // 1.1 校验数据
-        validateRqcSaveData(createReqVO);
+        validateRqcSaveData(createReqVO, null);
         // 1.2 根据物料 + 检验类型自动匹配模板
         MesQcTemplateItemDO templateItem = templateItemService.getRequiredTemplateByItemIdAndType(
                 createReqVO.getItemId(), createReqVO.getType());
@@ -101,9 +101,9 @@ public class MesQcRqcServiceImpl implements MesQcRqcService {
     @Override
     public void updateRqc(MesQcRqcSaveReqVO updateReqVO) {
         // 1.1 校验存在 + 草稿状态
-        validateRqcStatusPrepare(updateReqVO.getId());
+        MesQcRqcDO rqc = validateRqcStatusPrepare(updateReqVO.getId());
         // 1.2 校验数据
-        validateRqcSaveData(updateReqVO);
+        validateRqcSaveData(updateReqVO, rqc);
 
         // 2. 更新
         MesQcRqcDO updateObj = BeanUtils.toBean(updateReqVO, MesQcRqcDO.class);
@@ -114,14 +114,27 @@ public class MesQcRqcServiceImpl implements MesQcRqcService {
     }
 
     /**
-     * 校验退货检验单的保存数据：编码唯一，物料、检测人员存在
+     * 校验退货检验单的保存数据：编码唯一，物料存在且启用，检测人员存在
+     *
+     * 物料由来源单据带入时，只校验存在，避免停用后无法完成既有单据
+     *
+     * @param reqVO 保存信息
+     * @param rqc 已有的退货检验单，新增时为空
      */
     @VisibleForTesting
-    void validateRqcSaveData(MesQcRqcSaveReqVO reqVO) {
+    void validateRqcSaveData(MesQcRqcSaveReqVO reqVO, MesQcRqcDO rqc) {
         // 校验编号唯一
         validateRqcCodeUnique(reqVO.getId(), reqVO.getCode());
-        // 校验物料、检测人员存在
-        itemService.validateItemExists(reqVO.getItemId());
+        // 校验物料
+        boolean fromSource = rqc == null
+                ? !ObjUtil.hasNull(reqVO.getSourceDocType(), reqVO.getSourceDocId())
+                : !ObjUtil.hasNull(rqc.getSourceDocType(), rqc.getSourceDocId());
+        if (fromSource) {
+            itemService.validateItemExists(reqVO.getItemId());
+        } else {
+            itemService.validateItemExistsAndEnable(reqVO.getItemId());
+        }
+        // 校验检测人员存在
         adminUserApi.validateUser(reqVO.getInspectorUserId());
     }
 

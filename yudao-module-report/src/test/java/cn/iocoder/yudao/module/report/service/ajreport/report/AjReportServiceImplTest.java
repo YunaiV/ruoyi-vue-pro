@@ -1133,7 +1133,13 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
     @Import({AjReportServiceImpl.class, AjShareServiceImpl.class, AjShareAccessServiceImplTest.TenantPluginConfig.class})
     class TenantPageTest extends BaseDbUnitTest {
 
+        /**
+         * 租户编号
+         */
         private final Long TENANT_ID = 2L;
+        /**
+         * 其它租户编号
+         */
         private final Long OTHER_TENANT_ID = 3L;
 
         @Resource
@@ -1336,14 +1342,32 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
 
     }
 
+    /**
+     * 报表类型：大屏
+     */
     private static final String SCREEN = "screen";
+    /**
+     * 报表类型：Excel
+     */
     private static final String EXCEL = "excel";
+    /**
+     * 报表类型：Word
+     */
     private static final String WORD = "word";
+    /**
+     * 报表类型：打印
+     */
     private static final String PRINT = "print";
+    /**
+     * 全部报表类型
+     */
     private static final List<String> ALL_TYPES = Arrays.asList(SCREEN, EXCEL, WORD, "pdf", PRINT);
 
     // 复制、下载用例中源记录的审计字段：其他用户、过去的时间
     private static final String SOURCE_USER = "100";
+    /**
+     * 源报表的时间
+     */
     private static final LocalDateTime SOURCE_TIME = LocalDateTime.of(2026, 1, 1, 8, 0);
 
     private static <T extends BaseDO> T fixSourceAudit(T record) {

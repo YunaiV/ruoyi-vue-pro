@@ -48,6 +48,7 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -69,6 +70,7 @@ import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
  * @author fansili
  */
 @Service
+@Validated
 @Slf4j
 public class AiImageServiceImpl implements AiImageService {
 

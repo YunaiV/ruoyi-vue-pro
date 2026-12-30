@@ -396,7 +396,7 @@ public class AiWorkflowCreationNodeHandlerTest {
 
         // 错误帧：节点失败
         when(mindMapService.generateMindMap(any(AiMindMapGenerateReqVO.class), eq(1L))).thenReturn(Flux.just(
-                CommonResult.error(1_040_001_003, "操作失败，该模型的模型类型不正确")));
+                CommonResult.error(1_042_001_003, "操作失败，该模型的模型类型不正确")));
         AiWorkflowNodeContext errorContext = context(1L, "mindmap", "{\"modelId\":9,\"prompt\":\"p\"}");
         ServiceException ex = assertThrows(ServiceException.class, () -> handler.execute(errorContext, handler.buildInputs(errorContext)));
         assertEquals("思维导图生成失败：操作失败，该模型的模型类型不正确", ex.getMessage());

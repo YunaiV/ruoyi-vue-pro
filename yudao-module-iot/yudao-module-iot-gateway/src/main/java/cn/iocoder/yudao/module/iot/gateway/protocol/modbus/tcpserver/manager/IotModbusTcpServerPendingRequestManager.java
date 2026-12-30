@@ -42,14 +42,41 @@ public class IotModbusTcpServerPendingRequestManager {
     @AllArgsConstructor
     public static class PendingRequest {
 
+        /**
+         * 设备编号
+         */
         private Long deviceId;
+        /**
+         * 点位编号；透传事务为 null
+         */
         private Long pointId;
+        /**
+         * 点位标识符；透传事务为 null
+         */
         private String identifier;
+        /**
+         * 从站地址
+         */
         private int slaveId;
+        /**
+         * 功能码
+         */
         private int functionCode;
+        /**
+         * 起始寄存器地址
+         */
         private int registerAddress;
+        /**
+         * 寄存器数量
+         */
         private int registerCount;
+        /**
+         * 事务标识；RTU 帧为 null
+         */
         private Integer transactionId;
+        /**
+         * 过期时间戳，单位：毫秒
+         */
         private long expireAt;
         /**
          * 发出它的连接通道：登记、发送、匹配、清理都用这条连接的身份

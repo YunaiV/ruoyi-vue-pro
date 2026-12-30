@@ -15,12 +15,30 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @Accessors(chain = true)
 public class AiUsageReqVO extends PageParam {
 
+    /**
+     * 统计粒度：按日
+     */
     public static final String GRANULARITY_DAY = "day";
+    /**
+     * 统计粒度：按小时
+     */
     public static final String GRANULARITY_HOUR = "hour";
 
+    /**
+     * 统计维度：用户
+     */
     public static final String DIMENSION_USER = "user";
+    /**
+     * 统计维度：Agent
+     */
     public static final String DIMENSION_AGENT = "agent";
+    /**
+     * 统计维度：模型
+     */
     public static final String DIMENSION_MODEL = "model";
+    /**
+     * 统计维度：日期
+     */
     public static final String DIMENSION_DATE = "date";
 
     @Schema(description = "时间范围：会话侧按消息创建时间，请求侧按请求开始时间", example = "[2026-11-15 00:00:00, 2026-11-21 23:59:59]")

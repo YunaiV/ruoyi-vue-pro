@@ -82,6 +82,16 @@ public interface ErpPurchaseOrderService {
     ErpPurchaseOrderDO validatePurchaseOrder(Long id);
 
     /**
+     * 校验单据明细引用的采购订单项：必须属于指定采购订单，且产品一致
+     *
+     * 允许多条明细引用同一订单项，用于分仓、分批入库或退货
+     *
+     * @param orderId 采购订单编号
+     * @param items 明细引用的订单项，只使用订单项编号、产品编号
+     */
+    void validatePurchaseOrderItemList(Long orderId, List<ErpPurchaseOrderItemDO> items);
+
+    /**
      * 查询采购订单分页
      *
      * @param pageReqVO 分页查询

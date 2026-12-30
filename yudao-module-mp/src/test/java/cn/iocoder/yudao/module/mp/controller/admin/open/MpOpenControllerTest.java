@@ -43,16 +43,34 @@ import static org.mockito.Mockito.when;
  */
 public class MpOpenControllerTest extends BaseMockitoUnitTest {
 
+    /**
+     * 公众号 appId
+     */
     private static final String APP_ID = "wx_app";
+    /**
+     * 公众号的消息校验 Token
+     */
     private static final String TOKEN = "yudao_token";
     /**
      * 消息加解密密钥，43 位
      */
     private static final String AES_KEY = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG";
+    /**
+     * 租户编号
+     */
     private static final Long TENANT_ID = 9L;
+    /**
+     * 签名的时间戳
+     */
     private static final String TIMESTAMP = "1700000000";
+    /**
+     * 签名的随机数
+     */
     private static final String NONCE = "nonce_01";
 
+    /**
+     * 文本消息的 XML 内容
+     */
     private static final String TEXT_XML = "<xml><ToUserName><![CDATA[gh_yudao]]></ToUserName>"
             + "<FromUserName><![CDATA[openid_01]]></FromUserName><CreateTime>1700000000</CreateTime>"
             + "<MsgType><![CDATA[text]]></MsgType><Content><![CDATA[你好]]></Content><MsgId>1001</MsgId></xml>";

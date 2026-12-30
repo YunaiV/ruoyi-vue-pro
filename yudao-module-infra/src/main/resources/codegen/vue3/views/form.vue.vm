@@ -113,8 +113,7 @@ const ${classNameVar}Tree = ref<Tree[]>([]) // 上级${table.classComment}的选
 #if ( $table.templateType == 10 || $table.templateType == 12 )
 #if ( $subTables && $subTables.size() > 0 )
 
-/** 子表的表单 */
-const subTabsName = ref('$subClassNameVars.get(0)')
+const subTabsName = ref('$subClassNameVars.get(0)') // 当前子表页签
 #foreach ($subClassNameVar in $subClassNameVars)
 #set ($subSimpleClassName = $subSimpleClassNames.get($foreach.index))
 const ${subClassNameVar}FormRef = ref<InstanceType<typeof ${subSimpleClassName}Form>>()
@@ -260,6 +259,7 @@ async function get${simpleClassName}Tree() {
 }
 #end
 
+/** 供父组件打开表单弹窗 */
 defineExpose({ open })
 </script>
 

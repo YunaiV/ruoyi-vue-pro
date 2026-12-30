@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.mes.controller.admin.wm.stocktaking.task.vo.line.
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.stocktaking.task.MesWmStockTakingTaskLineDO;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -21,6 +22,10 @@ public interface MesWmStockTakingTaskLineMapper extends BaseMapperX<MesWmStockTa
         return selectList(new LambdaQueryWrapperX<MesWmStockTakingTaskLineDO>()
                 .eq(MesWmStockTakingTaskLineDO::getTaskId, taskId)
                 .orderByAsc(MesWmStockTakingTaskLineDO::getId));
+    }
+
+    default List<MesWmStockTakingTaskLineDO> selectListByMaterialStockIds(Collection<Long> materialStockIds) {
+        return selectList(MesWmStockTakingTaskLineDO::getMaterialStockId, materialStockIds);
     }
 
     default void deleteByTaskId(Long taskId) {

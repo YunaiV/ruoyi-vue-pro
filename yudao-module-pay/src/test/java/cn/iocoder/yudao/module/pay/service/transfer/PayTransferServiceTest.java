@@ -37,7 +37,12 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
@@ -246,31 +251,29 @@ public class PayTransferServiceTest extends BaseDbAndRedisUnitTest {
             PayTransferUnifiedReqDTO unifiedReqDTO = invocation.getArgument(0);
             return PayTransferRespDTO.processingOf("CHANNEL_T001", unifiedReqDTO.getOutTransferNo(), "processing");
         });
-        // mock 方法（mapper）：查询后等待一段时间，放大 select 后 insert 的时间窗口
-        PayTransferMapper transferMapperSpy = mock(PayTransferMapper.class, delegatesTo(transferMapper));
-        doAnswer(invocation -> {
-            PayTransferDO transfer = transferMapper.selectByAppIdAndMerchantTransferId(invocation.getArgument(0),
-                    invocation.getArgument(1));
-            Thread.sleep(300);
-            return transfer;
-        }).when(transferMapperSpy).selectByAppIdAndMerchantTransferId(any(), any());
-        Object target = AopTestUtils.getTargetObject(transferService);
-        ReflectionTestUtils.setField(target, "transferMapper", transferMapperSpy);
+        // mock 方法（channel）：两个请求都到达加锁前的最后一步后，再一起竞争创建锁
+        // 注意：转账单只在锁内查询，不能在查询时等待另一个请求
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        when(channelService.getPayClient(eq(10L))).thenAnswer(invocation -> {
+            barrier.await(10, TimeUnit.SECONDS);
+            return client;
+        });
+        ExecutorService executor = Executors.newFixedThreadPool(2);
         List<Throwable> exceptions = new ArrayList<>();
         try {
             // 调用：两个请求并发发起转账
-            List<CompletableFuture<PayTransferCreateRespDTO>> futures = Arrays.asList(
-                    CompletableFuture.supplyAsync(() -> transferService.createTransfer(buildTransferCreateReqDTO())),
-                    CompletableFuture.supplyAsync(() -> transferService.createTransfer(buildTransferCreateReqDTO())));
-            for (CompletableFuture<PayTransferCreateRespDTO> future : futures) {
+            List<Future<PayTransferCreateRespDTO>> futures = Arrays.asList(
+                    executor.submit(() -> transferService.createTransfer(buildTransferCreateReqDTO())),
+                    executor.submit(() -> transferService.createTransfer(buildTransferCreateReqDTO())));
+            for (Future<PayTransferCreateRespDTO> future : futures) {
                 try {
-                    future.get();
-                } catch (Exception ex) {
+                    future.get(10, TimeUnit.SECONDS);
+                } catch (ExecutionException ex) {
                     exceptions.add(ex.getCause());
                 }
             }
         } finally {
-            ReflectionTestUtils.setField(target, "transferMapper", transferMapper);
+            executor.shutdownNow();
         }
         // 断言：只有一个请求创建转账单，另一个请求提示转账单不是关闭状态
         assertEquals(1, exceptions.size());

@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.oa.dal.dataobject.attendance;
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import cn.iocoder.yudao.module.oa.enums.attendance.OaAttendanceStatusEnum;
 import cn.iocoder.yudao.module.oa.enums.attendance.OaAttendanceTypeEnum;
-import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -29,7 +28,7 @@ public class OaAttendanceDO extends BaseDO {
     /**
      * 用户编号
      *
-     * 关联 {@link AdminUserDO#getId()}
+     * 关联 AdminUserDO 的 id 字段
      */
     private Long userId;
     /**

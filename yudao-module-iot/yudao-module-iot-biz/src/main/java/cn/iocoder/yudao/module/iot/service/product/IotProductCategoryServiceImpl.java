@@ -101,7 +101,7 @@ public class IotProductCategoryServiceImpl implements IotProductCategoryService 
 
     @Override
     public List<IotProductCategoryDO> getProductCategoryListByStatus(Integer status) {
-        return iotProductCategoryMapper.selectListByStatus(status);
+        return status == null ? iotProductCategoryMapper.selectList() : iotProductCategoryMapper.selectListByStatus(status);
     }
 
     @Override

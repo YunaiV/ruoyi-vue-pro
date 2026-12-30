@@ -11,9 +11,11 @@ import cn.iocoder.yudao.module.product.api.spu.dto.ProductSpuRespDTO;
 import cn.iocoder.yudao.module.promotion.api.reward.dto.RewardActivityMatchRespDTO;
 import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivityPageReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivitySaveReqVO;
+import cn.iocoder.yudao.module.promotion.dal.dataobject.coupon.CouponTemplateDO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.reward.RewardActivityDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.reward.RewardActivityMapper;
 import cn.iocoder.yudao.module.promotion.enums.common.PromotionProductScopeEnum;
+import cn.iocoder.yudao.module.promotion.service.coupon.CouponTemplateService;
 import jakarta.annotation.Resource;
 import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
@@ -22,9 +24,11 @@ import org.springframework.validation.annotation.Validated;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import static cn.hutool.core.collection.CollUtil.intersectionDistinct;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -45,6 +49,9 @@ public class RewardActivityServiceImpl implements RewardActivityService {
     private RewardActivityMapper rewardActivityMapper;
 
     @Resource
+    private CouponTemplateService couponTemplateService;
+
+    @Resource
     private ProductCategoryApi productCategoryApi;
     @Resource
     private ProductSpuApi productSpuApi;
@@ -55,6 +62,8 @@ public class RewardActivityServiceImpl implements RewardActivityService {
         validateProductScope(createReqVO.getProductScope(), createReqVO.getProductScopeValues());
         // 1.2 校验商品是否冲突
         validateRewardActivitySpuConflicts(null, createReqVO);
+        // 1.3 校验赠送的优惠券模板
+        validateGiveCouponTemplateList(createReqVO.getRules());
 
         // 插入（创建时不接受指定编号）
         RewardActivityDO rewardActivity = BeanUtils.toBean(createReqVO, RewardActivityDO.class).setId(null)
@@ -78,6 +87,8 @@ public class RewardActivityServiceImpl implements RewardActivityService {
         validateProductScope(updateReqVO.getProductScope(), updateReqVO.getProductScopeValues());
         // 1.3 校验商品是否冲突
         validateRewardActivitySpuConflicts(updateReqVO.getId(), updateReqVO);
+        // 1.4 校验赠送的优惠券模板
+        validateGiveCouponTemplateList(updateReqVO.getRules());
 
         // 2. 更新
         RewardActivityDO updateObj = BeanUtils.toBean(updateReqVO, RewardActivityDO.class);
@@ -203,6 +214,37 @@ public class RewardActivityServiceImpl implements RewardActivityService {
         } else if (Objects.equals(PromotionProductScopeEnum.CATEGORY.getScope(), productScope)) {
             productCategoryApi.validateCategoryList(productScopeValues);
         }
+    }
+
+    /**
+     * 校验赠送的优惠券模板存在且未停用
+     *
+     * @param rules 优惠规则数组
+     */
+    @VisibleForTesting
+    void validateGiveCouponTemplateList(List<RewardActivitySaveReqVO.Rule> rules) {
+        // 1. 汇总各规则赠送的优惠券模板，未赠送时跳过
+        Set<Long> templateIds = new HashSet<>();
+        CollUtil.emptyIfNull(rules).forEach(rule -> {
+            if (CollUtil.isNotEmpty(rule.getGiveCouponTemplateCounts())) {
+                templateIds.addAll(rule.getGiveCouponTemplateCounts().keySet());
+            }
+        });
+        if (CollUtil.isEmpty(templateIds)) {
+            return;
+        }
+
+        // 2.1 校验模板都存在
+        List<CouponTemplateDO> templates = couponTemplateService.getCouponTemplateList(templateIds);
+        if (templates.size() != templateIds.size()) {
+            throw exception(COUPON_TEMPLATE_NOT_EXISTS);
+        }
+        // 2.2 校验模板都未停用
+        templates.forEach(template -> {
+            if (CommonStatusEnum.isDisable(template.getStatus())) {
+                throw exception(COUPON_TEMPLATE_IS_DISABLE);
+            }
+        });
     }
 
     @Override

@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.oa.dal.redis.no.OaNoRedisDAO;
 import cn.iocoder.yudao.module.oa.enums.BpmModelConstants;
 import cn.iocoder.yudao.module.oa.enums.officialdoc.OaOfficialDocHandleStatusEnum;
 import cn.iocoder.yudao.module.oa.enums.officialdoc.OaOfficialDocReceiveTypeEnum;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import com.google.common.annotations.VisibleForTesting;
@@ -25,6 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -53,11 +55,15 @@ public class OaOfficialDocReceiveServiceImpl implements OaOfficialDocReceiveServ
     @Resource
     private AdminUserApi adminUserApi;
     @Resource
+    private DeptApi deptApi;
+    @Resource
     private BpmProcessInstanceApi processInstanceApi;
 
     @Override
     public Long createOfficialDocReceive(OaOfficialDocReceiveSaveReqVO reqVO) {
-        // 1. 生成收文单号并校验唯一
+        // 1.1 校验收文部门及主办人
+        validateOfficialDocReceive(reqVO);
+        // 1.2 生成收文单号并校验唯一
         String no = noRedisDAO.generate(OaNoRedisDAO.OFFICIAL_DOC_RECEIVE_NO_PREFIX);
         validateOfficialDocReceiveNoUnique(no);
 
@@ -118,6 +124,8 @@ public class OaOfficialDocReceiveServiceImpl implements OaOfficialDocReceiveServ
         validateOfficialDocReceiveOwner(receive, userId);
         // 1.3 仅未提交草稿允许修改
         validateOfficialDocReceiveDraft(receive);
+        // 1.4 校验收文部门及主办人
+        validateOfficialDocReceive(reqVO);
 
         // 2. 更新表单字段，不覆盖流程状态和归属
         OaOfficialDocReceiveDO updateObj = BeanUtils.toBean(reqVO, OaOfficialDocReceiveDO.class)
@@ -235,6 +243,21 @@ public class OaOfficialDocReceiveServiceImpl implements OaOfficialDocReceiveServ
     @Override
     public OaOfficialDocReceiveDO getOfficialDocReceive(Long id) {
         return officialDocReceiveMapper.selectById(id);
+    }
+
+    /**
+     * 校验收文关联的部门及主办人
+     *
+     * @param reqVO 收文信息
+     */
+    @VisibleForTesting
+    void validateOfficialDocReceive(OaOfficialDocReceiveSaveReqVO reqVO) {
+        // 1. 校验收文部门
+        deptApi.validateDeptList(Collections.singleton(reqVO.getReceiveDeptId()));
+        // 2. 校验主办人，未选择时跳过
+        if (reqVO.getHandlerUserId() != null) {
+            adminUserApi.validateUser(reqVO.getHandlerUserId());
+        }
     }
 
     /**

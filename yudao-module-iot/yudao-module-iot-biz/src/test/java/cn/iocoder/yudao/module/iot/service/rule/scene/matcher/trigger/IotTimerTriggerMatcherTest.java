@@ -62,7 +62,7 @@ public class IotTimerTriggerMatcherTest extends IotBaseConditionMatcherTest {
     public void testMatches_validCronExpressionSuccess() {
         // 准备参数
         IotDeviceMessage message = createDeviceMessage();
-        String cronExpression = "0 0 12 * * ?"; // 每天中午12点
+        String cronExpression = "0 0 12 * * ?"; // 每天中午 12 点
         IotSceneRuleDO.Trigger trigger = createValidTrigger(cronExpression);
 
         // 调用

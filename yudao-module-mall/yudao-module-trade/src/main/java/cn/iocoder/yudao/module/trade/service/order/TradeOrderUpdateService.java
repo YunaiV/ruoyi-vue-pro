@@ -142,14 +142,6 @@ public interface TradeOrderUpdateService {
      */
     void pickUpOrderByAdmin(Long userId, String pickUpVerifyCode);
 
-    /**
-     * 【管理员】查询核销码对应的订单
-     *
-     * @param pickUpVerifyCode 自提核销码
-     * @return 交易订单，不存在时返回 null
-     */
-    TradeOrderDO getOrderByPickUpVerifyCode(String pickUpVerifyCode);
-
     // =================== Order Item ===================
 
     /**

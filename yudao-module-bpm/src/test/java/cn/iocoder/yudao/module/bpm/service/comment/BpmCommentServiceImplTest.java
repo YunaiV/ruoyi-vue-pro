@@ -4,14 +4,19 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.bpm.controller.admin.comment.vo.BpmCommentCreateReqVO;
 import cn.iocoder.yudao.module.bpm.enums.task.BpmCommentTypeEnum;
 import cn.iocoder.yudao.module.bpm.service.task.BpmTaskQueryService;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validation;
 import org.flowable.engine.TaskService;
 import org.flowable.task.api.Task;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.springframework.validation.beanvalidation.MethodValidationPostProcessor;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -56,6 +61,23 @@ public class BpmCommentServiceImplTest extends BaseMockitoUnitTest {
         // 断言
         verify(taskService).addComment(eq("task-1"), eq("process-instance-1"),
                 eq(BpmCommentTypeEnum.COMMENT.getType()), eq("请补充附件"));
+    }
+
+    @Test
+    public void testCreateComment_validateFail() {
+        // 准备参数：评论内容为空
+        BpmCommentCreateReqVO reqVO = new BpmCommentCreateReqVO().setTaskId("task-1");
+        // mock 方法：参数校验由 Spring 代理触发
+        MethodValidationPostProcessor processor = new MethodValidationPostProcessor();
+        processor.setValidator(Validation.buildDefaultValidatorFactory().getValidator());
+        processor.afterPropertiesSet();
+        BpmCommentService proxyService = (BpmCommentService) processor.postProcessAfterInitialization(
+                commentService, "commentService");
+
+        // 调用，并断言异常
+        assertThrows(ConstraintViolationException.class, () -> proxyService.createComment(reqVO));
+        // 断言：没有查询任务、写入评论
+        verifyNoInteractions(taskQueryService, taskService);
     }
 
     @Test

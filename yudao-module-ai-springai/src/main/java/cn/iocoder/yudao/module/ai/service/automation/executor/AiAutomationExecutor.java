@@ -271,7 +271,13 @@ public class AiAutomationExecutor implements SmartLifecycle {
      */
     private class ExecuteTask implements Runnable {
 
+        /**
+         * 租户编号
+         */
         private final Long tenantId;
+        /**
+         * 执行记录编号
+         */
         private final Long logId;
 
         ExecuteTask(Long tenantId, Long logId) {

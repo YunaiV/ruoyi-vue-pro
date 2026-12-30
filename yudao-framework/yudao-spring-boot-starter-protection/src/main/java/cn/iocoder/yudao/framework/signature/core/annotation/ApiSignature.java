@@ -42,7 +42,7 @@ public @interface ApiSignature {
     String message() default "签名不正确"; // 为空时，使用 BAD_REQUEST 错误提示
 
     /**
-     * 签名字段：appId 应用ID
+     * 签名字段：appId 应用 ID
      */
     String appId() default "appId";
 

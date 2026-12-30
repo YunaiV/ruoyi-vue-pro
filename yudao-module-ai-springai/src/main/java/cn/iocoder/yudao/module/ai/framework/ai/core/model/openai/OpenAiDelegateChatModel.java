@@ -50,6 +50,9 @@ public class OpenAiDelegateChatModel implements ChatModel {
      */
     private static final String OFFICIAL_HOST = "api.openai.com";
 
+    /**
+     * 思考强度：关闭思考
+     */
     private static final String REASONING_EFFORT_NONE = "none";
     /**
      * 型号标识的日期快照后缀，例如 gpt-5-2025-08-07

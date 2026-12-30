@@ -22,8 +22,14 @@ import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.defaultI
  */
 public class HrmExcelUtils {
 
+    /**
+     * 金额的最大值
+     */
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("9999999.99");
 
+    /**
+     * 导入时支持的日期格式
+     */
     private static final List<DateTimeFormatter> DATE_FORMATTERS = Arrays.asList(
             DateTimeFormatter.ISO_LOCAL_DATE,
             DateTimeFormatter.ofPattern("yyyy/M/d"),

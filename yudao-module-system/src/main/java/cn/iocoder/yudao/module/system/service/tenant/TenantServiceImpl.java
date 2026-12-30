@@ -135,7 +135,7 @@ public class TenantServiceImpl implements TenantService {
         // 创建角色
         RoleSaveReqVO reqVO = new RoleSaveReqVO()
                 .setName(RoleCodeEnum.TENANT_ADMIN.getName()).setCode(RoleCodeEnum.TENANT_ADMIN.getCode())
-                .setSort(0).setRemark("系统自动生成");
+                .setSort(0).setStatus(CommonStatusEnum.ENABLE.getStatus()).setRemark("系统自动生成");
         Long roleId = roleService.createRole(reqVO, RoleTypeEnum.SYSTEM.getType());
         // 分配权限
         permissionService.assignRoleMenu(roleId, tenantPackage.getMenuIds());

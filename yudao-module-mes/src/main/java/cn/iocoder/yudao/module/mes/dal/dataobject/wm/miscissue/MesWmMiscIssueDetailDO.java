@@ -33,7 +33,7 @@ public class MesWmMiscIssueDetailDO extends BaseDO {
     @TableId
     private Long id;
     /**
-     * 出库单ID
+     * 出库单 ID
      *
      * 关联 {@link MesWmMiscIssueDO#getId()}
      */

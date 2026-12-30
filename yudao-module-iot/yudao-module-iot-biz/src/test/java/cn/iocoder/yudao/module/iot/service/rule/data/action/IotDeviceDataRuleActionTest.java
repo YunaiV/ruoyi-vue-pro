@@ -34,7 +34,13 @@ import static org.mockito.Mockito.when;
  */
 public class IotDeviceDataRuleActionTest extends BaseMockitoUnitTest {
 
+    /**
+     * 来源设备编号
+     */
     private static final Long SOURCE_DEVICE_ID = 1L;
+    /**
+     * 目标设备编号
+     */
     private static final Long TARGET_DEVICE_ID = 2L;
 
     @InjectMocks

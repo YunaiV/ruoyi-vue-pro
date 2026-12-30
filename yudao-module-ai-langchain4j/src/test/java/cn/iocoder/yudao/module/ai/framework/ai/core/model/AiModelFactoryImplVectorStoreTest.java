@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai.framework.ai.core.model;
 
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.lang.Singleton;
+import cn.hutool.core.lang.func.Func0;
 import cn.hutool.core.util.ReflectUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
@@ -9,6 +10,7 @@ import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiLazyEmbeddingStore;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiSimpleVectorIndex;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiVectorStore;
+import com.github.fppt.jedismock.RedisServer;
 import com.google.common.util.concurrent.Futures;
 import dev.langchain4j.data.document.Metadata;
 import dev.langchain4j.data.embedding.Embedding;
@@ -34,6 +36,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
+import redis.clients.jedis.JedisPooled;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -42,6 +45,10 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -58,7 +65,13 @@ import static org.mockito.Mockito.*;
  */
 public class AiModelFactoryImplVectorStoreTest {
 
+    /**
+     * 测试用的接口地址
+     */
     private static final String URL = "https://api.openai.com";
+    /**
+     * 测试用的向量模型标识
+     */
     private static final String MODEL = "text-embedding-3-small";
 
     private final AiModelFactoryImpl modelFactory = new AiModelFactoryImpl();
@@ -192,9 +205,62 @@ public class AiModelFactoryImplVectorStoreTest {
     }
 
     @Test
+    public void testGetOrCreateVectorStore_redis() throws Exception {
+        // 准备参数：进程内的 Redis，使用随机端口
+        RedisServer redisServer = RedisServer.newRedisServer().start();
+        ExecutorService executor = Executors.newFixedThreadPool(8);
+        try {
+            YudaoAiProperties.Knowledge.VectorStore properties = new YudaoAiProperties.Knowledge.VectorStore();
+            properties.setType(YudaoAiProperties.Knowledge.VectorStoreType.REDIS);
+            properties.getRedis().setHost(redisServer.getHost()).setPort(redisServer.getBindPort());
+            AiModelFactoryImpl factory = new AiModelFactoryImpl(properties);
+
+            // 调用：两个不同的模型
+            Object store1 = ReflectUtil.getFieldValue(factory.getOrCreateVectorStore(103L, AiPlatformEnum.OPENAI,
+                    "sk-test", URL, null, MODEL, null), "embeddingStore");
+            Object store2 = ReflectUtil.getFieldValue(factory.getOrCreateVectorStore(104L, AiPlatformEnum.OPENAI,
+                    "sk-test", URL, null, MODEL, null), "embeddingStore");
+            // 断言：各自一个向量存储；连接池客户端已按连接配置缓存，不会重复创建
+            assertInstanceOf(AiLazyEmbeddingStore.class, store1);
+            assertNotSame(store1, store2);
+            JedisPooled client = getCachedRedisClient(properties.getRedis());
+
+            // 调用：多线程共享同一个客户端读写
+            List<Future<String>> futures = new ArrayList<>();
+            for (int i = 0; i < 200; i++) {
+                String key = "key-" + i;
+                futures.add(executor.submit(() -> {
+                    client.set(key, "value-" + key);
+                    return client.get(key);
+                }));
+            }
+            // 断言：各线程读到自己写入的值
+            for (int i = 0; i < futures.size(); i++) {
+                assertEquals("value-key-" + i, futures.get(i).get(30, TimeUnit.SECONDS));
+            }
+        } finally {
+            executor.shutdownNow();
+            redisServer.stop();
+        }
+    }
+
+    @Test
     public void testBuildVectorStoreName() {
         assertEquals("prefix_1_azure_gpt_4o_embedding_v1_0",
                 AiModelFactoryImpl.buildVectorStoreName("prefix", 1L, AiPlatformEnum.AZURE, "GPT-4o/embedding:v1.0"));
+    }
+
+    /**
+     * 按工厂的缓存键规则，获得已缓存的 Redis 客户端；未缓存时断言失败
+     */
+    private static JedisPooled getCachedRedisClient(YudaoAiProperties.Knowledge.VectorStore.Redis config) {
+        String credentialFingerprint = ReflectUtil.invokeStatic(
+                ReflectUtil.getMethodByName(AiModelFactoryImpl.class, "buildCredentialFingerprint"),
+                (Object) new String[]{config.getUsername(), config.getPassword()});
+        String clientKey = ReflectUtil.invokeStatic(
+                ReflectUtil.getMethodByName(AiModelFactoryImpl.class, "buildClientCacheKey"),
+                JedisPooled.class, new Object[]{config.getHost(), config.getPort(), credentialFingerprint});
+        return Singleton.get(clientKey, (Func0<JedisPooled>) () -> fail("Redis 客户端未缓存"));
     }
 
     private static ScoredPoint buildPoint(String id, float... vector) {

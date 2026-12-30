@@ -57,7 +57,7 @@ public interface MesWmReturnSalesLineService {
     /**
      * 按退货单编号查询行列表
      *
-     * @param returnId 退货单ID
+     * @param returnId 退货单 ID
      * @return 行列表
      */
     List<MesWmReturnSalesLineDO> getReturnSalesLineListByReturnId(Long returnId);

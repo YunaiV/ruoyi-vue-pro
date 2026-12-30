@@ -551,7 +551,7 @@ public class AjExcelSheetExpanderTest {
 
     @Test
     public void testExpand_staticAuto_mergesDownByRightDynamicRows() {
-        // 部门列 (1,0) 是静态扩展（auto=1），右侧 (1,1) 是动态单元格，数据 3 行
+        // 部门列 (1,0) 是静态扩展（auto = 1），右侧 (1,1) 是动态单元格，数据 3 行
         // 准备参数
         List<JSONObject> sheets = sheets(
                 cell(1, 0, "研发部", "\"auto\":\"1\""),

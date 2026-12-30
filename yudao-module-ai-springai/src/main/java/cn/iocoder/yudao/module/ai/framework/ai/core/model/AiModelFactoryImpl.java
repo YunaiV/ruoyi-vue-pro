@@ -1252,6 +1252,9 @@ public class AiModelFactoryImpl implements AiModelFactory {
      */
     private static class SwitchableEmbeddingModel implements EmbeddingModel {
 
+        /**
+         * 当前生效的向量模型
+         */
         private volatile EmbeddingModel delegate;
 
         void setDelegate(EmbeddingModel delegate) {

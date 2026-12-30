@@ -134,7 +134,7 @@ public class IotModbusTcpClientDownstreamSubscriberTest {
         // mock 方法
         when(connectionManager.getConnection(DEVICE_ID)).thenReturn(connection);
         doReturn(execute).when(context).executeBlocking(any(Callable.class), eq(true));
-        when(execute.onComplete(any())).thenThrow(new RejectedExecutionException("event executor terminated"));
+        when(execute.onComplete(any(Handler.class))).thenThrow(new RejectedExecutionException("event executor terminated"));
 
         // 调用：连续 2 次
         for (int i = 0; i < 2; i++) {
@@ -163,7 +163,7 @@ public class IotModbusTcpClientDownstreamSubscriberTest {
             Handler<AsyncResult<byte[]>> handler = invocation.getArgument(0);
             handler.handle(Future.failedFuture(new RuntimeException("Connection reset")));
             throw new RejectedExecutionException("event executor terminated");
-        }).when(execute).onComplete(any());
+        }).when(execute).onComplete(any(Handler.class));
 
         // 调用
         Future<Void> result = subscriber.handleRawMessage(buildMessage(), READ_PDU, null);

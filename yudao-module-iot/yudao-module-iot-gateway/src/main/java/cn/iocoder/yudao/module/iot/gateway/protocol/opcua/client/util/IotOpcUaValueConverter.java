@@ -146,6 +146,9 @@ public class IotOpcUaValueConverter {
             OpcUaDataType.Int32, OpcUaDataType.UInt32, OpcUaDataType.Int64, OpcUaDataType.UInt64,
             OpcUaDataType.Float, OpcUaDataType.Double, OpcUaDataType.String, OpcUaDataType.DateTime));
 
+    /**
+     * UInt32 的最大值
+     */
     private static final BigInteger UINT32_MAX = BigInteger.valueOf(0xFFFFFFFFL);
 
     /**

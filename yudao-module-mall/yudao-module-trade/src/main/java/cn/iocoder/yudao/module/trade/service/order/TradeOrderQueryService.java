@@ -51,6 +51,14 @@ public interface TradeOrderQueryService {
     TradeOrderDO getOrderByUserIdAndCombinationActivityIdAndStatus(Long userId, Long combinationActivityId, Integer status);
 
     /**
+     * 【管理员】查询核销码对应的订单
+     *
+     * @param pickUpVerifyCode 自提核销码
+     * @return 交易订单，不存在时返回 null
+     */
+    TradeOrderDO getOrderByPickUpVerifyCode(String pickUpVerifyCode);
+
+    /**
      * 按编号查询交易订单列表
      *
      * @param ids 订单编号数组

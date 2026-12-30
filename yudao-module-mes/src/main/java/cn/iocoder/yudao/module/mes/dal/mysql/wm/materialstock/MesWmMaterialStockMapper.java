@@ -58,6 +58,14 @@ public interface MesWmMaterialStockMapper extends BaseMapperX<MesWmMaterialStock
         return selectCount(MesWmMaterialStockDO::getAreaId, areaId);
     }
 
+    default MesWmMaterialStockDO selectByIdForUpdate(Long id) {
+        return selectOneForUpdate(MesWmMaterialStockDO::getId, id);
+    }
+
+    default List<MesWmMaterialStockDO> selectListByIdsForUpdate(Collection<Long> ids) {
+        return selectListForUpdate(MesWmMaterialStockDO::getId, ids);
+    }
+
     default void updateByIds(Collection<Long> ids, MesWmMaterialStockDO updateObj) {
         update(updateObj, new LambdaUpdateWrapper<MesWmMaterialStockDO>()
                 .in(MesWmMaterialStockDO::getId, ids));
@@ -67,7 +75,7 @@ public interface MesWmMaterialStockMapper extends BaseMapperX<MesWmMaterialStock
      * 增量更新库存数量
      *
      * @param id        库存记录编号
-     * @param count     变动数量（正数=增加，负数=扣减）
+     * @param count     变动数量（正数 = 增加，负数 = 扣减）
      * @param checkFlag 是否校验库存充足（为 true 时扣减不允许变为负数）
      * @return 影响行数
      */
@@ -88,7 +96,7 @@ public interface MesWmMaterialStockMapper extends BaseMapperX<MesWmMaterialStock
                 .eqIfPresent(MesWmMaterialStockDO::getWarehouseId, warehouseId)
                 .eqIfPresent(MesWmMaterialStockDO::getLocationId, locationId)
                 .eqIfPresent(MesWmMaterialStockDO::getAreaId, areaId);
-        // batchId=null 时精确匹配 is null，避免 eqIfPresent 跳过条件导致匹配到其他批次
+        // batchId = null 时精确匹配 is null，避免 eqIfPresent 跳过条件导致匹配到其他批次
         if (batchId != null) {
             wrapper.eq(MesWmMaterialStockDO::getBatchId, batchId);
         } else {

@@ -22,6 +22,7 @@ import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServic
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomCommonStatus;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
+import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.ARTICLE_CATEGORY_IS_DISABLE;
 import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.ARTICLE_CATEGORY_NOT_EXISTS;
 import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.ARTICLE_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.*;
@@ -52,7 +53,10 @@ public class ArticleServiceImplTest extends BaseDbUnitTest {
         reqVO.setStatus(randomCommonStatus());
         // mock 方法（文章分类存在）
         when(articleCategoryService.getArticleCategory(eq(reqVO.getCategoryId())))
-                .thenReturn(randomPojo(ArticleCategoryDO.class, o -> o.setId(reqVO.getCategoryId())));
+                .thenReturn(randomPojo(ArticleCategoryDO.class, o -> {
+                    o.setId(reqVO.getCategoryId());
+                    o.setStatus(CommonStatusEnum.ENABLE.getStatus());
+                }));
 
         // 调用
         Long articleId = articleService.createArticle(reqVO);
@@ -80,6 +84,24 @@ public class ArticleServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateArticle_categoryDisabled() {
+        // 准备参数
+        ArticleSaveReqVO reqVO = randomPojo(ArticleSaveReqVO.class);
+        reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
+        // mock 方法（文章分类已停用）
+        when(articleCategoryService.getArticleCategory(eq(reqVO.getCategoryId())))
+                .thenReturn(randomPojo(ArticleCategoryDO.class, o -> {
+                    o.setId(reqVO.getCategoryId());
+                    o.setStatus(CommonStatusEnum.DISABLE.getStatus());
+                }));
+
+        // 调用，并断言异常
+        assertServiceException(() -> articleService.createArticle(reqVO), ARTICLE_CATEGORY_IS_DISABLE);
+        // 断言：未新增文章
+        assertEquals(0, articleMapper.selectCount());
+    }
+
+    @Test
     public void testUpdateArticle_success() {
         // mock 数据
         ArticleDO dbArticle = randomPojo(ArticleDO.class);
@@ -91,7 +113,10 @@ public class ArticleServiceImplTest extends BaseDbUnitTest {
         });
         // mock 方法（文章分类存在）
         when(articleCategoryService.getArticleCategory(eq(reqVO.getCategoryId())))
-                .thenReturn(randomPojo(ArticleCategoryDO.class, o -> o.setId(reqVO.getCategoryId())));
+                .thenReturn(randomPojo(ArticleCategoryDO.class, o -> {
+                    o.setId(reqVO.getCategoryId());
+                    o.setStatus(CommonStatusEnum.ENABLE.getStatus());
+                }));
 
         // 调用
         articleService.updateArticle(reqVO);
@@ -123,6 +148,30 @@ public class ArticleServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> articleService.updateArticle(reqVO), ARTICLE_CATEGORY_NOT_EXISTS);
+        // 断言：原文章未被更改
+        assertPojoEquals(dbArticle, articleMapper.selectById(dbArticle.getId()));
+    }
+
+    @Test
+    public void testUpdateArticle_categoryDisabled() {
+        // mock 数据
+        ArticleDO dbArticle = randomPojo(ArticleDO.class);
+        articleMapper.insert(dbArticle);
+        // 准备参数
+        ArticleSaveReqVO reqVO = randomPojo(ArticleSaveReqVO.class, o -> {
+            o.setId(dbArticle.getId());
+            o.setCategoryId(dbArticle.getCategoryId()); // 分类未变化，也不允许引用停用分类
+            o.setStatus(CommonStatusEnum.ENABLE.getStatus());
+        });
+        // mock 方法（文章分类已停用）
+        when(articleCategoryService.getArticleCategory(eq(reqVO.getCategoryId())))
+                .thenReturn(randomPojo(ArticleCategoryDO.class, o -> {
+                    o.setId(reqVO.getCategoryId());
+                    o.setStatus(CommonStatusEnum.DISABLE.getStatus());
+                }));
+
+        // 调用，并断言异常
+        assertServiceException(() -> articleService.updateArticle(reqVO), ARTICLE_CATEGORY_IS_DISABLE);
         // 断言：原文章未被更改
         assertPojoEquals(dbArticle, articleMapper.selectById(dbArticle.getId()));
     }

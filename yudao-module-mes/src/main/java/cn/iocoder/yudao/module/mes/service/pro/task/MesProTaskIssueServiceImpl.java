@@ -36,10 +36,10 @@ public class MesProTaskIssueServiceImpl implements MesProTaskIssueService {
 
     @Override
     public Long createTaskIssue(MesProTaskIssueSaveReqVO createReqVO) {
-        // 1. 校验关联数据存在
+        // 1. 校验任务存在，物料存在且启用
         taskService.validateTaskExists(createReqVO.getTaskId());
         if (createReqVO.getItemId() != null) {
-            itemService.validateItemExists(createReqVO.getItemId());
+            itemService.validateItemExistsAndEnable(createReqVO.getItemId());
         }
 
         // 2. 插入
@@ -52,9 +52,9 @@ public class MesProTaskIssueServiceImpl implements MesProTaskIssueService {
     public void updateTaskIssue(MesProTaskIssueSaveReqVO updateReqVO) {
         // 1. 校验存在
         validateTaskIssueExists(updateReqVO.getId());
-        // 2. 校验关联数据存在
+        // 2. 校验物料存在且启用
         if (updateReqVO.getItemId() != null) {
-            itemService.validateItemExists(updateReqVO.getItemId());
+            itemService.validateItemExistsAndEnable(updateReqVO.getItemId());
         }
         // 3. 更新
         MesProTaskIssueDO updateObj = BeanUtils.toBean(updateReqVO, MesProTaskIssueDO.class);

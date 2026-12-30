@@ -31,8 +31,14 @@ public class AiKnowledgeSmartChunkSplitter {
      */
     private static final int UNIT_MAX_CHARS = 300;
 
+    /**
+     * 句末标点，用于切分句段
+     */
     private static final Pattern SENTENCE_END = Pattern.compile("[。！？；.!?;]+[\\s\"'”’）)】\\]]*");
 
+    /**
+     * 智能分段的系统指令
+     */
     private static final String SYSTEM_PROMPT = "你是文档分段助手。用户会给出带序号的句段，请把它们划分成语义完整的段落。"
             + "只返回每个新段起始句段的序号，格式为 JSON 数组，例如 [0,5,9]；也可以返回 [{\"start\":0,\"title\":\"标题\"}]。"
             + "序号必须严格递增，不要输出其它内容，不要改写、遗漏或编造任何文字。";

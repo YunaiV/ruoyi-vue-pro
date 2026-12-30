@@ -110,7 +110,7 @@ public class FmsClosingSchemeDO extends BaseDO {
      */
     private Long accountSetId;
     /**
-     * 结转损益日期，最大31，超过31默认最后一天
+     * 结转损益日期，最大 31，超过 31 默认最后一天
      */
     private Integer closingDay;
     /**

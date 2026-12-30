@@ -25,7 +25,7 @@ public interface MesWmMiscIssueDetailService {
     /**
      * 按出库单编号删除杂项出库明细
      *
-     * @param issueId 出库单ID
+     * @param issueId 出库单 ID
      */
     void deleteMiscIssueDetailByIssueId(Long issueId);
 

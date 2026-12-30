@@ -83,10 +83,13 @@ public class WxPayClientConfig implements PayClientConfig {
      */
     private String publicKeyContent;
     @NotBlank(message = "publicKeyId 不能为空", groups = V3.class)
+    /**
+     * 微信支付公钥编号
+     */
     private String publicKeyId;
 
     /**
-     * 分组校验 v2版本
+     * 分组校验 v2 版本
      */
     public interface V2 {
     }

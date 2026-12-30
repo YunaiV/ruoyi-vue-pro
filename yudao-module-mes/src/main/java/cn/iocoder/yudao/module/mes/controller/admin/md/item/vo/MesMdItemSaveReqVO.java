@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 @Data
 public class MesMdItemSaveReqVO {
 
-    @Schema(description = "物料编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @Schema(description = "物料编号", example = "1024")
     private Long id;
 
     @Schema(description = "物料编码", requiredMode = Schema.RequiredMode.REQUIRED, example = "ITEM001")

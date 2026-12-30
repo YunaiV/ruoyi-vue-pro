@@ -508,7 +508,13 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
     @AllArgsConstructor
     private static class VideoSubmitter {
 
+        /**
+         * 视频记录；不入库，用于计算参数哈希
+         */
         private AiVideoDO video;
+        /**
+         * 提交服务商的方法
+         */
         private Supplier<AiVideoTaskRef> submitter;
 
     }

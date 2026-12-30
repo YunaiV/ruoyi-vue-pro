@@ -92,9 +92,12 @@ public class PmsProjectGroupServiceImpl implements PmsProjectGroupService {
             throw exception(PROJECT_GROUP_NOT_EXISTS);
         }
 
-        // 2. 更新全部分组的显示顺序
-        projectGroupMapper.updateBatch(convertList(sortReqVO.getItems(),
-                item -> new PmsProjectGroupDO().setId(item.getId()).setSort(item.getSort())));
+        // 2.1 按请求确定每个分组的显示顺序
+        List<PmsProjectGroupDO> updateGroups = convertList(sortReqVO.getItems(),
+                item -> new PmsProjectGroupDO().setId(item.getId()).setSort(item.getSort()));
+        // 2.2 按分组编号升序更新，让并发请求按相同顺序加行锁，避免死锁
+        updateGroups.sort(Comparator.comparing(PmsProjectGroupDO::getId));
+        projectGroupMapper.updateBatch(updateGroups);
     }
 
     @Override

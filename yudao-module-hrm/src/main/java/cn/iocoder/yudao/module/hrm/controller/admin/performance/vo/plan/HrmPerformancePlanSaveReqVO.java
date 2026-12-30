@@ -380,8 +380,17 @@ public class HrmPerformancePlanSaveReqVO {
     @Data
     public static class ResultConfig {
 
+        /**
+         * 结果等级的最低分数
+         */
         private static final BigDecimal MIN_SCORE = BigDecimal.ZERO;
+        /**
+         * 结果等级的最高分数
+         */
         private static final BigDecimal MAX_SCORE = BigDecimal.valueOf(100);
+        /**
+         * 分数的最小精度
+         */
         private static final BigDecimal SCORE_STEP = new BigDecimal("0.01");
 
         @Schema(description = "模板名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "绩效结果模板")

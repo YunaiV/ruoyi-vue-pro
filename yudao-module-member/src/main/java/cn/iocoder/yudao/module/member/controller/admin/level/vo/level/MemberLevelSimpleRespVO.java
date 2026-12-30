@@ -18,4 +18,7 @@ public class MemberLevelSimpleRespVO {
     @Schema(description = "等级图标", example = "https://www.iocoder.cn/yudao.jpg")
     private String icon;
 
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    private Integer status;
+
 }

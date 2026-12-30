@@ -62,6 +62,9 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public class HrmPerformanceAssessmentQueryServiceImpl
         implements HrmPerformanceAssessmentQueryService {
 
+    /**
+     * 流程记录来源：绩效动作记录
+     */
     private static final String PROCESS_RECORD_SOURCE_ACTION = "ACTION";
 
     @Resource

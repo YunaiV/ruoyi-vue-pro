@@ -7,6 +7,9 @@ import cn.iocoder.yudao.module.mes.controller.admin.wm.transfer.vo.MesWmTransfer
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.transfer.MesWmTransferDO;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.util.Collection;
+import java.util.List;
+
 /**
  * MES 转移单 Mapper
  */
@@ -24,6 +27,18 @@ public interface MesWmTransferMapper extends BaseMapperX<MesWmTransferDO> {
 
     default MesWmTransferDO selectByCode(String code) {
         return selectOne(MesWmTransferDO::getCode, code);
+    }
+
+    default MesWmTransferDO selectByIdForUpdate(Long id) {
+        return selectOneForUpdate(MesWmTransferDO::getId, id);
+    }
+
+    default List<MesWmTransferDO> selectListByIdsAndDeliveryFlagAndStatuses(Collection<Long> ids, Boolean deliveryFlag,
+                                                                            Collection<Integer> statuses) {
+        return selectList(new LambdaQueryWrapperX<MesWmTransferDO>()
+                .in(MesWmTransferDO::getId, ids)
+                .eq(MesWmTransferDO::getDeliveryFlag, deliveryFlag)
+                .in(MesWmTransferDO::getStatus, statuses));
     }
 
 }

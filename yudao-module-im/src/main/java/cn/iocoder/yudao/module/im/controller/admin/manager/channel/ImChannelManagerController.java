@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.im.controller.admin.manager.channel.vo.channel.ImChannelPageReqVO;
 import cn.iocoder.yudao.module.im.controller.admin.manager.channel.vo.channel.ImChannelRespVO;
 import cn.iocoder.yudao.module.im.controller.admin.manager.channel.vo.channel.ImChannelSaveReqVO;
@@ -80,9 +81,12 @@ public class ImChannelManagerController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "查询频道精简列表")
-    public CommonResult<List<ImChannelRespVO>> getSimpleChannelList() {
-        List<ImChannelDO> list = channelService.getChannelListByStatus(CommonStatusEnum.ENABLE.getStatus());
+    @Operation(summary = "查询频道精简列表", description = "默认包含启用和停用的频道，可按状态筛选，主要用于前端的下拉选项")
+    @Parameter(name = "status", description = "状态，参见 CommonStatusEnum 枚举", example = "0")
+    public CommonResult<List<ImChannelRespVO>> getSimpleChannelList(
+            @RequestParam(value = "status", required = false) @InEnum(CommonStatusEnum.class) Integer status) {
+        List<ImChannelDO> list = status != null ? channelService.getChannelListByStatus(status)
+                : channelService.getChannelList();
         return success(BeanUtils.toBean(list, ImChannelRespVO.class));
     }
 

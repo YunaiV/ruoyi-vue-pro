@@ -45,7 +45,13 @@ import java.util.Map;
 @Slf4j
 public class MiniMaxHailuoVideoApi {
 
+    /**
+     * 平台标识
+     */
     public static final String PLATFORM = "minimax-v1";
+    /**
+     * 默认的接口地址
+     */
     public static final String DEFAULT_BASE_URL = MiniMaxH3VideoApi.DEFAULT_BASE_URL;
 
     /**
@@ -98,8 +104,17 @@ public class MiniMaxHailuoVideoApi {
      */
     private static final List<String> FAST_PRETREATMENT_MODELS = ListUtil.of("MiniMax-Hailuo-2.3",
             "MiniMax-Hailuo-2.3-Fast", "MiniMax-Hailuo-02");
+    /**
+     * 默认的时长，单位：秒
+     */
     private static final int DEFAULT_DURATION = 6;
+    /**
+     * 提示词的最大长度
+     */
     private static final int MAX_PROMPT_LENGTH = 2000;
+    /**
+     * 成功的状态码
+     */
     private static final int STATUS_CODE_SUCCESS = 0;
 
     private final String baseUrl;

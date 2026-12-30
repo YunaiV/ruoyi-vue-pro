@@ -15,4 +15,7 @@ public class MemberGroupSimpleRespVO {
     @Schema(description = "分组名称", example = "芋艿")
     private String name;
 
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    private Integer status;
+
 }

@@ -19,7 +19,7 @@ public class MesProGanttDataRespVO {
     private Long originalId;
 
     @Schema(description = "节点类型", example = "301")
-    private Integer type; // 使用 MesBizTypeConstants 区分，如 301=工单, 303=任务
+    private Integer type; // 使用 MesBizTypeConstants 区分，如 301 = 工单，303 = 任务
 
     @Schema(description = "显示文本", example = "电机装配工单")
     private String text;

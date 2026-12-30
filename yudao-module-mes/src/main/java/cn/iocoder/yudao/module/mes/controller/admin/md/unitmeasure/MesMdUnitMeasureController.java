@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.mes.controller.admin.md.unitmeasure;
 
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
-import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
@@ -87,13 +86,13 @@ public class MesMdUnitMeasureController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "查询计量单位精简列表", description = "只包含被开启的单位，主要用于前端的下拉选项")
+    @Operation(summary = "查询计量单位精简列表", description = "包含启用和停用的单位，主要用于前端的下拉选项")
     public CommonResult<List<MesMdUnitMeasureRespVO>> getSimpleUnitMeasureList() {
-        List<MesMdUnitMeasureDO> list = unitMeasureService.getUnitMeasureListByStatus(CommonStatusEnum.ENABLE.getStatus());
+        List<MesMdUnitMeasureDO> list = unitMeasureService.getUnitMeasureListByStatus(null);
         return success(convertList(list, unit -> new MesMdUnitMeasureRespVO()
                 .setId(unit.getId()).setCode(unit.getCode()).setName(unit.getName())
                 .setPrimaryFlag(unit.getPrimaryFlag()).setPrimaryId(unit.getPrimaryId())
-                .setChangeRate(unit.getChangeRate()).setRemark(unit.getRemark())));
+                .setChangeRate(unit.getChangeRate()).setRemark(unit.getRemark()).setStatus(unit.getStatus())));
     }
 
     @GetMapping("/export-excel")

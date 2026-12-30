@@ -43,7 +43,13 @@ import java.util.Set;
 @Slf4j
 public class BaiduTextToSpeechModel extends AbstractAiTextToSpeechModel {
 
+    /**
+     * 默认的接口地址
+     */
     public static final String DEFAULT_BASE_URL = "https://aip.baidubce.com";
+    /**
+     * 接口路径
+     */
     private static final String PATH = "/rest/2.0/speech/publiccloudspeech/v1/tts";
 
     /**
@@ -54,9 +60,21 @@ public class BaiduTextToSpeechModel extends AbstractAiTextToSpeechModel {
      * 请求体的最大字节数
      */
     private static final int MAX_BODY_SIZE = 64 * 1024;
+    /**
+     * GBK 字符集
+     */
     private static final Charset GBK = Charset.forName("GBK");
+    /**
+     * 支持的音频格式
+     */
     private static final List<String> FORMATS = ListUtil.of(AiTextToSpeechUtils.FORMAT_MP3, AiTextToSpeechUtils.FORMAT_WAV);
+    /**
+     * 最小语速
+     */
     private static final BigDecimal MIN_SPEED = new BigDecimal("0.5");
+    /**
+     * 最大语速
+     */
     private static final BigDecimal MAX_SPEED = new BigDecimal("2");
     /**
      * 各格式可接受的 Content-Type（不含参数）

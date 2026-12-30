@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 @Data
 public class MesMdUnitMeasureSaveReqVO {
 
-    @Schema(description = "单位编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @Schema(description = "单位编号", example = "1024")
     private Long id;
 
     @Schema(description = "单位编码", requiredMode = Schema.RequiredMode.REQUIRED, example = "KG")

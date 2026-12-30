@@ -8,7 +8,6 @@ import cn.iocoder.yudao.module.ai.enums.creation.image.AiImageModeEnum;
 import cn.iocoder.yudao.module.ai.enums.creation.image.AiImageStatusEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.midjourney.api.MidjourneyApi;
-import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -41,7 +40,7 @@ public class AiImageDO extends BaseDO {
     /**
      * 用户编号
      *
-     * 关联 {@link AdminUserRespDTO#getId()}
+     * 关联 AdminUserDO 的 id 字段
      */
     private Long userId;
 

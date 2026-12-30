@@ -63,6 +63,9 @@ public class AiTodoWriteToolProvider implements AiToolProvider {
      */
     static final String INPUT_SCHEMA = "{\"type\":\"object\",\"properties\":{\"todos\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"content\":{\"type\":\"string\",\"minLength\":1},\"activeForm\":{\"type\":\"string\",\"minLength\":1},\"status\":{\"type\":\"string\",\"enum\":[\"pending\",\"in_progress\",\"completed\"]}},\"required\":[\"content\",\"activeForm\",\"status\"],\"additionalProperties\":false}}},\"required\":[\"todos\"],\"additionalProperties\":false}";
 
+    /**
+     * 工具描述
+     */
     private static final String DESCRIPTION = "创建并维护本次回复的任务清单，让用户看到进度。用于需要 3 步及以上的复杂任务，简单任务不要使用。\n"
             + "使用说明：\n"
             + "- 每次提交完整清单，覆盖上一次；每项包含 content（要做的事）、activeForm（进行中的描述）、status（pending、in_progress、completed）\n"
@@ -157,6 +160,9 @@ public class AiTodoWriteToolProvider implements AiToolProvider {
     @RequiredArgsConstructor
     private static class TodoWriteToolCallback implements AiToolCallback {
 
+        /**
+         * 工具定义：名称、描述与入参 Schema
+         */
         private static final AiToolDefinition DEFINITION = AiToolDefinition.builder().name(NAME)
                 .description(DESCRIPTION).inputSchema(INPUT_SCHEMA).build();
 

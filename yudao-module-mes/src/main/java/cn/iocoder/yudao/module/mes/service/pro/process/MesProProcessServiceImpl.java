@@ -158,7 +158,7 @@ public class MesProProcessServiceImpl implements MesProProcessService {
 
     @Override
     public List<MesProProcessDO> getProcessListByStatus(Integer status) {
-        return processMapper.selectListByStatus(status);
+        return status == null ? processMapper.selectList() : processMapper.selectListByStatus(status);
     }
 
 }

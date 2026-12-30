@@ -48,8 +48,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
+import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.RULE_SCENE_IS_DISABLE;
+import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.RULE_SCENE_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -65,9 +68,21 @@ import static org.mockito.Mockito.*;
  */
 public class IotSceneRuleServiceImplTest extends BaseMockitoUnitTest {
 
+    /**
+     * 场景规则编号
+     */
     private static final Long SCENE_RULE_ID = 1L;
+    /**
+     * 租户编号
+     */
     private static final Long TENANT_ID = 1L;
+    /**
+     * 设备编号
+     */
     private static final Long DEVICE_ID = 100L;
+    /**
+     * 属性标识符
+     */
     private static final String PROPERTY_IDENTIFIER = "temperature";
 
     @InjectMocks
@@ -171,6 +186,42 @@ public class IotSceneRuleServiceImplTest extends BaseMockitoUnitTest {
         // 断言
         assertEquals(expectedSceneRule, result);
         verify(sceneRuleMapper, times(1)).selectById(id);
+    }
+
+    @Test
+    public void testValidateSceneRuleList_duplicateIds() {
+        // 准备参数
+        List<Long> ids = Arrays.asList(1L, 1L);
+        // mock 方法：重复编号只查出一条
+        when(sceneRuleMapper.selectByIds(ids)).thenReturn(Collections.singletonList(
+                new IotSceneRuleDO().setId(1L).setStatus(CommonStatusEnum.ENABLE.getStatus())));
+
+        // 调用，并断言
+        assertDoesNotThrow(() -> sceneRuleService.validateSceneRuleList(ids));
+    }
+
+    @Test
+    public void testValidateSceneRuleList_notExists() {
+        // 准备参数
+        List<Long> ids = Arrays.asList(1L, 2L);
+        // mock 方法：编号 2 不存在
+        when(sceneRuleMapper.selectByIds(ids)).thenReturn(Collections.singletonList(new IotSceneRuleDO().setId(1L)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> sceneRuleService.validateSceneRuleList(ids), RULE_SCENE_NOT_EXISTS);
+    }
+
+    @Test
+    public void testValidateSceneRuleList_disabled() {
+        // 准备参数
+        List<Long> ids = Arrays.asList(1L, 2L);
+        // mock 方法：编号 2 已停用
+        when(sceneRuleMapper.selectByIds(ids)).thenReturn(Arrays.asList(
+                new IotSceneRuleDO().setId(1L).setName("启用规则").setStatus(CommonStatusEnum.ENABLE.getStatus()),
+                new IotSceneRuleDO().setId(2L).setName("停用规则").setStatus(CommonStatusEnum.DISABLE.getStatus())));
+
+        // 调用，并断言异常
+        assertServiceException(() -> sceneRuleService.validateSceneRuleList(ids), RULE_SCENE_IS_DISABLE, "停用规则");
     }
 
     @Test
@@ -472,6 +523,9 @@ public class IotSceneRuleServiceImplTest extends BaseMockitoUnitTest {
         @Mock
         private IotProductService productService;
 
+        /**
+         * 定时条件的评估器
+         */
         private IotTimerConditionEvaluator timerConditionEvaluator;
 
         @BeforeEach
@@ -962,7 +1016,7 @@ public class IotSceneRuleServiceImplTest extends BaseMockitoUnitTest {
             @Test
             @DisplayName("多条件组 OR 逻辑 + 组内 AND 逻辑综合测试")
             void testComplexOrAndLogic() {
-                // 条件组1：温度 > 30 AND 湿度 < 50（不满足）
+                // 条件组 1：温度 > 30 AND 湿度 < 50（不满足）
                 // 条件组2：温度 > 20 AND 设备在线（满足）
                 IotSceneRuleDO.TriggerCondition group1Cond1 = createDevicePropertyCondition(
                         DEVICE_ID, "temperature", IotSceneRuleConditionOperatorEnum.GREATER_THAN.getOperator(), "30");

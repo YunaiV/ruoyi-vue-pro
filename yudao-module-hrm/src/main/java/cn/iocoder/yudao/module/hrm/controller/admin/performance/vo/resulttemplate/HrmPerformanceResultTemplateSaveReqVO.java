@@ -26,8 +26,17 @@ import java.util.Set;
 @Data
 public class HrmPerformanceResultTemplateSaveReqVO {
 
+    /**
+     * 结果等级的最低分数
+     */
     private static final BigDecimal MIN_SCORE = BigDecimal.ZERO;
+    /**
+     * 结果等级的最高分数
+     */
     private static final BigDecimal MAX_SCORE = BigDecimal.valueOf(100);
+    /**
+     * 分数的最小精度
+     */
     private static final BigDecimal SCORE_STEP = new BigDecimal("0.01");
 
     @Schema(description = "结果模板编号", example = "1024")

@@ -48,6 +48,8 @@ import io.agentscope.core.message.TextBlock;
 import io.agentscope.core.model.ChatResponse;
 import io.agentscope.core.model.Model;
 import jakarta.annotation.Resource;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validation;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -57,6 +59,7 @@ import org.mockito.MockedStatic;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.NestedTestConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.validation.beanvalidation.MethodValidationPostProcessor;
 import reactor.core.publisher.Flux;
 
 import java.io.IOException;
@@ -963,6 +966,22 @@ public class AiImageServiceImplTest extends BaseMockitoUnitTest {
 
         imageService.updateImage(new AiImageUpdateReqVO().setId(IMAGE_ID).setPublicStatus(false));
         verify(imageMapper).updateById(argThat((AiImageDO update) -> Boolean.FALSE.equals(update.getPublicStatus())));
+    }
+
+    @Test
+    public void testUpdateImage_validateFail() {
+        // 准备参数：是否发布为空
+        AiImageUpdateReqVO reqVO = new AiImageUpdateReqVO().setId(IMAGE_ID);
+        // mock 方法：参数校验由 Spring 代理触发
+        MethodValidationPostProcessor processor = new MethodValidationPostProcessor();
+        processor.setValidator(Validation.buildDefaultValidatorFactory().getValidator());
+        processor.afterPropertiesSet();
+        AiImageService proxyService = (AiImageService) processor.postProcessAfterInitialization(
+                imageService, "imageService");
+
+        // 调用，并断言异常
+        assertThrows(ConstraintViolationException.class, () -> proxyService.updateImage(reqVO));
+        verifyNoInteractions(imageMapper);
     }
 
     @Test

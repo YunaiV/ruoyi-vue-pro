@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.promotion.service.reward;
 
+import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
@@ -7,10 +8,12 @@ import cn.iocoder.yudao.module.product.api.category.ProductCategoryApi;
 import cn.iocoder.yudao.module.product.api.spu.ProductSpuApi;
 import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivityPageReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivitySaveReqVO;
+import cn.iocoder.yudao.module.promotion.dal.dataobject.coupon.CouponTemplateDO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.reward.RewardActivityDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.reward.RewardActivityMapper;
 import cn.iocoder.yudao.module.promotion.enums.common.PromotionConditionTypeEnum;
 import cn.iocoder.yudao.module.promotion.enums.common.PromotionProductScopeEnum;
+import cn.iocoder.yudao.module.promotion.service.coupon.CouponTemplateService;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -24,11 +27,19 @@ import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEq
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
+import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.COUPON_TEMPLATE_IS_DISABLE;
+import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.COUPON_TEMPLATE_NOT_EXISTS;
 import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.REWARD_ACTIVITY_NOT_EXISTS;
 import static java.util.Arrays.asList;
+import static java.util.Collections.emptyList;
+import static java.util.Collections.singleton;
+import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * {@link RewardActivityServiceImpl} 的单元测试类
@@ -45,6 +56,8 @@ public class RewardActivityServiceImplTest extends BaseDbUnitTest {
     private RewardActivityMapper rewardActivityMapper;
 
     @MockitoBean
+    private CouponTemplateService couponTemplateService;
+    @MockitoBean
     private ProductCategoryApi productCategoryApi;
     @MockitoBean
     private ProductSpuApi productSpuApi;
@@ -56,7 +69,11 @@ public class RewardActivityServiceImplTest extends BaseDbUnitTest {
             o.setConditionType(randomEle(PromotionConditionTypeEnum.values()).getType());
             o.setProductScope(PromotionProductScopeEnum.SPU.getScope()).setProductScopeValues(asList(1L, 2L));
             o.setStartTime(buildTime(2099, 1, 1)).setEndTime(buildTime(2099, 1, 31));
+            o.getRules().forEach(rule -> rule.setGiveCouponTemplateCounts(MapUtil.of(100L, 1)));
         });
+        // mock 方法（赠送的优惠券模板已启用）
+        when(couponTemplateService.getCouponTemplateList(eq(singleton(100L)))).thenReturn(singletonList(
+                new CouponTemplateDO().setId(100L).setStatus(CommonStatusEnum.ENABLE.getStatus())));
 
         // 调用
         Long rewardActivityId = rewardActivityServiceImpl.createRewardActivity(reqVO);
@@ -75,6 +92,55 @@ public class RewardActivityServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateRewardActivity_withoutCouponTemplate() {
+        // 准备参数：规则不赠送优惠券
+        RewardActivitySaveReqVO reqVO = randomPojo(RewardActivitySaveReqVO.class, o -> {
+            o.setConditionType(randomEle(PromotionConditionTypeEnum.values()).getType());
+            o.setProductScope(PromotionProductScopeEnum.ALL.getScope());
+            o.getRules().forEach(rule -> rule.setGiveCouponTemplateCounts(null));
+        });
+
+        // 调用
+        Long rewardActivityId = rewardActivityServiceImpl.createRewardActivity(reqVO);
+        // 断言：新增成功，且不查询优惠券模板
+        assertNotNull(rewardActivityMapper.selectById(rewardActivityId));
+        verify(couponTemplateService, never()).getCouponTemplateList(anyCollection());
+    }
+
+    @Test
+    public void testCreateRewardActivity_couponTemplateNotExists() {
+        // 准备参数
+        RewardActivitySaveReqVO reqVO = randomPojo(RewardActivitySaveReqVO.class, o -> {
+            o.setProductScope(PromotionProductScopeEnum.ALL.getScope());
+            o.getRules().forEach(rule -> rule.setGiveCouponTemplateCounts(MapUtil.of(100L, 1)));
+        });
+        // mock 方法（赠送的优惠券模板不存在）
+        when(couponTemplateService.getCouponTemplateList(eq(singleton(100L)))).thenReturn(emptyList());
+
+        // 调用，并断言异常
+        assertServiceException(() -> rewardActivityServiceImpl.createRewardActivity(reqVO), COUPON_TEMPLATE_NOT_EXISTS);
+        // 断言：未新增活动
+        assertEquals(0, rewardActivityMapper.selectCount());
+    }
+
+    @Test
+    public void testCreateRewardActivity_couponTemplateDisabled() {
+        // 准备参数
+        RewardActivitySaveReqVO reqVO = randomPojo(RewardActivitySaveReqVO.class, o -> {
+            o.setProductScope(PromotionProductScopeEnum.ALL.getScope());
+            o.getRules().forEach(rule -> rule.setGiveCouponTemplateCounts(MapUtil.of(100L, 1)));
+        });
+        // mock 方法（赠送的优惠券模板已停用）
+        when(couponTemplateService.getCouponTemplateList(eq(singleton(100L)))).thenReturn(singletonList(
+                new CouponTemplateDO().setId(100L).setStatus(CommonStatusEnum.DISABLE.getStatus())));
+
+        // 调用，并断言异常
+        assertServiceException(() -> rewardActivityServiceImpl.createRewardActivity(reqVO), COUPON_TEMPLATE_IS_DISABLE);
+        // 断言：未新增活动
+        assertEquals(0, rewardActivityMapper.selectCount());
+    }
+
+    @Test
     public void testUpdateRewardActivity_success() {
         // mock 数据
         RewardActivityDO dbRewardActivity = randomPojo(RewardActivityDO.class, o -> o.setStatus(CommonStatusEnum.ENABLE.getStatus()));
@@ -85,7 +151,11 @@ public class RewardActivityServiceImplTest extends BaseDbUnitTest {
             o.setConditionType(randomEle(PromotionConditionTypeEnum.values()).getType());
             o.setProductScope(PromotionProductScopeEnum.CATEGORY.getScope()).setProductScopeValues(asList(10L, 20L));
             o.setStartTime(buildTime(2099, 2, 1)).setEndTime(buildTime(2099, 2, 28));
+            o.getRules().forEach(rule -> rule.setGiveCouponTemplateCounts(MapUtil.of(100L, 1)));
         });
+        // mock 方法（赠送的优惠券模板已启用）
+        when(couponTemplateService.getCouponTemplateList(eq(singleton(100L)))).thenReturn(singletonList(
+                new CouponTemplateDO().setId(100L).setStatus(CommonStatusEnum.ENABLE.getStatus())));
 
         // 调用
         rewardActivityServiceImpl.updateRewardActivity(reqVO);
@@ -99,6 +169,30 @@ public class RewardActivityServiceImplTest extends BaseDbUnitTest {
         }
         // 断言：校验了商品分类范围
         verify(productCategoryApi).validateCategoryList(eq(asList(10L, 20L)));
+    }
+
+    @Test
+    public void testUpdateRewardActivity_couponTemplateDisabled() {
+        // mock 数据
+        RewardActivityDO dbRewardActivity = randomPojo(RewardActivityDO.class, o -> {
+            o.setStatus(CommonStatusEnum.ENABLE.getStatus());
+            o.getRules().forEach(rule -> rule.setGiveCouponTemplateCounts(MapUtil.of(100L, 1)));
+        });
+        rewardActivityMapper.insert(dbRewardActivity);
+        // 准备参数
+        RewardActivitySaveReqVO reqVO = randomPojo(RewardActivitySaveReqVO.class, o -> {
+            o.setId(dbRewardActivity.getId());
+            o.setProductScope(PromotionProductScopeEnum.ALL.getScope());
+            o.getRules().forEach(rule -> rule.setGiveCouponTemplateCounts(MapUtil.of(100L, 1))); // 模板未变化，也不允许引用停用模板
+        });
+        // mock 方法（赠送的优惠券模板已停用）
+        when(couponTemplateService.getCouponTemplateList(eq(singleton(100L)))).thenReturn(singletonList(
+                new CouponTemplateDO().setId(100L).setStatus(CommonStatusEnum.DISABLE.getStatus())));
+
+        // 调用，并断言异常
+        assertServiceException(() -> rewardActivityServiceImpl.updateRewardActivity(reqVO), COUPON_TEMPLATE_IS_DISABLE);
+        // 断言：原活动未被更改
+        assertPojoEquals(dbRewardActivity, rewardActivityMapper.selectById(dbRewardActivity.getId()), "rules");
     }
 
     @Test

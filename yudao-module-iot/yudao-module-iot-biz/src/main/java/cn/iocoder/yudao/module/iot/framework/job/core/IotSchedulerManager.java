@@ -31,6 +31,9 @@ import java.util.Properties;
 @Slf4j
 public class IotSchedulerManager {
 
+    /**
+     * IoT 独立调度器的名称
+     */
     private static final String SCHEDULER_NAME = "iotScheduler";
 
     private final SchedulerFactoryBean schedulerFactoryBean;

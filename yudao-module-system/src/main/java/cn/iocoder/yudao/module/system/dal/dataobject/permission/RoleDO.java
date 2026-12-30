@@ -25,7 +25,7 @@ import java.util.Set;
 public class RoleDO extends TenantBaseDO {
 
     /**
-     * 角色ID
+     * 角色 ID
      */
     @TableId
     private Long id;

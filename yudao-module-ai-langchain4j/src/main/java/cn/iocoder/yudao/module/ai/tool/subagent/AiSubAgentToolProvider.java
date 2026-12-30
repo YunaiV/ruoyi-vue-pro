@@ -64,11 +64,26 @@ public class AiSubAgentToolProvider implements AiToolProvider {
      */
     public static final String TITLE = "子 Agent";
 
+    /**
+     * 入参：任务的简短描述
+     */
     static final String PARAM_DESCRIPTION = "description";
+    /**
+     * 入参：交给子 Agent 的任务内容
+     */
     static final String PARAM_PROMPT = "prompt";
+    /**
+     * 入参：子 Agent 类型
+     */
     static final String PARAM_SUBAGENT_TYPE = "subagent_type";
+    /**
+     * 入参：是否在后台执行
+     */
     static final String PARAM_RUN_IN_BACKGROUND = "run_in_background";
 
+    /**
+     * 工具描述
+     */
     private static final String DESCRIPTION = "把一个独立的子任务委派给子 Agent 执行。子 Agent 在独立的会话中工作，看不到当前对话，只能看到 prompt；执行结束后返回它的最终回复。\n"
             + "使用说明：\n"
             + "- subagent_type 必须是下列子 Agent 之一；prompt 写清完整任务、必要背景与期望返回的内容\n"
@@ -77,9 +92,18 @@ public class AiSubAgentToolProvider implements AiToolProvider {
             + "- 子 Agent 返回的内容用户看不到，需要时请在回复中转述\n"
             + "可用的子 Agent：";
 
+    /**
+     * 后台启动成功的回执；参数依次为子 Agent 名称、子会话编号
+     */
     private static final String BACKGROUND_RECEIPT = "已在后台启动子 Agent「{}」（子会话 {}）。结束后会以系统通知告知结果，无需轮询或重复调用，可以继续处理其他事情。";
+    /**
+     * 后台启动状态无法确认时的回执；参数依次为子 Agent 名称、子会话编号
+     */
     private static final String BACKGROUND_LAUNCH_UNKNOWN = "后台子 Agent「{}」（子会话 {}）的启动状态暂无法确认：它可能已在后台执行，"
             + "请不要重复委派同一任务；后续状态可在该工具卡中查看。";
+    /**
+     * 当前 Agent 也是子 Agent 时，后台回执追加的提醒
+     */
     private static final String BACKGROUND_RECEIPT_CHILD_NOTE = "注意：你自己也是子 Agent，本次回复结束之后才完成的后台结果不会再送达；需要依赖结果时请改用同步执行。";
 
     @Resource

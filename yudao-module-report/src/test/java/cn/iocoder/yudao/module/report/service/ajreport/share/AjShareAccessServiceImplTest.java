@@ -133,12 +133,21 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
 
     }
 
+    /**
+     * 分享令牌的签名密钥，与 @TestPropertySource 配置一致
+     */
     private static final String TOKEN_SECRET = "unit-test-secret-unit-test-secret-0123456789";
     /**
      * 未配置全局密钥时，派生签名密钥的固定前缀：测试按已知输入独立计算，不依赖生产代码的辅助方法
      */
     private static final String SIGNING_KEY_DOMAIN = "yudao:ajreport:share-access-token:hs256:";
+    /**
+     * 租户编号
+     */
     private static final Long TENANT_ID = 2L;
+    /**
+     * 其它租户编号
+     */
     private static final Long OTHER_TENANT_ID = 3L;
 
     @Resource
@@ -1158,10 +1167,25 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         assertLinkInvalid(() -> accessService.createAccessToken(share.setTokenSeed(""), 1L, 60));
     }
 
+    /**
+     * 报表类型：大屏
+     */
     private static final String SCREEN = "screen";
+    /**
+     * 报表类型：Excel
+     */
     private static final String EXCEL = "excel";
+    /**
+     * 报表类型：Word
+     */
     private static final String WORD = "word";
+    /**
+     * 报表类型：打印
+     */
     private static final String PRINT = "print";
+    /**
+     * 全部报表类型
+     */
     private static final List<String> ALL_TYPES = Arrays.asList(SCREEN, EXCEL, WORD, "pdf", PRINT);
 
     /**

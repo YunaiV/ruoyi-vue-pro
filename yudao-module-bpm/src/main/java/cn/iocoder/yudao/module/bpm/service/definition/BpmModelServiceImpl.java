@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
@@ -14,6 +15,7 @@ import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModel
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.simple.BpmSimpleModelNodeVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.simple.BpmSimpleModelUpdateReqVO;
 import cn.iocoder.yudao.module.bpm.convert.definition.BpmModelConvert;
+import cn.iocoder.yudao.module.bpm.dal.dataobject.definition.BpmCategoryDO;
 import cn.iocoder.yudao.module.bpm.dal.dataobject.definition.BpmFormDO;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmBoundaryEventTypeEnum;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmModelFormTypeEnum;
@@ -49,6 +51,7 @@ import org.flowable.engine.repository.ModelQuery;
 import org.flowable.engine.repository.ProcessDefinition;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.flowable.task.api.Task;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -94,6 +97,9 @@ public class BpmModelServiceImpl implements BpmModelService {
     private BpmProcessDefinitionService processDefinitionService;
     @Resource
     private BpmFormService bpmFormService;
+    @Resource
+    @Lazy // 延迟加载，避免循环依赖
+    private BpmCategoryService categoryService;
     @Resource
     private BpmProcessInstanceCopyService processInstanceCopyService;
 
@@ -199,7 +205,13 @@ public class BpmModelServiceImpl implements BpmModelService {
      * @param saveReqVO 保存信息
      */
     private void saveModel(Model model, BpmModelSaveReqVO saveReqVO) {
-        // 0. 校验 SIMPLE 模型
+        // 0.1 校验流程分类、流程表单未停用；未配置时不校验，允许保存草稿
+        validateCategoryEnable(saveReqVO.getCategory());
+        if (Objects.equals(saveReqVO.getFormType(), BpmModelFormTypeEnum.NORMAL.getType())
+                && saveReqVO.getFormId() != null) {
+            validateFormEnable(bpmFormService.getForm(saveReqVO.getFormId()));
+        }
+        // 0.2 校验 SIMPLE 模型
         if (ObjUtil.equals(BpmModelTypeEnum.SIMPLE.getType(), saveReqVO.getType())) {
             validateSimpleModel(saveReqVO.getSimpleModel());
             validateSimpleModelButtons(saveReqVO.getSimpleModel());
@@ -294,7 +306,8 @@ public class BpmModelServiceImpl implements BpmModelService {
         // 1.2 校验流程图
         byte[] bpmnBytes = getModelBpmnXML(model.getId());
         validateBpmnXml(bpmnBytes, metaInfo.getType());
-        // 1.3 校验表单已配
+        // 1.3 校验流程分类未停用、表单已配
+        validateCategoryEnable(model.getCategory());
         BpmFormDO form = validateFormConfig(metaInfo);
         // 1.4 校验任务分配规则已配置
         taskCandidateInvoker.validateBpmnConfig(bpmnBytes);
@@ -554,6 +567,34 @@ public class BpmModelServiceImpl implements BpmModelService {
     }
 
     /**
+     * 校验流程分类未停用
+     *
+     * @param code 流程分类编码；为空时，不校验
+     */
+    @VisibleForTesting
+    void validateCategoryEnable(String code) {
+        if (StrUtil.isEmpty(code)) {
+            return;
+        }
+        BpmCategoryDO category = CollUtil.getFirst(categoryService.getCategoryListByCodes(Collections.singleton(code)));
+        if (category != null && CommonStatusEnum.isDisable(category.getStatus())) {
+            throw exception(CATEGORY_IS_DISABLE, category.getName());
+        }
+    }
+
+    /**
+     * 校验流程表单未停用
+     *
+     * @param form 流程表单；为空时，不校验
+     */
+    @VisibleForTesting
+    void validateFormEnable(BpmFormDO form) {
+        if (form != null && CommonStatusEnum.isDisable(form.getStatus())) {
+            throw exception(FORM_IS_DISABLE, form.getName());
+        }
+    }
+
+    /**
      * 校验流程表单已配置
      *
      * @param metaInfo 流程模型元数据
@@ -573,6 +614,7 @@ public class BpmModelServiceImpl implements BpmModelService {
             if (form == null) {
                 throw exception(FORM_NOT_EXISTS);
             }
+            validateFormEnable(form);
             return form;
         } else {
             if (StrUtil.isEmpty(metaInfo.getFormCustomCreatePath())

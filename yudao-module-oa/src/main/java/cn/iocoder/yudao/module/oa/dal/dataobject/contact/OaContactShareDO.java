@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.oa.dal.dataobject.contact;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
-import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -31,7 +30,7 @@ public class OaContactShareDO extends BaseDO {
     /**
      * 共享接收人用户编号
      *
-     * 关联 {@link AdminUserRespDTO#getId()}
+     * 关联 AdminUserDO 的 id 字段
      */
     private Long userId;
     /**

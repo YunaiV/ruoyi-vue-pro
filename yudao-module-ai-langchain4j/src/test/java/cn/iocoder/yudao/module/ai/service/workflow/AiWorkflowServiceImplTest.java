@@ -29,9 +29,12 @@ import cn.iocoder.yudao.module.ai.service.workflow.graph.AiWorkflowGraphError;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import jakarta.annotation.Resource;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.validation.beanvalidation.MethodValidationPostProcessor;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -167,6 +170,23 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> workflowService.createWorkflow(reqVO, USER_ID), WORKFLOW_CODE_EXISTS);
         // 断言：没有新增
         assertEquals(1, workflowMapper.selectCount());
+    }
+
+    @Test
+    public void testCreateWorkflow_validateFail() {
+        // 准备参数：工作流标识为空
+        AiWorkflowSaveReqVO reqVO = buildSaveReqVO(null, "", "订单助手", VUE_FLOW_GRAPH);
+        // mock 方法：参数校验由 Spring 代理触发
+        MethodValidationPostProcessor processor = new MethodValidationPostProcessor();
+        processor.setValidator(Validation.buildDefaultValidatorFactory().getValidator());
+        processor.afterPropertiesSet();
+        AiWorkflowService proxyService = (AiWorkflowService) processor.postProcessAfterInitialization(
+                new AiWorkflowServiceImpl(), "workflowService");
+
+        // 调用，并断言异常
+        assertThrows(ConstraintViolationException.class, () -> proxyService.createWorkflow(reqVO, USER_ID));
+        // 断言：没有新增
+        assertEquals(0, workflowMapper.selectCount());
     }
 
     @Test

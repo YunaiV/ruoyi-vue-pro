@@ -146,14 +146,14 @@ public class AiModelFactoryImpl implements AiModelFactory {
     private static final String OLLAMA_BASE_URL = "http://localhost:11434";
 
     /**
-     * 各平台的默认型号：请求没有型号时（供应商连通测试）使用，与 Spring AI 制品各客户端的默认型号一致
+     * 各平台的默认型号：请求没有型号时（供应商连通测试）使用当前成本优先的小型号
      *
      * Azure（部署名）、Ollama（本机已拉取的型号）没有可用的默认型号，必须由请求指定
      */
     private static final String OPENAI_MODEL_DEFAULT = "gpt-6-luna";
-    private static final String ALIBABA_MODEL_DEFAULT = "qwen-plus";
-    private static final String DEEPSEEK_MODEL_DEFAULT = "deepseek-v4-flash";
-    private static final String ANTHROPIC_MODEL_DEFAULT = "claude-haiku-4-5";
+    private static final String ALIBABA_MODEL_DEFAULT = "qwen3.8-flash";
+    private static final String DEEPSEEK_MODEL_DEFAULT = "deepseek-flash";
+    private static final String ANTHROPIC_MODEL_DEFAULT = "claude-haiku-5-5";
     /**
      * Azure v1 Responses 原生客户端构建时必填的默认型号：只为通过构建校验，请求时总是由部署名覆盖，不会发出
      */

@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.mes.service.md.item;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.mes.controller.admin.md.item.vo.type.MesMdItemTypeListReqVO;
 import cn.iocoder.yudao.module.mes.controller.admin.md.item.vo.type.MesMdItemTypeSaveReqVO;
@@ -91,13 +92,21 @@ public class MesMdItemTypeServiceImpl implements MesMdItemTypeService {
         itemTypeMapper.deleteById(id);
     }
 
-    /**
-     * 校验物料产品分类存在
-     */
-    @VisibleForTesting
-    void validateItemTypeExists(Long id) {
+    @Override
+    public void validateItemTypeExists(Long id) {
         if (itemTypeMapper.selectById(id) == null) {
             throw exception(MD_ITEM_TYPE_NOT_EXISTS);
+        }
+    }
+
+    @Override
+    public void validateItemTypeExistsAndEnable(Long id) {
+        MesMdItemTypeDO itemType = itemTypeMapper.selectById(id);
+        if (itemType == null) {
+            throw exception(MD_ITEM_TYPE_NOT_EXISTS);
+        }
+        if (CommonStatusEnum.isDisable(itemType.getStatus())) {
+            throw exception(MD_ITEM_TYPE_IS_DISABLE);
         }
     }
 

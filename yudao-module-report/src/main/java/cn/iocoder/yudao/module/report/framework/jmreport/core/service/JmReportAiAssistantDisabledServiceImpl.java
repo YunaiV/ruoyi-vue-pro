@@ -17,6 +17,9 @@ import java.util.Map;
  */
 public class JmReportAiAssistantDisabledServiceImpl implements IJimuAiAssistantService {
 
+    /**
+     * 内置 AI 助手不可用时的提示
+     */
     static final String DISABLED_MESSAGE = "积木报表内置 AI 助手不可用：它依赖的 Spring AI 1.x 与当前项目的 Spring AI 版本不兼容";
 
     @Override

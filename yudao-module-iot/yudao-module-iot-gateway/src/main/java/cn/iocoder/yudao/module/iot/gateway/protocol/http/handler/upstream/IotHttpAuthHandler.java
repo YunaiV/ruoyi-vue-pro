@@ -27,6 +27,9 @@ import static cn.iocoder.yudao.module.iot.gateway.enums.ErrorCodeConstants.DEVIC
  */
 public class IotHttpAuthHandler extends IotHttpAbstractHandler {
 
+    /**
+     * 路由路径：设备认证
+     */
     public static final String PATH = "/auth";
 
     private final String serverId;

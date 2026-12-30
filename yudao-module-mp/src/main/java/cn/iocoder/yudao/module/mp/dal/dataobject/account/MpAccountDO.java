@@ -44,7 +44,7 @@ public class MpAccountDO extends TenantBaseDO {
      */
     private String appSecret;
     /**
-     * 公众号token
+     * 公众号 token
      */
     private String token;
     /**

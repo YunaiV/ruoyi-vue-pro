@@ -28,6 +28,7 @@ import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -117,7 +118,7 @@ public class ImFriendRequestServiceImpl implements ImFriendRequestService {
                 @Override
                 public void afterCommit() {
                     try {
-                        getSelf().agreeFriendRequest(toUserId, requestId);
+                        getSelf().agreeFriendRequestInternal(toUserId, requestId);
                     } catch (Exception e) {
                         log.error("[applyFriend][fromUserId({}) toUserId({}) requestId({}) 自动通过失败]",
                                 fromUserId, toUserId, requestId, e);
@@ -167,6 +168,19 @@ public class ImFriendRequestServiceImpl implements ImFriendRequestService {
         return request;
     }
 
+    /**
+     * 自动同意好友申请，供事务提交后的回调调用
+     *
+     * 回调执行时，外层事务已提交但事务同步仍处于激活状态，REQUIRED 会加入该事务：内层注册的提交后推送不会触发，失败时也无法回滚，所以需要开启新事务
+     *
+     * @param userId    接收方用户编号
+     * @param requestId 申请编号
+     */
+    @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRES_NEW)
+    public void agreeFriendRequestInternal(Long userId, Long requestId) {
+        agreeFriendRequest(userId, requestId);
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void agreeFriendRequest(Long userId, Long requestId) {
@@ -200,7 +214,7 @@ public class ImFriendRequestServiceImpl implements ImFriendRequestService {
         // 1. 校验申请存在 + 未处理 + 操作人是接收方（fail-fast；并发场景仍由下面的乐观锁兜底）
         ImFriendRequestDO request = validateRequestForHandle(userId, requestId);
 
-        // 2. 乐观锁更新申请：handleResult=REFUSED + handleContent + handleTime；并发拒绝会有一方 affectedRows=0
+        // 2. 乐观锁更新申请：handleResult = REFUSED + handleContent + handleTime；并发拒绝会有一方 affectedRows = 0
         ImFriendRequestDO updateObj = new ImFriendRequestDO()
                 .setHandleResult(ImFriendRequestHandleResultEnum.REFUSED.getResult())
                 .setHandleContent(handleContent).setHandleTime(LocalDateTime.now());
@@ -265,7 +279,7 @@ public class ImFriendRequestServiceImpl implements ImFriendRequestService {
     }
 
     /**
-     * 获得自身的代理对象，让自动通过时调用的 {@link #agreeFriendRequest(Long, Long)} 带上 @Transactional
+     * 获得自身的代理对象，让自动通过时调用的 {@link #agreeFriendRequestInternal(Long, Long)} 开启新事务
      */
     private ImFriendRequestServiceImpl getSelf() {
         return SpringUtil.getBean(getClass());

@@ -33,8 +33,17 @@ import java.util.Map;
 @Slf4j
 public class TongYiTranscriptionModel implements TranscriptionModel {
 
+    /**
+     * 默认的接口地址
+     */
     public static final String DEFAULT_BASE_URL = "https://dashscope.aliyuncs.com";
+    /**
+     * 默认的模型
+     */
     public static final String DEFAULT_MODEL = "qwen3-asr-flash";
+    /**
+     * 接口路径
+     */
     private static final String PATH = "/api/v1/services/aigc/multimodal-generation/generation";
 
     /**

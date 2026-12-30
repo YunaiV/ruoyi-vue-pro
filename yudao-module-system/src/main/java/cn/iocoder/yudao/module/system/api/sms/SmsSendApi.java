@@ -31,4 +31,11 @@ public interface SmsSendApi {
      */
     Long sendSingleSmsToMember(@Valid SmsSendSingleToUserReqDTO reqDTO);
 
+    /**
+     * 校验短信模板存在且启用
+     *
+     * @param code 模板编码
+     */
+    void validateSmsTemplateEnabled(String code);
+
 }

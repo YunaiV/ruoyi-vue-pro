@@ -4,7 +4,11 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.mes.controller.admin.wm.transfer.vo.MesWmTransferPageReqVO;
 import cn.iocoder.yudao.module.mes.controller.admin.wm.transfer.vo.MesWmTransferSaveReqVO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.transfer.MesWmTransferDO;
+import cn.iocoder.yudao.module.mes.dal.dataobject.wm.transfer.MesWmTransferLineDO;
 import jakarta.validation.Valid;
+
+import java.util.Collection;
+import java.util.List;
 
 /**
  * MES 转移单 Service 接口
@@ -91,5 +95,15 @@ public interface MesWmTransferService {
      * @return 转移单
      */
     MesWmTransferDO validateTransferEditable(Long id);
+
+    /**
+     * 查询正在冻结指定库存的配送转移单行列表
+     *
+     * 配送转移单从提交到完成、取消之前，独占冻结其行关联的来源库存
+     *
+     * @param materialStockIds 库存台账编号集合
+     * @return 转移单行列表
+     */
+    List<MesWmTransferLineDO> getFrozenTransferLineListByMaterialStockIds(Collection<Long> materialStockIds);
 
 }

@@ -86,6 +86,13 @@ public interface MailTemplateService {
     MailTemplateDO getMailTemplateByCodeFromCache(String code);
 
     /**
+     * 校验邮件模版存在且启用
+     *
+     * @param code 模版编码
+     */
+    void validateMailTemplateEnabled(String code);
+
+    /**
      * 格式化邮件模版内容
      *
      * @param content 邮件模版内容

@@ -5,10 +5,20 @@
     <property name="CONSOLE_LOG_PATTERN" value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %highlight(%-5level) %cyan(%logger{50}:%L) - %msg%n"/>
     <property name="FILE_LOG_PATTERN" value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{50}:%L - %msg%n"/>
 
+    <!-- 控制台字符集：优先 logging.charset.console 配置，其次跟随终端的 stdout.encoding（JDK 19+），最后使用 Spring Boot 默认值 -->
+    <!-- 避免 JDK 18+ 默认字符集固定为 UTF-8 后，Windows GBK 控制台中文乱码。未设置 LANG 时终端编码为 ASCII，无法输出中文，改用 UTF-8。相关反馈：https://t.zsxq.com/kj1Ea -->
+    <property name="STDOUT_CHARSET_US-ASCII" value="UTF-8"/>
+    <property name="STDOUT_CHARSET_ANSI_X3.4-1968" value="UTF-8"/>
+    <springProperty name="STDOUT_CHARSET" source="logging.charset.console"
+                    defaultValue="${STDOUT_CHARSET_${stdout.encoding}:-${stdout.encoding:-${CONSOLE_LOG_CHARSET}}}"/>
+    <!-- 文件字符集：默认 UTF-8，可通过 logging.charset.file 配置 -->
+    <springProperty name="FILE_CHARSET" source="logging.charset.file" defaultValue="UTF-8"/>
+
     <!-- 控制台 Appender -->
     <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">　　　　　
         <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
             <pattern>${CONSOLE_LOG_PATTERN}</pattern>
+            <charset>${STDOUT_CHARSET}</charset>
         </encoder>
     </appender>
 
@@ -17,6 +27,7 @@
     <appender name="FILE"  class="ch.qos.logback.core.rolling.RollingFileAppender">
         <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
             <pattern>${FILE_LOG_PATTERN}</pattern>
+            <charset>${FILE_CHARSET}</charset>
         </encoder>
         <!-- 日志文件名 -->
         <file>${LOG_FILE}</file>

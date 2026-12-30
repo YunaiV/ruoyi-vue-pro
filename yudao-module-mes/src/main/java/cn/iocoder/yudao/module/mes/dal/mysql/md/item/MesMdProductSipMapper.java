@@ -10,7 +10,7 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.List;
 
 /**
- * MES 产品SIP Mapper
+ * MES 产品 SIP Mapper
  *
  * @author 芋道源码
  */

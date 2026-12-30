@@ -14,8 +14,17 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @Data
 public class ErpSaleOutPageReqVO extends PageParam {
 
+    /**
+     * 收款状态：未收款
+     */
     public static final Integer RECEIPT_STATUS_NONE = 0;
+    /**
+     * 收款状态：部分收款
+     */
     public static final Integer RECEIPT_STATUS_PART = 1;
+    /**
+     * 收款状态：全部收款
+     */
     public static final Integer RECEIPT_STATUS_ALL = 2;
 
     @Schema(description = "销售单编号", example = "XS001")

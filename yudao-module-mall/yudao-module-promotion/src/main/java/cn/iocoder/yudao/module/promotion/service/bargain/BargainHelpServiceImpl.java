@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.promotion.dal.dataobject.bargain.BargainHelpDO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.bargain.BargainRecordDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.bargain.BargainHelpMapper;
 import cn.iocoder.yudao.module.promotion.enums.bargain.BargainRecordStatusEnum;
+import com.google.common.annotations.VisibleForTesting;
 import jodd.util.MathUtil;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,45 +45,21 @@ public class BargainHelpServiceImpl implements BargainHelpService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public BargainHelpDO createBargainHelp(Long userId, AppBargainHelpCreateReqVO reqVO) {
-        // 1.1 校验砍价记录存在，并且处于进行中
-        BargainRecordDO record = bargainRecordService.getBargainRecord(reqVO.getRecordId());
-        if (record == null) {
-            throw exception(BARGAIN_RECORD_NOT_EXISTS);
-        }
-        if (ObjUtil.notEqual(record.getStatus(), BargainRecordStatusEnum.IN_PROGRESS.getStatus())) {
-            throw exception(BARGAIN_HELP_CREATE_FAIL_RECORD_NOT_IN_PROCESS);
-        }
-        // 1.2 不能自己给自己砍价
-        if (ObjUtil.equal(record.getUserId(), userId)) {
-            throw exception(BARGAIN_HELP_CREATE_FAIL_RECORD_SELF);
-        }
-
-        // 2.1 校验砍价活动
+        // 1.1 校验砍价记录可助力
+        BargainRecordDO record = validateBargainRecordHelpable(userId, reqVO.getRecordId());
+        // 1.2 校验用户可助力
         BargainActivityDO activity = bargainActivityService.getBargainActivity(record.getActivityId());
-        // 2.2 校验自己是否助力次数上限
-        if (bargainHelpMapper.selectCountByUserIdAndActivityId(userId, activity.getId())
-                >= activity.getBargainCount()) {
-            throw exception(BARGAIN_HELP_CREATE_FAIL_LIMIT);
-        }
-        // 2.3 特殊情况：砍价已经砍到最低价，不能再砍了
-        if (record.getBargainPrice() <= activity.getBargainMinPrice()) {
-            throw exception(BARGAIN_HELP_CREATE_FAIL_RECORD_NOT_IN_PROCESS);
-        }
+        validateBargainHelpForCreate(userId, record, activity);
 
-        // 3. 已经助力
-        if (bargainHelpMapper.selectByUserIdAndRecordId(userId, record.getId()) != null) {
-            throw exception(BARGAIN_HELP_CREATE_FAIL_HELP_EXISTS);
-        }
-
-        // 4.1 计算砍价金额
+        // 2.1 计算砍价金额
         Integer reducePrice = calculateReducePrice(activity, record);
         Assert.isTrue(reducePrice > 0, "砍价金额必须大于 0 元");
-        // 4.2 创建助力记录
+        // 2.2 创建助力记录
         BargainHelpDO help = BargainHelpDO.builder().userId(userId).activityId(activity.getId())
                 .recordId(record.getId()).reducePrice(reducePrice).build();
         bargainHelpMapper.insert(help);
 
-        // 5. 判断砍价记录是否完成
+        // 3. 判断砍价记录是否完成
         Boolean success = record.getBargainPrice() - reducePrice <= activity.getBargainMinPrice() // 情况一：砍价已经砍到最低价
                 || bargainHelpMapper.selectCountByRecordId(reqVO.getRecordId()) >= activity.getHelpMaxCount(); // 情况二：砍价助力已经达到上限
         if (!bargainRecordService.updateBargainRecordBargainPrice(
@@ -91,6 +68,61 @@ public class BargainHelpServiceImpl implements BargainHelpService {
             throw exception(BARGAIN_HELP_CREATE_FAIL_CONFLICT);
         }
         return help;
+    }
+
+    /**
+     * 校验砍价记录满足可被助力的条件
+     * <p>
+     * 1. 砍价记录进行中
+     * 2. 砍价记录不是用户自己发起的
+     *
+     * @param userId   助力用户编号
+     * @param recordId 砍价记录编号
+     * @return 砍价记录
+     */
+    @VisibleForTesting
+    BargainRecordDO validateBargainRecordHelpable(Long userId, Long recordId) {
+        // 校验砍价记录存在，并且处于进行中
+        BargainRecordDO record = bargainRecordService.getBargainRecord(recordId);
+        if (record == null) {
+            throw exception(BARGAIN_RECORD_NOT_EXISTS);
+        }
+        if (ObjUtil.notEqual(record.getStatus(), BargainRecordStatusEnum.IN_PROGRESS.getStatus())) {
+            throw exception(BARGAIN_HELP_CREATE_FAIL_RECORD_NOT_IN_PROCESS);
+        }
+        // 不能自己给自己砍价
+        if (ObjUtil.equal(record.getUserId(), userId)) {
+            throw exception(BARGAIN_HELP_CREATE_FAIL_RECORD_SELF);
+        }
+        return record;
+    }
+
+    /**
+     * 校验用户可以创建砍价助力
+     * <p>
+     * 1. 用户在该活动的助力次数未达上限
+     * 2. 砍价记录未砍到最低价
+     * 3. 用户未助力过该砍价记录
+     *
+     * @param userId   助力用户编号
+     * @param record   砍价记录
+     * @param activity 砍价活动
+     */
+    @VisibleForTesting
+    void validateBargainHelpForCreate(Long userId, BargainRecordDO record, BargainActivityDO activity) {
+        // 校验自己是否助力次数上限
+        if (bargainHelpMapper.selectCountByUserIdAndActivityId(userId, activity.getId())
+                >= activity.getBargainCount()) {
+            throw exception(BARGAIN_HELP_CREATE_FAIL_LIMIT);
+        }
+        // 特殊情况：砍价已经砍到最低价，不能再砍了
+        if (record.getBargainPrice() <= activity.getBargainMinPrice()) {
+            throw exception(BARGAIN_HELP_CREATE_FAIL_RECORD_NOT_IN_PROCESS);
+        }
+        // 校验是否已经助力
+        if (bargainHelpMapper.selectByUserIdAndRecordId(userId, record.getId()) != null) {
+            throw exception(BARGAIN_HELP_CREATE_FAIL_HELP_EXISTS);
+        }
     }
 
     // TODO 芋艿：优化点：实现一个更随机的逻辑，可以按照你自己的业务；
