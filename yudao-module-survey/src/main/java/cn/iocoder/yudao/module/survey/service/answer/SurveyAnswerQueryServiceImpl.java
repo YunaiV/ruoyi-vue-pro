@@ -32,6 +32,7 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterLogicEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyDraftSourceEnum;
@@ -114,6 +115,8 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
 
     @Resource
     private SurveyAnswerDraftRedisDAO answerDraftRedisDAO;
+    @Resource
+    private SurveyIpLimitRedisDAO ipLimitRedisDAO;
 
     @Resource
     private SurveyPermissionService permissionService;
@@ -653,6 +656,29 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         if (state.getState() != SurveyCollectStateEnum.OPEN) {
             throw exception(SHARE_NOT_OPEN, SurveyTextUtils.toPlainText(state.getMessage()));
         }
+    }
+
+    @Override
+    public boolean isCaptchaRequired(SurveyDO survey, String userIp) {
+        SurveyDO.Collect collect = SurveySettingUtils.getCollect(survey);
+        if (!Boolean.TRUE.equals(collect.getCaptchaEnabled())) {
+            return false;
+        }
+        if (collect.getCaptchaAfterCount() == null) {
+            return true;
+        }
+        return answerMapper.selectCountBySurveyIdAndUserIp(survey.getId(), userIp, null) >= collect.getCaptchaAfterCount();
+    }
+
+    @Override
+    public boolean isDeviceLimited(SurveyDO survey, String deviceId) {
+        SurveyDO.Collect collect = SurveySettingUtils.getCollect(survey);
+        if (!SurveySettingUtils.isDeviceLimitEnabled(collect) || StrUtil.isEmpty(deviceId)) {
+            return false;
+        }
+        LocalDateTime beginTime = SurveySettingUtils.getLimitBeginTime(collect.getDeviceLimitPeriod(), LocalDateTime.now());
+        String key = SurveyIpLimitRedisDAO.formatDeviceKey(survey.getId(), collect.getDeviceLimitPeriod(), beginTime, deviceId);
+        return ipLimitRedisDAO.getCount(key) >= collect.getDeviceLimitCount();
     }
 
     @Override

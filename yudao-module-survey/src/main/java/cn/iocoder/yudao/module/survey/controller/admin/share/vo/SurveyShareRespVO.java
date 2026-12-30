@@ -32,6 +32,9 @@ public class SurveyShareRespVO {
     @Schema(description = "是否需要滑块验证", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     private Boolean captcha;
 
+    @Schema(description = "当前设备是否已达到填写次数上限", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+    private Boolean deviceLimited;
+
     @Schema(description = "是否匿名", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     private Boolean anonymous;
 

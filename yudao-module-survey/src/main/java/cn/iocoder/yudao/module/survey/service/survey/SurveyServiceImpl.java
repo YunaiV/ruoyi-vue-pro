@@ -670,6 +670,13 @@ public class SurveyServiceImpl implements SurveyService {
         if (internal || collect.getIpLimitCount() == null) {
             collect.setIpLimitPeriod(null).setIpLimitCount(null);
         }
+        if (internal || collect.getDeviceLimitCount() == null) {
+            collect.setDeviceLimitPeriod(null).setDeviceLimitCount(null);
+        }
+        // 内部员工不需要滑块验证
+        if (internal || !Boolean.TRUE.equals(collect.getCaptchaEnabled())) {
+            collect.setCaptchaAfterCount(null);
+        }
 
         // 2. 校验
         SurveySettingUtils.validateAccess(updateReqVO, collect);
@@ -684,7 +691,7 @@ public class SurveyServiceImpl implements SurveyService {
                 .setFillLastAnswer(SurveySettingUtils.isFillLastAnswer(survey));
         surveyMapper.updateCollectById(survey
                 .setRespondentScope(internal ? updateReqVO.getRespondentScope() : null)
-                // 公开与密码访问无法识别填写人，只能按 IP 限次
+                // 公开与密码访问无法识别填写人，只能按 IP、设备限次
                 .setPerRespondentLimit(identified ? updateReqVO.getPerRespondentLimit() : null)
                 .setStartTime(updateReqVO.getStartTime()).setEndTime(updateReqVO.getEndTime())
                 .setMaxAnswerCount(maxAnswerCount));

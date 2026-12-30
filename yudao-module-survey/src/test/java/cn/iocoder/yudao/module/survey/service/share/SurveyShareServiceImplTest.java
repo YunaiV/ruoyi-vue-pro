@@ -41,6 +41,7 @@ import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyDraftSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyCollectStateEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyIpLimitPeriodEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.ai.core.SurveyAiClient;
@@ -82,6 +83,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -134,6 +136,8 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     @Resource
     private SurveyAnswerMapper answerMapper;
     @Resource
+    private SurveyIpLimitRedisDAO ipLimitRedisDAO;
+    @Resource
     private SurveyOptionQuotaMapper optionQuotaMapper;
     @Resource
     private StringRedisTemplate stringRedisTemplate;
@@ -154,6 +158,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
      */
     private final AtomicReference<Long> tenantId = new AtomicReference<>();
     private final String ip = randomIp();
+    private final String deviceId = IdUtil.fastSimpleUUID();
 
     /**
      * 公开查询所在的问卷、名额与答卷；由 {@link #createShareQuery()} 准备
@@ -186,11 +191,12 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
 
         // 调用：请求没有租户上下文
-        SurveyShareRespVO respVO = shareService.getSurvey(survey.getCode());
+        SurveyShareRespVO respVO = shareService.getSurvey(survey.getCode(), ip, deviceId);
         // 断言
         assertEquals(SurveyCollectStateEnum.OPEN.getState(), respVO.getState());
         assertEquals(SurveyAccessModeEnum.PUBLIC.getMode(), respVO.getAccessMode());
         assertNull(respVO.getSurveyId());
+        assertFalse(respVO.getDeviceLimited());
         assertEquals(OTHER_TENANT_ID, tenantId.get());
         assertNull(TenantContextHolder.getTenantId());
     }
@@ -202,8 +208,39 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyDO disabled = createSurvey(buildSurvey(new SurveyDO.Collect()));
 
         // 调用，并断言：只取决于问卷自身的开关
-        assertTrue(shareService.getSurvey(enabled.getCode()).getCaptcha());
-        assertFalse(shareService.getSurvey(disabled.getCode()).getCaptcha());
+        assertTrue(shareService.getSurvey(enabled.getCode(), ip, deviceId).getCaptcha());
+        assertFalse(shareService.getSurvey(disabled.getCode(), ip, deviceId).getCaptcha());
+    }
+
+    @Test
+    public void testGetSurvey_captchaAfterCount() {
+        // mock 数据：同一 IP 提交 1 次后才需要滑块验证
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setCaptchaEnabled(true).setCaptchaAfterCount(1)));
+
+        // 调用，并断言：没有提交过
+        assertFalse(shareService.getSurvey(survey.getCode(), ip, deviceId).getCaptcha());
+
+        // mock 数据
+        TenantUtils.execute(OTHER_TENANT_ID, () -> {
+            answerMapper.insert(buildAnswer(survey.getId(), "q_radio", choice("a")).setUserIp(ip));
+        });
+
+        // 调用，并断言：已达到触发次数，其它 IP 不受影响
+        assertTrue(shareService.getSurvey(survey.getCode(), ip, deviceId).getCaptcha());
+        assertFalse(shareService.getSurvey(survey.getCode(), randomIp(), deviceId).getCaptcha());
+    }
+
+    @Test
+    public void testGetSurvey_deviceLimited() {
+        // mock 数据：单设备限 1 次，且已提交 1 次
+        Integer period = SurveyIpLimitPeriodEnum.TOTAL.getPeriod();
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setDeviceLimitPeriod(period).setDeviceLimitCount(1)));
+        ipLimitRedisDAO.tryAcquire(SurveyIpLimitRedisDAO.formatDeviceKey(survey.getId(), period, null, deviceId),
+                1, Duration.ofMinutes(1), () -> 0L);
+
+        // 调用，并断言
+        assertTrue(shareService.getSurvey(survey.getCode(), ip, deviceId).getDeviceLimited());
+        assertFalse(shareService.getSurvey(survey.getCode(), ip, IdUtil.fastSimpleUUID()).getDeviceLimited());
     }
 
     @Test
@@ -220,17 +257,17 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setStatus(SurveyStatusEnum.RECYCLED.getStatus()));
 
         // 调用，并断言异常：不存在、草稿、已删除、在回收站中
-        assertServiceException(() -> shareService.getSurvey("notExists"), SHARE_CODE_INVALID);
-        assertServiceException(() -> shareService.getSurvey(draft.getCode()), SHARE_CODE_INVALID);
-        assertServiceException(() -> shareService.getSurvey(deleted.getCode()), SHARE_CODE_INVALID);
-        assertServiceException(() -> shareService.getSurvey(recycled.getCode()), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.getSurvey("notExists", ip, deviceId), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.getSurvey(draft.getCode(), ip, deviceId), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.getSurvey(deleted.getCode(), ip, deviceId), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.getSurvey(recycled.getCode(), ip, deviceId), SHARE_CODE_INVALID);
 
         // mock 数据：租户停用
         SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
         doThrow(new ServiceException(1, "租户已停用")).when(tenantCommonApi).validateTenant(eq(OTHER_TENANT_ID));
 
         // 调用，并断言异常
-        assertServiceException(() -> shareService.getSurvey(survey.getCode()), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.getSurvey(survey.getCode(), ip, deviceId), SHARE_CODE_INVALID);
     }
 
     @Test
@@ -240,10 +277,11 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode()));
 
         // 调用
-        SurveyShareRespVO respVO = shareService.getSurvey(survey.getCode());
+        SurveyShareRespVO respVO = shareService.getSurvey(survey.getCode(), ip, deviceId);
         // 断言
         assertEquals(SurveyCollectStateEnum.NEED_LOGIN.getState(), respVO.getState());
         assertEquals(survey.getId(), respVO.getSurveyId());
+        assertFalse(respVO.getDeviceLimited());
 
         // 调用，并断言异常：不能绕过登录
         assertServiceException(() -> shareService.getForm(buildGateReqVO(survey), ip), SHARE_CODE_INVALID);
@@ -339,13 +377,13 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         reqVO.setPassword("000000");
 
         // 调用，并断言异常：打开表单后密码被修改
-        assertServiceException(() -> shareService.submit(reqVO, ip, "agent"), SHARE_PASSWORD_CHANGED);
+        assertServiceException(() -> shareService.submit(reqVO, ip, "agent", deviceId), SHARE_PASSWORD_CHANGED);
         verify(answerUpdateService, never()).submit(any());
 
         // 调用
         reqVO.setPassword("123456");
         reqVO.setAutoSubmit(true);
-        shareService.submit(reqVO, ip, "agent");
+        shareService.submit(reqVO, ip, "agent", deviceId);
         // 断言
         ArgumentCaptor<SurveySubmitReqBO> captor = ArgumentCaptor.forClass(SurveySubmitReqBO.class);
         verify(answerUpdateService).submit(captor.capture());
@@ -353,6 +391,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals("client-1", captor.getValue().getClientAnswerId());
         assertEquals(VERSION, captor.getValue().getVersion());
         assertEquals(ip, captor.getValue().getUserIp());
+        assertEquals(deviceId, captor.getValue().getDeviceId());
         assertTrue(captor.getValue().getAutoSubmit());
         assertNull(captor.getValue().getUserId());
         // 断言：没有开启滑块验证时，不传入校验逻辑
@@ -371,7 +410,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         when(captchaService.verification(any())).thenReturn(new ResponseModel());
 
         // 调用
-        shareService.submit(reqVO, ip, "agent");
+        shareService.submit(reqVO, ip, "agent", deviceId);
         // 断言：只传入校验逻辑，由答卷提交在幂等、状态与限次校验之后执行
         ArgumentCaptor<SurveySubmitReqBO> captor = ArgumentCaptor.forClass(SurveySubmitReqBO.class);
         verify(answerUpdateService).submit(captor.capture());
@@ -392,7 +431,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         doThrow(exception(SHARE_LIMIT_EXCEEDED)).when(answerUpdateService).submit(any());
 
         // 调用，并断言异常：切换租户后保持原错误码
-        assertServiceException(() -> shareService.submit(reqVO, ip, ""), SHARE_LIMIT_EXCEEDED);
+        assertServiceException(() -> shareService.submit(reqVO, ip, "", deviceId), SHARE_LIMIT_EXCEEDED);
     }
 
     @Test

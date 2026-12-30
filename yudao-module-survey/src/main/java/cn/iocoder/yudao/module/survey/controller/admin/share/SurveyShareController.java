@@ -23,12 +23,15 @@ import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncA
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncFieldsRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareUploadReqVO;
 import cn.iocoder.yudao.module.survey.service.share.SurveyShareService;
+import cn.iocoder.yudao.module.survey.util.SurveyDeviceUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.annotation.security.PermitAll;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -55,9 +58,15 @@ public class SurveyShareController {
 
     @GetMapping("/get")
     @Operation(summary = "查询公开问卷")
-    @Parameter(name = "code", description = "问卷短码", required = true, example = "aB3dE6gH")
-    public CommonResult<SurveyShareRespVO> getSurvey(@RequestParam("code") String code) {
-        return success(shareService.getSurvey(code));
+    @Parameters({
+            @Parameter(name = "code", description = "问卷短码", required = true, example = "aB3dE6gH"),
+            @Parameter(name = "deviceId", description = "设备标识", example = "3f2504e0-4f89-41d3-9a0c-0305e82c3301")
+    })
+    public CommonResult<SurveyShareRespVO> getSurvey(@RequestParam("code") String code,
+                                                     @RequestParam(value = "deviceId", required = false) String deviceId,
+                                                     HttpServletRequest request, HttpServletResponse response) {
+        String effectiveDeviceId = SurveyDeviceUtils.getOrCreateDeviceId(request, response, deviceId);
+        return success(shareService.getSurvey(code, getClientIP(), effectiveDeviceId));
     }
 
     @PostMapping("/get-form")
@@ -80,8 +89,10 @@ public class SurveyShareController {
 
     @PostMapping("/submit")
     @Operation(summary = "提交答卷")
-    public CommonResult<SurveySubmitRespVO> submit(@Valid @RequestBody SurveyShareSubmitReqVO reqVO) {
-        return success(shareService.submit(reqVO, getClientIP(), getUserAgent()));
+    public CommonResult<SurveySubmitRespVO> submit(@Valid @RequestBody SurveyShareSubmitReqVO reqVO,
+                                                   HttpServletRequest request) {
+        String effectiveDeviceId = SurveyDeviceUtils.getDeviceId(request, reqVO.getDeviceId());
+        return success(shareService.submit(reqVO, getClientIP(), getUserAgent(), effectiveDeviceId));
     }
 
     @PostMapping("/save-draft")

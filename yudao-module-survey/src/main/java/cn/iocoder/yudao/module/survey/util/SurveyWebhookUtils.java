@@ -303,7 +303,7 @@ public class SurveyWebhookUtils {
      */
     public static SurveyWebhookRequestBuildRespBO buildRequest(Integer preset, String method, String url, String secret,
                                                                String deliveryId, String event, String payload, long timestamp) {
-        String post = SurveyWebhookMethodEnum.POST.getMethod();
+        String requestMethod = SurveyWebhookMethodEnum.normalize(preset, method);
         Map<String, String> headers = new LinkedHashMap<>();
         if (!isRobot(preset)) {
             headers.put("X-Survey-Delivery", deliveryId);
@@ -313,19 +313,19 @@ public class SurveyWebhookUtils {
                 headers.put("X-Survey-Signature", "sha256=" + DigestUtil.hmac(HmacAlgorithm.HmacSHA256,
                         secret.getBytes(StandardCharsets.UTF_8)).digestHex(timestamp + "." + payload));
             }
-            // GET 没有请求体，内容拼接到地址上；签名规则与 POST 相同
-            if (SurveyWebhookMethodEnum.GET.getMethod().equals(method)) {
-                return new SurveyWebhookRequestBuildRespBO(method, buildGetUrl(url, deliveryId, event, payload), headers, null);
+            // GET 没有请求体，内容拼接到地址上；签名规则与 POST、PUT 相同
+            if (SurveyWebhookMethodEnum.GET.getMethod().equals(requestMethod)) {
+                return new SurveyWebhookRequestBuildRespBO(requestMethod, buildGetUrl(url, deliveryId, event, payload), headers, null);
             }
-            return new SurveyWebhookRequestBuildRespBO(post, url, headers, payload);
+            return new SurveyWebhookRequestBuildRespBO(requestMethod, url, headers, payload);
         }
         if (StrUtil.isEmpty(secret)) {
-            return new SurveyWebhookRequestBuildRespBO(post, url, headers, payload);
+            return new SurveyWebhookRequestBuildRespBO(requestMethod, url, headers, payload);
         }
         if (SurveyWebhookPresetEnum.DINGTALK.getPreset().equals(preset)) {
             String sign = Base64.encode(DigestUtil.hmac(HmacAlgorithm.HmacSHA256,
                     secret.getBytes(StandardCharsets.UTF_8)).digest(timestamp + "\n" + secret));
-            return new SurveyWebhookRequestBuildRespBO(post, url + (url.contains("?") ? "&" : "?") + "timestamp=" + timestamp
+            return new SurveyWebhookRequestBuildRespBO(requestMethod, url + (url.contains("?") ? "&" : "?") + "timestamp=" + timestamp
                     + "&sign=" + HttpUtils.encodeUtf8(sign), headers, payload);
         }
         if (SurveyWebhookPresetEnum.FEISHU.getPreset().equals(preset)) {
@@ -336,9 +336,9 @@ public class SurveyWebhookUtils {
             body.put("sign", Base64.encode(DigestUtil.hmac(HmacAlgorithm.HmacSHA256,
                     (seconds + "\n" + secret).getBytes(StandardCharsets.UTF_8)).digest(new byte[0])));
             body.putAll(JsonUtils.parseMap(payload));
-            return new SurveyWebhookRequestBuildRespBO(post, url, headers, JsonUtils.toJsonString(body));
+            return new SurveyWebhookRequestBuildRespBO(requestMethod, url, headers, JsonUtils.toJsonString(body));
         }
-        return new SurveyWebhookRequestBuildRespBO(post, url, headers, payload);
+        return new SurveyWebhookRequestBuildRespBO(requestMethod, url, headers, payload);
     }
 
     /**

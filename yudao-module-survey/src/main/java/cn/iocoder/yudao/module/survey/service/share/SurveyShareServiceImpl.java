@@ -159,7 +159,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     // ========== 公开填报 ==========
 
     @Override
-    public SurveyShareRespVO getSurvey(String code) {
+    public SurveyShareRespVO getSurvey(String code, String ip, String deviceId) {
         return executeByCode(code, survey -> {
             SurveyVersionDO version = versionService.getVersion(survey.getId(), survey.getVersion());
             SurveyShareRespVO respVO = new SurveyShareRespVO().setCode(survey.getCode())
@@ -168,14 +168,15 @@ public class SurveyShareServiceImpl implements SurveyShareService {
                     .setStyle(versionService.getSchema(survey.getId(), survey.getVersion()).getStyle());
             // 情况一：内部问卷需要登录后填写，由前端跳转，浏览数在内部填报页累计
             if (SurveyAccessModeEnum.PRIVATE.getMode().equals(survey.getAccessMode())) {
-                return respVO.setSurveyId(survey.getId()).setCaptcha(false)
+                return respVO.setSurveyId(survey.getId()).setCaptcha(false).setDeviceLimited(false)
                         .setState(SurveyCollectStateEnum.NEED_LOGIN.getState());
             }
             // 情况二：公开问卷
             surveyService.increaseViewCount(survey.getId());
             SurveyCollectStateRespBO state = answerQueryService.getCollectState(survey);
             return respVO.setState(state.getState().getState()).setMessage(state.getMessage())
-                    .setCaptcha(Boolean.TRUE.equals(SurveySettingUtils.getCollect(survey).getCaptchaEnabled()));
+                    .setCaptcha(answerQueryService.isCaptchaRequired(survey, ip))
+                    .setDeviceLimited(answerQueryService.isDeviceLimited(survey, deviceId));
         });
     }
 
@@ -212,7 +213,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     }
 
     @Override
-    public SurveySubmitRespVO submit(SurveyShareSubmitReqVO reqVO, String ip, String userAgent) {
+    public SurveySubmitRespVO submit(SurveyShareSubmitReqVO reqVO, String ip, String userAgent, String deviceId) {
         return executeByCode(reqVO.getCode(), survey -> {
             // 1. 校验门禁；收集状态与填写次数由提交逻辑在幂等之后校验
             SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_CHANGED);
@@ -221,8 +222,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             SurveySubmitReqBO submitBO = new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
                     .setClientAnswerId(reqVO.getClientAnswerId()).setVersion(reqVO.getVersion()).setAnswers(reqVO.getAnswers())
                     .setChannelCode(reqVO.getChannelCode()).setExt(reqVO.getExt()).setDuration(reqVO.getDuration())
-                    .setAutoSubmit(reqVO.getAutoSubmit()).setUserIp(ip).setUserAgent(userAgent);
-            // 凭证只能核销一次，由答卷提交在幂等、状态与限次校验之后执行
+                    .setAutoSubmit(reqVO.getAutoSubmit()).setDeviceId(deviceId).setUserIp(ip).setUserAgent(userAgent);
+            // 凭证只能核销一次，由答卷提交在幂等、状态与限次校验之后，按触发条件执行
             if (Boolean.TRUE.equals(SurveySettingUtils.getCollect(survey).getCaptchaEnabled())) {
                 submitBO.setCaptchaValidator(() -> validateCaptcha(reqVO.getCaptchaVerification()));
             }

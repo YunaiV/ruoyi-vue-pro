@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.survey.service.answer;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ZipUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
@@ -25,11 +26,13 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterLogicEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyDraftSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyCollectStateEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyIpLimitPeriodEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
@@ -72,6 +75,7 @@ import java.io.File;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.zip.ZipEntry;
@@ -96,8 +100,8 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import({SurveyAnswerQueryServiceImpl.class, SurveyAnswerDraftRedisDAO.class, SurveyProperties.class,
-        SurveyTestData.TenantConfiguration.class})
+@Import({SurveyAnswerQueryServiceImpl.class, SurveyAnswerDraftRedisDAO.class, SurveyIpLimitRedisDAO.class,
+        SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
 @ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，连表查询按返回类型映射时需要
 @MockitoBean(types = SurveyOptionQuotaService.class)
 public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
@@ -112,6 +116,8 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
     private SurveyAnswerMapper answerMapper;
     @Resource
     private SurveyAnswerDraftRedisDAO answerDraftRedisDAO;
+    @Resource
+    private SurveyIpLimitRedisDAO ipLimitRedisDAO;
 
     @MockitoBean
     private SurveyPermissionService permissionService;
@@ -1115,6 +1121,54 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> answerQueryService.validateShareOpen(survey), SHARE_NOT_OPEN, "今天不开放");
+    }
+
+    @Test
+    public void testIsCaptchaRequired() {
+        // mock 数据：同一 IP 已提交 1 次
+        answerMapper.insert(buildAnswer(VERSION).setUserIp("10.0.0.1"));
+        // 准备参数
+        SurveyDO.Collect collect = new SurveyDO.Collect().setCaptchaEnabled(false).setCaptchaAfterCount(1);
+        SurveyDO survey = buildCollectingSurvey(collect).setId(SURVEY_ID);
+
+        // 调用，并断言：没有开启
+        assertFalse(answerQueryService.isCaptchaRequired(survey, "10.0.0.1"));
+
+        // 调用，并断言：没有设置触发次数时，每次都需要
+        collect.setCaptchaEnabled(true).setCaptchaAfterCount(null);
+        assertTrue(answerQueryService.isCaptchaRequired(survey, "10.0.0.2"));
+
+        // 调用，并断言：同一 IP 达到触发次数后才需要
+        collect.setCaptchaAfterCount(1);
+        assertTrue(answerQueryService.isCaptchaRequired(survey, "10.0.0.1"));
+        assertFalse(answerQueryService.isCaptchaRequired(survey, "10.0.0.2"));
+        collect.setCaptchaAfterCount(2);
+        assertFalse(answerQueryService.isCaptchaRequired(survey, "10.0.0.1"));
+    }
+
+    @Test
+    public void testIsDeviceLimited() {
+        // 准备参数
+        String deviceId = IdUtil.fastSimpleUUID();
+        Integer period = SurveyIpLimitPeriodEnum.TOTAL.getPeriod();
+        SurveyDO.Collect collect = new SurveyDO.Collect().setDeviceLimitPeriod(period).setDeviceLimitCount(1);
+        SurveyDO survey = buildCollectingSurvey(collect).setId(SURVEY_ID);
+
+        // 调用，并断言：没有提交过
+        assertFalse(answerQueryService.isDeviceLimited(survey, deviceId));
+
+        // mock 数据：已占用 1 次
+        String key = SurveyIpLimitRedisDAO.formatDeviceKey(SURVEY_ID, period, null, deviceId);
+        assertTrue(ipLimitRedisDAO.tryAcquire(key, 1, Duration.ofMinutes(1), () -> 0L));
+
+        // 调用，并断言：达到上限，其它设备不受影响
+        assertTrue(answerQueryService.isDeviceLimited(survey, deviceId));
+        assertFalse(answerQueryService.isDeviceLimited(survey, IdUtil.fastSimpleUUID()));
+        assertFalse(answerQueryService.isDeviceLimited(survey, null));
+
+        // 调用，并断言：没有开启
+        collect.setDeviceLimitPeriod(null).setDeviceLimitCount(null);
+        assertFalse(answerQueryService.isDeviceLimited(survey, deviceId));
     }
 
     @Test

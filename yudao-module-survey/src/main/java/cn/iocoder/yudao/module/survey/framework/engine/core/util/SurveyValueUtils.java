@@ -29,6 +29,10 @@ public class SurveyValueUtils {
      * 评分、NPS 题的属性名：各分值的释义与追问设置，Key 为分值
      */
     public static final String PROP_SCORE_CONFIGS = "scoreConfigs";
+    /**
+     * 单值输入题的属性名：答案是否不可与其它有效答卷重复
+     */
+    public static final String PROP_NOT_REPEAT = "notRepeat";
 
     /**
      * 普通十进制数字文本，整数、小数部分均不超过 40 位，不支持科学计数法

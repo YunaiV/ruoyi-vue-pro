@@ -224,6 +224,17 @@ public enum SurveyQuestionTypeEnum implements ArrayValuable<String> {
     }
 
     /**
+     * 是否支持「答案不可重复」：只支持单值输入的题型
+     *
+     * @param type 题型编码
+     * @return 是否支持；题型未知时返回 false
+     */
+    public static boolean isNotRepeatSupported(String type) {
+        SurveyQuestionTypeEnum typeEnum = of(type);
+        return typeEnum != null && (typeEnum == INPUT_TEXT || typeEnum == INPUT_NUMBER || typeEnum.isPii());
+    }
+
+    /**
      * 是否可作为公开查询的条件题：只支持答案为单个确定值的题型
      *
      * @param type 题型编码

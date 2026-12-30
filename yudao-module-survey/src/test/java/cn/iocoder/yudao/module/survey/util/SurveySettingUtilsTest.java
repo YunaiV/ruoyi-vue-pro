@@ -5,6 +5,7 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyIpLimitPeriodEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
@@ -42,6 +43,8 @@ public class SurveySettingUtilsTest {
         // 准备参数
         SurveyDO.Collect collect = new SurveyDO.Collect().setPassword("123456").setCaptchaEnabled(true)
                 .setIpLimitPeriod(SurveyIpLimitPeriodEnum.DAY.getPeriod()).setIpLimitCount(3)
+                .setDeviceLimitPeriod(SurveyIpLimitPeriodEnum.QUARTER.getPeriod()).setDeviceLimitCount(1000)
+                .setCaptchaAfterCount(2)
                 .setResultType(SurveyResultTypeEnum.REDIRECT.getType()).setRedirectUrl("https://www.iocoder.cn")
                 .setClosedMessage("已结束").setResultMessage("<p>谢谢</p><script>alert(1)</script>")
                 .setSyncApiEnabled(true).setSyncApiKey("sync-key");
@@ -56,6 +59,9 @@ public class SurveySettingUtilsTest {
         assertFalse(result.getOwnerMailEnabled());
         assertEquals(SurveyIpLimitPeriodEnum.DAY.getPeriod(), result.getIpLimitPeriod());
         assertEquals(3, result.getIpLimitCount());
+        assertEquals(SurveyIpLimitPeriodEnum.QUARTER.getPeriod(), result.getDeviceLimitPeriod());
+        assertEquals(1000, result.getDeviceLimitCount());
+        assertEquals(2, result.getCaptchaAfterCount());
         assertEquals(SurveyResultTypeEnum.REDIRECT.getType(), result.getResultType());
         assertEquals("https://www.iocoder.cn", result.getRedirectUrl());
         assertEquals("已结束", result.getClosedMessage());
@@ -68,6 +74,8 @@ public class SurveySettingUtilsTest {
     public void testBuildPortableCollect_invalid() {
         // 准备参数：不合法的取值
         SurveyDO.Collect collect = new SurveyDO.Collect().setIpLimitPeriod(99).setIpLimitCount(3)
+                .setDeviceLimitPeriod(SurveyIpLimitPeriodEnum.DAY.getPeriod()).setDeviceLimitCount(1001)
+                .setCaptchaEnabled(false).setCaptchaAfterCount(1)
                 .setResultType(SurveyResultTypeEnum.REDIRECT.getType()).setRedirectUrl("javascript:alert(1)");
 
         // 调用
@@ -75,6 +83,9 @@ public class SurveySettingUtilsTest {
         // 断言：不合法的取值恢复默认
         assertNull(result.getIpLimitPeriod());
         assertNull(result.getIpLimitCount());
+        assertNull(result.getDeviceLimitPeriod());
+        assertNull(result.getDeviceLimitCount());
+        assertNull(result.getCaptchaAfterCount());
         assertNull(result.getRedirectUrl());
         assertEquals(SurveyResultTypeEnum.THANKS.getType(), result.getResultType());
 
@@ -174,6 +185,50 @@ public class SurveySettingUtilsTest {
         // 调用，并断言：每日时段
         assertEquals("每天 09:00-18:00", SurveySettingUtils.formatAllowedPeriod(new SurveyDO.Collect()
                 .setDailyStartTime("09:00").setDailyEndTime("18:00")));
+    }
+
+    @Test
+    public void testGetLimitBeginTime() {
+        // 准备参数：2026-08-12 为周三，处于第三季度
+        LocalDateTime now = LocalDateTime.of(2026, 8, 12, 10, 20, 30);
+
+        // 调用，并断言
+        assertLimitPeriod(SurveyIpLimitPeriodEnum.MINUTE, now, LocalDateTime.of(2026, 8, 12, 10, 20), Duration.ofMinutes(1));
+        assertLimitPeriod(SurveyIpLimitPeriodEnum.HOUR, now, LocalDateTime.of(2026, 8, 12, 10, 0), Duration.ofHours(1));
+        assertLimitPeriod(SurveyIpLimitPeriodEnum.DAY, now, LocalDateTime.of(2026, 8, 12, 0, 0), Duration.ofDays(1));
+        assertLimitPeriod(SurveyIpLimitPeriodEnum.WEEK, now, LocalDateTime.of(2026, 8, 10, 0, 0), Duration.ofDays(7));
+        assertLimitPeriod(SurveyIpLimitPeriodEnum.MONTH, now, LocalDateTime.of(2026, 8, 1, 0, 0), Duration.ofDays(31));
+        assertLimitPeriod(SurveyIpLimitPeriodEnum.QUARTER, now, LocalDateTime.of(2026, 7, 1, 0, 0), Duration.ofDays(92));
+        assertLimitPeriod(SurveyIpLimitPeriodEnum.YEAR, now, LocalDateTime.of(2026, 1, 1, 0, 0), Duration.ofDays(365));
+
+        // 调用，并断言：不限周期
+        assertNull(SurveySettingUtils.getLimitBeginTime(SurveyIpLimitPeriodEnum.TOTAL.getPeriod(), now));
+        assertNull(SurveySettingUtils.getLimitTimeout(SurveyIpLimitPeriodEnum.TOTAL.getPeriod(), now));
+    }
+
+    @Test
+    public void testGetLimitBeginTime_boundary() {
+        // 调用，并断言：周一零点为本周的开始，周日仍属于本周，且可以跨年
+        assertLimitPeriod(SurveyIpLimitPeriodEnum.WEEK, LocalDateTime.of(2026, 8, 10, 0, 0),
+                LocalDateTime.of(2026, 8, 10, 0, 0), Duration.ofDays(7));
+        assertLimitPeriod(SurveyIpLimitPeriodEnum.WEEK, LocalDateTime.of(2027, 1, 3, 23, 59, 59),
+                LocalDateTime.of(2026, 12, 28, 0, 0), Duration.ofDays(7));
+
+        // 调用，并断言：季度首月没有 31 日
+        assertLimitPeriod(SurveyIpLimitPeriodEnum.QUARTER, LocalDateTime.of(2026, 5, 31, 12, 0),
+                LocalDateTime.of(2026, 4, 1, 0, 0), Duration.ofDays(91));
+
+        // 调用，并断言：闰年，以及一年的最后一刻
+        assertLimitPeriod(SurveyIpLimitPeriodEnum.MONTH, LocalDateTime.of(2028, 2, 29, 12, 0),
+                LocalDateTime.of(2028, 2, 1, 0, 0), Duration.ofDays(29));
+        assertLimitPeriod(SurveyIpLimitPeriodEnum.YEAR, LocalDateTime.of(2028, 12, 31, 23, 59, 59),
+                LocalDateTime.of(2028, 1, 1, 0, 0), Duration.ofDays(366));
+    }
+
+    private static void assertLimitPeriod(SurveyIpLimitPeriodEnum period, LocalDateTime now,
+                                          LocalDateTime beginTime, Duration timeout) {
+        assertEquals(beginTime, SurveySettingUtils.getLimitBeginTime(period.getPeriod(), now));
+        assertEquals(timeout, SurveySettingUtils.getLimitTimeout(period.getPeriod(), now));
     }
 
     private static String formatWeekdays(Integer... weekdays) {

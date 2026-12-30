@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.util.Map;
@@ -41,5 +42,9 @@ public class SurveyShareSubmitReqVO extends SurveyShareGateReqVO {
 
     @Schema(description = "滑块验证凭证", example = "PfcH6mgr8tpXuMWFjvW6YVaqrswIuwmWI5dsVZSg7sGpWtDCUbHuDEXl3cFB1+VvCC/rAkSwK8Fad52FSuncVg==")
     private String captchaVerification;
+
+    @Schema(description = "设备标识，请求没有携带设备 Cookie 时使用", example = "3f2504e0-4f89-41d3-9a0c-0305e82c3301")
+    @Size(max = 64, message = "设备标识长度不能超过 64 个字符")
+    private String deviceId;
 
 }

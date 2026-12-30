@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static cn.iocoder.yudao.module.survey.service.answer.SurveySubmitTestData.runConcurrently;
@@ -78,8 +79,28 @@ public class SurveyIpLimitRedisDAOTest extends BaseRedisUnitTest {
     @Test
     public void testFormatKey() {
         // 调用，并断言
-        assertEquals("survey:ip_limit:1:2:20260725:127.0.0.1",
-                SurveyIpLimitRedisDAO.formatKey(1L, 2, "20260725", "127.0.0.1"));
+        LocalDateTime beginTime = LocalDateTime.of(2026, 7, 25, 10, 0);
+        assertEquals("survey:ip_limit:1:2:20260725100000:127.0.0.1",
+                SurveyIpLimitRedisDAO.formatKey(1L, 2, beginTime, "127.0.0.1"));
+        assertEquals("survey:device_limit:1:2:20260725100000:device",
+                SurveyIpLimitRedisDAO.formatDeviceKey(1L, 2, beginTime, "device"));
+
+        // 调用，并断言：不限周期时没有开始时间
+        assertEquals("survey:ip_limit:1:0::127.0.0.1", SurveyIpLimitRedisDAO.formatKey(1L, 0, null, "127.0.0.1"));
+    }
+
+    @Test
+    public void testGetCount() {
+        // 准备参数
+        String key = IdUtil.fastSimpleUUID();
+
+        // 调用，并断言：不存在时为 0，且不创建计数键
+        assertEquals(0L, ipLimitRedisDAO.getCount(key));
+        assertNotEquals(Boolean.TRUE, stringRedisTemplate.hasKey(key));
+
+        // 调用，并断言：已占用 1 次
+        assertTrue(ipLimitRedisDAO.tryAcquire(key, 3, TIMEOUT, () -> 0L));
+        assertEquals(1L, ipLimitRedisDAO.getCount(key));
     }
 
 }

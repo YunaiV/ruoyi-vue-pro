@@ -74,8 +74,17 @@ public class SurveySettingRespVO {
         @Schema(description = "IP 限次次数，为空表示不限次", example = "1")
         private Integer ipLimitCount;
 
+        @Schema(description = "设备限次周期，参见 SurveyIpLimitPeriodEnum 枚举；不限次时为空", example = "3")
+        private Integer deviceLimitPeriod;
+
+        @Schema(description = "设备限次次数，为空表示不限次", example = "1")
+        private Integer deviceLimitCount;
+
         @Schema(description = "是否开启滑块验证", example = "false")
         private Boolean captchaEnabled;
+
+        @Schema(description = "同一 IP 提交达到该次数后才触发滑块验证，为空表示每次提交都验证", example = "1")
+        private Integer captchaAfterCount;
 
         @Schema(description = "停止收集提示", example = "问卷已停止收集")
         private String closedMessage;

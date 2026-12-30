@@ -418,6 +418,26 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testSendWebhook_put() throws IOException {
+        // mock 方法
+        startServer();
+        // mock 数据
+        SurveyWebhookLogDO webhookLog = createLog(SurveyWebhookPresetEnum.GENERIC, SurveyWebhookLogStatusEnum.PENDING, 0);
+        updateWebhooks(webhookLog, Collections.singletonList(buildServerWebhook(SurveyWebhookPresetEnum.GENERIC)
+                .setMethod(SurveyWebhookMethodEnum.PUT.getMethod())));
+
+        // 调用
+        webhookLogService.sendWebhook(webhookLog.getId());
+        // 断言：以 PUT 发送，请求体与签名同 POST
+        assertEquals(SurveyWebhookLogStatusEnum.SUCCESS.getStatus(),
+                webhookLogMapper.selectById(webhookLog.getId()).getStatus());
+        assertEquals(Collections.singletonList("PUT"), requestMethods);
+        assertEquals(Collections.singletonList("{\"a\":1}"), requestBodies);
+        assertEquals("sha256=" + SecureUtil.hmacSha256("SEC123").digestHex(timestamps.get(0) + ".{\"a\":1}"),
+                signatures.get(0));
+    }
+
+    @Test
     public void testSendWebhook_get() throws IOException {
         // mock 方法
         startServer();

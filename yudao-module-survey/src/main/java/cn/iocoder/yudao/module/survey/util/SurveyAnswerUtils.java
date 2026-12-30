@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterOperatorEnu
 import cn.iocoder.yudao.module.survey.enums.answer.SurveySystemKeyEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyCellTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
+import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyAnswerNormalizer;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyItem;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyItemProjector;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
@@ -262,6 +263,25 @@ public class SurveyAnswerUtils {
         SurveyOption option = CollUtil.findOne(CollUtil.emptyIfNull(options),
                 item -> StrUtil.equals(item.getKey(), key));
         return option != null ? toSingleLineText(option.getLabel()) : key;
+    }
+
+    /**
+     * 判断题目是否开启了「答案不可重复」；题型不支持时不生效
+     */
+    public static boolean isNotRepeat(SurveyQuestion question) {
+        return SurveyQuestionTypeEnum.isNotRepeatSupported(question.getType()) && isTrueProp(question, PROP_NOT_REPEAT);
+    }
+
+    /**
+     * 获得「答案不可重复」的比对值：数值去尾零，邮箱转小写，手机号、证件号统一写法，文本去首尾空白
+     *
+     * @param question 题目
+     * @param answer 答案，可为空
+     * @return 比对值；没有作答时返回 null
+     */
+    public static String getNotRepeatValue(SurveyQuestion question, Object answer) {
+        Object value = SurveyAnswerNormalizer.normalize(question, answer);
+        return value != null ? StrUtil.emptyToNull(SurveyTextUtils.trimBlank(toText(value))) : null;
     }
 
     /**

@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.survey.enums.webhook;
 
+import cn.hutool.core.util.ArrayUtil;
 import cn.iocoder.yudao.framework.common.core.ArrayValuable;
 import cn.iocoder.yudao.module.survey.util.SurveyWebhookUtils;
 import lombok.AllArgsConstructor;
@@ -17,6 +18,7 @@ import java.util.Arrays;
 public enum SurveyWebhookMethodEnum implements ArrayValuable<String> {
 
     POST("POST", "POST"),
+    PUT("PUT", "PUT"),
     GET("GET", "GET");
 
     public static final String[] ARRAYS = Arrays.stream(values()).map(SurveyWebhookMethodEnum::getMethod).toArray(String[]::new);
@@ -43,8 +45,12 @@ public enum SurveyWebhookMethodEnum implements ArrayValuable<String> {
      * @return 请求方式
      */
     public static String normalize(Integer preset, String method) {
-        return !SurveyWebhookUtils.isRobot(preset) && GET.getMethod().equalsIgnoreCase(method)
-                ? GET.getMethod() : POST.getMethod();
+        if (SurveyWebhookUtils.isRobot(preset)) {
+            return POST.getMethod();
+        }
+        SurveyWebhookMethodEnum methodEnum = ArrayUtil.firstMatch(
+                item -> item.getMethod().equalsIgnoreCase(method), values());
+        return methodEnum != null ? methodEnum.getMethod() : POST.getMethod();
     }
 
 }

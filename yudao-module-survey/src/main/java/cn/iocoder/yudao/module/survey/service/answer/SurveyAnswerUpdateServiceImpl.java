@@ -23,9 +23,9 @@ import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.MessageTemplateConstants;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterOperatorEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveySubmitOutcomeEnum;
-import cn.iocoder.yudao.module.survey.enums.survey.SurveyIpLimitPeriodEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookEventEnum;
@@ -39,6 +39,10 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEng
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreResult;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlot;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUtils;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerFilterReqBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerSubmitReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
@@ -48,11 +52,13 @@ import cn.iocoder.yudao.module.survey.service.survey.SurveyRespondentService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
 import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
+import cn.iocoder.yudao.module.survey.util.SurveyAnswerUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyContentUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyFileUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyPrivacyUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyRespondentUtils;
 import cn.iocoder.yudao.module.survey.util.SurveySettingUtils;
+import cn.iocoder.yudao.module.survey.util.SurveySlotUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyUrlUtils;
 import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.mail.dto.MailSendSingleToUserReqDTO;
@@ -71,14 +77,13 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.function.Function;
 
-import static cn.hutool.core.date.DatePattern.PURE_DATETIME_FORMATTER;
 import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.INTERNAL_SERVER_ERROR;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
@@ -106,6 +111,10 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
      * 不限周期的 IP 计数，在 Redis 中的保留时长；过期后从数据库恢复
      */
     private static final Duration IP_LIMIT_TOTAL_TIMEOUT = Duration.ofDays(30);
+    /**
+     * 不限周期的设备计数，在 Redis 中的保留时长；设备标识没有落库，过期后重新计数
+     */
+    private static final Duration DEVICE_LIMIT_TOTAL_TIMEOUT = Duration.ofDays(365);
 
     @Resource
     private SurveyAnswerMapper answerMapper;
@@ -210,10 +219,15 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         boolean screened = SurveyAnswerStatusEnum.SCREENED.getStatus().equals(answer.getStatus());
         // 1. 校验问卷仍在收集，有效答卷同时将总量加 1；甄别淘汰不计总量
         surveyService.updateAnswerCountForSubmit(survey.getId(), answer.getAnonymous(), screened);
-        // 2. 写入答卷；更新问卷后再按提交标识判重，重复时整体回滚
+        // 2.1 更新问卷后再按提交标识判重，重复时整体回滚
         if (answerMapper.selectIdBySurveyIdAndClientAnswerId(survey.getId(), answer.getClientAnswerId()) != null) {
             throw exception(ANSWER_EXISTS);
         }
+        // 2.2 校验答案不可重复；同一问卷的提交已在更新问卷时排队，并发提交相同答案时只有一份成功
+        if (!screened) {
+            validateNotRepeat(survey.getId(), submitBO.getSchema(), answer.getAnswers(), null);
+        }
+        // 2.3 写入答卷
         answerMapper.insert(answer);
         // 3. 登记填报对象的提交次数
         if (answer.getRespondentId() != null) {
@@ -236,8 +250,13 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         SurveyDO survey = surveyService.validateSurveyExists(surveyId);
         SurveyAnswerDO answer = answerQueryService.validateAnswerExists(id);
         SurveyAnswerDO updateObj = function.apply(answer).setId(id);
-        // 2. 更新答卷，并按前后差异更新名额
+        // 2.1 校验答案不可重复，排除自身
         SurveySchema schema = versionService.getSchema(surveyId, answer.getVersion());
+        Integer status = ObjUtil.defaultIfNull(updateObj.getStatus(), answer.getStatus());
+        if (SurveyAnswerStatusEnum.VALID.getStatus().equals(status)) {
+            validateNotRepeat(surveyId, schema, updateObj.getAnswers(), id);
+        }
+        // 2.2 更新答卷，并按前后差异更新名额
         optionQuotaService.updateQuotaUsedCount(surveyId, schema, updateObj.getAnswers(),
                 SurveySlotKeyUtils.build(schema, answer.getAnswers()),
                 SurveySlotKeyUtils.build(schema, updateObj.getAnswers()));
@@ -245,6 +264,38 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         // 3. 写入投递日志
         webhookLogService.createWebhookLogList(survey, answerMapper.selectById(id),
                 SurveyWebhookEventEnum.ANSWER_UPDATE, ACTION_UPDATE);
+    }
+
+    /**
+     * 校验开启了「答案不可重复」的题目，答案没有出现在其它有效答卷中；没有这类题目或都未作答时，不查询数据库
+     *
+     * @param excludeAnswerId 不参与比对的答卷编号，修改答卷时为自身，可为空
+     */
+    @VisibleForTesting
+    void validateNotRepeat(Long surveyId, SurveySchema schema, Map<String, Object> answers, Long excludeAnswerId) {
+        for (SurveyQuestion question : schema.getQuestions()) {
+            String value = SurveyAnswerUtils.isNotRepeat(question)
+                    ? SurveyAnswerUtils.getNotRepeatValue(question, answers.get(question.getKey())) : null;
+            if (value == null) {
+                continue;
+            }
+            // 由数据库先按答案缩小范围，再在内存中精确比对；数值写法不唯一，只按题目缩小范围
+            boolean number = SurveyQuestionTypeEnum.INPUT_NUMBER.getType().equals(question.getType());
+            SurveyAnswerFilterReqBO filter = new SurveyAnswerFilterReqBO().setQuestionKey(question.getKey())
+                    .setOperator(SurveyAnswerFilterOperatorEnum.EQ.getOperator()).setValue(value)
+                    .setNumberValue(number ? SurveyValueUtils.toDecimal(value) : null);
+            SurveyAnswerQueryReqBO query = new SurveyAnswerQueryReqBO().setSurveyId(surveyId)
+                    .setStatus(SurveyAnswerStatusEnum.VALID.getStatus()).setFilters(Collections.singletonList(filter));
+            // TODO @AI：这个写法，有点怪？！
+            answerMapper.forEachBatch(query, batch -> {
+                boolean repeated = anyMatch(batch, item -> ObjUtil.notEqual(item.getId(), excludeAnswerId)
+                        && value.equals(SurveyAnswerUtils.getNotRepeatValue(question, item.getAnswers().get(question.getKey()))));
+                if (repeated) {
+                    throw exception(ANSWER_DUPLICATE_VALUE, SurveySlotUtils.getQuestionNumber(schema, answers, question.getKey()),
+                            SurveyTextUtils.truncate(SurveyTextUtils.toPlainText(question.getTitle()), 30));
+                }
+            });
+        }
     }
 
     /**
@@ -407,7 +458,7 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         SurveyDO.Collect collect = SurveySettingUtils.getCollect(survey);
         answerQueryService.validateShareOpen(survey);
         SurveyRespondentUtils.validateRespondentLimit(survey, submitBO.getRespondent());
-        if (submitBO.getUserId() == null && Boolean.TRUE.equals(collect.getCaptchaEnabled())) {
+        if (submitBO.getUserId() == null && answerQueryService.isCaptchaRequired(survey, submitBO.getUserIp())) {
             // 未传入校验逻辑时拒绝提交，避免新增入口遗漏后跳过人机验证
             if (submitBO.getCaptchaValidator() == null) {
                 log.error("[submitNewAnswer][问卷({}) 已开启滑块验证，但未传入校验逻辑，拒绝提交]", survey.getId());
@@ -425,7 +476,7 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         }
         answerSubmitBO.getAnswer().setRespondentId(respondent != null ? respondent.getId() : null);
         // 3. 落库
-        submitAnswerWithIpLimit(submitBO, collect, answerSubmitBO);
+        submitAnswerWithLimit(submitBO, collect, answerSubmitBO);
         // 4. 清除云端草稿，提醒负责人，并构建提交结果
         clearAnswerDraft(submitBO);
         if (SurveyAnswerStatusEnum.VALID.getStatus().equals(answerSubmitBO.getAnswer().getStatus())) {
@@ -545,27 +596,53 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     }
 
     /**
-     * 占用 IP 次数后落库；没有写入新答卷时，退回占用的 IP 次数
+     * 占用设备、IP 次数后落库；没有写入新答卷时，退回已占用的全部次数
      */
-    private void submitAnswerWithIpLimit(SurveySubmitReqBO submitBO, SurveyDO.Collect collect,
-                                         SurveyAnswerSubmitReqBO answerSubmitBO) {
-        // 1. 没有开启 IP 限次，直接落库；内部员工按账号限次，同一出口 IP 会有多名员工，因此不限 IP
-        if (collect.getIpLimitPeriod() == null || collect.getIpLimitCount() == null || submitBO.getUserId() != null) {
+    private void submitAnswerWithLimit(SurveySubmitReqBO submitBO, SurveyDO.Collect collect,
+                                       SurveyAnswerSubmitReqBO answerSubmitBO) {
+        // 1. 内部员工按账号限次，同一出口 IP、同一设备会有多名员工，因此不限 IP 与设备
+        if (submitBO.getUserId() != null) {
             getSelf().submitAnswer(answerSubmitBO);
             return;
         }
-        // 2. 占用 IP 次数
-        String ipLimitKey = acquireIpLimit(submitBO, collect);
-        // 3. 落库，失败时退回占用的次数
+        // 2. 依次占用设备次数、IP 次数，再落库；任一步失败时，退回已占用的次数
+        List<String> limitKeys = new ArrayList<>();
         boolean success = false;
         try {
+            if (SurveySettingUtils.isDeviceLimitEnabled(collect)) {
+                limitKeys.add(acquireDeviceLimit(submitBO, collect));
+            }
+            if (SurveySettingUtils.isIpLimitEnabled(collect)) {
+                limitKeys.add(acquireIpLimit(submitBO, collect));
+            }
             getSelf().submitAnswer(answerSubmitBO);
             success = true;
         } finally {
             if (!success) {
-                ipLimitRedisDAO.release(ipLimitKey);
+                limitKeys.forEach(this::releaseLimit);
             }
         }
+    }
+
+    /**
+     * 占用 1 次设备次数，已达上限或无法识别设备时抛出异常
+     *
+     * @return 计数键
+     */
+    private String acquireDeviceLimit(SurveySubmitReqBO submitBO, SurveyDO.Collect collect) {
+        if (StrUtil.isEmpty(submitBO.getDeviceId())) {
+            throw exception(SHARE_DEVICE_LIMIT_EXCEEDED);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        Integer period = collect.getDeviceLimitPeriod();
+        String key = SurveyIpLimitRedisDAO.formatDeviceKey(submitBO.getSurvey().getId(), period,
+                SurveySettingUtils.getLimitBeginTime(period, now), submitBO.getDeviceId());
+        Duration timeout = ObjUtil.defaultIfNull(SurveySettingUtils.getLimitTimeout(period, now), DEVICE_LIMIT_TOTAL_TIMEOUT);
+        // 答卷没有保存设备标识，计数键不存在时从 0 开始
+        if (!ipLimitRedisDAO.tryAcquire(key, collect.getDeviceLimitCount(), timeout, () -> 0L)) {
+            throw exception(SHARE_DEVICE_LIMIT_EXCEEDED);
+        }
+        return key;
     }
 
     /**
@@ -574,32 +651,29 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
      * @return 计数键
      */
     private String acquireIpLimit(SurveySubmitReqBO submitBO, SurveyDO.Collect collect) {
-        // 1. 计算当前周期；计数键带有周期的开始时间，过期时间取一个完整周期即可
         LocalDateTime now = LocalDateTime.now();
-        LocalDateTime beginTime;
-        Duration timeout;
-        if (SurveyIpLimitPeriodEnum.MINUTE.getPeriod().equals(collect.getIpLimitPeriod())) {
-            beginTime = now.truncatedTo(ChronoUnit.MINUTES);
-            timeout = Duration.ofMinutes(1);
-        } else if (SurveyIpLimitPeriodEnum.HOUR.getPeriod().equals(collect.getIpLimitPeriod())) {
-            beginTime = now.truncatedTo(ChronoUnit.HOURS);
-            timeout = Duration.ofHours(1);
-        } else if (SurveyIpLimitPeriodEnum.DAY.getPeriod().equals(collect.getIpLimitPeriod())) {
-            beginTime = now.truncatedTo(ChronoUnit.DAYS);
-            timeout = Duration.ofDays(1);
-        } else {
-            beginTime = null;
-            timeout = IP_LIMIT_TOTAL_TIMEOUT;
-        }
-        // 2. 占用；计数键丢失时按已落库的答卷恢复
+        Integer period = collect.getIpLimitPeriod();
+        LocalDateTime beginTime = SurveySettingUtils.getLimitBeginTime(period, now);
+        Duration timeout = ObjUtil.defaultIfNull(SurveySettingUtils.getLimitTimeout(period, now), IP_LIMIT_TOTAL_TIMEOUT);
+        // 计数键丢失时按已落库的答卷恢复
         Long surveyId = submitBO.getSurvey().getId();
-        String key = SurveyIpLimitRedisDAO.formatKey(surveyId, collect.getIpLimitPeriod(),
-                beginTime != null ? beginTime.format(PURE_DATETIME_FORMATTER) : "", submitBO.getUserIp());
+        String key = SurveyIpLimitRedisDAO.formatKey(surveyId, period, beginTime, submitBO.getUserIp());
         if (!ipLimitRedisDAO.tryAcquire(key, collect.getIpLimitCount(), timeout,
                 () -> answerMapper.selectCountBySurveyIdAndUserIp(surveyId, submitBO.getUserIp(), beginTime))) {
             throw exception(SHARE_IP_LIMIT_EXCEEDED);
         }
         return key;
+    }
+
+    /**
+     * 退回占用的次数；失败只记录日志，避免影响其它次数的退回，或掩盖提交失败的原因
+     */
+    private void releaseLimit(String key) {
+        try {
+            ipLimitRedisDAO.release(key);
+        } catch (Exception e) {
+            log.error("[releaseLimit][计数键({}) 退回提交次数失败]", key, e);
+        }
     }
 
     /**

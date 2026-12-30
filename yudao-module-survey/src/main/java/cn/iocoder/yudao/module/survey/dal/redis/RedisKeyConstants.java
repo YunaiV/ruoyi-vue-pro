@@ -17,6 +17,15 @@ public interface RedisKeyConstants {
     String IP_LIMIT = "survey:ip_limit:%d:%d:%s:%s";
 
     /**
+     * 单设备在固定周期内的提交次数
+     *
+     * KEY 格式：survey:device_limit:{surveyId}:{period}:{周期开始时间}:{deviceId}
+     * VALUE 数据类型：String 次数
+     * 过期时间：一个周期；不限周期时为 365 天。设备标识没有落库，过期后重新计数
+     */
+    String DEVICE_LIMIT = "survey:device_limit:%d:%d:%s:%s";
+
+    /**
      * 访问密码、查询密码、数据同步 API 密钥等凭证的校验失败次数
      *
      * KEY 格式：survey:share_fail:{scene}:{对象}

@@ -112,6 +112,42 @@ public class SurveyAnswerUtilsTest {
         assertTrue(SurveyAnswerUtils.matchFilters(filters, SurveyAnswerFilterLogicEnum.OR.getLogic(), items));
     }
 
+    @Test
+    public void testIsNotRepeat() {
+        // 调用，并断言：支持的题型
+        for (String type : Arrays.asList("input_text", "input_mobile", "input_email", "input_id_card", "input_number")) {
+            assertTrue(SurveyAnswerUtils.isNotRepeat(new SurveyQuestion().setType(type).setProps(map("notRepeat", true))));
+            assertFalse(SurveyAnswerUtils.isNotRepeat(new SurveyQuestion().setType(type).setProps(map("notRepeat", false))));
+            assertFalse(SurveyAnswerUtils.isNotRepeat(new SurveyQuestion().setType(type)));
+        }
+
+        // 调用，并断言：其它题型残留的设置不生效
+        for (String type : Arrays.asList("input_textarea", "radio", "date")) {
+            assertFalse(SurveyAnswerUtils.isNotRepeat(new SurveyQuestion().setType(type).setProps(map("notRepeat", true))));
+        }
+    }
+
+    @Test
+    public void testGetNotRepeatValue() {
+        // 调用，并断言：数值等价
+        assertEquals("100", getNotRepeatValue("input_number", new BigDecimal("1E+2")));
+        assertEquals("100", getNotRepeatValue("input_number", "100.00"));
+        assertEquals("0", getNotRepeatValue("input_number", new BigDecimal("0.00")));
+
+        // 调用，并断言：文本去首尾空白，区分大小写；邮箱不区分大小写
+        assertEquals("Ab c", getNotRepeatValue("input_text", " Ab c "));
+        assertEquals("a@b.com", getNotRepeatValue("input_email", " A@B.com "));
+        assertEquals("13800138000", getNotRepeatValue("input_mobile", " 138-0013-8000 "));
+
+        // 调用，并断言：没有作答
+        assertNull(getNotRepeatValue("input_text", "  "));
+        assertNull(getNotRepeatValue("input_number", null));
+    }
+
+    private static String getNotRepeatValue(String type, Object answer) {
+        return SurveyAnswerUtils.getNotRepeatValue(new SurveyQuestion().setKey("q_1").setType(type), answer);
+    }
+
     /**
      * 解析单个条件，并匹配只有一道题的答卷
      */

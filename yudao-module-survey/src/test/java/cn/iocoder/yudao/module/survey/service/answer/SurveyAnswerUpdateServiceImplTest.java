@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.survey.service.answer;
 
+import cn.hutool.core.util.IdUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
@@ -875,6 +876,160 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testSubmit_deviceLimit() {
+        // mock 数据：单设备每年限 1 次
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()
+                .setDeviceLimitPeriod(SurveyIpLimitPeriodEnum.YEAR.getPeriod()).setDeviceLimitCount(1)));
+        String deviceId = IdUtil.fastSimpleUUID();
+
+        // 调用
+        answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a")).setDeviceId(deviceId));
+
+        // 调用，并断言异常：更换 IP 仍受限；无法识别设备时拒绝提交
+        assertServiceException(() -> answerUpdateService.submit(
+                buildSubmitBO(survey, "q_radio", choice("a")).setDeviceId(deviceId)), SHARE_DEVICE_LIMIT_EXCEEDED);
+        assertServiceException(() -> answerUpdateService.submit(
+                buildSubmitBO(survey, "q_radio", choice("a"))), SHARE_DEVICE_LIMIT_EXCEEDED);
+        // 断言：没有写入
+        assertEquals(1L, answerMapper.selectCount());
+
+        // 调用：其它设备
+        answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a")).setDeviceId(IdUtil.fastSimpleUUID()));
+        // 断言
+        assertEquals(2L, answerMapper.selectCount());
+    }
+
+    @Test
+    public void testSubmit_deviceLimit_internal() {
+        // mock 数据：旧设置残留了设备限 1 次
+        SurveyDO survey = createSurvey(buildInternalSurvey(SurveyRespondentScopeEnum.ALL, null).setCollect(new SurveyDO.Collect()
+                .setDeviceLimitPeriod(SurveyIpLimitPeriodEnum.TOTAL.getPeriod()).setDeviceLimitCount(1)));
+        // mock 方法
+        when(adminUserApi.getUser(any())).thenReturn(new AdminUserRespDTO().setDeptId(10L));
+
+        // 调用，并断言：内部填报没有设备标识，不受影响
+        assertEquals(SurveySubmitOutcomeEnum.SUBMITTED.getOutcome(), answerUpdateService.submit(
+                buildSubmitBO(survey, "q_radio", choice("a")).setUserId(USER_ID)).getOutcome());
+    }
+
+    @Test
+    public void testSubmit_deviceLimitReleasedWhenIpLimited() {
+        // mock 数据：单设备、单 IP 各限 1 次，该 IP 已提交 1 次
+        Integer period = SurveyIpLimitPeriodEnum.TOTAL.getPeriod();
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setIpLimitPeriod(period).setIpLimitCount(1)
+                .setDeviceLimitPeriod(period).setDeviceLimitCount(1)));
+        String ip = randomIp();
+        answerMapper.insert(buildAnswer(survey.getId(), "q_radio", choice("a")).setUserIp(ip));
+        // 准备参数
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a"))
+                .setUserIp(ip).setDeviceId(IdUtil.fastSimpleUUID());
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.submit(submitBO), SHARE_IP_LIMIT_EXCEEDED);
+
+        // 调用，并断言：设备次数已退回，更换 IP 后可以提交
+        assertEquals(SurveySubmitOutcomeEnum.SUBMITTED.getOutcome(),
+                answerUpdateService.submit(submitBO.setUserIp(randomIp())).getOutcome());
+    }
+
+    @Test
+    public void testSubmit_pausedReleaseAllLimit() {
+        // mock 数据：单设备、单 IP 各限 1 次；读取后、写入前被暂停
+        Integer period = SurveyIpLimitPeriodEnum.TOTAL.getPeriod();
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setIpLimitPeriod(period).setIpLimitCount(1)
+                .setDeviceLimitPeriod(period).setDeviceLimitCount(1)));
+        surveyMapper.updateById(new SurveyDO().setId(survey.getId()).setStatus(SurveyStatusEnum.PAUSED.getStatus()));
+        // 准备参数
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a")).setDeviceId(IdUtil.fastSimpleUUID());
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.submit(submitBO), SHARE_NOT_OPEN, "问卷已停止收集");
+
+        // mock 数据：恢复收集
+        surveyMapper.updateById(new SurveyDO().setId(survey.getId()).setStatus(SurveyStatusEnum.COLLECTING.getStatus()));
+
+        // 调用，并断言：两个次数都已退回，可以重新提交
+        assertEquals(SurveySubmitOutcomeEnum.SUBMITTED.getOutcome(), answerUpdateService.submit(submitBO).getOutcome());
+    }
+
+    @Test
+    public void testSubmit_notRepeat() {
+        // mock 数据
+        SurveyDO survey = createNotRepeatSurvey();
+        answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("b"),
+                "q_name", "芋艿", "q_email", "Yudao@iocoder.cn", "q_number", new BigDecimal("100")));
+
+        // 调用，并断言异常：题号按填写人看到的题目计算，不含隐藏的 q_extra；邮箱不区分大小写，数值比较大小
+        assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("b"),
+                "q_name", " 芋艿 ")), ANSWER_DUPLICATE_VALUE, 2, "姓名");
+        assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("b"),
+                "q_email", "yudao@IOCODER.cn")), ANSWER_DUPLICATE_VALUE, 6, "邮箱");
+        assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("b"),
+                "q_number", new BigDecimal("100.00"))), ANSWER_DUPLICATE_VALUE, 7, "工号");
+        // 断言：回滚，没有计入回收数量
+        assertEquals(1L, answerMapper.selectCount());
+        assertEquals(1, surveyMapper.selectById(survey.getId()).getAnswerCount());
+
+        // 调用：答案仅部分相同，或没有作答
+        answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("b"), "q_name", "芋", "q_number", new BigDecimal("10")));
+        answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("b")));
+        answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("b")));
+        // 断言
+        assertEquals(4L, answerMapper.selectCount());
+    }
+
+    @Test
+    public void testSubmit_notRepeatIgnored() {
+        // mock 数据：相同答案只出现在已作废的答卷、甄别淘汰的答卷，以及其它问卷中
+        SurveyDO survey = createNotRepeatSurvey();
+        SurveyDO otherSurvey = createNotRepeatSurvey();
+        insertAnswer(buildAnswer(survey.getId(), "q_radio", choice("b"), "q_name", "芋艿")
+                .setStatus(SurveyAnswerStatusEnum.INVALID.getStatus()));
+        insertAnswer(buildAnswer(survey.getId(), "q_radio", choice("c"), "q_name", "芋艿")
+                .setStatus(SurveyAnswerStatusEnum.SCREENED.getStatus()));
+        insertAnswer(buildAnswer(otherSurvey.getId(), "q_radio", choice("b"), "q_name", "芋艿"));
+
+        // 调用，并断言
+        assertEquals(SurveySubmitOutcomeEnum.SUBMITTED.getOutcome(), answerUpdateService.submit(
+                buildSubmitBO(survey, "q_radio", choice("b"), "q_name", "芋艿")).getOutcome());
+    }
+
+    @Test
+    public void testSubmit_notRepeatConcurrently() throws Exception {
+        // mock 数据
+        SurveyDO survey = createNotRepeatSurvey();
+
+        // 调用：并发提交相同的姓名
+        List<Throwable> errors = runConcurrently(5, index -> answerUpdateService.submit(
+                buildSubmitBO(survey, "q_radio", choice("b"), "q_name", "芋艿")));
+        // 断言：只有 1 份成功
+        assertEquals(4, errors.size());
+        errors.forEach(error -> assertEquals(ANSWER_DUPLICATE_VALUE.getCode(), ((ServiceException) error).getCode()));
+        assertEquals(1L, answerMapper.selectCount());
+    }
+
+    @Test
+    public void testUpdateAnswer_notRepeat() {
+        // mock 数据
+        SurveyDO survey = createNotRepeatSurvey();
+        SurveyAnswerDO answer = insertAnswer(buildAnswer(survey.getId(), "q_radio", choice("b"), "q_name", "芋艿"));
+        insertAnswer(buildAnswer(survey.getId(), "q_radio", choice("b"), "q_name", "源码"));
+
+        // 调用：保留自己的姓名，只修改其它题
+        answerUpdateService.updateAnswer(survey.getId(), answer.getId(), dbAnswer -> new SurveyAnswerDO()
+                .setAnswers(map("q_radio", choice("b"), "q_name", "芋艿", "q_secret", "备注")));
+        // 断言
+        assertEquals("备注", answerMapper.selectById(answer.getId()).getAnswers().get("q_secret"));
+
+        // 调用，并断言异常：改为其它答卷的姓名
+        assertServiceException(() -> answerUpdateService.updateAnswer(survey.getId(), answer.getId(),
+                dbAnswer -> new SurveyAnswerDO().setAnswers(map("q_radio", choice("b"), "q_name", "源码"))),
+                ANSWER_DUPLICATE_VALUE, 2, "姓名");
+        // 断言：没有修改
+        assertEquals("芋艿", answerMapper.selectById(answer.getId()).getAnswers().get("q_name"));
+    }
+
+    @Test
     public void testSubmit_anonymous() {
         // mock 数据：匿名的内部全员问卷
         SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setIpLimitPeriod(SurveyIpLimitPeriodEnum.TOTAL.getPeriod()).setIpLimitCount(1))
@@ -1153,6 +1308,25 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用：断网后重试
         answerUpdateService.submit(submitBO);
         // 断言：重复提交不再校验，避免误报验证码失效
+        verify(captchaValidator).run();
+    }
+
+    @Test
+    public void testSubmit_captchaAfterCount() {
+        // mock 数据：同一 IP 提交 1 次后才需要滑块验证
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setCaptchaEnabled(true).setCaptchaAfterCount(1)));
+        // 准备参数
+        String ip = randomIp();
+        Runnable captchaValidator = mock(Runnable.class);
+
+        // 调用
+        answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a")).setUserIp(ip).setCaptchaValidator(captchaValidator));
+        // 断言：没有达到触发次数
+        verify(captchaValidator, never()).run();
+
+        // 调用
+        answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a")).setUserIp(ip).setCaptchaValidator(captchaValidator));
+        // 断言：达到触发次数
         verify(captchaValidator).run();
     }
 
@@ -1598,6 +1772,22 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         surveyMapper.insert(survey);
         when(versionService.getVersion(survey.getId(), SurveySubmitTestData.VERSION)).thenReturn(buildVersion(survey));
         return survey;
+    }
+
+    /**
+     * 准备姓名、邮箱、工号不可重复的问卷；邮箱、工号排在最后
+     */
+    private SurveyDO createNotRepeatSurvey() {
+        when(versionService.getSchema(any(), any())).thenAnswer(invocation -> {
+            SurveySchema schema = buildSchema();
+            schema.getQuestions().add(question("q_email", "input_email", "邮箱"));
+            schema.getQuestions().add(question("q_number", "input_number", "<b>工号</b>"));
+            schema.getQuestions().stream()
+                    .filter(question -> Arrays.asList("q_name", "q_email", "q_number").contains(question.getKey()))
+                    .forEach(question -> question.setProps(map("notRepeat", true)));
+            return schema;
+        });
+        return createSurvey(buildSurvey(new SurveyDO.Collect()));
     }
 
     /**

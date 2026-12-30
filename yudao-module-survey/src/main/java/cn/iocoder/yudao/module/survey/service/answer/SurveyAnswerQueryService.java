@@ -146,6 +146,24 @@ public interface SurveyAnswerQueryService {
     void validateShareOpen(SurveyDO survey);
 
     /**
+     * 判断公开填报时是否需要滑块验证；设置了触发次数时，同一 IP 提交达到该次数后才需要
+     *
+     * @param survey 问卷
+     * @param userIp 用户 IP
+     * @return 是否需要
+     */
+    boolean isCaptchaRequired(SurveyDO survey, String userIp);
+
+    /**
+     * 判断设备在当前周期内是否已达到填写次数上限；用于打开问卷时提前提示，提交时仍会占用次数
+     *
+     * @param survey 问卷
+     * @param deviceId 设备标识
+     * @return 是否已达到上限；没有开启单设备限填时返回 false
+     */
+    boolean isDeviceLimited(SurveyDO survey, String deviceId);
+
+    /**
      * 获得填报表单，不识别填写人，不返回预填答案
      *
      * @param survey 问卷

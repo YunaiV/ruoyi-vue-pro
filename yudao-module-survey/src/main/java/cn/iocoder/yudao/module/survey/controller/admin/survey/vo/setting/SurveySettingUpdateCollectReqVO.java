@@ -81,9 +81,23 @@ public class SurveySettingUpdateCollectReqVO {
         @Max(value = 1000, message = "IP 限次次数最大值为 1000")
         private Integer ipLimitCount;
 
+        @Schema(description = "设备限次周期，参见 SurveyIpLimitPeriodEnum 枚举；限次时必填", example = "3")
+        @InEnum(value = SurveyIpLimitPeriodEnum.class, message = "设备限次周期必须是 {value}")
+        private Integer deviceLimitPeriod;
+
+        @Schema(description = "设备限次次数，为空表示不限次", example = "1")
+        @Min(value = 1, message = "设备限次次数最小值为 1")
+        @Max(value = SurveyDO.DEVICE_LIMIT_COUNT_MAX, message = "设备限次次数最大值为 {value}")
+        private Integer deviceLimitCount;
+
         @Schema(description = "是否开启滑块验证", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
         @NotNull(message = "是否开启滑块验证不能为空")
         private Boolean captchaEnabled;
+
+        @Schema(description = "同一 IP 提交达到该次数后才触发滑块验证，为空表示每次提交都验证；仅开启滑块验证时生效", example = "1")
+        @Min(value = 1, message = "滑块验证触发次数最小值为 1")
+        @Max(value = SurveyDO.CAPTCHA_AFTER_COUNT_MAX, message = "滑块验证触发次数最大值为 {value}")
+        private Integer captchaAfterCount;
 
         @Schema(description = "停止收集提示", example = "问卷已停止收集")
         @Size(max = 2000, message = "停止收集提示长度不能超过 2000 个字符")
@@ -138,6 +152,13 @@ public class SurveySettingUpdateCollectReqVO {
         @JsonIgnore
         public boolean isIpLimitValid() {
             return ipLimitCount == null || ipLimitPeriod != null;
+        }
+
+        @AssertTrue(message = "设备限次的周期与次数必须同时设置")
+        @JsonIgnore
+        public boolean isDeviceLimitValid() {
+            return (deviceLimitPeriod == null && deviceLimitCount == null)
+                    || (deviceLimitPeriod != null && deviceLimitCount != null);
         }
 
         @AssertTrue(message = "每日可填时段须同时设置开始与结束时间，且开始时间早于结束时间")

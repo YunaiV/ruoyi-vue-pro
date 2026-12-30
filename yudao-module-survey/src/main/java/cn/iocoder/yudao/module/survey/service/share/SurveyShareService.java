@@ -23,9 +23,11 @@ public interface SurveyShareService {
      * 获得公开问卷的状态与门禁，不含题目；同时累计浏览数
      *
      * @param code 问卷短码
+     * @param ip 用户 IP
+     * @param deviceId 设备标识
      * @return 公开问卷
      */
-    SurveyShareRespVO getSurvey(String code);
+    SurveyShareRespVO getSurvey(String code, String ip, String deviceId);
 
     /**
      * 通过门禁后获得填报表单
@@ -60,9 +62,10 @@ public interface SurveyShareService {
      * @param reqVO 门禁信息与答案
      * @param ip 用户 IP
      * @param userAgent 浏览器 UA
+     * @param deviceId 识别后的设备标识，无法识别时为空；不直接使用 reqVO 中的值，它没有经过校验
      * @return 提交结果
      */
-    SurveySubmitRespVO submit(@Valid SurveyShareSubmitReqVO reqVO, String ip, String userAgent);
+    SurveySubmitRespVO submit(@Valid SurveyShareSubmitReqVO reqVO, String ip, String userAgent, String deviceId);
 
     /**
      * 通过门禁后云端暂存答卷草稿；仅外部白名单支持，其它访问模式无法识别填写人，抛出异常

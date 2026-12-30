@@ -8,6 +8,7 @@ import cn.hutool.extra.spring.SpringUtil;
 import cn.hutool.http.HttpRequest;
 import cn.hutool.http.HttpResponse;
 import cn.hutool.http.HttpUtil;
+import cn.hutool.http.Method;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
@@ -247,8 +248,14 @@ public class SurveyWebhookLogServiceImpl implements SurveyWebhookLogService {
             // 2. 发送；不跟随重定向，避免签名与载荷被转发到未配置的地址
             SurveyWebhookRequestBuildRespBO request = SurveyWebhookUtils.buildRequest(preset, method, url, secret, deliveryId,
                     event, payload, System.currentTimeMillis());
-            HttpRequest httpRequest = SurveyWebhookMethodEnum.GET.getMethod().equals(request.getMethod())
-                    ? HttpUtil.createGet(request.getUrl()) : HttpUtil.createPost(request.getUrl()).body(request.getBody());
+            HttpRequest httpRequest;
+            if (SurveyWebhookMethodEnum.GET.getMethod().equals(request.getMethod())) {
+                httpRequest = HttpUtil.createGet(request.getUrl());
+            } else if (SurveyWebhookMethodEnum.PUT.getMethod().equals(request.getMethod())) {
+                httpRequest = HttpUtil.createRequest(Method.PUT, request.getUrl()).body(request.getBody());
+            } else {
+                httpRequest = HttpUtil.createPost(request.getUrl()).body(request.getBody());
+            }
             try (HttpResponse response = httpRequest.setFollowRedirects(false)
                     .timeout(REQUEST_TIMEOUT).addHeaders(request.getHeaders()).execute()) {
                 result.setHttpStatus(response.getStatus())

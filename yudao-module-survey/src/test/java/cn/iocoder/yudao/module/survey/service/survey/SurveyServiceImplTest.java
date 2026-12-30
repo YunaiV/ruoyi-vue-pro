@@ -1472,7 +1472,9 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         createSettingSurvey();
         // 准备参数：内部员工
         SurveySettingUpdateCollectReqVO reqVO = buildCollectReqVO(new SurveyDO.Collect()
-                .setIpLimitPeriod(SurveyIpLimitPeriodEnum.TOTAL.getPeriod()).setIpLimitCount(1))
+                .setIpLimitPeriod(SurveyIpLimitPeriodEnum.TOTAL.getPeriod()).setIpLimitCount(1)
+                .setDeviceLimitPeriod(SurveyIpLimitPeriodEnum.WEEK.getPeriod()).setDeviceLimitCount(2)
+                .setCaptchaEnabled(true).setCaptchaAfterCount(3))
                 .setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode()).setPerRespondentLimit(1);
 
         // 调用，并断言异常：没有选择填写范围
@@ -1481,20 +1483,32 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用
         surveyService.updateCollect(reqVO.setRespondentScope(SurveyRespondentScopeEnum.ALL.getScope()), OWNER_ID);
-        // 断言：不按 IP 限次
+        // 断言：不按 IP、设备限次，不需要滑块验证
         SurveyDO dbSurvey = getSurvey();
         assertEquals(SurveyRespondentScopeEnum.ALL.getScope(), dbSurvey.getRespondentScope());
         assertEquals(1, dbSurvey.getPerRespondentLimit());
         assertNull(dbSurvey.getCollect().getIpLimitPeriod());
         assertNull(dbSurvey.getCollect().getIpLimitCount());
+        assertNull(dbSurvey.getCollect().getDeviceLimitPeriod());
+        assertNull(dbSurvey.getCollect().getDeviceLimitCount());
+        assertNull(dbSurvey.getCollect().getCaptchaAfterCount());
 
         // 调用：切换为公开访问，仍提交残留的填写范围
         surveyService.updateCollect(reqVO.setAccessMode(SurveyAccessModeEnum.PUBLIC.getMode()), OWNER_ID);
-        // 断言：无法识别填写人，只按 IP 限次
+        // 断言：无法识别填写人，只按 IP、设备限次
         dbSurvey = getSurvey();
         assertNull(dbSurvey.getRespondentScope());
         assertNull(dbSurvey.getPerRespondentLimit());
         assertEquals(1, dbSurvey.getCollect().getIpLimitCount());
+        assertEquals(SurveyIpLimitPeriodEnum.WEEK.getPeriod(), dbSurvey.getCollect().getDeviceLimitPeriod());
+        assertEquals(2, dbSurvey.getCollect().getDeviceLimitCount());
+        assertEquals(3, dbSurvey.getCollect().getCaptchaAfterCount());
+
+        // 调用：关闭滑块验证
+        reqVO.getCollect().setCaptchaEnabled(false);
+        surveyService.updateCollect(reqVO, OWNER_ID);
+        // 断言
+        assertNull(getSurvey().getCollect().getCaptchaAfterCount());
     }
 
     @Test
@@ -1596,6 +1610,24 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertCollectViolation(new SurveyDO.Collect().setAnswerTimeLimit(1441), "答题限时最大值为 1440 分钟");
         assertCollectViolation(new SurveyDO.Collect().setMinAnswerDuration(3601), "最短答题时长最大值为 3600 秒");
         assertCollectViolation(new SurveyDO.Collect().setAnswerTimeLimit(1).setMinAnswerDuration(60), "最短答题时长必须小于答题限时");
+    }
+
+    @Test
+    public void testUpdateCollect_limitInvalid() {
+        // 调用，并断言：合法的取值
+        assertCollectViolation(new SurveyDO.Collect().setDeviceLimitPeriod(SurveyIpLimitPeriodEnum.YEAR.getPeriod())
+                .setDeviceLimitCount(1000).setCaptchaAfterCount(1000), null);
+
+        // 调用，并断言异常：设备限次只填一半、超出范围
+        String deviceLimitMessage = "设备限次的周期与次数必须同时设置";
+        assertCollectViolation(new SurveyDO.Collect().setDeviceLimitCount(1), deviceLimitMessage);
+        assertCollectViolation(new SurveyDO.Collect().setDeviceLimitPeriod(1), deviceLimitMessage);
+        assertCollectViolation(new SurveyDO.Collect().setDeviceLimitPeriod(1).setDeviceLimitCount(0), "设备限次次数最小值为 1");
+        assertCollectViolation(new SurveyDO.Collect().setDeviceLimitPeriod(1).setDeviceLimitCount(1001), "设备限次次数最大值为 1000");
+
+        // 调用，并断言异常：滑块验证触发次数超出范围
+        assertCollectViolation(new SurveyDO.Collect().setCaptchaAfterCount(0), "滑块验证触发次数最小值为 1");
+        assertCollectViolation(new SurveyDO.Collect().setCaptchaAfterCount(1001), "滑块验证触发次数最大值为 1000");
     }
 
     /**

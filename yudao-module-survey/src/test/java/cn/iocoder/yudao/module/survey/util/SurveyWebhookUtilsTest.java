@@ -42,6 +42,7 @@ public class SurveyWebhookUtilsTest {
     private static final long TIMESTAMP = 1700000000123L;
     private static final String POST = SurveyWebhookMethodEnum.POST.getMethod();
     private static final String GET = SurveyWebhookMethodEnum.GET.getMethod();
+    private static final String PUT = SurveyWebhookMethodEnum.PUT.getMethod();
 
     @Test
     public void testMaskUrl_robot() {
@@ -158,6 +159,33 @@ public class SurveyWebhookUtilsTest {
     }
 
     @Test
+    public void testBuildRequest_put() throws Exception {
+        // 调用：不区分大小写
+        SurveyWebhookRequestBuildRespBO request = SurveyWebhookUtils.buildRequest(SurveyWebhookPresetEnum.GENERIC.getPreset(),
+                "put", URL, SECRET, "10", "0", PAYLOAD, TIMESTAMP);
+        // 断言：与 POST 一样携带请求体与完整的请求头
+        assertEquals(PUT, request.getMethod());
+        assertEquals(URL, request.getUrl());
+        assertEquals(PAYLOAD, request.getBody());
+        assertEquals("10", request.getHeaders().get("X-Survey-Delivery"));
+        assertEquals("0", request.getHeaders().get("X-Survey-Event"));
+        assertEquals(String.valueOf(TIMESTAMP), request.getHeaders().get("X-Survey-Timestamp"));
+        assertEquals("sha256=" + hex(hmac(SECRET, TIMESTAMP + "." + PAYLOAD)), request.getHeaders().get("X-Survey-Signature"));
+    }
+
+    @Test
+    public void testBuildRequest_methodUnknown() {
+        for (String method : new String[]{null, "", "DELETE"}) {
+            // 调用
+            SurveyWebhookRequestBuildRespBO request = SurveyWebhookUtils.buildRequest(SurveyWebhookPresetEnum.GENERIC.getPreset(),
+                    method, URL, SECRET, "10", "0", PAYLOAD, TIMESTAMP);
+            // 断言：按 POST 处理
+            assertEquals(POST, request.getMethod());
+            assertEquals(PAYLOAD, request.getBody());
+        }
+    }
+
+    @Test
     public void testBuildRequest_get() throws Exception {
         // 准备参数：地址已有参数与锚点，载荷含需要编码的字符，总分为空
         String payload = "{\"event\":0,\"action\":\"create\",\"surveyId\":1024,\"surveyCode\":\"aB3dE6gH\",\"answerId\":2048,"
@@ -202,14 +230,16 @@ public class SurveyWebhookUtilsTest {
     }
 
     @Test
-    public void testBuildRequest_robotGet() {
-        // 调用
-        SurveyWebhookRequestBuildRespBO request = SurveyWebhookUtils.buildRequest(SurveyWebhookPresetEnum.WECOM.getPreset(),
-                GET, URL, null, "10", "0", PAYLOAD, TIMESTAMP);
-        // 断言：群机器人固定使用 POST
-        assertEquals(POST, request.getMethod());
-        assertEquals(URL, request.getUrl());
-        assertEquals(PAYLOAD, request.getBody());
+    public void testBuildRequest_robotMethod() {
+        for (String method : new String[]{GET, PUT}) {
+            // 调用
+            SurveyWebhookRequestBuildRespBO request = SurveyWebhookUtils.buildRequest(SurveyWebhookPresetEnum.WECOM.getPreset(),
+                    method, URL, null, "10", "0", PAYLOAD, TIMESTAMP);
+            // 断言：群机器人固定使用 POST
+            assertEquals(POST, request.getMethod());
+            assertEquals(URL, request.getUrl());
+            assertEquals(PAYLOAD, request.getBody());
+        }
     }
 
     @Test

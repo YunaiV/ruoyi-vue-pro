@@ -31,10 +31,12 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUti
 import lombok.experimental.UtilityClass;
 
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -185,6 +187,66 @@ public class SurveySettingUtils {
     }
 
     /**
+     * 获得 IP、设备限次当前周期的开始时间；每周从周一开始
+     *
+     * @param period 限次周期，枚举 {@link SurveyIpLimitPeriodEnum}
+     * @param now 当前时间
+     * @return 开始时间；不限周期时返回 null
+     */
+    public static LocalDateTime getLimitBeginTime(Integer period, LocalDateTime now) {
+        SurveyIpLimitPeriodEnum periodEnum = SurveyIpLimitPeriodEnum.of(period);
+        if (periodEnum == null) {
+            return null;
+        }
+        LocalDateTime today = now.truncatedTo(ChronoUnit.DAYS);
+        switch (periodEnum) {
+            case MINUTE:
+                return now.truncatedTo(ChronoUnit.MINUTES);
+            case HOUR:
+                return now.truncatedTo(ChronoUnit.HOURS);
+            case DAY:
+                return today;
+            case WEEK:
+                return today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+            case MONTH:
+                return today.withDayOfMonth(1);
+            case QUARTER:
+                return today.withDayOfMonth(1).withMonth(now.getMonth().firstMonthOfQuarter().getValue());
+            case YEAR:
+                return today.withDayOfYear(1);
+            default:
+                return null;
+        }
+    }
+
+    /**
+     * 获得 IP、设备限次当前周期的完整时长；计数键带有周期的开始时间，用它作为过期时间即可覆盖整个周期
+     *
+     * @param period 限次周期，枚举 {@link SurveyIpLimitPeriodEnum}
+     * @param now 当前时间
+     * @return 时长；不限周期时返回 null
+     */
+    public static Duration getLimitTimeout(Integer period, LocalDateTime now) {
+        LocalDateTime beginTime = getLimitBeginTime(period, now);
+        return beginTime == null ? null
+                : Duration.between(beginTime, beginTime.plus(SurveyIpLimitPeriodEnum.of(period).getAmount()));
+    }
+
+    /**
+     * 是否开启单 IP 限填
+     */
+    public static boolean isIpLimitEnabled(SurveyDO.Collect collect) {
+        return collect.getIpLimitPeriod() != null && collect.getIpLimitCount() != null;
+    }
+
+    /**
+     * 是否开启单设备限填
+     */
+    public static boolean isDeviceLimitEnabled(SurveyDO.Collect collect) {
+        return collect.getDeviceLimitPeriod() != null && collect.getDeviceLimitCount() != null;
+    }
+
+    /**
      * 是否为系统保留的渠道码
      */
     public static boolean isReservedChannel(String code) {
@@ -226,10 +288,20 @@ public class SurveySettingUtils {
                 .setClosedMessage(cleanMessage(collect.getClosedMessage()))
                 .setResultMessage(cleanMessage(collect.getResultMessage()));
 
-        // 3. 复制单 IP 限填；周期与次数都合法时才生效
+        // 3.1 复制单 IP 限填；周期与次数都合法时才生效
         if (ArrayUtil.contains(SurveyIpLimitPeriodEnum.ARRAYS, collect.getIpLimitPeriod())
                 && collect.getIpLimitCount() != null && collect.getIpLimitCount() > 0) {
             result.setIpLimitPeriod(collect.getIpLimitPeriod()).setIpLimitCount(collect.getIpLimitCount());
+        }
+        // 3.2 复制单设备限填；规则同上
+        if (ArrayUtil.contains(SurveyIpLimitPeriodEnum.ARRAYS, collect.getDeviceLimitPeriod())
+                && isInRange(collect.getDeviceLimitCount(), SurveyDO.DEVICE_LIMIT_COUNT_MAX)) {
+            result.setDeviceLimitPeriod(collect.getDeviceLimitPeriod()).setDeviceLimitCount(collect.getDeviceLimitCount());
+        }
+        // 3.3 复制滑块验证的触发次数；没有开启滑块验证时不生效
+        if (Boolean.TRUE.equals(result.getCaptchaEnabled())
+                && isInRange(collect.getCaptchaAfterCount(), SurveyDO.CAPTCHA_AFTER_COUNT_MAX)) {
+            result.setCaptchaAfterCount(collect.getCaptchaAfterCount());
         }
 
         // 4.1 复制跳转地址；只接受 http(s) 地址

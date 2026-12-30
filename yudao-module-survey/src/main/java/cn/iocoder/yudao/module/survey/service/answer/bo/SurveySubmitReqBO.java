@@ -59,6 +59,10 @@ public class SurveySubmitReqBO {
      */
     private Runnable captchaValidator;
     /**
+     * 设备标识；内部填报，以及无法识别设备时为空
+     */
+    private String deviceId;
+    /**
      * 用户 IP
      */
     private String userIp;

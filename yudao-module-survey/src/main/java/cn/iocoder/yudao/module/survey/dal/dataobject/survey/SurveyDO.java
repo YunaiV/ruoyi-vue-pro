@@ -54,6 +54,14 @@ public class SurveyDO extends TenantBaseDO {
      * 最短答题时长的最大值，单位：秒
      */
     public static final int MIN_ANSWER_DURATION_MAX = 3600;
+    /**
+     * 设备限次次数的最大值
+     */
+    public static final int DEVICE_LIMIT_COUNT_MAX = 1000;
+    /**
+     * 滑块验证触发次数的最大值
+     */
+    public static final int CAPTCHA_AFTER_COUNT_MAX = 1000;
 
     /**
      * 问卷编号
@@ -202,9 +210,23 @@ public class SurveyDO extends TenantBaseDO {
          */
         private Integer ipLimitCount;
         /**
+         * 设备限次周期
+         *
+         * 枚举 {@link SurveyIpLimitPeriodEnum}
+         */
+        private Integer deviceLimitPeriod;
+        /**
+         * 设备限次次数；NULL 表示不限次
+         */
+        private Integer deviceLimitCount;
+        /**
          * 是否开启滑块验证
          */
         private Boolean captchaEnabled;
+        /**
+         * 同一 IP 提交达到该次数后才触发滑块验证；NULL 表示每次提交都验证
+         */
+        private Integer captchaAfterCount;
         /**
          * 停止收集提示
          */
