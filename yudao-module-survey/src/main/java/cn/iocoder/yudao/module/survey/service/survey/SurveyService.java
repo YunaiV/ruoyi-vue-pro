@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveyS
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateChannelsReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateCollectReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateEvaluationReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateReportShareReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateShareQueriesReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateSyncApiReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksReqVO;
@@ -305,6 +306,14 @@ public interface SurveyService {
      * @param userId 用户编号
      */
     void updateSyncApi(@Valid SurveySettingUpdateSyncApiReqVO updateReqVO, Long userId);
+
+    /**
+     * 更新公开统计报表
+     *
+     * @param updateReqVO 更新信息
+     * @param userId 用户编号
+     */
+    void updateReportShare(@Valid SurveySettingUpdateReportShareReqVO updateReqVO, Long userId);
 
     // ========== 导入导出 ==========
 

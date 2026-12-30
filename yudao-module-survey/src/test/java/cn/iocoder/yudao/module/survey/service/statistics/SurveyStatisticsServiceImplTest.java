@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.survey.service.statistics;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.redis.config.YudaoRedisAutoConfiguration;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
@@ -14,6 +15,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyCross
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyEvaluationStatRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyQuestionStatRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsCrossReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsExportWordReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsOverviewRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsTrendReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsTrendRespVO;
@@ -42,6 +44,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryServiceImpl;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateService;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
+import cn.iocoder.yudao.module.survey.service.statistics.bo.SurveyStatisticsReportRespBO;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyRespondentServiceImpl;
@@ -56,12 +59,17 @@ import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
+import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.serializer.RedisSerializer;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -825,7 +833,78 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
         assertDecimal("0.6667", stat.getLevels().get(1).getRate());
         assertEquals("态度", stat.getDimensions().get(0).getName());
         assertDecimal("8", stat.getDimensions().get(0).getAvgScore());
+        assertDecimal("10", stat.getDimensions().get(0).getMaxScore());
         assertDecimal("80", stat.getDimensions().get(0).getAvgRate());
+    }
+
+    @Test
+    public void testExportWordReport_success() throws IOException {
+        // mock 数据
+        insertSamples();
+        // 准备参数
+        SurveyStatisticsExportWordReqVO reqVO = new SurveyStatisticsExportWordReqVO().setSurveyId(SURVEY_ID);
+
+        // 调用：默认包含已删除的题目
+        String text = getWordText(statisticsService.exportWordReport(reqVO, USER_ID));
+        // 断言：超过 10 道题时也全部输出
+        assertThat(text).contains("一、回收概览", "二、测评汇总", "三、分题统计", "1. 性别（", "13. 附件（", "14. 旧题（", "，已删除）", "质量");
+
+        // 调用：不包含已删除的题目，隐藏没有人选的选项
+        text = getWordText(statisticsService.exportWordReport(reqVO.setShowRemoved(false).setHideEmpty(true), USER_ID));
+        // 断言
+        assertThat(text).contains("13. 附件（").doesNotContain("旧题", "其他");
+    }
+
+    @Test
+    public void testExportWordReport_noPermission() {
+        // mock 方法
+        when(permissionService.validateSurveyReadable(eq(SURVEY_ID), eq(USER_ID)))
+                .thenThrow(exception(SURVEY_NO_PERMISSION));
+
+        // 调用，并断言异常
+        assertServiceException(() -> statisticsService.exportWordReport(
+                new SurveyStatisticsExportWordReqVO().setSurveyId(SURVEY_ID), USER_ID), SURVEY_NO_PERMISSION);
+    }
+
+    @Test
+    public void testGetPublicReport_success() {
+        // mock 数据
+        insertSamples();
+        insertAnswer(buildAnswer(VERSION, "q_1", choice("m")).setEndTime(LocalDateTime.now()));
+        // 准备参数
+        SurveyDO survey = permissionService.validateSurveyReadable(SURVEY_ID, USER_ID);
+
+        // 调用
+        SurveyStatisticsReportRespBO report = statisticsService.getPublicReport(survey);
+        // 断言：概览与近 30 天趋势
+        assertEquals(5L, report.getOverview().getAnswerCount());
+        assertEquals(30, report.getTrends().size());
+        assertEquals(LocalDate.now().atStartOfDay(), report.getTrends().get(29).getTime());
+        assertEquals(1L, report.getTrends().get(29).getCount());
+        // 断言：全部未删除的题目，按问卷顺序排列
+        assertEquals(13, report.getQuestions().size());
+        assertEquals("q_1", report.getQuestions().get(0).getQuestionKey());
+        assertTrue(report.getQuestions().stream().noneMatch(SurveyQuestionStatRespVO::getRemoved));
+        // 断言：测评
+        assertEquals(4L, report.getEvaluation().getCount());
+        // 断言：可以按缓存的方式序列化
+        @SuppressWarnings("unchecked")
+        RedisSerializer<Object> serializer = (RedisSerializer<Object>) YudaoRedisAutoConfiguration.buildRedisSerializer();
+        assertEquals(JsonUtils.toJsonString(report),
+                JsonUtils.toJsonString(serializer.deserialize(serializer.serialize(report))));
+    }
+
+    @Test
+    public void testGetPublicReport_withoutEvaluation() {
+        // mock 方法：最新版本没有测评
+        when(versionService.getSchema(any(), eq(VERSION))).thenAnswer(invocation -> buildSchema(VERSION).setEvaluation(null));
+
+        // 调用
+        SurveyStatisticsReportRespBO report = statisticsService.getPublicReport(
+                permissionService.validateSurveyReadable(SURVEY_ID, USER_ID));
+        // 断言
+        assertNull(report.getEvaluation());
+        assertEquals(0L, report.getOverview().getAnswerCount());
     }
 
     @Test
@@ -988,6 +1067,15 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
     private SurveyAnswerDO insertAnswer(SurveyAnswerDO answer) {
         answerMapper.insert(answer);
         return answer;
+    }
+
+    /**
+     * 解析 Word 文档，获得段落与表格的全部文字
+     */
+    private static String getWordText(byte[] content) throws IOException {
+        try (XWPFWordExtractor extractor = new XWPFWordExtractor(new XWPFDocument(new ByteArrayInputStream(content)))) {
+            return extractor.getText();
+        }
     }
 
     private static SurveyStatisticsTrendReqVO buildTrendReqVO(String granularity, LocalDateTime startTime,

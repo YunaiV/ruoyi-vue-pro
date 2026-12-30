@@ -118,6 +118,7 @@ public interface ErrorCodeConstants {
     ErrorCode SHARE_SYNC_API_UNAUTHORIZED = new ErrorCode(1_061_013_018, "数据同步 API 未开启或密钥无效");
     ErrorCode SHARE_DEVICE_LIMIT_EXCEEDED = new ErrorCode(1_061_013_019, "当前设备已达到填写次数上限");
     ErrorCode ANSWER_DUPLICATE_VALUE = new ErrorCode(1_061_013_020, "第 {} 题「{}」的答案已被提交过，不能重复填写");
+    ErrorCode SHARE_REPORT_CLOSED = new ErrorCode(1_061_013_021, "公开统计报表未开启或链接无效");
 
     // ========== 公开查询 1-061-014-000 ==========
     ErrorCode SHARE_QUERY_INVALID = new ErrorCode(1_061_014_000, "查询链接无效或已关闭");

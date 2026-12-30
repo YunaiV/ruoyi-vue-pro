@@ -1,11 +1,15 @@
 package cn.iocoder.yudao.module.survey.util;
 
+import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyQuestionStatRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyTextStatRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.Collections;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -51,6 +55,30 @@ public class SurveyPrivacyUtilsTest {
 
         // 调用，并断言：实名答卷原样返回
         assertSame(answer, SurveyPrivacyUtils.hideIdentity(answer));
+    }
+
+    @Test
+    public void testHideTexts() {
+        // 准备参数：选择题没有高频词；文本题包含普通词语、低频姓名、电话、邮箱与证件号
+        SurveyQuestionStatRespVO choice = new SurveyQuestionStatRespVO().setQuestionKey("q_1");
+        SurveyQuestionStatRespVO text = new SurveyQuestionStatRespVO().setQuestionKey("q_2").setAnswerCount(30L)
+                .setTexts(Collections.singletonList(new SurveyTextStatRespVO(1L, "张三", LocalDateTime.now())))
+                .setWords(Arrays.asList(new SurveyQuestionStatRespVO.WordItem("增加座位", 5L),
+                        new SurveyQuestionStatRespVO.WordItem("前 3 名", 3L),
+                        new SurveyQuestionStatRespVO.WordItem("13800138000", 5L),
+                        new SurveyQuestionStatRespVO.WordItem("138-0013-8000", 5L),
+                        new SurveyQuestionStatRespVO.WordItem("a@iocoder.cn", 5L),
+                        new SurveyQuestionStatRespVO.WordItem("33010219900101001X", 5L),
+                        new SurveyQuestionStatRespVO.WordItem("张三", 2L)));
+
+        // 调用
+        SurveyPrivacyUtils.hideTexts(Arrays.asList(choice, text));
+        // 断言：清空作答内容，只保留多次出现的普通词语
+        assertNull(choice.getWords());
+        assertNull(text.getTexts());
+        assertEquals(30L, text.getAnswerCount());
+        assertEquals(Arrays.asList("增加座位", "前 3 名"),
+                convertList(text.getWords(), SurveyQuestionStatRespVO.WordItem::getWord));
     }
 
     @Test

@@ -52,6 +52,9 @@ public class SurveySettingRespVO {
     @Schema(description = "开放数据同步 API，只读权限时为空")
     private SyncApi syncApi;
 
+    @Schema(description = "公开统计报表，只读权限时为空")
+    private ReportShare reportShare;
+
     @Schema(description = "测评设置")
     private SurveyEvaluationConfig evaluation;
 
@@ -208,6 +211,18 @@ public class SurveySettingRespVO {
 
         @Schema(description = "密钥，尚未生成时为空", example = "9f8e7d6c5b4a39281706f5e4d3c28a6f")
         private String apiKey;
+
+    }
+
+    @Schema(description = "公开统计报表")
+    @Data
+    public static class ReportShare {
+
+        @Schema(description = "是否开启", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+        private Boolean enabled;
+
+        @Schema(description = "访问密码，为空表示无需密码", example = "123456")
+        private String password;
 
     }
 

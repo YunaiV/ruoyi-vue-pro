@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveyS
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateChannelsReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateCollectReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateEvaluationReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateReportShareReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateShareQueriesReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateSyncApiReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksReqVO;
@@ -282,6 +283,16 @@ public class SurveyController {
     @PreAuthorize("@ss.hasPermission('survey:survey:update')")
     public CommonResult<Boolean> updateSyncApi(@Valid @RequestBody SurveySettingUpdateSyncApiReqVO updateReqVO) {
         surveyService.updateSyncApi(updateReqVO, getLoginUserId());
+        return success(true);
+    }
+
+    @PutMapping("/update-report-share")
+    @Operation(summary = "更新公开统计报表")
+    @PreAuthorize("@ss.hasPermission('survey:survey:update')")
+    @ApiAccessLog(sanitizeKeys = {"password"})
+    public CommonResult<Boolean> updateReportShare(
+            @Valid @RequestBody SurveySettingUpdateReportShareReqVO updateReqVO) {
+        surveyService.updateReportShare(updateReqVO, getLoginUserId());
         return success(true);
     }
 

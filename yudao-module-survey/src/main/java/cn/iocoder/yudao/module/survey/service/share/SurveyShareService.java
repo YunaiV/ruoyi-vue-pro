@@ -138,6 +138,25 @@ public interface SurveyShareService {
      */
     void updateQueryAnswer(@Valid SurveyShareQueryUpdateReqVO reqVO, String ip);
 
+    // ========== 公开统计报表 ==========
+
+    /**
+     * 获得公开统计报表的基本信息，不含统计数据；未开启时抛出异常
+     *
+     * @param code 问卷短码
+     * @return 公开统计报表
+     */
+    SurveyShareReportRespVO getReport(String code);
+
+    /**
+     * 获得公开统计报表的聚合数据，不含任何单份答卷的作答内容；未开启、密码不正确时抛出异常，后者计入失败次数
+     *
+     * @param reqVO 短码与访问密码
+     * @param ip 用户 IP
+     * @return 聚合数据
+     */
+    SurveyShareReportDataRespVO getReportData(@Valid SurveyShareReportDataReqVO reqVO, String ip);
+
     // ========== 开放数据同步 ==========
 
     /**

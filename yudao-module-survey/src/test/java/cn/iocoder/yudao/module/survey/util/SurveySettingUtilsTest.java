@@ -47,14 +47,17 @@ public class SurveySettingUtilsTest {
                 .setCaptchaAfterCount(2)
                 .setResultType(SurveyResultTypeEnum.REDIRECT.getType()).setRedirectUrl("https://www.iocoder.cn")
                 .setClosedMessage("已结束").setResultMessage("<p>谢谢</p><script>alert(1)</script>")
-                .setSyncApiEnabled(true).setSyncApiKey("sync-key");
+                .setSyncApiEnabled(true).setSyncApiKey("sync-key")
+                .setReportShareEnabled(true).setReportSharePassword("report-pwd");
 
         // 调用
         SurveyDO.Collect result = SurveySettingUtils.buildPortableCollect(collect);
-        // 断言：去掉访问密码与数据同步 API 密钥，文案清洗，其余保留；不修改入参
+        // 断言：去掉访问密码、数据同步 API 密钥与公开统计报表，文案清洗，其余保留；不修改入参
         assertNull(result.getPassword());
         assertNull(result.getSyncApiEnabled());
         assertNull(result.getSyncApiKey());
+        assertNull(result.getReportShareEnabled());
+        assertNull(result.getReportSharePassword());
         assertTrue(result.getCaptchaEnabled());
         assertFalse(result.getOwnerMailEnabled());
         assertEquals(SurveyIpLimitPeriodEnum.DAY.getPeriod(), result.getIpLimitPeriod());

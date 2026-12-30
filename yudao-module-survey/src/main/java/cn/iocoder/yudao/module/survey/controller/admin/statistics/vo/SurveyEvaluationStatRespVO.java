@@ -94,6 +94,9 @@ public class SurveyEvaluationStatRespVO {
         @Schema(description = "平均得分；没有样本时为空", example = "15.2")
         private BigDecimal avgScore;
 
+        @Schema(description = "满分，即理论最高分", example = "20")
+        private BigDecimal maxScore;
+
         @Schema(description = "平均得分率，0 至 100；没有样本时为空", example = "76")
         private BigDecimal avgRate;
 

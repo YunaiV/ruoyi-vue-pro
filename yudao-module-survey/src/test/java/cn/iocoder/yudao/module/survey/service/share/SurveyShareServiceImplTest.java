@@ -20,12 +20,19 @@ import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQuery
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryUpdateReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportDataReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportDataRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSubmitReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerPageReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncFieldsRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareUploadReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyQuestionStatRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsOverviewRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsTrendRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyTextStatRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyOptionQuotaDO;
@@ -56,6 +63,7 @@ import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionResp
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
+import cn.iocoder.yudao.module.survey.service.statistics.bo.SurveyStatisticsReportRespBO;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaServiceImpl;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyRespondentService;
@@ -85,6 +93,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -93,6 +102,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.survey.dal.redis.RedisKeyConstants.PREVIEW_TOKEN;
+import static cn.iocoder.yudao.module.survey.dal.redis.RedisKeyConstants.SHARE_FAIL;
 import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.survey.service.answer.SurveySubmitTestData.*;
 import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.OTHER_TENANT_ID;
@@ -112,8 +122,7 @@ import static org.mockito.Mockito.*;
         SurveyAnswerUpdateServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyShareFailRedisDAO.class,
         SurveyIpLimitRedisDAO.class, SurveyAnswerDraftRedisDAO.class, SurveyPreviewTokenRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
 @ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，连表查询按返回类型映射时需要
-@MockitoBean(types = {SurveyWebhookLogService.class, SurveyStatisticsService.class,
-        SurveyGroupService.class, SurveyTemplateService.class, SurveyAiClient.class, AdminUserApi.class,
+@MockitoBean(types = {SurveyWebhookLogService.class, SurveyGroupService.class, SurveyTemplateService.class, SurveyAiClient.class, AdminUserApi.class,
         DeptApi.class, FileApi.class, MailSendApi.class, WebProperties.class})
 @TestPropertySource(properties = "spring.servlet.multipart.max-file-size=16MB")
 public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
@@ -126,6 +135,10 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
      * 数据同步 API 的密钥
      */
     private static final String SYNC_API_KEY = "0123456789abcdef0123456789abcdef";
+    /**
+     * 公开统计报表的访问密码
+     */
+    private static final String REPORT_PASSWORD = "report-pwd";
 
     @Resource
     private SurveyShareServiceImpl shareService;
@@ -149,6 +162,8 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     private SurveyVersionService versionService;
     @MockitoBean
     private SurveyRespondentService respondentService;
+    @MockitoBean
+    private SurveyStatisticsService statisticsService;
     @MockitoBean
     private TenantCommonApi tenantCommonApi;
     @MockitoBean
@@ -1188,6 +1203,167 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言：其它 IP 不受影响
         assertNotNull(shareService.getSyncFields(survey.getCode(), SYNC_API_KEY, randomIp()));
+    }
+
+    @Test
+    public void testGetReport_success() {
+        // mock 数据：内部问卷设置了密码，已暂停的问卷没有密码
+        SurveyDO internal = createSurvey(buildReportSurvey(REPORT_PASSWORD).setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode()));
+        SurveyDO paused = createSurvey(buildReportSurvey(null).setStatus(SurveyStatusEnum.PAUSED.getStatus()));
+
+        // 调用：请求没有租户上下文
+        SurveyShareReportRespVO respVO = shareService.getReport(internal.getCode());
+        // 断言：不返回密码，不累计浏览数
+        assertEquals(internal.getCode(), respVO.getCode());
+        assertEquals(versionService.getVersion(internal.getId(), VERSION).getTitle(), respVO.getTitle());
+        assertFalse(respVO.getAnonymous());
+        assertTrue(respVO.getHasPassword());
+        assertFalse(JsonUtils.toJsonString(respVO).contains(REPORT_PASSWORD));
+        assertNull(TenantContextHolder.getTenantId());
+        TenantUtils.execute(OTHER_TENANT_ID, () -> {
+            assertEquals(internal.getViewCount(), surveyMapper.selectById(internal.getId()).getViewCount());
+        });
+
+        // 调用，并断言
+        assertFalse(shareService.getReport(paused.getCode()).getHasPassword());
+    }
+
+    @Test
+    public void testGetReport_closed() {
+        // mock 数据：从未设置、已关闭
+        SurveyDO unset = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        SurveyDO closed = createSurvey(buildSurvey(new SurveyDO.Collect().setReportShareEnabled(false)
+                .setReportSharePassword(REPORT_PASSWORD)));
+
+        // 调用，并断言异常：密码正确也不能查看
+        for (SurveyDO survey : Arrays.asList(unset, closed)) {
+            assertServiceException(() -> shareService.getReport(survey.getCode()), SHARE_REPORT_CLOSED);
+            assertServiceException(() -> shareService.getReportData(buildReportDataReqVO(survey, REPORT_PASSWORD), ip),
+                    SHARE_REPORT_CLOSED);
+        }
+        verify(statisticsService, never()).getPublicReport(any());
+    }
+
+    @Test
+    public void testGetReport_status() {
+        // mock 数据
+        SurveyDO draft = createSurvey(buildReportSurvey(null).setStatus(SurveyStatusEnum.DRAFT.getStatus()).setVersion(null));
+        SurveyDO recycled = createSurvey(buildReportSurvey(null).setStatus(SurveyStatusEnum.RECYCLED.getStatus()));
+        SurveyDO survey = createSurvey(buildReportSurvey(null));
+
+        // 调用，并断言异常：不存在、未发布、在回收站中
+        assertServiceException(() -> shareService.getReport("notExists"), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.getReport(draft.getCode()), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.getReport(recycled.getCode()), SHARE_CODE_INVALID);
+
+        // mock 方法：租户停用
+        doThrow(new ServiceException(1, "租户已停用")).when(tenantCommonApi).validateTenant(eq(OTHER_TENANT_ID));
+
+        // 调用，并断言异常
+        assertServiceException(() -> shareService.getReportData(buildReportDataReqVO(survey, null), ip), SHARE_CODE_INVALID);
+    }
+
+    @Test
+    public void testGetReportData_withoutPassword() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildReportSurvey(null));
+        // mock 方法：有渠道分布、文本题的作答内容与高频词
+        SurveyStatisticsReportRespBO report = buildReport();
+        when(statisticsService.getPublicReport(argThat(item -> survey.getId().equals(item.getId())))).thenReturn(report);
+
+        // 调用
+        SurveyShareReportDataRespVO respVO = shareService.getReportData(buildReportDataReqVO(survey, null), ip);
+        // 断言：聚合数据
+        assertEquals(versionService.getVersion(survey.getId(), VERSION).getTitle(), respVO.getTitle());
+        assertFalse(respVO.getAnonymous());
+        assertEquals(5L, respVO.getAnswerCount());
+        assertEquals(5L, respVO.getOverview().getAnswerCount());
+        assertEquals(1, respVO.getTrend().size());
+        assertNull(respVO.getEvaluation());
+        // 断言：文本题只保留作答人数与可公开的高频词
+        SurveyQuestionStatRespVO stat = respVO.getQuestions().get(0);
+        assertEquals(5L, stat.getAnswerCount());
+        assertNull(stat.getTexts());
+        assertEquals(Collections.singletonList(new SurveyQuestionStatRespVO.WordItem("增加座位", 5L)), stat.getWords());
+        // 断言：不包含作答原文、姓名、电话与渠道
+        String json = JsonUtils.toJsonString(respVO);
+        for (String secret : Arrays.asList("请联系张三", "张三", "13800138000", "内部推广")) {
+            assertFalse(json.contains(secret), secret);
+        }
+    }
+
+    @Test
+    public void testGetReportData_password() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildReportSurvey(REPORT_PASSWORD));
+        // mock 方法
+        when(statisticsService.getPublicReport(any())).thenAnswer(invocation -> buildReport());
+
+        // 调用，并断言异常：没有密码、密码错误
+        assertServiceException(() -> shareService.getReportData(buildReportDataReqVO(survey, null), ip), SHARE_PASSWORD_ERROR);
+        assertServiceException(() -> shareService.getReportData(buildReportDataReqVO(survey, "wrong"), ip), SHARE_PASSWORD_ERROR);
+        verify(statisticsService, never()).getPublicReport(any());
+
+        // 调用
+        SurveyShareReportDataRespVO respVO = shareService.getReportData(buildReportDataReqVO(survey, REPORT_PASSWORD), ip);
+        // 断言：不返回密码
+        assertEquals(5L, respVO.getAnswerCount());
+        assertFalse(JsonUtils.toJsonString(respVO).contains(REPORT_PASSWORD));
+    }
+
+    @Test
+    public void testGetReportData_rateLimited() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildReportSurvey(REPORT_PASSWORD));
+        // 准备参数
+        SurveyShareReportDataReqVO wrongReqVO = buildReportDataReqVO(survey, "wrong");
+        SurveyShareReportDataReqVO reqVO = buildReportDataReqVO(survey, REPORT_PASSWORD);
+        // mock 方法
+        when(statisticsService.getPublicReport(any())).thenAnswer(invocation -> buildReport());
+
+        // 调用：失败 9 次后成功一次，清除失败次数
+        for (int i = 0; i < 9; i++) {
+            assertServiceException(() -> shareService.getReportData(wrongReqVO, ip), SHARE_PASSWORD_ERROR);
+        }
+        shareService.getReportData(reqVO, ip);
+
+        // 调用，并断言异常：重新计数，失败 10 次后锁定 15 分钟，密码正确也不能查看
+        for (int i = 0; i < 10; i++) {
+            assertServiceException(() -> shareService.getReportData(wrongReqVO, ip), SHARE_PASSWORD_ERROR);
+        }
+        assertServiceException(() -> shareService.getReportData(reqVO, ip), SHARE_RATE_LIMITED);
+        // 断言：锁定时长
+        Long expire = stringRedisTemplate.getExpire(String.format(SHARE_FAIL, "report", survey.getId() + ":" + ip));
+        assertTrue(expire > 14 * 60 && expire <= 15 * 60, String.valueOf(expire));
+
+        // 调用，并断言：其它 IP 不受影响
+        assertNotNull(shareService.getReportData(reqVO, randomIp()));
+    }
+
+    /**
+     * 构建已开启公开统计报表的问卷
+     */
+    private static SurveyDO buildReportSurvey(String password) {
+        return buildSurvey(new SurveyDO.Collect().setReportShareEnabled(true).setReportSharePassword(password));
+    }
+
+    private static SurveyShareReportDataReqVO buildReportDataReqVO(SurveyDO survey, String password) {
+        return new SurveyShareReportDataReqVO().setCode(survey.getCode()).setPassword(password);
+    }
+
+    /**
+     * 构建统计报告：一道文本题，包含作答内容与高频词
+     */
+    private static SurveyStatisticsReportRespBO buildReport() {
+        SurveyStatisticsOverviewRespVO overview = new SurveyStatisticsOverviewRespVO().setAnonymous(false).setAnswerCount(5L)
+                .setChannels(Collections.singletonList(new SurveyStatisticsOverviewRespVO.Item("inner", "内部推广", 5L)));
+        SurveyQuestionStatRespVO stat = new SurveyQuestionStatRespVO().setQuestionKey("q_name").setAnswerCount(5L)
+                .setTexts(Collections.singletonList(new SurveyTextStatRespVO(1L, "请联系张三", LocalDateTime.now())))
+                .setWords(Arrays.asList(new SurveyQuestionStatRespVO.WordItem("增加座位", 5L),
+                        new SurveyQuestionStatRespVO.WordItem("13800138000", 3L),
+                        new SurveyQuestionStatRespVO.WordItem("张三", 1L)));
+        return new SurveyStatisticsReportRespBO().setOverview(overview).setQuestions(Collections.singletonList(stat))
+                .setTrends(Collections.singletonList(new SurveyStatisticsTrendRespVO(LocalDateTime.now(), 5L)));
     }
 
     /**

@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.survey.service.statistics;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
@@ -9,6 +10,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyCross
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyEvaluationStatRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyQuestionStatRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsCrossReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsExportWordReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsOverviewRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsTrendReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsTrendRespVO;
@@ -32,6 +34,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUti
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryService;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
+import cn.iocoder.yudao.module.survey.service.statistics.bo.SurveyStatisticsReportRespBO;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyRespondentService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
@@ -39,6 +42,7 @@ import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
 import cn.iocoder.yudao.module.survey.util.SurveyClientInfoUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyItemUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyPrivacyUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyReportExportUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyRespondentUtils;
 import cn.iocoder.yudao.module.survey.util.SurveySettingUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyStatUtils;
@@ -96,6 +100,10 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
      * 按小时查询趋势时的最大小时数
      */
     private static final int TREND_MAX_HOURS = 3 * 24;
+    /**
+     * 统计报告中，回收趋势的天数，包含今天
+     */
+    private static final int REPORT_TREND_DAYS = 30;
 
     @Resource
     private SurveyPermissionService permissionService;
@@ -118,7 +126,15 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
     @Override
     public SurveyStatisticsOverviewRespVO getOverview(Long surveyId, Long userId) {
         SurveyDO survey = permissionService.validateSurveyReadable(surveyId, userId);
+        return buildOverview(survey);
+    }
+
+    /**
+     * 构建数据概览
+     */
+    private SurveyStatisticsOverviewRespVO buildOverview(SurveyDO survey) {
         // 1. 答卷数、浏览数、回收率
+        Long surveyId = survey.getId();
         Integer validStatus = SurveyAnswerStatusEnum.VALID.getStatus();
         SurveyStatisticsOverviewRespVO respVO = new SurveyStatisticsOverviewRespVO()
                 .setAnonymous(answerQueryService.isAnonymousSurvey(surveyId))
@@ -221,13 +237,28 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
         validateTrend(reqVO.getSurveyId(), byHour, beginTime, lastTime);
 
         // 2. 统计
+        return buildTrendList(reqVO.getSurveyId(), beginTime, lastTime, unit);
+    }
+
+    /**
+     * 构建回收趋势
+     *
+     * @param surveyId 问卷编号
+     * @param beginTime 首个时间，已按粒度取整
+     * @param lastTime 最后一个时间，已按粒度取整
+     * @param unit 粒度
+     * @return 趋势列表，按时间升序
+     */
+    private List<SurveyStatisticsTrendRespVO> buildTrendList(Long surveyId, LocalDateTime beginTime,
+                                                             LocalDateTime lastTime, ChronoUnit unit) {
+        // 1. 统计
         Map<LocalDateTime, Long> countMap = new HashMap<>();
-        SurveyAnswerQueryReqBO query = buildValidQuery(reqVO.getSurveyId())
+        SurveyAnswerQueryReqBO query = buildValidQuery(surveyId)
                 .setEndTime(new LocalDateTime[]{beginTime, lastTime.plus(1, unit).minusSeconds(1)});
         answerQueryService.forEachSimpleAnswerBatch(query, answers -> answers.forEach(answer ->
                 countMap.merge(answer.getEndTime().truncatedTo(unit), 1L, Long::sum)));
 
-        // 3. 补零
+        // 2. 补零
         List<SurveyStatisticsTrendRespVO> trends = new ArrayList<>();
         for (LocalDateTime time = beginTime; !time.isAfter(lastTime); time = time.plus(1, unit)) {
             trends.add(new SurveyStatisticsTrendRespVO(time, countMap.getOrDefault(time, 0L)));
@@ -261,10 +292,17 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
     @Override
     public List<SurveyQuestionStatRespVO> getQuestionStatList(Long surveyId, Collection<String> questionKeys, Long userId) {
         permissionService.validateSurveyReadable(surveyId, userId);
-        // 1. 分题统计，列表类题目同时收集最近的作答内容与高频词
         Map<String, SurveyMergedQuestionRespBO> questionMap = versionService.getMergedQuestionMap(surveyId);
         List<SurveyMergedQuestionRespBO> questions = convertList(new LinkedHashSet<>(questionKeys),
                 key -> validateQuestionExists(questionMap, key));
+        return buildQuestionStatList(surveyId, questions);
+    }
+
+    /**
+     * 构建分题统计，一次读取全部答卷，不限制题目数量
+     */
+    private List<SurveyQuestionStatRespVO> buildQuestionStatList(Long surveyId, List<SurveyMergedQuestionRespBO> questions) {
+        // 1. 分题统计，列表类题目同时收集最近的作答内容与高频词
         SurveyQuestionStatBuilder builder = new SurveyQuestionStatBuilder(questions, getMultiChoiceKeys(surveyId));
         boolean anonymous = answerQueryService.isAnonymousSurvey(surveyId);
         List<SurveyTextStatBuilder> textBuilders = convertList(questions,
@@ -380,7 +418,14 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
     @Override
     public SurveyEvaluationStatRespVO getEvaluationStat(Long surveyId, Long userId) {
         permissionService.validateSurveyReadable(surveyId, userId);
-        SurveyEvaluationStatBuilder builder = new SurveyEvaluationStatBuilder(getEvaluationSchemaList(surveyId));
+        return buildEvaluationStat(surveyId, getEvaluationSchemaList(surveyId));
+    }
+
+    /**
+     * 构建测评汇总
+     */
+    private SurveyEvaluationStatRespVO buildEvaluationStat(Long surveyId, List<SurveySchema> schemas) {
+        SurveyEvaluationStatBuilder builder = new SurveyEvaluationStatBuilder(schemas);
         answerQueryService.forEachValidAnswer(surveyId, (answer, schema) -> {
             if (answer.getTotalScore() != null) {
                 builder.add(SurveyItemUtils.buildItemList(answer, schema, true));
@@ -395,6 +440,52 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
     private List<SurveySchema> getEvaluationSchemaList(Long surveyId) {
         return filterList(versionService.getSchemaList(surveyId), schema -> schema.getEvaluation() != null
                 && Boolean.TRUE.equals(schema.getEvaluation().getEnabled()));
+    }
+
+    // ==================== 统计报告 ====================
+
+    @Override
+    public byte[] exportWordReport(SurveyStatisticsExportWordReqVO reqVO, Long userId) {
+        // 1. 校验
+        SurveyDO survey = permissionService.validateSurveyReadable(reqVO.getSurveyId(), userId);
+
+        // 2. 统计并生成文档
+        SurveyStatisticsReportRespBO report = buildReport(survey, !Boolean.FALSE.equals(reqVO.getShowRemoved()));
+        return SurveyReportExportUtils.buildDocx(survey, report, Boolean.TRUE.equals(reqVO.getHideEmpty()),
+                reqVO.getChartImages());
+    }
+
+    @Override
+    @Cacheable(cacheNames = "survey:public_report#10s", key = "#survey.id")
+    public SurveyStatisticsReportRespBO getPublicReport(SurveyDO survey) {
+        return buildReport(survey, false);
+    }
+
+    /**
+     * 构建统计报告
+     *
+     * @param survey 问卷
+     * @param showRemoved 是否包含已删除的题目
+     * @return 统计报告
+     */
+    private SurveyStatisticsReportRespBO buildReport(SurveyDO survey, boolean showRemoved) {
+        // 1. 概览与近期趋势
+        Long surveyId = survey.getId();
+        LocalDateTime today = LocalDate.now().atStartOfDay();
+        SurveyStatisticsReportRespBO report = new SurveyStatisticsReportRespBO().setOverview(buildOverview(survey))
+                .setTrends(buildTrendList(surveyId, today.minusDays(REPORT_TREND_DAYS - 1L), today, ChronoUnit.DAYS));
+
+        // 2. 分题统计
+        List<SurveyMergedQuestionRespBO> questions = filterList(versionService.getMergedQuestionMap(surveyId).values(),
+                merged -> showRemoved || !Boolean.TRUE.equals(merged.getRemoved()));
+        report.setQuestions(buildQuestionStatList(surveyId, questions));
+
+        // 3. 测评汇总
+        List<SurveySchema> schemas = getEvaluationSchemaList(surveyId);
+        if (CollUtil.isNotEmpty(schemas)) {
+            report.setEvaluation(buildEvaluationStat(surveyId, schemas));
+        }
+        return report;
     }
 
     // ==================== 首页 ====================

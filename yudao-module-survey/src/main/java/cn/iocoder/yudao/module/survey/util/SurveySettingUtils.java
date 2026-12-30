@@ -268,7 +268,7 @@ public class SurveySettingUtils {
     }
 
     /**
-     * 构建可迁移到其他问卷的收集设置：去掉访问密码与数据同步 API 密钥，不合法的取值恢复默认
+     * 构建可迁移到其他问卷的收集设置：去掉访问密码、数据同步 API 密钥与公开统计报表，不合法的取值恢复默认
      *
      * @param collect 收集设置，可为空；不会被修改
      * @return 新的收集设置
@@ -282,7 +282,7 @@ public class SurveySettingUtils {
             return result;
         }
 
-        // 2. 复制开关与文案；访问密码、数据同步 API 的开关与密钥不复制，文案重新清洗
+        // 2. 复制开关与文案；访问密码、数据同步 API 与公开统计报表的开关和密钥不复制，文案重新清洗
         result.setCaptchaEnabled(Boolean.TRUE.equals(collect.getCaptchaEnabled()))
                 .setOwnerMailEnabled(Boolean.TRUE.equals(collect.getOwnerMailEnabled()))
                 .setClosedMessage(cleanMessage(collect.getClosedMessage()))
@@ -353,7 +353,7 @@ public class SurveySettingUtils {
      *
      * @param survey 问卷
      * @param permissionLevel 用户的权限级别
-     * @return 投放设置；只读权限时不返回 Webhook、公开查询与数据同步 API
+     * @return 投放设置；只读权限时不返回 Webhook、公开查询、数据同步 API 与公开统计报表
      */
     public static SurveySettingRespVO buildSetting(SurveyDO survey, Integer permissionLevel) {
         // 1. 收集设置与投放渠道
@@ -370,7 +370,7 @@ public class SurveySettingUtils {
                         channel -> BeanUtils.toBean(channel, SurveySettingRespVO.Channel.class)))
                 .setEvaluation(survey.getContent().getEvaluation())
                 .setPermissionLevel(permissionLevel);
-        // 2. Webhook、公开查询与数据同步 API 会把答卷提供给外部，只读时不返回
+        // 2. Webhook、公开查询、数据同步 API 与公开统计报表会把数据提供给外部，只读时不返回
         if (!SurveyPermissionLevelEnum.canWrite(permissionLevel)) {
             return respVO;
         }
@@ -381,7 +381,10 @@ public class SurveySettingUtils {
                         shareQuery -> BeanUtils.toBean(shareQuery, SurveySettingRespVO.ShareQuery.class)
                                 .setHasPassword(StrUtil.isNotEmpty(shareQuery.getPassword()))))
                 .setSyncApi(new SurveySettingRespVO.SyncApi().setEnabled(Boolean.TRUE.equals(collect.getSyncApiEnabled()))
-                        .setApiKey(collect.getSyncApiKey()));
+                        .setApiKey(collect.getSyncApiKey()))
+                .setReportShare(new SurveySettingRespVO.ReportShare()
+                        .setEnabled(Boolean.TRUE.equals(collect.getReportShareEnabled()))
+                        .setPassword(collect.getReportSharePassword()));
     }
 
     /**

@@ -1,31 +1,38 @@
 package cn.iocoder.yudao.module.survey.controller.admin.statistics;
 
+import cn.hutool.core.io.file.FileNameUtil;
+import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
+import cn.iocoder.yudao.framework.common.enums.ContentTypeEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyCrossStatRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyEvaluationStatRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyQuestionStatRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsCrossReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsExportWordReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsOverviewRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsTrendReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsTrendRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyTextStatRespVO;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
+import java.io.IOException;
 import java.util.List;
 
+import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
@@ -37,6 +44,8 @@ public class SurveyStatisticsController {
 
     @Resource
     private SurveyStatisticsService statisticsService;
+    @Resource
+    private SurveyService surveyService;
 
     @GetMapping("/overview")
     @Operation(summary = "查询数据概览")
@@ -91,6 +100,18 @@ public class SurveyStatisticsController {
     @PreAuthorize("@ss.hasPermission('survey:answer:query')")
     public CommonResult<SurveyEvaluationStatRespVO> getEvaluationStat(@RequestParam("surveyId") Long surveyId) {
         return success(statisticsService.getEvaluationStat(surveyId, getLoginUserId()));
+    }
+
+    @PostMapping("/export-word")
+    @Operation(summary = "导出 Word 统计报告")
+    @PreAuthorize("@ss.hasPermission('survey:answer:export')")
+    @ApiAccessLog(operateType = EXPORT, sanitizeKeys = {"chartImages"}) // 图片内容过大，不记录到访问日志
+    public void exportWordReport(@Valid @RequestBody SurveyStatisticsExportWordReqVO reqVO,
+                                 HttpServletResponse response) throws IOException {
+        SurveyDO survey = surveyService.getSurvey(reqVO.getSurveyId(), getLoginUserId());
+        byte[] content = statisticsService.exportWordReport(reqVO, getLoginUserId());
+        ServletUtils.writeAttachment(response, FileNameUtil.cleanInvalid(survey.getTitle()) + "_统计报告.docx",
+                ContentTypeEnum.DOCX.getType(), content);
     }
 
 }

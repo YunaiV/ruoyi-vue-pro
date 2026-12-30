@@ -16,6 +16,9 @@ import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQuery
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryUpdateReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportDataReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportDataRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSubmitReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerPageReqVO;
@@ -146,6 +149,22 @@ public class SurveyShareController {
     public CommonResult<Boolean> updateQueryAnswer(@Valid @RequestBody SurveyShareQueryUpdateReqVO reqVO) {
         shareService.updateQueryAnswer(reqVO, getClientIP());
         return success(true);
+    }
+
+    // ========== 公开统计报表 ==========
+
+    @GetMapping("/report/get")
+    @Operation(summary = "查询公开统计报表")
+    @Parameter(name = "code", description = "问卷短码", required = true, example = "aB3dE6gH")
+    public CommonResult<SurveyShareReportRespVO> getReport(@RequestParam("code") String code) {
+        return success(shareService.getReport(code));
+    }
+
+    @PostMapping("/report/data")
+    @Operation(summary = "查询公开统计报表的聚合数据")
+    public CommonResult<SurveyShareReportDataRespVO> getReportData(
+            @Valid @RequestBody SurveyShareReportDataReqVO reqVO) {
+        return success(shareService.getReportData(reqVO, getClientIP()));
     }
 
     // ========== 开放数据同步 ==========

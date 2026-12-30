@@ -165,15 +165,29 @@ public class SurveyEvaluationStatBuilder {
     private List<SurveyEvaluationStatRespVO.Dimension> buildDimensions() {
         Set<String> latestKeys = convertSet(schemas.get(0).getEvaluation().getDimensions(),
                 SurveyEvaluationDimension::getKey);
+        Map<String, BigDecimal> maxScoreMap = getDimensionMaxScoreMap();
         List<SurveyEvaluationStatRespVO.Dimension> dimensions = new ArrayList<>();
         getDimensionNameMap().forEach((key, name) -> {
             BigDecimal avgScore = getDimensionAvg(key, COLUMN_SCORE);
             if (latestKeys.contains(key) || avgScore != null) {
-                dimensions.add(new SurveyEvaluationStatRespVO.Dimension(key, name, avgScore,
+                dimensions.add(new SurveyEvaluationStatRespVO.Dimension(key, name, avgScore, maxScoreMap.get(key),
                         getDimensionAvg(key, COLUMN_RATE)));
             }
         });
         return dimensions;
+    }
+
+    /**
+     * 获得各版本的测评维度满分，同一维度取首个版本的满分
+     */
+    private Map<String, BigDecimal> getDimensionMaxScoreMap() {
+        Map<String, BigDecimal> maxScores = new HashMap<>();
+        for (SurveySchema schema : schemas) {
+            for (SurveyScoreResult.Dimension dimension : CollUtil.emptyIfNull(SurveyScoreEngine.range(schema).getDimensions())) {
+                maxScores.putIfAbsent(dimension.getKey(), dimension.getMax());
+            }
+        }
+        return maxScores;
     }
 
     /**

@@ -21,6 +21,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveyS
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateChannelsReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateCollectReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateEvaluationReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateReportShareReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateShareQueriesReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateSyncApiReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksReqVO;
@@ -477,6 +478,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyDO source = buildSurvey().setStatus(SurveyStatusEnum.COLLECTING.getStatus()).setVersion(3)
                 .setAnswerCount(5).setViewCount(9).setAccessMode(SurveyAccessModeEnum.PASSWORD.getMode())
                 .setCollect(new SurveyDO.Collect().setPassword("abc123").setSyncApiEnabled(true).setSyncApiKey("sync-key")
+                        .setReportShareEnabled(true).setReportSharePassword("report-pwd")
                         .setResultType(SurveyResultTypeEnum.THANKS.getType()).setResultMessage("感谢"))
                 .setChannels(Collections.singletonList(new SurveyDO.Channel().setCode("wechat").setName("公众号")))
                 .setWebhooks(Collections.singletonList(new SurveyDO.Webhook().setId("w_1").setSecret("SEC123")))
@@ -496,8 +498,10 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(0, copy.getViewCount());
         // 断言：内容一致
         assertEquals(surveyMapper.selectById(id).getContent(), copy.getContent());
-        // 断言：密码、数据同步 API、推送与公开查询不复制
+        // 断言：密码、数据同步 API、公开统计报表、推送与公开查询不复制
         assertNull(copy.getCollect().getPassword());
+        assertNull(copy.getCollect().getReportShareEnabled());
+        assertNull(copy.getCollect().getReportSharePassword());
         assertNull(copy.getCollect().getSyncApiEnabled());
         assertNull(copy.getCollect().getSyncApiKey());
         assertEquals("感谢", copy.getCollect().getResultMessage());
@@ -1927,6 +1931,62 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testUpdateReportShare_success() {
+        // mock 数据：已发布，并已回收 5 份答卷；已设置访问密码
+        createSettingSurvey();
+        surveyMapper.updateById(new SurveyDO().setId(settingSurvey.getId())
+                .setCollect(new SurveyDO.Collect().setPassword("123456").setSyncApiKey("sync-key")));
+        // 准备参数
+        SurveySettingUpdateReportShareReqVO reqVO = new SurveySettingUpdateReportShareReqVO()
+                .setSurveyId(settingSurvey.getId()).setEnabled(true).setPassword(" 报表 pwd ");
+
+        // 调用：开启并设置密码
+        surveyService.updateReportShare(reqVO, OWNER_ID);
+        // 断言：密码原样保存，其它收集设置不变
+        SurveyDO.Collect collect = getSurvey().getCollect();
+        assertTrue(collect.getReportShareEnabled());
+        assertEquals(" 报表 pwd ", collect.getReportSharePassword());
+        assertEquals("123456", collect.getPassword());
+        assertEquals("sync-key", collect.getSyncApiKey());
+
+        for (String password : new String[]{null, "", "  "}) {
+            // 调用：关闭并清空密码
+            surveyService.updateReportShare(reqVO.setEnabled(false).setPassword(password), OWNER_ID);
+            // 断言
+            assertFalse(getSurvey().getCollect().getReportShareEnabled());
+            assertNull(getSurvey().getCollect().getReportSharePassword());
+        }
+        verify(permissionService, times(4)).validateSurveyWritable(settingSurvey.getId(), OWNER_ID);
+    }
+
+    @Test
+    public void testUpdateReportShare_noPermission() {
+        // mock 数据：已发布，并已回收 5 份答卷；只读协作者
+        createSettingSurvey();
+        permissionMapper.insert(new SurveyPermissionDO().setSurveyId(settingSurvey.getId()).setUserId(OTHER_USER_ID)
+                .setLevel(SurveyPermissionLevelEnum.READ.getLevel()));
+
+        // 调用，并断言异常
+        assertThrows(ServiceException.class, () -> surveyService.updateReportShare(
+                new SurveySettingUpdateReportShareReqVO().setSurveyId(settingSurvey.getId()).setEnabled(true),
+                OTHER_USER_ID));
+    }
+
+    @Test
+    public void testUpdateCollect_reportShare() {
+        // mock 数据：已发布，并已回收 5 份答卷；已开启公开统计报表
+        createSettingSurvey();
+        surveyMapper.updateById(new SurveyDO().setId(settingSurvey.getId())
+                .setCollect(new SurveyDO.Collect().setReportShareEnabled(true).setReportSharePassword("report-pwd")));
+
+        // 调用
+        surveyService.updateCollect(buildCollectReqVO(), OWNER_ID);
+        // 断言：开关与密码不被覆盖
+        assertTrue(getSurvey().getCollect().getReportShareEnabled());
+        assertEquals("report-pwd", getSurvey().getCollect().getReportSharePassword());
+    }
+
+    @Test
     public void testUpdateWebhooks_invalid() {
         // mock 数据：已发布，并已回收 5 份答卷
         createSettingSurvey();
@@ -2129,7 +2189,8 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         createSettingSurvey();
         // mock 数据
         surveyMapper.updateById(new SurveyDO().setId(settingSurvey.getId())
-                .setCollect(new SurveyDO.Collect().setPassword("collect-pwd").setSyncApiEnabled(true).setSyncApiKey("sync-key-5678"))
+                .setCollect(new SurveyDO.Collect().setPassword("collect-pwd").setSyncApiEnabled(true).setSyncApiKey("sync-key-5678")
+                        .setReportShareEnabled(true).setReportSharePassword("report-pwd-9"))
                 .setWebhooks(Collections.singletonList(new SurveyDO.Webhook().setId("w_1").setName("推送")
                         .setPreset(SurveyWebhookPresetEnum.GENERIC.getPreset()).setUrl(URL).setSecret("secret-1234")))
                 .setShareQueries(Collections.singletonList(
@@ -2148,6 +2209,8 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals("POST", respVO.getWebhooks().get(0).getMethod());
         assertTrue(respVO.getSyncApi().getEnabled());
         assertEquals("sync-key-5678", respVO.getSyncApi().getApiKey());
+        assertTrue(respVO.getReportShare().getEnabled());
+        assertEquals("report-pwd-9", respVO.getReportShare().getPassword());
         assertTrue(respVO.getShareQueries().get(0).getHasPassword());
 
         // mock 数据：只读协作者
@@ -2156,11 +2219,12 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用
         respVO = surveyService.getSurveySetting(settingSurvey.getId(), OTHER_USER_ID);
-        // 断言：不返回推送、公开查询与数据同步 API，也不包含任何地址与密钥
+        // 断言：不返回推送、公开查询、数据同步 API 与公开统计报表，也不包含任何地址与密钥
         String readJson = JsonUtils.toJsonString(respVO);
-        for (String secret : Arrays.asList("collect-pwd", URL, "secret-1234", "query-pwd", "sync-key-5678")) {
+        for (String secret : Arrays.asList("collect-pwd", URL, "secret-1234", "query-pwd", "sync-key-5678", "report-pwd-9")) {
             assertFalse(readJson.contains(secret), secret);
         }
+        assertNull(respVO.getReportShare());
         assertNull(respVO.getWebhooks());
         assertNull(respVO.getShareQueries());
         assertNull(respVO.getSyncApi());

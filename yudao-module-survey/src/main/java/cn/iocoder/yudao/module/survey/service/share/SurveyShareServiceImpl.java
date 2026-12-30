@@ -19,12 +19,16 @@ import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQuery
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryUpdateReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportDataReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportDataRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSubmitReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerPageReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncFieldsRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareUploadReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsOverviewRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
@@ -53,6 +57,8 @@ import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyCollectStateRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
+import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
+import cn.iocoder.yudao.module.survey.service.statistics.bo.SurveyStatisticsReportRespBO;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyRespondentService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
@@ -92,10 +98,10 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 
 /**
- * 问卷分享 Service 实现类：公开填报、草稿预览、公开查询、开放数据同步
+ * 问卷分享 Service 实现类：公开填报、草稿预览、公开查询、公开统计报表、开放数据同步
  *
  * 除生成预览令牌外无需登录，由短码、查询码或预览令牌定位问卷，切换到问卷所属租户后执行。
- * 公开填报、公开查询会校验门禁，并拒绝内部问卷；开放数据同步只校验密钥，不限制访问模式
+ * 公开填报、公开查询会校验门禁，并拒绝内部问卷；公开统计报表只校验报表密码，开放数据同步只校验密钥，都不限制访问模式
  *
  * @author 芋道源码
  */
@@ -134,6 +140,15 @@ public class SurveyShareServiceImpl implements SurveyShareService {
      */
     private static final Duration SYNC_IP_LOCK_DURATION = Duration.ofMinutes(15);
 
+    /**
+     * 单 IP 对单个问卷的公开统计报表密码失败上限
+     */
+    private static final int REPORT_IP_MAX_FAIL_COUNT = 10;
+    /**
+     * 单 IP 对单个问卷的公开统计报表密码失败次数的统计时长；达到上限后，到期前不能再查看
+     */
+    private static final Duration REPORT_IP_LOCK_DURATION = Duration.ofMinutes(15);
+
     @Resource
     private SurveyShareFailRedisDAO shareFailRedisDAO;
     @Resource
@@ -151,6 +166,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     private SurveyAnswerUpdateService answerUpdateService;
     @Resource
     private SurveyOptionQuotaService optionQuotaService;
+    @Resource
+    private SurveyStatisticsService statisticsService;
     @Autowired(required = false) // 由于 yudao.captcha.enable 配置项，可以关闭验证码的功能，所以这里只能不强制注入
     private CaptchaService captchaService;
 
@@ -631,6 +648,78 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     private static boolean isPasswordMatched(SurveyDO.ShareQuery shareQuery, String password) {
         return StrUtil.isEmpty(shareQuery.getPassword())
                 || SurveyPrivacyUtils.equalsConstantTime(shareQuery.getPassword(), password);
+    }
+
+    // ========== 公开统计报表 ==========
+
+    @Override
+    public SurveyShareReportRespVO getReport(String code) {
+        return executeByReportShare(code, survey -> {
+            SurveyVersionDO version = versionService.getVersion(survey.getId(), survey.getVersion());
+            SurveyDO.Collect collect = SurveySettingUtils.getCollect(survey);
+            return new SurveyShareReportRespVO().setCode(survey.getCode()).setTitle(version.getTitle())
+                    .setDescription(version.getDescription())
+                    .setAnonymous(answerQueryService.isAnonymousSurvey(survey.getId()))
+                    .setHasPassword(StrUtil.isNotEmpty(collect.getReportSharePassword()));
+        });
+    }
+
+    @Override
+    public SurveyShareReportDataRespVO getReportData(SurveyShareReportDataReqVO reqVO, String ip) {
+        return executeByReportShare(reqVO.getCode(), survey -> {
+            // 1. 校验密码
+            validateReportPassword(survey, reqVO.getPassword(), ip);
+
+            // 2. 统计；隐藏文本题的作答内容，不公开渠道、设备、地域等分布
+            SurveyStatisticsReportRespBO report = statisticsService.getPublicReport(survey);
+            SurveyPrivacyUtils.hideTexts(report.getQuestions());
+            SurveyStatisticsOverviewRespVO overview = report.getOverview();
+            overview.setChannels(Collections.emptyList()).setDevices(Collections.emptyList())
+                    .setRegions(Collections.emptyList()).setOses(Collections.emptyList())
+                    .setBrowsers(Collections.emptyList());
+
+            // 3. 拼接结果
+            SurveyVersionDO version = versionService.getVersion(survey.getId(), survey.getVersion());
+            return new SurveyShareReportDataRespVO().setTitle(version.getTitle())
+                    .setDescription(version.getDescription()).setAnonymous(overview.getAnonymous())
+                    .setAnswerCount(overview.getAnswerCount()).setOverview(overview).setTrend(report.getTrends())
+                    .setQuestions(report.getQuestions()).setEvaluation(report.getEvaluation());
+        });
+    }
+
+    /**
+     * 校验已开启公开统计报表后，在问卷所属租户内执行；不限制访问模式，内部问卷也可以公开统计
+     */
+    private <T> T executeByReportShare(String code, Function<SurveyDO, T> function) {
+        return executeByCode(code, survey -> {
+            if (!Boolean.TRUE.equals(SurveySettingUtils.getCollect(survey).getReportShareEnabled())) {
+                throw exception(SHARE_REPORT_CLOSED);
+            }
+            return function.apply(survey);
+        });
+    }
+
+    /**
+     * 校验公开统计报表的访问密码，没有设置密码时直接通过
+     */
+    @VisibleForTesting
+    void validateReportPassword(SurveyDO survey, String password, String ip) {
+        String reportPassword = SurveySettingUtils.getCollect(survey).getReportSharePassword();
+        if (StrUtil.isEmpty(reportPassword)) {
+            return;
+        }
+        // 1. 先登记 1 次尝试，并发试错时也不会超过上限
+        String object = survey.getId() + ":" + ip;
+        if (!shareFailRedisDAO.tryAttempt(SurveyShareFailRedisDAO.SCENE_REPORT, object, REPORT_IP_MAX_FAIL_COUNT,
+                REPORT_IP_LOCK_DURATION)) {
+            throw exception(SHARE_RATE_LIMITED);
+        }
+        // 2. 校验密码
+        if (!SurveyPrivacyUtils.equalsConstantTime(reportPassword, password)) {
+            throw exception(SHARE_PASSWORD_ERROR);
+        }
+        // 3. 校验通过，清除失败次数
+        shareFailRedisDAO.clearAttempt(SurveyShareFailRedisDAO.SCENE_REPORT, object);
     }
 
     // ========== 开放数据同步 ==========

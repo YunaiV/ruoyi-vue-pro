@@ -285,6 +285,14 @@ public class SurveyDO extends TenantBaseDO {
          * 开放数据同步 API 密钥；NULL 表示尚未生成
          */
         private String syncApiKey;
+        /**
+         * 是否开启公开统计报表
+         */
+        private Boolean reportShareEnabled;
+        /**
+         * 公开统计报表的访问密码；NULL 表示无需密码
+         */
+        private String reportSharePassword;
 
     }
 

@@ -26,7 +26,7 @@ public interface RedisKeyConstants {
     String DEVICE_LIMIT = "survey:device_limit:%d:%d:%s:%s";
 
     /**
-     * 访问密码、查询密码、数据同步 API 密钥等凭证的校验失败次数
+     * 访问密码、查询密码、数据同步 API 密钥、公开统计报表密码等凭证的校验失败次数
      *
      * KEY 格式：survey:share_fail:{scene}:{对象}
      * VALUE 数据类型：String 次数

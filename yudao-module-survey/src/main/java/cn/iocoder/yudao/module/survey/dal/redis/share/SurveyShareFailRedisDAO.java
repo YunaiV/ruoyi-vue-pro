@@ -13,7 +13,7 @@ import java.util.Collections;
 import static cn.iocoder.yudao.module.survey.dal.redis.RedisKeyConstants.SHARE_FAIL;
 
 /**
- * 访问密码、查询密码、数据同步 API 密钥等凭证失败锁定的 Redis DAO
+ * 访问密码、查询密码、数据同步 API 密钥、公开统计报表密码等凭证失败锁定的 Redis DAO
  *
  * 先登记再校验，校验通过后撤销，并发试错也不会超过上限；计数与过期时间在同一个 Lua 脚本内设置
  *
@@ -21,6 +21,11 @@ import static cn.iocoder.yudao.module.survey.dal.redis.RedisKeyConstants.SHARE_F
  */
 @Repository
 public class SurveyShareFailRedisDAO {
+
+    /**
+     * 场景：公开统计报表的访问密码
+     */
+    public static final String SCENE_REPORT = "report";
 
     /**
      * 登记成功

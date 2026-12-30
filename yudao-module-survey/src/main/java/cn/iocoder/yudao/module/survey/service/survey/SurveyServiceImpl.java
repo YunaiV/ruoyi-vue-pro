@@ -23,6 +23,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveyS
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateChannelsReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateCollectReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateEvaluationReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateReportShareReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateShareQueriesReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateSyncApiReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksReqVO;
@@ -663,7 +664,9 @@ public class SurveyServiceImpl implements SurveyService {
                 .setClosedMessage(SurveyContentUtils.cleanHtml(collect.getClosedMessage()))
                 .setResultMessage(SurveyContentUtils.cleanHtml(collect.getResultMessage()))
                 .setAllowedWeekdays(SurveySettingUtils.normalizeWeekdays(collect.getAllowedWeekdays()))
-                .setSyncApiEnabled(oldCollect.getSyncApiEnabled()).setSyncApiKey(oldCollect.getSyncApiKey());
+                .setSyncApiEnabled(oldCollect.getSyncApiEnabled()).setSyncApiKey(oldCollect.getSyncApiKey())
+                .setReportShareEnabled(oldCollect.getReportShareEnabled())
+                .setReportSharePassword(oldCollect.getReportSharePassword());
         Integer accessMode = updateReqVO.getAccessMode();
         boolean internal = SurveyAccessModeEnum.PRIVATE.getMode().equals(accessMode);
         // 内部员工按账号限次，同一出口 IP 会有多名员工
@@ -787,6 +790,19 @@ public class SurveyServiceImpl implements SurveyService {
         }
 
         // 3. 更新
+        SurveyDO updateObj = new SurveyDO().setId(survey.getId()).setCollect(collect);
+        surveyMapper.updateById(updateObj);
+    }
+
+    @Override
+    public void updateReportShare(SurveySettingUpdateReportShareReqVO updateReqVO, Long userId) {
+        // 1. 校验
+        SurveyDO survey = permissionService.validateSurveyWritable(updateReqVO.getSurveyId(), userId);
+
+        // 2. 更新；密码全为空白时视为不设密码，否则原样保存
+        SurveyDO.Collect collect = SurveySettingUtils.getCollect(survey)
+                .setReportShareEnabled(updateReqVO.getEnabled())
+                .setReportSharePassword(StrUtil.blankToDefault(updateReqVO.getPassword(), null));
         SurveyDO updateObj = new SurveyDO().setId(survey.getId()).setCollect(collect);
         surveyMapper.updateById(updateObj);
     }
