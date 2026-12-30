@@ -114,12 +114,7 @@
         <tencentcloud-sdk.version>3.1.1373</tencentcloud-sdk.version>
         <volc-sdk.version>1.0.295</volc-sdk.version>
         <!-- https://mvnrepository.com/artifact/com.alibaba/dashscope-sdk-java -->
-<<<<<<< HEAD
-        <dashscope-sdk.version>2.23.6</dashscope-sdk.version>
-=======
-        <!-- 注意：显式声明，覆盖 TinyFlow（agents-flex-image-qwen）间接引入的 2.18.2 -->
         <dashscope-sdk.version>2.23.8</dashscope-sdk.version>
->>>>>>> origin/master
         <langgraph4j.version>1.9.10-jdk8-20261128</langgraph4j.version>
     </properties>
 
