@@ -53,7 +53,7 @@ public class LmsPortalLearnController {
     @GetMapping("/get")
     @Operation(summary = "查询选课学习详情")
     @Parameter(name = "id", description = "选课编号", required = true, example = "1024")
-    @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query')")
+    @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query', 'lms:course:query')")
     public CommonResult<LmsPortalLearnRespVO> getLearn(@RequestParam("id") Long id) {
         LmsLearnRespBO learn = learnService.getLearn(id, getLoginUserId());
         return success(buildLearn(learn));
@@ -65,7 +65,7 @@ public class LmsPortalLearnController {
             @Parameter(name = "enrollmentId", description = "选课编号", required = true, example = "1024"),
             @Parameter(name = "lessonId", description = "课时编号", required = true, example = "1024")
     })
-    @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query')")
+    @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query', 'lms:course:query')")
     public CommonResult<LmsPortalLessonRespVO> getLesson(@RequestParam("enrollmentId") Long enrollmentId,
                                                          @RequestParam("lessonId") Long lessonId) {
         LmsLessonAccessRespBO access = learnService.validateLessonAccess(enrollmentId, lessonId, getLoginUserId());
@@ -74,7 +74,7 @@ public class LmsPortalLearnController {
 
     @PostMapping("/heartbeat")
     @Operation(summary = "上报课时学习进度", description = "支持音视频与 PDF、图文、外链课时；PDF 的播放位置为页码")
-    @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query')")
+    @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query', 'lms:course:query')")
     public CommonResult<LmsPortalHeartbeatRespVO> heartbeat(@Valid @RequestBody LmsPortalHeartbeatReqVO heartbeatReqVO) {
         LmsLessonAccessRespBO access = learnService.heartbeat(heartbeatReqVO, getLoginUserId());
         return success(buildHeartbeat(access));
@@ -82,7 +82,7 @@ public class LmsPortalLearnController {
 
     @PostMapping("/complete")
     @Operation(summary = "申请课时完课", description = "只支持 PDF、图文与外链课时；设置了最低停留时长时，需累计停留达标")
-    @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query')")
+    @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query', 'lms:course:query')")
     public CommonResult<Boolean> completeLesson(@Valid @RequestBody LmsPortalLessonCompleteReqVO reqVO) {
         learnService.completeLesson(reqVO.getEnrollmentId(), reqVO.getLessonId(), getLoginUserId());
         return success(true);
@@ -103,6 +103,7 @@ public class LmsPortalLearnController {
                 .setCourseId(course.getId()).setCourseName(course.getName())
                 .setStatus(enrollment.getStatus()).setProgress(enrollment.getProgress())
                 .setLastLessonId(enrollment.getLastLessonId())
+                .setPreview(LmsEnrollmentDO.PLAN_ID_PREVIEW.equals(enrollment.getPlanId()))
                 .setAttachments(BeanUtils.toBean(course.getAttachments(), LmsFileRespVO.class))
                 .setChapters(convertList(learn.getChapters(), chapter -> new LmsPortalLearnRespVO.Chapter()
                         .setId(chapter.getId()).setName(chapter.getName())

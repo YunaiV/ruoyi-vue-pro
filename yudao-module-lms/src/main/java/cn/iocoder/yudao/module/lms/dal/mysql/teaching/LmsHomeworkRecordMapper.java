@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.homework.LmsTeachingHomeworkPageReqVO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.teaching.LmsHomeworkRecordDO;
 import cn.iocoder.yudao.module.lms.enums.teaching.LmsHomeworkStatusEnum;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -28,6 +29,7 @@ public interface LmsHomeworkRecordMapper extends BaseMapperX<LmsHomeworkRecordDO
                 .eqIfPresent(LmsHomeworkRecordDO::getStatus, reqVO.getStatus())
                 .eqIfPresent(LmsHomeworkRecordDO::getLatest, reqVO.getLatest())
                 .betweenIfPresent(LmsHomeworkRecordDO::getSubmitTime, reqVO.getSubmitTime())
+                .ge(LmsHomeworkRecordDO::getPlanId, LmsEnrollmentDO.PLAN_ID_NONE)
                 .orderByAsc(LmsHomeworkRecordDO::getStatus)
                 .orderByDesc(LmsHomeworkRecordDO::getSubmitTime)
                 .orderByDesc(LmsHomeworkRecordDO::getId));
@@ -56,6 +58,12 @@ public interface LmsHomeworkRecordMapper extends BaseMapperX<LmsHomeworkRecordDO
                 .eq(LmsHomeworkRecordDO::getLatest, true)
                 .eq(LmsHomeworkRecordDO::getStatus, LmsHomeworkStatusEnum.PENDING.getStatus())
                 .eq(submitTime != null, LmsHomeworkRecordDO::getSubmitTime, submitTime));
+    }
+
+    default int deleteListByLessonRecordIdsAndPlanId(Collection<Long> lessonRecordIds, Long planId) {
+        return delete(new LambdaQueryWrapperX<LmsHomeworkRecordDO>()
+                .in(LmsHomeworkRecordDO::getLessonRecordId, lessonRecordIds)
+                .eq(LmsHomeworkRecordDO::getPlanId, planId));
     }
 
 }

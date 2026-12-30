@@ -115,6 +115,40 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
         return enrollment.getId();
     }
 
+    @Override
+    public Long joinCoursePreview(Long courseId, Long userId) {
+        // 1. 校验课程存在；草稿、已下架的课程也允许试学
+        courseService.validateCourseExists(courseId);
+
+        // 2.1 已有试学选课时，直接复用
+        LmsEnrollmentDO enrollment = enrollmentMapper.selectByUserIdAndCourseIdAndPlanId(userId, courseId, LmsEnrollmentDO.PLAN_ID_PREVIEW);
+        if (enrollment != null) {
+            return enrollment.getId();
+        }
+        // 2.2 插入试学选课；不归属部门，避免计入部门统计
+        enrollment = new LmsEnrollmentDO().setUserId(userId).setDeptId(0L).setCourseId(courseId)
+                .setPlanId(LmsEnrollmentDO.PLAN_ID_PREVIEW).setStatus(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus());
+        enrollmentMapper.insert(enrollment);
+        return enrollment.getId();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void resetCoursePreview(Long courseId, Long userId) {
+        // 1.1 校验课程存在
+        courseService.validateCourseExists(courseId);
+        // 1.2 没有试学选课时，直接返回
+        LmsEnrollmentDO enrollment = enrollmentMapper.selectByUserIdAndCourseIdAndPlanId(userId, courseId, LmsEnrollmentDO.PLAN_ID_PREVIEW);
+        if (enrollment == null) {
+            return;
+        }
+
+        // 2.1 删除试学课时记录，以及关联的试学作业记录
+        learnService.deletePreviewLessonRecordsByEnrollmentId(enrollment.getId());
+        // 2.2 重置试学选课的状态、进度与学习时间
+        enrollmentMapper.updateResetByIdAndPlanId(enrollment.getId(), LmsEnrollmentDO.PLAN_ID_PREVIEW);
+    }
+
     /**
      * 获得学员选课时的部门编号
      *
@@ -273,7 +307,10 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
                 .setLastStudyTime(ObjUtil.defaultIfNull(updateObj.getLastStudyTime(), enrollment.getLastStudyTime()))
                 .setStartTime(ObjUtil.defaultIfNull(updateObj.getStartTime(), enrollment.getStartTime()));
 
-        // 4. 同事务联动学分、证书与培训计划
+        // 4. 同事务联动学分、证书与培训计划；学员视角试学不入账学分、不颁发证书
+        if (LmsEnrollmentDO.PLAN_ID_PREVIEW.equals(enrollment.getPlanId())) {
+            return enrollment;
+        }
         if (finished && !oldFinished) {
             settleFinishedEnrollment(enrollment);
         } else if (finishedCount != oldFinishedCount) {
@@ -332,12 +369,12 @@ public class LmsEnrollmentServiceImpl implements LmsEnrollmentService {
     }
 
     /**
-     * 重算选课所属计划的学员结业情况；自主选课不处理
+     * 重算选课所属计划的学员结业情况；自主选课与学员视角试学不处理
      *
      * @param enrollment 选课
      */
     private void recalculatePlanUser(LmsEnrollmentDO enrollment) {
-        if (LmsEnrollmentDO.PLAN_ID_NONE.equals(enrollment.getPlanId())) {
+        if (enrollment.getPlanId() <= 0) {
             return;
         }
         planUserService.recalculatePlanUser(enrollment.getPlanId(), enrollment.getUserId());

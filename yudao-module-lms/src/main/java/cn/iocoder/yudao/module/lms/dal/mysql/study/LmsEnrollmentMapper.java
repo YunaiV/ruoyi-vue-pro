@@ -18,6 +18,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -42,6 +43,7 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
                 .eqIfPresent(LmsEnrollmentDO::getPlanId, reqVO.getPlanId())
                 .eqIfPresent(LmsEnrollmentDO::getStatus, reqVO.getStatus())
                 .betweenIfPresent(LmsEnrollmentDO::getCreateTime, reqVO.getCreateTime())
+                .ge(LmsEnrollmentDO::getPlanId, LmsEnrollmentDO.PLAN_ID_NONE)
                 .orderByDesc(LmsEnrollmentDO::getId));
     }
 
@@ -52,6 +54,7 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
                 .inIfPresent(LmsEnrollmentDO::getCourseId, courseIds)
                 .eqIfPresent(LmsEnrollmentDO::getStatus, reqVO.getStatus())
                 .in(reqVO.getStatus() == null, LmsEnrollmentDO::getStatus, LmsEnrollmentStatusEnum.ACTIVE_STATUSES)
+                .ge(LmsEnrollmentDO::getPlanId, LmsEnrollmentDO.PLAN_ID_NONE)
                 .orderByDesc(LmsEnrollmentDO::getLastStudyTime)
                 .orderByDesc(LmsEnrollmentDO::getId));
     }
@@ -97,11 +100,14 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
     default List<LmsEnrollmentDO> selectListByUserIdAndCourseIds(Long userId, Collection<Long> courseIds) {
         return selectList(new LambdaQueryWrapperX<LmsEnrollmentDO>()
                 .eq(LmsEnrollmentDO::getUserId, userId)
-                .in(LmsEnrollmentDO::getCourseId, courseIds));
+                .in(LmsEnrollmentDO::getCourseId, courseIds)
+                .ge(LmsEnrollmentDO::getPlanId, LmsEnrollmentDO.PLAN_ID_NONE));
     }
 
     default Long selectCountByCourseId(Long courseId) {
-        return selectCount(LmsEnrollmentDO::getCourseId, courseId);
+        return selectCount(new LambdaQueryWrapperX<LmsEnrollmentDO>()
+                .eq(LmsEnrollmentDO::getCourseId, courseId)
+                .ge(LmsEnrollmentDO::getPlanId, LmsEnrollmentDO.PLAN_ID_NONE));
     }
 
     default int updateWithdrawByIdAndUnfinished(Long id, LocalDateTime withdrawTime) {
@@ -110,6 +116,23 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
         return update(updateObj, new LambdaUpdateWrapper<LmsEnrollmentDO>()
                 .eq(LmsEnrollmentDO::getId, id)
                 .in(LmsEnrollmentDO::getStatus, LmsEnrollmentStatusEnum.UNFINISHED_STATUSES));
+    }
+
+    /**
+     * 重置选课：状态、进度与学习时间恢复为未学习
+     *
+     * @param id     选课编号
+     * @param planId 计划编号
+     * @return 更新条数
+     */
+    default int updateResetByIdAndPlanId(Long id, Long planId) {
+        LmsEnrollmentDO updateObj = new LmsEnrollmentDO().setStatus(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus())
+                .setProgress(BigDecimal.ZERO).setFinishedLessonCount(0).setEffectiveDuration(0);
+        return update(updateObj, new LambdaUpdateWrapperX<LmsEnrollmentDO>()
+                .setNullIfAbsent(updateObj, LmsEnrollmentDO::getLastLessonId, LmsEnrollmentDO::getStartTime,
+                        LmsEnrollmentDO::getLastStudyTime, LmsEnrollmentDO::getFinishTime)
+                .eq(LmsEnrollmentDO::getId, id)
+                .eq(LmsEnrollmentDO::getPlanId, planId));
     }
 
     default int updateRejoinByIdAndWithdrawn(Long id, Integer status, Long deptId, LocalDateTime deadline) {
@@ -141,6 +164,7 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
         List<Map<String, Object>> rows = selectMaps(new QueryWrapper<LmsEnrollmentDO>()
                 .select(dateColumn + " AS statDate", "COUNT(*) AS total")
                 .eq("status", LmsEnrollmentStatusEnum.FINISHED.getStatus())
+                .ge("plan_id", LmsEnrollmentDO.PLAN_ID_NONE)
                 .ge("finish_time", beginTime)
                 .groupBy(dateColumn));
         // 不同数据库返回日期或文本，统一取前 10 位（yyyy-MM-dd）解析
@@ -152,6 +176,7 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
         String dateColumn = SqlDialectUtils.date("create_time");
         List<Map<String, Object>> rows = selectMaps(new QueryWrapper<LmsEnrollmentDO>()
                 .select(dateColumn + " AS statDate", "COUNT(*) AS total")
+                .ge("plan_id", LmsEnrollmentDO.PLAN_ID_NONE)
                 .ge("create_time", beginTime)
                 .groupBy(dateColumn));
         // 不同数据库返回日期或文本，统一取前 10 位（yyyy-MM-dd）解析
@@ -169,6 +194,7 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
                 .select("dept_id AS groupId", "COUNT(*) AS total",
                         "SUM(CASE WHEN status = " + LmsEnrollmentStatusEnum.FINISHED.getStatus() + " THEN 1 ELSE 0 END) AS finishTotal")
                 .in("status", LmsEnrollmentStatusEnum.ACTIVE_STATUSES)
+                .ge("plan_id", LmsEnrollmentDO.PLAN_ID_NONE)
                 .groupBy("dept_id"));
         return BeanUtils.toBean(rows, LmsEnrollmentGroupStatRespBO.class);
     }
@@ -184,6 +210,7 @@ public interface LmsEnrollmentMapper extends BaseMapperX<LmsEnrollmentDO> {
                 .select("course_id AS groupId", "COUNT(*) AS total",
                         "SUM(CASE WHEN status = " + LmsEnrollmentStatusEnum.FINISHED.getStatus() + " THEN 1 ELSE 0 END) AS finishTotal")
                 .in("status", LmsEnrollmentStatusEnum.ACTIVE_STATUSES)
+                .ge("plan_id", LmsEnrollmentDO.PLAN_ID_NONE)
                 .groupBy("course_id")
                 .orderByDesc("total").orderByAsc("course_id")).getRecords();
         return BeanUtils.toBean(rows, LmsEnrollmentGroupStatRespBO.class);

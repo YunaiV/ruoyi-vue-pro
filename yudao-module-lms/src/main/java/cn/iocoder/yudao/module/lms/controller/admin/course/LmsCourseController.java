@@ -17,6 +17,7 @@ import cn.iocoder.yudao.module.lms.service.course.LmsCategoryService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseChapterService;
 import cn.iocoder.yudao.module.lms.service.course.LmsCourseService;
 import cn.iocoder.yudao.module.lms.service.lecturer.LmsLecturerService;
+import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -41,6 +42,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSetByFlatMap;
+import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 @Tag(name = "管理后台 - LMS 课程")
 @RestController
@@ -56,6 +58,8 @@ public class LmsCourseController {
     private LmsCategoryService categoryService;
     @Resource
     private LmsLecturerService lecturerService;
+    @Resource
+    private LmsEnrollmentService enrollmentService;
 
     @GetMapping("/page")
     @Operation(summary = "查询课程分页")
@@ -111,6 +115,23 @@ public class LmsCourseController {
     @PreAuthorize("@ss.hasPermission('lms:course:delete')")
     public CommonResult<Boolean> deleteCourse(@RequestParam("id") Long id) {
         courseService.deleteCourse(id);
+        return success(true);
+    }
+
+    @PostMapping("/preview-enroll")
+    @Operation(summary = "以学员视角试学课程", description = "已有试学选课时直接复用；草稿、已下架的课程也允许试学")
+    @Parameter(name = "id", description = "课程编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('lms:course:query')")
+    public CommonResult<Long> previewEnrollCourse(@RequestParam("id") Long id) {
+        return success(enrollmentService.joinCoursePreview(id, getLoginUserId()));
+    }
+
+    @PostMapping("/preview-reset")
+    @Operation(summary = "重置学员视角试学进度")
+    @Parameter(name = "id", description = "课程编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('lms:course:query')")
+    public CommonResult<Boolean> resetCoursePreview(@RequestParam("id") Long id) {
+        enrollmentService.resetCoursePreview(id, getLoginUserId());
         return success(true);
     }
 

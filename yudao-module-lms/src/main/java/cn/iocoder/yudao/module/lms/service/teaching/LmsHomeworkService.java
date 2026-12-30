@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.lms.controller.admin.teaching.vo.homework.LmsTeac
 import cn.iocoder.yudao.module.lms.dal.dataobject.teaching.LmsHomeworkRecordDO;
 import cn.iocoder.yudao.module.lms.service.teaching.bo.LmsMyHomeworkRespBO;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -46,7 +47,7 @@ public interface LmsHomeworkService {
     PageResult<LmsHomeworkRecordDO> getHomeworkPage(LmsTeachingHomeworkPageReqVO pageReqVO, Long userId);
 
     /**
-     * 查询作业，校验课程归属
+     * 查询作业，校验课程归属；学员视角试学的作业按不存在处理
      *
      * @param id     作业记录编号
      * @param userId 用户编号
@@ -61,6 +62,13 @@ public interface LmsHomeworkService {
      * @return 作业记录列表，按轮次倒序
      */
     List<LmsHomeworkRecordDO> getHomeworkListByLessonRecordId(Long lessonRecordId);
+
+    /**
+     * 删除课时学习记录下的学员视角试学作业记录；正式作业记录不受影响
+     *
+     * @param lessonRecordIds 课时学习记录编号集合
+     */
+    void deletePreviewHomeworkRecordsByLessonRecordIds(Collection<Long> lessonRecordIds);
 
     /**
      * 批改通过，并置课时完成

@@ -39,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -112,7 +113,8 @@ public class LmsHomeworkServiceImpl implements LmsHomeworkService {
                     .setAttemptIndex(latest == null ? 1 : latest.getAttemptIndex() + 1).setLatest(true)
                     .setQuestion(lesson.getContent()).setContent(submitReqVO.getContent())
                     .setAttachments(BeanUtils.toBean(submitReqVO.getAttachments(), LmsCourseDO.Attachment.class))
-                    .setSubmitTime(LocalDateTime.now()).setStatus(LmsHomeworkStatusEnum.PENDING.getStatus());
+                    .setSubmitTime(LocalDateTime.now()).setStatus(LmsHomeworkStatusEnum.PENDING.getStatus())
+                    .setPlanId(enrollment.getPlanId());
             homeworkRecordMapper.insert(homework);
             homeworkId = homework.getId();
         }
@@ -175,8 +177,9 @@ public class LmsHomeworkServiceImpl implements LmsHomeworkService {
 
     @Override
     public LmsHomeworkRecordDO getHomework(Long id, Long userId) {
+        // 学员视角试学的作业不进入批改，按不存在处理
         LmsHomeworkRecordDO homework = homeworkRecordMapper.selectById(id);
-        if (homework == null) {
+        if (homework == null || LmsEnrollmentDO.PLAN_ID_PREVIEW.equals(homework.getPlanId())) {
             throw exception(HOMEWORK_NOT_EXISTS);
         }
         teachingPermissionService.validateCourseOwner(homework.getCourseId(), LmsPermissionConstants.TEACHING_HOMEWORK_QUERY_ALL, userId);
@@ -186,6 +189,14 @@ public class LmsHomeworkServiceImpl implements LmsHomeworkService {
     @Override
     public List<LmsHomeworkRecordDO> getHomeworkListByLessonRecordId(Long lessonRecordId) {
         return homeworkRecordMapper.selectListByLessonRecordId(lessonRecordId);
+    }
+
+    @Override
+    public void deletePreviewHomeworkRecordsByLessonRecordIds(Collection<Long> lessonRecordIds) {
+        if (CollUtil.isEmpty(lessonRecordIds)) {
+            return;
+        }
+        homeworkRecordMapper.deleteListByLessonRecordIdsAndPlanId(lessonRecordIds, LmsEnrollmentDO.PLAN_ID_PREVIEW);
     }
 
     @Override

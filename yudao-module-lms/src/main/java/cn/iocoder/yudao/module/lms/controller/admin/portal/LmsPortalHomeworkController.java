@@ -45,7 +45,7 @@ public class LmsPortalHomeworkController {
             @Parameter(name = "id", description = "作业课时编号", required = true, example = "1024"),
             @Parameter(name = "enrollmentId", description = "选课编号", required = true, example = "1024")
     })
-    @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query')")
+    @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query', 'lms:course:query')")
     public CommonResult<LmsPortalHomeworkRespVO> getHomework(@RequestParam("id") Long id,
                                                              @RequestParam("enrollmentId") Long enrollmentId) {
         LmsMyHomeworkRespBO homework = homeworkService.getMyHomework(enrollmentId, id, getLoginUserId());
@@ -54,7 +54,7 @@ public class LmsPortalHomeworkController {
 
     @PostMapping("/submit")
     @Operation(summary = "提交作业")
-    @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query')")
+    @PreAuthorize("@ss.hasAnyPermissions('lms:portal-catalog:query', 'lms:portal-plan:query', 'lms:portal-course:query', 'lms:course:query')")
     public CommonResult<Long> submitHomework(@Valid @RequestBody LmsPortalHomeworkSubmitReqVO submitReqVO) {
         return success(homeworkService.submitHomework(submitReqVO, getLoginUserId()));
     }

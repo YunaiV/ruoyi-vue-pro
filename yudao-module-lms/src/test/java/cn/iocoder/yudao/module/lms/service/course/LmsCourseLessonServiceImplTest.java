@@ -19,6 +19,7 @@ import cn.iocoder.yudao.module.lms.service.plan.LmsPlanService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
 import cn.iocoder.yudao.module.lms.service.study.LmsEnrollmentService;
 import cn.iocoder.yudao.module.lms.service.study.LmsLearnServiceImpl;
+import cn.iocoder.yudao.module.lms.service.teaching.LmsHomeworkService;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -73,6 +74,8 @@ public class LmsCourseLessonServiceImplTest extends BaseDbUnitTest {
     private LmsPlanService planService;
     @MockitoBean
     private LmsPlanUserService planUserService;
+    @MockitoBean
+    private LmsHomeworkService homeworkService;
 
     @Test
     public void testCreateLesson() {

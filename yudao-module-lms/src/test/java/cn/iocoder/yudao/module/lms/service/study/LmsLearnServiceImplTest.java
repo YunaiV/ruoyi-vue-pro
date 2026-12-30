@@ -46,6 +46,7 @@ import cn.iocoder.yudao.module.lms.service.plan.LmsPlanServiceImpl;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserServiceImpl;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsLearnRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsLessonAccessRespBO;
+import cn.iocoder.yudao.module.lms.service.teaching.LmsHomeworkService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -64,6 +65,8 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.lms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 
 /**
  * {@link LmsLearnServiceImpl} 的单元测试类
@@ -136,6 +139,8 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
     private DeptApi deptApi;
     @MockitoBean
     private NotifyMessageSendApi notifyMessageSendApi;
+    @MockitoBean
+    private LmsHomeworkService homeworkService;
 
     @Test
     public void testValidateEnrollmentAccess_notOwner() {
@@ -182,6 +187,80 @@ public class LmsLearnServiceImplTest extends BaseDbUnitTest {
         LmsEnrollmentDO enrollment = learnService.validateEnrollmentAccess(secondEnrollment.getId(), STUDENT_ID);
         // 断言：允许学习下一门
         assertEquals(secondEnrollment.getId(), enrollment.getId());
+    }
+
+    @Test
+    public void testValidateEnrollmentAccess_preview() {
+        // mock 数据：学员视角试学的选课，没有对应的培训计划
+        LmsEnrollmentDO preview = createEnrollment(STUDENT_ID, createCourse().getId(), LmsEnrollmentDO.PLAN_ID_PREVIEW);
+
+        // 调用
+        LmsEnrollmentDO enrollment = learnService.validateEnrollmentAccess(preview.getId(), STUDENT_ID);
+        // 断言：不校验培训计划
+        assertEquals(preview.getId(), enrollment.getId());
+    }
+
+    @Test
+    public void testCompleteLesson_preview() {
+        // mock 数据：配置学分与证书的课程，学员视角试学
+        LmsCourseDO course = createCourse(new LmsCourseDO().setCredit(new BigDecimal("2"))
+                .setCertificateTemplateId(createCertificateTemplate().getId()).setCertificateValidDays(365));
+        LmsCourseLessonDO lesson = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
+        LmsEnrollmentDO preview = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_PREVIEW);
+
+        // 调用
+        learnService.completeLesson(preview.getId(), lesson.getId(), STUDENT_ID);
+        // 断言：课时记录标记为试学，选课完成
+        assertEquals(LmsEnrollmentDO.PLAN_ID_PREVIEW, getLessonRecord(preview, lesson).getPlanId());
+        assertEquals(LmsEnrollmentStatusEnum.FINISHED.getStatus(), enrollmentMapper.selectById(preview.getId()).getStatus());
+        // 断言：不入账学分，不颁发证书
+        assertEquals(0, creditRecordMapper.selectCount());
+        assertEquals(0, certificateMapper.selectCount());
+    }
+
+    @Test
+    public void testGetLessonRecordCountAndEffectiveDuration_excludePreview() {
+        // mock 数据：同一课时的正式学习记录与试学记录
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO lesson = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+        LmsEnrollmentDO preview = createEnrollment(OTHER_STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_PREVIEW);
+        LmsLessonRecordDO record = learnService.getOrCreateLessonRecord(enrollment, lesson);
+        LmsLessonRecordDO previewRecord = learnService.getOrCreateLessonRecord(preview, lesson);
+        lessonRecordMapper.updateById(new LmsLessonRecordDO().setId(record.getId()).setEffectiveDuration(60));
+        lessonRecordMapper.updateById(new LmsLessonRecordDO().setId(previewRecord.getId()).setEffectiveDuration(300));
+
+        // 调用
+        Long count = learnService.getLessonRecordCountByLessonId(lesson.getId());
+        Long effectiveDuration = learnService.getEffectiveDurationSum(LocalDateTime.now().minusDays(1));
+        // 断言：只统计正式学习记录
+        assertEquals(LmsEnrollmentDO.PLAN_ID_NONE, record.getPlanId());
+        assertEquals(LmsEnrollmentDO.PLAN_ID_PREVIEW, previewRecord.getPlanId());
+        assertEquals(1L, count);
+        assertEquals(60L, effectiveDuration);
+    }
+
+    @Test
+    public void testDeletePreviewLessonRecordsByEnrollmentId() {
+        // mock 数据：同一课时的正式学习记录与试学记录
+        LmsCourseDO course = createCourse();
+        LmsCourseLessonDO lesson = createLesson(course.getId(), LmsLessonTypeEnum.ARTICLE, 0, 1);
+        LmsEnrollmentDO enrollment = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_NONE);
+        LmsEnrollmentDO preview = createEnrollment(STUDENT_ID, course.getId(), LmsEnrollmentDO.PLAN_ID_PREVIEW);
+        learnService.getOrCreateLessonRecord(enrollment, lesson);
+        LmsLessonRecordDO previewRecord = learnService.getOrCreateLessonRecord(preview, lesson);
+
+        // 调用
+        learnService.deletePreviewLessonRecordsByEnrollmentId(preview.getId());
+        // 断言：删除试学记录及其试学作业，正式记录不受影响
+        assertNull(getLessonRecord(preview, lesson));
+        assertNotNull(getLessonRecord(enrollment, lesson));
+        verify(homeworkService).deletePreviewHomeworkRecordsByLessonRecordIds(eq(Collections.singleton(previewRecord.getId())));
+
+        // 调用：误传正式选课
+        learnService.deletePreviewLessonRecordsByEnrollmentId(enrollment.getId());
+        // 断言：正式记录不会被删除
+        assertNotNull(getLessonRecord(enrollment, lesson));
     }
 
     @Test

@@ -100,6 +100,8 @@ public class LmsHomeworkServiceImplTest extends BaseDbUnitTest {
 
     @Resource
     private LmsHomeworkServiceImpl homeworkService;
+    @Resource
+    private LmsEnrollmentServiceImpl enrollmentService;
 
     @Resource
     private LmsHomeworkRecordMapper homeworkRecordMapper;
@@ -534,6 +536,83 @@ public class LmsHomeworkServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> homeworkService.getHomeworkPage(reqVO, OTHER_TEACHER_ID), TEACHING_QUERY_ALL_DENIED);
+    }
+
+    @Test
+    public void testSubmitHomework_preview() {
+        // mock 数据：学员已提交作业，讲师以学员视角试学
+        Long studentHomeworkId = homeworkService.submitHomework(buildSubmitReqVO("学员作业"), STUDENT_ID);
+        Long previewEnrollmentId = enrollmentService.joinCoursePreview(lesson.getCourseId(), TEACHER_ID);
+        // 准备参数
+        LmsPortalHomeworkSubmitReqVO submitReqVO = buildSubmitReqVO("试学作业").setEnrollmentId(previewEnrollmentId);
+
+        // 调用
+        Long id = homeworkService.submitHomework(submitReqVO, TEACHER_ID);
+        // 断言：作业与课时学习记录均标记为试学
+        assertEquals(LmsEnrollmentDO.PLAN_ID_PREVIEW, homeworkRecordMapper.selectById(id).getPlanId());
+        assertEquals(LmsEnrollmentDO.PLAN_ID_PREVIEW,
+                lessonRecordMapper.selectByEnrollmentIdAndLessonId(previewEnrollmentId, lesson.getId()).getPlanId());
+        assertEquals(LmsEnrollmentDO.PLAN_ID_NONE, homeworkRecordMapper.selectById(studentHomeworkId).getPlanId());
+
+        // 调用
+        PageResult<LmsHomeworkRecordDO> pageResult = homeworkService.getHomeworkPage(new LmsTeachingHomeworkPageReqVO(), TEACHER_ID);
+        // 断言：批改列表只有学员的作业
+        assertEquals(1, pageResult.getTotal());
+        assertEquals(Collections.singletonList(studentHomeworkId), convertList(pageResult.getList(), LmsHomeworkRecordDO::getId));
+
+        // 调用，并断言异常：试学作业不允许查看与批改
+        assertServiceException(() -> homeworkService.getHomework(id, TEACHER_ID), HOMEWORK_NOT_EXISTS);
+        assertServiceException(() -> homeworkService.approveHomework(buildApproveReqVO(id), TEACHER_ID), HOMEWORK_NOT_EXISTS);
+        assertServiceException(() -> homeworkService.rejectHomework(buildRejectReqVO(id), TEACHER_ID), HOMEWORK_NOT_EXISTS);
+        // 断言：试学作业仍待批改，且没有通知
+        assertHomeworkPending(id);
+        verify(notifyMessageSendApi, never()).sendSingleMessageToAdmin(any());
+    }
+
+    @Test
+    public void testResetCoursePreview() {
+        // mock 数据：学员已提交作业；作业改为提交即完课后，讲师以学员视角试学
+        Long studentHomeworkId = homeworkService.submitHomework(buildSubmitReqVO("学员作业"), STUDENT_ID);
+        Long studentRecordId = lessonRecordMapper.selectByEnrollmentIdAndLessonId(enrollment.getId(), lesson.getId()).getId();
+        enableCompleteOnSubmit();
+        Long previewEnrollmentId = enrollmentService.joinCoursePreview(lesson.getCourseId(), TEACHER_ID);
+
+        // 调用：试学提交作业
+        Long previewHomeworkId = homeworkService.submitHomework(buildSubmitReqVO("试学作业")
+                .setEnrollmentId(previewEnrollmentId), TEACHER_ID);
+        // 断言：试学完课，但不结算学分、证书
+        Long previewRecordId = homeworkRecordMapper.selectById(previewHomeworkId).getLessonRecordId();
+        assertEquals(LmsEnrollmentStatusEnum.FINISHED.getStatus(), enrollmentMapper.selectById(previewEnrollmentId).getStatus());
+        verify(creditRecordService, never()).createCourseCreditRecord(eq(previewEnrollmentId));
+        verify(certificateService, never()).issueCourseCertificate(eq(previewEnrollmentId));
+
+        // 调用：重置体验进度
+        enrollmentService.resetCoursePreview(lesson.getCourseId(), TEACHER_ID);
+        // 断言：试学作业与课时学习记录被清理
+        assertNull(homeworkRecordMapper.selectById(previewHomeworkId));
+        assertNull(lessonRecordMapper.selectById(previewRecordId));
+        // 断言：试学选课回到未开始
+        LmsEnrollmentDO previewEnrollment = enrollmentMapper.selectById(previewEnrollmentId);
+        assertEquals(LmsEnrollmentStatusEnum.NOT_STARTED.getStatus(), previewEnrollment.getStatus());
+        assertEquals(0, BigDecimal.ZERO.compareTo(previewEnrollment.getProgress()));
+        assertEquals(0, previewEnrollment.getFinishedLessonCount());
+        assertEquals(0, previewEnrollment.getEffectiveDuration());
+        assertNull(previewEnrollment.getLastLessonId());
+        assertNull(previewEnrollment.getStartTime());
+        assertNull(previewEnrollment.getLastStudyTime());
+        assertNull(previewEnrollment.getFinishTime());
+        // 断言：学员的作业与课时学习记录不受影响
+        assertEquals("学员作业", homeworkRecordMapper.selectById(studentHomeworkId).getContent());
+        assertNotNull(lessonRecordMapper.selectById(studentRecordId));
+
+        // 调用：重置后重新试学
+        Long newPreviewHomeworkId = homeworkService.submitHomework(buildSubmitReqVO("再次试学")
+                .setEnrollmentId(previewEnrollmentId), TEACHER_ID);
+        // 断言：重新生成第一轮试学作业
+        LmsHomeworkRecordDO newPreviewHomework = homeworkRecordMapper.selectById(newPreviewHomeworkId);
+        assertNotEquals(previewHomeworkId, newPreviewHomeworkId);
+        assertEquals(1, newPreviewHomework.getAttemptIndex());
+        assertEquals(LmsEnrollmentDO.PLAN_ID_PREVIEW, newPreviewHomework.getPlanId());
     }
 
     private void enableCompleteOnSubmit() {

@@ -89,6 +89,13 @@ public interface LmsLearnService {
     void verifyLessonRecord(LmsLessonRecordVerifyReqVO verifyReqVO, Long userId);
 
     /**
+     * 删除选课下的学员视角试学课时记录，以及关联的试学作业记录；正式记录不受影响
+     *
+     * @param enrollmentId 选课编号
+     */
+    void deletePreviewLessonRecordsByEnrollmentId(Long enrollmentId);
+
+    /**
      * 查询选课所属课程的课时列表；选课不存在时抛出异常
      *
      * @param enrollmentId 选课编号
@@ -122,7 +129,7 @@ public interface LmsLearnService {
     LmsLessonRecordDO getLessonRecordByEnrollmentIdAndLessonId(Long enrollmentId, Long lessonId);
 
     /**
-     * 查询课时的学习记录数量
+     * 查询课时的学习记录数量，不含学员视角试学记录
      *
      * @param lessonId 课时编号
      * @return 学习记录数量
@@ -130,7 +137,7 @@ public interface LmsLearnService {
     Long getLessonRecordCountByLessonId(Long lessonId);
 
     /**
-     * 统计指定时间之后创建的学习记录的有效学习时长
+     * 统计指定时间之后创建的学习记录的有效学习时长，不含学员视角试学记录
      *
      * @param beginTime 开始时间
      * @return 有效学习时长，单位：秒

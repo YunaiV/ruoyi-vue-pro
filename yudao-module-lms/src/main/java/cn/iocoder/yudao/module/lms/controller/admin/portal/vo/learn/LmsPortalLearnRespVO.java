@@ -20,8 +20,11 @@ public class LmsPortalLearnRespVO {
     @Schema(description = "课程名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "信息安全必修课")
     private String courseName;
 
-    @Schema(description = "计划编号，0 表示自主选课", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "计划编号，0 表示自主选课，-1 表示学员视角试学", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Long planId;
+
+    @Schema(description = "是否为学员视角试学", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+    private Boolean preview;
 
     @Schema(description = "选课状态，参见 LmsEnrollmentStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer status;

@@ -3,6 +3,8 @@ package cn.iocoder.yudao.module.lms.dal.dataobject.teaching;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.course.LmsCourseLessonDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.plan.LmsPlanDO;
+import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsLessonRecordDO;
 import cn.iocoder.yudao.module.lms.enums.teaching.LmsHomeworkStatusEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
@@ -54,6 +56,12 @@ public class LmsHomeworkRecordDO extends TenantBaseDO {
      * 关联 {@link LmsCourseDO#getId()}
      */
     private Long courseId;
+    /**
+     * 计划编号；{@link LmsEnrollmentDO#PLAN_ID_NONE} 表示自主选课；{@link LmsEnrollmentDO#PLAN_ID_PREVIEW} 表示学员视角试学
+     *
+     * 关联 {@link LmsPlanDO#getId()}
+     */
+    private Long planId;
     /**
      * 课时编号
      *

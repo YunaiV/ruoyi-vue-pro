@@ -24,8 +24,10 @@ import cn.iocoder.yudao.module.lms.service.plan.LmsPlanService;
 import cn.iocoder.yudao.module.lms.service.plan.LmsPlanUserService;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsLearnRespBO;
 import cn.iocoder.yudao.module.lms.service.study.bo.LmsLessonAccessRespBO;
+import cn.iocoder.yudao.module.lms.service.teaching.LmsHomeworkService;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -93,6 +95,9 @@ public class LmsLearnServiceImpl implements LmsLearnService {
     private LmsPlanService planService;
     @Resource
     private LmsPlanUserService planUserService;
+    @Resource
+    @Lazy // 延迟，避免循环依赖报错
+    private LmsHomeworkService homeworkService;
 
     @Override
     public LmsEnrollmentDO validateEnrollmentAccess(Long enrollmentId, Long userId) {
@@ -105,8 +110,8 @@ public class LmsLearnServiceImpl implements LmsLearnService {
             throw exception(ENROLLMENT_WITHDRAWN);
         }
 
-        // 2. 计划内的选课，校验学员状态与课程顺序
-        if (ObjUtil.notEqual(enrollment.getPlanId(), LmsEnrollmentDO.PLAN_ID_NONE)) {
+        // 2. 计划内的选课，校验学员状态与课程顺序；自主选课与学员视角试学不校验
+        if (enrollment.getPlanId() > 0) {
             validatePlanAccess(enrollment);
         }
         return enrollment;
@@ -414,7 +419,8 @@ public class LmsLearnServiceImpl implements LmsLearnService {
         // 2. 插入学习记录
         record = new LmsLessonRecordDO().setEnrollmentId(enrollment.getId()).setUserId(enrollment.getUserId())
                 .setCourseId(enrollment.getCourseId()).setLessonId(lesson.getId()).setDuration(lesson.getDuration())
-                .setMaxWatchedPosition(0).setEffectiveDuration(0).setProgress(BigDecimal.ZERO).setLastPosition(0).setFinished(false);
+                .setMaxWatchedPosition(0).setEffectiveDuration(0).setProgress(BigDecimal.ZERO).setLastPosition(0).setFinished(false)
+                .setPlanId(enrollment.getPlanId());
         lessonRecordMapper.insert(record);
         return record;
     }
@@ -446,6 +452,19 @@ public class LmsLearnServiceImpl implements LmsLearnService {
 
         // 3. 刷新选课进度
         enrollmentService.refreshEnrollmentProgress(enrollment.getId(), null);
+    }
+
+    @Override
+    public void deletePreviewLessonRecordsByEnrollmentId(Long enrollmentId) {
+        // 1. 查询选课下的课时记录
+        List<LmsLessonRecordDO> records = lessonRecordMapper.selectListByEnrollmentId(enrollmentId);
+        if (CollUtil.isEmpty(records)) {
+            return;
+        }
+
+        // 2. 先删除关联的试学作业记录，再删除试学课时记录
+        homeworkService.deletePreviewHomeworkRecordsByLessonRecordIds(convertSet(records, LmsLessonRecordDO::getId));
+        lessonRecordMapper.deleteListByEnrollmentIdAndPlanId(enrollmentId, LmsEnrollmentDO.PLAN_ID_PREVIEW);
     }
 
     @Override

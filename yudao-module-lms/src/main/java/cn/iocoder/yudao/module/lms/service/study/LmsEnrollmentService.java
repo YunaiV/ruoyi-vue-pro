@@ -31,6 +31,23 @@ public interface LmsEnrollmentService {
     Long joinCourse(Long courseId, Long userId);
 
     /**
+     * 讲师或管理员以学员视角试学课程；已有试学选课时直接复用，草稿、已下架的课程也允许试学
+     *
+     * @param courseId 课程编号
+     * @param userId   用户编号
+     * @return 试学选课编号
+     */
+    Long joinCoursePreview(Long courseId, Long userId);
+
+    /**
+     * 重置本人的试学体验进度：删除试学课时与作业记录，选课恢复为未学习；没有试学选课时直接返回
+     *
+     * @param courseId 课程编号
+     * @param userId   用户编号
+     */
+    void resetCoursePreview(Long courseId, Long userId);
+
+    /**
      * 为培训计划学员展开选课；已退课的原行复活，已存在的跳过
      *
      * @param plan        培训计划

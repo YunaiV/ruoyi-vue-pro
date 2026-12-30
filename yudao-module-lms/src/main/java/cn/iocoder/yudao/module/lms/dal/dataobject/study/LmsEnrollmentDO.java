@@ -33,6 +33,10 @@ public class LmsEnrollmentDO extends TenantBaseDO {
      * 计划编号 - 自主选课
      */
     public static final Long PLAN_ID_NONE = 0L;
+    /**
+     * 计划编号 - 学员视角试学
+     */
+    public static final Long PLAN_ID_PREVIEW = -1L;
 
     /**
      * 选课编号
@@ -58,7 +62,7 @@ public class LmsEnrollmentDO extends TenantBaseDO {
      */
     private Long courseId;
     /**
-     * 计划编号；{@link #PLAN_ID_NONE} 表示自主选课
+     * 计划编号；{@link #PLAN_ID_NONE} 表示自主选课；{@link #PLAN_ID_PREVIEW} 表示学员视角试学
      *
      * 关联 {@link LmsPlanDO#getId()}
      */

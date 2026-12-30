@@ -3,6 +3,8 @@ package cn.iocoder.yudao.module.lms.dal.mysql.study;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
+import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsEnrollmentDO;
 import cn.iocoder.yudao.module.lms.dal.dataobject.study.LmsLessonRecordDO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import org.apache.ibatis.annotations.Mapper;
@@ -28,15 +30,24 @@ public interface LmsLessonRecordMapper extends BaseMapperX<LmsLessonRecordDO> {
     }
 
     default Long selectCountByLessonId(Long lessonId) {
-        return selectCount(LmsLessonRecordDO::getLessonId, lessonId);
+        return selectCount(new LambdaQueryWrapperX<LmsLessonRecordDO>()
+                .eq(LmsLessonRecordDO::getLessonId, lessonId)
+                .ge(LmsLessonRecordDO::getPlanId, LmsEnrollmentDO.PLAN_ID_NONE));
     }
 
     default Long selectSumEffectiveDurationByCreateTime(LocalDateTime beginTime) {
         List<Map<String, Object>> rows = selectMaps(new QueryWrapper<LmsLessonRecordDO>()
                 .select("SUM(effective_duration) AS total")
+                .ge("plan_id", LmsEnrollmentDO.PLAN_ID_NONE)
                 .ge("create_time", beginTime));
         Map<String, Object> result = CollUtil.getFirst(rows);
         return result == null ? 0L : MapUtil.getLong(result, "total", 0L);
+    }
+
+    default int deleteListByEnrollmentIdAndPlanId(Long enrollmentId, Long planId) {
+        return delete(new LambdaQueryWrapperX<LmsLessonRecordDO>()
+                .eq(LmsLessonRecordDO::getEnrollmentId, enrollmentId)
+                .eq(LmsLessonRecordDO::getPlanId, planId));
     }
 
 }

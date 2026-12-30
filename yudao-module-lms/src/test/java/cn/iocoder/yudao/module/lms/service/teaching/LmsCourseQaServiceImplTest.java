@@ -124,6 +124,8 @@ public class LmsCourseQaServiceImplTest extends BaseDbUnitTest {
     private PermissionApi permissionApi;
     @MockitoBean
     private NotifyMessageSendApi notifyMessageSendApi;
+    @MockitoBean
+    private LmsHomeworkService homeworkService;
 
     private LmsCourseDO course;
     private LmsEnrollmentDO enrollment;
