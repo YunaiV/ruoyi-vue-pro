@@ -152,6 +152,12 @@ public class SurveySettingRespVO {
         @Schema(description = "渠道名", requiredMode = Schema.RequiredMode.REQUIRED, example = "公众号")
         private String name;
 
+        @Schema(description = "是否启用", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+        private Boolean enabled;
+
+        @Schema(description = "累计有效答卷数，匿名问卷不返回", example = "128")
+        private Long answerCount;
+
     }
 
     @Schema(description = "Webhook")

@@ -296,6 +296,14 @@ public interface SurveyAnswerQueryService {
     Long getAnswerCount(Long surveyId, Integer status, LocalDateTime beginTime);
 
     /**
+     * 按渠道统计问卷的有效答卷数量，不含匿名答卷
+     *
+     * @param surveyId 问卷编号
+     * @return 数量 Map，Key 为渠道码；没有答卷的渠道不返回
+     */
+    Map<String, Long> getAnswerCountMapByChannelCode(Long surveyId);
+
+    /**
      * 按日统计用户负责或协作的问卷的有效答卷数量
      *
      * @param userId 用户编号

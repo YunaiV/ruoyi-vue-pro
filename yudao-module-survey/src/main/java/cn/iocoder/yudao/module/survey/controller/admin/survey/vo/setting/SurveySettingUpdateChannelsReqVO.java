@@ -38,6 +38,9 @@ public class SurveySettingUpdateChannelsReqVO {
         @Size(max = 50, message = "渠道名长度不能超过 50 个字符")
         private String name;
 
+        @Schema(description = "是否启用，不传时启用", example = "true")
+        private Boolean enabled;
+
     }
 
 }

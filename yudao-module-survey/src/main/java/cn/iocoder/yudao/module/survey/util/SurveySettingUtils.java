@@ -293,6 +293,37 @@ public class SurveySettingUtils {
     }
 
     /**
+     * 渠道是否启用；没有设置过时视为启用
+     */
+    private static boolean isChannelEnabled(Boolean enabled) {
+        return enabled == null || enabled;
+    }
+
+    /**
+     * 校验投放渠道没有停用；没有配置过的渠道码不拦截
+     *
+     * @param survey 问卷
+     * @param channelCode 渠道码，可为空
+     */
+    public static void validateChannelEnabled(SurveyDO survey, String channelCode) {
+        if (anyMatch(CollUtil.emptyIfNull(survey.getChannels()),
+                channel -> channel.getCode().equals(channelCode) && !isChannelEnabled(channel.getEnabled()))) {
+            throw exception(SHARE_CHANNEL_DISABLED);
+        }
+    }
+
+    /**
+     * 构建投放渠道；没有传入启用状态时默认启用
+     *
+     * @param channels 更新信息
+     * @return 投放渠道列表
+     */
+    public static List<SurveyDO.Channel> buildChannels(List<SurveySettingUpdateChannelsReqVO.Channel> channels) {
+        return convertList(channels, channel -> BeanUtils.toBean(channel, SurveyDO.Channel.class)
+                .setEnabled(isChannelEnabled(channel.getEnabled())));
+    }
+
+    /**
      * 构建可迁移到其他问卷的收集设置：去掉访问密码、额外通知邮箱、数据同步 API 密钥与公开统计报表，不合法的取值恢复默认
      *
      * @param collect 收集设置，可为空；不会被修改
@@ -404,7 +435,8 @@ public class SurveySettingUtils {
                         .setRedirectWithAnswerId(isRedirectWithAnswerId(survey))
                         .setTempSaveEnabled(isTempSaveEnabled(survey)).setFillLastAnswer(isFillLastAnswer(survey)))
                 .setChannels(convertList(survey.getChannels(),
-                        channel -> BeanUtils.toBean(channel, SurveySettingRespVO.Channel.class)))
+                        channel -> BeanUtils.toBean(channel, SurveySettingRespVO.Channel.class)
+                                .setEnabled(isChannelEnabled(channel.getEnabled()))))
                 .setEvaluation(survey.getContent().getEvaluation())
                 .setPermissionLevel(permissionLevel);
         // 2. Webhook、公开查询、数据同步 API 与公开统计报表会把数据提供给外部，只读时不返回

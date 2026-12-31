@@ -26,9 +26,6 @@ public class SurveyShareSubmitReqVO extends SurveyShareGateReqVO {
     @NotNull(message = "答案不能为空")
     private Map<String, Object> answers;
 
-    @Schema(description = "渠道码", example = "wechat")
-    private String channelCode;
-
     @Schema(description = "外部透传参数", example = "order-1024")
     private String ext;
 

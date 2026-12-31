@@ -4,12 +4,19 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import jakarta.annotation.Resource;
 import lombok.Data;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.module.survey.dal.redis.RedisKeyConstants.ANSWER_DRAFT;
 
@@ -49,6 +56,29 @@ public class SurveyAnswerDraftRedisDAO {
      */
     public DraftData get(Long surveyId, String identity) {
         return JsonUtils.parseObject(stringRedisTemplate.opsForValue().get(formatKey(surveyId, identity)), DraftData.class);
+    }
+
+    /**
+     * 获得存在草稿的填写人标识；通过管道批量判断，不读取草稿内容
+     *
+     * @param surveyId 问卷编号
+     * @param identities 填写人标识列表
+     * @return 存在未过期草稿的填写人标识
+     */
+    public Set<String> getExistsIdentities(Long surveyId, Collection<String> identities) {
+        List<String> identityList = new ArrayList<>(identities);
+        List<Object> results = stringRedisTemplate.executePipelined((RedisCallback<Object>) connection -> {
+            identityList.forEach(identity -> connection.keyCommands().exists(
+                    formatKey(surveyId, identity).getBytes(StandardCharsets.UTF_8)));
+            return null; // 管道的结果由 executePipelined 统一返回
+        });
+        Set<String> existsIdentities = new HashSet<>();
+        for (int i = 0; i < identityList.size(); i++) {
+            if (Boolean.TRUE.equals(results.get(i))) {
+                existsIdentities.add(identityList.get(i));
+            }
+        }
+        return existsIdentities;
     }
 
     /**

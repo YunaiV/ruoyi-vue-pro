@@ -11,6 +11,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.util.object.PageUtils;
 import cn.iocoder.yudao.framework.web.config.WebProperties;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.respondent.SurveyMailInviteSendReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.respondent.SurveyMailSubmitRespVO;
@@ -24,8 +25,10 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.respondent.Surv
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyRespondentMapper;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.MessageTemplateConstants;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentFillStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentScopeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentTypeEnum;
@@ -44,6 +47,7 @@ import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.mail.dto.MailSendSingleToUserReqDTO;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.notify.dto.NotifySendSingleToUserReqDTO;
+import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.google.common.annotations.VisibleForTesting;
@@ -95,6 +99,9 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
     private SurveyRespondentMapper respondentMapper;
 
     @Resource
+    private SurveyAnswerDraftRedisDAO answerDraftRedisDAO;
+
+    @Resource
     private SurveyPermissionService permissionService;
     @Resource
     private SurveyVersionService versionService;
@@ -105,6 +112,8 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
     private AdminUserApi adminUserApi;
     @Resource
     private DeptApi deptApi;
+    @Resource
+    private PermissionApi permissionApi;
     @Resource
     private MailSendApi mailSendApi;
     @Resource
@@ -120,9 +129,7 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
         // 1. 校验
         SurveyDO survey = permissionService.validateSurveyReadable(pageReqVO.getSurveyId(), userId);
         boolean anonymous = Boolean.TRUE.equals(survey.getAnonymous());
-        if (anonymous && pageReqVO.getFilled() != null) {
-            throw exception(RESPONDENT_ANONYMOUS_NOT_ALLOWED, "按填写状态筛选");
-        }
+        validateFillStatusFilter(anonymous, pageReqVO);
 
         // 2. 查询；员工按昵称搜索时先查出用户编号
         List<Long> userIds = getUserIdsByKeyword(pageReqVO);
@@ -131,12 +138,14 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
         }
         // 自动登记的对象都提交过，匿名问卷列出它们等于公布谁填过
         Integer source = anonymous ? SurveyRespondentSourceEnum.ASSIGNED.getSource() : null;
-        PageResult<SurveyRespondentDO> pageResult = respondentMapper.selectPage(pageReqVO, source, userIds);
+        PageResult<SurveyRespondentDO> pageResult = selectRespondentPage(pageReqVO, source, userIds);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return PageResult.empty(pageResult.getTotal());
         }
 
-        // 3. 拼接员工与部门
+        // 3. 拼接填写状态、员工与部门；匿名问卷不查询草稿
+        Set<Long> draftIds = anonymous ? Collections.emptySet()
+                : getDraftRespondentIds(pageReqVO.getSurveyId(), pageResult.getList());
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(
                 convertSet(pageResult.getList(), SurveyRespondentDO::getUserId));
         Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(
@@ -146,6 +155,8 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
                     .setExtKeyMask(SurveyRespondentUtils.maskExtKey(respondent.getExtKey()));
             if (anonymous) {
                 respVO.setSubmitCount(null).setLastSubmitTime(null);
+            } else {
+                respVO.setFillStatus(getFillStatus(respondent, draftIds));
             }
             MapUtils.findAndThen(userMap, respondent.getUserId(), user -> {
                 respVO.setNickname(user.getNickname());
@@ -153,6 +164,59 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
             });
             return respVO;
         });
+    }
+
+    /**
+     * 校验填写状态的筛选条件；匿名问卷不支持，否则可以推断谁填过
+     */
+    @VisibleForTesting
+    static void validateFillStatusFilter(boolean anonymous, SurveyRespondentPageReqVO reqVO) {
+        if (anonymous && (reqVO.getFilled() != null || reqVO.getFillStatus() != null)) {
+            throw exception(RESPONDENT_ANONYMOUS_NOT_ALLOWED, "按填写状态筛选");
+        }
+    }
+
+    /**
+     * 查询填报对象分页
+     */
+    private PageResult<SurveyRespondentDO> selectRespondentPage(SurveyRespondentPageReqVO pageReqVO, Integer source,
+                                                                List<Long> userIds) {
+        // 情况一：不需要区分是否暂存，由数据库分页
+        Integer fillStatus = pageReqVO.getFillStatus();
+        if (fillStatus == null || SurveyRespondentFillStatusEnum.FILLED.getStatus().equals(fillStatus)) {
+            return respondentMapper.selectPage(pageReqVO, source, userIds);
+        }
+        // 情况二：未填写、暂存中；草稿只保存在 Redis，先查出全部未提交的对象，按草稿过滤后再分页，保证总数正确
+        List<SurveyRespondentDO> respondents = respondentMapper.selectList(pageReqVO, source, userIds);
+        Set<Long> draftIds = getDraftRespondentIds(pageReqVO.getSurveyId(), respondents);
+        return PageUtils.buildPageResult(pageReqVO, filterList(respondents,
+                respondent -> fillStatus.equals(getFillStatus(respondent, draftIds))));
+    }
+
+    /**
+     * 获得存在云端暂存草稿的填报对象编号；提交过的对象不需要区分是否暂存，不查询草稿
+     */
+    private Set<Long> getDraftRespondentIds(Long surveyId, List<SurveyRespondentDO> respondents) {
+        Map<String, Long> identityMap = convertMap(filterList(respondents, respondent -> respondent.getSubmitCount() == 0),
+                respondent -> SurveyAnswerDraftRedisDAO.buildIdentity(respondent.getUserId(), respondent),
+                SurveyRespondentDO::getId);
+        if (CollUtil.isEmpty(identityMap)) {
+            return Collections.emptySet();
+        }
+        return convertSet(answerDraftRedisDAO.getExistsIdentities(surveyId, identityMap.keySet()), identityMap::get);
+    }
+
+    /**
+     * 获得填报对象的填写状态
+     *
+     * @param draftIds 存在云端暂存草稿的填报对象编号
+     */
+    private static Integer getFillStatus(SurveyRespondentDO respondent, Set<Long> draftIds) {
+        if (respondent.getSubmitCount() > 0) {
+            return SurveyRespondentFillStatusEnum.FILLED.getStatus();
+        }
+        return draftIds.contains(respondent.getId()) ? SurveyRespondentFillStatusEnum.DRAFT.getStatus()
+                : SurveyRespondentFillStatusEnum.UNFILLED.getStatus();
     }
 
     /**
@@ -202,13 +266,19 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
     }
 
     /**
-     * 获得所选用户、部门（含下级）与岗位下，已启用的用户编号
+     * 获得所选用户、部门（含下级）、岗位与角色下，已启用的用户编号
      */
     private Set<Long> getEnabledUserIds(SurveyRespondentCreateUserListReqVO createReqVO) {
-        List<AdminUserRespDTO> users = new ArrayList<>();
-        if (CollUtil.isNotEmpty(createReqVO.getUserIds())) {
-            users.addAll(adminUserApi.getUserList(createReqVO.getUserIds()));
+        // 1. 用户与角色；角色只能查到用户编号，合并后一次查询
+        Set<Long> userIds = new HashSet<>(CollUtil.emptyIfNull(createReqVO.getUserIds()));
+        if (CollUtil.isNotEmpty(createReqVO.getRoleIds())) {
+            userIds.addAll(permissionApi.getUserRoleIdListByRoleIds(createReqVO.getRoleIds()));
         }
+        List<AdminUserRespDTO> users = new ArrayList<>();
+        if (CollUtil.isNotEmpty(userIds)) {
+            users.addAll(adminUserApi.getUserList(userIds));
+        }
+        // 2. 部门与岗位
         if (CollUtil.isNotEmpty(createReqVO.getDeptIds())) {
             Set<Long> deptIds = new HashSet<>(createReqVO.getDeptIds());
             deptIds.addAll(convertSet(deptApi.getChildDeptList(createReqVO.getDeptIds()), DeptRespDTO::getId));
@@ -217,6 +287,7 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
         if (CollUtil.isNotEmpty(createReqVO.getPostIds())) {
             users.addAll(adminUserApi.getUserListByPostIds(createReqVO.getPostIds()));
         }
+        // 3. 去重，并过滤已停用的
         return convertLinkedSet(users, AdminUserRespDTO::getId, SurveyRespondentServiceImpl::isEnabled);
     }
 
@@ -445,9 +516,7 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
     public SurveyRespondentSheetRespBO getExportSheet(SurveyRespondentPageReqVO reqVO, Long userId) {
         SurveyDO survey = permissionService.validateSurveyWritable(reqVO.getSurveyId(), userId);
         boolean anonymous = Boolean.TRUE.equals(survey.getAnonymous());
-        if (anonymous && reqVO.getFilled() != null) {
-            throw exception(RESPONDENT_ANONYMOUS_NOT_ALLOWED, "按填写状态筛选");
-        }
+        validateFillStatusFilter(anonymous, reqVO);
         boolean internal = SurveyRespondentTypeEnum.INTERNAL.getType().equals(reqVO.getType());
 
         // 1. 表头
@@ -494,7 +563,7 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
         // 自动登记的对象都提交过，匿名问卷导出它们等于公布谁填过
         Integer source = anonymous ? SurveyRespondentSourceEnum.ASSIGNED.getSource() : null;
         reqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
-        return respondentMapper.selectPage(reqVO, source, userIds).getList();
+        return selectRespondentPage(reqVO, source, userIds).getList();
     }
 
     // ========== 填报 ==========

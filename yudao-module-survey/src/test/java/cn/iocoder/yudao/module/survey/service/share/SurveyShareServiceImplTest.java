@@ -210,7 +210,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
 
         // 调用：请求没有租户上下文
-        SurveyShareRespVO respVO = shareService.getSurvey(survey.getCode(), ip, deviceId);
+        SurveyShareRespVO respVO = shareService.getSurvey(survey.getCode(), null, ip, deviceId);
         // 断言
         assertEquals(SurveyCollectStateEnum.OPEN.getState(), respVO.getState());
         assertEquals(SurveyAccessModeEnum.PUBLIC.getMode(), respVO.getAccessMode());
@@ -227,8 +227,8 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyDO disabled = createSurvey(buildSurvey(new SurveyDO.Collect()));
 
         // 调用，并断言：只取决于问卷自身的开关
-        assertTrue(shareService.getSurvey(enabled.getCode(), ip, deviceId).getCaptcha());
-        assertFalse(shareService.getSurvey(disabled.getCode(), ip, deviceId).getCaptcha());
+        assertTrue(shareService.getSurvey(enabled.getCode(), null, ip, deviceId).getCaptcha());
+        assertFalse(shareService.getSurvey(disabled.getCode(), null, ip, deviceId).getCaptcha());
     }
 
     @Test
@@ -237,7 +237,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setCaptchaEnabled(true).setCaptchaAfterCount(1)));
 
         // 调用，并断言：没有提交过
-        assertFalse(shareService.getSurvey(survey.getCode(), ip, deviceId).getCaptcha());
+        assertFalse(shareService.getSurvey(survey.getCode(), null, ip, deviceId).getCaptcha());
 
         // mock 数据
         TenantUtils.execute(OTHER_TENANT_ID, () -> {
@@ -245,8 +245,8 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         });
 
         // 调用，并断言：已达到触发次数，其它 IP 不受影响
-        assertTrue(shareService.getSurvey(survey.getCode(), ip, deviceId).getCaptcha());
-        assertFalse(shareService.getSurvey(survey.getCode(), randomIp(), deviceId).getCaptcha());
+        assertTrue(shareService.getSurvey(survey.getCode(), null, ip, deviceId).getCaptcha());
+        assertFalse(shareService.getSurvey(survey.getCode(), null, randomIp(), deviceId).getCaptcha());
     }
 
     @Test
@@ -258,8 +258,8 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
                 1, Duration.ofMinutes(1), () -> 0L);
 
         // 调用，并断言
-        assertTrue(shareService.getSurvey(survey.getCode(), ip, deviceId).getDeviceLimited());
-        assertFalse(shareService.getSurvey(survey.getCode(), ip, IdUtil.fastSimpleUUID()).getDeviceLimited());
+        assertTrue(shareService.getSurvey(survey.getCode(), null, ip, deviceId).getDeviceLimited());
+        assertFalse(shareService.getSurvey(survey.getCode(), null, ip, IdUtil.fastSimpleUUID()).getDeviceLimited());
     }
 
     @Test
@@ -276,17 +276,17 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setStatus(SurveyStatusEnum.RECYCLED.getStatus()));
 
         // 调用，并断言异常：不存在、草稿、已删除、在回收站中
-        assertServiceException(() -> shareService.getSurvey("notExists", ip, deviceId), SHARE_CODE_INVALID);
-        assertServiceException(() -> shareService.getSurvey(draft.getCode(), ip, deviceId), SHARE_CODE_INVALID);
-        assertServiceException(() -> shareService.getSurvey(deleted.getCode(), ip, deviceId), SHARE_CODE_INVALID);
-        assertServiceException(() -> shareService.getSurvey(recycled.getCode(), ip, deviceId), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.getSurvey("notExists", null, ip, deviceId), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.getSurvey(draft.getCode(), null, ip, deviceId), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.getSurvey(deleted.getCode(), null, ip, deviceId), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.getSurvey(recycled.getCode(), null, ip, deviceId), SHARE_CODE_INVALID);
 
         // mock 数据：租户停用
         SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
         doThrow(new ServiceException(1, "租户已停用")).when(tenantCommonApi).validateTenant(eq(OTHER_TENANT_ID));
 
         // 调用，并断言异常
-        assertServiceException(() -> shareService.getSurvey(survey.getCode(), ip, deviceId), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.getSurvey(survey.getCode(), null, ip, deviceId), SHARE_CODE_INVALID);
     }
 
     @Test
@@ -296,7 +296,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode()));
 
         // 调用
-        SurveyShareRespVO respVO = shareService.getSurvey(survey.getCode(), ip, deviceId);
+        SurveyShareRespVO respVO = shareService.getSurvey(survey.getCode(), null, ip, deviceId);
         // 断言
         assertEquals(SurveyCollectStateEnum.NEED_LOGIN.getState(), respVO.getState());
         assertEquals(survey.getId(), respVO.getSurveyId());
@@ -304,6 +304,47 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常：不能绕过登录
         assertServiceException(() -> shareService.getForm(buildGateReqVO(survey), ip), SHARE_CODE_INVALID);
+    }
+
+    @Test
+    public void testChannel_disabled() {
+        // mock 数据：渠道 wechat 已停用；使用密码访问，用于验证渠道先于门禁校验
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setPassword("123456"))
+                .setAccessMode(SurveyAccessModeEnum.PASSWORD.getMode())
+                .setChannels(Collections.singletonList(buildChannel("wechat", false))));
+        // 准备参数
+        SurveyShareGateReqVO gateReqVO = buildGateReqVO(survey).setChannelCode("wechat");
+        SurveyShareUploadReqVO uploadReqVO = new SurveyShareUploadReqVO();
+        uploadReqVO.setCode(survey.getCode()).setChannelCode("wechat");
+        SurveyShareSmsCodeSendReqVO smsReqVO = buildSmsCodeSendReqVO(survey);
+        smsReqVO.setChannelCode("wechat");
+        SurveyShareDraftSaveReqVO draftReqVO = buildDraftReqVO(survey);
+        draftReqVO.setChannelCode("wechat");
+
+        // 调用，并断言异常
+        assertServiceException(() -> shareService.getSurvey(survey.getCode(), "wechat", ip, deviceId), SHARE_CHANNEL_DISABLED);
+        assertServiceException(() -> shareService.getForm(gateReqVO, ip), SHARE_CHANNEL_DISABLED);
+        assertServiceException(() -> shareService.getQuota(gateReqVO, ip), SHARE_CHANNEL_DISABLED);
+        assertServiceException(() -> shareService.uploadFile(uploadReqVO, ip), SHARE_CHANNEL_DISABLED);
+        assertServiceException(() -> shareService.sendSmsCode(smsReqVO, ip), SHARE_CHANNEL_DISABLED);
+        assertServiceException(() -> shareService.saveDraft(draftReqVO, ip), SHARE_CHANNEL_DISABLED);
+        assertServiceException(() -> shareService.deleteDraft(gateReqVO, ip), SHARE_CHANNEL_DISABLED);
+        // 断言：没有累计浏览数
+        assertEquals(0, TenantUtils.execute(OTHER_TENANT_ID, () -> surveyMapper.selectById(survey.getId())).getViewCount());
+    }
+
+    @Test
+    public void testChannel_enabled() {
+        // mock 数据：wechat 已停用，weibo 已启用，email 没有设置过启用状态
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()).setChannels(Arrays.asList(
+                buildChannel("wechat", false), buildChannel("weibo", true), buildChannel("email", null))));
+
+        // 调用，并断言：没有渠道码、已启用、没有设置过、没有配置过的渠道码都可以填写
+        for (String channelCode : Arrays.asList(null, "", "weibo", "email", "unknown")) {
+            assertEquals(SurveyCollectStateEnum.OPEN.getState(),
+                    shareService.getSurvey(survey.getCode(), channelCode, ip, deviceId).getState());
+            assertEquals(VERSION, shareService.getForm(buildGateReqVO(survey).setChannelCode(channelCode), ip).getVersion());
+        }
     }
 
     @Test
@@ -608,7 +649,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
 
         try {
             // 调用，并断言：不要求滑块验证，没有凭证也能通过校验
-            assertFalse(shareService.getSurvey(survey.getCode(), ip, deviceId).getCaptcha());
+            assertFalse(shareService.getSurvey(survey.getCode(), null, ip, deviceId).getCaptcha());
             assertDoesNotThrow(() -> shareService.validateCaptcha(null));
         } finally {
             ReflectionTestUtils.setField(shareService, "captchaService", captchaService);
@@ -1154,6 +1195,10 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setMobile("13800138000");
         reqVO.setCode(survey.getCode());
         return reqVO;
+    }
+
+    private static SurveyDO.Channel buildChannel(String code, Boolean enabled) {
+        return new SurveyDO.Channel().setCode(code).setName("渠道 " + code).setEnabled(enabled);
     }
 
     private static SurveyShareGateReqVO buildGateReqVO(SurveyDO survey) {

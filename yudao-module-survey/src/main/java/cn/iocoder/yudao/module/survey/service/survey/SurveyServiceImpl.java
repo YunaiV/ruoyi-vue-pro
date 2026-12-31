@@ -55,6 +55,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.check.SurveySchemaCh
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
+import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryService;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateService;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyPortalRespBO;
@@ -143,6 +144,8 @@ public class SurveyServiceImpl implements SurveyService {
     private SurveyOptionQuotaService optionQuotaService;
     @Resource
     private SurveyRespondentService respondentService;
+    @Resource
+    private SurveyAnswerQueryService answerQueryService;
     @Resource
     private SurveyAnswerUpdateService answerUpdateService;
     @Resource
@@ -423,6 +426,13 @@ public class SurveyServiceImpl implements SurveyService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public void restoreSurveyList(List<Long> ids, Long userId) {
+        // 逐个校验并恢复；任一问卷不能恢复时整批回滚
+        convertSet(ids).forEach(id -> restoreSurvey(id, userId));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public void deleteSurveyPermanently(Long id, String title, Long userId) {
         // 1. 校验
         SurveyDO survey = validateRecycledSurvey(id, userId);
@@ -661,8 +671,18 @@ public class SurveyServiceImpl implements SurveyService {
 
     @Override
     public SurveySettingRespVO getSurveySetting(Long surveyId, Long userId) {
+        // 1. 构建投放设置
         SurveyDO survey = permissionService.validateSurveyReadable(surveyId, userId);
-        return SurveySettingUtils.buildSetting(survey, permissionService.getPermissionLevel(survey, userId));
+        SurveySettingRespVO respVO = SurveySettingUtils.buildSetting(survey, permissionService.getPermissionLevel(survey, userId));
+
+        // 2. 填充各渠道的有效答卷数；匿名问卷不展示渠道分布，避免按渠道推断谁填过
+        if (CollUtil.isEmpty(respVO.getChannels()) || Boolean.TRUE.equals(survey.getAnonymous())) {
+            return respVO;
+        }
+        Map<String, Long> answerCountMap = answerQueryService.getAnswerCountMapByChannelCode(surveyId);
+        respVO.getChannels().forEach(channel ->
+                channel.setAnswerCount(answerCountMap.getOrDefault(channel.getCode(), 0L)));
+        return respVO;
     }
 
     @Override
@@ -741,8 +761,8 @@ public class SurveyServiceImpl implements SurveyService {
         permissionService.validateSurveyWritable(updateReqVO.getSurveyId(), userId);
 
         // 2. 更新
-        SurveyDO updateObj = new SurveyDO().setId(updateReqVO.getSurveyId()).setChannels(
-                convertList(updateReqVO.getChannels(), channel -> BeanUtils.toBean(channel, SurveyDO.Channel.class)));
+        SurveyDO updateObj = new SurveyDO().setId(updateReqVO.getSurveyId())
+                .setChannels(SurveySettingUtils.buildChannels(updateReqVO.getChannels()));
         surveyMapper.updateById(updateObj);
     }
 

@@ -29,10 +29,15 @@ public class SurveyRespondentCreateUserListReqVO {
     @Size(max = 500, message = "单次最多选择 500 个岗位")
     private Set<Long> postIds;
 
-    @AssertTrue(message = "用户、部门、岗位至少选择一项")
+    @Schema(description = "角色编号列表", example = "[1]")
+    @Size(max = 500, message = "单次最多选择 500 个角色")
+    private Set<Long> roleIds;
+
+    @AssertTrue(message = "用户、部门、岗位、角色至少选择一项")
     @JsonIgnore
     public boolean isRangeValid() {
-        return CollUtil.isNotEmpty(userIds) || CollUtil.isNotEmpty(deptIds) || CollUtil.isNotEmpty(postIds);
+        return CollUtil.isNotEmpty(userIds) || CollUtil.isNotEmpty(deptIds)
+                || CollUtil.isNotEmpty(postIds) || CollUtil.isNotEmpty(roleIds);
     }
 
 }

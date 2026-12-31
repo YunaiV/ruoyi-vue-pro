@@ -137,6 +137,14 @@ public interface SurveyService {
     void restoreSurvey(Long id, Long userId);
 
     /**
+     * 从回收站批量恢复问卷；任一问卷不在回收站或无权限时，全部不恢复
+     *
+     * @param ids 问卷编号列表
+     * @param userId 用户编号
+     */
+    void restoreSurveyList(List<Long> ids, Long userId);
+
+    /**
      * 彻底删除回收站内的问卷及其全部数据；均为逻辑删除，之后不能再恢复
      *
      * @param id 问卷编号

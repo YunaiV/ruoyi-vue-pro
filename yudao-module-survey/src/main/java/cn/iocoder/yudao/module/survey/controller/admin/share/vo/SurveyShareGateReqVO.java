@@ -26,4 +26,7 @@ public class SurveyShareGateReqVO {
     @Size(max = 128, message = "专属链接凭证长度不能超过 128 个字符")
     private String k;
 
+    @Schema(description = "渠道码", example = "wechat")
+    private String channelCode;
+
 }

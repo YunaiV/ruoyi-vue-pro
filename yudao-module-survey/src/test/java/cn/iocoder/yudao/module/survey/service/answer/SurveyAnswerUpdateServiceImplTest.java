@@ -61,6 +61,7 @@ import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.mail.dto.MailSendSingleToUserReqDTO;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
+import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.sms.SmsCodeApi;
 import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeSendReqDTO;
 import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeUseReqDTO;
@@ -87,6 +88,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -122,7 +124,7 @@ import static org.mockito.Mockito.*;
         SurveyRespondentServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyAnswerDraftRedisDAO.class,
         SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
 @MockitoBean(types = {SurveyGroupService.class, SurveyTemplateService.class, SurveyAiClient.class,
-        NotifyMessageSendApi.class})
+        NotifyMessageSendApi.class, PermissionApi.class})
 public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static final Long USER_ID = 1L;
@@ -1157,6 +1159,24 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testSubmit_channelDisabled() {
+        // mock 数据：渠道 team01 启用时提交过 1 份，之后停用
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()).setChannels(
+                Collections.singletonList(new SurveyDO.Channel().setCode("team01").setName("一组").setEnabled(true))));
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a")).setChannelCode("team01");
+        answerUpdateService.submit(submitBO);
+        survey.getChannels().get(0).setEnabled(false);
+
+        // 调用，并断言异常：新的提交被拦截
+        assertServiceException(() -> answerUpdateService.submit(
+                buildSubmitBO(survey, "q_radio", choice("a")).setChannelCode("team01")), SHARE_CHANNEL_DISABLED);
+
+        // 调用，并断言：停用前已提交成功的，重试时仍返回重复提交
+        assertEquals(SurveySubmitOutcomeEnum.DUPLICATED.getOutcome(), answerUpdateService.submit(submitBO).getOutcome());
+        assertEquals(1L, answerMapper.selectCount());
+    }
+
+    @Test
     public void testSubmit_internalRespondent() {
         // mock 数据：全员问卷，每人 1 次
         SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect())
@@ -2067,6 +2087,24 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         verifyNoInteractions(fileApi);
     }
 
+    @Test
+    public void testUploadFile_contentInvalid() {
+        // mock 数据
+        SurveyDO survey = createUploadSurvey();
+        // 准备参数：修改后缀的压缩包、网页
+        MockMultipartFile zipFile = new MockMultipartFile("file", "a.pdf", null, new byte[]{'P', 'K', 3, 4});
+        MockMultipartFile htmlFile = new MockMultipartFile("file", "a.pdf", null,
+                "<html><script>alert(1)</script></html>".getBytes(StandardCharsets.UTF_8));
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.uploadFile(survey, null, "q_upload", zipFile),
+                SHARE_UPLOAD_INVALID, "文件内容与类型不匹配");
+        assertServiceException(() -> answerUpdateService.uploadFile(survey, null, "q_upload", htmlFile),
+                SHARE_UPLOAD_INVALID, "不允许上传包含脚本的文件");
+        // 断言：没有存储文件
+        verifyNoInteractions(fileApi);
+    }
+
     private SurveyAnswerDO insertAnswer(SurveyAnswerDO answer) {
         answerMapper.insert(answer);
         return answer;
@@ -2274,8 +2312,12 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         return new SurveyVersionDO().setSurveyId(survey.getId()).setVersion(version).setAnonymous(false);
     }
 
+    /**
+     * 构建指定大小的文件，内容以 PDF 文件头开始，其余补空字节
+     */
     private static MockMultipartFile buildFile(String name, int size) {
-        return new MockMultipartFile("file", name, "application/octet-stream", new byte[size]);
+        byte[] content = Arrays.copyOf("%PDF-1.7".getBytes(StandardCharsets.US_ASCII), size);
+        return new MockMultipartFile("file", name, "application/octet-stream", content);
     }
 
 }

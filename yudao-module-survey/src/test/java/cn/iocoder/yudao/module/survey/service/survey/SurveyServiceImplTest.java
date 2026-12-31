@@ -643,6 +643,37 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testRestoreSurveyList_success() {
+        // mock 数据：未发布、发布过的问卷各 1 份
+        Long draftId = createSurvey(buildSurvey());
+        Long pausedId = createPausedSurvey();
+        surveyService.deleteSurvey(draftId, OWNER_ID);
+        surveyService.deleteSurvey(pausedId, OWNER_ID);
+
+        // 调用：重复的编号只处理一次
+        surveyService.restoreSurveyList(Arrays.asList(draftId, pausedId, draftId), OWNER_ID);
+        // 断言
+        assertEquals(SurveyStatusEnum.DRAFT.getStatus(), surveyMapper.selectById(draftId).getStatus());
+        assertEquals(SurveyStatusEnum.PAUSED.getStatus(), surveyMapper.selectById(pausedId).getStatus());
+    }
+
+    @Test
+    public void testRestoreSurveyList_rollback() {
+        // mock 数据：recycledId 在回收站中，activeId 不在
+        Long recycledId = createSurvey(buildSurvey());
+        surveyService.deleteSurvey(recycledId, OWNER_ID);
+        Long activeId = createSurvey(buildSurvey());
+
+        // 调用，并断言异常：无权限、包含不在回收站的问卷
+        assertServiceException(() -> surveyService.restoreSurveyList(Collections.singletonList(recycledId), OTHER_USER_ID),
+                SURVEY_NO_PERMISSION);
+        assertServiceException(() -> surveyService.restoreSurveyList(Arrays.asList(recycledId, activeId), OWNER_ID),
+                SURVEY_NOT_IN_RECYCLE);
+        // 断言：整批都没有恢复
+        assertEquals(SurveyStatusEnum.RECYCLED.getStatus(), surveyMapper.selectById(recycledId).getStatus());
+    }
+
+    @Test
     public void testRecycledSurvey_hidden() {
         // mock 数据：发布过、有协作者的问卷，移入回收站
         Long id = createPausedSurvey();
@@ -1939,9 +1970,16 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用
         surveyService.updateChannels(buildChannelsReqVO("wechat", "微信"), OWNER_ID);
-        // 断言
-        assertEquals(Collections.singletonList(new SurveyDO.Channel().setCode("wechat").setName("微信")),
+        // 断言：没有传入启用状态时，默认启用
+        assertEquals(Collections.singletonList(new SurveyDO.Channel().setCode("wechat").setName("微信").setEnabled(true)),
                 getSurvey().getChannels());
+
+        // 调用：停用
+        SurveySettingUpdateChannelsReqVO disableReqVO = buildChannelsReqVO("wechat", "微信");
+        disableReqVO.getChannels().get(0).setEnabled(false);
+        surveyService.updateChannels(disableReqVO, OWNER_ID);
+        // 断言
+        assertFalse(getSurvey().getChannels().get(0).getEnabled());
 
         // 调用，并断言异常：系统保留、重复
         assertServiceException(() -> surveyService.updateChannels(buildChannelsReqVO("mail", "邮件"), OWNER_ID),
@@ -1957,6 +1995,38 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setChannels(Collections.emptyList()), OWNER_ID);
         // 断言
         assertTrue(getSurvey().getChannels().isEmpty());
+    }
+
+    @Test
+    public void testGetSurveySetting_channels() {
+        // mock 数据：wechat 没有设置过启用状态，weibo 已停用
+        createSettingSurvey();
+        Long surveyId = settingSurvey.getId();
+        surveyMapper.updateById(new SurveyDO().setId(surveyId).setChannels(Arrays.asList(
+                new SurveyDO.Channel().setCode("wechat").setName("微信"),
+                new SurveyDO.Channel().setCode("weibo").setName("微博").setEnabled(false))));
+        // mock 数据：wechat 有 2 份有效、1 份作废，默认渠道与其它问卷各 1 份
+        answerMapper.insertBatch(Arrays.asList(
+                buildAnswer(surveyId, SurveyAnswerStatusEnum.VALID).setChannelCode("wechat"),
+                buildAnswer(surveyId, SurveyAnswerStatusEnum.VALID).setChannelCode("wechat"),
+                buildAnswer(surveyId, SurveyAnswerStatusEnum.INVALID).setChannelCode("wechat"),
+                buildAnswer(surveyId, SurveyAnswerStatusEnum.VALID),
+                buildAnswer(OTHER_SURVEY_ID, SurveyAnswerStatusEnum.VALID).setChannelCode("weibo")));
+
+        // 调用
+        List<SurveySettingRespVO.Channel> channels = surveyService.getSurveySetting(surveyId, OWNER_ID).getChannels();
+        // 断言：只统计本问卷的有效答卷，没有设置过启用状态时视为启用
+        assertEquals(Arrays.asList(true, false), convertList(channels, SurveySettingRespVO.Channel::getEnabled));
+        assertEquals(Arrays.asList(2L, 0L), convertList(channels, SurveySettingRespVO.Channel::getAnswerCount));
+
+        // mock 数据：匿名问卷
+        surveyMapper.updateById(new SurveyDO().setId(surveyId).setAnonymous(true));
+
+        // 调用
+        channels = surveyService.getSurveySetting(surveyId, OWNER_ID).getChannels();
+        // 断言：不返回答卷数
+        assertEquals(2, channels.size());
+        channels.forEach(channel -> assertNull(channel.getAnswerCount()));
     }
 
     @Test

@@ -60,13 +60,15 @@ public class SurveyShareController {
     @Operation(summary = "查询公开问卷")
     @Parameters({
             @Parameter(name = "code", description = "问卷短码", required = true, example = "aB3dE6gH"),
-            @Parameter(name = "deviceId", description = "设备标识", example = "3f2504e0-4f89-41d3-9a0c-0305e82c3301")
+            @Parameter(name = "deviceId", description = "设备标识", example = "3f2504e0-4f89-41d3-9a0c-0305e82c3301"),
+            @Parameter(name = "channelCode", description = "渠道码", example = "wechat")
     })
     public CommonResult<SurveyShareRespVO> getSurvey(@RequestParam("code") String code,
                                                      @RequestParam(value = "deviceId", required = false) String deviceId,
+                                                     @RequestParam(value = "channelCode", required = false) String channelCode,
                                                      HttpServletRequest request, HttpServletResponse response) {
         String effectiveDeviceId = SurveyDeviceUtils.getOrCreateDeviceId(request, response, deviceId);
-        return success(shareService.getSurvey(code, getClientIP(), effectiveDeviceId));
+        return success(shareService.getSurvey(code, channelCode, getClientIP(), effectiveDeviceId));
     }
 
     @PostMapping("/get-form")

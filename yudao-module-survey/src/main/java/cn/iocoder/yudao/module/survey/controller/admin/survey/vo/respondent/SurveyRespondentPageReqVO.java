@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.survey.controller.admin.survey.vo.respondent;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentFillStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -23,6 +24,10 @@ public class SurveyRespondentPageReqVO extends PageParam {
 
     @Schema(description = "是否已填，匿名问卷不支持", example = "false")
     private Boolean filled;
+
+    @Schema(description = "填写状态，参见 SurveyRespondentFillStatusEnum 枚举；匿名问卷不支持", example = "1")
+    @InEnum(SurveyRespondentFillStatusEnum.class)
+    private Integer fillStatus;
 
     @Schema(description = "关键字：员工昵称，或外部人员的姓名、邮箱、完整凭证", example = "张三")
     private String keyword;

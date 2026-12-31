@@ -38,6 +38,9 @@ public class SurveyRespondentRespVO {
     @Schema(description = "外部人员邮箱", example = "test@example.com")
     private String extEmail;
 
+    @Schema(description = "填写状态，参见 SurveyRespondentFillStatusEnum 枚举；匿名问卷不返回", example = "1")
+    private Integer fillStatus;
+
     @Schema(description = "已提交次数，匿名问卷不返回", example = "1")
     private Integer submitCount;
 

@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.survey.dal.mysql.answer;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.convert.Convert;
+import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
@@ -31,6 +32,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
 /**
  * 问卷答卷 Mapper
@@ -138,6 +141,22 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
                 .ge(SurveyAnswerDO::getEndTime, beginTime)
                 .and(w -> w.eq(SurveyDO::getOwnerId, userId).or().isNotNull(SurveyPermissionDO::getId))
                 .groupBy(day));
+    }
+
+    /**
+     * 按渠道统计问卷的有效答卷数量；匿名答卷不对外展示渠道，不参与统计
+     *
+     * @return 数量 Map，Key 为渠道码；没有答卷的渠道不返回
+     */
+    default Map<String, Long> selectCountMapByChannelCode(Long surveyId) {
+        List<Map<String, Object>> rows = selectJoinMaps(new MPJLambdaWrapper<SurveyAnswerDO>()
+                .select(SurveyAnswerDO::getChannelCode)
+                .selectCount(SurveyAnswerDO::getId, "answer_count")
+                .eq(SurveyAnswerDO::getSurveyId, surveyId)
+                .eq(SurveyAnswerDO::getStatus, SurveyAnswerStatusEnum.VALID.getStatus())
+                .eq(SurveyAnswerDO::getAnonymous, false)
+                .groupBy(SurveyAnswerDO::getChannelCode));
+        return convertMap(rows, row -> MapUtil.getStr(row, "channel_code"), row -> MapUtil.getLong(row, "answer_count"));
     }
 
     /**

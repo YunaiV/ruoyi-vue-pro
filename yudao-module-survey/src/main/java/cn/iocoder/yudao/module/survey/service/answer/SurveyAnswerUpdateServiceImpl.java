@@ -517,10 +517,13 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         String originalName = FileUtil.getName(StrUtil.nullToEmpty(file.getOriginalFilename()));
         String extension = StrUtil.nullToEmpty(FileUtil.extName(originalName)).toLowerCase();
         SurveyFileUtils.validateFile(question, extension, file.getSize(), answerQueryService.getMaxUploadMb());
+        // 1.3 校验文件的内容与扩展名一致
+        byte[] content = IoUtil.readBytes(file.getInputStream());
+        SurveyFileUtils.validateFileContent(extension, content);
 
         // 2. 上传；文件名由后端生成，避免覆盖与猜测
         String fileName = IdUtil.fastSimpleUUID() + "." + extension;
-        String url = fileApi.createFile(IoUtil.readBytes(file.getInputStream()), fileName, null, FileUtil.getMimeType(fileName));
+        String url = fileApi.createFile(content, fileName, null, FileUtil.getMimeType(fileName));
         // 匿名问卷不返回原始文件名，它可能含有姓名
         return new SurveyUploadRespVO(Boolean.TRUE.equals(survey.getAnonymous()) ? fileName : originalName,
                 url, file.getSize());
@@ -556,7 +559,9 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
                 submitBO.getSurvey().getId(), submitBO.getClientAnswerId()) != null) {
             return new SurveySubmitRespVO().setOutcome(SurveySubmitOutcomeEnum.DUPLICATED.getOutcome());
         }
-        // 2. 提交
+        // 2. 校验渠道没有停用
+        SurveySettingUtils.validateChannelEnabled(submitBO.getSurvey(), submitBO.getChannelCode());
+        // 3. 提交
         return submitNewAnswer(submitBO);
     }
 

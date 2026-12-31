@@ -26,11 +26,12 @@ public interface SurveyShareService {
      * 获得公开问卷的状态与门禁，不含题目；同时累计浏览数
      *
      * @param code 问卷短码
+     * @param channelCode 渠道码，可为空；渠道已停用时抛出异常
      * @param ip 用户 IP
      * @param deviceId 设备标识
      * @return 公开问卷
      */
-    SurveyShareRespVO getSurvey(String code, String ip, String deviceId);
+    SurveyShareRespVO getSurvey(String code, String channelCode, String ip, String deviceId);
 
     /**
      * 通过门禁后获得填报表单

@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.survey.dal.redis.answer;
 
 import cn.hutool.core.util.IdUtil;
+import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseRedisUnitTest;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import jakarta.annotation.Resource;
@@ -10,6 +11,8 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.Collections;
 
 import static cn.iocoder.yudao.module.survey.dal.redis.RedisKeyConstants.ANSWER_DRAFT;
 import static cn.iocoder.yudao.module.survey.service.answer.SurveySubmitTestData.choice;
@@ -46,6 +49,21 @@ public class SurveyAnswerDraftRedisDAOTest extends BaseRedisUnitTest {
         // 断言：按问卷与填写人隔离
         assertNull(answerDraftRedisDAO.get(surveyId, "r:1"));
         assertNull(answerDraftRedisDAO.get(surveyId + 1, "u:1"));
+    }
+
+    @Test
+    public void testGetExistsIdentities() {
+        // mock 数据
+        Long surveyId = IdUtil.getSnowflakeNextId();
+        SurveyAnswerDraftRedisDAO.DraftData draft = new SurveyAnswerDraftRedisDAO.DraftData().setVersion(1);
+        answerDraftRedisDAO.save(surveyId, "u:1", draft);
+        answerDraftRedisDAO.save(surveyId, "r:3", draft);
+        answerDraftRedisDAO.save(surveyId + 1, "u:2", draft);
+
+        // 调用，并断言：只返回本问卷存在草稿的填写人
+        assertEquals(SetUtils.asSet("u:1", "r:3"),
+                answerDraftRedisDAO.getExistsIdentities(surveyId, Arrays.asList("u:1", "u:2", "r:1", "r:3")));
+        assertTrue(answerDraftRedisDAO.getExistsIdentities(surveyId, Collections.emptyList()).isEmpty());
     }
 
     @Test

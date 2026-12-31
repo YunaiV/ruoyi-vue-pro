@@ -27,6 +27,7 @@ import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentFillStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentScopeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentTypeEnum;
@@ -37,9 +38,11 @@ import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyRespondentSheetRespBO;
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyUnfilledUserRespBO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.mail.dto.MailSendSingleToUserReqDTO;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
+import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
@@ -65,6 +68,7 @@ import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.survey.controller.admin.survey.vo.respondent.SurveyMailInviteSendReqVO.*;
 import static cn.iocoder.yudao.module.survey.controller.admin.survey.vo.respondent.SurveyRespondentRemindReqVO.CHANNEL_MAIL;
@@ -101,6 +105,8 @@ public class SurveyRespondentServiceImplTest extends BaseDbAndRedisUnitTest {
     private SurveyMapper surveyMapper;
     @Resource
     private SurveyAnswerMapper answerMapper;
+    @Resource
+    private SurveyAnswerDraftRedisDAO answerDraftRedisDAO;
 
     @MockitoBean
     private SurveyPermissionService permissionService;
@@ -112,6 +118,8 @@ public class SurveyRespondentServiceImplTest extends BaseDbAndRedisUnitTest {
     private AdminUserApi adminUserApi;
     @MockitoBean
     private DeptApi deptApi;
+    @MockitoBean
+    private PermissionApi permissionApi;
     @MockitoBean
     private MailSendApi mailSendApi;
     @MockitoBean
@@ -181,6 +189,40 @@ public class SurveyRespondentServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyRespondentDO respondent = respondentMapper.selectById(autoRespondent.getId());
         assertEquals(SurveyRespondentSourceEnum.ASSIGNED.getSource(), respondent.getSource());
         assertEquals(2, respondent.getSubmitCount());
+    }
+
+    @Test
+    public void testCreateUserRespondentList_deptAndRole() {
+        // mock 方法：部门 100 有下级部门 101，角色 1 包含用户 11、12、13；用户 13 已停用
+        when(deptApi.getChildDeptList(eq(Collections.singleton(100L))))
+                .thenReturn(Collections.singletonList(new DeptRespDTO().setId(101L)));
+        when(adminUserApi.getUserListByDeptIds(eq(SetUtils.asSet(100L, 101L))))
+                .thenReturn(Arrays.asList(buildUser(10L, true), buildUser(11L, true)));
+        when(permissionApi.getUserRoleIdListByRoleIds(eq(Collections.singleton(1L)))).thenReturn(SetUtils.asSet(11L, 12L, 13L));
+        when(adminUserApi.getUserList(eq(SetUtils.asSet(11L, 12L, 13L, 14L)))).thenReturn(Arrays.asList(
+                buildUser(11L, true), buildUser(12L, true), buildUser(13L, false), buildUser(14L, true)));
+
+        // 调用：同时选择用户、部门与角色
+        Integer count = respondentService.createUserRespondentList(new SurveyRespondentCreateUserListReqVO()
+                .setSurveyId(survey.getId()).setUserIds(Collections.singleton(14L))
+                .setDeptIds(Collections.singleton(100L)).setRoleIds(Collections.singleton(1L)), OWNER_ID);
+        // 断言：重复的只新增一次，已停用的不新增
+        assertEquals(4, count);
+        assertEquals(SetUtils.asSet(10L, 11L, 12L, 14L),
+                convertSet(respondentMapper.selectList(), SurveyRespondentDO::getUserId));
+    }
+
+    @Test
+    public void testCreateUserRespondentList_roleEmpty() {
+        // mock 方法：角色下没有用户
+        when(permissionApi.getUserRoleIdListByRoleIds(anyCollection())).thenReturn(Collections.emptySet());
+
+        // 调用
+        Integer count = respondentService.createUserRespondentList(new SurveyRespondentCreateUserListReqVO()
+                .setSurveyId(survey.getId()).setRoleIds(Collections.singleton(1L)), OWNER_ID);
+        // 断言
+        assertEquals(0, count);
+        assertEquals(0L, respondentMapper.selectCount());
     }
 
     @Test
@@ -482,10 +524,65 @@ public class SurveyRespondentServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(1L, pageResult.getTotal());
         assertEquals(11L, pageResult.getList().get(0).getUserId());
         assertNull(pageResult.getList().get(0).getSubmitCount());
+        assertNull(pageResult.getList().get(0).getFillStatus());
 
         // 调用，并断言异常
         assertServiceException(() -> respondentService.getRespondentPage(pageReqVO.setFilled(true), OWNER_ID),
                 RESPONDENT_ANONYMOUS_NOT_ALLOWED, "按填写状态筛选");
+        assertServiceException(() -> respondentService.getRespondentPage(pageReqVO.setFilled(null)
+                        .setFillStatus(SurveyRespondentFillStatusEnum.DRAFT.getStatus()), OWNER_ID),
+                RESPONDENT_ANONYMOUS_NOT_ALLOWED, "按填写状态筛选");
+    }
+
+    @Test
+    public void testGetRespondentPage_fillStatus() {
+        // mock 数据：10 至 14 未提交，其中 10、12、14 有暂存草稿；15 已提交，且残留了草稿
+        for (long id = 10; id < 15; id++) {
+            createRespondent(id, SurveyRespondentSourceEnum.ASSIGNED, 0);
+        }
+        createRespondent(15L, SurveyRespondentSourceEnum.ASSIGNED, 1);
+        for (Long id : Arrays.asList(10L, 12L, 14L, 15L)) {
+            saveDraft(SurveyAnswerDraftRedisDAO.buildUserIdentity(id));
+        }
+
+        // 调用，并断言：不筛选时返回三种状态，按编号倒序
+        PageResult<SurveyRespondentRespVO> pageResult = getFillStatusPage(null, 1, 10);
+        assertEquals(6L, pageResult.getTotal());
+        assertEquals(Arrays.asList(2, 1, 0, 1, 0, 1), convertList(pageResult.getList(), SurveyRespondentRespVO::getFillStatus));
+
+        // 调用，并断言：暂存中，总数与分页只计算暂存的对象
+        assertFillStatusPage(SurveyRespondentFillStatusEnum.DRAFT, 1, 3L, 14L, 12L);
+        assertFillStatusPage(SurveyRespondentFillStatusEnum.DRAFT, 2, 3L, 10L);
+        assertFillStatusPage(SurveyRespondentFillStatusEnum.DRAFT, 3, 3L);
+
+        // 调用，并断言：未填写、已填写
+        assertFillStatusPage(SurveyRespondentFillStatusEnum.UNFILLED, 1, 2L, 13L, 11L);
+        assertFillStatusPage(SurveyRespondentFillStatusEnum.FILLED, 1, 1L, 15L);
+    }
+
+    @Test
+    public void testGetRespondentPage_fillStatusExternal() {
+        // mock 数据：两个外部对象，只有第一个有暂存草稿
+        SurveyRespondentDO draftRespondent = createRespondent("A001", "张三", 0);
+        SurveyRespondentDO unfilledRespondent = createRespondent("A002", "张四", 0);
+        saveDraft(SurveyAnswerDraftRedisDAO.buildRespondentIdentity(draftRespondent.getId()));
+        // 准备参数
+        SurveyRespondentPageReqVO pageReqVO = new SurveyRespondentPageReqVO().setSurveyId(survey.getId())
+                .setType(SurveyRespondentTypeEnum.EXTERNAL.getType()).setKeyword("张");
+
+        // 调用，并断言：与关键字同时生效
+        assertEquals(Collections.singletonList(draftRespondent.getId()), convertList(respondentService.getRespondentPage(
+                pageReqVO.setFillStatus(SurveyRespondentFillStatusEnum.DRAFT.getStatus()), OWNER_ID).getList(),
+                SurveyRespondentRespVO::getId));
+        assertEquals(Collections.singletonList(unfilledRespondent.getId()), convertList(respondentService.getRespondentPage(
+                pageReqVO.setFillStatus(SurveyRespondentFillStatusEnum.UNFILLED.getStatus()), OWNER_ID).getList(),
+                SurveyRespondentRespVO::getId));
+
+        // 调用，并断言：导出使用相同的筛选条件，不分页
+        SurveyRespondentSheetRespBO sheet = respondentService.getExportSheet(
+                pageReqVO.setFillStatus(SurveyRespondentFillStatusEnum.DRAFT.getStatus()), OWNER_ID);
+        assertEquals(1, sheet.getRows().size());
+        assertEquals("A001", sheet.getRows().get(0).get(0));
     }
 
     @Test
@@ -876,6 +973,28 @@ public class SurveyRespondentServiceImplTest extends BaseDbAndRedisUnitTest {
         // 断言：没有查询未填员工，也没有发送
         verify(respondentService, never()).getUnfilledUser(any());
         verifyNoInteractions(mailSendApi, notifyMessageSendApi);
+    }
+
+    private void saveDraft(String identity) {
+        answerDraftRedisDAO.save(survey.getId(), identity, new SurveyAnswerDraftRedisDAO.DraftData().setVersion(1));
+    }
+
+    private PageResult<SurveyRespondentRespVO> getFillStatusPage(Integer fillStatus, Integer pageNo, Integer pageSize) {
+        SurveyRespondentPageReqVO pageReqVO = new SurveyRespondentPageReqVO().setSurveyId(survey.getId())
+                .setType(SurveyRespondentTypeEnum.INTERNAL.getType()).setFillStatus(fillStatus);
+        pageReqVO.setPageNo(pageNo);
+        pageReqVO.setPageSize(pageSize);
+        return respondentService.getRespondentPage(pageReqVO, OWNER_ID);
+    }
+
+    /**
+     * 按每页 2 条查询指定填写状态的内部名单，断言总数、员工与状态
+     */
+    private void assertFillStatusPage(SurveyRespondentFillStatusEnum fillStatus, Integer pageNo, Long total, Long... userIds) {
+        PageResult<SurveyRespondentRespVO> pageResult = getFillStatusPage(fillStatus.getStatus(), pageNo, 2);
+        assertEquals(total, pageResult.getTotal());
+        assertEquals(Arrays.asList(userIds), convertList(pageResult.getList(), SurveyRespondentRespVO::getUserId));
+        pageResult.getList().forEach(respondent -> assertEquals(fillStatus.getStatus(), respondent.getFillStatus()));
     }
 
     private SurveyRespondentDO createRespondent(Long userId, SurveyRespondentSourceEnum source, int submitCount) {

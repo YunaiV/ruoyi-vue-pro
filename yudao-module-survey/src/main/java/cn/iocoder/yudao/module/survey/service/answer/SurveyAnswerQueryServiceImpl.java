@@ -948,6 +948,11 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
     }
 
     @Override
+    public Map<String, Long> getAnswerCountMapByChannelCode(Long surveyId) {
+        return answerMapper.selectCountMapByChannelCode(surveyId);
+    }
+
+    @Override
     public Map<String, Long> getAnswerCountMapByDay(Long userId, LocalDateTime beginTime) {
         List<Map<String, Object>> rows = answerMapper.selectCountMapsByDay(userId, beginTime);
         return convertMap(rows, row -> DateUtil.formatDate(Convert.toDate(row.get("answer_date"))),

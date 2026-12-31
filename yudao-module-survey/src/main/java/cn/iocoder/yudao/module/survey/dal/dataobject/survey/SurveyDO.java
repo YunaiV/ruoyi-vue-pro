@@ -344,6 +344,10 @@ public class SurveyDO extends TenantBaseDO {
          * 渠道名
          */
         private String name;
+        /**
+         * 是否启用；NULL 表示启用，停用后携带该渠道码的链接不能再填写
+         */
+        private Boolean enabled;
 
     }
 

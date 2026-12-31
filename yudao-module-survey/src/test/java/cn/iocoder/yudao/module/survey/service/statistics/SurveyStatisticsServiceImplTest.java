@@ -57,6 +57,7 @@ import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
+import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
@@ -97,7 +98,7 @@ import static org.mockito.Mockito.when;
 @MockitoBean(types = {SurveyAnswerDraftRedisDAO.class, SurveyIpLimitRedisDAO.class, SurveyOptionQuotaService.class,
         SurveyAnswerUpdateService.class, SurveyWebhookLogService.class, SurveyGroupService.class, SurveyTemplateService.class, SurveyAiClient.class,
         AdminUserApi.class, FileApi.class, MailSendApi.class, NotifyMessageSendApi.class,
-        WebProperties.class})
+        PermissionApi.class, WebProperties.class})
 public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
 
     private static final Long USER_ID = 1L;

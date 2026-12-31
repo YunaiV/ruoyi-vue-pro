@@ -172,6 +172,15 @@ public class SurveyController {
         return success(true);
     }
 
+    @PutMapping("/restore-list")
+    @Operation(summary = "从回收站批量恢复问卷")
+    @Parameter(name = "ids", description = "编号列表", required = true, example = "1024,2048")
+    @PreAuthorize("@ss.hasPermission('survey:survey:delete')")
+    public CommonResult<Boolean> restoreSurveyList(@RequestParam("ids") List<Long> ids) {
+        surveyService.restoreSurveyList(ids, getLoginUserId());
+        return success(true);
+    }
+
     @DeleteMapping("/purge")
     @Operation(summary = "彻底删除问卷")
     @Parameters({

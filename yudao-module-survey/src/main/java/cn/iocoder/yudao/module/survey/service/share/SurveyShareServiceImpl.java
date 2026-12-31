@@ -187,8 +187,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     // ========== 公开填报 ==========
 
     @Override
-    public SurveyShareRespVO getSurvey(String code, String ip, String deviceId) {
-        return executeByCode(code, survey -> {
+    public SurveyShareRespVO getSurvey(String code, String channelCode, String ip, String deviceId) {
+        return executeByChannel(code, channelCode, survey -> {
             SurveyVersionDO version = versionService.getVersion(survey.getId(), survey.getVersion());
             SurveyShareRespVO respVO = new SurveyShareRespVO().setCode(survey.getCode())
                     .setTitle(version.getTitle()).setDescription(version.getDescription())
@@ -210,7 +210,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
 
     @Override
     public SurveyFormRespVO getForm(SurveyShareGateReqVO reqVO, String ip) {
-        return executeByCode(reqVO.getCode(), survey -> {
+        return executeByChannel(reqVO.getCode(), reqVO.getChannelCode(), survey -> {
             // 1. 校验门禁、收集状态与填写次数
             SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_ERROR);
             answerQueryService.validateShareOpen(survey);
@@ -226,7 +226,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
 
     @Override
     public SurveyFormQuotaRespVO getQuota(SurveyShareGateReqVO reqVO, String ip) {
-        return executeByCode(reqVO.getCode(), survey -> {
+        return executeByChannel(reqVO.getCode(), reqVO.getChannelCode(), survey -> {
             validateGate(survey, reqVO, ip, SHARE_PASSWORD_CHANGED);
             return answerQueryService.getFormQuota(survey);
         });
@@ -234,7 +234,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
 
     @Override
     public SurveyUploadRespVO uploadFile(SurveyShareUploadReqVO reqVO, String ip) {
-        return executeByCode(reqVO.getCode(), survey -> {
+        return executeByChannel(reqVO.getCode(), reqVO.getChannelCode(), survey -> {
             // 1. 校验门禁、收集状态与填写次数
             SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_CHANGED);
             answerQueryService.validateShareOpen(survey);
@@ -246,7 +246,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
 
     @Override
     public void sendSmsCode(SurveyShareSmsCodeSendReqVO reqVO, String ip) {
-        executeByCode(reqVO.getCode(), survey -> {
+        executeByChannel(reqVO.getCode(), reqVO.getChannelCode(), survey -> {
             // 1.1 校验门禁、收集状态与填写次数
             SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_CHANGED);
             answerQueryService.validateShareOpen(survey);
@@ -266,7 +266,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     @Override
     public SurveySubmitRespVO submit(SurveyShareSubmitReqVO reqVO, String ip, String userAgent, String deviceId) {
         return executeByCode(reqVO.getCode(), survey -> {
-            // 1. 校验门禁；收集状态与填写次数由提交逻辑在幂等之后校验
+            // 1. 校验门禁；渠道、收集状态与填写次数由提交逻辑在幂等之后校验
             SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_CHANGED);
 
             // 2. 提交
@@ -285,7 +285,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
 
     @Override
     public void saveDraft(SurveyShareDraftSaveReqVO reqVO, String ip) {
-        executeByCode(reqVO.getCode(), survey -> {
+        executeByChannel(reqVO.getCode(), reqVO.getChannelCode(), survey -> {
             // 1. 校验门禁；是否开启暂存、收集状态与填写次数由暂存逻辑校验
             SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_CHANGED);
             // 2. 暂存
@@ -297,7 +297,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
 
     @Override
     public void deleteDraft(SurveyShareGateReqVO reqVO, String ip) {
-        executeByCode(reqVO.getCode(), survey -> {
+        executeByChannel(reqVO.getCode(), reqVO.getChannelCode(), survey -> {
             SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_CHANGED);
             answerUpdateService.deleteAnswerDraft(survey.getId(), respondent, null);
             return null;
@@ -373,6 +373,21 @@ public class SurveyShareServiceImpl implements SurveyShareService {
         if (!captchaService.verification(captchaVO).isSuccess()) {
             throw exception(SHARE_CAPTCHA_ERROR);
         }
+    }
+
+    /**
+     * 校验投放渠道没有停用后，在问卷所属租户内执行
+     *
+     * @param code 问卷短码
+     * @param channelCode 渠道码，可为空
+     * @param function 执行逻辑，入参为问卷
+     * @return 执行结果
+     */
+    private <T> T executeByChannel(String code, String channelCode, Function<SurveyDO, T> function) {
+        return executeByCode(code, survey -> {
+            SurveySettingUtils.validateChannelEnabled(survey, channelCode);
+            return function.apply(survey);
+        });
     }
 
     /**

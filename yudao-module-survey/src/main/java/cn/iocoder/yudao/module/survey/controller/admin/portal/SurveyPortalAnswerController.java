@@ -6,12 +6,14 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuotaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyUploadRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalAnswerDetailRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalAnswerRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalDeptSimpleRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalDraftSaveReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalSmsCodeSendReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalSubmitReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalUploadReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalUserSimpleRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
@@ -111,6 +113,21 @@ public class SurveyPortalAnswerController {
     @ApiAccessLog(enable = false)
     public CommonResult<List<SurveyPortalDeptSimpleRespVO>> getSimpleDeptList() {
         return success(answerQueryService.getSimpleDeptList());
+    }
+
+    @PostMapping("/upload")
+    @Operation(summary = "上传内部问卷的填报文件")
+    @PreAuthorize("@ss.hasPermission('survey:portal-survey:query')")
+    @ApiAccessLog(enable = false)
+    public CommonResult<SurveyUploadRespVO> uploadFile(@Valid SurveyPortalUploadReqVO reqVO) {
+        // 1. 校验
+        SurveyDO survey = surveyService.validateInternalSurvey(reqVO.getSurveyId());
+        SurveyRespondentDO respondent = respondentService.validateUserRespondent(survey, getLoginUserId());
+        answerQueryService.validateShareOpen(survey);
+        SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
+
+        // 2. 上传
+        return success(answerUpdateService.uploadFile(survey, reqVO.getVersion(), reqVO.getQuestionKey(), reqVO.getFile()));
     }
 
     @PostMapping("/send-sms-code")
