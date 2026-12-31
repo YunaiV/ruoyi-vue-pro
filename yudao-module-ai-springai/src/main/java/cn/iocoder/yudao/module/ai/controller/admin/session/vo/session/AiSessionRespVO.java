@@ -39,11 +39,23 @@ public class AiSessionRespVO {
     @Schema(description = "会话模型编号；为空时使用 Agent 的默认模型", example = "1")
     private Long modelId;
 
-    @Schema(description = "实际使用的模型名称", example = "GPT-4o")
+    @Schema(description = "实际使用的模型名称", example = "DeepSeek-V4-Pro")
     private String modelName;
+
+    @Schema(description = "是否联网搜索", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+    private Boolean webSearch;
+
+    @Schema(description = "思考档位；为空时使用模型默认档位", example = "medium")
+    private String reasoningLevel;
 
     @Schema(description = "消息数，仅管理端分页返回", example = "12")
     private Long messageCount;
+
+    @Schema(description = "沙箱配置编号；尚未初始化沙箱时为空", example = "1")
+    private Long sandboxConfigId;
+
+    @Schema(description = "沙箱实例编号；尚未初始化沙箱时为空", example = "1024")
+    private Long sandboxInstanceId;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime createTime;

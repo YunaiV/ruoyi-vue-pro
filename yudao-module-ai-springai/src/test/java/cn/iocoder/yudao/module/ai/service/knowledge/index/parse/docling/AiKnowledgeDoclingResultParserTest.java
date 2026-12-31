@@ -233,7 +233,6 @@ public class AiKnowledgeDoclingResultParserTest {
 
         // 调用
         AiKnowledgeDocumentParseRespBO result = parseJsonContent(json, md);
-
         // 断言：Markdown 仍移除 base64 图片
         assertEquals("# 手册\n\n正文", result.getMdContent());
         // 断言：按阅读顺序裁出 2 张，元数据保留
@@ -290,7 +289,6 @@ public class AiKnowledgeDoclingResultParserTest {
 
         // 调用
         AiKnowledgeDocumentParseRespBO result = parseJsonContent(json, "x");
-
         // 断言：第一张为 pictures/1（下半页蓝），第二张为 pictures/0（上半页红）；page.image.size 缺失时按页面图实际像素换算
         assertEquals(2, result.getImages().size());
         BufferedImage first = readImage(result.getImages().get(0).getBytes());
@@ -314,7 +312,6 @@ public class AiKnowledgeDoclingResultParserTest {
 
         // 调用
         AiKnowledgeDocumentParseRespBO result = parseJsonContent(json, "x");
-
         // 断言：直接使用图元自带的图片，不裁剪
         assertEquals(1, result.getImages().size());
         assertArrayEquals(PNG, result.getImages().get(0).getBytes());
@@ -337,7 +334,6 @@ public class AiKnowledgeDoclingResultParserTest {
 
         // 调用
         AiKnowledgeDocumentParseRespBO result = parseJsonContent(json, "# 手册\\n\\n<!-- image -->\\n\\n正文");
-
         // 断言
         assertTrue(result.getImages().isEmpty());
         assertEquals("# 手册\n\n正文", result.getMdContent());
@@ -367,7 +363,6 @@ public class AiKnowledgeDoclingResultParserTest {
 
         // 调用
         AiKnowledgeDocumentParseRespBO result = parseJsonContent(json, "x");
-
         // 断言：只保留第 4 页的整页裁剪，sort 连续
         assertEquals(1, result.getImages().size());
         assertEquals(4, result.getImages().get(0).getPageNo());

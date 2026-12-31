@@ -20,4 +20,11 @@ public class AiSessionUpdateMyReqVO {
     @Schema(description = "是否置顶", example = "true")
     private Boolean pinned;
 
+    @Schema(description = "是否联网搜索", example = "false")
+    private Boolean webSearch;
+
+    @Schema(description = "思考档位：为空时不修改；空串表示使用模型默认档位", example = "medium")
+    @Size(max = 128, message = "思考档位长度不能超过 128 个字符")
+    private String reasoningLevel;
+
 }

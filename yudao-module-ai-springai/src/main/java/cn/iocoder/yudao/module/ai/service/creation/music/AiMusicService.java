@@ -14,6 +14,8 @@ import cn.iocoder.yudao.module.ai.controller.admin.creation.music.vo.AiMusicUpda
 import cn.iocoder.yudao.module.ai.controller.admin.creation.music.vo.AiMusicUploadReqVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.music.AiMusicDO;
 
+import java.util.List;
+
 /**
  * AI 音乐 Service 接口
  *
@@ -98,7 +100,7 @@ public interface AiMusicService {
      * @param updateReqVO 更新信息
      * @param userId 用户编号
      */
-    void updateMyMusic(AiMusicUpdateMyReqVO updateReqVO, Long userId);
+    void updateMusicMy(AiMusicUpdateMyReqVO updateReqVO, Long userId);
 
     /**
      * 删除【我的】音乐
@@ -131,6 +133,15 @@ public interface AiMusicService {
      * @return 音乐
      */
     AiMusicDO getMusic(Long id);
+
+    /**
+     * 查询同一次中转任务的音乐列表：生成成功后拆分为每首一行，共享 provider_id、task_id
+     *
+     * @param providerId 提交时绑定的模型供应商编号
+     * @param taskId 中转任务编号
+     * @return 音乐列表，按编号升序
+     */
+    List<AiMusicDO> getMusicListByTask(Long providerId, String taskId);
 
     /**
      * 更新音乐

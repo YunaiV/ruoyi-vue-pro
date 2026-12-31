@@ -398,6 +398,9 @@ public class AiDramaCanvasServiceImpl implements AiDramaCanvasService {
         }
     }
 
+    /**
+     * 校验关键帧的插值方式在允许的取值内
+     */
     @VisibleForTesting
     static void validateEase(JsonNode key) {
         if (key.has("ease") && !DIRECTOR_EASES.contains(key.path("ease").asText())) {
@@ -405,6 +408,9 @@ public class AiDramaCanvasServiceImpl implements AiDramaCanvasService {
         }
     }
 
+    /**
+     * 校验三维向量：必须是 3 个数值；缩放取 0.1 ~ 20，其余取 -100 ~ 100
+     */
     @VisibleForTesting
     static void validateVector(JsonNode vector, boolean scale) {
         if (!vector.isArray() || vector.size() != 3) {
@@ -413,6 +419,9 @@ public class AiDramaCanvasServiceImpl implements AiDramaCanvasService {
         vector.forEach(value -> validateNumber(value, scale ? 0.1 : -100, scale ? 20 : 100));
     }
 
+    /**
+     * 校验数值为有限数，且在 [min, max] 范围内
+     */
     @VisibleForTesting
     static void validateNumber(JsonNode value, double min, double max) {
         if (!isFiniteNumber(value) || value.asDouble() < min || value.asDouble() > max) {
@@ -438,6 +447,9 @@ public class AiDramaCanvasServiceImpl implements AiDramaCanvasService {
         }
     }
 
+    /**
+     * 是否为有限的数值：排除非数字、NaN 与无穷大
+     */
     private static boolean isFiniteNumber(JsonNode value) {
         return value.isNumber() && Double.isFinite(value.asDouble());
     }
@@ -447,7 +459,7 @@ public class AiDramaCanvasServiceImpl implements AiDramaCanvasService {
     @Override
     public void deleteCanvasByProjectId(Long projectId) {
         canvasMapper.deleteByProjectId(projectId);
-        directorMapper.deleteByProjectId(projectId);
+        directorMapper.deleteListByProjectId(projectId);
     }
 
 }

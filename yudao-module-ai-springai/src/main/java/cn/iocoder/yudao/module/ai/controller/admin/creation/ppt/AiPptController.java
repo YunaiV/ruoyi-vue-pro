@@ -51,6 +51,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 @Tag(name = "管理后台 - AI PPT 生成")
 @RestController
 @RequestMapping("/ai/ppt")
+@Validated
 public class AiPptController {
 
     @Resource
@@ -130,7 +131,7 @@ public class AiPptController {
     @GetMapping("/page")
     @Operation(summary = "查询 PPT 分页")
     @PreAuthorize("@ss.hasPermission('ai:ppt:query')")
-    public CommonResult<PageResult<AiPptRespVO>> getPptPage(@Valid AiPptPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiPptRespVO>> getPptPage(@Validated AiPptPageReqVO pageReqVO) {
         PageResult<AiPptDO> pageResult = pptService.getPptPage(pageReqVO);
         return success(new PageResult<>(buildPptDetailList(pageResult.getList()), pageResult.getTotal()));
     }

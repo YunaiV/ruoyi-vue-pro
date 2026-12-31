@@ -153,6 +153,7 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常：不下载、不记录
         assertServiceException(() -> asrService.recognizeAsr(USER_ID, buildRecognizeReqVO()), MODEL_USE_TYPE_ERROR);
+        // 断言
         verify(modelProviderService, never()).validateModelProvider(any());
         verifyNoInteractions(fileApi, asrMapper);
     }
@@ -166,6 +167,7 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> asrService.recognizeAsr(USER_ID, buildRecognizeReqVO()), ASR_MODEL_PLATFORM_MISMATCH,
                 AiPlatformEnum.BAIDU.getPlatform(), AiPlatformEnum.ALIBABA.getPlatform());
+        // 断言
         verify(modelService, never()).getTranscriptionModel(any(), any());
         verifyNoInteractions(fileApi, asrMapper);
     }
@@ -182,6 +184,7 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> asrService.recognizeAsr(USER_ID, buildRecognizeReqVO()), ASR_MODEL_NOT_SUPPORTED,
                 "speech-asr", "平台(MiniMax)不支持语音识别");
+        // 断言
         verifyNoInteractions(fileApi, asrMapper);
     }
 
@@ -192,8 +195,10 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
         PageResult<AiAsrDO> pageResult = new PageResult<>();
         when(asrMapper.selectPageByUserId(USER_ID, pageParam)).thenReturn(pageResult);
 
-        // 调用，并断言
-        assertSame(pageResult, asrService.getAsrMyPage(USER_ID, pageParam));
+        // 调用
+        PageResult<AiAsrDO> result = asrService.getAsrMyPage(USER_ID, pageParam);
+        // 断言
+        assertSame(pageResult, result);
     }
 
     @Test
@@ -201,8 +206,10 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
         // mock 数据
         AiAsrDO asr = mockAsr(USER_ID, AiAsrStatusEnum.SUCCESS);
 
-        // 调用，并断言
-        assertSame(asr, asrService.getAsrMy(ASR_ID, USER_ID));
+        // 调用
+        AiAsrDO result = asrService.getAsrMy(ASR_ID, USER_ID);
+        // 断言
+        assertSame(asr, result);
     }
 
     @Test
@@ -238,6 +245,7 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> asrService.deleteAsrMy(ASR_ID, USER_ID), ASR_NOT_EXISTS);
+        // 断言
         verify(asrMapper, never()).deleteById(ASR_ID);
     }
 
@@ -248,8 +256,10 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
         PageResult<AiAsrDO> pageResult = new PageResult<>();
         when(asrMapper.selectPage(pageReqVO)).thenReturn(pageResult);
 
-        // 调用，并断言
-        assertSame(pageResult, asrService.getAsrPage(pageReqVO));
+        // 调用
+        PageResult<AiAsrDO> result = asrService.getAsrPage(pageReqVO);
+        // 断言
+        assertSame(pageResult, result);
     }
 
     @Test
@@ -257,8 +267,10 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
         // mock 数据：别人的记录，管理端也能查看
         AiAsrDO asr = mockAsr(OTHER_USER_ID, AiAsrStatusEnum.SUCCESS);
 
-        // 调用，并断言
-        assertSame(asr, asrService.getAsr(ASR_ID));
+        // 调用
+        AiAsrDO result = asrService.getAsr(ASR_ID);
+        // 断言
+        assertSame(asr, result);
     }
 
     @Test
@@ -276,6 +288,7 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
     public void testDeleteAsr_notExists() {
         // 调用，并断言异常
         assertServiceException(() -> asrService.deleteAsr(ASR_ID), ASR_NOT_EXISTS);
+        // 断言
         verify(asrMapper, never()).deleteById(ASR_ID);
     }
 

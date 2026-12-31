@@ -12,14 +12,12 @@ import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Size;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 import org.hibernate.validator.constraints.URL;
 
 import java.util.List;
 
 @Schema(description = "管理后台 - AI 知识库文档批量创建 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class AiKnowledgeDocumentCreateListReqVO extends AiKnowledgeChunkRuleReqVO {
 
     @Schema(description = "知识库编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1204")

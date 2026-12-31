@@ -48,11 +48,11 @@ public interface AiDramaVideoSubmissionMapper extends BaseMapperX<AiDramaVideoSu
                 .eq(AiDramaVideoSubmissionDO::getId, id).eq(AiDramaVideoSubmissionDO::getStatus, whereStatus));
     }
 
-    default int deleteByProjectId(Long projectId) {
+    default int deleteListByProjectId(Long projectId) {
         return delete(AiDramaVideoSubmissionDO::getProjectId, projectId);
     }
 
-    default int deleteByStoryboardIds(List<Long> storyboardIds) {
+    default int deleteListByStoryboardIds(List<Long> storyboardIds) {
         return delete(new LambdaQueryWrapperX<AiDramaVideoSubmissionDO>()
                 .in(AiDramaVideoSubmissionDO::getStoryboardId, storyboardIds));
     }

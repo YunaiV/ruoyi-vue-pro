@@ -79,7 +79,6 @@ import reactor.core.scheduler.Schedulers;
 import java.io.BufferedReader;
 import java.io.StringReader;
 import java.time.LocalDateTime;
-import java.util.Objects;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -91,6 +90,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -350,7 +350,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
         // 3. 当前剧本的内容变化时，项目置为剧本已变更：需要重新拆分分镜；修改历史版本不影响当前的分镜
         //    正文、大纲、基调、世界观未传时视为不修改
         AiDramaScriptDO latest = scriptMapper.selectLatestByProjectId(updateReqVO.getProjectId());
-        if (latest != null && Objects.equals(latest.getId(), script.getId()) && (current == null
+        if (latest != null && ObjUtil.equals(latest.getId(), script.getId()) && (current == null
                 || (script.getContent() != null && ObjUtil.notEqual(current.getContent(), script.getContent()))
                 || (script.getOutline() != null && ObjUtil.notEqual(current.getOutline(), script.getOutline()))
                 || (script.getTone() != null && ObjUtil.notEqual(current.getTone(), script.getTone()))
@@ -366,8 +366,8 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
     }
 
     @Override
-    public void deleteScriptByProjectId(Long projectId) {
-        scriptMapper.deleteByProjectId(projectId);
+    public void deleteScriptListByProjectId(Long projectId) {
+        scriptMapper.deleteListByProjectId(projectId);
     }
 
     // ========== 同步生成 ==========
@@ -586,7 +586,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
                 throw invalidParamException("镜头序号 {} 重复，请调整后再导入", storyboard.getSceneNo());
             }
         }
-        storyboardService.replaceStoryboardList(project.getId(), script.getId(), storyboards);
+        storyboardService.updateStoryboardList(project.getId(), script.getId(), storyboards);
         projectService.updateProjectStatus(project.getId(), AiDramaProjectStatusEnum.STORYBOARD_READY.getStatus());
     }
 
@@ -813,7 +813,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
     void validateStoryboardNotRunning(Long projectId, Long scriptId) {
         List<AiDramaStoryboardDO> storyboards = storyboardService.getStoryboardListByProjectId(projectId);
         if (CollUtil.contains(storyboards, storyboard ->
-                Objects.equals(storyboard.getScriptId(), scriptId) && AiDramaStatusEnum.isRunning(storyboard.getVideoStatus()))) {
+                ObjUtil.equals(storyboard.getScriptId(), scriptId) && AiDramaStatusEnum.isRunning(storyboard.getVideoStatus()))) {
             throw exception(DRAMA_TASK_RUNNING);
         }
     }
@@ -896,6 +896,9 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
                 + (CollUtil.isNotEmpty(location.getAvailableSlots()) ? "（站位：" + CollUtil.join(location.getAvailableSlots(), "、") + "）" : "")));
     }
 
+    /**
+     * 是否为分镜细化类的生成：摄影规则、表演指导、关键帧规划
+     */
     private static boolean isStoryboardDetail(AiDramaChatTypeEnum type) {
         return ObjectUtils.equalsAny(type, AiDramaChatTypeEnum.PHOTOGRAPHY_RULES, AiDramaChatTypeEnum.ACTING_NOTES,
                 AiDramaChatTypeEnum.FRAME_PLAN);
@@ -993,7 +996,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
         }
         // 3. 取根目录的入口文件 SKILL.md，拼接提示词
         AiSkillFileDO file = CollUtil.findOne(skillFileService.getSkillFileListBySkillId(skillId), item ->
-                Objects.equals(item.getParentId(), AiSkillFileDO.PARENT_ID_ROOT) && AiSkillFileDO.NAME_SKILL.equals(item.getName()));
+                ObjUtil.equals(item.getParentId(), AiSkillFileDO.PARENT_ID_ROOT) && AiSkillFileDO.NAME_SKILL.equals(item.getName()));
         if (file == null || StrUtil.isBlank(file.getContent())) {
             return "";
         }
@@ -1123,7 +1126,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
         validateStoryboardNotRunning(project.getId(), script.getId());
 
         // 2. 替换该剧本的分镜，项目置为分镜就绪
-        storyboardService.replaceStoryboardList(project.getId(), script.getId(), storyboards);
+        storyboardService.updateStoryboardList(project.getId(), script.getId(), storyboards);
         projectService.updateProjectStatus(project.getId(), AiDramaProjectStatusEnum.STORYBOARD_READY.getStatus());
     }
 
@@ -1237,7 +1240,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
         // 2. 按形象序号
         String index = StrUtil.removePrefix(text, "形象").trim();
         if (StrUtil.isNotEmpty(index) && StrUtil.isNumeric(index)) {
-            return findUnique(appearances, appearance -> Objects.equals(appearance.getAppearanceIndex(), Integer.valueOf(index)));
+            return findUnique(appearances, appearance -> ObjUtil.equals(appearance.getAppearanceIndex(), Integer.valueOf(index)));
         }
         // 3. 按变化原因、形象设定
         AiDramaCharacterAppearanceDO appearance = findUnique(appearances, item -> StrUtil.equalsIgnoreCase(StrUtil.trim(item.getChangeReason()), text));
@@ -1251,7 +1254,10 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
         return appearance;
     }
 
-    private static <T> T findUnique(List<T> list, java.util.function.Predicate<T> predicate) {
+    /**
+     * 查找唯一匹配的元素：恰好匹配一个时返回；没有或有多个时返回 null
+     */
+    private static <T> T findUnique(List<T> list, Predicate<T> predicate) {
         List<T> matched = filterList(list, predicate::test);
         return matched.size() == 1 ? matched.get(0) : null;
     }
@@ -1382,7 +1388,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
     private static Prompt buildPrompt(AiModelDO model, boolean jsonObject, String content,
                                       Map<String, Object> reasoningOptions) {
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(model.getPlatform());
-        ChatOptions options = AiChatUtils.buildChatOptions(platform, model.getModel(), model.getTemperature(), model.getMaxTokens(),
+        ChatOptions options = AiChatUtils.buildChatOptions(platform, model.getModel(), model.getTemperature(), model.getMaxOutputTokens(),
                 null, null, false, reasoningOptions);
         // JSON 输出：DeepSeek 开启 json_object，保证返回合法的 JSON 对象（提示词已包含“JSON”及格式示例，符合其要求）；
         // 它只约束顶层为对象，所以输出数组的拆分分镜不开启。其它平台的参数不统一，仍只靠提示词约束，由 parseJson 容错解析
@@ -1434,11 +1440,17 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
         return value == null || value.isNull() ? null : StrUtil.trimToNull(value.asText());
     }
 
+    /**
+     * 读取正整数字段：不存在、不是整数或不大于 0 时返回 null
+     */
     private static Integer intOrNull(JsonNode node, String field) {
         JsonNode value = node.get(field);
         return value != null && value.canConvertToInt() && value.asInt() > 0 ? value.asInt() : null;
     }
 
+    /**
+     * 读取对象字段并转为 Map：不存在或不是对象时返回 null
+     */
     private static Map<String, Object> mapOrNull(JsonNode node, String field) {
         JsonNode value = node.get(field);
         return value != null && value.isObject()

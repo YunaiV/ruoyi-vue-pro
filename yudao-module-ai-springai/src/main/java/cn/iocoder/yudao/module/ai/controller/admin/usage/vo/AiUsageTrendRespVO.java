@@ -6,11 +6,6 @@ import lombok.experimental.Accessors;
 
 import java.math.BigDecimal;
 
-/**
- * 管理后台 - AI 用量趋势 Response VO
- *
- * @author 芋道源码
- */
 @Schema(description = "管理后台 - AI 用量趋势 Response VO，没有数据的日期或小时计数补 0，缓存命中率为空；时间点超过 1000 个时不补零")
 @Data
 @Accessors(chain = true)

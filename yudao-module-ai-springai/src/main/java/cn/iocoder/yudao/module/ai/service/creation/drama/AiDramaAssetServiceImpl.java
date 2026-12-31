@@ -11,6 +11,7 @@ import cn.hutool.http.HttpUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.AiDramaImageGenerateReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.audio.AiDramaAudioCreateReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.audio.AiDramaAudioGenerateReqVO;
@@ -59,9 +60,9 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import cn.iocoder.yudao.module.ai.enums.creation.image.AiImageInputRoleEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
-import cn.iocoder.yudao.module.ai.framework.ai.core.model.speech.AbstractAiSpeechModel;
-import cn.iocoder.yudao.module.ai.framework.ai.core.model.speech.AiSpeechModel;
-import cn.iocoder.yudao.module.ai.framework.ai.core.model.speech.AiSpeechUtils;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.speech.AbstractAiTextToSpeechModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.speech.AiTextToSpeechModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.speech.AiTextToSpeechUtils;
 import cn.iocoder.yudao.module.ai.service.model.AiModelProviderService;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai.util.AiImageUtils;
@@ -83,7 +84,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
-import java.util.Objects;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -215,8 +215,8 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
         // 校验存在
         validateCharacterMy(id, userId);
         // 删除：角色形象、样音一并删除
-        appearanceMapper.deleteByCharacterIds(Collections.singleton(id));
-        audioMapper.deleteByCharacterId(id);
+        appearanceMapper.deleteListByCharacterIds(Collections.singleton(id));
+        audioMapper.deleteListByCharacterId(id);
         characterMapper.deleteById(id);
     }
 
@@ -402,7 +402,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
         AiDramaCharacterDO character = characterMapper.selectById(appearance.getCharacterId());
         AiDramaProjectDO project = projectService.validateProjectExists(character.getProjectId());
         String prompt = buildImagePrompt(buildStyleText(project), "人物设定图，单人，全身，纯色背景",
-                character.getName(), firstNotBlank(character.getPrompt(), character.getDescription()),
+                character.getName(), StrUtil.blankToDefault(character.getPrompt(), character.getDescription()),
                 appearance.getDescription());
         // 2. 记录本次的模型、出图任务编号，置为生成中
         String taskId = IdUtil.fastSimpleUUID();
@@ -411,7 +411,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
 
         // 3. 异步出图：通过代理调用，使 @Async 生效；形象参考图优先，其次角色参考图
         getSelf().executeImage(AiDramaTaskTypeEnum.APPEARANCE, appearance.getId(), taskId, client, prompt,
-                buildReferenceUrls(firstNotBlank(appearance.getReferenceImageUrl(), character.getReferenceImageUrl())));
+                buildReferenceUrls(StrUtil.blankToDefault(appearance.getReferenceImageUrl(), character.getReferenceImageUrl())));
     }
 
     // ========== 场景 ==========
@@ -656,7 +656,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
         AiDramaVisualAssetDO visualAsset = validateVisualAssetMy(id, userId);
         validateCurrentProp(visualAsset);
         // 删除：历史版本一并删除
-        visualAssetMapper.deleteByParentId(id);
+        visualAssetMapper.deleteListByParentId(id);
         visualAssetMapper.deleteById(id);
     }
 
@@ -708,7 +708,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
         if (StrUtil.isEmpty(current.getImageUrl())) {
             return;
         }
-        Integer kind = ObjUtil.equal(current.getKind(), AiDramaVisualAssetKindEnum.SHOT_FRAME.getType())
+        Integer kind = ObjUtil.equals(current.getKind(), AiDramaVisualAssetKindEnum.SHOT_FRAME.getType())
                 ? AiDramaVisualAssetKindEnum.ARCHIVED_SHOT_FRAME.getType() : AiDramaVisualAssetKindEnum.ARCHIVED_PROP.getType();
         visualAssetMapper.insert(copyVersion(current, new AiDramaVisualAssetDO()).setProjectId(current.getProjectId())
                 .setParentId(current.getId()).setKind(kind));
@@ -789,7 +789,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
         validateStatusNotRunning(visualAsset.getStatus());
         AiDramaProjectDO project = projectService.validateProjectExists(visualAsset.getProjectId());
         AiDramaVisualAssetDO.ReferenceImages referenceImages = visualAsset.getReferenceImages();
-        boolean frame = ObjUtil.equal(visualAsset.getKind(), AiDramaVisualAssetKindEnum.SHOT_FRAME.getType());
+        boolean frame = ObjUtil.equals(visualAsset.getKind(), AiDramaVisualAssetKindEnum.SHOT_FRAME.getType());
         String prompt = frame ? visualAsset.getPrompt() : buildImagePrompt(buildStyleText(project), "道具设定图，纯色背景",
                 visualAsset.getTitle(), visualAsset.getPrompt());
         List<String> referenceUrls = frame ? (referenceImages != null ? CollUtil.emptyIfNull(referenceImages.getUrls())
@@ -868,14 +868,14 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
         // 1. 角色形象挂在角色下，先按角色删除
         List<Long> characterIds = convertList(characterMapper.selectListByProjectId(projectId), AiDramaCharacterDO::getId);
         if (CollUtil.isNotEmpty(characterIds)) {
-            appearanceMapper.deleteByCharacterIds(characterIds);
+            appearanceMapper.deleteListByCharacterIds(characterIds);
         }
         // 2. 角色、场景、视觉资产、音频
-        characterMapper.deleteByProjectId(projectId);
-        locationMapper.deleteByProjectId(projectId);
-        visualAssetMapper.deleteByProjectId(projectId);
-        audioMapper.deleteByProjectId(projectId);
-        motionReferenceMapper.deleteByProjectId(projectId);
+        characterMapper.deleteListByProjectId(projectId);
+        locationMapper.deleteListByProjectId(projectId);
+        visualAssetMapper.deleteListByProjectId(projectId);
+        audioMapper.deleteListByProjectId(projectId);
+        motionReferenceMapper.deleteListByProjectId(projectId);
     }
 
     // ========== 出图 ==========
@@ -907,10 +907,10 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
         if (ObjUtil.notEqual(model.getType(), AiModelTypeEnum.IMAGE.getType())) {
             throw exception(DRAMA_IMAGE_MODEL_ERROR, model.getName());
         }
-        if (ObjUtil.equal(model.getPlatform(), AiPlatformEnum.MIDJOURNEY.getPlatform())) {
+        if (ObjUtil.equals(model.getPlatform(), AiPlatformEnum.MIDJOURNEY.getPlatform())) {
             throw exception(DRAMA_IMAGE_MODEL_ERROR, model.getName() + "（Midjourney 暂不支持）");
         }
-        if (ObjUtil.equal(model.getPlatform(), AiPlatformEnum.BYTEDANCE.getPlatform())) {
+        if (ObjUtil.equals(model.getPlatform(), AiPlatformEnum.BYTEDANCE.getPlatform())) {
             return new ImageClient(model, modelService.getArkService(model.getId()), null);
         }
         return new ImageClient(model, null, modelService.getImageModel(model.getId()));
@@ -1038,11 +1038,11 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
     }
 
     @Override
-    public void deleteStoryboardFrameList(Collection<Long> storyboardIds) {
+    public void deleteStoryboardFrameListByStoryboardIds(Collection<Long> storyboardIds) {
         if (CollUtil.isEmpty(storyboardIds)) {
             return;
         }
-        visualAssetMapper.deleteByStoryboardIds(storyboardIds);
+        visualAssetMapper.deleteListByStoryboardIds(storyboardIds);
     }
 
     /**
@@ -1151,7 +1151,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
     private String buildSkillMediaText(AiSkillDO skill) {
         // 1. 入口文件的正文：去掉开头的元数据
         AiSkillFileDO file = CollUtil.findOne(skillFileService.getSkillFileListBySkillId(skill.getId()), item ->
-                Objects.equals(item.getParentId(), AiSkillFileDO.PARENT_ID_ROOT) && AiSkillFileDO.NAME_SKILL.equals(item.getName()));
+                ObjUtil.equals(item.getParentId(), AiSkillFileDO.PARENT_ID_ROOT) && AiSkillFileDO.NAME_SKILL.equals(item.getName()));
         String body = file != null ? StrUtil.trim(SKILL_FRONTMATTER.matcher(StrUtil.nullToEmpty(file.getContent())).replaceFirst(""))
                 : "";
         // 2.1 有“媒体提示词”段时使用该段：超过上限时报错，由用户精简
@@ -1227,13 +1227,6 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
     }
 
     /**
-     * 获得第一个非空白的值
-     */
-    private static String firstNotBlank(String first, String second) {
-        return StrUtil.isNotBlank(first) ? first : second;
-    }
-
-    /**
      * 校验不在生成中
      */
     @VisibleForTesting
@@ -1279,10 +1272,10 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
     public Long createAudioMy(Long userId, AiDramaAudioCreateReqVO createReqVO) {
         // 1. 校验：样音必须关联本项目的角色，其它不关联角色；对白随镜头生成，不能直接上传
         projectService.validateProjectMy(createReqVO.getProjectId(), userId);
-        if (Objects.equals(createReqVO.getType(), AiDramaAudioTypeEnum.DIALOGUE.getType())) {
+        if (ObjUtil.equals(createReqVO.getType(), AiDramaAudioTypeEnum.DIALOGUE.getType())) {
             throw exception(DRAMA_AUDIO_TYPE_ERROR, createReqVO.getType());
         }
-        boolean sample = Objects.equals(createReqVO.getType(), AiDramaAudioTypeEnum.SAMPLE.getType());
+        boolean sample = ObjUtil.equals(createReqVO.getType(), AiDramaAudioTypeEnum.SAMPLE.getType());
         Long characterId = sample ? validateCharacterOfProject(createReqVO.getCharacterId(), createReqVO.getProjectId()) : null;
         // 使用的分镜只有配乐、参考音频有
         boolean placement = isPlacementAudio(createReqVO.getType());
@@ -1316,8 +1309,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
      * 是否是按分镜使用的音频：配乐、参考音频
      */
     private static boolean isPlacementAudio(Integer type) {
-        return Objects.equals(type, AiDramaAudioTypeEnum.BGM.getType())
-                || Objects.equals(type, AiDramaAudioTypeEnum.REFERENCE.getType());
+        return ObjectUtils.equalsAny(type, AiDramaAudioTypeEnum.BGM.getType(), AiDramaAudioTypeEnum.REFERENCE.getType());
     }
 
     @Override
@@ -1336,13 +1328,13 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
             throw exception(DRAMA_SPEECH_FAIL, StrUtil.format("模型的平台（{}）与 API 密钥的平台（{}）不一致",
                     model.getPlatform(), provider.getPlatform()));
         }
-        AiSpeechModel speechModel;
+        AiTextToSpeechModel speechModel;
         String format;
         try {
             speechModel = modelService.getTextToSpeechModel(provider, model.getModel());
             // 音频格式：取模型的默认格式，例如通义 Qwen3-TTS 只支持 wav；其它（腾讯云）为 mp3
-            format = speechModel instanceof AbstractAiSpeechModel
-                    ? ((AbstractAiSpeechModel) speechModel).getDefaultFormat() : AiSpeechUtils.FORMAT_MP3;
+            format = speechModel instanceof AbstractAiTextToSpeechModel
+                    ? ((AbstractAiTextToSpeechModel) speechModel).getDefaultFormat() : AiTextToSpeechUtils.FORMAT_MP3;
             speechModel.validateOptions(reqVO.getText(), reqVO.getVoice(), format, reqVO.getSpeed());
         } catch (IllegalArgumentException e) {
             throw exception(DRAMA_SPEECH_FAIL, e.getMessage());
@@ -1363,7 +1355,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
         // 3. 转存并保存
         // 文件名同文件服务默认的内容摘要，不同音频不共用同一地址；扩展名与合成的格式一致
         String fileUrl = fileApi.createFile(content, StrUtil.format("{}.{}",
-                DigestUtil.sha256Hex(content), AiSpeechUtils.getFileExtension(format)));
+                DigestUtil.sha256Hex(content), AiTextToSpeechUtils.getFileExtension(format)));
         AiDramaAudioDO audio = new AiDramaAudioDO().setProjectId(reqVO.getProjectId()).setCharacterId(characterId)
                 .setType(characterId != null ? AiDramaAudioTypeEnum.SAMPLE.getType() : AiDramaAudioTypeEnum.NARRATION.getType())
                 .setText(reqVO.getText()).setVoice(reqVO.getVoice()).setFileUrl(fileUrl);

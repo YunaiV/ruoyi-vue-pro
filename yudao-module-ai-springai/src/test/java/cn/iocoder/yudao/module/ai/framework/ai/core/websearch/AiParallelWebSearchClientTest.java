@@ -112,7 +112,6 @@ public class AiParallelWebSearchClientTest {
         // 调用
         AiWebSearchResponse response = client.search(new AiWebSearchRequest().setQuery("  Maven 构建生命周期  ")
                 .setSummary(true).setCount(10));
-
         // 断言：结果
         assertEquals(2L, response.getTotal());
         AiWebSearchResponse.WebPage page = response.getLists().get(0);
@@ -146,7 +145,6 @@ public class AiParallelWebSearchClientTest {
 
         // 调用
         AiWebSearchResponse response = client.search(new AiWebSearchRequest().setQuery("yudao").setCount(1));
-
         // 断言：按 count 截取，未要求摘要时不返回
         assertEquals(1L, response.getTotal());
         assertEquals("https://example.com/a", response.getLists().get(0).getUrl());
@@ -167,6 +165,7 @@ public class AiParallelWebSearchClientTest {
         assertTrue(ex.getMessage().contains("web_search"), ex.getMessage());
         assertFalse(ex.getMessage().contains("Rate limit exceeded"), ex.getMessage());
         assertNoPrivateMarker(ex);
+        // 断言
         assertSessionClosed();
     }
 
@@ -180,6 +179,7 @@ public class AiParallelWebSearchClientTest {
                 () -> client.search(new AiWebSearchRequest().setQuery("yudao").setCount(5)));
         // 断言
         assertTrue(ex.getMessage().contains("格式无效"), ex.getMessage());
+        // 断言
         assertSessionClosed();
     }
 
@@ -194,6 +194,7 @@ public class AiParallelWebSearchClientTest {
         // 断言
         assertTrue(ex.getMessage().contains("status = 500"), ex.getMessage());
         assertNoPrivateMarker(ex);
+        // 断言
         assertSessionClosed();
     }
 
@@ -225,6 +226,7 @@ public class AiParallelWebSearchClientTest {
         // 断言
         assertTrue(ex.getMessage().contains("code = -32000"), ex.getMessage());
         assertNoPrivateMarker(ex);
+        // 断言
         assertSessionClosed();
     }
 
@@ -239,6 +241,7 @@ public class AiParallelWebSearchClientTest {
         // 断言
         assertTrue(ex.getMessage().contains("rpc error"), ex.getMessage());
         assertNoPrivateMarker(ex);
+        // 断言
         assertSessionClosed();
     }
 
@@ -250,7 +253,6 @@ public class AiParallelWebSearchClientTest {
 
         // 调用
         AiWebSearchResponse response = client.search(new AiWebSearchRequest().setQuery("yudao").setCount(5));
-
         // 断言：收到结果即返回，并关闭 SSE 连接
         assertEquals(1L, response.getTotal());
         assertTrue(toolStreamClosed.await(3, TimeUnit.SECONDS));
@@ -266,7 +268,6 @@ public class AiParallelWebSearchClientTest {
         // 调用
         long start = System.currentTimeMillis();
         AiWebSearchResponse response = client.search(new AiWebSearchRequest().setQuery("yudao").setCount(5));
-
         // 断言：关闭会话超时（3 秒）后返回结果，并关闭 DELETE 连接
         assertEquals(1L, response.getTotal());
         assertTrue(System.currentTimeMillis() - start < 5000);
@@ -283,7 +284,6 @@ public class AiParallelWebSearchClientTest {
         // 调用
         long start = System.currentTimeMillis();
         AiWebSearchResponse response = client.search(new AiWebSearchRequest().setQuery("yudao").setCount(5));
-
         // 断言：不等响应头，关闭会话超时（3 秒）后返回结果，并关闭 DELETE 连接
         assertEquals(1L, response.getTotal());
         assertTrue(System.currentTimeMillis() - start < 5000);
@@ -301,7 +301,6 @@ public class AiParallelWebSearchClientTest {
 
         // 调用
         AiWebFetchResponse response = client.fetch("https://example.com/article");
-
         // 断言：结果
         assertEquals("Example article", response.getTitle());
         assertEquals("https://example.com/article", response.getUrl());
@@ -331,6 +330,7 @@ public class AiParallelWebSearchClientTest {
         assertTrue(ex.getMessage().contains("httpStatusCode = 404"), ex.getMessage());
         assertFalse(ex.getMessage().contains("example.invalid"), ex.getMessage());
         assertNoPrivateMarker(ex);
+        // 断言
         assertSessionClosed();
     }
 
@@ -347,6 +347,7 @@ public class AiParallelWebSearchClientTest {
         // 断言
         assertTrue(ex.getMessage().contains("读取结果格式无效"), ex.getMessage());
         assertNoPrivateMarker(ex);
+        // 断言
         assertSessionClosed();
     }
 
@@ -356,7 +357,7 @@ public class AiParallelWebSearchClientTest {
         initializeData = "{\"jsonrpc\":\"2.0\",\"id\":\"" + PRIVATE_MARKER + "\",\"result\":"
                 + "{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"tools\":{}}}}";
 
-        // 调用，并断言：不继续调用工具，但仍关闭会话
+        // 调用，并断言异常：不继续调用工具，但仍关闭会话
         assertInitializeRejected("empty response");
     }
 
@@ -365,7 +366,7 @@ public class AiParallelWebSearchClientTest {
         // 准备参数：initialize 返回了会话编号，但响应不是 JSON
         initializeData = PRIVATE_MARKER;
 
-        // 调用，并断言：不继续调用工具，但仍关闭会话
+        // 调用，并断言异常：不继续调用工具，但仍关闭会话
         assertInitializeRejected("empty response");
     }
 
@@ -374,7 +375,7 @@ public class AiParallelWebSearchClientTest {
         // 准备参数：服务端返回不支持的协议版本
         initializeResult = "{\"protocolVersion\":\"" + PRIVATE_MARKER + "\",\"capabilities\":{\"tools\":{}}}";
 
-        // 调用，并断言：不继续调用工具，不返回服务端的协议版本，但仍关闭会话
+        // 调用，并断言异常：不继续调用工具，不返回服务端的协议版本，但仍关闭会话
         assertInitializeRejected("unsupported protocol version");
     }
 
@@ -383,7 +384,7 @@ public class AiParallelWebSearchClientTest {
         // 准备参数：服务端没有返回协议版本
         initializeResult = "{\"capabilities\":{\"tools\":{}}}";
 
-        // 调用，并断言：不继续调用工具，但仍关闭会话
+        // 调用，并断言异常：不继续调用工具，但仍关闭会话
         assertInitializeRejected("unsupported protocol version");
     }
 
@@ -392,7 +393,7 @@ public class AiParallelWebSearchClientTest {
         // 准备参数：服务端没有声明 tools 能力
         initializeResult = "{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"prompts\":{}}}";
 
-        // 调用，并断言：不继续调用工具，但仍关闭会话
+        // 调用，并断言异常：不继续调用工具，但仍关闭会话
         assertInitializeRejected("tools not supported");
     }
 
@@ -401,7 +402,7 @@ public class AiParallelWebSearchClientTest {
         // 准备参数：服务端声明的 tools 能力不是对象
         initializeResult = "{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"tools\":\"" + PRIVATE_MARKER + "\"}}";
 
-        // 调用，并断言：不继续调用工具，不返回服务端的能力，但仍关闭会话
+        // 调用，并断言异常：不继续调用工具，不返回服务端的能力，但仍关闭会话
         assertInitializeRejected("tools not supported");
     }
 

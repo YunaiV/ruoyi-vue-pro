@@ -2,14 +2,16 @@ package cn.iocoder.yudao.module.ai.service.knowledge.index.splitter;
 
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDocumentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
-import cn.iocoder.yudao.module.ai.enums.AiDocumentSplitStrategyEnum;
+import cn.iocoder.yudao.module.ai.enums.knowledge.AiDocumentSplitStrategyEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeChunkStrategyEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeChunkSplitRespBO;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai.util.AiChatUtils;
+import cn.iocoder.yudao.module.ai.util.AiCommonUtils;
 import javax.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.SystemMessage;
@@ -196,6 +198,9 @@ public class AiKnowledgeChunkSplitter {
         return (double) h2Count / totalLines > 0.1;
     }
 
+    /**
+     * 构建按 Token 数切分的分段器
+     */
     private static TextSplitter buildTokenTextSplitter(Integer chunkMaxTokens) {
         return TokenTextSplitter.builder()
                 .withChunkSize(chunkMaxTokens)
@@ -299,11 +304,11 @@ public class AiKnowledgeChunkSplitter {
         } catch (IllegalStateException ex) {
             throw exception(KNOWLEDGE_CHUNK_SMART_FAIL, ex.getMessage());
         } catch (RuntimeException ex) {
-            if (ex instanceof cn.iocoder.yudao.framework.common.exception.ServiceException) {
+            if (ex instanceof ServiceException) {
                 throw ex;
             }
             log.warn("[splitBySmart][文档({}) 模型({}) 调用失败]", document.getId(), model.getId(), ex);
-            throw exception(KNOWLEDGE_CHUNK_SMART_FAIL, "模型调用失败：" + StrUtil.blankToDefault(ex.getMessage(), ex.getClass().getSimpleName()));
+            throw exception(KNOWLEDGE_CHUNK_SMART_FAIL, "模型调用失败：" + AiCommonUtils.getErrorMessage(ex));
         }
 
         // 3. 从原文截取并校验可还原全文；每段仍按最大 Token 数继续切分

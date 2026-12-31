@@ -191,6 +191,7 @@ public class AiPptServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> pptService.generatePpt(USER_ID, reqVO), PPT_IMAGE_MODEL_NOT_SUPPORTED);
+        // 断言
         assertEquals(0L, pptMapper.selectCount());
     }
 
@@ -206,6 +207,7 @@ public class AiPptServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> pptService.generatePpt(USER_ID, reqVO), PPT_IMAGE_MODEL_PLATFORM_MISMATCH,
                 AiPlatformEnum.OPENAI.getPlatform(), AiPlatformEnum.SILICONFLOW.getPlatform());
+        // 断言
         assertEquals(0L, pptMapper.selectCount());
         verify(modelService, never()).getImageModel(any());
     }
@@ -612,6 +614,7 @@ public class AiPptServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> pptService.deletePptMy(dbPpt.getId(), USER_ID), PPT_STATUS_IN_PROGRESS);
+        // 断言
         assertNotNull(pptMapper.selectById(dbPpt.getId()));
     }
 
@@ -980,10 +983,11 @@ public class AiPptServiceImplTest extends BaseDbUnitTest {
                 .setPlatform(AiPlatformEnum.OPENAI.getPlatform()).setModel("gpt-image-1"));
         assertEquals(1536, gptImage.getWidth());
         assertEquals(1024, gptImage.getHeight());
-        ImageOptions dallE = AiPptServiceImpl.buildImageOptions(new AiModelDO()
-                .setPlatform(AiPlatformEnum.OPENAI.getPlatform()).setModel("dall-e-3"));
-        assertEquals(1792, dallE.getWidth());
-        assertEquals(1024, dallE.getHeight());
+        // OpenAI 的非 gpt-image 模型：尺寸未知，使用保守的 1024x1024
+        ImageOptions openAiOther = AiPptServiceImpl.buildImageOptions(new AiModelDO()
+                .setPlatform(AiPlatformEnum.OPENAI.getPlatform()).setModel("custom-image-model"));
+        assertEquals(1024, openAiOther.getWidth());
+        assertEquals(1024, openAiOther.getHeight());
         ImageOptions siliconFlow = AiPptServiceImpl.buildImageOptions(new AiModelDO()
                 .setPlatform(AiPlatformEnum.SILICONFLOW.getPlatform()).setModel("Qwen/Qwen-Image"));
         assertEquals(1664, siliconFlow.getWidth());

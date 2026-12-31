@@ -16,6 +16,7 @@ import javax.annotation.Resource;
 import javax.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,6 +32,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 @Tag(name = "管理后台 - AI 思维导图")
 @RestController
 @RequestMapping("/ai/mind-map")
+@Validated
 public class AiMindMapController {
 
     @Resource
@@ -66,7 +68,7 @@ public class AiMindMapController {
     @GetMapping("/page")
     @Operation(summary = "查询思维导图分页")
     @PreAuthorize("@ss.hasPermission('ai:mind-map:query')")
-    public CommonResult<PageResult<AiMindMapRespVO>> getMindMapPage(@Valid AiMindMapPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiMindMapRespVO>> getMindMapPage(@Validated AiMindMapPageReqVO pageReqVO) {
         PageResult<AiMindMapDO> pageResult = mindMapService.getMindMapPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, AiMindMapRespVO.class));
     }

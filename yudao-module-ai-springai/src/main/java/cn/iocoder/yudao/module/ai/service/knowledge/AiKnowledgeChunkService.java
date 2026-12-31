@@ -121,7 +121,7 @@ public interface AiKnowledgeChunkService {
      *
      * @param documentId 文档编号
      */
-    void deleteKnowledgeChunkByDocumentId(Long documentId);
+    void deleteKnowledgeChunkListByDocumentId(Long documentId);
 
     /**
      * 在一个事务里批量写入文档的分段，并按文档未删除的分段总数更新 chunk_count

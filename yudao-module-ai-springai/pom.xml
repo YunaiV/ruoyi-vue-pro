@@ -69,6 +69,11 @@
             <groupId>cn.iocoder.boot</groupId>
             <artifactId>yudao-spring-boot-starter-excel</artifactId>
         </dependency>
+        <!-- 敏感词检测：sensitive-word（trie 树匹配，与 IM 模块一致），版本由 yudao-dependencies 统一管理 -->
+        <dependency>
+            <groupId>com.github.houbb</groupId>
+            <artifactId>sensitive-word</artifactId>
+        </dependency>
 
         <!-- Spring AI Model 模型接入 -->
         <dependency>
@@ -149,7 +154,7 @@
             <artifactId>tencentcloud-sdk-java-ocr</artifactId>
         </dependency>
         <dependency>
-            <!-- 腾讯云 SDK 公共包：语音识别直接使用；与 ocr、tts 统一版本（含 TinyFlow 间接引入的同名构件） -->
+            <!-- 腾讯云 SDK 公共包：语音识别直接使用；与 ocr、tts 统一版本 -->
             <groupId>com.tencentcloudapi</groupId>
             <artifactId>tencentcloud-sdk-java-common</artifactId>
             <exclusions>
@@ -165,7 +170,7 @@
             </exclusions>
         </dependency>
         <dependency>
-            <!-- 火山引擎视觉智能：OCRNormal（不是方舟 Ark runtime）；版本与 TinyFlow 已间接引入的一致 -->
+            <!-- 火山引擎视觉智能：OCRNormal（不是方舟 Ark runtime） -->
             <groupId>com.volcengine</groupId>
             <artifactId>volc-sdk-java</artifactId>
             <exclusions>
@@ -275,49 +280,78 @@
             <groupId>cn.iocoder.spring-ai</groupId>
             <artifactId>spring-ai-starter-mcp-client</artifactId>
         </dependency>
-
-        <!-- TinyFlow：AI 工作流 -->
         <dependency>
-            <groupId>dev.tinyflow</groupId>
-            <artifactId>tinyflow-java-core</artifactId>
+            <!-- MCP 工具较多时按需检索：ToolSearchToolCallingAdvisor + 正则索引 -->
+            <groupId>cn.iocoder.spring-ai</groupId>
+            <artifactId>spring-ai-tool-search-advisor</artifactId>
+        </dependency>
+
+        <!-- Agent 工具：ask_question、todo_write 复用 AskUserQuestionTool、TodoWriteTool、InterruptAdvisor、ToolCallListeners；使用 JDK8 版本 -->
+        <dependency>
+            <groupId>cn.iocoder.spring-ai</groupId>
+            <artifactId>yudao-spring-ai-agent-utils</artifactId>
             <exclusions>
+                <!-- 只有 SmartWebFetchTool 使用；网页读取继续由搜索服务商代读，不引入 -->
                 <exclusion>
-                    <groupId>com.jfinal</groupId>
-                    <artifactId>enjoy</artifactId>
-                </exclusion>
-                <exclusion>
-                    <!-- 解决 https://gitee.com/zhijiantianya/ruoyi-vue-pro/pulls/1318/ 问题 -->
-                    <groupId>com.agentsflex</groupId>
-                    <artifactId>agents-flex-store-elasticsearch</artifactId>
-                </exclusion>
-                <exclusion>
-                    <!-- 解决 https://t.zsxq.com/pCBZC 问题 -->
-                    <groupId>com.agentsflex</groupId>
-                    <artifactId>agents-flex-search-engine-es</artifactId>
-                </exclusion>
-                <exclusion>
-                    <!-- TODO @芋艿：暂时移除 groovy，和 iot 冲突 -->
-                    <groupId>org.codehaus.groovy</groupId>
-                    <artifactId>groovy-all</artifactId>
-                </exclusion>
-                <!-- 解决和 logback 的日志冲突 -->
-                <exclusion>
-                    <groupId>org.slf4j</groupId>
-                    <artifactId>slf4j-simple</artifactId>
-                </exclusion>
-                <exclusion>
-                    <groupId>org.apache.logging.log4j</groupId>
-                    <artifactId>log4j-slf4j-impl</artifactId>
-                </exclusion>
-                <exclusion>
-                    <groupId>org.slf4j</groupId>
-                    <artifactId>slf4j-reload4j</artifactId>
-                </exclusion>
-                <exclusion>
-                    <groupId>com.alibaba</groupId>
-                    <artifactId>fastjson</artifactId>
+                    <groupId>com.vladsch.flexmark</groupId>
+                    <artifactId>flexmark-html2md-converter</artifactId>
                 </exclusion>
             </exclusions>
+        </dependency>
+        <dependency>
+            <!-- 沙箱：Docker 附着模式执行 Shell（DockerCliExecBackend），只依赖本机 docker CLI -->
+            <groupId>cn.iocoder.spring-ai</groupId>
+            <artifactId>yudao-spring-ai-agent-utils-docker-cli</artifactId>
+        </dependency>
+        <dependency>
+            <!-- 沙箱：远程 Runner 经 SSH 执行命令、SFTP 传输文件 -->
+            <groupId>com.github.mwiede</groupId>
+            <artifactId>jsch</artifactId>
+        </dependency>
+
+        <!-- LangGraph4j：AI 工作流图引擎 -->
+        <dependency>
+            <groupId>cn.iocoder.langgraph4j</groupId>
+            <artifactId>langgraph4j-core</artifactId>
+        </dependency>
+        <!-- Rhino：AI 工作流「JS 代码」节点，解释模式 + 拒绝全部 Java 类 -->
+        <dependency>
+            <groupId>org.mozilla</groupId>
+            <artifactId>rhino</artifactId>
+        </dependency>
+        <!-- Groovy：AI 自定义工具、自定义 Hook 的 JAVA 脚本，由 GroovyClassLoader 加载；
+             JDK 8 使用 Spring Boot 2.7 管理的 Groovy 3（与报表模块一致） -->
+        <dependency>
+            <groupId>org.codehaus.groovy</groupId>
+            <artifactId>groovy</artifactId>
+        </dependency>
+
+        <!-- A2A：远端 A2A 智能体的客户端，A2A 官方 Java SDK 1.5 的 JDK8 版本（协议 1.0，JSON-RPC 绑定） -->
+        <dependency>
+            <groupId>cn.iocoder.agentscope</groupId>
+            <artifactId>agentscope-a2a-sdk-java8</artifactId>
+        </dependency>
+        <!-- A2A 1.0 的消息编解码依赖 Protobuf 4，避免被其它 SDK 带入的 3.x 覆盖 -->
+        <dependency>
+            <groupId>com.google.protobuf</groupId>
+            <artifactId>protobuf-java</artifactId>
+            <version>4.36.2</version>
+        </dependency>
+        <dependency>
+            <groupId>com.google.protobuf</groupId>
+            <artifactId>protobuf-java-util</artifactId>
+            <version>4.36.2</version>
+        </dependency>
+        <!-- A2A 的 Nacos 注册中心：按需引入；没有引入时，连接方式为「Nacos 注册中心」的 Agent 调用会报错 -->
+        <dependency>
+            <groupId>com.alibaba.nacos</groupId>
+            <artifactId>nacos-client</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <!-- Skill 从 Git 仓库导入：JGit，纯 Java 实现，不依赖服务器上安装 git -->
+        <dependency>
+            <groupId>org.eclipse.jgit</groupId>
+            <artifactId>org.eclipse.jgit</artifactId>
         </dependency>
     </dependencies>
 

@@ -82,9 +82,12 @@ public class AiAgentController {
             return success(null);
         }
         AiAgentRespVO respVO = buildAgentRespVO(agent);
-        if (ObjUtil.notEqual(agent.getUserId(), userId)
-                && !securityFrameworkService.hasPermission(AiPermissionConstants.AGENT_UPDATE)) {
-            respVO.setSystemPrompt(null);
+        if (ObjUtil.notEqual(agent.getUserId(), userId)) {
+            // A2A 配置含令牌、密码，只返回给所有者
+            respVO.setA2aConfig(null);
+            if (!securityFrameworkService.hasPermission(AiPermissionConstants.AGENT_UPDATE)) {
+                respVO.setSystemPrompt(null);
+            }
         }
         return success(respVO);
     }
@@ -113,7 +116,7 @@ public class AiAgentController {
     @PostMapping("/generate-draft")
     @Operation(summary = "根据描述生成 Agent 草稿", description = "整份草稿一次返回；只用于填充未保存的表单，不会保存")
     public CommonResult<AiAgentDraftRespVO> generateAgentDraft(@Valid @RequestBody AiAgentDraftGenerateReqVO reqVO) {
-        return success(agentService.generateAgentDraft(reqVO));
+        return success(agentService.generateAgentDraft(reqVO, getLoginUserId()));
     }
 
     @GetMapping("/market-page")
@@ -135,7 +138,8 @@ public class AiAgentController {
                 .setUserId(agent.getUserId()).setPublicStatus(agent.getPublicStatus())
                 .setModelId(agent.getModelId()).setWelcomeMessage(agent.getWelcomeMessage())
                 .setPresetQuestions(agent.getPresetQuestions()).setWebSearchEnabled(agent.getWebSearchEnabled())
-                .setMemoryEnabled(agent.getMemoryEnabled())));
+                .setMemoryEnabled(agent.getMemoryEnabled()).setShowToolProcess(agent.getShowToolProcess())
+                .setAgentMode(agent.getAgentMode())));
     }
 
     // ========== Agent 管理 ==========
@@ -162,7 +166,7 @@ public class AiAgentController {
     @GetMapping("/page")
     @Operation(summary = "查询 Agent 分页")
     @PreAuthorize("@ss.hasPermission('ai:agent:query')")
-    public CommonResult<PageResult<AiAgentRespVO>> getAgentPage(@Valid AiAgentPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiAgentRespVO>> getAgentPage(@Validated AiAgentPageReqVO pageReqVO) {
         return success(buildAgentPage(agentService.getAgentPage(pageReqVO)));
     }
 
@@ -186,7 +190,10 @@ public class AiAgentController {
     }
 
     private PageResult<AiAgentRespVO> buildAgentPage(PageResult<AiAgentDO> pageResult) {
-        return new PageResult<>(buildAgentRespVOList(pageResult.getList()), pageResult.getTotal());
+        // 列表不返回远端 A2A 的连接配置：其中有鉴权请求头
+        List<AiAgentRespVO> list = buildAgentRespVOList(pageResult.getList());
+        list.forEach(agent -> agent.setA2aConfig(null));
+        return new PageResult<>(list, pageResult.getTotal());
     }
 
     private List<AiAgentRespVO> buildAgentRespVOList(List<AiAgentDO> list) {

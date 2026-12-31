@@ -3,14 +3,16 @@ package cn.iocoder.yudao.module.ai.controller.admin.model;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
 import cn.iocoder.yudao.module.ai.controller.admin.model.vo.provider.AiModelProviderConnectRespVO;
 import cn.iocoder.yudao.module.ai.controller.admin.model.vo.provider.AiModelProviderImportModelsReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.model.vo.provider.AiModelProviderPageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.model.vo.provider.AiModelProviderRemoteModelRespVO;
 import cn.iocoder.yudao.module.ai.controller.admin.model.vo.provider.AiModelProviderRespVO;
 import cn.iocoder.yudao.module.ai.controller.admin.model.vo.provider.AiModelProviderSaveReqVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelProviderDO;
+import cn.iocoder.yudao.module.ai.enums.AiPermissionConstants;
 import cn.iocoder.yudao.module.ai.service.model.AiModelProviderService;
-import cn.iocoder.yudao.module.ai.util.AiCommonUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -40,6 +42,8 @@ public class AiModelProviderController {
 
     @Resource
     private AiModelProviderService modelProviderService;
+    @Resource
+    private SecurityFrameworkService securityFrameworkService;
 
     @PostMapping("/create")
     @Operation(summary = "新增模型供应商")
@@ -71,17 +75,22 @@ public class AiModelProviderController {
     @PreAuthorize("@ss.hasPermission('ai:model-provider:query')")
     public CommonResult<AiModelProviderRespVO> getModelProvider(@RequestParam("id") Long id) {
         AiModelProviderDO provider = modelProviderService.getModelProvider(id);
-        return success(BeanUtils.toBean(provider, AiModelProviderRespVO.class,
-                respVO -> respVO.setApiKey(AiCommonUtils.maskApiKey(respVO.getApiKey()))));
+        // 密钥、请求头只返回给有更新权限的用户
+        boolean updatePermission = securityFrameworkService.hasPermission(AiPermissionConstants.MODEL_PROVIDER_UPDATE);
+        return success(BeanUtils.toBean(provider, AiModelProviderRespVO.class, respVO -> {
+            if (!updatePermission) {
+                respVO.setApiKey(null).setHeaders(null);
+            }
+        }));
     }
 
     @GetMapping("/page")
     @Operation(summary = "查询模型供应商分页", description = "不返回密钥、请求头")
     @PreAuthorize("@ss.hasPermission('ai:model-provider:query')")
-    public CommonResult<PageResult<AiModelProviderRespVO>> getModelProviderPage(@Valid AiModelProviderPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiModelProviderRespVO>> getModelProviderPage(@Validated AiModelProviderPageReqVO pageReqVO) {
         PageResult<AiModelProviderDO> pageResult = modelProviderService.getModelProviderPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, AiModelProviderRespVO.class,
-                respVO -> respVO.setApiKey(AiCommonUtils.maskApiKey(respVO.getApiKey()))));
+                respVO -> respVO.setApiKey(null).setHeaders(null)));
     }
 
     @GetMapping("/simple-list")
@@ -105,7 +114,7 @@ public class AiModelProviderController {
     @Operation(summary = "查询模型供应商的远程模型列表", description = "含按供应商元数据解析的上下文窗口、输出 Token 上限，用于导入时预填")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('ai:model-provider:update')")
-    public CommonResult<List<String>> getRemoteModelList(@RequestParam("id") Long id) {
+    public CommonResult<List<AiModelProviderRemoteModelRespVO>> getRemoteModelList(@RequestParam("id") Long id) {
         return success(modelProviderService.getRemoteModelList(id));
     }
 
@@ -118,7 +127,7 @@ public class AiModelProviderController {
     }
 
     @PostMapping("/import-model-list")
-    @Operation(summary = "导入远程模型", description = "按对话模型导入，已存在的模型标识跳过")
+    @Operation(summary = "导入远程模型", description = "按对话模型导入，已存在的模型标识跳过；每个模型必须带上下文窗口、输出 Token 上限")
     @PreAuthorize("@ss.hasPermission('ai:model:create')")
     public CommonResult<Integer> importRemoteModelList(@Valid @RequestBody AiModelProviderImportModelsReqVO reqVO) {
         return success(modelProviderService.importRemoteModelList(reqVO));

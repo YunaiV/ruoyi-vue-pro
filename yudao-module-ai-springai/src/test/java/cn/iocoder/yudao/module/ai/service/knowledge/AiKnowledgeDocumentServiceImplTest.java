@@ -31,9 +31,9 @@ import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeIndexServic
 import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeDocumentParseRespBO;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.splitter.AiKnowledgeChunkSplitter;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
-import javax.annotation.Resource;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
+import javax.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -50,7 +50,6 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -173,7 +172,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static AiKnowledgeDocumentImportPreviewReqVO previewReq(String... namesAndUrls) {
         AiKnowledgeDocumentImportPreviewReqVO reqVO = new AiKnowledgeDocumentImportPreviewReqVO().setKnowledgeId(KNOWLEDGE_ID);
-        reqVO.setList(new java.util.ArrayList<>());
+        reqVO.setList(new ArrayList<>());
         for (int i = 0; i < namesAndUrls.length; i += 2) {
             AiKnowledgeDocumentImportPreviewReqVO.Document doc = new AiKnowledgeDocumentImportPreviewReqVO.Document();
             doc.setName(namesAndUrls[i]);
@@ -187,7 +186,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbAndRedisUnitTest {
         AiKnowledgeDocumentCreateListReqVO reqVO = new AiKnowledgeDocumentCreateListReqVO();
         reqVO.setKnowledgeId(KNOWLEDGE_ID);
         reqVO.setChunkMaxTokens(800);
-        reqVO.setList(new java.util.ArrayList<>());
+        reqVO.setList(new ArrayList<>());
         for (int i = 0; i < namesAndUrls.length; i += 2) {
             AiKnowledgeDocumentCreateListReqVO.Document doc = new AiKnowledgeDocumentCreateListReqVO.Document();
             doc.setName(namesAndUrls[i]);
@@ -641,7 +640,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbAndRedisUnitTest {
         documentMapper.update(null, new LambdaUpdateWrapper<AiKnowledgeDocumentDO>()
                 .eq(AiKnowledgeDocumentDO::getId, failed.getId())
                 .set(AiKnowledgeDocumentDO::getUpdateTime, LocalDateTime.now().minusHours(2)));
-        documentMapper.updateTouch(failed.getId());
+        documentMapper.updateTouchById(failed.getId());
         assertEquals(0, documentMapper.updateByIdAndProcessStatusInOrUpdateTimeLt(pending, statuses, minUpdateTime));
     }
 
@@ -710,7 +709,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbAndRedisUnitTest {
     @Test
     public void testUpdateKnowledgeDocument_mergesRuleAndClearsIrrelevant() {
         AiKnowledgeDocumentDO document = insertDocument("a.txt", TEXT_A, 3);
-        documentMapper.updateNameAndChunkRule(document.getId(), "a.txt",
+        documentMapper.updateNameAndChunkRuleById(document.getId(), "a.txt",
                 new AiKnowledgeDocumentDO().setChunkStrategy(2).setChunkMaxTokens(800).setDelimiter("\n\n"));
 
         // 改为按正则：delimiter 被清空；未传的 chunkMaxTokens 沿用
@@ -790,8 +789,8 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbAndRedisUnitTest {
 
         documentService.deleteKnowledgeDocument(completed.getId());
         assertNull(documentMapper.selectById(completed.getId()));
-        verify(chunkService).deleteKnowledgeChunkByDocumentId(completed.getId());
-        verify(documentImageService).deleteKnowledgeDocumentImageByDocumentId(completed.getId());
+        verify(chunkService).deleteKnowledgeChunkListByDocumentId(completed.getId());
+        verify(documentImageService).deleteKnowledgeDocumentImageListByDocumentId(completed.getId());
     }
 
     @Test
@@ -811,11 +810,11 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void testDeleteByKnowledgeId_includesProcessing() {
+    public void testDeleteKnowledgeDocumentListByKnowledgeId_includesProcessing() {
         insertDocument("a.txt", TEXT_A, 3);
         insertDocument("b.txt", TEXT_B, AiKnowledgeProcessStatusEnum.PROCESSING.getValue());
 
-        documentService.deleteKnowledgeDocumentByKnowledgeId(KNOWLEDGE_ID);
+        documentService.deleteKnowledgeDocumentListByKnowledgeId(KNOWLEDGE_ID);
 
         assertEquals(0L, documentMapper.selectCount());
     }

@@ -46,7 +46,7 @@ public interface AiPptMapper extends BaseMapperX<AiPptDO> {
      *
      * @param whereUpdateTimeLt 更新时间早于该时间才更新，允许空
      */
-    default int updateByIdAndStatusAndAttempt(Long id, Integer whereStatus, Integer whereAttempt,
+    default int updateByIdAndStatusAndAttemptAndUpdateTimeLt(Long id, Integer whereStatus, Integer whereAttempt,
                                               LocalDateTime whereUpdateTimeLt, AiPptDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<AiPptDO>()
                 .eq(AiPptDO::getId, id)

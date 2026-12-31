@@ -25,7 +25,7 @@ public class AiModelRespVO {
     @Schema(description = "模型图标地址", example = "https://www.iocoder.cn/suno.png")
     private String iconUrl;
 
-    @Schema(description = "模型标识", example = "gpt-3.5-turbo-0125")
+    @Schema(description = "模型标识", example = "deepseek-v4-pro")
     private String model;
 
     @Schema(description = "模型平台，参见 AiPlatformEnum 枚举", example = "OPENAI")
@@ -43,8 +43,17 @@ public class AiModelRespVO {
     @Schema(description = "温度参数", example = "1")
     private Double temperature;
 
-    @Schema(description = "单条回复的最大 Token 数量", example = "4096")
-    private Integer maxTokens;
+    @Schema(description = "核采样参数 Top-P", example = "0.9")
+    private Double topP;
+
+    @Schema(description = "Top-K 候选词采样参数", example = "40")
+    private Integer topK;
+
+    @Schema(description = "上下文窗口 Token 数", example = "128000")
+    private Integer contextTokens;
+
+    @Schema(description = "输出 Token 上限", example = "16384")
+    private Integer maxOutputTokens;
 
     @Schema(description = "输入模态数组，参见 AiModelInputModalityEnum 枚举", example = "[\"text\", \"image\"]")
     private List<String> inputModalities;

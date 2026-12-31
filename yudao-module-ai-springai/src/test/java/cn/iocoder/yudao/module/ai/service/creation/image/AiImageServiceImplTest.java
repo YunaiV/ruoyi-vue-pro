@@ -1,9 +1,13 @@
 package cn.iocoder.yudao.module.ai.service.creation.image;
 
 import cn.hutool.extra.spring.SpringUtil;
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.AiImageDrawReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.AiImageOptimizePromptReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.AiImagePublicPageReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.AiImageUpdateReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.midjourney.AiMidjourneyActionReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.midjourney.AiMidjourneyBlendReqVO;
@@ -32,7 +36,11 @@ import com.volcengine.ark.runtime.model.images.generation.GenerateImagesRequest;
 import com.volcengine.ark.runtime.model.images.generation.ImagesResponse;
 import com.volcengine.ark.runtime.model.images.generation.ResponseFormat;
 import com.volcengine.ark.runtime.service.ArkService;
+import javax.annotation.Resource;
+import javax.validation.ConstraintViolationException;
+import javax.validation.Validation;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -45,9 +53,13 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.image.ImageModel;
 import org.springframework.ai.openai.OpenAiImageOptions;
 import org.springframework.ai.stabilityai.api.StabilityAiImageOptions;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.NestedTestConfiguration;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.validation.beanvalidation.MethodValidationPostProcessor;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestTemplate;
 
@@ -62,6 +74,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
 import static org.hamcrest.Matchers.endsWith;
@@ -90,6 +103,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 public class AiImageServiceImplTest extends BaseMockitoUnitTest {
 
     private static final Long USER_ID = 1L;
+    private static final Long OTHER_USER_ID = 2L;
     private static final Long IMAGE_ID = 10L;
     private static final Long MODEL_ID = 101L;
     private static final Long PROVIDER_ID = 201L;
@@ -193,6 +207,7 @@ public class AiImageServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> imageService.drawImage(USER_ID, buildDrawReqVO()), IMAGE_MODEL_NOT_SUPPORTED,
                 "绘图模型", "Midjourney 模型请使用 Midjourney 生成");
+        // 断言
         verifyNoInteractions(imageMapper);
     }
 
@@ -709,8 +724,10 @@ public class AiImageServiceImplTest extends BaseMockitoUnitTest {
         when(otherMidjourneyApi.getTaskList(ImmutableSet.of("task-same"))).thenReturn(Collections.singletonList(
                 buildNotify("task-same", "FAILURE", null, "被拒绝")));
 
-        // 调用，并断言：各自使用自己中转的结果，不串
-        assertEquals(2, imageService.midjourneySync());
+        // 调用
+        Integer count = imageService.midjourneySync();
+        // 断言：各自使用自己中转的结果，不串
+        assertEquals(2, count);
         verify(imageMapper).updateByIdAndStatus(eq(1L), eq(IN_PROGRESS), argThat((AiImageDO update) ->
                 update.getStatus() == null && Objects.equals(update.getProgress(), 45)
                         && Objects.equals(update.getMidjourneyOptions().getProviderStatus(), "IN_PROGRESS")));
@@ -731,8 +748,10 @@ public class AiImageServiceImplTest extends BaseMockitoUnitTest {
         when(otherMidjourneyApi.getTaskList(ImmutableSet.of("task-b"))).thenReturn(Collections.singletonList(
                 buildNotify("task-b", "MODAL", null, null)));
 
-        // 调用，并断言：不影响其它密钥；MODAL 仍在进行中
-        assertEquals(1, imageService.midjourneySync());
+        // 调用
+        Integer count = imageService.midjourneySync();
+        // 断言：不影响其它密钥；MODAL 仍在进行中
+        assertEquals(1, count);
         verify(imageMapper).updateByIdAndStatus(eq(2L), eq(IN_PROGRESS), argThat((AiImageDO update) ->
                 update.getStatus() == null && update.getProgress() == null
                         && Objects.equals(update.getMidjourneyOptions().getProviderStatus(), "MODAL")));
@@ -748,8 +767,10 @@ public class AiImageServiceImplTest extends BaseMockitoUnitTest {
                 buildNotify("task-cancel", "CANCEL", null, null),
                 buildNotify("task-unknown", "SOMETHING_NEW", null, null)));
 
-        // 调用，并断言：CANCEL 视为失败；未知状态不更新状态
-        assertEquals(2, imageService.midjourneySync());
+        // 调用
+        Integer count = imageService.midjourneySync();
+        // 断言：CANCEL 视为失败；未知状态不更新状态
+        assertEquals(2, count);
         verify(imageMapper).updateByIdAndStatus(eq(1L), eq(IN_PROGRESS), argThat((AiImageDO update) ->
                 Objects.equals(update.getStatus(), AiImageStatusEnum.FAIL.getStatus())
                         && Objects.equals(update.getErrorMessage(), "任务已取消")));
@@ -768,8 +789,10 @@ public class AiImageServiceImplTest extends BaseMockitoUnitTest {
                 "task-a", null, "SUCCESS", null, null, null, null, null, null, null, imageUrl, "100%", null, buttons)));
         when(fileApi.createFile(any(byte[].class))).thenReturn("https://file/mj.png");
 
-        // 调用，并断言：转存图片，并记录按钮
-        assertEquals(1, imageService.midjourneySync());
+        // 调用
+        Integer count = imageService.midjourneySync();
+        // 断言：转存图片，并记录按钮
+        assertEquals(1, count);
         verify(imageMapper).updateByIdAndStatus(eq(1L), eq(IN_PROGRESS), argThat((AiImageDO update) ->
                 Objects.equals(update.getStatus(), AiImageStatusEnum.SUCCESS.getStatus())
                         && Objects.equals(update.getProgress(), 100)
@@ -870,8 +893,10 @@ public class AiImageServiceImplTest extends BaseMockitoUnitTest {
         when(imageMapper.updateByIdAndStatus(eq(1L), eq(IN_PROGRESS), any(AiImageDO.class))).thenReturn(1);
         when(imageMapper.updateByIdAndStatus(eq(2L), eq(IN_PROGRESS), any(AiImageDO.class))).thenReturn(0); // 已被回调更新
 
-        // 调用，并断言
-        assertEquals(1, imageService.timeoutImage());
+        // 调用
+        int count = imageService.timeoutImage();
+        // 断言
+        assertEquals(1, count);
         verify(imageMapper).selectListByStatusAndCreateTimeLt(eq(IN_PROGRESS), argThat((LocalDateTime time) ->
                 time.isBefore(LocalDateTime.now().minusMinutes(9))));
         verifyImageFail(1L, "生成超时：超过 10 分钟未完成");
@@ -931,6 +956,22 @@ public class AiImageServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testUpdateImage_validateFail() {
+        // 准备参数：是否发布为空
+        AiImageUpdateReqVO reqVO = new AiImageUpdateReqVO().setId(IMAGE_ID);
+        // mock 方法：参数校验由 Spring 代理触发
+        MethodValidationPostProcessor processor = new MethodValidationPostProcessor();
+        processor.setValidator(Validation.buildDefaultValidatorFactory().getValidator());
+        processor.afterPropertiesSet();
+        AiImageService proxyService = (AiImageService) processor.postProcessAfterInitialization(
+                imageService, "imageService");
+
+        // 调用，并断言异常
+        assertThrows(ConstraintViolationException.class, () -> proxyService.updateImage(reqVO));
+        verifyNoInteractions(imageMapper);
+    }
+
+    @Test
     public void testDeleteImageMy_notOwner() {
         when(imageMapper.selectById(IMAGE_ID)).thenReturn(new AiImageDO().setId(IMAGE_ID).setUserId(USER_ID + 1));
 
@@ -947,9 +988,10 @@ public class AiImageServiceImplTest extends BaseMockitoUnitTest {
         when(chatModel.call(any(Prompt.class))).thenReturn(new ChatResponse(Collections.singletonList(
                 new Generation(new AssistantMessage("  雨后的小巷里，一只橘猫，电影感光线  ")))));
 
-        // 调用，并断言
-        assertEquals("雨后的小巷里，一只橘猫，电影感光线",
-                imageService.optimizePrompt(USER_ID, new AiImageOptimizePromptReqVO().setPrompt("一只猫在雨后的小巷")));
+        // 调用
+        String result = imageService.optimizePrompt(USER_ID, new AiImageOptimizePromptReqVO().setPrompt("一只猫在雨后的小巷"));
+        // 断言
+        assertEquals("雨后的小巷里，一只橘猫，电影感光线", result);
         verify(chatModel).call(argThat((Prompt prompt) -> prompt.getInstructions().size() == 2
                 && Objects.equals(prompt.getInstructions().get(0).getText(), AiImageServiceImpl.OPTIMIZE_PROMPT_SYSTEM)
                 && Objects.equals(prompt.getInstructions().get(1).getText(), "一只猫在雨后的小巷")));
@@ -971,7 +1013,7 @@ public class AiImageServiceImplTest extends BaseMockitoUnitTest {
     private void mockDefaultChatModel() {
         when(modelService.getRequiredDefaultModel(AiModelTypeEnum.CHAT.getType())).thenReturn(new AiModelDO()
                 .setId(MODEL_ID).setPlatform(AiPlatformEnum.OPENAI.getPlatform()).setModel("gpt-4o-mini")
-                .setTemperature(0.7).setMaxTokens(1024));
+                .setTemperature(0.7).setMaxOutputTokens(1024));
     }
 
     private AiModelDO mockModel(AiPlatformEnum platform, String model) {
@@ -1025,6 +1067,94 @@ public class AiImageServiceImplTest extends BaseMockitoUnitTest {
         });
         imageServer.start();
         return "http://127.0.0.1:" + imageServer.getAddress().getPort();
+    }
+
+    /**
+     * 使用真实的 Mapper，在 H2 中验证「我的」与公开市场的数据范围
+     */
+    @Nested
+    @NestedTestConfiguration(NestedTestConfiguration.EnclosingConfiguration.OVERRIDE)
+    @Import(AiImageServiceImpl.class)
+    class DbTest extends BaseDbUnitTest {
+
+        @Resource
+        private AiImageServiceImpl imageService;
+
+        @Resource
+        private AiImageMapper imageMapper;
+
+        @MockBean
+        private AiModelService modelService;
+        @MockBean
+        private AiModelProviderService modelProviderService;
+        @MockBean
+        private FileApi fileApi;
+
+        @Test
+        public void testGetImageMyPage() {
+            // mock 数据
+            AiImageDO image1 = insertImage(USER_ID, AiImageStatusEnum.SUCCESS.getStatus(), false);
+            AiImageDO image2 = insertImage(USER_ID, AiImageStatusEnum.IN_PROGRESS.getStatus(), false);
+            // 测试 userId 不匹配：他人公开的绘图也不出现在「我的」分页
+            insertImage(OTHER_USER_ID, AiImageStatusEnum.SUCCESS.getStatus(), true);
+
+            // 调用
+            PageResult<AiImageDO> pageResult = imageService.getImageMyPage(USER_ID, new PageParam());
+            // 断言：只有本人的绘图，按编号倒序
+            assertEquals(2, pageResult.getTotal());
+            assertEquals(Arrays.asList(image2.getId(), image1.getId()), convertList(pageResult.getList(), AiImageDO::getId));
+        }
+
+        @Test
+        public void testGetImagePublicPage() {
+            // mock 数据
+            AiImageDO dbImage = insertImage(OTHER_USER_ID, AiImageStatusEnum.SUCCESS.getStatus(), true);
+            // 测试 publicStatus 不匹配
+            insertImage(OTHER_USER_ID, AiImageStatusEnum.SUCCESS.getStatus(), false);
+            // 测试 status 不匹配：公开但失败、公开但进行中
+            insertImage(OTHER_USER_ID, AiImageStatusEnum.FAIL.getStatus(), true);
+            insertImage(USER_ID, AiImageStatusEnum.IN_PROGRESS.getStatus(), true);
+
+            // 调用
+            PageResult<AiImageDO> pageResult = imageService.getImagePublicPage(new AiImagePublicPageReqVO());
+            // 断言：只有公开且已完成的绘图
+            assertEquals(1, pageResult.getTotal());
+            assertEquals(1, pageResult.getList().size());
+            assertEquals(dbImage.getId(), pageResult.getList().get(0).getId());
+        }
+
+        @Test
+        public void testGetImagePublic_success() {
+            // mock 数据
+            AiImageDO dbImage = insertImage(OTHER_USER_ID, AiImageStatusEnum.SUCCESS.getStatus(), true);
+
+            // 调用
+            AiImageDO image = imageService.getImagePublic(dbImage.getId());
+            // 断言
+            assertEquals(dbImage.getId(), image.getId());
+            assertEquals(OTHER_USER_ID, image.getUserId());
+        }
+
+        @Test
+        public void testDeleteImageMy_success() {
+            // mock 数据
+            AiImageDO dbImage = insertImage(USER_ID, AiImageStatusEnum.SUCCESS.getStatus(), false);
+            AiImageDO otherImage = insertImage(OTHER_USER_ID, AiImageStatusEnum.SUCCESS.getStatus(), false);
+
+            // 调用
+            imageService.deleteImageMy(dbImage.getId(), USER_ID);
+            // 断言：只删除本人的这一条
+            assertNull(imageMapper.selectById(dbImage.getId()));
+            assertNotNull(imageMapper.selectById(otherImage.getId()));
+        }
+
+        private AiImageDO insertImage(Long userId, Integer status, Boolean publicStatus) {
+            AiImageDO image = new AiImageDO().setUserId(userId).setPrompt("一只猫").setPlatform(AiPlatformEnum.OPENAI.getPlatform())
+                    .setModel("dall-e-3").setWidth(1024).setHeight(1024).setStatus(status).setPublicStatus(publicStatus);
+            imageMapper.insert(image);
+            return image;
+        }
+
     }
 
 }

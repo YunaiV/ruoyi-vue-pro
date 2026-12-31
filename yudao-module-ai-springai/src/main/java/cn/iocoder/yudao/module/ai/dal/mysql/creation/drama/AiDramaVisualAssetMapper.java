@@ -66,15 +66,15 @@ public interface AiDramaVisualAssetMapper extends BaseMapperX<AiDramaVisualAsset
                 .orderByDesc(AiDramaVisualAssetDO::getId));
     }
 
-    default int deleteByProjectId(Long projectId) {
+    default int deleteListByProjectId(Long projectId) {
         return delete(AiDramaVisualAssetDO::getProjectId, projectId);
     }
 
-    default int deleteByParentId(Long parentId) {
+    default int deleteListByParentId(Long parentId) {
         return delete(AiDramaVisualAssetDO::getParentId, parentId);
     }
 
-    default int deleteByStoryboardIds(Collection<Long> storyboardIds) {
+    default int deleteListByStoryboardIds(Collection<Long> storyboardIds) {
         return delete(new LambdaQueryWrapperX<AiDramaVisualAssetDO>()
                 .in(AiDramaVisualAssetDO::getStoryboardId, storyboardIds));
     }

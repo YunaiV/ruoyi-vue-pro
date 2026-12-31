@@ -54,7 +54,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
-import java.util.Objects;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -123,7 +122,7 @@ public class AiVideoServiceImpl implements AiVideoService {
         validateVideoType(reqVO.getType(), model);
 
         // 2.1 构建记录：生成方式只用于视频生成，默认文生；输入文件只保留类型、方式对应的角色
-        boolean generate = Objects.equals(reqVO.getType(), AiVideoTypeEnum.GENERATE.getType());
+        boolean generate = ObjUtil.equals(reqVO.getType(), AiVideoTypeEnum.GENERATE.getType());
         String mode = generate ? StrUtil.blankToDefault(reqVO.getMode(), AiVideoModeEnum.TEXT.getMode()) : null;
         AiVideoDO video = BeanUtils.toBean(reqVO, AiVideoDO.class, o -> o.setUserId(userId).setMode(mode)
                 .setPlatform(model.getPlatform()).setModel(model.getModel()).setProviderId(provider.getId())
@@ -167,13 +166,13 @@ public class AiVideoServiceImpl implements AiVideoService {
      */
     @VisibleForTesting
     static void validateVideoType(Integer type, AiModelDO model) {
-        if (Objects.equals(type, AiVideoTypeEnum.GENERATE.getType())) {
+        if (ObjUtil.equals(type, AiVideoTypeEnum.GENERATE.getType())) {
             return;
         }
         if (ObjUtil.notEqual(model.getPlatform(), AiPlatformEnum.BYTEDANCE.getPlatform())) {
             throw exception(VIDEO_PARAMS_INVALID, "数字人口播、动作模仿目前只支持字节跳动（即梦）的模型");
         }
-        if (Objects.equals(type, AiVideoTypeEnum.AVATAR.getType())
+        if (ObjUtil.equals(type, AiVideoTypeEnum.AVATAR.getType())
                 && JimengVisualApi.REQ_KEY_OMNI_HUMAN_V15.equals(model.getModel())) {
             throw exception(VIDEO_PARAMS_INVALID, "OmniHuman 1.5 需要先完成主体识别，暂不支持，请使用 OmniHuman 2.0（"
                     + JimengVisualApi.REQ_KEY_OMNI_HUMAN_V20 + "）");
@@ -228,11 +227,11 @@ public class AiVideoServiceImpl implements AiVideoService {
     @VisibleForTesting
     AiVideoDO validateVideoVisible(Long id, Long userId) {
         AiVideoDO video = validateVideoExists(id);
-        if (Objects.equals(video.getUserId(), userId)) {
+        if (ObjUtil.equals(video.getUserId(), userId)) {
             return video;
         }
         if (Boolean.TRUE.equals(video.getPublicStatus())
-                && Objects.equals(video.getStatus(), AiVideoStatusEnum.SUCCESS.getStatus())) {
+                && ObjUtil.equals(video.getStatus(), AiVideoStatusEnum.SUCCESS.getStatus())) {
             return video;
         }
         throw exception(VIDEO_NOT_EXISTS);
@@ -266,6 +265,9 @@ public class AiVideoServiceImpl implements AiVideoService {
         videoMapper.deleteById(id);
     }
 
+    /**
+     * 校验视频存在
+     */
     @VisibleForTesting
     AiVideoDO validateVideoExists(Long id) {
         AiVideoDO video = videoMapper.selectById(id);
@@ -287,6 +289,9 @@ public class AiVideoServiceImpl implements AiVideoService {
         return video;
     }
 
+    /**
+     * 校验视频已结束：仍在生成中时抛出
+     */
     @VisibleForTesting
     static void validateVideoFinished(AiVideoDO video) {
         if (AiVideoStatusEnum.isRunning(video.getStatus())) {
@@ -294,6 +299,9 @@ public class AiVideoServiceImpl implements AiVideoService {
         }
     }
 
+    /**
+     * 校验视频已生成成功
+     */
     @VisibleForTesting
     static void validateVideoSuccess(AiVideoDO video) {
         if (ObjUtil.notEqual(video.getStatus(), AiVideoStatusEnum.SUCCESS.getStatus())) {
@@ -321,6 +329,7 @@ public class AiVideoServiceImpl implements AiVideoService {
      * @throws IllegalArgumentException 请求参数不正确
      */
     private Supplier<AiVideoTaskRef> doBuildSubmitter(AiVideoDO video, AiModelProviderDO provider) {
+        // TODO @yunai：等 Spring AI 官方支持 VideoModel 后，评估接入视频任务的异步提交和轮询。Spring AI Alibaba 已提供 VideoModel。
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(video.getPlatform());
         AiVideoDO.Options options = ObjUtil.defaultIfNull(video.getOptions(), new AiVideoDO.Options());
         String model = video.getModel();
@@ -328,7 +337,7 @@ public class AiVideoServiceImpl implements AiVideoService {
         if (ObjUtil.notEqual(video.getType(), AiVideoTypeEnum.GENERATE.getType())) {
             JimengVisualApi api = AiVideoUtils.getJimengApi(provider);
             // 1.1 数字人口播：OmniHuman
-            if (Objects.equals(video.getType(), AiVideoTypeEnum.AVATAR.getType())) {
+            if (ObjUtil.equals(video.getType(), AiVideoTypeEnum.AVATAR.getType())) {
                 JimengOmniHumanRequest request = new JimengOmniHumanRequest().setReqKey(model)
                         .setImageUrl(getInput(video, AiVideoInputRoleEnum.IMAGE))
                         .setAudioUrl(getInput(video, AiVideoInputRoleEnum.AUDIO))
@@ -618,7 +627,7 @@ public class AiVideoServiceImpl implements AiVideoService {
             return true;
         }
         // 4. 成功：先更新为转存中，再转存
-        if (Objects.equals(video.getStatus(), AiVideoStatusEnum.IN_PROGRESS.getStatus())) {
+        if (ObjUtil.equals(video.getStatus(), AiVideoStatusEnum.IN_PROGRESS.getStatus())) {
             int updated = videoMapper.updateByIdAndStatus(video.getId(), AiVideoStatusEnum.IN_PROGRESS.getStatus(),
                     new AiVideoDO().setStatus(AiVideoStatusEnum.SAVING.getStatus()));
             if (updated == 0) {

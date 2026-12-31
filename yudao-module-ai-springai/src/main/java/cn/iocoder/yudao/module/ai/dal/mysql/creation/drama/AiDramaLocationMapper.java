@@ -27,7 +27,7 @@ public interface AiDramaLocationMapper extends BaseMapperX<AiDramaLocationDO> {
                 .orderByAsc(AiDramaLocationDO::getId));
     }
 
-    default int deleteByProjectId(Long projectId) {
+    default int deleteListByProjectId(Long projectId) {
         return delete(AiDramaLocationDO::getProjectId, projectId);
     }
 

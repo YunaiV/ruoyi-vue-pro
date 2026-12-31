@@ -38,7 +38,7 @@ public interface AiKnowledgeDocumentMapper extends BaseMapperX<AiKnowledgeDocume
                 .in(AiKnowledgeDocumentDO::getId, ids));
     }
 
-    default void updateNameAndChunkRule(Long id, String name, AiKnowledgeDocumentDO rule) {
+    default void updateNameAndChunkRuleById(Long id, String name, AiKnowledgeDocumentDO rule) {
         update(null, new LambdaUpdateWrapper<AiKnowledgeDocumentDO>()
                 .eq(AiKnowledgeDocumentDO::getId, id)
                 .set(AiKnowledgeDocumentDO::getName, name)
@@ -71,7 +71,7 @@ public interface AiKnowledgeDocumentMapper extends BaseMapperX<AiKnowledgeDocume
     /**
      * 清空覆盖导入的待替换旧文档编号
      */
-    default void updateReplaceDocumentIdToNull(Long id) {
+    default void updateReplaceDocumentIdToNullById(Long id) {
         update(null, new LambdaUpdateWrapper<AiKnowledgeDocumentDO>()
                 .eq(AiKnowledgeDocumentDO::getId, id)
                 .set(AiKnowledgeDocumentDO::getReplaceDocumentId, null));
@@ -80,7 +80,7 @@ public interface AiKnowledgeDocumentMapper extends BaseMapperX<AiKnowledgeDocume
     /**
      * 处理心跳：刷新更新时间，避免长时间处理被误判为任务丢失
      */
-    default void updateTouch(Long id) {
+    default void updateTouchById(Long id) {
         AiKnowledgeDocumentDO updateObj = new AiKnowledgeDocumentDO().setId(id);
         updateObj.setUpdateTime(LocalDateTime.now());
         updateById(updateObj);

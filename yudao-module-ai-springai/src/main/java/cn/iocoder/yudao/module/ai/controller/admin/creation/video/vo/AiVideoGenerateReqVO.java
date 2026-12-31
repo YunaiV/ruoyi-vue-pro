@@ -12,9 +12,6 @@ import lombok.Data;
 import java.util.List;
 import java.util.Map;
 
-/**
- * @author 芋道源码
- */
 @Schema(description = "管理后台 - AI 视频生成 Request VO")
 @Data
 public class AiVideoGenerateReqVO {

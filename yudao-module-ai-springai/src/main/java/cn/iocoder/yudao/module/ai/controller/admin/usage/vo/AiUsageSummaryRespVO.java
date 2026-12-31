@@ -6,11 +6,6 @@ import lombok.experimental.Accessors;
 
 import java.math.BigDecimal;
 
-/**
- * 管理后台 - AI 用量汇总 Response VO
- *
- * @author 芋道源码
- */
 @Schema(description = "管理后台 - AI 用量汇总 Response VO")
 @Data
 @Accessors(chain = true)

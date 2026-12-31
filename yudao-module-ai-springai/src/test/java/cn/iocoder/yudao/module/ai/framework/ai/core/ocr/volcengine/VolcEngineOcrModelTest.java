@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai.framework.ai.core.ocr.volcengine;
 
 import cn.hutool.core.codec.Base64;
 import cn.hutool.core.io.resource.ResourceUtil;
+import cn.hutool.core.net.URLDecoder;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.OcrException;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.OcrPrompt;
@@ -19,7 +20,6 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.util.MimeType;
 import org.springframework.util.MimeTypeUtils;
 
-import cn.hutool.core.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;
@@ -65,7 +65,6 @@ public class VolcEngineOcrModelTest {
         // 调用
         String text = buildModel(" " + ACCESS_KEY_ID + " | " + SECRET_ACCESS_KEY + " ", server)
                 .call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput();
-
         // 断言：结果
         assertEquals("火山引擎\n通用文字识别", text);
         // 断言：请求
@@ -91,8 +90,10 @@ public class VolcEngineOcrModelTest {
         // 准备参数
         server.enqueue(Response.json(200, "{\"code\":10000,\"data\":{\"line_texts\":[]},\"message\":\"Success\"}"));
 
-        // 调用，并断言
-        assertEquals("", buildModel(API_KEY, server).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput());
+        // 调用
+        String result = buildModel(API_KEY, server).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput();
+        // 断言
+        assertEquals("", result);
     }
 
     @Test
@@ -175,7 +176,6 @@ public class VolcEngineOcrModelTest {
             modelA.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE));
             modelB.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE));
             modelA.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE));
-
             // 断言：各自的地址、各自的凭据
             assertEquals(2, server.requests().size());
             assertEquals(1, otherServer.requests().size());
@@ -233,7 +233,6 @@ public class VolcEngineOcrModelTest {
 
         // 调用
         String text = model.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput();
-
         // 断言：识别出图片中的 YUDAO OCR 2026
         System.out.println("[testCall_live][VolcEngineOcr] " + text);
         String normalized = StrUtil.cleanBlank(text).toUpperCase();

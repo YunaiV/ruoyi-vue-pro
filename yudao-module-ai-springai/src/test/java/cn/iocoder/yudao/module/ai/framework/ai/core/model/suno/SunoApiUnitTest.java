@@ -27,6 +27,7 @@ import reactor.core.publisher.Mono;
 import java.net.URI;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.http.codec.HttpMessageWriter;
@@ -122,7 +123,7 @@ public class SunoApiUnitTest extends BaseMockitoUnitTest {
         // mock 方法：中转返回业务失败
         mockResponse(HttpStatus.OK, "{\"code\":\"fail\",\"message\":\"余额不足\",\"data\":null}");
 
-        // 调用并断言：原因原样抛出
+        // 调用，并断言异常：原因原样抛出
         IllegalStateException exception = assertThrows(IllegalStateException.class, () -> sunoApi.submitMusic(
                 new SunoApi.MusicRequest("a", null, null, null, "chirp-v4", false, null, null, null)));
         // 断言
@@ -134,7 +135,7 @@ public class SunoApiUnitTest extends BaseMockitoUnitTest {
         // mock 方法：成功但没有 data
         mockResponse(HttpStatus.OK, "{\"code\":\"success\",\"data\":null}");
 
-        // 调用并断言
+        // 调用，并断言异常
         IllegalStateException exception = assertThrows(IllegalStateException.class, () -> sunoApi.submitMusic(
                 new SunoApi.MusicRequest("a", null, null, null, "chirp-v4", false, null, null, null)));
         // 断言
@@ -146,7 +147,7 @@ public class SunoApiUnitTest extends BaseMockitoUnitTest {
         // mock 方法：HTTP 401，New API 的 error.message 格式
         mockResponse(HttpStatus.UNAUTHORIZED, "{\"error\":{\"message\":\"无效的令牌\"}}");
 
-        // 调用并断言
+        // 调用，并断言异常
         IllegalStateException exception = assertThrows(IllegalStateException.class, () -> sunoApi.submitMusic(
                 new SunoApi.MusicRequest("a", null, null, null, "chirp-v4", false, null, null, null)));
         // 断言
@@ -159,7 +160,7 @@ public class SunoApiUnitTest extends BaseMockitoUnitTest {
         // mock 方法：网关返回 HTML
         mockResponse(HttpStatus.OK, "<html>bad gateway</html>");
 
-        // 调用并断言
+        // 调用，并断言异常
         IllegalStateException exception = assertThrows(IllegalStateException.class, () -> sunoApi.submitMusic(
                 new SunoApi.MusicRequest("a", null, null, null, "chirp-v4", false, null, null, null)));
         // 断言
@@ -306,7 +307,7 @@ public class SunoApiUnitTest extends BaseMockitoUnitTest {
                     .body("{\"error\":{\"message\":\"Invalid URL (POST /suno/uploads/audio-url)\"}}").build());
         });
 
-        // 调用并断言：只给出路径，不暴露中转地址
+        // 调用，并断言异常：只给出路径，不暴露中转地址
         IllegalStateException exception = assertThrows(IllegalStateException.class,
                 () -> sunoApi.uploadAudioUrl("https://example.com/a.mp3"));
         // 断言
@@ -372,7 +373,7 @@ public class SunoApiUnitTest extends BaseMockitoUnitTest {
         // mock 方法
         mockResponse(HttpStatus.OK, "{\"code\":\"success\",\"data\":{\"task_id\":\"task-1\"}}");
 
-        // 调用并断言
+        // 调用，并断言异常
         assertThrows(IllegalStateException.class, () -> sunoApi.fetchTasks(ImmutableList.of("task-1")));
     }
 
@@ -529,7 +530,7 @@ public class SunoApiUnitTest extends BaseMockitoUnitTest {
             }
 
             @Override
-            public java.util.Map<String, Object> hints() {
+            public Map<String, Object> hints() {
                 return Collections.emptyMap();
             }
 

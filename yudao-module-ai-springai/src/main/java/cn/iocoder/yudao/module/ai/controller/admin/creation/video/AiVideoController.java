@@ -48,6 +48,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 @Tag(name = "管理后台 - AI 视频生成")
 @RestController
 @RequestMapping("/ai/video")
+@Validated
 public class AiVideoController {
 
     @Resource
@@ -103,7 +104,7 @@ public class AiVideoController {
     @GetMapping("/page")
     @Operation(summary = "查询视频分页")
     @PreAuthorize("@ss.hasPermission('ai:video:query')")
-    public CommonResult<PageResult<AiVideoRespVO>> getVideoPage(@Valid AiVideoPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiVideoRespVO>> getVideoPage(@Validated AiVideoPageReqVO pageReqVO) {
         PageResult<AiVideoDO> pageResult = videoService.getVideoPage(pageReqVO);
         return success(new PageResult<>(buildVideoList(pageResult.getList(), true), pageResult.getTotal()));
     }

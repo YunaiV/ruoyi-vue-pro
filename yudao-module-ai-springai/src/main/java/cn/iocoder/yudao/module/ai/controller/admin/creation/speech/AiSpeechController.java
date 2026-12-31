@@ -89,7 +89,7 @@ public class AiSpeechController {
     @GetMapping("/page")
     @Operation(summary = "查询语音分页")
     @PreAuthorize("@ss.hasPermission('ai:speech:query')")
-    public CommonResult<PageResult<AiSpeechRespVO>> getSpeechPage(@Valid AiSpeechPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiSpeechRespVO>> getSpeechPage(@Validated AiSpeechPageReqVO pageReqVO) {
         PageResult<AiSpeechDO> pageResult = speechService.getSpeechPage(pageReqVO);
         return success(new PageResult<>(buildSpeechList(pageResult.getList()), pageResult.getTotal()));
     }

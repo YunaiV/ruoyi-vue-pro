@@ -1,0 +1,184 @@
+{
+  "name" : "07-ask-question",
+  "description" : "单独调用 ask_question：登记提问后在下一次模型请求之前结束本轮，按成功收尾，不再请求模型",
+  "askQuestion" : true,
+  "rounds" : [ {
+    "text" : [ "我先确认一下" ],
+    "toolCalls" : [ {
+      "id" : "call_1",
+      "name" : "ask_question",
+      "arguments" : "{\"questions\":[{\"question\":\"选哪个方案？\",\"header\":\"方案\",\"options\":[{\"label\":\"A\",\"description\":\"快\"},{\"label\":\"B\",\"description\":\"稳\"}],\"multiSelect\":false}]}"
+    } ],
+    "inputTokens" : 14,
+    "outputTokens" : 9
+  }, {
+    "text" : [ "不应再请求模型" ]
+  } ],
+  "expect" : {
+    "requests" : [ [ {
+      "role" : "system",
+      "text" : "你是 客服 的智能助手。"
+    }, {
+      "role" : "user",
+      "text" : "你好"
+    } ] ],
+    "requestTools" : [ [ "ask_question" ] ],
+    "events" : [ {
+      "type" : "ping",
+      "data" : "\"\""
+    }, {
+      "type" : "delta",
+      "data" : {
+        "partId" : "p1",
+        "partType" : "text",
+        "text" : "我先确认一下"
+      }
+    }, {
+      "type" : "part",
+      "data" : {
+        "id" : "p2",
+        "type" : "tool",
+        "toolCall" : {
+          "name" : "ask_question",
+          "title" : "向用户提问",
+          "status" : 10,
+          "input" : {
+            "questions" : [ {
+              "question" : "选哪个方案？",
+              "header" : "方案",
+              "options" : [ {
+                "label" : "A",
+                "description" : "快"
+              }, {
+                "label" : "B",
+                "description" : "稳"
+              } ],
+              "multiSelect" : false
+            } ]
+          }
+        }
+      }
+    }, {
+      "type" : "part",
+      "data" : {
+        "id" : "p2",
+        "type" : "tool",
+        "toolCall" : {
+          "name" : "ask_question",
+          "title" : "向用户提问",
+          "status" : 20,
+          "input" : {
+            "questions" : [ {
+              "question" : "选哪个方案？",
+              "header" : "方案",
+              "options" : [ {
+                "label" : "A",
+                "description" : "快"
+              }, {
+                "label" : "B",
+                "description" : "稳"
+              } ],
+              "multiSelect" : false
+            } ]
+          },
+          "output" : "已向用户提问，等待用户回答。",
+          "ask" : {
+            "toolCallId" : "call_1",
+            "toolName" : "ask_question",
+            "arguments" : "{\"questions\":[{\"question\":\"选哪个方案？\",\"header\":\"方案\",\"options\":[{\"label\":\"A\",\"description\":\"快\"},{\"label\":\"B\",\"description\":\"稳\"}],\"multiSelect\":false}]}",
+            "questions" : [ {
+              "question" : "选哪个方案？",
+              "header" : "方案",
+              "options" : [ {
+                "label" : "A",
+                "description" : "快"
+              }, {
+                "label" : "B",
+                "description" : "稳"
+              } ],
+              "multiSelect" : false
+            } ]
+          }
+        }
+      }
+    }, {
+      "type" : "usage",
+      "data" : {
+        "modelId" : 2,
+        "model" : "gpt-4o",
+        "inputTokens" : 14,
+        "outputTokens" : 9,
+        "totalTokens" : 23
+      }
+    }, {
+      "type" : "done",
+      "data" : {
+        "status" : 1
+      }
+    } ],
+    "message" : {
+      "id" : 1024,
+      "status" : 1,
+      "parts" : [ {
+        "id" : "p1",
+        "type" : "text",
+        "text" : "我先确认一下"
+      }, {
+        "id" : "p2",
+        "type" : "tool",
+        "toolCall" : {
+          "name" : "ask_question",
+          "title" : "向用户提问",
+          "status" : 20,
+          "input" : {
+            "questions" : [ {
+              "question" : "选哪个方案？",
+              "header" : "方案",
+              "options" : [ {
+                "label" : "A",
+                "description" : "快"
+              }, {
+                "label" : "B",
+                "description" : "稳"
+              } ],
+              "multiSelect" : false
+            } ]
+          },
+          "output" : "已向用户提问，等待用户回答。",
+          "ask" : {
+            "toolCallId" : "call_1",
+            "toolName" : "ask_question",
+            "arguments" : "{\"questions\":[{\"question\":\"选哪个方案？\",\"header\":\"方案\",\"options\":[{\"label\":\"A\",\"description\":\"快\"},{\"label\":\"B\",\"description\":\"稳\"}],\"multiSelect\":false}]}",
+            "questions" : [ {
+              "question" : "选哪个方案？",
+              "header" : "方案",
+              "options" : [ {
+                "label" : "A",
+                "description" : "快"
+              }, {
+                "label" : "B",
+                "description" : "稳"
+              } ],
+              "multiSelect" : false
+            } ]
+          }
+        }
+      } ],
+      "chunkIds" : [ ],
+      "webSearchPages" : [ ],
+      "modelId" : 2,
+      "model" : "gpt-4o",
+      "inputTokens" : 14,
+      "outputTokens" : 9,
+      "totalTokens" : 23
+    },
+    "requestLog" : {
+      "count" : 1,
+      "status" : 20,
+      "inputTokens" : 14,
+      "outputTokens" : 9,
+      "totalTokens" : 23
+    },
+    "toolExecutions" : { }
+  }
+}

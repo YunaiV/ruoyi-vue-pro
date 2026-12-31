@@ -38,6 +38,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 @Tag(name = "管理后台 - AI 语音识别")
 @RestController
 @RequestMapping("/ai/asr")
+@Validated
 public class AiAsrController {
 
     @Resource
@@ -81,7 +82,7 @@ public class AiAsrController {
     @GetMapping("/page")
     @Operation(summary = "查询识别记录分页")
     @PreAuthorize("@ss.hasPermission('ai:asr:query')")
-    public CommonResult<PageResult<AiAsrRespVO>> getAsrPage(@Valid AiAsrPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiAsrRespVO>> getAsrPage(@Validated AiAsrPageReqVO pageReqVO) {
         PageResult<AiAsrDO> pageResult = asrService.getAsrPage(pageReqVO);
         return success(new PageResult<>(buildAsrList(pageResult.getList()), pageResult.getTotal()));
     }

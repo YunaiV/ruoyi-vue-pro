@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai.service.requestlog.advisor;
 
+import cn.hutool.core.io.IoUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
@@ -36,7 +37,6 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -82,7 +82,7 @@ public class AiRequestLogAdvisorTest {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
             try (InputStream in = exchange.getRequestBody()) {
-                requests.add(new String(cn.hutool.core.io.IoUtil.readBytes(in), StandardCharsets.UTF_8));
+                requests.add(new String(IoUtil.readBytes(in, false), StandardCharsets.UTF_8));
             }
             String response = scriptedResponses.get(requests.size() - 1);
             byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
@@ -119,7 +119,6 @@ public class AiRequestLogAdvisorTest {
         // 调用
         List<ChatResponse> chunks = stream(advisor, probeTool(toolCalls));
         advisor.close();
-
         // 断言：正文不重复，工具执行 1 次、请求 2 次
         assertEquals("你好", content(chunks));
         assertEquals(1, toolCalls.get());
@@ -142,7 +141,6 @@ public class AiRequestLogAdvisorTest {
         // 调用
         List<ChatResponse> chunks = stream(advisor, probeTool(toolCalls));
         advisor.close();
-
         // 断言：正文照常
         assertEquals("你好", content(chunks));
         assertEquals(2, requests.size());
@@ -166,7 +164,6 @@ public class AiRequestLogAdvisorTest {
         // 调用
         List<ChatResponse> chunks = stream(advisor, null);
         advisor.close();
-
         // 断言：同一轮的多个用量 chunk 只保留最新一份，不累加
         assertEquals("你好", content(chunks));
         assertEquals(1, requests.size());
@@ -187,7 +184,6 @@ public class AiRequestLogAdvisorTest {
         // 调用：关闭后同一个 Advisor 再收到的轮次与 chunk
         advisor.close();
         List<ChatResponse> chunks = stream(advisor, null);
-
         // 断言：正文照常返回，但不再写入请求日志
         assertEquals("好", content(chunks));
         assertEquals(30L, createReqDTO.getInputTokens());
@@ -209,7 +205,6 @@ public class AiRequestLogAdvisorTest {
         try (AiRequestLogAdvisor advisor = new AiRequestLogAdvisor(requestLogService, createReqDTO)) {
             response = call(advisor, probeTool(toolCalls));
         }
-
         // 断言：原输出保留，工具执行 1 次、请求 2 次
         assertEquals("你好", AiChatUtils.getChatResponseContent(response));
         assertEquals(1, toolCalls.get());
@@ -237,7 +232,6 @@ public class AiRequestLogAdvisorTest {
         try (AiRequestLogAdvisor advisor = new AiRequestLogAdvisor(requestLogService, createReqDTO)) {
             response = call(advisor, probeTool(toolCalls));
         }
-
         // 断言：只计第一轮，缓存读取不完整
         assertEquals("你好", AiChatUtils.getChatResponseContent(response));
         assertEquals(10L, createReqDTO.getInputTokens());
@@ -256,7 +250,6 @@ public class AiRequestLogAdvisorTest {
         try (AiRequestLogAdvisor advisor = new AiRequestLogAdvisor(requestLogService, createReqDTO)) {
             response = advisor.call(chatModel(), prompt(null));
         }
-
         // 断言：原样返回模型响应，用量、缓存读取按原生用量记录
         assertEquals("草稿", AiChatUtils.getChatResponseContent(response));
         assertEquals(12L, createReqDTO.getInputTokens());
@@ -275,7 +268,6 @@ public class AiRequestLogAdvisorTest {
         try (AiRequestLogAdvisor advisor = new AiRequestLogAdvisor(requestLogService, createReqDTO)) {
             advisor.call(chatModel(), prompt(null));
         }
-
         // 断言：轮次已登记，用量、缓存读取未知
         assertNull(createReqDTO.getInputTokens());
         assertNull(createReqDTO.getOutputTokens());
@@ -298,7 +290,6 @@ public class AiRequestLogAdvisorTest {
             }
         }).collectList().block(Duration.ofSeconds(30));
         advisor.close();
-
         // 断言：采集发生在下游处理之前
         assertNotNull(chunks);
         assertEquals("你好", content(chunks));
@@ -318,7 +309,6 @@ public class AiRequestLogAdvisorTest {
         // 调用：下游收到第一个 chunk 后关闭采集（例如业务已取消并开始收尾）
         List<ChatResponse> chunks = advisor.stream(chatModel(), prompt(null))
                 .doOnNext(chunk -> advisor.close()).collectList().block(Duration.ofSeconds(30));
-
         // 断言：正文不受影响；关闭后到达的用量 chunk 不再写入，用量、缓存读取未知
         assertNotNull(chunks);
         assertEquals("你好", content(chunks));

@@ -15,8 +15,8 @@ import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeChunkSourceEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeProcessStatusEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeRetrievalModeEnum;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeIndexService;
-import javax.annotation.Resource;
 import com.google.common.collect.ImmutableList;
+import javax.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -230,24 +230,24 @@ public class AiKnowledgeChunkServiceImplTest extends BaseDbUnitTest {
         verify(indexService).deleteKnowledgeChunkIndexList(eq(1L), deleted.capture());
         assertEquals(ImmutableList.of(a.getId()), convertList(deleted.getValue(), AiKnowledgeChunkDO::getId));
         assertEquals("va", deleted.getValue().get(0).getVectorId());
-        verify(documentImageService).clearKnowledgeDocumentImageChunkIdByChunkIds(ImmutableList.of(a.getId()));
+        verify(documentImageService).updateKnowledgeDocumentImageListChunkIdToNullByChunkIds(ImmutableList.of(a.getId()));
         assertServiceException(() -> chunkService.deleteKnowledgeChunk(a.getId()), KNOWLEDGE_CHUNK_NOT_EXISTS);
     }
 
     @Test
-    public void testDeleteKnowledgeChunkByDocumentId() {
+    public void testDeleteKnowledgeChunkListByDocumentId() {
         AiKnowledgeChunkDO a = insertChunk("甲", 1, 0, "va");
         AiKnowledgeChunkDO b = insertChunk("乙", 2, 1, ""); // 禁用的没有向量
 
-        chunkService.deleteKnowledgeChunkByDocumentId(document.getId());
+        chunkService.deleteKnowledgeChunkListByDocumentId(document.getId());
 
         assertEquals(0L, chunkMapper.selectCount());
         ArgumentCaptor<List<AiKnowledgeChunkDO>> deleted = ArgumentCaptor.forClass(List.class);
         verify(indexService).deleteKnowledgeChunkIndexList(eq(1L), deleted.capture());
         assertEquals(ImmutableList.of(a.getId(), b.getId()), convertList(deleted.getValue(), AiKnowledgeChunkDO::getId));
-        verify(documentImageService).clearKnowledgeDocumentImageChunkIdByChunkIds(ImmutableList.of(a.getId(), b.getId()));
+        verify(documentImageService).updateKnowledgeDocumentImageListChunkIdToNullByChunkIds(ImmutableList.of(a.getId(), b.getId()));
         verify(knowledgeService, never()).getKnowledge(any()); // 知识库是否还在由索引 Service 判断，不影响删除
-        chunkService.deleteKnowledgeChunkByDocumentId(document.getId()); // 没有分段：空操作
+        chunkService.deleteKnowledgeChunkListByDocumentId(document.getId()); // 没有分段：空操作
         verify(indexService, times(1)).deleteKnowledgeChunkIndexList(any(), anyList());
     }
 

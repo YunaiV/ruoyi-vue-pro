@@ -42,18 +42,18 @@ public interface AiKnowledgeDocumentImageMapper extends BaseMapperX<AiKnowledgeD
         return selectCount(AiKnowledgeDocumentImageDO::getDocumentId, documentId);
     }
 
-    default int deleteByDocumentId(Long documentId) {
+    default int deleteListByDocumentId(Long documentId) {
         return delete(AiKnowledgeDocumentImageDO::getDocumentId, documentId);
     }
 
-    default int deleteByKnowledgeId(Long knowledgeId) {
+    default int deleteListByKnowledgeId(Long knowledgeId) {
         return delete(AiKnowledgeDocumentImageDO::getKnowledgeId, knowledgeId);
     }
 
     /**
      * 清空分段关联：chunk_id 置空（BaseMapperX 的 updateById 忽略 null，必须显式 set null）
      */
-    default int updateChunkIdToNullByChunkIds(Collection<Long> chunkIds) {
+    default int updateListChunkIdToNullByChunkIds(Collection<Long> chunkIds) {
         return update(null, new LambdaUpdateWrapper<AiKnowledgeDocumentImageDO>()
                 .in(AiKnowledgeDocumentImageDO::getChunkId, chunkIds)
                 .set(AiKnowledgeDocumentImageDO::getChunkId, null));

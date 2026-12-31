@@ -49,7 +49,6 @@ public class TencentTranscriptionModelTest {
 
         // 调用
         String text = buildModel(null).call(prompt(audio)).getResult().getOutput();
-
         // 断言：结果
         assertEquals("腾讯云语音识别", text);
         // 断言：请求

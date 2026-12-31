@@ -14,7 +14,7 @@ import java.util.Optional;
 /**
  * AI 模块的 Security 配置
  */
-@Configuration(proxyBeanMethods = false, value = "ai1SecurityConfiguration")
+@Configuration(proxyBeanMethods = false, value = "aiSecurityConfiguration")
 public class SecurityConfiguration {
 
     @Resource
@@ -22,7 +22,7 @@ public class SecurityConfiguration {
     @Resource
     private Optional<McpServerStreamableHttpProperties> mcpServerStreamableHttpProperties;
 
-    @Bean("ai1AuthorizeRequestsCustomizer")
+    @Bean("aiAuthorizeRequestsCustomizer")
     public AuthorizeRequestsCustomizer authorizeRequestsCustomizer() {
         return new AuthorizeRequestsCustomizer() {
 

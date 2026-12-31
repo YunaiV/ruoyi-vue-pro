@@ -50,6 +50,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 @Tag(name = "管理后台 - AI 音乐生成")
 @RestController
 @RequestMapping("/ai/music")
+@Validated
 public class AiMusicController {
 
     @Resource
@@ -119,7 +120,7 @@ public class AiMusicController {
     @PutMapping("/update-my")
     @Operation(summary = "更新【我的】音乐", description = "名称、封面")
     public CommonResult<Boolean> updateMyMusic(@Valid @RequestBody AiMusicUpdateMyReqVO updateReqVO) {
-        musicService.updateMyMusic(updateReqVO, getLoginUserId());
+        musicService.updateMusicMy(updateReqVO, getLoginUserId());
         return success(true);
     }
 
@@ -144,7 +145,7 @@ public class AiMusicController {
     @GetMapping("/page")
     @Operation(summary = "查询音乐分页")
     @PreAuthorize("@ss.hasPermission('ai:music:query')")
-    public CommonResult<PageResult<AiMusicRespVO>> getMusicPage(@Valid AiMusicPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiMusicRespVO>> getMusicPage(@Validated AiMusicPageReqVO pageReqVO) {
         PageResult<AiMusicDO> pageResult = musicService.getMusicPage(pageReqVO);
         return success(new PageResult<>(buildMusicList(pageResult.getList(), true), pageResult.getTotal()));
     }

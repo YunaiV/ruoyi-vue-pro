@@ -98,11 +98,11 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
 
     @Override
     public void deleteMemory(Long id) {
-        deleteMemoryListByIds(Collections.singletonList(id));
+        deleteMemoryList(Collections.singletonList(id));
     }
 
     @Override
-    public void deleteMemoryListByIds(List<Long> ids) {
+    public void deleteMemoryList(List<Long> ids) {
         // 1. 校验存在
         if (CollUtil.isEmpty(ids)) {
             return;
@@ -113,6 +113,9 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
         memoryMapper.deleteByIds(ids);
     }
 
+    /**
+     * 校验长期记忆存在
+     */
     @VisibleForTesting
     AiAgentMemoryDO validateMemoryExists(Long id) {
         AiAgentMemoryDO memory = memoryMapper.selectById(id);
@@ -163,8 +166,8 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
         // 1. 校验 Agent 可用
         agentService.validateAgentUsable(agentId, userId);
 
-        // 2. 水位线只推进到该用户在 Agent 下「当时最新的已完成（SUCCESS）消息」，不推进到生成中、失败的消息，
-        // 避免生成中的回复完成后被水位线跳过
+        // 2. 水位线推进到该用户在 Agent 下当时最新的已完成（SUCCESS）消息，它之前的消息不会再被归档；
+        // 编号更早、仍在生成中的消息完成后也落在水位线之前，同样不再归档
         Long lastMessageId = ObjUtil.defaultIfNull(sessionMessageService.getMaxSessionMessageId(convertList(
                 sessionService.getSessionListByAgentIdAndUserId(agentId, userId), AiSessionDO::getId),
                 AiSessionMessageStatusEnum.SUCCESS.getStatus()), 0L);
@@ -175,14 +178,17 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
             memoryMapper.insert(AiAgentMemoryDO.builder().agentId(agentId).userId(userId)
                     .content("").lastMessageId(lastMessageId).build());
         } else {
-            memoryMapper.updateContentAndLastMessageIdMax(memory.getId(), "", lastMessageId);
+            memoryMapper.updateContentAndLastMessageIdMaxById(memory.getId(), "", lastMessageId);
         }
     }
 
+    /**
+     * 校验 Agent 对该用户可用，且开启了长期记忆
+     */
     @VisibleForTesting
     void validateMemoryAgent(Long userId, Long agentId) {
         AiAgentDO agent = agentService.validateAgentUsable(agentId, userId);
-        if (!Boolean.TRUE.equals(agent.getMemoryEnabled())) {
+        if (!agent.getMemoryEnabled()) {
             throw exception(MEMORY_DISABLED);
         }
     }

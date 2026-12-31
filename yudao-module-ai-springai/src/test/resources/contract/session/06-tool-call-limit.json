@@ -1,0 +1,217 @@
+{
+  "name" : "06-tool-call-limit",
+  "description" : "超出每条回复的工具调用上限：超出的调用不执行原工具，登记失败并提示模型直接回答",
+  "tools" : [ {
+    "name" : "lookup_weather",
+    "description" : "查询城市天气",
+    "inputSchema" : "{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}},\"required\":[\"city\"]}",
+    "result" : "晴"
+  } ],
+  "maxToolCalls" : 1,
+  "rounds" : [ {
+    "toolCalls" : [ {
+      "id" : "call_1",
+      "name" : "lookup_weather",
+      "arguments" : "{\"city\":\"杭州\"}"
+    } ],
+    "inputTokens" : 10,
+    "outputTokens" : 4
+  }, {
+    "toolCalls" : [ {
+      "id" : "call_2",
+      "name" : "lookup_weather",
+      "arguments" : "{\"city\":\"上海\"}"
+    } ],
+    "inputTokens" : 15,
+    "outputTokens" : 4
+  }, {
+    "text" : [ "杭州晴" ],
+    "inputTokens" : 22,
+    "outputTokens" : 3
+  } ],
+  "expect" : {
+    "requests" : [ [ {
+      "role" : "system",
+      "text" : "你是 客服 的智能助手。"
+    }, {
+      "role" : "user",
+      "text" : "你好"
+    } ], [ {
+      "role" : "system",
+      "text" : "你是 客服 的智能助手。"
+    }, {
+      "role" : "user",
+      "text" : "你好"
+    }, {
+      "role" : "assistant",
+      "toolCalls" : [ {
+        "callId" : "call_1",
+        "name" : "lookup_weather",
+        "arguments" : "{\"city\":\"杭州\"}"
+      } ]
+    }, {
+      "role" : "tool",
+      "text" : "晴",
+      "toolCallId" : "call_1",
+      "toolName" : "lookup_weather"
+    } ], [ {
+      "role" : "system",
+      "text" : "你是 客服 的智能助手。"
+    }, {
+      "role" : "user",
+      "text" : "你好"
+    }, {
+      "role" : "assistant",
+      "toolCalls" : [ {
+        "callId" : "call_1",
+        "name" : "lookup_weather",
+        "arguments" : "{\"city\":\"杭州\"}"
+      } ]
+    }, {
+      "role" : "tool",
+      "text" : "晴",
+      "toolCallId" : "call_1",
+      "toolName" : "lookup_weather"
+    }, {
+      "role" : "assistant",
+      "toolCalls" : [ {
+        "callId" : "call_2",
+        "name" : "lookup_weather",
+        "arguments" : "{\"city\":\"上海\"}"
+      } ]
+    }, {
+      "role" : "tool",
+      "text" : "本条回复的工具调用次数已达上限（1 次），请基于已有信息直接回答",
+      "toolCallId" : "call_2",
+      "toolName" : "lookup_weather"
+    } ] ],
+    "requestTools" : [ [ "lookup_weather" ], [ "lookup_weather" ], [ "lookup_weather" ] ],
+    "events" : [ {
+      "type" : "ping",
+      "data" : "\"\""
+    }, {
+      "type" : "part",
+      "data" : {
+        "id" : "p1",
+        "type" : "tool",
+        "toolCall" : {
+          "name" : "lookup_weather",
+          "status" : 10,
+          "input" : {
+            "city" : "杭州"
+          }
+        }
+      }
+    }, {
+      "type" : "part",
+      "data" : {
+        "id" : "p1",
+        "type" : "tool",
+        "toolCall" : {
+          "name" : "lookup_weather",
+          "status" : 20,
+          "input" : {
+            "city" : "杭州"
+          },
+          "output" : "晴"
+        }
+      }
+    }, {
+      "type" : "part",
+      "data" : {
+        "id" : "p2",
+        "type" : "tool",
+        "toolCall" : {
+          "name" : "lookup_weather",
+          "status" : 10,
+          "input" : {
+            "city" : "上海"
+          }
+        }
+      }
+    }, {
+      "type" : "part",
+      "data" : {
+        "id" : "p2",
+        "type" : "tool",
+        "toolCall" : {
+          "name" : "lookup_weather",
+          "status" : 30,
+          "input" : {
+            "city" : "上海"
+          },
+          "error" : "本条回复的工具调用次数已达上限（1 次），请基于已有信息直接回答"
+        }
+      }
+    }, {
+      "type" : "delta",
+      "data" : {
+        "partId" : "p3",
+        "partType" : "text",
+        "text" : "杭州晴"
+      }
+    }, {
+      "type" : "usage",
+      "data" : {
+        "modelId" : 2,
+        "model" : "gpt-4o",
+        "inputTokens" : 47,
+        "outputTokens" : 11,
+        "totalTokens" : 58
+      }
+    }, {
+      "type" : "done",
+      "data" : {
+        "status" : 1
+      }
+    } ],
+    "message" : {
+      "id" : 1024,
+      "status" : 1,
+      "parts" : [ {
+        "id" : "p1",
+        "type" : "tool",
+        "toolCall" : {
+          "name" : "lookup_weather",
+          "status" : 20,
+          "input" : {
+            "city" : "杭州"
+          },
+          "output" : "晴"
+        }
+      }, {
+        "id" : "p2",
+        "type" : "tool",
+        "toolCall" : {
+          "name" : "lookup_weather",
+          "status" : 30,
+          "input" : {
+            "city" : "上海"
+          },
+          "error" : "本条回复的工具调用次数已达上限（1 次），请基于已有信息直接回答"
+        }
+      }, {
+        "id" : "p3",
+        "type" : "text",
+        "text" : "杭州晴"
+      } ],
+      "chunkIds" : [ ],
+      "webSearchPages" : [ ],
+      "modelId" : 2,
+      "model" : "gpt-4o",
+      "inputTokens" : 47,
+      "outputTokens" : 11,
+      "totalTokens" : 58
+    },
+    "requestLog" : {
+      "count" : 1,
+      "status" : 20,
+      "inputTokens" : 47,
+      "outputTokens" : 11,
+      "totalTokens" : 58
+    },
+    "toolExecutions" : {
+      "lookup_weather" : 1
+    }
+  }
+}

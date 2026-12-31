@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai.controller.admin.creation.drama;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
@@ -55,7 +56,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Objects;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -67,6 +67,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 @Tag(name = "管理后台 - AI 短剧项目")
 @RestController
 @RequestMapping("/ai/drama/project")
+@Validated
 public class AiDramaProjectController {
 
     @Resource
@@ -165,7 +166,7 @@ public class AiDramaProjectController {
     @GetMapping("/page")
     @Operation(summary = "查询项目分页", description = "用于【短剧制作管理】")
     @PreAuthorize("@ss.hasPermission('ai:drama:query')")
-    public CommonResult<PageResult<AiDramaProjectRespVO>> getProjectPage(@Valid AiDramaProjectPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiDramaProjectRespVO>> getProjectPage(@Validated AiDramaProjectPageReqVO pageReqVO) {
         PageResult<AiDramaProjectDO> pageResult = projectService.getProjectPage(pageReqVO);
         return success(new PageResult<>(buildProjectList(pageResult.getList()), pageResult.getTotal()));
     }
@@ -210,9 +211,9 @@ public class AiDramaProjectController {
             // 镜头数只统计当前剧本版本的分镜，与详情、合成一致
             Long scriptId = scriptIdMap.get(project.getId());
             List<AiDramaStoryboardDO> storyboards = filterList(storyboardMap.getOrDefault(project.getId(), Collections.emptyList()),
-                    storyboard -> Objects.equals(storyboard.getScriptId(), scriptId));
+                    storyboard -> ObjUtil.equals(storyboard.getScriptId(), scriptId));
             project.setStoryboardCount(storyboards.size()).setStoryboardSuccessCount((int) count(storyboards,
-                    storyboard -> Objects.equals(storyboard.getVideoStatus(), AiDramaStatusEnum.SUCCESS.getStatus())));
+                    storyboard -> ObjUtil.equals(storyboard.getVideoStatus(), AiDramaStatusEnum.SUCCESS.getStatus())));
         });
     }
 
@@ -225,7 +226,7 @@ public class AiDramaProjectController {
         // 画幅、镜头数使用成片实际的，不使用项目当前的设置
         return convertList(list, project -> BeanUtils.toBean(project, AiDramaPublicRespVO.class, respVO -> {
             respVO.setAspectRatio(project.getComposeAspectRatio()).setStoryboardCount(project.getComposeStoryboardCount())
-                    .setOwner(Objects.equals(project.getUserId(), loginUserId));
+                    .setOwner(ObjUtil.equals(project.getUserId(), loginUserId));
             MapUtils.findAndThen(userMap, project.getUserId(), user -> respVO.setUserNickname(user.getNickname()));
         }));
     }
@@ -269,7 +270,7 @@ public class AiDramaProjectController {
         List<AiDramaMotionReferenceDO> motionReferences = assetService.getMotionReferenceListByProjectId(project.getId());
         respVO.setMotionReferences(BeanUtils.toBean(motionReferences, AiDramaMotionReferenceRespVO.class));
         return respVO.setStoryboards(BeanUtils.toBean(filterList(storyboards,
-                storyboard -> Objects.equals(storyboard.getScriptId(), scriptId)), AiDramaStoryboardRespVO.class));
+                storyboard -> ObjUtil.equals(storyboard.getScriptId(), scriptId)), AiDramaStoryboardRespVO.class));
     }
 
     private static String getSelectedUrl(List<String> imageUrls, Integer selectedIndex) {

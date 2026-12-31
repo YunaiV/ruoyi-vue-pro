@@ -61,6 +61,9 @@ public class AiMcpSaveReqVO {
     @NotEmpty(message = "请先测试连接，并至少勾选一个允许 Agent 使用的工具", groups = CreateGroup.class)
     private List<String> allowedTools;
 
+    @Schema(description = "调用前需要用户确认的工具名列表；null 表示保持不变，空列表表示清空。必须在允许的工具内", example = "[\"delete_file\"]")
+    private List<String> confirmTools;
+
     @AssertTrue(message = "名称、传输方式、状态不能为空")
     @JsonIgnore
     public boolean isFormValid() {

@@ -9,8 +9,6 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import cn.iocoder.yudao.framework.mybatis.core.type.StringListTypeHandler;
-import lombok.ToString;
-import lombok.EqualsAndHashCode;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -28,8 +26,6 @@ import java.util.Map;
 @TableName(value = "ai_mcp", autoResultMap = true)
 @KeySequence("ai_mcp_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
@@ -64,7 +60,7 @@ public class AiMcpDO extends TenantBaseDO {
     /**
      * 完整 MCP 配置，JSON 对象
      *
-     * 远程：{transport, url, headers}；本地：{transport, command, args, env, cwd}
+     * 远程：{transport, url, headers}；本地：{transport, command, args, env}，不支持指定工作目录
      */
     private String config;
     /**
@@ -97,10 +93,15 @@ public class AiMcpDO extends TenantBaseDO {
     @TableField(typeHandler = StringListTypeHandler.class)
     private List<String> allowedTools;
     /**
-     * 工具快照：最近一次测试连接发现的工具；连接配置变更时清空
+     * 调用前需要用户确认的工具名列表，必须在 {@link #allowedTools} 内；为空表示都不需要确认；连接配置变更时清空
      */
-    @TableField(value = "tools_snapshot", typeHandler = JacksonTypeHandler.class)
-    private List<Tool> snapshotTools;
+    @TableField(typeHandler = StringListTypeHandler.class)
+    private List<String> confirmTools;
+    /**
+     * 工具快照：最近一次测试连接发现的工具（名称、描述、入参 Schema）；连接配置变更时清空
+     */
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<Tool> toolSchemas;
 
     /**
      * MCP 工具
@@ -118,6 +119,15 @@ public class AiMcpDO extends TenantBaseDO {
          * 工具描述
          */
         private String description;
+        /**
+         * 入参 JSON Schema；历史快照没有时为空
+         */
+        private Map<String, Object> inputSchema;
+
+        public Tool(String name, String description) {
+            this.name = name;
+            this.description = description;
+        }
 
     }
 

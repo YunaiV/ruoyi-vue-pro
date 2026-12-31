@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai.framework.ai.core.ocr.baidu;
 
 import cn.hutool.core.codec.Base64;
 import cn.hutool.core.io.resource.ResourceUtil;
+import cn.hutool.core.net.URLDecoder;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.OcrException;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.OcrPrompt;
@@ -17,7 +18,6 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.util.MimeType;
 import org.springframework.util.MimeTypeUtils;
 
-import cn.hutool.core.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
@@ -72,7 +72,6 @@ public class BaiduOcrModelTest {
 
         // 调用
         String text = buildModel().call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput();
-
         // 断言：结果
         assertEquals("OCR\n百度通用文字识别高精度版", text);
         List<Request> requests = server.requests();
@@ -105,7 +104,6 @@ public class BaiduOcrModelTest {
         String text = model.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput();
         clock.advance(Duration.ofDays(31)); // 新版 API Key 没有 token 过期刷新
         model.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE));
-
         // 断言：结果
         assertEquals("OCR\n百度通用文字识别高精度版", text);
         // 断言：只调用识别接口，Bearer 鉴权（API Key 已 trim），URL 和请求体都不带 access_token
@@ -157,6 +155,7 @@ public class BaiduOcrModelTest {
         assertTrue(ex.getMessage().contains("HTTP 401"));
         assertNoApiKey(ex);
         assertNull(ex.getCause());
+        // 断言
         assertEquals(1, server.requests().size());
     }
 
@@ -175,7 +174,6 @@ public class BaiduOcrModelTest {
         model.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)); // 复用缓存的 token
         clock.advance(Duration.ofDays(30).minusMinutes(30)); // 进入提前刷新窗口（到期前 1 小时内）
         model.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE));
-
         // 断言
         List<Request> requests = server.requests();
         assertEquals(5, requests.size());
@@ -195,7 +193,6 @@ public class BaiduOcrModelTest {
 
         // 调用
         String text = buildModel().call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput();
-
         // 断言
         assertEquals("OCR\n百度通用文字识别高精度版", text);
         List<Request> requests = server.requests();
@@ -217,6 +214,7 @@ public class BaiduOcrModelTest {
         // 断言
         assertEquals(OcrException.Type.AUTH_FAILED, ex.getType());
         assertEquals("111", ex.getVendorCode());
+        // 断言
         assertEquals(4, server.requests().size()); // 只重试一次
     }
 
@@ -263,6 +261,7 @@ public class BaiduOcrModelTest {
         assertEquals("invalid_client", ex.getVendorCode());
         assertTrue(ex.getMessage().contains("Client authentication failed"));
         assertNoSecret(ex);
+        // 断言
         assertEquals(1, server.requests().size());
     }
 
@@ -313,7 +312,7 @@ public class BaiduOcrModelTest {
             assertEquals(OcrException.Type.INVALID_CREDENTIAL, ex.getType());
             // 异常消息不能回显密钥的任何一段
             for (String part : String.valueOf(apiKey).split("\\|")) {
-                if (StrUtil.isNotBlank(part) && apiKey != null) {
+                if (!StrUtil.isBlank(part) && apiKey != null) {
                     assertFalse(ex.getMessage().contains(part.trim()), "part=" + part + ", message=" + ex.getMessage());
                 }
             }
@@ -346,7 +345,6 @@ public class BaiduOcrModelTest {
 
         // 调用
         String text = model.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput();
-
         // 断言：识别出图片中的 YUDAO OCR 2026
         System.out.println("[testCall_live][BaiduOcr] " + text);
         String normalized = StrUtil.cleanBlank(text).toUpperCase();

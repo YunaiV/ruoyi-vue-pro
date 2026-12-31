@@ -7,11 +7,6 @@ import lombok.experimental.Accessors;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/**
- * 管理后台 - AI 用量明细 Response VO
- *
- * @author 芋道源码
- */
 @Schema(description = "管理后台 - AI 用量明细 Response VO，按用户、Agent、模型或日期分组")
 @Data
 @Accessors(chain = true)

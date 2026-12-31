@@ -204,7 +204,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
         assertEquals("semantic", done.getProcessMetadata().getSplitter());
         assertEquals(50, done.getChunkOverlapTokens());
         // 先清理旧分段 → 文本分段 → 图片分段（绑定）→ 向量化 + 索引
-        verify(chunkService).deleteKnowledgeChunkByDocumentId(document.getId());
+        verify(chunkService).deleteKnowledgeChunkListByDocumentId(document.getId());
         verify(chunkService).createKnowledgeChunkList(any(), eq(ImmutableList.of("第一段", "第二段")), eq(AiKnowledgeChunkSourceEnum.TEXT.getValue()));
         verify(chunkService).createKnowledgeChunkList(any(), eq(ImmutableList.of("图 1 流程图")), eq(AiKnowledgeChunkSourceEnum.IMAGE.getValue()));
         verify(documentImageService).updateKnowledgeDocumentImageChunkId(eq(7L), any());
@@ -279,7 +279,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
         assertEquals(AiKnowledgeProcessStatusEnum.FAILED.getValue(), failed.getProcessStatus());
         assertEquals("文件下载失败!", failed.getProcessErrorMessage()); // 业务异常的可展示消息
         assertNotNull(failed.getProcessDuration());
-        verify(chunkService, atLeastOnce()).deleteKnowledgeChunkByDocumentId(document.getId()); // 清理半成品
+        verify(chunkService, atLeastOnce()).deleteKnowledgeChunkListByDocumentId(document.getId()); // 清理半成品
         verify(vectorStore, never()).add(anyList()); // 没有走到向量化
     }
 
@@ -713,6 +713,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
                     break;
                 default:
                     status = 404;
+                    break;
             }
             byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(status, bytes.length);

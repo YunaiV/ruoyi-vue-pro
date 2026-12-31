@@ -8,9 +8,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
-/**
- * @author 芋道源码
- */
 @Schema(description = "管理后台 - AI 视频 Response VO")
 @Data
 public class AiVideoRespVO {

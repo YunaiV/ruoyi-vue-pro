@@ -27,9 +27,10 @@ import cn.iocoder.yudao.module.ai.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai.util.AiReasoningUtils;
 import cn.iocoder.yudao.module.ai.util.AiSanitizerUtils;
 import com.google.common.annotations.VisibleForTesting;
-import javax.annotation.Resource;
-import cn.iocoder.yudao.module.ai.framework.ai.core.model.speech.AiSpeechModel;
 import com.google.common.collect.ImmutableList;
+import javax.annotation.Resource;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.speech.AiTextToSpeechModel;
+import cn.iocoder.yudao.module.ai.util.AiCommonUtils;
 import lombok.Value;
 import lombok.experimental.Accessors;
 import org.springframework.ai.audio.transcription.TranscriptionModel;
@@ -111,6 +112,8 @@ public class AiModelServiceImpl implements AiModelService {
         // 1.2 校验思考配置
         AiModelDO model = BeanUtils.toBean(createReqVO, AiModelDO.class);
         validateReasoningConfig(platform, provider, model.getType(), model.getReasoningConfig());
+        // 1.3 校验对话模型的 Token 上限
+        validateChatTokenLimit(model);
 
         // 2. 插入
         normalizeModel(model);
@@ -136,6 +139,8 @@ public class AiModelServiceImpl implements AiModelService {
         // 1.4 校验思考配置
         AiModelDO updateObj = BeanUtils.toBean(updateReqVO, AiModelDO.class);
         validateReasoningConfig(platform, provider, updateObj.getType(), updateObj.getReasoningConfig());
+        // 1.5 校验对话模型的 Token 上限
+        validateChatTokenLimit(updateObj);
 
         // 2. 更新：归一为 null 的字段，由 updateForSave 与普通字段同一条 UPDATE 置空
         normalizeModel(updateObj);
@@ -146,14 +151,39 @@ public class AiModelServiceImpl implements AiModelService {
      * 保存前归一化模型字段
      *
      * 1. 文字识别不使用温度、最大 Token、输入模态，归一为 null
-     * 2. 未配置（null 或档位为空）的思考配置，归一为 null；已配置时只有对话模型能通过 validateReasoningConfig
+     * 2. 上下文窗口、Top-P、Top-K 只有对话模型使用，其它类型归一为 null
+     * 3. 未配置（null 或档位为空）的思考配置，归一为 null；已配置时只有对话模型能通过 validateReasoningConfig
      */
     private static void normalizeModel(AiModelDO model) {
         if (AiModelTypeEnum.OCR.getType().equals(model.getType())) {
-            model.setTemperature(null).setMaxTokens(null).setInputModalities(null);
+            model.setTemperature(null).setMaxOutputTokens(null).setInputModalities(null);
+        }
+        if (ObjUtil.notEqual(model.getType(), AiModelTypeEnum.CHAT.getType())) {
+            model.setContextTokens(null).setTopP(null).setTopK(null);
         }
         if (!AiReasoningUtils.isReasoningConfigured(model)) {
             model.setReasoningConfig(null);
+        }
+    }
+
+    /**
+     * 校验对话模型的 Token 上限：上下文窗口、输出上限都必填，且为正数；
+     * 输出上限必须小于上下文窗口（窗口是输入、输出共用的，输出占满窗口时没有输入预算）。
+     * 其它类型不校验，保持原有的取值范围
+     *
+     * 会话按「上下文窗口 - 本轮的输出预留」计算每轮的输入预算，按输出上限约束单条回复；导入远程模型时共用
+     */
+    @VisibleForTesting
+    static void validateChatTokenLimit(AiModelDO model) {
+        if (ObjUtil.notEqual(model.getType(), AiModelTypeEnum.CHAT.getType())) {
+            return;
+        }
+        if (model.getContextTokens() == null || model.getContextTokens() <= 0
+                || model.getMaxOutputTokens() == null || model.getMaxOutputTokens() <= 0) {
+            throw exception(MODEL_CHAT_TOKEN_LIMIT_REQUIRED);
+        }
+        if (model.getMaxOutputTokens() >= model.getContextTokens()) {
+            throw exception(MODEL_CHAT_TOKEN_LIMIT_EXCEED_CONTEXT);
         }
     }
 
@@ -216,6 +246,9 @@ public class AiModelServiceImpl implements AiModelService {
         return model;
     }
 
+    /**
+     * 校验模型存在
+     */
     @VisibleForTesting
     AiModelDO validateModelExists(Long id) {
         AiModelDO model = modelMapper.selectById(id);
@@ -386,7 +419,7 @@ public class AiModelServiceImpl implements AiModelService {
         while (root.getCause() != null && root.getCause() != root) {
             root = root.getCause();
         }
-        String message = StrUtil.blankToDefault(root.getMessage(), root.getClass().getSimpleName());
+        String message = AiCommonUtils.getErrorMessage(root);
         String apiKey;
         try {
             apiKey = resolveSpringPlaceholders(provider.getApiKey());
@@ -484,7 +517,7 @@ public class AiModelServiceImpl implements AiModelService {
     }
 
     @Override
-    public AiSpeechModel getTextToSpeechModel(AiModelProviderDO provider, String model) {
+    public AiTextToSpeechModel getTextToSpeechModel(AiModelProviderDO provider, String model) {
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(provider.getPlatform());
         return modelFactory.getOrCreateTextToSpeechModel(platform, provider.getApiKey(), provider.getUrl(), model);
     }
@@ -532,7 +565,7 @@ public class AiModelServiceImpl implements AiModelService {
         return filterList(models, model -> {
             AiModelProviderDO provider = apiKeys.get(model.getProviderId());
             return provider != null && CommonStatusEnum.isEnable(provider.getStatus())
-                    && ObjUtil.equal(model.getPlatform(), provider.getPlatform());
+                    && ObjUtil.equals(model.getPlatform(), provider.getPlatform());
         });
     }
 
@@ -577,10 +610,14 @@ public class AiModelServiceImpl implements AiModelService {
                 platform, provider.getApiKey(), provider.getUrl(), provider.getHeaders(), model.getModel());
 
         // 创建或获取 VectorStore 对象
-         return modelFactory.getOrCreateVectorStore(SimpleVectorStore.class, embeddingModel, metadataFields);
-//         return modelFactory.getOrCreateVectorStore(QdrantVectorStore.class, embeddingModel, metadataFields);
-//         return modelFactory.getOrCreateVectorStore(RedisVectorStore.class, embeddingModel, metadataFields);
-//         return modelFactory.getOrCreateVectorStore(MilvusVectorStore.class, embeddingModel, metadataFields);
+         return modelFactory.getOrCreateVectorStore(SimpleVectorStore.class, model.getId(), platform, model.getModel(),
+                 embeddingModel, metadataFields);
+//         return modelFactory.getOrCreateVectorStore(QdrantVectorStore.class, model.getId(), platform, model.getModel(),
+//                 embeddingModel, metadataFields);
+//         return modelFactory.getOrCreateVectorStore(RedisVectorStore.class, model.getId(), platform, model.getModel(),
+//                 embeddingModel, metadataFields);
+//         return modelFactory.getOrCreateVectorStore(MilvusVectorStore.class, model.getId(), platform, model.getModel(),
+//                 embeddingModel, metadataFields);
     }
 
 }

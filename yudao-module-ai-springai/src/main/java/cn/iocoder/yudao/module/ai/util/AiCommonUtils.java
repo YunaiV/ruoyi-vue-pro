@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai.util;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
@@ -10,8 +11,6 @@ import org.springframework.core.env.PropertySource;
 import org.springframework.core.env.StandardEnvironment;
 
 import java.net.URI;
-import java.util.Objects;
-import java.util.regex.Pattern;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -25,7 +24,7 @@ import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.MODEL_PROVIDER
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.MODEL_PROVIDER_HEADERS_INVALID;
 
 /**
- * AI 通用工具类：动态配置占位符、请求 Header、长期记忆文本
+ * AI 通用工具类：动态配置占位符、请求 Header、长期记忆文本、异常消息
  *
  * @author 芋道源码
  */
@@ -42,39 +41,13 @@ public class AiCommonUtils {
     public static final String SESSION_HEADER_PLACEHOLDER = "{session}";
 
     /**
-     * 完整的 Spring 环境变量占位符，例如 ${OPENAI_API_KEY}；不含默认值，不是密钥本身，可以原样返回
-     */
-    private static final Pattern ENV_PLACEHOLDER = Pattern.compile("^\\$\\{[a-zA-Z_][a-zA-Z0-9_.-]*}$");
-    /**
-     * 密钥脱敏的掩码
-     */
-    private static final String API_KEY_MASK = "******";
-
-    /**
-     * 密钥脱敏：保留前 3 位、后 4 位；8 位及以下全部隐藏；完整的 ${ENV} 占位符原样返回
+     * 获得展示用的异常消息：有消息时用消息本身（不带类名），没有消息时用异常的类名
      *
-     * @param apiKey 密钥
-     * @return 脱敏后的密钥
+     * @param ex 异常
+     * @return 异常消息
      */
-    public static String maskApiKey(String apiKey) {
-        if (StrUtil.isEmpty(apiKey) || ENV_PLACEHOLDER.matcher(apiKey).matches()) {
-            return apiKey;
-        }
-        if (apiKey.length() <= 8) {
-            return API_KEY_MASK;
-        }
-        return apiKey.substring(0, 3) + API_KEY_MASK + apiKey.substring(apiKey.length() - 4);
-    }
-
-    /**
-     * 判断提交的密钥是否表示"不修改"：为空，或等于原密钥的脱敏值
-     *
-     * @param submitted 提交的密钥
-     * @param original  原密钥
-     * @return 是否不修改
-     */
-    public static boolean isApiKeyUnchanged(String submitted, String original) {
-        return StrUtil.isEmpty(submitted) || submitted.equals(maskApiKey(original));
+    public static String getErrorMessage(Throwable ex) {
+        return StrUtil.blankToDefault(ex.getMessage(), ex.getClass().getSimpleName());
     }
 
     /**
@@ -101,7 +74,7 @@ public class AiCommonUtils {
      */
     public static boolean isResourceUsable(Integer status, Boolean publicStatus, Long ownerId, Long userId) {
         return isResourcePublic(status, publicStatus)
-                || (CommonStatusEnum.isEnable(status) && userId != null && Objects.equals(ownerId, userId));
+                || (CommonStatusEnum.isEnable(status) && userId != null && ObjUtil.equals(ownerId, userId));
     }
 
     /**
@@ -122,6 +95,9 @@ public class AiCommonUtils {
                 API_CONFIG_PLACEHOLDER_NOT_RESOLVED, API_CONFIG_PLACEHOLDER_NOT_RESOLVED);
     }
 
+    /**
+     * 读取操作系统环境变量：只取系统环境变量这一个配置源
+     */
     private static String getEnvironmentVariable(String name) {
         ConfigurableEnvironment environment = SpringUtil.getBean(ConfigurableEnvironment.class);
         PropertySource<?> source = environment.getPropertySources()

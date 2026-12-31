@@ -16,4 +16,29 @@ public interface DictTypeConstants {
     // ========== AI Agent ==========
     String AI_AGENT_CATEGORY = "ai_agent_category"; // Agent 分类
 
+    // ========== AI 沙箱 ==========
+    String AI_SANDBOX_BACKEND_TYPE = "ai_sandbox_backend_type"; // 沙箱执行后端
+    String AI_SANDBOX_INSTANCE_STATUS = "ai_sandbox_instance_status"; // 沙箱实例状态
+
+    // ========== AI 内容安全 ==========
+    String AI_SENSITIVE_WORD_CATEGORY = "ai_sensitive_word_category"; // 敏感词配置分类
+    String AI_SENSITIVE_WORD_ACTION = "ai_sensitive_word_action"; // 敏感词命中动作
+
+    // ========== AI 公共 ==========
+    String AI_SCRIPT_TYPE = "ai_script_type"; // 脚本类型：Hook、工具共用
+
+    // ========== AI 消息渠道 ==========
+    String AI_CHANNEL_TYPE = "ai_channel_type"; // 渠道类型
+
+    // ========== AI Agent ==========
+    String AI_TOOL_CHOICE_STRATEGY = "ai_tool_choice_strategy"; // 工具选择策略
+    String AI_AGENT_MODE = "ai_agent_mode"; // Agent 类型
+    String AI_A2A_TYPE = "ai_a2a_type"; // 远端 A2A 的连接方式
+
+    // ========== AI 定时任务 ==========
+    String AI_AUTOMATION_TARGET_TYPE = "ai_automation_target_type"; // 定时任务目标类型
+    String AI_AUTOMATION_STATUS = "ai_automation_status"; // 定时任务状态
+    String AI_AUTOMATION_TRIGGER_MODE = "ai_automation_trigger_mode"; // 定时任务触发方式
+    String AI_AUTOMATION_LOG_STATUS = "ai_automation_log_status"; // 定时任务执行状态
+
 }

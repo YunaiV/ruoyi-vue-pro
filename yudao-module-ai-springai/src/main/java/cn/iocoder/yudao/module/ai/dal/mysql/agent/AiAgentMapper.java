@@ -7,6 +7,7 @@ import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.util.MyBatisUtils;
 import cn.iocoder.yudao.module.ai.controller.admin.agent.vo.AiAgentPageReqVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.Collection;
@@ -40,16 +41,11 @@ public interface AiAgentMapper extends BaseMapperX<AiAgentDO> {
                 .orderByDesc(AiAgentDO::getId));
     }
 
-    /**
-     * 获得 Agent 精简列表：只查询编号、名称、头像；状态为空时不过滤
-     */
-    // TODO @AI：都加载。然后 controller 里处理哈；
-    default List<AiAgentDO> selectSimpleListByStatus(Integer status) {
+    default List<AiAgentDO> selectListByStatus(Integer status) {
         return selectList(new LambdaQueryWrapperX<AiAgentDO>()
                 .eqIfPresent(AiAgentDO::getStatus, status)
                 .orderByAsc(AiAgentDO::getSort)
-                .orderByDesc(AiAgentDO::getId)
-                .select(AiAgentDO::getId, AiAgentDO::getName, AiAgentDO::getAvatar));
+                .orderByDesc(AiAgentDO::getId));
     }
 
     default List<AiAgentDO> selectListByStatusAndMemoryEnabled(Integer status, Boolean memoryEnabled) {
@@ -71,6 +67,18 @@ public interface AiAgentMapper extends BaseMapperX<AiAgentDO> {
         return selectCountByListColumn("mcp_ids", mcpIds);
     }
 
+    default Long selectCountByToolIds(Collection<Long> toolIds) {
+        return selectCountByListColumn("tool_ids", toolIds);
+    }
+
+    default List<AiAgentDO> selectListByToolIds(Collection<Long> toolIds) {
+        return selectListByListColumn("tool_ids", toolIds);
+    }
+
+    default Long selectCountByWorkflowIds(Collection<Long> workflowIds) {
+        return selectCountByListColumn("workflow_ids", workflowIds);
+    }
+
     default Long selectCountByKnowledgeIds(Collection<Long> knowledgeIds) {
         return selectCountByListColumn("knowledge_base_ids", knowledgeIds);
     }
@@ -85,6 +93,39 @@ public interface AiAgentMapper extends BaseMapperX<AiAgentDO> {
 
     default List<AiAgentDO> selectListByKnowledgeIds(Collection<Long> knowledgeIds) {
         return selectListByListColumn("knowledge_base_ids", knowledgeIds);
+    }
+
+    default Long selectCountBySandboxConfigId(Long sandboxConfigId) {
+        return selectCount(AiAgentDO::getSandboxConfigId, sandboxConfigId);
+    }
+
+    default List<AiAgentDO> selectListBySandboxConfigIds(Collection<Long> sandboxConfigIds) {
+        return selectList(new LambdaQueryWrapperX<AiAgentDO>().in(AiAgentDO::getSandboxConfigId, sandboxConfigIds));
+    }
+
+    default Long selectCountBySensitiveWordConfigId(Long sensitiveWordConfigId) {
+        return selectCount(AiAgentDO::getSensitiveWordConfigId, sensitiveWordConfigId);
+    }
+
+    default Long selectCountByHookIds(Collection<Long> hookIds) {
+        return selectCountByListColumn("hook_ids", hookIds);
+    }
+
+    default List<AiAgentDO> selectListByHookIds(Collection<Long> hookIds) {
+        return selectListByListColumn("hook_ids", hookIds);
+    }
+
+    default void updateForSave(AiAgentDO agent) {
+        update(agent, new LambdaUpdateWrapper<AiAgentDO>().eq(AiAgentDO::getId, agent.getId())
+                .set(agent.getSandboxConfigId() == null, AiAgentDO::getSandboxConfigId, null)
+                .set(agent.getSensitiveWordConfigId() == null, AiAgentDO::getSensitiveWordConfigId, null)
+                .set(agent.getToolChoiceName() == null, AiAgentDO::getToolChoiceName, null)
+                .set(agent.getCompactionConfig() == null, AiAgentDO::getCompactionConfig, null)
+                .set(agent.getA2aConfig() == null, AiAgentDO::getA2aConfig, null)
+                .set(agent.getProviderId() == null, AiAgentDO::getProviderId, null)
+                .set(agent.getModelId() == null, AiAgentDO::getModelId, null)
+                .set(agent.getTemperature() == null, AiAgentDO::getTemperature, null)
+                .set(agent.getMaxTokens() == null, AiAgentDO::getMaxTokens, null));
     }
 
     default Long selectCountByListColumn(String column, Collection<Long> ids) {

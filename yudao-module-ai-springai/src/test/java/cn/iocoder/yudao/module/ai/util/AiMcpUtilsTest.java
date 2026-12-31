@@ -74,19 +74,20 @@ public class AiMcpUtilsTest {
 
     @Test
     public void testValidateRemoteUrl() {
-        // 调用，并断言：本机、内网、公网地址都允许（MCP 由有权限的用户登记）
+        // 本机、内网、公网地址都允许（MCP 由有权限的用户登记）
         for (String url : ImmutableList.of("http://127.0.0.1:8080/mcp", "http://192.168.1.10/mcp", "http://[fd00::1]/mcp",
                 "https://8.8.8.8/mcp")) {
             assertDoesNotThrow(() -> AiMcpUtils.validateRemoteUrl(url), url);
         }
-        // 调用，并断言：只支持 http / https
+
+        // 调用，并断言异常：只支持 http / https
         assertServiceException(() -> AiMcpUtils.validateRemoteUrl("ftp://example.com/x"),
                 MCP_URL_NOT_ALLOWED, "只支持 http / https");
     }
 
     @Test
     public void testValidateRemoteUrl_userInfo() {
-        // 调用，并断言：URL 里的用户名、密码会出现在日志、错误信息里，保存与连接时都拒绝，请改用请求头
+        // 调用，并断言异常：URL 里的用户名、密码会出现在日志、错误信息里，保存与连接时都拒绝，请改用请求头
         assertServiceException(() -> AiMcpUtils.validateRemoteUrl("https://user:pass@example.com/mcp"),
                 MCP_URL_NOT_ALLOWED, "地址不允许携带用户名、密码，请改用请求头");
     }
@@ -99,6 +100,31 @@ public class AiMcpUtilsTest {
                 AiMcpUtils.redactSecrets("echo: tok-secret-1 and ab and https://x.com/a?b=1", secrets));
         assertNull(AiMcpUtils.redactSecrets(null, secrets));
         assertEquals("plain", AiMcpUtils.redactSecrets("plain", null));
+    }
+
+    @Test
+    public void testRedactSecrets_variants() {
+        // 授权头只回显令牌；查询参数值解码后回显
+        assertEquals("token *** and ***", AiMcpUtils.redactSecrets("token tk-abcdef123 and a+b/c123",
+                ImmutableList.of("Bearer tk-abcdef123", "a%2Bb%2Fc123")));
+        // 请求头值 URL 编码后回显
+        assertEquals("echo ***", AiMcpUtils.redactSecrets("echo custom+secret", ImmutableList.of("custom secret")));
+        // 非法的 URL 编码不影响原值替换
+        assertEquals("echo ***", AiMcpUtils.redactSecrets("echo 100%-secret", ImmutableList.of("100%-secret")));
+        // 脱敏错误信息同样覆盖只回显令牌的情况
+        assertFalse(AiMcpUtils.sanitize("invalid credential tk-abcdef123", ImmutableList.of("Bearer tk-abcdef123"))
+                .contains("tk-abcdef123"));
+    }
+
+    @Test
+    public void testIsPublicHeader() {
+        // 协商类公开请求头，忽略大小写
+        assertTrue(AiMcpUtils.isPublicHeader("Accept"));
+        assertTrue(AiMcpUtils.isPublicHeader("content-type"));
+        // 鉴权、自定义请求头仍按秘密处理
+        assertFalse(AiMcpUtils.isPublicHeader("Authorization"));
+        assertFalse(AiMcpUtils.isPublicHeader("X-Api-Key"));
+        assertFalse(AiMcpUtils.isPublicHeader(null));
     }
 
     @Test

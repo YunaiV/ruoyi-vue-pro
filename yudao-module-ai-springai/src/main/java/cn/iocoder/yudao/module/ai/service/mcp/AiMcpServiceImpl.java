@@ -3,8 +3,10 @@ package cn.iocoder.yudao.module.ai.service.mcp;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.convert.Convert;
 import cn.hutool.core.map.MapUtil;
+import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.crypto.digest.DigestUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
@@ -29,6 +31,7 @@ import com.google.common.annotations.VisibleForTesting;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.RemovalListener;
+import com.google.common.cache.RemovalListeners;
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
@@ -50,7 +53,6 @@ import org.springframework.validation.annotation.Validated;
 
 import java.net.URI;
 import java.time.Duration;
-import java.util.Objects;
 import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -62,10 +64,16 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.invalidParamException;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.addIfNotBlank;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
@@ -141,13 +149,19 @@ public class AiMcpServiceImpl implements AiMcpService {
     private final Map<Long, Long> failureSkipUntil = new ConcurrentHashMap<>();
 
     /**
+     * 关闭被淘汰客户端的线程：等在途请求结束后再关闭，不阻塞淘汰方，也避免与建连锁形成锁顺序死锁
+     */
+    private final ExecutorService closeExecutor = Executors.newCachedThreadPool(
+            ThreadUtil.newNamedThreadFactory("ai-mcp-close-", true));
+    /**
      * 客户端缓存：MCP 编号:配置指纹 → 客户端
      *
      * key 带上配置指纹，配置变化后自然命中不到旧客户端，不需要额外的缓存项对象
      */
     private final Cache<String, McpSyncClient> clientCache = CacheBuilder.newBuilder()
             .expireAfterAccess(CACHE_EXPIRE_AFTER_ACCESS)
-            .removalListener((RemovalListener<String, McpSyncClient>) notification -> closeQuietly(notification.getValue()))
+            .removalListener(RemovalListeners.asynchronous((RemovalListener<String, McpSyncClient>)
+                    notification -> closeWhenIdle(notification.getValue()), closeExecutor))
             .build();
     /**
      * 工具列表缓存：MCP 编号:配置指纹 → 工具列表
@@ -157,8 +171,10 @@ public class AiMcpServiceImpl implements AiMcpService {
             .build();
     /**
      * 按 MCP 串行建连的锁，避免不同服务的初始化互相阻塞
+     *
+     * 弱引用值：没有线程持有时可被回收，不随登记过的 MCP 数量无限增长；持有期间引用仍在，同一 MCP 拿到的是同一把锁
      */
-    private final Map<Long, Object> clientLocks = new ConcurrentHashMap<>();
+    private final ConcurrentMap<Long, Object> clientLocks = CacheBuilder.newBuilder().weakValues().<Long, Object>build().asMap();
 
     @Override
     public AiMcpDO getMcp(Long id) {
@@ -180,8 +196,12 @@ public class AiMcpServiceImpl implements AiMcpService {
 
     @Override
     public AiMcpConnectRespVO testMcpConnect(AiMcpTestReqVO reqVO) {
-        // TODO @AI：搞出变量，再 build，最后调用；层次感好点。
-        return testConnect(buildMcp(BeanUtils.toBean(reqVO, AiMcpDO.class)));
+        // 1. 校验并归一化连接配置：与保存相同的校验
+        AiMcpDO mcp = BeanUtils.toBean(reqVO, AiMcpDO.class);
+        buildMcp(mcp);
+
+        // 2. 按连接配置实时测试
+        return testConnect(mcp);
     }
 
     // ========== 我的、市场 ==========
@@ -189,9 +209,12 @@ public class AiMcpServiceImpl implements AiMcpService {
     @Override
     public Long createMcpMy(AiMcpSaveReqVO createReqVO, Long userId) {
         // 1. 按当前连接配置实时测试，允许的工具须都在服务端返回的工具中；不信任客户端提交的工具清单
+        validateMcpName(createReqVO.getName());
         AiMcpDO mcp = buildMcp(BeanUtils.toBean(createReqVO, AiMcpDO.class)).setId(null).setUserId(userId).setPublicStatus(false);
-        List<AiMcpDO.Tool> snapshotTools = validateAllowedToolsByConnect(mcp, createReqVO.getAllowedTools());
-        mcp.setSnapshotTools(snapshotTools).setAllowedTools(createReqVO.getAllowedTools());
+        List<AiMcpDO.Tool> toolSchemas = validateAllowedToolsByConnect(mcp, createReqVO.getAllowedTools());
+        validateConfirmTools(createReqVO.getConfirmTools(), createReqVO.getAllowedTools());
+        mcp.setToolSchemas(toolSchemas).setAllowedTools(createReqVO.getAllowedTools())
+                .setConfirmTools(createReqVO.getConfirmTools());
 
         // 2. 一次保存 MCP、工具快照与允许的工具
         mcpMapper.insert(mcp);
@@ -206,13 +229,20 @@ public class AiMcpServiceImpl implements AiMcpService {
         // 2. 只更新允许的工具：不要求、也不覆盖连接配置
         if (updateReqVO.isAllowedToolsOnly()) {
             if (updateReqVO.getAllowedTools() != null) {
-                validateAllowedTools(updateReqVO.getAllowedTools(), oldMcp.getSnapshotTools());
-                mcpMapper.updateById(new AiMcpDO().setId(oldMcp.getId()).setAllowedTools(updateReqVO.getAllowedTools()));
+                validateAllowedTools(updateReqVO.getAllowedTools(), oldMcp.getToolSchemas());
+            }
+            // 需确认的工具跟随允许的工具：提交了则校验，未提交则去掉不再允许的
+            List<String> confirmTools = buildConfirmTools(updateReqVO.getConfirmTools(), oldMcp.getConfirmTools(),
+                    ObjUtil.defaultIfNull(updateReqVO.getAllowedTools(), oldMcp.getAllowedTools()));
+            if (updateReqVO.getAllowedTools() != null || confirmTools != null) {
+                mcpMapper.updateById(new AiMcpDO().setId(oldMcp.getId()).setAllowedTools(updateReqVO.getAllowedTools())
+                        .setConfirmTools(confirmTools));
             }
             return;
         }
 
         // 3. 完整编辑：归属、公开状态不允许通过更新修改；切换为本地时服务地址为空，由 updateForSave 主动置空
+        validateMcpName(updateReqVO.getName());
         AiMcpDO updateObj = buildMcp(BeanUtils.toBean(updateReqVO, AiMcpDO.class)).setUserId(null).setPublicStatus(null);
         boolean connectionChanged = isConnectionChanged(oldMcp, updateObj);
         List<String> allowedTools = updateReqVO.getAllowedTools();
@@ -220,14 +250,17 @@ public class AiMcpServiceImpl implements AiMcpService {
             // 3.1 连接配置变化、未勾选工具（未重新测试直接保存）：清空工具快照与允许清单，所有者重新测试、勾选后才可使用工具
             updateObj.setAllowedTools(new ArrayList<>());
         } else if (connectionChanged || (allowedTools != null && !convertSet(
-                CollUtil.emptyIfNull(oldMcp.getSnapshotTools()), AiMcpDO.Tool::getName).containsAll(allowedTools))) {
+                oldMcp.getToolSchemas(), AiMcpDO.Tool::getName).containsAll(allowedTools))) {
             // 3.2 用新配置测试后勾选，或勾选了已保存快照外的工具：按当前连接配置实时校验，同时刷新工具快照
-            updateObj.setSnapshotTools(validateAllowedToolsByConnect(updateObj, allowedTools)).setAllowedTools(allowedTools);
+            updateObj.setToolSchemas(validateAllowedToolsByConnect(updateObj, allowedTools)).setAllowedTools(allowedTools);
         } else {
             // 3.3 在已保存的工具快照内勾选（上一分支已按快照做过集合校验）；为 null 时不更新该列，保持原值
             updateObj.setAllowedTools(allowedTools);
         }
-        mcpMapper.updateForSave(updateObj, connectionChanged && updateObj.getSnapshotTools() == null);
+        // 3.4 需确认的工具跟随保存后的允许工具
+        updateObj.setConfirmTools(buildConfirmTools(updateReqVO.getConfirmTools(), oldMcp.getConfirmTools(),
+                ObjUtil.defaultIfNull(updateObj.getAllowedTools(), oldMcp.getAllowedTools())));
+        mcpMapper.updateForSave(updateObj, connectionChanged && updateObj.getToolSchemas() == null);
 
         // 4. 释放本节点的旧连接，下次使用时按新配置重建
         evict(updateReqVO.getId());
@@ -249,6 +282,9 @@ public class AiMcpServiceImpl implements AiMcpService {
         evict(id);
     }
 
+    /**
+     * 校验 MCP 存在，且由该用户创建
+     */
     @VisibleForTesting
     AiMcpDO validateMcpEditable(Long id, Long userId) {
         AiMcpDO mcp = validateMcpExists(id);
@@ -287,6 +323,9 @@ public class AiMcpServiceImpl implements AiMcpService {
         validateMcpList(ids, mcp -> AiCommonUtils.isResourcePublic(mcp.getStatus(), mcp.getPublicStatus()));
     }
 
+    /**
+     * 逐个校验 MCP 存在且满足条件；不满足时抛出资源不可用
+     */
     @VisibleForTesting
     void validateMcpList(Collection<Long> ids, Predicate<AiMcpDO> predicate) {
         if (CollUtil.isEmpty(ids)) {
@@ -294,7 +333,7 @@ public class AiMcpServiceImpl implements AiMcpService {
         }
         List<AiMcpDO> list = mcpMapper.selectByIds(ids);
         for (Long id : ids) {
-            AiMcpDO mcp = CollUtil.findOne(list, item -> ObjUtil.equal(item.getId(), id));
+            AiMcpDO mcp = CollUtil.findOne(list, item -> ObjUtil.equals(item.getId(), id));
             if (mcp == null || !predicate.test(mcp)) {
                 throw exception(AGENT_RESOURCE_NOT_ACCESSIBLE, "MCP", mcp != null ? mcp.getName() : id);
             }
@@ -316,7 +355,7 @@ public class AiMcpServiceImpl implements AiMcpService {
     public AiMcpDO validateToolCallable(AiAgentDO agent, Long userId, Long mcpId, String toolName) {
         // 1. 校验 Agent 仍绑定该 MCP：每次调用都以库中最新状态复查，会话期间解绑、关闭 MCP 能力立即生效
         AiAgentDO latestAgent = agent != null && agent.getId() != null ? agentService.getAgent(agent.getId()) : agent;
-        if (latestAgent == null || !Boolean.TRUE.equals(latestAgent.getMcpEnabled())
+        if (latestAgent == null || !latestAgent.getMcpEnabled()
                 || !CollUtil.contains(latestAgent.getMcpIds(), mcpId)) {
             throw exception(MCP_TOOL_NOT_CALLABLE, toolName, "Agent 已不再绑定该 MCP");
         }
@@ -332,10 +371,26 @@ public class AiMcpServiceImpl implements AiMcpService {
         return mcp;
     }
 
+    /**
+     * MCP 是否可被该用户使用：启用，且已公开或属于该用户
+     */
     private static boolean isMcpUsable(AiMcpDO mcp, Long userId) {
         return AiCommonUtils.isResourceUsable(mcp.getStatus(), mcp.getPublicStatus(), mcp.getUserId(), userId);
     }
 
+    /**
+     * 校验名称不为空白：VO 只校验非空，全是空格的名称在列表、Agent 绑定里无法辨认
+     */
+    @VisibleForTesting
+    static void validateMcpName(String name) {
+        if (StrUtil.isBlank(name)) {
+            throw invalidParamException("名称不能为空");
+        }
+    }
+
+    /**
+     * 校验 MCP 存在
+     */
     @VisibleForTesting
     AiMcpDO validateMcpExists(Long id) {
         AiMcpDO mcp = mcpMapper.selectById(id);
@@ -349,7 +404,7 @@ public class AiMcpServiceImpl implements AiMcpService {
      * 校验并归一化 MCP 配置，保证传输方式、config、平铺列一致：
      * 1. 传输方式以 transport 列为准，写回 config 的 transport 字段
      * 2. 远程：服务地址优先取平铺列，为空时取 config.url；请求头以平铺列为准，统一写回 config
-     * 3. 本地：需平台开启 stdio，config 必须包含 command，服务地址置空
+     * 3. 本地：需平台开启 stdio，config 必须包含 command，服务地址置空，请求头置为空集合
      *
      * 保存、测试连接各自将请求 VO 转为 DO 后调用，直接在传入的 DO 上归一化并返回
      */
@@ -371,7 +426,7 @@ public class AiMcpServiceImpl implements AiMcpService {
         Map<String, String> headers = mcp.getHeaders();
         if (AiMcpTransportEnum.isStdio(mcp.getTransport())) {
             // 本地进程会在服务器上启动命令：平台开关默认关闭，开启后还需要单列的 ai:mcp:stdio 权限（服务端校验）
-            if (!Boolean.TRUE.equals(aiProperties.getMcp().getStdioEnabled())) {
+            if (!aiProperties.getMcp().getStdioEnabled()) {
                 throw exception(MCP_STDIO_DISABLED);
             }
             if (!securityFrameworkService.hasPermission(AiPermissionConstants.MCP_STDIO)) {
@@ -380,7 +435,10 @@ public class AiMcpServiceImpl implements AiMcpService {
             if (StrUtil.isBlank(MapUtil.getStr(config, "command"))) {
                 throw exception(MCP_COMMAND_REQUIRED);
             }
+            // 本地进程不使用地址、请求头：请求头保存为空集合，避免从远程切换时残留旧鉴权
             url = null;
+            headers = Collections.emptyMap();
+            config.remove("headers");
         } else {
             if (StrUtil.isBlank(url)) {
                 throw exception(MCP_URL_REQUIRED);
@@ -408,7 +466,7 @@ public class AiMcpServiceImpl implements AiMcpService {
         // 3. 构建：允许的工具由调用方按场景设置
         return mcp.setUrl(url).setHeaders(headers)
                 .setRequestTimeoutMs(ObjUtil.defaultIfNull(mcp.getRequestTimeoutMs(), DEFAULT_REQUEST_TIMEOUT_MS))
-                .setAllowedTools(null).setSnapshotTools(null)
+                .setAllowedTools(null).setConfirmTools(null).setToolSchemas(null)
                 .setConfig(JsonUtils.toJsonString(config));
     }
 
@@ -438,17 +496,53 @@ public class AiMcpServiceImpl implements AiMcpService {
             throw exception(MCP_CONNECT_FAILED, result.getMessage());
         }
         // 2. 允许的工具须都在服务端返回的工具中
-        List<AiMcpDO.Tool> snapshot = buildSnapshotTools(result);
+        List<AiMcpDO.Tool> snapshot = buildToolSchemas(result);
         validateAllowedTools(allowedTools, snapshot);
         return snapshot;
     }
 
     /**
-     * 将连通测试发现的工具转为工具快照：只保存名称、描述
+     * 将连通测试发现的工具转为工具快照：保存名称、描述、入参 Schema
      */
-    private static List<AiMcpDO.Tool> buildSnapshotTools(AiMcpConnectRespVO result) {
-        return convertList(result.getTools(),
-                tool -> new AiMcpDO.Tool().setName(tool.getName()).setDescription(tool.getDescription()));
+    private static List<AiMcpDO.Tool> buildToolSchemas(AiMcpConnectRespVO result) {
+        return convertList(result.getTools(), tool -> new AiMcpDO.Tool().setName(tool.getName())
+                .setDescription(tool.getDescription()).setInputSchema(tool.getInputSchema()));
+    }
+
+    /**
+     * 校验需确认的工具都在允许的工具内
+     *
+     * @param confirmTools 需确认的工具
+     * @param allowedTools 允许的工具
+     */
+    @VisibleForTesting
+    static void validateConfirmTools(List<String> confirmTools, List<String> allowedTools) {
+        for (String tool : CollUtil.emptyIfNull(confirmTools)) {
+            if (!CollUtil.contains(allowedTools, tool)) {
+                throw exception(MCP_CONFIRM_TOOL_INVALID, tool);
+            }
+        }
+    }
+
+    /**
+     * 计算保存的需确认工具：提交了则校验后使用；未提交则沿用已保存的，并去掉不再允许的工具
+     *
+     * @param confirmTools    提交的需确认工具，null 表示保持不变
+     * @param oldConfirmTools 已保存的需确认工具
+     * @param allowedTools    保存后的允许工具
+     * @return 需确认工具；null 表示不更新
+     */
+    private static List<String> buildConfirmTools(List<String> confirmTools, List<String> oldConfirmTools,
+                                                  List<String> allowedTools) {
+        if (confirmTools != null) {
+            validateConfirmTools(confirmTools, allowedTools);
+            return confirmTools;
+        }
+        if (CollUtil.isEmpty(oldConfirmTools)) {
+            return null;
+        }
+        List<String> retained = filterList(oldConfirmTools, tool -> CollUtil.contains(allowedTools, tool));
+        return retained.size() == oldConfirmTools.size() ? null : retained;
     }
 
     /**
@@ -482,7 +576,7 @@ public class AiMcpServiceImpl implements AiMcpService {
 
         // 2. 调用 tools/list 拉取工具列表；失败时记录日志，按空列表处理
         try {
-            McpSchema.ListToolsResult result = getOrCreateClient(mcp).listTools();
+            McpSchema.ListToolsResult result = executeWithClient(mcp, McpSyncClient::listTools);
             List<McpSchema.Tool> tools = result != null && result.tools() != null
                     ? result.tools() : Collections.emptyList();
             // 3. 仅缓存成功的结果（包含服务确实没有工具的空列表），失败后允许下次会话重试
@@ -491,7 +585,7 @@ public class AiMcpServiceImpl implements AiMcpService {
             return tools;
         } catch (Exception e) {
             // 异常信息可能带请求头、地址参数里的凭证：脱敏后再写日志，不直接输出异常对象
-            log.warn("[listTools][MCP({}) 名称({}) tools/list 失败，原因({})]", mcp.getId(), mcp.getName(), describeMcpFailure(mcp, e));
+            log.warn("[getMcpToolList][MCP({}) 名称({}) tools/list 失败，原因({})]", mcp.getId(), mcp.getName(), describeMcpFailure(mcp, e));
             failureSkipUntil.put(mcp.getId(), System.currentTimeMillis()
                     + aiProperties.getMcp().getFailureSkipSeconds() * 1000L);
             return Collections.emptyList();
@@ -500,30 +594,54 @@ public class AiMcpServiceImpl implements AiMcpService {
 
     @Override
     public String callMcpTool(AiMcpDO mcp, String toolName, Map<String, Object> arguments) {
+        return callMcpToolResult(mcp, toolName, arguments).getValue();
+    }
+
+    @Override
+    public String callMcpToolOrThrow(AiMcpDO mcp, String toolName, Map<String, Object> arguments) {
+        Map.Entry<Boolean, String> result = callMcpToolResult(mcp, toolName, arguments);
+        if (result.getKey()) {
+            throw exception(MCP_TOOL_CALL_ERROR, toolName, StrUtil.maxLength(result.getValue(), 500));
+        }
+        return result.getValue();
+    }
+
+    /**
+     * 调用 MCP 工具
+     *
+     * @return key 为工具是否返回错误结果（isError），value 为文本结果：去掉回显的凭证，并按上限截断
+     */
+    private Map.Entry<Boolean, String> callMcpToolResult(AiMcpDO mcp, String toolName, Map<String, Object> arguments) {
+        // 1. 调用工具：不自动重跑有副作用的工具，连接类失败时下次调用重新建连
+        McpSchema.CallToolRequest request = McpSchema.CallToolRequest.builder(toolName)
+                .arguments(MapUtil.emptyIfNull(arguments)).build();
+        McpSchema.CallToolResult result = executeWithClient(mcp, client -> client.callTool(request));
+        // 2. 先去掉回显的凭证，再截断：避免秘密值被截断边界切开后漏出片段
+        return new AbstractMap.SimpleImmutableEntry<>(result != null && Boolean.TRUE.equals(result.isError()),
+                truncateResult(AiMcpUtils.redactSecrets(readText(result), collectSecrets(mcp, false))));
+    }
+
+    /**
+     * 在缓存的客户端上执行请求（列举工具、调用工具）
+     *
+     * 1. 同一客户端的请求串行执行，避免 stdio 管道并发读写错乱；关闭被淘汰的客户端时也持有该锁，不打断在途请求
+     * 2. 连接类失败时移除该客户端，下次请求重新建连；服务端 JSON-RPC 业务错误不表示连接失效，保留客户端
+     */
+    private <T> T executeWithClient(AiMcpDO mcp, Function<McpSyncClient, T> action) {
+        String cacheKey = buildCacheKey(mcp);
         McpSyncClient client = getOrCreateClient(mcp);
-        // 同一客户端的调用串行执行，避免 stdio 管道并发读写错乱
         synchronized (client) {
-            McpSchema.CallToolRequest request = McpSchema.CallToolRequest.builder(toolName)
-                    .arguments(MapUtil.emptyIfNull(arguments)).build();
-            McpSchema.CallToolResult result;
             try {
-                result = client.callTool(request);
+                return action.apply(client);
             } catch (McpError e) {
-                // 服务端 JSON-RPC 业务错误不表示连接失效
                 throw e;
-            } catch (Exception e) {
-                String cacheKey = buildCacheKey(mcp);
-                synchronized (clientLocks.computeIfAbsent(mcp.getId(), key -> new Object())) {
-                    // 只清理本次失败的客户端，避免旧调用误删已经重建的连接
-                    if (clientCache.asMap().remove(cacheKey, client)) {
-                        toolsCache.invalidate(cacheKey);
-                    }
+            } catch (RuntimeException e) {
+                // 只移除本次失败的客户端，避免旧请求误删已经重建的连接；不再加建连锁，关闭由 RemovalListener 异步完成
+                if (clientCache.asMap().remove(cacheKey, client)) {
+                    toolsCache.invalidate(cacheKey);
                 }
-                // 不自动重跑有副作用的工具；下次调用重新建连
                 throw e;
             }
-            // 先去掉回显的凭证，再截断：避免秘密值被截断边界切开后漏出片段
-            return truncateResult(AiMcpUtils.redactSecrets(readText(result), collectSecrets(mcp, false)));
         }
     }
 
@@ -552,33 +670,31 @@ public class AiMcpServiceImpl implements AiMcpService {
         try {
             // 1. 解析占位符后的配置：以连接时实际使用的明文为准
             McpConfig config = resolveConfig(parseConfig(mcp));
-            // 2.1 请求头值
-            MapUtil.emptyIfNull(config.getHeaders()).values().forEach(value -> addSecret(secrets, value));
+            // 2.1 请求头值：Accept、Content-Type 等公开头的值（例如 application/json）不是秘密，避免误替换正常结果；其余头一律当作秘密
+            MapUtil.emptyIfNull(config.getHeaders()).forEach((name, value) -> {
+                if (!AiMcpUtils.isPublicHeader(name)) {
+                    addIfNotBlank(secrets, value);
+                }
+            });
             // 2.2 环境变量、参数是本地进程自己的输入，工具结果里合理回显（例如 echo），所以只在错误信息脱敏时才当作秘密
             if (includeProcessConfig) {
-                MapUtil.emptyIfNull(config.getEnv()).values().forEach(value -> addSecret(secrets, value));
-                CollUtil.emptyIfNull(config.getArgs()).forEach(value -> addSecret(secrets, value));
+                MapUtil.emptyIfNull(config.getEnv()).values().forEach(value -> addIfNotBlank(secrets, value));
+                CollUtil.emptyIfNull(config.getArgs()).forEach(value -> addIfNotBlank(secrets, value));
             }
             // 2.3 地址里的用户信息、查询参数值
             if (StrUtil.isNotBlank(config.getUrl())) {
                 URI uri = URI.create(config.getUrl());
                 if (uri.getRawUserInfo() != null) {
-                    StrUtil.split(uri.getRawUserInfo(), ':').forEach(value -> addSecret(secrets, value));
+                    StrUtil.split(uri.getRawUserInfo(), ':').forEach(value -> addIfNotBlank(secrets, value));
                 }
                 if (uri.getRawQuery() != null) {
-                    StrUtil.split(uri.getRawQuery(), '&').forEach(pair -> addSecret(secrets, StrUtil.subAfter(pair, "=", false)));
+                    StrUtil.split(uri.getRawQuery(), '&').forEach(pair -> addIfNotBlank(secrets, StrUtil.subAfter(pair, "=", false)));
                 }
             }
         } catch (Exception ignore) {
             // 配置无法解析（占位符未定义等）时，没有可替换的明文
         }
         return secrets;
-    }
-
-    private static void addSecret(List<String> secrets, String value) {
-        if (StrUtil.isNotBlank(value)) {
-            secrets.add(value);
-        }
     }
 
     /**
@@ -611,7 +727,8 @@ public class AiMcpServiceImpl implements AiMcpService {
             }
             McpSchema.ListToolsResult listResult = client.listTools();
             result.setTools(convertList(listResult != null ? listResult.tools() : null, tool -> new AiMcpConnectRespVO.Tool()
-                    .setName(tool.name()).setTitle(tool.title()).setDescription(tool.description())));
+                    .setName(tool.name()).setTitle(tool.title()).setDescription(tool.description())
+                    .setInputSchema(tool.inputSchema())));
             return result.setToolCount(result.getTools().size())
                     .setMessage("连接成功，发现 " + result.getTools().size() + " 个工具")
                     .setElapsedMs(System.currentTimeMillis() - startTime);
@@ -646,21 +763,29 @@ public class AiMcpServiceImpl implements AiMcpService {
      */
     private void evictExcept(Long mcpId, String currentKey) {
         String prefix = mcpId + KEY_SEPARATOR;
-        // TODO @AI：notequals 方法；
-        toolsCache.asMap().keySet().removeIf(key -> key.startsWith(prefix) && !key.equals(currentKey));
-        clientCache.asMap().keySet().removeIf(key -> key.startsWith(prefix) && !key.equals(currentKey));
+        toolsCache.asMap().keySet().removeIf(key -> key.startsWith(prefix) && ObjUtil.notEqual(key, currentKey));
+        clientCache.asMap().keySet().removeIf(key -> key.startsWith(prefix) && ObjUtil.notEqual(key, currentKey));
     }
 
     @PreDestroy
     void destroy() {
         toolsCache.invalidateAll();
         clientCache.invalidateAll();
+        // 等已提交的关闭任务完成，释放连接与 stdio 子进程
+        closeExecutor.shutdown();
+        try {
+            closeExecutor.awaitTermination(10, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     // ========== 连接、传输 ==========
 
     /**
-     * 获取（或构建）MCP 客户端：配置指纹变化时重建，旧连接由缓存的 RemovalListener 关闭
+     * 获取（或构建）MCP 客户端：配置指纹变化时重建，旧连接由缓存的 RemovalListener 异步关闭
+     *
+     * 持有建连锁期间只会异步提交关闭任务，不等待客户端锁，避免与 {@link #executeWithClient} 的锁顺序相反而死锁
      */
     private McpSyncClient getOrCreateClient(AiMcpDO mcp) {
         // 1. 命中缓存：配置指纹一致时，直接复用
@@ -705,7 +830,7 @@ public class AiMcpServiceImpl implements AiMcpService {
         // 1. 解析配置：连接时才解析 ${NAME} 占位符
         McpConfig config = resolveConfig(parseConfig(mcp));
         // 2. 校验 stdio 开关：stdio 会在服务器上启动本地进程，默认关闭，需平台显式开启
-        if (AiMcpTransportEnum.isStdio(config.getTransport()) && !Boolean.TRUE.equals(aiProperties.getMcp().getStdioEnabled())) {
+        if (AiMcpTransportEnum.isStdio(config.getTransport()) && !aiProperties.getMcp().getStdioEnabled()) {
             throw exception(MCP_STDIO_DISABLED);
         }
         // 3. 按传输方式构建：业务异常直接抛出；其它异常写脱敏日志后返回 null，由调用方按「配置不完整」处理
@@ -791,6 +916,21 @@ public class AiMcpServiceImpl implements AiMcpService {
         return aiProperties != null ? Math.min(millis, aiProperties.getMcp().getMaxRequestTimeoutMs()) : millis;
     }
 
+    /**
+     * 等客户端的在途请求结束后再关闭：请求与关闭持有同一把客户端锁，缓存淘汰不会打断执行中的调用
+     */
+    private static void closeWhenIdle(McpSyncClient client) {
+        if (client == null) {
+            return;
+        }
+        synchronized (client) {
+            closeQuietly(client);
+        }
+    }
+
+    /**
+     * 关闭 MCP 客户端；关闭失败只记录日志
+     */
     private static void closeQuietly(McpSyncClient client) {
         if (client == null) {
             return;
@@ -864,31 +1004,80 @@ public class AiMcpServiceImpl implements AiMcpService {
     }
 
     /**
-     * 工具调用结果文本提取：优先文本内容，其次结构化内容
+     * 工具调用结果文本提取：
+     * 1. 文本内容、内嵌的文本资源按段换行拼接；没有文本时取结构化内容
+     * 2. 图片、音频、二进制资源、资源链接只给出类型说明，不把 base64 数据或协议对象发给模型
+     *
+     * @return 结果文本；工具没有返回任何内容时为空字符串
      */
     private static String readText(McpSchema.CallToolResult result) {
         if (result == null) {
             return "";
         }
-        String text = CollUtil.join(convertList(result.content(), content -> content instanceof McpSchema.TextContent
-                ? ((McpSchema.TextContent) content).text() : null), "");
-        if (StrUtil.isNotEmpty(text)) {
-            return text;
+        // 1. 文本内容；没有文本时取结构化内容
+        List<String> parts = new ArrayList<>(filterList(convertList(result.content(), AiMcpServiceImpl::readContentText),
+                StrUtil::isNotEmpty));
+        if (parts.isEmpty() && result.structuredContent() != null) {
+            parts.add(JsonUtils.toJsonString(result.structuredContent()));
         }
-        if (result.structuredContent() != null) {
-            return JsonUtils.toJsonString(result.structuredContent());
+        // 2. 非文本内容的说明
+        parts.addAll(convertList(result.content(), AiMcpServiceImpl::describeContent));
+        return String.join("\n", parts);
+    }
+
+    /**
+     * 读取单段内容的文本：文本内容、内嵌的文本资源；其它类型返回 null
+     */
+    private static String readContentText(McpSchema.Content content) {
+        if (content instanceof McpSchema.TextContent) {
+            McpSchema.TextContent text = (McpSchema.TextContent) content;
+            return text.text();
         }
-        return String.valueOf(result);
+        if (content instanceof McpSchema.EmbeddedResource) {
+            McpSchema.ResourceContents resource = ((McpSchema.EmbeddedResource) content).resource();
+            if (resource instanceof McpSchema.TextResourceContents) {
+                return ((McpSchema.TextResourceContents) resource).text();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 描述单段非文本内容：图片、音频、二进制资源只说明类型，资源链接给出名称与地址；文本类返回 null
+     */
+    private static String describeContent(McpSchema.Content content) {
+        if (content instanceof McpSchema.ImageContent) {
+            McpSchema.ImageContent image = (McpSchema.ImageContent) content;
+            return "[图片：" + StrUtil.nullToDefault(image.mimeType(), "未知类型") + "]";
+        }
+        if (content instanceof McpSchema.AudioContent) {
+            McpSchema.AudioContent audio = (McpSchema.AudioContent) content;
+            return "[音频：" + StrUtil.nullToDefault(audio.mimeType(), "未知类型") + "]";
+        }
+        if (content instanceof McpSchema.EmbeddedResource) {
+            McpSchema.ResourceContents resource = ((McpSchema.EmbeddedResource) content).resource();
+            if (resource instanceof McpSchema.BlobResourceContents) {
+                McpSchema.BlobResourceContents blob = (McpSchema.BlobResourceContents) resource;
+                return "[二进制资源：" + blob.uri() + "，" + StrUtil.nullToDefault(blob.mimeType(), "未知类型") + "]";
+            }
+        }
+        if (content instanceof McpSchema.ResourceLink) {
+            McpSchema.ResourceLink link = (McpSchema.ResourceLink) content;
+            return "[资源链接：" + link.name() + " " + link.uri() + "]";
+        }
+        return null;
     }
 
     /**
      * 缓存 key：MCP 编号 + 配置指纹，传输方式、config、平铺列任一变化即得到新的 key
      *
+     * 指纹是有序 JSON 的 SHA-256：请求头按名称排序，与 Map 的实现、插入顺序无关；不用 hashCode，避免不同配置碰撞后复用旧连接
      * 多节点下，各节点加载到的 MCP 配置变化后指纹不同，自然重建客户端
      */
     private static String buildCacheKey(AiMcpDO mcp) {
-        return mcp.getId() + KEY_SEPARATOR
-                + Objects.hash(mcp.getTransport(), mcp.getConfig(), mcp.getUrl(), mcp.getHeaders(), mcp.getRequestTimeoutMs());
+        Map<String, String> headers = mcp.getHeaders() != null ? new TreeMap<>(mcp.getHeaders()) : null;
+        return mcp.getId() + KEY_SEPARATOR + DigestUtil.sha256Hex(JsonUtils.toJsonString(Arrays.asList(
+                mcp.getTransport(), mcp.getConfig(), mcp.getUrl(), headers, mcp.getRequestTimeoutMs())));
     }
 
     /**

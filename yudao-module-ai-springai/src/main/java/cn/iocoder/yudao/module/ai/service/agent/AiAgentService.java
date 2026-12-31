@@ -11,6 +11,9 @@ import javax.validation.Valid;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
 /**
  * AI Agent Service 接口
@@ -75,9 +78,10 @@ public interface AiAgentService {
      * 根据描述生成 Agent 草稿：同步调用模型，整份解析校验后一次返回；只返回草稿，不保存
      *
      * @param reqVO 生成请求
+     * @param userId 用户编号，用于记录模型请求日志
      * @return 草稿
      */
-    AiAgentDraftRespVO generateAgentDraft(@Valid AiAgentDraftGenerateReqVO reqVO);
+    AiAgentDraftRespVO generateAgentDraft(@Valid AiAgentDraftGenerateReqVO reqVO, Long userId);
 
     // ========== 查询 ==========
 
@@ -149,6 +153,16 @@ public interface AiAgentService {
      */
     List<AiAgentDO> getAgentList(Collection<Long> ids);
 
+    /**
+     * 获得 Agent Map
+     *
+     * @param ids 编号集合
+     * @return Agent Map，key 为编号
+     */
+    default Map<Long, AiAgentDO> getAgentMap(Collection<Long> ids) {
+        return convertMap(getAgentList(ids), AiAgentDO::getId);
+    }
+
     // ========== 资源引用 ==========
 
     /**
@@ -199,7 +213,71 @@ public interface AiAgentService {
     List<AiAgentDO> getAgentListByMcpIds(Collection<Long> mcpIds);
 
     /**
-     * 获得引用指定知识库的 Agent 列表
+     * 查询引用指定工具的 Agent 数量
+     *
+     * @param toolIds 工具编号集合
+     * @return Agent 数量；集合为空时为 0
+     */
+    Long getAgentCountByToolIds(Collection<Long> toolIds);
+
+    /**
+     * 查询引用指定工具的 Agent 列表
+     *
+     * @param toolIds 工具编号集合
+     * @return Agent 列表；集合为空时为空列表
+     */
+    List<AiAgentDO> getAgentListByToolIds(Collection<Long> toolIds);
+
+    /**
+     * 查询引用指定工作流的 Agent 数量
+     *
+     * @param workflowIds 工作流编号集合
+     * @return Agent 数量；集合为空时为 0
+     */
+    Long getAgentCountByWorkflowIds(Collection<Long> workflowIds);
+
+    /**
+     * 查询绑定指定沙箱配置的 Agent 数量
+     *
+     * @param sandboxConfigId 沙箱配置编号
+     * @return Agent 数量
+     */
+    Long getAgentCountBySandboxConfigId(Long sandboxConfigId);
+
+    /**
+     * 查询选用指定敏感词配置的 Agent 数量
+     *
+     * @param sensitiveWordConfigId 敏感词配置编号
+     * @return Agent 数量
+     */
+    Long getAgentCountBySensitiveWordConfigId(Long sensitiveWordConfigId);
+
+    /**
+     * 查询选用指定 Hook 的 Agent 数量
+     *
+     * @param hookIds Hook 编号集合
+     * @return Agent 数量；集合为空时为 0
+     */
+    Long getAgentCountByHookIds(Collection<Long> hookIds);
+
+    /**
+     * 查询选用指定 Hook 的 Agent 列表
+     *
+     * @param hookIds Hook 编号集合
+     * @return Agent 列表；集合为空时为空列表
+     */
+    List<AiAgentDO> getAgentListByHookIds(Collection<Long> hookIds);
+
+    /**
+     * 查询绑定指定沙箱配置的 Agent 列表
+     *
+     * @param sandboxConfigIds 沙箱配置编号集合
+     * @return Agent 列表；集合为空时为空列表
+     */
+    List<AiAgentDO> getAgentListBySandboxConfigIds(Collection<Long> sandboxConfigIds);
+
+    /**
+     * 查询引用指定知识库的 Agent 列表
      *
      * @param knowledgeIds 知识库编号集合
      * @return Agent 列表；集合为空时为空列表

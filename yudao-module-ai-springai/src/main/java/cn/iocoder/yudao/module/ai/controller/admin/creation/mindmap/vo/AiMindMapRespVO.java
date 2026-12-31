@@ -24,7 +24,7 @@ public class AiMindMapRespVO {
     @Schema(description = "平台，参见 AiPlatformEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "DEEPSEEK")
     private String platform;
 
-    @Schema(description = "模型", requiredMode = Schema.RequiredMode.REQUIRED, example = "gpt-3.5-turbo-0125")
+    @Schema(description = "模型", requiredMode = Schema.RequiredMode.REQUIRED, example = "deepseek-v4-pro")
     private String model;
 
     @Schema(description = "错误信息", example = "服务商审核未通过")

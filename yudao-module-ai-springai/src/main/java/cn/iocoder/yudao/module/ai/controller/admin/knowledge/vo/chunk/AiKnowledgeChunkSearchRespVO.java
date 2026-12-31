@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.util.List;
+import java.util.Map;
 
 @Schema(description = "管理后台 - AI 知识库召回测试 Response VO")
 @Data
@@ -60,7 +61,7 @@ public class AiKnowledgeChunkSearchRespVO {
         private Integer rerankCount;
 
         @Schema(description = "阶段耗时，毫秒：embeddingAndVector、keyword、fusion、rerank、neighbor、total")
-        private java.util.Map<String, Long> costMs;
+        private Map<String, Long> costMs;
 
     }
 

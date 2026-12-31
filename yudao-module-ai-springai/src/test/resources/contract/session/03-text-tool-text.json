@@ -1,0 +1,167 @@
+{
+  "name" : "03-text-tool-text",
+  "description" : "正文 → 工具调用 → 正文：工具分块不早于本轮正文；第二次模型请求带原调用编号与工具结果；用量两轮累加",
+  "tools" : [ {
+    "name" : "lookup_weather",
+    "description" : "查询城市天气",
+    "inputSchema" : "{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}},\"required\":[\"city\"]}",
+    "result" : "晴"
+  } ],
+  "rounds" : [ {
+    "text" : [ "我查", "一下" ],
+    "toolCalls" : [ {
+      "id" : "call_1",
+      "name" : "lookup_weather",
+      "arguments" : "{\"city\":\"杭州\"}"
+    } ],
+    "inputTokens" : 10,
+    "outputTokens" : 5
+  }, {
+    "text" : [ "杭州", "晴" ],
+    "inputTokens" : 20,
+    "outputTokens" : 6
+  } ],
+  "expect" : {
+    "requests" : [ [ {
+      "role" : "system",
+      "text" : "你是 客服 的智能助手。"
+    }, {
+      "role" : "user",
+      "text" : "你好"
+    } ], [ {
+      "role" : "system",
+      "text" : "你是 客服 的智能助手。"
+    }, {
+      "role" : "user",
+      "text" : "你好"
+    }, {
+      "role" : "assistant",
+      "text" : "我查一下",
+      "toolCalls" : [ {
+        "callId" : "call_1",
+        "name" : "lookup_weather",
+        "arguments" : "{\"city\":\"杭州\"}"
+      } ]
+    }, {
+      "role" : "tool",
+      "text" : "晴",
+      "toolCallId" : "call_1",
+      "toolName" : "lookup_weather"
+    } ] ],
+    "requestTools" : [ [ "lookup_weather" ], [ "lookup_weather" ] ],
+    "events" : [ {
+      "type" : "ping",
+      "data" : "\"\""
+    }, {
+      "type" : "delta",
+      "data" : {
+        "partId" : "p1",
+        "partType" : "text",
+        "text" : "我查"
+      }
+    }, {
+      "type" : "delta",
+      "data" : {
+        "partId" : "p1",
+        "partType" : "text",
+        "text" : "一下"
+      }
+    }, {
+      "type" : "part",
+      "data" : {
+        "id" : "p2",
+        "type" : "tool",
+        "toolCall" : {
+          "name" : "lookup_weather",
+          "status" : 10,
+          "input" : {
+            "city" : "杭州"
+          }
+        }
+      }
+    }, {
+      "type" : "part",
+      "data" : {
+        "id" : "p2",
+        "type" : "tool",
+        "toolCall" : {
+          "name" : "lookup_weather",
+          "status" : 20,
+          "input" : {
+            "city" : "杭州"
+          },
+          "output" : "晴"
+        }
+      }
+    }, {
+      "type" : "delta",
+      "data" : {
+        "partId" : "p3",
+        "partType" : "text",
+        "text" : "杭州"
+      }
+    }, {
+      "type" : "delta",
+      "data" : {
+        "partId" : "p3",
+        "partType" : "text",
+        "text" : "晴"
+      }
+    }, {
+      "type" : "usage",
+      "data" : {
+        "modelId" : 2,
+        "model" : "gpt-4o",
+        "inputTokens" : 30,
+        "outputTokens" : 11,
+        "totalTokens" : 41
+      }
+    }, {
+      "type" : "done",
+      "data" : {
+        "status" : 1
+      }
+    } ],
+    "message" : {
+      "id" : 1024,
+      "status" : 1,
+      "parts" : [ {
+        "id" : "p1",
+        "type" : "text",
+        "text" : "我查一下"
+      }, {
+        "id" : "p2",
+        "type" : "tool",
+        "toolCall" : {
+          "name" : "lookup_weather",
+          "status" : 20,
+          "input" : {
+            "city" : "杭州"
+          },
+          "output" : "晴"
+        }
+      }, {
+        "id" : "p3",
+        "type" : "text",
+        "text" : "杭州晴"
+      } ],
+      "chunkIds" : [ ],
+      "webSearchPages" : [ ],
+      "modelId" : 2,
+      "model" : "gpt-4o",
+      "inputTokens" : 30,
+      "outputTokens" : 11,
+      "totalTokens" : 41
+    },
+    "requestLog" : {
+      "count" : 1,
+      "status" : 20,
+      "inputTokens" : 30,
+      "outputTokens" : 11,
+      "totalTokens" : 41
+    },
+    "toolExecutions" : {
+      "lookup_weather" : 1
+    }
+  }
+}

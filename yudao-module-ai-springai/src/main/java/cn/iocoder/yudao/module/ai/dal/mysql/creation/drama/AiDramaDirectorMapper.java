@@ -22,7 +22,7 @@ public interface AiDramaDirectorMapper extends BaseMapperX<AiDramaDirectorDO> {
                 .eq(AiDramaDirectorDO::getId, id).eq(AiDramaDirectorDO::getRevision, whereRevision));
     }
 
-    default int deleteByProjectId(Long projectId) {
+    default int deleteListByProjectId(Long projectId) {
         return delete(AiDramaDirectorDO::getProjectId, projectId);
     }
 

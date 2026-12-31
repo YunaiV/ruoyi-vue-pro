@@ -4,11 +4,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.Size;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 @Schema(description = "管理后台 - AI 短剧剧本打磨 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class AiDramaScriptPolishReqVO extends AiDramaChatReqVO {
 
     @Schema(description = "打磨意见", requiredMode = Schema.RequiredMode.REQUIRED, example = "结尾加一个反转")

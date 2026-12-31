@@ -42,7 +42,7 @@ public interface AiSkillFileMapper extends BaseMapperX<AiSkillFileDO> {
                 .eq(AiSkillFileDO::getName, name));
     }
 
-    default int deleteBySkillId(Long skillId) {
+    default int deleteListBySkillId(Long skillId) {
         return delete(new LambdaQueryWrapperX<AiSkillFileDO>().eq(AiSkillFileDO::getSkillId, skillId));
     }
 

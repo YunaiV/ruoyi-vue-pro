@@ -33,6 +33,7 @@ import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeRerankR
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai.util.AiKnowledgeUtils;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import javax.annotation.Resource;
@@ -60,6 +61,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.KNOWLEDGE_KEYWORD_INDEX_UNAVAILABLE;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.KNOWLEDGE_SEARCH_FAIL;
@@ -144,6 +146,10 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         when(documentService.getKnowledgeDocumentList(any())).thenAnswer(invocation -> {
             Collection<Long> ids = invocation.getArgument(0);
             return ids.isEmpty() ? new ArrayList<>() : documentMapper.selectByIds(ids);
+        });
+        when(documentService.getKnowledgeDocumentMap(any())).thenAnswer(invocation -> {
+            Collection<Long> ids = invocation.getArgument(0);
+            return ids.isEmpty() ? ImmutableMap.of() : convertMap(documentMapper.selectByIds(ids), AiKnowledgeDocumentDO::getId);
         });
         doAnswer(invocation -> {
             documentMapper.updateRetrievalCountIncrByIds(invocation.getArgument(0));

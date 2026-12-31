@@ -221,6 +221,9 @@ public class AiWriteServiceImpl implements AiWriteService {
         });
     }
 
+    /**
+     * 构建 Prompt：场景内置的系统提示词 + 按模板拼接的用户消息，加上模型参数
+     */
     private Prompt buildPrompt(AiWriteDO write, AiModelDO model) {
         // 1. 构建 message 列表：场景内置的系统提示词 + 按模板拼接的用户消息
         AiWriteTypeEnum type = AiWriteTypeEnum.valueOfType(write.getType());
@@ -229,7 +232,7 @@ public class AiWriteServiceImpl implements AiWriteService {
         chatMessages.add(new UserMessage(buildUserMessage(type, write)));
         // 2. 构建 options 对象
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(model.getPlatform());
-        ChatOptions options = AiChatUtils.buildChatOptions(platform, model.getModel(), model.getTemperature(), model.getMaxTokens());
+        ChatOptions options = AiChatUtils.buildChatOptions(platform, model.getModel(), model.getTemperature(), model.getMaxOutputTokens());
         return new Prompt(chatMessages, options);
     }
 
@@ -273,6 +276,9 @@ public class AiWriteServiceImpl implements AiWriteService {
         }
     }
 
+    /**
+     * 获得字典数据的标签
+     */
     private static String getDictLabel(String dictType, Integer value) {
         return DictFrameworkUtils.parseDictDataLabel(dictType, value);
     }
@@ -285,6 +291,9 @@ public class AiWriteServiceImpl implements AiWriteService {
         writeMapper.deleteById(id);
     }
 
+    /**
+     * 校验写作记录存在
+     */
     @VisibleForTesting
     void validateWriteExists(Long id) {
         if (writeMapper.selectById(id) == null) {

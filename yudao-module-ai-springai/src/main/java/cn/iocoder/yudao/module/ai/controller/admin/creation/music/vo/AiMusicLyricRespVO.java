@@ -5,11 +5,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/**
- * AI 音乐生成歌词 Response VO
- *
- * @author 芋道源码
- */
 @Schema(description = "管理后台 - AI 音乐生成歌词 Response VO")
 @Data
 @NoArgsConstructor

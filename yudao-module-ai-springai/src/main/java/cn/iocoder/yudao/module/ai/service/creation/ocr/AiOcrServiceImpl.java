@@ -16,7 +16,7 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.OcrException;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.OcrModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.OcrPrompt;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
-import cn.iocoder.yudao.module.ai.util.FileTypeUtils;
+import cn.iocoder.yudao.module.ai.util.AiFileTypeUtils;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import javax.annotation.Resource;
 import com.google.common.annotations.VisibleForTesting;
@@ -55,7 +55,7 @@ public class AiOcrServiceImpl implements AiOcrService {
     public AiOcrDO recognizeOcr(Long userId, AiOcrRecognizeReqVO reqVO) {
         // 1.1 下载图片：私有存储时使用预签名地址下载；不限制大小、类型，由识别服务判断
         byte[] content = HttpUtil.downloadBytes(fileApi.presignGetUrlQuietly(reqVO.getFileUrl()));
-        String mimeType = FileTypeUtils.getMineType(content);
+        String mimeType = AiFileTypeUtils.getMineType(content);
         // 1.2 校验模型：模型、密钥的状态、类型、平台，以及密钥格式
         AiModelDO model = modelService.validateModel(reqVO.getModelId());
         OcrModel ocrModel = modelService.getOcrModel(model.getId());
@@ -104,6 +104,9 @@ public class AiOcrServiceImpl implements AiOcrService {
         ocrMapper.deleteById(id);
     }
 
+    /**
+     * 校验识别记录存在，且属于该用户；不属于时同样按不存在处理
+     */
     @VisibleForTesting
     AiOcrDO validateOcrMyExists(Long id, Long userId) {
         AiOcrDO ocr = ocrMapper.selectById(id);
@@ -133,6 +136,9 @@ public class AiOcrServiceImpl implements AiOcrService {
         ocrMapper.deleteById(id);
     }
 
+    /**
+     * 校验识别记录存在
+     */
     @VisibleForTesting
     void validateOcrExists(Long id) {
         if (ocrMapper.selectById(id) == null) {

@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.ai.service.knowledge.search;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.exceptions.ExceptionUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.core.util.StrUtil;
@@ -63,6 +62,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.module.ai.util.AiCommonUtils.getErrorMessage;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
@@ -198,16 +198,16 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
             if (vectorError != null && keywordError != null) {
                 log.warn("[searchKnowledgeChunk][知识库({}) 混合检索两路均失败，向量检索原因({}) 全文检索原因({})]", knowledge.getId(),
                         vectorError.getMessage(), keywordError.getMessage());
-                throw exception(KNOWLEDGE_SEARCH_FAIL, "向量检索与全文检索均失败（向量：" + errorMessage(vectorError)
-                        + "；全文：" + errorMessage(keywordError) + "）");
+                throw exception(KNOWLEDGE_SEARCH_FAIL, "向量检索与全文检索均失败（向量：" + getErrorMessage(vectorError)
+                        + "；全文：" + getErrorMessage(keywordError) + "）");
             }
             if (vectorError != null) {
                 log.warn("[searchKnowledgeChunk][知识库({}) 混合检索的向量路失败，仅返回全文结果]", knowledge.getId(), vectorError);
-                markDegraded(respVO, "向量检索失败，本次仅返回全文检索结果：" + errorMessage(vectorError));
+                markDegraded(respVO, "向量检索失败，本次仅返回全文检索结果：" + getErrorMessage(vectorError));
             }
             if (keywordError != null) {
                 log.warn("[searchKnowledgeChunk][知识库({}) 混合检索的全文路失败，仅返回向量结果]", knowledge.getId(), keywordError);
-                markDegraded(respVO, "全文检索失败，本次仅返回向量检索结果：" + errorMessage(keywordError));
+                markDegraded(respVO, "全文检索失败，本次仅返回向量检索结果：" + getErrorMessage(keywordError));
             }
         }
         // 2.4 实际执行的模式：混合模式单路失败时，为另一路的模式
@@ -308,14 +308,6 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
         respVO.getDegradeReasons().add(reason);
     }
 
-    // TODO @AI：搞到 commonutils 里？ai 里的；
-    /**
-     * 展示给用户的异常消息：有消息时用消息本身（不带类名），没有消息时用异常的类名
-     */
-    private static String errorMessage(Exception ex) {
-        return StrUtil.blankToDefault(ExceptionUtil.getSimpleMessage(ex), ex.getClass().getSimpleName());
-    }
-
     /**
      * 执行一个阶段并记录耗时；执行失败时同样记录
      *
@@ -375,7 +367,7 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
         List<AiKnowledgeVectorHitBO> hits = new ArrayList<>();
         for (Document document : documents) {
             AiKnowledgeChunkDO chunk = chunkByVectorId.get(document.getId());
-            if (chunk != null && ObjUtil.equal(chunk.getKnowledgeId(), knowledge.getId())) {
+            if (chunk != null && ObjUtil.equals(chunk.getKnowledgeId(), knowledge.getId())) {
                 hits.add(AiKnowledgeVectorHitBO.of(chunk.getId(), chunk.getDocumentId(), document.getScore()));
             }
         }
@@ -398,15 +390,14 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
         }
         // 1. 读取分段及其文档
         List<AiKnowledgeChunkDO> chunks = knowledgeChunkService.getKnowledgeChunkList(chunkIds);
-        Map<Long, AiKnowledgeDocumentDO> documents = new HashMap<>();
-        knowledgeDocumentService.getKnowledgeDocumentList(convertSet(chunks, AiKnowledgeChunkDO::getDocumentId))
-                .forEach(document -> documents.put(document.getId(), document));
+        Map<Long, AiKnowledgeDocumentDO> documents = knowledgeDocumentService.getKnowledgeDocumentMap(
+                convertSet(chunks, AiKnowledgeChunkDO::getDocumentId));
         // 2. 只保留有效的
         for (AiKnowledgeChunkDO chunk : chunks) {
             AiKnowledgeDocumentDO document = documents.get(chunk.getDocumentId());
             if (document != null && CommonStatusEnum.isEnable(chunk.getStatus())
-                    && ObjUtil.equal(chunk.getKnowledgeId(), knowledgeId)
-                    && ObjUtil.equal(document.getProcessStatus(), AiKnowledgeProcessStatusEnum.COMPLETED.getValue())) {
+                    && ObjUtil.equals(chunk.getKnowledgeId(), knowledgeId)
+                    && ObjUtil.equals(document.getProcessStatus(), AiKnowledgeProcessStatusEnum.COMPLETED.getValue())) {
                 chunkMap.put(chunk.getId(), chunk);
                 documentMap.put(document.getId(), document);
             }
@@ -493,7 +484,7 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
             neighbors.sort(Comparator.comparingInt(chunk -> Math.abs(chunk.getSort() - item.getSort())));
             int chars = 0;
             for (AiKnowledgeChunkDO neighbor : neighbors) {
-                if (ObjUtil.equal(neighbor.getId(), item.getChunkId()) || hitIds.contains(neighbor.getId())) {
+                if (ObjUtil.equals(neighbor.getId(), item.getChunkId()) || hitIds.contains(neighbor.getId())) {
                     continue; // 命中本身，或已经作为独立命中返回
                 }
                 if (chars + neighbor.getContent().length() > NEIGHBOR_MAX_CHARS) {
@@ -517,7 +508,7 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
         // 1. 找出命中的图片分段
         Set<Long> imageChunkIds = new HashSet<>();
         for (AiKnowledgeChunkSearchRespVO.Item item : items) {
-            if (ObjUtil.equal(item.getSource(), AiKnowledgeChunkSourceEnum.IMAGE.getValue())) {
+            if (ObjUtil.equals(item.getSource(), AiKnowledgeChunkSourceEnum.IMAGE.getValue())) {
                 imageChunkIds.add(item.getChunkId());
             }
         }
@@ -576,7 +567,7 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
         } catch (Exception ex) { // 模型不存在、已禁用等
             log.warn("[rerank][modelId({}) 重排失败({})]", rerankModelId, ex.getMessage());
             boolean notRerankModel = ex instanceof ServiceException
-                    && ObjUtil.equal(((ServiceException) ex).getCode(), MODEL_USE_TYPE_ERROR.getCode());
+                    && ObjUtil.equals(((ServiceException) ex).getCode(), MODEL_USE_TYPE_ERROR.getCode());
             return degradedRerank(ids, topN, notRerankModel ? "所选模型不是重排序模型" : "重排失败");
         }
     }
@@ -597,6 +588,9 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
         return buildRerankResult(hits, true, reason);
     }
 
+    /**
+     * 构建重排结果
+     */
     private static AiKnowledgeRerankRespBO buildRerankResult(List<AiKnowledgeRerankRespBO.Hit> hits,
                                                              boolean degraded, String reason) {
         return new AiKnowledgeRerankRespBO().setHits(hits).setDegraded(degraded).setDegradeReason(reason);

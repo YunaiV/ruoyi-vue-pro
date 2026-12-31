@@ -157,6 +157,7 @@ public class AiOcrServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常：不记录
         assertServiceException(() -> recognizeOcr(png()), OCR_MODEL_PLATFORM_NOT_SUPPORTED, "OPENAI");
+        // 断言
         verifyNoInteractions(ocrMapper);
     }
 
@@ -167,8 +168,10 @@ public class AiOcrServiceImplTest extends BaseMockitoUnitTest {
         PageResult<AiOcrDO> pageResult = new PageResult<>();
         when(ocrMapper.selectPageByUserId(USER_ID, pageParam)).thenReturn(pageResult);
 
-        // 调用，并断言
-        assertSame(pageResult, ocrService.getOcrMyPage(USER_ID, pageParam));
+        // 调用
+        PageResult<AiOcrDO> result = ocrService.getOcrMyPage(USER_ID, pageParam);
+        // 断言
+        assertSame(pageResult, result);
     }
 
     @Test
@@ -176,8 +179,10 @@ public class AiOcrServiceImplTest extends BaseMockitoUnitTest {
         // mock 数据
         AiOcrDO ocr = mockOcr(USER_ID, AiOcrStatusEnum.SUCCESS);
 
-        // 调用，并断言
-        assertSame(ocr, ocrService.getOcrMy(OCR_ID, USER_ID));
+        // 调用
+        AiOcrDO result = ocrService.getOcrMy(OCR_ID, USER_ID);
+        // 断言
+        assertSame(ocr, result);
     }
 
     @Test
@@ -213,6 +218,7 @@ public class AiOcrServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> ocrService.deleteOcrMy(OCR_ID, USER_ID), OCR_NOT_EXISTS);
+        // 断言
         verify(ocrMapper, never()).deleteById(OCR_ID);
     }
 
@@ -223,8 +229,10 @@ public class AiOcrServiceImplTest extends BaseMockitoUnitTest {
         PageResult<AiOcrDO> pageResult = new PageResult<>();
         when(ocrMapper.selectPage(pageReqVO)).thenReturn(pageResult);
 
-        // 调用，并断言
-        assertSame(pageResult, ocrService.getOcrPage(pageReqVO));
+        // 调用
+        PageResult<AiOcrDO> result = ocrService.getOcrPage(pageReqVO);
+        // 断言
+        assertSame(pageResult, result);
     }
 
     @Test
@@ -232,8 +240,10 @@ public class AiOcrServiceImplTest extends BaseMockitoUnitTest {
         // mock 数据：别人的记录，管理端也能查看
         AiOcrDO ocr = mockOcr(OTHER_USER_ID, AiOcrStatusEnum.SUCCESS);
 
-        // 调用，并断言
-        assertSame(ocr, ocrService.getOcr(OCR_ID));
+        // 调用
+        AiOcrDO result = ocrService.getOcr(OCR_ID);
+        // 断言
+        assertSame(ocr, result);
     }
 
     @Test
@@ -251,6 +261,7 @@ public class AiOcrServiceImplTest extends BaseMockitoUnitTest {
     public void testDeleteOcr_notExists() {
         // 调用，并断言异常
         assertServiceException(() -> ocrService.deleteOcr(OCR_ID), OCR_NOT_EXISTS);
+        // 断言
         verify(ocrMapper, never()).deleteById(OCR_ID);
     }
 

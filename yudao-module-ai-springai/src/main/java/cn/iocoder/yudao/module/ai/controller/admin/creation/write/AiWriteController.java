@@ -16,6 +16,7 @@ import javax.annotation.Resource;
 import javax.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,6 +32,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 @Tag(name = "管理后台 - AI 写作翻译")
 @RestController
 @RequestMapping("/ai/write")
+@Validated
 public class AiWriteController {
 
     @Resource
@@ -66,7 +68,7 @@ public class AiWriteController {
     @GetMapping("/page")
     @Operation(summary = "查询写作分页")
     @PreAuthorize("@ss.hasPermission('ai:write:query')")
-    public CommonResult<PageResult<AiWriteRespVO>> getWritePage(@Valid AiWritePageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiWriteRespVO>> getWritePage(@Validated AiWritePageReqVO pageReqVO) {
         PageResult<AiWriteDO> pageResult = writeService.getWritePage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, AiWriteRespVO.class));
     }

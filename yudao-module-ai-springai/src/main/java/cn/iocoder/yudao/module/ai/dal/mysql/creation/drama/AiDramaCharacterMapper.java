@@ -26,7 +26,7 @@ public interface AiDramaCharacterMapper extends BaseMapperX<AiDramaCharacterDO> 
         return selectList(AiDramaCharacterDO::getProjectId, projectIds);
     }
 
-    default int deleteByProjectId(Long projectId) {
+    default int deleteListByProjectId(Long projectId) {
         return delete(AiDramaCharacterDO::getProjectId, projectId);
     }
 

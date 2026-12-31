@@ -7,11 +7,6 @@ import lombok.experimental.Accessors;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * 管理后台 - AI【我的】使用概览 Response VO
- *
- * @author 芋道源码
- */
 @Schema(description = "管理后台 - AI【我的】使用概览 Response VO，只统计当前登录用户")
 @Data
 @Accessors(chain = true)

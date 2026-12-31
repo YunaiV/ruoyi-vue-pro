@@ -41,13 +41,13 @@ public interface AiImageMapper extends BaseMapperX<AiImageDO> {
                 .orderByDesc(AiImageDO::getId));
     }
 
-    default PageResult<AiImageDO> selectPageMy(Long userId, PageParam reqVO) {
+    default PageResult<AiImageDO> selectPageByUserId(Long userId, PageParam reqVO) {
         return selectPage(reqVO, new LambdaQueryWrapperX<AiImageDO>()
                 .eq(AiImageDO::getUserId, userId)
                 .orderByDesc(AiImageDO::getId));
     }
 
-    default PageResult<AiImageDO> selectPage(AiImagePublicPageReqVO pageReqVO) {
+    default PageResult<AiImageDO> selectPageByPublic(AiImagePublicPageReqVO pageReqVO) {
         return selectPage(pageReqVO, new LambdaQueryWrapperX<AiImageDO>()
                 .eq(AiImageDO::getPublicStatus, Boolean.TRUE)
                 .eq(AiImageDO::getStatus, AiImageStatusEnum.SUCCESS.getStatus()) // 只展示已完成的绘图

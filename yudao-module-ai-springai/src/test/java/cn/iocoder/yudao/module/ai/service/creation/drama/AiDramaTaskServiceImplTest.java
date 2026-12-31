@@ -12,13 +12,13 @@ import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaVisualAss
 import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaStatusEnum;
 import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaTaskTypeEnum;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
 import java.time.LocalDateTime;
 import java.util.Collections;
-import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -81,7 +81,7 @@ public class AiDramaTaskServiceImplTest extends BaseMockitoUnitTest {
         when(assetService.getAppearanceTaskPage(any(), any(), isNull())).thenReturn(PageResult.empty());
         when(assetService.getLocationTaskPage(any(), any(), isNull())).thenReturn(PageResult.empty());
         when(assetService.getVisualAssetTaskPage(any(), any(), isNull())).thenReturn(PageResult.empty());
-        when(projectService.getProjectList(any())).thenReturn(ImmutableList.of(
+        when(projectService.getProjectMap(any())).thenReturn(ImmutableMap.of(PROJECT_ID,
                 new AiDramaProjectDO().setId(PROJECT_ID).setUserId(1L).setName("末班地铁")));
         AiDramaTaskPageReqVO reqVO = new AiDramaTaskPageReqVO();
         reqVO.setPageNo(1);

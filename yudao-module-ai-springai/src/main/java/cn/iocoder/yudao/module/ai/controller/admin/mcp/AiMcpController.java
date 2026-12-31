@@ -113,7 +113,9 @@ public class AiMcpController {
         List<AiMcpDO> list = mcpService.getUsableMcpList(getLoginUserId());
         return success(convertList(list, mcp -> new AiMcpRespVO().setId(mcp.getId()).setName(mcp.getName())
                 .setDescription(mcp.getDescription()).setTransport(mcp.getTransport())
-                .setPublicStatus(mcp.getPublicStatus()).setUserId(mcp.getUserId())));
+                .setPublicStatus(mcp.getPublicStatus()).setUserId(mcp.getUserId())
+                .setToolSchemas(filterList(mcp.getToolSchemas(),
+                        tool -> CollUtil.contains(mcp.getAllowedTools(), tool.getName())))));
     }
 
     // ========== MCP 市场 ==========
@@ -127,7 +129,7 @@ public class AiMcpController {
         return success(new PageResult<>(convertList(pageResult.getList(), mcp -> new AiMcpRespVO()
                 .setId(mcp.getId()).setName(mcp.getName()).setDescription(mcp.getDescription())
                 .setTransport(mcp.getTransport()).setCreateTime(mcp.getCreateTime())
-                .setSnapshotTools(filterList(CollUtil.emptyIfNull(mcp.getSnapshotTools()),
+                .setToolSchemas(filterList(mcp.getToolSchemas(),
                         tool -> CollUtil.contains(mcp.getAllowedTools(), tool.getName())))), pageResult.getTotal()));
     }
 
@@ -153,14 +155,13 @@ public class AiMcpController {
         if (mcp == null) {
             return success(null);
         }
-        return success(BeanUtils.toBean(mcp, AiMcpRespVO.class).setHeaders(null).setConfig(null)
-                .setUrl(AiMcpUtils.maskUrl(mcp.getUrl())));
+        return success(removeConnectionConfig(BeanUtils.toBean(mcp, AiMcpRespVO.class)));
     }
 
     @GetMapping("/page")
     @Operation(summary = "查询 MCP 分页", description = "控制台查询：不返回请求头、环境变量等连接配置，地址去除查询参数")
     @PreAuthorize("@ss.hasPermission('ai:mcp:query')")
-    public CommonResult<PageResult<AiMcpRespVO>> getMcpPage(@Valid AiMcpPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiMcpRespVO>> getMcpPage(@Validated AiMcpPageReqVO pageReqVO) {
         return success(buildMcpPage(mcpService.getMcpPage(pageReqVO), null));
     }
 
@@ -179,9 +180,16 @@ public class AiMcpController {
         List<AiAgentDO> agents = filterList(agentService.getAgentListByMcpIds(ids),
                 agent -> userId == null || agentService.isAgentVisible(agent, userId));
         return new PageResult<>(BeanUtils.toBean(pageResult.getList(), AiMcpRespVO.class, mcp ->
-                mcp.setHeaders(null).setConfig(null).setUrl(AiMcpUtils.maskUrl(mcp.getUrl()))
+                removeConnectionConfig(mcp)
                         .setAgentNames(convertList(agents, AiAgentDO::getName, agent -> CollUtil.contains(agent.getMcpIds(), mcp.getId())))),
                 pageResult.getTotal());
+    }
+
+    /**
+     * 去除连接配置：不返回请求头、完整配置（含环境变量），地址去除用户信息、查询参数；用于控制台与列表
+     */
+    private static AiMcpRespVO removeConnectionConfig(AiMcpRespVO mcp) {
+        return mcp.setHeaders(null).setConfig(null).setUrl(AiMcpUtils.maskUrl(mcp.getUrl()));
     }
 
 }

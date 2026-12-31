@@ -26,6 +26,13 @@ public interface AiSkillMapper extends BaseMapperX<AiSkillDO> {
                 .orderByDesc(AiSkillDO::getId));
     }
 
+    default List<AiSkillDO> selectListByUserIdAndName(Long userId, String name) {
+        return selectList(new LambdaQueryWrapperX<AiSkillDO>()
+                .eq(AiSkillDO::getUserId, userId)
+                .eq(AiSkillDO::getName, name)
+                .orderByAsc(AiSkillDO::getId));
+    }
+
     default List<AiSkillDO> selectListByStatusAndOwnerOrPublic(Integer status, Long userId) {
         return selectList(new LambdaQueryWrapperX<AiSkillDO>()
                 .eq(AiSkillDO::getStatus, status)

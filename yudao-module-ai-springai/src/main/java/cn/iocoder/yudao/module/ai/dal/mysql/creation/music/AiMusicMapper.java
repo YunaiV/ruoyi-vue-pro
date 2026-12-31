@@ -70,6 +70,13 @@ public interface AiMusicMapper extends BaseMapperX<AiMusicDO> {
                 .orderByAsc(AiMusicDO::getId), limit);
     }
 
+    default List<AiMusicDO> selectListByProviderIdAndTaskId(Long providerId, String taskId) {
+        return selectList(new LambdaQueryWrapperX<AiMusicDO>()
+                .eq(AiMusicDO::getProviderId, providerId)
+                .eq(AiMusicDO::getTaskId, taskId)
+                .orderByAsc(AiMusicDO::getId));
+    }
+
     default List<AiMusicDO> selectListByStatusAndCreateTimeLt(Collection<Integer> statuses, LocalDateTime createTime) {
         return selectList(new LambdaQueryWrapperX<AiMusicDO>()
                 .in(AiMusicDO::getStatus, statuses)
@@ -87,7 +94,7 @@ public interface AiMusicMapper extends BaseMapperX<AiMusicDO> {
      *
      * @return 影响行数；为 0 表示已被其它执行者拆分
      */
-    default int updateByIdAndUnsplit(Long id, Integer whereStatus, AiMusicDO updateObj) {
+    default int updateByIdAndStatusAndUnsplit(Long id, Integer whereStatus, AiMusicDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<AiMusicDO>()
                 .eq(AiMusicDO::getId, id)
                 .eq(AiMusicDO::getStatus, whereStatus)
@@ -102,7 +109,7 @@ public interface AiMusicMapper extends BaseMapperX<AiMusicDO> {
                 .set(updateObj.getCoverUrl() == null, AiMusicDO::getCoverUrl, null));
     }
 
-    default void updatePlayCountIncr(Long id) {
+    default void updatePlayCountIncrById(Long id) {
         // DONE @AI：incr 不用 +1 这种的（setIncrBy）
         update(null, new LambdaUpdateWrapper<AiMusicDO>()
                 .eq(AiMusicDO::getId, id)

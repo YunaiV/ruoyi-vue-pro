@@ -22,14 +22,10 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.model.zhipu.ZhiPuChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.webserch.AiWebSearchClient;
 import cn.iocoder.yudao.module.ai.framework.ai.core.webserch.baidu.AiBaiduWebSearchClient;
 import cn.iocoder.yudao.module.ai.framework.ai.core.webserch.bocha.AiBoChaWebSearchClient;
+import cn.iocoder.yudao.module.ai.framework.ai.core.webserch.brave.AiBraveWebSearchClient;
 import cn.iocoder.yudao.module.ai.framework.ai.core.webserch.deepseek.AiDeepSeekWebSearchClient;
 import cn.iocoder.yudao.module.ai.framework.ai.core.webserch.keenable.AiKeenableWebSearchClient;
 import cn.iocoder.yudao.module.ai.framework.ai.core.webserch.parallel.AiParallelWebSearchClient;
-import cn.iocoder.yudao.module.ai.tool.function.DirectoryListToolFunction;
-import cn.iocoder.yudao.module.ai.tool.function.UserProfileQueryToolFunction;
-import cn.iocoder.yudao.module.ai.tool.function.WeatherQueryToolFunction;
-import cn.iocoder.yudao.module.ai.tool.method.PersonService;
-import com.google.common.collect.ImmutableList;
 import io.micrometer.observation.ObservationRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ChatModel;
@@ -41,11 +37,8 @@ import org.springframework.ai.embedding.TokenCountBatchingStrategy;
 import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.ai.support.ToolCallbacks;
 import org.springframework.ai.tokenizer.JTokkitTokenCountEstimator;
 import org.springframework.ai.tokenizer.TokenCountEstimator;
-import org.springframework.ai.tool.ToolCallback;
-import org.springframework.ai.tool.function.FunctionToolCallback;
 import org.springframework.ai.vectorstore.milvus.autoconfigure.MilvusServiceClientProperties;
 import org.springframework.ai.vectorstore.milvus.autoconfigure.MilvusVectorStoreProperties;
 import org.springframework.ai.vectorstore.qdrant.autoconfigure.QdrantVectorStoreProperties;
@@ -55,8 +48,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-
-import java.util.List;
 
 /**
  * 芋道 AI 自动配置
@@ -123,21 +114,9 @@ public class AiAutoConfiguration {
         if (StrUtil.isEmpty(properties.getModel())) {
             properties.setModel(DouBaoChatModel.MODEL_DEFAULT);
         }
-        DeepSeekChatModel openAiChatModel = DeepSeekChatModel.builder()
-                .deepSeekApi(DeepSeekApi.builder()
-                        .baseUrl(DouBaoChatModel.BASE_URL)
-                        .completionsPath(DouBaoChatModel.COMPLETE_PATH)
-                        .apiKey(properties.getApiKey())
-                        .build())
-                .options(DeepSeekChatOptions.builder()
-                        .model(properties.getModel())
-                        .temperature(properties.getTemperature())
-                        .maxTokens(properties.getMaxTokens())
-                        .topP(properties.getTopP())
-                        .build())
-                .toolCallingManager(getToolCallingManager())
-                .build();
-        return new DouBaoChatModel(openAiChatModel);
+        return new DouBaoChatModel(buildDeepSeekCompatibleChatModel(DouBaoChatModel.BASE_URL,
+                DouBaoChatModel.COMPLETE_PATH, properties.getApiKey(), properties.getModel(),
+                properties.getTemperature(), properties.getMaxTokens(), properties.getTopP()));
     }
 
     @Bean
@@ -151,20 +130,9 @@ public class AiAutoConfiguration {
         if (StrUtil.isEmpty(properties.getModel())) {
             properties.setModel(SiliconFlowApiConstants.MODEL_DEFAULT);
         }
-        DeepSeekChatModel openAiChatModel = DeepSeekChatModel.builder()
-                .deepSeekApi(DeepSeekApi.builder()
-                        .baseUrl(SiliconFlowApiConstants.DEFAULT_BASE_URL)
-                        .apiKey(properties.getApiKey())
-                        .build())
-                .options(DeepSeekChatOptions.builder()
-                        .model(properties.getModel())
-                        .temperature(properties.getTemperature())
-                        .maxTokens(properties.getMaxTokens())
-                        .topP(properties.getTopP())
-                        .build())
-                .toolCallingManager(getToolCallingManager())
-                .build();
-        return new SiliconFlowChatModel(openAiChatModel);
+        return new SiliconFlowChatModel(buildDeepSeekCompatibleChatModel(SiliconFlowApiConstants.DEFAULT_BASE_URL,
+                SiliconFlowChatModel.COMPLETE_PATH, properties.getApiKey(), properties.getModel(),
+                properties.getTemperature(), properties.getMaxTokens(), properties.getTopP()));
     }
 
     @Bean
@@ -182,21 +150,9 @@ public class AiAutoConfiguration {
             properties.setBaseUrl(HunYuanChatModel.BASE_URL);
         }
         // 创建 DeepSeekChatModel、HunYuanChatModel 对象
-        DeepSeekChatModel openAiChatModel = DeepSeekChatModel.builder()
-                .deepSeekApi(DeepSeekApi.builder()
-                        .baseUrl(properties.getBaseUrl())
-                        .completionsPath(HunYuanChatModel.COMPLETE_PATH)
-                        .apiKey(properties.getApiKey())
-                        .build())
-                .options(DeepSeekChatOptions.builder()
-                        .model(properties.getModel())
-                        .temperature(properties.getTemperature())
-                        .maxTokens(properties.getMaxTokens())
-                        .topP(properties.getTopP())
-                        .build())
-                .toolCallingManager(getToolCallingManager())
-                .build();
-        return new HunYuanChatModel(openAiChatModel);
+        return new HunYuanChatModel(buildDeepSeekCompatibleChatModel(properties.getBaseUrl(),
+                HunYuanChatModel.COMPLETE_PATH, properties.getApiKey(), properties.getModel(),
+                properties.getTemperature(), properties.getMaxTokens(), properties.getTopP()));
     }
 
     @Bean
@@ -232,21 +188,9 @@ public class AiAutoConfiguration {
         if (StrUtil.isEmpty(properties.getModel())) {
             properties.setModel(BaiChuanChatModel.MODEL_DEFAULT);
         }
-        DeepSeekChatModel deepSeekChatModel = DeepSeekChatModel.builder()
-                .deepSeekApi(DeepSeekApi.builder()
-                        .baseUrl(BaiChuanChatModel.BASE_URL)
-                        .apiKey(properties.getApiKey())
-                        .completionsPath(BaiChuanChatModel.COMPLETE_PATH)
-                        .build())
-                .options(DeepSeekChatOptions.builder()
-                        .model(properties.getModel())
-                        .temperature(properties.getTemperature())
-                        .maxTokens(properties.getMaxTokens())
-                        .topP(properties.getTopP())
-                        .build())
-                .toolCallingManager(getToolCallingManager())
-                .build();
-        return new BaiChuanChatModel(deepSeekChatModel);
+        return new BaiChuanChatModel(buildDeepSeekCompatibleChatModel(BaiChuanChatModel.BASE_URL,
+                BaiChuanChatModel.COMPLETE_PATH, properties.getApiKey(), properties.getModel(),
+                properties.getTemperature(), properties.getMaxTokens(), properties.getTopP()));
     }
 
     @Bean
@@ -462,40 +406,11 @@ public class AiAutoConfiguration {
                 return new AiParallelWebSearchClient();
             case KEENABLE:
                 return new AiKeenableWebSearchClient(properties.getApiKey());
+            case BRAVE:
+                return new AiBraveWebSearchClient(properties.getApiKey());
             default:
                 return new AiDeepSeekWebSearchClient(properties.getApiKey());
         }
-    }
-
-    // ========== MCP & 工具相关 ==========
-
-    /**
-     * 参考自 <a href="https://docs.spring.io/spring-ai/reference/api/mcp/mcp-client-boot-starter-docs.html">MCP Server Boot Starter</>
-     */
-    @Bean
-    public List<ToolCallback> toolCallbacks(PersonService personService) {
-        return ImmutableList.copyOf(ToolCallbacks.from(personService));
-    }
-
-    @Bean
-    public ToolCallback directoryListToolCallback(DirectoryListToolFunction function) {
-        return FunctionToolCallback.builder("directory_list", function)
-                .description("列出指定目录的文件列表")
-                .inputType(DirectoryListToolFunction.Request.class).build();
-    }
-
-    @Bean
-    public ToolCallback weatherQueryToolCallback(WeatherQueryToolFunction function) {
-        return FunctionToolCallback.builder("weather_query", function)
-                .description("查询指定城市的天气信息")
-                .inputType(WeatherQueryToolFunction.Request.class).build();
-    }
-
-    @Bean
-    public ToolCallback userProfileQueryToolCallback(UserProfileQueryToolFunction function) {
-        return FunctionToolCallback.builder("user_profile_query", function)
-                .description("用户信息查询")
-                .inputType(UserProfileQueryToolFunction.Request.class).build();
     }
 
 }

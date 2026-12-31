@@ -172,12 +172,12 @@ public class AiKnowledgeChunkServiceImpl implements AiKnowledgeChunkService {
 
         // 3. 删除向量、全文索引（事务提交后才删除），清空图片关联
         knowledgeIndexService.deleteKnowledgeChunkIndexList(chunk.getKnowledgeId(), Collections.singletonList(chunk));
-        knowledgeDocumentImageService.clearKnowledgeDocumentImageChunkIdByChunkIds(Collections.singletonList(id));
+        knowledgeDocumentImageService.updateKnowledgeDocumentImageListChunkIdToNullByChunkIds(Collections.singletonList(id));
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteKnowledgeChunkByDocumentId(Long documentId) {
+    public void deleteKnowledgeChunkListByDocumentId(Long documentId) {
         // 1. 查询需要删除的分段
         List<AiKnowledgeChunkDO> chunks = chunkMapper.selectListByDocumentId(documentId);
         if (CollUtil.isEmpty(chunks)) {
@@ -190,7 +190,7 @@ public class AiKnowledgeChunkServiceImpl implements AiKnowledgeChunkService {
 
         // 3. 删除向量存储中的分段、全文索引（知识库已不存在时仍删除全文索引，事务提交后才删除），清空图片关联
         knowledgeIndexService.deleteKnowledgeChunkIndexList(chunks.get(0).getKnowledgeId(), chunks);
-        knowledgeDocumentImageService.clearKnowledgeDocumentImageChunkIdByChunkIds(chunkIds);
+        knowledgeDocumentImageService.updateKnowledgeDocumentImageListChunkIdToNullByChunkIds(chunkIds);
     }
 
     // ========== 处理链路 ==========
@@ -230,6 +230,9 @@ public class AiKnowledgeChunkServiceImpl implements AiKnowledgeChunkService {
         return chunk;
     }
 
+    /**
+     * 构建待插入的分段：启用、未向量化，并计算 Token 数与内容哈希
+     */
     private AiKnowledgeChunkDO buildChunk(AiKnowledgeDocumentDO document, String content, Integer source, int sort) {
         return new AiKnowledgeChunkDO().setKnowledgeId(document.getKnowledgeId()).setDocumentId(document.getId())
                 .setContent(content).setContentLength(content.length())
@@ -258,6 +261,9 @@ public class AiKnowledgeChunkServiceImpl implements AiKnowledgeChunkService {
         return chunk;
     }
 
+    /**
+     * 校验文档存在
+     */
     @VisibleForTesting
     AiKnowledgeDocumentDO validateDocumentExists(Long documentId) {
         AiKnowledgeDocumentDO document = documentMapper.selectById(documentId);

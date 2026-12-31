@@ -1,0 +1,62 @@
+{
+  "name" : "08-model-error",
+  "description" : "模型在输出部分正文后报错：已生成的正文保留，下发 error，终态为失败",
+  "rounds" : [ {
+    "text" : [ "已经", "输出" ],
+    "error" : "upstream 500"
+  } ],
+  "expect" : {
+    "requests" : [ [ {
+      "role" : "system",
+      "text" : "你是 客服 的智能助手。"
+    }, {
+      "role" : "user",
+      "text" : "你好"
+    } ] ],
+    "requestTools" : [ [ ] ],
+    "events" : [ {
+      "type" : "ping",
+      "data" : "\"\""
+    }, {
+      "type" : "delta",
+      "data" : {
+        "partId" : "p1",
+        "partType" : "text",
+        "text" : "已经"
+      }
+    }, {
+      "type" : "delta",
+      "data" : {
+        "partId" : "p1",
+        "partType" : "text",
+        "text" : "输出"
+      }
+    }, {
+      "type" : "error",
+      "data" : "\"本条回复生成失败\""
+    }, {
+      "type" : "done",
+      "data" : {
+        "status" : 2
+      }
+    } ],
+    "message" : {
+      "id" : 1024,
+      "status" : 2,
+      "parts" : [ {
+        "id" : "p1",
+        "type" : "text",
+        "text" : "已经输出"
+      } ],
+      "chunkIds" : [ ],
+      "webSearchPages" : [ ],
+      "modelId" : 2,
+      "model" : "gpt-4o"
+    },
+    "requestLog" : {
+      "count" : 1,
+      "status" : 30
+    },
+    "toolExecutions" : { }
+  }
+}

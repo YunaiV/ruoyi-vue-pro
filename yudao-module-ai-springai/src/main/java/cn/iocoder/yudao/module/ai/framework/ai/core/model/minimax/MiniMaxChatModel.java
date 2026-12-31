@@ -1,13 +1,9 @@
 package cn.iocoder.yudao.module.ai.framework.ai.core.model.minimax;
 
-import lombok.RequiredArgsConstructor;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.AbstractAiDelegateChatModel;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.ai.chat.model.ChatResponse;
-import org.springframework.ai.chat.prompt.ChatOptions;
-import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.deepseek.DeepSeekChatModel;
-import reactor.core.publisher.Flux;
 
 /**
  * MiniMax {@link ChatModel} 实现类
@@ -15,31 +11,14 @@ import reactor.core.publisher.Flux;
  * @author 芋道源码
  */
 @Slf4j
-@RequiredArgsConstructor
-public class MiniMaxChatModel implements ChatModel {
+public class MiniMaxChatModel extends AbstractAiDelegateChatModel {
 
     public static final String BASE_URL = "https://api.minimaxi.com/v1";
 
     public static final String MODEL_DEFAULT = "MiniMax-M3.1-Flash";
 
-    /**
-     * 兼容 OpenAI 接口，复用 DeepSeek 客户端
-     */
-    private final DeepSeekChatModel deepSeekChatModel;
-
-    @Override
-    public ChatResponse call(Prompt prompt) {
-        return deepSeekChatModel.call(prompt);
-    }
-
-    @Override
-    public Flux<ChatResponse> stream(Prompt prompt) {
-        return deepSeekChatModel.stream(prompt);
-    }
-
-    @Override
-    public ChatOptions getOptions() {
-        return deepSeekChatModel.getOptions();
+    public MiniMaxChatModel(DeepSeekChatModel deepSeekChatModel) {
+        super(deepSeekChatModel);
     }
 
 }

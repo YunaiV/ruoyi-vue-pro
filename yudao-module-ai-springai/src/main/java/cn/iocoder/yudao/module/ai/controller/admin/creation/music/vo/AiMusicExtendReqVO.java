@@ -7,11 +7,6 @@ import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Size;
 import lombok.Data;
 
-/**
- * AI 音乐续写 Request VO
- *
- * @author 芋道源码
- */
 @Schema(description = "管理后台 - AI 音乐续写 Request VO")
 @Data
 public class AiMusicExtendReqVO {

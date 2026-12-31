@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai.controller.admin.creation.write.vo;
 
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.ai.enums.creation.write.AiWriteLanguageEnum;
 import cn.iocoder.yudao.module.ai.enums.creation.write.AiWriteTypeEnum;
@@ -15,8 +16,6 @@ import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Pattern;
 import javax.validation.constraints.Size;
 import lombok.Data;
-
-import java.util.Objects;
 
 import static cn.iocoder.yudao.module.ai.enums.creation.write.AiWriteTypeEnum.*;
 
@@ -171,8 +170,8 @@ public class AiWriteGenerateReqVO {
         if (!isType(TRANSLATE) || sceneParams == null || sceneParams.getTargetLanguage() == null) {
             return true;
         }
-        return !Objects.equals(sceneParams.getTargetLanguage(), AiWriteLanguageEnum.AUTO.getLanguage())
-                && !Objects.equals(sceneParams.getTargetLanguage(), sceneParams.getSourceLanguage());
+        return ObjectUtils.notEqualsAny(sceneParams.getTargetLanguage(), AiWriteLanguageEnum.AUTO.getLanguage(),
+                sceneParams.getSourceLanguage());
     }
 
     private boolean isType(AiWriteTypeEnum... types) {

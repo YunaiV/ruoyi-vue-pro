@@ -8,6 +8,9 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
 import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillDraftOptimizeReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillDraftReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillImportGitReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillImportGitRespVO;
+import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillImportZipPreviewRespVO;
 import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillPageReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillRespVO;
 import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillSaveReqVO;
@@ -75,11 +78,32 @@ public class AiSkillController {
         return success(skillService.createSkillMy(createReqVO, getLoginUserId()));
     }
 
-    @PostMapping("/import-my")
+    @PostMapping("/import-zip-my")
     @Operation(summary = "ZIP 导入【我的】技能", description = "单个 ZIP 对应一个技能，根级必须有 SKILL.md；默认私有")
+    @Parameter(name = "overwrite", description = "我已有同名技能时是否覆盖，覆盖另需 ai:skill:update 权限；没有同名或不覆盖时新建一个", example = "false")
     @PreAuthorize("@ss.hasPermission('ai:skill:create')")
-    public CommonResult<Long> importSkillMy(@RequestParam("file") MultipartFile file) throws IOException {
-        return success(skillService.importSkillMy(file.getBytes(), getLoginUserId()));
+    public CommonResult<Long> importSkillZipMy(@RequestParam("file") MultipartFile file,
+                                               @RequestParam(value = "overwrite", required = false) Boolean overwrite)
+            throws IOException {
+        return success(skillService.importSkillZipMy(file.getBytes(), getLoginUserId(), Boolean.TRUE.equals(overwrite),
+                securityFrameworkService.hasPermission(AiPermissionConstants.SKILL_UPDATE)));
+    }
+
+    @PostMapping("/import-zip-preview-my")
+    @Operation(summary = "解析【我的】技能 ZIP 包", description = "导入前确认用：只校验与解析，不落库")
+    @PreAuthorize("@ss.hasPermission('ai:skill:create')")
+    public CommonResult<AiSkillImportZipPreviewRespVO> previewSkillZipImportMy(@RequestParam("file") MultipartFile file)
+            throws IOException {
+        return success(skillService.previewSkillZipImportMy(file.getBytes(), getLoginUserId()));
+    }
+
+    @PostMapping("/import-git-my")
+    @Operation(summary = "从 Git 导入【我的】技能", description = "一次性拉取指定分支、子目录，不保存仓库地址与访问令牌，不做持续同步；"
+            + "覆盖已有的同名技能另需 ai:skill:update 权限")
+    @PreAuthorize("@ss.hasPermission('ai:skill:create')")
+    public CommonResult<AiSkillImportGitRespVO> importSkillGitMy(@Valid @RequestBody AiSkillImportGitReqVO importReqVO) {
+        return success(skillService.importSkillGitMy(importReqVO, getLoginUserId(),
+                securityFrameworkService.hasPermission(AiPermissionConstants.SKILL_UPDATE)));
     }
 
     @PutMapping("/update-my")
@@ -146,7 +170,7 @@ public class AiSkillController {
     @GetMapping("/page")
     @Operation(summary = "查询技能分页（控制台）")
     @PreAuthorize("@ss.hasPermission('ai:skill:query')")
-    public CommonResult<PageResult<AiSkillRespVO>> getSkillPage(@Valid AiSkillPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiSkillRespVO>> getSkillPage(@Validated AiSkillPageReqVO pageReqVO) {
         return success(buildSkillPage(skillService.getSkillPage(pageReqVO), null));
     }
 

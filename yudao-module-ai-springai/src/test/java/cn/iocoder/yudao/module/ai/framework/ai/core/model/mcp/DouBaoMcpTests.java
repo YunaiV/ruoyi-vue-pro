@@ -9,6 +9,9 @@ import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.method.MethodToolCallbackProvider;
 
+/**
+ * {@link DouBaoChatModel} 调用方法工具的集成测试：依赖真实的模型服务，默认禁用
+ */
 @Disabled
 public class DouBaoMcpTests {
 

@@ -20,9 +20,9 @@ import cn.iocoder.yudao.module.ai.service.knowledge.search.AiKnowledgeSearchServ
 import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeChunkSearchReqBO;
 import cn.iocoder.yudao.module.ai.service.model.AiModelProviderService;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
-import java.util.stream.Collectors;
-import javax.annotation.Resource;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
+import javax.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.document.Document;
@@ -39,7 +39,9 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.stream.Collectors;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -100,6 +102,10 @@ public class AiKnowledgeVectorFlowTest extends BaseDbUnitTest {
         when(documentService.getKnowledgeDocumentList(any())).thenAnswer(invocation -> {
             Collection<Long> ids = invocation.getArgument(0);
             return ids.isEmpty() ? new ArrayList<>() : documentMapper.selectByIds(ids);
+        });
+        when(documentService.getKnowledgeDocumentMap(any())).thenAnswer(invocation -> {
+            Collection<Long> ids = invocation.getArgument(0);
+            return ids.isEmpty() ? ImmutableMap.of() : convertMap(documentMapper.selectByIds(ids), AiKnowledgeDocumentDO::getId);
         });
         doAnswer(invocation -> {
             documentMapper.updateRetrievalCountIncrByIds(invocation.getArgument(0));
@@ -213,7 +219,7 @@ public class AiKnowledgeVectorFlowTest extends BaseDbUnitTest {
     @Test
     public void testDeleteByDocumentRemovesVectors() {
         index(knowledge1, document1, "aaaa bbbb");
-        chunkService.deleteKnowledgeChunkByDocumentId(document1.getId());
+        chunkService.deleteKnowledgeChunkListByDocumentId(document1.getId());
         assertTrue(search(1L, "aaaa bbbb", new AiKnowledgeDO.SearchConfig().setSimilarityThreshold(0D)).isEmpty());
     }
 

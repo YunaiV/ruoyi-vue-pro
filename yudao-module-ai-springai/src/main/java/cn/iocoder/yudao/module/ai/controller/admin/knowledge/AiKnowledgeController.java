@@ -154,7 +154,7 @@ public class AiKnowledgeController {
     @GetMapping("/page")
     @Operation(summary = "查询知识库分页（控制台）", description = "管理员查看租户内全部知识库")
     @PreAuthorize("@ss.hasPermission('ai:knowledge:query')")
-    public CommonResult<PageResult<AiKnowledgeRespVO>> getKnowledgePage(@Valid AiKnowledgePageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiKnowledgeRespVO>> getKnowledgePage(@Validated AiKnowledgePageReqVO pageReqVO) {
         return success(buildKnowledgePage(knowledgeService.getKnowledgePage(pageReqVO), true));
     }
 

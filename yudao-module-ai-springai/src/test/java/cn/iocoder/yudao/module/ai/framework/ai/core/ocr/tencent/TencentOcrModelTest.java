@@ -57,7 +57,6 @@ public class TencentOcrModelTest {
 
         // 调用
         String text = buildModel(API_KEY).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput();
-
         // 断言：结果
         assertEquals("腾讯云\n通用文字识别", text);
         // 断言：请求
@@ -83,8 +82,10 @@ public class TencentOcrModelTest {
         server.enqueue(Response.json(200, "{\"Response\":{\"Error\":{\"Code\":\"FailedOperation.ImageNoText\",\"Message\":\"图片中未检测到文本。\"},"
                 + "\"RequestId\":\"req-tc-2\"}}"));
 
-        // 调用，并断言
-        assertEquals("", buildModel(API_KEY).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput());
+        // 调用
+        String result = buildModel(API_KEY).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput();
+        // 断言
+        assertEquals("", result);
     }
 
     @Test
@@ -158,7 +159,6 @@ public class TencentOcrModelTest {
         modelA.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE));
         modelB.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE));
         modelA.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE));
-
         // 断言
         List<Request> requests = server.requests();
         assertTrue(requests.get(0).header("Authorization").contains("Credential=AKIDaaaa/"));
@@ -203,7 +203,6 @@ public class TencentOcrModelTest {
 
         // 调用
         String text = model.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput();
-
         // 断言：识别出图片中的 YUDAO OCR 2026
         System.out.println("[testCall_live][TencentOcr] " + text);
         String normalized = StrUtil.cleanBlank(text).toUpperCase();

@@ -50,6 +50,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 @Tag(name = "管理后台 - AI 图片生成")
 @RestController
 @RequestMapping("/ai/image")
+@Validated
 @Slf4j
 public class AiImageController {
 
@@ -59,14 +60,14 @@ public class AiImageController {
     @GetMapping("/my-page")
     @Operation(summary = "查询【我的】绘图分页")
     public CommonResult<PageResult<AiImageRespVO>> getImagePageMy(@Validated PageParam pageReqVO) {
-        PageResult<AiImageDO> pageResult = imageService.getImagePageMy(getLoginUserId(), pageReqVO);
+        PageResult<AiImageDO> pageResult = imageService.getImageMyPage(getLoginUserId(), pageReqVO);
         return success(BeanUtils.toBean(pageResult, AiImageRespVO.class, AiImageController::clearMyResp));
     }
 
     @GetMapping("/market-page")
     @Operation(summary = "查询图片市场分页")
     public CommonResult<PageResult<AiImageRespVO>> getImageMarketPage(@Validated AiImagePublicPageReqVO pageReqVO) {
-        PageResult<AiImageDO> pageResult = imageService.getImagePagePublic(pageReqVO);
+        PageResult<AiImageDO> pageResult = imageService.getImagePublicPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, AiImageRespVO.class, AiImageController::clearPublicResp));
     }
 
@@ -115,7 +116,7 @@ public class AiImageController {
     @Parameter(name = "ids", required = true, description = "绘画编号数组", example = "1024,2048")
     public CommonResult<List<AiImageRespVO>> getImageListMyByIds(@RequestParam("ids") List<Long> ids) {
         List<AiImageDO> imageList = imageService.getImageList(ids);
-        imageList.removeIf(item -> !ObjUtil.equal(getLoginUserId(), item.getUserId()));
+        imageList.removeIf(item -> ObjUtil.notEqual(getLoginUserId(), item.getUserId()));
         return success(BeanUtils.toBean(imageList, AiImageRespVO.class, AiImageController::clearMyResp));
     }
 
@@ -186,7 +187,7 @@ public class AiImageController {
     @GetMapping("/page")
     @Operation(summary = "查询绘画分页")
     @PreAuthorize("@ss.hasPermission('ai:image:query')")
-    public CommonResult<PageResult<AiImageRespVO>> getImagePage(@Valid AiImagePageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiImageRespVO>> getImagePage(@Validated AiImagePageReqVO pageReqVO) {
         PageResult<AiImageDO> pageResult = imageService.getImagePage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, AiImageRespVO.class));
     }

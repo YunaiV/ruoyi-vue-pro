@@ -7,12 +7,10 @@ import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Size;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 import org.hibernate.validator.constraints.URL;
 
 @Schema(description = "管理后台 - AI 知识库文档的创建 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class AiKnowledgeDocumentCreateReqVO extends AiKnowledgeChunkRuleReqVO {
 
     @Schema(description = "知识库编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1204")

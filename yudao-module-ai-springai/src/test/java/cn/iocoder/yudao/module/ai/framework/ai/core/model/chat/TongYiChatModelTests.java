@@ -21,7 +21,6 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.document.Document;
 import reactor.core.publisher.Flux;
 
-import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -107,7 +106,7 @@ public class TongYiChatModelTests {
     @Test
     @Disabled("需要可用的 DashScope API 密钥并访问外网，手动执行")
     public void testRerank() {
-        // 准备环境
+        // 准备参数
         RerankModel rerankModel = new DashScopeRerankModel(
                 DashScopeApi.builder()
                         .apiKey(API_KEY)

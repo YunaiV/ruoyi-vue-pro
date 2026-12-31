@@ -38,30 +38,6 @@ public class AiCommonUtilsTest {
     private static final Integer DISABLE = CommonStatusEnum.DISABLE.getStatus();
 
     @Test
-    public void testMaskApiKey() {
-        assertNull(AiCommonUtils.maskApiKey(null));
-        assertEquals("", AiCommonUtils.maskApiKey(""));
-        // 普通密钥：保留前 3 位、后 4 位
-        assertEquals("sk-******wxyz", AiCommonUtils.maskApiKey("sk-abcdefghijklmnopqrstuvwxyz"));
-        // 短密钥：全部隐藏，不泄露任何字符
-        assertEquals("******", AiCommonUtils.maskApiKey("12345678"));
-        // 完整的环境变量占位符原样返回；带默认值的占位符可能含密钥，需要脱敏
-        assertEquals("${OPENAI_API_KEY}", AiCommonUtils.maskApiKey("${OPENAI_API_KEY}"));
-        assertEquals("${O******123}", AiCommonUtils.maskApiKey("${OPENAI_API_KEY:sk-secret-123}"));
-    }
-
-    @Test
-    public void testIsApiKeyUnchanged() {
-        String original = "sk-abcdefghijklmnopqrstuvwxyz";
-        assertTrue(AiCommonUtils.isApiKeyUnchanged(null, original));
-        assertTrue(AiCommonUtils.isApiKeyUnchanged("", original));
-        assertTrue(AiCommonUtils.isApiKeyUnchanged(AiCommonUtils.maskApiKey(original), original));
-        assertFalse(AiCommonUtils.isApiKeyUnchanged("sk-new-key-0000", original));
-        // 原密钥为空时，提交的新密钥生效
-        assertFalse(AiCommonUtils.isApiKeyUnchanged("sk-new-key-0000", null));
-    }
-
-    @Test
     public void testIsResourceUsable() {
         // 公开：所有 Agent 可用
         assertTrue(AiCommonUtils.isResourceUsable(ENABLE, true, 1L, 2L));
@@ -117,17 +93,23 @@ public class AiCommonUtilsTest {
         headers.put("X-Empty", null);
         headers.put(" ", "ignored");
 
-        // 调用，并断言：有会话编号时替换占位符，名称去掉首尾空格，空值转为空串，空名称跳过
+        // 调用
         Map<String, String> withSession = AiCommonUtils.buildRequestHeaders(headers, 42L);
+        // 断言：有会话编号时替换占位符，名称去掉首尾空格，空值转为空串，空名称跳过
         assertEquals(Arrays.asList("X-Provider", "X-Session", "X-Empty"), withSession.keySet().stream().collect(Collectors.toList()));
         assertEquals("provider", withSession.get("X-Provider"));
         assertEquals("s-42", withSession.get("X-Session"));
         assertEquals("", withSession.get("X-Empty"));
-        // 调用，并断言：没有会话编号时跳过带占位符的 Header
+
+        // 调用
         Map<String, String> withoutSession = AiCommonUtils.buildRequestHeaders(headers, null);
+        // 断言：没有会话编号时跳过带占位符的 Header
         assertEquals(Arrays.asList("X-Provider", "X-Empty"), withoutSession.keySet().stream().collect(Collectors.toList()));
-        // 调用，并断言：入参为空时返回空 Map
-        assertTrue(AiCommonUtils.buildRequestHeaders(null, 42L).isEmpty());
+
+        // 调用
+        boolean result = AiCommonUtils.buildRequestHeaders(null, 42L).isEmpty();
+        // 断言：入参为空时返回空 Map
+        assertTrue(result);
         assertTrue(AiCommonUtils.buildRequestHeaders(ImmutableMap.of(), 42L).isEmpty());
     }
 
@@ -241,17 +223,17 @@ public class AiCommonUtilsTest {
     @Test
     public void testResolveSpringPlaceholders_onlySystemEnvironment() {
         try (MockedStatic<SpringUtil> spring = mockStatic(SpringUtil.class)) {
-            // 准备参数：配置文件里的服务端配置，与操作系统环境变量
+            // 配置文件里的服务端配置，与操作系统环境变量
             MockEnvironment environment = environment(ImmutableMap.of("OPENAI_API_KEY", "sk-from-env", "CORP_KEY", "corp-secret"));
             environment.setProperty("spring.datasource.password", "db-secret-pass");
             environment.setProperty("DB_PASSWORD_IN_YAML", "yaml-secret");
             spring.when(() -> SpringUtil.getBean(ConfigurableEnvironment.class)).thenReturn(environment);
 
-            // 调用，并断言：任意环境变量名都可解析，支持默认值
+            // 任意环境变量名都可解析，支持默认值
             assertEquals("sk-from-env", AiCommonUtils.resolveSpringPlaceholders("${OPENAI_API_KEY}"));
             assertEquals("Bearer corp-secret", AiCommonUtils.resolveSpringPlaceholders("Bearer ${CORP_KEY}"));
             assertEquals("dft", AiCommonUtils.resolveSpringPlaceholders("${AI_NOT_DEFINED:dft}"));
-            // 调用，并断言：配置文件里的配置不读取，且错误信息不含配置值
+            // 配置文件里的配置不读取，且错误信息不含配置值
             for (String value : ImmutableList.of("${spring.datasource.password}", "${DB_PASSWORD_IN_YAML}",
                     "${AI_X:${spring.datasource.password}}", "${")) {
                 ServiceException ex = assertThrows(ServiceException.class, () -> AiCommonUtils.resolveSpringPlaceholders(value), value);

@@ -18,9 +18,10 @@ public interface ErrorCodeConstants {
     ErrorCode MODEL_PROVIDER_REMOTE_MODEL_EMPTY = new ErrorCode(1_042_000_005, "远程未返回可用模型");
     ErrorCode MODEL_PROVIDER_URL_EMPTY = new ErrorCode(1_042_000_006, "供应商未配置 API 地址，无法测试或拉取模型");
     ErrorCode MODEL_PROVIDER_HEADERS_INVALID = new ErrorCode(1_042_000_007, "请求 Header 不正确：名称不能为空或重复，合计不超过 2000 字符");
-    ErrorCode MODEL_PROVIDER_API_KEY_REQUIRED = new ErrorCode(1_042_000_008, "密钥不能为空");
     ErrorCode MODEL_PROVIDER_HEADERS_NOT_SUPPORTED = new ErrorCode(1_042_000_009, "平台({})暂不支持自定义请求 Header，请清空供应商的请求 Header");
     ErrorCode MODEL_PROVIDER_URL_NOT_ALLOWED = new ErrorCode(1_042_000_011, "供应商地址不允许：{}");
+    ErrorCode MODEL_PROVIDER_PLATFORM_REASONING_INCOMPATIBLE = new ErrorCode(1_042_000_012,
+            "供应商下的模型({})的思考配置不适用于平台({})，请先调整或清空该模型的思考配置：{}");
 
     // ========== API 模型 1-042-001-000 ==========
     ErrorCode MODEL_NOT_EXISTS = new ErrorCode(1_042_001_000, "模型不存在!");
@@ -40,6 +41,8 @@ public interface ErrorCodeConstants {
     ErrorCode MODEL_USED_BY_KNOWLEDGE = new ErrorCode(1_042_001_015, "模型已被知识库使用，禁止删除");
     ErrorCode MODEL_TYPE_UPDATE_NOT_ALLOWED = new ErrorCode(1_042_001_016, "模型类型不允许修改");
     ErrorCode MODEL_PLATFORM_NOT_MATCH_PROVIDER = new ErrorCode(1_042_001_018, "模型平台({})与所属供应商平台({})不一致");
+    ErrorCode MODEL_CHAT_TOKEN_LIMIT_REQUIRED = new ErrorCode(1_042_001_019, "对话模型的上下文窗口、输出 Token 上限必须填写，且大于 0");
+    ErrorCode MODEL_CHAT_TOKEN_LIMIT_EXCEED_CONTEXT = new ErrorCode(1_042_001_020, "对话模型的输出 Token 上限必须小于上下文窗口");
 
     // ========== API 绘画 1-042-005-000 ==========
     ErrorCode IMAGE_NOT_EXISTS = new ErrorCode(1_042_005_000, "图片不存在!");
@@ -116,14 +119,30 @@ public interface ErrorCodeConstants {
     ErrorCode KNOWLEDGE_KEYWORD_INDEX_REBUILDING = new ErrorCode(1_042_009_411, "全文索引正在重建，请稍后再试");
     ErrorCode KNOWLEDGE_DOCUMENT_IMAGE_NOT_EXISTS = new ErrorCode(1_042_009_420, "文档图片不存在!");
 
-    // ========== AI 工具 1-042-010-000 ==========
-    ErrorCode TOOL_NOT_EXISTS = new ErrorCode(1_042_010_000, "工具不存在");
-    ErrorCode TOOL_NAME_NOT_EXISTS = new ErrorCode(1_042_010_001, "工具({})找不到 Bean");
-
     // ========== AI 工作流 1-042-011-000 ==========
     ErrorCode WORKFLOW_NOT_EXISTS = new ErrorCode(1_042_011_000, "工作流不存在");
     ErrorCode WORKFLOW_CODE_EXISTS = new ErrorCode(1_042_011_001, "工作流标识已存在");
-    ErrorCode WORKFLOW_LLM_NODE_NOT_SUPPORTED = new ErrorCode(1_042_011_002, "旧的大模型（LLM）节点暂无法执行，请移除后再试运行");
+    ErrorCode WORKFLOW_GRAPH_INVALID = new ErrorCode(1_042_011_003, "工作流图不合法：{}");
+    ErrorCode WORKFLOW_EXECUTE_FAIL = new ErrorCode(1_042_011_004, "工作流执行失败：{}");
+    ErrorCode WORKFLOW_NOT_OWNER = new ErrorCode(1_042_011_005, "无权操作该工作流");
+    ErrorCode WORKFLOW_NOT_PUBLISHED = new ErrorCode(1_042_011_006, "工作流还没有发布，请先发布版本");
+    ErrorCode WORKFLOW_VERSION_NOT_EXISTS = new ErrorCode(1_042_011_007, "工作流版本不存在");
+    ErrorCode WORKFLOW_PUBLISH_UNCHANGED = new ErrorCode(1_042_011_008, "草稿与线上版本一致，无需发布");
+    ErrorCode WORKFLOW_PUBLISH_CONFLICT = new ErrorCode(1_042_011_009, "工作流已被其它操作发布，请刷新后重试");
+    ErrorCode WORKFLOW_USED_BY_AGENT = new ErrorCode(1_042_011_010, "工作流已被 Agent 挂载，禁止删除");
+    ErrorCode WORKFLOW_DISABLED = new ErrorCode(1_042_011_100, "工作流已停用，不能运行");
+    ErrorCode WORKFLOW_RUN_NOT_EXISTS = new ErrorCode(1_042_011_101, "运行记录不存在");
+    ErrorCode WORKFLOW_RUN_NOT_RUNNING = new ErrorCode(1_042_011_102, "运行已结束");
+    ErrorCode WORKFLOW_NODE_RUN_NOT_EXISTS = new ErrorCode(1_042_011_103, "节点运行记录不存在：节点没有执行");
+    ErrorCode WORKFLOW_RUN_NOT_WAITING = new ErrorCode(1_042_011_104, "运行不在等待确认：已被处理或已结束");
+    ErrorCode WORKFLOW_RUN_CONFIRM_EXPIRED = new ErrorCode(1_042_011_105, "等待确认已超时，运行已结束");
+    ErrorCode WORKFLOW_RUN_CONFIRM_VALUE_INVALID = new ErrorCode(1_042_011_106, "确认内容不正确：{}");
+    ErrorCode WORKFLOW_WEB_SEARCH_DISABLED = new ErrorCode(1_042_011_107, "网络搜索未启用，请配置 yudao.ai.web-search");
+    ErrorCode WORKFLOW_IMAGE_FAIL = new ErrorCode(1_042_011_108, "生图失败：{}");
+    ErrorCode WORKFLOW_CREATION_FAIL = new ErrorCode(1_042_011_109, "{}失败：{}");
+    ErrorCode WORKFLOW_RUN_NOT_OWNER = new ErrorCode(1_042_011_110, "无权操作该运行记录");
+    ErrorCode WORKFLOW_NODE_DEBUG_NOT_SUPPORTED = new ErrorCode(1_042_011_111, "{}节点不支持单节点试跑");
+    ErrorCode WORKFLOW_NODE_OUTPUT_INVALID = new ErrorCode(1_042_011_112, "模型输出不符合要求：{}"); // 重新调用可能成功，节点配置了重试时按次数重试
 
     // ========== AI PPT 1-042-012-000 ==========
     ErrorCode PPT_NOT_EXISTS = new ErrorCode(1_042_012_000, "PPT 不存在");
@@ -171,8 +190,10 @@ public interface ErrorCodeConstants {
     ErrorCode SKILL_FILE_SIZE_EXCEED = new ErrorCode(1_042_015_110, "单个文件不能超过 {} KB，当前 {} KB");
     ErrorCode SKILL_FILE_TOTAL_SIZE_EXCEED = new ErrorCode(1_042_015_111, "技能文件合计不能超过 {} MB，保存后为 {} KB");
     ErrorCode SKILL_FILE_SKILL_MD_INVALID = new ErrorCode(1_042_015_112, "SKILL.md 头信息不正确：{}");
-    ErrorCode SKILL_IMPORT_INVALID = new ErrorCode(1_042_015_113, "ZIP 导入失败：{}");
+    ErrorCode SKILL_IMPORT_INVALID = new ErrorCode(1_042_015_113, "技能导入失败：{}");
     ErrorCode SKILL_DRAFT_FAIL = new ErrorCode(1_042_015_114, "AI 生成 SKILL.md 失败，请稍后重试");
+
+    // ========== AI 技能（历史编号 1-042-023-000，仅保留已有编号；新增接在 1-042-015-000 段末尾） ==========
     ErrorCode SKILL_NOT_OWNER = new ErrorCode(1_042_023_001, "只能操作自己创建的技能");
     ErrorCode SKILL_USED_BY_AGENT = new ErrorCode(1_042_023_004, "技能已被 Agent 使用，禁止删除");
 
@@ -245,6 +266,18 @@ public interface ErrorCodeConstants {
     ErrorCode AGENT_PRESET_QUESTION_INVALID = new ErrorCode(1_042_019_008, "预设问题最多 {} 条，每条不超过 {} 字");
     ErrorCode AGENT_DRAFT_GENERATE_FAIL = new ErrorCode(1_042_019_009, "生成 Agent 草稿失败：{}");
     ErrorCode AGENT_USED_BY_SESSION = new ErrorCode(1_042_019_010, "Agent 已存在会话，请先停用");
+    ErrorCode AGENT_MAX_TOKENS_EXCEED = new ErrorCode(1_042_019_011, "最大 Token 数不能超过所选模型的上限({})");
+    ErrorCode AGENT_SUB_AGENT_REQUIRED = new ErrorCode(1_042_019_012, "已开启子 Agent，请至少选择一个 Agent");
+    ErrorCode AGENT_TOOL_REQUIRED = new ErrorCode(1_042_019_013, "已开启工具，请至少选择一个工具");
+    ErrorCode AGENT_SENSITIVE_WORD_CONFIG_REQUIRED = new ErrorCode(1_042_019_014, "已开启敏感词过滤，请选择敏感词配置");
+    ErrorCode AGENT_TOOL_CHOICE_NAME_REQUIRED = new ErrorCode(1_042_019_015, "工具选择策略为指定工具，请选择一个工具");
+    ErrorCode AGENT_TOOL_CHOICE_NAME_INVALID = new ErrorCode(1_042_019_016, "指定的工具({})不在已选用的工具中");
+    ErrorCode AGENT_COMPACTION_CONFIG_INVALID = new ErrorCode(1_042_019_017, "上下文压缩参数不正确：{}");
+    ErrorCode AGENT_MODEL_REQUIRED = new ErrorCode(1_042_019_018, "请选择默认供应商与默认模型");
+    ErrorCode AGENT_A2A_CONFIG_INVALID = new ErrorCode(1_042_019_019, "A2A 连接配置不正确：{}");
+    ErrorCode AGENT_A2A_CALL_FAIL = new ErrorCode(1_042_019_020, "调用远端 A2A 智能体失败：{}");
+    ErrorCode AGENT_A2A_NOT_SUPPORTED = new ErrorCode(1_042_019_021, "Agent({}) 是远端 A2A 智能体，不能在这里使用");
+    ErrorCode AGENT_WORKFLOW_REQUIRED = new ErrorCode(1_042_019_022, "已开启工作流，请至少选择一个工作流");
 
     // ========== AI 会话 1-042-020-000 ==========
     ErrorCode SESSION_NOT_EXISTS = new ErrorCode(1_042_020_000, "会话不存在");
@@ -252,6 +285,18 @@ public interface ErrorCodeConstants {
     ErrorCode SESSION_MESSAGE_GENERATING = new ErrorCode(1_042_020_101, "上一条回复仍在生成中，请稍后再发送");
     ErrorCode SESSION_MESSAGE_IMAGE_READ_FAIL = new ErrorCode(1_042_020_102, "读取图片附件({})失败，请重新上传后重试");
     ErrorCode SESSION_WEB_SEARCH_DISABLED = new ErrorCode(1_042_020_103, "当前 Agent 未开启联网搜索");
+    ErrorCode SESSION_MESSAGE_COMPACTING = new ErrorCode(1_042_020_104, "正在整理上下文，请稍后再试");
+    ErrorCode SESSION_MESSAGE_ASK_NOT_PENDING = new ErrorCode(1_042_020_105, "该提问已失效，请直接发送新消息");
+    ErrorCode SESSION_MESSAGE_ASK_ANSWER_INVALID = new ErrorCode(1_042_020_106, "回答无效：{}");
+    ErrorCode SESSION_MESSAGE_ANSWER_SUBMIT_FAIL = new ErrorCode(1_042_020_107, "回答已保存，继续回复的任务提交失败，请重试");
+    ErrorCode SESSION_SUB_AGENT_READ_ONLY = new ErrorCode(1_042_020_108, "子 Agent 会话为只读，请在上层会话中操作");
+    ErrorCode SESSION_MESSAGE_TOOL_CONFIRM_NOT_WAITING = new ErrorCode(1_042_020_109, "该工具调用已不在等待确认：回复没有正常结束，或之后已发送过新消息");
+    ErrorCode SESSION_WORKSPACE_UNAVAILABLE = new ErrorCode(1_042_020_110, "工作空间不可用：{}");
+    ErrorCode SESSION_WORKSPACE_PATH_INVALID = new ErrorCode(1_042_020_111, "路径不正确：{}");
+    ErrorCode SESSION_WORKSPACE_FILE_NOT_EXISTS = new ErrorCode(1_042_020_112, "文件不存在或已被删除");
+    ErrorCode SESSION_WORKSPACE_FILE_OPERATE_FAIL = new ErrorCode(1_042_020_113, "文件操作失败：{}");
+    ErrorCode SESSION_WORKSPACE_ZIP_INVALID = new ErrorCode(1_042_020_114, "压缩包不正确：{}");
+    ErrorCode SESSION_MESSAGE_IMAGE_URL_NOT_SUPPORTED = new ErrorCode(1_042_020_115, "平台({})暂不支持图片链接输入，请去掉图片附件后重试");
 
     // ========== AI MCP 1-042-021-000 ==========
     ErrorCode MCP_NOT_EXISTS = new ErrorCode(1_042_021_000, "MCP 不存在");
@@ -269,6 +314,8 @@ public interface ErrorCodeConstants {
     ErrorCode MCP_URL_NOT_ALLOWED = new ErrorCode(1_042_021_013, "MCP 服务地址不允许：{}");
     ErrorCode MCP_TOOL_NOT_CALLABLE = new ErrorCode(1_042_021_014, "MCP 工具({})当前不可调用：{}");
     ErrorCode MCP_CONNECT_FAILED = new ErrorCode(1_042_021_016, "MCP 连接失败，无法校验允许的工具：{}");
+    ErrorCode MCP_CONFIRM_TOOL_INVALID = new ErrorCode(1_042_021_017, "需确认的工具({})不在允许的工具中");
+    ErrorCode MCP_TOOL_CALL_ERROR = new ErrorCode(1_042_021_018, "MCP 工具({})返回错误：{}");
 
     // ========== AI 长期记忆 1-042-022-000 ==========
     ErrorCode MEMORY_NOT_EXISTS = new ErrorCode(1_042_022_000, "长期记忆不存在");
@@ -276,6 +323,71 @@ public interface ErrorCodeConstants {
     ErrorCode MEMORY_CONTENT_TOO_LONG = new ErrorCode(1_042_022_004, "记忆正文不能超过 {} 个字符，当前 {} 个字符");
 
     // ========== AI 用量分析 1-042-024-000 ==========
-    ErrorCode USAGE_DAYS_INVALID = new ErrorCode(1_042_024_002, "统计天数必须在 1 到 {} 天之间");
+    ErrorCode USAGE_DAYS_INVALID = new ErrorCode(1_042_024_002, "统计天数必须大于 0");
+
+    // ========== AI 沙箱 1-042-025-000 ==========
+    ErrorCode SANDBOX_CONFIG_NOT_EXISTS = new ErrorCode(1_042_025_000, "沙箱配置不存在");
+    ErrorCode SANDBOX_CONFIG_NAME_DUPLICATE = new ErrorCode(1_042_025_001, "已存在同名的沙箱配置({})");
+    ErrorCode SANDBOX_CONFIG_BACKEND_UNSUPPORTED = new ErrorCode(1_042_025_002, "不支持的执行后端({})");
+    ErrorCode SANDBOX_CONFIG_WORKSPACE_ROOT_INVALID = new ErrorCode(1_042_025_004, "工作目录根必须是绝对路径，且不能包含逗号、冒号或 ..");
+    ErrorCode SANDBOX_CONFIG_USER_REQUIRED = new ErrorCode(1_042_025_005, "开启沙箱配置前，请先选择可用用户");
+    ErrorCode SANDBOX_CONFIG_USED_BY_AGENT = new ErrorCode(1_042_025_006, "沙箱配置已被 Agent 使用，禁止删除");
+    ErrorCode SANDBOX_CONFIG_HAS_CONTAINER = new ErrorCode(1_042_025_007, "沙箱配置仍有未回收的容器，请先停用并等待回收后再删除");
+    ErrorCode SANDBOX_CONFIG_NOT_USABLE = new ErrorCode(1_042_025_008, "沙箱配置({})不可用：已停用、未接入或无权使用");
+    ErrorCode SANDBOX_CONFIG_WORKSPACE_ROOT_OUT_OF_BASE = new ErrorCode(1_042_025_010, "工作目录根不可用：{}");
+    ErrorCode SANDBOX_UNAVAILABLE = new ErrorCode(1_042_025_011, "沙箱不可用：{}");
+    ErrorCode SANDBOX_CONFIG_RUNNER_DISABLED = new ErrorCode(1_042_025_012, "服务未开启 Runner（本机、远程），请联系部署管理员开启 yudao.ai.sandbox.runner-enabled");
+    ErrorCode SANDBOX_CONFIG_BACKEND_TYPE_LOCKED = new ErrorCode(1_042_025_013, "执行后端创建后不能修改，请新建沙箱配置");
+    ErrorCode SANDBOX_CONFIG_REMOTE_CREDENTIAL_REQUIRED = new ErrorCode(1_042_025_014, "请填写远程主机的{}");
+
+    // ========== AI 工具 1-042-026-000 ==========
+    ErrorCode TOOL_NOT_EXISTS = new ErrorCode(1_042_026_000, "工具不存在");
+    ErrorCode TOOL_NOT_OWNER = new ErrorCode(1_042_026_001, "只能操作自己创建的工具");
+    ErrorCode TOOL_CODE_DUPLICATE = new ErrorCode(1_042_026_002, "已存在相同标识的工具({})");
+    ErrorCode TOOL_USED_BY_AGENT = new ErrorCode(1_042_026_003, "工具已被 Agent 使用，禁止删除");
+    ErrorCode TOOL_SCHEMA_INVALID = new ErrorCode(1_042_026_004, "{}必须是 JSON 对象");
+    ErrorCode TOOL_BEAN_NOT_EXISTS = new ErrorCode(1_042_026_005, "内置工具的 Bean({})不存在，或不是可用的工具类型");
+    ErrorCode TOOL_EXECUTE_FAIL = new ErrorCode(1_042_026_009, "工具执行失败：{}");
+    ErrorCode TOOL_PUBLIC_CONDITION_NOT_MET = new ErrorCode(1_042_026_010, "工具需处于启用状态才能公开");
+
+    // ========== AI 内容安全 1-042-027-000 ==========
+    ErrorCode SENSITIVE_WORD_CONFIG_NOT_EXISTS = new ErrorCode(1_042_027_000, "敏感词配置不存在");
+    ErrorCode SENSITIVE_WORD_CONFIG_NAME_DUPLICATE = new ErrorCode(1_042_027_001, "已存在同名的敏感词配置({})");
+    ErrorCode SENSITIVE_WORD_CONFIG_USED_BY_AGENT = new ErrorCode(1_042_027_002, "敏感词配置已被 Agent 使用，禁止删除");
+    ErrorCode SENSITIVE_WORD_CONFIG_DISABLED = new ErrorCode(1_042_027_003, "敏感词配置({})已停用");
+    ErrorCode SENSITIVE_WORD_BLOCKED = new ErrorCode(1_042_027_004, "内容包含敏感词，无法发送，请修改后重试");
+
+    // ========== AI Hook 1-042-028-000 ==========
+    ErrorCode HOOK_NOT_EXISTS = new ErrorCode(1_042_028_000, "Hook 不存在");
+    ErrorCode HOOK_NAME_DUPLICATE = new ErrorCode(1_042_028_001, "已存在同名的 Hook({})");
+    ErrorCode HOOK_BUILTIN_READ_ONLY = new ErrorCode(1_042_028_002, "内置 Hook 不能修改、删除");
+    ErrorCode HOOK_USED_BY_AGENT = new ErrorCode(1_042_028_003, "Hook 已被 Agent 使用，禁止删除");
+    ErrorCode HOOK_NOT_USABLE = new ErrorCode(1_042_028_004, "Hook({})不存在或已停用");
+    ErrorCode HOOK_SCRIPT_INVALID = new ErrorCode(1_042_028_006, "Hook 脚本的类需要实现 AiAgentHook 接口");
+
+    // ========== AI 消息渠道 1-042-029-000 ==========
+    ErrorCode CHANNEL_NOT_EXISTS = new ErrorCode(1_042_029_000, "消息渠道不存在");
+    ErrorCode CHANNEL_NOT_OWNER = new ErrorCode(1_042_029_001, "只能操作自己的消息渠道");
+    ErrorCode CHANNEL_NAME_DUPLICATE = new ErrorCode(1_042_029_002, "已存在同名的消息渠道({})");
+    ErrorCode CHANNEL_DISABLE = new ErrorCode(1_042_029_003, "消息渠道({})已停用");
+    ErrorCode CHANNEL_CONFIG_INVALID = new ErrorCode(1_042_029_004, "渠道配置不正确：{}");
+    ErrorCode CHANNEL_SEND_FAIL = new ErrorCode(1_042_029_005, "消息渠道({})推送失败：{}");
+
+    // ========== AI 定时任务 1-042-030-000 ==========
+    ErrorCode AUTOMATION_NOT_EXISTS = new ErrorCode(1_042_030_000, "定时任务不存在");
+    ErrorCode AUTOMATION_CRON_INVALID = new ErrorCode(1_042_030_001, "Cron 表达式不正确");
+    ErrorCode AUTOMATION_INPUT_PAYLOAD_INVALID = new ErrorCode(1_042_030_002, "工作流的触发输入必须是 JSON 对象");
+    ErrorCode AUTOMATION_AGENT_USED = new ErrorCode(1_042_030_003, "Agent 已被定时任务使用，禁止删除");
+    ErrorCode AUTOMATION_WORKFLOW_USED = new ErrorCode(1_042_030_004, "工作流已被定时任务使用，禁止删除");
+    ErrorCode AUTOMATION_LOG_NOT_EXISTS = new ErrorCode(1_042_030_005, "定时任务执行记录不存在");
+    ErrorCode AUTOMATION_EXECUTING = new ErrorCode(1_042_030_006, "定时任务正在执行，请稍后再试");
+    ErrorCode AUTOMATION_AGENT_INPUT_EMPTY = new ErrorCode(1_042_030_007, "Agent 的触发输入不能为空");
+
+    // ========== AI 脚本 1-042-031-000 ==========
+    ErrorCode SCRIPT_TYPE_NOT_SUPPORTED = new ErrorCode(1_042_031_000, "不支持的脚本类型({})");
+    ErrorCode SCRIPT_GROOVY_DISABLED = new ErrorCode(1_042_031_001, "平台未开启 Groovy 脚本，请联系平台管理员开启 yudao.ai.custom-tool.groovy-enabled");
+    ErrorCode SCRIPT_COMPILE_FAIL = new ErrorCode(1_042_031_002, "脚本编译失败：{}");
+    ErrorCode SCRIPT_EXECUTE_FAIL = new ErrorCode(1_042_031_003, "脚本执行失败：{}");
+    ErrorCode SCRIPT_JAVASCRIPT_DISABLED = new ErrorCode(1_042_031_004, "平台未开启 JavaScript 脚本，请联系平台管理员开启 yudao.ai.custom-tool.javascript-enabled");
 
 }

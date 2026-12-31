@@ -13,7 +13,6 @@ import javax.validation.Valid;
 import javax.validation.constraints.AssertTrue;
 import javax.validation.constraints.DecimalMax;
 import javax.validation.constraints.DecimalMin;
-import javax.validation.constraints.Max;
 import javax.validation.constraints.Min;
 import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.NotNull;
@@ -50,7 +49,7 @@ public class AiModelSaveReqVO {
     @Size(max = 1024, message = "模型图标地址不能超过 1024 个字符")
     private String iconUrl;
 
-    @Schema(description = "模型标识", requiredMode = Schema.RequiredMode.REQUIRED, example = "gpt-3.5-turbo-0125")
+    @Schema(description = "模型标识", requiredMode = Schema.RequiredMode.REQUIRED, example = "deepseek-v4-pro")
     @NotEmpty(message = "模型标识不能为空")
     @Size(max = 100, message = "模型标识不能超过 100 个字符")
     private String model;
@@ -79,10 +78,21 @@ public class AiModelSaveReqVO {
     @DecimalMax(value = "2", message = "温度参数不能大于 2")
     private Double temperature;
 
-    @Schema(description = "单条回复的最大 Token 数量", example = "4096")
-    @Min(value = 0, message = "单条回复的最大 Token 数不能小于 0")
-    @Max(value = 8192, message = "单条回复的最大 Token 数不能大于 8192")
-    private Integer maxTokens;
+    @Schema(description = "核采样参数 Top-P；仅对话模型使用，为空时使用厂商默认值", example = "0.9")
+    @DecimalMin(value = "0", message = "Top-P 不能小于 0")
+    @DecimalMax(value = "1", message = "Top-P 不能大于 1")
+    private Double topP;
+
+    @Schema(description = "Top-K 候选词采样参数；仅对话模型使用，为空时使用厂商默认值", example = "40")
+    @Min(value = 1, message = "Top-K 不能小于 1")
+    private Integer topK;
+
+    @Schema(description = "上下文窗口 Token 数；仅对话模型使用，必填且大于 0", example = "128000")
+    private Integer contextTokens;
+
+    @Schema(description = "输出 Token 上限；对话模型必填且大于 0、小于上下文窗口", example = "16384")
+    @Min(value = 0, message = "输出 Token 上限不能小于 0")
+    private Integer maxOutputTokens;
 
     @Schema(description = "输入模态数组，参见 AiModelInputModalityEnum 枚举", example = "[\"text\", \"image\"]")
     @InEnum(AiModelInputModalityEnum.class)
@@ -92,9 +102,6 @@ public class AiModelSaveReqVO {
     @Valid
     private ReasoningConfig reasoningConfig;
 
-    /**
-     * 思考配置
-     */
     @Schema(name = "AiModelReasoningConfigSaveReqVO", description = "管理后台 - AI 模型思考配置")
     @Data
     public static class ReasoningConfig {
@@ -147,9 +154,6 @@ public class AiModelSaveReqVO {
 
     }
 
-    /**
-     * 思考档位
-     */
     @Schema(name = "AiModelReasoningLevelSaveReqVO", description = "管理后台 - AI 模型思考档位")
     @Data
     public static class ReasoningLevel {

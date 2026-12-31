@@ -22,11 +22,11 @@ public interface AiDramaAudioMapper extends BaseMapperX<AiDramaAudioDO> {
                 .orderByAsc(AiDramaAudioDO::getId));
     }
 
-    default int deleteByProjectId(Long projectId) {
+    default int deleteListByProjectId(Long projectId) {
         return delete(AiDramaAudioDO::getProjectId, projectId);
     }
 
-    default int deleteByCharacterId(Long characterId) {
+    default int deleteListByCharacterId(Long characterId) {
         return delete(AiDramaAudioDO::getCharacterId, characterId);
     }
 

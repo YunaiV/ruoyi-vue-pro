@@ -92,7 +92,7 @@ public class AiKnowledgeDoclingClientTest {
             case "/version":
                 respond(exchange, 200, "{\"docling-serve\":\"1.5.0\",\"docling\":\"2.50.0\"}");
                 break;
-            case "/v1/convert/file/async":
+            case "/v1/convert/file/async": {
                 byte[] body = IoUtil.readBytes(exchange.getRequestBody(), false);
                 submittedBodies.add(new String(body, StandardCharsets.ISO_8859_1));
                 int now = activeSubmits.incrementAndGet();
@@ -108,15 +108,18 @@ public class AiKnowledgeDoclingClientTest {
                 }
                 respond(exchange, submitStatus, "{\"task_id\":\"task-1\",\"task_status\":\"pending\"}");
                 break;
-            case "/v1/status/poll/task-1":
+            }
+            case "/v1/status/poll/task-1": {
                 String status = pollSequence[Math.min(pollSequenceIndex++, pollSequence.length - 1)];
                 respond(exchange, 200, "{\"task_id\":\"task-1\",\"task_status\":\"" + status + "\"}");
                 break;
+            }
             case "/v1/result/task-1":
                 respond(exchange, 200, resultBody);
                 break;
             default:
                 respond(exchange, 404, "{}");
+                break;
         }
     }
 

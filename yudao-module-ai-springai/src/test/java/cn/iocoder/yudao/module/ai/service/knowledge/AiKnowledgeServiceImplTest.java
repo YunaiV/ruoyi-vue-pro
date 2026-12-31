@@ -21,10 +21,9 @@ import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeIndexService;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.elasticsearch.AiKnowledgeKeywordIndexer;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
-import java.util.stream.Collectors;
-import javax.annotation.Resource;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
+import javax.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -37,7 +36,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Set;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
@@ -465,9 +464,9 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
         knowledgeService.deleteKnowledgeMy(knowledge.getId(), OWNER_ID);
 
         assertNull(knowledgeMapper.selectById(knowledge.getId()));
-        verify(documentService).deleteKnowledgeDocumentByKnowledgeId(knowledge.getId());
+        verify(documentService).deleteKnowledgeDocumentListByKnowledgeId(knowledge.getId());
         verify(keywordIndexer).deleteKnowledge(knowledge.getId());
-        verify(documentImageService).deleteKnowledgeDocumentImageByKnowledgeId(knowledge.getId());
+        verify(documentImageService).deleteKnowledgeDocumentImageListByKnowledgeId(knowledge.getId());
     }
 
     @Test

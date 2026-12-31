@@ -134,6 +134,9 @@ public class AiRequestLogAdvisor implements CallAdvisor, StreamAdvisor, AutoClos
         return roundKey;
     }
 
+    /**
+     * 把一次模型响应的用量采集到请求日志；已关闭时忽略，采集失败只记录日志
+     */
     private void collect(ChatResponse response, String roundKey) {
         synchronized (createReqDTO) {
             if (closed) {

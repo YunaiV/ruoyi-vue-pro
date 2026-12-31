@@ -6,6 +6,9 @@ import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.NotNull;
 import lombok.Data;
 
+/**
+ * 联网搜索 Request
+ */
 @Data
 public class AiWebSearchRequest {
 

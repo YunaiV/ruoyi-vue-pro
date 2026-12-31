@@ -121,6 +121,9 @@ public class AiAsrServiceImpl implements AiAsrService {
         asrMapper.deleteById(id);
     }
 
+    /**
+     * 校验识别记录存在，且属于该用户；不属于时同样按不存在处理
+     */
     @VisibleForTesting
     AiAsrDO validateAsrMyExists(Long id, Long userId) {
         AiAsrDO asr = asrMapper.selectById(id);
@@ -150,6 +153,9 @@ public class AiAsrServiceImpl implements AiAsrService {
         asrMapper.deleteById(id);
     }
 
+    /**
+     * 校验识别记录存在
+     */
     @VisibleForTesting
     void validateAsrExists(Long id) {
         if (asrMapper.selectById(id) == null) {

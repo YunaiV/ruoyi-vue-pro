@@ -28,9 +28,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
 /**
  * AI 短剧资产 Service 接口
@@ -541,7 +541,7 @@ public interface AiDramaAssetService {
      *
      * @param storyboardIds 分镜编号
      */
-    void deleteStoryboardFrameList(Collection<Long> storyboardIds);
+    void deleteStoryboardFrameListByStoryboardIds(Collection<Long> storyboardIds);
 
     // ========== 音频 ==========
 
