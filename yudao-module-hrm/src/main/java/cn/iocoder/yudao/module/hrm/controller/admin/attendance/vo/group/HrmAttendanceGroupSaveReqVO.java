@@ -40,6 +40,7 @@ import java.util.Set;
 @Data
 public class HrmAttendanceGroupSaveReqVO {
 
+    /** 打卡地点允许选择的有效范围，单位：米 */
     private static final Set<Integer> POINT_RADIUS_VALUES = new HashSet<>(
             Arrays.asList(100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 2000, 3000));
 

@@ -104,8 +104,17 @@ import static org.mockito.Mockito.*;
 @Import({AjDashboardServiceImpl.class, AjReportServiceImpl.class, ValidationAutoConfiguration.class})
 public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
+    /**
+     * 背景图地址
+     */
     private static final String BG_URL = "http://files.test/bg.png";
+    /**
+     * 组件图片地址
+     */
     private static final String WIDGET_URL = "http://files.test/w.png";
+    /**
+     * 外站图片地址
+     */
     private static final String EVIL_URL = "http://evil.example/x.png";
 
     @Resource
@@ -2449,8 +2458,17 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
      * 取数用例默认使用的大屏报表编码，见 setUp
      */
     private static final String CHART_REPORT_CODE = "chart_scr";
+    /**
+     * 报表类型：大屏
+     */
     private static final String SCREEN = "screen";
+    /**
+     * 报表类型：Excel
+     */
     private static final String EXCEL = "excel";
+    /**
+     * 全部报表类型
+     */
     private static final List<String> ALL_TYPES = Arrays.asList(SCREEN, EXCEL, "word", "pdf", "print");
     /**
      * 最小的合法 PNG 文件头（识别格式只看文件头）

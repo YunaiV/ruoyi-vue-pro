@@ -95,6 +95,9 @@ public final class AjWordDocBody {
      * 页码等文档域的区间：customRanges 的 rangeType（CustomRangeType.CUSTOM）、properties.yudaoBlockKind
      */
     static final int RANGE_TYPE_CUSTOM = 5;
+    /**
+     * 自定义区间类型：文档域
+     */
     static final String DOC_FIELD_KIND = "docField";
 
     /**
@@ -102,6 +105,9 @@ public final class AjWordDocBody {
      */
     static final class Ch {
 
+        /**
+         * 字符本身，含段落、表格等结构控制符
+         */
         char c;
         /**
          * 所在的文字样式段（原 textRun 去掉 st、ed），连续的同一段重建为一个 textRun；null 表示没有样式
@@ -111,7 +117,13 @@ public final class AjWordDocBody {
          * 段落（c 为 \r）、分节（\n）、自定义块（\b）
          */
         JSONObject paragraph;
+        /**
+         * 分节符配置
+         */
         JSONObject sectionBreak;
+        /**
+         * 自定义块配置
+         */
         JSONObject customBlock;
         /**
          * 表格编号（c 为表格开始）
@@ -121,8 +133,17 @@ public final class AjWordDocBody {
          * 从这个字符开始、到这个字符结束的自定义区间与装饰
          */
         List<JSONObject> rangeStarts;
+        /**
+         * 在此处结束的自定义区间
+         */
         List<JSONObject> rangeEnds;
+        /**
+         * 在此处开始的装饰
+         */
         List<JSONObject> decorationStarts;
+        /**
+         * 在此处结束的装饰
+         */
         List<JSONObject> decorationEnds;
         /**
          * 在原 dataStream 里的位置；新生成的字符为 -1

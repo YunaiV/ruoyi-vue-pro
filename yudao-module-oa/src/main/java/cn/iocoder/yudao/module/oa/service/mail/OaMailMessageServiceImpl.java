@@ -72,7 +72,13 @@ import static cn.iocoder.yudao.module.oa.enums.ErrorCodeConstants.*;
 @Slf4j
 public class OaMailMessageServiceImpl implements OaMailMessageService {
 
+    /**
+     * 标准文件夹类型与名称的映射
+     */
     private static final Map<String, String> STANDARD_FOLDER_NAMES = new LinkedHashMap<>();
+    /**
+     * 标准文件夹类型，按展示顺序排列
+     */
     private static final List<String> STANDARD_FOLDER_TYPES;
 
     static {

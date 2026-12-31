@@ -7,6 +7,9 @@ package cn.iocoder.yudao.module.bpm.enums;
  */
 public interface DictTypeConstants {
 
+    /**
+     * 流程任务的评论类型
+     */
     String COMMENT_TYPE = "bpm_comment_type";
 
 }

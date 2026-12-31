@@ -43,6 +43,9 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class AjWordTemplateProtocolTest {
 
+    /**
+     * XPath 使用的 Word 命名空间声明
+     */
     private static final String W = "declare namespace w='http://schemas.openxmlformats.org/wordprocessingml/2006/main' ";
 
     /**

@@ -37,6 +37,9 @@ import static org.mockito.Mockito.*;
  */
 class IotDatabaseDataRuleActionTest {
 
+    /**
+     * 目标表名
+     */
     private static final String TABLE_NAME = "iot_device_message";
 
     private IotDatabaseDataRuleAction databaseDataRuleAction;

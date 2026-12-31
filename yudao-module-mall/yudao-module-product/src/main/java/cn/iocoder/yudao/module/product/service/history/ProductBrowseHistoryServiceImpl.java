@@ -21,7 +21,7 @@ import java.util.Collection;
 @Validated
 public class ProductBrowseHistoryServiceImpl implements ProductBrowseHistoryService {
 
-    private static final int USER_STORE_MAXIMUM = 100;
+    /** 每个用户最多保留的浏览记录数量 */ private static final int USER_STORE_MAXIMUM = 100;
 
     @Resource
     private ProductBrowseHistoryMapper browseHistoryMapper;

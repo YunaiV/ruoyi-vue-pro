@@ -18,14 +18,14 @@ definePage({
 })
 
 const { hasAccessByCodes } = useAccess()
-const loading = ref(false) // 列表加载状态
+const loading = ref(false)
 const list = ref<InfraCategoryRespVO[]>([]) // 完整树形列表
 const currentParentId = ref<number>(0) // 当前层级的父节点编号
 const currentList = computed(() => currentParentId.value === 0
   ? list.value
   : findChildren(list.value, currentParentId.value, 'id')) // 当前层级列表
 const breadcrumbRef = ref<InstanceType<typeof Breadcrumb>>() // 面包屑组件引用
-const queryParams = ref<InfraCategoryListReqVO>({}) // 查询参数
+const queryParams = ref<InfraCategoryListReqVO>({})
 
 /** 返回上一页或上一层级 */
 function handleBack() {

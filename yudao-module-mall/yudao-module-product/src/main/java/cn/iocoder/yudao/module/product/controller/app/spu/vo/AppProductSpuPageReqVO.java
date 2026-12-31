@@ -13,8 +13,17 @@ import java.util.List;
 @Data
 public class AppProductSpuPageReqVO extends PageParam {
 
+    /**
+     * 排序字段：价格
+     */
     public static final String SORT_FIELD_PRICE = "price";
+    /**
+     * 排序字段：销量
+     */
     public static final String SORT_FIELD_SALES_COUNT = "salesCount";
+    /**
+     * 排序字段：创建时间
+     */
     public static final String SORT_FIELD_CREATE_TIME = "createTime";
 
     @Schema(description = "商品 SPU 编号数组", example = "1,3,5")

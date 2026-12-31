@@ -4,7 +4,9 @@ import cn.iocoder.yudao.framework.common.enums.TerminalEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.framework.common.validation.Mobile;
+import cn.iocoder.yudao.module.trade.enums.delivery.DeliveryTypeEnum;
 import cn.iocoder.yudao.module.trade.enums.order.TradeOrderStatusEnum;
+import cn.iocoder.yudao.module.trade.enums.order.TradeOrderTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import javax.validation.constraints.Size;
 import lombok.Data;
@@ -33,6 +35,7 @@ public class TradeOrderPageReqVO extends PageParam {
     private String userMobile;
 
     @Schema(description = "配送方式，参见 DeliveryTypeEnum 枚举", example = "1")
+    @InEnum(value = DeliveryTypeEnum.class, message = "配送方式必须是 {value}")
     private Integer deliveryType;
 
     @Schema(description = "发货物流公司编号", example = "1")
@@ -45,6 +48,7 @@ public class TradeOrderPageReqVO extends PageParam {
     private String pickUpVerifyCode;
 
     @Schema(description = "订单类型，参见 TradeOrderTypeEnum 枚举", example = "1")
+    @InEnum(value = TradeOrderTypeEnum.class, message = "订单类型必须是 {value}")
     private Integer type;
 
     @Schema(description = "订单状态，参见 TradeOrderStatusEnum 枚举", example = "10")

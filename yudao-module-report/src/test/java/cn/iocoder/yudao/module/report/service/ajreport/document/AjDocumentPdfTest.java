@@ -119,11 +119,26 @@ import static org.mockito.Mockito.*;
 @Import({AjDocumentServiceImpl.class, AjDocumentExcelHandler.class, AjDocumentWordHandler.class, AjDocumentPdfHandler.class, AjReportServiceImpl.class, AjDocumentController.class, AjDocumentPdfTest.PropertiesConfig.class})
 public class AjDocumentPdfTest extends BaseDbUnitTest {
 
+    /**
+     * 本租户编号
+     */
     private static final Long TENANT_ID = 2L;
+    /**
+     * 其它租户编号
+     */
     private static final Long OTHER_TENANT_ID = 3L;
 
+    /**
+     * 报表编码
+     */
     private static final String REPORT_CODE = "pdf_invoice";
+    /**
+     * 报表类型：PDF
+     */
     private static final String PDF = "pdf";
+    /**
+     * 查询参数
+     */
     private static final String SET_PARAM = "{\"order\":{\"orderNo\":\"A001\"}}";
     /**
      * PDF 快照：字段顺序、空白、未知键按原样保存，读取时逐字节相同

@@ -14,6 +14,9 @@ import org.eclipse.californium.core.server.resources.CoapExchange;
 @Slf4j
 public class IotCoapAuthResource extends CoapResource {
 
+    /**
+     * 资源路径：设备认证
+     */
     public static final String PATH = "auth";
 
     private final IotCoapAuthHandler authHandler;

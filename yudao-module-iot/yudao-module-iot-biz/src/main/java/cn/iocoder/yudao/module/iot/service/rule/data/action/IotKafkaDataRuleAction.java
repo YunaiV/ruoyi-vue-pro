@@ -29,6 +29,9 @@ import java.util.concurrent.TimeUnit;
 public class IotKafkaDataRuleAction extends
         IotDataRuleCacheableAction<IotDataSinkKafkaConfig, KafkaTemplate<String, String>> {
 
+    /**
+     * 等待发送结果的超时时间
+     */
     private static final Duration SEND_TIMEOUT = Duration.ofSeconds(10);
 
     @Override

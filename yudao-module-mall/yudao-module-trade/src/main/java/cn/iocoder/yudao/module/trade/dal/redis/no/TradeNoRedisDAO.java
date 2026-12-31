@@ -18,8 +18,11 @@ import java.time.LocalDateTime;
 @Repository
 public class TradeNoRedisDAO {
 
-    public static final String TRADE_ORDER_NO_PREFIX = "o";
+    /** 交易订单流水号的前缀 */ public static final String TRADE_ORDER_NO_PREFIX = "o";
 
+    /**
+     * 售后订单流水号的前缀
+     */
     public static final String AFTER_SALE_NO_PREFIX = "r";
 
     @Resource

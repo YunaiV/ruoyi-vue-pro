@@ -47,6 +47,9 @@ import static cn.iocoder.yudao.module.ai.service.workflow.graph.AiWorkflowRunGra
 @Slf4j
 public class AiWorkflowSpeechNodeHandler implements AiWorkflowNodeHandler {
 
+    /**
+     * 节点名称，用于错误信息
+     */
     private static final String NAME = "语音合成";
 
     @Resource

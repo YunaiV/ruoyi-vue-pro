@@ -50,7 +50,7 @@ public class DateUtils {
         ZonedDateTime zonedDateTime = date.atZone(ZoneId.systemDefault());
         // 本地时间线 LocalDateTime 到即时时间线 Instant 时间戳
         Instant instant = zonedDateTime.toInstant();
-        // UTC时间(世界协调时间,UTC + 00:00)转北京(北京,UTC + 8:00)时间
+        // UTC 时间（世界协调时间，UTC + 00:00）转北京时间（UTC + 8:00）
         return Date.from(instant);
     }
 
@@ -66,7 +66,7 @@ public class DateUtils {
         }
         // 转为时间戳
         Instant instant = date.toInstant();
-        // UTC时间(世界协调时间,UTC + 00:00)转北京(北京,UTC + 8:00)时间
+        // UTC 时间（世界协调时间，UTC + 00:00）转北京时间（UTC + 8:00）
         return LocalDateTime.ofInstant(instant, ZoneId.systemDefault());
     }
 

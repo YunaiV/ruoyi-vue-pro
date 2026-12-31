@@ -87,11 +87,26 @@ import static cn.iocoder.yudao.module.hrm.enums.LogRecordConstants.HRM_SALARY_MO
 @Validated
 public class HrmSalaryMonthEmployeeRecordServiceImpl implements HrmSalaryMonthEmployeeRecordService {
 
+    /**
+     * 计入应发工资的父级工资项编码
+     */
     private static final Set<Integer> EXPECTED_PAY_PARENT_CODES = new HashSet<>(Arrays.asList(
             10, 20, 30, 40, 50, 60, 70, 80, 90, 130, 140, 180, 200));
+    /**
+     * 代扣代缴的父级工资项编码
+     */
     private static final Integer WITHHOLDING_PARENT_CODE = 100;
+    /**
+     * 税后补发的父级工资项编码
+     */
     private static final Integer AFTER_TAX_ADD_PARENT_CODE = 150;
+    /**
+     * 税后补扣的父级工资项编码
+     */
     private static final Integer AFTER_TAX_DEDUCT_PARENT_CODE = 160;
+    /**
+     * 特殊计税的父级工资项编码
+     */
     private static final Integer SPECIAL_TAX_PARENT_CODE = 170;
 
     @Resource
@@ -862,10 +877,25 @@ public class HrmSalaryMonthEmployeeRecordServiceImpl implements HrmSalaryMonthEm
     @AllArgsConstructor
     private static class SalaryBaseAmounts {
 
+        /**
+         * 应发工资
+         */
         private final BigDecimal expectedPaySalary;
+        /**
+         * 应税收入
+         */
         private final BigDecimal taxableIncome;
+        /**
+         * 减除费用前的应税金额
+         */
         private final BigDecimal taxableBeforeThreshold;
+        /**
+         * 本期专项扣除
+         */
         private final BigDecimal currentSpecialDeduction;
+        /**
+         * 税后补发、补扣的调整金额
+         */
         private final BigDecimal afterTaxAdjustment;
 
     }
@@ -874,10 +904,25 @@ public class HrmSalaryMonthEmployeeRecordServiceImpl implements HrmSalaryMonthEm
     @AllArgsConstructor
     private static class SalaryComputeResult {
 
+        /**
+         * 应发工资
+         */
         private final BigDecimal expectedPaySalary;
+        /**
+         * 应税工资
+         */
         private final BigDecimal taxableSalary;
+        /**
+         * 个人所得税
+         */
         private final BigDecimal personalTax;
+        /**
+         * 实发工资
+         */
         private final BigDecimal realPaySalary;
+        /**
+         * 各工资项的计算结果
+         */
         private final List<HrmSalaryOptionValueVO> optionValues;
 
     }

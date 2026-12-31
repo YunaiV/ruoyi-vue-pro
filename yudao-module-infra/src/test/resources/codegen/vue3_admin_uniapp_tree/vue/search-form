@@ -13,14 +13,13 @@ const formData = reactive({
   name: undefined as string | undefined,
 }) // 搜索表单数据
 
-/** 生成搜索提示 */
 const placeholder = computed(() => {
   const conditions: string[] = []
   if (formData.name) {
     conditions.push(`名字:${formData.name}`)
   }
   return conditions.length > 0 ? conditions.join(' | ') : '搜索分类'
-})
+}) // 搜索提示
 
 /** 提交搜索条件 */
 function handleSearch() {

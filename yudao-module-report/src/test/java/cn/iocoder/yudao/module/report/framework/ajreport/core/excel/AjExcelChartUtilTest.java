@@ -88,7 +88,13 @@ public class AjExcelChartUtilTest {
         return new ArrayList<>(JSON.parseArray(json).toJavaList(JSONObject.class));
     }
 
+    /**
+     * 数字类型的分数单元格
+     */
     private static final String SCORE_NUMBER = "{\"r\":1,\"c\":1,\"v\":{\"v\":\"#{s.score}\",\"m\":\"#{s.score}\"}}";
+    /**
+     * 文本类型的分数单元格
+     */
     private static final String SCORE_TEXT = "{\"r\":1,\"c\":1,\"v\":{\"v\":\"#{s.text}\",\"m\":\"#{s.text}\",\"ct\":{\"fa\":\"@\",\"t\":\"s\"}}}";
 
     private List<JSONObject> expand(List<JSONObject> sheets) {
@@ -250,6 +256,9 @@ public class AjExcelChartUtilTest {
     @Nested
     class PairingTest {
 
+        /**
+         * 数据集 Service
+         */
         private AjDataSetService dataSetService;
 
         @BeforeEach
@@ -291,7 +300,13 @@ public class AjExcelChartUtilTest {
             return new ArrayList<>(JSON.parseArray(json).toJavaList(JSONObject.class));
         }
 
+        /**
+         * 不勾选首行、首列作为标题的配置
+         */
         private final String CHECK_NONE = "{\"exits\":false,\"range\":[0,0]}";
+        /**
+         * 勾选首行或首列作为标题的配置
+         */
         private final String CHECK_FIRST = "{\"exits\":true,\"range\":[0,0]}";
 
         /**
@@ -341,8 +356,14 @@ public class AjExcelChartUtilTest {
                     + text(2, 0, "乙") + "," + number(2, 1, 50) + "," + number(2, 2, 4);
         }
 
+        /**
+         * 静态的表格数据
+         */
         private final String STATIC_DATA = "[[{\"v\":\"姓名\"},{\"v\":\"分数\"},{\"v\":\"加分\"}],"
                 + "[{\"v\":\"甲\"},{\"v\":80},{\"v\":3}],[{\"v\":\"乙\"},{\"v\":50},{\"v\":4}]]";
+        /**
+         * 系列与类目互换的配置
+         */
         private final String SWAPPED = "{\"0\":1,\"1\":0,\"length\":2}";
 
         private List<JSONObject> preview(List<JSONObject> sheets) {
@@ -587,6 +608,9 @@ public class AjExcelChartUtilTest {
     @Nested
     class ReviewTest {
 
+        /**
+         * 数据集 Service
+         */
         private AjDataSetService dataSetService;
 
         @BeforeEach
@@ -602,7 +626,13 @@ public class AjExcelChartUtilTest {
             Mockito.when(dataSetService.getDataSetDataPage(eq("one"), any())).thenReturn(new PageResult<>(one, 0L));
         }
 
+        /**
+         * 不勾选首行、首列作为标题的配置
+         */
         private final String CHECK_NONE = "{\"exits\":false,\"range\":[0,0]}";
+        /**
+         * 勾选首行或首列作为标题的配置
+         */
         private final String CHECK_FIRST = "{\"exits\":true,\"range\":[0,0]}";
 
         /**

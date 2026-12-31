@@ -760,9 +760,21 @@ public class AjWordPdfWriterTest {
      */
     private static final class Doc {
 
+        /**
+         * 正文字符流（dataStream）
+         */
         private final StringBuilder stream = new StringBuilder();
+        /**
+         * 段落结构，记录各段结束位置
+         */
         private final JSONArray paragraphs = new JSONArray();
+        /**
+         * 文档中的表格
+         */
         private final JSONArray tables = new JSONArray();
+        /**
+         * 文档中的自定义块
+         */
         private final JSONArray customBlocks = new JSONArray();
 
         /**

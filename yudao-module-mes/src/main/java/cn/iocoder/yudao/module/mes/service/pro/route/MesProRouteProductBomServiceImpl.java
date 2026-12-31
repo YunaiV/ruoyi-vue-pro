@@ -119,11 +119,11 @@ public class MesProRouteProductBomServiceImpl implements MesProRouteProductBomSe
     }
 
     /**
-     * 校验物料存在，且属于产品的 BOM
+     * 校验物料存在且启用，且属于产品的 BOM
      */
     @VisibleForTesting
     void validateBomItemBelongsToProduct(Long productId, Long itemId) {
-        itemService.validateItemExists(itemId);
+        itemService.validateItemExistsAndEnable(itemId);
         if (!CollUtil.anyMatch(productBomService.getProductBomListByItemId(productId),
                 productBom -> ObjUtil.equal(productBom.getBomItemId(), itemId))) {
             throw exception(MD_PRODUCT_BOM_ITEM_INVALID);

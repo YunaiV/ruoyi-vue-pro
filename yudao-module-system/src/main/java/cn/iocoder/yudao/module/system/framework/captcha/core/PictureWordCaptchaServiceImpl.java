@@ -35,8 +35,17 @@ public class PictureWordCaptchaServiceImpl extends AbstractCaptchaService {
      */
     private static final Integer LENGTH = 4;
 
+    /**
+     * 图片宽度，单位：像素
+     */
     private static final int WIDTH = 120;
+    /**
+     * 图片高度，单位：像素
+     */
     private static final int HEIGHT = 40;
+    /**
+     * 干扰线数量
+     */
     private static final int LINES = 10;
 
     @Override

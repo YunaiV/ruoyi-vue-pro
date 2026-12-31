@@ -564,7 +564,13 @@ public class AiFfmpegUtils {
          * 时长（秒）
          */
         private double duration;
+        /**
+         * 宽度，单位：像素
+         */
         private int width;
+        /**
+         * 高度，单位：像素
+         */
         private int height;
         /**
          * 帧率

@@ -245,7 +245,7 @@ public class AjXlsPdfWriterTest {
     }
 
     /**
-     * 同源：没有 ht 时居中，显式 ht=0/1/2 为居中、左、右；没有 fs 时 10pt。xlsx 的工作簿不受影响（没有 ht 左对齐，POI 默认字号）
+     * 同源：没有 ht 时居中，显式 ht = 0/1/2 为居中、左、右；没有 fs 时 10pt。xlsx 的工作簿不受影响（没有 ht 左对齐，POI 默认字号）
      */
     @Test
     public void testWrite_alignmentAndDefaultFontSize_sameAsSource() throws IOException {

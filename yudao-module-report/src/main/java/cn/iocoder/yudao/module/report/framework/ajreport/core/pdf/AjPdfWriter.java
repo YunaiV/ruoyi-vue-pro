@@ -91,6 +91,9 @@ public final class AjPdfWriter {
      * 快照的 schema、schemaVersion，同 yudao-univer 的 UNIVER_PDF_SCHEMA、UNIVER_PDF_SCHEMA_VERSION
      */
     public static final String SCHEMA = "univer-pdf-unit";
+    /**
+     * 支持的模板结构版本
+     */
     public static final int SCHEMA_VERSION = 1;
 
     /**
@@ -128,6 +131,9 @@ public final class AjPdfWriter {
      * A4，同 yudao-univer 的 PDF_PAGE_PRESETS.A4
      */
     private static final float DEFAULT_PAGE_WIDTH = 595.28f;
+    /**
+     * 默认的页面高度（A4），单位：pt
+     */
     private static final float DEFAULT_PAGE_HEIGHT = 841.89f;
     /**
      * 文字默认颜色，同 yudao-univer 的 { r: 0.12, g: 0.14, b: 0.16 }
@@ -149,21 +155,42 @@ public final class AjPdfWriter {
      * 公开输出时底图页渲染的分辨率、JPEG 质量
      */
     private static final float PUBLIC_BASE_DPI = 144;
+    /**
+     * 匿名分享底图的 JPEG 压缩质量
+     */
     private static final float PUBLIC_BASE_JPEG_QUALITY = 0.9f;
     /**
      * 公开输出时底图页位图的像素上限（总数、单边）：超大页面降低分辨率，A4 ~ A1 仍是 {@link #PUBLIC_BASE_DPI}
      */
     static final long PUBLIC_BASE_MAX_PIXELS = 4096L * 4096;
+    /**
+     * 匿名分享底图的最大边长，单位：像素
+     */
     static final int PUBLIC_BASE_MAX_SIDE = 16384;
 
+    /**
+     * PDF 的 data URL 格式
+     */
     private static final Pattern PDF_DATA_URI = Pattern.compile("^data:application/pdf(;[^,]*)?;base64,(.+)$", Pattern.DOTALL);
+    /**
+     * 图片的 data URL 格式
+     */
     private static final Pattern IMAGE_DATA_URI = Pattern.compile("^data:image/([a-zA-Z0-9+.-]+);base64,(.+)$", Pattern.DOTALL);
+    /**
+     * 页码占位符
+     */
     private static final Pattern PAGE_TOKEN = Pattern.compile("\\{\\{\\s*page\\s*}}", Pattern.CASE_INSENSITIVE);
+    /**
+     * 总页数占位符
+     */
     private static final Pattern TOTAL_PAGES_TOKEN = Pattern.compile("\\{\\{\\s*totalPages\\s*}}", Pattern.CASE_INSENSITIVE);
     /**
      * 表格分页时每页都画的页码文本，同 yudao-univer tableFlowPlan 的 isPageTokenBanner（区分大小写）
      */
     private static final Pattern PAGE_TOKEN_BANNER = Pattern.compile("\\{\\{\\s*(?:page|totalPages)\\s*}}");
+    /**
+     * 十六进制颜色的格式
+     */
     private static final Pattern HEX_COLOR = Pattern.compile("^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$");
     /**
      * 不能放在行首的标点，同 AjWordPdfWriter
@@ -1227,9 +1254,21 @@ public final class AjPdfWriter {
      */
     private static final class Frame {
 
+        /**
+         * 页面左边的 PDF 横坐标
+         */
         private final float originX;
+        /**
+         * 页面顶边的 PDF 纵坐标
+         */
         private final float originTop;
+        /**
+         * 当前页码
+         */
         private final int pageNumber;
+        /**
+         * 总页数
+         */
         private final int totalPages;
 
         private Frame(float originX, float originTop, int pageNumber, int totalPages) {

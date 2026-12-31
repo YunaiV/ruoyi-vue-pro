@@ -182,8 +182,9 @@ async function handleDelete(id: number) {
 }
 #if ($table.templateType != 2 && $deleteBatchEnable)
 
-/** 记录勾选的${table.classComment}编号 */
 const checkedIds = ref<number[]>([])
+
+/** 记录勾选的${table.classComment}编号 */
 function handleRowCheckboxChange(records: ${respVOType}[]) {
   checkedIds.value = records.map((item) => item.id!)
 }
@@ -227,8 +228,9 @@ async function handleExport() {
 ## 特殊：主子表专属逻辑
 #if ( $table.templateType == 11 )
 
-/** 选中${table.classComment}，联动下方子表 */
 const currentRow = ref<${respVOType}>()
+
+/** 选中${table.classComment}，联动下方子表 */
 function handleCurrentChange(row: ${respVOType} | null) {
   currentRow.value = row ?? undefined
 }
@@ -236,14 +238,17 @@ function handleCurrentChange(row: ${respVOType} | null) {
 ## 特殊：树表专属逻辑
 #if ( $table.templateType == 2 )
 
-/** 展开或折叠全部${table.classComment} */
 const tableRef = ref<TableInstance>()
 const isExpandAll = ref(true) // 是否展开，默认全部展开
+
+/** 展开或折叠全部${table.classComment} */
 function handleToggleExpandAll() {
   isExpandAll.value = !isExpandAll.value
   // 逐个切换父节点，不重建表格
   eachTree(list.value, (row: ${respVOType}) => {
-    if (!row.children?.length) return
+    if (!row.children?.length) {
+      return
+    }
     tableRef.value?.toggleRowExpansion(row, isExpandAll.value)
   })
 }

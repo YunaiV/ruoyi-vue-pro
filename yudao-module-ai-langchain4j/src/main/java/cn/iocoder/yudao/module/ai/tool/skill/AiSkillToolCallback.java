@@ -43,6 +43,9 @@ public class AiSkillToolCallback implements AiToolCallback {
      */
     public static final int SKILL_PROMPT_MAX_LENGTH = 2000;
 
+    /**
+     * 入参 JSON Schema
+     */
     private static final String INPUT_SCHEMA = "{\n"
             + "  \"type\": \"object\",\n"
             + "  \"properties\": {\n"

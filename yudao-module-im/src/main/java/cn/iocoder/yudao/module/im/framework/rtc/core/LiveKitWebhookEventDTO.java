@@ -59,9 +59,21 @@ public class LiveKitWebhookEventDTO {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class RoomInfo {
 
+        /**
+         * 房间的会话编号
+         */
         private String sid;
+        /**
+         * 房间名称
+         */
         private String name;
+        /**
+         * 创建时间，单位：秒
+         */
         private Long creationTime;
+        /**
+         * 参与者人数
+         */
         private Integer numParticipants;
 
     }
@@ -70,12 +82,21 @@ public class LiveKitWebhookEventDTO {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class ParticipantInfo {
 
+        /**
+         * 参与者的会话编号
+         */
         private String sid;
         /**
          * 用户身份：签 token 时写入 userId 字符串，后续支持多端会拼成 userId#terminal
          */
         private String identity;
+        /**
+         * 参与者名称
+         */
         private String name;
+        /**
+         * 加入时间，单位：秒
+         */
         private Long joinedAt;
 
     }

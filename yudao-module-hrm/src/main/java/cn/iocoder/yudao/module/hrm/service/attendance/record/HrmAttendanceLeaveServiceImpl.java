@@ -45,6 +45,9 @@ import static cn.iocoder.yudao.module.hrm.enums.ErrorCodeConstants.ATTENDANCE_LE
 @Validated
 public class HrmAttendanceLeaveServiceImpl implements HrmAttendanceLeaveService {
 
+    /**
+     * 请假审批对应的 BPM 流程定义 KEY
+     */
     public static final String LEAVE_PROCESS_KEY = "hrm_attendance_leave";
 
     @Resource

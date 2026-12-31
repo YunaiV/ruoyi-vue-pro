@@ -353,8 +353,17 @@ public class AiKnowledgeMarkdownQaSplitter extends AiTextSplitter {
     @AllArgsConstructor
     private static class QaPair {
 
+        /**
+         * 问题
+         */
         String question;
+        /**
+         * 答案
+         */
         String answer;
+        /**
+         * 问答的完整文本
+         */
         String fullText;
 
     }

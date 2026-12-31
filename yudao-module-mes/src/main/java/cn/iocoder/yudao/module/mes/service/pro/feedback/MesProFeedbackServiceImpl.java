@@ -260,8 +260,8 @@ public class MesProFeedbackServiceImpl implements MesProFeedbackService {
      */
     @VisibleForTesting
     MesProTaskDO validateFeedbackData(MesProFeedbackSaveReqVO reqVO) {
-        // 1. 校验工作站存在
-        MesMdWorkstationDO workstation = workstationService.validateWorkstationExists(reqVO.getWorkstationId());
+        // 1. 校验工作站存在且启用，并与工序匹配
+        MesMdWorkstationDO workstation = workstationService.validateWorkstationExistsAndEnable(reqVO.getWorkstationId());
         if (ObjUtil.notEqual(workstation.getProcessId(), reqVO.getProcessId())) {
             throw exception(PRO_WORKSTATION_PROCESS_MISMATCH);
         }

@@ -111,7 +111,7 @@ public class ImGroupServiceImpl implements ImGroupService {
         groupMapper.insert(group);
         // 2.2 创建者作为 OWNER 入群
         groupMemberService.addGroupMember(group.getId(), userId, ImGroupMemberRoleEnum.OWNER.getRole());
-        // 2.3 批量添加初始成员；标记 addSource=INVITE / inviter=创建者
+        // 2.3 批量添加初始成员；标记 addSource = INVITE / inviter = 创建者
         if (CollUtil.isNotEmpty(initialMemberUserIds)) {
             groupMemberService.addGroupMemberList(group.getId(), initialMemberUserIds,
                     ImGroupAddSourceEnum.INVITE.getSource(), userId);

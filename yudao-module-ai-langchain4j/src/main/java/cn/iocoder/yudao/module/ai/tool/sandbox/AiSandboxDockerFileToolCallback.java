@@ -36,8 +36,17 @@ import java.util.Map;
  */
 public class AiSandboxDockerFileToolCallback implements AiToolCallback {
 
+    /**
+     * 工具名：读取文件
+     */
     public static final String READ = "Read";
+    /**
+     * 工具名：写入文件
+     */
     public static final String WRITE = "Write";
+    /**
+     * 工具名：编辑文件
+     */
     public static final String EDIT = "Edit";
 
     /**
@@ -111,6 +120,9 @@ public class AiSandboxDockerFileToolCallback implements AiToolCallback {
             "if mv -f \"$tmp\" \"$t\"; then exit 0; fi",
             "rm -f \"$tmp\"; exit 7");
 
+    /**
+     * 读取文件的入参 JSON Schema
+     */
     static final String READ_SCHEMA = "{\n"
             + "  \"type\": \"object\",\n"
             + "  \"properties\": {\n"
@@ -120,6 +132,9 @@ public class AiSandboxDockerFileToolCallback implements AiToolCallback {
             + "  },\n"
             + "  \"required\": [\"file_path\"]\n"
             + "}";
+    /**
+     * 写入文件的入参 JSON Schema
+     */
     static final String WRITE_SCHEMA = "{\n"
             + "  \"type\": \"object\",\n"
             + "  \"properties\": {\n"
@@ -128,6 +143,9 @@ public class AiSandboxDockerFileToolCallback implements AiToolCallback {
             + "  },\n"
             + "  \"required\": [\"file_path\", \"content\"]\n"
             + "}";
+    /**
+     * 编辑文件的入参 JSON Schema
+     */
     static final String EDIT_SCHEMA = "{\n"
             + "  \"type\": \"object\",\n"
             + "  \"properties\": {\n"
@@ -546,8 +564,17 @@ public class AiSandboxDockerFileToolCallback implements AiToolCallback {
     @Accessors(fluent = true)
     private static class ReadResult {
 
+        /**
+         * 文件内容
+         */
         byte[] bytes;
+        /**
+         * 内容是否被截断
+         */
         boolean truncated;
+        /**
+         * 错误信息
+         */
         String error;
 
         static ReadResult error(String error) {

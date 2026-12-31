@@ -1060,7 +1060,7 @@ public class BpmnModelUtils {
      * 根据当前节点，获取下一个节点
      *
      * @param currentElement 当前节点
-     * @param bpmnModel  BPMN模型
+     * @param bpmnModel  BPMN 模型
      * @param variables 流程变量
      */
     @SuppressWarnings("PatternVariableCanBeUsed")

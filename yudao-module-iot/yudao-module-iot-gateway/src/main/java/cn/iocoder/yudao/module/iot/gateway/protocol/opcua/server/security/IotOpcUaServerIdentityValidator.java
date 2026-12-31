@@ -275,7 +275,13 @@ public class IotOpcUaServerIdentityValidator extends AbstractUsernameIdentityVal
      */
     private static final class Reservation {
 
+        /**
+         * 账号标识
+         */
         private final String alias;
+        /**
+         * 过期时间戳
+         */
         private final long expireAt;
 
         private Reservation(String alias, long expireAt) {

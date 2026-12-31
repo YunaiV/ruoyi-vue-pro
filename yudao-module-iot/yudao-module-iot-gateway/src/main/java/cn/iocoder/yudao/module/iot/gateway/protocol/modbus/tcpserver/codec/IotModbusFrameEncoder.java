@@ -129,7 +129,7 @@ public class IotModbusFrameEncoder {
      *
      * @param slaveId       从站地址
      * @param address       起始地址
-     * @param values        线圈值数组（int[]，非0 表示 ON，0 表示 OFF）
+     * @param values        线圈值数组（int[]，非 0 表示 ON，0 表示 OFF）
      * @param format        帧格式
      * @param transactionId 事务 ID（TCP 模式下使用，RTU 模式传 null）
      * @return 编码后的字节数组

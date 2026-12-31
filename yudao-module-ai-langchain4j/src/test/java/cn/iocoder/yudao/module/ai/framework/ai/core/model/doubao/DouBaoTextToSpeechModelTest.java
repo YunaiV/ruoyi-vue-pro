@@ -24,11 +24,26 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class DouBaoTextToSpeechModelTest {
 
+    /**
+     * 测试用的 API Key
+     */
     private static final String API_KEY = "doubao-test-key";
+    /**
+     * 测试用的模型标识
+     */
     private static final String MODEL = "seed-tts-2.0";
+    /**
+     * 测试用的音色
+     */
     private static final String SPEAKER = "zh_female_vv_uranus_bigtts";
 
+    /**
+     * 第一段音频
+     */
     private static final byte[] PART1 = SpeechMockServer.mp3(10);
+    /**
+     * 第二段音频
+     */
     private static final byte[] PART2 = new byte[]{1, 2, 3, 4, 5, 6, 7};
 
     private static DouBaoTextToSpeechModel createModel(SpeechMockServer server, Duration timeout) {
@@ -48,6 +63,9 @@ public class DouBaoTextToSpeechModelTest {
      */
     private static final String SENTENCE_FRAME = "{\"code\":0,\"message\":\"\",\"data\":null,"
             + "\"sentence\":{\"text\":\"他说\\\"{你好}\\\"，世界\",\"words\":[{\"word\":\"他\",\"startTime\":0.1}]}}";
+    /**
+     * 合成结束的数据帧
+     */
     private static final String FINISH_FRAME = "{\"code\":20000000,\"message\":\"ok\",\"data\":null,\"usage\":{\"text_words\":4}}";
 
     private static byte[] bytes(String... frames) {

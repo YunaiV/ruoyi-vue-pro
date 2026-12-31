@@ -40,13 +40,31 @@ import static cn.iocoder.yudao.framework.common.util.json.JsonUtils.getText;
  */
 public class DeepSeekOcrModel implements OcrModel {
 
+    /**
+     * 平台标识
+     */
     public static final String PLATFORM = "DEEPSEEK";
 
+    /**
+     * 默认的接口地址
+     */
     public static final String DEFAULT_BASE_URL = "https://api.deepseek.com";
+    /**
+     * 文字识别的接口路径
+     */
     private static final String OCR_PATH = "/v1/tools/ocr";
 
+    /**
+     * 识别用途：纯文字识别
+     */
     public static final String PURPOSE_TEXT_RECOGNITION = "text_recognition";
+    /**
+     * 识别用途：版面识别
+     */
     public static final String PURPOSE_RICH_LAYOUT_RECOGNITION = "rich_layout_recognition";
+    /**
+     * 支持的识别用途
+     */
     static final Set<String> PURPOSES = ImmutableSet.of(PURPOSE_TEXT_RECOGNITION, PURPOSE_RICH_LAYOUT_RECOGNITION);
 
     /**
@@ -61,8 +79,14 @@ public class DeepSeekOcrModel implements OcrModel {
      * 保留 ref 中的文字，去掉 ref 标记本身和整个 box 坐标块
      */
     private static final Pattern BOX_PATTERN = Pattern.compile("<｜box｜>.*?<｜/box｜>", Pattern.DOTALL);
+    /**
+     * 识别结果中的定位标记，需要去除
+     */
     private static final Pattern REF_TAG_PATTERN = Pattern.compile("<｜/?ref｜>");
 
+    /**
+     * 默认的连接超时时间
+     */
     static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(10);
     /**
      * 读超时：官方总时长 180 秒，这里需小于前端的 120 秒请求超时

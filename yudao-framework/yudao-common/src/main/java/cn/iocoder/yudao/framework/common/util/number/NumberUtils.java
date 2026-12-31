@@ -107,10 +107,10 @@ public class NumberUtils {
      *
      * 参考 <<a href="https://gitee.com/dromara/hutool/blob/1caabb586b1f95aec66a21d039c5695df5e0f4c1/hutool-core/src/main/java/cn/hutool/core/util/DistanceUtil.java">DistanceUtil</a>> 实现，目前它已经被 hutool 删除
      *
-     * @param lat1 经度1
-     * @param lng1 纬度1
-     * @param lat2 经度2
-     * @param lng2 纬度2
+     * @param lat1 纬度 1
+     * @param lng1 经度 1
+     * @param lat2 纬度 2
+     * @param lng2 经度 2
      * @return 距离，单位：千米
      */
     public static double getDistance(double lat1, double lng1, double lat2, double lng2) {

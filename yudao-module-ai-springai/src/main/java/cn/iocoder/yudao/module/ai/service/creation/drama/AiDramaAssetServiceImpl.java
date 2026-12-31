@@ -887,8 +887,17 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
     @Accessors(fluent = true)
     public static class ImageClient {
 
+        /**
+         * 绘图模型
+         */
         AiModelDO model;
+        /**
+         * 方舟客户端，用于火山引擎的模型
+         */
         ArkService arkService;
+        /**
+         * 绘图客户端，用于其它平台的模型
+         */
         ImageModel imageModel;
 
     }

@@ -47,6 +47,9 @@ public class FmsFinanceIndicatorServiceImpl implements FmsFinanceIndicatorServic
      */
     private static final Pattern LINE_FORMULA_PATTERN = Pattern.compile("[+-]?L\\d++(?:[+-]L\\d++)*+");
 
+    /**
+     * 首页财务指标预置文件路径
+     */
     private static final String PRESET_RESOURCE = "fms/config/finance-indicator-presets.json";
 
     @Resource

@@ -17,8 +17,17 @@ import javax.validation.constraints.NotNull;
 @Data
 public class S3FileClientConfig implements FileClientConfig {
 
+    /**
+     * 七牛云的 endpoint 域名
+     */
     public static final String ENDPOINT_QINIU = "qiniucs.com";
+    /**
+     * 阿里云的 endpoint 域名
+     */
     public static final String ENDPOINT_ALIYUN = "aliyuncs.com";
+    /**
+     * 腾讯云的 endpoint 域名
+     */
     public static final String ENDPOINT_TENCENT = "myqcloud.com";
     public static final String ENDPOINT_VOLCES = "volces.com"; // 火山云（字节）
 

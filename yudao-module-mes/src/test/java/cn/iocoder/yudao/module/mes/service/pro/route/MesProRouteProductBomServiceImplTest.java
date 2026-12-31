@@ -17,6 +17,7 @@ import java.util.Collections;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.MD_ITEM_NOT_EXISTS;
 import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.PRO_ROUTE_IS_ENABLE;
 import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.PRO_ROUTE_PRODUCT_BOM_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -88,6 +89,23 @@ public class MesProRouteProductBomServiceImplTest extends BaseDbUnitTest {
         assertEquals(1L, routeProductBom.getRouteId());
         assertEquals(11L, routeProductBom.getProcessId());
         assertEquals(31L, routeProductBom.getItemId());
+        assertEquals(0, new BigDecimal("5").compareTo(routeProductBom.getQuantity()));
+    }
+
+    @Test
+    public void testUpdateRouteProductBom_itemInvalid() {
+        // mock 数据
+        MesProRouteProductBomDO dbRouteProductBom = insertRouteProductBom();
+        // 准备参数：物料保持原值
+        MesProRouteProductBomSaveReqVO reqVO = new MesProRouteProductBomSaveReqVO().setId(dbRouteProductBom.getId())
+                .setRouteId(1L).setProcessId(11L).setProductId(21L).setItemId(31L).setQuantity(new BigDecimal("6"));
+        // mock 方法（物料未通过存在且启用的校验）
+        when(itemService.validateItemExistsAndEnable(31L)).thenThrow(exception(MD_ITEM_NOT_EXISTS));
+
+        // 调用，并断言异常
+        assertServiceException(() -> routeProductBomService.updateRouteProductBom(reqVO), MD_ITEM_NOT_EXISTS);
+        // 断言：BOM 未被修改
+        MesProRouteProductBomDO routeProductBom = routeProductBomMapper.selectById(dbRouteProductBom.getId());
         assertEquals(0, new BigDecimal("5").compareTo(routeProductBom.getQuantity()));
     }
 

@@ -59,6 +59,9 @@ import static cn.iocoder.yudao.module.hrm.enums.LogRecordConstants.*;
 @Validated
 public class HrmRecruitInterviewServiceImpl implements HrmRecruitInterviewService {
 
+    /**
+     * 通知中的面试时间格式
+     */
     private static final DateTimeFormatter INTERVIEW_TIME_FORMATTER = DateTimeFormatter.ofPattern("MM-dd HH:mm");
 
     @Resource

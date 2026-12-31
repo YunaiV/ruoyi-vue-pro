@@ -24,6 +24,9 @@ import static org.mockito.Mockito.*;
  */
 public class IotKafkaMessageBusTest {
 
+    /**
+     * 测试主题
+     */
     private static final String TOPIC = "test-topic";
 
     @Test

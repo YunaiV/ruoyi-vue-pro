@@ -7,6 +7,9 @@ package cn.iocoder.yudao.module.system.enums.oauth2;
  */
 public interface OAuth2ClientConstants {
 
+    /**
+     * 默认的客户端编号
+     */
     String CLIENT_ID_DEFAULT = "default";
 
     /**

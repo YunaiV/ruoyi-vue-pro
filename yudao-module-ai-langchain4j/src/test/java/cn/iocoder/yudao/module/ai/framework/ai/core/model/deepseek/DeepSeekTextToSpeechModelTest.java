@@ -16,7 +16,13 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class DeepSeekTextToSpeechModelTest {
 
+    /**
+     * 测试用的 API Key
+     */
     private static final String API_KEY = "deepseek-test-key";
+    /**
+     * 测试用的模型标识
+     */
     private static final String MODEL = "deepseek-tts";
 
     private static DeepSeekTextToSpeechModel createModel(SpeechMockServer server) {

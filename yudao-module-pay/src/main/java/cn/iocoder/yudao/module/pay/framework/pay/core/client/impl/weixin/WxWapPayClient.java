@@ -15,7 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * 微信支付（H5 网页）的 PayClient 实现类
  *
- * 文档：<a href="https://pay.weixin.qq.com/wiki/doc/apiv3/apis/chapter3_3_1.shtml">H5下单API</>
+ * 文档：<a href="https://pay.weixin.qq.com/wiki/doc/apiv3/apis/chapter3_3_1.shtml">H5 下单 API</>
  *
  * @author YYQ
  */

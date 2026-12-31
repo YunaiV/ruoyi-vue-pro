@@ -2,20 +2,20 @@ import request from '@/config/axios'
 
 // MES 产品收货单 VO
 export interface WmProductRecptVO {
-  id: number
-  code: string
-  name: string
-  workOrderId: number
-  workOrderCode: string
-  itemId: number
-  itemCode: string
-  itemName: string
-  specification: string
-  unitMeasureName: string
-  receiptDate: string
-  status: number
-  remark: string
-  createTime: string
+  id: number // 编号
+  code: string // 收货单编码
+  name: string // 收货单名称
+  workOrderId: number // 生产工单编号
+  workOrderCode: string // 生产工单编码
+  itemId: number // 产品物料编号
+  itemCode: string // 产品物料编码
+  itemName: string // 产品物料名称
+  specification: string // 规格型号
+  unitMeasureName: string // 计量单位名称
+  receiptDate: string // 收货日期
+  status: number // 状态，参见 MesWmProductReceiptStatusEnum 枚举
+  remark: string // 备注
+  createTime: string // 创建时间
 }
 
 // MES 产品收货单 API

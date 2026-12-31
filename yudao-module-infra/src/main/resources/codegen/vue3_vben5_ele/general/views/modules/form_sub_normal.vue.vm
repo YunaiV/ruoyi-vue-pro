@@ -176,7 +176,9 @@ const rules = reactive<FormRules>({
 /** 加载${subTable.classComment}，不存在时保留可编辑的空表单 */
 async function load(${subJoinColumn.javaField}: ${subJoinTsType}) {
   const data = await get${subSimpleClassName}By${SubJoinColumnName}(${subJoinColumn.javaField});
-  if (!data) return;
+  if (!data) {
+    return;
+  }
   formData.value = data;
 #foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
 #if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失

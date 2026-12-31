@@ -34,6 +34,9 @@ import java.util.concurrent.TimeoutException;
 @Slf4j
 public class IotRabbitMQMessageBus implements IotMessageBus {
 
+    /**
+     * 路由键：匹配全部消息
+     */
     private static final String ROUTING_KEY = "#";
 
     private final RabbitTemplate rabbitTemplate;

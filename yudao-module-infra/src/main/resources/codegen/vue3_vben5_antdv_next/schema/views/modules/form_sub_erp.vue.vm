@@ -41,7 +41,9 @@ const [Modal, modalApi] = useVbenModal<{ id?: number; ${subJoinColumn.javaField}
   async onConfirm() {
     // 校验表单
     const { valid } = await formApi.validate();
-    if (!valid) return;
+    if (!valid) {
+      return;
+    }
     modalApi.lock();
     try {
       // 提交请求
@@ -64,7 +66,9 @@ const [Modal, modalApi] = useVbenModal<{ id?: number; ${subJoinColumn.javaField}
       return;
     }
     const data = modalApi.getData();
-    if (!data) return;
+    if (!data) {
+      return;
+    }
     let ${subClassNameVar}: Partial<${subSimpleClassName}> = { ${subJoinColumn.javaField}: data.${subJoinColumn.javaField} };
     if (data.id) {
       formData.value = { id: data.id, ${subJoinColumn.javaField}: data.${subJoinColumn.javaField} };

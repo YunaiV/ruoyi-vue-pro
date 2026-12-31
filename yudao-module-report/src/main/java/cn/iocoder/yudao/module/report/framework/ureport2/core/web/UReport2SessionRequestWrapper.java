@@ -36,7 +36,13 @@ import java.util.Enumeration;
  */
 public class UReport2SessionRequestWrapper extends HttpServletRequestWrapper {
 
+    /**
+     * Session 属性名：会话所属的用户标识
+     */
     static final String IDENTITY_ATTRIBUTE = UReport2SessionRequestWrapper.class.getName() + ".IDENTITY";
+    /**
+     * 请求属性名：会话编号
+     */
     static final String ID_ATTRIBUTE = UReport2SessionRequestWrapper.class.getName() + ".ID";
 
     /**
@@ -105,7 +111,13 @@ public class UReport2SessionRequestWrapper extends HttpServletRequestWrapper {
     @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
     static class UReport2HttpSession implements HttpSession {
 
+        /**
+         * 原始会话
+         */
         private final HttpSession session;
+        /**
+         * 会话编号
+         */
         private final String id;
 
         @Override

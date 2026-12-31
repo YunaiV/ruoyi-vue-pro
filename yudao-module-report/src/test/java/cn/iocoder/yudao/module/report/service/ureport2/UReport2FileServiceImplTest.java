@@ -54,10 +54,25 @@ import static org.mockito.Mockito.verify;
         UReport2FileServiceImplTest.TenantTestConfiguration.class})
 public class UReport2FileServiceImplTest extends BaseDbAndRedisUnitTest {
 
+    /**
+     * 本租户编号
+     */
     private static final Long TENANT_ID = 2L;
+    /**
+     * 其它租户编号
+     */
     private static final Long OTHER_TENANT_ID = 3L;
+    /**
+     * 报表文件名
+     */
     private static final String NAME = "demo.ureport.xml";
+    /**
+     * 带存储前缀的报表文件名
+     */
     private static final String FILE = "db:" + NAME;
+    /**
+     * 报表文件版本
+     */
     private static final String VERSION = "test-version";
 
     /**

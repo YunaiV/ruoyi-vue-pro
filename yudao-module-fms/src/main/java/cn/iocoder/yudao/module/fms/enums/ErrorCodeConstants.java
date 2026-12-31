@@ -131,6 +131,7 @@ public interface ErrorCodeConstants {
             "账套已结账，不能修改初始余额");
     ErrorCode LEDGER_PERIOD_BEFORE_ACCOUNT_START = new ErrorCode(1_052_104_010,
             "开始会计期间不能早于账套启用期间");
+    ErrorCode INITIAL_BALANCE_SUBJECT_DISABLED = new ErrorCode(1_052_104_011, "科目已停用，不能保存初始余额");
 
     // ========== 结账 1-052-105-000 ==========
     ErrorCode CLOSING_PERIOD_CLOSED = new ErrorCode(1_052_105_000, "该会计期间已结账");

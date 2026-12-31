@@ -38,12 +38,18 @@ import static cn.iocoder.yudao.framework.common.util.json.JsonUtils.getText;
  */
 public class SiliconFlowOcrModel implements OcrModel {
 
+    /**
+     * 平台标识
+     */
     public static final String PLATFORM = "SILICONFLOW";
 
     /**
      * 默认地址：复用现有 {@link SiliconFlowApiConstants#DEFAULT_BASE_URL}
      */
     public static final String DEFAULT_BASE_URL = SiliconFlowApiConstants.DEFAULT_BASE_URL;
+    /**
+     * 对话补全的接口路径
+     */
     private static final String CHAT_COMPLETIONS_PATH = "/v1/chat/completions";
 
     /**
@@ -60,9 +66,18 @@ public class SiliconFlowOcrModel implements OcrModel {
      * 文档未列出具体的图片类型和大小限制，这里取常见图片类型，并按 10MB 的 data URL 保守限制
      */
     static final Set<String> ALLOWED_MIME_TYPES = ImmutableSet.of("image/jpeg", "image/png", "image/webp", "image/bmp");
+    /**
+     * 图片 data URL 的最大长度，单位：字节
+     */
     static final long MAX_DATA_URL_LENGTH = 10L * 1024 * 1024;
 
+    /**
+     * 默认的连接超时时间
+     */
     static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(10);
+    /**
+     * 默认的读取超时时间
+     */
     static final Duration DEFAULT_READ_TIMEOUT = Duration.ofSeconds(60);
 
     private final String apiKey;

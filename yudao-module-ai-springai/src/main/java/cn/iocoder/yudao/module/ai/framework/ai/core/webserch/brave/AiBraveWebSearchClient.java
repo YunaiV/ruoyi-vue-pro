@@ -38,12 +38,18 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 @Slf4j
 public class AiBraveWebSearchClient implements AiWebSearchClient {
 
+    /**
+     * 接口地址
+     */
     public static final String BASE_URL = "https://api.search.brave.com";
 
     /**
      * 网页的默认、最大返回条数：Brave 单次最多 20 条
      */
     private static final int DEFAULT_COUNT = 10;
+    /**
+     * 单次搜索的最大数量
+     */
     private static final int MAX_COUNT = 20;
 
     private final WebClient webClient;

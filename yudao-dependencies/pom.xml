@@ -20,7 +20,7 @@
         <spring.framework.version>5.3.39</spring.framework.version>
         <spring.security.version>5.8.16</spring.security.version>
         <spring.boot.version>2.7.18</spring.boot.version>
-        <kotlin.version>2.1.21</kotlin.version>
+        <kotlin.version>2.5.0</kotlin.version>
         <!-- Web 相关 -->
         <springdoc.version>1.8.0</springdoc.version>
         <knife4j.version>4.5.0</knife4j.version>
@@ -40,7 +40,7 @@
         <kingbase.jdbc.version>9.0.1.jre7</kingbase.jdbc.version>
         <opengauss.jdbc.version>7.0.0-og</opengauss.jdbc.version>
         <taos.version>3.10.1</taos.version>
-        <sap.hana.jdbc.version>2.30.12</sap.hana.jdbc.version>
+        <sap.hana.jdbc.version>2.31.8</sap.hana.jdbc.version>
         <iotdb.version>2.0.8</iotdb.version>  <!-- TODO 特殊：暂不升级 2.0.10/2.0.11，其 TablePreparedStatement.execute 不设置 ResultSet，导致 Mapper 的 SELECT 为空、COUNT 为 null -->
         <!-- 消息队列 -->
         <rocketmq-spring.version>2.3.6</rocketmq-spring.version>
@@ -75,12 +75,13 @@
         <commons-lang3.version>3.22.0</commons-lang3.version>
         <jsch.version>2.28.10</jsch.version>
         <tika-core.version>2.9.4</tika-core.version> <!-- JDK8 不能从 2.9.3 升级到 3.X，会报 JDK8 不支持 -->
+        <xml-apis.version>1.4.01</xml-apis.version> <!-- Tika 的 Xerces 需要 1.4.01，支付宝 SDK 会传递 1.0.b2；JDK8 未公开 ElementTraversal，AI 和支付同时开启时启动报 NoClassDefFoundError -->
         <pdfbox.version>2.0.37</pdfbox.version> <!-- Tika 2.9.X 的 PDF 解析基于 PDFBox 2.X，不能升级到 3.X，否则 PDF 解析报 NoSuchMethodError -->
         <ip2region.version>2.7.0</ip2region.version>
         <bizlog-sdk.version>3.0.6</bizlog-sdk.version>
         <netty.version>4.2.22.Final</netty.version>
         <mqtt.version>1.2.5</mqtt.version>
-        <vertx.version>4.5.36</vertx.version>
+        <vertx.version>4.5.36</vertx.version> <!-- JDK8 只能使用 4.5.X，5.X 起需要 JDK11 -->
         <okhttp.version>5.5.1</okhttp.version>
         <okio.version>3.19.0</okio.version>
         <californium.version>3.14.0</californium.version>
@@ -111,7 +112,7 @@
         <jgit.version>5.13.5.202508271544-r</jgit.version> <!-- JDK8 只能使用 5.13.X，6.X 起需要 JDK11 -->
         <nacos-client.version>3.3.1</nacos-client.version>
         <volcengine-ark-runtime.version>2.0.44</volcengine-ark-runtime.version>
-        <tencentcloud-sdk.version>3.1.1373</tencentcloud-sdk.version>
+        <tencentcloud-sdk.version>3.2.68</tencentcloud-sdk.version>
         <volc-sdk.version>1.0.295</volc-sdk.version>
         <!-- https://mvnrepository.com/artifact/com.alibaba/dashscope-sdk-java -->
         <dashscope-sdk.version>2.23.8</dashscope-sdk.version>
@@ -973,6 +974,11 @@
                 <groupId>org.apache.tika</groupId>
                 <artifactId>tika-parsers-standard-package</artifactId> <!-- 文件内容的解析 -->
                 <version>${tika-core.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>xml-apis</groupId>
+                <artifactId>xml-apis</artifactId> <!-- JDK8 版本独有：保证 Xerces 与 XML API 匹配 -->
+                <version>${xml-apis.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.alibaba</groupId>

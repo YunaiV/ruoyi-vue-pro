@@ -18,7 +18,7 @@ import lombok.Data;
 public class NoticeDO extends BaseDO {
 
     /**
-     * 公告ID
+     * 公告 ID
      */
     private Long id;
     /**

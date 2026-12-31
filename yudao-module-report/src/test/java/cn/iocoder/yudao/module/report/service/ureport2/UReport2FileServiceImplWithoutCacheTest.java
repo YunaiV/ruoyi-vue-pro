@@ -35,7 +35,13 @@ import static org.mockito.Mockito.verify;
         UReport2FileServiceImplTest.TenantTestConfiguration.class})
 public class UReport2FileServiceImplWithoutCacheTest extends BaseDbAndRedisUnitTest {
 
+    /**
+     * 租户编号
+     */
     private static final Long TENANT_ID = 2L;
+    /**
+     * 报表文件名
+     */
     private static final String NAME = "demo.ureport.xml";
     /**
      * 本测试写入的版本号 Redis key，格式为 report:ureport2_file_version:{tenantId}:{file}

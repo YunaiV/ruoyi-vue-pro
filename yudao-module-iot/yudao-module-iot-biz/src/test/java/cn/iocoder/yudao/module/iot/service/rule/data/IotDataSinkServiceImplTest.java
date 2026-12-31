@@ -39,7 +39,13 @@ import static org.mockito.Mockito.when;
 @Import(IotDataSinkServiceImpl.class)
 public class IotDataSinkServiceImplTest extends BaseDbUnitTest {
 
+    /**
+     * 产品编号
+     */
     private static final Long PRODUCT_ID = 100L;
+    /**
+     * 设备编号
+     */
     private static final Long DEVICE_ID = 200L;
 
     @Resource

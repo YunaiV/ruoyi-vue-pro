@@ -193,7 +193,7 @@ public class TradeDeliveryPriceCalculator implements TradePriceCalculator {
             deliveryPrice = templateCharge.getStartPrice();
         } else {
             double remainWeight = totalChargeValue - templateCharge.getStartCount();
-            // 剩余重量/ 续件 = 续件的次数. 向上取整
+            // 剩余重量 / 续件 = 续件的次数，向上取整
             int extraNum = (int) Math.ceil(remainWeight / templateCharge.getExtraCount());
             int extraPrice = templateCharge.getExtraPrice() * extraNum;
             deliveryPrice = templateCharge.getStartPrice() + extraPrice;

@@ -44,7 +44,13 @@ import static cn.iocoder.yudao.module.fms.enums.LogRecordConstants.FMS_FINANCE_P
 @Validated
 public class FmsFinanceParameterServiceImpl implements FmsFinanceParameterService {
 
+    /**
+     * 每级科目编码的最小长度
+     */
     private static final int SUBJECT_CODE_LENGTH_MIN = 2;
+    /**
+     * 每级科目编码的最大长度
+     */
     private static final int SUBJECT_CODE_LENGTH_MAX = 5;
 
     @Resource

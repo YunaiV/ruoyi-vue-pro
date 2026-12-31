@@ -17,6 +17,9 @@ import org.eclipse.californium.core.server.resources.Resource;
 @Slf4j
 public class IotCoapRegisterSubResource extends CoapResource {
 
+    /**
+     * 资源路径：子设备动态注册
+     */
     public static final String PATH = "sub-device";
 
     private final IotCoapRegisterSubHandler registerSubHandler;

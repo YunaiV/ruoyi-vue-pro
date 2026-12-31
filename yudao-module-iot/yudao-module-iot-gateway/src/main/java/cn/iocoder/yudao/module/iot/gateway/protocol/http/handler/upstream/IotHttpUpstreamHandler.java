@@ -37,6 +37,9 @@ import static cn.iocoder.yudao.module.iot.gateway.enums.ErrorCodeConstants.SCRIP
 @Slf4j
 public class IotHttpUpstreamHandler extends IotHttpAbstractHandler {
 
+    /**
+     * 路由路径：设备上行消息
+     */
     public static final String PATH = "/topic/sys/:productKey/:deviceName/*";
 
     private final String serverId;

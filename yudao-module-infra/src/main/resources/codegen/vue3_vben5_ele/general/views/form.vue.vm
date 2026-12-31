@@ -117,7 +117,9 @@ const [Modal, modalApi] = useVbenModal<{ id?: number }>({
   async onConfirm() {
     // 校验表单
     const valid = await formRef.value!.validate(() => undefined);
-    if (!valid) return;
+    if (!valid) {
+      return;
+    }
 ## 特殊：主子表专属逻辑：一对多返回 boolean，一对一返回 Promise<boolean>
 #if ( $table.templateType == 10 || $table.templateType == 12 )
   #foreach ($subTable in $subTables)
@@ -178,7 +180,9 @@ const [Modal, modalApi] = useVbenModal<{ id?: number }>({
       return;
     }
 #else
-    if (!data?.id) return;
+    if (!data?.id) {
+      return;
+    }
 #end
     formData.value = { id: data.id };
     modalApi.lock();

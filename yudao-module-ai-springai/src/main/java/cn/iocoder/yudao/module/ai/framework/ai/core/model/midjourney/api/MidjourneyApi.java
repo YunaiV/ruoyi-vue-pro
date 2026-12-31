@@ -217,8 +217,17 @@ public class MidjourneyApi {
     @Data
     public static final class ActionRequest {
 
+        /**
+         * 操作按钮的标识
+         */
         private String customId;
+        /**
+         * 任务编号
+         */
         private String taskId;
+        /**
+         * 回调地址
+         */
         private String notifyHook;
 
         public ActionRequest(String taskId, String customId, String notifyHook) {
@@ -460,7 +469,13 @@ public class MidjourneyApi {
         NIJI("niji", "niji"),
         ;
 
+        /**
+         * 模型标识
+         */
         private final String model;
+        /**
+         * 模型名称
+         */
         private final String name;
 
     }
@@ -477,13 +492,22 @@ public class MidjourneyApi {
         QUEUING("22", "排队中"),
         ;
 
+        /**
+         * 视为提交成功的状态码
+         */
         public static final List<String> SUCCESS_CODES = Lists.newArrayList(
                 SUBMIT_SUCCESS.code,
                 ALREADY_EXISTS.code,
                 QUEUING.code
         );
 
+        /**
+         * 状态码
+         */
         private final String code;
+        /**
+         * 状态名称
+         */
         private final String name;
 
     }
@@ -562,6 +586,9 @@ public class MidjourneyApi {
          */
         CANCEL(4);
 
+        /**
+         * 状态的先后顺序
+         */
         private final int order;
 
     }

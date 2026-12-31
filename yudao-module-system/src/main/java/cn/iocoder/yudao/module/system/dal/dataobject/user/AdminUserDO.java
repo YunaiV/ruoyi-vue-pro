@@ -33,7 +33,7 @@ import java.util.Set;
 public class AdminUserDO extends TenantBaseDO {
 
     /**
-     * 用户ID
+     * 用户 ID
      */
     @TableId
     private Long id;
@@ -93,7 +93,7 @@ public class AdminUserDO extends TenantBaseDO {
      */
     private Integer status;
     /**
-     * 最后登录IP
+     * 最后登录 IP
      */
     private String loginIp;
     /**

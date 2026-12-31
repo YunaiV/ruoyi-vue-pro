@@ -46,7 +46,7 @@ public interface MesWmOutsourceIssueDetailService {
     /**
      * 按发料单编号查询外协发料单明细列表
      *
-     * @param issueId 发料单ID
+     * @param issueId 发料单 ID
      * @return 外协发料单明细列表
      */
     List<MesWmOutsourceIssueDetailDO> getOutsourceIssueDetailListByIssueId(Long issueId);

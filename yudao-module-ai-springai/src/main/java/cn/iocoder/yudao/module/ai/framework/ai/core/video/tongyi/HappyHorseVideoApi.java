@@ -27,20 +27,44 @@ import java.util.List;
  */
 public class HappyHorseVideoApi {
 
+    /**
+     * 平台标识
+     */
     public static final String PLATFORM = "happyhorse";
 
+    /**
+     * 文生视频的模型
+     */
     public static final List<String> T2V_MODELS = ListUtil.of("happyhorse-1.1-t2v", "happyhorse-1.0-t2v");
+    /**
+     * 图生视频的模型
+     */
     public static final List<String> I2V_MODELS = ListUtil.of("happyhorse-1.1-i2v", "happyhorse-1.0-i2v");
+    /**
+     * 参考生视频的模型
+     */
     public static final List<String> R2V_MODELS = ListUtil.of("happyhorse-1.1-r2v", "happyhorse-1.0-r2v");
 
+    /**
+     * 支持的分辨率
+     */
     public static final List<String> RESOLUTIONS = ListUtil.of("480P", "720P", "1080P");
+    /**
+     * 支持的宽高比
+     */
     public static final List<String> RATIOS = ListUtil.of("16:9", "9:16", "1:1", "4:3", "3:4", "4:5", "5:4", "9:21", "21:9");
 
     /**
      * 提示词上限：5000 个非中文字符或 2500 个中文字符（中文字符按 2 计）；超出部分会被服务端静默截断，所以提前校验
      */
     private static final int MAX_PROMPT_LENGTH = 5000;
+    /**
+     * 最多参考图数量
+     */
     private static final int MAX_REFERENCE_IMAGES = 9;
+    /**
+     * 随机种子的最大值
+     */
     private static final long MAX_SEED = 2147483647L;
 
     private final DashScopeVideoTaskClient client;

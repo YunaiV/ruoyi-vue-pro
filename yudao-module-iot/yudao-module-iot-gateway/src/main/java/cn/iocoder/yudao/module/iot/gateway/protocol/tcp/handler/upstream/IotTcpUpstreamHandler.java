@@ -44,6 +44,9 @@ import static cn.iocoder.yudao.module.iot.gateway.enums.ErrorCodeConstants.DEVIC
 @Slf4j
 public class IotTcpUpstreamHandler implements Handler<NetSocket> {
 
+    /**
+     * 认证的方法名
+     */
     private static final String AUTH_METHOD = "auth";
 
     /**

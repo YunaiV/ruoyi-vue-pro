@@ -63,10 +63,25 @@ import static org.mockito.Mockito.*;
  */
 public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
 
+    /**
+     * 用户编号
+     */
     private static final Long USER_ID = 1L;
+    /**
+     * 其它用户编号
+     */
     private static final Long OTHER_USER_ID = 2L;
+    /**
+     * 模型编号
+     */
     private static final Long MODEL_ID = 10L;
+    /**
+     * 服务商编号
+     */
     private static final Long PROVIDER_ID = 20L;
+    /**
+     * 音乐编号
+     */
     private static final Long MUSIC_ID = 100L;
 
     /**

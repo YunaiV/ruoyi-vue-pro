@@ -45,8 +45,8 @@ const formData = ref<Partial<InfraStudentSaveReqVO>>({
   avatar: '',
   video: '',
   memo: '',
-}) // 表单数据
-const formLoading = ref(false) // 表单加载或提交中
+})
+const formLoading = ref(false)
 const studentContacts = ref<Partial<StudentContact>[]>([]) // 学生联系人数据
 const studentTeacher = ref<Partial<StudentTeacher> | null>(null) // 学生班主任数据
 const birthdayVisible = ref(false) // 出生日期选择器状态
@@ -60,8 +60,8 @@ const formSchema = createFormSchema({
   avatar: [{ required: true, message: '头像不能为空' }],
   video: [{ required: true, message: '附件不能为空' }],
   memo: [{ required: true, message: '备注不能为空' }],
-}) // 表单校验规则
-const formRef = ref<FormInstance>() // 表单组件引用
+})
+const formRef = ref<FormInstance>()
 
 /** 添加学生联系人 */
 function handleStudentContactAdd() {
@@ -174,9 +174,13 @@ function handleBack() {
 
 /** 加载学生详情 */
 async function getDetail() {
-  if (props.id == null) return
+  if (props.id == null) {
+    return
+  }
   const id = parseId(props.id)
-  if (!id) return handleBack()
+  if (!id) {
+    return handleBack()
+  }
   formData.value.id = id
   formLoading.value = true
   try {
@@ -202,11 +206,17 @@ async function getDetail() {
 
 /** 提交表单 */
 async function handleSubmit() {
-  if (props.id != null && !formData.value.id) return
+  if (props.id != null && !formData.value.id) {
+    return
+  }
   // 校验表单
   const { valid } = await formRef.value.validate()
-  if (!valid) return
-  if (!validateSubTables()) return
+  if (!valid) {
+    return
+  }
+  if (!validateSubTables()) {
+    return
+  }
   formLoading.value = true
   try {
     // 提交请求

@@ -1563,7 +1563,10 @@ public final class AjSqlXmlTemplate {
          * 参数名
          */
         private final String root;
-        private final List<Object> segments; // String 属性名；Expr 下标
+        /**
+         * 属性路径的各段：String 为属性名，Expr 为下标表达式
+         */
+        private final List<Object> segments;
 
         private PathExpr(String root, List<Object> segments) {
             this.root = root;

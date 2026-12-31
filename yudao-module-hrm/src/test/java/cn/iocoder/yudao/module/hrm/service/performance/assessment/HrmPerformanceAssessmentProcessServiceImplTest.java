@@ -84,9 +84,21 @@ import static org.mockito.Mockito.when;
 @Import(HrmPerformanceAssessmentProcessServiceImpl.class)
 public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTest {
 
+    /**
+     * 被考核员工编号
+     */
     private static final Long EMPLOYEE_ID = 200L;
+    /**
+     * 被考核员工的用户编号
+     */
     private static final Long EMPLOYEE_USER_ID = 1001L;
+    /**
+     * 处理人的用户编号
+     */
     private static final Long HANDLER_USER_ID = 2001L;
+    /**
+     * 上级的员工编号
+     */
     private static final Long LEADER_EMPLOYEE_ID = 201L;
 
     @Resource
@@ -1051,11 +1063,29 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
 
     private static final class AppealFixture {
 
+        /**
+         * 绩效计划
+         */
         private final HrmPerformancePlanDO plan;
+        /**
+         * 绩效考核
+         */
         private final HrmPerformanceAssessmentDO assessment;
+        /**
+         * 评分阶段
+         */
         private final HrmPerformanceAssessmentStageDO reviewStage;
+        /**
+         * 结果确认阶段
+         */
         private final HrmPerformanceAssessmentStageDO resultConfirmStage;
+        /**
+         * 申诉阶段
+         */
         private final HrmPerformanceAssessmentStageDO appealStage;
+        /**
+         * 结束阶段
+         */
         private final HrmPerformanceAssessmentStageDO endStage;
 
         private AppealFixture(HrmPerformancePlanDO plan,

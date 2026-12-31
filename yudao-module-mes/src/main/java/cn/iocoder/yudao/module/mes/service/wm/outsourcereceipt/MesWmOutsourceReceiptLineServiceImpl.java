@@ -153,7 +153,7 @@ public class MesWmOutsourceReceiptLineServiceImpl implements MesWmOutsourceRecei
     /**
      * 生成或获取批次
      *
-     * @param reqVO 入库单行请求VO
+     * @param reqVO 入库单行请求 VO
      * @return 批次记录（如果物料未启用批次管理则返回 null）
      */
     private MesWmBatchDO generateOrGetBatch(MesWmOutsourceReceiptLineSaveReqVO reqVO) {

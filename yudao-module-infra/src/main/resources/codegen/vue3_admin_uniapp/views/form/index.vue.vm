@@ -220,8 +220,8 @@ const formData = ref<Partial<${saveReqVOType}>>({
 #end
 #end
 #end
-}) // 表单数据
-const formLoading = ref(false) // 表单加载或提交中
+})
+const formLoading = ref(false)
 #if ($table.templateType == 10 || $table.templateType == 12)
 #foreach ($subTable in $subTables)
 #set ($index = $foreach.count - 1)
@@ -252,8 +252,8 @@ const formSchema = createFormSchema({
   ${column.javaField}: [{ required: true, message: '${column.columnComment}不能为空' }],
 #end
 #end
-}) // 表单校验规则
-const formRef = ref<FormInstance>() // 表单组件引用
+})
+const formRef = ref<FormInstance>()
 #if ($table.templateType == 2)
 const treeData = ref<${respVOType}[]>([]) // 上级${table.classComment}树
 #end
@@ -382,13 +382,17 @@ async function getTree() {
 #end
 /** 加载${table.classComment}详情 */
 async function getDetail() {
-  if (props.id == null) return
+  if (props.id == null) {
+    return
+  }
 #if ($primaryTsType == "number")
   const id = parseId(props.id)
 #else
   const id = props.id
 #end
-  if (!id) return handleBack()
+  if (!id) {
+    return handleBack()
+  }
   formData.value.${primaryColumn.javaField} = id
   formLoading.value = true
   try {
@@ -476,12 +480,18 @@ async function getDetail() {
 
 /** 提交表单 */
 async function handleSubmit() {
-  if (props.id != null && !formData.value.${primaryColumn.javaField}) return
+  if (props.id != null && !formData.value.${primaryColumn.javaField}) {
+    return
+  }
   // 校验表单
   const { valid } = await formRef.value.validate()
-  if (!valid) return
+  if (!valid) {
+    return
+  }
 #if ($table.templateType == 10 || $table.templateType == 12)
-  if (!validateSubTables()) return
+  if (!validateSubTables()) {
+    return
+  }
 #end
   formLoading.value = true
   try {

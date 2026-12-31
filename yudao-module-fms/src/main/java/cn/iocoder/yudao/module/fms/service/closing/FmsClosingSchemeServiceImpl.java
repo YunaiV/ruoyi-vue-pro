@@ -81,6 +81,9 @@ import static cn.iocoder.yudao.module.fms.enums.LogRecordConstants.*;
 @Validated
 public class FmsClosingSchemeServiceImpl implements FmsClosingSchemeService {
 
+    /**
+     * 结账方案预置文件路径
+     */
     private static final String PRESET_RESOURCE = "fms/closing/closing-scheme-presets.json";
 
     @Resource

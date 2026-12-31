@@ -41,10 +41,25 @@ import java.util.regex.Pattern;
 @Slf4j
 public class TencentTranscriptionModel implements TranscriptionModel {
 
+    /**
+     * 默认的接口域名
+     */
     public static final String DEFAULT_ENDPOINT = "asr.tencentcloudapi.com";
+    /**
+     * 默认的引擎模型：16k 中文
+     */
     public static final String DEFAULT_MODEL = "16k_zh";
+    /**
+     * 腾讯云产品标识
+     */
     private static final String PRODUCT = "asr";
+    /**
+     * 接口版本
+     */
     private static final String VERSION = "2019-06-14";
+    /**
+     * 接口名称：一句话识别
+     */
     private static final String ACTION = "SentenceRecognition";
 
     /**
@@ -55,6 +70,9 @@ public class TencentTranscriptionModel implements TranscriptionModel {
      * 原始音频的最大字节数：由 Base64 上限换算
      */
     public static final int MAX_AUDIO_SIZE = MAX_BASE64_SIZE / 4 * 3;
+    /**
+     * 请求超时时间
+     */
     public static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(60);
 
     private final String secretId;

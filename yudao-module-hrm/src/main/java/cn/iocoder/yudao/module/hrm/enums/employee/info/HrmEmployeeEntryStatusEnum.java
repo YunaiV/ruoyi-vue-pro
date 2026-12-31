@@ -23,9 +23,15 @@ public enum HrmEmployeeEntryStatusEnum implements ArrayValuable<Integer> {
     PENDING_LEAVE(3, "待离职"),
     LEFT(4, "离职");
 
+    /**
+     * 全部状态值，用于参数校验
+     */
     public static final Integer[] ARRAYS = Arrays.stream(values())
             .map(HrmEmployeeEntryStatusEnum::getStatus).toArray(Integer[]::new);
 
+    /**
+     * 在职的状态：包含在职、待离职
+     */
     public static final Set<Integer> ACTIVE_STATUSES = SetUtils.asSet(
             ACTIVE.getStatus(), PENDING_LEAVE.getStatus());
 

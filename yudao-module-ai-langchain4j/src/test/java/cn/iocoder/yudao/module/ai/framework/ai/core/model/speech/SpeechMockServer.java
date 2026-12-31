@@ -32,12 +32,21 @@ public class SpeechMockServer implements AutoCloseable {
      */
     public static final class Request {
 
+        /**
+         * 请求方法
+         */
         private final String method;
+        /**
+         * 请求目标：路径与查询参数
+         */
         private final String target;
         /**
          * 请求头，key 为小写
          */
         private final Map<String, String> headers;
+        /**
+         * 请求内容
+         */
         private final byte[] body;
 
         Request(String method, String target, Map<String, String> headers, byte[] body) {

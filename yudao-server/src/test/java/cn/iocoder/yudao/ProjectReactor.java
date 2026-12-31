@@ -37,9 +37,21 @@ import static java.io.File.separator;
 @Slf4j
 public class ProjectReactor {
 
+    /**
+     * 原 Maven groupId
+     */
     private static final String GROUP_ID = "cn.iocoder.boot";
+    /**
+     * 原 Maven artifactId
+     */
     private static final String ARTIFACT_ID = "yudao";
+    /**
+     * 原基础包名
+     */
     private static final String PACKAGE_NAME = "cn.iocoder.yudao";
+    /**
+     * 原项目标题
+     */
     private static final String TITLE = "芋道管理系统";
 
     /**
@@ -64,10 +76,19 @@ public class ProjectReactor {
             .put("cn.iocoder.spring-ai", SetUtils.asSet(
                     "yudao-spring-ai-agent-utils", "yudao-spring-ai-agent-utils-bom", "yudao-spring-ai-agent-utils-docker-cli"))
             .build();
+    /**
+     * POM 中不参与替换的版本与依赖
+     */
     private static final Pattern POM_KEEP_VERSION = Pattern.compile(
             "</?(?:yudao-milo|yudao-spring-ai-agent-utils)\\.version\\s*>|\\$\\{(?:yudao-milo|yudao-spring-ai-agent-utils)\\.version}");
+    /**
+     * POM 中的注释
+     */
     private static final Pattern POM_COMMENT = Pattern.compile("<!--.*?-->", Pattern.DOTALL);
     private static final Pattern POM_TAG = Pattern.compile("<(/?)([\\w.-]+)[^>]*?(/?)>"); // 1：结束标签；2：标签名；3：自闭合
+    /**
+     * 不参与替换内容的占位符；参数为序号
+     */
     private static final String POM_KEEP_PLACEHOLDER = "__PROJECT_REACTOR_KEEP_%d__";
 
     /**

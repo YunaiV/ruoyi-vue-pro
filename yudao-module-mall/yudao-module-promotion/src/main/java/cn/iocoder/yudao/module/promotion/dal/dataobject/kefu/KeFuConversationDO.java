@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.promotion.dal.dataobject.kefu;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
-import cn.iocoder.yudao.module.member.api.user.dto.MemberUserRespDTO;
 import cn.iocoder.yudao.module.promotion.enums.kefu.KeFuMessageContentTypeEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -34,7 +33,7 @@ public class KeFuConversationDO extends BaseDO {
     /**
      * 会话所属用户
      *
-     * 关联 {@link MemberUserRespDTO#getId()}
+     * 关联 MemberUserDO 的 id 字段
      */
     private Long userId;
 

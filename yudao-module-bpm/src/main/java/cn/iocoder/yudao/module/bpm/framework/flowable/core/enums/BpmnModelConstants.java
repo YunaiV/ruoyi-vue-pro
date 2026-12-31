@@ -9,6 +9,9 @@ import cn.iocoder.yudao.module.bpm.enums.definition.BpmModelTypeEnum;
  */
 public interface BpmnModelConstants {
 
+    /**
+     * BPMN 文件的后缀
+     */
     String BPMN_FILE_SUFFIX = ".bpmn";
 
     /**

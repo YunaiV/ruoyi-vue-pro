@@ -14,6 +14,9 @@ import lombok.Getter;
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class IotDownstreamEncodeRespDTO {
 
+    /**
+     * 不使用脚本编码时的固定结果：走标准编码
+     */
     private static final IotDownstreamEncodeRespDTO STANDARD = new IotDownstreamEncodeRespDTO(true, null, null);
 
     /**

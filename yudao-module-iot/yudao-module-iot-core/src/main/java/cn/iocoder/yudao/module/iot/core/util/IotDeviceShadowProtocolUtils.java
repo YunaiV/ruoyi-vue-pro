@@ -19,18 +19,39 @@ public final class IotDeviceShadowProtocolUtils {
 
     // ========== 内层 method（上行 params.method） ==========
 
+    /**
+     * 获取影子
+     */
     public static final String INNER_METHOD_GET = "get";
+    /**
+     * 更新影子
+     */
     public static final String INNER_METHOD_UPDATE = "update";
 
     // ========== state / metadata 键 ==========
 
+    /**
+     * 影子状态的字段：期望值
+     */
     public static final String STATE_DESIRED = "desired";
+    /**
+     * 影子状态的字段：上报值
+     */
     public static final String STATE_REPORTED = "reported";
+    /**
+     * 影子元数据的字段：时间戳
+     */
     public static final String METADATA_TIMESTAMP = "timestamp";
 
     // ========== reply data 键 ==========
 
+    /**
+     * 影子消息体的字段：状态
+     */
     public static final String PAYLOAD_STATE = "state";
+    /**
+     * 影子消息体的字段：版本
+     */
     public static final String PAYLOAD_VERSION = "version";
 
     /**

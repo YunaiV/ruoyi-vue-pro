@@ -25,7 +25,7 @@ import java.math.BigDecimal;
 public class MesMdProductBomDO extends BaseDO {
 
     /**
-     * BOM编号
+     * BOM 编号
      */
     @TableId
     private Long id;

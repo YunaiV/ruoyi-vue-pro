@@ -101,7 +101,7 @@ public class ProductSkuServiceImpl implements ProductSkuService {
 
     @Override
     public void validateSkuList(List<ProductSkuSaveReqVO> skus, Boolean specType) {
-        // 0、校验skus是否为空
+        // 0、校验 skus 是否为空
         if (CollUtil.isEmpty(skus)) {
             throw exception(SKU_NOT_EXISTS);
         }

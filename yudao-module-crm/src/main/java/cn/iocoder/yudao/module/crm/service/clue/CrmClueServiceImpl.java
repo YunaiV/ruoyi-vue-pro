@@ -93,10 +93,9 @@ public class CrmClueServiceImpl implements CrmClueService {
             success = CRM_CLUE_UPDATE_SUCCESS)
     @CrmPermission(bizType = CrmBizTypeEnum.CRM_CLUE, bizId = "#updateReqVO.id", level = CrmPermissionLevelEnum.OWNER)
     public void updateClue(CrmClueSaveReqVO updateReqVO) {
-        // 1.1 校验线索是否存在
+        updateReqVO.setOwnerUserId(null); // 更新的时候，要把 updateReqVO 负责人设置为空，避免修改
+        // 1. 校验线索是否存在
         CrmClueDO oldClue = validateClueExists(updateReqVO.getId());
-        // 1.2 校验关联数据
-        validateRelationDataExists(updateReqVO);
 
         // 2. 更新线索
         CrmClueDO updateObj = BeanUtils.toBean(updateReqVO, CrmClueDO.class);
@@ -111,7 +110,7 @@ public class CrmClueServiceImpl implements CrmClueService {
     /**
      * 校验关联的数据都存在
      *
-     * @param reqVO 新增/更新请求 VO
+     * @param reqVO 新增请求 VO
      */
     @VisibleForTesting
     void validateRelationDataExists(CrmClueSaveReqVO reqVO) {

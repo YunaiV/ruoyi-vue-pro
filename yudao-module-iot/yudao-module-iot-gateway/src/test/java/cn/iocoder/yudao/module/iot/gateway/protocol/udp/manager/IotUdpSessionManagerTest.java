@@ -123,7 +123,7 @@ public class IotUdpSessionManagerTest extends BaseMockitoUnitTest {
         }
         // 断言：按发送失败返回
         assertFalse(success);
-        verify(socket).send(any(Buffer.class), eq(ADDRESS.getPort()), eq(ADDRESS.getHostString()), any());
+        verify(socket).send(any(Buffer.class), eq(ADDRESS.getPort()), eq(ADDRESS.getHostString()));
     }
 
     @Test

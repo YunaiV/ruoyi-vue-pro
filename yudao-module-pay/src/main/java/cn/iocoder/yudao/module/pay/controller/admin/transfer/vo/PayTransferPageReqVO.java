@@ -4,6 +4,8 @@ import lombok.Data;
 import io.swagger.v3.oas.annotations.media.Schema;
 import javax.validation.constraints.Size;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.pay.enums.transfer.PayTransferStatusEnum;
 import org.springframework.format.annotation.DateTimeFormat;
 import java.time.LocalDateTime;
 
@@ -26,6 +28,7 @@ public class PayTransferPageReqVO extends PageParam {
     private String merchantOrderId;
 
     @Schema(description = "转账状态，参见 PayTransferStatusEnum 枚举", example = "10")
+    @InEnum(PayTransferStatusEnum.class)
     private Integer status;
 
     @Schema(description = "收款人姓名", example = "王五")

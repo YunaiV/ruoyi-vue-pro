@@ -117,24 +117,45 @@ public class AiModelFactoryImplTest {
      */
     private static final String URL = "http://127.0.0.1:9";
 
+    /**
+     * JSON 解析器
+     */
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
+    /**
+     * Stability 出图成功的响应
+     */
     private static final String STABILITY_RESPONSE = "{\"artifacts\":[{\"seed\":1,\"base64\":\"aGVsbG8=\",\"finishReason\":\"SUCCESS\"}]}";
+    /**
+     * 方舟出图成功的响应
+     */
     private static final String ARK_RESPONSE = "{\"model\":\"doubao-seedream-4-5-251128\",\"created\":1,"
             + "\"data\":[{\"url\":\"https://files.example.invalid/output.png\",\"size\":\"2048x2048\"}]}";
+    /**
+     * 对话成功的响应
+     */
     private static final String CHAT_RESPONSE = "{\"id\":\"r1\",\"object\":\"chat.completion\",\"created\":1,\"model\":\"test-model\","
             + "\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"ok\"},\"finish_reason\":\"stop\"}],"
             + "\"usage\":{\"prompt_tokens\":1,\"completion_tokens\":1,\"total_tokens\":2}}";
+    /**
+     * 流式对话的响应
+     */
     private static final String CHAT_STREAM_RESPONSE = "data: {\"id\":\"r1\",\"object\":\"chat.completion.chunk\",\"created\":1,"
             + "\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"ok\"},"
             + "\"finish_reason\":null}]}\n\n"
             + "data: {\"id\":\"r1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"test-model\","
             + "\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n"
             + "data: [DONE]\n\n";
+    /**
+     * 返回工具调用的对话响应
+     */
     private static final String CHAT_TOOL_CALL_RESPONSE = "{\"id\":\"r0\",\"object\":\"chat.completion\",\"created\":1,\"model\":\"test-model\","
             + "\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call-probe\","
             + "\"type\":\"function\",\"function\":{\"name\":\"probe_tool\",\"arguments\":\"\\\"probe\\\"\"}}]},\"finish_reason\":\"tool_calls\"}],"
             + "\"usage\":{\"prompt_tokens\":1,\"completion_tokens\":1,\"total_tokens\":2}}";
+    /**
+     * 向量化成功的响应
+     */
     private static final String EMBEDDING_RESPONSE = "{\"object\":\"list\",\"data\":[{\"object\":\"embedding\",\"index\":0,"
             + "\"embedding\":[0.1,0.2]}],\"model\":\"test-model\",\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}";
 
@@ -1449,13 +1470,37 @@ public class AiModelFactoryImplTest {
     @Accessors(fluent = true)
     private static class Request {
 
+        /**
+         * 请求路径
+         */
         String path;
+        /**
+         * Authorization 请求头
+         */
         String authorization;
+        /**
+         * 服务商请求头
+         */
         String provider;
+        /**
+         * 会话请求头
+         */
         String session;
+        /**
+         * Accept-Encoding 请求头
+         */
         String acceptEncoding;
+        /**
+         * API Key 请求头
+         */
         String apiKey;
+        /**
+         * 查询参数
+         */
         String query;
+        /**
+         * 请求内容
+         */
         String body;
 
         JsonNode json() {

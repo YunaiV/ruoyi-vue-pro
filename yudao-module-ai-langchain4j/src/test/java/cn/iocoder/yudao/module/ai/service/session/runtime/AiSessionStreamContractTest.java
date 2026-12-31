@@ -99,11 +99,29 @@ import static org.mockito.Mockito.when;
  */
 public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
 
+    /**
+     * 租户编号
+     */
     private static final Long TENANT_ID = 1L;
+    /**
+     * 消息编号
+     */
     private static final Long MESSAGE_ID = 1024L;
+    /**
+     * Agent 编号
+     */
     private static final Long AGENT_ID = 1L;
+    /**
+     * 会话编号
+     */
     private static final Long SESSION_ID = 10L;
+    /**
+     * 用户编号
+     */
     private static final Long USER_ID = 100L;
+    /**
+     * 结果流的记录编号
+     */
     private static final StreamMessageId RECORD_ID = new StreamMessageId(1, 0);
 
     @InjectMocks
@@ -275,8 +293,17 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
      */
     private static class ScriptedModel implements StreamingChatModel {
 
+        /**
+         * 契约场景
+         */
         private final AiSessionStreamContractScenario scenario;
+        /**
+         * 实际产生的结果
+         */
         private final Actual actual;
+        /**
+         * 当前的请求序号
+         */
         private final AtomicInteger requestIndex = new AtomicInteger();
 
         private ScriptedModel(AiSessionStreamContractScenario scenario, Actual actual) {

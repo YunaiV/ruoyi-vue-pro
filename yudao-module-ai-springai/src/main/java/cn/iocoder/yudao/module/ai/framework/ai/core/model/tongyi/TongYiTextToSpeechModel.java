@@ -47,6 +47,9 @@ import java.util.Set;
 @Slf4j
 public class TongYiTextToSpeechModel extends AbstractAiTextToSpeechModel {
 
+    /**
+     * 默认的接口地址
+     */
     public static final String DEFAULT_BASE_URL = "https://dashscope.aliyuncs.com";
 
     /**
@@ -57,8 +60,14 @@ public class TongYiTextToSpeechModel extends AbstractAiTextToSpeechModel {
      * 朗读文本的最大字符数
      */
     private static final int MAX_TEXT_LENGTH = 600;
+    /**
+     * 支持的音频格式
+     */
     private static final List<String> FORMATS = ListUtil.of(AiTextToSpeechUtils.FORMAT_WAV);
 
+    /**
+     * 元数据的键：请求编号
+     */
     public static final String METADATA_REQUEST_ID = "requestId";
 
     private final DashScopeQwenTTSApi api;
@@ -144,6 +153,9 @@ public class TongYiTextToSpeechModel extends AbstractAiTextToSpeechModel {
      */
     private static class ErrorHandler implements ResponseErrorHandler {
 
+        /**
+         * API Key，用于从错误信息中去除
+         */
         private final String apiKey;
 
         private ErrorHandler(String apiKey) {

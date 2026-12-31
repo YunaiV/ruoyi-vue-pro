@@ -103,17 +103,17 @@ public interface ErrorCodeConstants {
     ErrorCode MD_WORKSTATION_WORKER_NOT_EXISTS = new ErrorCode(1_041_106_300, "人力资源记录不存在");
     ErrorCode MD_WORKSTATION_WORKER_POST_EXISTS = new ErrorCode(1_041_106_301, "该岗位已在此工作站中存在");
 
-    // ========== MES 基础数据-产品BOM（1-041-107-000） ==========
+    // ========== MES 基础数据-产品 BOM（1-041-107-000） ==========
     ErrorCode MD_PRODUCT_BOM_NOT_EXISTS = new ErrorCode(1_041_107_000, "产品BOM不存在");
     ErrorCode MD_PRODUCT_BOM_SELF_REFERENCE = new ErrorCode(1_041_107_001, "产品不能作为自身的BOM物料");
     ErrorCode MD_PRODUCT_BOM_CIRCULAR = new ErrorCode(1_041_107_002, "BOM物料存在闭环，无法新增");
     ErrorCode MD_PRODUCT_BOM_ITEM_INVALID = new ErrorCode(1_041_107_003, "选择的 BOM 物料不属于当前产品");
 
-    // ========== MES 基础数据-产品SOP（1-041-108-000） ==========
+    // ========== MES 基础数据-产品 SOP（1-041-108-000） ==========
     ErrorCode MD_PRODUCT_SOP_NOT_EXISTS = new ErrorCode(1_041_108_000, "产品SOP不存在");
     ErrorCode MD_PRODUCT_SOP_SORT_DUPLICATE = new ErrorCode(1_041_108_001, "该展示序号已存在");
 
-    // ========== MES 基础数据-产品SIP（1-041-109-000） ==========
+    // ========== MES 基础数据-产品 SIP（1-041-109-000） ==========
     ErrorCode MD_PRODUCT_SIP_NOT_EXISTS = new ErrorCode(1_041_109_000, "产品SIP不存在");
     ErrorCode MD_PRODUCT_SIP_SORT_DUPLICATE = new ErrorCode(1_041_109_001, "该展示序号已存在");
 
@@ -264,7 +264,7 @@ public interface ErrorCodeConstants {
     // ========== MES 生产管理-工艺路线产品（1-041-501-200） ==========
     ErrorCode PRO_ROUTE_PRODUCT_NOT_EXISTS = new ErrorCode(1_041_501_200, "工艺路线产品不存在");
     ErrorCode PRO_ROUTE_PRODUCT_ITEM_DUPLICATE = new ErrorCode(1_041_501_201, "此产品已配置了工艺路线");
-    // ========== MES 生产管理-工艺路线产品BOM（1-041-501-300） ==========
+    // ========== MES 生产管理-工艺路线产品 BOM（1-041-501-300） ==========
     ErrorCode PRO_ROUTE_PRODUCT_BOM_NOT_EXISTS = new ErrorCode(1_041_501_300, "工艺路线产品 BOM 不存在");
     ErrorCode PRO_ROUTE_PRODUCT_BOM_DUPLICATE = new ErrorCode(1_041_501_301, "当前 BOM 物料在此工序已经配置过");
 
@@ -433,6 +433,7 @@ public interface ErrorCodeConstants {
     ErrorCode WM_WAREHOUSE_AREA_HAS_MATERIAL_STOCK = new ErrorCode(1_041_702_006, "库位下有库存记录，无法删除");
     ErrorCode WM_WAREHOUSE_AREA_WAREHOUSE_MISMATCH = new ErrorCode(1_041_702_007, "库位不属于所选仓库");
     ErrorCode WM_WAREHOUSE_AREA_IS_VIRTUAL = new ErrorCode(1_041_702_008, "虚拟库位不允许操作");
+    ErrorCode WM_WAREHOUSE_AREA_IS_DISABLE = new ErrorCode(1_041_702_009, "库位已停用");
 
     // ========== MES 仓库管理-库存（1-041-703-000） ==========
     ErrorCode WM_MATERIAL_STOCK_NOT_EXISTS = new ErrorCode(1_041_703_000, "库存记录不存在");

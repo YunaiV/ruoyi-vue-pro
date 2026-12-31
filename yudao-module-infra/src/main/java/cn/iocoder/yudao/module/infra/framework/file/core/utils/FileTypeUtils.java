@@ -27,6 +27,9 @@ import java.io.InputStream;
 @Slf4j
 public class FileTypeUtils {
 
+    /**
+     * 文件类型探测器
+     */
     private static final Tika TIKA = new Tika();
 
     /**

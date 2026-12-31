@@ -46,7 +46,13 @@ import java.util.UUID;
 @Slf4j
 public class DouBaoTextToSpeechModel extends AbstractAiTextToSpeechModel {
 
+    /**
+     * 默认的接口地址
+     */
     public static final String DEFAULT_BASE_URL = "https://openspeech.bytedance.com";
+    /**
+     * 接口路径
+     */
     private static final String PATH = "/api/v3/tts/unidirectional";
 
     /**
@@ -57,8 +63,17 @@ public class DouBaoTextToSpeechModel extends AbstractAiTextToSpeechModel {
      * 朗读文本的最大字符数：接口未公开精确上限（超限返回 40402003），这里使用产品上限
      */
     private static final int MAX_TEXT_LENGTH = 10000;
+    /**
+     * 支持的音频格式
+     */
     private static final List<String> FORMATS = ListUtil.of(AiTextToSpeechUtils.FORMAT_MP3, AiTextToSpeechUtils.FORMAT_OGG_OPUS);
+    /**
+     * 最小语速
+     */
     private static final BigDecimal MIN_SPEED = new BigDecimal("0.5");
+    /**
+     * 最大语速
+     */
     private static final BigDecimal MAX_SPEED = new BigDecimal("2");
     /**
      * ogg_opus 只支持 48000 采样率
@@ -69,12 +84,30 @@ public class DouBaoTextToSpeechModel extends AbstractAiTextToSpeechModel {
      */
     private static final String USER_UID = "yudao-ai-speech";
 
+    /**
+     * 元数据的键：服务端日志编号
+     */
     public static final String METADATA_LOG_ID = "logId";
+    /**
+     * 元数据的键：客户端请求编号
+     */
     public static final String METADATA_CLIENT_REQUEST_ID = "clientRequestId";
 
+    /**
+     * 请求头：API Key
+     */
     private static final String HEADER_API_KEY = "X-Api-Key";
+    /**
+     * 请求头：资源编号
+     */
     private static final String HEADER_RESOURCE_ID = "X-Api-Resource-Id";
+    /**
+     * 请求头：请求编号
+     */
     private static final String HEADER_REQUEST_ID = "X-Api-Request-Id";
+    /**
+     * 响应头：服务端日志编号
+     */
     private static final String HEADER_LOG_ID = "X-Tt-Logid";
 
     private final String apiKey;
@@ -217,21 +250,51 @@ public class DouBaoTextToSpeechModel extends AbstractAiTextToSpeechModel {
      */
     static class FrameParser {
 
+        /**
+         * 状态码：音频数据
+         */
         static final int CODE_AUDIO = 0;
+        /**
+         * 状态码：合成结束
+         */
         static final int CODE_FINISHED = 20000000;
 
+        /**
+         * 音频的最大字节数
+         */
         private final int maxAudioSize;
+        /**
+         * 单个数据帧的最大字节数
+         */
         private final int maxFrameSize;
         /**
          * 错误信息中需要打码的凭证
          */
         private final String apiKey;
 
+        /**
+         * 正在拼接的数据帧
+         */
         private final ByteArrayOutputStream frame = new ByteArrayOutputStream();
+        /**
+         * 已收到的音频
+         */
         private final ByteArrayOutputStream audio = new ByteArrayOutputStream();
+        /**
+         * 当前的 JSON 嵌套深度
+         */
         private int depth;
+        /**
+         * 是否在字符串内
+         */
         private boolean inString;
+        /**
+         * 上一个字符是否为转义符
+         */
         private boolean escaped;
+        /**
+         * 是否已收到结束帧
+         */
         private boolean finished;
 
         FrameParser(int maxAudioSize, int maxFrameSize, String apiKey) {

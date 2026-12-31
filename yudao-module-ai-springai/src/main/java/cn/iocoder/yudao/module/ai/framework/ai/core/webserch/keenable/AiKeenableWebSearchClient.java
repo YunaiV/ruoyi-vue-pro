@@ -41,18 +41,39 @@ import java.util.concurrent.TimeoutException;
 @Slf4j
 public class AiKeenableWebSearchClient implements AiWebSearchClient {
 
+    /**
+     * 接口地址
+     */
     public static final String BASE_URL = "https://api.keenable.ai";
 
+    /**
+     * 免密钥的搜索接口路径
+     */
     private static final String SEARCH_PUBLIC_URI = "/v1/search/public";
+    /**
+     * 搜索接口路径
+     */
     private static final String SEARCH_URI = "/v1/search";
+    /**
+     * 免密钥的抓取接口路径
+     */
     private static final String FETCH_PUBLIC_URI = "/v1/fetch/public";
+    /**
+     * 抓取接口路径
+     */
     private static final String FETCH_URI = "/v1/fetch";
 
     /**
      * 应用名：匿名访问时必填，否则返回 400
      */
     private static final String TITLE_HEADER = "X-Keenable-Title";
+    /**
+     * 客户端标题，随请求头发送
+     */
     private static final String TITLE = "yudao";
+    /**
+     * 请求头：API Key
+     */
     private static final String API_KEY_HEADER = "X-API-Key";
     /**
      * 示例 API Key：application.yaml 中的默认值，视为未配置
@@ -63,6 +84,9 @@ public class AiKeenableWebSearchClient implements AiWebSearchClient {
      * 返回结果的条数范围：官方限制 1～50
      */
     private static final int MIN_COUNT = 1;
+    /**
+     * 单次搜索的最大数量
+     */
     private static final int MAX_COUNT = 50;
     /**
      * 简短描述的最大长度：snippet 是 Markdown 正文摘录，可能有数千字
@@ -220,7 +244,13 @@ public class AiKeenableWebSearchClient implements AiWebSearchClient {
     @JsonInclude(value = JsonInclude.Include.NON_NULL)
     public static class SearchRequest {
 
+        /**
+         * 搜索关键词
+         */
         private String query;
+        /**
+         * 返回数量
+         */
         @JsonProperty("max_results")
         private Integer maxResults;
 
@@ -233,6 +263,9 @@ public class AiKeenableWebSearchClient implements AiWebSearchClient {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class SearchResponse {
 
+        /**
+         * 搜索结果列表
+         */
         private List<SearchResult> results;
 
     }
@@ -244,7 +277,13 @@ public class AiKeenableWebSearchClient implements AiWebSearchClient {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class SearchResult {
 
+        /**
+         * 网页标题
+         */
         private String title;
+        /**
+         * 网页地址
+         */
         private String url;
         /**
          * 网页正文摘录，Markdown 格式
@@ -260,6 +299,9 @@ public class AiKeenableWebSearchClient implements AiWebSearchClient {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class FetchResponse {
 
+        /**
+         * 抓取结果列表
+         */
         private List<FetchPage> results;
 
     }
@@ -271,11 +313,17 @@ public class AiKeenableWebSearchClient implements AiWebSearchClient {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class FetchPage {
 
+        /**
+         * 网页标题
+         */
         private String title;
         /**
          * 网页正文，Markdown 格式
          */
         private String content;
+        /**
+         * 抓取失败的原因
+         */
         private FetchError error;
 
     }

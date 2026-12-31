@@ -26,7 +26,7 @@ import java.math.BigDecimal;
 public class MesWmOutsourceIssueLineDO extends BaseDO {
 
     /**
-     * 行ID
+     * 行 ID
      */
     @TableId
     private Long id;

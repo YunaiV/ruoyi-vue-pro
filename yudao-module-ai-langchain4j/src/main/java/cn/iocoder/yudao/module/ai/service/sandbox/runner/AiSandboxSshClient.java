@@ -45,18 +45,30 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public class AiSandboxSshClient implements AutoCloseable {
 
+    /**
+     * SSH 默认端口
+     */
     public static final int DEFAULT_PORT = 22;
 
     /**
      * 探测用临时目录：固定模板，mktemp 的结果必须严格匹配 {@link #PROBE_DIRECTORY_PATTERN} 才允许写入和清理
      */
     static final String PROBE_MKTEMP_COMMAND = "bash -c 'mktemp -d /tmp/ai-probe-XXXXXXXX'";
+    /**
+     * 探测用临时目录的格式：匹配后才允许写入和清理
+     */
     private static final Pattern PROBE_DIRECTORY_PATTERN = Pattern.compile("/tmp/ai-probe-[A-Za-z0-9]{8}");
     /**
      * Windows 探测用临时目录的名称前缀：在远端用户的临时目录下创建，校验见 {@link #isWindowsTempDirectory}
      */
     static final String WINDOWS_PROBE_PREFIX = "ai-probe-";
+    /**
+     * 探测文件名
+     */
     private static final String PROBE_FILE_NAME = "probe.txt";
+    /**
+     * 探测文件的文本内容
+     */
     private static final String PROBE_TEXT = "ai-sandbox-probe";
     /**
      * Windows 的探测文本：带中文，同时校验 PowerShell 的 UTF-8 输出
@@ -97,6 +109,9 @@ public class AiSandboxSshClient implements AutoCloseable {
      * 保活间隔：同时是读超时，连续 {@link #KEEPALIVE_COUNT_MAX} 次无响应即断开，避免死连接一直挂起
      */
     private static final int KEEPALIVE_INTERVAL_MILLIS = 15_000;
+    /**
+     * 保活最大无响应次数：达到后断开连接
+     */
     private static final int KEEPALIVE_COUNT_MAX = 4;
     /**
      * 控制命令的超时时间

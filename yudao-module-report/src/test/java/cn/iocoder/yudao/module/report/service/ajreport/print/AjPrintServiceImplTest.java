@@ -68,10 +68,22 @@ import static org.mockito.Mockito.*;
 @Import({AjPrintServiceImpl.class, AjReportServiceImpl.class})
 public class AjPrintServiceImplTest extends BaseDbUnitTest {
 
+    /**
+     * 本租户编号
+     */
     private static final Long TENANT_ID = 2L;
+    /**
+     * 其它租户编号
+     */
     private static final Long OTHER_TENANT_ID = 3L;
+    /**
+     * 全部报表类型
+     */
     private static final List<String> ALL_TYPES = Arrays.asList("screen", "excel", "word", "pdf", "print");
 
+    /**
+     * 打印模板内容
+     */
     static final String CONTENT = "{\"paper\":{\"width\":210,\"height\":297},"
             + "\"template\":{\"panels\":[{\"printElements\":[{\"printElementType\":{\"type\":\"text\"},"
             + "\"options\":{\"field\":\"order.orderNo\"}}]}]}}";

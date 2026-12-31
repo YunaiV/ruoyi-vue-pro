@@ -40,6 +40,9 @@ import java.util.regex.Pattern;
  */
 public class AiWorkflowGraphParser {
 
+    /**
+     * 图不是合法 JSON 对象时的错误提示
+     */
     static final String GRAPH_NOT_JSON_MESSAGE = "工作流模型不是合法的 JSON 对象";
 
     /**

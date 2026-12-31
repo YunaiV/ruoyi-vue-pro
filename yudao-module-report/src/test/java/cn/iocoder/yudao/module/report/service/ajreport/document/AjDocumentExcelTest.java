@@ -172,7 +172,13 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
     static class ShareChainPropertiesConfig {
     }
 
+    /**
+     * 报表编码
+     */
     private static final String REPORT_CODE = "excel_sales";
+    /**
+     * 查询参数
+     */
     private static final String SET_PARAM = "{\"sales\":{\"year\":\"2024\"}}";
 
     /**
@@ -2807,13 +2813,22 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
             "yudao.report.ajreport.share.token-secret=unit-test-secret-unit-test-secret-0123456789"})
     class ShareChainIntegrationTest extends BaseDbUnitTest {
 
+        /**
+         * 外部 H2 数据源地址
+         */
         private static final String EXT_URL = "jdbc:h2:mem:aj_share_chain;MODE=MySQL;DATABASE_TO_UPPER=false;DB_CLOSE_DELAY=-1";
+        /**
+         * 数据源编码
+         */
         private static final String SOURCE_CODE = "ext_h2";
         /**
          * 工作簿：两列，分别展开 #{setCode.name}、#{setCode.amount}
          */
         private static final String SHEET_TEMPLATE = "[{\"name\":\"s\",\"celldata\":["
                 + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"#{%1$s.name}\"}},{\"r\":0,\"c\":1,\"v\":{\"v\":\"#{%1$s.amount}\"}}]}]";
+        /**
+         * 年份参数的校验规则
+         */
         private static final String YEAR_RULE = "function verification(p){ return /^\\d{4}$/.test(p.sampleItem); }";
 
         @Resource

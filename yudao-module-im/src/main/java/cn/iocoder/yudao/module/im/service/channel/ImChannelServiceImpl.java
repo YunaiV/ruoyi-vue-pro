@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.im.service.channel;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.im.controller.admin.manager.channel.vo.channel.ImChannelPageReqVO;
@@ -59,6 +60,14 @@ public class ImChannelServiceImpl implements ImChannelService {
             throw exception(IM_CHANNEL_NOT_EXISTS);
         }
         return channel;
+    }
+
+    @Override
+    public void validateChannelExistsAndEnable(Long id) {
+        ImChannelDO channel = validateChannelExists(id);
+        if (CommonStatusEnum.isDisable(channel.getStatus())) {
+            throw exception(IM_CHANNEL_IS_DISABLE);
+        }
     }
 
     // ==================== 管理后台 ====================

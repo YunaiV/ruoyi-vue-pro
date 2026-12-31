@@ -141,7 +141,9 @@ const [Form, formApi] = useVbenForm<${subSimpleClassName}>({
 /** 加载${subTable.classComment}，不存在时保留空表单 */
 async function load(${subJoinColumn.javaField}: ${subJoinTsType}) {
   const data = await get${subSimpleClassName}By${SubJoinColumnName}(${subJoinColumn.javaField});
-  if (!data) return;
+  if (!data) {
+    return;
+  }
 #foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
 #if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
   data.${column.javaField} = (data.${column.javaField} ?? []).map(String); // 多选字段：历史数据可能为 null

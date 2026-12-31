@@ -24,6 +24,9 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class BaiduTranscriptionModelTest {
 
+    /**
+     * 测试用的 API Key
+     */
     private static final String API_KEY = "bce-v3/ALTAK-baidu-asr-test";
 
     private OcrStubServer server;

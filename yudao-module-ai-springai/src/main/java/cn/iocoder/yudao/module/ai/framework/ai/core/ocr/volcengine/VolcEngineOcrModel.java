@@ -48,10 +48,22 @@ import static cn.iocoder.yudao.framework.common.util.json.JsonUtils.getText;
  */
 public class VolcEngineOcrModel implements OcrModel {
 
+    /**
+     * 平台标识
+     */
     public static final String PLATFORM = "BYTEDANCE";
 
+    /**
+     * 默认的接口地址
+     */
     public static final String DEFAULT_BASE_URL = "https://visual.volcengineapi.com";
+    /**
+     * 默认的地域
+     */
     public static final String DEFAULT_REGION = "cn-north-1";
+    /**
+     * 签名使用的服务标识
+     */
     public static final String SERVICE = "cv";
 
     /**
@@ -68,9 +80,18 @@ public class VolcEngineOcrModel implements OcrModel {
      * 支持 JPG、JPEG、PNG、BMP（PDF 首版不支持）；Base64 编码并 urlencode 后不超过 8MB
      */
     static final Set<String> ALLOWED_MIME_TYPES = ImmutableSet.of("image/jpeg", "image/png", "image/bmp");
+    /**
+     * 图片编码后的最大长度，单位：字节
+     */
     static final long MAX_ENCODED_LENGTH = 8L * 1024 * 1024;
 
+    /**
+     * 默认的连接超时时间
+     */
     static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(10);
+    /**
+     * 默认的读取超时时间
+     */
     static final Duration DEFAULT_READ_TIMEOUT = Duration.ofSeconds(30);
 
     private final String accessKeyId;

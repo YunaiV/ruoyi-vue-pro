@@ -50,8 +50,8 @@ public class MesProWorkRecordServiceImpl implements MesProWorkRecordService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long clockInWorkRecord(Long userId, Long workstationId) {
-        // 1.1 校验工作站是否存在
-        workstationService.validateWorkstationExists(workstationId);
+        // 1.1 校验工作站存在且启用
+        workstationService.validateWorkstationExistsAndEnable(workstationId);
         // 1.2 校验是否重复上线
         MesProWorkRecordDO record = workRecordMapper.selectByUserId(userId);
         if (record != null && ObjUtil.equal(MesProWorkRecordTypeEnum.CLOCK_IN.getType(), record.getType())) {

@@ -42,7 +42,7 @@ public class JsoupXssCleaner implements XssCleaner {
         relaxedSafelist.addAttributes(":all", "style", "class");
         // 保留 a 标签的 target 属性
         relaxedSafelist.addAttributes("a", "target");
-        // 支持img 为base64
+        // 支持 img 为 base64
         relaxedSafelist.addProtocols("img", "src", "data");
 
         // 保留相对路径, 保留相对路径时，必须提供对应的 baseUri 属性，否则依然会被删除

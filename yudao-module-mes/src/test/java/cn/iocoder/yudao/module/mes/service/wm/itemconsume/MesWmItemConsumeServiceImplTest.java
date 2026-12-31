@@ -82,8 +82,17 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
     @MockBean
     private MesWmMaterialStockService materialStockService;
 
+    /**
+     * 虚拟线边库的仓库编号
+     */
     private static final Long WAREHOUSE_ID = 100L;
+    /**
+     * 虚拟线边库的库区编号
+     */
     private static final Long LOCATION_ID = 200L;
+    /**
+     * 虚拟线边库的库位编号
+     */
     private static final Long AREA_ID = 300L;
 
     private MesWmWarehouseDO virtualWarehouse;

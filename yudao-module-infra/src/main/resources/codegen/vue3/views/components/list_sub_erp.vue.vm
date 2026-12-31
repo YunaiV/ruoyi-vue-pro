@@ -61,7 +61,9 @@ const queryParams = reactive<PageParam>({
 /** 刷新列表 */
 async function handleRefresh() {
   const ${subJoinColumn.javaField} = props.${subJoinColumn.javaField}
-  if (!${subJoinColumn.javaField}) return
+  if (!${subJoinColumn.javaField}) {
+    return
+  }
   loading.value = true
   try {
 #if ($table.templateType == 11)
@@ -82,8 +84,9 @@ async function handleRefresh() {
 }
 
 #if ($table.templateType == 11)
-/** 新增或编辑${subTable.classComment} */
 const formRef = ref<InstanceType<typeof ${subSimpleClassName}Form>>()
+
+/** 新增或编辑${subTable.classComment} */
 function handleForm(id?: number) {
   if (!props.${subJoinColumn.javaField}) {
     message.error('请选择一个${table.classComment}')
@@ -105,8 +108,9 @@ async function handleDelete(id: number) {
 }
 
 #if ($table.templateType == 11 && $deleteBatchEnable)
-/** 记录勾选的${subTable.classComment}编号 */
 const checkedIds = ref<number[]>([])
+
+/** 记录勾选的${subTable.classComment}编号 */
 function handleRowCheckboxChange(records: ${subSimpleClassName}[]) {
   checkedIds.value = records.map((item) => item.id!)
 }

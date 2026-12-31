@@ -333,20 +333,20 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         assertFalse(index.contains("function reload"));
         assertFalse(form.contains("getTitle"));
         // 断言：表单入口编号，未传（微信小程序为 null）按新增；数字主键经过 parseId，0、空串或非法值返回上一页；字符串主键按原值使用
-        assertTrue(form.contains("  if (props.id == null) return\n"));
+        assertTrue(form.contains("  if (props.id == null) {\n    return\n  }\n"));
         assertFalse(form.contains("props.id === undefined"));
         if (stringPrimaryKey) {
-            assertTrue(form.contains("  const id = props.id\n  if (!id) return handleBack()\n"));
+            assertTrue(form.contains("  const id = props.id\n  if (!id) {\n    return handleBack()\n  }\n"));
             assertFalse(form.contains("parseId(props.id)"));
             assertFalse(detail.contains("parseId(props.id)"));
         } else {
-            assertTrue(form.contains("  const id = parseId(props.id)\n  if (!id) return handleBack()\n"));
+            assertTrue(form.contains("  const id = parseId(props.id)\n  if (!id) {\n    return handleBack()\n  }\n"));
             assertTrue(form.contains("import { parseId } from '@/utils/id'"));
             assertTrue(detail.contains("const id = parseId(props.id)"));
         }
         // 断言：先写入编号再加载详情，提交按已加载的编号判断新增或更新
         assertTrue(form.contains("  formData.value.id = id\n  formLoading.value = true\n"));
-        assertTrue(form.contains("if (props.id != null && !formData.value.id) return"));
+        assertTrue(form.contains("if (props.id != null && !formData.value.id) {\n    return\n  }"));
         assertFalse(form.contains("props.id !== undefined"));
         // 断言：详情查无记录时先提示再延迟返回，留出提示展示时间，也不回填空表单
         assertTrue(form.contains("    if (!data) {\n      toast.warning('记录不存在或已删除')\n"
@@ -403,8 +403,9 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
             assertEquals(3, StrUtil.count(detail, "hasAccessByCodes(['infra:student:delete'])"), detail);
             // ERP：子表表单未传编号（微信小程序为 null）按新增，仍要求带主表编号；提交同样按 null 判断
             String subForm = result.get(root + "student-contact/form/index.vue");
-            assertTrue(subForm.contains("  if (props.id == null) {\n    if (!formData.value.studentId) handleBack()\n    return\n  }\n"));
-            assertTrue(subForm.contains("if (props.id != null && !formData.value.id) return"));
+            assertTrue(subForm.contains("  if (props.id == null) {\n    if (!formData.value.studentId) {\n"
+                    + "      handleBack()\n    }\n    return\n  }\n"));
+            assertTrue(subForm.contains("if (props.id != null && !formData.value.id) {\n    return\n  }"));
             assertTrue(subForm.contains("    const data = await getStudentContact(id)\n    if (!data) {\n"
                     + "      toast.warning('记录不存在或已删除')\n      return delay(handleBack)\n    }\n"
                     + "    formData.value = data\n"), subForm);
@@ -413,7 +414,7 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
             assertEquals(1, StrUtil.count(subForm, "toast.warning('记录不存在或已删除')"), subForm);
             assertFalse(subForm.contains("uni.showToast"), subForm);
             assertFalse(subForm.contains("showRecordNotFound"), subForm);
-            assertFalse(subForm.contains("if (!data) return handleBack()"));
+            assertFalse(subForm.contains("if (!data) {\n      return handleBack()"));
         }
     }
 

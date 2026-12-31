@@ -132,7 +132,7 @@ public class BrokerageWithdrawServiceImplTest extends BaseDbUnitTest {
         // 测试手续费比例未设置
         Integer percent = null;
         assertEquals(calculateFeePrice(withdrawPrice, percent), 0);
-        // 测试手续费给为0
+        // 测试手续费为 0
         percent = 0;
         assertEquals(calculateFeePrice(withdrawPrice, percent), 0);
         // 测试手续费
@@ -180,6 +180,9 @@ public class BrokerageWithdrawServiceImplTest extends BaseDbUnitTest {
     @NestedTestConfiguration(NestedTestConfiguration.EnclosingConfiguration.OVERRIDE)
     class UpdateTransferredTest extends BaseMockitoUnitTest {
 
+        /**
+         * 提现编号
+         */
         private static final long WITHDRAW_ID = 3L;
         /**
          * 提现单绑定的转账单编号
@@ -189,8 +192,17 @@ public class BrokerageWithdrawServiceImplTest extends BaseDbUnitTest {
          * 其它转账单编号，例如说其它支付应用中，相同商户转账编号、金额的转账单
          */
         private static final long OTHER_PAY_TRANSFER_ID = 400L;
+        /**
+         * 提现金额，单位：分
+         */
         private static final int WITHDRAW_PRICE = 1000;
+        /**
+         * 提现手续费，单位：分
+         */
         private static final int WITHDRAW_FEE_PRICE = 100;
+        /**
+         * 转账渠道编码
+         */
         private static final String TRANSFER_CHANNEL_CODE = "wx_lite";
 
         @InjectMocks

@@ -128,6 +128,7 @@ public class IotWebSocketProtocol implements IotProtocol {
 
         // 1.3 创建服务器并设置 WebSocket 处理器
         httpServer = vertx.createHttpServer(options);
+        // 注意：Vert.x 4 只设置 webSocketHandshakeHandler 时，listen 会报 Set request or WebSocket handler first，所以使用 webSocketHandler
         httpServer.webSocketHandler(socket -> {
             // 验证路径
             if (ObjUtil.notEqual(wsConfig.getPath(), socket.path())) {

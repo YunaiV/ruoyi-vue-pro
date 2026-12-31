@@ -230,6 +230,9 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             AjDataSourceQueryTestUtils.stubExecutor(executor);
         }
         AjDataSourceQueryTestUtils.routeQuery(dataSourceService, jdbcManager, httpExecutor, mongoExecutor, redisExecutor);
+        // mock 方法：引用的数据源默认存在且开启
+        when(dataSourceService.getRequiredDataSourceByCode(any())).thenReturn(
+                new AjDataSourceDO().setStatus(CommonStatusEnum.ENABLE.getStatus()));
     }
 
     private void grantScriptPermission(boolean granted) {
@@ -549,6 +552,49 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         dataSetService.createDataSet(httpReq("ref2", "{\"apiUrl\":\"http://h/x\",\"method\":\"GET\"}"));
         // 断言
         verifyNoInteractions(dataSourceService);
+    }
+
+    @Test
+    public void testCreateAndUpdateDataSet_dataSourceDisabled() {
+        // mock 数据：数据源 ds1 开启时创建的数据集
+        Long id = dataSetService.createDataSet(sqlReq("ref_dis1", "select 1"));
+        // 准备参数：新增、修改都引用 ds1，修改时没有更换数据源
+        AjDataSetSaveReqVO createReqVO = sqlReq("ref_dis2", "select 1");
+        AjDataSetSaveReqVO updateReqVO = sqlReq("ref_dis1", "select 2");
+        updateReqVO.setId(id).setVersion(0);
+        // mock 方法：数据源 ds1 已关闭
+        when(dataSourceService.getRequiredDataSourceByCode("ds1")).thenReturn(new AjDataSourceDO().setCode("ds1")
+                .setName("业务库").setStatus(CommonStatusEnum.DISABLE.getStatus()));
+
+        // 调用，并断言异常：新增、修改都拒绝，原值没换也不豁免
+        assertServiceException(() -> dataSetService.createDataSet(createReqVO), AJ_DATA_SOURCE_DISABLED, "业务库");
+        assertServiceException(() -> dataSetService.updateDataSet(updateReqVO), AJ_DATA_SOURCE_DISABLED, "业务库");
+        // 断言：没有新增，已有数据集没被改动
+        assertEquals(1, dataSetMapper.selectCount());
+        assertEquals("select 1", dataSetMapper.selectById(id).getQuery());
+        assertEquals(0, dataSetMapper.selectById(id).getVersion());
+    }
+
+    @Test
+    public void testImportDataSetDefinitions_dataSourceDisabled() {
+        // mock 数据：已有 im_dis1
+        dataSetService.createDataSet(sqlReq("im_dis1", "select old"));
+        // mock 方法：数据源 ds_disabled 已关闭
+        when(dataSourceService.getRequiredDataSourceByCode("ds_disabled")).thenReturn(new AjDataSourceDO().setCode("ds_disabled")
+                .setName("停用库").setStatus(CommonStatusEnum.DISABLE.getStatus()));
+
+        // 调用：已存在同编码的跳过，不校验它的数据源
+        dataSetService.importDataSetDefinitionList(Collections.singletonList(
+                sqlDefinition("im_dis1").setSourceCode("ds_disabled").setQuery("select new")));
+        // 断言
+        assertEquals("select old", dataSetMapper.selectByCode("im_dis1").getQuery());
+
+        // 调用，并断言异常：新建的 im_dis3 引用已关闭的数据源，整批拒绝
+        assertServiceException(() -> dataSetService.importDataSetDefinitionList(Arrays.asList(
+                sqlDefinition("im_dis2").setSourceCode("ds1").setQuery("select 2"),
+                sqlDefinition("im_dis3").setSourceCode("ds_disabled").setQuery("select 3"))), AJ_DATA_SOURCE_DISABLED, "停用库");
+        // 断言：同批合法的 im_dis2 也不导入
+        assertEquals(1, dataSetMapper.selectCount());
     }
 
     @Test
@@ -1208,10 +1254,22 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         assertEquals(new HashSet<>(Arrays.asList("a", "b")), respVO.getSampleFields());
     }
 
+    /**
+     * JavaScript 转换脚本
+     */
     private static final String JS_SCRIPT = "function dataTransform(data){return data}";
+    /**
+     * Groovy 转换脚本
+     */
     private static final String GROOVY_SCRIPT = "class A implements cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler"
             + " { List transform(List d){d} }";
+    /**
+     * 恒通过的校验规则
+     */
     private static final String RULE = "function verification(v){return true}";
+    /**
+     * 返回字符串的校验规则
+     */
     private static final String RULE_2 = "function verification(v){return 'id'}";
 
     private AjDataSetSaveReqVO scriptReq(String code) {
@@ -2338,6 +2396,9 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     // 需要真实 SQL 的用例先调用 prepareBizOrderSource()：关系型数据源 ds1 指向另一个 H2 内存库（MySQL 模式），
     // AjJdbcManager#query 的 Mock 把收到的 SQL 和绑定值交给它执行，并记录实际执行的 SQL、绑定值
 
+    /**
+     * H2 数据源地址
+     */
     private static final String H2_URL = "jdbc:h2:mem:ajext;MODE=MySQL;DATABASE_TO_UPPER=false;DB_CLOSE_DELAY=-1";
 
     private final List<String> executedSql = new ArrayList<>();
@@ -4004,8 +4065,14 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     // 真实脚本执行器：JS 参数校验、JS → 字典 → Groovy 转换链
     // 本类的脚本执行器是 Mock；这一组用例把它的三个方法委托给真实实例，真实执行 JS、Groovy（执行器本身见 AjScriptExecutorTest）
 
+    /**
+     * 真实的脚本执行器
+     */
     private static final AjScriptExecutor REAL_SCRIPT_EXECUTOR = new AjScriptExecutor();
 
+    /**
+     * Groovy 转换处理器的接口全名
+     */
     private static final String GROOVY_HANDLER = "cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler";
 
     /**
@@ -4013,8 +4080,14 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
      */
     private static final String UPPER_RULE = "function verification(p){ if (p.sampleItem == 'bad') { return false; }"
             + " return p.sampleItem.toUpperCase(); }";
+    /**
+     * 计算合计的 JavaScript 转换脚本
+     */
     private static final String JS_TOTAL = "function dataTransform(data){ for (var i = 0; i < data.size(); i++) {"
             + " var r = data.get(i); r.put('total', r.get('price') * r.get('qty')); } return data; }";
+    /**
+     * 状态字段的字典配置
+     */
     private static final String DICT_STATUS = "{\"status\":{\"1\":\"启用\",\"0\":\"停用\"}}";
     /**
      * Groovy：新接口、Fastjson2 的 JSONObject；
@@ -4219,6 +4292,9 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             AjDataSetServiceImplTest.ExecutorConfig.class})
     class ProTest extends BaseDbUnitTest {
 
+        /**
+         * 追加字段的 Groovy 转换脚本
+         */
         private static final String GROOVY_APPEND_B = "import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler\n"
                 + "import com.alibaba.fastjson2.JSONObject\n"
                 + "class P implements AjGroovyHandler {\n"
@@ -4247,7 +4323,13 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         @MockBean
         private PermissionApi permissionApi;
 
+        /**
+         * 执行过的 SQL
+         */
         private final List<String> executedSql = new ArrayList<>();
+        /**
+         * 执行过的 SQL 参数
+         */
         private final List<List<Object>> executedArgs = new ArrayList<>();
 
         @BeforeEach
@@ -4258,6 +4340,9 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
                 AjDataSourceQueryTestUtils.stubExecutor(executor);
             }
             AjDataSourceQueryTestUtils.routeQuery(dataSourceService, jdbcManager, httpExecutor, mongoExecutor, redisExecutor);
+            // mock 方法：引用的数据源默认存在且开启
+            when(dataSourceService.getRequiredDataSourceByCode(any())).thenReturn(
+                    new AjDataSourceDO().setStatus(CommonStatusEnum.ENABLE.getStatus()));
         }
 
         @AfterEach
@@ -4558,6 +4643,9 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
 
         // PRO.03 登录用户变量
 
+        /**
+         * 引用登录用户变量的 SQL
+         */
         private static final String LOGIN_SQL = "select id from biz_order where owner_id = ${loginUserId} and owner = '${loginUsername}'"
                 + " and owner_name = '${loginNickname}' and role_code in (${loginRoleCodes})";
 
@@ -5609,9 +5697,21 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     @Import({AjDataSetServiceImpl.class, AjDataSetResultCache.class, AjJdbcManager.class, AjScriptExecutor.class, AjDataSetServiceImplTest.TestConfig.class})
     class MysqlIntegrationTest extends BaseDbUnitTest {
 
+        /**
+         * MySQL 地址，从环境变量读取
+         */
         private final String url = System.getenv("AJ_IT_MYSQL_URL");
+        /**
+         * MySQL 用户名，从环境变量读取
+         */
         private final String user = System.getenv("AJ_IT_MYSQL_USER");
+        /**
+         * MySQL 密码，从环境变量读取
+         */
         private final String password = System.getenv("AJ_IT_MYSQL_PASSWORD");
+        /**
+         * 数据源编码
+         */
         private static final String SOURCE_CODE = "mysql_it";
         /**
          * MySQL SQL_SELECT_LIMIT 的默认值（不限制）
@@ -5634,6 +5734,9 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         @MockBean
         private PermissionApi permissionApi;
 
+        /**
+         * 数据源编号
+         */
         private Long sourceId;
 
         @BeforeEach

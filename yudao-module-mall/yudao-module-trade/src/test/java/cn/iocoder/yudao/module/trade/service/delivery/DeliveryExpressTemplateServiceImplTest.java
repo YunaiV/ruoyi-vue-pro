@@ -43,6 +43,9 @@ import static org.mockito.Mockito.when;
  */
 public class DeliveryExpressTemplateServiceImplTest extends BaseMockitoUnitTest {
 
+    /**
+     * 运费模板编号
+     */
     private static final Long TEMPLATE_ID = 10L;
 
     @InjectMocks

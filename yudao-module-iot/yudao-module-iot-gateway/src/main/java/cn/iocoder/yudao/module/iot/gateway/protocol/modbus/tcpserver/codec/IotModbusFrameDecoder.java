@@ -29,6 +29,9 @@ import java.util.function.BiConsumer;
 @Slf4j
 public class IotModbusFrameDecoder {
 
+    /**
+     * 默认是否为请求模式：false 表示按响应帧解析
+     */
     private static final Boolean REQUEST_MODE_DEFAULT = false;
 
     /**
@@ -162,9 +165,21 @@ public class IotModbusFrameDecoder {
     @RequiredArgsConstructor
     private class DetectPhaseHandler implements Handler<Buffer> {
 
+        /**
+         * 帧解析器
+         */
         private final RecordParser parser;
+        /**
+         * 自定义功能码
+         */
         private final int customFunctionCode;
+        /**
+         * 解析出完整帧后的回调
+         */
         private final BiConsumer<IotModbusFrame, IotModbusFrameFormatEnum> frameHandler;
+        /**
+         * 是否按请求帧解析
+         */
         private final boolean requestMode;
 
         @Override
@@ -202,10 +217,22 @@ public class IotModbusFrameDecoder {
     @RequiredArgsConstructor
     private class TcpFrameHandler implements Handler<Buffer> {
 
+        /**
+         * 帧解析器
+         */
         private final RecordParser parser;
+        /**
+         * 解析出完整帧后的回调
+         */
         private final BiConsumer<IotModbusFrame, IotModbusFrameFormatEnum> frameHandler;
 
+        /**
+         * 已读取的 MBAP 头
+         */
         private byte[] mbapHeader;
+        /**
+         * 是否正在等待帧内容
+         */
         private boolean waitingForBody = false;
 
         /**
@@ -271,14 +298,38 @@ public class IotModbusFrameDecoder {
     @RequiredArgsConstructor
     private class RtuFrameHandler implements Handler<Buffer> {
 
+        /**
+         * 状态：等待读取 slaveId + 功能码
+         */
         private static final int STATE_HEADER = 0;
+        /**
+         * 状态：等待读取异常码 + CRC
+         */
         private static final int STATE_EXCEPTION_BODY = 1;
+        /**
+         * 状态：等待读取字节数
+         */
         private static final int STATE_READ_BYTE_COUNT = 2;
+        /**
+         * 状态：等待读取数据
+         */
         private static final int STATE_READ_DATA = 3;
+        /**
+         * 状态：等待读取写响应的内容
+         */
         private static final int STATE_WRITE_BODY = 4;
 
+        /**
+         * 帧解析器
+         */
         private final RecordParser parser;
+        /**
+         * 解析出完整帧后的回调
+         */
         private final BiConsumer<IotModbusFrame, IotModbusFrameFormatEnum> frameHandler;
+        /**
+         * 自定义功能码
+         */
         private final int customFunctionCode;
         /**
          * 请求模式：
@@ -287,11 +338,29 @@ public class IotModbusFrameDecoder {
          */
         private final boolean requestMode;
 
+        /**
+         * 当前的解析状态
+         */
         private int state = STATE_HEADER;
+        /**
+         * 当前帧的从站地址
+         */
         private byte slaveId;
+        /**
+         * 当前帧的功能码
+         */
         private byte functionCode;
+        /**
+         * 当前帧的数据字节数
+         */
         private byte byteCount;
+        /**
+         * 当前帧已读取的数据
+         */
         private Buffer pendingData;
+        /**
+         * 当前帧还需读取的数据长度
+         */
         private int expectedDataLen;
 
         /**

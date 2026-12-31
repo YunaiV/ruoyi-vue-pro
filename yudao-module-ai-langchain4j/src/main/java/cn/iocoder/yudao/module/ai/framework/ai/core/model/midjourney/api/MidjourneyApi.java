@@ -335,7 +335,7 @@ public class MidjourneyApi {
          */
         Map<String, Object> properties;
         /**
-         * 任务ID
+         * 任务 ID
          */
         String result;
 
@@ -396,7 +396,7 @@ public class MidjourneyApi {
         Long finishTime;
 
         /**
-         * 图片url
+         * 图片 URL
          */
         String imageUrl;
         /**

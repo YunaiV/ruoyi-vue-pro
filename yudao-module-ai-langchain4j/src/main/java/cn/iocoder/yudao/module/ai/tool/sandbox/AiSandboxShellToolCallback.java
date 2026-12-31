@@ -30,8 +30,17 @@ import java.util.regex.PatternSyntaxException;
  */
 public class AiSandboxShellToolCallback implements AiToolCallback {
 
+    /**
+     * 工具名：执行命令
+     */
     public static final String BASH = "Bash";
+    /**
+     * 工具名：读取后台命令的输出
+     */
     public static final String BASH_OUTPUT = "BashOutput";
+    /**
+     * 工具名：结束后台命令
+     */
     public static final String KILL_SHELL = "KillShell";
 
     /**
@@ -43,6 +52,9 @@ public class AiSandboxShellToolCallback implements AiToolCallback {
      */
     private static final long KILL_WAIT_MILLIS = 500;
 
+    /**
+     * 执行命令的入参 JSON Schema
+     */
     private static final String BASH_SCHEMA = "{\n"
             + "  \"type\": \"object\",\n"
             + "  \"properties\": {\n"
@@ -53,6 +65,9 @@ public class AiSandboxShellToolCallback implements AiToolCallback {
             + "  },\n"
             + "  \"required\": [\"command\"]\n"
             + "}";
+    /**
+     * 读取后台命令输出的入参 JSON Schema
+     */
     private static final String BASH_OUTPUT_SCHEMA = "{\n"
             + "  \"type\": \"object\",\n"
             + "  \"properties\": {\n"
@@ -61,6 +76,9 @@ public class AiSandboxShellToolCallback implements AiToolCallback {
             + "  },\n"
             + "  \"required\": [\"bash_id\"]\n"
             + "}";
+    /**
+     * 结束后台命令的入参 JSON Schema
+     */
     private static final String KILL_SHELL_SCHEMA = "{\n"
             + "  \"type\": \"object\",\n"
             + "  \"properties\": {\n"

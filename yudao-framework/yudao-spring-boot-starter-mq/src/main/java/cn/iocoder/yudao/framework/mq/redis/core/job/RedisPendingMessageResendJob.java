@@ -87,7 +87,7 @@ public class RedisPendingMessageResendJob {
             Map<String, Long> pendingMessagesPerConsumer = pendingMessagesSummary.getPendingMessagesPerConsumer();
             pendingMessagesPerConsumer.forEach((consumerName, pendingMessageCount) -> {
                 log.info("[execute][消费者({}) 消息数量({})]", consumerName, pendingMessageCount);
-                // 每个消费者的 pending消息的详情信息，分批扫描：https://github.com/YunaiV/ruoyi-vue-pro/issues/1271
+                // 每个消费者的 pending 消息的详情信息，分批扫描：https://github.com/YunaiV/ruoyi-vue-pro/issues/1271
                 PendingMessages pendingMessages = ops.pending(listener.getStreamKey(), Consumer.from(listener.getGroup(), consumerName),
                         Range.unbounded(), Math.min(pendingMessageCount, PENDING_BATCH_SIZE));
                 if (pendingMessages.isEmpty()) {

@@ -124,7 +124,7 @@ public class PayTransferCreateReqDTO {
             info.put("infoContent", values[i + 1]);
             sceneReportInfos.add(info);
         }
-        // 设置场景ID和场景报备信息
+        // 设置场景 ID 和场景报备信息
         channelExtras.put("sceneId", StrUtil.toString(sceneId));
         channelExtras.put("sceneReportInfos", JsonUtils.toJsonString(sceneReportInfos));
         return channelExtras;

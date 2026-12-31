@@ -5,25 +5,24 @@ import type { InfraCategoryRespVO } from '#/api/infra/demo';
 import { ref, h, reactive, onMounted } from 'vue';
 
 import { confirm, ContentWrap, Page, useVbenModal } from '@vben/common-ui';
-import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
-import { cloneDeep, download } from '@vben/utils';
-import { ElButton, ElMessage, ElLoading, ElForm, ElFormItem, ElSelect, ElOption, ElInput } from 'element-plus';
-import CategoryForm from './modules/form.vue';
 import { Download, Plus } from '@vben/icons';
+import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
+import { cloneDeep, download, isEmpty } from '@vben/utils';
+import { ElButton, ElMessage, ElLoading, ElForm, ElFormItem, ElSelect, ElOption, ElInput } from 'element-plus';
+
 import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
-
-
-import { $t } from '#/locales';
-import { isEmpty } from '@vben/utils';
 import { getCategoryList, deleteCategory, exportCategory } from '#/api/infra/demo';
+import { $t } from '#/locales';
 
-const loading = ref(true) // 列表的加载中
+import CategoryForm from './modules/form.vue';
+
+const loading = ref(true)
 const list = ref<any[]>([]) // 树列表的数据
 const queryParams = reactive({
         name: undefined,
 })
-const queryFormRef = ref() // 搜索的表单
-const exportLoading = ref(false) // 导出的加载中
+const queryFormRef = ref()
+const exportLoading = ref(false)
 
 const [FormModal, formModalApi] = useVbenModal({
   connectedComponent: CategoryForm,
@@ -94,7 +93,6 @@ function handleToggleExpandAll() {
   tableRef.value?.setAllTreeExpand(isExpanded.value);
 }
 
-/** 初始化 */
 const { hiddenSearchBar, tableToolbarRef, tableRef } = useTableToolbar();
 function setTableToolbarRef(el: any) {
   tableToolbarRef.value = el;
@@ -102,6 +100,8 @@ function setTableToolbarRef(el: any) {
 function setTableRef(el: any) {
   tableRef.value = el;
 }
+
+/** 初始化 */
 onMounted(handleRefresh);
 </script>
 

@@ -40,6 +40,9 @@ public class LiveKitClient {
      * Twirp 端点路径
      */
     private static final String TWIRP_DELETE_ROOM = "/twirp/livekit.RoomService/DeleteRoom";
+    /**
+     * 查询房间参与者的接口路径
+     */
     private static final String TWIRP_LIST_PARTICIPANTS = "/twirp/livekit.RoomService/ListParticipants";
 
     /**

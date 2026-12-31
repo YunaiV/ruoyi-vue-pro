@@ -86,7 +86,9 @@ async function load(${subJoinColumn.javaField}: ${subJoinTsType}) {
 #else
     const data = await get${subSimpleClassName}By${SubJoinColumnName}(${subJoinColumn.javaField})
     // 未维护${subTable.classComment}时保留空表单
-    if (!data) return
+    if (!data) {
+      return
+    }
     formData.value = data
 #foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
 #if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失

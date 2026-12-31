@@ -92,36 +92,69 @@ public class AiSandboxToolProvider implements AiToolProvider {
 
     // ========== 系统指令：独立实例 ==========
 
+    /**
+     * 独立实例的环境说明；%1$s 为工作目录
+     */
     private static final String SYSTEM_PROMPT = "## 沙箱\n"
             + "你可以在本会话专属的 Linux 容器中工作：\n"
             + "- 工作目录是 %1$s，本会话的文件都放在这里；文件在本会话的后续回复中保留，其它会话看不到";
+    /**
+     * 独立实例的 Bash 说明
+     */
     private static final String SYSTEM_PROMPT_BASH = "- Bash 在容器内以非 root 用户执行命令，可用的命令行工具由镜像决定，"
             + "能否访问外网由沙箱配置决定（默认禁止）；本次回复结束时，容器内仍在运行的命令会被结束";
+    /**
+     * 独立实例的使用规则
+     */
     private static final String SYSTEM_PROMPT_RULE = "- 不要尝试访问容器以外的资源，也不要在文件中写入密钥";
 
     // ========== 系统指令：共享实例 ==========
 
+    /**
+     * 共用实例的环境说明；%1$s 为工作目录
+     */
     private static final String SHARED_SYSTEM_PROMPT = "## 沙箱\n"
             + "你可以在 Linux 容器中工作，该容器由同一用户在同一 Agent 下的多个会话共用：\n"
             + "- 本会话的工作目录是 %1$s，本会话的文件都放在这里，文件在本会话的后续回复中保留；%2$s 下的其它目录属于其它会话，不要读取或修改";
+    /**
+     * 共用实例的 Bash 说明；%1$s 为工作目录
+     */
     private static final String SHARED_SYSTEM_PROMPT_BASH = "- Bash 在容器内以非 root 用户执行命令，当前目录为 %1$s，可用的命令行工具由镜像决定，"
             + "能否访问外网由沙箱配置决定（默认禁止）；本次回复结束时，本次在后台启动的命令会被结束";
+    /**
+     * 共用实例的使用规则
+     */
     private static final String SHARED_SYSTEM_PROMPT_RULE = "- 不要结束不属于本会话的进程，不要尝试访问容器以外的资源，也不要在文件中写入密钥";
 
     // ========== 系统指令：Runner ==========
 
+    /**
+     * Runner 执行环境的说明；%1$s 为工作目录，%2$s 为主机系统
+     */
     private static final String RUNNER_SYSTEM_PROMPT = "## 执行环境\n"
             + "你可以在服务器主机（%2$s）上工作：\n"
             + "- 工作目录是 %1$s，本会话的文件都放在这里，文件在本会话的后续回复中保留";
+    /**
+     * Runner 执行环境的 Bash 说明；%1$s 为 Shell 名称
+     */
     private static final String RUNNER_SYSTEM_PROMPT_BASH = "- Bash 通过 %1$s 执行命令，请使用该 Shell 的语法，当前目录为工作目录；"
             + "本次回复结束时，本次在后台启动的命令会被结束";
+    /**
+     * Runner 执行环境的使用规则
+     */
     private static final String RUNNER_SYSTEM_PROMPT_RULE = "- 只在工作目录内工作，不要读取或修改工作目录以外的文件，不要结束不是本次启动的进程，也不要在文件中写入密钥";
 
     // ========== 系统指令：远程 Runner ==========
 
+    /**
+     * 远程主机的环境说明；%1$s 为工作目录，%2$s 为主机系统
+     */
     private static final String REMOTE_SYSTEM_PROMPT = "## 执行环境\n"
             + "你可以在远程%2$s主机上工作：\n"
             + "- 工作目录是 %1$s，本会话的文件都放在这里，文件在本会话的后续回复中保留";
+    /**
+     * 远程主机的 Bash 说明；%1$s 为主机与 Shell 的说明
+     */
     private static final String REMOTE_SYSTEM_PROMPT_BASH = "- Bash 在远程%1$s：每条命令在独立的临时目录中运行，"
             + "开始时是工作目录与技能文件的快照，命令结束后工作目录内的文件改动才同步回来；工作目录以外的文件、安装的软件、"
             + "环境变量等状态都不保留；命令中工作目录、技能目录的绝对路径由执行器映射，优先使用相对路径；"
@@ -130,7 +163,13 @@ public class AiSandboxToolProvider implements AiToolProvider {
      * 远程主机的系统与 Shell：按连接时判断的结果说明；无法连接时同时说明两种
      */
     private static final String REMOTE_SHELL_LINUX = " Linux 主机上通过 bash 执行命令";
+    /**
+     * 远程主机与 Shell 的说明：Windows
+     */
     private static final String REMOTE_SHELL_WINDOWS = " Windows 主机上通过 Windows PowerShell 5.1 执行命令，请使用 PowerShell 的语法（输出与读写文件默认 UTF-8）";
+    /**
+     * 远程主机与 Shell 的说明：暂时无法确认系统
+     */
     private static final String REMOTE_SHELL_UNKNOWN = "主机上执行命令（暂时无法连接远程主机确认系统：Linux 通过 bash 执行，Windows 通过 Windows PowerShell 5.1 执行）";
 
     @Resource

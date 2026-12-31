@@ -136,7 +136,7 @@ public class IotEmqxAuthEventHandler {
      * 认证接口解析失败时返回 JSON 格式响应（包含 result 字段）
      *
      * @param context 路由上下文
-     * @return 请求体JSON对象，解析失败时返回null
+     * @return 请求体 JSON 对象，解析失败时返回 null
      */
     private JsonObject parseRequestBody(RoutingContext context) {
         try {

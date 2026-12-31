@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.mes.service.qc.rqc;
 
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.mes.controller.admin.qc.rqc.vo.MesQcRqcSaveReqVO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.qc.rqc.MesQcRqcDO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.returnissue.MesWmReturnIssueDO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.returnsales.MesWmReturnSalesDO;
@@ -33,6 +35,8 @@ import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.WM_RETURN_ISS
 import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.WM_RETURN_SALES_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -168,6 +172,89 @@ public class MesQcRqcServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> rqcService.finishRqc(rqc.getId()), QC_RQC_NOT_PREPARE);
+    }
+
+    @Test
+    public void testCreateRqc_itemDisabled() {
+        // 准备参数
+        MesQcRqcSaveReqVO reqVO = new MesQcRqcSaveReqVO();
+        reqVO.setCode("RQC-TEST-001");
+        reqVO.setItemId(randomLongId());
+        // mock 方法（物料已停用）
+        ServiceException disabledException = new ServiceException(1, "物料已停用");
+        when(itemService.validateItemExistsAndEnable(reqVO.getItemId())).thenThrow(disabledException);
+
+        // 调用，并断言异常
+        assertSame(disabledException, assertThrows(ServiceException.class, () -> rqcService.createRqc(reqVO)));
+        // 断言：未保存
+        assertNull(rqcMapper.selectByCode(reqVO.getCode()));
+    }
+
+    @Test
+    public void testUpdateRqc_itemDisabledNotChanged() {
+        // mock 数据（没有来源单据）
+        MesQcRqcDO dbRqc = randomPojo(MesQcRqcDO.class, o -> {
+            o.setStatus(MesQcStatusEnum.DRAFT.getStatus());
+            o.setSourceDocType(null);
+            o.setSourceDocId(null);
+            o.setSourceLineId(null);
+        });
+        rqcMapper.insert(dbRqc);
+        // 准备参数（物料不变，请求里的来源单据不生效）
+        MesQcRqcSaveReqVO reqVO = new MesQcRqcSaveReqVO();
+        reqVO.setId(dbRqc.getId());
+        reqVO.setCode("RQC-TEST-002");
+        reqVO.setItemId(dbRqc.getItemId());
+        reqVO.setSourceDocType(MesBizTypeConstants.WM_RETURN_SALES);
+        reqVO.setSourceDocId(randomLongId());
+        // mock 方法（物料已停用）
+        ServiceException disabledException = new ServiceException(1, "物料已停用");
+        when(itemService.validateItemExistsAndEnable(reqVO.getItemId())).thenThrow(disabledException);
+
+        // 调用，并断言异常
+        assertSame(disabledException, assertThrows(ServiceException.class, () -> rqcService.updateRqc(reqVO)));
+        // 断言：未更新
+        assertEquals(dbRqc.getCode(), rqcMapper.selectById(dbRqc.getId()).getCode());
+    }
+
+    @Test
+    public void testValidateRqcSaveData_createFromSource() {
+        // 准备参数
+        MesQcRqcSaveReqVO reqVO = new MesQcRqcSaveReqVO();
+        reqVO.setCode("RQC-TEST-003");
+        reqVO.setItemId(randomLongId());
+        reqVO.setSourceDocType(MesBizTypeConstants.WM_RETURN_SALES);
+        reqVO.setSourceDocId(randomLongId());
+
+        // 调用
+        rqcService.validateRqcSaveData(reqVO, null);
+        // 断言：来源单据带入的物料只校验存在
+        verify(itemService).validateItemExists(reqVO.getItemId());
+        verify(itemService, never()).validateItemExistsAndEnable(any());
+    }
+
+    @Test
+    public void testUpdateRqc_fromSource() {
+        // mock 数据（来源为销售退货单）
+        MesQcRqcDO dbRqc = randomPojo(MesQcRqcDO.class, o -> {
+            o.setStatus(MesQcStatusEnum.DRAFT.getStatus());
+            o.setSourceDocType(MesBizTypeConstants.WM_RETURN_SALES);
+            o.setSourceDocId(randomLongId());
+        });
+        rqcMapper.insert(dbRqc);
+        // 准备参数
+        MesQcRqcSaveReqVO reqVO = new MesQcRqcSaveReqVO();
+        reqVO.setId(dbRqc.getId());
+        reqVO.setCode("RQC-TEST-004");
+        reqVO.setItemId(dbRqc.getItemId());
+
+        // 调用
+        rqcService.updateRqc(reqVO);
+        // 断言：更新成功
+        assertEquals(reqVO.getCode(), rqcMapper.selectById(dbRqc.getId()).getCode());
+        // 断言：来源单据带入的物料只校验存在
+        verify(itemService).validateItemExists(reqVO.getItemId());
+        verify(itemService, never()).validateItemExistsAndEnable(any());
     }
 
     @Test

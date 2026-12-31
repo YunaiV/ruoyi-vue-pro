@@ -273,7 +273,7 @@ public class OaSupplyApplyServiceImpl implements OaSupplyApplyService {
         }
         for (OaSupplyApplyItemDO item : items) {
             // TODO DONE @AI：用品启用状态使用 CommonStatusEnum，避免魔法值
-            if (ObjUtil.notEqual(itemMap.get(item.getItemId()).getStatus(), CommonStatusEnum.ENABLE.getStatus())) {
+            if (CommonStatusEnum.isDisable(itemMap.get(item.getItemId()).getStatus())) {
                 throw exception(SUPPLY_APPLY_ITEM_INVALID);
             }
         }

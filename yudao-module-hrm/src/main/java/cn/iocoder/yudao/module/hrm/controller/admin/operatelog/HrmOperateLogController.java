@@ -37,6 +37,9 @@ import static cn.iocoder.yudao.module.hrm.enums.LogRecordConstants.HRM_RECRUIT_P
 @Validated
 public class HrmOperateLogController {
 
+    /**
+     * 业务类型与操作日志类型的映射；key 为 {@link HrmBizTypeEnum} 的类型，value 为操作日志类型
+     */
     private static final Map<Integer, String> BIZ_TYPE_MAP = new HashMap<>();
 
     static {

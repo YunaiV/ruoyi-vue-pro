@@ -22,14 +22,13 @@ import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.extension.plugins.pagination.dialects.IDialect;
 import com.baomidou.mybatisplus.extension.plugins.pagination.dialects.Oracle12cDialect;
 import com.baomidou.mybatisplus.extension.plugins.pagination.dialects.PostgreDialect;
-import com.baomidou.mybatisplus.extension.plugins.pagination.dialects.SQLServerDialect;
-import javax.annotation.PreDestroy;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.ibatis.mapping.BoundSql;
 import org.springframework.stereotype.Component;
 
+import javax.annotation.PreDestroy;
 import java.sql.Connection;
 import java.sql.Driver;
 import java.sql.PreparedStatement;
@@ -225,7 +224,7 @@ public class AjJdbcManager implements AjDataSourceExecutor {
     /**
      * 分页方言：MySQL 同源把 limit 写成文本，不在这里；PostgreSQL、Oracle（12c 起的 OFFSET FETCH）用宿主 MyBatis Plus 的方言；
      * SAP HANA 同 MyBatis Plus 的 DbType.SAP_HANA，用 PostgreDialect（LIMIT ? OFFSET ?，HANA 的 limit_clause）；
-     * SQL Server 用 2012 起的 OFFSET ? ROWS FETCH NEXT ? ROWS ONLY（MyBatis Plus 的 SQLServerDialect，不补排序），
+     * SQL Server 用 2012 起的 OFFSET ? ROWS FETCH NEXT ? ROWS ONLY（MyBatis Plus 的 SQLServer2005Dialect，不补排序），
      * 2008 及更早没有 OFFSET FETCH，不支持（MyBatis Plus 的 SQLServer2005Dialect 改写成 ROW_NUMBER 的 CTE，结果多一列 __row_number__，
      * 无排序时补 ORDER BY CURRENT_TIMESTAMP 伪排序，不采用）；
      * 人大金仓、openGauss 同 MyBatis Plus 的 KINGBASE_ES、OPENGAUSS（PostgreSQL 系），用 PostgreDialect（LIMIT ? OFFSET ?）；
@@ -240,7 +239,7 @@ public class AjJdbcManager implements AjDataSourceExecutor {
         dialects.put(AjDataSourceTypeEnum.POSTGRESQL, new PostgreDialect());
         dialects.put(AjDataSourceTypeEnum.ORACLE, new Oracle12cDialect());
         dialects.put(AjDataSourceTypeEnum.SAP_HANA, new PostgreDialect());
-        dialects.put(AjDataSourceTypeEnum.SQL_SERVER, new SQLServerDialect());
+        dialects.put(AjDataSourceTypeEnum.SQL_SERVER, new Oracle12cDialect());
         dialects.put(AjDataSourceTypeEnum.KINGBASE, new PostgreDialect());
         dialects.put(AjDataSourceTypeEnum.OPENGAUSS, new PostgreDialect());
         dialects.put(AjDataSourceTypeEnum.DAMENG, new Oracle12cDialect());
@@ -596,7 +595,8 @@ public class AjJdbcManager implements AjDataSourceExecutor {
         if (query.containsPage()) {
             // 同源 DataSourceServiceImpl#total：只有 MySQL 类型支持分页；这里另外支持 PAGE_DIALECTS 里的类型，其他关系型数据源抛错
             AjDataSourceTypeEnum pageType = getPageType(type, connectionConfig.getJdbcUrl());
-            if (pageType != AjDataSourceTypeEnum.MYSQL && !PAGE_DIALECTS.containsKey(pageType)) {
+            if (pageType != AjDataSourceTypeEnum.MYSQL && pageType != AjDataSourceTypeEnum.SQL_SERVER
+                    && !PAGE_DIALECTS.containsKey(pageType)) {
                 throw exception(AJ_DATA_SET_PAGE_NOT_SUPPORTED, type.getType());
             }
             PageParam page = query.buildPageParam(properties.getSql().getMaxRows());

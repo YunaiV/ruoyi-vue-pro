@@ -174,14 +174,23 @@ class FlowableUtilsTest {
         return processVariables;
     }
 
+    /**
+     * 分割线组件的表单字段
+     */
     private static final String DIVIDER_FIELD = "{\"type\":\"elDivider\",\"children\":[\"基础信息\"],"
             + "\"props\":{\"contentPosition\":\"left\"},\"_fc_id\":\"id_DIVIDER\","
             + "\"_fc_drag_tag\":\"elDivider\"}";
 
+    /**
+     * 文本组件的表单字段
+     */
     private static final String TEXT_FIELD = "{\"type\":\"div\",\"children\":[\"请按实际情况填写\"],"
             + "\"props\":{\"style\":{\"color\":\"#909399\"}},\"_fc_id\":\"id_TEXT\","
             + "\"_fc_drag_tag\":\"text\"}";
 
+    /**
+     * 标签组件的表单字段
+     */
     private static final String TAG_FIELD = "{\"type\":\"elTag\",\"children\":[\"重要\"],"
             + "\"props\":{\"type\":\"warning\"},\"_fc_id\":\"id_TAG\",\"_fc_drag_tag\":\"elTag\"}";
 
