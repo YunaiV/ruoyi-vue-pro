@@ -35,13 +35,22 @@ public interface RedisKeyConstants {
     String SHARE_FAIL = "survey:share_fail:%s:%s";
 
     /**
-     * 草稿预览令牌
+     * 免登分享的访问凭证，公开填报、公开查询、公开统计报表共用，按场景隔离
      *
-     * KEY 格式：survey:preview_token:{token}
+     * KEY 格式：survey:share_token:{token}
+     * VALUE 数据类型：String 会话 JSON，包含场景、租户、问卷、身份与访问设置指纹，不包含明文密码
+     * 过期时间：24 小时，每次使用重新计算
+     */
+    String SHARE_TOKEN = "survey:share_token:%s";
+
+    /**
+     * 草稿预览码
+     *
+     * KEY 格式：survey:preview_code:{code}
      * VALUE 数据类型：String 格式为 {tenantId}:{surveyId}
      * 过期时间：30 分钟
      */
-    String PREVIEW_TOKEN = "survey:preview_token:%s";
+    String PREVIEW_CODE = "survey:preview_code:%s";
 
     /**
      * 填写人在云端暂存的答卷草稿

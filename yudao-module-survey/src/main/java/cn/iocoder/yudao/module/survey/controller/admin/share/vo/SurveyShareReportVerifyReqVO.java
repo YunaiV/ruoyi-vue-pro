@@ -5,9 +5,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
-@Schema(description = "匿名访问 - 公开统计报表数据 Request VO")
+@Schema(description = "匿名访问 - 公开统计报表验证 Request VO")
 @Data
-public class SurveyShareReportDataReqVO {
+public class SurveyShareReportVerifyReqVO {
 
     @Schema(description = "问卷短码", requiredMode = Schema.RequiredMode.REQUIRED, example = "aB3dE6gH")
     @NotBlank(message = "问卷短码不能为空")

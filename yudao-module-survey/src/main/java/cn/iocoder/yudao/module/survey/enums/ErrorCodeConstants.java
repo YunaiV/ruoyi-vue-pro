@@ -125,6 +125,7 @@ public interface ErrorCodeConstants {
     ErrorCode ANSWER_RANDOM_NUMBER_GENERATE_FAIL = new ErrorCode(1_061_013_025, "编号生成失败，请重新提交");
     ErrorCode SHARE_QUESTION_NOT_SUPPORTED = new ErrorCode(1_061_013_026, "问卷包含仅限内部员工填写的题目，不支持公开填写");
     ErrorCode SHARE_CHANNEL_DISABLED = new ErrorCode(1_061_013_027, "该投放渠道已暂停收集");
+    ErrorCode SHARE_TOKEN_INVALID = new ErrorCode(1_061_013_028, "访问凭证已失效，请重新验证");
 
     // ========== 公开查询 1-061-014-000 ==========
     ErrorCode SHARE_QUERY_INVALID = new ErrorCode(1_061_014_000, "查询链接无效或已关闭");

@@ -15,13 +15,15 @@ import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQuery
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryUpdateReqVO;
-import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportDataReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryVerifyReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportDataRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportVerifyReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSmsCodeSendReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSubmitReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareUploadReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareVerifyRespVO;
 import cn.iocoder.yudao.module.survey.service.share.SurveyShareService;
 import cn.iocoder.yudao.module.survey.util.SurveyDeviceUtils;
 import io.swagger.v3.oas.annotations.Operation;
@@ -51,6 +53,11 @@ import static cn.iocoder.yudao.framework.common.util.servlet.ServletUtils.getUse
 @ApiAccessLog(enable = false)
 public class SurveyShareController {
 
+    /**
+     * 访问凭证的请求头；由各场景的 verify 接口签发，只能用于签发时的场景
+     */
+    private static final String SHARE_TOKEN_HEADER = "Share-Token";
+
     @Resource
     private SurveyShareService shareService;
 
@@ -71,50 +78,66 @@ public class SurveyShareController {
         return success(shareService.getSurvey(code, channelCode, getClientIP(), effectiveDeviceId));
     }
 
-    @PostMapping("/get-form")
-    @Operation(summary = "查询填报表单")
-    public CommonResult<SurveyFormRespVO> getForm(@Valid @RequestBody SurveyShareGateReqVO reqVO) {
-        return success(shareService.getForm(reqVO, getClientIP()));
+    @PostMapping("/verify")
+    @Operation(summary = "验证公开问卷门禁", description = "返回访问凭证；没有门禁的问卷同样需要先换取凭证")
+    public CommonResult<SurveyShareVerifyRespVO> verifySurvey(@Valid @RequestBody SurveyShareGateReqVO reqVO) {
+        return success(shareService.verifySurvey(reqVO, getClientIP()));
     }
 
-    @PostMapping("/get-quota")
+    @GetMapping("/get-form")
+    @Operation(summary = "查询填报表单")
+    public CommonResult<SurveyFormRespVO> getForm(
+            @RequestHeader(value = SHARE_TOKEN_HEADER, required = false) String shareToken) {
+        return success(shareService.getForm(shareToken));
+    }
+
+    @GetMapping("/get-quota")
     @Operation(summary = "查询名额余量")
-    public CommonResult<SurveyFormQuotaRespVO> getQuota(@Valid @RequestBody SurveyShareGateReqVO reqVO) {
-        return success(shareService.getQuota(reqVO, getClientIP()));
+    public CommonResult<SurveyFormQuotaRespVO> getQuota(
+            @RequestHeader(value = SHARE_TOKEN_HEADER, required = false) String shareToken) {
+        return success(shareService.getQuota(shareToken));
     }
 
     @PostMapping("/upload")
     @Operation(summary = "上传填报文件")
-    public CommonResult<SurveyUploadRespVO> uploadFile(@Valid SurveyShareUploadReqVO reqVO) {
-        return success(shareService.uploadFile(reqVO, getClientIP()));
+    public CommonResult<SurveyUploadRespVO> uploadFile(
+            @RequestHeader(value = SHARE_TOKEN_HEADER, required = false) String shareToken,
+            @Valid SurveyShareUploadReqVO reqVO) {
+        return success(shareService.uploadFile(shareToken, reqVO));
     }
 
     @PostMapping("/send-sms-code")
     @Operation(summary = "发送手机号题的短信验证码")
-    public CommonResult<Boolean> sendSmsCode(@Valid @RequestBody SurveyShareSmsCodeSendReqVO reqVO) {
-        shareService.sendSmsCode(reqVO, getClientIP());
+    public CommonResult<Boolean> sendSmsCode(
+            @RequestHeader(value = SHARE_TOKEN_HEADER, required = false) String shareToken,
+            @Valid @RequestBody SurveyShareSmsCodeSendReqVO reqVO) {
+        shareService.sendSmsCode(shareToken, reqVO, getClientIP());
         return success(true);
     }
 
     @PostMapping("/submit")
     @Operation(summary = "提交答卷")
-    public CommonResult<SurveySubmitRespVO> submit(@Valid @RequestBody SurveyShareSubmitReqVO reqVO,
-                                                   HttpServletRequest request) {
+    public CommonResult<SurveySubmitRespVO> submit(
+            @RequestHeader(value = SHARE_TOKEN_HEADER, required = false) String shareToken,
+            @Valid @RequestBody SurveyShareSubmitReqVO reqVO, HttpServletRequest request) {
         String effectiveDeviceId = SurveyDeviceUtils.getDeviceId(request, reqVO.getDeviceId());
-        return success(shareService.submit(reqVO, getClientIP(), getUserAgent(), effectiveDeviceId));
+        return success(shareService.submit(shareToken, reqVO, getClientIP(), getUserAgent(), effectiveDeviceId));
     }
 
     @PostMapping("/save-draft")
     @Operation(summary = "云端暂存答卷草稿", description = "仅外部白名单支持")
-    public CommonResult<Boolean> saveDraft(@Valid @RequestBody SurveyShareDraftSaveReqVO reqVO) {
-        shareService.saveDraft(reqVO, getClientIP());
+    public CommonResult<Boolean> saveDraft(
+            @RequestHeader(value = SHARE_TOKEN_HEADER, required = false) String shareToken,
+            @Valid @RequestBody SurveyShareDraftSaveReqVO reqVO) {
+        shareService.saveDraft(shareToken, reqVO);
         return success(true);
     }
 
-    @PostMapping("/delete-draft")
+    @DeleteMapping("/delete-draft")
     @Operation(summary = "删除云端暂存的答卷草稿")
-    public CommonResult<Boolean> deleteDraft(@Valid @RequestBody SurveyShareGateReqVO reqVO) {
-        shareService.deleteDraft(reqVO, getClientIP());
+    public CommonResult<Boolean> deleteDraft(
+            @RequestHeader(value = SHARE_TOKEN_HEADER, required = false) String shareToken) {
+        shareService.deleteDraft(shareToken);
         return success(true);
     }
 
@@ -122,9 +145,9 @@ public class SurveyShareController {
 
     @GetMapping("/preview")
     @Operation(summary = "查询草稿预览表单")
-    @Parameter(name = "token", description = "预览令牌", required = true, example = "0d5f1c7e9a3b4c6d8e2f1a0b9c8d7e6f")
-    public CommonResult<SurveyFormRespVO> getPreviewForm(@RequestParam("token") String token) {
-        return success(shareService.getPreviewForm(token));
+    @Parameter(name = "code", description = "预览码", required = true, example = "0d5f1c7e9a3b4c6d8e2f1a0b9c8d7e6f")
+    public CommonResult<SurveyFormRespVO> getPreviewForm(@RequestParam("code") String code) {
+        return success(shareService.getPreviewForm(code));
     }
 
     // ========== 公开查询 ==========
@@ -136,24 +159,34 @@ public class SurveyShareController {
         return success(shareService.getQuery(queryCode));
     }
 
+    @PostMapping("/query/verify")
+    @Operation(summary = "验证公开查询页", description = "返回访问凭证；密码不正确时同样返回，后续查询与没有匹配的答卷结果相同，避免试探密码")
+    public CommonResult<SurveyShareVerifyRespVO> verifyQuery(@Valid @RequestBody SurveyShareQueryVerifyReqVO reqVO) {
+        return success(shareService.verifyQuery(reqVO, getClientIP()));
+    }
+
     @PostMapping("/query/answer-list")
     @Operation(summary = "按条件查询答卷列表")
     public CommonResult<List<SurveyShareQueryAnswerRespVO>> getQueryAnswerList(
+            @RequestHeader(value = SHARE_TOKEN_HEADER, required = false) String shareToken,
             @Valid @RequestBody SurveyShareQueryReqVO reqVO) {
-        return success(shareService.getQueryAnswerList(reqVO, getClientIP()));
+        return success(shareService.getQueryAnswerList(shareToken, reqVO, getClientIP()));
     }
 
     @PostMapping("/query/get-answer")
     @Operation(summary = "查询待修改的答卷详情")
     public CommonResult<SurveyShareQueryAnswerDetailRespVO> getQueryAnswer(
+            @RequestHeader(value = SHARE_TOKEN_HEADER, required = false) String shareToken,
             @Valid @RequestBody SurveyShareQueryAnswerReqVO reqVO) {
-        return success(shareService.getQueryAnswer(reqVO, getClientIP()));
+        return success(shareService.getQueryAnswer(shareToken, reqVO, getClientIP()));
     }
 
     @PutMapping("/query/update-answer")
     @Operation(summary = "修改查询到的答卷")
-    public CommonResult<Boolean> updateQueryAnswer(@Valid @RequestBody SurveyShareQueryUpdateReqVO reqVO) {
-        shareService.updateQueryAnswer(reqVO, getClientIP());
+    public CommonResult<Boolean> updateQueryAnswer(
+            @RequestHeader(value = SHARE_TOKEN_HEADER, required = false) String shareToken,
+            @Valid @RequestBody SurveyShareQueryUpdateReqVO reqVO) {
+        shareService.updateQueryAnswer(shareToken, reqVO, getClientIP());
         return success(true);
     }
 
@@ -166,11 +199,17 @@ public class SurveyShareController {
         return success(shareService.getReport(code));
     }
 
-    @PostMapping("/report/data")
+    @PostMapping("/report/verify")
+    @Operation(summary = "验证公开统计报表", description = "返回访问凭证；没有设置密码的报表同样需要先换取凭证")
+    public CommonResult<SurveyShareVerifyRespVO> verifyReport(@Valid @RequestBody SurveyShareReportVerifyReqVO reqVO) {
+        return success(shareService.verifyReport(reqVO, getClientIP()));
+    }
+
+    @GetMapping("/report/data")
     @Operation(summary = "查询公开统计报表的聚合数据")
     public CommonResult<SurveyShareReportDataRespVO> getReportData(
-            @Valid @RequestBody SurveyShareReportDataReqVO reqVO) {
-        return success(shareService.getReportData(reqVO, getClientIP()));
+            @RequestHeader(value = SHARE_TOKEN_HEADER, required = false) String shareToken) {
+        return success(shareService.getReportData(shareToken));
     }
 
 }

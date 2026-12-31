@@ -27,6 +27,7 @@ public class SurveyShareGateReqVO {
     private String k;
 
     @Schema(description = "渠道码", example = "wechat")
+    @Size(max = 64, message = "渠道码不正确")
     private String channelCode;
 
 }

@@ -213,12 +213,12 @@ public class SurveyController {
         return success(true);
     }
 
-    @PostMapping("/create-preview-token")
-    @Operation(summary = "生成草稿预览令牌")
+    @PostMapping("/create-preview-code")
+    @Operation(summary = "生成草稿预览码", description = "30 分钟内有效，用于拼接免登录的草稿预览链接")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('survey:survey:query')")
-    public CommonResult<String> createPreviewToken(@RequestParam("id") Long id) {
-        return success(shareService.createPreviewToken(id, getLoginUserId()));
+    public CommonResult<String> createPreviewCode(@RequestParam("id") Long id) {
+        return success(shareService.createPreviewCode(id, getLoginUserId()));
     }
 
     @PostMapping("/publish-check")

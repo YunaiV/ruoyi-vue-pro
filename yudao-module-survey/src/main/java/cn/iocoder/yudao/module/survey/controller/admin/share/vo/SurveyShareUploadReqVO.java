@@ -8,7 +8,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Schema(description = "匿名访问 - 公开填报文件上传 Request VO")
 @Data
-public class SurveyShareUploadReqVO extends SurveyShareGateReqVO {
+public class SurveyShareUploadReqVO {
 
     @Schema(description = "打开表单时的版本号，不传时按当前线上版本校验", example = "1")
     private Integer version;

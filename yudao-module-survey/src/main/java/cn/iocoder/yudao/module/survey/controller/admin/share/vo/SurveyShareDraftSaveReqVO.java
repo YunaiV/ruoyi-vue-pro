@@ -9,7 +9,7 @@ import java.util.Map;
 
 @Schema(description = "匿名访问 - 公开答卷草稿暂存 Request VO")
 @Data
-public class SurveyShareDraftSaveReqVO extends SurveyShareGateReqVO {
+public class SurveyShareDraftSaveReqVO {
 
     @Schema(description = "打开表单时的版本号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "版本号不能为空")

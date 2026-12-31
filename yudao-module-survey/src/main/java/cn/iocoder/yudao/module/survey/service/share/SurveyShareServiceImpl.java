@@ -2,8 +2,8 @@ package cn.iocoder.yudao.module.survey.service.share;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.crypto.digest.DigestUtil;
 import cn.iocoder.yudao.framework.common.biz.system.tenant.TenantCommonApi;
-import cn.iocoder.yudao.framework.common.exception.ErrorCode;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
@@ -22,21 +22,25 @@ import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQuery
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryUpdateReqVO;
-import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportDataReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryVerifyReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportDataRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportVerifyReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSmsCodeSendReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSubmitReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareUploadReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareVerifyRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsOverviewRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
-import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyPreviewTokenRedisDAO;
-import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyPreviewTokenRedisDAO.SurveyPreviewToken;
+import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyPreviewCodeRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyPreviewCodeRedisDAO.SurveyPreviewCode;
 import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyShareFailRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyShareTokenRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyShareTokenRedisDAO.SurveyShareToken;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyCollectStateEnum;
@@ -93,6 +97,7 @@ import java.util.concurrent.Callable;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
@@ -101,7 +106,9 @@ import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 /**
  * 问卷分享 Service 实现类：公开填报、草稿预览、公开查询、公开统计报表、开放数据同步
  *
- * 除生成预览令牌外无需登录，由短码、查询码或预览令牌定位问卷，切换到问卷所属租户后执行。
+ * 除生成预览码外无需登录，由短码、查询码或预览码定位问卷，切换到问卷所属租户后执行。
+ * 公开填报、公开查询、公开统计报表先验证并签发访问凭证，后续请求只凭访问凭证访问；凭证按场景隔离，
+ * 每次使用都重新校验问卷状态与访问设置，密码、访问模式变更或关闭分享后立即失效。
  * 公开填报、公开查询会校验门禁，并拒绝内部问卷；公开统计报表只校验报表密码，开放数据同步只校验密钥，都不限制访问模式
  *
  * @author 芋道源码
@@ -162,7 +169,9 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     @Resource
     private SurveyShareFailRedisDAO shareFailRedisDAO;
     @Resource
-    private SurveyPreviewTokenRedisDAO previewTokenRedisDAO;
+    private SurveyPreviewCodeRedisDAO previewCodeRedisDAO;
+    @Resource
+    private SurveyShareTokenRedisDAO shareTokenRedisDAO;
 
     @Resource
     private SurveyService surveyService;
@@ -209,10 +218,27 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     }
 
     @Override
-    public SurveyFormRespVO getForm(SurveyShareGateReqVO reqVO, String ip) {
+    public SurveyShareVerifyRespVO verifySurvey(SurveyShareGateReqVO reqVO, String ip) {
         return executeByChannel(reqVO.getCode(), reqVO.getChannelCode(), survey -> {
-            // 1. 校验门禁、收集状态与填写次数
-            SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_ERROR);
+            // 1. 校验门禁
+            SurveyRespondentDO respondent = validateGate(survey, reqVO, ip);
+
+            // 2. 签发访问凭证
+            SurveyShareToken session = new SurveyShareToken().setScene(SurveyShareTokenRedisDAO.SCENE_FILL)
+                    .setTenantId(survey.getTenantId()).setSurveyId(survey.getId()).setCode(survey.getCode())
+                    .setChannelCode(reqVO.getChannelCode()).setAccessFingerprint(buildGateFingerprint(survey));
+            if (respondent != null) {
+                session.setRespondentId(respondent.getId()).setExtKey(respondent.getExtKey());
+            }
+            return createShareToken(session);
+        });
+    }
+
+    @Override
+    public SurveyFormRespVO getForm(String shareToken) {
+        SurveyShareToken session = validateShareToken(shareToken, SurveyShareTokenRedisDAO.SCENE_FILL);
+        return executeByFillSession(session, true, (survey, respondent) -> {
+            // 1. 校验收集状态与填写次数
             answerQueryService.validateShareOpen(survey);
             SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
             // 成员、部门选择题只能由内部员工填写；问卷发布后仍可修改访问模式，因此打开时再次校验
@@ -225,18 +251,16 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     }
 
     @Override
-    public SurveyFormQuotaRespVO getQuota(SurveyShareGateReqVO reqVO, String ip) {
-        return executeByChannel(reqVO.getCode(), reqVO.getChannelCode(), survey -> {
-            validateGate(survey, reqVO, ip, SHARE_PASSWORD_CHANGED);
-            return answerQueryService.getFormQuota(survey);
-        });
+    public SurveyFormQuotaRespVO getQuota(String shareToken) {
+        SurveyShareToken session = validateShareToken(shareToken, SurveyShareTokenRedisDAO.SCENE_FILL);
+        return executeByFillSession(session, true, (survey, respondent) -> answerQueryService.getFormQuota(survey));
     }
 
     @Override
-    public SurveyUploadRespVO uploadFile(SurveyShareUploadReqVO reqVO, String ip) {
-        return executeByChannel(reqVO.getCode(), reqVO.getChannelCode(), survey -> {
-            // 1. 校验门禁、收集状态与填写次数
-            SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_CHANGED);
+    public SurveyUploadRespVO uploadFile(String shareToken, SurveyShareUploadReqVO reqVO) {
+        SurveyShareToken session = validateShareToken(shareToken, SurveyShareTokenRedisDAO.SCENE_FILL);
+        return executeByFillSession(session, true, (survey, respondent) -> {
+            // 1. 校验收集状态与填写次数
             answerQueryService.validateShareOpen(survey);
             SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
             // 2. 上传
@@ -245,10 +269,10 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     }
 
     @Override
-    public void sendSmsCode(SurveyShareSmsCodeSendReqVO reqVO, String ip) {
-        executeByChannel(reqVO.getCode(), reqVO.getChannelCode(), survey -> {
-            // 1.1 校验门禁、收集状态与填写次数
-            SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_CHANGED);
+    public void sendSmsCode(String shareToken, SurveyShareSmsCodeSendReqVO reqVO, String ip) {
+        SurveyShareToken session = validateShareToken(shareToken, SurveyShareTokenRedisDAO.SCENE_FILL);
+        executeByFillSession(session, true, (survey, respondent) -> {
+            // 1.1 校验收集状态与填写次数
             answerQueryService.validateShareOpen(survey);
             SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
             // 1.2 校验发送频率；每次请求都计数，不撤销
@@ -264,15 +288,16 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     }
 
     @Override
-    public SurveySubmitRespVO submit(SurveyShareSubmitReqVO reqVO, String ip, String userAgent, String deviceId) {
-        return executeByCode(reqVO.getCode(), survey -> {
-            // 1. 校验门禁；渠道、收集状态与填写次数由提交逻辑在幂等之后校验
-            SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_CHANGED);
-
-            // 2. 提交
+    public SurveySubmitRespVO submit(String shareToken, SurveyShareSubmitReqVO reqVO, String ip, String userAgent,
+                                     String deviceId) {
+        SurveyShareToken session = validateShareToken(shareToken, SurveyShareTokenRedisDAO.SCENE_FILL);
+        // 渠道、收集状态与填写次数由提交逻辑在幂等之后校验，断网重试时不会误报
+        return executeByFillSession(session, false, (survey, respondent) -> {
+            // 以凭证中的渠道码为准，避免提交时更换渠道码绕过停用校验
+            String channelCode = StrUtil.blankToDefault(session.getChannelCode(), reqVO.getChannelCode());
             SurveySubmitReqBO submitBO = new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
                     .setClientAnswerId(reqVO.getClientAnswerId()).setVersion(reqVO.getVersion()).setAnswers(reqVO.getAnswers())
-                    .setChannelCode(reqVO.getChannelCode()).setExt(reqVO.getExt()).setDuration(reqVO.getDuration())
+                    .setChannelCode(channelCode).setExt(reqVO.getExt()).setDuration(reqVO.getDuration())
                     .setAutoSubmit(reqVO.getAutoSubmit()).setSmsCodes(reqVO.getSmsCodes())
                     .setDeviceId(deviceId).setUserIp(ip).setUserAgent(userAgent);
             // 凭证只能核销一次，由答卷提交在幂等、状态与限次校验之后，按触发条件执行
@@ -284,11 +309,10 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     }
 
     @Override
-    public void saveDraft(SurveyShareDraftSaveReqVO reqVO, String ip) {
-        executeByChannel(reqVO.getCode(), reqVO.getChannelCode(), survey -> {
-            // 1. 校验门禁；是否开启暂存、收集状态与填写次数由暂存逻辑校验
-            SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_CHANGED);
-            // 2. 暂存
+    public void saveDraft(String shareToken, SurveyShareDraftSaveReqVO reqVO) {
+        SurveyShareToken session = validateShareToken(shareToken, SurveyShareTokenRedisDAO.SCENE_FILL);
+        executeByFillSession(session, true, (survey, respondent) -> {
+            // 是否开启暂存、收集状态与填写次数由暂存逻辑校验
             answerUpdateService.saveAnswerDraft(new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
                     .setVersion(reqVO.getVersion()).setAnswers(reqVO.getAnswers()).setDuration(reqVO.getDuration()));
             return null;
@@ -296,9 +320,9 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     }
 
     @Override
-    public void deleteDraft(SurveyShareGateReqVO reqVO, String ip) {
-        executeByChannel(reqVO.getCode(), reqVO.getChannelCode(), survey -> {
-            SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_CHANGED);
+    public void deleteDraft(String shareToken) {
+        SurveyShareToken session = validateShareToken(shareToken, SurveyShareTokenRedisDAO.SCENE_FILL);
+        executeByFillSession(session, true, (survey, respondent) -> {
             answerUpdateService.deleteAnswerDraft(survey.getId(), respondent, null);
             return null;
         });
@@ -307,12 +331,10 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     /**
      * 校验门禁
      *
-     * @param passwordErrorCode 密码不正确时的错误码；已进入填写后再出错，说明密码被修改
      * @return 白名单对象，其它门禁返回空
      */
     @VisibleForTesting
-    SurveyRespondentDO validateGate(SurveyDO survey, SurveyShareGateReqVO reqVO, String ip,
-                                    ErrorCode passwordErrorCode) {
+    SurveyRespondentDO validateGate(SurveyDO survey, SurveyShareGateReqVO reqVO, String ip) {
         // 情况一：内部问卷，只能登录后填写
         if (SurveyAccessModeEnum.PRIVATE.getMode().equals(survey.getAccessMode())) {
             throw exception(SHARE_CODE_INVALID);
@@ -335,19 +357,72 @@ public class SurveyShareServiceImpl implements SurveyShareService {
         if (password) {
             if (!SurveyPrivacyUtils.equalsConstantTime(SurveySettingUtils.getCollect(survey).getPassword(),
                     reqVO.getPassword())) {
-                throw exception(passwordErrorCode);
+                throw exception(SHARE_PASSWORD_ERROR);
             }
         } else {
-            respondent = respondentService.getRespondentByExtKey(survey.getId(),
+            respondent = validateRespondent(survey.getId(),
                     StrUtil.trim(StrUtil.blankToDefault(reqVO.getK(), reqVO.getExtKey())));
-            // 自动登记的是已移出名单的对象，不能再填写
-            if (respondent == null || !SurveyRespondentSourceEnum.ASSIGNED.getSource().equals(respondent.getSource())) {
-                throw exception(SHARE_IDENTITY_INVALID);
-            }
         }
         // 3. 校验通过，撤销登记
         shareFailRedisDAO.releaseAttempt("gate", object);
         return respondent;
+    }
+
+    /**
+     * 校验外部凭证在白名单中；自动登记的是已移出名单的对象，不能再填写
+     */
+    @VisibleForTesting
+    SurveyRespondentDO validateRespondent(Long surveyId, String extKey) {
+        SurveyRespondentDO respondent = respondentService.getRespondentByExtKey(surveyId, extKey);
+        if (respondent == null || !SurveyRespondentSourceEnum.ASSIGNED.getSource().equals(respondent.getSource())) {
+            throw exception(SHARE_IDENTITY_INVALID);
+        }
+        return respondent;
+    }
+
+    /**
+     * 在公开填报会话所属的租户内执行；每次都重新校验问卷、渠道、访问设置与白名单
+     *
+     * @param session 会话信息
+     * @param validateChannel 是否校验投放渠道没有停用；提交时由提交逻辑校验
+     * @param function 执行逻辑，入参为问卷与白名单对象，其它门禁的白名单对象为空
+     * @return 执行结果
+     */
+    private <T> T executeByFillSession(SurveyShareToken session, boolean validateChannel,
+                                       BiFunction<SurveyDO, SurveyRespondentDO, T> function) {
+        return executeBySession(session, survey -> {
+            // 1.1 校验渠道没有停用
+            if (validateChannel) {
+                SurveySettingUtils.validateChannelEnabled(survey, session.getChannelCode());
+            }
+            // 1.2 校验没有改为内部问卷，且访问模式、密码没有变更
+            if (SurveyAccessModeEnum.PRIVATE.getMode().equals(survey.getAccessMode())) {
+                throw exception(SHARE_CODE_INVALID);
+            }
+            boolean password = SurveyAccessModeEnum.PASSWORD.getMode().equals(survey.getAccessMode());
+            validateAccessFingerprint(session, buildGateFingerprint(survey), password);
+            // 1.3 校验仍在白名单中；移出后重新加入的是新对象，需要重新验证
+            SurveyRespondentDO respondent = null;
+            if (SurveyAccessModeEnum.WHITELIST.getMode().equals(survey.getAccessMode())) {
+                respondent = validateRespondent(survey.getId(), session.getExtKey());
+                if (!respondent.getId().equals(session.getRespondentId())) {
+                    throw exception(SHARE_IDENTITY_INVALID);
+                }
+            }
+
+            // 2. 续期后执行
+            shareTokenRedisDAO.renew(session.getToken());
+            return function.apply(survey, respondent);
+        });
+    }
+
+    /**
+     * 构建公开填报的访问设置指纹；密码只在密码访问时参与
+     */
+    private static String buildGateFingerprint(SurveyDO survey) {
+        boolean password = SurveyAccessModeEnum.PASSWORD.getMode().equals(survey.getAccessMode());
+        return buildAccessFingerprint(survey.getId() + ":" + survey.getAccessMode(),
+                password ? SurveySettingUtils.getCollect(survey).getPassword() : null);
     }
 
     /**
@@ -435,25 +510,81 @@ public class SurveyShareServiceImpl implements SurveyShareService {
         return TenantUtils.execute(tenantId, callable);
     }
 
+    // ========== 访问凭证 ==========
+
+    /**
+     * 签发访问凭证
+     */
+    private SurveyShareVerifyRespVO createShareToken(SurveyShareToken session) {
+        return new SurveyShareVerifyRespVO().setShareToken(shareTokenRedisDAO.create(session))
+                .setExpiresIn(SurveyShareTokenRedisDAO.TIMEOUT.getSeconds());
+    }
+
+    /**
+     * 校验访问凭证有效，且由当前场景签发；场景不符与不存在提示相同
+     */
+    @VisibleForTesting
+    SurveyShareToken validateShareToken(String shareToken, String scene) {
+        SurveyShareToken session = StrUtil.isBlank(shareToken) ? null : shareTokenRedisDAO.get(shareToken);
+        if (session == null || !scene.equals(session.getScene())) {
+            throw exception(SHARE_TOKEN_INVALID);
+        }
+        return session;
+    }
+
+    /**
+     * 在会话所属租户内执行；租户与问卷只取自会话，未发布、已删除、租户停用均提示链接无效
+     */
+    private <T> T executeBySession(SurveyShareToken session, Function<SurveyDO, T> function) {
+        return executeByTenant(session.getTenantId(), () -> {
+            SurveyDO survey = surveyService.getActiveSurvey(session.getSurveyId());
+            if (survey == null || !SurveyContentUtils.isPublished(survey)) {
+                throw exception(SHARE_CODE_INVALID);
+            }
+            return function.apply(survey);
+        });
+    }
+
+    /**
+     * 校验签发凭证后，访问设置没有变更
+     *
+     * @param session 会话信息
+     * @param accessFingerprint 最新的访问设置指纹
+     * @param password 最新设置是否需要密码；需要时提示重新输入密码
+     */
+    @VisibleForTesting
+    static void validateAccessFingerprint(SurveyShareToken session, String accessFingerprint, boolean password) {
+        if (!accessFingerprint.equals(session.getAccessFingerprint())) {
+            throw exception(password ? SHARE_PASSWORD_CHANGED : SHARE_TOKEN_INVALID);
+        }
+    }
+
+    /**
+     * 构建访问设置指纹，只保存散列，避免明文密码写入会话；没有设置密码与密码为空等价
+     */
+    private static String buildAccessFingerprint(String object, String password) {
+        return DigestUtil.sha256Hex(object + ":" + StrUtil.nullToEmpty(password));
+    }
+
     // ========== 草稿预览 ==========
 
     @Override
-    public String createPreviewToken(Long id, Long userId) {
+    public String createPreviewCode(Long id, Long userId) {
         SurveyDO survey = surveyService.getSurvey(id, userId);
-        return previewTokenRedisDAO.create(survey.getTenantId(), survey.getId());
+        return previewCodeRedisDAO.create(survey.getTenantId(), survey.getId());
     }
 
     @Override
-    public SurveyFormRespVO getPreviewForm(String token) {
-        // 1. 校验令牌
-        SurveyPreviewToken previewToken = previewTokenRedisDAO.get(token);
-        if (previewToken == null) {
+    public SurveyFormRespVO getPreviewForm(String code) {
+        // 1. 校验预览码
+        SurveyPreviewCode previewCode = previewCodeRedisDAO.get(code);
+        if (previewCode == null) {
             throw exception(SHARE_CODE_INVALID);
         }
 
         // 2. 获得草稿；标题、说明与匿名设置同样取草稿态，不取线上版本
-        return executeByTenant(previewToken.getTenantId(), () -> {
-            SurveyDO survey = surveyService.getActiveSurvey(previewToken.getSurveyId());
+        return executeByTenant(previewCode.getTenantId(), () -> {
+            SurveyDO survey = surveyService.getActiveSurvey(previewCode.getSurveyId());
             if (survey == null) {
                 throw exception(SHARE_CODE_INVALID);
             }
@@ -483,8 +614,26 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     }
 
     @Override
-    public List<SurveyShareQueryAnswerRespVO> getQueryAnswerList(SurveyShareQueryReqVO reqVO, String ip) {
+    public SurveyShareVerifyRespVO verifyQuery(SurveyShareQueryVerifyReqVO reqVO, String ip) {
         return executeByQueryCode(reqVO.getQueryCode(), (survey, shareQuery) -> {
+            // 1. 校验没有被锁定。密码不正确时不提示、也不在此计数，否则可以凭结果或锁定状态试探密码；
+            // 由后续查询返回与没有匹配的答卷相同的结果，并一起计入失败次数
+            beginAttempt(shareQuery, ip);
+            releaseAttempt(shareQuery, ip);
+
+            // 2. 签发访问凭证
+            return createShareToken(new SurveyShareToken().setScene(SurveyShareTokenRedisDAO.SCENE_QUERY)
+                    .setTenantId(survey.getTenantId()).setSurveyId(survey.getId()).setQueryCode(shareQuery.getQueryCode())
+                    .setPasswordMatched(isPasswordMatched(shareQuery, reqVO.getPassword()))
+                    .setAccessFingerprint(buildQueryFingerprint(shareQuery)));
+        });
+    }
+
+    @Override
+    public List<SurveyShareQueryAnswerRespVO> getQueryAnswerList(String shareToken, SurveyShareQueryReqVO reqVO,
+                                                                 String ip) {
+        SurveyShareToken session = validateShareToken(shareToken, SurveyShareTokenRedisDAO.SCENE_QUERY);
+        return executeByQuerySession(session, (survey, shareQuery) -> {
             // 1. 校验条件已填全；未填全不计入失败次数
             SurveySchema schema = versionService.getSchema(survey.getId(), survey.getVersion());
             List<SurveyQuestion> questions = SurveyShareQueryUtils.getConditionQuestions(schema, shareQuery);
@@ -494,7 +643,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             // 2. 查询并校验密码；密码不正确时也执行查询，返回与没有匹配的答卷完全相同，避免试探密码
             beginAttempt(shareQuery, ip);
             List<SurveyAnswerDO> answers = getMatchedAnswerList(survey.getId(), questions, conditionAnswers);
-            if (!isPasswordMatched(shareQuery, reqVO.getPassword()) || answers.isEmpty()) {
+            if (!session.getPasswordMatched() || answers.isEmpty()) {
                 return Collections.emptyList();
             }
             releaseAttempt(shareQuery, ip);
@@ -528,11 +677,13 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     }
 
     @Override
-    public SurveyShareQueryAnswerDetailRespVO getQueryAnswer(SurveyShareQueryAnswerReqVO reqVO, String ip) {
-        return executeByQueryCode(reqVO.getQueryCode(), (survey, shareQuery) -> {
+    public SurveyShareQueryAnswerDetailRespVO getQueryAnswer(String shareToken, SurveyShareQueryAnswerReqVO reqVO,
+                                                             String ip) {
+        SurveyShareToken session = validateShareToken(shareToken, SurveyShareTokenRedisDAO.SCENE_QUERY);
+        return executeByQuerySession(session, (survey, shareQuery) -> {
             // 1. 校验允许修改，且密码、条件与答卷匹配
             Predicate<SurveyAnswerDO> matcher = buildUpdatableMatcher(survey, shareQuery, reqVO.getConditions());
-            SurveyAnswerDO answer = validateAnswerMatched(shareQuery, reqVO, matcher, ip);
+            SurveyAnswerDO answer = validateAnswerMatched(session, shareQuery, reqVO.getAnswerId(), matcher, ip);
 
             // 2. 按答卷所属版本返回可见题目、字段权限，以及可修改题目的名额余量
             SurveySchema schema = versionService.getSchema(survey.getId(), answer.getVersion());
@@ -550,11 +701,12 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     }
 
     @Override
-    public void updateQueryAnswer(SurveyShareQueryUpdateReqVO reqVO, String ip) {
-        executeByQueryCode(reqVO.getQueryCode(), (survey, shareQuery) -> {
+    public void updateQueryAnswer(String shareToken, SurveyShareQueryUpdateReqVO reqVO, String ip) {
+        SurveyShareToken session = validateShareToken(shareToken, SurveyShareTokenRedisDAO.SCENE_QUERY);
+        executeByQuerySession(session, (survey, shareQuery) -> {
             // 1. 校验允许修改，且密码、条件与答卷匹配
             Predicate<SurveyAnswerDO> matcher = buildUpdatableMatcher(survey, shareQuery, reqVO.getConditions());
-            SurveyAnswerDO answer = validateAnswerMatched(shareQuery, reqVO, matcher, ip);
+            SurveyAnswerDO answer = validateAnswerMatched(session, shareQuery, reqVO.getAnswerId(), matcher, ip);
 
             // 2. 更新；期间答卷可能已被修改或作废，需要重新校验
             answerUpdateService.updateAnswer(survey.getId(), answer.getId(), latestAnswer -> {
@@ -585,12 +737,12 @@ public class SurveyShareServiceImpl implements SurveyShareService {
      * 校验密码、条件与答卷；任一不符时提示相同并计入失败次数，避免试探
      */
     @VisibleForTesting
-    SurveyAnswerDO validateAnswerMatched(SurveyDO.ShareQuery shareQuery, SurveyShareQueryAnswerReqVO reqVO,
+    SurveyAnswerDO validateAnswerMatched(SurveyShareToken session, SurveyDO.ShareQuery shareQuery, Long answerId,
                                          Predicate<SurveyAnswerDO> matcher, String ip) {
         beginAttempt(shareQuery, ip);
-        SurveyAnswerDO answer = answerQueryService.validateAnswerExists(reqVO.getAnswerId());
+        SurveyAnswerDO answer = answerQueryService.validateAnswerExists(answerId);
         boolean answerMatched = matcher.test(answer);
-        if (!isPasswordMatched(shareQuery, reqVO.getPassword()) || !answerMatched) {
+        if (!session.getPasswordMatched() || !answerMatched) {
             throw exception(ANSWER_NOT_EXISTS);
         }
         releaseAttempt(shareQuery, ip);
@@ -645,23 +797,59 @@ public class SurveyShareServiceImpl implements SurveyShareService {
      * 定位查询页并在所属租户内执行；停用、过期、问卷不可用均提示查询链接无效
      */
     private <T> T executeByQueryCode(String queryCode, BiFunction<SurveyDO, SurveyDO.ShareQuery, T> function) {
+        // 查询码由问卷短码与随机串组成
+        return executeByQuery(() -> executeByCode(StrUtil.subBefore(queryCode, "_", true),
+                survey -> function.apply(survey, validateShareQuery(survey, queryCode))));
+    }
+
+    /**
+     * 在公开查询会话所属的租户内执行；每次都重新校验查询页没有关闭，且查询密码没有变更
+     */
+    private <T> T executeByQuerySession(SurveyShareToken session,
+                                        BiFunction<SurveyDO, SurveyDO.ShareQuery, T> function) {
+        return executeByQuery(() -> executeBySession(session, survey -> {
+            // 1. 校验查询页与查询密码
+            SurveyDO.ShareQuery shareQuery = validateShareQuery(survey, session.getQueryCode());
+            validateAccessFingerprint(session, buildQueryFingerprint(shareQuery),
+                    StrUtil.isNotEmpty(shareQuery.getPassword()));
+            // 2. 续期后执行
+            shareTokenRedisDAO.renew(session.getToken());
+            return function.apply(survey, shareQuery);
+        }));
+    }
+
+    /**
+     * 执行公开查询，将问卷链接无效的提示转为查询链接无效
+     */
+    private static <T> T executeByQuery(Supplier<T> supplier) {
         try {
-            // 查询码由问卷短码与随机串组成
-            return executeByCode(StrUtil.subBefore(queryCode, "_", true), survey -> {
-                SurveyDO.ShareQuery shareQuery = findFirst(survey.getShareQueries(),
-                        item -> item.getQueryCode().equals(queryCode));
-                if (shareQuery == null || Boolean.TRUE.equals(survey.getAnonymous())
-                        || !isShareQueryEnabled(shareQuery)) {
-                    throw exception(SHARE_QUERY_INVALID);
-                }
-                return function.apply(survey, shareQuery);
-            });
+            return supplier.get();
         } catch (ServiceException e) {
             if (SHARE_CODE_INVALID.getCode().equals(e.getCode())) {
                 throw exception(SHARE_QUERY_INVALID);
             }
             throw e;
         }
+    }
+
+    /**
+     * 校验查询页存在且已开启，匿名问卷不支持公开查询
+     */
+    @VisibleForTesting
+    static SurveyDO.ShareQuery validateShareQuery(SurveyDO survey, String queryCode) {
+        SurveyDO.ShareQuery shareQuery = findFirst(survey.getShareQueries(),
+                item -> item.getQueryCode().equals(queryCode));
+        if (shareQuery == null || Boolean.TRUE.equals(survey.getAnonymous()) || !isShareQueryEnabled(shareQuery)) {
+            throw exception(SHARE_QUERY_INVALID);
+        }
+        return shareQuery;
+    }
+
+    /**
+     * 构建公开查询的访问设置指纹；查询条件、字段权限每次按最新配置执行，不参与
+     */
+    private static String buildQueryFingerprint(SurveyDO.ShareQuery shareQuery) {
+        return buildAccessFingerprint(shareQuery.getQueryCode(), shareQuery.getPassword());
     }
 
     /**
@@ -714,12 +902,23 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     }
 
     @Override
-    public SurveyShareReportDataRespVO getReportData(SurveyShareReportDataReqVO reqVO, String ip) {
+    public SurveyShareVerifyRespVO verifyReport(SurveyShareReportVerifyReqVO reqVO, String ip) {
         return executeByReportShare(reqVO.getCode(), survey -> {
             // 1. 校验密码
             validateReportPassword(survey, reqVO.getPassword(), ip);
 
-            // 2. 统计；隐藏文本题的作答内容，不公开渠道、设备、地域等分布
+            // 2. 签发访问凭证
+            return createShareToken(new SurveyShareToken().setScene(SurveyShareTokenRedisDAO.SCENE_REPORT)
+                    .setTenantId(survey.getTenantId()).setSurveyId(survey.getId()).setCode(survey.getCode())
+                    .setAccessFingerprint(buildReportFingerprint(survey)));
+        });
+    }
+
+    @Override
+    public SurveyShareReportDataRespVO getReportData(String shareToken) {
+        SurveyShareToken session = validateShareToken(shareToken, SurveyShareTokenRedisDAO.SCENE_REPORT);
+        return executeByReportSession(session, survey -> {
+            // 1. 统计；隐藏文本题的作答内容，不公开渠道、设备、地域等分布
             SurveyStatisticsReportRespBO report = statisticsService.getPublicReport(survey);
             SurveyPrivacyUtils.hideTexts(report.getQuestions());
             SurveyStatisticsOverviewRespVO overview = report.getOverview();
@@ -727,7 +926,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
                     .setRegions(Collections.emptyList()).setOses(Collections.emptyList())
                     .setBrowsers(Collections.emptyList());
 
-            // 3. 拼接结果
+            // 2. 拼接结果
             SurveyVersionDO version = versionService.getVersion(survey.getId(), survey.getVersion());
             return new SurveyShareReportDataRespVO().setTitle(version.getTitle())
                     .setDescription(version.getDescription()).setAnonymous(overview.getAnonymous())
@@ -741,11 +940,39 @@ public class SurveyShareServiceImpl implements SurveyShareService {
      */
     private <T> T executeByReportShare(String code, Function<SurveyDO, T> function) {
         return executeByCode(code, survey -> {
-            if (!Boolean.TRUE.equals(SurveySettingUtils.getCollect(survey).getReportShareEnabled())) {
-                throw exception(SHARE_REPORT_CLOSED);
-            }
+            validateReportShareEnabled(survey);
             return function.apply(survey);
         });
+    }
+
+    /**
+     * 在公开统计报表会话所属的租户内执行；每次都重新校验报表没有关闭，且访问密码没有变更
+     */
+    private <T> T executeByReportSession(SurveyShareToken session, Function<SurveyDO, T> function) {
+        return executeBySession(session, survey -> {
+            // 1. 校验报表与访问密码
+            validateReportShareEnabled(survey);
+            validateAccessFingerprint(session, buildReportFingerprint(survey),
+                    StrUtil.isNotEmpty(SurveySettingUtils.getCollect(survey).getReportSharePassword()));
+            // 2. 续期后执行
+            shareTokenRedisDAO.renew(session.getToken());
+            return function.apply(survey);
+        });
+    }
+
+    @VisibleForTesting
+    static void validateReportShareEnabled(SurveyDO survey) {
+        if (!Boolean.TRUE.equals(SurveySettingUtils.getCollect(survey).getReportShareEnabled())) {
+            throw exception(SHARE_REPORT_CLOSED);
+        }
+    }
+
+    /**
+     * 构建公开统计报表的访问设置指纹
+     */
+    private static String buildReportFingerprint(SurveyDO survey) {
+        return buildAccessFingerprint(String.valueOf(survey.getId()),
+                SurveySettingUtils.getCollect(survey).getReportSharePassword());
     }
 
     /**
