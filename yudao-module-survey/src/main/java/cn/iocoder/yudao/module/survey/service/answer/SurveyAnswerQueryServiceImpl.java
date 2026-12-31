@@ -11,9 +11,11 @@ import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.datapermission.core.util.DataPermissionUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.framework.mybatis.core.query.QueryWrapperX;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
@@ -26,6 +28,9 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuota
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerPageReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalDeptSimpleRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalUserSimpleRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyQuestionStatRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
@@ -38,6 +43,7 @@ import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyDraftSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveySystemKeyEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyCollectStateEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
 import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyLogicEngine;
@@ -49,12 +55,14 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEng
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreResult;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerFilterReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyCollectStateRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportExcelRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportFileRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
+import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
@@ -74,6 +82,7 @@ import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StreamUtils;
 import org.springframework.validation.annotation.Validated;
@@ -110,6 +119,11 @@ import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 @Slf4j
 public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
 
+    /**
+     * 根部门的父部门编号
+     */
+    private static final Long DEPT_ROOT_ID = 0L;
+
     @Resource
     private SurveyAnswerMapper answerMapper;
 
@@ -124,6 +138,9 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
     private SurveyVersionService versionService;
     @Resource
     private SurveyOptionQuotaService optionQuotaService;
+    @Resource
+    @Lazy // 延迟加载，避免循环依赖
+    private SurveyStatisticsService statisticsService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -702,13 +719,41 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
                 .setSubmitConfirmEnabled(submitConfirmEnabled)
                 .setSubmitConfirmMessage(submitConfirmEnabled ? collect.getSubmitConfirmMessage() : null);
 
-        // 2. 填充预填答案
+        // 2. 填充实时票数与预填答案
+        respVO.setVoteStats(getVoteStatMap(survey.getId(), schema));
         fillDraft(respVO, survey, schema, userId, respondent);
         return respVO;
     }
 
     /**
-     * 填充预填答案：优先取云端暂存草稿，其次取上次提交的有效答卷；当前版本已删除的题目不返回
+     * 获得作答页展示的实时票数，只包含聚合数字
+     *
+     * 匿名问卷不公开票数：答卷较少时，前后两次结果相减就能得到某个人的选择
+     *
+     * @return 票数 Map，Key 为题目 Key；没有题目开启，或问卷匿名时返回 null
+     */
+    private Map<String, SurveyFormRespVO.QuestionVoteStat> getVoteStatMap(Long surveyId, SurveySchema schema) {
+        List<String> questionKeys = convertList(schema.getQuestions(), SurveyQuestion::getKey,
+                SurveyValueUtils::isVoteStatShown);
+        if (questionKeys.isEmpty() || isAnonymousSurvey(surveyId)) {
+            return null;
+        }
+        Map<String, SurveyFormRespVO.QuestionVoteStat> voteStats = new LinkedHashMap<>();
+        for (SurveyQuestionStatRespVO stat : statisticsService.getVoteStatList(surveyId, questionKeys)) {
+            Map<String, Integer> counts = new LinkedHashMap<>();
+            for (SurveyQuestionStatRespVO.Option option : CollUtil.emptyIfNull(stat.getOptions())) {
+                if (option.getCount() > 0) {
+                    counts.put(option.getKey(), option.getCount().intValue());
+                }
+            }
+            voteStats.put(stat.getQuestionKey(), new SurveyFormRespVO.QuestionVoteStat()
+                    .setTotal(stat.getAnswerCount().intValue()).setCounts(counts));
+        }
+        return voteStats;
+    }
+
+    /**
+     * 填充预填答案：优先取云端暂存草稿，其次取上次提交的有效答卷；当前版本已删除的题目，以及提交时才生成的随机编号不返回
      */
     private void fillDraft(SurveyFormRespVO respVO, SurveyDO survey, SurveySchema schema,
                            Long userId, SurveyRespondentDO respondent) {
@@ -718,7 +763,8 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         if (identity == null) {
             return;
         }
-        Set<String> questionKeys = SurveySchemaUtils.getQuestionMap(schema).keySet();
+        Set<String> questionKeys = convertSet(schema.getQuestions(), SurveyQuestion::getKey,
+                question -> !SurveyQuestionTypeEnum.RANDOM_NUMBER.getType().equals(question.getType()));
         // 1. 云端暂存草稿
         SurveyAnswerDraftRedisDAO.DraftData draft = tempSaveEnabled
                 ? answerDraftRedisDAO.get(survey.getId(), identity) : null;
@@ -750,6 +796,29 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
     public SurveyFormQuotaRespVO getFormQuota(SurveyDO survey) {
         return new SurveyFormQuotaRespVO(survey.getVersion(), LocalDateTime.now(), optionQuotaService.getPublicQuotaList(
                 survey.getId(), versionService.getSchema(survey.getId(), survey.getVersion())));
+    }
+
+    @Override
+    public List<SurveyPortalUserSimpleRespVO> getSimpleUserList() {
+        // 填写人需要能选到全部同事，因此忽略数据权限；只返回昵称与部门，不包含联系方式
+        return DataPermissionUtils.executeIgnore(() -> {
+            List<AdminUserRespDTO> users = adminUserApi.getUserListByStatus(CommonStatusEnum.ENABLE.getStatus());
+            Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(users, AdminUserRespDTO::getDeptId));
+            return convertList(users, user -> {
+                SurveyPortalUserSimpleRespVO respVO = new SurveyPortalUserSimpleRespVO().setId(user.getId())
+                        .setNickname(user.getNickname()).setDeptId(user.getDeptId());
+                MapUtils.findAndThen(deptMap, user.getDeptId(), dept -> respVO.setDeptName(dept.getName()));
+                return respVO;
+            });
+        });
+    }
+
+    @Override
+    public List<SurveyPortalDeptSimpleRespVO> getSimpleDeptList() {
+        List<DeptRespDTO> depts = DataPermissionUtils.executeIgnore(
+                () -> deptApi.getChildDeptList(DEPT_ROOT_ID));
+        return convertList(depts, dept -> new SurveyPortalDeptSimpleRespVO().setId(dept.getId())
+                .setName(dept.getName()).setParentId(dept.getParentId()), dept -> CommonStatusEnum.isEnable(dept.getStatus()));
     }
 
     @Override

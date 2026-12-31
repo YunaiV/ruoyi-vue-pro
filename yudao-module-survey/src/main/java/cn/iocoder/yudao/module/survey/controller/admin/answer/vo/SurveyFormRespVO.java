@@ -66,4 +66,19 @@ public class SurveyFormRespVO {
     @Schema(description = "云端暂存时已累计的作答用时，单位：秒；仅来源为云端暂存草稿时返回", example = "120")
     private Integer draftDuration;
 
+    @Schema(description = "实时票数，Key 为题目 Key；匿名问卷，或没有题目开启作答页实时票数时为空")
+    private Map<String, QuestionVoteStat> voteStats;
+
+    @Schema(description = "一道选择题的实时票数")
+    @Data
+    public static class QuestionVoteStat {
+
+        @Schema(description = "作答人数", requiredMode = Schema.RequiredMode.REQUIRED, example = "25")
+        private Integer total;
+
+        @Schema(description = "各选项的票数，Key 为选项 Key，不含没有票的选项", requiredMode = Schema.RequiredMode.REQUIRED, example = "{\"o_1\":12}")
+        private Map<String, Integer> counts;
+
+    }
+
 }

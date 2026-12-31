@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.survey.framework.engine.core.statistics;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.NumberUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyItem;
 import cn.iocoder.yudao.module.survey.service.statistics.bo.SurveyStatCountRespBO;
 
@@ -77,6 +78,9 @@ public class SurveyStatCounter {
                 .setRowKey(CollUtil.get(key, 0)).setColumnKey(CollUtil.get(key, 1)).setValue(CollUtil.get(key, 2)));
         if (answeredCounts.add(count)) {
             count.setAnswerCount(count.getAnswerCount() + 1);
+        }
+        if (groupKey.size() == 3 && StrUtil.isEmpty(count.getLabel())) {
+            count.setLabel(item.getLabel());
         }
         BigDecimal number = item.getNumberValue();
         if (number != null) {

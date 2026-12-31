@@ -103,6 +103,14 @@ public class SurveySchemaUtils {
     }
 
     /**
+     * 判断是否包含成员、部门选择题
+     */
+    public static boolean hasOrganizationSelect(SurveySchema schema) {
+        return CollUtil.contains(getAnswerableQuestions(schema),
+                question -> SurveyQuestionTypeEnum.of(question.getType()).isOrganizationSelect());
+    }
+
+    /**
      * 去掉计分规则，避免答题端看到分值
      *
      * @param schema 问卷内容，不会被修改

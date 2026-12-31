@@ -126,6 +126,9 @@ public class SurveyAnswerUtils {
                 return formatCascader(question.getOptions(), asList(asMap(answer).get("paths")));
             case ADDRESS:
                 return formatAddress(asMap(answer));
+            case USER_SELECT:
+            case DEPT_SELECT:
+                return formatOrganizationSelect(asMap(answer));
             case SORT:
                 return StrUtil.join(" > ", convertList(asList(answer),
                         key -> getOptionLabel(question.getOptions(), toText(key))));
@@ -347,6 +350,19 @@ public class SurveyAnswerUtils {
             names.add(detail);
         }
         return StrUtil.join(" ", names);
+    }
+
+    /**
+     * 成员、部门：展示提交时的名称快照，没有名称时展示编号
+     */
+    private static String formatOrganizationSelect(Map<String, Object> answer) {
+        List<Object> ids = asList(answer.get("ids"));
+        List<Object> names = asList(answer.get("names"));
+        List<String> texts = new ArrayList<>();
+        for (int i = 0; i < ids.size(); i++) {
+            texts.add(StrUtil.blankToDefault(toText(CollUtil.get(names, i)), toText(ids.get(i))));
+        }
+        return StrUtil.join(ITEM_SEPARATOR, texts);
     }
 
     /**
@@ -712,6 +728,8 @@ public class SurveyAnswerUtils {
         switch (type) {
             case CASCADER:
             case ADDRESS:
+            case USER_SELECT:
+            case DEPT_SELECT:
             case MATRIX_RADIO:
             case MATRIX_CHECKBOX:
             case MATRIX_SELECT:

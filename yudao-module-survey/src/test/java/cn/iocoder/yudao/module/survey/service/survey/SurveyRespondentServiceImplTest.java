@@ -33,6 +33,7 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryServiceImpl;
+import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyRespondentSheetRespBO;
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyUnfilledUserRespBO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
@@ -86,7 +87,7 @@ import static org.mockito.Mockito.*;
  */
 @Import({SurveyRespondentServiceImpl.class, SurveyAnswerQueryServiceImpl.class, SurveyAnswerDraftRedisDAO.class,
         SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
-@MockitoBean(types = FileApi.class)
+@MockitoBean(types = {SurveyStatisticsService.class, FileApi.class})
 public class SurveyRespondentServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static final List<String> HEADS = Arrays.asList("凭证（留空时自动生成）", "姓名", "邮箱");

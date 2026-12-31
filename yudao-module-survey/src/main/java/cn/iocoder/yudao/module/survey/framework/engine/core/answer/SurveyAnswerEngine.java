@@ -59,7 +59,7 @@ public class SurveyAnswerEngine {
     }
 
     /**
-     * 校验可见题的答案；公式题由服务端重算，不校验
+     * 校验可见题的答案；公式、随机编号由服务端生成，不校验
      *
      * @param schema 问卷内容
      * @param result 逻辑求值结果
@@ -77,7 +77,7 @@ public class SurveyAnswerEngine {
                 continue;
             }
             number++;
-            if (isFormula(question)) {
+            if (SurveyQuestionTypeEnum.of(question.getType()).isServerGenerated()) {
                 continue;
             }
             // 先替换 Piping 再取纯文本，提示里不出现 {{q_key}}

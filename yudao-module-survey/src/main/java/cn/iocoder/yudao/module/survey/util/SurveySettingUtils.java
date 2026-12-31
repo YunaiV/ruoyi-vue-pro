@@ -572,7 +572,7 @@ public class SurveySettingUtils {
             SurveyQuestion question = questionMap.get(questionKey);
             if (Boolean.TRUE.equals(item.getEnabled())
                     && (question == null || !SurveyQuestionTypeEnum.isQueryCondition(question.getType()))) {
-                throw exception(SETTING_INVALID, "公开查询「" + item.getName() + "」的条件题须为单行文本、数字、日期或单选题");
+                throw exception(SETTING_INVALID, "公开查询「" + item.getName() + "」的条件题须为单行文本、数字、日期、单选或随机编号题");
             }
         }
 

@@ -27,6 +27,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareRepor
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportDataRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSmsCodeSendReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSubmitReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareUploadReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyQuestionStatRespVO;
@@ -74,6 +75,7 @@ import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
 import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
+import cn.iocoder.yudao.module.system.api.sms.SmsCodeApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import com.anji.captcha.model.common.CaptchaTypeEnum;
 import com.anji.captcha.model.common.ResponseModel;
@@ -110,6 +112,7 @@ import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.OWNER
 import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.TENANT_ID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -123,7 +126,7 @@ import static org.mockito.Mockito.*;
         SurveyIpLimitRedisDAO.class, SurveyAnswerDraftRedisDAO.class, SurveyPreviewTokenRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
 @ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，连表查询按返回类型映射时需要
 @MockitoBean(types = {SurveyWebhookLogService.class, SurveyGroupService.class, SurveyTemplateService.class, SurveyAiClient.class, AdminUserApi.class,
-        DeptApi.class, FileApi.class, MailSendApi.class, WebProperties.class})
+        DeptApi.class, FileApi.class, MailSendApi.class, SmsCodeApi.class, WebProperties.class})
 @TestPropertySource(properties = "spring.servlet.multipart.max-file-size=16MB")
 public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
 
@@ -365,6 +368,83 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testGetForm_organizationSelect() {
+        // mock 数据：发布后改为公开填写，线上版本仍包含成员选择题
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        SurveySchema schema = buildSchema();
+        schema.getQuestions().add(question("q_user", "user_select", "负责人"));
+        when(versionService.getSchema(any(), any())).thenReturn(schema);
+
+        // 调用，并断言异常
+        assertServiceException(() -> shareService.getForm(buildGateReqVO(survey), ip), SHARE_QUESTION_NOT_SUPPORTED);
+    }
+
+    @Test
+    public void testSendSmsCode_success() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setPassword("123456"))
+                .setAccessMode(SurveyAccessModeEnum.PASSWORD.getMode()));
+        SurveyShareSmsCodeSendReqVO reqVO = buildSmsCodeSendReqVO(survey);
+        // mock 方法：记录执行时的租户
+        AtomicReference<Long> sendTenantId = new AtomicReference<>();
+        doAnswer(invocation -> {
+            sendTenantId.set(TenantContextHolder.getTenantId());
+            return null;
+        }).when(answerUpdateService).sendSmsCode(any(), any(), any(), any());
+
+        // 调用，并断言异常：密码不正确
+        reqVO.setPassword("000000");
+        assertServiceException(() -> shareService.sendSmsCode(reqVO, ip), SHARE_PASSWORD_CHANGED);
+        verify(answerUpdateService, never()).sendSmsCode(any(), any(), any(), any());
+
+        // 调用
+        reqVO.setPassword("123456");
+        shareService.sendSmsCode(reqVO, ip);
+        // 断言：在问卷所属租户内发送
+        verify(answerUpdateService).sendSmsCode(argThat(item -> survey.getId().equals(item.getId())),
+                eq("q_mobile"), eq("13800138000"), eq(ip));
+        assertEquals(OTHER_TENANT_ID, sendTenantId.get());
+    }
+
+    @Test
+    public void testSendSmsCode_notAllowed() {
+        // mock 数据：内部问卷、已暂停的问卷
+        SurveyDO internal = createSurvey(buildSurvey(new SurveyDO.Collect())
+                .setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode()));
+        SurveyDO paused = createSurvey(buildSurvey(new SurveyDO.Collect())
+                .setStatus(SurveyStatusEnum.PAUSED.getStatus()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> shareService.sendSmsCode(buildSmsCodeSendReqVO(internal), ip), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.sendSmsCode(buildSmsCodeSendReqVO(paused), ip),
+                SHARE_NOT_OPEN, "问卷已暂停收集");
+        verify(answerUpdateService, never()).sendSmsCode(any(), any(), any(), any());
+    }
+
+    @Test
+    public void testSendSmsCode_rateLimited() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        SurveyDO otherSurvey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        // mock 方法：发送由 SurveyAnswerUpdateServiceImplTest 单独验证
+        doNothing().when(answerUpdateService).sendSmsCode(any(), any(), any(), any());
+
+        // 调用：更换手机号同样计数
+        for (int i = 0; i < 10; i++) {
+            shareService.sendSmsCode(buildSmsCodeSendReqVO(survey).setMobile("1380013800" + i), ip);
+        }
+        // 调用，并断言异常：达到上限
+        assertServiceException(() -> shareService.sendSmsCode(buildSmsCodeSendReqVO(survey), ip), SHARE_RATE_LIMITED);
+        verify(answerUpdateService, times(10)).sendSmsCode(any(), any(), any(), any());
+
+        // 调用：其它 IP、其它问卷不受影响
+        shareService.sendSmsCode(buildSmsCodeSendReqVO(survey), randomIp());
+        shareService.sendSmsCode(buildSmsCodeSendReqVO(otherSurvey), ip);
+        // 断言
+        verify(answerUpdateService, times(12)).sendSmsCode(any(), any(), any(), any());
+    }
+
+    @Test
     public void testUploadFile_version() {
         // mock 数据
         SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
@@ -399,6 +479,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用
         reqVO.setPassword("123456");
         reqVO.setAutoSubmit(true);
+        reqVO.setSmsCodes(Collections.singletonMap("q_mobile", "1024"));
         shareService.submit(reqVO, ip, "agent", deviceId);
         // 断言
         ArgumentCaptor<SurveySubmitReqBO> captor = ArgumentCaptor.forClass(SurveySubmitReqBO.class);
@@ -409,6 +490,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(ip, captor.getValue().getUserIp());
         assertEquals(deviceId, captor.getValue().getDeviceId());
         assertTrue(captor.getValue().getAutoSubmit());
+        assertEquals("1024", captor.getValue().getSmsCodes().get("q_mobile"));
         assertNull(captor.getValue().getUserId());
         // 断言：没有开启滑块验证时，不传入校验逻辑
         assertNull(captor.getValue().getCaptchaValidator());
@@ -1063,6 +1145,13 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     private static SurveyShareDraftSaveReqVO buildDraftReqVO(SurveyDO survey) {
         SurveyShareDraftSaveReqVO reqVO = new SurveyShareDraftSaveReqVO().setVersion(VERSION)
                 .setAnswers(map("q_name", "张三")).setDuration(60);
+        reqVO.setCode(survey.getCode());
+        return reqVO;
+    }
+
+    private static SurveyShareSmsCodeSendReqVO buildSmsCodeSendReqVO(SurveyDO survey) {
+        SurveyShareSmsCodeSendReqVO reqVO = new SurveyShareSmsCodeSendReqVO().setQuestionKey("q_mobile")
+                .setMobile("13800138000");
         reqVO.setCode(survey.getCode());
         return reqVO;
     }

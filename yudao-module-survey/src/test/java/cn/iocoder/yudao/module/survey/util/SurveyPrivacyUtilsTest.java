@@ -82,6 +82,23 @@ public class SurveyPrivacyUtilsTest {
     }
 
     @Test
+    public void testHideTexts_organizationSelect() {
+        // 准备参数
+        SurveyQuestionStatRespVO radio = new SurveyQuestionStatRespVO().setQuestionKey("q_1").setType("radio")
+                .setOptions(Collections.singletonList(new SurveyQuestionStatRespVO.Option().setLabel("满意")));
+        SurveyQuestionStatRespVO user = new SurveyQuestionStatRespVO().setQuestionKey("q_2").setType("user_select")
+                .setAnswerCount(1L)
+                .setOptions(Collections.singletonList(new SurveyQuestionStatRespVO.Option().setLabel("张三")));
+
+        // 调用
+        SurveyPrivacyUtils.hideTexts(Arrays.asList(radio, user));
+        // 断言：不公开成员名单，只保留作答人数
+        assertEquals(1, radio.getOptions().size());
+        assertTrue(user.getOptions().isEmpty());
+        assertEquals(1L, user.getAnswerCount());
+    }
+
+    @Test
     public void testEqualsConstantTime() {
         assertTrue(SurveyPrivacyUtils.equalsConstantTime("密码 1", "密码 1"));
         assertFalse(SurveyPrivacyUtils.equalsConstantTime("a", "b"));

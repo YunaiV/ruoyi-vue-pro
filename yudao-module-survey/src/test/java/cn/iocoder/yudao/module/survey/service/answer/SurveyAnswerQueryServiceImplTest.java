@@ -5,6 +5,7 @@ import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ZipUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
@@ -21,6 +22,9 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRes
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerPageReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalDeptSimpleRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalUserSimpleRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyQuestionStatRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
@@ -44,6 +48,7 @@ import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyCollectStateRespBO
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportExcelRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportFileRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
+import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyTestData;
@@ -123,6 +128,8 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
     private SurveyPermissionService permissionService;
     @MockitoBean
     private SurveyVersionService versionService;
+    @MockitoBean
+    private SurveyStatisticsService statisticsService;
     @MockitoBean
     private AdminUserApi adminUserApi;
     @MockitoBean
@@ -1293,6 +1300,110 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         // 断言：不回填上次答卷，仍然可以暂存
         assertTrue(respVO.getTempSaveEnabled());
         assertDraft(respVO, null, null, null);
+    }
+
+    @Test
+    public void testGetForm_draftRandomNumber() {
+        // mock 数据：问卷包含随机编号题，上次答卷已生成编号
+        SurveyDO survey = buildFormSurvey(SurveyAccessModeEnum.PRIVATE, false, false, true);
+        SurveySchema schema = new SurveySchema().setQuestions(Arrays.asList(
+                new SurveyQuestion().setKey("q_4").setType("input_textarea").setTitle("建议"),
+                new SurveyQuestion().setKey("q_code").setType("random_number").setTitle("编号")));
+        when(versionService.getSchema(any(), any())).thenReturn(schema);
+        insertAnswer(buildAnswer(VERSION, "q_4", "上次", "q_code", "BM-1"));
+
+        // 调用，并断言：不回填编号，每次提交重新生成
+        assertDraft(answerQueryService.getForm(survey, 100L, null),
+                SurveyDraftSourceEnum.LAST_ANSWER, map("q_4", "上次"), null);
+    }
+
+    @Test
+    public void testGetForm_voteStats() {
+        // mock 数据：q_1 展示票数，q_2 展示占比，q_3 不是选择题
+        SurveyDO survey = buildFormSurvey(SurveyAccessModeEnum.PUBLIC, false, false, false);
+        mockVoteQuestions();
+        // mock 方法：q_2 还没有人作答
+        when(statisticsService.getVoteStatList(eq(SURVEY_ID), eq(Arrays.asList("q_1", "q_2")))).thenReturn(Arrays.asList(
+                new SurveyQuestionStatRespVO().setQuestionKey("q_1").setAnswerCount(25L).setOptions(Arrays.asList(
+                        new SurveyQuestionStatRespVO.Option().setKey("m").setCount(25L),
+                        new SurveyQuestionStatRespVO.Option().setKey("f").setCount(0L))),
+                new SurveyQuestionStatRespVO().setQuestionKey("q_2").setAnswerCount(0L)));
+
+        // 调用
+        Map<String, SurveyFormRespVO.QuestionVoteStat> voteStats = answerQueryService.getForm(survey).getVoteStats();
+        // 断言：只返回聚合数字，没有作答时为 0 与空 Map
+        assertEquals(new HashSet<>(Arrays.asList("q_1", "q_2")), voteStats.keySet());
+        assertEquals(new SurveyFormRespVO.QuestionVoteStat().setTotal(25)
+                .setCounts(Collections.singletonMap("m", 25)), voteStats.get("q_1"));
+        assertEquals(new SurveyFormRespVO.QuestionVoteStat().setTotal(0)
+                .setCounts(Collections.emptyMap()), voteStats.get("q_2"));
+    }
+
+    @Test
+    public void testGetForm_voteStatsAnonymous() {
+        // mock 数据：匿名问卷残留了实时票数的设置
+        SurveyDO survey = buildFormSurvey(SurveyAccessModeEnum.PUBLIC, true, false, false);
+        mockVoteQuestions();
+        mockAnonymous(true);
+
+        // 调用，并断言：不下发，也不统计
+        assertNull(answerQueryService.getForm(survey).getVoteStats());
+        verifyNoInteractions(statisticsService);
+    }
+
+    @Test
+    public void testGetForm_voteStatsDisabled() {
+        // mock 数据：没有题目开启实时票数
+        SurveyDO survey = buildFormSurvey(SurveyAccessModeEnum.PUBLIC, false, false, false);
+
+        // 调用，并断言
+        assertNull(answerQueryService.getForm(survey).getVoteStats());
+        verifyNoInteractions(statisticsService);
+    }
+
+    @Test
+    public void testGetSimpleUserList() {
+        // mock 方法：第二个用户没有部门
+        when(adminUserApi.getUserListByStatus(eq(CommonStatusEnum.ENABLE.getStatus()))).thenReturn(Arrays.asList(
+                new AdminUserRespDTO().setId(1L).setNickname("张三").setDeptId(10L)
+                        .setMobile("13800138000").setEmail("zhangsan@iocoder.cn"),
+                new AdminUserRespDTO().setId(2L).setNickname("李四")));
+
+        // 调用
+        List<SurveyPortalUserSimpleRespVO> users = answerQueryService.getSimpleUserList();
+        // 断言：只包含昵称与部门，不包含联系方式
+        assertEquals(Arrays.asList(
+                new SurveyPortalUserSimpleRespVO().setId(1L).setNickname("张三").setDeptId(10L).setDeptName("研发部"),
+                new SurveyPortalUserSimpleRespVO().setId(2L).setNickname("李四")), users);
+        String json = JsonUtils.toJsonString(users);
+        assertFalse(json.contains("13800138000"));
+        assertFalse(json.contains("zhangsan@iocoder.cn"));
+    }
+
+    @Test
+    public void testGetSimpleDeptList() {
+        // mock 方法：包含已停用的部门
+        when(deptApi.getChildDeptList(eq(0L))).thenReturn(Arrays.asList(
+                new DeptRespDTO().setId(100L).setName("总公司").setParentId(0L)
+                        .setStatus(CommonStatusEnum.ENABLE.getStatus()),
+                new DeptRespDTO().setId(101L).setName("研发部").setParentId(100L)
+                        .setStatus(CommonStatusEnum.ENABLE.getStatus()),
+                new DeptRespDTO().setId(102L).setName("已停用").setParentId(100L)
+                        .setStatus(CommonStatusEnum.DISABLE.getStatus())));
+
+        // 调用，并断言
+        assertEquals(Arrays.asList(
+                new SurveyPortalDeptSimpleRespVO().setId(100L).setName("总公司").setParentId(0L),
+                new SurveyPortalDeptSimpleRespVO().setId(101L).setName("研发部").setParentId(100L)),
+                answerQueryService.getSimpleDeptList());
+    }
+
+    private void mockVoteQuestions() {
+        SurveySchema schema = buildSchema(VERSION);
+        schema.getQuestions().get(0).setProps(map("showVoteCount", true));
+        schema.getQuestions().get(1).setProps(map("showVotePercent", true));
+        schema.getQuestions().get(2).setProps(map("showVoteCount", true));
+        when(versionService.getSchema(any(), any())).thenReturn(schema);
     }
 
     private static SurveyDO buildCollectingSurvey(SurveyDO.Collect collect) {

@@ -8,7 +8,10 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
+import cn.iocoder.yudao.framework.datapermission.core.util.DataPermissionUtils;
 import cn.iocoder.yudao.framework.web.config.WebProperties;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateStatusReqVO;
@@ -31,12 +34,16 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookEventEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyAnswerEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyAnswerError;
+import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyAnswerNormalizer;
 import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyEvaluateResult;
 import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyLogicEngine;
+import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyPipingEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreResult;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyRandomNumberUtils;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlot;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
@@ -60,10 +67,17 @@ import cn.iocoder.yudao.module.survey.util.SurveyRespondentUtils;
 import cn.iocoder.yudao.module.survey.util.SurveySettingUtils;
 import cn.iocoder.yudao.module.survey.util.SurveySlotUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyUrlUtils;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.mail.dto.MailSendSingleToUserReqDTO;
+import cn.iocoder.yudao.module.system.api.sms.SmsCodeApi;
+import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeSendReqDTO;
+import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeUseReqDTO;
+import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeValidateReqDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import cn.iocoder.yudao.module.system.enums.sms.SmsSceneEnum;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import lombok.SneakyThrows;
@@ -76,11 +90,15 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
 
@@ -115,6 +133,10 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
      * 不限周期的设备计数，在 Redis 中的保留时长；设备标识没有落库，过期后重新计数
      */
     private static final Duration DEVICE_LIMIT_TOTAL_TIMEOUT = Duration.ofDays(365);
+    /**
+     * 随机编号与已有答卷重复时，最多生成的次数
+     */
+    private static final int RANDOM_NUMBER_MAX_TIMES = 5;
 
     @Resource
     private SurveyAnswerMapper answerMapper;
@@ -145,9 +167,13 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     @Resource
     private AdminUserApi adminUserApi;
     @Resource
+    private DeptApi deptApi;
+    @Resource
     private FileApi fileApi;
     @Resource
     private MailSendApi mailSendApi;
+    @Resource
+    private SmsCodeApi smsCodeApi;
 
     @Resource
     private WebProperties webProperties;
@@ -227,7 +253,10 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         if (!screened) {
             validateNotRepeat(survey.getId(), submitBO.getSchema(), answer.getAnswers(), null);
         }
-        // 2.3 写入答卷
+        // 2.3 核销短信验证码；排在其它校验之后，避免提交失败时浪费验证码
+        useSmsCodes(submitBO);
+        // 2.4 生成随机编号，写入答卷
+        fillRandomNumbers(submitBO);
         answerMapper.insert(answer);
         // 3. 登记填报对象的提交次数
         if (answer.getRespondentId() != null) {
@@ -241,6 +270,67 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         optionQuotaService.updateQuotaUsedCount(survey.getId(), submitBO.getSchema(), answer.getAnswers(),
                 Collections.emptyList(), submitBO.getSlots());
         webhookLogService.createWebhookLogList(survey, answer, SurveyWebhookEventEnum.ANSWER_SUBMIT, ACTION_CREATE);
+    }
+
+    /**
+     * 核销手机号题的短信验证码；答案已清洗，只包含可见且已填写的题目
+     */
+    private void useSmsCodes(SurveyAnswerSubmitReqBO submitBO) {
+        SurveyAnswerDO answer = submitBO.getAnswer();
+        Set<String> usedMobiles = new HashSet<>();
+        for (SurveyQuestion question : submitBO.getSchema().getQuestions()) {
+            String mobile = SurveyValueUtils.isVerifySms(question)
+                    ? SurveyValueUtils.toText(answer.getAnswers().get(question.getKey())) : null;
+            if (StrUtil.isEmpty(mobile)) {
+                continue;
+            }
+            String code = getSmsCode(submitBO.getSmsCodes(), question.getKey());
+            if (StrUtil.isEmpty(code)) {
+                throw exception(ANSWER_SMS_CODE_REQUIRED, SurveySlotUtils.getQuestionNumber(submitBO.getSchema(),
+                        answer.getAnswers(), question.getKey()));
+            }
+            // 验证码只能使用一次，多道题填写同一手机号时只核销一次
+            if (usedMobiles.add(mobile)) {
+                smsCodeApi.useSmsCode(new SmsCodeUseReqDTO().setMobile(mobile).setCode(code)
+                        .setScene(SmsSceneEnum.ADMIN_SURVEY_MOBILE_VERIFY.getScene()).setUsedIp(answer.getUserIp()));
+            }
+        }
+    }
+
+    /**
+     * 获得题目的短信验证码，未填写时返回空
+     */
+    private static String getSmsCode(Map<String, String> smsCodes, String questionKey) {
+        return smsCodes != null ? StrUtil.trim(smsCodes.get(questionKey)) : null;
+    }
+
+    /**
+     * 为可见的随机编号题生成编号；同一问卷的提交已在更新问卷时排队，并发提交不会生成相同编号
+     */
+    private void fillRandomNumbers(SurveyAnswerSubmitReqBO submitBO) {
+        SurveyAnswerDO answer = submitBO.getAnswer();
+        for (SurveyQuestion question : submitBO.getRandomNumberQuestions()) {
+            answer.getAnswers().put(question.getKey(),
+                    generateRandomNumber(answer.getSurveyId(), question, answer.getEndTime().toLocalDate()));
+        }
+    }
+
+    /**
+     * 生成不与同一问卷有效答卷重复的编号
+     */
+    private String generateRandomNumber(Long surveyId, SurveyQuestion question, LocalDate date) {
+        for (int i = 0; i < RANDOM_NUMBER_MAX_TIMES; i++) {
+            String code = SurveyRandomNumberUtils.generate(question, date);
+            SurveyAnswerFilterReqBO filter = new SurveyAnswerFilterReqBO().setQuestionKey(question.getKey())
+                    .setOperator(SurveyAnswerFilterOperatorEnum.EQ.getOperator()).setValue(code);
+            SurveyAnswerQueryReqBO query = new SurveyAnswerQueryReqBO().setSurveyId(surveyId)
+                    .setStatus(SurveyAnswerStatusEnum.VALID.getStatus()).setFilters(Collections.singletonList(filter));
+            if (CollUtil.isEmpty(answerQueryService.getMatchedAnswerList(query,
+                    (answer, schema) -> code.equals(answer.getAnswers().get(question.getKey())), 1))) {
+                return code;
+            }
+        }
+        throw exception(ANSWER_RANDOM_NUMBER_GENERATE_FAIL);
     }
 
     @Override
@@ -436,6 +526,27 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
                 url, file.getSize());
     }
 
+    // ========== 短信验证码 ==========
+
+    @Override
+    public void sendSmsCode(SurveyDO survey, String questionKey, String mobile, String userIp) {
+        // 1.1 校验题目；子表单内的手机号不支持短信验证码
+        SurveySchema schema = versionService.getSchema(survey.getId(), survey.getVersion());
+        SurveyQuestion question = CollUtil.findOne(schema.getQuestions(), item -> item.getKey().equals(questionKey));
+        if (question == null || !SurveyValueUtils.isVerifySms(question)) {
+            throw exception(ANSWER_SMS_QUESTION_INVALID);
+        }
+        // 1.2 校验手机号；与提交时使用相同的标准化规则，保证核销时手机号一致
+        String validMobile = SurveyValueUtils.toText(SurveyAnswerNormalizer.normalize(question, mobile));
+        if (!ValidationUtils.isMobile(validMobile)) {
+            throw exception(ANSWER_INVALID, "手机号格式不正确");
+        }
+
+        // 2. 发送
+        smsCodeApi.sendSmsCode(new SmsCodeSendReqDTO().setMobile(validMobile)
+                .setScene(SmsSceneEnum.ADMIN_SURVEY_MOBILE_VERIFY.getScene()).setCreateIp(userIp));
+    }
+
     // ========== 提交答卷 ==========
 
     @Override
@@ -525,11 +636,18 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
      */
     private SurveyAnswerSubmitReqBO buildAnswerSubmitBO(SurveySubmitReqBO submitBO, SurveyVersionDO version) {
         SurveyDO survey = submitBO.getSurvey();
-        // 1. 校验答案；自动提交时不要求答完，只剔除不合法的答案
+        // 1.1 公开填报不支持成员、部门选择题；问卷发布后仍可修改访问模式，因此提交时再次校验
         SurveySchema schema = versionService.getSchema(survey.getId(), version.getVersion());
+        if (submitBO.getUserId() == null && SurveySchemaUtils.hasOrganizationSelect(schema)) {
+            throw exception(SHARE_QUESTION_NOT_SUPPORTED);
+        }
+        // 1.2 校验答案；自动提交时不要求答完，只剔除不合法的答案
         boolean autoSubmit = isAutoSubmit(submitBO);
-        Map<String, Object> rawAnswers = autoSubmit
-                ? SurveyAnswerEngine.removeInvalidAnswers(schema, submitBO.getAnswers()) : submitBO.getAnswers();
+        Map<String, Object> rawAnswers = removeRandomNumbers(schema, submitBO.getAnswers());
+        if (autoSubmit) {
+            removeUnverifiedAnswers(schema, rawAnswers, submitBO.getSmsCodes());
+            rawAnswers = SurveyAnswerEngine.removeInvalidAnswers(schema, rawAnswers);
+        }
         SurveyEvaluateResult result = SurveyLogicEngine.evaluate(schema, rawAnswers);
         if (!autoSubmit) {
             SurveyAnswerError error = CollUtil.getFirst(SurveyAnswerEngine.validate(schema, result, rawAnswers));
@@ -538,6 +656,8 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
             }
         }
         Map<String, Object> answers = SurveyAnswerEngine.clean(schema, result, rawAnswers);
+        // 1.3 校验成员、部门，并以真实名称作为快照
+        fillOrganizationNames(schema, answers);
         // 2. 组装答卷；甄别淘汰不计分、不占名额
         boolean screened = SurveyLogicEngine.FINISH_SCREEN.equals(result.getFinish());
         LocalDateTime now = LocalDateTime.now();
@@ -548,10 +668,13 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
                 .setAnswers(answers).setStartTime(now.minusSeconds(duration)).setEndTime(now).setDuration(duration)
                 .setAnonymous(version.getAnonymous());
         fillIdentity(submitBO, answer);
-        SurveyAnswerSubmitReqBO answerSubmitBO = new SurveyAnswerSubmitReqBO().setSurvey(survey).setSchema(schema).setAnswer(answer);
+        SurveyAnswerSubmitReqBO answerSubmitBO = new SurveyAnswerSubmitReqBO().setSurvey(survey).setSchema(schema).setAnswer(answer)
+                .setSmsCodes(submitBO.getSmsCodes());
         if (screened) {
             return answerSubmitBO;
         }
+        answerSubmitBO.setRandomNumberQuestions(filterList(schema.getQuestions(), question ->
+                isRandomNumber(question) && result.getVisibleKeys().contains(question.getKey())));
         SurveyScoreResult score = SurveyScoreEngine.score(schema, result, answers);
         if (score != null) {
             answer.setTotalScore(score.getTotal()).setDimensionScores(score.getDimensions());
@@ -559,6 +682,121 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         List<SurveySlot> slots = SurveySlotKeyUtils.build(schema, answers);
         optionQuotaService.validateBookingNotExpired(schema, answers, slots);
         return answerSubmitBO.setSlots(slots);
+    }
+
+    /**
+     * 剔除随机编号题的答案，不接受前端传入的编号；返回新的 Map，不修改入参
+     */
+    private static Map<String, Object> removeRandomNumbers(SurveySchema schema, Map<String, Object> answers) {
+        Map<String, Object> result = new LinkedHashMap<>(answers);
+        result.keySet().removeAll(convertSet(schema.getQuestions(), SurveyQuestion::getKey,
+                SurveyAnswerUpdateServiceImpl::isRandomNumber));
+        return result;
+    }
+
+    /**
+     * 判断是否为随机编号题
+     */
+    private static boolean isRandomNumber(SurveyQuestion question) {
+        return SurveyQuestionTypeEnum.RANDOM_NUMBER.getType().equals(question.getType());
+    }
+
+    /**
+     * 自动提交时，剔除已失效的成员、部门，以及没有通过短信验证的手机号，避免整份答卷提交失败
+     */
+    private void removeUnverifiedAnswers(SurveySchema schema, Map<String, Object> answers, Map<String, String> smsCodes) {
+        Map<Long, String> userNames = getOrganizationNameMap(schema, answers, SurveyQuestionTypeEnum.USER_SELECT);
+        Map<Long, String> deptNames = getOrganizationNameMap(schema, answers, SurveyQuestionTypeEnum.DEPT_SELECT);
+        for (SurveyQuestion question : schema.getQuestions()) {
+            Object answer = answers.get(question.getKey());
+            if (answer == null) {
+                continue;
+            }
+            SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
+            boolean organizationInvalid = type != null && type.isOrganizationSelect()
+                    && !(type == SurveyQuestionTypeEnum.USER_SELECT ? userNames : deptNames).keySet()
+                            .containsAll(getOrganizationIds(question, answer));
+            boolean mobileInvalid = SurveyValueUtils.isVerifySms(question)
+                    && !isSmsCodeValid(SurveyValueUtils.toText(SurveyAnswerNormalizer.normalize(question, answer)),
+                            getSmsCode(smsCodes, question.getKey()));
+            if (organizationInvalid || mobileInvalid) {
+                answers.remove(question.getKey());
+            }
+        }
+    }
+
+    /**
+     * 判断短信验证码是否有效，不核销
+     */
+    private boolean isSmsCodeValid(String mobile, String code) {
+        if (StrUtil.isEmpty(code) || !ValidationUtils.isMobile(mobile)) {
+            return false;
+        }
+        try {
+            smsCodeApi.validateSmsCode(new SmsCodeValidateReqDTO().setMobile(mobile).setCode(code)
+                    .setScene(SmsSceneEnum.ADMIN_SURVEY_MOBILE_VERIFY.getScene()));
+            return true;
+        } catch (ServiceException e) {
+            return false;
+        }
+    }
+
+    /**
+     * 校验所选的成员、部门存在且已启用，并用真实名称覆盖快照，不信任前端传入的名称
+     */
+    private void fillOrganizationNames(SurveySchema schema, Map<String, Object> answers) {
+        Map<Long, String> userNames = getOrganizationNameMap(schema, answers, SurveyQuestionTypeEnum.USER_SELECT);
+        Map<Long, String> deptNames = getOrganizationNameMap(schema, answers, SurveyQuestionTypeEnum.DEPT_SELECT);
+        for (SurveyQuestion question : schema.getQuestions()) {
+            SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
+            Object answer = answers.get(question.getKey());
+            if (answer == null || type == null || !type.isOrganizationSelect()) {
+                continue;
+            }
+            boolean user = type == SurveyQuestionTypeEnum.USER_SELECT;
+            Map<Long, String> names = user ? userNames : deptNames;
+            List<Long> ids = getOrganizationIds(question, answer);
+            if (!names.keySet().containsAll(ids)) {
+                throw exception(ANSWER_ORGANIZATION_INVALID,
+                        SurveySlotUtils.getQuestionNumber(schema, answers, question.getKey()), user ? "成员" : "部门");
+            }
+            answers.put(question.getKey(), MapUtil.<String, Object>builder(new LinkedHashMap<>())
+                    .put("ids", ids).put("names", convertList(ids, names::get)).build());
+        }
+    }
+
+    /**
+     * 获得答案中已启用的成员或部门的名称，不受当前用户的数据权限限制
+     *
+     * @param type 题型，成员选择或部门选择
+     * @return 名称 Map，Key 为用户编号或部门编号；不存在、已停用的不返回
+     */
+    private Map<Long, String> getOrganizationNameMap(SurveySchema schema, Map<String, Object> answers,
+                                                     SurveyQuestionTypeEnum type) {
+        // 1. 汇总全部同类题目所选的编号
+        Set<Long> ids = new HashSet<>();
+        schema.getQuestions().stream().filter(question -> type.getType().equals(question.getType()))
+                .forEach(question -> ids.addAll(getOrganizationIds(question, answers.get(question.getKey()))));
+        if (ids.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        // 2. 查询名称
+        if (type == SurveyQuestionTypeEnum.USER_SELECT) {
+            return convertMap(filterList(adminUserApi.getUserMap(ids).values(),
+                            user -> CommonStatusEnum.isEnable(user.getStatus())),
+                    AdminUserRespDTO::getId, user -> StrUtil.nullToEmpty(user.getNickname()));
+        }
+        Map<Long, DeptRespDTO> deptMap = DataPermissionUtils.executeIgnore(() -> deptApi.getDeptMap(ids));
+        return convertMap(filterList(deptMap.values(), dept -> CommonStatusEnum.isEnable(dept.getStatus())),
+                DeptRespDTO::getId, dept -> StrUtil.nullToEmpty(dept.getName()));
+    }
+
+    /**
+     * 获得成员、部门选择题所选的编号，按题目设置去重；未作答时返回空列表
+     */
+    private static List<Long> getOrganizationIds(SurveyQuestion question, Object answer) {
+        Object value = SurveyAnswerNormalizer.normalize(question, answer);
+        return convertList(SurveyValueUtils.asList(SurveyValueUtils.asMap(value).get("ids")), SurveyValueUtils::toId);
     }
 
     /**
@@ -764,13 +1002,28 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         respVO.setOutcome(SurveySubmitOutcomeEnum.SUBMITTED.getOutcome())
                 .setMessage(StrUtil.blankToDefault(collect.getResultMessage(), "提交成功，感谢您的参与"))
                 .setResultImageUrl(collect.getResultImageUrl());
-        // 2. 按结果页类型补充；此时答卷已经落库，出错时退回感谢语，不能让用户误以为提交失败
+        // 2. 补充随机编号，以及结果页类型对应的内容；此时答卷已经落库，出错时退回感谢语，不能让用户误以为提交失败
         try {
+            respVO.setGeneratedCodes(buildGeneratedCodes(answerSubmitBO));
             fillResult(survey, collect, answerSubmitBO, respVO);
         } catch (Exception e) {
             log.error("[buildResult][问卷({}) 组装结果页失败，展示感谢语]", survey.getId(), e);
         }
         return respVO;
+    }
+
+    /**
+     * 构建在结果页展示的随机编号；没有时返回 null
+     */
+    private static List<SurveySubmitRespVO.GeneratedCode> buildGeneratedCodes(SurveyAnswerSubmitReqBO answerSubmitBO) {
+        Map<String, Object> answers = answerSubmitBO.getAnswer().getAnswers();
+        List<SurveySubmitRespVO.GeneratedCode> codes = convertList(answerSubmitBO.getRandomNumberQuestions(), question ->
+                new SurveySubmitRespVO.GeneratedCode().setQuestionKey(question.getKey())
+                        .setTitle(SurveyTextUtils.toPlainText(SurveyPipingEngine.render(question.getTitle(),
+                                answerSubmitBO.getSchema(), answers, null, true)))
+                        .setCode(SurveyValueUtils.toText(answers.get(question.getKey()))),
+                SurveyRandomNumberUtils::isShowOnResult);
+        return CollUtil.isNotEmpty(codes) ? codes : null;
     }
 
     /**

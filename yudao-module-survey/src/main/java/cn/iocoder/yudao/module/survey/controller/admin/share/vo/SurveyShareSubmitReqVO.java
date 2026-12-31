@@ -40,6 +40,9 @@ public class SurveyShareSubmitReqVO extends SurveyShareGateReqVO {
     @Schema(description = "是否为答题限时结束后的自动提交，为空表示否；仅问卷设置了答题限时时生效", example = "false")
     private Boolean autoSubmit;
 
+    @Schema(description = "短信验证码，Key 为手机号题的 Key；题目开启短信验证码校验时必填", example = "{\"q_mobile\":\"1024\"}")
+    private Map<String, String> smsCodes;
+
     @Schema(description = "滑块验证凭证", example = "PfcH6mgr8tpXuMWFjvW6YVaqrswIuwmWI5dsVZSg7sGpWtDCUbHuDEXl3cFB1+VvCC/rAkSwK8Fad52FSuncVg==")
     private String captchaVerification;
 

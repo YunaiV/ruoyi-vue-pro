@@ -1304,6 +1304,48 @@
         },
         "answers": { "n1": 1, "f1": "abc" },
         "expected": []
+      },
+      {
+        "desc": "成员与部门的数量、格式；随机编号不校验",
+        "schema": {
+          "questions": [
+            { "key": "q1", "type": "user_select", "title": "负责人", "required": true },
+            { "key": "q2", "type": "user_select", "title": "接替人", "required": true },
+            { "key": "q3", "type": "dept_select", "title": "部门", "props": { "multiple": true } },
+            { "key": "q4", "type": "dept_select", "title": "归口部门" },
+            { "key": "q5", "type": "random_number", "title": "编号", "required": true }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "q1": { "ids": [], "names": ["张三"] },
+          "q2": { "ids": [1, 2], "names": ["张三", "李四"] },
+          "q3": { "ids": [100, 200, 100], "names": [] },
+          "q4": { "ids": ["研发部"], "names": ["研发部"] }
+        },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "REQUIRED",
+            "message": "第 1 题「负责人」不能为空"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "COUNT",
+            "message": "第 2 题「接替人」只能选择 1 项"
+          },
+          {
+            "questionKey": "q4",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 4 题「归口部门」格式不正确"
+          }
+        ]
       }
     ],
     "check": [
@@ -2847,6 +2889,52 @@
           "evaluation": { "enabled": false, "items": [], "dimensions": [], "levels": [] }
         },
         "expected": []
+      },
+      {
+        "desc": "随机编号的规则，以及子题的短信验证码",
+        "schema": {
+          "questions": [
+            { "key": "q1", "type": "random_number", "title": "编号", "props": { "prefix": "BM_2026-", "length": 12 } },
+            { "key": "q2", "type": "random_number", "title": "编号", "props": { "prefix": "编号" } },
+            { "key": "q3", "type": "random_number", "title": "编号", "props": { "ruleType": "uuid" } },
+            { "key": "q4", "type": "random_number", "title": "编号", "props": { "length": 3 } },
+            {
+              "key": "q5",
+              "type": "subform",
+              "title": "联系人",
+              "children": [
+                { "key": "c1", "type": "input_mobile", "title": "手机号", "props": { "verifySms": true } }
+              ]
+            }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的前缀最多 16 个字符，且只能包含字母、数字、- 与 _",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 3 题的编号规则不正确",
+            "questionKey": "q3"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 4 题的随机部分长度须为 4 到 12 的整数",
+            "questionKey": "q4"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 5 题的子题不支持短信验证码校验",
+            "questionKey": "q5"
+          }
+        ]
       }
     ],
     "types": [
@@ -3086,6 +3174,26 @@
           }
         ],
         "answers": { "q_1": { "paths": ["330000", "330100", "330106"] } }
+      },
+      {
+        "type": "user_select",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "user_select",
+            "title": "成员选择",
+            "required": false,
+            "props": { "multiple": true }
+          }
+        ],
+        "answers": { "q_1": { "ids": [1, 2], "names": ["张三", "李四"] } }
+      },
+      {
+        "type": "dept_select",
+        "questions": [
+          { "key": "q_1", "type": "dept_select", "title": "部门选择", "required": false }
+        ],
+        "answers": { "q_1": { "ids": [100], "names": ["研发部门"] } }
       },
       {
         "type": "rate",
@@ -3469,6 +3577,18 @@
           }
         ],
         "answers": { "q_n": 12, "q_1": 24 }
+      },
+      {
+        "type": "random_number",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "random_number",
+            "title": "随机编号",
+            "props": { "prefix": "BM-", "ruleType": "date_random", "length": 6, "showOnResult": true }
+          }
+        ],
+        "answers": { "q_1": "BM-20261231-482910" }
       },
       {
         "type": "upload",

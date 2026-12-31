@@ -66,6 +66,9 @@ public class SurveyAnswerNormalizer {
             case TIME:
             case SIGNATURE:
                 return normalizeText(question.getType(), value);
+            case RANDOM_NUMBER:
+                String number = normalizeText(null, value);
+                return number != null ? SurveyTextUtils.trimBlank(number) : null;
             case INPUT_NUMBER:
             case SCALE:
             case SLIDER:
@@ -79,6 +82,9 @@ public class SurveyAnswerNormalizer {
                 return normalizeCascader(question, value);
             case ADDRESS:
                 return normalizeAddress(question, value);
+            case USER_SELECT:
+            case DEPT_SELECT:
+                return normalizeOrganizationSelect(question, value);
             case SORT:
                 List<String> keys = asKeys(value);
                 keys.retainAll(options);
@@ -232,6 +238,28 @@ public class SurveyAnswerNormalizer {
         if (isTrueProp(question, "detail") && detail != null) {
             result.put("detail", detail);
         }
+        return result;
+    }
+
+    /**
+     * 规范化成员、部门选择题答案：编号去重，名称与编号逐一对应，缺少名称时为空串；单选只保留最先选中的一项
+     */
+    private static Map<String, Object> normalizeOrganizationSelect(SurveyQuestion question, Object value) {
+        List<Object> sourceIds = asList(asMap(value).get("ids"));
+        List<Object> sourceNames = asList(asMap(value).get("names"));
+        boolean multiple = isTrueProp(question, PROP_MULTIPLE);
+        Map<Long, String> names = new LinkedHashMap<>();
+        for (int i = 0; i < sourceIds.size() && (multiple || names.isEmpty()); i++) {
+            Long id = toId(sourceIds.get(i));
+            if (id != null) {
+                names.putIfAbsent(id, i < sourceNames.size() ? SurveyTextUtils.trimBlank(toText(sourceNames.get(i))) : "");
+            }
+        }
+        if (names.isEmpty()) {
+            return null;
+        }
+        Map<String, Object> result = newMap("ids", new ArrayList<>(names.keySet()));
+        result.put("names", new ArrayList<>(names.values()));
         return result;
     }
 

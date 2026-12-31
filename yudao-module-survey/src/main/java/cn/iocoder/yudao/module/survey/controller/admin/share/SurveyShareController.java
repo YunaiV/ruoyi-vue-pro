@@ -19,6 +19,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareRepor
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportDataRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSmsCodeSendReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSubmitReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareUploadReqVO;
 import cn.iocoder.yudao.module.survey.service.share.SurveyShareService;
@@ -84,6 +85,13 @@ public class SurveyShareController {
     @Operation(summary = "上传填报文件")
     public CommonResult<SurveyUploadRespVO> uploadFile(@Valid SurveyShareUploadReqVO reqVO) {
         return success(shareService.uploadFile(reqVO, getClientIP()));
+    }
+
+    @PostMapping("/send-sms-code")
+    @Operation(summary = "发送手机号题的短信验证码")
+    public CommonResult<Boolean> sendSmsCode(@Valid @RequestBody SurveyShareSmsCodeSendReqVO reqVO) {
+        shareService.sendSmsCode(reqVO, getClientIP());
+        return success(true);
     }
 
     @PostMapping("/submit")

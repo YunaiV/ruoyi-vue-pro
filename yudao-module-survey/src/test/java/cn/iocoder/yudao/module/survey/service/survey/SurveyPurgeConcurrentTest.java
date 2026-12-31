@@ -25,6 +25,7 @@ import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
+import cn.iocoder.yudao.module.system.api.sms.SmsCodeApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
@@ -54,7 +55,7 @@ import static org.junit.jupiter.api.Assertions.*;
         SurveyOptionQuotaService.class, SurveyWebhookLogService.class, SurveyRespondentService.class,
         SurveyStatisticsService.class, SurveyAiClient.class, PermissionApi.class,
         AdminUserApi.class, DeptApi.class, FileApi.class, MailSendApi.class, NotifyMessageSendApi.class,
-        WebProperties.class})
+        SmsCodeApi.class, WebProperties.class})
 public class SurveyPurgeConcurrentTest extends BaseDbAndRedisUnitTest {
 
     private static final int ROUND_COUNT = 5;

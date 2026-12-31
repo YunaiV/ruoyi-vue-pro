@@ -26,6 +26,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareRepor
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportDataRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSmsCodeSendReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSubmitReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareUploadReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsOverviewRespVO;
@@ -149,6 +150,15 @@ public class SurveyShareServiceImpl implements SurveyShareService {
      */
     private static final Duration REPORT_IP_LOCK_DURATION = Duration.ofMinutes(15);
 
+    /**
+     * 单 IP 对单个问卷的短信验证码发送上限
+     */
+    private static final int SMS_IP_MAX_COUNT = 10;
+    /**
+     * 单 IP 对单个问卷的短信验证码发送次数的统计时长；达到上限后，到期前不能再发送
+     */
+    private static final Duration SMS_IP_LIMIT_DURATION = Duration.ofMinutes(15);
+
     @Resource
     private SurveyShareFailRedisDAO shareFailRedisDAO;
     @Resource
@@ -205,6 +215,10 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_ERROR);
             answerQueryService.validateShareOpen(survey);
             SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
+            // 成员、部门选择题只能由内部员工填写；问卷发布后仍可修改访问模式，因此打开时再次校验
+            if (SurveySchemaUtils.hasOrganizationSelect(versionService.getSchema(survey.getId(), survey.getVersion()))) {
+                throw exception(SHARE_QUESTION_NOT_SUPPORTED);
+            }
             // 2. 获得表单
             return answerQueryService.getForm(survey, null, respondent);
         });
@@ -231,6 +245,25 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     }
 
     @Override
+    public void sendSmsCode(SurveyShareSmsCodeSendReqVO reqVO, String ip) {
+        executeByCode(reqVO.getCode(), survey -> {
+            // 1.1 校验门禁、收集状态与填写次数
+            SurveyRespondentDO respondent = validateGate(survey, reqVO, ip, SHARE_PASSWORD_CHANGED);
+            answerQueryService.validateShareOpen(survey);
+            SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
+            // 1.2 校验发送频率；每次请求都计数，不撤销
+            if (!shareFailRedisDAO.tryAttempt(SurveyShareFailRedisDAO.SCENE_SMS, survey.getId() + ":" + ip,
+                    SMS_IP_MAX_COUNT, SMS_IP_LIMIT_DURATION)) {
+                throw exception(SHARE_RATE_LIMITED);
+            }
+
+            // 2. 发送
+            answerUpdateService.sendSmsCode(survey, reqVO.getQuestionKey(), reqVO.getMobile(), ip);
+            return null;
+        });
+    }
+
+    @Override
     public SurveySubmitRespVO submit(SurveyShareSubmitReqVO reqVO, String ip, String userAgent, String deviceId) {
         return executeByCode(reqVO.getCode(), survey -> {
             // 1. 校验门禁；收集状态与填写次数由提交逻辑在幂等之后校验
@@ -240,7 +273,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             SurveySubmitReqBO submitBO = new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
                     .setClientAnswerId(reqVO.getClientAnswerId()).setVersion(reqVO.getVersion()).setAnswers(reqVO.getAnswers())
                     .setChannelCode(reqVO.getChannelCode()).setExt(reqVO.getExt()).setDuration(reqVO.getDuration())
-                    .setAutoSubmit(reqVO.getAutoSubmit()).setDeviceId(deviceId).setUserIp(ip).setUserAgent(userAgent);
+                    .setAutoSubmit(reqVO.getAutoSubmit()).setSmsCodes(reqVO.getSmsCodes())
+                    .setDeviceId(deviceId).setUserIp(ip).setUserAgent(userAgent);
             // 凭证只能核销一次，由答卷提交在幂等、状态与限次校验之后，按触发条件执行
             if (Boolean.TRUE.equals(SurveySettingUtils.getCollect(survey).getCaptchaEnabled())) {
                 submitBO.setCaptchaValidator(() -> validateCaptcha(reqVO.getCaptchaVerification()));

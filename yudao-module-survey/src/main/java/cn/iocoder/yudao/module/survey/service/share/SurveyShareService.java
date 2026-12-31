@@ -60,6 +60,14 @@ public interface SurveyShareService {
     SurveyUploadRespVO uploadFile(@Valid SurveyShareUploadReqVO reqVO, String ip);
 
     /**
+     * 通过门禁后发送手机号题的短信验证码，按 IP 与问卷限制发送频率
+     *
+     * @param reqVO 门禁信息、题目与手机号
+     * @param ip 用户 IP
+     */
+    void sendSmsCode(@Valid SurveyShareSmsCodeSendReqVO reqVO, String ip);
+
+    /**
      * 提交答卷
      *
      * @param reqVO 门禁信息与答案

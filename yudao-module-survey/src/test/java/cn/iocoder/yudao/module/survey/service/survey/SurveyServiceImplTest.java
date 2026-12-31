@@ -88,6 +88,7 @@ import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
+import cn.iocoder.yudao.module.system.api.sms.SmsCodeApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -144,7 +145,7 @@ import static org.mockito.Mockito.*;
         SurveyAnswerDraftRedisDAO.class, SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
 @ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，连表查询按返回类型映射时需要
 @MockitoBean(types = {SurveyStatisticsService.class, DeptApi.class, FileApi.class,
-        MailSendApi.class, NotifyMessageSendApi.class, WebProperties.class})
+        MailSendApi.class, NotifyMessageSendApi.class, SmsCodeApi.class, WebProperties.class})
 public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static final Long SURVEY_ID = 1024L;
@@ -1310,6 +1311,37 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testCheckSurvey_organizationSelect() {
+        // 准备参数
+        SurveyDO survey = buildCheckSurvey().setContent(buildSchema().setLogicRules(Collections.emptyList())
+                .setQuestions(Collections.singletonList(new SurveyQuestion().setKey("q_user").setTitle("负责人")
+                        .setType(SurveyQuestionTypeEnum.USER_SELECT.getType()))));
+
+        // 调用，并断言：公开填写不支持成员、部门选择题
+        assertItem(survey, "E10", "question", "第 1 题为成员选择题，仅支持内部员工填写，请将访问模式改为内部员工填写或删除该题");
+        survey.getContent().getQuestions().get(0).setType(SurveyQuestionTypeEnum.DEPT_SELECT.getType());
+        assertItem(survey, "E10", "question", "第 1 题为部门选择题，仅支持内部员工填写，请将访问模式改为内部员工填写或删除该题");
+
+        // 调用，并断言：内部员工填写时可以使用
+        survey.setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode())
+                .setRespondentScope(SurveyRespondentScopeEnum.ALL.getScope());
+        assertTrue(surveyService.checkSurvey(survey).isEmpty());
+    }
+
+    @Test
+    public void testCheckSurvey_anonymousVoteStat() {
+        // 准备参数：匿名问卷开启作答页实时票数
+        SurveyDO survey = buildCheckSurvey().setAnonymous(true);
+        for (String prop : Arrays.asList("showVoteCount", "showVotePercent")) {
+            survey.getContent().getQuestions().get(0).setProps(Collections.singletonMap(prop, true));
+
+            // 调用，并断言
+            assertItem(survey.setAnonymous(true), "E05", "question", "第 1 题开启了作答页实时票数，匿名问卷不支持，请先关闭");
+            assertTrue(surveyService.checkSurvey(survey.setAnonymous(false)).isEmpty());
+        }
+    }
+
+    @Test
     public void testCheckSurvey_shareQuery() {
         // 准备参数：条件题的题型不支持
         SurveyDO survey = buildCheckSurvey();
@@ -1317,7 +1349,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         survey.setShareQueries(Collections.singletonList(buildShareQuery("q_1")));
 
         // 调用，并断言
-        assertItem(survey, "E10", "query", "公开查询「结果查询」的条件题须为单行文本、数字、日期或单选题，请重新选择或停用");
+        assertItem(survey, "E10", "query", "公开查询「结果查询」的条件题须为单行文本、数字、日期、单选或随机编号题，请重新选择或停用");
 
         // 调用，并断言：停用后不再检查
         survey.getShareQueries().get(0).setEnabled(false);

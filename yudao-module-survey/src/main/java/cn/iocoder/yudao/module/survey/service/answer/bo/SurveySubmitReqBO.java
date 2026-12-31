@@ -55,6 +55,10 @@ public class SurveySubmitReqBO {
      */
     private Boolean autoSubmit;
     /**
+     * 短信验证码，Key 为手机号题的 Key；没有时为空
+     */
+    private Map<String, String> smsCodes;
+    /**
      * 滑块验证的校验逻辑，不通过时抛出异常；仅公开填报且问卷开启滑块验证时传入
      */
     private Runnable captchaValidator;

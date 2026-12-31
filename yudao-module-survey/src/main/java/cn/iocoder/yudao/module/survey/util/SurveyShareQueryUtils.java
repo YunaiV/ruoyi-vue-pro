@@ -46,11 +46,12 @@ import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 public class SurveyShareQueryUtils {
 
     /**
-     * 不支持自助修改的题型：公式由服务端重算，上传与签名没有免门禁的上传入口
+     * 不支持自助修改的题型：公式、随机编号由服务端生成，上传与签名没有免门禁的上传入口，成员与部门不对外公开名单
      */
     private static final Set<String> READONLY_TYPES = new HashSet<>(Arrays.asList(
-            SurveyQuestionTypeEnum.FORMULA.getType(), SurveyQuestionTypeEnum.UPLOAD.getType(),
-            SurveyQuestionTypeEnum.SIGNATURE.getType()));
+            SurveyQuestionTypeEnum.FORMULA.getType(), SurveyQuestionTypeEnum.RANDOM_NUMBER.getType(),
+            SurveyQuestionTypeEnum.UPLOAD.getType(), SurveyQuestionTypeEnum.SIGNATURE.getType(),
+            SurveyQuestionTypeEnum.USER_SELECT.getType(), SurveyQuestionTypeEnum.DEPT_SELECT.getType()));
 
     /**
      * 可以互相匹配的普通文本题型
@@ -243,13 +244,13 @@ public class SurveyShareQueryUtils {
     // ========== 字段权限 ==========
 
     /**
-     * 判断题型是否支持自助修改
+     * 判断题目是否支持自助修改；需要短信验证码的手机号不能绕过校验直接修改
      *
      * @param question 题目
      * @return 是否支持
      */
     public static boolean isWritable(SurveyQuestion question) {
-        return !READONLY_TYPES.contains(question.getType());
+        return !READONLY_TYPES.contains(question.getType()) && !SurveyValueUtils.isVerifySms(question);
     }
 
     /**

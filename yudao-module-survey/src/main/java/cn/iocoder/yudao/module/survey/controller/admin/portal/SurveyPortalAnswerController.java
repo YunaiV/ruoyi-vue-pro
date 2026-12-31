@@ -8,8 +8,11 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespV
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalAnswerDetailRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalAnswerRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalDeptSimpleRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalDraftSaveReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalSmsCodeSendReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalSubmitReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalUserSimpleRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
@@ -94,10 +97,42 @@ public class SurveyPortalAnswerController {
         return success(answerQueryService.getFormQuota(survey));
     }
 
+    @GetMapping("/user-simple-list")
+    @Operation(summary = "查询成员选择题的用户精简列表", description = "只包含已启用的用户，用于填答与设计器预览")
+    @PreAuthorize("@ss.hasAnyPermissions('survey:portal-survey:query', 'survey:survey:query')")
+    @ApiAccessLog(enable = false)
+    public CommonResult<List<SurveyPortalUserSimpleRespVO>> getSimpleUserList() {
+        return success(answerQueryService.getSimpleUserList());
+    }
+
+    @GetMapping("/dept-simple-list")
+    @Operation(summary = "查询部门选择题的部门精简列表", description = "只包含已启用的部门，用于填答与设计器预览")
+    @PreAuthorize("@ss.hasAnyPermissions('survey:portal-survey:query', 'survey:survey:query')")
+    @ApiAccessLog(enable = false)
+    public CommonResult<List<SurveyPortalDeptSimpleRespVO>> getSimpleDeptList() {
+        return success(answerQueryService.getSimpleDeptList());
+    }
+
+    @PostMapping("/send-sms-code")
+    @Operation(summary = "发送内部问卷手机号题的短信验证码")
+    @PreAuthorize("@ss.hasPermission('survey:portal-survey:query')")
+    @ApiAccessLog(enable = false, sanitizeKeys = {"mobile"}) // 关闭入库后，控制台仍会打印请求参数
+    public CommonResult<Boolean> sendSmsCode(@Valid @RequestBody SurveyPortalSmsCodeSendReqVO reqVO) {
+        // 1. 校验；发送频率由短信服务按手机号与 IP 限制
+        SurveyDO survey = surveyService.validateInternalSurvey(reqVO.getSurveyId());
+        SurveyRespondentDO respondent = respondentService.validateUserRespondent(survey, getLoginUserId());
+        answerQueryService.validateShareOpen(survey);
+        SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
+
+        // 2. 发送
+        answerUpdateService.sendSmsCode(survey, reqVO.getQuestionKey(), reqVO.getMobile(), getClientIP());
+        return success(true);
+    }
+
     @PostMapping("/submit")
     @Operation(summary = "提交内部问卷")
     @PreAuthorize("@ss.hasPermission('survey:portal-survey:query')")
-    @ApiAccessLog(enable = false, sanitizeKeys = {"clientAnswerId", "answers", "ext"}) // 关闭入库后，控制台仍会打印请求参数
+    @ApiAccessLog(enable = false, sanitizeKeys = {"clientAnswerId", "answers", "ext", "smsCodes"}) // 关闭入库后，控制台仍会打印请求参数
     public CommonResult<SurveySubmitRespVO> submit(@Valid @RequestBody SurveyPortalSubmitReqVO reqVO) {
         // 1. 校验；开放状态与限次由提交逻辑在幂等之后校验
         SurveyDO survey = surveyService.validateInternalSurvey(reqVO.getSurveyId());
@@ -107,7 +142,7 @@ public class SurveyPortalAnswerController {
         return success(answerUpdateService.submit(new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
                 .setUserId(getLoginUserId()).setClientAnswerId(reqVO.getClientAnswerId())
                 .setVersion(reqVO.getVersion()).setAnswers(reqVO.getAnswers()).setExt(reqVO.getExt())
-                .setDuration(reqVO.getDuration()).setAutoSubmit(reqVO.getAutoSubmit())
+                .setDuration(reqVO.getDuration()).setAutoSubmit(reqVO.getAutoSubmit()).setSmsCodes(reqVO.getSmsCodes())
                 .setUserIp(getClientIP()).setUserAgent(getUserAgent())));
     }
 

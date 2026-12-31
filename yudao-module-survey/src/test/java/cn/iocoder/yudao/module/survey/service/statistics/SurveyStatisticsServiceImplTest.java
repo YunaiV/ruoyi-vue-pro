@@ -654,6 +654,16 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testGetVoteStatList_empty() {
+        // 调用：没有答卷
+        List<SurveyQuestionStatRespVO> stats = statisticsService.getVoteStatList(SURVEY_ID, Collections.singletonList("q_1"));
+        // 断言
+        assertEquals(0L, stats.get(0).getAnswerCount());
+        assertTrue(CollUtil.isNotEmpty(stats.get(0).getOptions()));
+        stats.get(0).getOptions().forEach(option -> assertEquals(0L, option.getCount()));
+    }
+
+    @Test
     public void testGetTextStatList_anonymous() {
         // mock 数据：同一天内按提交先后插入，提交标识与先后相反
         when(versionService.getVersionListBySurveyId(eq(SURVEY_ID))).thenReturn(buildVersions(true));

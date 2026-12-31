@@ -37,6 +37,10 @@ public class SurveyItem {
      */
     private String value = "";
     /**
+     * 值的名称快照；仅成员、部门选择题有值，其它题型的名称取自题目
+     */
+    private String label;
+    /**
      * 数值
      */
     private BigDecimal numberValue;

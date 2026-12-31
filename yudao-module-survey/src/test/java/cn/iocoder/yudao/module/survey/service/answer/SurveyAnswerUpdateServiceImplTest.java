@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.survey.service.answer;
 
 import cn.hutool.core.util.IdUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
@@ -35,9 +36,11 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookEventEnum;
 import cn.iocoder.yudao.module.survey.framework.ai.core.SurveyAiClient;
 import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreResult;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyRandomNumberUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlot;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUtils;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerSubmitReqBO;
@@ -54,11 +57,16 @@ import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
 import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
 import cn.iocoder.yudao.module.survey.util.SurveyPrivacyUtils;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.mail.dto.MailSendSingleToUserReqDTO;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
+import cn.iocoder.yudao.module.system.api.sms.SmsCodeApi;
+import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeSendReqDTO;
+import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeUseReqDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import cn.iocoder.yudao.module.system.enums.sms.SmsSceneEnum;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -85,6 +93,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerTestData.*;
@@ -94,6 +103,7 @@ import static cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerTestData
 import static cn.iocoder.yudao.module.survey.service.answer.SurveySubmitTestData.*;
 import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.OWNER_ID;
 import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.TENANT_ID;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.SMS_CODE_NOT_FOUND;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -112,7 +122,7 @@ import static org.mockito.Mockito.*;
         SurveyRespondentServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyAnswerDraftRedisDAO.class,
         SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
 @MockitoBean(types = {SurveyGroupService.class, SurveyTemplateService.class, SurveyAiClient.class,
-        DeptApi.class, NotifyMessageSendApi.class})
+        NotifyMessageSendApi.class})
 public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static final Long USER_ID = 1L;
@@ -146,9 +156,13 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     @MockitoBean
     private AdminUserApi adminUserApi;
     @MockitoBean
+    private DeptApi deptApi;
+    @MockitoBean
     private FileApi fileApi;
     @MockitoBean
     private MailSendApi mailSendApi;
+    @MockitoBean
+    private SmsCodeApi smsCodeApi;
     @MockitoBean
     private WebProperties webProperties;
 
@@ -1276,6 +1290,252 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testSubmit_organization() {
+        // mock 数据：成员可多选，部门单选
+        SurveyDO survey = createOrganizationSurvey(new SurveyDO.Collect());
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("b"),
+                "q_user", map("ids", Arrays.asList(2, "1", 2), "names", Arrays.asList("伪造", "伪造", "伪造")),
+                "q_dept", map("ids", Collections.singletonList(100))).setUserId(USER_ID);
+
+        // 调用
+        answerUpdateService.submit(submitBO);
+        // 断言：编号去重，名称以真实数据为准，不信任前端传入的名称
+        Map<String, Object> answers = getAnswer(submitBO).getAnswers();
+        assertEquals(map("ids", Arrays.asList(2, 1), "names", Arrays.asList("李四", "张三")), answers.get("q_user"));
+        assertEquals(map("ids", Collections.singletonList(100), "names", Collections.singletonList("研发部门")),
+                answers.get("q_dept"));
+    }
+
+    @Test
+    public void testSubmit_organizationInvalid() {
+        // mock 数据：编号 3 的用户、200 的部门已停用，其它编号不存在
+        SurveyDO survey = createOrganizationSurvey(new SurveyDO.Collect());
+
+        // 调用，并断言异常：混入有效成员时同样拒绝
+        for (Integer userId : Arrays.asList(3, 999)) {
+            assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("b"),
+                    "q_user", map("ids", Arrays.asList(1, userId), "names", Arrays.asList("张三", "王五")))
+                    .setUserId(USER_ID)), ANSWER_ORGANIZATION_INVALID, 6, "成员");
+        }
+        for (Integer deptId : Arrays.asList(200, 999)) {
+            assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("b"),
+                    "q_dept", map("ids", Collections.singletonList(deptId), "names", Collections.singletonList("研发部门")))
+                    .setUserId(USER_ID)), ANSWER_ORGANIZATION_INVALID, 7, "部门");
+        }
+        // 断言
+        assertEquals(0L, answerMapper.selectCount());
+    }
+
+    @Test
+    public void testSubmit_organizationAuto() {
+        // mock 数据：限时 1 分钟
+        SurveyDO survey = createOrganizationSurvey(new SurveyDO.Collect().setAnswerTimeLimit(1));
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_name", "芋艿",
+                "q_user", map("ids", Arrays.asList(1, 3)), "q_dept", map("ids", Collections.singletonList(100)))
+                .setUserId(USER_ID).setAutoSubmit(true);
+
+        // 调用
+        answerUpdateService.submit(submitBO);
+        // 断言：剔除包含已停用成员的答案，其它答案正常保存
+        assertEquals(map("q_name", "芋艿", "q_dept", map("ids", Collections.singletonList(100),
+                "names", Collections.singletonList("研发部门"))), getAnswer(submitBO).getAnswers());
+    }
+
+    @Test
+    public void testSubmit_organizationPublic() {
+        // mock 数据：发布后改为公开填写
+        SurveyDO survey = createOrganizationSurvey(new SurveyDO.Collect())
+                .setAccessMode(SurveyAccessModeEnum.PUBLIC.getMode());
+
+        // 调用，并断言异常：没有回答这些题目时同样拒绝，也不查询用户与部门
+        assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("b"))),
+                SHARE_QUESTION_NOT_SUPPORTED);
+        verifyNoInteractions(adminUserApi, deptApi);
+    }
+
+    @Test
+    public void testSubmit_smsCode() {
+        // mock 数据：2 道需要验证的手机号，1 道不需要验证
+        SurveyDO survey = createSmsSurvey(new SurveyDO.Collect());
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("b"), "q_mobile", " 138-0013-8000 ",
+                "q_mobile2", "13800138000", "q_mobile3", "13900139000")
+                .setSmsCodes(newSmsCodes("q_mobile", " 1024 ", "q_mobile2", "1024"));
+
+        // 调用
+        answerUpdateService.submit(submitBO);
+        // 断言：按标准化后的手机号核销，同一手机号只核销一次
+        verify(smsCodeApi).useSmsCode(eq(new SmsCodeUseReqDTO().setMobile("13800138000").setCode("1024")
+                .setScene(SmsSceneEnum.ADMIN_SURVEY_MOBILE_VERIFY.getScene()).setUsedIp(submitBO.getUserIp())));
+        verifyNoMoreInteractions(smsCodeApi);
+        assertEquals("13800138000", getAnswer(submitBO).getAnswers().get("q_mobile"));
+    }
+
+    @Test
+    public void testSubmit_smsCodeInvalid() {
+        // mock 数据
+        SurveyDO survey = createSmsSurvey(new SurveyDO.Collect());
+
+        // 调用，并断言异常：没有填写验证码
+        for (Map<String, String> smsCodes : Arrays.asList(null, newSmsCodes("q_mobile", " "), newSmsCodes("q_mobile2", "1024"))) {
+            assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("b"),
+                    "q_mobile", "13800138000").setSmsCodes(smsCodes)), ANSWER_SMS_CODE_REQUIRED, 6);
+        }
+        verifyNoInteractions(smsCodeApi);
+
+        // mock 方法：验证码不正确
+        doThrow(exception(SMS_CODE_NOT_FOUND)).when(smsCodeApi).useSmsCode(any());
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("b"),
+                "q_mobile", "13800138000").setSmsCodes(newSmsCodes("q_mobile", "0000"))), SMS_CODE_NOT_FOUND);
+        // 断言：回滚，没有写入答卷，也没有计入回收数量
+        assertEquals(0L, answerMapper.selectCount());
+        assertEquals(0, surveyMapper.selectById(survey.getId()).getAnswerCount());
+    }
+
+    @Test
+    public void testSubmit_smsCodeUnanswered() {
+        // mock 数据
+        SurveyDO survey = createSmsSurvey(new SurveyDO.Collect());
+
+        // 调用：没有填写手机号
+        answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("b")));
+        // 断言
+        verifyNoInteractions(smsCodeApi);
+        assertEquals(1L, answerMapper.selectCount());
+    }
+
+    @Test
+    public void testSubmit_smsCodeAfterNotRepeat() {
+        // mock 数据：手机号不可重复，且已有相同手机号的答卷
+        SurveyDO survey = createSmsSurvey(new SurveyDO.Collect());
+        insertAnswer(buildAnswer(survey.getId(), "q_radio", choice("b"), "q_mobile", "13800138000"));
+
+        // 调用，并断言异常：先校验重复，不浪费验证码
+        assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("b"),
+                "q_mobile", "13800138000").setSmsCodes(newSmsCodes("q_mobile", "1024"))),
+                ANSWER_DUPLICATE_VALUE, 6, "手机号");
+        verifyNoInteractions(smsCodeApi);
+    }
+
+    @Test
+    public void testSubmit_smsCodeAuto() {
+        // mock 数据：限时 1 分钟
+        SurveyDO survey = createSmsSurvey(new SurveyDO.Collect().setAnswerTimeLimit(1));
+        // mock 方法：只有 1024 是正确的验证码
+        doThrow(exception(SMS_CODE_NOT_FOUND)).when(smsCodeApi)
+                .validateSmsCode(argThat(reqDTO -> !"1024".equals(reqDTO.getCode())));
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_mobile", "13800138000", "q_mobile2", "13900139000")
+                .setSmsCodes(newSmsCodes("q_mobile", "0000", "q_mobile2", "1024")).setAutoSubmit(true);
+
+        // 调用
+        answerUpdateService.submit(submitBO);
+        // 断言：剔除没有通过验证的手机号，只核销正确的验证码
+        assertEquals(map("q_mobile2", "13900139000"), getAnswer(submitBO).getAnswers());
+        verify(smsCodeApi).useSmsCode(argThat(reqDTO -> "13900139000".equals(reqDTO.getMobile())));
+    }
+
+    @Test
+    public void testSendSmsCode_success() {
+        // mock 数据
+        SurveyDO survey = createSmsSurvey(new SurveyDO.Collect());
+
+        // 调用
+        answerUpdateService.sendSmsCode(survey, "q_mobile", " 138-0013-8000 ", "127.0.0.1");
+        // 断言
+        verify(smsCodeApi).sendSmsCode(eq(new SmsCodeSendReqDTO().setMobile("13800138000")
+                .setScene(SmsSceneEnum.ADMIN_SURVEY_MOBILE_VERIFY.getScene()).setCreateIp("127.0.0.1")));
+    }
+
+    @Test
+    public void testSendSmsCode_invalid() {
+        // mock 数据
+        SurveyDO survey = createSmsSurvey(new SurveyDO.Collect());
+
+        // 调用，并断言异常：题目不存在、不是手机号题、没有开启短信验证码
+        for (String questionKey : Arrays.asList("q_none", "q_name", "q_mobile3")) {
+            assertServiceException(() -> answerUpdateService.sendSmsCode(survey, questionKey, "13800138000", "127.0.0.1"),
+                    ANSWER_SMS_QUESTION_INVALID);
+        }
+
+        // 调用，并断言异常：手机号格式不正确
+        for (String mobile : Arrays.asList("1380013800", "23800138000", "abc", " ")) {
+            assertServiceException(() -> answerUpdateService.sendSmsCode(survey, "q_mobile", mobile, "127.0.0.1"),
+                    ANSWER_INVALID, "手机号格式不正确");
+        }
+        verifyNoInteractions(smsCodeApi);
+    }
+
+    @Test
+    public void testSubmit_randomNumber() {
+        // mock 数据：1 道在结果页展示，1 道不展示，1 道被隐藏
+        SurveyDO survey = createRandomNumberSurvey();
+        Map<String, Object> answers = map("q_radio", choice("b"), "q_name", "芋艿", "q_code", "BM-FAKE", "q_code2", "1");
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey).setAnswers(answers);
+
+        // 调用
+        SurveySubmitRespVO respVO = answerUpdateService.submit(submitBO);
+        // 断言：忽略前端传入的编号，隐藏的题目不生成
+        Map<String, Object> dbAnswers = getAnswer(submitBO).getAnswers();
+        String code = (String) dbAnswers.get("q_code");
+        assertTrue(code.matches("BM-\\d{8}-\\d{6}"), code);
+        assertTrue(((String) dbAnswers.get("q_code2")).matches("[0-9A-Z]{8}"));
+        assertFalse(dbAnswers.containsKey("q_code3"));
+        // 断言：公式题仍按表达式计算，不会被当作编号
+        assertEquals(0, new BigDecimal(3).compareTo(new BigDecimal(dbAnswers.get("q_formula").toString())));
+        // 断言：只返回需要展示的编号，标题为纯文本
+        assertEquals(Collections.singletonList(new SurveySubmitRespVO.GeneratedCode().setQuestionKey("q_code")
+                .setTitle("芋艿的编号").setCode(code)), respVO.getGeneratedCodes());
+        // 断言：不修改入参
+        assertEquals("BM-FAKE", answers.get("q_code"));
+    }
+
+    @Test
+    public void testSubmit_randomNumberScreened() {
+        // mock 数据
+        SurveyDO survey = createRandomNumberSurvey();
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("c"), "q_code", "BM-FAKE");
+
+        // 调用
+        SurveySubmitRespVO respVO = answerUpdateService.submit(submitBO);
+        // 断言：甄别淘汰不生成编号，也不保存前端传入的编号
+        assertEquals(SurveySubmitOutcomeEnum.SCREENED_OUT.getOutcome(), respVO.getOutcome());
+        assertNull(respVO.getGeneratedCodes());
+        assertEquals(map("q_radio", choice("c")), getAnswer(submitBO).getAnswers());
+    }
+
+    @Test
+    public void testSubmit_randomNumberRepeated() {
+        // mock 数据：BM-1 已被有效答卷占用，BM-2 所在的答卷已作废
+        SurveyDO survey = createRandomNumberSurvey();
+        insertAnswer(buildAnswer(survey.getId(), "q_radio", choice("b"), "q_code", "BM-1"));
+        insertAnswer(buildAnswer(survey.getId(), "q_radio", choice("b"), "q_code", "BM-2")
+                .setStatus(SurveyAnswerStatusEnum.INVALID.getStatus()));
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("b"));
+
+        try (MockedStatic<SurveyRandomNumberUtils> utils = mockStatic(SurveyRandomNumberUtils.class, CALLS_REAL_METHODS)) {
+            // mock 方法：前 2 次重复
+            utils.when(() -> SurveyRandomNumberUtils.generate(any(), any())).thenReturn("BM-1", "BM-1", "BM-2");
+
+            // 调用
+            answerUpdateService.submit(submitBO);
+            // 断言：重新生成，直到不重复
+            assertEquals("BM-2", getAnswer(submitBO).getAnswers().get("q_code"));
+
+            // mock 方法：一直重复
+            utils.clearInvocations();
+            utils.when(() -> SurveyRandomNumberUtils.generate(any(), any())).thenReturn("BM-1");
+
+            // 调用，并断言异常：达到次数上限后提交失败
+            utils.clearInvocations();
+            assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("b"))),
+                    ANSWER_RANDOM_NUMBER_GENERATE_FAIL);
+            utils.verify(() -> SurveyRandomNumberUtils.generate(any(), any()), times(5));
+            assertEquals(3L, answerMapper.selectCount());
+        }
+    }
+
+    @Test
     public void testSubmit_ownerMail() {
         // mock 数据：开启了提醒负责人
         SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setOwnerMailEnabled(true)));
@@ -1893,6 +2153,71 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     /**
      * 准备姓名、邮箱、工号不可重复的问卷；邮箱、工号排在最后
      */
+    /**
+     * 在默认题目之后追加题目
+     */
+    private void mockExtraQuestions(SurveyQuestion... questions) {
+        when(versionService.getSchema(any(), any())).thenAnswer(invocation -> {
+            SurveySchema schema = buildSchema();
+            schema.getQuestions().addAll(Arrays.asList(questions));
+            return schema;
+        });
+    }
+
+    /**
+     * 创建包含成员、部门选择题的内部问卷；用户 1、2 与部门 100 已启用，用户 3 与部门 200 已停用
+     */
+    private SurveyDO createOrganizationSurvey(SurveyDO.Collect collect) {
+        Integer enable = CommonStatusEnum.ENABLE.getStatus();
+        Integer disable = CommonStatusEnum.DISABLE.getStatus();
+        when(adminUserApi.getUserMap(any())).thenReturn(convertMap(Arrays.asList(
+                new AdminUserRespDTO().setId(1L).setNickname("张三").setStatus(enable),
+                new AdminUserRespDTO().setId(2L).setNickname("李四").setStatus(enable),
+                new AdminUserRespDTO().setId(3L).setNickname("王五").setStatus(disable)), AdminUserRespDTO::getId));
+        when(deptApi.getDeptMap(any())).thenReturn(convertMap(Arrays.asList(
+                new DeptRespDTO().setId(100L).setName("研发部门").setStatus(enable),
+                new DeptRespDTO().setId(200L).setName("市场部门").setStatus(disable)), DeptRespDTO::getId));
+        mockExtraQuestions(question("q_user", "user_select", "负责人").setProps(map("multiple", true)),
+                question("q_dept", "dept_select", "归口部门"));
+        return createSurvey(buildInternalSurvey(SurveyRespondentScopeEnum.ALL, null).setCollect(collect));
+    }
+
+    /**
+     * 创建手机号需要短信验证码的问卷：q_mobile（不可重复）、q_mobile2 需要验证，q_mobile3 不需要
+     */
+    private SurveyDO createSmsSurvey(SurveyDO.Collect collect) {
+        mockExtraQuestions(question("q_mobile", "input_mobile", "手机号").setProps(map("verifySms", true, "notRepeat", true)),
+                question("q_mobile2", "input_mobile", "备用手机号").setProps(map("verifySms", true)),
+                question("q_mobile3", "input_mobile", "紧急联系人"));
+        return createSurvey(buildSurvey(collect));
+    }
+
+    private static Map<String, String> newSmsCodes(String... values) {
+        Map<String, String> smsCodes = new HashMap<>();
+        for (int i = 0; i < values.length; i += 2) {
+            smsCodes.put(values[i], values[i + 1]);
+        }
+        return smsCodes;
+    }
+
+    /**
+     * 创建包含随机编号题的问卷：q_code 在结果页展示，q_code2 不展示，q_code3 仅选「甲」时显示
+     */
+    private SurveyDO createRandomNumberSurvey() {
+        when(versionService.getSchema(any(), any())).thenAnswer(invocation -> {
+            SurveySchema schema = buildSchema();
+            schema.getQuestions().add(question("q_code", "random_number", "<b>{{q_name}}</b>的编号")
+                    .setProps(map("prefix", "BM-")));
+            schema.getQuestions().add(question("q_code2", "random_number", "内部编号")
+                    .setProps(map("ruleType", "random_alnum", "length", 8, "showOnResult", false)));
+            schema.getQuestions().add(question("q_code3", "random_number", "隐藏的编号"));
+            schema.getQuestions().add(question("q_formula", "formula", "合计").setProps(map("expression", "1+2")));
+            schema.getLogicRules().get(0).setTargets(Arrays.asList("q_extra", "q_code3"));
+            return schema;
+        });
+        return createSurvey(buildSurvey(new SurveyDO.Collect()));
+    }
+
     private SurveyDO createNotRepeatSurvey() {
         when(versionService.getSchema(any(), any())).thenAnswer(invocation -> {
             SurveySchema schema = buildSchema();

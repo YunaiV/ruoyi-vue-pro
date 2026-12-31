@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.check.SurveySchemaCh
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils;
 import lombok.experimental.UtilityClass;
 
 import java.util.ArrayList;
@@ -93,7 +94,9 @@ public class SurveyPublishCheckUtils {
         // 2.2 检查预约时段
         Map<String, String> labels = buildQuestionLabels(schema);
         checkBookings(survey, bookingQuestionKeys, labels, items);
-        // 2.3 检查与历史版本的答案形态是否冲突
+        // 2.3 检查题目是否适用于当前的投放设置
+        checkQuestionSettings(survey, labels, items);
+        // 2.4 检查与历史版本的答案形态是否冲突
         checkShape(survey, versions, labels, items);
         return items;
     }
@@ -151,6 +154,24 @@ public class SurveyPublishCheckUtils {
     }
 
     /**
+     * 检查题目是否适用于当前的投放设置：成员、部门名单不对外公开，匿名问卷不公开实时票数
+     */
+    private static void checkQuestionSettings(SurveyDO survey, Map<String, String> labels, List<SurveyCheckItem> items) {
+        boolean internal = SurveyAccessModeEnum.PRIVATE.getMode().equals(survey.getAccessMode());
+        for (SurveyQuestion question : SurveySchemaUtils.getAnswerableQuestions(survey.getContent())) {
+            SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
+            if (!internal && type.isOrganizationSelect()) {
+                addQuestionItem(items, CODE_SETTING, TARGET_QUESTION, question.getKey(), labels.get(question.getKey())
+                        + "为" + type.getName() + "题，仅支持内部员工填写，请将访问模式改为内部员工填写或删除该题");
+            }
+            if (Boolean.TRUE.equals(survey.getAnonymous()) && SurveyValueUtils.isVoteStatShown(question)) {
+                addQuestionItem(items, CODE_ANONYMOUS, TARGET_QUESTION, question.getKey(),
+                        labels.get(question.getKey()) + "开启了作答页实时票数，匿名问卷不支持，请先关闭");
+            }
+        }
+    }
+
+    /**
      * 检查公开查询的条件题；保存设置后，草稿可能又删除了题目或修改了题型
      */
     private static void checkShareQueries(SurveyDO survey, List<SurveyCheckItem> items) {
@@ -165,7 +186,7 @@ public class SurveyPublishCheckUtils {
                     .anyMatch(question -> !SurveyQuestionTypeEnum.isQueryCondition(question.getType()));
             if (invalid) {
                 addItem(items, CODE_SETTING, TARGET_QUERY,
-                        "公开查询「" + shareQuery.getName() + "」的条件题须为单行文本、数字、日期或单选题，请重新选择或停用");
+                        "公开查询「" + shareQuery.getName() + "」的条件题须为单行文本、数字、日期、单选或随机编号题，请重新选择或停用");
             }
         }
     }

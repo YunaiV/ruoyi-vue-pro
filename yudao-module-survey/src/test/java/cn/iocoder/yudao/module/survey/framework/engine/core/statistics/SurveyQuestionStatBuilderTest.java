@@ -72,6 +72,30 @@ public class SurveyQuestionStatBuilderTest {
         assertNull(score.getDetractorMax());
     }
 
+    @Test
+    public void testBuild_organizationSelect() {
+        // 准备参数：按提交时间倒序，成员 1 改过名
+        SurveyQuestion question = new SurveyQuestion().setKey("q_1").setType("user_select").setTitle("负责人")
+                .setProps(newMap("multiple", true));
+        SurveySchema schema = new SurveySchema().setQuestions(Collections.singletonList(question));
+        SurveyQuestionStatBuilder builder = new SurveyQuestionStatBuilder(Collections.singletonList(
+                new SurveyMergedQuestionRespBO().setQuestion(question).setRemoved(false)), Collections.singleton("q_1"));
+        builder.add(SurveyItemProjector.project(schema, newMap("q_1",
+                newMap("ids", Arrays.asList(2, 1), "names", Arrays.asList("李四", "张三（新）")))));
+        builder.add(SurveyItemProjector.project(schema, newMap("q_1",
+                newMap("ids", Collections.singletonList(1), "names", Collections.singletonList("张三")))));
+
+        // 调用
+        SurveyQuestionStatRespVO stat = builder.build().get(0);
+        // 断言：按编号聚合，不受改名影响，名称取最近一次的快照；按人数倒序
+        assertEquals("CHOICE", stat.getCard());
+        assertEquals(2L, stat.getAnswerCount());
+        assertEquals(Arrays.asList("1", "2"), convertList(stat.getOptions(), SurveyQuestionStatRespVO.Option::getKey));
+        assertEquals(Arrays.asList("张三（新）", "李四"),
+                convertList(stat.getOptions(), SurveyQuestionStatRespVO.Option::getLabel));
+        assertEquals(Arrays.asList(2L, 1L), convertList(stat.getOptions(), SurveyQuestionStatRespVO.Option::getCount));
+    }
+
     /**
      * 用真实引擎展开答案，并计算评分统计
      */

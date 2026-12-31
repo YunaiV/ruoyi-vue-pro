@@ -77,7 +77,7 @@ class SurveyEngineCasesTest {
         List<String> types = convertList(Arrays.asList(SurveyQuestionTypeEnum.values()), SurveyQuestionTypeEnum::getType);
         List<String> caseTypes = new ArrayList<>();
         GROUPS.get("types").forEach(node -> caseTypes.add(node.get("type").asText()));
-        assertEquals(44, types.size());
+        assertEquals(47, types.size());
         assertEquals(types, caseTypes);
     }
 

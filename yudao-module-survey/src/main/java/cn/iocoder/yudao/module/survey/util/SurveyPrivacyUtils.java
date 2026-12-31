@@ -6,10 +6,12 @@ import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyQuestionStatRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import lombok.experimental.UtilityClass;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.Collections;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -59,7 +61,7 @@ public class SurveyPrivacyUtils {
     }
 
     /**
-     * 隐藏分题统计中的原始作答：清空最近作答内容，只保留可公开的高频词
+     * 隐藏分题统计中的原始作答：清空最近作答内容与成员、部门名单，只保留可公开的高频词
      *
      * 姓名、电话等短文本会整体成为一个词语，因此只公开多次出现、且不像联系方式或证件号的词语
      *
@@ -68,6 +70,10 @@ public class SurveyPrivacyUtils {
     public static void hideTexts(List<SurveyQuestionStatRespVO> stats) {
         for (SurveyQuestionStatRespVO stat : stats) {
             stat.setTexts(null);
+            SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(stat.getType());
+            if (type != null && type.isOrganizationSelect()) {
+                stat.setOptions(Collections.emptyList());
+            }
             if (stat.getWords() != null) {
                 stat.setWords(CollectionUtils.filterList(stat.getWords(),
                         word -> word.getCount() >= PUBLIC_WORD_MIN_COUNT

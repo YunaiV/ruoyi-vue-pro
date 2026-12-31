@@ -60,6 +60,16 @@ public interface SurveyAnswerUpdateService {
     SurveyUploadRespVO uploadFile(SurveyDO survey, Integer version, String questionKey, MultipartFile file);
 
     /**
+     * 向手机号题填写的手机号发送短信验证码；调用前需完成身份校验、收集状态与发送频率校验
+     *
+     * @param survey 问卷
+     * @param questionKey 题目 Key，须为当前线上版本中开启短信验证码校验的手机号题
+     * @param mobile 手机号
+     * @param userIp 用户 IP
+     */
+    void sendSmsCode(SurveyDO survey, String questionKey, String mobile, String userIp);
+
+    /**
      * 提交答卷：依次完成幂等判断、状态与限次校验、服务端重算、IP 限次、落库
      * <p>
      * 调用前需完成身份校验，且不能处于事务中

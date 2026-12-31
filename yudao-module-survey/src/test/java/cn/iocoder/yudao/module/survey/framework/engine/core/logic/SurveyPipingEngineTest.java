@@ -70,6 +70,18 @@ class SurveyPipingEngineTest {
     }
 
     @Test
+    void testRender_organizationSelect() {
+        // 准备参数：昵称相同的成员都需要展示
+        SurveySchema schema = parseSchema("{\"key\":\"q1\",\"type\":\"user_select\",\"title\":\"负责人\","
+                + "\"props\":{\"multiple\":true}}");
+        Object answer = newMap("ids", Arrays.asList(1, 2, 3), "names", Arrays.asList("张三", "<李四>", "张三"));
+
+        // 调用，并断言
+        assertEquals("张三、<李四>、张三", render("{{q1}}", schema, answer, false));
+        assertEquals("张三、&lt;李四&gt;、张三", render("{{q1}}", schema, answer, true));
+    }
+
+    @Test
     void testRender_scoreReason() {
         // 准备参数
         SurveySchema schema = parseSchema("{\"key\":\"q1\",\"type\":\"rate\",\"title\":\"评分\","

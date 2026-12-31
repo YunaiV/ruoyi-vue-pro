@@ -24,6 +24,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyFormatUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyNumberRule;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyRandomNumberUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
 import lombok.experimental.UtilityClass;
@@ -294,6 +295,9 @@ public class SurveySchemaChecker {
             }
             checkQuestionOptions(context, index, child, type, optionKeys);
             checkProps(context, index, child, type);
+            if (isVerifySms(child)) {
+                context.addQuestionItem(CODE_STRUCTURE, index, "的子题不支持短信验证码校验");
+            }
         }
     }
 
@@ -339,6 +343,12 @@ public class SurveySchemaChecker {
         }
         if (type == SurveyQuestionTypeEnum.RATE || type == SurveyQuestionTypeEnum.NPS) {
             checkScoreConfigs(context, index, question);
+        }
+        if (type == SurveyQuestionTypeEnum.RANDOM_NUMBER) {
+            String error = SurveyRandomNumberUtils.getRuleError(question);
+            if (error != null) {
+                context.addQuestionItem(CODE_STRUCTURE, index, error);
+            }
         }
     }
 
@@ -600,7 +610,8 @@ public class SurveySchemaChecker {
             return "引用了不存在的题目";
         }
         SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
-        if (type == null || type.isStatic()) {
+        // 随机编号在提交时才生成，作答过程中没有值
+        if (type == null || type.isStatic() || type == SurveyQuestionTypeEnum.RANDOM_NUMBER) {
             return "引用的题型不能作为条件";
         }
         // 1. 行、列、填空项、选项

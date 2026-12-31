@@ -31,6 +31,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.statistics.SurveyQue
 import cn.iocoder.yudao.module.survey.framework.engine.core.statistics.SurveyStatCounter;
 import cn.iocoder.yudao.module.survey.framework.engine.core.statistics.SurveyTextStatBuilder;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryService;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
@@ -322,14 +323,15 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
     }
 
     /**
-     * 获得任一版本为多选的题目 Key；单选与多选允许跨版本互换，最新版本是单选时，历史答卷仍可能选了多项
+     * 获得任一版本为多选的题目 Key，包含可多选的成员、部门选择题；单选与多选允许跨版本互换，最新版本是单选时，历史答卷仍可能选了多项
      */
     private Set<String> getMultiChoiceKeys(Long surveyId) {
         Set<String> keys = new HashSet<>();
         for (SurveySchema schema : versionService.getSchemaList(surveyId)) {
             SurveySchemaUtils.getQuestionMap(schema).forEach((key, question) -> {
                 SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
-                if (type != null && type.isMultiChoice()) {
+                if (type != null && (type.isMultiChoice() || (type.isOrganizationSelect()
+                        && SurveyValueUtils.isTrueProp(question, SurveyValueUtils.PROP_MULTIPLE)))) {
                     keys.add(key);
                 }
             });

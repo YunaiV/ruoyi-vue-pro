@@ -10,6 +10,8 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuota
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerPageReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalDeptSimpleRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalUserSimpleRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
@@ -188,6 +190,20 @@ public interface SurveyAnswerQueryService {
      * @return 名额余量
      */
     SurveyFormQuotaRespVO getFormQuota(SurveyDO survey);
+
+    /**
+     * 获得成员选择题可选的用户：全部已启用的用户，不受当前用户的数据权限限制
+     *
+     * @return 用户列表，只包含编号、昵称与部门
+     */
+    List<SurveyPortalUserSimpleRespVO> getSimpleUserList();
+
+    /**
+     * 获得部门选择题可选的部门：全部已启用的部门，不受当前用户的数据权限限制
+     *
+     * @return 部门列表，只包含编号、名称与父部门编号
+     */
+    List<SurveyPortalDeptSimpleRespVO> getSimpleDeptList();
 
     /**
      * 获得单文件上传上限

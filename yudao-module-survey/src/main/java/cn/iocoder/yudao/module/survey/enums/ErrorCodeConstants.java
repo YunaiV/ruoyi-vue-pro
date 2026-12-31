@@ -119,6 +119,11 @@ public interface ErrorCodeConstants {
     ErrorCode SHARE_DEVICE_LIMIT_EXCEEDED = new ErrorCode(1_061_013_019, "当前设备已达到填写次数上限");
     ErrorCode ANSWER_DUPLICATE_VALUE = new ErrorCode(1_061_013_020, "第 {} 题「{}」的答案已被提交过，不能重复填写");
     ErrorCode SHARE_REPORT_CLOSED = new ErrorCode(1_061_013_021, "公开统计报表未开启或链接无效");
+    ErrorCode ANSWER_SMS_CODE_REQUIRED = new ErrorCode(1_061_013_022, "请填写第 {} 题的短信验证码");
+    ErrorCode ANSWER_SMS_QUESTION_INVALID = new ErrorCode(1_061_013_023, "该题目没有开启短信验证码校验");
+    ErrorCode ANSWER_ORGANIZATION_INVALID = new ErrorCode(1_061_013_024, "第 {} 题所选的{}不存在或已停用，请重新选择");
+    ErrorCode ANSWER_RANDOM_NUMBER_GENERATE_FAIL = new ErrorCode(1_061_013_025, "编号生成失败，请重新提交");
+    ErrorCode SHARE_QUESTION_NOT_SUPPORTED = new ErrorCode(1_061_013_026, "问卷包含仅限内部员工填写的题目，不支持公开填写");
 
     // ========== 公开查询 1-061-014-000 ==========
     ErrorCode SHARE_QUERY_INVALID = new ErrorCode(1_061_014_000, "查询链接无效或已关闭");

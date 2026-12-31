@@ -25,6 +25,10 @@ public class SurveyStatCountRespBO {
      */
     private String value;
     /**
+     * 值的名称快照；只在按值聚合成员、部门选择题时不为空，取最先累加的一份答卷
+     */
+    private String label;
+    /**
      * 答卷数，同一份答卷只计 1 次
      */
     private Long answerCount = 0L;

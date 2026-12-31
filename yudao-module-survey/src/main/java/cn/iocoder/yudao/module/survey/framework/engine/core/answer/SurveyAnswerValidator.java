@@ -169,6 +169,10 @@ public class SurveyAnswerValidator {
             case ADDRESS:
                 validateAddress(question, raw, location);
                 break;
+            case USER_SELECT:
+            case DEPT_SELECT:
+                validateOrganizationSelect(question, raw, location);
+                break;
             case SORT:
                 validateSort(raw, options, location);
                 break;
@@ -211,7 +215,7 @@ public class SurveyAnswerValidator {
     }
 
     /**
-     * 是否未答；选择类只看选中项，级联只看路径，评分、NPS 只看分值，星级 0 分等同未评
+     * 是否未答；选择类只看选中项，级联只看路径，成员、部门只看编号，评分、NPS 只看分值，星级 0 分等同未评
      */
     private static boolean isUnanswered(SurveyQuestionTypeEnum type, Object raw) {
         if (raw instanceof Map && (type == SurveyQuestionTypeEnum.RATE || type == SurveyQuestionTypeEnum.NPS)) {
@@ -222,6 +226,9 @@ public class SurveyAnswerValidator {
         }
         if (raw instanceof Map && (type == SurveyQuestionTypeEnum.CASCADER || type == SurveyQuestionTypeEnum.ADDRESS)) {
             return isEmptyValue(((Map<?, ?>) raw).get("paths"));
+        }
+        if (raw instanceof Map && type.isOrganizationSelect()) {
+            return isEmptyValue(((Map<?, ?>) raw).get("ids"));
         }
         return isEmptyValue(raw) || (type == SurveyQuestionTypeEnum.RATE && isZero(raw));
     }
@@ -419,6 +426,18 @@ public class SurveyAnswerValidator {
                 && paths.stream().allMatch(item -> toText(item).matches("\\d{1,12}"));
         if (!valid) {
             addError("FORMAT", INVALID_FORMAT, location);
+        }
+    }
+
+    /**
+     * 校验成员、部门选择题的编号格式与选择数量；是否存在、是否启用由提交逻辑校验
+     */
+    private void validateOrganizationSelect(SurveyQuestion question, Object raw, Location location) {
+        List<Object> ids = asList(asMap(raw).get("ids"));
+        if (ids.isEmpty() || ids.stream().anyMatch(id -> toId(id) == null)) {
+            addError("FORMAT", INVALID_FORMAT, location);
+        } else if (!isTrueProp(question, PROP_MULTIPLE) && asKeys(ids).size() > 1) {
+            addError("COUNT", "只能选择 1 项", location);
         }
     }
 

@@ -33,6 +33,22 @@ public class SurveyValueUtils {
      * 单值输入题的属性名：答案是否不可与其它有效答卷重复
      */
     public static final String PROP_NOT_REPEAT = "notRepeat";
+    /**
+     * 成员、部门选择题的属性名：是否可以多选
+     */
+    public static final String PROP_MULTIPLE = "multiple";
+    /**
+     * 手机号题的属性名：是否需要短信验证码校验
+     */
+    public static final String PROP_VERIFY_SMS = "verifySms";
+    /**
+     * 选择题的属性名：作答页是否展示实时票数
+     */
+    public static final String PROP_SHOW_VOTE_COUNT = "showVoteCount";
+    /**
+     * 选择题的属性名：作答页是否展示占比进度条
+     */
+    public static final String PROP_SHOW_VOTE_PERCENT = "showVotePercent";
 
     /**
      * 普通十进制数字文本，整数、小数部分均不超过 40 位，不支持科学计数法
@@ -42,6 +58,10 @@ public class SurveyValueUtils {
      * 绝对值须小于它，对应 decimal(18,4)
      */
     private static final BigDecimal STORABLE_LIMIT = new BigDecimal("100000000000000");
+    /**
+     * 编号的最大值
+     */
+    private static final BigDecimal ID_LIMIT = BigDecimal.valueOf(Long.MAX_VALUE);
 
     /**
      * 转十进制数；仅接受有限数值与普通十进制文本，其余返回 null
@@ -126,6 +146,15 @@ public class SurveyValueUtils {
     }
 
     /**
+     * 转编号；不是正整数时返回 null
+     */
+    public static Long toId(Object value) {
+        BigDecimal number = toCanonicalDecimal(value);
+        return number != null && number.signum() > 0 && number.scale() <= 0 && number.compareTo(ID_LIMIT) <= 0
+                ? number.longValue() : null;
+    }
+
+    /**
      * 是否为空值：null、空白串，以及元素全部为空的数组或对象
      */
     public static boolean isEmptyValue(Object value) {
@@ -171,6 +200,23 @@ public class SurveyValueUtils {
      */
     public static boolean isTrueProp(SurveyQuestion question, String name) {
         return Boolean.TRUE.equals(getProp(question, name));
+    }
+
+    /**
+     * 判断选择题是否在作答页展示实时票数或占比
+     */
+    public static boolean isVoteStatShown(SurveyQuestion question) {
+        SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
+        return type != null && type.isVoteStatSupported()
+                && (isTrueProp(question, PROP_SHOW_VOTE_COUNT) || isTrueProp(question, PROP_SHOW_VOTE_PERCENT));
+    }
+
+    /**
+     * 判断手机号题是否需要短信验证码校验
+     */
+    public static boolean isVerifySms(SurveyQuestion question) {
+        return SurveyQuestionTypeEnum.INPUT_MOBILE.getType().equals(question.getType())
+                && isTrueProp(question, PROP_VERIFY_SMS);
     }
 
     /**

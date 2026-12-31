@@ -57,6 +57,47 @@ public class SurveyAnswerUtilsTest {
     }
 
     @Test
+    public void testFormat_organizationSelect() {
+        for (String type : Arrays.asList("user_select", "dept_select")) {
+            // 准备参数
+            SurveyQuestion question = new SurveyQuestion().setKey("q_1").setType(type);
+
+            // 调用，并断言：展示快照中的名称，没有名称时展示编号
+            assertEquals("张三，李四", SurveyAnswerUtils.format(question,
+                    map("ids", Arrays.asList(1, 2), "names", Arrays.asList("张三", "李四"))));
+            assertEquals("张三，2", SurveyAnswerUtils.format(question,
+                    map("ids", Arrays.asList(1, 2), "names", Arrays.asList("张三", ""))));
+            assertEquals("", SurveyAnswerUtils.format(question, null));
+        }
+    }
+
+    @Test
+    public void testMatchFilters_organizationSelect() {
+        // 准备参数
+        SurveyQuestion question = new SurveyQuestion().setKey("q_1").setType("user_select").setProps(map("multiple", true));
+        Object answer = map("ids", Arrays.asList(1, 2), "names", Arrays.asList("张三", "李四"));
+
+        // 调用，并断言：按编号筛选
+        assertTrue(matchFilter(question, answer, null, "eq", "2", null));
+        assertFalse(matchFilter(question, answer, null, "eq", "3", null));
+        assertFalse(matchFilter(question, answer, null, "ne", "2", null));
+        assertTrue(matchFilter(question, answer, null, "not_null", null, null));
+        assertTrue(matchFilter(question, null, null, "is_null", null, null));
+    }
+
+    @Test
+    public void testMatchFilters_randomNumber() {
+        // 准备参数
+        SurveyQuestion question = new SurveyQuestion().setKey("q_1").setType("random_number");
+
+        // 调用，并断言：按文本筛选
+        assertEquals("BM-20261231-482910", SurveyAnswerUtils.format(question, "BM-20261231-482910"));
+        assertTrue(matchFilter(question, "BM-20261231-482910", null, "eq", "BM-20261231-482910", null));
+        assertTrue(matchFilter(question, "BM-20261231-482910", null, "like", "482910", null));
+        assertFalse(matchFilter(question, "BM-20261231-482910", null, "like", "482911", null));
+    }
+
+    @Test
     public void testMatchFilters_time() {
         // 准备参数
         SurveyQuestion question = new SurveyQuestion().setKey("q_1").setType("time");

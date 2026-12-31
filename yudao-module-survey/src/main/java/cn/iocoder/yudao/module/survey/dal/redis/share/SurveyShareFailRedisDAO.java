@@ -13,7 +13,7 @@ import java.util.Collections;
 import static cn.iocoder.yudao.module.survey.dal.redis.RedisKeyConstants.SHARE_FAIL;
 
 /**
- * 访问密码、查询密码、数据同步 API 密钥、公开统计报表密码等凭证失败锁定的 Redis DAO
+ * 访问密码、查询密码、数据同步 API 密钥、公开统计报表密码等凭证失败锁定，以及短信验证码发送限频的 Redis DAO
  *
  * 先登记再校验，校验通过后撤销，并发试错也不会超过上限；计数与过期时间在同一个 Lua 脚本内设置
  *
@@ -30,6 +30,11 @@ public class SurveyShareFailRedisDAO {
      * 场景：数据同步 API 的密钥
      */
     public static final String SCENE_SYNC = "sync";
+    /**
+     * 场景：公开填报发送短信验证码；每次发送都计数，不撤销
+     */
+    // TODO @AI：为什么这里要计数噢？
+    public static final String SCENE_SMS = "sms";
 
     /**
      * 登记成功

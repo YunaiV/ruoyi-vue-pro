@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.survey.framework.engine.core.statistics;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.NumberUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyQuestionStatRespVO;
 import cn.iocoder.yudao.module.survey.enums.statistics.SurveyStatCardEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
@@ -110,6 +111,8 @@ public class SurveyQuestionStatBuilder {
             case CHOICE:
                 if (getType(question) == CASCADER) {
                     stat.setLevels(buildLevels(merged, stat.getAnswerCount()));
+                } else if (getType(question).isOrganizationSelect()) {
+                    stat.setOptions(buildOrganizationOptions(question.getKey(), stat.getAnswerCount()));
                 } else {
                     stat.setOptions(buildOptions(SurveyAnswerUtils.getOptions(question),
                             merged.getRemovedOptionKeys(), getValueCountMap(question.getKey(), "", ""),
@@ -149,6 +152,20 @@ public class SurveyQuestionStatBuilder {
                     .setCount(count).setRate(SurveyStatUtils.rate(count, total))
                     .setRemoved(removedKeys.contains(option.getKey()));
         });
+    }
+
+    /**
+     * 成员、部门：题目没有选项，按编号聚合实际被选中的对象，名称取答卷快照；按人数倒序
+     */
+    private List<SurveyQuestionStatRespVO.Option> buildOrganizationOptions(String questionKey, long total) {
+        List<SurveyQuestionStatRespVO.Option> options = convertList(counter.getValueCountList(questionKey),
+                count -> new SurveyQuestionStatRespVO.Option().setKey(count.getValue())
+                        .setLabel(StrUtil.blankToDefault(count.getLabel(), count.getValue()))
+                        .setCount(count.getAnswerCount()).setRate(SurveyStatUtils.rate(count.getAnswerCount(), total))
+                        .setRemoved(false));
+        options.sort(Comparator.comparing(SurveyQuestionStatRespVO.Option::getCount).reversed()
+                .thenComparing(SurveyQuestionStatRespVO.Option::getKey));
+        return options;
     }
 
     /**

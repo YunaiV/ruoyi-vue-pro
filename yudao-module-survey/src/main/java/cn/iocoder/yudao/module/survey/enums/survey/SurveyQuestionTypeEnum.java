@@ -8,7 +8,7 @@ import lombok.Getter;
 import java.util.Arrays;
 
 /**
- * 问卷题型枚举，42 种可答题型与 2 种版式节点
+ * 问卷题型枚举，45 种可答题型与 2 种版式节点
  *
  * @author 芋道源码
  */
@@ -33,6 +33,8 @@ public enum SurveyQuestionTypeEnum implements ArrayValuable<String> {
     SELECT_CHECKBOX("select_checkbox", "Select", "下拉多选"),
     CASCADER("cascader", "Select", "级联"),
     ADDRESS("address", "Select", "省市区"),
+    USER_SELECT("user_select", "Select", "成员选择"),
+    DEPT_SELECT("dept_select", "Select", "部门选择"),
     RATE("rate", "Rate", "星级评分"),
     SCALE("scale", "Rate", "量表"),
     NPS("nps", "Rate", "NPS"),
@@ -55,6 +57,7 @@ public enum SurveyQuestionTypeEnum implements ArrayValuable<String> {
     SUBFORM("subform", "Subform", "子表单"),
     BOOKING("booking", "Booking", "预约时段"),
     FORMULA("formula", "Formula", "公式"),
+    RANDOM_NUMBER("random_number", "RandomNumber", "随机编号"),
     UPLOAD("upload", "Upload", "文件上传"),
     SIGNATURE("signature", "Signature", "手写签名"),
     LOCATION("location", "Location", "地理定位"),
@@ -147,6 +150,20 @@ public enum SurveyQuestionTypeEnum implements ArrayValuable<String> {
     }
 
     /**
+     * 是否为成员、部门选择题，答案为 {ids, names}；只支持内部员工填写
+     */
+    public boolean isOrganizationSelect() {
+        return this == USER_SELECT || this == DEPT_SELECT;
+    }
+
+    /**
+     * 是否由服务端生成答案，不校验填写人提交的内容
+     */
+    public boolean isServerGenerated() {
+        return this == FORMULA || this == RANDOM_NUMBER;
+    }
+
+    /**
      * 是否为固定行的矩阵，不含自增矩阵
      */
     public boolean isFixedMatrix() {
@@ -158,7 +175,8 @@ public enum SurveyQuestionTypeEnum implements ArrayValuable<String> {
      */
     public boolean isPipeable() {
         return isText() || isNumber() || isChoice() || this == FORMULA || this == DATE || this == TIME
-                || this == DATE_RANGE || this == CASCADER || this == ADDRESS || this == BOOKING;
+                || this == DATE_RANGE || this == CASCADER || this == ADDRESS || this == BOOKING
+                || isOrganizationSelect();
     }
 
     /**
@@ -224,6 +242,13 @@ public enum SurveyQuestionTypeEnum implements ArrayValuable<String> {
     }
 
     /**
+     * 是否支持在作答页展示实时票数：只支持平铺选项的单选、多选
+     */
+    public boolean isVoteStatSupported() {
+        return this == RADIO || this == CHECKBOX || this == IMAGE_RADIO || this == IMAGE_CHECKBOX;
+    }
+
+    /**
      * 是否支持「答案不可重复」：只支持单值输入的题型
      *
      * @param type 题型编码
@@ -243,7 +268,7 @@ public enum SurveyQuestionTypeEnum implements ArrayValuable<String> {
     public static boolean isQueryCondition(String type) {
         SurveyQuestionTypeEnum typeEnum = of(type);
         return typeEnum != null && typeEnum != INPUT_TEXTAREA && (typeEnum.isText() || typeEnum == INPUT_NUMBER
-                || typeEnum == DATE || typeEnum.isSingleChoice());
+                || typeEnum == DATE || typeEnum == RANDOM_NUMBER || typeEnum.isSingleChoice());
     }
 
 }

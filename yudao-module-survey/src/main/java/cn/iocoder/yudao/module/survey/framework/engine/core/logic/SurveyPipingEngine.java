@@ -175,6 +175,12 @@ public class SurveyPipingEngine {
                     names.add(StrUtil.blankToDefault(areaResolver.apply(toText(code)), toText(code)));
                 }
                 return SurveyTextUtils.trimBlank(String.join("/", names) + toText(asMap(answer).get("detail")));
+            case USER_SELECT:
+            case DEPT_SELECT:
+                List<String> snapshotNames = new ArrayList<>();
+                asList(asMap(answer).get("names")).forEach(name -> snapshotNames.add(toText(name)));
+                snapshotNames.removeIf(String::isEmpty);
+                return String.join("、", snapshotNames);
             case DATE_RANGE:
                 return asMap(answer).get("start") + " 至 " + asMap(answer).get("end");
             case BOOKING:

@@ -168,6 +168,15 @@ public class SurveyItemProjector {
                     addText(items, key, "", "L" + (i + 1), toText(paths.get(i)));
                 }
                 break;
+            case USER_SELECT:
+            case DEPT_SELECT:
+                List<Object> ids = asList(asMap(answer).get("ids"));
+                List<Object> names = asList(asMap(answer).get("names"));
+                for (int i = 0; i < ids.size(); i++) {
+                    addText(items, key, "", "", toText(ids.get(i)));
+                    CollUtil.getLast(items).setLabel(toText(CollUtil.get(names, i)));
+                }
+                break;
             case SORT:
                 List<String> keys = asKeys(answer);
                 for (int i = 0; i < keys.size(); i++) {

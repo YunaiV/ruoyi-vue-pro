@@ -32,4 +32,22 @@ public class SurveySubmitRespVO {
     @Schema(description = "测评结果，结果页类型为测评结果时返回")
     private SurveyScoreResult evaluation;
 
+    @Schema(description = "本次提交生成、且在结果页展示的随机编号；没有时为空")
+    private List<GeneratedCode> generatedCodes;
+
+    @Schema(description = "随机编号")
+    @Data
+    public static class GeneratedCode {
+
+        @Schema(description = "题目 Key", requiredMode = Schema.RequiredMode.REQUIRED, example = "q_code")
+        private String questionKey;
+
+        @Schema(description = "题目标题，纯文本", requiredMode = Schema.RequiredMode.REQUIRED, example = "报名编号")
+        private String title;
+
+        @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "BM-20261231-482910")
+        private String code;
+
+    }
+
 }

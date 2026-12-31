@@ -25,7 +25,9 @@ public enum SmsSceneEnum implements ArrayValuable<Integer> {
 
     ADMIN_MEMBER_LOGIN(21, "admin-sms-login", "后台用户 - 手机号登录", UserTypeEnum.ADMIN),
     ADMIN_MEMBER_REGISTER(22, "admin-sms-register", "后台用户 - 手机号注册", UserTypeEnum.ADMIN),
-    ADMIN_MEMBER_RESET_PASSWORD(23, "admin-reset-password", "后台用户 - 忘记密码", UserTypeEnum.ADMIN);
+    ADMIN_MEMBER_RESET_PASSWORD(23, "admin-reset-password", "后台用户 - 忘记密码", UserTypeEnum.ADMIN),
+
+    ADMIN_SURVEY_MOBILE_VERIFY(24, "admin-survey-mobile-verify", "后台问卷 - 手机号验证", null);
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(SmsSceneEnum::getScene).toArray(Integer[]::new);
 
