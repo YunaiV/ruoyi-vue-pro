@@ -692,12 +692,15 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         SurveyVersionDO version = versionService.getVersion(survey.getId(), survey.getVersion());
         SurveySchema schema = versionService.getSchema(survey.getId(), survey.getVersion());
         SurveyDO.Collect collect = SurveySettingUtils.getCollect(survey);
+        boolean submitConfirmEnabled = Boolean.TRUE.equals(collect.getSubmitConfirmEnabled());
         SurveyFormRespVO respVO = new SurveyFormRespVO().setCode(survey.getCode()).setVersion(version.getVersion())
                 .setTitle(version.getTitle()).setDescription(version.getDescription()).setAnonymous(version.getAnonymous())
                 .setQuotas(optionQuotaService.getPublicQuotaList(survey.getId(), schema))
                 .setSchema(SurveySchemaUtils.stripForPublic(schema))
                 .setMaxUploadMb(getMaxUploadMb()).setServerTime(LocalDateTime.now())
-                .setAnswerTimeLimit(collect.getAnswerTimeLimit()).setMinAnswerDuration(collect.getMinAnswerDuration());
+                .setAnswerTimeLimit(collect.getAnswerTimeLimit()).setMinAnswerDuration(collect.getMinAnswerDuration())
+                .setSubmitConfirmEnabled(submitConfirmEnabled)
+                .setSubmitConfirmMessage(submitConfirmEnabled ? collect.getSubmitConfirmMessage() : null);
 
         // 2. 填充预填答案
         fillDraft(respVO, survey, schema, userId, respondent);

@@ -1,0 +1,87 @@
+package cn.iocoder.yudao.module.survey.util;
+
+import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyStyleConfig;
+import org.junit.jupiter.api.Test;
+
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.SURVEY_CONTENT_INVALID;
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * {@link SurveyContentUtils} 的单元测试类
+ *
+ * @author 芋道源码
+ */
+public class SurveyContentUtilsTest {
+
+    @Test
+    public void testCleanStyle_submitButtonText() {
+        // 调用，并断言：去掉首尾空格；没有内容时为空，使用默认文案
+        assertEquals("立即报名", cleanSubmitButtonText("  立即报名 "));
+        assertNull(cleanSubmitButtonText("   "));
+        assertNull(cleanSubmitButtonText(null));
+
+        // 调用，并断言：纯文本，尖括号保持原样
+        assertEquals("提交 <完成>", cleanSubmitButtonText("提交 <完成>"));
+
+        // 调用，并断言：长度按去掉空格后计算
+        String maxText = StrUtil.repeat('提', 20);
+        assertEquals(maxText, cleanSubmitButtonText(" " + maxText + " "));
+
+        // 调用，并断言异常：超出长度
+        assertServiceException(() -> cleanSubmitButtonText(maxText + "交"),
+                SURVEY_CONTENT_INVALID, "提交按钮文案不能超过 20 个字符");
+    }
+
+    @Test
+    public void testClean_submitButtonText() {
+        // 准备参数
+        SurveySchema schema = new SurveySchema().setStyle(new SurveyStyleConfig().setSubmitButtonText(" 交卷 "));
+
+        // 调用
+        SurveySchema result = SurveyContentUtils.clean(schema);
+        // 断言：保存草稿时一并整理
+        assertEquals("交卷", result.getStyle().getSubmitButtonText());
+    }
+
+    @Test
+    public void testCleanHtml_keepFormat() {
+        // 准备参数：加粗、颜色、列表
+        String html = "<p><strong>感谢</strong><font color=\"#ff0000\">参与</font></p><ul><li>第一</li></ul>";
+
+        // 调用，并断言：保留白名单内的排版
+        assertEquals(html, SurveyContentUtils.cleanHtml(html));
+
+        // 调用，并断言：链接补充安全属性
+        String link = SurveyContentUtils.cleanHtml("<a href=\"https://www.iocoder.cn\" target=\"_blank\">官网</a>");
+        assertTrue(link.contains("href=\"https://www.iocoder.cn\""));
+        assertTrue(link.contains("rel=\"noopener noreferrer\""));
+
+        // 调用，并断言：纯文本保持原样，不转义也不丢失换行
+        assertEquals("感谢 A&B\n再见", SurveyContentUtils.cleanHtml("感谢 A&B\n再见"));
+    }
+
+    @Test
+    public void testCleanHtml_xss() {
+        // 准备参数
+        String html = "<p style=\"position:fixed\" onclick=\"alert(1)\">谢谢</p><script>alert(1)</script>"
+                + "<img src=\"x\" onerror=\"alert(1)\"><a href=\"javascript:alert(1)\">链接</a>"
+                + "<iframe src=\"https://www.iocoder.cn\"></iframe><svg onload=\"alert(1)\"></svg>";
+
+        // 调用
+        String result = SurveyContentUtils.cleanHtml(html);
+        // 断言：只留下安全的内容
+        assertTrue(result.contains("<p>谢谢</p>"));
+        for (String keyword : new String[]{"alert", "style", "onclick", "onerror", "onload",
+                "javascript", "<script", "<iframe", "<svg"}) {
+            assertFalse(result.contains(keyword), keyword);
+        }
+    }
+
+    private static String cleanSubmitButtonText(String text) {
+        return SurveyContentUtils.cleanStyle(new SurveyStyleConfig().setSubmitButtonText(text)).getSubmitButtonText();
+    }
+
+}

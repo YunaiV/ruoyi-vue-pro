@@ -1189,6 +1189,24 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testGetForm_submitConfirm() {
+        // mock 数据
+        SurveyDO survey = buildFormSurvey(SurveyAccessModeEnum.PUBLIC, false, false, false);
+
+        // 调用，并断言：没有开启时，不返回已填写的提示语
+        survey.getCollect().setSubmitConfirmMessage("提交后不能修改");
+        SurveyFormRespVO respVO = answerQueryService.getForm(survey);
+        assertFalse(respVO.getSubmitConfirmEnabled());
+        assertNull(respVO.getSubmitConfirmMessage());
+
+        // 调用，并断言：已开启
+        survey.getCollect().setSubmitConfirmEnabled(true);
+        respVO = answerQueryService.getForm(survey);
+        assertTrue(respVO.getSubmitConfirmEnabled());
+        assertEquals("提交后不能修改", respVO.getSubmitConfirmMessage());
+    }
+
+    @Test
     public void testGetForm_draft() {
         // mock 数据：上次提交的答卷，以及之后暂存的草稿；草稿中含已删除的题目
         SurveyDO survey = buildFormSurvey(SurveyAccessModeEnum.PRIVATE, false, true, true);

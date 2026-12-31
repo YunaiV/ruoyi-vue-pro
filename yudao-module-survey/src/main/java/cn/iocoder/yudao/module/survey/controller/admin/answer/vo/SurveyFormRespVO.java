@@ -48,6 +48,12 @@ public class SurveyFormRespVO {
     @Schema(description = "最短答题时长，单位：秒；为空表示不限", example = "60")
     private Integer minAnswerDuration;
 
+    @Schema(description = "是否开启提交前二次确认", example = "false")
+    private Boolean submitConfirmEnabled;
+
+    @Schema(description = "提交前确认提示语；没有开启，或使用默认提示语时为空", example = "确认提交答卷吗？")
+    private String submitConfirmMessage;
+
     @Schema(description = "是否支持云端暂存；问卷已开启，且能识别当前填写人时支持", example = "true")
     private Boolean tempSaveEnabled;
 

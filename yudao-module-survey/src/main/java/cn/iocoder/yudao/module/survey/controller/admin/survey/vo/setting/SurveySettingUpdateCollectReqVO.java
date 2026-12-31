@@ -103,22 +103,40 @@ public class SurveySettingUpdateCollectReqVO {
         @Size(max = 2000, message = "停止收集提示长度不能超过 2000 个字符")
         private String closedMessage;
 
+        @Schema(description = "是否开启提交前二次确认，为空表示关闭", example = "false")
+        private Boolean submitConfirmEnabled;
+
+        @Schema(description = "提交前确认提示语，为空表示使用默认提示语", example = "确认提交答卷吗？")
+        @Size(max = SurveyDO.SUBMIT_CONFIRM_MESSAGE_MAX_LENGTH, message = "提交前确认提示语长度不能超过 {max} 个字符")
+        private String submitConfirmMessage;
+
         @Schema(description = "结果页类型，参见 SurveyResultTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
         @NotNull(message = "结果页类型不能为空")
         @InEnum(value = SurveyResultTypeEnum.class, message = "结果页类型必须是 {value}")
         private Integer resultType;
 
-        @Schema(description = "感谢语", example = "感谢您的参与")
-        @Size(max = 2000, message = "感谢语长度不能超过 2000 个字符")
+        @Schema(description = "感谢语，支持富文本", example = "感谢您的参与")
+        @Size(max = SurveyDO.RESULT_MESSAGE_MAX_LENGTH, message = "感谢语长度不能超过 {max} 个字符")
         private String resultMessage;
+
+        @Schema(description = "结果页配图地址，支持 http(s) 地址或站内路径", example = "https://www.iocoder.cn/thanks.png")
+        @Size(max = 1000, message = "结果页配图地址长度不能超过 1000 个字符")
+        private String resultImageUrl;
 
         @Schema(description = "跳转地址", example = "https://www.iocoder.cn")
         @Size(max = 500, message = "跳转地址长度不能超过 500 个字符")
         private String redirectUrl;
 
+        @Schema(description = "跳转时，是否携带答卷编号，为空表示关闭；仅非匿名问卷生效", example = "false")
+        private Boolean redirectWithAnswerId;
+
         @Schema(description = "是否邮件通知负责人", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
         @NotNull(message = "是否邮件通知负责人不能为空")
         private Boolean ownerMailEnabled;
+
+        @Schema(description = "额外通知邮箱，为空表示只通知负责人；仅开启邮件通知时生效", example = "[\"test@iocoder.cn\"]")
+        @Size(max = SurveyDO.NOTIFY_EMAIL_MAX_COUNT, message = "额外通知邮箱不能超过 {max} 个")
+        private List<String> notifyEmails;
 
         @Schema(description = "是否允许云端暂存续填，为空表示关闭；仅内部员工、外部白名单模式生效", example = "false")
         private Boolean tempSaveEnabled;

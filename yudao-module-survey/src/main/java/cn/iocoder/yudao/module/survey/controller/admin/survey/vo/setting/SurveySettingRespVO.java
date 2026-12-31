@@ -92,17 +92,32 @@ public class SurveySettingRespVO {
         @Schema(description = "停止收集提示", example = "问卷已停止收集")
         private String closedMessage;
 
+        @Schema(description = "是否开启提交前二次确认", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+        private Boolean submitConfirmEnabled;
+
+        @Schema(description = "提交前确认提示语，为空表示使用默认提示语", example = "确认提交答卷吗？")
+        private String submitConfirmMessage;
+
         @Schema(description = "结果页类型，参见 SurveyResultTypeEnum 枚举", example = "0")
         private Integer resultType;
 
-        @Schema(description = "感谢语", example = "感谢您的参与")
+        @Schema(description = "感谢语，支持富文本", example = "感谢您的参与")
         private String resultMessage;
+
+        @Schema(description = "结果页配图地址", example = "https://www.iocoder.cn/thanks.png")
+        private String resultImageUrl;
 
         @Schema(description = "跳转地址", example = "https://www.iocoder.cn")
         private String redirectUrl;
 
+        @Schema(description = "跳转时，是否携带答卷编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+        private Boolean redirectWithAnswerId;
+
         @Schema(description = "是否邮件通知负责人", example = "true")
         private Boolean ownerMailEnabled;
+
+        @Schema(description = "额外通知邮箱，为空表示只通知负责人", example = "[\"test@iocoder.cn\"]")
+        private List<String> notifyEmails;
 
         @Schema(description = "是否允许云端暂存续填", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
         private Boolean tempSaveEnabled;

@@ -673,7 +673,11 @@ public class SurveyServiceImpl implements SurveyService {
         SurveyDO.Collect collect = BeanUtils.toBean(updateReqVO.getCollect(), SurveyDO.Collect.class);
         collect.setPassword(SurveySettingUtils.mergeSecret(oldCollect.getPassword(), collect.getPassword()))
                 .setClosedMessage(SurveyContentUtils.cleanHtml(collect.getClosedMessage()))
+                .setSubmitConfirmEnabled(Boolean.TRUE.equals(collect.getSubmitConfirmEnabled()))
+                .setSubmitConfirmMessage(StrUtil.trimToNull(collect.getSubmitConfirmMessage()))
                 .setResultMessage(SurveyContentUtils.cleanHtml(collect.getResultMessage()))
+                .setResultImageUrl(StrUtil.trimToNull(collect.getResultImageUrl()))
+                .setNotifyEmails(SurveySettingUtils.normalizeNotifyEmails(collect.getNotifyEmails()))
                 .setAllowedWeekdays(SurveySettingUtils.normalizeWeekdays(collect.getAllowedWeekdays()))
                 .setSyncApiEnabled(oldCollect.getSyncApiEnabled()).setSyncApiKey(oldCollect.getSyncApiKey())
                 .setReportShareEnabled(oldCollect.getReportShareEnabled())
@@ -702,7 +706,8 @@ public class SurveyServiceImpl implements SurveyService {
         boolean identified = SurveyAccessModeEnum.isIdentified(accessMode);
         survey.setCollect(collect).setAccessMode(accessMode);
         collect.setTempSaveEnabled(SurveySettingUtils.isTempSaveEnabled(survey))
-                .setFillLastAnswer(SurveySettingUtils.isFillLastAnswer(survey));
+                .setFillLastAnswer(SurveySettingUtils.isFillLastAnswer(survey))
+                .setRedirectWithAnswerId(SurveySettingUtils.isRedirectWithAnswerId(survey));
         surveyMapper.updateCollectById(survey
                 .setRespondentScope(internal ? updateReqVO.getRespondentScope() : null)
                 // 公开与密码访问无法识别填写人，只能按 IP、设备限次

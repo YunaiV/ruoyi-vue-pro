@@ -1299,6 +1299,64 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testSubmit_resultMessage() {
+        // mock 数据：富文本感谢语与配图
+        String resultMessage = "<p><strong>感谢</strong>参与</p>";
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()
+                .setResultMessage(resultMessage).setResultImageUrl("https://www.iocoder.cn/thanks.png")));
+
+        // 调用
+        SurveySubmitRespVO respVO = answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a")));
+        // 断言：保留富文本标签
+        assertEquals(resultMessage, respVO.getMessage());
+        assertEquals("https://www.iocoder.cn/thanks.png", respVO.getResultImageUrl());
+
+        // 调用：甄别淘汰
+        respVO = answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("c")));
+        // 断言：不展示提交成功的配图
+        assertEquals(SurveySubmitOutcomeEnum.SCREENED_OUT.getOutcome(), respVO.getOutcome());
+        assertNull(respVO.getResultImageUrl());
+    }
+
+    @Test
+    public void testSubmit_redirectWithAnswerId() {
+        // mock 数据
+        SurveyDO.Collect collect = new SurveyDO.Collect().setResultType(SurveyResultTypeEnum.REDIRECT.getType())
+                .setRedirectUrl("https://www.iocoder.cn/done?a=1#top");
+        SurveyDO survey = createSurvey(buildSurvey(collect));
+
+        // 调用，并断言：没有开启时，地址保持不变
+        assertEquals("https://www.iocoder.cn/done?a=1#top",
+                answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a"))).getRedirectUrl());
+
+        // mock 数据：已开启
+        collect.setRedirectWithAnswerId(true);
+        SurveyDO enabledSurvey = createSurvey(buildSurvey(collect));
+        // 准备参数
+        SurveySubmitReqBO submitBO = buildSubmitBO(enabledSurvey, "q_radio", choice("a"));
+
+        // 调用
+        SurveySubmitRespVO respVO = answerUpdateService.submit(submitBO);
+        // 断言：携带答卷编号
+        assertEquals(SurveyResultTypeEnum.REDIRECT.getType(), respVO.getResultType());
+        assertEquals("https://www.iocoder.cn/done?a=1&dataId=" + getAnswer(submitBO).getId() + "#top",
+                respVO.getRedirectUrl());
+    }
+
+    @Test
+    public void testSubmit_redirectWithAnswerIdAnonymous() {
+        // mock 数据：开启后，问卷改为匿名
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()
+                .setResultType(SurveyResultTypeEnum.REDIRECT.getType()).setRedirectUrl("https://www.iocoder.cn/done")
+                .setRedirectWithAnswerId(true)).setAnonymous(true));
+
+        // 调用
+        SurveySubmitRespVO respVO = answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a")));
+        // 断言：不携带答卷编号
+        assertEquals("https://www.iocoder.cn/done", respVO.getRedirectUrl());
+    }
+
+    @Test
     public void testSubmit_vote() {
         // mock 数据
         SurveyDO.Collect collect = new SurveyDO.Collect().setResultType(SurveyResultTypeEnum.VOTE.getType());
@@ -1515,6 +1573,33 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言：只记录日志，不抛出异常
         assertDoesNotThrow(() -> answerUpdateService.sendOwnerMailAsync(survey.getId()));
+    }
+
+    @Test
+    public void testSendOwnerMailAsync_notifyEmails() {
+        // mock 数据：额外邮箱中包含负责人
+        mockAdminUi();
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setNotifyEmails(
+                Arrays.asList("a@iocoder.cn", "owner@iocoder.cn", "b@iocoder.cn"))).setAnswerCount(6));
+        // mock 方法：负责人与第一个额外邮箱发送失败
+        when(adminUserApi.getUser(eq(OWNER_ID))).thenReturn(new AdminUserRespDTO().setId(OWNER_ID).setEmail("Owner@iocoder.cn"));
+        when(mailSendApi.sendSingleMailToAdmin(any())).thenThrow(new IllegalStateException("提交失败"))
+                .thenThrow(new IllegalStateException("提交失败")).thenReturn(1L);
+
+        // 调用
+        answerUpdateService.sendOwnerMailAsync(survey.getId());
+        // 断言：负责人只发送 1 次；单封失败不影响后续邮箱
+        ArgumentCaptor<MailSendSingleToUserReqDTO> captor = ArgumentCaptor.forClass(MailSendSingleToUserReqDTO.class);
+        verify(mailSendApi, times(3)).sendSingleMailToAdmin(captor.capture());
+        List<MailSendSingleToUserReqDTO> reqDTOs = captor.getAllValues();
+        assertEquals(OWNER_ID, reqDTOs.get(0).getUserId());
+        assertNull(reqDTOs.get(0).getToMails());
+        assertNull(reqDTOs.get(1).getUserId());
+        assertEquals(Collections.singletonList("a@iocoder.cn"), reqDTOs.get(1).getToMails());
+        assertEquals(Collections.singletonList("b@iocoder.cn"), reqDTOs.get(2).getToMails());
+        // 断言：使用同一模板与参数
+        assertEquals("survey_owner_new_response", reqDTOs.get(2).getTemplateCode());
+        assertEquals(reqDTOs.get(0).getTemplateParams(), reqDTOs.get(2).getTemplateParams());
     }
 
     @Test

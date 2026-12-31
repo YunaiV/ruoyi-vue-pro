@@ -1694,6 +1694,130 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testUpdateCollect_submitConfirm() {
+        // mock 数据：已发布，并已回收 5 份答卷
+        createSettingSurvey();
+
+        // 调用
+        surveyService.updateCollect(buildCollectReqVO(new SurveyDO.Collect().setSubmitConfirmEnabled(true)
+                .setSubmitConfirmMessage("  提交后不能修改 ")), OWNER_ID);
+        // 断言：去掉首尾空格
+        SurveySettingRespVO.Collect collect = surveyService.getSurveySetting(settingSurvey.getId(), OWNER_ID).getCollect();
+        assertTrue(collect.getSubmitConfirmEnabled());
+        assertEquals("提交后不能修改", collect.getSubmitConfirmMessage());
+
+        // 调用：没有传入开关，提示语只有空格
+        surveyService.updateCollect(buildCollectReqVO(new SurveyDO.Collect().setSubmitConfirmMessage(" ")), OWNER_ID);
+        // 断言：默认关闭
+        SurveyDO.Collect dbCollect = getSurvey().getCollect();
+        assertFalse(dbCollect.getSubmitConfirmEnabled());
+        assertNull(dbCollect.getSubmitConfirmMessage());
+    }
+
+    @Test
+    public void testUpdateCollect_resultMessage() {
+        // mock 数据：已发布，并已回收 5 份答卷
+        createSettingSurvey();
+
+        // 调用：富文本
+        surveyService.updateCollect(buildCollectReqVO(new SurveyDO.Collect().setResultMessage(
+                "<p onclick=\"alert(1)\"><strong>感谢</strong><font color=\"#e03e2d\">参与</font></p><script>alert(1)</script>")), OWNER_ID);
+        // 断言：保留排版与文字颜色，去掉脚本
+        assertEquals("<p><strong>感谢</strong><font color=\"#e03e2d\">参与</font></p>",
+                getSurvey().getCollect().getResultMessage());
+
+        // 调用：纯文本
+        surveyService.updateCollect(buildCollectReqVO(new SurveyDO.Collect().setResultMessage("感谢 A&B\n再见")), OWNER_ID);
+        // 断言：保持原样
+        assertEquals("感谢 A&B\n再见", getSurvey().getCollect().getResultMessage());
+    }
+
+    @Test
+    public void testUpdateCollect_resultImageUrl() {
+        // mock 数据：已发布，并已回收 5 份答卷
+        createSettingSurvey();
+
+        // 调用，并断言：http(s) 地址与站内路径
+        for (String url : Arrays.asList("http://www.iocoder.cn/a.png", "https://www.iocoder.cn/a.png", "/images/a.png")) {
+            surveyService.updateCollect(buildCollectReqVO(new SurveyDO.Collect().setResultImageUrl(url)), OWNER_ID);
+            assertEquals(url, getSurvey().getCollect().getResultImageUrl());
+        }
+
+        // 调用，并断言：清空
+        surveyService.updateCollect(buildCollectReqVO(new SurveyDO.Collect().setResultImageUrl("")), OWNER_ID);
+        assertNull(getSurvey().getCollect().getResultImageUrl());
+
+        // 调用，并断言异常：伪协议、协议相对地址、相对路径
+        for (String url : Arrays.asList("javascript:alert(1)", "data:text/html,1", "//www.iocoder.cn/a.png", "a.png")) {
+            assertServiceException(() -> surveyService.updateCollect(
+                    buildCollectReqVO(new SurveyDO.Collect().setResultImageUrl(url)), OWNER_ID),
+                    SETTING_INVALID, "结果页配图地址须以 http://、https:// 或 / 开头");
+        }
+    }
+
+    @Test
+    public void testUpdateCollect_redirectWithAnswerId() {
+        // mock 数据：已发布，并已回收 5 份答卷
+        createSettingSurvey();
+        // 准备参数
+        SurveySettingUpdateCollectReqVO reqVO = buildCollectReqVO(new SurveyDO.Collect()
+                .setResultType(SurveyResultTypeEnum.REDIRECT.getType()).setRedirectUrl("https://www.iocoder.cn")
+                .setRedirectWithAnswerId(true));
+
+        // 调用，并断言：非匿名问卷
+        surveyService.updateCollect(reqVO, OWNER_ID);
+        assertTrue(getSurvey().getCollect().getRedirectWithAnswerId());
+
+        // mock 数据：改为匿名
+        surveyMapper.updateById(new SurveyDO().setId(settingSurvey.getId()).setAnonymous(true));
+
+        // 调用，并断言：查询时视为关闭
+        assertFalse(surveyService.getSurveySetting(settingSurvey.getId(), OWNER_ID).getCollect().getRedirectWithAnswerId());
+
+        // 调用，并断言：保存时强制关闭
+        surveyService.updateCollect(reqVO, OWNER_ID);
+        assertFalse(getSurvey().getCollect().getRedirectWithAnswerId());
+    }
+
+    @Test
+    public void testUpdateCollect_notifyEmails() {
+        // mock 数据：已发布，并已回收 5 份答卷
+        createSettingSurvey();
+
+        // 调用
+        surveyService.updateCollect(buildCollectReqVO(new SurveyDO.Collect().setNotifyEmails(
+                Arrays.asList(" A@iocoder.cn ", "a@iocoder.cn", "", "b@iocoder.cn"))), OWNER_ID);
+        // 断言：去空格、去重
+        assertEquals(Arrays.asList("a@iocoder.cn", "b@iocoder.cn"),
+                surveyService.getSurveySetting(settingSurvey.getId(), OWNER_ID).getCollect().getNotifyEmails());
+
+        // 调用，并断言异常：格式不正确
+        assertServiceException(() -> surveyService.updateCollect(buildCollectReqVO(
+                new SurveyDO.Collect().setNotifyEmails(Collections.singletonList("abc"))), OWNER_ID),
+                SETTING_INVALID, "通知邮箱「abc」格式不正确");
+
+        // 调用，并断言：清空
+        surveyService.updateCollect(buildCollectReqVO(new SurveyDO.Collect().setNotifyEmails(new ArrayList<>())), OWNER_ID);
+        assertNull(getSurvey().getCollect().getNotifyEmails());
+    }
+
+    @Test
+    public void testUpdateCollect_lengthInvalid() {
+        // 调用，并断言：达到上限
+        assertCollectViolation(new SurveyDO.Collect().setSubmitConfirmMessage(StrUtil.repeat('a', 200))
+                .setResultMessage(StrUtil.repeat('a', 5000))
+                .setNotifyEmails(Collections.nCopies(20, "a@iocoder.cn")), null);
+
+        // 调用，并断言异常：超出上限
+        assertCollectViolation(new SurveyDO.Collect().setSubmitConfirmMessage(StrUtil.repeat('a', 201)),
+                "提交前确认提示语长度不能超过 200 个字符");
+        assertCollectViolation(new SurveyDO.Collect().setResultMessage(StrUtil.repeat('a', 5001)),
+                "感谢语长度不能超过 5000 个字符");
+        assertCollectViolation(new SurveyDO.Collect().setNotifyEmails(Collections.nCopies(21, "a@iocoder.cn")),
+                "额外通知邮箱不能超过 20 个");
+    }
+
+    @Test
     public void testUpdateCollect_vote() {
         // mock 数据：已发布，并已回收 5 份答卷
         createSettingSurvey();

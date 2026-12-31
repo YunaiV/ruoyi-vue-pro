@@ -64,6 +64,10 @@ public class SurveyContentUtils {
      * 问卷内容 JSON 的大小上限，单位字节
      */
     private static final int MAX_CONTENT_BYTES = 2 * 1024 * 1024;
+    /**
+     * 提交按钮文案的最大长度
+     */
+    private static final int SUBMIT_BUTTON_TEXT_MAX_LENGTH = 20;
 
     /**
      * 相对地址的解析基准，仅用于 Jsoup 判断协议，不会写入结果
@@ -309,6 +313,11 @@ public class SurveyContentUtils {
         validateUrl(style.getLogoUrl());
         if (style.getHeaderHeight() != null && (style.getHeaderHeight() < 80 || style.getHeaderHeight() > 400)) {
             throw exception(SURVEY_CONTENT_INVALID, "页眉高度须为 80 至 400");
+        }
+        // 按钮文案按纯文本展示，不清洗标签
+        style.setSubmitButtonText(StrUtil.trimToNull(style.getSubmitButtonText()));
+        if (StrUtil.length(style.getSubmitButtonText()) > SUBMIT_BUTTON_TEXT_MAX_LENGTH) {
+            throw exception(SURVEY_CONTENT_INVALID, "提交按钮文案不能超过 " + SUBMIT_BUTTON_TEXT_MAX_LENGTH + " 个字符");
         }
         return style.setFooterText(cleanHtml(style.getFooterText()));
     }

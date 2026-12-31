@@ -62,6 +62,18 @@ public class SurveyDO extends TenantBaseDO {
      * 滑块验证触发次数的最大值
      */
     public static final int CAPTCHA_AFTER_COUNT_MAX = 1000;
+    /**
+     * 感谢语的最大长度，包含富文本标签
+     */
+    public static final int RESULT_MESSAGE_MAX_LENGTH = 5000;
+    /**
+     * 提交前确认提示语的最大长度
+     */
+    public static final int SUBMIT_CONFIRM_MESSAGE_MAX_LENGTH = 200;
+    /**
+     * 额外通知邮箱的最大数量
+     */
+    public static final int NOTIFY_EMAIL_MAX_COUNT = 20;
 
     /**
      * 问卷编号
@@ -232,23 +244,43 @@ public class SurveyDO extends TenantBaseDO {
          */
         private String closedMessage;
         /**
+         * 是否开启提交前二次确认
+         */
+        private Boolean submitConfirmEnabled;
+        /**
+         * 提交前确认提示语，纯文本；NULL 表示使用默认提示语
+         */
+        private String submitConfirmMessage;
+        /**
          * 结果页类型
          *
          * 枚举 {@link SurveyResultTypeEnum}
          */
         private Integer resultType;
         /**
-         * 感谢语
+         * 感谢语，支持富文本；保存时按白名单清洗
          */
         private String resultMessage;
+        /**
+         * 结果页配图地址；NULL 表示没有配图
+         */
+        private String resultImageUrl;
         /**
          * 跳转地址
          */
         private String redirectUrl;
         /**
+         * 跳转时，是否携带答卷编号；匿名问卷始终不携带
+         */
+        private Boolean redirectWithAnswerId;
+        /**
          * 是否邮件通知负责人
          */
         private Boolean ownerMailEnabled;
+        /**
+         * 额外通知邮箱，仅开启邮件通知时生效；NULL 表示只通知负责人
+         */
+        private List<String> notifyEmails;
         /**
          * 是否允许云端暂存续填
          */

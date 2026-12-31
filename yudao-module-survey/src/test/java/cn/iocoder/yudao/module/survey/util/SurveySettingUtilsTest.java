@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.survey.util;
 
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyIpLimitPeriodEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
@@ -12,6 +13,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.SETTING_INVALID;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -100,6 +103,72 @@ public class SurveySettingUtilsTest {
         assertFalse(defaultCollect.getOwnerMailEnabled());
         assertFalse(defaultCollect.getTempSaveEnabled());
         assertFalse(defaultCollect.getFillLastAnswer());
+        assertFalse(defaultCollect.getSubmitConfirmEnabled());
+        assertFalse(defaultCollect.getRedirectWithAnswerId());
+    }
+
+    @Test
+    public void testBuildPortableCollect_result() {
+        // 准备参数：感谢语超过关闭提示的长度上限
+        String resultMessage = "<p>" + StrUtil.repeat('谢', 4000) + "</p>";
+        SurveyDO.Collect collect = new SurveyDO.Collect().setSubmitConfirmEnabled(true)
+                .setSubmitConfirmMessage(StrUtil.repeat('确', 201)).setResultMessage(resultMessage)
+                .setResultImageUrl("/images/thanks.png").setRedirectUrl("https://www.iocoder.cn")
+                .setRedirectWithAnswerId(true).setOwnerMailEnabled(true)
+                .setNotifyEmails(Collections.singletonList("a@iocoder.cn"));
+
+        // 调用
+        SurveyDO.Collect result = SurveySettingUtils.buildPortableCollect(collect);
+        // 断言：复制提交确认与结果页，提示语截断到上限
+        assertTrue(result.getSubmitConfirmEnabled());
+        assertEquals(StrUtil.repeat('确', 200), result.getSubmitConfirmMessage());
+        assertEquals(resultMessage, result.getResultMessage());
+        assertEquals("/images/thanks.png", result.getResultImageUrl());
+        assertTrue(result.getRedirectWithAnswerId());
+        // 断言：不复制额外通知邮箱
+        assertTrue(result.getOwnerMailEnabled());
+        assertNull(result.getNotifyEmails());
+
+        // 准备参数：地址不合法
+        collect.setResultImageUrl("javascript:alert(1)").setRedirectUrl("javascript:alert(1)");
+
+        // 调用
+        result = SurveySettingUtils.buildPortableCollect(collect);
+        // 断言
+        assertNull(result.getResultImageUrl());
+        assertNull(result.getRedirectUrl());
+        assertFalse(result.getRedirectWithAnswerId());
+    }
+
+    @Test
+    public void testNormalizeNotifyEmails() {
+        // 调用，并断言：去掉空格与空值，忽略大小写去重，保持顺序
+        assertEquals(Arrays.asList("b@iocoder.cn", "a@iocoder.cn"), SurveySettingUtils.normalizeNotifyEmails(
+                Arrays.asList(" B@iocoder.cn ", null, "", "a@iocoder.cn", "b@iocoder.cn")));
+
+        // 调用，并断言：没有有效取值时为空
+        assertNull(SurveySettingUtils.normalizeNotifyEmails(null));
+        assertNull(SurveySettingUtils.normalizeNotifyEmails(Collections.singletonList("  ")));
+
+        // 调用，并断言异常：格式不正确
+        assertServiceException(() -> SurveySettingUtils.normalizeNotifyEmails(Arrays.asList("a@iocoder.cn", "abc")),
+                SETTING_INVALID, "通知邮箱「abc」格式不正确");
+    }
+
+    @Test
+    public void testIsRedirectWithAnswerId() {
+        // 准备参数
+        SurveyDO survey = new SurveyDO().setAnonymous(false);
+
+        // 调用，并断言：没有收集设置
+        assertFalse(SurveySettingUtils.isRedirectWithAnswerId(survey));
+
+        // 调用，并断言：开启
+        survey.setCollect(new SurveyDO.Collect().setRedirectWithAnswerId(true));
+        assertTrue(SurveySettingUtils.isRedirectWithAnswerId(survey));
+
+        // 调用，并断言：匿名问卷始终关闭
+        assertFalse(SurveySettingUtils.isRedirectWithAnswerId(survey.setAnonymous(true)));
     }
 
     @Test

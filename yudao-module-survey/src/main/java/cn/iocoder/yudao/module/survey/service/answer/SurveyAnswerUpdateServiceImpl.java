@@ -703,7 +703,7 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     }
 
     /**
-     * 异步向负责人发送新答卷邮件
+     * 异步向负责人与额外通知邮箱发送新答卷邮件
      */
     @Async
     public void sendOwnerMailAsync(Long surveyId) {
@@ -713,18 +713,41 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
             return;
         }
 
-        // 2. 发送
+        // 2.1 通知负责人，由邮件服务按用户编号查询邮箱
+        sendNewAnswerMail(survey, new MailSendSingleToUserReqDTO().setUserId(survey.getOwnerId()));
+        // 2.2 逐封通知额外邮箱，收件人之间互不可见
+        List<String> notifyEmails = SurveySettingUtils.getCollect(survey).getNotifyEmails();
+        if (CollUtil.isEmpty(notifyEmails)) {
+            return;
+        }
+        AdminUserRespDTO owner = adminUserApi.getUser(survey.getOwnerId());
+        for (String email : notifyEmails) {
+            // 负责人已在 2.1 通知，不重复发送
+            if (owner != null && StrUtil.equalsIgnoreCase(email, owner.getEmail())) {
+                continue;
+            }
+            sendNewAnswerMail(survey, new MailSendSingleToUserReqDTO().setToMails(Collections.singletonList(email)));
+        }
+    }
+
+    /**
+     * 发送 1 封新答卷邮件；失败只记录日志，不影响其它收件人
+     *
+     * @param survey 问卷
+     * @param reqDTO 发送请求，已设置收件人
+     */
+    private void sendNewAnswerMail(SurveyDO survey, MailSendSingleToUserReqDTO reqDTO) {
         try {
-            mailSendApi.sendSingleMailToAdmin(new MailSendSingleToUserReqDTO()
-                    .setUserId(survey.getOwnerId())
+            mailSendApi.sendSingleMailToAdmin(reqDTO
                     .setTemplateCode(MessageTemplateConstants.MAIL_OWNER_NEW_RESPONSE)
                     .setTemplateParams(MapUtil.<String, Object>builder()
                             .put("title", SurveyContentUtils.truncateMessageTitle(survey.getTitle()))
                             .put("total", survey.getAnswerCount())
-                            .put("url", SurveyUrlUtils.buildDataUrl(webProperties.getAdminUi().getUrl(), surveyId))
+                            .put("url", SurveyUrlUtils.buildDataUrl(webProperties.getAdminUi().getUrl(), survey.getId()))
                             .build()));
         } catch (Exception e) {
-            log.error("[sendOwnerMailAsync][问卷({}) 发送新答卷邮件失败]", surveyId, e);
+            log.error("[sendNewAnswerMail][问卷({}) 收件用户({}) 收件邮箱({}) 发送新答卷邮件失败]",
+                    survey.getId(), reqDTO.getUserId(), reqDTO.getToMails(), e);
         }
     }
 
@@ -739,7 +762,8 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
                     .setMessage("感谢参与，您不符合本次调查的条件");
         }
         respVO.setOutcome(SurveySubmitOutcomeEnum.SUBMITTED.getOutcome())
-                .setMessage(StrUtil.blankToDefault(collect.getResultMessage(), "提交成功，感谢您的参与"));
+                .setMessage(StrUtil.blankToDefault(collect.getResultMessage(), "提交成功，感谢您的参与"))
+                .setResultImageUrl(collect.getResultImageUrl());
         // 2. 按结果页类型补充；此时答卷已经落库，出错时退回感谢语，不能让用户误以为提交失败
         try {
             fillResult(survey, collect, answerSubmitBO, respVO);
@@ -756,7 +780,10 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
                             SurveySubmitRespVO respVO) {
         Integer resultType = collect.getResultType();
         if (SurveyResultTypeEnum.REDIRECT.getType().equals(resultType)) {
-            respVO.setRedirectUrl(collect.getRedirectUrl()).setResultType(resultType);
+            Long answerId = answerSubmitBO.getAnswer().getId();
+            boolean withAnswerId = SurveySettingUtils.isRedirectWithAnswerId(survey) && answerId != null;
+            respVO.setRedirectUrl(withAnswerId ? SurveyUrlUtils.appendAnswerId(collect.getRedirectUrl(), answerId)
+                    : collect.getRedirectUrl()).setResultType(resultType);
         } else if (SurveyResultTypeEnum.VOTE.getType().equals(resultType)) {
             // 匿名问卷不公开投票结果：答卷较少时，前后两次结果相减就能得到某个人的选择
             List<String> questionKeys = Boolean.TRUE.equals(survey.getAnonymous()) ? Collections.emptyList()

@@ -4,6 +4,11 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import lombok.experimental.UtilityClass;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
+
 /**
  * 问卷前端页面地址工具类
  *
@@ -20,6 +25,10 @@ public class SurveyUrlUtils {
      * 查询参数名：白名单对象的凭证
      */
     private static final String PARAM_KEY = "k";
+    /**
+     * 查询参数名：提交后跳转时携带的答卷编号
+     */
+    private static final String PARAM_ANSWER_ID = "dataId";
 
     /**
      * 公开填报页的地址模板，参数依次为管理后台地址、问卷短码、渠道码
@@ -68,6 +77,28 @@ public class SurveyUrlUtils {
      */
     public static String buildDataUrl(String baseUrl, Long surveyId) {
         return StrUtil.format(DATA_URL_TEMPLATE, StrUtil.removeSuffix(baseUrl, "/"), surveyId);
+    }
+
+    /**
+     * 向跳转地址追加答卷编号；地址由用户填写，其余部分保持原样，不重新编码
+     *
+     * @param url 跳转地址
+     * @param answerId 答卷编号
+     * @return 追加后的地址；已有同名参数时替换
+     */
+    public static String appendAnswerId(String url, Long answerId) {
+        // 1. 拆分地址；参数须放在锚点之前，否则目标站点收不到
+        int hashIndex = url.indexOf('#');
+        String hash = hashIndex >= 0 ? url.substring(hashIndex) : "";
+        String address = hashIndex >= 0 ? url.substring(0, hashIndex) : url;
+        String path = StrUtil.subBefore(address, "?", false);
+        String query = StrUtil.subAfter(address, "?", false);
+
+        // 2. 去掉已有的同名参数，再追加
+        List<String> params = new ArrayList<>(filterList(StrUtil.split(query, "&"), param -> StrUtil.isNotEmpty(param)
+                && !PARAM_ANSWER_ID.equals(StrUtil.subBefore(param, "=", false))));
+        params.add(PARAM_ANSWER_ID + "=" + answerId);
+        return path + "?" + String.join("&", params) + hash;
     }
 
 }

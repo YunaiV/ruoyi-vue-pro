@@ -27,6 +27,7 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyShareQueryFieldPermissi
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookMethodEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookPresetEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyFormatUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import lombok.experimental.UtilityClass;
 
@@ -69,9 +70,9 @@ public class SurveySettingUtils {
     public static final String CHANNEL_MAIL = "mail";
 
     /**
-     * 关闭提示、提交后感谢语的最大长度，超长时截断
+     * 关闭提示的最大长度，超长时截断
      */
-    private static final int MESSAGE_MAX_LENGTH = 2000;
+    private static final int CLOSED_MESSAGE_MAX_LENGTH = 2000;
 
     /**
      * 自动生成的 Webhook 签名密钥长度
@@ -104,6 +105,30 @@ public class SurveySettingUtils {
         return SurveyAccessModeEnum.isIdentified(survey.getAccessMode())
                 && !Boolean.TRUE.equals(survey.getAnonymous())
                 && Boolean.TRUE.equals(getCollect(survey).getFillLastAnswer());
+    }
+
+    /**
+     * 跳转时是否携带答卷编号；匿名问卷始终关闭，避免外部站点通过编号关联到填写人
+     */
+    public static boolean isRedirectWithAnswerId(SurveyDO survey) {
+        return !Boolean.TRUE.equals(survey.getAnonymous())
+                && Boolean.TRUE.equals(getCollect(survey).getRedirectWithAnswerId());
+    }
+
+    /**
+     * 整理额外通知邮箱：去掉首尾空格与空值，统一为小写后去重，并校验格式
+     *
+     * @param emails 邮箱，可为空
+     * @return 整理后的邮箱；没有时返回 null，表示只通知负责人
+     */
+    public static List<String> normalizeNotifyEmails(List<String> emails) {
+        Set<String> result = convertLinkedSet(emails, email -> email.trim().toLowerCase(), StrUtil::isNotBlank);
+        for (String email : result) {
+            if (!SurveyFormatUtils.isEmail(email)) {
+                throw exception(SETTING_INVALID, "通知邮箱「" + email + "」格式不正确");
+            }
+        }
+        return result.isEmpty() ? null : new ArrayList<>(result);
     }
 
     /**
@@ -268,7 +293,7 @@ public class SurveySettingUtils {
     }
 
     /**
-     * 构建可迁移到其他问卷的收集设置：去掉访问密码、数据同步 API 密钥与公开统计报表，不合法的取值恢复默认
+     * 构建可迁移到其他问卷的收集设置：去掉访问密码、额外通知邮箱、数据同步 API 密钥与公开统计报表，不合法的取值恢复默认
      *
      * @param collect 收集设置，可为空；不会被修改
      * @return 新的收集设置
@@ -277,16 +302,25 @@ public class SurveySettingUtils {
         // 1. 没有收集设置时，使用默认值：关闭所有开关，提交后展示感谢页；新问卷为公开访问，暂存与回填不复制
         SurveyDO.Collect result = new SurveyDO.Collect().setCaptchaEnabled(false).setOwnerMailEnabled(false)
                 .setTempSaveEnabled(false).setFillLastAnswer(false)
+                .setSubmitConfirmEnabled(false).setRedirectWithAnswerId(false)
                 .setResultType(SurveyResultTypeEnum.THANKS.getType());
         if (collect == null) {
             return result;
         }
 
-        // 2. 复制开关与文案；访问密码、数据同步 API 与公开统计报表的开关和密钥不复制，文案重新清洗
+        // 2.1 复制开关与文案；访问密码、数据同步 API 与公开统计报表的开关和密钥不复制，文案重新清洗
+        // 额外通知邮箱也不复制，避免新问卷的答卷通知发给原问卷的收件人
         result.setCaptchaEnabled(Boolean.TRUE.equals(collect.getCaptchaEnabled()))
                 .setOwnerMailEnabled(Boolean.TRUE.equals(collect.getOwnerMailEnabled()))
-                .setClosedMessage(cleanMessage(collect.getClosedMessage()))
-                .setResultMessage(cleanMessage(collect.getResultMessage()));
+                .setSubmitConfirmEnabled(Boolean.TRUE.equals(collect.getSubmitConfirmEnabled()))
+                .setSubmitConfirmMessage(StrUtil.subPre(StrUtil.trimToNull(collect.getSubmitConfirmMessage()),
+                        SurveyDO.SUBMIT_CONFIRM_MESSAGE_MAX_LENGTH))
+                .setClosedMessage(cleanMessage(collect.getClosedMessage(), CLOSED_MESSAGE_MAX_LENGTH))
+                .setResultMessage(cleanMessage(collect.getResultMessage(), SurveyDO.RESULT_MESSAGE_MAX_LENGTH));
+        // 2.2 复制结果页配图；只接受 http(s) 地址或站内路径
+        if (SurveyContentUtils.isValidUrl(collect.getResultImageUrl())) {
+            result.setResultImageUrl(StrUtil.emptyToNull(collect.getResultImageUrl()));
+        }
 
         // 3.1 复制单 IP 限填；周期与次数都合法时才生效
         if (ArrayUtil.contains(SurveyIpLimitPeriodEnum.ARRAYS, collect.getIpLimitPeriod())
@@ -304,10 +338,11 @@ public class SurveySettingUtils {
             result.setCaptchaAfterCount(collect.getCaptchaAfterCount());
         }
 
-        // 4.1 复制跳转地址；只接受 http(s) 地址
+        // 4.1 复制跳转地址，以及是否携带答卷编号；只接受 http(s) 地址
         boolean redirectValid = HttpUtils.isHttpUrl(collect.getRedirectUrl());
         if (redirectValid) {
-            result.setRedirectUrl(collect.getRedirectUrl());
+            result.setRedirectUrl(collect.getRedirectUrl())
+                    .setRedirectWithAnswerId(Boolean.TRUE.equals(collect.getRedirectWithAnswerId()));
         }
         // 4.2 复制结果页类型；选择跳转但地址不合法时，保持默认的感谢页
         if (ArrayUtil.contains(SurveyResultTypeEnum.ARRAYS, collect.getResultType())
@@ -344,8 +379,8 @@ public class SurveySettingUtils {
     /**
      * 截断并清洗提示文案
      */
-    private static String cleanMessage(String message) {
-        return SurveyContentUtils.cleanHtml(StrUtil.maxLength(message, MESSAGE_MAX_LENGTH));
+    private static String cleanMessage(String message, int maxLength) {
+        return SurveyContentUtils.cleanHtml(StrUtil.maxLength(message, maxLength));
     }
 
     /**
@@ -365,6 +400,8 @@ public class SurveySettingUtils {
                 .setAnonymous(survey.getAnonymous())
                 .setCollect(BeanUtils.toBean(collect, SurveySettingRespVO.Collect.class)
                         .setHasPassword(StrUtil.isNotEmpty(collect.getPassword()))
+                        .setSubmitConfirmEnabled(Boolean.TRUE.equals(collect.getSubmitConfirmEnabled()))
+                        .setRedirectWithAnswerId(isRedirectWithAnswerId(survey))
                         .setTempSaveEnabled(isTempSaveEnabled(survey)).setFillLastAnswer(isFillLastAnswer(survey)))
                 .setChannels(convertList(survey.getChannels(),
                         channel -> BeanUtils.toBean(channel, SurveySettingRespVO.Channel.class)))
@@ -417,6 +454,9 @@ public class SurveySettingUtils {
         if (SurveyResultTypeEnum.REDIRECT.getType().equals(collect.getResultType())
                 && !HttpUtils.isHttpUrl(collect.getRedirectUrl())) {
             throw exception(SETTING_INVALID, "跳转地址须以 http:// 或 https:// 开头");
+        }
+        if (!SurveyContentUtils.isValidUrl(collect.getResultImageUrl())) {
+            throw exception(SETTING_INVALID, "结果页配图地址须以 http://、https:// 或 / 开头");
         }
     }
 

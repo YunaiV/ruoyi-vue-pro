@@ -55,6 +55,10 @@ public class SurveyStyleConfig {
      */
     private String footerText;
     /**
+     * 提交按钮文案，纯文本；NULL 表示使用默认文案「提交」
+     */
+    private String submitButtonText;
+    /**
      * 是否显示题号
      */
     private Boolean showNumber;
