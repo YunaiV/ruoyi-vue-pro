@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.survey.service.survey;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
@@ -11,8 +12,10 @@ import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.framework.web.config.WebProperties;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyAiFormulaReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyAiGenerateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyAiGenerateRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyAiGenerateStreamRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyDraftSaveReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyPublishCheckRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyQuestionImportExcelVO;
@@ -80,6 +83,7 @@ import cn.iocoder.yudao.module.survey.service.group.SurveyGroupServiceImpl;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
 import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogServiceImpl;
+import cn.iocoder.yudao.module.survey.util.SurveyAiUtils;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
@@ -97,19 +101,24 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.AdditionalAnswers;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.part.ReasoningPart;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
+import reactor.core.publisher.Flux;
 
 import javax.sql.DataSource;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -2454,6 +2463,234 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         verifyNoInteractions(aiClient);
     }
 
+    @Test
+    public void testGenerateByAi_reqInvalid() {
+        // 调用，并断言：首次生成时，需求描述不能少于 10 个字符；调整现有题目时，不限制
+        assertAiReqInvalid(buildAiReqVO().setPrompt("精简到 8 道题"), "需求描述长度不能少于 10 个字符");
+        assertDoesNotThrow(() -> ValidationUtils.validate(buildAiReqVO().setPrompt("精简到 8 道题")
+                .setCurrentQuestions(Collections.nCopies(30, buildAiQuestion()))));
+
+        // 调用，并断言异常：现有题目超过 30 道、缺少题型、选项过长、内容过长
+        assertAiReqInvalid(buildAiReqVO().setCurrentQuestions(Collections.nCopies(31, buildAiQuestion())),
+                "现有题目不能超过 30 道");
+        assertAiReqInvalid(buildAiReqVO().setCurrentQuestions(Collections.singletonList(buildAiQuestion().setType(null))),
+                "题型不能为空");
+        assertAiReqInvalid(buildAiReqVO().setCurrentQuestions(Collections.singletonList(buildAiQuestion()
+                .setOptions(Collections.singletonList(StrUtil.repeat('男', 201))))), "选项长度不能超过 200 个字符");
+        assertAiReqInvalid(buildAiReqVO().setCurrentQuestions(Collections.nCopies(30, buildAiQuestion()
+                        .setTitle(StrUtil.repeat('题', 500)).setDescription(StrUtil.repeat('说', 500)))),
+                "现有题目的内容过长，请精简后重试");
+
+        // 调用，并断言异常：题型不存在
+        assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildAiReqVO()
+                .setCurrentQuestions(Collections.singletonList(buildAiQuestion().setType("unknown")))));
+    }
+
+    @Test
+    public void testGenerateByAiStream_success() {
+        // mock 方法：先返回思考内容，再分段返回正文，中间夹有空消息
+        mockAiConfig();
+        mockStream(Flux.just(buildReasoningMessage("先确定"), buildReasoningMessage("目标人群"), new AssistantMessage(""),
+                new AssistantMessage("```json\n{\"questions\":[{\"title\":\"建议<script>alert(1)</script>\","),
+                new AssistantMessage("\"type\":\"input_textarea\"}]}\n```")));
+
+        // 调用
+        List<CommonResult<SurveyAiGenerateStreamRespVO>> results = generateByAiStream(buildAiReqVO());
+        // 断言：思考内容与正文逐段返回，空消息被跳过
+        assertEquals(5, results.size());
+        assertEquals("先确定", results.get(0).getCheckedData().getReasoning());
+        assertNull(results.get(0).getCheckedData().getDelta());
+        assertEquals("目标人群", results.get(1).getCheckedData().getReasoning());
+        assertEquals("\"type\":\"input_textarea\"}]}\n```", results.get(3).getCheckedData().getDelta());
+        assertNull(results.get(3).getCheckedData().getReasoning());
+        assertFalse(results.get(3).getCheckedData().getFinished());
+        assertNull(results.get(3).getCheckedData().getQuestions());
+        // 断言：最后一段为清洗后的完整题目
+        SurveyAiGenerateStreamRespVO last = results.get(4).getCheckedData();
+        assertTrue(last.getFinished());
+        assertEquals(1, last.getQuestions().size());
+        assertEquals(SurveyQuestionTypeEnum.INPUT_TEXTAREA.getType(), last.getQuestions().get(0).getType());
+        assertFalse(last.getQuestions().get(0).getTitle().contains("<script"));
+        // 断言：不落库
+        assertEquals(0L, surveyMapper.selectCount());
+    }
+
+    @Test
+    public void testGenerateByAiStream_currentQuestions() {
+        // 准备参数：调整要求少于 10 个字符
+        SurveyAiGenerateReqVO reqVO = buildAiReqVO().setPrompt("精简到 1 道题")
+                .setCurrentQuestions(Arrays.asList(buildAiQuestion(), buildAiQuestion().setTitle("年龄")));
+        // mock 方法
+        mockAiConfig();
+        mockStream(Flux.just(new AssistantMessage("{\"questions\":[{\"title\":\"建议\",\"type\":\"input_textarea\"}]}")));
+
+        // 调用
+        List<CommonResult<SurveyAiGenerateStreamRespVO>> results = generateByAiStream(reqVO);
+        // 断言：返回调整后的题目
+        assertEquals(1, results.get(1).getCheckedData().getQuestions().size());
+        // 断言：使用调整的系统提示词，并带上现有题目
+        verify(aiClient).stream(any(), eq(SurveyAiUtils.QUESTIONS_REVISE_SYSTEM_PROMPT), eq("现有题目 JSON：\n"
+                + "[{\"type\":\"radio\",\"title\":\"性别\",\"required\":true,\"options\":[\"男\",\"女\"]},"
+                + "{\"type\":\"radio\",\"title\":\"年龄\",\"required\":true,\"options\":[\"男\",\"女\"]}]"
+                + "\n调整要求：\n精简到 1 道题"), any());
+    }
+
+    @Test
+    public void testGenerateByAiStream_callFail() {
+        // mock 方法：返回部分内容后中断
+        mockAiConfig();
+        mockStream(Flux.concat(Flux.just(new AssistantMessage("{\"questions\":[")),
+                Flux.error(new IllegalStateException("连接中断"))));
+
+        // 调用
+        List<CommonResult<SurveyAiGenerateStreamRespVO>> results = generateByAiStream(buildAiReqVO());
+        // 断言：已返回的内容保留，最后一段为错误结果
+        assertEquals(2, results.size());
+        assertEquals("{\"questions\":[", results.get(0).getCheckedData().getDelta());
+        assertEquals(AI_CALL_FAIL.getCode(), results.get(1).getCode());
+
+        // mock 方法：发起调用时失败
+        when(aiClient.stream(any(), any(), any(), any())).thenThrow(new IllegalStateException("连接超时"));
+
+        // 调用
+        results = generateByAiStream(buildAiReqVO());
+        // 断言
+        assertEquals(1, results.size());
+        assertEquals(AI_CALL_FAIL.getCode(), results.get(0).getCode());
+        assertEquals(AI_CALL_FAIL.getMsg(), results.get(0).getMsg());
+    }
+
+    @Test
+    public void testGenerateByAiStream_resultInvalid() {
+        // mock 方法
+        mockAiConfig();
+
+        // 调用，并断言：没有内容、内容被截断、题目不合法，均以错误结果结束
+        for (Flux<AssistantMessage> stream : Arrays.asList(Flux.<AssistantMessage>empty(),
+                Flux.just(new AssistantMessage("{\"questions\":[{\"title\":\"建议\"")),
+                Flux.just(new AssistantMessage("{\"questions\":[{\"title\":\"性别\",\"type\":\"radio\"}]}")))) {
+            mockStream(stream);
+            List<CommonResult<SurveyAiGenerateStreamRespVO>> results = generateByAiStream(buildAiReqVO());
+            assertEquals(AI_RESULT_INVALID.getCode(), results.get(results.size() - 1).getCode());
+        }
+    }
+
+    @Test
+    public void testGenerateByAiStream_cancel() {
+        // 准备参数
+        AtomicBoolean cancelled = new AtomicBoolean();
+        // mock 方法：返回一段后，一直不结束
+        mockAiConfig();
+        mockStream(Flux.concat(Flux.just(new AssistantMessage("{")), Flux.<AssistantMessage>never())
+                .doOnCancel(() -> cancelled.set(true)));
+
+        // 调用：收到第一段后取消订阅，即浏览器断开连接
+        CommonResult<SurveyAiGenerateStreamRespVO> result = surveyService.generateByAiStream(buildAiReqVO(), OWNER_ID)
+                .blockFirst(Duration.ofSeconds(5));
+        // 断言：取消会传递给模型的流
+        assertNotNull(result);
+        assertEquals("{", result.getCheckedData().getDelta());
+        assertTrue(cancelled.get());
+    }
+
+    @Test
+    public void testGenerateByAiStream_notAllowed() {
+        // mock 数据
+        Long id = createSurvey(buildSurvey());
+        // mock 方法
+        mockAiConfig();
+
+        // 调用，并断言异常：没有编辑权限，未订阅即抛出
+        assertThrows(ServiceException.class, () -> surveyService.generateByAiStream(buildAiReqVO().setId(id), OTHER_USER_ID));
+
+        // 调用，并断言异常：未启用
+        surveyProperties.getAi().setEnabled(false);
+        assertServiceException(() -> surveyService.generateByAiStream(buildAiReqVO(), OWNER_ID), AI_DISABLED);
+        // 断言：不访问模型
+        verifyNoInteractions(aiClient);
+    }
+
+    @Test
+    public void testGenerateFormulaByAi_success() {
+        // mock 数据
+        Long id = createSurvey(buildSurvey());
+        // 准备参数
+        SurveyAiFormulaReqVO reqVO = buildAiFormulaReqVO(id);
+        // mock 方法
+        mockAiConfig();
+        mockResult("{\"expression\":\"{q_1} * {q_2.r_1} + SUM({q_3.c_1})\"}");
+
+        // 调用
+        String expression = surveyService.generateFormulaByAi(reqVO, OWNER_ID).getExpression();
+        // 断言
+        assertEquals("{q_1} * {q_2.r_1} + SUM({q_3.c_1})", expression);
+        verify(aiClient).call(any(), eq(SurveyAiUtils.FORMULA_SYSTEM_PROMPT), eq("可引用内容 JSON：\n"
+                + "[{\"token\":\"{q_1}\",\"label\":\"单价\",\"list\":false},"
+                + "{\"token\":\"{q_2.r_1}\",\"label\":\"数量\",\"list\":false},"
+                + "{\"token\":\"{q_3.c_1}\",\"label\":\"运费\",\"list\":true}]"
+                + "\n计算需求：\n单价乘以数量再加运费"), any());
+    }
+
+    @Test
+    public void testGenerateFormulaByAi_resultInvalid() {
+        // mock 数据
+        Long id = createSurvey(buildSurvey());
+        // mock 方法
+        mockAiConfig();
+
+        // 调用，并断言异常：引用不在可引用范围内
+        mockResult("{\"expression\":\"{q_1} * {q_9}\"}");
+        assertServiceException(() -> surveyService.generateFormulaByAi(buildAiFormulaReqVO(id), OWNER_ID), AI_RESULT_INVALID);
+
+        // 调用，并断言异常：语法错误
+        mockResult("{\"expression\":\"{q_1} * \"}");
+        assertServiceException(() -> surveyService.generateFormulaByAi(buildAiFormulaReqVO(id), OWNER_ID), AI_RESULT_INVALID);
+    }
+
+    @Test
+    public void testGenerateFormulaByAi_callFail() {
+        // mock 数据
+        Long id = createSurvey(buildSurvey());
+        // mock 方法
+        mockAiConfig();
+        when(aiClient.call(any(), any(), any(), any())).thenThrow(new IllegalStateException("连接超时"));
+
+        // 调用，并断言异常
+        assertServiceException(() -> surveyService.generateFormulaByAi(buildAiFormulaReqVO(id), OWNER_ID), AI_CALL_FAIL);
+    }
+
+    @Test
+    public void testGenerateFormulaByAi_notAllowed() {
+        // mock 数据
+        Long id = createSurvey(buildSurvey());
+        // mock 方法
+        mockAiConfig();
+
+        // 调用，并断言异常：没有编辑权限
+        assertThrows(ServiceException.class, () -> surveyService.generateFormulaByAi(buildAiFormulaReqVO(id), OTHER_USER_ID));
+        // 断言：不访问模型
+        verifyNoInteractions(aiClient);
+    }
+
+    @Test
+    public void testGenerateFormulaByAi_reqInvalid() {
+        // 调用，并断言异常：没有可引用的题目
+        assertAiReqInvalid(buildAiFormulaReqVO(SURVEY_ID).setReferences(Collections.emptyList()), "可引用的题目不能为空");
+
+        // 调用，并断言异常：引用标记缺少花括号、层级过多
+        assertAiReqInvalid(buildAiFormulaReqVO(SURVEY_ID)
+                .setReferences(Collections.singletonList(buildAiReference("q_1", "单价", false))), "引用标记格式不正确");
+        assertAiReqInvalid(buildAiFormulaReqVO(SURVEY_ID)
+                .setReferences(Collections.singletonList(buildAiReference("{q.a.b.c}", "单价", false))), "引用标记格式不正确");
+    }
+
+    private static void assertAiReqInvalid(Object reqVO, String message) {
+        ConstraintViolationException exception = assertThrows(ConstraintViolationException.class,
+                () -> ValidationUtils.validate(reqVO));
+        assertEquals(Collections.singleton(message),
+                convertSet(exception.getConstraintViolations(), ConstraintViolation::getMessage));
+    }
+
     private Long createSurvey(SurveyDO survey) {
         surveyMapper.insert(survey);
         return survey.getId();
@@ -2744,6 +2981,33 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static SurveyAiGenerateReqVO buildAiReqVO() {
         return new SurveyAiGenerateReqVO().setPrompt("为餐饮门店设计一份顾客满意度问卷");
+    }
+
+    private static SurveyAiGenerateReqVO.Question buildAiQuestion() {
+        return new SurveyAiGenerateReqVO.Question().setType(SurveyQuestionTypeEnum.RADIO.getType()).setTitle("性别")
+                .setRequired(true).setOptions(Arrays.asList("男", "女"));
+    }
+
+    private void mockStream(Flux<AssistantMessage> stream) {
+        when(aiClient.stream(any(), any(), any(), any())).thenReturn(stream);
+    }
+
+    private List<CommonResult<SurveyAiGenerateStreamRespVO>> generateByAiStream(SurveyAiGenerateReqVO reqVO) {
+        return surveyService.generateByAiStream(reqVO, OWNER_ID).collectList().block(Duration.ofSeconds(5));
+    }
+
+    private static AssistantMessage buildReasoningMessage(String reasoning) {
+        return AssistantMessage.builder().content("").reasoning(ReasoningPart.of(reasoning)).build();
+    }
+
+    private static SurveyAiFormulaReqVO buildAiFormulaReqVO(Long surveyId) {
+        return new SurveyAiFormulaReqVO().setSurveyId(surveyId).setPrompt("单价乘以数量再加运费").setReferences(Arrays.asList(
+                buildAiReference("{q_1}", "单价", false), buildAiReference("{q_2.r_1}", "数量", false),
+                buildAiReference("{q_3.c_1}", "运费", true)));
+    }
+
+    private static SurveyAiFormulaReqVO.Reference buildAiReference(String token, String label, Boolean list) {
+        return new SurveyAiFormulaReqVO.Reference().setToken(token).setLabel(label).setList(list);
     }
 
 }

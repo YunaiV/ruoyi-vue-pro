@@ -7,14 +7,18 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.util.string.StrUtils;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyAiFormulaReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyAiFormulaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyAiGenerateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyAiGenerateRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyAiGenerateStreamRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyDraftSaveReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyPublishCheckRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyQuestionImportExcelVO;
@@ -69,9 +73,12 @@ import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -117,9 +124,13 @@ public class SurveyServiceImpl implements SurveyService {
     private static final String COPY_TITLE_SUFFIX = " - 副本";
 
     /**
-     * AI 生成题目的超时时间；一次输出整份问卷，需要等待较久
+     * AI 生成的超时时间；一次输出整份问卷，需要等待较久。流式生成时，为相邻两段内容的最长间隔
      */
     private static final Duration AI_TIMEOUT = Duration.ofSeconds(120);
+    /**
+     * AI 流式生成的总超时时间；持续有内容返回时，允许比同步生成更久
+     */
+    private static final Duration AI_STREAM_TIMEOUT = Duration.ofMinutes(5);
 
     @Resource
     private SurveyMapper surveyMapper;
@@ -843,26 +854,71 @@ public class SurveyServiceImpl implements SurveyService {
         return SurveyImportUtils.parseQuestionList(list);
     }
 
-    // ========== AI 生题 ==========
+    // ========== AI 生成 ==========
 
     @Override
     public SurveyAiGenerateRespVO generateByAi(SurveyAiGenerateReqVO reqVO, Long userId) {
-        // 1.1 校验问卷的编辑权限；新建问卷时没有编号，无需校验
-        if (reqVO.getId() != null) {
-            permissionService.validateSurveyWritable(reqVO.getId(), userId);
-        }
+        // 1. 校验
+        validateAiGenerate(reqVO, userId);
+
+        // 2. 调用模型
+        String text = callAi(SurveyAiUtils.getSystemPrompt(reqVO), SurveyAiUtils.buildUserPrompt(reqVO));
+
+        // 3. 严格解析，并转换为完整题目
+        return new SurveyAiGenerateRespVO().setQuestions(buildAiQuestions(SurveyAiUtils.parseQuestionList(text)));
+    }
+
+    @Override
+    public Flux<CommonResult<SurveyAiGenerateStreamRespVO>> generateByAiStream(SurveyAiGenerateReqVO reqVO, Long userId) {
+        // 1. 校验；在请求线程内完成，后续回调没有登录用户与租户上下文，不能访问数据库
+        validateAiGenerate(reqVO, userId);
+
+        // 2.1 调用模型，逐段返回正文与思考内容
+        SurveyProperties.Ai ai = surveyProperties.getAi();
+        StringBuffer content = new StringBuffer();
+        return Flux.defer(() -> aiClient.stream(ai, SurveyAiUtils.getSystemPrompt(reqVO),
+                        SurveyAiUtils.buildUserPrompt(reqVO), AI_STREAM_TIMEOUT))
+                .timeout(AI_TIMEOUT)
+                .map(this::buildAiStreamVO)
+                .filter(respVO -> respVO.getDelta() != null || respVO.getReasoning() != null)
+                .doOnNext(respVO -> content.append(StrUtil.nullToEmpty(respVO.getDelta())))
+                // 2.2 全部返回后，严格解析并转换为完整题目
+                .concatWith(Mono.fromSupplier(() -> new SurveyAiGenerateStreamRespVO().setFinished(true)
+                        .setQuestions(buildAiQuestions(SurveyAiUtils.parseQuestionList(content.toString())))))
+                .map(CommonResult::success)
+                // 2.3 响应已经开始，失败时返回错误结果，不能再抛给全局异常处理
+                .onErrorResume(ex -> Mono.just(buildAiStreamError(ai, ex)));
+    }
+
+    @Override
+    public SurveyAiFormulaRespVO generateFormulaByAi(SurveyAiFormulaReqVO reqVO, Long userId) {
+        // 1.1 校验问卷的编辑权限
+        permissionService.validateSurveyWritable(reqVO.getSurveyId(), userId);
         // 1.2 校验 AI 配置
         validateAiConfig();
 
         // 2. 调用模型
-        List<SurveyQuestionBuildReqBO> drafts = callAi(reqVO);
+        String text = callAi(SurveyAiUtils.FORMULA_SYSTEM_PROMPT, SurveyAiUtils.buildFormulaUserPrompt(reqVO));
 
-        // 3. 转换为完整题目
-        return new SurveyAiGenerateRespVO().setQuestions(buildAiQuestions(drafts));
+        // 3. 严格解析，并校验语法与引用
+        return new SurveyAiFormulaRespVO().setExpression(SurveyAiUtils.parseFormula(text, reqVO.getReferences()));
     }
 
     /**
-     * 校验已启用 AI 生题，且连接配置完整
+     * 校验能否使用 AI 生成题目
+     */
+    @VisibleForTesting
+    void validateAiGenerate(SurveyAiGenerateReqVO reqVO, Long userId) {
+        // 1. 校验问卷的编辑权限；新建问卷时没有编号，无需校验
+        if (reqVO.getId() != null) {
+            permissionService.validateSurveyWritable(reqVO.getId(), userId);
+        }
+        // 2. 校验 AI 配置
+        validateAiConfig();
+    }
+
+    /**
+     * 校验已启用 AI，且连接配置完整
      */
     @VisibleForTesting
     void validateAiConfig() {
@@ -876,20 +932,35 @@ public class SurveyServiceImpl implements SurveyService {
     }
 
     /**
-     * 调用模型，并解析返回的题目
+     * 调用模型，获得返回的文本
      */
-    private List<SurveyQuestionBuildReqBO> callAi(SurveyAiGenerateReqVO reqVO) {
-        // 1. 调用模型
+    private String callAi(String systemPrompt, String userPrompt) {
         SurveyProperties.Ai ai = surveyProperties.getAi();
-        String text;
         try {
-            text = aiClient.call(ai, SurveyAiUtils.QUESTIONS_SYSTEM_PROMPT, SurveyAiUtils.buildUserPrompt(reqVO), AI_TIMEOUT);
+            return aiClient.call(ai, systemPrompt, userPrompt, AI_TIMEOUT);
         } catch (Exception ex) {
             log.error("[callAi][地址({}) 模型({}) 调用失败]", ai.getBaseUrl(), ai.getModel(), ex);
             throw exception(AI_CALL_FAIL);
         }
-        // 2. 严格解析
-        return SurveyAiUtils.parseQuestionList(text);
+    }
+
+    /**
+     * 将模型返回的一段消息，转换为流式结果；没有新增内容的字段为空
+     */
+    private SurveyAiGenerateStreamRespVO buildAiStreamVO(AssistantMessage message) {
+        return new SurveyAiGenerateStreamRespVO().setDelta(StrUtil.emptyToNull(message.getText()))
+                .setReasoning(StrUtil.emptyToNull(SurveyAiUtils.getReasoningText(message))).setFinished(false);
+    }
+
+    /**
+     * 将流式生成的异常，转换为错误结果
+     */
+    private CommonResult<SurveyAiGenerateStreamRespVO> buildAiStreamError(SurveyProperties.Ai ai, Throwable ex) {
+        if (ex instanceof ServiceException) {
+            return CommonResult.error((ServiceException) ex);
+        }
+        log.error("[buildAiStreamError][地址({}) 模型({}) 流式调用失败]", ai.getBaseUrl(), ai.getModel(), ex);
+        return CommonResult.error(AI_CALL_FAIL);
     }
 
     /**

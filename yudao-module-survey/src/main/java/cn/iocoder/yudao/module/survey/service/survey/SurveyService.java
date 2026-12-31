@@ -1,9 +1,13 @@
 package cn.iocoder.yudao.module.survey.service.survey;
 
+import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyAiFormulaReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyAiFormulaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyAiGenerateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyAiGenerateRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyAiGenerateStreamRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyDraftSaveReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyPublishCheckRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyQuestionImportExcelVO;
@@ -28,6 +32,7 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyPortalRespBO;
 import jakarta.validation.Valid;
+import reactor.core.publisher.Flux;
 
 import java.util.Collection;
 import java.util.List;
@@ -353,7 +358,7 @@ public interface SurveyService {
      */
     SurveyQuestionImportRespVO parseQuestionExcel(Long id, List<SurveyQuestionImportExcelVO> list, Long userId);
 
-    // ========== AI 生题 ==========
+    // ========== AI 生成 ==========
 
     /**
      * AI 生成题目；只返回结果供预览，不保存
@@ -363,6 +368,26 @@ public interface SurveyService {
      * @return 题目
      */
     SurveyAiGenerateRespVO generateByAi(@Valid SurveyAiGenerateReqVO reqVO, Long userId);
+
+    /**
+     * AI 流式生成题目；只返回结果供预览，不保存
+     *
+     * 权限与配置不满足时直接抛出异常；开始生成后的失败，以错误结果作为最后一段返回
+     *
+     * @param reqVO 生成信息
+     * @param userId 用户编号
+     * @return 逐段返回的正文与思考内容，最后一段为完整题目
+     */
+    Flux<CommonResult<SurveyAiGenerateStreamRespVO>> generateByAiStream(@Valid SurveyAiGenerateReqVO reqVO, Long userId);
+
+    /**
+     * AI 生成公式；只返回结果供填入，不保存
+     *
+     * @param reqVO 公式需求
+     * @param userId 用户编号
+     * @return 公式
+     */
+    SurveyAiFormulaRespVO generateFormulaByAi(@Valid SurveyAiFormulaReqVO reqVO, Long userId);
 
     // ========== 供模块内其它 Service 调用，不校验权限 ==========
 

@@ -32,10 +32,12 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import reactor.core.publisher.Flux;
 
 import java.io.IOException;
 import java.util.Collections;
@@ -351,6 +353,20 @@ public class SurveyController {
     @PreAuthorize("@ss.hasAnyPermissions('survey:survey:create', 'survey:survey:update')")
     public CommonResult<SurveyAiGenerateRespVO> generateByAi(@Valid @RequestBody SurveyAiGenerateReqVO reqVO) {
         return success(surveyService.generateByAi(reqVO, getLoginUserId()));
+    }
+
+    @PostMapping(value = "/ai-generate-stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @Operation(summary = "AI 流式生成题目", description = "只返回生成结果，不保存；传入现有题目时，在其基础上调整")
+    @PreAuthorize("@ss.hasAnyPermissions('survey:survey:create', 'survey:survey:update')")
+    public Flux<CommonResult<SurveyAiGenerateStreamRespVO>> generateByAiStream(@Valid @RequestBody SurveyAiGenerateReqVO reqVO) {
+        return surveyService.generateByAiStream(reqVO, getLoginUserId());
+    }
+
+    @PostMapping("/ai-generate-formula")
+    @Operation(summary = "AI 生成公式", description = "只返回生成结果，不保存")
+    @PreAuthorize("@ss.hasPermission('survey:survey:update')")
+    public CommonResult<SurveyAiFormulaRespVO> generateFormulaByAi(@Valid @RequestBody SurveyAiFormulaReqVO reqVO) {
+        return success(surveyService.generateFormulaByAi(reqVO, getLoginUserId()));
     }
 
     // ========== VO 拼装 ==========

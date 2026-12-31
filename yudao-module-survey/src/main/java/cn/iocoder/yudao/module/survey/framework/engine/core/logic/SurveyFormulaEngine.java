@@ -42,7 +42,7 @@ public class SurveyFormulaEngine {
     /**
      * 引用语法：{题.行或项.列}，题目 Key 之后最多两级
      */
-    private static final String REFERENCE_REGEX = "\\{([a-zA-Z][a-zA-Z0-9_]{0,31}(?:\\.[a-zA-Z][a-zA-Z0-9_]{0,31}){0,2})}";
+    public static final String REFERENCE_REGEX = "\\{([a-zA-Z][a-zA-Z0-9_]{0,31}(?:\\.[a-zA-Z][a-zA-Z0-9_]{0,31}){0,2})}";
     /**
      * 引用语法的匹配模式
      */
