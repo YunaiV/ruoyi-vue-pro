@@ -14,8 +14,13 @@ import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
 import cn.iocoder.yudao.framework.datapermission.core.util.DataPermissionUtils;
 import cn.iocoder.yudao.framework.web.config.WebProperties;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerBatchRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerCreateReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerImportRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateStatusReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateStatusRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUploadReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyUploadRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
@@ -51,6 +56,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtil
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerFilterReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerSubmitReqBO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportExcelRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
@@ -59,6 +65,8 @@ import cn.iocoder.yudao.module.survey.service.survey.SurveyRespondentService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
 import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
+import cn.iocoder.yudao.module.survey.util.SurveyAnswerExportUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyAnswerImportUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyAnswerUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyContentUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyFileUtils;
@@ -93,6 +101,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -100,6 +109,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.INTERNAL_SERVER_ERROR;
@@ -113,7 +123,7 @@ import static cn.iocoder.yudao.module.survey.util.SurveyWebhookUtils.ACTION_REST
 import static cn.iocoder.yudao.module.survey.util.SurveyWebhookUtils.ACTION_UPDATE;
 
 /**
- * 答卷【写】Service 实现类：答卷作废、恢复与删除，以及公开填报与内部填报共用的附件上传、提交与修改
+ * 答卷【写】Service 实现类：答卷补录、编辑、导入、作废、恢复与删除，以及公开填报与内部填报共用的附件上传、提交与修改
  *
  * 答卷的写入方法按相同的顺序更新：问卷总量 → 答卷 → 填报对象 → 名额（按题目 Key、名额项 Key 排序）→ 投递日志。
  * 总量、填报次数与名额都用条件更新，影响 0 行即回滚
@@ -181,6 +191,195 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     // ========== 答卷管理 ==========
 
     @Override
+    public Long createAnswer(SurveyAnswerCreateReqVO createReqVO, Long userId) {
+        // 1. 校验
+        SurveyDO survey = permissionService.validateSurveyWritable(createReqVO.getSurveyId(), userId);
+        SurveyVersionDO version = validatePublishedVersion(survey);
+
+        // 2. 补录
+        return createAnswer(survey, version, createReqVO.getAnswers(), createReqVO.getChannelCode(),
+                createReqVO.getReviewRemark());
+    }
+
+    /**
+     * 校验问卷已发布，返回当前线上版本
+     */
+    @VisibleForTesting
+    SurveyVersionDO validatePublishedVersion(SurveyDO survey) {
+        validateSurveyPublished(survey);
+        return validateVersion(survey, survey.getVersion());
+    }
+
+    /**
+     * 校验问卷已发布；草稿没有线上版本，不能补录与上传
+     */
+    @VisibleForTesting
+    static void validateSurveyPublished(SurveyDO survey) {
+        if (survey.getVersion() == null || survey.getVersion() < 1) {
+            throw exception(SURVEY_NOT_PUBLISHED);
+        }
+    }
+
+    /**
+     * 校验答案并写入一份补录的答卷；不校验权限，由调用方负责
+     *
+     * @return 答卷编号
+     */
+    private Long createAnswer(SurveyDO survey, SurveyVersionDO version, Map<String, Object> answers,
+                              String channelCode, String reviewRemark) {
+        // 1. 校验答案，并以版本内容为准重算逻辑与得分
+        SurveyAnswerSubmitReqBO answerSubmitBO = buildAnswerSubmitBO(new SurveySubmitReqBO().setSurvey(survey)
+                .setClientAnswerId(IdUtil.fastSimpleUUID()).setVersion(version.getVersion()).setAnswers(answers)
+                .setChannelCode(channelCode).setAdminCreate(true), version);
+        // 操作人不是填写人，因此不记录身份与 IP；没有作答过程，因此不记录开始时间与用时
+        SurveyAnswerDO answer = answerSubmitBO.getAnswer().setStartTime(null).setDuration(null)
+                .setReviewRemark(StrUtil.emptyToNull(reviewRemark));
+
+        // 2. 落库
+        getSelf().createAnswerAndOccupy(answerSubmitBO);
+        return answer.getId();
+    }
+
+    @Override
+    public void updateAnswer(SurveyAnswerUpdateReqVO updateReqVO, Long userId) {
+        // 1. 校验
+        SurveyAnswerDO answer = answerQueryService.validateAnswerExists(updateReqVO.getId());
+        permissionService.validateSurveyWritable(answer.getSurveyId(), userId);
+
+        // 2. 在事务内读取最新的答卷，再校验状态与答案
+        getSelf().updateAnswer(answer.getSurveyId(), answer.getId(),
+                latestAnswer -> buildUpdateAnswer(latestAnswer, updateReqVO));
+    }
+
+    /**
+     * 按答卷所属版本重新校验、清洗与计分，构建需要更新的答卷
+     *
+     * @param answer 最新的答卷
+     */
+    private SurveyAnswerDO buildUpdateAnswer(SurveyAnswerDO answer, SurveyAnswerUpdateReqVO updateReqVO) {
+        if (ObjUtil.notEqual(answer.getStatus(), SurveyAnswerStatusEnum.VALID.getStatus())) {
+            throw exception(ANSWER_UPDATE_NOT_VALID);
+        }
+        // 1.1 校验答案；随机编号沿用原值，不接受前端传入的编号
+        SurveySchema schema = versionService.getSchema(answer.getSurveyId(), answer.getVersion());
+        List<SurveyQuestion> randomNumberQuestions = filterList(schema.getQuestions(), SurveyAnswerUpdateServiceImpl::isRandomNumber);
+        Map<String, Object> rawAnswers = removeRandomNumbers(schema, updateReqVO.getAnswers());
+        randomNumberQuestions.forEach(question ->
+                rawAnswers.put(question.getKey(), answer.getAnswers().get(question.getKey())));
+        SurveyEvaluateResult result = SurveyLogicEngine.evaluate(schema, rawAnswers);
+        validateAnswers(schema, result, rawAnswers);
+        if (SurveyLogicEngine.FINISH_SCREEN.equals(result.getFinish())) {
+            throw exception(ANSWER_UPDATE_SCREENED);
+        }
+        // 1.2 校验成员、部门；没有修改的沿用原名称，已离职或停用时不影响编辑其它题目
+        Map<String, Object> answers = SurveyAnswerEngine.clean(schema, result, rawAnswers);
+        fillOrganizationNames(schema, answers, answer.getAnswers());
+        // 1.3 只有新选择的预约时段需要校验是否截止
+        optionQuotaService.validateBookingNotExpired(schema, answers, CollUtil.subtractToList(
+                SurveySlotKeyUtils.build(schema, answers), SurveySlotKeyUtils.build(schema, answer.getAnswers())));
+        // 1.4 修改后才显示的随机编号题，补充生成编号
+        for (SurveyQuestion question : randomNumberQuestions) {
+            if (result.getVisibleKeys().contains(question.getKey()) && answers.get(question.getKey()) == null) {
+                answers.put(question.getKey(), generateRandomNumber(answer.getSurveyId(), question, LocalDate.now()));
+            }
+        }
+
+        // 2. 重新计分
+        SurveyAnswerDO updateObj = new SurveyAnswerDO().setAnswers(answers).setReviewRemark(updateReqVO.getReviewRemark());
+        SurveyScoreResult score = SurveyScoreEngine.score(schema, result, answers);
+        if (score != null) {
+            updateObj.setTotalScore(score.getTotal()).setDimensionScores(score.getDimensions());
+        }
+        return updateObj;
+    }
+
+    @Override
+    public SurveyUploadRespVO uploadFile(SurveyAnswerUploadReqVO uploadReqVO, Long userId) {
+        // 1. 校验
+        SurveyDO survey = permissionService.validateSurveyWritable(uploadReqVO.getSurveyId(), userId);
+        validateSurveyPublished(survey);
+
+        // 2. 上传
+        return uploadFile(survey, uploadReqVO.getVersion(), uploadReqVO.getQuestionKey(), uploadReqVO.getFile());
+    }
+
+    @Override
+    public SurveyExportExcelRespBO getImportTemplate(Long surveyId, Long userId) {
+        // 1. 校验
+        SurveyDO survey = permissionService.validateSurveyWritable(surveyId, userId);
+        Map<String, SurveyQuestion> headQuestionMap = getImportQuestionMap(survey, validatePublishedVersion(survey));
+
+        // 2. 第 1 行为表头，第 2 行为填写说明
+        return new SurveyExportExcelRespBO(SurveyAnswerExportUtils.buildFilename(survey, "答卷导入模板", ".xlsx"),
+                SurveyAnswerImportUtils.buildHeads(headQuestionMap),
+                Collections.singletonList(SurveyAnswerImportUtils.buildHintRow(headQuestionMap)));
+    }
+
+    /**
+     * 获得支持导入的题目，没有时抛出异常
+     *
+     * @return 题目 Map，Key 为表头文案
+     */
+    private Map<String, SurveyQuestion> getImportQuestionMap(SurveyDO survey, SurveyVersionDO version) {
+        Map<String, SurveyQuestion> headQuestionMap = SurveyAnswerImportUtils.getHeadQuestionMap(
+                versionService.getSchema(survey.getId(), version.getVersion()));
+        if (CollUtil.isEmpty(headQuestionMap)) {
+            throw exception(IMPORT_QUESTION_EMPTY);
+        }
+        return headQuestionMap;
+    }
+
+    @Override
+    public SurveyAnswerImportRespVO importAnswerList(Long surveyId, MultipartFile file, Long userId) {
+        // 1.1 校验权限与版本
+        SurveyDO survey = permissionService.validateSurveyWritable(surveyId, userId);
+        SurveyVersionDO version = validatePublishedVersion(survey);
+        Map<String, SurveyQuestion> headQuestionMap = getImportQuestionMap(survey, version);
+        // 1.2 读取文件；第 1 行为表头
+        List<SurveyAnswerImportUtils.ImportRow> rows = SurveyAnswerImportUtils.readRows(readImportFile(file));
+        Map<Integer, SurveyQuestion> columnMap = SurveyAnswerImportUtils.parseHeadRow(headQuestionMap, rows.get(0));
+
+        // 2. 逐行补录，每行独立事务
+        SurveyAnswerImportRespVO respVO = new SurveyAnswerImportRespVO();
+        respVO.setTotalCount(rows.size() - 1);
+        for (SurveyAnswerImportUtils.ImportRow row : CollUtil.sub(rows, 1, rows.size())) {
+            try {
+                createAnswer(survey, version, SurveyAnswerImportUtils.parseAnswers(columnMap, row), null, null);
+                respVO.setSuccessCount(respVO.getSuccessCount() + 1);
+            } catch (ServiceException e) {
+                respVO.getFailures().add(new SurveyAnswerImportRespVO.Failure(row.getRowNum(), e.getMessage()));
+            } catch (Exception e) {
+                // 前面的行已经提交，不能让一行的意外错误丢掉整批结果
+                log.error("[importAnswerList][surveyId({}) rowNum({}) 导入答卷失败]", surveyId, row.getRowNum(), e);
+                respVO.getFailures().add(new SurveyAnswerImportRespVO.Failure(row.getRowNum(), INTERNAL_SERVER_ERROR.getMsg()));
+            }
+        }
+        respVO.setFailureCount(respVO.getFailures().size());
+        return respVO;
+    }
+
+    /**
+     * 校验导入文件的类型、大小与内容，并返回文件内容
+     */
+    @SneakyThrows
+    private byte[] readImportFile(MultipartFile file) {
+        String extension = StrUtil.nullToEmpty(FileUtil.extName(file.getOriginalFilename())).toLowerCase();
+        if (!StrUtil.equalsAny(extension, "xlsx", "xls")) {
+            throw exception(IMPORT_FILE_INVALID, "只支持 .xlsx、.xls 文件");
+        }
+        if (file.isEmpty()) {
+            throw exception(IMPORT_FILE_INVALID, "文件内容为空");
+        }
+        Integer maxUploadMb = answerQueryService.getMaxUploadMb();
+        if (file.getSize() > maxUploadMb * 1024L * 1024L) {
+            throw exception(IMPORT_FILE_INVALID, "文件不能超过 " + maxUploadMb + " MB");
+        }
+        byte[] content = IoUtil.readBytes(file.getInputStream());
+        SurveyFileUtils.validateFileContent(extension, content);
+        return content;
+    }
+
+    @Override
     public SurveyAnswerUpdateStatusRespVO updateAnswerStatusList(SurveyAnswerUpdateStatusReqVO updateReqVO, Long userId) {
         // 1. 先由答卷查出问卷，再逐个问卷鉴权；任一问卷无权限时整批拒绝
         List<SurveyAnswerDO> answers = answerMapper.selectSimpleListByIds(updateReqVO.getIds());
@@ -227,6 +426,80 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     }
 
     @Override
+    public void restoreRecycledAnswer(Long id, Long userId) {
+        // 1. 校验
+        SurveyAnswerDO answer = validateRecycledAnswerExists(id);
+        permissionService.validateSurveyOwner(answer.getSurveyId(), userId);
+
+        // 2. 恢复
+        getSelf().restoreRecycledAnswerAndOccupy(answer);
+    }
+
+    @Override
+    public SurveyAnswerBatchRespVO restoreRecycledAnswerList(Collection<Long> ids, Long userId) {
+        return processRecycledAnswerList(ids, userId, answer -> getSelf().restoreRecycledAnswerAndOccupy(answer));
+    }
+
+    @Override
+    public void purgeRecycledAnswer(Long id, Long userId) {
+        // 1. 校验
+        SurveyAnswerDO answer = validateRecycledAnswerExists(id);
+        permissionService.validateSurveyOwner(answer.getSurveyId(), userId);
+
+        // 2. 彻底删除
+        getSelf().purgeRecycledAnswerAndLog(id);
+    }
+
+    @Override
+    public SurveyAnswerBatchRespVO purgeRecycledAnswerList(Collection<Long> ids, Long userId) {
+        return processRecycledAnswerList(ids, userId, answer -> getSelf().purgeRecycledAnswerAndLog(answer.getId()));
+    }
+
+    /**
+     * 校验答卷在回收站中
+     */
+    @VisibleForTesting
+    SurveyAnswerDO validateRecycledAnswerExists(Long id) {
+        SurveyAnswerDO answer = CollUtil.getFirst(answerMapper.selectRecycleListByIds(Collections.singleton(id)));
+        if (answer == null) {
+            throw exception(ANSWER_NOT_RECYCLED);
+        }
+        return answer;
+    }
+
+    /**
+     * 逐份处理回收站中的答卷，单份失败不影响其它
+     *
+     * @param consumer 处理逻辑，须经代理对象调用，使每份独立事务
+     */
+    private SurveyAnswerBatchRespVO processRecycledAnswerList(Collection<Long> ids, Long userId,
+                                                              Consumer<SurveyAnswerDO> consumer) {
+        // 1. 先由答卷查出问卷，再逐个问卷鉴权；任一问卷无权限时整批拒绝
+        Map<Long, SurveyAnswerDO> answerMap = convertMap(answerMapper.selectRecycleListByIds(ids), SurveyAnswerDO::getId);
+        convertSet(answerMap.values(), SurveyAnswerDO::getSurveyId).forEach(surveyId ->
+                permissionService.validateSurveyOwner(surveyId, userId));
+        // 2. 逐份处理
+        SurveyAnswerBatchRespVO respVO = new SurveyAnswerBatchRespVO();
+        for (Long id : new TreeSet<>(ids)) {
+            try {
+                SurveyAnswerDO answer = answerMap.get(id);
+                if (answer == null) {
+                    throw exception(ANSWER_NOT_RECYCLED);
+                }
+                consumer.accept(answer);
+                respVO.setSuccess(respVO.getSuccess() + 1);
+            } catch (ServiceException e) {
+                respVO.getFailures().add(new SurveyAnswerBatchRespVO.Failure(id, e.getMessage()));
+            } catch (Exception e) {
+                // 前面的答卷已经提交，不能让一份的意外错误丢掉整批结果
+                log.error("[processRecycledAnswerList][id({}) 处理答卷失败]", id, e);
+                respVO.getFailures().add(new SurveyAnswerBatchRespVO.Failure(id, INTERNAL_SERVER_ERROR.getMsg()));
+            }
+        }
+        return respVO;
+    }
+
+    @Override
     public void deleteAnswerListBySurveyId(Long surveyId) {
         answerMapper.deleteListBySurveyId(surveyId);
     }
@@ -268,6 +541,38 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         }
         // 4. 占用名额，写入投递日志
         optionQuotaService.updateQuotaUsedCount(survey.getId(), submitBO.getSchema(), answer.getAnswers(),
+                Collections.emptyList(), submitBO.getSlots());
+        webhookLogService.createWebhookLogList(survey, answer, SurveyWebhookEventEnum.ANSWER_SUBMIT, ACTION_CREATE);
+    }
+
+    /**
+     * 写入后台补录的答卷：在一个事务内写入答卷与投递日志，更新名额与回收数量
+     *
+     * 与 {@link #submitAnswer(SurveyAnswerSubmitReqBO)} 的区别：不校验收集状态，没有填报对象，也不核销短信验证码
+     *
+     * @param submitBO 提交上下文
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void createAnswerAndOccupy(SurveyAnswerSubmitReqBO submitBO) {
+        Long surveyId = submitBO.getSurvey().getId();
+        SurveyAnswerDO answer = submitBO.getAnswer();
+        boolean screened = SurveyAnswerStatusEnum.SCREENED.getStatus().equals(answer.getStatus());
+        // 1. 有效答卷将总量加 1，同时与其它提交排队；再确认问卷没有被删除，匿名设置也没有变化
+        if (!screened) {
+            surveyService.updateAnswerCountForCreate(surveyId);
+        }
+        SurveyDO survey = surveyService.validateSurveyExists(surveyId);
+        validateVersion(survey, answer.getVersion());
+        // 2. 校验答案不可重复，生成随机编号，写入答卷；甄别淘汰不占名额、不推送
+        if (screened) {
+            answerMapper.insert(answer);
+            return;
+        }
+        validateNotRepeat(surveyId, submitBO.getSchema(), answer.getAnswers(), null);
+        fillRandomNumbers(submitBO);
+        answerMapper.insert(answer);
+        // 3. 占用名额，写入投递日志
+        optionQuotaService.updateQuotaUsedCount(surveyId, submitBO.getSchema(), answer.getAnswers(),
                 Collections.emptyList(), submitBO.getSlots());
         webhookLogService.createWebhookLogList(survey, answer, SurveyWebhookEventEnum.ANSWER_SUBMIT, ACTION_CREATE);
     }
@@ -350,7 +655,11 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         optionQuotaService.updateQuotaUsedCount(surveyId, schema, updateObj.getAnswers(),
                 SurveySlotKeyUtils.build(schema, answer.getAnswers()),
                 SurveySlotKeyUtils.build(schema, updateObj.getAnswers()));
-        answerMapper.updateById(updateObj);
+        int updateCount = answerMapper.updateByIdAndStatus(updateObj, answer.getStatus());
+        if (updateCount == 0) {
+            // 答卷已被作废或删除，名额已经释放，须整体回滚
+            throw exception(ANSWER_STATUS_CHANGED);
+        }
         // 3. 写入投递日志
         webhookLogService.createWebhookLogList(survey, answerMapper.selectById(id),
                 SurveyWebhookEventEnum.ANSWER_UPDATE, ACTION_UPDATE);
@@ -447,7 +756,21 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
                 || !updateStatus(answer, SurveyAnswerStatusEnum.VALID, remark)) {
             return false;
         }
-        // 2.1 重新登记填报次数
+        // 2.1 重新登记填报次数，占用名额
+        occupyAnswer(survey, answer, versionService.getSchema(answer.getSurveyId(), answer.getVersion()));
+        // 2.2 总量加 1
+        surveyService.updateAnswerCountForRestore(answer.getSurveyId());
+        // 3. 写入投递日志
+        webhookLogService.createWebhookLogList(survey, answer,
+                SurveyWebhookEventEnum.ANSWER_STATUS_CHANGE, ACTION_RESTORE);
+        return true;
+    }
+
+    /**
+     * 恢复答卷时，重新登记填报次数并占用名额；不足时抛出异常。总量由调用方更新
+     */
+    private void occupyAnswer(SurveyDO survey, SurveyAnswerDO answer, SurveySchema schema) {
+        // 1. 填报次数加 1；公开访问与后台补录的答卷没有填报对象
         if (answer.getRespondentId() != null) {
             Long respondentId = respondentService.increaseSubmitCountForRestore(survey, answer.getRespondentId(), answer.getUserId());
             // 原对象已移除时，会关联到同一员工的新对象
@@ -456,16 +779,62 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
                 answer.setRespondentId(respondentId);
             }
         }
-        // 2.2 重新占用名额
-        SurveySchema schema = versionService.getSchema(answer.getSurveyId(), answer.getVersion());
+        // 2. 占用名额
         optionQuotaService.updateQuotaUsedCount(answer.getSurveyId(), schema, answer.getAnswers(),
                 Collections.emptyList(), SurveySlotKeyUtils.build(schema, answer.getAnswers()));
-        // 2.3 总量加 1
-        surveyService.updateAnswerCountForRestore(answer.getSurveyId());
-        // 3. 写入投递日志
+    }
+
+    /**
+     * 从回收站恢复答卷；有效答卷重新占用填报次数、名额与回收数量，作废与甄别淘汰的答卷只恢复记录
+     *
+     * @param recycledAnswer 回收站中的答卷；须在事务外查询，否则查重时会读到更新问卷之前的旧数据
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void restoreRecycledAnswerAndOccupy(SurveyAnswerDO recycledAnswer) {
+        Long id = recycledAnswer.getId();
+        Long surveyId = recycledAnswer.getSurveyId();
+        boolean valid = SurveyAnswerStatusEnum.VALID.getStatus().equals(recycledAnswer.getStatus());
+        // 1. 有效答卷将总量加 1，同时与其它提交排队
+        if (valid) {
+            surveyService.updateAnswerCountForRestore(surveyId);
+        }
+        SurveyDO survey = surveyService.validateSurveyExists(surveyId);
+
+        // 2. 恢复答卷；删除后填写人可能用同一个提交标识重新提交过，不能同时存在两份
+        if (answerMapper.selectIdBySurveyIdAndClientAnswerId(surveyId, recycledAnswer.getClientAnswerId()) != null) {
+            throw exception(ANSWER_RESTORE_EXISTS);
+        }
+        int updateCount = answerMapper.restoreByIdAndStatus(id, recycledAnswer.getStatus());
+        if (updateCount == 0) {
+            throw exception(ANSWER_NOT_RECYCLED);
+        }
+        if (!valid) {
+            return;
+        }
+
+        // 3. 校验答案不可重复，重新登记填报次数、占用名额
+        SurveyAnswerDO answer = answerQueryService.validateAnswerExists(id);
+        SurveySchema schema = versionService.getSchema(surveyId, answer.getVersion());
+        validateNotRepeat(surveyId, schema, answer.getAnswers(), id);
+        occupyAnswer(survey, answer, schema);
+
+        // 4. 写入投递日志
         webhookLogService.createWebhookLogList(survey, answer,
                 SurveyWebhookEventEnum.ANSWER_STATUS_CHANGE, ACTION_RESTORE);
-        return true;
+    }
+
+    /**
+     * 物理删除回收站中的答卷及其投递日志；占用在移入回收站时已经释放
+     *
+     * @param id 答卷编号
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void purgeRecycledAnswerAndLog(Long id) {
+        int deleteCount = answerMapper.deleteRecycledById(id);
+        if (deleteCount == 0) {
+            throw exception(ANSWER_NOT_RECYCLED);
+        }
+        webhookLogService.deleteWebhookLogListByAnswerId(id);
     }
 
     /**
@@ -482,7 +851,7 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     }
 
     /**
-     * 删除答卷，释放全部占用；不校验权限，由调用方负责
+     * 删除答卷，移入回收站，并释放全部占用；不校验权限，由调用方负责
      *
      * @param id 答卷编号
      */
@@ -643,7 +1012,8 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         SurveyDO survey = submitBO.getSurvey();
         // 1.1 公开填报不支持成员、部门选择题；问卷发布后仍可修改访问模式，因此提交时再次校验
         SurveySchema schema = versionService.getSchema(survey.getId(), version.getVersion());
-        if (submitBO.getUserId() == null && SurveySchemaUtils.hasOrganizationSelect(schema)) {
+        if (submitBO.getUserId() == null && !Boolean.TRUE.equals(submitBO.getAdminCreate())
+                && SurveySchemaUtils.hasOrganizationSelect(schema)) {
             throw exception(SHARE_QUESTION_NOT_SUPPORTED);
         }
         // 1.2 校验答案；自动提交时不要求答完，只剔除不合法的答案
@@ -655,14 +1025,11 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         }
         SurveyEvaluateResult result = SurveyLogicEngine.evaluate(schema, rawAnswers);
         if (!autoSubmit) {
-            SurveyAnswerError error = CollUtil.getFirst(SurveyAnswerEngine.validate(schema, result, rawAnswers));
-            if (error != null) {
-                throw exception(ANSWER_INVALID, error.getMessage());
-            }
+            validateAnswers(schema, result, rawAnswers);
         }
         Map<String, Object> answers = SurveyAnswerEngine.clean(schema, result, rawAnswers);
         // 1.3 校验成员、部门，并以真实名称作为快照
-        fillOrganizationNames(schema, answers);
+        fillOrganizationNames(schema, answers, Collections.emptyMap());
         // 2. 组装答卷；甄别淘汰不计分、不占名额
         boolean screened = SurveyLogicEngine.FINISH_SCREEN.equals(result.getFinish());
         LocalDateTime now = LocalDateTime.now();
@@ -687,6 +1054,17 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         List<SurveySlot> slots = SurveySlotKeyUtils.build(schema, answers);
         optionQuotaService.validateBookingNotExpired(schema, answers, slots);
         return answerSubmitBO.setSlots(slots);
+    }
+
+    /**
+     * 校验可见题的答案，提示首个错误
+     */
+    @VisibleForTesting
+    static void validateAnswers(SurveySchema schema, SurveyEvaluateResult result, Map<String, Object> answers) {
+        SurveyAnswerError error = CollUtil.getFirst(SurveyAnswerEngine.validate(schema, result, answers));
+        if (error != null) {
+            throw exception(ANSWER_INVALID, error.getMessage());
+        }
     }
 
     /**
@@ -748,8 +1126,10 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
 
     /**
      * 校验所选的成员、部门存在且已启用，并用真实名称覆盖快照，不信任前端传入的名称
+     *
+     * @param oldAnswers 修改前的答案，所选编号没有变化的题目沿用原快照；新提交时为空
      */
-    private void fillOrganizationNames(SurveySchema schema, Map<String, Object> answers) {
+    private void fillOrganizationNames(SurveySchema schema, Map<String, Object> answers, Map<String, Object> oldAnswers) {
         Map<Long, String> userNames = getOrganizationNameMap(schema, answers, SurveyQuestionTypeEnum.USER_SELECT);
         Map<Long, String> deptNames = getOrganizationNameMap(schema, answers, SurveyQuestionTypeEnum.DEPT_SELECT);
         for (SurveyQuestion question : schema.getQuestions()) {
@@ -761,6 +1141,11 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
             boolean user = type == SurveyQuestionTypeEnum.USER_SELECT;
             Map<Long, String> names = user ? userNames : deptNames;
             List<Long> ids = getOrganizationIds(question, answer);
+            Object oldAnswer = oldAnswers.get(question.getKey());
+            if (ids.equals(getOrganizationIds(question, oldAnswer))) {
+                answers.put(question.getKey(), oldAnswer);
+                continue;
+            }
             if (!names.keySet().containsAll(ids)) {
                 throw exception(ANSWER_ORGANIZATION_INVALID,
                         SurveySlotUtils.getQuestionNumber(schema, answers, question.getKey()), user ? "成员" : "部门");

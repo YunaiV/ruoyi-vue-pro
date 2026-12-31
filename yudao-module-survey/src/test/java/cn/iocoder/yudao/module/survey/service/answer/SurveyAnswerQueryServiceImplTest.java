@@ -18,6 +18,8 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerCol
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerDetailRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerExportReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerPageReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRecyclePageReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRecycleRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerPageReqVO;
@@ -71,10 +73,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import javax.sql.DataSource;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
@@ -119,6 +123,8 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @Resource
     private SurveyAnswerMapper answerMapper;
+    @Resource
+    private DataSource dataSource;
     @Resource
     private SurveyAnswerDraftRedisDAO answerDraftRedisDAO;
     @Resource
@@ -198,6 +204,85 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals("湖北省 襄阳市", page.getList().get(0).getIpRegion());
         assertEquals("Windows", page.getList().get(0).getOs());
         assertEquals("Chrome", page.getList().get(0).getBrowser());
+    }
+
+    @Test
+    public void testGetAnswerRecyclePage_success() {
+        // mock 数据：3 份在回收站，其中 2 份的删除时间相同
+        SurveyAnswerDO first = insertRecycledAnswer(buildAnswer(VERSION), SUBMIT_TIME.plusDays(1));
+        SurveyAnswerDO second = insertRecycledAnswer(buildAnswer(VERSION).setStatus(SurveyAnswerStatusEnum.INVALID.getStatus()),
+                SUBMIT_TIME.plusDays(1));
+        SurveyAnswerDO third = insertRecycledAnswer(buildAnswer(VERSION).setEndTime(SUBMIT_TIME.minusDays(5)),
+                SUBMIT_TIME.plusDays(2));
+        insertAnswer(buildAnswer(VERSION)); // 未删除
+        insertRecycledAnswer(buildAnswer(VERSION).setSurveyId(2048L), SUBMIT_TIME); // 其它问卷
+        TenantUtils.execute(OTHER_TENANT_ID, () -> { // 其它租户
+            insertRecycledAnswer(buildAnswer(VERSION), SUBMIT_TIME);
+        });
+
+        // 调用，并断言：按删除时间倒序，相同时按编号倒序
+        PageResult<SurveyAnswerRecycleRespVO> page = answerQueryService.getAnswerRecyclePage(buildRecyclePageReqVO(), USER_ID);
+        assertEquals(3L, page.getTotal());
+        assertEquals(Arrays.asList(third.getId(), second.getId(), first.getId()),
+                convertList(page.getList(), SurveyAnswerRecycleRespVO::getId));
+        assertEquals(SUBMIT_TIME.plusDays(2), page.getList().get(0).getDeleteTime());
+        assertEquals("芋艿", page.getList().get(2).getUserName());
+        assertEquals("一般", page.getList().get(2).getLevelName());
+        verify(permissionService).validateSurveyOwner(eq(SURVEY_ID), eq(USER_ID));
+
+        // 调用，并断言：分页
+        SurveyAnswerRecyclePageReqVO pageReqVO = buildRecyclePageReqVO();
+        pageReqVO.setPageNo(2);
+        pageReqVO.setPageSize(2);
+        page = answerQueryService.getAnswerRecyclePage(pageReqVO, USER_ID);
+        assertEquals(3L, page.getTotal());
+        assertEquals(Collections.singletonList(first.getId()), convertList(page.getList(), SurveyAnswerRecycleRespVO::getId));
+
+        // 调用，并断言：按状态、提交时间筛选
+        page = answerQueryService.getAnswerRecyclePage(buildRecyclePageReqVO()
+                .setStatus(SurveyAnswerStatusEnum.INVALID.getStatus()), USER_ID);
+        assertEquals(Collections.singletonList(second.getId()), convertList(page.getList(), SurveyAnswerRecycleRespVO::getId));
+        page = answerQueryService.getAnswerRecyclePage(buildRecyclePageReqVO().setEndTime(
+                new LocalDateTime[]{SUBMIT_TIME.minusDays(6), SUBMIT_TIME.minusDays(4)}), USER_ID);
+        assertEquals(Collections.singletonList(third.getId()), convertList(page.getList(), SurveyAnswerRecycleRespVO::getId));
+    }
+
+    @Test
+    public void testGetAnswerRecyclePage_anonymous() {
+        // mock 数据
+        mockAnonymous(true);
+        insertRecycledAnswer(buildAnswer(VERSION).setAnonymous(true), SUBMIT_TIME);
+
+        // 调用：时间按天取整，不能借精确时间定位填写人
+        PageResult<SurveyAnswerRecycleRespVO> page = answerQueryService.getAnswerRecyclePage(buildRecyclePageReqVO()
+                .setEndTime(new LocalDateTime[]{SUBMIT_TIME.plusHours(1), SUBMIT_TIME.plusHours(2)}), USER_ID);
+        // 断言
+        assertEquals(1L, page.getTotal());
+        assertAnonymous(page.getList().get(0));
+    }
+
+    @Test
+    public void testGetAnsweredRespondentIds() {
+        // mock 数据：有效、作废与回收站中的答卷，以及其它问卷的答卷
+        insertAnswer(buildAnswer(VERSION).setRespondentId(1L));
+        insertAnswer(buildAnswer(VERSION).setRespondentId(2L).setStatus(SurveyAnswerStatusEnum.INVALID.getStatus()));
+        insertRecycledAnswer(buildAnswer(VERSION).setRespondentId(3L), SUBMIT_TIME);
+        insertAnswer(buildAnswer(VERSION).setRespondentId(4L).setSurveyId(2048L));
+
+        // 调用，并断言：作废与回收站中的答卷还可以恢复，同样算作已引用
+        assertEquals(new HashSet<>(Arrays.asList(1L, 2L, 3L)),
+                answerQueryService.getAnsweredRespondentIds(SURVEY_ID, Arrays.asList(1L, 2L, 3L, 4L, 5L)));
+    }
+
+    @Test
+    public void testGetAnswerRecyclePage_noPermission() {
+        // mock 方法
+        when(permissionService.validateSurveyOwner(eq(SURVEY_ID), eq(USER_ID)))
+                .thenThrow(exception(SURVEY_NO_PERMISSION));
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerQueryService.getAnswerRecyclePage(buildRecyclePageReqVO(), USER_ID),
+                SURVEY_NO_PERMISSION);
     }
 
     @Test
@@ -1443,6 +1528,21 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
     private SurveyAnswerDO insertAnswer(SurveyAnswerDO answer) {
         answerMapper.insert(answer);
         return answer;
+    }
+
+    /**
+     * 插入回收站中的答卷，并指定删除时间
+     */
+    private SurveyAnswerDO insertRecycledAnswer(SurveyAnswerDO answer, LocalDateTime deleteTime) {
+        answer.setUpdateTime(deleteTime);
+        answerMapper.insert(answer);
+        new JdbcTemplate(dataSource).update("UPDATE survey_answer SET deleted = TRUE, update_time = ? WHERE id = ?",
+                deleteTime, answer.getId());
+        return answer;
+    }
+
+    private static SurveyAnswerRecyclePageReqVO buildRecyclePageReqVO() {
+        return new SurveyAnswerRecyclePageReqVO().setSurveyId(SURVEY_ID);
     }
 
     private static SurveyAnswerPageReqVO buildPageReqVO(String filters) {

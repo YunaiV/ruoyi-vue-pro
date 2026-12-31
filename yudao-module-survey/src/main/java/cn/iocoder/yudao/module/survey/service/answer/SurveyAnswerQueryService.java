@@ -5,6 +5,8 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerCol
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerDetailRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerExportReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerPageReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRecyclePageReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRecycleRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuotaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
@@ -76,6 +78,15 @@ public interface SurveyAnswerQueryService {
      * @return 题目列列表
      */
     List<SurveyAnswerColumnRespVO> getAnswerColumnList(Long surveyId, Long userId);
+
+    /**
+     * 获得回收站的答卷分页，最近删除的排在最前；仅负责人或管理员可查看
+     *
+     * @param pageReqVO 分页查询
+     * @param userId 用户编号
+     * @return 答卷分页
+     */
+    PageResult<SurveyAnswerRecycleRespVO> getAnswerRecyclePage(SurveyAnswerRecyclePageReqVO pageReqVO, Long userId);
 
     // ========== 答卷导出 ==========
 

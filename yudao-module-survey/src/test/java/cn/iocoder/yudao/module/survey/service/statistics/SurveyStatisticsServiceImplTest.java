@@ -169,6 +169,19 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testGetOverview_durationEmpty() {
+        // mock 数据：后台补录的答卷没有用时
+        insertAnswer(buildAnswer(VERSION).setDuration(20));
+        insertAnswer(buildAnswer(VERSION).setStartTime(null).setDuration(null));
+
+        // 调用
+        SurveyStatisticsOverviewRespVO overview = statisticsService.getOverview(SURVEY_ID, USER_ID);
+        // 断言：计入答卷数，不参与平均用时
+        assertEquals(2L, overview.getAnswerCount());
+        assertDecimal("20", overview.getAvgDuration());
+    }
+
+    @Test
     public void testGetOverview_clientInfo() {
         // mock 数据：同省不同城市、海外、内网、IPv6
         String windowsChrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "

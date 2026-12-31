@@ -397,6 +397,11 @@ public class SurveyWebhookLogServiceImpl implements SurveyWebhookLogService {
         webhookLogMapper.deleteListBySurveyId(surveyId);
     }
 
+    @Override
+    public void deleteWebhookLogListByAnswerId(Long answerId) {
+        webhookLogMapper.deleteListByAnswerId(answerId);
+    }
+
     /**
      * 获得自身的代理对象，解决 @Async 在类内调用时不生效的问题
      *

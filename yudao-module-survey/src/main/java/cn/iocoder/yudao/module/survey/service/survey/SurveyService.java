@@ -478,6 +478,15 @@ public interface SurveyService {
     void updateAnswerCountForSubmit(Long id, Boolean anonymous, boolean screened);
 
     /**
+     * 后台补录答卷时，将回收总量加 1，不要求正在收集；总量已满时抛出异常
+     * <p>
+     * 须在答卷事务内调用
+     *
+     * @param id 问卷编号
+     */
+    void updateAnswerCountForCreate(Long id);
+
+    /**
      * 恢复答卷时，将回收总量加 1，不要求正在收集；总量已满时抛出异常
      * <p>
      * 须在答卷事务内调用

@@ -1,16 +1,23 @@
 package cn.iocoder.yudao.module.survey.service.answer;
 
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerBatchRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerCreateReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerImportRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateStatusReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateStatusRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUploadReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyUploadRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportExcelRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
 import jakarta.validation.Valid;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.Collection;
 import java.util.function.Function;
 
 /**
@@ -23,6 +30,54 @@ public interface SurveyAnswerUpdateService {
     // ========== 答卷管理 ==========
 
     /**
+     * 后台补录答卷，按当前线上版本校验与计分
+     * <p>
+     * 不限制收集状态、截止时间与填写次数，不要求短信验证码；仍占用名额与回收总量，并校验答案不可重复。
+     * 不能处于事务中
+     *
+     * @param createReqVO 补录信息
+     * @param userId 用户编号
+     * @return 答卷编号
+     */
+    Long createAnswer(@Valid SurveyAnswerCreateReqVO createReqVO, Long userId);
+
+    /**
+     * 后台编辑有效答卷，按答卷所属版本重新校验与计分，同步更新名额并写入投递日志
+     *
+     * @param updateReqVO 编辑信息
+     * @param userId 用户编号
+     */
+    void updateAnswer(@Valid SurveyAnswerUpdateReqVO updateReqVO, Long userId);
+
+    /**
+     * 后台补录或编辑答卷时，上传附件
+     *
+     * @param uploadReqVO 上传信息
+     * @param userId 用户编号
+     * @return 附件信息；匿名问卷不返回原始文件名
+     */
+    SurveyUploadRespVO uploadFile(@Valid SurveyAnswerUploadReqVO uploadReqVO, Long userId);
+
+    /**
+     * 获得答卷导入模板，按当前线上版本中支持导入的题目生成
+     *
+     * @param surveyId 问卷编号
+     * @param userId 用户编号
+     * @return 文件名、表头与填写说明
+     */
+    SurveyExportExcelRespBO getImportTemplate(Long surveyId, Long userId);
+
+    /**
+     * 从 Excel 批量导入答卷；每行独立事务，单行失败不影响其它
+     *
+     * @param surveyId 问卷编号
+     * @param file Excel 文件
+     * @param userId 用户编号
+     * @return 导入结果
+     */
+    SurveyAnswerImportRespVO importAnswerList(Long surveyId, MultipartFile file, Long userId);
+
+    /**
      * 批量作废或恢复答卷；每份独立事务，单份失败不影响其它
      *
      * @param updateReqVO 答卷编号与目标状态
@@ -32,12 +87,46 @@ public interface SurveyAnswerUpdateService {
     SurveyAnswerUpdateStatusRespVO updateAnswerStatusList(@Valid SurveyAnswerUpdateStatusReqVO updateReqVO, Long userId);
 
     /**
-     * 删除答卷，仅负责人或管理员可操作
+     * 删除答卷，移入回收站，仅负责人或管理员可操作
      *
      * @param id 答卷编号
      * @param userId 用户编号
      */
     void deleteAnswer(Long id, Long userId);
+
+    /**
+     * 从回收站恢复答卷，仅负责人或管理员可操作；有效答卷重新占用填报次数、名额与回收总量，不足时抛出异常
+     *
+     * @param id 答卷编号
+     * @param userId 用户编号
+     */
+    void restoreRecycledAnswer(Long id, Long userId);
+
+    /**
+     * 从回收站批量恢复答卷；每份独立事务，单份失败不影响其它
+     *
+     * @param ids 答卷编号列表
+     * @param userId 用户编号
+     * @return 处理结果
+     */
+    SurveyAnswerBatchRespVO restoreRecycledAnswerList(Collection<Long> ids, Long userId);
+
+    /**
+     * 彻底删除回收站中的答卷，不能恢复，仅负责人或管理员可操作
+     *
+     * @param id 答卷编号
+     * @param userId 用户编号
+     */
+    void purgeRecycledAnswer(Long id, Long userId);
+
+    /**
+     * 批量彻底删除回收站中的答卷；每份独立事务，单份失败不影响其它
+     *
+     * @param ids 答卷编号列表
+     * @param userId 用户编号
+     * @return 处理结果
+     */
+    SurveyAnswerBatchRespVO purgeRecycledAnswerList(Collection<Long> ids, Long userId);
 
     /**
      * 删除问卷的全部答卷
@@ -98,7 +187,7 @@ public interface SurveyAnswerUpdateService {
     void deleteAnswerDraft(Long surveyId, SurveyRespondentDO respondent, Long userId);
 
     /**
-     * 自助修改有效答卷的答案，同步更新名额并写入投递日志
+     * 修改有效答卷的答案，同步更新名额并写入投递日志；自助修改与后台编辑共用
      *
      * @param surveyId 问卷编号
      * @param id 答卷编号

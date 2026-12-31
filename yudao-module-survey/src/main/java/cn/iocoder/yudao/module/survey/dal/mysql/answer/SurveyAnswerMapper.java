@@ -11,6 +11,7 @@ import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.framework.mybatis.core.query.MPJLambdaWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.QueryWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.util.SqlDialectUtils;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
@@ -25,7 +26,10 @@ import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerFilterReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryReqBO;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Update;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -100,16 +104,16 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
     }
 
     /**
-     * 查询被答卷引用的填报对象，只返回对象编号；包含作废的答卷，它们还可以恢复
+     * 查询被答卷引用的填报对象，只返回对象编号；包含作废与回收站中的答卷，它们还可以恢复
      */
     default List<SurveyAnswerDO> selectRespondentListBySurveyIdAndRespondentIds(Long surveyId,
                                                                                 Collection<Long> respondentIds) {
-        LambdaQueryWrapperX<SurveyAnswerDO> wrapper = new LambdaQueryWrapperX<>();
-        wrapper.select(SurveyAnswerDO::getRespondentId);
-        wrapper.eq(SurveyAnswerDO::getSurveyId, surveyId)
+        return selectJoinList(SurveyAnswerDO.class, new MPJLambdaWrapper<SurveyAnswerDO>()
+                .select(SurveyAnswerDO::getRespondentId)
+                .disableLogicDel()
+                .eq(SurveyAnswerDO::getSurveyId, surveyId)
                 .in(SurveyAnswerDO::getRespondentId, respondentIds)
-                .groupBy(SurveyAnswerDO::getRespondentId);
-        return selectList(wrapper);
+                .groupBy(SurveyAnswerDO::getRespondentId));
     }
 
     /**
@@ -421,5 +425,55 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
     default int deleteListBySurveyId(Long surveyId) {
         return delete(SurveyAnswerDO::getSurveyId, surveyId);
     }
+
+    /**
+     * 更新答卷，状态已变化时影响 0 行；空值不更新
+     */
+    default int updateByIdAndStatus(SurveyAnswerDO updateObj, Integer status) {
+        return update(updateObj, new LambdaUpdateWrapper<SurveyAnswerDO>()
+                .eq(SurveyAnswerDO::getId, updateObj.getId())
+                .eq(SurveyAnswerDO::getStatus, status));
+    }
+
+    /**
+     * 分页查询回收站的答卷编号，只返回 id；最近删除的排在最前
+     *
+     * 回收站即 deleted 为 true 的答卷，因此关闭自动拼接的逻辑删除条件；租户条件仍由拦截器拼接
+     */
+    default PageResult<SurveyAnswerDO> selectRecycleIdPage(PageParam pageParam, Long surveyId, Integer status,
+                                                           LocalDateTime[] endTime) {
+        return selectJoinPage(pageParam, SurveyAnswerDO.class, new MPJLambdaWrapperX<SurveyAnswerDO>()
+                .eq(SurveyAnswerDO::getSurveyId, surveyId)
+                .eq(SurveyAnswerDO::getDeleted, true)
+                .eqIfPresent(SurveyAnswerDO::getStatus, status)
+                .betweenIfPresent(SurveyAnswerDO::getEndTime, endTime)
+                .orderByDesc(SurveyAnswerDO::getUpdateTime)
+                .orderByDesc(SurveyAnswerDO::getId)
+                .select(SurveyAnswerDO::getId)
+                .disableLogicDel());
+    }
+
+    /**
+     * 按编号查询回收站中的完整答卷，忽略不在回收站的编号
+     */
+    default List<SurveyAnswerDO> selectRecycleListByIds(Collection<Long> ids) {
+        return selectJoinList(SurveyAnswerDO.class, new MPJLambdaWrapper<SurveyAnswerDO>()
+                .selectAll(SurveyAnswerDO.class)
+                .disableLogicDel()
+                .in(SurveyAnswerDO::getId, ids)
+                .eq(SurveyAnswerDO::getDeleted, true));
+    }
+
+    /**
+     * 从回收站恢复答卷，不在回收站或状态不一致时影响 0 行
+     */
+    @Update("UPDATE survey_answer SET deleted = 0 WHERE id = #{id} AND status = #{status} AND deleted = 1")
+    int restoreByIdAndStatus(@Param("id") Long id, @Param("status") Integer status);
+
+    /**
+     * 物理删除回收站中的答卷，不在回收站时影响 0 行
+     */
+    @Delete("DELETE FROM survey_answer WHERE id = #{id} AND deleted = 1")
+    int deleteRecycledById(@Param("id") Long id);
 
 }

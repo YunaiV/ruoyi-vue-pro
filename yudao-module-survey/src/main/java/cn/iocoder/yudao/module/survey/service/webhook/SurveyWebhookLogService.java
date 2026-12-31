@@ -86,4 +86,11 @@ public interface SurveyWebhookLogService {
      */
     void deleteWebhookLogListBySurveyId(Long surveyId);
 
+    /**
+     * 物理删除答卷的全部 Webhook 投递日志，用于彻底删除答卷
+     *
+     * @param answerId 答卷编号
+     */
+    void deleteWebhookLogListByAnswerId(Long answerId);
+
 }

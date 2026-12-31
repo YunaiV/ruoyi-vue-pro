@@ -14,19 +14,23 @@ import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportExcelRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportFileRespBO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
+import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.IMPORT;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
@@ -76,6 +80,50 @@ public class SurveyAnswerController {
         return success(answerQueryService.getAnswerColumnList(surveyId, getLoginUserId()));
     }
 
+    @PostMapping("/create")
+    @Operation(summary = "补录答卷", description = "按当前线上版本校验，不限制收集状态与填写次数")
+    @PreAuthorize("@ss.hasPermission('survey:answer:update')")
+    public CommonResult<Long> createAnswer(@Valid @RequestBody SurveyAnswerCreateReqVO createReqVO) {
+        return success(answerUpdateService.createAnswer(createReqVO, getLoginUserId()));
+    }
+
+    @PutMapping("/update")
+    @Operation(summary = "编辑答卷", description = "只支持有效答卷，按答卷所属版本校验")
+    @PreAuthorize("@ss.hasPermission('survey:answer:update')")
+    public CommonResult<Boolean> updateAnswer(@Valid @RequestBody SurveyAnswerUpdateReqVO updateReqVO) {
+        answerUpdateService.updateAnswer(updateReqVO, getLoginUserId());
+        return success(true);
+    }
+
+    @PostMapping("/upload")
+    @Operation(summary = "上传答卷附件", description = "用于补录、编辑答卷时的附件与签名题")
+    @PreAuthorize("@ss.hasPermission('survey:answer:update')")
+    public CommonResult<SurveyUploadRespVO> uploadAnswerFile(@Valid SurveyAnswerUploadReqVO uploadReqVO) {
+        return success(answerUpdateService.uploadFile(uploadReqVO, getLoginUserId()));
+    }
+
+    @GetMapping("/import-template")
+    @Operation(summary = "下载答卷导入模板", description = "按当前线上版本中支持导入的题目生成")
+    @Parameter(name = "surveyId", description = "问卷编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('survey:answer:update')")
+    public void importTemplate(@RequestParam("surveyId") Long surveyId, HttpServletResponse response) throws IOException {
+        SurveyExportExcelRespBO excel = answerUpdateService.getImportTemplate(surveyId, getLoginUserId());
+        ExcelUtils.write(response, excel.getFilename(), "答卷", excel.getHeads(), excel.getRows());
+    }
+
+    @PostMapping("/import")
+    @Operation(summary = "导入答卷", description = "单次最多 500 行，单行失败不影响其它行")
+    @Parameters({
+            @Parameter(name = "surveyId", description = "问卷编号", required = true, example = "1024"),
+            @Parameter(name = "file", description = "Excel 文件", required = true)
+    })
+    @PreAuthorize("@ss.hasPermission('survey:answer:update')")
+    @ApiAccessLog(operateType = IMPORT)
+    public CommonResult<SurveyAnswerImportRespVO> importExcel(@RequestParam("surveyId") Long surveyId,
+                                                               @RequestParam("file") MultipartFile file) {
+        return success(answerUpdateService.importAnswerList(surveyId, file, getLoginUserId()));
+    }
+
     @PutMapping("/update-status")
     @Operation(summary = "作废或恢复答卷")
     @PreAuthorize("@ss.hasPermission('survey:answer:update')")
@@ -85,12 +133,58 @@ public class SurveyAnswerController {
     }
 
     @DeleteMapping("/delete")
-    @Operation(summary = "删除答卷")
+    @Operation(summary = "删除答卷", description = "移入回收站")
     @Parameter(name = "id", description = "答卷编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('survey:answer:delete')")
     public CommonResult<Boolean> deleteAnswer(@RequestParam("id") Long id) {
         answerUpdateService.deleteAnswer(id, getLoginUserId());
         return success(true);
+    }
+
+    @GetMapping("/recycle-page")
+    @Operation(summary = "查询回收站答卷分页")
+    @PreAuthorize("@ss.hasPermission('survey:answer:delete')")
+    public CommonResult<PageResult<SurveyAnswerRecycleRespVO>> getAnswerRecyclePage(
+            @Valid SurveyAnswerRecyclePageReqVO pageReqVO) {
+        return success(answerQueryService.getAnswerRecyclePage(pageReqVO, getLoginUserId()));
+    }
+
+    @PutMapping("/restore")
+    @Operation(summary = "从回收站恢复答卷")
+    @Parameter(name = "id", description = "答卷编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('survey:answer:delete')")
+    public CommonResult<Boolean> restoreAnswer(@RequestParam("id") Long id) {
+        answerUpdateService.restoreRecycledAnswer(id, getLoginUserId());
+        return success(true);
+    }
+
+    @PutMapping("/restore-list")
+    @Operation(summary = "从回收站批量恢复答卷", description = "单份失败不影响其它")
+    @Parameter(name = "ids", description = "答卷编号列表", required = true, example = "1024,2048")
+    @PreAuthorize("@ss.hasPermission('survey:answer:delete')")
+    public CommonResult<SurveyAnswerBatchRespVO> restoreAnswerList(
+            @RequestParam("ids") @NotEmpty(message = "答卷编号列表不能为空")
+            @Size(max = 100, message = "单次最多恢复 100 份答卷") List<Long> ids) {
+        return success(answerUpdateService.restoreRecycledAnswerList(ids, getLoginUserId()));
+    }
+
+    @DeleteMapping("/purge")
+    @Operation(summary = "彻底删除回收站中的答卷")
+    @Parameter(name = "id", description = "答卷编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('survey:answer:delete')")
+    public CommonResult<Boolean> purgeAnswer(@RequestParam("id") Long id) {
+        answerUpdateService.purgeRecycledAnswer(id, getLoginUserId());
+        return success(true);
+    }
+
+    @DeleteMapping("/purge-list")
+    @Operation(summary = "批量彻底删除回收站中的答卷", description = "单份失败不影响其它")
+    @Parameter(name = "ids", description = "答卷编号列表", required = true, example = "1024,2048")
+    @PreAuthorize("@ss.hasPermission('survey:answer:delete')")
+    public CommonResult<SurveyAnswerBatchRespVO> purgeAnswerList(
+            @RequestParam("ids") @NotEmpty(message = "答卷编号列表不能为空")
+            @Size(max = 100, message = "单次最多彻底删除 100 份答卷") List<Long> ids) {
+        return success(answerUpdateService.purgeRecycledAnswerList(ids, getLoginUserId()));
     }
 
     @GetMapping("/export-excel")

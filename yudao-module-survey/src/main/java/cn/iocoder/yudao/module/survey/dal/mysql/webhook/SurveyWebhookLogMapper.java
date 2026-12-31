@@ -7,7 +7,9 @@ import cn.iocoder.yudao.module.survey.controller.admin.webhook.vo.SurveyWebhookL
 import cn.iocoder.yudao.module.survey.dal.dataobject.webhook.SurveyWebhookLogDO;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookLogStatusEnum;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -90,5 +92,11 @@ public interface SurveyWebhookLogMapper extends BaseMapperX<SurveyWebhookLogDO> 
     default int deleteListBySurveyId(Long surveyId) {
         return delete(SurveyWebhookLogDO::getSurveyId, surveyId);
     }
+
+    /**
+     * 物理删除答卷的全部日志，包含已逻辑删除的；租户条件由拦截器拼接
+     */
+    @Delete("DELETE FROM survey_webhook_log WHERE answer_id = #{answerId}")
+    int deleteListByAnswerId(@Param("answerId") Long answerId);
 
 }

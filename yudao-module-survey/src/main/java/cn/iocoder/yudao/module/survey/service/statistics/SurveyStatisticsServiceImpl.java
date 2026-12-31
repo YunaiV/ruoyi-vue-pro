@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.survey.service.statistics;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.module.survey.controller.admin.home.vo.SurveyHomeSummaryRespVO;
@@ -157,7 +156,10 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
         Map<String, Long> browserCounts = new HashMap<>();
         answerQueryService.forEachSimpleAnswerBatch(buildValidQuery(surveyId), answers -> {
             for (SurveyAnswerDO answer : SurveyPrivacyUtils.hideIdentity(answers)) {
-                durations.accept(ObjUtil.defaultIfNull(answer.getDuration(), 0));
+                // 后台补录的答卷没有作答用时，不参与平均
+                if (answer.getDuration() != null) {
+                    durations.accept(answer.getDuration());
+                }
                 increase(channelCounts, answer.getChannelCode());
                 increase(deviceCounts, StrUtil.toStringOrNull(SurveyItemUtils.getDevice(answer.getUserAgent())));
                 increase(regionCounts, SurveyClientInfoUtils.getProvinceName(answer.getUserIp()));

@@ -1081,6 +1081,14 @@ public class SurveyServiceImpl implements SurveyService {
     }
 
     @Override
+    public void updateAnswerCountForCreate(Long id) {
+        // 与恢复答卷相同：只校验总量，不校验收集状态
+        if (surveyMapper.updateAnswerCountForRestore(id) == 0) {
+            throw exception(ANSWER_TOTAL_FULL);
+        }
+    }
+
+    @Override
     public void updateAnswerCountForRestore(Long id) {
         if (surveyMapper.updateAnswerCountForRestore(id) == 0) {
             throw exception(ANSWER_RESTORE_TOTAL_FULL);

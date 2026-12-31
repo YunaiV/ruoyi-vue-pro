@@ -23,6 +23,8 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerCol
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerDetailRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerExportReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerPageReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRecyclePageReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRecycleRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuotaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
@@ -181,6 +183,28 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
 
         // 2. 按编号查询完整答卷
         return new PageResult<>(getAnswerList(ids), total);
+    }
+
+    @Override
+    public PageResult<SurveyAnswerRecycleRespVO> getAnswerRecyclePage(SurveyAnswerRecyclePageReqVO pageReqVO, Long userId) {
+        Long surveyId = pageReqVO.getSurveyId();
+        permissionService.validateSurveyOwner(surveyId, userId);
+        // 1. 查询当前页的答卷编号，避免排序、分页时带上答案大字段
+        LocalDateTime[] endTime = ArrayUtil.isEmpty(pageReqVO.getEndTime()) ? null : buildEndTimeRange(
+                isAnonymousSurvey(surveyId), pageReqVO.getEndTime()[0], pageReqVO.getEndTime()[1]);
+        PageResult<SurveyAnswerDO> pageResult = answerMapper.selectRecycleIdPage(pageReqVO, surveyId,
+                pageReqVO.getStatus(), endTime);
+        if (CollUtil.isEmpty(pageResult.getList())) {
+            return PageResult.empty(pageResult.getTotal());
+        }
+
+        // 2. 按编号查询完整答卷，保持分页的顺序；删除后不再更新答卷，更新时间即删除时间
+        List<Long> ids = convertList(pageResult.getList(), SurveyAnswerDO::getId);
+        Map<Long, SurveyAnswerDO> answerMap = convertMap(answerMapper.selectRecycleListByIds(ids), SurveyAnswerDO::getId);
+        List<SurveyAnswerRecycleRespVO> list = buildAnswerList(convertList(ids, answerMap::get),
+                SurveyAnswerRecycleRespVO.class);
+        list.forEach(respVO -> respVO.setDeleteTime(answerMap.get(respVO.getId()).getUpdateTime()));
+        return new PageResult<>(list, pageResult.getTotal());
     }
 
     /**

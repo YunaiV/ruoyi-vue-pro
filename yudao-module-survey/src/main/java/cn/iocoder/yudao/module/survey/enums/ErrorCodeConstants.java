@@ -86,6 +86,11 @@ public interface ErrorCodeConstants {
     ErrorCode ANSWER_RESTORE_TOTAL_FULL = new ErrorCode(1_061_009_003, "已达到回收上限，不能恢复");
     ErrorCode ANSWER_FILTER_INVALID = new ErrorCode(1_061_009_004, "筛选条件不合法：{}");
     ErrorCode ANSWER_EXISTS = new ErrorCode(1_061_009_006, "答卷已提交，请勿重复提交");
+    ErrorCode ANSWER_UPDATE_NOT_VALID = new ErrorCode(1_061_009_007, "只能编辑有效的答卷，已作废或甄别淘汰的答卷不能编辑");
+    ErrorCode ANSWER_UPDATE_SCREENED = new ErrorCode(1_061_009_008, "修改后的答案会被甄别淘汰，不能保存，请调整答案");
+    ErrorCode ANSWER_STATUS_CHANGED = new ErrorCode(1_061_009_009, "答卷状态已发生变化，请刷新后重试");
+    ErrorCode ANSWER_NOT_RECYCLED = new ErrorCode(1_061_009_010, "答卷不在回收站中");
+    ErrorCode ANSWER_RESTORE_EXISTS = new ErrorCode(1_061_009_011, "该答卷已被重新提交，不能恢复");
 
     // ========== 统计 1-061-010-000 ==========
     ErrorCode STATISTICS_QUESTION_INVALID = new ErrorCode(1_061_010_000, "题目不支持统计：{}");
@@ -149,6 +154,7 @@ public interface ErrorCodeConstants {
     // ========== 导入导出 1-061-017-000 ==========
     ErrorCode IMPORT_FILE_INVALID = new ErrorCode(1_061_017_000, "导入文件不合法：{}");
     ErrorCode EXPORT_ATTACHMENT_EMPTY = new ErrorCode(1_061_017_003, "没有可导出的附件");
+    ErrorCode IMPORT_QUESTION_EMPTY = new ErrorCode(1_061_017_004, "问卷没有支持导入的题目");
 
     // ========== 敏感词 1-061-018-000 ==========
     ErrorCode SENSITIVE_WORD_NOT_EXISTS = new ErrorCode(1_061_018_000, "敏感词不存在");

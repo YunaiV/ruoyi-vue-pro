@@ -55,6 +55,10 @@ public class SurveySubmitReqBO {
      */
     private Boolean autoSubmit;
     /**
+     * 是否为管理员在后台补录；补录不识别填写人，并允许填写成员、部门选择题
+     */
+    private Boolean adminCreate;
+    /**
      * 短信验证码，Key 为手机号题的 Key；没有时为空
      */
     private Map<String, String> smsCodes;

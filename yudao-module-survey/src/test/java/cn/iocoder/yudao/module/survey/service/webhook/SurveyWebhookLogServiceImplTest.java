@@ -268,6 +268,23 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testDeleteWebhookLogListByAnswerId() {
+        // mock 数据：答卷 1 的日志，其中 1 条已被逻辑删除；其它答卷与其它租户的日志
+        insertLog(1L, SurveyWebhookLogStatusEnum.SUCCESS);
+        SurveyWebhookLogDO deletedLog = insertLog(1L, SurveyWebhookLogStatusEnum.FAILED);
+        webhookLogMapper.deleteById(deletedLog.getId());
+        SurveyWebhookLogDO otherLog = insertLog(2L, SurveyWebhookLogStatusEnum.SUCCESS);
+        SurveyWebhookLogDO otherTenantLog = TenantUtils.execute(SurveyTestData.OTHER_TENANT_ID,
+                () -> insertLog(1L, SurveyWebhookLogStatusEnum.SUCCESS));
+
+        // 调用
+        webhookLogService.deleteWebhookLogListByAnswerId(1L);
+        // 断言：物理删除，只剩其它答卷与其它租户的日志
+        assertEquals(Arrays.asList(otherLog.getId(), otherTenantLog.getId()), new JdbcTemplate(dataSource)
+                .queryForList("SELECT id FROM survey_webhook_log ORDER BY id", Long.class));
+    }
+
+    @Test
     public void testGetWebhookLogPage_success() {
         // mock 数据
         SurveyWebhookLogDO first = insertLog(1L, SurveyWebhookLogStatusEnum.PENDING);
