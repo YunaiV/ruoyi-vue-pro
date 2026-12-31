@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryServiceImp
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateServiceImpl;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerSubmitReqBO;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
+import cn.iocoder.yudao.module.survey.service.sensitiveword.SurveySensitiveWordService;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
 import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
@@ -52,7 +53,7 @@ import static org.junit.jupiter.api.Assertions.*;
         SurveyAnswerUpdateServiceImpl.class, SurveyAnswerDraftRedisDAO.class, SurveyIpLimitRedisDAO.class,
         SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
 @MockitoBean(types = {SurveyVersionService.class, SurveyGroupService.class, SurveyTemplateService.class,
-        SurveyOptionQuotaService.class, SurveyWebhookLogService.class, SurveyRespondentService.class,
+        SurveySensitiveWordService.class, SurveyOptionQuotaService.class, SurveyWebhookLogService.class, SurveyRespondentService.class,
         SurveyStatisticsService.class, SurveyAiClient.class, PermissionApi.class,
         AdminUserApi.class, DeptApi.class, FileApi.class, MailSendApi.class, NotifyMessageSendApi.class,
         SmsCodeApi.class, WebProperties.class})

@@ -46,6 +46,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUt
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerSubmitReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
+import cn.iocoder.yudao.module.survey.service.sensitiveword.SurveySensitiveWordService;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaServiceImpl;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
@@ -123,8 +124,8 @@ import static org.mockito.Mockito.*;
 @Import({SurveyAnswerUpdateServiceImpl.class, SurveyAnswerQueryServiceImpl.class, SurveyServiceImpl.class,
         SurveyRespondentServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyAnswerDraftRedisDAO.class,
         SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
-@MockitoBean(types = {SurveyGroupService.class, SurveyTemplateService.class, SurveyAiClient.class,
-        NotifyMessageSendApi.class, PermissionApi.class})
+@MockitoBean(types = {SurveyGroupService.class, SurveyTemplateService.class, SurveySensitiveWordService.class,
+        SurveyAiClient.class, NotifyMessageSendApi.class, PermissionApi.class})
 public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static final Long USER_ID = 1L;

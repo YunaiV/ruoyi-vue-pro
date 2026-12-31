@@ -13,7 +13,7 @@ public class SurveyPublishCheckRespVO {
     @Schema(description = "提示", requiredMode = Schema.RequiredMode.REQUIRED, example = "请至少添加 1 道题目")
     private String message;
 
-    @Schema(description = "定位目标：question、logic、evaluation、setting、booking、respondent、query", requiredMode = Schema.RequiredMode.REQUIRED, example = "question")
+    @Schema(description = "定位目标：question、logic、evaluation、setting、booking、respondent、query、survey", requiredMode = Schema.RequiredMode.REQUIRED, example = "question")
     private String target;
 
     @Schema(description = "题目 Key", example = "q_a1b2c3d4")

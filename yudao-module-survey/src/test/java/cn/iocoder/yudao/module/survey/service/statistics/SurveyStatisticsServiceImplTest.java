@@ -44,6 +44,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryServiceImpl;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateService;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
+import cn.iocoder.yudao.module.survey.service.sensitiveword.SurveySensitiveWordService;
 import cn.iocoder.yudao.module.survey.service.statistics.bo.SurveyStatisticsReportRespBO;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
@@ -96,7 +97,8 @@ import static org.mockito.Mockito.when;
 @Import({SurveyStatisticsServiceImpl.class, SurveyAnswerQueryServiceImpl.class, SurveyRespondentServiceImpl.class,
         SurveyServiceImpl.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
 @MockitoBean(types = {SurveyAnswerDraftRedisDAO.class, SurveyIpLimitRedisDAO.class, SurveyOptionQuotaService.class,
-        SurveyAnswerUpdateService.class, SurveyWebhookLogService.class, SurveyGroupService.class, SurveyTemplateService.class, SurveyAiClient.class,
+        SurveyAnswerUpdateService.class, SurveyWebhookLogService.class, SurveyGroupService.class, SurveyTemplateService.class,
+        SurveySensitiveWordService.class, SurveyAiClient.class,
         AdminUserApi.class, FileApi.class, MailSendApi.class, NotifyMessageSendApi.class,
         PermissionApi.class, WebProperties.class})
 public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {

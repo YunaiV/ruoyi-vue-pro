@@ -58,6 +58,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUti
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryService;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateService;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
+import cn.iocoder.yudao.module.survey.service.sensitiveword.SurveySensitiveWordService;
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyPortalRespBO;
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyQuestionBuildReqBO;
 import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
@@ -154,6 +155,8 @@ public class SurveyServiceImpl implements SurveyService {
     private SurveyGroupService groupService;
     @Resource
     private SurveyTemplateService templateService;
+    @Resource
+    private SurveySensitiveWordService sensitiveWordService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -631,8 +634,8 @@ public class SurveyServiceImpl implements SurveyService {
         }
 
         // 2. 检查
-        return BeanUtils.toBean(SurveyPublishCheckUtils.check(survey, respondentCount, bookingQuestionKeys, versions),
-                SurveyPublishCheckRespVO.class);
+        return BeanUtils.toBean(SurveyPublishCheckUtils.check(survey, respondentCount, bookingQuestionKeys, versions,
+                sensitiveWordService::findSensitiveWords), SurveyPublishCheckRespVO.class);
     }
 
     @Override

@@ -12,6 +12,7 @@ import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.framework.web.config.WebProperties;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
+import cn.iocoder.yudao.module.survey.controller.admin.sensitiveword.vo.SurveySensitiveWordSaveReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyAiFormulaReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyAiGenerateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyAiGenerateRespVO;
@@ -80,6 +81,7 @@ import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryServiceImp
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateServiceImpl;
 import cn.iocoder.yudao.module.survey.service.answer.SurveySubmitTestData;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupServiceImpl;
+import cn.iocoder.yudao.module.survey.service.sensitiveword.SurveySensitiveWordServiceImpl;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
 import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogServiceImpl;
@@ -142,6 +144,7 @@ import static org.mockito.Mockito.*;
 @Import({SurveyServiceImpl.class, SurveyPermissionServiceImpl.class, SurveyGroupServiceImpl.class,
         SurveyVersionServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyRespondentServiceImpl.class,
         SurveyAnswerQueryServiceImpl.class, SurveyAnswerUpdateServiceImpl.class, SurveyWebhookLogServiceImpl.class,
+        SurveySensitiveWordServiceImpl.class,
         SurveyAnswerDraftRedisDAO.class, SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
 @ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，连表查询按返回类型映射时需要
 @MockitoBean(types = {SurveyStatisticsService.class, DeptApi.class, FileApi.class,
@@ -158,6 +161,8 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     private SurveyGroupServiceImpl groupService;
     @MockitoSpyBean
     private SurveyPermissionServiceImpl permissionService;
+    @Resource
+    private SurveySensitiveWordServiceImpl sensitiveWordService;
     @Resource
     private SurveyProperties surveyProperties;
 
@@ -1453,6 +1458,58 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言：不影响发布
         assertTrue(surveyService.checkSurvey(buildCheckSurvey().setVersion(1).setContent(draft)).isEmpty());
+    }
+
+    @Test
+    public void testCheckSurvey_sensitiveWord() {
+        // mock 数据
+        createSensitiveWord("刷单", CommonStatusEnum.ENABLE);
+        createSensitiveWord("博彩", CommonStatusEnum.ENABLE);
+        createSensitiveWord("兼职日结", CommonStatusEnum.ENABLE);
+        // 准备参数：选项文案包含敏感词
+        SurveyDO optionSurvey = buildCheckSurvey();
+        optionSurvey.getContent().getQuestions().get(0).getOptions().get(1).setLabel("<b>刷</b>单");
+
+        // 调用，并断言：标题、说明、感谢语与题目选项
+        assertItem(buildCheckSurvey().setTitle("博彩调查"), "E11", "survey", "问卷标题包含敏感词：博彩");
+        assertItem(buildCheckSurvey().setDescription("<p>招募兼职日结</p>"), "E11", "survey", "问卷说明包含敏感词：兼职日结");
+        assertItem(buildCheckSurvey().setCollect(new SurveyDO.Collect().setResultMessage("<p>欢迎兼职日结</p>")),
+                "E11", "setting", "收集设置中的感谢语包含敏感词：兼职日结");
+        assertItem(optionSurvey, "E11", "question", "第 1 题包含敏感词：刷单");
+
+        // 调用，并断言：没有敏感词
+        assertTrue(surveyService.checkSurvey(buildCheckSurvey()).isEmpty());
+    }
+
+    @Test
+    public void testPublish_sensitiveWord() {
+        // mock 数据
+        Long wordId = createSensitiveWord("刷单", CommonStatusEnum.ENABLE);
+        Long id = createSurvey(buildSurvey());
+        // 准备参数：草稿的第 2 题包含敏感词
+        SurveySchema schema = buildSchema();
+        schema.getQuestions().get(1).setTitle("是否参与过刷单");
+
+        // 调用：保存草稿不受影响
+        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("满意度调查").setContent(schema), OWNER_ID);
+        // 断言
+        assertEquals("是否参与过刷单", surveyMapper.selectById(id).getContent().getQuestions().get(1).getTitle());
+
+        // 调用，并断言：检查返回可以定位的阻断项
+        List<SurveyPublishCheckRespVO> items = surveyService.checkPublish(id, OWNER_ID);
+        assertEquals(Collections.singletonList(new SurveyPublishCheckRespVO().setCode("E11").setTarget("question")
+                .setQuestionKey("q_2").setMessage("第 2 题包含敏感词：刷单")), items);
+
+        // 调用，并断言异常
+        assertServiceException(() -> surveyService.publish(id, OWNER_ID), SURVEY_PUBLISH_CHECK_FAIL, "第 2 题包含敏感词：刷单");
+        // 断言：没有产生版本
+        assertEquals(0, versionMapper.selectCount());
+
+        // 调用：停用敏感词后重新发布
+        sensitiveWordService.updateSensitiveWord(buildSensitiveWordReqVO("刷单", CommonStatusEnum.DISABLE).setId(wordId));
+        // 断言
+        assertTrue(surveyService.checkPublish(id, OWNER_ID).isEmpty());
+        assertEquals(1, surveyService.publish(id, OWNER_ID));
     }
 
     @Test
@@ -3044,6 +3101,14 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(code, items.get(0).getCode());
         assertEquals(target, items.get(0).getTarget());
         assertEquals(message, items.get(0).getMessage());
+    }
+
+    private Long createSensitiveWord(String word, CommonStatusEnum status) {
+        return sensitiveWordService.createSensitiveWord(buildSensitiveWordReqVO(word, status));
+    }
+
+    private static SurveySensitiveWordSaveReqVO buildSensitiveWordReqVO(String word, CommonStatusEnum status) {
+        return new SurveySensitiveWordSaveReqVO().setWord(word).setStatus(status.getStatus());
     }
 
     private static SurveyDO buildCheckSurvey() {

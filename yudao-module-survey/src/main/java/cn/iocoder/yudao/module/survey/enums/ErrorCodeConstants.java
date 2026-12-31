@@ -150,4 +150,8 @@ public interface ErrorCodeConstants {
     ErrorCode IMPORT_FILE_INVALID = new ErrorCode(1_061_017_000, "导入文件不合法：{}");
     ErrorCode EXPORT_ATTACHMENT_EMPTY = new ErrorCode(1_061_017_003, "没有可导出的附件");
 
+    // ========== 敏感词 1-061-018-000 ==========
+    ErrorCode SENSITIVE_WORD_NOT_EXISTS = new ErrorCode(1_061_018_000, "敏感词不存在");
+    ErrorCode SENSITIVE_WORD_DUPLICATED = new ErrorCode(1_061_018_001, "敏感词 '{}' 已存在");
+
 }

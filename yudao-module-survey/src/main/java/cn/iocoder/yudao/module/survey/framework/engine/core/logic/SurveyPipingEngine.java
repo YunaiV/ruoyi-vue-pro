@@ -94,6 +94,13 @@ public class SurveyPipingEngine {
     }
 
     /**
+     * 将文案中的引用统一替换为占位，用于只检查固定文案的场景
+     */
+    public static String removeReferences(String text) {
+        return replaceTokens(StrUtil.nullToEmpty(text), key -> PLACEHOLDER);
+    }
+
+    /**
      * 是否有引用出现在 HTML 标签内部；属性中的答案文本无法只靠转义保证安全，保存时须拒绝
      */
     public static boolean hasAttributeToken(String html) {

@@ -66,6 +66,7 @@ import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateServiceIm
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
+import cn.iocoder.yudao.module.survey.service.sensitiveword.SurveySensitiveWordService;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.statistics.bo.SurveyStatisticsReportRespBO;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaServiceImpl;
@@ -130,7 +131,8 @@ import static org.mockito.Mockito.*;
         SurveyIpLimitRedisDAO.class, SurveyAnswerDraftRedisDAO.class, SurveyPreviewCodeRedisDAO.class,
         SurveyShareTokenRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
 @ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，连表查询按返回类型映射时需要
-@MockitoBean(types = {SurveyWebhookLogService.class, SurveyGroupService.class, SurveyTemplateService.class, SurveyAiClient.class, AdminUserApi.class,
+@MockitoBean(types = {SurveyWebhookLogService.class, SurveyGroupService.class, SurveyTemplateService.class,
+        SurveySensitiveWordService.class, SurveyAiClient.class, AdminUserApi.class,
         DeptApi.class, FileApi.class, MailSendApi.class, SmsCodeApi.class, WebProperties.class})
 @TestPropertySource(properties = "spring.servlet.multipart.max-file-size=16MB")
 public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {

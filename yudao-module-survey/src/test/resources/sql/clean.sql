@@ -7,3 +7,4 @@ DELETE FROM "survey_respondent";
 DELETE FROM "survey_answer";
 DELETE FROM "survey_template";
 DELETE FROM "survey_webhook_log";
+DELETE FROM "survey_sensitive_word";

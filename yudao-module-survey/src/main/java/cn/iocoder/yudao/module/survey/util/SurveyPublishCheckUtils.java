@@ -11,18 +11,26 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentScopeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.check.SurveyCheckItem;
 import cn.iocoder.yudao.module.survey.framework.engine.core.check.SurveySchemaChecker;
+import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyPipingEngine;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils;
 import lombok.experimental.UtilityClass;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
 
@@ -50,6 +58,10 @@ public class SurveyPublishCheckUtils {
      * 投放设置
      */
     private static final String CODE_SETTING = "E10";
+    /**
+     * 包含敏感词
+     */
+    private static final String CODE_SENSITIVE_WORD = "E11";
 
     /**
      * 定位目标：设计器中的题目
@@ -71,6 +83,16 @@ public class SurveyPublishCheckUtils {
      * 定位目标：公开查询
      */
     private static final String TARGET_QUERY = "query";
+    /**
+     * 定位目标：设计器顶部的问卷标题与说明
+     */
+    private static final String TARGET_SURVEY = "survey";
+
+    /**
+     * 题型属性中对填写者展示的文案：图文说明正文、占位提示、单位、低分与高分文案、横向填空的句子
+     */
+    private static final List<String> TEXT_PROPS = Collections.unmodifiableList(Arrays.asList(
+            "content", "placeholder", "unit", "lowText", "highText", "template"));
 
     /**
      * 检查问卷草稿与投放设置是否可以发布
@@ -79,10 +101,12 @@ public class SurveyPublishCheckUtils {
      * @param respondentCount 名单人数；没有固定名单的问卷为空
      * @param bookingQuestionKeys 已设置时段的预约题 Key
      * @param versions 历史版本列表，按版本号倒序，须包含 content；尚未发布过时为空列表
+     * @param sensitiveWordFinder 查找纯文本中的敏感词，没有命中时返回空列表
      * @return 阻断发布的错误，为空表示可以发布
      */
     public static List<SurveyCheckItem> check(SurveyDO survey, Long respondentCount, Set<String> bookingQuestionKeys,
-                                              List<SurveyVersionDO> versions) {
+                                              List<SurveyVersionDO> versions,
+                                              Function<String, List<String>> sensitiveWordFinder) {
         // 1. 检查问卷内容自身
         SurveySchema schema = survey.getContent();
         List<SurveyCheckItem> items = new ArrayList<>(SurveySchemaChecker.check(schema));
@@ -98,6 +122,8 @@ public class SurveyPublishCheckUtils {
         checkQuestionSettings(survey, labels, items);
         // 2.4 检查与历史版本的答案形态是否冲突
         checkShape(survey, versions, labels, items);
+        // 2.5 检查展示文案是否包含敏感词
+        checkSensitiveWords(survey, labels, sensitiveWordFinder, items);
         return items;
     }
 
@@ -251,6 +277,109 @@ public class SurveyPublishCheckUtils {
     private static String getTypeName(String type) {
         SurveyQuestionTypeEnum typeEnum = SurveyQuestionTypeEnum.of(type);
         return typeEnum != null ? typeEnum.getName() : type;
+    }
+
+    // ========== 敏感词 ==========
+
+    /**
+     * 检查问卷标题、说明、感谢语与题目文案是否包含敏感词；同一位置的多个敏感词合并为一项
+     */
+    private static void checkSensitiveWords(SurveyDO survey, Map<String, String> labels,
+                                            Function<String, List<String>> sensitiveWordFinder,
+                                            List<SurveyCheckItem> items) {
+        // 1. 标题、说明与感谢语
+        String titleWords = findSensitiveWords(Collections.singletonList(survey.getTitle()), sensitiveWordFinder);
+        if (!titleWords.isEmpty()) {
+            addItem(items, CODE_SENSITIVE_WORD, TARGET_SURVEY, "问卷标题包含敏感词：" + titleWords);
+        }
+        String descriptionWords = findSensitiveWords(Collections.singletonList(survey.getDescription()), sensitiveWordFinder);
+        if (!descriptionWords.isEmpty()) {
+            addItem(items, CODE_SENSITIVE_WORD, TARGET_SURVEY, "问卷说明包含敏感词：" + descriptionWords);
+        }
+        String resultWords = findSensitiveWords(Collections.singletonList(
+                SurveySettingUtils.getCollect(survey).getResultMessage()), sensitiveWordFinder);
+        if (!resultWords.isEmpty()) {
+            addItem(items, CODE_SENSITIVE_WORD, TARGET_SETTING, "收集设置中的感谢语包含敏感词：" + resultWords);
+        }
+
+        // 2. 题目；图文说明、分页符没有题号，用题型名称提示
+        for (SurveyQuestion question : survey.getContent().getQuestions()) {
+            List<String> texts = new ArrayList<>();
+            collectQuestionTexts(question, texts);
+            String questionWords = findSensitiveWords(texts, sensitiveWordFinder);
+            if (!questionWords.isEmpty()) {
+                String label = labels.getOrDefault(question.getKey(), getTypeName(question.getType()));
+                addQuestionItem(items, CODE_SENSITIVE_WORD, TARGET_QUESTION, question.getKey(),
+                        label + "包含敏感词：" + questionWords);
+            }
+        }
+    }
+
+    /**
+     * 查找多段文案中的敏感词；先转纯文本，标签属性不会误报，被标签拆开的词也能命中
+     *
+     * @return 去重后的敏感词，以顿号分隔；没有命中时返回空串
+     */
+    private static String findSensitiveWords(List<String> texts, Function<String, List<String>> sensitiveWordFinder) {
+        Set<String> words = new LinkedHashSet<>();
+        for (String text : texts) {
+            // 引用的题目 Key 不展示给填写者，不参与检查
+            String plainText = SurveyPipingEngine.removeReferences(SurveyTextUtils.toPlainText(text));
+            if (!plainText.isEmpty()) {
+                words.addAll(sensitiveWordFinder.apply(plainText));
+            }
+        }
+        return String.join("、", words);
+    }
+
+    /**
+     * 收集题目对填写者展示的文案，包含子表单的子题
+     */
+    private static void collectQuestionTexts(SurveyQuestion question, List<String> texts) {
+        // 1. 标题、说明、选项与行列
+        texts.add(question.getTitle());
+        texts.add(question.getDescription());
+        collectOptionTexts(question.getOptions(), texts);
+        collectAxisTexts(question.getRows(), texts);
+        collectAxisTexts(question.getCols(), texts);
+        collectAxisTexts(question.getBlanks(), texts);
+
+        // 2. 题型属性，包含各分值的释义与追问提示
+        for (String prop : TEXT_PROPS) {
+            texts.add(SurveyValueUtils.toText(SurveyValueUtils.getProp(question, prop)));
+        }
+        Object scoreConfigs = SurveyValueUtils.getProp(question, SurveyValueUtils.PROP_SCORE_CONFIGS);
+        for (Object value : SurveyValueUtils.asMap(scoreConfigs).values()) {
+            Map<String, Object> scoreConfig = SurveyValueUtils.asMap(value);
+            texts.add(SurveyValueUtils.toText(scoreConfig.get("explain")));
+            texts.add(SurveyValueUtils.toText(scoreConfig.get("placeholder")));
+        }
+
+        // 3. 子题
+        for (SurveyQuestion child : CollUtil.emptyIfNull(question.getChildren())) {
+            collectQuestionTexts(child, texts);
+        }
+    }
+
+    /**
+     * 收集各级选项的文案
+     */
+    private static void collectOptionTexts(List<SurveyOption> options, List<String> texts) {
+        for (SurveyOption option : CollUtil.emptyIfNull(options)) {
+            texts.add(option.getLabel());
+            collectOptionTexts(option.getChildren(), texts);
+        }
+    }
+
+    /**
+     * 收集矩阵行列、填空项的文案
+     */
+    private static void collectAxisTexts(List<SurveyAxis> axes, List<String> texts) {
+        for (SurveyAxis axis : CollUtil.emptyIfNull(axes)) {
+            texts.add(axis.getLabel());
+            texts.add(axis.getPlaceholder());
+            collectOptionTexts(axis.getOptions(), texts);
+        }
     }
 
     // ========== 公共方法 ==========

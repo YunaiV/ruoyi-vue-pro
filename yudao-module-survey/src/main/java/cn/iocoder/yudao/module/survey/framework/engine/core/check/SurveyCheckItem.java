@@ -19,7 +19,7 @@ public class SurveyCheckItem {
      */
     private String message;
     /**
-     * 定位目标：question、logic、evaluation、setting、booking、respondent、query
+     * 定位目标：question、logic、evaluation、setting、booking、respondent、query、survey
      */
     private String target;
     /**
