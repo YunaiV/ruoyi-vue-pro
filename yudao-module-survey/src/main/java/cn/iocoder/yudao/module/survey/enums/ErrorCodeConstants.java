@@ -115,7 +115,7 @@ public interface ErrorCodeConstants {
     ErrorCode SHARE_RATE_LIMITED = new ErrorCode(1_061_013_015, "请求过于频繁，请稍后重试");
     ErrorCode SHARE_DRAFT_DISABLED = new ErrorCode(1_061_013_016, "该问卷未开启云端暂存");
     ErrorCode SHARE_DURATION_TOO_SHORT = new ErrorCode(1_061_013_017, "作答时间过短，请至少认真填写 {} 秒");
-    ErrorCode SHARE_SYNC_API_UNAUTHORIZED = new ErrorCode(1_061_013_018, "数据同步 API 未开启或密钥无效");
+    ErrorCode OPEN_SYNC_API_UNAUTHORIZED = new ErrorCode(1_061_013_018, "数据同步 API 未开启或密钥无效");
     ErrorCode SHARE_DEVICE_LIMIT_EXCEEDED = new ErrorCode(1_061_013_019, "当前设备已达到填写次数上限");
     ErrorCode ANSWER_DUPLICATE_VALUE = new ErrorCode(1_061_013_020, "第 {} 题「{}」的答案已被提交过，不能重复填写");
     ErrorCode SHARE_REPORT_CLOSED = new ErrorCode(1_061_013_021, "公开统计报表未开启或链接无效");

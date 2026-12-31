@@ -11,6 +11,9 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuota
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyUploadRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerPageReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncFieldsRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareDraftSaveReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareGateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerDetailRespVO;
@@ -24,9 +27,6 @@ import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareRepor
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSubmitReqVO;
-import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerPageReqVO;
-import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncFieldsRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareUploadReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsOverviewRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
@@ -725,16 +725,16 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     // ========== 开放数据同步 ==========
 
     @Override
-    public SurveyShareSyncFieldsRespVO getSyncFields(String code, String apiKey, String ip) {
+    public SurveyOpenSyncFieldsRespVO getSyncFields(String code, String apiKey, String ip) {
         return executeBySyncApi(code, apiKey, ip, survey -> {
             // 1. 尚未发布时没有版本，返回空列表
-            List<SurveyShareSyncFieldsRespVO.Field> fields = survey.getVersion() == null ? Collections.emptyList()
+            List<SurveyOpenSyncFieldsRespVO.Field> fields = survey.getVersion() == null ? Collections.emptyList()
                     : convertList(versionService.getMergedQuestionMap(survey.getId()).values(),
                             SurveyShareServiceImpl::buildSyncField);
             // 2. 尚未发布时取草稿的匿名设置，否则与答卷的处理方式一致
             boolean anonymous = survey.getVersion() == null ? Boolean.TRUE.equals(survey.getAnonymous())
                     : answerQueryService.isAnonymousSurvey(survey.getId());
-            return new SurveyShareSyncFieldsRespVO().setSurveyId(survey.getId()).setCode(survey.getCode())
+            return new SurveyOpenSyncFieldsRespVO().setSurveyId(survey.getId()).setCode(survey.getCode())
                     .setTitle(versionService.getPublishedTitle(survey)).setVersion(survey.getVersion())
                     .setAnonymous(anonymous).setFields(fields);
         });
@@ -743,26 +743,26 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     /**
      * 构建题目字段；已删除的选项、行、列在文案中标注
      */
-    private static SurveyShareSyncFieldsRespVO.Field buildSyncField(SurveyMergedQuestionRespBO merged) {
+    private static SurveyOpenSyncFieldsRespVO.Field buildSyncField(SurveyMergedQuestionRespBO merged) {
         SurveyQuestionUtils.markRemoved(merged);
         SurveyQuestion question = merged.getQuestion();
-        List<SurveyShareSyncFieldsRespVO.Option> cols = new ArrayList<>();
+        List<SurveyOpenSyncFieldsRespVO.Option> cols = new ArrayList<>();
         SurveyAnswerUtils.getColLabels(question).forEach((key, label) ->
-                cols.add(new SurveyShareSyncFieldsRespVO.Option(key, label)));
-        return new SurveyShareSyncFieldsRespVO.Field().setKey(question.getKey())
+                cols.add(new SurveyOpenSyncFieldsRespVO.Option(key, label)));
+        return new SurveyOpenSyncFieldsRespVO.Field().setKey(question.getKey())
                 .setTitle(SurveyAnswerUtils.toSingleLineText(question.getTitle()))
                 .setType(question.getType()).setRemoved(merged.getRemoved())
                 .setOptions(convertList(SurveyAnswerUtils.getOptions(question), option ->
-                        new SurveyShareSyncFieldsRespVO.Option(option.getKey(),
+                        new SurveyOpenSyncFieldsRespVO.Option(option.getKey(),
                                 SurveyAnswerUtils.toSingleLineText(option.getLabel()))))
-                .setRows(convertList(question.getRows(), row -> new SurveyShareSyncFieldsRespVO.Option(row.getKey(),
+                .setRows(convertList(question.getRows(), row -> new SurveyOpenSyncFieldsRespVO.Option(row.getKey(),
                         SurveyAnswerUtils.toSingleLineText(row.getLabel()))))
                 .setCols(cols);
     }
 
     @Override
-    public PageResult<SurveyShareSyncAnswerRespVO> getSyncAnswerPage(SurveyShareSyncAnswerPageReqVO reqVO,
-                                                                     String apiKey, String ip) {
+    public PageResult<SurveyOpenSyncAnswerRespVO> getSyncAnswerPage(SurveyOpenSyncAnswerPageReqVO reqVO,
+                                                                    String apiKey, String ip) {
         return executeBySyncApi(reqVO.getCode(), apiKey, ip,
                 survey -> answerQueryService.getSyncAnswerPage(survey.getId(), reqVO));
     }
@@ -784,17 +784,18 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     void validateSyncApiKey(SurveyDO survey, String apiKey, String ip) {
         // 1. 先登记 1 次尝试，并发试错时也不会超过上限
         String object = survey.getId() + ":" + ip;
-        if (!shareFailRedisDAO.tryAttempt("sync", object, SYNC_IP_MAX_FAIL_COUNT, SYNC_IP_LOCK_DURATION)) {
+        if (!shareFailRedisDAO.tryAttempt(SurveyShareFailRedisDAO.SCENE_SYNC, object, SYNC_IP_MAX_FAIL_COUNT,
+                SYNC_IP_LOCK_DURATION)) {
             throw exception(SHARE_RATE_LIMITED);
         }
         // 2. 校验开关与密钥
         SurveyDO.Collect collect = SurveySettingUtils.getCollect(survey);
         if (!Boolean.TRUE.equals(collect.getSyncApiEnabled())
                 || !SurveyPrivacyUtils.equalsConstantTime(collect.getSyncApiKey(), apiKey)) {
-            throw exception(SHARE_SYNC_API_UNAUTHORIZED);
+            throw exception(OPEN_SYNC_API_UNAUTHORIZED);
         }
         // 3. 校验通过，清除失败次数
-        shareFailRedisDAO.clearAttempt("sync", object);
+        shareFailRedisDAO.clearAttempt(SurveyShareFailRedisDAO.SCENE_SYNC, object);
     }
 
 }

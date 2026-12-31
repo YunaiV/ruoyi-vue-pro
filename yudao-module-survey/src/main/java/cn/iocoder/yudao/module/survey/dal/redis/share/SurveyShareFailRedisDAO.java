@@ -26,6 +26,10 @@ public class SurveyShareFailRedisDAO {
      * 场景：公开统计报表的访问密码
      */
     public static final String SCENE_REPORT = "report";
+    /**
+     * 场景：数据同步 API 的密钥
+     */
+    public static final String SCENE_SYNC = "sync";
 
     /**
      * 登记成功

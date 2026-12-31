@@ -19,8 +19,8 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerExp
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerPageReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerPageReqVO;
-import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerPageReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
@@ -496,16 +496,16 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyAnswerDO answer = insertAnswer(buildAnswer(VERSION, "q_1", choice("m"), "q_4", "很好"));
         insertAnswer(buildAnswer(VERSION, "q_1", choice("f")).setStatus(SurveyAnswerStatusEnum.INVALID.getStatus()));
         // 准备参数
-        SurveyShareSyncAnswerPageReqVO reqVO = new SurveyShareSyncAnswerPageReqVO();
+        SurveyOpenSyncAnswerPageReqVO reqVO = new SurveyOpenSyncAnswerPageReqVO();
 
         // 调用
-        PageResult<SurveyShareSyncAnswerRespVO> pageResult = answerQueryService.getSyncAnswerPage(SURVEY_ID, reqVO);
+        PageResult<SurveyOpenSyncAnswerRespVO> pageResult = answerQueryService.getSyncAnswerPage(SURVEY_ID, reqVO);
         // 断言：只返回有效答卷，按编号倒序
         assertEquals(2, pageResult.getTotal());
         assertEquals(Arrays.asList(answer.getId(), oldAnswer.getId()),
-                convertList(pageResult.getList(), SurveyShareSyncAnswerRespVO::getId));
+                convertList(pageResult.getList(), SurveyOpenSyncAnswerRespVO::getId));
         // 断言：实名答卷返回提交人信息
-        SurveyShareSyncAnswerRespVO respVO = pageResult.getList().get(0);
+        SurveyOpenSyncAnswerRespVO respVO = pageResult.getList().get(0);
         assertFalse(respVO.getAnonymous());
         assertEquals(100L, respVO.getUserId());
         assertEquals("127.0.0.1", respVO.getUserIp());
@@ -549,10 +549,10 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         assertSyncAnswer(null, SUBMIT_TIME.minusHours(1), first, second);
 
         // 调用
-        PageResult<SurveyShareSyncAnswerRespVO> pageResult = answerQueryService.getSyncAnswerPage(SURVEY_ID,
-                new SurveyShareSyncAnswerPageReqVO());
+        PageResult<SurveyOpenSyncAnswerRespVO> pageResult = answerQueryService.getSyncAnswerPage(SURVEY_ID,
+                new SurveyOpenSyncAnswerPageReqVO());
         // 断言：身份信息全部为空，时间只到天，答案保留
-        for (SurveyShareSyncAnswerRespVO respVO : pageResult.getList()) {
+        for (SurveyOpenSyncAnswerRespVO respVO : pageResult.getList()) {
             assertTrue(respVO.getAnonymous());
             assertNull(respVO.getChannelCode());
             assertNull(respVO.getUserId());
@@ -1358,11 +1358,11 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     private void assertSyncAnswer(LocalDateTime startTime, LocalDateTime endTime, SurveyAnswerDO... expected) {
-        PageResult<SurveyShareSyncAnswerRespVO> pageResult = answerQueryService.getSyncAnswerPage(SURVEY_ID,
-                new SurveyShareSyncAnswerPageReqVO().setStartTime(startTime).setEndTime(endTime));
+        PageResult<SurveyOpenSyncAnswerRespVO> pageResult = answerQueryService.getSyncAnswerPage(SURVEY_ID,
+                new SurveyOpenSyncAnswerPageReqVO().setStartTime(startTime).setEndTime(endTime));
         assertEquals(expected.length, pageResult.getTotal());
         assertEquals(convertList(Arrays.asList(expected), SurveyAnswerDO::getId),
-                convertList(pageResult.getList(), SurveyShareSyncAnswerRespVO::getId));
+                convertList(pageResult.getList(), SurveyOpenSyncAnswerRespVO::getId));
     }
 
     private static void assertAnonymous(SurveyAnswerRespVO respVO) {

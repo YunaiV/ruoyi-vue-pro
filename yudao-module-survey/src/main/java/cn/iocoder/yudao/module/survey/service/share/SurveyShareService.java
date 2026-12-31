@@ -5,6 +5,9 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuota
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyUploadRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerPageReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncFieldsRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.*;
 import jakarta.validation.Valid;
 
@@ -167,7 +170,7 @@ public interface SurveyShareService {
      * @param ip 用户 IP
      * @return 题目字段；尚未发布时字段为空列表
      */
-    SurveyShareSyncFieldsRespVO getSyncFields(String code, String apiKey, String ip);
+    SurveyOpenSyncFieldsRespVO getSyncFields(String code, String apiKey, String ip);
 
     /**
      * 获得有效答卷分页，匿名答卷已隐藏身份；未开启或密钥不正确时抛出异常，并计入失败次数
@@ -177,7 +180,7 @@ public interface SurveyShareService {
      * @param ip 用户 IP
      * @return 答卷分页
      */
-    PageResult<SurveyShareSyncAnswerRespVO> getSyncAnswerPage(@Valid SurveyShareSyncAnswerPageReqVO reqVO,
-                                                              String apiKey, String ip);
+    PageResult<SurveyOpenSyncAnswerRespVO> getSyncAnswerPage(@Valid SurveyOpenSyncAnswerPageReqVO reqVO,
+                                                             String apiKey, String ip);
 
 }

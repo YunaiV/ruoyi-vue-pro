@@ -8,8 +8,8 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerPag
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuotaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerPageReqVO;
-import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerPageReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
@@ -240,7 +240,7 @@ public interface SurveyAnswerQueryService {
      * @param pageReqVO 分页查询
      * @return 答卷分页，顺序同答卷列表
      */
-    PageResult<SurveyShareSyncAnswerRespVO> getSyncAnswerPage(Long surveyId, SurveyShareSyncAnswerPageReqVO pageReqVO);
+    PageResult<SurveyOpenSyncAnswerRespVO> getSyncAnswerPage(Long surveyId, SurveyOpenSyncAnswerPageReqVO pageReqVO);
 
     /**
      * 分批读取答卷并在内存中匹配，取到指定数量为止

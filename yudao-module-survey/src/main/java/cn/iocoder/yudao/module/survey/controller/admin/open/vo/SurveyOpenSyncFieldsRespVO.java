@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.survey.controller.admin.share.vo;
+package cn.iocoder.yudao.module.survey.controller.admin.open.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
@@ -7,9 +7,9 @@ import lombok.NoArgsConstructor;
 
 import java.util.List;
 
-@Schema(description = "匿名访问 - 数据同步 API 的题目字段 Response VO")
+@Schema(description = "开放接口 - 数据同步 API 的题目字段 Response VO")
 @Data
-public class SurveyShareSyncFieldsRespVO {
+public class SurveyOpenSyncFieldsRespVO {
 
     @Schema(description = "问卷编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long surveyId;

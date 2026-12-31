@@ -12,6 +12,9 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.framework.web.config.WebProperties;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerPageReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncFieldsRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareDraftSaveReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareGateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerDetailRespVO;
@@ -25,9 +28,6 @@ import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareRepor
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareReportRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSubmitReqVO;
-import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerPageReqVO;
-import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncFieldsRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareUploadReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyQuestionStatRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsOverviewRespVO;
@@ -1090,7 +1090,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         when(versionService.getPublishedTitle(any())).thenReturn("线上标题");
 
         // 调用：请求没有租户上下文
-        SurveyShareSyncFieldsRespVO respVO = shareService.getSyncFields(survey.getCode(), SYNC_API_KEY, ip);
+        SurveyOpenSyncFieldsRespVO respVO = shareService.getSyncFields(survey.getCode(), SYNC_API_KEY, ip);
         // 断言：问卷
         assertEquals(survey.getId(), respVO.getSurveyId());
         assertEquals(survey.getCode(), respVO.getCode());
@@ -1100,17 +1100,17 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         assertNull(TenantContextHolder.getTenantId());
         // 断言：题目
         assertEquals(2, respVO.getFields().size());
-        SurveyShareSyncFieldsRespVO.Field radioField = respVO.getFields().get(0);
+        SurveyOpenSyncFieldsRespVO.Field radioField = respVO.getFields().get(0);
         assertEquals("q_radio", radioField.getKey());
         assertEquals("选择", radioField.getTitle());
         assertEquals("radio", radioField.getType());
         assertFalse(radioField.getRemoved());
-        assertEquals(Arrays.asList(new SurveyShareSyncFieldsRespVO.Option("a", "甲"),
-                new SurveyShareSyncFieldsRespVO.Option("b", "乙（已删除）")), radioField.getOptions());
-        SurveyShareSyncFieldsRespVO.Field matrixField = respVO.getFields().get(1);
+        assertEquals(Arrays.asList(new SurveyOpenSyncFieldsRespVO.Option("a", "甲"),
+                new SurveyOpenSyncFieldsRespVO.Option("b", "乙（已删除）")), radioField.getOptions());
+        SurveyOpenSyncFieldsRespVO.Field matrixField = respVO.getFields().get(1);
         assertTrue(matrixField.getRemoved());
-        assertEquals(Collections.singletonList(new SurveyShareSyncFieldsRespVO.Option("r1", "服务")), matrixField.getRows());
-        assertEquals(Collections.singletonList(new SurveyShareSyncFieldsRespVO.Option("c1", "满意")), matrixField.getCols());
+        assertEquals(Collections.singletonList(new SurveyOpenSyncFieldsRespVO.Option("r1", "服务")), matrixField.getRows());
+        assertEquals(Collections.singletonList(new SurveyOpenSyncFieldsRespVO.Option("c1", "满意")), matrixField.getCols());
     }
 
     @Test
@@ -1153,11 +1153,11 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         });
 
         // 调用
-        PageResult<SurveyShareSyncAnswerRespVO> pageResult = shareService.getSyncAnswerPage(
+        PageResult<SurveyOpenSyncAnswerRespVO> pageResult = shareService.getSyncAnswerPage(
                 buildSyncPageReqVO(survey), SYNC_API_KEY, ip);
         // 断言：在问卷所属租户内查询，只返回该问卷的有效答卷
         assertEquals(1, pageResult.getTotal());
-        SurveyShareSyncAnswerRespVO respVO = pageResult.getList().get(0);
+        SurveyOpenSyncAnswerRespVO respVO = pageResult.getList().get(0);
         assertEquals(answer.getId(), respVO.getId());
         assertEquals(map("q_radio", "甲", "q_name", "芋艿"), respVO.getAnswerTexts());
         assertEquals(OTHER_TENANT_ID, tenantId.get());
@@ -1173,13 +1173,13 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常：密钥为空、不正确，或未开启
         assertServiceException(() -> shareService.getSyncAnswerPage(buildSyncPageReqVO(survey), null, ip),
-                SHARE_SYNC_API_UNAUTHORIZED);
+                OPEN_SYNC_API_UNAUTHORIZED);
         assertServiceException(() -> shareService.getSyncAnswerPage(buildSyncPageReqVO(survey), "wrong", ip),
-                SHARE_SYNC_API_UNAUTHORIZED);
+                OPEN_SYNC_API_UNAUTHORIZED);
         assertServiceException(() -> shareService.getSyncAnswerPage(buildSyncPageReqVO(disabled), SYNC_API_KEY, ip),
-                SHARE_SYNC_API_UNAUTHORIZED);
+                OPEN_SYNC_API_UNAUTHORIZED);
         assertServiceException(() -> shareService.getSyncAnswerPage(buildSyncPageReqVO(unset), null, ip),
-                SHARE_SYNC_API_UNAUTHORIZED);
+                OPEN_SYNC_API_UNAUTHORIZED);
     }
 
     @Test
@@ -1189,13 +1189,13 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用：失败 9 次后成功一次，清除失败次数
         for (int i = 0; i < 9; i++) {
-            assertServiceException(() -> shareService.getSyncFields(survey.getCode(), "wrong", ip), SHARE_SYNC_API_UNAUTHORIZED);
+            assertServiceException(() -> shareService.getSyncFields(survey.getCode(), "wrong", ip), OPEN_SYNC_API_UNAUTHORIZED);
         }
         shareService.getSyncFields(survey.getCode(), SYNC_API_KEY, ip);
 
         // 调用，并断言异常：重新计数，失败 10 次后锁定，密钥正确也不能拉取
         for (int i = 0; i < 10; i++) {
-            assertServiceException(() -> shareService.getSyncFields(survey.getCode(), "wrong", ip), SHARE_SYNC_API_UNAUTHORIZED);
+            assertServiceException(() -> shareService.getSyncFields(survey.getCode(), "wrong", ip), OPEN_SYNC_API_UNAUTHORIZED);
         }
         assertServiceException(() -> shareService.getSyncFields(survey.getCode(), SYNC_API_KEY, ip), SHARE_RATE_LIMITED);
         assertServiceException(() -> shareService.getSyncAnswerPage(buildSyncPageReqVO(survey), SYNC_API_KEY, ip),
@@ -1373,8 +1373,8 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         return buildSurvey(new SurveyDO.Collect().setSyncApiEnabled(true).setSyncApiKey(SYNC_API_KEY));
     }
 
-    private static SurveyShareSyncAnswerPageReqVO buildSyncPageReqVO(SurveyDO survey) {
-        return new SurveyShareSyncAnswerPageReqVO().setCode(survey.getCode());
+    private static SurveyOpenSyncAnswerPageReqVO buildSyncPageReqVO(SurveyDO survey) {
+        return new SurveyOpenSyncAnswerPageReqVO().setCode(survey.getCode());
     }
 
     /**

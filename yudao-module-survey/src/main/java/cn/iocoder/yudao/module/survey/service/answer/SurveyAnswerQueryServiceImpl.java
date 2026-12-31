@@ -24,8 +24,8 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerPag
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuotaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
-import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerPageReqVO;
-import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSyncAnswerRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerPageReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
@@ -793,8 +793,8 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
     }
 
     @Override
-    public PageResult<SurveyShareSyncAnswerRespVO> getSyncAnswerPage(Long surveyId,
-                                                                     SurveyShareSyncAnswerPageReqVO pageReqVO) {
+    public PageResult<SurveyOpenSyncAnswerRespVO> getSyncAnswerPage(Long surveyId,
+                                                                    SurveyOpenSyncAnswerPageReqVO pageReqVO) {
         // 1. 查询当前页的答卷编号
         boolean anonymous = isAnonymousSurvey(surveyId);
         SurveyAnswerQueryReqBO query = new SurveyAnswerQueryReqBO().setSurveyId(surveyId).setAnonymous(anonymous)
@@ -808,7 +808,7 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         // 2. 查询完整答卷，此时已隐藏匿名答卷的身份；答案按所属版本翻译为文本
         List<SurveyAnswerRespVO> answers = getAnswerList(convertList(pageResult.getList(), SurveyAnswerDO::getId));
         Map<Integer, Map<String, SurveyQuestion>> versionQuestionMap = new HashMap<>();
-        return new PageResult<>(BeanUtils.toBean(answers, SurveyShareSyncAnswerRespVO.class, respVO ->
+        return new PageResult<>(BeanUtils.toBean(answers, SurveyOpenSyncAnswerRespVO.class, respVO ->
                 respVO.setAnswerTexts(buildAnswerTexts(versionQuestionMap.computeIfAbsent(respVO.getVersion(),
                         version -> getQuestionMap(surveyId, version)), respVO.getAnswers()))), pageResult.getTotal());
     }
