@@ -1,9 +1,14 @@
 package cn.iocoder.yudao.module.survey.util;
 
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyStyleConfig;
 import org.junit.jupiter.api.Test;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.SURVEY_CONTENT_INVALID;
@@ -44,6 +49,27 @@ public class SurveyContentUtilsTest {
         SurveySchema result = SurveyContentUtils.clean(schema);
         // 断言：保存草稿时一并整理
         assertEquals("交卷", result.getStyle().getSubmitButtonText());
+    }
+
+    @Test
+    public void testClean_plainTextProps() {
+        // 准备参数：正则、提示与默认值包含尖括号
+        Map<String, Object> props = new LinkedHashMap<>();
+        props.put("pattern", "^(?<code>[^<>&]+)$");
+        props.put("patternMessage", "不能包含 <b> & </b>");
+        props.put("defaultValue", "<p>原文</p>");
+        props.put("placeholder", "<script>alert(1)</script>请输入");
+        SurveyQuestion question = new SurveyQuestion().setKey("q_1").setType("input_text").setTitle("编码")
+                .setProps(new LinkedHashMap<>(props));
+
+        // 调用
+        SurveySchema result = SurveyContentUtils.clean(new SurveySchema().setQuestions(Collections.singletonList(question)));
+        // 断言：纯文本属性保持原文，其它属性仍然清洗
+        Map<String, Object> cleanedProps = result.getQuestions().get(0).getProps();
+        assertEquals(props.get("pattern"), cleanedProps.get("pattern"));
+        assertEquals(props.get("patternMessage"), cleanedProps.get("patternMessage"));
+        assertEquals(props.get("defaultValue"), cleanedProps.get("defaultValue"));
+        assertEquals("请输入", cleanedProps.get("placeholder"));
     }
 
     @Test

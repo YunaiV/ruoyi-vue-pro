@@ -12,6 +12,8 @@ import lombok.experimental.UtilityClass;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,6 +37,11 @@ public class SurveyAnswerEngine {
      * 标题在提示中保留的最大码点数
      */
     private static final int TITLE_MAX_LENGTH = 50;
+    /**
+     * 校验默认值时忽略的属性：默认值可以是待补充的初始内容，不要求已达到下限或匹配正则
+     */
+    private static final List<String> DEFAULT_VALUE_IGNORED_PROPS = Collections.unmodifiableList(Arrays.asList(
+            "minLength", "minSelect", "format", PROP_PATTERN, PROP_OTHER_REQUIRED));
 
     /**
      * 清洗答案：去掉隐藏题与未答题，剔除无效选项和行，写入公式值
@@ -88,6 +95,30 @@ public class SurveyAnswerEngine {
                     result.getOptions().get(key), result.getRows().get(key)));
         }
         return errors;
+    }
+
+    /**
+     * 校验题目的默认值：选项存在、数值与日期在范围内、字数与选择数不超过上限
+     *
+     * @param question 题目，须支持默认值，且选项已确定
+     * @return 错误列表，合法或未设置时为空
+     */
+    public static List<SurveyAnswerError> validateDefaultValue(SurveyQuestion question) {
+        // 1. 转为答案的形态；选择题的默认值只有选项 Key
+        SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
+        Object value = getProp(question, PROP_DEFAULT_VALUE);
+        if (isEmptyValue(value)) {
+            return Collections.emptyList();
+        }
+        if (type.isChoice()) {
+            value = Collections.singletonMap("keys", value instanceof Collection ? value : Collections.singletonList(value));
+        }
+        // 2. 按题型校验
+        Map<String, Object> props = new LinkedHashMap<>(question.getProps());
+        props.keySet().removeAll(DEFAULT_VALUE_IGNORED_PROPS);
+        SurveyQuestion defaultQuestion = new SurveyQuestion().setKey(question.getKey()).setType(question.getType())
+                .setOptions(question.getOptions()).setProps(props);
+        return new SurveyAnswerValidator(defaultQuestion, "的默认值").validate(value, null, null);
     }
 
     /**

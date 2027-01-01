@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterLogicEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterOperatorEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveySystemKeyEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyCellTypeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyDateGranularityEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyAnswerNormalizer;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyItem;
@@ -704,10 +705,11 @@ public class SurveyAnswerUtils {
     }
 
     /**
-     * 判断起止值是否同为日期或同为时间
+     * 判断起止值是否为相同填写粒度的日期，或同为时间
      */
     private static boolean isDateOrTimePair(String value, String endValue) {
-        return (SurveyFormatUtils.isDate(value) && SurveyFormatUtils.isDate(endValue))
+        return Arrays.stream(SurveyDateGranularityEnum.values()).anyMatch(granularity ->
+                SurveyFormatUtils.isDate(value, granularity) && SurveyFormatUtils.isDate(endValue, granularity))
                 || (SurveyFormatUtils.isTime(value) && SurveyFormatUtils.isTime(endValue));
     }
 

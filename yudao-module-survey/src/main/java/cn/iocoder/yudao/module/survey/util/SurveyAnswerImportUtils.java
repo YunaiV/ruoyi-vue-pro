@@ -5,10 +5,12 @@ import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyDateGranularityEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyFormatUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils;
@@ -79,6 +81,14 @@ public class SurveyAnswerImportUtils {
      * 日期，年月日之间可用 -、/、. 或中文分隔
      */
     private static final Pattern DATE_PATTERN = Pattern.compile("(\\d{4})[-/.年](\\d{1,2})[-/.月](\\d{1,2})日?");
+    /**
+     * 年月，可以带日，多余的部分忽略
+     */
+    private static final Pattern MONTH_PATTERN = Pattern.compile("(\\d{4})[-/.年](\\d{1,2})(?:月|[-/.月]\\d{1,2}日?)?");
+    /**
+     * 年份，格式 yyyy 或 yyyy年
+     */
+    private static final Pattern YEAR_PATTERN = Pattern.compile("(\\d{4})年?");
     /**
      * 时间，格式 H:mm 或 H:mm:ss
      */
@@ -202,7 +212,8 @@ public class SurveyAnswerImportUtils {
             case INPUT_ID_CARD:
                 return "填写 18 位身份证号，单元格须设为文本格式";
             case DATE:
-                return "日期格式 yyyy-MM-dd，例如 2026-01-31";
+                SurveyDateGranularityEnum granularity = SurveyValueUtils.getDateGranularity(question);
+                return "日期格式 " + granularity.getPattern() + "，例如 " + granularity.getExample();
             case TIME:
                 return "时间格式 HH:mm，例如 09:30";
             case DATE_RANGE:
@@ -378,8 +389,7 @@ public class SurveyAnswerImportUtils {
             case SORT:
                 return new ArrayList<>(parseOptionTexts(question, false, text).keySet());
             case DATE:
-                return parseDate(cell instanceof LocalDateTime
-                        ? LocalDateTimeUtil.format((LocalDateTime) cell, DatePattern.NORM_DATE_PATTERN) : text);
+                return parseDate(SurveyValueUtils.getDateGranularity(question), cell, text);
             case TIME:
                 return parseTime(cell, text);
             case DATE_RANGE:
@@ -426,9 +436,40 @@ public class SurveyAnswerImportUtils {
         return answer;
     }
 
-    private static String parseDate(String text) {
+    /**
+     * 按填写粒度解析日期；无法识别时原样返回
+     */
+    private static String parseDate(SurveyDateGranularityEnum granularity, Object cell, String text) {
+        if (cell instanceof LocalDateTime) {
+            return LocalDateTimeUtil.format((LocalDateTime) cell, granularity.getPattern());
+        }
+        Matcher matcher;
+        switch (granularity) {
+            case YEAR:
+                matcher = YEAR_PATTERN.matcher(text);
+                return matcher.matches() ? matcher.group(1) : text;
+            case MONTH:
+                matcher = MONTH_PATTERN.matcher(text);
+                return matcher.matches() ? matcher.group(1) + "-" + StrUtil.padPre(matcher.group(2), 2, '0') : text;
+            case DATETIME:
+                return parseDateTime(text);
+            default:
+                matcher = DATE_PATTERN.matcher(text);
+                return matcher.matches() ? formatDate(matcher) : text;
+        }
+    }
+
+    /**
+     * 解析日期时间；没有填写时间时按 0 点，没有填写秒时按 0 秒
+     */
+    private static String parseDateTime(String text) {
         Matcher matcher = DATE_PATTERN.matcher(text);
-        return matcher.matches() ? formatDate(matcher) : text;
+        if (!matcher.lookingAt()) {
+            return text;
+        }
+        String time = StrUtil.trim(text.substring(matcher.end()));
+        time = time.isEmpty() ? "00:00" : parseTime(null, time);
+        return SurveyFormatUtils.isTime(time) ? formatDate(matcher) + " " + SurveyFormatUtils.padTime(time) : text;
     }
 
     private static String formatDate(Matcher matcher) {

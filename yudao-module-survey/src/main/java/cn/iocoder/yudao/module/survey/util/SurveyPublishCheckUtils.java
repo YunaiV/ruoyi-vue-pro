@@ -93,10 +93,12 @@ public class SurveyPublishCheckUtils {
     private static final String TARGET_SURVEY = "survey";
 
     /**
-     * 题型属性中对填写者展示的文案：图文说明正文、占位提示、单位、低分与高分文案、横向填空的句子
+     * 题型属性中对填写者展示的文案：图文说明正文、占位提示、单位、低分与高分文案、横向填空的句子、
+     * 自定义正则与选项补充内容的提示
      */
     private static final List<String> TEXT_PROPS = Collections.unmodifiableList(Arrays.asList(
-            "content", "placeholder", "unit", "lowText", "highText", "template"));
+            "content", "placeholder", "unit", "lowText", "highText", "template",
+            SurveyValueUtils.PROP_PATTERN_MESSAGE, SurveyValueUtils.PROP_OTHER_PLACEHOLDER));
 
     /**
      * 检查问卷草稿与投放设置是否可以发布
@@ -387,6 +389,10 @@ public class SurveyPublishCheckUtils {
         // 2. 题型属性，包含各分值的释义与追问提示
         for (String prop : TEXT_PROPS) {
             texts.add(SurveyValueUtils.toText(SurveyValueUtils.getProp(question, prop)));
+        }
+        SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
+        if (type != null && type.isText()) {
+            texts.add(SurveyValueUtils.toText(SurveyValueUtils.getProp(question, SurveyValueUtils.PROP_DEFAULT_VALUE)));
         }
         Object scoreConfigs = SurveyValueUtils.getProp(question, SurveyValueUtils.PROP_SCORE_CONFIGS);
         for (Object value : SurveyValueUtils.asMap(scoreConfigs).values()) {

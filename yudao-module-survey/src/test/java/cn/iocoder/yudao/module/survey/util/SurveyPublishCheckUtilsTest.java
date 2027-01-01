@@ -109,7 +109,8 @@ public class SurveyPublishCheckUtilsTest {
         assertQuestionHit(buildQuestion("multi_blank").setBlanks(Collections.singletonList(placeholderAxis)));
 
         // 调用，并断言：题型属性、分值释义与追问提示
-        for (String prop : Arrays.asList("placeholder", "unit", "lowText", "highText", "template")) {
+        for (String prop : Arrays.asList("placeholder", "unit", "lowText", "highText", "template",
+                "patternMessage", "otherPlaceholder", "defaultValue")) {
             assertQuestionHit(buildQuestion("input_text").setProps(MapUtil.of(prop, "刷单")));
         }
         for (String prop : Arrays.asList("explain", "placeholder")) {

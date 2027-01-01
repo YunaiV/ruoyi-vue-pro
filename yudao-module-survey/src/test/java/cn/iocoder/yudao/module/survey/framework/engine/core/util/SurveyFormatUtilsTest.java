@@ -1,10 +1,12 @@
 package cn.iocoder.yudao.module.survey.framework.engine.core.util;
 
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyDateGranularityEnum;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.Collections;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -38,6 +40,33 @@ public class SurveyFormatUtilsTest {
         // 调用，并断言：全部为空时按未设置处理
         assertTrue(SurveyFormatUtils.isAcceptedFile("https://example.com/a.docx", false, Collections.singletonList(" ")));
         assertFalse(SurveyFormatUtils.isAcceptedFile("https://example.com/a.docx", true, Collections.singletonList(" ")));
+    }
+
+    @Test
+    public void testIsDate_granularity() {
+        // 调用，并断言：示例只符合自己的粒度
+        for (SurveyDateGranularityEnum granularity : SurveyDateGranularityEnum.values()) {
+            for (SurveyDateGranularityEnum other : SurveyDateGranularityEnum.values()) {
+                assertEquals(granularity == other, SurveyFormatUtils.isDate(granularity.getExample(), other));
+            }
+        }
+
+        // 调用，并断言：日期须真实存在
+        assertFalse(SurveyFormatUtils.isDate("2026-00", SurveyDateGranularityEnum.MONTH));
+        assertFalse(SurveyFormatUtils.isDate("2026-02-29 00:00:00", SurveyDateGranularityEnum.DATETIME));
+        assertFalse(SurveyFormatUtils.isDate("2026-02-28T00:00:00", SurveyDateGranularityEnum.DATETIME));
+    }
+
+    @Test
+    public void testCompareDate() {
+        // 调用，并断言：粒度相同
+        assertTrue(SurveyFormatUtils.compareDate("2026-01", "2026-02") < 0);
+        assertTrue(SurveyFormatUtils.compareDate("2026-01-31 09:30:01", "2026-01-31 09:30:00") > 0);
+
+        // 调用，并断言：粒度不同时，只比较共有的部分
+        assertEquals(0, SurveyFormatUtils.compareDate("2026", "2026-01-31"));
+        assertEquals(0, SurveyFormatUtils.compareDate("2026-01-31 23:59:59", "2026-01-31"));
+        assertTrue(SurveyFormatUtils.compareDate("2026-02-01 00:00:00", "2026-01-31") > 0);
     }
 
 }

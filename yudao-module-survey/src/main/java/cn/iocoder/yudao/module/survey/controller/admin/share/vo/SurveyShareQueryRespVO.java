@@ -42,6 +42,9 @@ public class SurveyShareQueryRespVO {
         @Schema(description = "题型", requiredMode = Schema.RequiredMode.REQUIRED, example = "input_text")
         private String type;
 
+        @Schema(description = "日期题的填写粒度，参见 SurveyDateGranularityEnum 枚举类；其它题型为空", example = "month")
+        private String granularity;
+
         @Schema(description = "选项")
         private List<SurveyOption> options;
 

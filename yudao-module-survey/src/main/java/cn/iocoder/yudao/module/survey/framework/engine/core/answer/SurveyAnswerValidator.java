@@ -1,16 +1,20 @@
 package cn.iocoder.yudao.module.survey.framework.engine.core.answer;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyDateGranularityEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyNumberRule;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyPatternUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
 import lombok.AllArgsConstructor;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -42,6 +46,10 @@ public class SurveyAnswerValidator {
      */
     public static final int MAX_SCORE_REASON_LENGTH = 500;
     /**
+     * 选项补充内容的最大码点数，与填写页输入框的限制一致
+     */
+    public static final int MAX_OTHER_TEXT_LENGTH = 500;
+    /**
      * 错误编码：必填项未填
      */
     public static final String CODE_REQUIRED = "REQUIRED";
@@ -59,6 +67,10 @@ public class SurveyAnswerValidator {
      * 错误提示：答案格式不正确
      */
     private static final String INVALID_FORMAT = "格式不正确";
+    /**
+     * 错误提示：不匹配自定义正则，且题目没有设置提示
+     */
+    private static final String INVALID_PATTERN = "内容不符合要求的格式";
     /**
      * 错误提示：包含无效的选项
      */
@@ -262,12 +274,19 @@ public class SurveyAnswerValidator {
                 valid = isIdCard(text);
                 break;
             default:
-                if ("url".equals(getProp(question, "format"))) {
+                if (FORMAT_URL.equals(getProp(question, "format"))) {
                     valid = isUrl(text);
                 }
         }
         if (!valid) {
             addError("FORMAT", INVALID_FORMAT, location);
+            return;
+        }
+        // 自定义正则只用于单行、多行文本
+        String pattern = type.isPii() ? "" : toText(getProp(question, PROP_PATTERN));
+        if (!pattern.isEmpty() && !SurveyPatternUtils.isMatched(pattern, text)) {
+            String message = SurveyTextUtils.trimBlank(toText(getProp(question, PROP_PATTERN_MESSAGE)));
+            addError("FORMAT", message.isEmpty() ? INVALID_PATTERN : message, location);
             return;
         }
         int length = SurveyTextUtils.getCodePointLength(text);
@@ -359,6 +378,19 @@ public class SurveyAnswerValidator {
     private void validateChoice(SurveyQuestion question, SurveyQuestionTypeEnum type, Object raw, List<String> options,
                                 Location location) {
         List<String> keys = asKeys(asMap(raw).get("keys"));
+        int errorCount = errors.size();
+        validateSelection(question, type, keys, options, location);
+        // 选项与数量正确后，才检查补充内容，避免同时出现多条提示
+        if (errors.size() == errorCount) {
+            validateOtherTexts(question, keys, asMap(asMap(raw).get("texts")), location);
+        }
+    }
+
+    /**
+     * 校验选中的选项与数量
+     */
+    private void validateSelection(SurveyQuestion question, SurveyQuestionTypeEnum type, List<String> keys,
+                                   List<String> options, Location location) {
         if (keys.isEmpty()) {
             addError("FORMAT", INVALID_FORMAT, location);
             return;
@@ -389,6 +421,38 @@ public class SurveyAnswerValidator {
             addError("COUNT", "至少选择 " + minSelect + " 项", location);
         } else if (maxSelect > 0 && keys.size() > maxSelect) {
             addError("COUNT", "最多选择 " + maxSelect + " 项", location);
+        }
+    }
+
+    /**
+     * 校验选中选项的补充内容；没有设置 otherRequired 时可以不填
+     */
+    private void validateOtherTexts(SurveyQuestion question, List<String> keys, Map<String, Object> texts,
+                                    Location location) {
+        int minLength = getIntProp(question, PROP_OTHER_MIN_LENGTH, 0);
+        int maxLength = getIntProp(question, PROP_OTHER_MAX_LENGTH, 0);
+        for (String key : keys) {
+            SurveyOption option = findOption(question.getOptions(), key);
+            if (option == null || !Boolean.TRUE.equals(option.getOther())) {
+                continue;
+            }
+            String text = SurveyAnswerNormalizer.normalizeOtherText(question, texts.get(key));
+            int length = text != null ? SurveyTextUtils.getCodePointLength(text) : 0;
+            if (text == null) {
+                if (!isTrueProp(question, PROP_OTHER_REQUIRED)) {
+                    continue;
+                }
+                addError(CODE_REQUIRED, "请填写补充说明", location);
+            } else if (!isFormatMatched(toText(getProp(question, PROP_OTHER_FORMAT)), text)) {
+                addError("FORMAT", "补充说明" + INVALID_FORMAT, location);
+            } else if (length < minLength) {
+                addError("LENGTH", "补充说明至少输入 " + minLength + " 个字", location);
+            } else if (maxLength > 0 && length > maxLength) {
+                addError("LENGTH", "补充说明最多输入 " + maxLength + " 个字", location);
+            } else {
+                continue;
+            }
+            return;
         }
     }
 
@@ -491,7 +555,7 @@ public class SurveyAnswerValidator {
     private void validateDateOrTime(SurveyQuestion question, SurveyQuestionTypeEnum type, Object raw, Location location) {
         boolean time = type == SurveyQuestionTypeEnum.TIME;
         String text = toText(raw);
-        if (time ? !isTime(text) : !isDate(text)) {
+        if (time ? !isTime(text) : !isDate(text, getDateGranularity(question))) {
             addError("FORMAT", INVALID_FORMAT, location);
             return;
         }
@@ -509,19 +573,25 @@ public class SurveyAnswerValidator {
         } else if (start.compareTo(end) > 0) {
             addError("RANGE", "开始日期不能晚于结束日期", location);
         } else {
+            int errorCount = errors.size();
             validateDateRangeProps(question, start, end, false, location);
+            int maxSpanDays = getIntProp(question, PROP_MAX_SPAN_DAYS, 0);
+            if (errors.size() == errorCount && maxSpanDays > 0
+                    && ChronoUnit.DAYS.between(LocalDate.parse(start), LocalDate.parse(end)) > maxSpanDays) {
+                addError("RANGE", "日期跨度不能超过 " + maxSpanDays + " 天", location);
+            }
         }
     }
 
     /**
-     * 校验 min、max 属性；时间补齐秒后再比较
+     * 校验 min、max 属性；时间补齐秒后再比较，日期按两者共有的部分比较
      */
     private void validateDateRangeProps(SurveyQuestion question, String start, String end, boolean time, Location location) {
         String min = toText(getProp(question, "min"));
         String max = toText(getProp(question, "max"));
-        if (!min.isEmpty() && (time ? padTime(start).compareTo(padTime(min)) : start.compareTo(min)) < 0) {
+        if (!min.isEmpty() && (time ? padTime(start).compareTo(padTime(min)) : compareDate(start, min)) < 0) {
             addError("RANGE", "不能早于 " + min, location);
-        } else if (!max.isEmpty() && (time ? padTime(end).compareTo(padTime(max)) : end.compareTo(max)) > 0) {
+        } else if (!max.isEmpty() && (time ? padTime(end).compareTo(padTime(max)) : compareDate(end, max)) > 0) {
             addError("RANGE", "不能晚于 " + max, location);
         }
     }
@@ -638,7 +708,7 @@ public class SurveyAnswerValidator {
                 }
                 break;
             case DATE:
-                if (!isDate(toText(value))) {
+                if (!isDate(toText(value), SurveyDateGranularityEnum.DATE)) {
                     addError("FORMAT", INVALID_FORMAT, location);
                 }
                 break;

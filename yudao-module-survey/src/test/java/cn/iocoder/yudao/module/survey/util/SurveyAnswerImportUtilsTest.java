@@ -234,6 +234,38 @@ public class SurveyAnswerImportUtilsTest {
                 ANSWER_INVALID, "「周期」格式不正确，请按 2026-01-01 ~ 2026-01-31 填写");
     }
 
+    @Test
+    public void testParseAnswer_dateGranularity() {
+        // 准备参数
+        SurveyQuestion year = question("q", "date", "年份").setProps(map("granularity", "year"));
+        SurveyQuestion month = question("q", "date", "月份").setProps(map("granularity", "month"));
+        SurveyQuestion datetime = question("q", "date", "时间").setProps(map("granularity", "datetime"));
+        LocalDateTime time = LocalDateTime.of(2026, 1, 5, 9, 30);
+
+        // 调用，并断言：年、年月
+        assertEquals("2026", SurveyAnswerImportUtils.parseAnswer(year, new BigDecimal("2026")));
+        assertEquals("2026", SurveyAnswerImportUtils.parseAnswer(year, "2026年"));
+        assertEquals("2026", SurveyAnswerImportUtils.parseAnswer(year, time));
+        for (String text : Arrays.asList("2026-1", "2026/01", "2026年1月", "2026-01-05")) {
+            assertEquals("2026-01", SurveyAnswerImportUtils.parseAnswer(month, text));
+        }
+        assertEquals("2026-01", SurveyAnswerImportUtils.parseAnswer(month, time));
+
+        // 调用，并断言：日期时间，补齐缺少的时间与秒
+        assertEquals("2026-01-05 09:30:00", SurveyAnswerImportUtils.parseAnswer(datetime, time));
+        assertEquals("2026-01-05 09:30:00", SurveyAnswerImportUtils.parseAnswer(datetime, "2026/1/5 9:30"));
+        assertEquals("2026-01-05 09:30:15", SurveyAnswerImportUtils.parseAnswer(datetime, "2026年1月5日 09:30:15"));
+        assertEquals("2026-01-05 00:00:00", SurveyAnswerImportUtils.parseAnswer(datetime, "2026-01-05"));
+
+        // 调用，并断言：无法识别时原样返回
+        assertEquals("2026-01-05 上午", SurveyAnswerImportUtils.parseAnswer(datetime, "2026-01-05 上午"));
+        assertEquals("去年", SurveyAnswerImportUtils.parseAnswer(year, "去年"));
+
+        // 调用，并断言：填写说明
+        assertEquals(Collections.singletonList("【填写说明】选填；日期格式 yyyy-MM，例如 2026-01"),
+                SurveyAnswerImportUtils.buildHintRow(Collections.singletonMap("1. 月份", month)));
+    }
+
     private static SurveyQuestion buildChoiceQuestion(String type) {
         SurveyOption other = option("o", "其他").setOther(true);
         return question("q", type, "颜色").setOptions(Arrays.asList(

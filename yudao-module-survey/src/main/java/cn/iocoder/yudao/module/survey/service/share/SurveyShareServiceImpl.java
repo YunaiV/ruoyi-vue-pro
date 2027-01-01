@@ -44,6 +44,7 @@ import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyShareTokenRedisDAO.S
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyCollectStateEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyAnswerEngine;
@@ -56,6 +57,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreRes
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryService;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateService;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryReqBO;
@@ -615,7 +617,9 @@ public class SurveyShareServiceImpl implements SurveyShareService {
                     .setConditions(convertList(SurveyShareQueryUtils.getConditionQuestions(schema, shareQuery), question ->
                             new SurveyShareQueryRespVO.Condition().setQuestionKey(question.getKey())
                                     .setTitle(SurveyTextUtils.toPlainText(question.getTitle()))
-                                    .setType(question.getType()).setOptions(question.getOptions())));
+                                    .setType(question.getType()).setOptions(question.getOptions())
+                                    .setGranularity(SurveyQuestionTypeEnum.DATE.getType().equals(question.getType())
+                                            ? SurveyValueUtils.getDateGranularity(question).getGranularity() : null)));
         });
     }
 

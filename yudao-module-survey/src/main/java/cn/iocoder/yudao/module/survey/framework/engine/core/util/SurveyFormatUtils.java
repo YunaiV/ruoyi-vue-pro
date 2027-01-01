@@ -1,9 +1,11 @@
 package cn.iocoder.yudao.module.survey.framework.engine.core.util;
 
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyDateGranularityEnum;
 import lombok.experimental.UtilityClass;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -17,6 +19,32 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
  */
 @UtilityClass
 public class SurveyFormatUtils {
+
+    /**
+     * 文本格式：手机号
+     */
+    public static final String FORMAT_MOBILE = "mobile";
+    /**
+     * 文本格式：邮箱
+     */
+    public static final String FORMAT_EMAIL = "email";
+    /**
+     * 文本格式：数字
+     */
+    public static final String FORMAT_NUMBER = "number";
+    /**
+     * 文本格式：身份证号
+     */
+    public static final String FORMAT_ID_CARD = "id_card";
+    /**
+     * 文本格式：网址
+     */
+    public static final String FORMAT_URL = "url";
+    /**
+     * 选项补充内容支持的文本格式
+     */
+    public static final List<String> TEXT_FORMATS = Collections.unmodifiableList(Arrays.asList(
+            FORMAT_MOBILE, FORMAT_EMAIL, FORMAT_NUMBER, FORMAT_ID_CARD, FORMAT_URL));
 
     /**
      * 题目、选项、行列 Key：字母开头，最长 32 位
@@ -137,10 +165,69 @@ public class SurveyFormatUtils {
     }
 
     /**
+     * 判断文本是否符合指定格式
+     *
+     * @param format 文本格式，参见 {@link #TEXT_FORMATS}
+     * @param text 文本
+     * @return 是否符合；没有设置格式，或格式不支持时不限制
+     */
+    public static boolean isFormatMatched(String format, String text) {
+        switch (StrUtil.nullToEmpty(format)) {
+            case FORMAT_MOBILE:
+                return isMobile(text);
+            case FORMAT_EMAIL:
+                return isEmail(text);
+            case FORMAT_NUMBER:
+                return SurveyValueUtils.toDecimal(text) != null;
+            case FORMAT_ID_CARD:
+                return isIdCard(text);
+            case FORMAT_URL:
+                return isUrl(text);
+            default:
+                return true;
+        }
+    }
+
+    /**
      * 是否为真实存在的日期，格式 yyyy-MM-dd
      */
     public static boolean isDate(String text) {
         return DATE_PATTERN.matcher(text).matches() && isCompactDate(text.replace("-", ""));
+    }
+
+    /**
+     * 是否为真实存在的日期，格式由填写粒度决定
+     *
+     * @param text 文本
+     * @param granularity 填写粒度
+     * @return 是否符合
+     */
+    public static boolean isDate(String text, SurveyDateGranularityEnum granularity) {
+        if (text.length() != granularity.getPattern().length()) {
+            return false;
+        }
+        switch (granularity) {
+            case YEAR:
+                return isDate(text + "-01-01");
+            case MONTH:
+                return isDate(text + "-01");
+            case DATETIME:
+                return isDate(text.substring(0, 10)) && text.charAt(10) == ' ' && isTime(text.substring(11));
+            default:
+                return isDate(text);
+        }
+    }
+
+    /**
+     * 比较两个日期的先后；粒度不同时，只比较两者共有的部分，例如 2026-01-31 与 2026-01-31 09:30:00 视为相同
+     *
+     * @param date 日期
+     * @param other 另一个日期
+     * @return 负数、0、正数分别表示早于、相同、晚于
+     */
+    public static int compareDate(String date, String other) {
+        int length = Math.min(date.length(), other.length());
+        return date.substring(0, length).compareTo(other.substring(0, length));
     }
 
     /**

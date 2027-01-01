@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyCellTypeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyDateGranularityEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyOptionSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
@@ -51,6 +52,50 @@ public class SurveyValueUtils {
      * 选择题的属性名：作答页是否展示占比进度条
      */
     public static final String PROP_SHOW_VOTE_PERCENT = "showVotePercent";
+    /**
+     * 单行、多行文本题的属性名：自定义正则
+     */
+    public static final String PROP_PATTERN = "pattern";
+    /**
+     * 单行、多行文本题的属性名：自定义正则不匹配时的提示
+     */
+    public static final String PROP_PATTERN_MESSAGE = "patternMessage";
+    /**
+     * 新答卷的默认值；选择题为选项 Key，多选为选项 Key 数组
+     */
+    public static final String PROP_DEFAULT_VALUE = "defaultValue";
+    /**
+     * 选择题的属性名：选中「填写」选项时，补充内容是否必填
+     */
+    public static final String PROP_OTHER_REQUIRED = "otherRequired";
+    /**
+     * 选择题的属性名：补充内容的格式，参见 {@link SurveyFormatUtils#TEXT_FORMATS}
+     */
+    public static final String PROP_OTHER_FORMAT = "otherFormat";
+    /**
+     * 选择题的属性名：补充内容的最少字数
+     */
+    public static final String PROP_OTHER_MIN_LENGTH = "otherMinLength";
+    /**
+     * 选择题的属性名：补充内容的最多字数
+     */
+    public static final String PROP_OTHER_MAX_LENGTH = "otherMaxLength";
+    /**
+     * 选择题的属性名：补充内容的占位提示
+     */
+    public static final String PROP_OTHER_PLACEHOLDER = "otherPlaceholder";
+    /**
+     * 日期题的属性名：填写粒度，参见 {@link SurveyDateGranularityEnum}
+     */
+    public static final String PROP_GRANULARITY = "granularity";
+    /**
+     * 日期题的属性名：新答卷是否默认为当前时间，优先于默认值
+     */
+    public static final String PROP_DEFAULT_NOW = "defaultNow";
+    /**
+     * 日期区间题的属性名：结束日期与开始日期最多相差的天数，不大于 0 时不限制
+     */
+    public static final String PROP_MAX_SPAN_DAYS = "maxSpanDays";
 
     /**
      * 普通十进制数字文本，整数、小数部分均不超过 40 位，不支持科学计数法
@@ -202,6 +247,14 @@ public class SurveyValueUtils {
      */
     public static boolean isTrueProp(SurveyQuestion question, String name) {
         return Boolean.TRUE.equals(getProp(question, name));
+    }
+
+    /**
+     * 获得日期题的填写粒度；未设置或不支持时按年月日处理
+     */
+    public static SurveyDateGranularityEnum getDateGranularity(SurveyQuestion question) {
+        return ObjUtil.defaultIfNull(SurveyDateGranularityEnum.of(toText(getProp(question, PROP_GRANULARITY))),
+                SurveyDateGranularityEnum.DATE);
     }
 
     /**

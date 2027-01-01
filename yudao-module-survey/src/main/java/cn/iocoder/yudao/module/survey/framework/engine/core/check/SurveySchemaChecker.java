@@ -1,12 +1,15 @@
 package cn.iocoder.yudao.module.survey.framework.engine.core.check;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyDateGranularityEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyLogicOperatorEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyOptionSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyAnswerEngine;
+import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyAnswerError;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyAnswerValidator;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyItemProjector;
 import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyConditionMatcher;
@@ -25,6 +28,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyFormatUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyNumberRule;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyPatternUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyRandomNumberUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
@@ -162,6 +166,7 @@ public class SurveySchemaChecker {
         checkQuestionOptions(context, index, question, type, optionKeys);
         checkAxes(context, index, question, type, optionKeys);
         checkProps(context, index, question, type);
+        checkDefaultValue(context, index, question, type);
         if (type == SurveyQuestionTypeEnum.SUBFORM) {
             checkChildren(context, index, question, optionKeys);
         }
@@ -344,7 +349,7 @@ public class SurveySchemaChecker {
         if (type == SurveyQuestionTypeEnum.NPS) {
             checkNpsRange(context, index, question, rule);
         } else if ((rule.getMin() != null && rule.getMax() != null && rule.getMin().compareTo(rule.getMax()) > 0)
-                || (dateRange && !min.isEmpty() && !max.isEmpty() && min.compareTo(max) > 0)) {
+                || (dateRange && !min.isEmpty() && !max.isEmpty() && SurveyFormatUtils.compareDate(min, max) > 0)) {
             context.addQuestionItem(CODE_STRUCTURE, index, "的最小值不能大于最大值");
         } else if (!SurveyAnswerValidator.hasValidNumber(rule)) {
             context.addQuestionItem(CODE_STRUCTURE, index, "的取值范围内没有可填写的数值，请调整范围或小数位数");
@@ -375,11 +380,97 @@ public class SurveySchemaChecker {
         if (type == SurveyQuestionTypeEnum.RATE || type == SurveyQuestionTypeEnum.NPS) {
             checkScoreConfigs(context, index, question);
         }
+        if (type == SurveyQuestionTypeEnum.INPUT_TEXT || type == SurveyQuestionTypeEnum.INPUT_TEXTAREA) {
+            checkPattern(context, index, question);
+        }
+        if (type.isCarrySource()) {
+            checkOtherProps(context, index, question);
+        }
+        if (type == SurveyQuestionTypeEnum.DATE) {
+            checkDateGranularity(context, index, question, min, max);
+        }
+        if (type == SurveyQuestionTypeEnum.DATE_RANGE && (!isIntegerProp(question, PROP_MAX_SPAN_DAYS)
+                || getIntProp(question, PROP_MAX_SPAN_DAYS, 0) < 0)) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的最大跨度须为不小于 0 的整数");
+        }
         if (type == SurveyQuestionTypeEnum.RANDOM_NUMBER) {
             String error = SurveyRandomNumberUtils.getRuleError(question);
             if (error != null) {
                 context.addQuestionItem(CODE_STRUCTURE, index, error);
             }
+        }
+    }
+
+    /**
+     * 检查单行、多行文本的自定义正则与提示
+     */
+    private static void checkPattern(CheckContext context, int index, SurveyQuestion question) {
+        Object pattern = getProp(question, PROP_PATTERN);
+        if (pattern != null && !(pattern instanceof String)) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的自定义正则格式不正确");
+        } else if (StrUtil.isNotEmpty((String) pattern)) {
+            String error = SurveyPatternUtils.getPatternError((String) pattern);
+            if (error != null) {
+                context.addQuestionItem(CODE_STRUCTURE, index, "的自定义正则" + error);
+            }
+        }
+        if (SurveyTextUtils.getCodePointLength(toText(getProp(question, PROP_PATTERN_MESSAGE)))
+                > SurveyPatternUtils.MAX_PATTERN_MESSAGE_LENGTH) {
+            context.addQuestionItem(CODE_STRUCTURE, index,
+                    "的正则提示不能超过 " + SurveyPatternUtils.MAX_PATTERN_MESSAGE_LENGTH + " 个字");
+        }
+    }
+
+    /**
+     * 检查选项补充内容的格式与字数限制
+     */
+    private static void checkOtherProps(CheckContext context, int index, SurveyQuestion question) {
+        Object format = getProp(question, PROP_OTHER_FORMAT);
+        if (!isEmptyValue(format) && !SurveyFormatUtils.TEXT_FORMATS.contains(toText(format))) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的补充内容格式不支持");
+        }
+        int maxLimit = SurveyAnswerValidator.MAX_OTHER_TEXT_LENGTH;
+        int minLength = getIntProp(question, PROP_OTHER_MIN_LENGTH, 0);
+        int maxLength = getIntProp(question, PROP_OTHER_MAX_LENGTH, maxLimit);
+        if (!isIntegerProp(question, PROP_OTHER_MIN_LENGTH) || minLength < 0 || minLength > maxLimit) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的补充内容最少字数须为 0 到 " + maxLimit + " 的整数");
+        } else if (!isIntegerProp(question, PROP_OTHER_MAX_LENGTH) || maxLength < 1 || maxLength > maxLimit) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的补充内容最多字数须为 1 到 " + maxLimit + " 的整数");
+        } else if (minLength > maxLength) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的补充内容最少字数不能大于最多字数");
+        }
+    }
+
+    /**
+     * 检查日期题的填写粒度，以及最早、最晚日期的格式；日期范围也可以只精确到日
+     */
+    private static void checkDateGranularity(CheckContext context, int index, SurveyQuestion question,
+                                             String min, String max) {
+        Object value = getProp(question, PROP_GRANULARITY);
+        if (!isEmptyValue(value) && !ArrayUtil.contains(SurveyDateGranularityEnum.ARRAYS, toText(value))) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的填写粒度不支持");
+            return;
+        }
+        SurveyDateGranularityEnum granularity = getDateGranularity(question);
+        for (String date : Arrays.asList(min, max)) {
+            if (!date.isEmpty() && !SurveyFormatUtils.isDate(date) && !SurveyFormatUtils.isDate(date, granularity)) {
+                context.addQuestionItem(CODE_STRUCTURE, index, "的日期范围格式不正确");
+                return;
+            }
+        }
+    }
+
+    /**
+     * 检查默认值是否可以作为答案；动态选项由外部决定，不检查。日期题默认为当前时间时，默认值不生效
+     */
+    private static void checkDefaultValue(CheckContext context, int index, SurveyQuestion question,
+                                          SurveyQuestionTypeEnum type) {
+        if (!type.isDefaultValueSupported() || isDynamicOption(question)
+                || (type == SurveyQuestionTypeEnum.DATE && isTrueProp(question, PROP_DEFAULT_NOW))) {
+            return;
+        }
+        for (SurveyAnswerError error : SurveyAnswerEngine.validateDefaultValue(question)) {
+            context.addQuestionItem(CODE_STRUCTURE, index, error.getMessage());
         }
     }
 
@@ -683,6 +774,11 @@ public class SurveySchemaChecker {
         boolean missing = isEmptyValue(value) || values.stream().anyMatch(item -> toText(item).isEmpty());
         if (missing || (operator == SurveyLogicOperatorEnum.BETWEEN && values.size() != 2)) {
             return "缺少比较值";
+        }
+        // 日期按文本比较，写法必须与填写粒度一致
+        if (type == SurveyQuestionTypeEnum.DATE && getProp(question, PROP_GRANULARITY) != null
+                && values.stream().anyMatch(item -> !SurveyFormatUtils.isDate(toText(item), getDateGranularity(question)))) {
+            return "的比较值与日期题的填写粒度不一致";
         }
         if (isOptionUnresolved(question)) {
             return null;

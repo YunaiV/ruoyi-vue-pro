@@ -117,6 +117,24 @@ public class SurveyAnswerUtilsTest {
     }
 
     @Test
+    public void testMatchFilters_dateGranularity() {
+        // 准备参数
+        SurveyQuestion month = new SurveyQuestion().setKey("q_1").setType("date").setProps(map("granularity", "month"));
+        SurveyQuestion datetime = new SurveyQuestion().setKey("q_1").setType("date").setProps(map("granularity", "datetime"));
+
+        // 调用，并断言：按填写粒度比较，区间含两端
+        assertTrue(matchFilter(month, "2026-03", null, "between", "2026-01", "2026-03"));
+        assertFalse(matchFilter(month, "2026-04", null, "between", "2026-01", "2026-03"));
+        assertTrue(matchFilter(datetime, "2026-01-31 09:30:00", null, "between", "2026-01-31 00:00:00", "2026-01-31 09:30:00"));
+
+        // 调用，并断言异常：起止值的粒度不同
+        ServiceException exception = assertThrows(ServiceException.class,
+                () -> matchFilter(month, "2026-03", null, "between", "2026-01", "2026-03-31"));
+        // 断言
+        assertEquals(ANSWER_FILTER_INVALID.getCode(), exception.getCode());
+    }
+
+    @Test
     public void testMatchFilters_longText() {
         // 准备参数：第一空是超长文本，第二空没有填写
         SurveyQuestion question = new SurveyQuestion().setKey("q_1").setType("multi_blank").setBlanks(Arrays.asList(

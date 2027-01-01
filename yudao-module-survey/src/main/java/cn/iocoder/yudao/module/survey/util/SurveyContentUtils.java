@@ -72,6 +72,13 @@ public class SurveyContentUtils {
     private static final int SUBMIT_BUTTON_TEXT_MAX_LENGTH = 20;
 
     /**
+     * 按纯文本使用的题目属性，不清洗标签；正则中的尖括号、与号等是有效内容
+     */
+    private static final List<String> PLAIN_TEXT_PROPS = Collections.unmodifiableList(Arrays.asList(
+            SurveyValueUtils.PROP_PATTERN, SurveyValueUtils.PROP_PATTERN_MESSAGE,
+            SurveyValueUtils.PROP_DEFAULT_VALUE, SurveyValueUtils.PROP_OTHER_PLACEHOLDER));
+
+    /**
      * 相对地址的解析基准，仅用于 Jsoup 判断协议，不会写入结果
      */
     private static final String BASE_URI = "http://localhost/";
@@ -235,7 +242,7 @@ public class SurveyContentUtils {
             throw exception(SURVEY_CONTENT_INVALID, "子表单只支持一层");
         }
         question.setTitle(cleanHtml(question.getTitle())).setDescription(cleanHtml(question.getDescription()))
-                .setProps(cleanProps(question.getProps()));
+                .setProps(cleanQuestionProps(question.getProps()));
         if (SurveyValueUtils.isDynamicOption(question)) {
             cleanOptionSource(question);
         } else {
@@ -309,7 +316,20 @@ public class SurveyContentUtils {
     }
 
     /**
-     * 清洗题目属性
+     * 清洗题目属性，保留纯文本属性的原文
+     */
+    private static Map<String, Object> cleanQuestionProps(Map<String, Object> props) {
+        Map<String, Object> result = cleanProps(props);
+        for (String name : PLAIN_TEXT_PROPS) {
+            if (result != null && props.get(name) instanceof String) {
+                result.put(name, props.get(name));
+            }
+        }
+        return result;
+    }
+
+    /**
+     * 清洗属性 Map，可以是题目属性，也可以是其中嵌套的 Map
      */
     private static Map<String, Object> cleanProps(Map<String, Object> props) {
         if (props == null) {

@@ -1346,6 +1346,1553 @@
             "message": "第 4 题「归口部门」格式不正确"
           }
         ]
+      },
+      {
+        "desc": "自定义正则：优先使用题目的提示，先于字数校验",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "input_text",
+              "title": "工号",
+              "props": {
+                "pattern": "^G\\d{4}$",
+                "patternMessage": "工号为 G 加 4 位数字"
+              }
+            },
+            {
+              "key": "q2",
+              "type": "input_textarea",
+              "title": "备注",
+              "props": {
+                "pattern": "^[a-z]+$",
+                "minLength": 5
+              }
+            },
+            {
+              "key": "q3",
+              "type": "input_text",
+              "title": "空提示",
+              "props": {
+                "pattern": "^[a-z]+$",
+                "patternMessage": " "
+              }
+            },
+            {
+              "key": "q4",
+              "type": "input_text",
+              "title": "合法",
+              "props": {
+                "pattern": "^G\\d{4}$"
+              }
+            },
+            {
+              "key": "q5",
+              "type": "input_text",
+              "title": "未答",
+              "props": {
+                "pattern": "^G\\d{4}$"
+              }
+            },
+            {
+              "key": "q6",
+              "type": "input_text",
+              "title": "未设置",
+              "props": {
+                "pattern": null,
+                "patternMessage": null
+              }
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "q1": "G123",
+          "q2": "A1",
+          "q3": "1",
+          "q4": "G1234",
+          "q6": "任意内容"
+        },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 1 题「工号」工号为 G 加 4 位数字"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 2 题「备注」内容不符合要求的格式"
+          },
+          {
+            "questionKey": "q3",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 3 题「空提示」内容不符合要求的格式"
+          }
+        ]
+      },
+      {
+        "desc": "自定义正则：部分匹配、末尾换行、空白与表情的含义两端一致",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "input_text",
+              "title": "部分匹配",
+              "props": {
+                "pattern": "\\d{2}"
+              }
+            },
+            {
+              "key": "q2",
+              "type": "input_textarea",
+              "title": "末尾换行",
+              "props": {
+                "pattern": "^\\d+$"
+              }
+            },
+            {
+              "key": "q3",
+              "type": "input_text",
+              "title": "全角空格",
+              "props": {
+                "pattern": "^a\\sb$"
+              }
+            },
+            {
+              "key": "q4",
+              "type": "input_text",
+              "title": "非空白",
+              "props": {
+                "pattern": "^[\\S]+$"
+              }
+            },
+            {
+              "key": "q5",
+              "type": "input_text",
+              "title": "表情",
+              "props": {
+                "pattern": "^.{2}$"
+              }
+            },
+            {
+              "key": "q6",
+              "type": "input_text",
+              "title": "无法使用",
+              "props": {
+                "pattern": "(["
+              }
+            },
+            {
+              "key": "q7",
+              "type": "input_mobile",
+              "title": "手机号",
+              "props": {
+                "pattern": "^G$"
+              }
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "q1": "a12b",
+          "q2": "12\n",
+          "q3": "a　b",
+          "q4": "a　b",
+          "q5": "😀😀",
+          "q6": "任意",
+          "q7": "13800138000"
+        },
+        "expected": [
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 2 题「末尾换行」内容不符合要求的格式"
+          },
+          {
+            "questionKey": "q4",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 4 题「非空白」内容不符合要求的格式"
+          }
+        ]
+      },
+      {
+        "desc": "预设正则的合法内容",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "input_text",
+              "title": "中文",
+              "props": {
+                "pattern": "^[\\u4e00-\\u9fa5]+$"
+              }
+            },
+            {
+              "key": "q2",
+              "type": "input_text",
+              "title": "英文与数字",
+              "props": {
+                "pattern": "^[A-Za-z0-9]+$"
+              }
+            },
+            {
+              "key": "q3",
+              "type": "input_text",
+              "title": "邮编",
+              "props": {
+                "pattern": "^\\d{6}$"
+              }
+            },
+            {
+              "key": "q4",
+              "type": "input_text",
+              "title": "车牌",
+              "props": {
+                "pattern": "^[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼][A-HJ-NP-Z](?:[A-HJ-NP-Z0-9]{4}[A-HJ-NP-Z0-9挂学警港澳]|[DF][A-HJ-NP-Z0-9]\\d{4}|\\d{5}[DF])$"
+              }
+            },
+            {
+              "key": "q5",
+              "type": "input_text",
+              "title": "小型新能源",
+              "props": {
+                "pattern": "^[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼][A-HJ-NP-Z](?:[A-HJ-NP-Z0-9]{4}[A-HJ-NP-Z0-9挂学警港澳]|[DF][A-HJ-NP-Z0-9]\\d{4}|\\d{5}[DF])$"
+              }
+            },
+            {
+              "key": "q6",
+              "type": "input_text",
+              "title": "大型新能源",
+              "props": {
+                "pattern": "^[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼][A-HJ-NP-Z](?:[A-HJ-NP-Z0-9]{4}[A-HJ-NP-Z0-9挂学警港澳]|[DF][A-HJ-NP-Z0-9]\\d{4}|\\d{5}[DF])$"
+              }
+            },
+            {
+              "key": "q7",
+              "type": "input_text",
+              "title": "挂车",
+              "props": {
+                "pattern": "^[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼][A-HJ-NP-Z](?:[A-HJ-NP-Z0-9]{4}[A-HJ-NP-Z0-9挂学警港澳]|[DF][A-HJ-NP-Z0-9]\\d{4}|\\d{5}[DF])$"
+              }
+            },
+            {
+              "key": "q8",
+              "type": "input_text",
+              "title": "银行卡",
+              "props": {
+                "pattern": "^\\d{12,19}$"
+              }
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "q1": "芋道源码",
+          "q2": "Abc123",
+          "q3": "310000",
+          "q4": "沪A12345",
+          "q5": "沪AD12345",
+          "q6": "沪A12345F",
+          "q7": "沪A1234挂",
+          "q8": "6222021234567890123"
+        },
+        "expected": []
+      },
+      {
+        "desc": "预设正则的不合法内容",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "input_text",
+              "title": "中文",
+              "props": {
+                "pattern": "^[\\u4e00-\\u9fa5]+$"
+              }
+            },
+            {
+              "key": "q2",
+              "type": "input_text",
+              "title": "英文与数字",
+              "props": {
+                "pattern": "^[A-Za-z0-9]+$"
+              }
+            },
+            {
+              "key": "q3",
+              "type": "input_text",
+              "title": "邮编",
+              "props": {
+                "pattern": "^\\d{6}$"
+              }
+            },
+            {
+              "key": "q4",
+              "type": "input_text",
+              "title": "车牌",
+              "props": {
+                "pattern": "^[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼][A-HJ-NP-Z](?:[A-HJ-NP-Z0-9]{4}[A-HJ-NP-Z0-9挂学警港澳]|[DF][A-HJ-NP-Z0-9]\\d{4}|\\d{5}[DF])$"
+              }
+            },
+            {
+              "key": "q5",
+              "type": "input_text",
+              "title": "银行卡",
+              "props": {
+                "pattern": "^\\d{12,19}$"
+              }
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "q1": "芋道 a",
+          "q2": "abc-1",
+          "q3": "31000",
+          "q4": "沪I12345",
+          "q5": "62220212345"
+        },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 1 题「中文」内容不符合要求的格式"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 2 题「英文与数字」内容不符合要求的格式"
+          },
+          {
+            "questionKey": "q3",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 3 题「邮编」内容不符合要求的格式"
+          },
+          {
+            "questionKey": "q4",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 4 题「车牌」内容不符合要求的格式"
+          },
+          {
+            "questionKey": "q5",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 5 题「银行卡」内容不符合要求的格式"
+          }
+        ]
+      },
+      {
+        "desc": "选项补充内容：未设置必填时可以不填，必填时单选、多选与互斥选项都校验",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "甲",
+              "options": [
+                {
+                  "key": "o1",
+                  "label": "甲"
+                },
+                {
+                  "key": "o2",
+                  "label": "其他",
+                  "other": true
+                }
+              ]
+            },
+            {
+              "key": "q2",
+              "type": "radio",
+              "title": "乙",
+              "options": [
+                {
+                  "key": "o1",
+                  "label": "甲"
+                },
+                {
+                  "key": "o2",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherRequired": true
+              }
+            },
+            {
+              "key": "q3",
+              "type": "checkbox",
+              "title": "丙",
+              "options": [
+                {
+                  "key": "o1",
+                  "label": "甲"
+                },
+                {
+                  "key": "o2",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherRequired": true
+              }
+            },
+            {
+              "key": "q4",
+              "type": "select_checkbox",
+              "title": "丁",
+              "options": [
+                {
+                  "key": "o1",
+                  "label": "一"
+                },
+                {
+                  "key": "o2",
+                  "label": "都不是",
+                  "other": true,
+                  "exclusive": true
+                }
+              ],
+              "props": {
+                "otherRequired": true
+              }
+            },
+            {
+              "key": "q5",
+              "type": "image_radio",
+              "title": "戊",
+              "options": [
+                {
+                  "key": "o1",
+                  "label": "甲"
+                },
+                {
+                  "key": "o2",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherRequired": true
+              }
+            },
+            {
+              "key": "q6",
+              "type": "select_radio",
+              "title": "己",
+              "options": [
+                {
+                  "key": "o1",
+                  "label": "甲"
+                },
+                {
+                  "key": "o2",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherRequired": true
+              }
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "q1": {
+            "keys": ["o2"]
+          },
+          "q2": {
+            "keys": ["o2"],
+            "texts": {
+              "o2": " 　"
+            }
+          },
+          "q3": {
+            "keys": ["o1", "o2"]
+          },
+          "q4": {
+            "keys": ["o2"]
+          },
+          "q5": {
+            "keys": ["o1"]
+          },
+          "q6": {
+            "keys": ["o2"],
+            "texts": {
+              "o2": "说明"
+            }
+          }
+        },
+        "expected": [
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "REQUIRED",
+            "message": "第 2 题「乙」请填写补充说明"
+          },
+          {
+            "questionKey": "q3",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "REQUIRED",
+            "message": "第 3 题「丙」请填写补充说明"
+          },
+          {
+            "questionKey": "q4",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "REQUIRED",
+            "message": "第 4 题「丁」请填写补充说明"
+          }
+        ]
+      },
+      {
+        "desc": "选项补充内容的格式，写法先统一再校验",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "手机",
+              "options": [
+                {
+                  "key": "o1",
+                  "label": "甲"
+                },
+                {
+                  "key": "o2",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherFormat": "mobile"
+              }
+            },
+            {
+              "key": "q2",
+              "type": "radio",
+              "title": "邮箱",
+              "options": [
+                {
+                  "key": "o1",
+                  "label": "甲"
+                },
+                {
+                  "key": "o2",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherFormat": "email"
+              }
+            },
+            {
+              "key": "q3",
+              "type": "radio",
+              "title": "数字",
+              "options": [
+                {
+                  "key": "o1",
+                  "label": "甲"
+                },
+                {
+                  "key": "o2",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherFormat": "number"
+              }
+            },
+            {
+              "key": "q4",
+              "type": "radio",
+              "title": "证件",
+              "options": [
+                {
+                  "key": "o1",
+                  "label": "甲"
+                },
+                {
+                  "key": "o2",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherFormat": "id_card"
+              }
+            },
+            {
+              "key": "q5",
+              "type": "radio",
+              "title": "网址",
+              "options": [
+                {
+                  "key": "o1",
+                  "label": "甲"
+                },
+                {
+                  "key": "o2",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherFormat": "url"
+              }
+            },
+            {
+              "key": "q6",
+              "type": "radio",
+              "title": "手机",
+              "options": [
+                {
+                  "key": "o1",
+                  "label": "甲"
+                },
+                {
+                  "key": "o2",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherFormat": "mobile"
+              }
+            },
+            {
+              "key": "q7",
+              "type": "radio",
+              "title": "邮箱",
+              "options": [
+                {
+                  "key": "o1",
+                  "label": "甲"
+                },
+                {
+                  "key": "o2",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherFormat": "email"
+              }
+            },
+            {
+              "key": "q8",
+              "type": "radio",
+              "title": "数字",
+              "options": [
+                {
+                  "key": "o1",
+                  "label": "甲"
+                },
+                {
+                  "key": "o2",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherFormat": "number"
+              }
+            },
+            {
+              "key": "q9",
+              "type": "radio",
+              "title": "证件",
+              "options": [
+                {
+                  "key": "o1",
+                  "label": "甲"
+                },
+                {
+                  "key": "o2",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherFormat": "id_card"
+              }
+            },
+            {
+              "key": "q10",
+              "type": "radio",
+              "title": "网址",
+              "options": [
+                {
+                  "key": "o1",
+                  "label": "甲"
+                },
+                {
+                  "key": "o2",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherFormat": "url"
+              }
+            },
+            {
+              "key": "q11",
+              "type": "radio",
+              "title": "不限",
+              "options": [
+                {
+                  "key": "o1",
+                  "label": "甲"
+                },
+                {
+                  "key": "o2",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherFormat": ""
+              }
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "q1": {
+            "keys": ["o2"],
+            "texts": {
+              "o2": "1380013800"
+            }
+          },
+          "q2": {
+            "keys": ["o2"],
+            "texts": {
+              "o2": "demo@"
+            }
+          },
+          "q3": {
+            "keys": ["o2"],
+            "texts": {
+              "o2": "1e3"
+            }
+          },
+          "q4": {
+            "keys": ["o2"],
+            "texts": {
+              "o2": "110105194912310021"
+            }
+          },
+          "q5": {
+            "keys": ["o2"],
+            "texts": {
+              "o2": "ftp://example.com"
+            }
+          },
+          "q6": {
+            "keys": ["o2"],
+            "texts": {
+              "o2": " 138-0013-8000"
+            }
+          },
+          "q7": {
+            "keys": ["o2"],
+            "texts": {
+              "o2": " Demo@Example.com "
+            }
+          },
+          "q8": {
+            "keys": ["o2"],
+            "texts": {
+              "o2": " -1.50 "
+            }
+          },
+          "q9": {
+            "keys": ["o2"],
+            "texts": {
+              "o2": "11010519491231002x"
+            }
+          },
+          "q10": {
+            "keys": ["o2"],
+            "texts": {
+              "o2": " https://example.com "
+            }
+          },
+          "q11": {
+            "keys": ["o2"],
+            "texts": {
+              "o2": "任意"
+            }
+          }
+        },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 1 题「手机」补充说明格式不正确"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 2 题「邮箱」补充说明格式不正确"
+          },
+          {
+            "questionKey": "q3",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 3 题「数字」补充说明格式不正确"
+          },
+          {
+            "questionKey": "q4",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 4 题「证件」补充说明格式不正确"
+          },
+          {
+            "questionKey": "q5",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 5 题「网址」补充说明格式不正确"
+          }
+        ]
+      },
+      {
+        "desc": "选项补充内容的字数按码点计，未填时不校验最少字数；选择数不正确时不再提示补充内容",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "甲",
+              "options": [
+                {
+                  "key": "o1",
+                  "label": "甲"
+                },
+                {
+                  "key": "o2",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherMinLength": 2
+              }
+            },
+            {
+              "key": "q2",
+              "type": "radio",
+              "title": "乙",
+              "options": [
+                {
+                  "key": "o1",
+                  "label": "甲"
+                },
+                {
+                  "key": "o2",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherMaxLength": 3
+              }
+            },
+            {
+              "key": "q3",
+              "type": "radio",
+              "title": "丙",
+              "options": [
+                {
+                  "key": "o1",
+                  "label": "甲"
+                },
+                {
+                  "key": "o2",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherMinLength": 2,
+                "otherMaxLength": 3
+              }
+            },
+            {
+              "key": "q4",
+              "type": "radio",
+              "title": "丁",
+              "options": [
+                {
+                  "key": "o1",
+                  "label": "甲"
+                },
+                {
+                  "key": "o2",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherMinLength": 2
+              }
+            },
+            {
+              "key": "q5",
+              "type": "checkbox",
+              "title": "戊",
+              "options": [
+                {
+                  "key": "o1",
+                  "label": "甲"
+                },
+                {
+                  "key": "o2",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "minSelect": 2,
+                "otherRequired": true
+              }
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "q1": {
+            "keys": ["o2"],
+            "texts": {
+              "o2": "一"
+            }
+          },
+          "q2": {
+            "keys": ["o2"],
+            "texts": {
+              "o2": "一二三四"
+            }
+          },
+          "q3": {
+            "keys": ["o2"],
+            "texts": {
+              "o2": "😀😀😀"
+            }
+          },
+          "q4": {
+            "keys": ["o2"]
+          },
+          "q5": {
+            "keys": ["o2"]
+          }
+        },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "LENGTH",
+            "message": "第 1 题「甲」补充说明至少输入 2 个字"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "LENGTH",
+            "message": "第 2 题「乙」补充说明最多输入 3 个字"
+          },
+          {
+            "questionKey": "q5",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "COUNT",
+            "message": "第 5 题「戊」至少选择 2 项"
+          }
+        ]
+      },
+      {
+        "desc": "子表单内的正则与补充内容",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "subform",
+              "title": "联系人",
+              "children": [
+                {
+                  "key": "c1",
+                  "type": "input_text",
+                  "title": "工号",
+                  "props": {
+                    "pattern": "^\\d+$",
+                    "patternMessage": "只能填写数字"
+                  }
+                },
+                {
+                  "key": "c2",
+                  "type": "radio",
+                  "title": "来源",
+                  "options": [
+                    {
+                      "key": "o1",
+                      "label": "甲"
+                    },
+                    {
+                      "key": "o2",
+                      "label": "其他",
+                      "other": true
+                    }
+                  ],
+                  "props": {
+                    "otherRequired": true
+                  }
+                }
+              ]
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "q1": [
+            {
+              "c1": "a",
+              "c2": {
+                "keys": ["o2"]
+              }
+            }
+          ]
+        },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "#1",
+            "columnKey": "c1",
+            "code": "FORMAT",
+            "message": "第 1 题「联系人」的「第 1 行 / 工号」只能填写数字"
+          },
+          {
+            "questionKey": "q1",
+            "rowKey": "#1",
+            "columnKey": "c2",
+            "code": "REQUIRED",
+            "message": "第 1 题「联系人」的「第 1 行 / 来源」请填写补充说明"
+          }
+        ]
+      },
+      {
+        "desc": "日期粒度的合法答案",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "date",
+              "title": "年",
+              "props": {
+                "granularity": "year"
+              }
+            },
+            {
+              "key": "q2",
+              "type": "date",
+              "title": "月",
+              "props": {
+                "granularity": "month"
+              }
+            },
+            {
+              "key": "q3",
+              "type": "date",
+              "title": "日",
+              "props": {
+                "granularity": "date"
+              }
+            },
+            {
+              "key": "q4",
+              "type": "date",
+              "title": "时",
+              "props": {
+                "granularity": "datetime"
+              }
+            },
+            {
+              "key": "q5",
+              "type": "date",
+              "title": "未设置",
+              "props": {
+                "granularity": null
+              }
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "q1": "2026",
+          "q2": "2026-12",
+          "q3": "2028-02-29",
+          "q4": "2026-01-31 23:59:59",
+          "q5": "2026-01-31"
+        },
+        "expected": []
+      },
+      {
+        "desc": "日期粒度与答案的格式不一致",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "date",
+              "title": "年",
+              "props": {
+                "granularity": "year"
+              }
+            },
+            {
+              "key": "q2",
+              "type": "date",
+              "title": "月",
+              "props": {
+                "granularity": "month"
+              }
+            },
+            {
+              "key": "q3",
+              "type": "date",
+              "title": "日"
+            },
+            {
+              "key": "q4",
+              "type": "date",
+              "title": "时",
+              "props": {
+                "granularity": "datetime"
+              }
+            },
+            {
+              "key": "q5",
+              "type": "date",
+              "title": "缺少秒",
+              "props": {
+                "granularity": "datetime"
+              }
+            },
+            {
+              "key": "q6",
+              "type": "date",
+              "title": "无效月份",
+              "props": {
+                "granularity": "month"
+              }
+            },
+            {
+              "key": "q7",
+              "type": "date",
+              "title": "无效时间",
+              "props": {
+                "granularity": "datetime"
+              }
+            },
+            {
+              "key": "q8",
+              "type": "date",
+              "title": "无效年份",
+              "props": {
+                "granularity": "year"
+              }
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "q1": "2026-01",
+          "q2": "2026-01-31",
+          "q3": "2026-01",
+          "q4": "2026-01-31",
+          "q5": "2026-01-31 09:30",
+          "q6": "2026-13",
+          "q7": "2026-01-31 24:00:00",
+          "q8": "0000"
+        },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 1 题「年」格式不正确"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 2 题「月」格式不正确"
+          },
+          {
+            "questionKey": "q3",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 3 题「日」格式不正确"
+          },
+          {
+            "questionKey": "q4",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 4 题「时」格式不正确"
+          },
+          {
+            "questionKey": "q5",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 5 题「缺少秒」格式不正确"
+          },
+          {
+            "questionKey": "q6",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 6 题「无效月份」格式不正确"
+          },
+          {
+            "questionKey": "q7",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 7 题「无效时间」格式不正确"
+          },
+          {
+            "questionKey": "q8",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 8 题「无效年份」格式不正确"
+          }
+        ]
+      },
+      {
+        "desc": "日期粒度的范围：上下限可以只精确到日，按共有的部分比较",
+        "schema": {
+          "questions": [
+            {
+              "key": "a1",
+              "type": "date",
+              "title": "边界",
+              "props": {
+                "granularity": "year",
+                "min": "2025-06-15",
+                "max": "2026-01-31"
+              }
+            },
+            {
+              "key": "a2",
+              "type": "date",
+              "title": "边界",
+              "props": {
+                "granularity": "year",
+                "min": "2025-06-15",
+                "max": "2026-01-31"
+              }
+            },
+            {
+              "key": "a3",
+              "type": "date",
+              "title": "边界",
+              "props": {
+                "granularity": "month",
+                "min": "2025-06-15",
+                "max": "2026-01-31"
+              }
+            },
+            {
+              "key": "a4",
+              "type": "date",
+              "title": "边界",
+              "props": {
+                "granularity": "month",
+                "min": "2025-06-15",
+                "max": "2026-01-31"
+              }
+            },
+            {
+              "key": "a5",
+              "type": "date",
+              "title": "边界",
+              "props": {
+                "granularity": "datetime",
+                "min": "2025-06-15",
+                "max": "2026-01-31"
+              }
+            },
+            {
+              "key": "a6",
+              "type": "date",
+              "title": "边界",
+              "props": {
+                "granularity": "datetime",
+                "min": "2025-06-15",
+                "max": "2026-01-31"
+              }
+            },
+            {
+              "key": "b1",
+              "type": "date",
+              "title": "超出",
+              "props": {
+                "granularity": "year",
+                "min": "2025-06-15",
+                "max": "2026-01-31"
+              }
+            },
+            {
+              "key": "b2",
+              "type": "date",
+              "title": "超出",
+              "props": {
+                "granularity": "month",
+                "min": "2025-06-15",
+                "max": "2026-01-31"
+              }
+            },
+            {
+              "key": "b3",
+              "type": "date",
+              "title": "超出",
+              "props": {
+                "granularity": "datetime",
+                "min": "2025-06-15",
+                "max": "2026-01-31"
+              }
+            },
+            {
+              "key": "b4",
+              "type": "date",
+              "title": "超出",
+              "props": {
+                "granularity": "datetime",
+                "min": "",
+                "max": "2026-01-31 09:30:00"
+              }
+            },
+            {
+              "key": "b5",
+              "type": "date",
+              "title": "超出",
+              "props": {
+                "granularity": "year",
+                "min": "2025",
+                "max": "2026"
+              }
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "a1": "2025",
+          "a2": "2026",
+          "a3": "2025-06",
+          "a4": "2026-01",
+          "a5": "2025-06-15 00:00:00",
+          "a6": "2026-01-31 23:59:59",
+          "b1": "2027",
+          "b2": "2025-05",
+          "b3": "2026-02-01 00:00:00",
+          "b4": "2026-01-31 09:30:01",
+          "b5": "2024"
+        },
+        "expected": [
+          {
+            "questionKey": "b1",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "RANGE",
+            "message": "第 7 题「超出」不能晚于 2026-01-31"
+          },
+          {
+            "questionKey": "b2",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "RANGE",
+            "message": "第 8 题「超出」不能早于 2025-06-15"
+          },
+          {
+            "questionKey": "b3",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "RANGE",
+            "message": "第 9 题「超出」不能晚于 2026-01-31"
+          },
+          {
+            "questionKey": "b4",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "RANGE",
+            "message": "第 10 题「超出」不能晚于 2026-01-31 09:30:00"
+          },
+          {
+            "questionKey": "b5",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "RANGE",
+            "message": "第 11 题「超出」不能早于 2025"
+          }
+        ]
+      },
+      {
+        "desc": "日期区间的最大跨度：等于上限合法，不大于 0 时不限制",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "date_range",
+              "title": "甲",
+              "props": {
+                "maxSpanDays": 7
+              }
+            },
+            {
+              "key": "q2",
+              "type": "date_range",
+              "title": "乙",
+              "props": {
+                "maxSpanDays": 7
+              }
+            },
+            {
+              "key": "q3",
+              "type": "date_range",
+              "title": "丙",
+              "props": {
+                "maxSpanDays": 1
+              }
+            },
+            {
+              "key": "q4",
+              "type": "date_range",
+              "title": "丁",
+              "props": {
+                "maxSpanDays": 0
+              }
+            },
+            {
+              "key": "q5",
+              "type": "date_range",
+              "title": "戊",
+              "props": {
+                "maxSpanDays": null
+              }
+            },
+            {
+              "key": "q6",
+              "type": "date_range",
+              "title": "己",
+              "props": {
+                "maxSpanDays": 7,
+                "max": "2026-01-31"
+              }
+            },
+            {
+              "key": "q7",
+              "type": "date_range",
+              "title": "庚",
+              "props": {
+                "maxSpanDays": 365
+              }
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "q1": {
+            "start": "2026-01-01",
+            "end": "2026-01-08"
+          },
+          "q2": {
+            "start": "2026-01-01",
+            "end": "2026-01-09"
+          },
+          "q3": {
+            "start": "2028-02-28",
+            "end": "2028-03-01"
+          },
+          "q4": {
+            "start": "2000-01-01",
+            "end": "2026-01-01"
+          },
+          "q5": {
+            "start": "2000-01-01",
+            "end": "2026-01-01"
+          },
+          "q6": {
+            "start": "2026-01-01",
+            "end": "2026-02-28"
+          },
+          "q7": {
+            "start": "2025-12-31",
+            "end": "2026-12-31"
+          }
+        },
+        "expected": [
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "RANGE",
+            "message": "第 2 题「乙」日期跨度不能超过 7 天"
+          },
+          {
+            "questionKey": "q3",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "RANGE",
+            "message": "第 3 题「丙」日期跨度不能超过 1 天"
+          },
+          {
+            "questionKey": "q6",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "RANGE",
+            "message": "第 6 题「己」不能晚于 2026-01-31"
+          }
+        ]
       }
     ],
     "check": [
@@ -2933,6 +4480,867 @@
             "target": "question",
             "message": "第 5 题的子题不支持短信验证码校验",
             "questionKey": "q5"
+          }
+        ]
+      },
+      {
+        "desc": "自定义正则的长度、语法与嵌套重复",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "input_text",
+              "title": "过长",
+              "props": {
+                "pattern": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "patternMessage": "提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提"
+              }
+            },
+            {
+              "key": "q2",
+              "type": "input_textarea",
+              "title": "语法",
+              "props": {
+                "pattern": "([a-z]+"
+              }
+            },
+            {
+              "key": "q3",
+              "type": "input_text",
+              "title": "嵌套",
+              "props": {
+                "pattern": "^(a+)+$"
+              }
+            },
+            {
+              "key": "q4",
+              "type": "input_text",
+              "title": "占有模式",
+              "props": {
+                "pattern": "^a++$"
+              }
+            },
+            {
+              "key": "q5",
+              "type": "input_text",
+              "title": "类型",
+              "props": {
+                "pattern": 1
+              }
+            },
+            {
+              "key": "q6",
+              "type": "input_text",
+              "title": "合法",
+              "props": {
+                "pattern": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "patternMessage": "提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提提"
+              }
+            },
+            {
+              "key": "q7",
+              "type": "input_text",
+              "title": "未设置",
+              "props": {
+                "pattern": "",
+                "patternMessage": null
+              }
+            },
+            {
+              "key": "q8",
+              "type": "subform",
+              "title": "明细",
+              "children": [
+                {
+                  "key": "c1",
+                  "type": "input_text",
+                  "title": "子题",
+                  "props": {
+                    "pattern": "^(\\w*)*$"
+                  }
+                }
+              ]
+            }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题的自定义正则不能超过 200 个字符",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题的正则提示不能超过 100 个字",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的自定义正则语法不正确",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 3 题的自定义正则包含嵌套的重复，可能导致校验卡顿，请简化",
+            "questionKey": "q3"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 4 题的自定义正则包含浏览器不支持的写法",
+            "questionKey": "q4"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 5 题的自定义正则格式不正确",
+            "questionKey": "q5"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 8 题的自定义正则包含嵌套的重复，可能导致校验卡顿，请简化",
+            "questionKey": "q8"
+          }
+        ]
+      },
+      {
+        "desc": "选项补充内容的格式与字数范围",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "单选",
+              "options": [
+                {
+                  "key": "p0",
+                  "label": "甲"
+                },
+                {
+                  "key": "x0",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherFormat": "phone"
+              }
+            },
+            {
+              "key": "q2",
+              "type": "radio",
+              "title": "单选",
+              "options": [
+                {
+                  "key": "p1",
+                  "label": "甲"
+                },
+                {
+                  "key": "x1",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherMinLength": -1
+              }
+            },
+            {
+              "key": "q3",
+              "type": "radio",
+              "title": "单选",
+              "options": [
+                {
+                  "key": "p2",
+                  "label": "甲"
+                },
+                {
+                  "key": "x2",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherMaxLength": 0
+              }
+            },
+            {
+              "key": "q4",
+              "type": "radio",
+              "title": "单选",
+              "options": [
+                {
+                  "key": "p3",
+                  "label": "甲"
+                },
+                {
+                  "key": "x3",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherMinLength": 5,
+                "otherMaxLength": 4
+              }
+            },
+            {
+              "key": "q5",
+              "type": "radio",
+              "title": "单选",
+              "options": [
+                {
+                  "key": "p4",
+                  "label": "甲"
+                },
+                {
+                  "key": "x4",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherMaxLength": 501
+              }
+            },
+            {
+              "key": "q6",
+              "type": "radio",
+              "title": "单选",
+              "options": [
+                {
+                  "key": "p5",
+                  "label": "甲"
+                },
+                {
+                  "key": "x5",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherMinLength": 1.5
+              }
+            },
+            {
+              "key": "q7",
+              "type": "radio",
+              "title": "单选",
+              "options": [
+                {
+                  "key": "p6",
+                  "label": "甲"
+                },
+                {
+                  "key": "x6",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherRequired": true,
+                "otherFormat": "email",
+                "otherMinLength": 0,
+                "otherMaxLength": 500,
+                "otherPlaceholder": "邮箱"
+              }
+            },
+            {
+              "key": "q8",
+              "type": "radio",
+              "title": "单选",
+              "options": [
+                {
+                  "key": "p7",
+                  "label": "甲"
+                },
+                {
+                  "key": "x7",
+                  "label": "其他",
+                  "other": true
+                }
+              ],
+              "props": {
+                "otherRequired": null,
+                "otherFormat": null,
+                "otherMinLength": null,
+                "otherMaxLength": null
+              }
+            }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题的补充内容格式不支持",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的补充内容最少字数须为 0 到 500 的整数",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 3 题的补充内容最多字数须为 1 到 500 的整数",
+            "questionKey": "q3"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 4 题的补充内容最少字数不能大于最多字数",
+            "questionKey": "q4"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 5 题的补充内容最多字数须为 1 到 500 的整数",
+            "questionKey": "q5"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 6 题的补充内容最少字数须为 0 到 500 的整数",
+            "questionKey": "q6"
+          }
+        ]
+      },
+      {
+        "desc": "合法的默认值，可以尚未达到下限或匹配正则",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "input_text",
+              "title": "文本",
+              "props": {
+                "defaultValue": "G",
+                "pattern": "^G\\d{4}$",
+                "minLength": 5
+              }
+            },
+            {
+              "key": "q2",
+              "type": "input_textarea",
+              "title": "多行",
+              "props": {
+                "defaultValue": "第一\n第二"
+              }
+            },
+            {
+              "key": "q3",
+              "type": "input_number",
+              "title": "数字",
+              "props": {
+                "defaultValue": 0,
+                "min": 0
+              }
+            },
+            {
+              "key": "q4",
+              "type": "slider",
+              "title": "滑块",
+              "props": {
+                "defaultValue": 7,
+                "min": 1,
+                "max": 10,
+                "step": 3
+              }
+            },
+            {
+              "key": "q5",
+              "type": "rate",
+              "title": "评分",
+              "props": {
+                "defaultValue": 5,
+                "max": 5
+              }
+            },
+            {
+              "key": "q6",
+              "type": "radio",
+              "title": "单选",
+              "options": [
+                {
+                  "key": "a1",
+                  "label": "甲"
+                }
+              ],
+              "props": {
+                "defaultValue": "a1"
+              }
+            },
+            {
+              "key": "q7",
+              "type": "select_radio",
+              "title": "下拉",
+              "options": [
+                {
+                  "key": "b1",
+                  "label": "甲"
+                }
+              ],
+              "props": {
+                "defaultValue": "b1"
+              }
+            },
+            {
+              "key": "q8",
+              "type": "checkbox",
+              "title": "多选",
+              "options": [
+                {
+                  "key": "c1",
+                  "label": "甲",
+                  "other": true
+                },
+                {
+                  "key": "c2",
+                  "label": "乙"
+                }
+              ],
+              "props": {
+                "defaultValue": ["c1"],
+                "minSelect": 2,
+                "otherRequired": true
+              }
+            },
+            {
+              "key": "q9",
+              "type": "select_checkbox",
+              "title": "下拉多选",
+              "options": [
+                {
+                  "key": "d1",
+                  "label": "甲"
+                },
+                {
+                  "key": "d2",
+                  "label": "乙"
+                }
+              ],
+              "props": {
+                "defaultValue": ["d1", "d2"]
+              }
+            },
+            {
+              "key": "q10",
+              "type": "date",
+              "title": "日期",
+              "props": {
+                "defaultValue": "2026-01",
+                "granularity": "month"
+              }
+            },
+            {
+              "key": "q11",
+              "type": "time",
+              "title": "时间",
+              "props": {
+                "defaultValue": "09:30"
+              }
+            },
+            {
+              "key": "q12",
+              "type": "radio",
+              "title": "字典",
+              "optionSource": "dict",
+              "optionDictType": "system_user_sex",
+              "props": {
+                "defaultValue": "9"
+              }
+            },
+            {
+              "key": "q13",
+              "type": "input_text",
+              "title": "未设置",
+              "props": {
+                "defaultValue": null
+              }
+            },
+            {
+              "key": "q14",
+              "type": "nps",
+              "title": "不支持的题型",
+              "props": {
+                "defaultValue": 99
+              }
+            }
+          ],
+          "logicRules": []
+        },
+        "expected": []
+      },
+      {
+        "desc": "不合法的默认值",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "input_text",
+              "title": "文本",
+              "props": {
+                "defaultValue": "一二三",
+                "maxLength": 2
+              }
+            },
+            {
+              "key": "q2",
+              "type": "input_textarea",
+              "title": "多行",
+              "props": {
+                "defaultValue": 1
+              }
+            },
+            {
+              "key": "q3",
+              "type": "input_number",
+              "title": "数字",
+              "props": {
+                "defaultValue": 11,
+                "max": 10
+              }
+            },
+            {
+              "key": "q4",
+              "type": "slider",
+              "title": "滑块",
+              "props": {
+                "defaultValue": 5,
+                "min": 1,
+                "max": 10,
+                "step": 3
+              }
+            },
+            {
+              "key": "q5",
+              "type": "rate",
+              "title": "评分",
+              "props": {
+                "defaultValue": 6,
+                "max": 5
+              }
+            },
+            {
+              "key": "q6",
+              "type": "radio",
+              "title": "单选",
+              "options": [
+                {
+                  "key": "a1",
+                  "label": "甲"
+                }
+              ],
+              "props": {
+                "defaultValue": "a9"
+              }
+            },
+            {
+              "key": "q7",
+              "type": "select_radio",
+              "title": "下拉",
+              "options": [
+                {
+                  "key": "b1",
+                  "label": "甲"
+                },
+                {
+                  "key": "b2",
+                  "label": "乙"
+                }
+              ],
+              "props": {
+                "defaultValue": ["b1", "b2"]
+              }
+            },
+            {
+              "key": "q8",
+              "type": "checkbox",
+              "title": "多选",
+              "options": [
+                {
+                  "key": "c1",
+                  "label": "甲"
+                },
+                {
+                  "key": "c2",
+                  "label": "乙"
+                }
+              ],
+              "props": {
+                "defaultValue": ["c1", "c2"],
+                "maxSelect": 1
+              }
+            },
+            {
+              "key": "q9",
+              "type": "select_checkbox",
+              "title": "互斥",
+              "options": [
+                {
+                  "key": "d1",
+                  "label": "甲"
+                },
+                {
+                  "key": "d2",
+                  "label": "无",
+                  "exclusive": true
+                }
+              ],
+              "props": {
+                "defaultValue": ["d1", "d2"]
+              }
+            },
+            {
+              "key": "q10",
+              "type": "date",
+              "title": "日期",
+              "props": {
+                "defaultValue": "2026-01-31",
+                "granularity": "month"
+              }
+            },
+            {
+              "key": "q11",
+              "type": "time",
+              "title": "时间",
+              "props": {
+                "defaultValue": "08:59",
+                "min": "09:00"
+              }
+            },
+            {
+              "key": "q12",
+              "type": "date",
+              "title": "当前时间优先",
+              "props": {
+                "defaultValue": "不生效",
+                "defaultNow": true
+              }
+            }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题的默认值最多输入 2 个字",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的默认值格式不正确",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 3 题的默认值不能大于 10",
+            "questionKey": "q3"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 4 题的默认值取值不符合步长 3",
+            "questionKey": "q4"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 5 题的默认值不能大于 5",
+            "questionKey": "q5"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 6 题的默认值包含无效的选项",
+            "questionKey": "q6"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 7 题的默认值只能选择 1 项",
+            "questionKey": "q7"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 8 题的默认值最多选择 1 项",
+            "questionKey": "q8"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 9 题的默认值互斥选项不能与其他选项同时选择",
+            "questionKey": "q9"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 10 题的默认值格式不正确",
+            "questionKey": "q10"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 11 题的默认值不能早于 09:00",
+            "questionKey": "q11"
+          }
+        ]
+      },
+      {
+        "desc": "日期的填写粒度、范围、最大跨度与条件的比较值",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "date",
+              "title": "粒度",
+              "props": {
+                "granularity": "week"
+              }
+            },
+            {
+              "key": "q2",
+              "type": "date",
+              "title": "倒置",
+              "props": {
+                "granularity": "year",
+                "min": "2026",
+                "max": "2025-12-31"
+              }
+            },
+            {
+              "key": "q3",
+              "type": "date",
+              "title": "范围",
+              "props": {
+                "min": "2026/01/01"
+              }
+            },
+            {
+              "key": "q4",
+              "type": "date",
+              "title": "合法",
+              "props": {
+                "granularity": "datetime",
+                "min": "2026-01-31 09:30:00",
+                "max": "2026-01-31"
+              }
+            },
+            {
+              "key": "q5",
+              "type": "date_range",
+              "title": "负数",
+              "props": {
+                "maxSpanDays": -1
+              }
+            },
+            {
+              "key": "q6",
+              "type": "date_range",
+              "title": "小数",
+              "props": {
+                "maxSpanDays": 1.5
+              }
+            },
+            {
+              "key": "q7",
+              "type": "date_range",
+              "title": "不限",
+              "props": {
+                "maxSpanDays": 0
+              }
+            },
+            {
+              "key": "q8",
+              "type": "date",
+              "title": "年月",
+              "props": {
+                "granularity": "month"
+              }
+            },
+            {
+              "key": "q9",
+              "type": "input_text",
+              "title": "说明"
+            }
+          ],
+          "logicRules": [
+            {
+              "id": "l1",
+              "action": "show",
+              "conditions": [
+                {
+                  "questionKey": "q8",
+                  "op": "eq",
+                  "value": "2026-01"
+                }
+              ],
+              "targets": ["q9"]
+            },
+            {
+              "id": "l2",
+              "action": "show",
+              "conditions": [
+                {
+                  "questionKey": "q8",
+                  "op": "eq",
+                  "value": "2026-01-31"
+                }
+              ],
+              "targets": ["q9"]
+            }
+          ]
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题的填写粒度不支持",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的最小值不能大于最大值",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 3 题的日期范围格式不正确",
+            "questionKey": "q3"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 5 题的最大跨度须为不小于 0 的整数",
+            "questionKey": "q5"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 6 题的最大跨度须为不小于 0 的整数",
+            "questionKey": "q6"
+          },
+          {
+            "code": "E02",
+            "target": "logic",
+            "message": "第 2 条逻辑的比较值与日期题的填写粒度不一致",
+            "ruleId": "l2"
           }
         ]
       }

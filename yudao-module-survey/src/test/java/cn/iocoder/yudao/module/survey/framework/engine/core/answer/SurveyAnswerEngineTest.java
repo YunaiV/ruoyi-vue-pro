@@ -101,6 +101,44 @@ public class SurveyAnswerEngineTest {
     }
 
     @Test
+    public void testClean_otherText() {
+        // 准备参数：补充内容为手机号、邮箱与数字
+        SurveySchema otherSchema = SurveySchemaUtils.parse("{\"questions\":["
+                + "{\"key\":\"q1\",\"type\":\"radio\",\"title\":\"手机\",\"props\":{\"otherFormat\":\"mobile\"},"
+                + "\"options\":[{\"key\":\"o1\",\"label\":\"其他\",\"other\":true}]},"
+                + "{\"key\":\"q2\",\"type\":\"checkbox\",\"title\":\"邮箱\",\"props\":{\"otherFormat\":\"email\"},"
+                + "\"options\":[{\"key\":\"o2\",\"label\":\"甲\"},{\"key\":\"o3\",\"label\":\"其他\",\"other\":true}]},"
+                + "{\"key\":\"q3\",\"type\":\"select_radio\",\"title\":\"不限\","
+                + "\"options\":[{\"key\":\"o4\",\"label\":\"其他\",\"other\":true}]}]}");
+        Map<String, Object> answers = newMap(
+                "q1", newMap("keys", Collections.singletonList("o1"), "texts", newMap("o1", " 138-0013-8000 ")),
+                "q2", newMap("keys", Arrays.asList("o2", "o3"), "texts", newMap("o2", "多余", "o3", " Demo@Example.com ")),
+                "q3", newMap("keys", Collections.singletonList("o4"), "texts", newMap("o4", " 原样 ")));
+
+        // 调用
+        Map<String, Object> cleaned = SurveyAnswerEngine.clean(otherSchema,
+                SurveyLogicEngine.evaluate(otherSchema, answers), answers);
+        // 断言：按格式统一写法，没有设置格式时保持原样
+        assertEquals(newMap("keys", Collections.singletonList("o1"), "texts", newMap("o1", "13800138000")), cleaned.get("q1"));
+        assertEquals(newMap("keys", Arrays.asList("o2", "o3"), "texts", newMap("o3", "demo@example.com")), cleaned.get("q2"));
+        assertEquals(answers.get("q3"), cleaned.get("q3"));
+    }
+
+    @Test
+    public void testRemoveInvalidAnswers_otherText() {
+        // 准备参数：补充内容必填，且为邮箱
+        SurveySchema otherSchema = SurveySchemaUtils.parse("{\"questions\":[{\"key\":\"q1\",\"type\":\"radio\",\"title\":\"来源\","
+                + "\"props\":{\"otherRequired\":true,\"otherFormat\":\"email\"},"
+                + "\"options\":[{\"key\":\"o1\",\"label\":\"其他\",\"other\":true}]}]}");
+        Map<String, Object> answers = newMap("q1", newMap("keys", Collections.singletonList("o1")));
+
+        // 调用，并断言：限时结束后自动提交时，保留已选中的选项；格式不正确时剔除
+        assertEquals(answers, SurveyAnswerEngine.removeInvalidAnswers(otherSchema, answers));
+        assertTrue(SurveyAnswerEngine.removeInvalidAnswers(otherSchema, newMap("q1",
+                newMap("keys", Collections.singletonList("o1"), "texts", newMap("o1", "demo@")))).isEmpty());
+    }
+
+    @Test
     public void testRemoveInvalidAnswers() {
         // 准备参数：q1 未答时才显示 q2；q3 的两行均必填
         SurveySchema invalidSchema = SurveySchemaUtils.parse("{\"questions\":["

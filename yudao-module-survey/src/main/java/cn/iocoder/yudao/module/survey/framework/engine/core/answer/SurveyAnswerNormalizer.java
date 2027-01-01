@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import static cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyFormatUtils.*;
 import static cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils.*;
 
 /**
@@ -51,7 +52,7 @@ public class SurveyAnswerNormalizer {
         }
         List<String> options = optionKeys != null ? optionKeys : getOptionKeys(question.getOptions());
         if (type.isChoice()) {
-            return normalizeChoice(question.getOptions(), type.isMultiChoice(), value,
+            return normalizeChoice(question, type.isMultiChoice(), value,
                     isDynamicOption(question) ? appendUndefinedKeys(question, value, options) : options);
         }
         if (type.isFixedMatrix()) {
@@ -132,6 +133,27 @@ public class SurveyAnswerNormalizer {
     }
 
     /**
+     * 归一化选项的补充内容；设置了格式时，写法与对应的文本题一致
+     */
+    static String normalizeOtherText(SurveyQuestion question, Object value) {
+        String format = toText(getProp(question, PROP_OTHER_FORMAT));
+        switch (format) {
+            case FORMAT_MOBILE:
+                return normalizeText(SurveyQuestionTypeEnum.INPUT_MOBILE.getType(), value);
+            case FORMAT_EMAIL:
+                return normalizeText(SurveyQuestionTypeEnum.INPUT_EMAIL.getType(), value);
+            case FORMAT_ID_CARD:
+                return normalizeText(SurveyQuestionTypeEnum.INPUT_ID_CARD.getType(), value);
+            case FORMAT_NUMBER:
+            case FORMAT_URL:
+                String text = normalizeText(null, value);
+                return text != null ? SurveyTextUtils.trimBlank(text) : null;
+            default:
+                return normalizeText(null, value);
+        }
+    }
+
+    /**
      * 0 星等同未评，组件清空时会回写 0
      */
     private static BigDecimal normalizeRate(Object value) {
@@ -160,7 +182,7 @@ public class SurveyAnswerNormalizer {
     /**
      * 规范化选择题答案：按选项顺序排列选中项，单选只保留一项，并整理补充文本
      */
-    private static Map<String, Object> normalizeChoice(List<SurveyOption> options, boolean multiple, Object value,
+    private static Map<String, Object> normalizeChoice(SurveyQuestion question, boolean multiple, Object value,
                                                        List<String> optionKeys) {
         List<String> selected = asKeys(asMap(value).get("keys"));
         List<String> keys = orderKeys(selected, optionKeys);
@@ -177,8 +199,8 @@ public class SurveyAnswerNormalizer {
         Map<String, Object> texts = new LinkedHashMap<>();
         Map<String, Object> sourceTexts = asMap(asMap(value).get("texts"));
         for (String key : keys) {
-            SurveyOption option = findOption(options, key);
-            String text = normalizeText(null, sourceTexts.get(key));
+            SurveyOption option = findOption(question.getOptions(), key);
+            String text = normalizeOtherText(question, sourceTexts.get(key));
             if (option != null && Boolean.TRUE.equals(option.getOther()) && text != null) {
                 texts.put(key, text);
             }

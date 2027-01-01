@@ -54,6 +54,7 @@ import cn.iocoder.yudao.module.survey.enums.answer.SurveyDraftSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyCollectStateEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyIpLimitPeriodEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.ai.core.SurveyAiClient;
@@ -989,6 +990,25 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         assertTrue(respVO.getAllowUpdate());
         assertEquals(Collections.singletonList("q_name"),
                 convertList(respVO.getConditions(), SurveyShareQueryRespVO.Condition::getQuestionKey));
+        assertNull(respVO.getConditions().get(0).getGranularity());
+    }
+
+    @Test
+    public void testGetQuery_dateGranularity() {
+        // mock 数据：已配置公开查询，条件题为精确到月的日期题
+        createShareQuery();
+        // mock 方法
+        when(versionService.getSchema(any(), any())).thenAnswer(invocation -> {
+            SurveySchema schema = buildSchema();
+            getQuestion(schema, "q_name").setType(SurveyQuestionTypeEnum.DATE.getType())
+                    .setProps(Collections.singletonMap("granularity", "month"));
+            return schema;
+        });
+
+        // 调用
+        SurveyShareQueryRespVO respVO = shareService.getQuery(queryCode);
+        // 断言
+        assertEquals("month", respVO.getConditions().get(0).getGranularity());
     }
 
     @Test

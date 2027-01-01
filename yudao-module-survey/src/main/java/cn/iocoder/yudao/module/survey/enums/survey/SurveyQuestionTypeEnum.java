@@ -256,6 +256,14 @@ public enum SurveyQuestionTypeEnum implements ArrayValuable<String> {
     }
 
     /**
+     * 是否支持设置默认值
+     */
+    public boolean isDefaultValueSupported() {
+        return this == INPUT_TEXT || this == INPUT_TEXTAREA || this == INPUT_NUMBER || this == SLIDER || this == RATE
+                || this == DATE || this == TIME || isDynamicOptionSupported();
+    }
+
+    /**
      * 是否支持「答案不可重复」：只支持单值输入的题型
      *
      * @param type 题型编码
