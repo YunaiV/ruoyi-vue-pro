@@ -19,6 +19,9 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AiWebFetchToolCallback implements AiToolCallback {
 
+    /**
+     * 入参 JSON Schema
+     */
     private static final String INPUT_SCHEMA = "{\n"
             + "  \"type\": \"object\",\n"
             + "  \"properties\": {\n"
@@ -27,6 +30,9 @@ public class AiWebFetchToolCallback implements AiToolCallback {
             + "  \"required\": [\"url\"]\n"
             + "}";
 
+    /**
+     * 工具定义：名称、描述与入参 Schema
+     */
     private static final AiToolDefinition TOOL_DEFINITION = AiToolDefinition.builder().name(AiWebSearchToolProvider.FETCH_NAME)
             .description("读取指定网址的网页正文（只读，正文过长时截断）。用户给出网址，或需要查看某个搜索结果的完整内容时调用；"
                     + "读取后围绕用户的问题提取信息。")

@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.infra.service.codegen.inner;
 
+import cn.hutool.core.collection.ListUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
@@ -129,7 +130,7 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
 
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, columns,
-                List.of(contactTable), List.of(contactColumns));
+                ListUtil.of(contactTable), ListUtil.of(contactColumns));
         // 断言
         String api = result.get("yudao-ui-admin-uniapp/src/api/infra/demo/index.ts");
         assertTrue(api.contains("return http.post<string>('/infra/student/create', data)"));
@@ -449,7 +450,7 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         // 调用并断言
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> codegenEngine.execute(DbType.MYSQL, table, columns,
-                        List.of(itemTable), List.of(getColumnList("contact"))));
+                        ListUtil.of(itemTable), ListUtil.of(getColumnList("contact"))));
         assertTrue(exception.getMessage().contains("主子表属性名(items)重复"));
     }
 

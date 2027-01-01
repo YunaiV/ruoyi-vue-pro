@@ -35,7 +35,13 @@ import java.util.Set;
 @Slf4j
 public class DeepSeekTextToSpeechModel extends AbstractAiTextToSpeechModel {
 
+    /**
+     * 默认的接口地址
+     */
     public static final String DEFAULT_BASE_URL = "https://api.deepseek.com";
+    /**
+     * 接口路径
+     */
     private static final String PATH = "/v1/tools/tts";
 
     /**
@@ -46,6 +52,9 @@ public class DeepSeekTextToSpeechModel extends AbstractAiTextToSpeechModel {
      * 朗读文本的最大字符数：官方最多 10000 个计费字符，汉字算 2 个，这里按 5000 个字符限制
      */
     private static final int MAX_TEXT_LENGTH = 5000;
+    /**
+     * 支持的音频格式
+     */
     private static final List<String> FORMATS = ListUtil.of(AiTextToSpeechUtils.FORMAT_WAV);
     /**
      * 不支持调节语速，只能为 1

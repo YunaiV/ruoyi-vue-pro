@@ -16,9 +16,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
@@ -152,7 +152,7 @@ public class PmsProjectGroupServiceImplTest extends BaseDbUnitTest {
                 new PmsProjectGroupSortReqVO.Item().setId(20L).setSort(6)));
         // mock 方法（局部 Mapper）：从数据库结果看不出写入顺序，用局部 Mock 的 Mapper 接住批量更新
         PmsProjectGroupMapper localMapper = mock(PmsProjectGroupMapper.class);
-        when(localMapper.selectListByIdsAndUserId(Set.of(10L, 20L, 30L), userId)).thenReturn(asList(
+        when(localMapper.selectListByIdsAndUserId(new HashSet<>(asList(10L, 20L, 30L)), userId)).thenReturn(asList(
                 new PmsProjectGroupDO().setId(10L), new PmsProjectGroupDO().setId(20L),
                 new PmsProjectGroupDO().setId(30L)));
         PmsProjectGroupServiceImpl localService = new PmsProjectGroupServiceImpl();

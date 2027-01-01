@@ -68,15 +68,33 @@ import java.util.Collections;
 @Slf4j
 public class DashScopeVideoTaskClient {
 
+    /**
+     * 默认的接口地址
+     */
     public static final String DEFAULT_BASE_URL = "https://dashscope.aliyuncs.com";
+    /**
+     * 接口路径前缀
+     */
     public static final String API_PATH = "/api/v1";
     /**
      * 与 SDK VideoSynthesis 相同的服务路径：/services/aigc/video-generation/video-synthesis
      */
     private static final String TASK_GROUP = "aigc";
+    /**
+     * 任务类型：视频生成
+     */
     private static final String TASK = "video-generation";
+    /**
+     * 功能：视频合成
+     */
     private static final String FUNCTION = "video-synthesis";
+    /**
+     * 请求头：是否解析 OSS 临时资源
+     */
     private static final String OSS_RESOURCE_RESOLVE_HEADER = "X-DashScope-OssResourceResolve";
+    /**
+     * 连接超时时间
+     */
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
 
     private final String platform;

@@ -31,15 +31,42 @@ public class AiWorkflowStructuredOutputParser {
      */
     public static final int SCHEMA_MAX_LENGTH = 8000;
 
+    /**
+     * JSON Schema 关键字：类型
+     */
     private static final String KEY_TYPE = "type";
+    /**
+     * JSON Schema 关键字：属性定义
+     */
     private static final String KEY_PROPERTIES = "properties";
+    /**
+     * JSON Schema 关键字：必填属性
+     */
     private static final String KEY_REQUIRED = "required";
 
+    /**
+     * JSON Schema 类型：对象
+     */
     private static final String TYPE_OBJECT = "object";
+    /**
+     * JSON Schema 类型：数组
+     */
     private static final String TYPE_ARRAY = "array";
+    /**
+     * JSON Schema 类型：字符串
+     */
     private static final String TYPE_STRING = "string";
+    /**
+     * JSON Schema 类型：数字
+     */
     private static final String TYPE_NUMBER = "number";
+    /**
+     * JSON Schema 类型：整数
+     */
     private static final String TYPE_INTEGER = "integer";
+    /**
+     * JSON Schema 类型：布尔
+     */
     private static final String TYPE_BOOLEAN = "boolean";
     /**
      * 属性支持检查的类型；其它取值（含缺省、数组写法）不检查

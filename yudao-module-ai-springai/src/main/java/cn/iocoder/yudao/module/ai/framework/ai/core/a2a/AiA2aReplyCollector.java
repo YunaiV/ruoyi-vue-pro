@@ -26,6 +26,9 @@ import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.AGENT_A2A_CALL
  */
 public class AiA2aReplyCollector {
 
+    /**
+     * 任务状态：已完成
+     */
     private static final String STATE_COMPLETED = "completed";
     /**
      * 等待输入的状态：任务没有结束，但本次调用到此为止

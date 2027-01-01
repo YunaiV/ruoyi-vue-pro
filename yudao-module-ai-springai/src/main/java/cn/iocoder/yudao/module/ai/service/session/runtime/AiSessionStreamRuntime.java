@@ -322,11 +322,29 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     private static final String ATTACHMENT_USER_MESSAGE_TEMPLATE = "使用 <Attachment></Attachment> 标记用户本轮上传的附件内容:\n\n%s\n\n"
             + "回答要求：\n- 避免提及 <Attachment></Attachment> 附件的编码格式。";
 
+    /**
+     * 结果流字段：消息编号
+     */
     private static final String FIELD_MESSAGE_ID = "messageId";
+    /**
+     * 结果流字段：Agent 编号
+     */
     private static final String FIELD_AGENT_ID = "agentId";
+    /**
+     * 结果流字段：会话编号
+     */
     private static final String FIELD_SESSION_ID = "sessionId";
+    /**
+     * 结果流字段：消息内容
+     */
     private static final String FIELD_CONTENT = "content";
+    /**
+     * 结果流字段：附件地址
+     */
     private static final String FIELD_ATTACHMENT_URLS = "attachmentUrls";
+    /**
+     * 结果流字段：租户编号
+     */
     private static final String FIELD_TENANT_ID = "tenantId";
     /**
      * 续接任务标记：用户回答 ask_question 后，按原 tool call 续接，不再追加当前提问与附件
@@ -336,7 +354,13 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * 续轮任务标记：根会话空闲时读取后台子 Agent 的结果，只有模型输入，没有用户提问
      */
     private static final String FIELD_MODEL_ONLY = "modelOnly";
+    /**
+     * 结果流字段：事件类型
+     */
     private static final String FIELD_TYPE = "type";
+    /**
+     * 结果流字段：事件数据
+     */
     private static final String FIELD_DATA = "data";
 
     @Resource
@@ -2309,17 +2333,29 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      */
     private class SessionFollower implements Runnable {
 
+        /**
+         * 推送事件的 SSE 连接
+         */
         private final SseEmitter emitter;
+        /**
+         * 会话编号
+         */
         private final Long sessionId;
         /**
          * 转发线程没有租户上下文，复查、判定任务丢失时使用
          */
         private final Long tenantId;
+        /**
+         * 是否已取消
+         */
         private final AtomicBoolean cancelled = new AtomicBoolean(false);
         /**
          * 先转发的助手消息编号、续传位置：只用一次
          */
         private Long firstMessageId;
+        /**
+         * 客户端首次携带的 Last-Event-ID
+         */
         private String firstLastEventId;
         /**
          * 上一条已转发（或已跳过）的助手消息编号：之后的回复从它往后按编号逐条找
@@ -2779,11 +2815,29 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     @Data
     static class GenerateResult {
 
+        /**
+         * 模型编号
+         */
         private Long modelId;
+        /**
+         * 模型标识
+         */
         private String model;
+        /**
+         * 服务商返回的请求编号
+         */
         private String requestId;
+        /**
+         * 输入的 Token 数
+         */
         private Long inputTokens;
+        /**
+         * 输出的 Token 数
+         */
         private Long outputTokens;
+        /**
+         * 总的 Token 数
+         */
         private Long totalTokens;
 
         /**

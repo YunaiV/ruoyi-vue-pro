@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.framework.sse.core.session;
 
+import cn.hutool.core.collection.ListUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -47,7 +48,7 @@ public class SseEmitterSessionManagerTest {
         SseConnection c4 = newConnection(1L, 1, 200L, null); // 其它用户类型
 
         // 调用
-        List.of(c1, c2, c3, c4).forEach(c -> assertTrue(sessionManager.register(c)));
+        ListUtil.of(c1, c2, c3, c4).forEach(c -> assertTrue(sessionManager.register(c)));
         // 断言
         assertTrue(c1.getConnectionId().startsWith(SseConnection.CONNECTION_ID_PREFIX));
         assertSame(c1, sessionManager.getConnection(c1.getConnectionId()));
@@ -272,7 +273,7 @@ public class SseEmitterSessionManagerTest {
         // 调用
         sessionManager.shutdown();
         // 断言：所有连接收到 SHUTDOWN 事件，停机后拒绝新连接
-        for (SseConnection connection : List.of(c1, c2)) {
+        for (SseConnection connection : ListUtil.of(c1, c2)) {
             RecordingSseEmitter emitter = (RecordingSseEmitter) connection.getEmitter();
             assertTrue(emitter.frames.get(0).contains("\"reason\":\"SHUTDOWN\""));
             assertTrue(emitter.frames.get(0).contains("\"reconnect\":true"));

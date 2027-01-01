@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.bpm.framework.flowable.core.listener;
 
+import cn.hutool.core.collection.ListUtil;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmTriggerTypeEnum;
 import cn.iocoder.yudao.module.bpm.framework.flowable.core.enums.BpmnModelConstants;
@@ -39,7 +40,7 @@ public class BpmTriggerTaskDelegateTest extends BaseMockitoUnitTest {
         when(formUpdateTrigger.getType()).thenReturn(BpmTriggerTypeEnum.FORM_UPDATE);
         when(httpRequestTrigger.getType()).thenReturn(BpmTriggerTypeEnum.HTTP_REQUEST);
         triggerTaskDelegate = new BpmTriggerTaskDelegate();
-        ReflectionTestUtils.setField(triggerTaskDelegate, "triggers", List.of(formUpdateTrigger, httpRequestTrigger));
+        ReflectionTestUtils.setField(triggerTaskDelegate, "triggers", ListUtil.of(formUpdateTrigger, httpRequestTrigger));
         ReflectionTestUtils.invokeMethod(triggerTaskDelegate, "init");
     }
 

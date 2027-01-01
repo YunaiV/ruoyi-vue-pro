@@ -26,6 +26,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public class OpenAiResponsesStubServer implements AutoCloseable {
 
+    /**
+     * JSON 解析器
+     */
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private final HttpServer server;
@@ -84,10 +87,25 @@ public class OpenAiResponsesStubServer implements AutoCloseable {
      */
     public static class RecordedRequest {
 
+        /**
+         * 请求路径
+         */
         private final String path;
+        /**
+         * 查询参数
+         */
         private final String query;
+        /**
+         * 请求头
+         */
         private final Map<String, String> headers;
+        /**
+         * 请求内容的原文
+         */
         private final String raw;
+        /**
+         * 解析后的请求内容
+         */
         private final JsonNode body;
 
         RecordedRequest(String path, String query, Map<String, String> headers, String raw, JsonNode body) {

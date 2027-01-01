@@ -24,6 +24,9 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
  */
 public class SiliconFlowImageModelRequestTest {
 
+    /**
+     * 参考图，data URL 格式
+     */
     private static final String REFERENCE_IMAGE = "data:image/png;base64,aGVsbG8=";
 
     private MockRestServiceServer server;

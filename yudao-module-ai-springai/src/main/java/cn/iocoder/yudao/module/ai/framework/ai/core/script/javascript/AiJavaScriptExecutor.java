@@ -42,6 +42,9 @@ public class AiJavaScriptExecutor {
      */
     static final String MAIN_FUNCTION = "main";
 
+    /**
+     * 脚本上下文工厂
+     */
     private static final ScriptContextFactory FACTORY = new ScriptContextFactory();
 
     /**

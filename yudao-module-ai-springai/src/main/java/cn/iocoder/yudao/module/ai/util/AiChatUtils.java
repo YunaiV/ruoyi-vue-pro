@@ -32,7 +32,6 @@ import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.messages.part.ReasoningPart;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.ChatOptions;
-import org.springframework.ai.deepseek.DeepSeekAssistantMessage;
 import org.springframework.ai.deepseek.DeepSeekChatOptions;
 import org.springframework.ai.deepseek.api.DeepSeekApi;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
@@ -59,7 +58,13 @@ import java.util.Set;
  */
 public class AiChatUtils {
 
+    /**
+     * 工具上下文的键：登录用户
+     */
     public static final String TOOL_CONTEXT_LOGIN_USER = "LOGIN_USER";
+    /**
+     * 工具上下文的键：租户编号
+     */
     public static final String TOOL_CONTEXT_TENANT_ID = "TENANT_ID";
 
     /**
@@ -464,10 +469,6 @@ public class AiChatUtils {
             return null;
         }
         AssistantMessage output = response.getResult().getOutput();
-        // DeepSeek 通过专属 AssistantMessage 暴露 reasoningContent
-        if (output instanceof DeepSeekAssistantMessage) {
-            return ((DeepSeekAssistantMessage) output).getReasoningContent();
-        }
         // OpenAI 兼容平台：取 OpenAiDelegateChatModel 计算的本次增量
         if (output.getMetadata().containsKey(OpenAiDelegateChatModel.REASONING_CONTENT_DELTA)) {
             return MapUtil.getStr(output.getMetadata(), OpenAiDelegateChatModel.REASONING_CONTENT_DELTA);

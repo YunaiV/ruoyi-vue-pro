@@ -16,8 +16,14 @@
 
 package cn.iocoder.yudao.module.ai.framework.ai.core.model.siliconflow;
 
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.NoArgsConstructor;
+import lombok.Value;
+import lombok.experimental.Accessors;
 import org.springframework.ai.model.ApiKey;
 import org.springframework.ai.model.NoopApiKey;
 import org.springframework.ai.model.SimpleApiKey;
@@ -28,6 +34,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.util.Assert;
 import org.springframework.web.client.ResponseErrorHandler;
 import org.springframework.web.client.RestClient;
+
+import java.util.List;
 
 /**
  * 硅基流动 Image API
@@ -93,31 +101,96 @@ public class SiliconFlowImageApi {
 
 	// @formatter:off
 	@JsonInclude(JsonInclude.Include.NON_NULL)
-	public record SiliconflowImageRequest (
-			@JsonProperty("prompt") String prompt,
-			@JsonProperty("model") String model,
-			@JsonProperty("image_size") String imageSize,
-			@JsonProperty("batch_size") Integer batchSize,
-			@JsonProperty("negative_prompt") String negativePrompt,
-			@JsonProperty("seed") Long seed,
-			@JsonProperty("num_inference_steps") Integer numInferenceSteps,
-			@JsonProperty("guidance_scale") Float guidanceScale,
-			@JsonProperty("image") String image) {
+	@Value
+	@Accessors(fluent = true)
+	@NoArgsConstructor(access = AccessLevel.PRIVATE, force = true)
+	@AllArgsConstructor
+	@JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
+	public static class SiliconflowImageRequest {
+
+		/**
+		 * 提示词
+		 */
+		@JsonProperty("prompt") String prompt;
+		/**
+		 * 模型标识
+		 */
+		@JsonProperty("model") String model;
+		/**
+		 * 图片尺寸
+		 */
+		@JsonProperty("image_size") String imageSize;
+		/**
+		 * 生成数量
+		 */
+		@JsonProperty("batch_size") Integer batchSize;
+		/**
+		 * 反向提示词
+		 */
+		@JsonProperty("negative_prompt") String negativePrompt;
+		/**
+		 * 随机种子
+		 */
+		@JsonProperty("seed") Long seed;
+		/**
+		 * 推理步数
+		 */
+		@JsonProperty("num_inference_steps") Integer numInferenceSteps;
+		/**
+		 * 提示词引导强度
+		 */
+		@JsonProperty("guidance_scale") Float guidanceScale;
+		/**
+		 * 参考图
+		 */
+		@JsonProperty("image") String image;
 
 		public SiliconflowImageRequest(String prompt, String model) {
 			this(prompt, model, null, null, null, null, null, null, null);
 		}
 	}
 
-	public record SiliconFlowImageResponse(
-			@JsonProperty("created") Long created,
-			@JsonProperty("data") java.util.List<Entry> data) {
+	/**
+	 * 图片生成的响应，与 OpenAI Images 接口的响应格式一致
+	 */
+	@Value
+	@Accessors(fluent = true)
+	@NoArgsConstructor(access = AccessLevel.PRIVATE, force = true)
+	@AllArgsConstructor
+	@JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
+	public static class SiliconFlowImageResponse {
 
-		public record Entry(
-				@JsonProperty("url") String url,
-				@JsonProperty("b64_json") String b64Json,
-				@JsonProperty("revised_prompt") String revisedPrompt) {
+		/**
+		 * 创建时间
+		 */
+		@JsonProperty("created") Long created;
+		/**
+		 * 图片列表
+		 */
+		@JsonProperty("data") List<Data> data;
+
+		@Value
+		@Accessors(fluent = true)
+		@NoArgsConstructor(access = AccessLevel.PRIVATE, force = true)
+		@AllArgsConstructor
+		@JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
+		public static class Data {
+
+			/**
+			 * 图片地址
+			 */
+			@JsonProperty("url") String url;
+			/**
+			 * 图片的 Base64 内容
+			 */
+			@JsonProperty("b64_json") String b64Json;
+			/**
+			 * 优化后的提示词
+			 */
+			@JsonProperty("revised_prompt") String revisedPrompt;
+
 		}
+
 	}
 
 }

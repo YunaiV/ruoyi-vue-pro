@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.bpm.framework.flowable;
 
+import cn.hutool.core.collection.ListUtil;
 import cn.iocoder.yudao.module.bpm.api.task.dto.BpmProcessInstanceCreateReqDTO;
 import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskApproveReqVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskRejectReqVO;
@@ -22,6 +23,8 @@ import cn.iocoder.yudao.module.bpm.service.task.BpmProcessInstanceQueryServiceIm
 import cn.iocoder.yudao.module.bpm.service.task.BpmProcessInstanceUpdateServiceImpl;
 import cn.iocoder.yudao.module.bpm.service.task.BpmTaskQueryServiceImpl;
 import cn.iocoder.yudao.module.bpm.service.task.BpmTaskUpdateServiceImpl;
+import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.ImmutableSet;
 import jakarta.annotation.Resource;
 import org.flowable.bpmn.model.BpmnModel;
 import org.flowable.engine.HistoryService;
@@ -86,7 +89,7 @@ public class BpmMultiInstanceFlowableTest extends BaseFlowableUnitTest {
                 .deploy().getId());
         mockFlowableBackedServices(repositoryService);
         // 多人审批的审批人：用户 1、用户 2（有序）
-        when(taskCandidateInvoker.calculateUsersByTask(any())).thenReturn(new LinkedHashSet<>(List.of(1L, 2L)));
+        when(taskCandidateInvoker.calculateUsersByTask(any())).thenReturn(new LinkedHashSet<>(ListUtil.of(1L, 2L)));
     }
 
     @AfterEach
@@ -99,7 +102,7 @@ public class BpmMultiInstanceFlowableTest extends BaseFlowableUnitTest {
         // 准备参数
         String processInstanceId = startProcessInstance("multiAny", null);
         List<Task> tasks = getRunningTasks(processInstanceId);
-        assertEquals(List.of("1", "2"), convertList(tasks, Task::getAssignee));
+        assertEquals(ListUtil.of("1", "2"), convertList(tasks, Task::getAssignee));
 
         // 调用：用户 1 审批通过
         approveTask(tasks.get(0));
@@ -130,11 +133,11 @@ public class BpmMultiInstanceFlowableTest extends BaseFlowableUnitTest {
         // 准备参数
         String processInstanceId = startProcessInstance("multiRatio", null);
         List<Task> tasks = getRunningTasks(processInstanceId);
-        assertEquals(List.of("1", "2"), convertList(tasks, Task::getAssignee));
+        assertEquals(ListUtil.of("1", "2"), convertList(tasks, Task::getAssignee));
 
         // 调用 + 断言：用户 1 审批通过，仍需等待用户 2 审批
         approveTask(tasks.get(0));
-        assertEquals(List.of(tasks.get(1).getId()), convertList(getRunningTasks(processInstanceId), Task::getId));
+        assertEquals(ListUtil.of(tasks.get(1).getId()), convertList(getRunningTasks(processInstanceId), Task::getId));
 
         // 调用，并断言：用户 2 审批通过，流程审批通过
         approveTask(tasks.get(1));
@@ -144,14 +147,14 @@ public class BpmMultiInstanceFlowableTest extends BaseFlowableUnitTest {
     @Test
     public void testApproveTask_ratioPartial() {
         // 准备参数：通过比例 60%，审批人为用户 1、用户 2、用户 3
-        when(taskCandidateInvoker.calculateUsersByTask(any())).thenReturn(new LinkedHashSet<>(List.of(1L, 2L, 3L)));
+        when(taskCandidateInvoker.calculateUsersByTask(any())).thenReturn(new LinkedHashSet<>(ListUtil.of(1L, 2L, 3L)));
         String processInstanceId = startProcessInstance("multiRatioPartial", null);
         List<Task> tasks = getRunningTasks(processInstanceId);
-        assertEquals(List.of("1", "2", "3"), convertList(tasks, Task::getAssignee));
+        assertEquals(ListUtil.of("1", "2", "3"), convertList(tasks, Task::getAssignee));
 
         // 调用 + 断言：用户 1 审批通过（1/3 < 60%），仍需等待其他人审批
         approveTask(tasks.get(0));
-        assertEquals(List.of(tasks.get(1).getId(), tasks.get(2).getId()),
+        assertEquals(ListUtil.of(tasks.get(1).getId(), tasks.get(2).getId()),
                 convertList(getRunningTasks(processInstanceId), Task::getId));
 
         // 调用，并断言：用户 2 审批通过（2/3 >= 60%），用户 3 的任务被取消，流程审批通过
@@ -181,11 +184,11 @@ public class BpmMultiInstanceFlowableTest extends BaseFlowableUnitTest {
         // 准备参数：发起审批节点由用户 1 审批，会签节点由用户 1、用户 2 审批
         when(taskCandidateInvoker.calculateUsersByTask(any())).thenAnswer(invocation ->
                 "multiReturn-task".equals(((DelegateExecution) invocation.getArgument(0)).getCurrentActivityId())
-                        ? new LinkedHashSet<>(List.of(1L, 2L)) : Set.of(1L));
+                        ? new LinkedHashSet<>(ListUtil.of(1L, 2L)) : ImmutableSet.of(1L));
         String processInstanceId = startProcessInstance("multiReturn", null);
         approveTask(getRunningTask(processInstanceId));
         List<Task> tasks = getRunningTasks(processInstanceId);
-        assertEquals(List.of("1", "2"), convertList(tasks, Task::getAssignee));
+        assertEquals(ListUtil.of("1", "2"), convertList(tasks, Task::getAssignee));
 
         // 调用：用户 2 审批不通过，按配置退回到发起审批节点
         taskUpdateService.rejectTask(2L, new BpmTaskRejectReqVO().setId(tasks.get(1).getId()).setReason("退回修改"));
@@ -199,8 +202,8 @@ public class BpmMultiInstanceFlowableTest extends BaseFlowableUnitTest {
         // 调用 + 断言：再次审批发起审批节点后，重新生成用户 1、用户 2 的会签任务
         approveTask(firstTask);
         List<Task> newTasks = getRunningTasks(processInstanceId);
-        assertEquals(List.of("1", "2"), convertList(newTasks, Task::getAssignee));
-        assertEquals(List.of("multiReturn-task", "multiReturn-task"), convertList(newTasks, Task::getTaskDefinitionKey));
+        assertEquals(ListUtil.of("1", "2"), convertList(newTasks, Task::getAssignee));
+        assertEquals(ListUtil.of("multiReturn-task", "multiReturn-task"), convertList(newTasks, Task::getTaskDefinitionKey));
         // 调用 + 断言：全部审批通过后，流程审批通过
         newTasks.forEach(this::approveTask);
         assertProcessInstanceStatus(processInstanceId, BpmProcessInstanceStatusEnum.APPROVE.getStatus());
@@ -209,11 +212,11 @@ public class BpmMultiInstanceFlowableTest extends BaseFlowableUnitTest {
     @Test // Gitee ID259K：流程实例上存在同名的审批人变量（老版本使用 setVariable 写入），修改审批人后退回重新进入会签节点
     public void testRejectTask_ratioReturn_processLevelAssignees() {
         // 准备参数：会签节点由用户 1、用户 2 审批
-        Set<Long> ratioUserIds = new LinkedHashSet<>(List.of(1L, 2L));
+        Set<Long> ratioUserIds = new LinkedHashSet<>(ListUtil.of(1L, 2L));
         AtomicInteger ratioCalculateCount = new AtomicInteger();
         when(taskCandidateInvoker.calculateUsersByTask(any())).thenAnswer(invocation -> {
             if (!"multiReturn-task".equals(((DelegateExecution) invocation.getArgument(0)).getCurrentActivityId())) {
-                return Set.of(1L);
+                return ImmutableSet.of(1L);
             }
             ratioCalculateCount.incrementAndGet();
             return new LinkedHashSet<>(ratioUserIds);
@@ -221,10 +224,10 @@ public class BpmMultiInstanceFlowableTest extends BaseFlowableUnitTest {
         String processInstanceId = startProcessInstance("multiReturn", null);
         approveTask(getRunningTask(processInstanceId));
         List<Task> tasks = getRunningTasks(processInstanceId);
-        assertEquals(List.of("1", "2"), convertList(tasks, Task::getAssignee));
+        assertEquals(ListUtil.of("1", "2"), convertList(tasks, Task::getAssignee));
         // 准备参数：模拟老版本，审批人集合保存在流程实例上；之后，会签节点的审批人修改为用户 1、用户 3
         String collectionVariable = FlowableUtils.formatExecutionCollectionVariable("multiReturn-task");
-        runtimeService.setVariable(processInstanceId, collectionVariable, new LinkedHashSet<>(List.of(1L, 2L)));
+        runtimeService.setVariable(processInstanceId, collectionVariable, new LinkedHashSet<>(ListUtil.of(1L, 2L)));
         ratioUserIds.remove(2L);
         ratioUserIds.add(3L);
 
@@ -232,9 +235,9 @@ public class BpmMultiInstanceFlowableTest extends BaseFlowableUnitTest {
         taskUpdateService.rejectTask(2L, new BpmTaskRejectReqVO().setId(tasks.get(1).getId()).setReason("退回修改"));
         approveTask(getRunningTask(processInstanceId));
         // 断言：重新计算审批人，不使用流程实例上的旧集合；流程实例上的变量保持不变
-        assertEquals(List.of("1", "3"), convertList(getRunningTasks(processInstanceId), Task::getAssignee));
+        assertEquals(ListUtil.of("1", "3"), convertList(getRunningTasks(processInstanceId), Task::getAssignee));
         assertEquals(2, ratioCalculateCount.get());
-        assertEquals(Set.of(1L, 2L), runtimeService.getVariable(processInstanceId, collectionVariable));
+        assertEquals(ImmutableSet.of(1L, 2L), runtimeService.getVariable(processInstanceId, collectionVariable));
         // 调用 + 断言：全部审批通过后，流程审批通过。每个实例完成时，复用本次进入节点计算的审批人，不重复计算
         getRunningTasks(processInstanceId).forEach(this::approveTask);
         assertEquals(2, ratioCalculateCount.get());
@@ -244,12 +247,12 @@ public class BpmMultiInstanceFlowableTest extends BaseFlowableUnitTest {
     @Test // 发起时传入与审批人变量同名的流程变量（例如说，表单字段），并行、依次审批都不使用它
     public void testStartProcessInstance_processLevelAssignees() {
         // 调用 + 断言：会签
-        String ratioProcessInstanceId = startProcessInstance("multiRatio", new HashMap<>(Map.of(
-                FlowableUtils.formatExecutionCollectionVariable("multiRatio-task"), new LinkedHashSet<>(List.of(9L)))));
-        assertEquals(List.of("1", "2"), convertList(getRunningTasks(ratioProcessInstanceId), Task::getAssignee));
+        String ratioProcessInstanceId = startProcessInstance("multiRatio", new HashMap<>(ImmutableMap.of(
+                FlowableUtils.formatExecutionCollectionVariable("multiRatio-task"), new LinkedHashSet<>(ListUtil.of(9L)))));
+        assertEquals(ListUtil.of("1", "2"), convertList(getRunningTasks(ratioProcessInstanceId), Task::getAssignee));
         // 调用 + 断言：依次审批
-        String sequentialProcessInstanceId = startProcessInstance("multiSequential", new HashMap<>(Map.of(
-                FlowableUtils.formatExecutionCollectionVariable("multiSequential-task"), new LinkedHashSet<>(List.of(9L)))));
+        String sequentialProcessInstanceId = startProcessInstance("multiSequential", new HashMap<>(ImmutableMap.of(
+                FlowableUtils.formatExecutionCollectionVariable("multiSequential-task"), new LinkedHashSet<>(ListUtil.of(9L)))));
         assertEquals("1", getRunningTask(sequentialProcessInstanceId).getAssignee());
     }
 
@@ -284,7 +287,7 @@ public class BpmMultiInstanceFlowableTest extends BaseFlowableUnitTest {
     @Test
     public void testCallActivity_numberForm() {
         // 调用：表单 count = 3
-        String processInstanceId = startProcessInstance("multiChildNumberForm", new HashMap<>(Map.of("count", 3)));
+        String processInstanceId = startProcessInstance("multiChildNumberForm", new HashMap<>(ImmutableMap.of("count", 3)));
         // 断言：并行发起 3 个子流程，全部审批通过后，主流程结束
         List<ProcessInstance> children = getChildProcessInstances(processInstanceId);
         assertEquals(3, children.size());
@@ -296,7 +299,7 @@ public class BpmMultiInstanceFlowableTest extends BaseFlowableUnitTest {
     public void testCallActivity_multipleFormSequential() {
         // 调用：表单 users 选择了 2 个用户
         String processInstanceId = startProcessInstance("multiChildMultipleForm",
-                new HashMap<>(Map.of("users", List.of(1L, 2L))));
+                new HashMap<>(ImmutableMap.of("users", ListUtil.of(1L, 2L))));
         // 断言：依次发起子流程，前一个子流程结束后才发起下一个
         for (int i = 0; i < 2; i++) {
             List<ProcessInstance> children = getChildProcessInstances(processInstanceId);
@@ -337,7 +340,7 @@ public class BpmMultiInstanceFlowableTest extends BaseFlowableUnitTest {
 
         // 调用 + 断言：会签需要用户 1、用户 2 都审批通过
         List<Task> tasks = getRunningTasks(processInstanceId);
-        assertEquals(List.of("1", "2"), convertList(tasks, Task::getAssignee));
+        assertEquals(ListUtil.of("1", "2"), convertList(tasks, Task::getAssignee));
         tasks.forEach(this::approveTask);
 
         // 调用，并断言：并行发起 2 个子流程，全部审批通过后，主流程结束

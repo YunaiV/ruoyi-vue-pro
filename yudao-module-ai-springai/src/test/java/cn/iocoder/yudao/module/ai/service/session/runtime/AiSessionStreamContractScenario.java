@@ -87,7 +87,13 @@ public class AiSessionStreamContractScenario {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class Tool {
 
+        /**
+         * 工具名称
+         */
         private String name;
+        /**
+         * 工具描述
+         */
         private String description;
         /**
          * 入参的 JSON Schema
@@ -145,8 +151,17 @@ public class AiSessionStreamContractScenario {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class ToolCall {
 
+        /**
+         * 工具调用编号
+         */
         private String id;
+        /**
+         * 工具名称
+         */
         private String name;
+        /**
+         * 工具入参
+         */
         private String arguments;
 
     }
@@ -161,6 +176,9 @@ public class AiSessionStreamContractScenario {
          * 角色：system、user、assistant、tool
          */
         private String role;
+        /**
+         * 消息内容
+         */
         private String text;
         /**
          * assistant 消息带的工具调用
@@ -183,8 +201,17 @@ public class AiSessionStreamContractScenario {
     @Data
     public static class RequestToolCall {
 
+        /**
+         * 工具调用编号
+         */
         private String callId;
+        /**
+         * 工具名称
+         */
         private String name;
+        /**
+         * 工具入参
+         */
         private String arguments;
 
     }

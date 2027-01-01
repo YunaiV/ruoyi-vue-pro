@@ -56,7 +56,13 @@ import static cn.iocoder.yudao.module.ai.service.workflow.graph.AiWorkflowGraphP
 @Component
 public class AiWorkflowIntentNodeHandler implements AiWorkflowNodeHandler {
 
+    /**
+     * 模型回复 JSON 的字段：意图编号
+     */
     private static final String RESULT_INTENT = "intent";
+    /**
+     * 模型回复 JSON 的字段：判断理由
+     */
     private static final String RESULT_REASON = "reason";
 
     @Resource

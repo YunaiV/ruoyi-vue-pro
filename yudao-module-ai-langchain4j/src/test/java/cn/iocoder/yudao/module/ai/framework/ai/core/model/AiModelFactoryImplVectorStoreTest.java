@@ -65,7 +65,13 @@ import static org.mockito.Mockito.*;
  */
 public class AiModelFactoryImplVectorStoreTest {
 
+    /**
+     * 测试用的接口地址
+     */
     private static final String URL = "https://api.openai.com";
+    /**
+     * 测试用的向量模型标识
+     */
     private static final String MODEL = "text-embedding-3-small";
 
     private final AiModelFactoryImpl modelFactory = new AiModelFactoryImpl();
@@ -217,8 +223,7 @@ public class AiModelFactoryImplVectorStoreTest {
             // 断言：各自一个向量存储；连接池客户端已按连接配置缓存，不会重复创建
             assertInstanceOf(AiLazyEmbeddingStore.class, store1);
             assertNotSame(store1, store2);
-            RedisClient client = Singleton.get(AiModelFactoryImpl.buildRedisClientCacheKey(properties.getRedis()),
-                    (Func0<RedisClient>) () -> fail("Redis 客户端未缓存"));
+            RedisClient client = getCachedRedisClient(properties.getRedis());
 
             // 调用：多线程共享同一个客户端读写
             List<Future<String>> futures = new ArrayList<>();
@@ -243,6 +248,19 @@ public class AiModelFactoryImplVectorStoreTest {
     public void testBuildVectorStoreName() {
         assertEquals("prefix_1_azure_gpt_4o_embedding_v1_0",
                 AiModelFactoryImpl.buildVectorStoreName("prefix", 1L, AiPlatformEnum.AZURE, "GPT-4o/embedding:v1.0"));
+    }
+
+    /**
+     * 按工厂的缓存键规则，获得已缓存的 Redis 客户端；未缓存时断言失败
+     */
+    private static RedisClient getCachedRedisClient(YudaoAiProperties.Knowledge.VectorStore.Redis config) {
+        String credentialFingerprint = ReflectUtil.invokeStatic(
+                ReflectUtil.getMethodByName(AiModelFactoryImpl.class, "buildCredentialFingerprint"),
+                (Object) new String[]{config.getUsername(), config.getPassword()});
+        String clientKey = ReflectUtil.invokeStatic(
+                ReflectUtil.getMethodByName(AiModelFactoryImpl.class, "buildClientCacheKey"),
+                RedisClient.class, new Object[]{config.getHost(), config.getPort(), credentialFingerprint});
+        return Singleton.get(clientKey, (Func0<RedisClient>) () -> fail("Redis 客户端未缓存"));
     }
 
     private static ScoredPoint buildPoint(String id, float... vector) {

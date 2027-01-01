@@ -4,10 +4,10 @@ import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai.util.AiSanitizerUtils;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
-import tools.jackson.core.JacksonException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;

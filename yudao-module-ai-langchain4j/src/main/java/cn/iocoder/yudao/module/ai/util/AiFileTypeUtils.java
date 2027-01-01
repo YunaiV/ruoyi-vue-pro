@@ -18,6 +18,9 @@ import java.util.Set;
 @Slf4j
 public class AiFileTypeUtils {
 
+    /**
+     * 文件类型识别器：按文件内容识别 mineType
+     */
     private static final Tika TIKA = new Tika();
 
     /**

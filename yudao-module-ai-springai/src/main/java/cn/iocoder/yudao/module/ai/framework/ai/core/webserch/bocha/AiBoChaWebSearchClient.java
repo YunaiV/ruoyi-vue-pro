@@ -43,12 +43,21 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 @Slf4j
 public class AiBoChaWebSearchClient implements AiWebSearchClient {
 
+    /**
+     * 接口地址
+     */
     public static final String BASE_URL = "https://api.bochaai.com";
     /**
      * 网页读取地址：与搜索不是同一个域名
      */
     public static final String FETCH_URL = "https://api.bocha.cn/v1/deepseek-fetch";
+    /**
+     * 请求头：鉴权
+     */
     private static final String AUTHORIZATION_HEADER = "Authorization";
+    /**
+     * 鉴权请求头的前缀
+     */
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final WebClient webClient;
@@ -134,8 +143,17 @@ public class AiBoChaWebSearchClient implements AiWebSearchClient {
     @JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
     public static class WebSearchRequest {
 
+        /**
+         * 搜索关键词
+         */
         String query;
+        /**
+         * 是否返回长摘要
+         */
         Boolean summary;
+        /**
+         * 返回数量
+         */
         Integer count;
 
         @JsonCreator
@@ -158,6 +176,9 @@ public class AiBoChaWebSearchClient implements AiWebSearchClient {
     @JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
     public static class WebFetchRequest {
 
+        /**
+         * 网页地址
+         */
         String url;
 
         @JsonCreator
@@ -179,7 +200,13 @@ public class AiBoChaWebSearchClient implements AiWebSearchClient {
     @JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
     public static class WebFetchResponse {
 
+        /**
+         * 网页标题
+         */
         String title;
+        /**
+         * 网页内容
+         */
         String content;
 
     }
@@ -195,6 +222,9 @@ public class AiBoChaWebSearchClient implements AiWebSearchClient {
     @JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
     public static class WebSearchResponse {
 
+        /**
+         * 网页搜索结果
+         */
         WebSearchWebPages webPages;
 
     }
@@ -210,9 +240,21 @@ public class AiBoChaWebSearchClient implements AiWebSearchClient {
     @JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
     public static class WebSearchWebPages {
 
+        /**
+         * 搜索页地址
+         */
         String webSearchUrl;
+        /**
+         * 预估的匹配总数
+         */
         Long totalEstimatedMatches;
+        /**
+         * 网页列表
+         */
         List<WebPageValue> value;
+        /**
+         * 是否有结果被过滤
+         */
         Boolean someResultsRemoved;
 
         /**
@@ -226,19 +268,61 @@ public class AiBoChaWebSearchClient implements AiWebSearchClient {
         @JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY, isGetterVisibility = JsonAutoDetect.Visibility.NONE)
         public static class WebPageValue {
 
+            /**
+             * 网页编号
+             */
             String id;
+            /**
+             * 网页标题
+             */
             String name;
+            /**
+             * 网页地址
+             */
             String url;
+            /**
+             * 网页展示地址
+             */
             String displayUrl;
+            /**
+             * 网页摘要
+             */
             String snippet;
+            /**
+             * 网页长摘要
+             */
             String summary;
+            /**
+             * 网站名称
+             */
             String siteName;
+            /**
+             * 网站图标
+             */
             String siteIcon;
+            /**
+             * 发布时间
+             */
             String datePublished;
+            /**
+             * 最近抓取时间
+             */
             String dateLastCrawled;
+            /**
+             * 网页快照地址
+             */
             String cachedPageUrl;
+            /**
+             * 网页语言
+             */
             String language;
+            /**
+             * 是否适合家庭浏览
+             */
             Boolean isFamilyFriendly;
+            /**
+             * 是否为导航类结果
+             */
             Boolean isNavigational;
 
         }

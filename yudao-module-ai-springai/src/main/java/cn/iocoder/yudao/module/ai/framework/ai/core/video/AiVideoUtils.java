@@ -4,10 +4,10 @@ import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai.util.AiSanitizerUtils;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
-import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
@@ -129,7 +129,7 @@ public class AiVideoUtils {
     public static byte[] toJsonBytes(JsonNode node) {
         try {
             return JsonUtils.getObjectMapper().writeValueAsBytes(node);
-        } catch (tools.jackson.core.JacksonException ex) {
+        } catch (JacksonException ex) {
             throw new IllegalStateException("序列化请求失败", ex);
         }
     }
@@ -143,7 +143,7 @@ public class AiVideoUtils {
         }
         try {
             return JsonUtils.getObjectMapper().readTree(body);
-        } catch (tools.jackson.core.JacksonException ex) {
+        } catch (JacksonException ex) {
             return null;
         }
     }
@@ -160,7 +160,7 @@ public class AiVideoUtils {
             return null;
         }
         JsonNode value = node.get(field);
-        if (value == null || value.isNull() || value.isMissingNode() || (value.isArray() || value.isObject())) {
+        if (value == null || value.isNull() || value.isMissingNode() || value.isContainer()) {
             return null;
         }
         String text = value.asText();

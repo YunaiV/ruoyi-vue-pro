@@ -24,9 +24,21 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class TongYiImageModelTest {
 
+    /**
+     * 提交文生图任务的路径
+     */
     private static final String SUBMIT_PATH = "/api/v1/services/aigc/text2image/image-synthesis";
+    /**
+     * 提交任务成功的响应
+     */
     private static final String SUBMIT_OK = "{\"request_id\":\"r1\",\"output\":{\"task_id\":\"task-1\",\"task_status\":\"PENDING\"}}";
+    /**
+     * 测试用的绘图参数
+     */
     private static final AiImageOptions OPTIONS = AiImageOptions.builder().model("wanx2.1-t2i-turbo").build();
+    /**
+     * 万相 2.7 的接口路径
+     */
     private static final String WAN27_PATH = "/api/v1/services/aigc/multimodal-generation/generation";
     /**
      * 万相 2.7 同步调用的成功响应：结构取自官方文档

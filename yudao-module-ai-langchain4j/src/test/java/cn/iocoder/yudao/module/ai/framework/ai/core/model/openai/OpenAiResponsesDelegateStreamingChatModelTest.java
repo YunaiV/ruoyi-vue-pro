@@ -47,7 +47,13 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class OpenAiResponsesDelegateStreamingChatModelTest {
 
+    /**
+     * JSON 解析器
+     */
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    /**
+     * 等待结果的超时时间
+     */
     private static final Duration TIMEOUT = Duration.ofSeconds(10);
 
     @Test
@@ -299,9 +305,21 @@ public class OpenAiResponsesDelegateStreamingChatModelTest {
      */
     static class RecordingHandler implements StreamingChatResponseHandler {
 
+        /**
+         * 收到的文本片段
+         */
         final List<String> texts = new CopyOnWriteArrayList<>();
+        /**
+         * 收到的思考片段
+         */
         final List<String> thinking = new CopyOnWriteArrayList<>();
+        /**
+         * 收到的异常
+         */
         final List<Throwable> errors = new CopyOnWriteArrayList<>();
+        /**
+         * 最终结果
+         */
         final CompletableFuture<ChatResponse> future = new CompletableFuture<>();
 
         @Override

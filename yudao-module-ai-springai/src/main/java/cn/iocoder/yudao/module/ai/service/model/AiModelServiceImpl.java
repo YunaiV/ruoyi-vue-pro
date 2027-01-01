@@ -318,7 +318,13 @@ public class AiModelServiceImpl implements AiModelService {
     @Accessors(fluent = true)
     private static class ModelWithProvider {
 
+        /**
+         * 模型
+         */
         AiModelDO model;
+        /**
+         * 模型供应商
+         */
         AiModelProviderDO provider;
 
     }

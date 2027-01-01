@@ -48,26 +48,68 @@ import java.util.regex.Pattern;
 @Slf4j
 public class VertexVeoVideoApi {
 
+    /**
+     * 平台标识
+     */
     public static final String PLATFORM = "vertex-veo";
+    /**
+     * 默认的区域
+     */
     public static final String DEFAULT_LOCATION = "us-central1";
 
+    /**
+     * 模型标识：3.1
+     */
     public static final String MODEL_3_1 = "veo-3.1-generate-001";
+    /**
+     * 模型标识：3.1 Fast
+     */
     public static final String MODEL_3_1_FAST = "veo-3.1-fast-generate-001";
+    /**
+     * 模型标识：3.1 Lite
+     */
     public static final String MODEL_3_1_LITE = "veo-3.1-lite-generate-001";
 
+    /**
+     * 支持的宽高比
+     */
     public static final List<String> ASPECT_RATIOS = ListUtil.of("16:9", "9:16");
+    /**
+     * 支持的分辨率
+     */
     public static final List<String> RESOLUTIONS = ListUtil.of("720p", "1080p", "4k");
+    /**
+     * 3.1 模型支持的时长，单位：秒
+     */
     public static final List<Integer> DURATIONS_3_1 = ListUtil.of(4, 6, 8);
+    /**
+     * 支持的图片类型
+     */
     public static final List<String> IMAGE_MIME_TYPES = ListUtil.of("image/png", "image/jpeg");
+    /**
+     * 支持的人物生成策略
+     */
     public static final List<String> PERSON_GENERATIONS = ListUtil.of("allow_adult", "dont_allow", "allow_all");
 
+    /**
+     * 最多参考图数量
+     */
     private static final int MAX_REFERENCE_IMAGES = 3;
+    /**
+     * 随机种子的最大值
+     */
     private static final long MAX_SEED = 4294967295L;
     /**
      * 查询结果可能内联 base64 视频，默认响应上限
      */
     public static final int DEFAULT_MAX_RESPONSE_SIZE = 128 * 1024 * 1024;
+    /**
+     * 模型标识的格式
+     */
     private static final Pattern MODEL_PATTERN = Pattern.compile("veo-[0-9a-z.\\-]{1,64}");
+    /**
+     * 项目、区域等编号的格式
+     */
     private static final Pattern ID_PATTERN = Pattern.compile("[a-z0-9][a-z0-9\\-]{0,62}");
     /**
      * Vertex AI 地址：{服务地址}/v1/projects/{项目 ID}/locations/{地域}

@@ -6,7 +6,6 @@ import cn.hutool.core.lang.Singleton;
 import cn.hutool.core.lang.func.Func0;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.RuntimeUtil;
-import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.DigestUtil;
 import cn.hutool.extra.spring.SpringUtil;
@@ -134,9 +133,6 @@ import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.reactive.function.client.WebClient;
-import redis.clients.jedis.DefaultJedisClientConfig;
-import redis.clients.jedis.HostAndPort;
-import redis.clients.jedis.JedisClientConfig;
 import redis.clients.jedis.RedisClient;
 
 import java.io.File;
@@ -1151,7 +1147,10 @@ public class AiModelFactoryImpl implements AiModelFactory {
      */
     private RedisVectorStore buildRedisVectorStore(EmbeddingModel embeddingModel,
                                                    Map<String, Class<?>> metadataFields) {
-        RedisClient redisClient = buildRedisClient();
+        // 创建 RedisClient 对象
+        DataRedisProperties redisProperties = SpringUtils.getBean(DataRedisProperties.class);
+        RedisClient redisClient = RedisClient.create(redisProperties.getHost(), redisProperties.getPort(),
+                redisProperties.getUsername(), redisProperties.getPassword());
         // 创建 RedisVectorStoreProperties 对象
         RedisVectorStoreProperties properties = SpringUtil.getBean(RedisVectorStoreProperties.class);
         RedisVectorStore redisVectorStore = RedisVectorStore.builder(redisClient, embeddingModel)
@@ -1175,39 +1174,6 @@ public class AiModelFactoryImpl implements AiModelFactory {
         // 初始化索引
         redisVectorStore.afterPropertiesSet();
         return redisVectorStore;
-    }
-
-    private RedisClient buildRedisClient() {
-        DataRedisProperties redisProperties = SpringUtil.getBean(DataRedisProperties.class);
-        Assert.isNull(redisProperties.getCluster(), "RedisVectorStore 暂不支持 Redis Cluster 模式");
-        Assert.isNull(redisProperties.getSentinel(), "RedisVectorStore 暂不支持 Redis Sentinel 模式");
-        Assert.isNull(redisProperties.getMasterreplica(), "RedisVectorStore 暂不支持 Redis Master-Replica 模式");
-        if (StrUtil.isNotEmpty(redisProperties.getUrl())) {
-            return RedisClient.create(redisProperties.getUrl());
-        }
-        DefaultJedisClientConfig.Builder clientConfigBuilder = DefaultJedisClientConfig.builder()
-                .ssl(redisProperties.getSsl().isEnabled())
-                .database(redisProperties.getDatabase());
-        if (StrUtil.isNotEmpty(redisProperties.getUsername())) {
-            clientConfigBuilder.user(redisProperties.getUsername());
-        }
-        if (StrUtil.isNotEmpty(redisProperties.getPassword())) {
-            clientConfigBuilder.password(redisProperties.getPassword());
-        }
-        if (StrUtil.isNotEmpty(redisProperties.getClientName())) {
-            clientConfigBuilder.clientName(redisProperties.getClientName());
-        }
-        if (redisProperties.getTimeout() != null) {
-            clientConfigBuilder.socketTimeoutMillis(Math.toIntExact(redisProperties.getTimeout().toMillis()));
-        }
-        if (redisProperties.getConnectTimeout() != null) {
-            clientConfigBuilder.connectionTimeoutMillis(Math.toIntExact(redisProperties.getConnectTimeout().toMillis()));
-        }
-        JedisClientConfig clientConfig = clientConfigBuilder.build();
-        return RedisClient.builder()
-                .hostAndPort(new HostAndPort(redisProperties.getHost(), redisProperties.getPort()))
-                .clientConfig(clientConfig)
-                .build();
     }
 
     /**
@@ -1286,6 +1252,9 @@ public class AiModelFactoryImpl implements AiModelFactory {
      */
     private static class SwitchableEmbeddingModel implements EmbeddingModel {
 
+        /**
+         * 当前生效的向量模型
+         */
         private volatile EmbeddingModel delegate;
 
         void setDelegate(EmbeddingModel delegate) {

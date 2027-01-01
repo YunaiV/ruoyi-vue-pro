@@ -83,7 +83,7 @@
         <okio.version>3.19.0</okio.version>
         <californium.version>3.14.0</californium.version>
         <j2mod.version>3.4.0</j2mod.version>
-        <rhino.version>1.9.2</rhino.version>
+        <rhino.version>1.9.3</rhino.version>
         <nashorn.version>15.7</nashorn.version>
         <!-- 三方云服务相关 -->
         <awssdk.version>2.61.7</awssdk.version>
@@ -102,12 +102,12 @@
         <langgraph4j.version>1.9.14-jdk17-20261218</langgraph4j.version>
         <langchain4j.version>1.26.0-preview-20261219</langchain4j.version>
         <agentscope.version>2.1.0-preview-20261218</agentscope.version>
-        <mcp-sdk.version>2.2.0</mcp-sdk.version>
+        <mcp-sdk.version>2.2.1</mcp-sdk.version>
         <a2a-java-sdk.version>1.5.1.Final</a2a-java-sdk.version>
-        <jgit.version>7.6.0.202603022253-r</jgit.version>
+        <jgit.version>7.8.1.202611041320-r</jgit.version>
         <nacos-client.version>3.3.1</nacos-client.version>
         <volcengine-ark-runtime.version>2.0.44</volcengine-ark-runtime.version>
-        <tencentcloud-sdk.version>3.1.1373</tencentcloud-sdk.version>
+        <tencentcloud-sdk.version>3.2.68</tencentcloud-sdk.version>
         <volc-sdk.version>1.0.295</volc-sdk.version>
         <!-- https://mvnrepository.com/artifact/com.alibaba/dashscope-sdk-java -->
         <!-- 注意：显式声明，覆盖 TinyFlow（agents-flex-image-qwen）间接引入的 2.18.2 -->

@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.bpm.service.definition;
 
+import cn.hutool.core.collection.ListUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
@@ -8,12 +9,12 @@ import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.form.BpmFormSa
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.form.BpmFormPageReqVO;
 import cn.iocoder.yudao.module.bpm.dal.dataobject.definition.BpmFormDO;
 import cn.iocoder.yudao.module.bpm.dal.mysql.definition.BpmFormMapper;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 
 import jakarta.annotation.Resource;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -222,14 +223,14 @@ public class BpmFormServiceTest extends BaseDbUnitTest {
     private List<String> randomFields() {
         int size = RandomUtil.randomInt(1, 3);
         return Stream.iterate(0, i -> i + 1).limit(size)
-                .map(i -> JsonUtils.toJsonString(Map.of("type", "input", "field", "field" + i,
+                .map(i -> JsonUtils.toJsonString(ImmutableMap.of("type", "input", "field", "field" + i,
                         "title", RandomUtil.randomString(4))))
                 .collect(Collectors.toList());
     }
 
     private static BpmFormSaveReqVO buildFormSaveReqVO(String... fields) {
         BpmFormSaveReqVO reqVO = randomPojo(BpmFormSaveReqVO.class, o -> o.setConf("{}"));
-        reqVO.setFields(List.of(fields));
+        reqVO.setFields(ListUtil.of(fields));
         reqVO.setStatus(randomCommonStatus());
         return reqVO;
     }

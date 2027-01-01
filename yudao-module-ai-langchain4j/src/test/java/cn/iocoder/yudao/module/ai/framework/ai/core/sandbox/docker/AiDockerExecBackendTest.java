@@ -57,6 +57,9 @@ public class AiDockerExecBackendTest {
             "fi",
             "exec \"$@\"",
             "");
+    /**
+     * 命令中执行编号的格式
+     */
     private static final Pattern EXEC_ID_PATTERN = Pattern.compile("AI_EXEC_ID=([0-9a-f]{32})");
 
     @TempDir

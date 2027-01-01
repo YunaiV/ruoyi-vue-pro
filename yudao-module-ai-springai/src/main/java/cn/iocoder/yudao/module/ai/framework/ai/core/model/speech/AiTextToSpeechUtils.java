@@ -5,6 +5,7 @@ import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai.util.AiSanitizerUtils;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -21,7 +22,6 @@ import reactor.core.Exceptions;
 import reactor.core.publisher.Mono;
 import reactor.netty.http.client.HttpClient;
 
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -62,9 +62,21 @@ public class AiTextToSpeechUtils {
      */
     private static final int SPEED_MAX_SCALE = 2;
 
+    /**
+     * 音频格式：mp3
+     */
     public static final String FORMAT_MP3 = "mp3";
+    /**
+     * 音频格式：wav
+     */
     public static final String FORMAT_WAV = "wav";
+    /**
+     * 音频格式：flac
+     */
     public static final String FORMAT_FLAC = "flac";
+    /**
+     * 音频格式：ogg_opus
+     */
     public static final String FORMAT_OGG_OPUS = "ogg_opus";
 
     /**
@@ -200,8 +212,17 @@ public class AiTextToSpeechUtils {
     @AllArgsConstructor
     public static class HttpResult {
 
+        /**
+         * 响应状态码
+         */
         private final int status;
+        /**
+         * 响应头
+         */
         private final HttpHeaders headers;
+        /**
+         * 响应内容
+         */
         private final byte[] body;
 
         public boolean is2xx() {
@@ -332,7 +353,7 @@ public class AiTextToSpeechUtils {
         }
         try {
             return JsonUtils.getObjectMapper().readTree(body);
-        } catch (tools.jackson.core.JacksonException ex) {
+        } catch (JacksonException ex) {
             return null;
         }
     }

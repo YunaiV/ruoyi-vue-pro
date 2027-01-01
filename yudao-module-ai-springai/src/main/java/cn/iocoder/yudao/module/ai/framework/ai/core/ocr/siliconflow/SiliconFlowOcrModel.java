@@ -11,12 +11,14 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.OcrResponse;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.OcrResult;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.OcrUtils;
 import tools.jackson.databind.JsonNode;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.ImmutableSet;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import java.time.Duration;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -36,12 +38,18 @@ import static cn.iocoder.yudao.framework.common.util.json.JsonUtils.getText;
  */
 public class SiliconFlowOcrModel implements OcrModel {
 
+    /**
+     * 平台标识
+     */
     public static final String PLATFORM = "SILICONFLOW";
 
     /**
      * 默认地址：复用现有 {@link SiliconFlowApiConstants#DEFAULT_BASE_URL}
      */
     public static final String DEFAULT_BASE_URL = SiliconFlowApiConstants.DEFAULT_BASE_URL;
+    /**
+     * 对话补全的接口路径
+     */
     private static final String CHAT_COMPLETIONS_PATH = "/v1/chat/completions";
 
     /**
@@ -57,10 +65,19 @@ public class SiliconFlowOcrModel implements OcrModel {
     /**
      * 文档未列出具体的图片类型和大小限制，这里取常见图片类型，并按 10MB 的 data URL 保守限制
      */
-    static final Set<String> ALLOWED_MIME_TYPES = Set.of("image/jpeg", "image/png", "image/webp", "image/bmp");
+    static final Set<String> ALLOWED_MIME_TYPES = ImmutableSet.of("image/jpeg", "image/png", "image/webp", "image/bmp");
+    /**
+     * 图片 data URL 的最大长度，单位：字节
+     */
     static final long MAX_DATA_URL_LENGTH = 10L * 1024 * 1024;
 
+    /**
+     * 默认的连接超时时间
+     */
     static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(10);
+    /**
+     * 默认的读取超时时间
+     */
     static final Duration DEFAULT_READ_TIMEOUT = Duration.ofSeconds(60);
 
     private final String apiKey;
@@ -95,14 +112,14 @@ public class SiliconFlowOcrModel implements OcrModel {
         OcrUtils.checkSize(PLATFORM, dataUrl.length(), MAX_DATA_URL_LENGTH, "base64 编码后的图片");
 
         // 2. 调用
-        Map<String, Object> request = Map.of(
+        Map<String, Object> request = ImmutableMap.of(
                 "model", model,
                 "stream", false,
-                "messages", List.of(Map.of(
+                "messages", ImmutableList.of(ImmutableMap.of(
                         "role", "user",
-                        "content", List.of(
-                                Map.of("type", "image_url", "image_url", Map.of("url", dataUrl)),
-                                Map.of("type", "text", "text", PROMPT)))));
+                        "content", ImmutableList.of(
+                                ImmutableMap.of("type", "image_url", "image_url", ImmutableMap.of("url", dataUrl)),
+                                ImmutableMap.of("type", "text", "text", PROMPT)))));
         String body;
         try {
             body = restClient.post().uri(CHAT_COMPLETIONS_PATH)

@@ -22,7 +22,13 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class MiniMaxTextToSpeechModelTest {
 
+    /**
+     * 测试用的 API Key
+     */
     private static final String API_KEY = "minimax-test-key";
+    /**
+     * 测试用的模型标识
+     */
     private static final String MODEL = "speech-2.8-hd";
 
     private static MiniMaxTextToSpeechModel createModel(SpeechMockServer server, Duration timeout) {

@@ -61,9 +61,12 @@ import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.WORKFLOW_VERSI
 public class AiWorkflowController {
 
     /**
-     * 图 JSON 中节点、连线的字段
+     * 图 JSON 中节点的字段
      */
     private static final String GRAPH_NODES = "nodes";
+    /**
+     * 图 JSON 中连线的字段
+     */
     private static final String GRAPH_EDGES = "edges";
 
     @Resource

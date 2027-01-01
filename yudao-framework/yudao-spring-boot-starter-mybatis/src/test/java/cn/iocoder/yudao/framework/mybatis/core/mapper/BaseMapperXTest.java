@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.framework.mybatis.core.mapper;
 
+import cn.hutool.core.collection.ListUtil;
 import com.baomidou.mybatisplus.annotation.DbType;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -27,7 +28,7 @@ public class BaseMapperXTest {
 
     @Test
     public void testSelectListLimitN_limit() {
-        FakeMapper fake = new FakeMapper(List.of("a", "b"));
+        FakeMapper fake = new FakeMapper(ListUtil.of("a", "b"));
         QueryWrapper<String> wrapper = new QueryWrapper<String>()
                 .select("id", "name")
                 .eq("status", 1)
@@ -37,7 +38,7 @@ public class BaseMapperXTest {
         // 调用
         List<String> list = fake.mapper.selectListLimitN(wrapper, 5);
         // 断言：第 1 页、每页 5 条、不执行 COUNT、不追加排序
-        assertEquals(List.of("a", "b"), list);
+        assertEquals(ListUtil.of("a", "b"), list);
         assertEquals(1, fake.invocations);
         assertEquals(1, fake.page.getCurrent());
         assertEquals(5, fake.page.getSize());
@@ -52,7 +53,7 @@ public class BaseMapperXTest {
 
     @Test
     public void testSelectListLimitN_zero() {
-        FakeMapper fake = new FakeMapper(List.of("a"));
+        FakeMapper fake = new FakeMapper(ListUtil.of("a"));
 
         // 调用，并断言：不查询，避免分页插件按不分页处理而查询全表
         List<String> list = fake.mapper.selectListLimitN(new QueryWrapper<String>().orderByDesc("id"), 0);
@@ -62,7 +63,7 @@ public class BaseMapperXTest {
 
     @Test
     public void testSelectListLimitN_negative() {
-        FakeMapper fake = new FakeMapper(List.of("a"));
+        FakeMapper fake = new FakeMapper(ListUtil.of("a"));
 
         // 调用，并断言异常：分页插件会把负数的 size 视为不分页，因此直接拒绝
         assertThrows(IllegalArgumentException.class,
@@ -73,7 +74,7 @@ public class BaseMapperXTest {
 
     @Test
     public void testSelectFirstOne() {
-        FakeMapper fake = new FakeMapper(List.of("a", "b"));
+        FakeMapper fake = new FakeMapper(ListUtil.of("a", "b"));
         QueryWrapper<String> wrapper = new QueryWrapper<String>().eq("status", 1).orderByAsc("id");
 
         // 调用，并断言：只取 1 条，返回第 1 条
@@ -120,7 +121,7 @@ public class BaseMapperXTest {
         // SQL Server 2012+：OFFSET FETCH 直接追加在 ORDER BY 之后
         assertEquals(sql + " OFFSET ? ROWS FETCH NEXT ? ROWS ONLY", paginate(DbType.SQL_SERVER, sql));
 
-        for (DbType dbType : List.of(DbType.MYSQL, DbType.POSTGRE_SQL, DbType.ORACLE, DbType.SQL_SERVER)) {
+        for (DbType dbType : ListUtil.of(DbType.MYSQL, DbType.POSTGRE_SQL, DbType.ORACLE, DbType.SQL_SERVER)) {
             assertNotNull(CCJSqlParserUtil.parse(paginate(dbType, sql)), dbType.name());
         }
     }

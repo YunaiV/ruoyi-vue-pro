@@ -22,6 +22,9 @@ import java.util.List;
 public class AzureOpenAIChatModelTests {
 
     // TODO @芋艿：晚点在调整
+    /**
+     * Azure 的模型部署名
+     */
     private static final String DEPLOYMENT_NAME = "gpt-4o";
 
     private final OpenAiChatModel chatModel = OpenAiChatModel.builder()

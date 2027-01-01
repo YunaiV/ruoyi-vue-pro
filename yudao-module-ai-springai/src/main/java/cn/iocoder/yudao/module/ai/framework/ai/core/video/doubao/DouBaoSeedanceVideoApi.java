@@ -39,12 +39,30 @@ import java.util.Map;
 @Slf4j
 public class DouBaoSeedanceVideoApi {
 
+    /**
+     * 平台标识
+     */
     public static final String PLATFORM = "doubao";
+    /**
+     * 默认的接口地址
+     */
     public static final String DEFAULT_BASE_URL = "https://ark.cn-beijing.volces.com";
+    /**
+     * 视频生成任务的接口路径
+     */
     private static final String TASKS_PATH = "/api/v3/contents/generations/tasks";
 
+    /**
+     * 支持的分辨率
+     */
     public static final List<String> RESOLUTIONS = ListUtil.of("480p", "720p", "1080p", "4k");
+    /**
+     * 支持的宽高比
+     */
     public static final List<String> RATIOS = ListUtil.of("16:9", "4:3", "1:1", "3:4", "9:16", "21:9", "adaptive");
+    /**
+     * 支持的服务等级
+     */
     public static final List<String> SERVICE_TIERS = ListUtil.of("default", "flex");
 
     /**
@@ -58,14 +76,41 @@ public class DouBaoSeedanceVideoApi {
         UNKNOWN
     }
 
+    /**
+     * 提示词的最大长度
+     */
     private static final int MAX_PROMPT_LENGTH = 2000;
+    /**
+     * 1.0 模型的最多参考图数量
+     */
     private static final int MAX_REFERENCE_IMAGES_V1 = 4;
+    /**
+     * 最多参考图数量
+     */
     private static final int MAX_REFERENCE_IMAGES = 9;
+    /**
+     * 2.5 模型的最多参考图数量
+     */
     private static final int MAX_REFERENCE_IMAGES_V25 = 30;
+    /**
+     * 最多参考视频数量
+     */
     private static final int MAX_REFERENCE_VIDEOS = 3;
+    /**
+     * 2.5 模型的最多参考视频数量
+     */
     private static final int MAX_REFERENCE_VIDEOS_V25 = 10;
+    /**
+     * 最多参考音频数量
+     */
     private static final int MAX_REFERENCE_AUDIOS = 3;
+    /**
+     * 2.5 模型的最多参考音频数量
+     */
     private static final int MAX_REFERENCE_AUDIOS_V25 = 10;
+    /**
+     * 素材地址额外允许的协议
+     */
     private static final String[] MEDIA_SCHEMES = {"asset"};
 
     private final String baseUrl;

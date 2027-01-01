@@ -89,7 +89,7 @@ public abstract class AbstractAiTextToSpeechModel implements TextToSpeechModel, 
     }
 
     @Override
-    public TextToSpeechOptions getDefaultOptions() {
+    public TextToSpeechOptions getOptions() {
         return TextToSpeechOptions.builder().model(model).format(getDefaultFormat()).speed(1.0).build();
     }
 

@@ -5,6 +5,7 @@ import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai.util.AiSanitizerUtils;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -21,7 +22,6 @@ import reactor.core.Exceptions;
 import reactor.core.publisher.Mono;
 import reactor.netty.http.client.HttpClient;
 
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -326,7 +326,7 @@ public class AiTextToSpeechUtils {
         }
         try {
             return JsonUtils.getObjectMapper().readTree(body);
-        } catch (tools.jackson.core.JacksonException ex) {
+        } catch (JacksonException ex) {
             return null;
         }
     }

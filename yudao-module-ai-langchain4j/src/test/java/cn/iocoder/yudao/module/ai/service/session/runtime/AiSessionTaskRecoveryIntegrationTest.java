@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.ai.service.safety.AiSensitiveWordConfigService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionService;
 import cn.iocoder.yudao.module.ai.tool.AiToolProvider;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -201,7 +202,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
     }
 
     private StreamMessageId addTask() {
-        return taskStream.add(StreamAddArgs.entries(Map.of("messageId", String.valueOf(MESSAGE_ID),
+        return taskStream.add(StreamAddArgs.entries(ImmutableMap.of("messageId", String.valueOf(MESSAGE_ID),
                 "agentId", "1", "sessionId", String.valueOf(SESSION_ID), "content", "你好")));
     }
 }

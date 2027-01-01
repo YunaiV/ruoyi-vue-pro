@@ -34,6 +34,9 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 @Slf4j
 public class AiDeepSeekWebSearchClient implements AiWebSearchClient {
 
+    /**
+     * 接口地址
+     */
     public static final String BASE_URL = "https://api.deepseek.com";
 
     /**
@@ -124,6 +127,9 @@ public class AiDeepSeekWebSearchClient implements AiWebSearchClient {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class ErrorResponse {
 
+        /**
+         * 错误详情
+         */
         private ErrorDetail error;
 
     }
@@ -135,8 +141,17 @@ public class AiDeepSeekWebSearchClient implements AiWebSearchClient {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class ErrorDetail {
 
+        /**
+         * 错误信息
+         */
         private String message;
+        /**
+         * 错误类型
+         */
         private String type;
+        /**
+         * 错误码
+         */
         private String code;
 
     }
@@ -148,7 +163,13 @@ public class AiDeepSeekWebSearchClient implements AiWebSearchClient {
     @JsonInclude(value = JsonInclude.Include.NON_NULL)
     public static class SearchRequest {
 
+        /**
+         * 搜索关键词
+         */
         private String query;
+        /**
+         * 返回数量
+         */
         private Integer count;
 
     }
@@ -160,6 +181,9 @@ public class AiDeepSeekWebSearchClient implements AiWebSearchClient {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class SearchResponse {
 
+        /**
+         * 搜索结果列表
+         */
         private List<SearchResult> results;
 
     }
@@ -171,12 +195,30 @@ public class AiDeepSeekWebSearchClient implements AiWebSearchClient {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class SearchResult {
 
+        /**
+         * 网页标题
+         */
         private String title;
+        /**
+         * 网页地址
+         */
         private String url;
+        /**
+         * 网页摘要
+         */
         private String snippet;
+        /**
+         * 网页长摘要
+         */
         private String summary;
+        /**
+         * 网站名称
+         */
         @JsonProperty("site_name")
         private String siteName;
+        /**
+         * 网站图标
+         */
         @JsonProperty("site_icon")
         private String siteIcon;
 
@@ -188,6 +230,9 @@ public class AiDeepSeekWebSearchClient implements AiWebSearchClient {
     @Data
     public static class FetchRequest {
 
+        /**
+         * 网页地址
+         */
         private String url;
 
     }
@@ -199,7 +244,13 @@ public class AiDeepSeekWebSearchClient implements AiWebSearchClient {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class FetchResponse {
 
+        /**
+         * 网页标题
+         */
         private String title;
+        /**
+         * 网页内容
+         */
         private String content;
 
     }

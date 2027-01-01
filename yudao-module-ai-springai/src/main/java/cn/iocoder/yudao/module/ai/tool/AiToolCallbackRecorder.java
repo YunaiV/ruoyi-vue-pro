@@ -228,7 +228,13 @@ public class AiToolCallbackRecorder implements ToolCallback {
      */
     private static class ToolContextAdapter implements ToolCallback {
 
+        /**
+         * 实际执行的原工具
+         */
         private final ToolCallback delegate;
+        /**
+         * 执行原工具时经过的 Hook 链
+         */
         private final AiAgentHookChain hookChain;
         /**
          * 已允许的调用「待确认」时登记的分块编号：非空表示本次是用户已允许的调用

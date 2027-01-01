@@ -44,6 +44,9 @@ public class AiSkillToolCallback implements ToolCallback {
      */
     public static final int SKILL_PROMPT_MAX_LENGTH = 2000;
 
+    /**
+     * 工具入参的 JSON Schema
+     */
     private static final String INPUT_SCHEMA = "{\n"
             + "  \"type\": \"object\",\n"
             + "  \"properties\": {\n"

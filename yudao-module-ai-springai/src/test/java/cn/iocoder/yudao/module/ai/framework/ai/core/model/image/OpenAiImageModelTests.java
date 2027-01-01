@@ -18,6 +18,9 @@ import static cn.iocoder.yudao.module.ai.framework.ai.core.model.AiModelTestUtil
  */
 public class OpenAiImageModelTests {
 
+    /**
+     * OpenAI API Key，从环境变量读取
+     */
     private static final String API_KEY = SystemUtil.get("OPENAI_API_KEY", "sk-xxxx");
 
     private final OpenAiImageModel imageModel = new OpenAiImageModel(OpenAiImageOptions.builder()

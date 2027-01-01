@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.infra.service.codegen.inner;
 
+import cn.hutool.core.collection.ListUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.io.resource.ResourceUtil;
 import cn.hutool.core.util.StrUtil;
@@ -27,6 +28,7 @@ import com.baomidou.mybatisplus.core.toolkit.GlobalConfigUtils;
 import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
+import com.google.common.collect.ImmutableSet;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.module.SimpleModule;
 import org.apache.fesod.sheet.FesodSheet;
@@ -777,9 +779,9 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
     private void assertCrudAndQuery(BaseMapperX<Object> mapper, Class<?> doClass, Method selectPage,
                                     Class<?> pageReqVOClass, DataSource dataSource) throws Exception {
         // 新增
-        Object a = newDO(doClass, "a", List.of("1", "2"), List.of(1, 12), List.of(1L, BIG_LONG));
-        Object b = newDO(doClass, "b", List.of("2"), Collections.emptyList(), null);
-        Object c = newDO(doClass, "c", List.of("12"), null, List.of(2L));
+        Object a = newDO(doClass, "a", ListUtil.of("1", "2"), ListUtil.of(1, 12), ListUtil.of(1L, BIG_LONG));
+        Object b = newDO(doClass, "b", ListUtil.of("2"), Collections.emptyList(), null);
+        Object c = newDO(doClass, "c", ListUtil.of("12"), null, ListUtil.of(2L));
         mapper.insert(a);
         mapper.insert(b);
         mapper.insert(c);
@@ -793,21 +795,21 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         assertNull(selectRaw(dataSource, idB, "ref_ids"));
         // 断言：读取时转换为 List，元素类型正确，超过 JavaScript 安全整数的 Long 不丢失精度
         Object dbA = mapper.selectById(idA);
-        assertEquals(List.of("1", "2"), get(dbA, "tags"));
-        assertEquals(List.of(1, 12), get(dbA, "levels"));
-        assertEquals(List.of(1L, BIG_LONG), get(dbA, "refIds"));
+        assertEquals(ListUtil.of("1", "2"), get(dbA, "tags"));
+        assertEquals(ListUtil.of(1, 12), get(dbA, "levels"));
+        assertEquals(ListUtil.of(1L, BIG_LONG), get(dbA, "refIds"));
         assertEquals(Collections.emptyList(), get(mapper.selectById(idB), "levels"));
 
         // 断言：= 包含该元素，按元素边界匹配，"1" 不会匹配 "12"
-        assertEquals(Set.of("a"), selectNames(mapper, selectPage, pageReqVOClass, "tags", "1"));
-        assertEquals(Set.of("a", "b"), selectNames(mapper, selectPage, pageReqVOClass, "tags", "2"));
-        assertEquals(Set.of("c"), selectNames(mapper, selectPage, pageReqVOClass, "tags", "12"));
-        assertEquals(Set.of("a"), selectNames(mapper, selectPage, pageReqVOClass, "levels", 12));
+        assertEquals(ImmutableSet.of("a"), selectNames(mapper, selectPage, pageReqVOClass, "tags", "1"));
+        assertEquals(ImmutableSet.of("a", "b"), selectNames(mapper, selectPage, pageReqVOClass, "tags", "2"));
+        assertEquals(ImmutableSet.of("c"), selectNames(mapper, selectPage, pageReqVOClass, "tags", "12"));
+        assertEquals(ImmutableSet.of("a"), selectNames(mapper, selectPage, pageReqVOClass, "levels", 12));
         // 断言：!= 为空，或不包含该元素
-        assertEquals(Set.of("b", "c"), selectNames(mapper, selectPage, pageReqVOClass, "refIds", BIG_LONG));
-        assertEquals(Set.of("a", "b"), selectNames(mapper, selectPage, pageReqVOClass, "refIds", 2L));
+        assertEquals(ImmutableSet.of("b", "c"), selectNames(mapper, selectPage, pageReqVOClass, "refIds", BIG_LONG));
+        assertEquals(ImmutableSet.of("a", "b"), selectNames(mapper, selectPage, pageReqVOClass, "refIds", 2L));
         // 断言：未传筛选值时不过滤
-        assertEquals(Set.of("a", "b", "c"), selectNames(mapper, selectPage, pageReqVOClass, null, null));
+        assertEquals(ImmutableSet.of("a", "b", "c"), selectNames(mapper, selectPage, pageReqVOClass, null, null));
 
         // 更新：清空为 []；null 不覆盖（MyBatis Plus 默认 NOT_NULL 更新策略）
         Object updateA = newInstance(doClass);
@@ -841,9 +843,9 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
     private static void assertSaveReqVOJson(Class<?> saveReqVOClass) throws Exception {
         Object reqVO = JsonUtils.parseObject("{\"name\":\"a\",\"tags\":[\"1\"],\"levels\":[1,2],\"refIds\":[\""
                 + BIG_LONG + "\",3]}", saveReqVOClass);
-        assertEquals(List.of("1"), get(reqVO, "tags"));
-        assertEquals(List.of(1, 2), get(reqVO, "levels"));
-        assertEquals(List.of(BIG_LONG, 3L), get(reqVO, "refIds"));
+        assertEquals(ListUtil.of("1"), get(reqVO, "tags"));
+        assertEquals(ListUtil.of(1, 2), get(reqVO, "levels"));
+        assertEquals(ListUtil.of(BIG_LONG, 3L), get(reqVO, "refIds"));
         assertNotNull(saveReqVOClass.getDeclaredField("tags").getAnnotation(jakarta.validation.constraints.NotEmpty.class));
     }
 
@@ -857,23 +859,23 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         // 导入：写入真实的 Excel 文件后，按照项目的导入方式读取
         Object row = newInstance(importExcelVOClass);
         set(row, "name", "a");
-        set(row, "tags", List.of("1", "2"));
-        set(row, "levels", List.of(2));
-        set(row, "refIds", List.of(1L, BIG_LONG));
-        byte[] excel = writeExcel(importExcelVOClass, List.of(row));
+        set(row, "tags", ListUtil.of("1", "2"));
+        set(row, "levels", ListUtil.of(2));
+        set(row, "refIds", ListUtil.of(1L, BIG_LONG));
+        byte[] excel = writeExcel(importExcelVOClass, ListUtil.of(row));
         assertEquals("男、女", readExcelRows(excel).get(0).get("标签"));
         List<?> list = ExcelUtils.read(new MockMultipartFile("file", "import.xlsx", null, excel), importExcelVOClass);
         assertEquals(1, list.size());
-        assertEquals(List.of("1", "2"), get(list.get(0), "tags"));
-        assertEquals(List.of(2), get(list.get(0), "levels"));
-        assertEquals(List.of(1L, BIG_LONG), get(list.get(0), "refIds"));
+        assertEquals(ListUtil.of("1", "2"), get(list.get(0), "tags"));
+        assertEquals(ListUtil.of(2), get(list.get(0), "levels"));
+        assertEquals(ListUtil.of(1L, BIG_LONG), get(list.get(0), "refIds"));
 
         // 导出
         Object export = newInstance(exportClass);
         set(export, "name", "a");
-        set(export, "refIds", List.of(BIG_LONG));
-        set(export, "scores", List.of(1L, BIG_LONG));
-        Map<String, String> exportRow = readExcelRows(writeExcel(exportClass, List.of(export))).get(0);
+        set(export, "refIds", ListUtil.of(BIG_LONG));
+        set(export, "scores", ListUtil.of(1L, BIG_LONG));
+        Map<String, String> exportRow = readExcelRows(writeExcel(exportClass, ListUtil.of(export))).get(0);
         assertEquals("大号", exportRow.get("关联编号"));
         assertEquals("[1,\"" + BIG_LONG + "\"]", exportRow.get("分数"));
     }
@@ -914,7 +916,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         columns.add(buildScalarColumn("name", "name", "String", "input", "名字")
                 .setNullable(false).setCreateOperation(true).setUpdateOperation(true)
                 .setListOperation(true).setListOperationCondition("LIKE").setListOperationResult(true));
-        columns.addAll(buildCollectionColumns(List.of()));
+        columns.addAll(buildCollectionColumns(ListUtil.of()));
         // BaseDO 的字段：不会生成到 DO 中，但需要生成到 H2 建表语句中
         columns.add(buildScalarColumn("creator", "creator", "String", "input", "创建者"));
         columns.add(buildScalarColumn("create_time", "createTime", "LocalDateTime", "datetime", "创建时间")
@@ -1161,7 +1163,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         Field field = DictFrameworkUtils.class.getDeclaredField("dictDataApi");
         field.setAccessible(true);
         DictDataCommonApi oldDictDataApi = (DictDataCommonApi) field.get(null);
-        List<DictDataRespDTO> dictDatas = List.of(
+        List<DictDataRespDTO> dictDatas = ListUtil.of(
                 new DictDataRespDTO().setDictType("system_user_sex").setValue("1").setLabel("男").setStatus(0),
                 new DictDataRespDTO().setDictType("system_user_sex").setValue("2").setLabel("女").setStatus(0),
                 new DictDataRespDTO().setDictType("system_user_sex").setValue(String.valueOf(BIG_LONG)).setLabel("大号").setStatus(0));

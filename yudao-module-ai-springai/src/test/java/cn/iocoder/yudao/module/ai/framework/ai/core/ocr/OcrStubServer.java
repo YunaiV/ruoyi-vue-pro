@@ -37,10 +37,25 @@ public class OcrStubServer implements AutoCloseable {
     @Accessors(fluent = true)
     public static class Request {
 
+        /**
+         * 请求方法
+         */
         String method;
+        /**
+         * 请求路径
+         */
         String path;
+        /**
+         * 未解码的查询参数
+         */
         String rawQuery;
+        /**
+         * 请求头
+         */
         Map<String, List<String>> headers;
+        /**
+         * 请求内容
+         */
         String body;
 
         public String header(String name) {
@@ -63,9 +78,21 @@ public class OcrStubServer implements AutoCloseable {
     @Accessors(fluent = true)
     public static class Response {
 
+        /**
+         * 响应状态码
+         */
         int status;
+        /**
+         * 响应内容类型
+         */
         String contentType;
+        /**
+         * 响应内容
+         */
         String body;
+        /**
+         * 响应前的延迟时间，单位：毫秒
+         */
         long delayMillis;
 
         public static Response json(int status, String body) {

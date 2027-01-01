@@ -79,9 +79,21 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 @EnabledIfEnvironmentVariable(named = "YUDAO_AI_VIDEO_LIVE", matches = "true")
 public class AiVideoLiveSmokeTests {
 
+    /**
+     * 中文提示词
+     */
     private static final String PROMPT = "一只橘猫在窗台上慢慢伸懒腰，午后阳光柔和，固定镜头";
+    /**
+     * 英文提示词
+     */
     private static final String PROMPT_EN = "An orange cat slowly stretches on a sunny windowsill, static camera";
+    /**
+     * 下载视频的最大字节数：300 MB
+     */
     private static final long MAX_VIDEO_BYTES = 300L * 1024 * 1024;
+    /**
+     * 下载视频的超时时间
+     */
     private static final Duration DOWNLOAD_TIMEOUT = Duration.ofMinutes(5);
 
     @Test

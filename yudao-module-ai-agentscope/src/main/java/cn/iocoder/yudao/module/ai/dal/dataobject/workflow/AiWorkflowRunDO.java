@@ -2,7 +2,6 @@ package cn.iocoder.yudao.module.ai.dal.dataobject.workflow;
 
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
 import cn.iocoder.yudao.module.ai.enums.workflow.AiWorkflowRunStatusEnum;
-import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -58,7 +57,7 @@ public class AiWorkflowRunDO extends TenantBaseDO {
     /**
      * 触发用户编号，即触发本次运行的系统用户；显式保存，用于用量归属并保留历史
      *
-     * 关联 {@link AdminUserRespDTO#getId()}
+     * 关联 AdminUserDO 的 id 字段
      */
     private Long userId;
     /**

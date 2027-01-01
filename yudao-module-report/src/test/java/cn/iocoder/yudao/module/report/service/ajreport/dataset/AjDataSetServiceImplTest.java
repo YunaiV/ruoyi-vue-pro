@@ -60,6 +60,7 @@ import com.alibaba.druid.pool.DruidDataSource;
 import com.alibaba.druid.wall.spi.SQLServerWallProvider;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
+import com.google.common.collect.ImmutableSet;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import jakarta.annotation.Resource;
@@ -1873,13 +1874,13 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         // 写进 dataset.json 的键：同新表字段；空值不写；不含编号、版本号、审计字段、数据源连接配置、AJ 的键名
         // cacheTime：结果缓存时长（AF.07），未设置时按 0 保存、导出，随定义一起迁移
         assertEquals(0, definition.getCacheTime());
-        assertEquals(Set.of("code", "name", "description", "type", "sourceCode", "query", "sampleResult", "status",
+        assertEquals(ImmutableSet.of("code", "name", "description", "type", "sourceCode", "query", "sampleResult", "status",
                 "cacheTime", "dataSetParams", "dataSetTransforms"), jsonKeys(definition));
-        assertEquals(Set.of("name", "description", "type", "sampleValue", "required", "validationScript", "sort"),
+        assertEquals(ImmutableSet.of("name", "description", "type", "sampleValue", "required", "validationScript", "sort"),
                 jsonKeys(param));
-        assertEquals(Set.of("name", "description", "type", "sampleValue", "required", "sort"), // validationScript 为空
+        assertEquals(ImmutableSet.of("name", "description", "type", "sampleValue", "required", "sort"), // validationScript 为空
                 jsonKeys(definition.getDataSetParams().get(1)));
-        assertEquals(Set.of("type", "transformScript", "stage", "sort"), jsonKeys(definition.getDataSetTransforms().get(0)));
+        assertEquals(ImmutableSet.of("type", "transformScript", "stage", "sort"), jsonKeys(definition.getDataSetTransforms().get(0)));
         String json = JsonUtils.toJsonString(definitions);
         for (String key : new String[]{"\"id\"", "\"version\"", "\"creator\"", "\"updater\"", "\"deleted\"", "\"setCode\"",
                 "\"config\"", "\"password\"", "\"enableFlag\"", "\"dataSetParamDtoList\"", "\"params\"", "\"transforms\""}) {

@@ -27,6 +27,9 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
  */
 public class PersonServiceImpl implements PersonService {
 
+    /**
+     * 虚构的人员样本，仅用于演示
+     */
     private static final List<Person> PERSONS = ImmutableList.of(
             new Person(1, "张三", "zhangsan@example.com", "Java 开发工程师", 28),
             new Person(2, "李四", "lisi@example.com", "产品经理", 32),

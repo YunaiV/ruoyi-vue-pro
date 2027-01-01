@@ -31,9 +31,18 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class TongYiOcrModelTest {
 
+    /**
+     * 测试用的 API Key
+     */
     private static final String API_KEY = "sk-tongyi-test-key-123";
+    /**
+     * 文字识别的接口路径
+     */
     private static final String API_PATH = "/api/v1/services/aigc/multimodal-generation/generation";
 
+    /**
+     * 测试用的图片
+     */
     private static final byte[] IMAGE = ResourceUtil.readBytes("ocr/yudao-ocr-2026.png");
 
     private OcrStubServer server;

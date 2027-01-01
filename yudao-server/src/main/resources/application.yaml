@@ -167,6 +167,9 @@ spring:
     openai: # OpenAI 官方
       base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1} # OpenAI 官方 SDK 的 baseUrl 需包含 /v1
       api-key: ${OPENAI_API_KEY:sk-xxxx}
+    azure: # OpenAI 微软
+      openai:
+        endpoint: https://eastusprejade.openai.azure.com
     anthropic: # Anthropic Claude
       base-url: ${ANTHROPIC_BASE_URL:https://api.anthropic.com}
       api-key: ${ANTHROPIC_API_KEY:sk-xxxx}
@@ -183,11 +186,6 @@ spring:
       chat:
         options:
           model: deepseek-v4-flash
-    google:
-      genai: # 谷歌 Gemini
-        api-key: ${GEMINI_API_KEY:sk-xxxx}
-        chat:
-          model: gemini-2.5-flash
     model:
       rerank: false # 是否开启“通义千问”的 Rerank 模型，填写 dashscope 开启
     mcp:

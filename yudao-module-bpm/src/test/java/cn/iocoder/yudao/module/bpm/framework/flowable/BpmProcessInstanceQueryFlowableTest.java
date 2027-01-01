@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.bpm.framework.flowable;
 
+import cn.hutool.core.collection.ListUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
@@ -18,6 +19,8 @@ import cn.iocoder.yudao.module.bpm.enums.task.BpmTaskStatusEnum;
 import cn.iocoder.yudao.module.bpm.service.task.BpmProcessInstanceQueryServiceImpl;
 import cn.iocoder.yudao.module.bpm.service.task.BpmProcessInstanceUpdateServiceImpl;
 import cn.iocoder.yudao.module.bpm.service.task.BpmTaskUpdateServiceImpl;
+import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.ImmutableSet;
 import jakarta.annotation.Resource;
 import org.flowable.engine.HistoryService;
 import org.flowable.engine.RepositoryService;
@@ -86,7 +89,7 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         deploy("bpmn/two-step-approve.bpmn20.xml");
         mockFlowableBackedServices(repositoryService);
         when(taskCandidateInvoker.calculateUsersByActivity(any(), any(), any(), any(), any()))
-                .thenReturn(new LinkedHashSet<>(List.of(1L)));
+                .thenReturn(new LinkedHashSet<>(ListUtil.of(1L)));
     }
 
     @AfterEach
@@ -107,8 +110,8 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         // 断言：已结束（发起人、task1） + 进行中（task2） + 预测（结束节点）
         assertEquals(BpmProcessInstanceStatusEnum.RUNNING.getStatus(), respVO.getStatus());
         List<ActivityNode> nodes = respVO.getActivityNodes();
-        assertEquals(List.of(START_USER_NODE_ID, "task1", "task2", "end"), convertList(nodes, ActivityNode::getId));
-        assertEquals(List.of(BpmTaskStatusEnum.APPROVE.getStatus(), BpmTaskStatusEnum.APPROVE.getStatus(),
+        assertEquals(ListUtil.of(START_USER_NODE_ID, "task1", "task2", "end"), convertList(nodes, ActivityNode::getId));
+        assertEquals(ListUtil.of(BpmTaskStatusEnum.APPROVE.getStatus(), BpmTaskStatusEnum.APPROVE.getStatus(),
                         BpmTaskStatusEnum.RUNNING.getStatus(), BpmTaskStatusEnum.NOT_START.getStatus()),
                 convertList(nodes, ActivityNode::getStatus));
         assertEquals(BpmSimpleModelNodeTypeEnum.START_USER_NODE.getType(), nodes.get(0).getNodeType());
@@ -136,7 +139,7 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         assertEquals(BpmProcessInstanceStatusEnum.APPROVE.getStatus(), respVO.getStatus());
         List<ActivityNode> nodes = respVO.getActivityNodes();
         assertEquals(4, nodes.size());
-        assertEquals(List.of(START_USER_NODE_ID, "task1", "task2"), convertList(nodes.subList(0, 3), ActivityNode::getId));
+        assertEquals(ListUtil.of(START_USER_NODE_ID, "task1", "task2"), convertList(nodes.subList(0, 3), ActivityNode::getId));
         ActivityNode endNode = nodes.get(3);
         assertEquals(BpmSimpleModelNodeTypeEnum.END_NODE.getType(), endNode.getNodeType());
         assertEquals(BpmProcessInstanceStatusEnum.APPROVE.getStatus(), endNode.getStatus());
@@ -157,7 +160,7 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         // 断言：不通过时不展示结束节点
         assertEquals(BpmProcessInstanceStatusEnum.REJECT.getStatus(), respVO.getStatus());
         List<ActivityNode> nodes = respVO.getActivityNodes();
-        assertEquals(List.of(START_USER_NODE_ID, "task1"), convertList(nodes, ActivityNode::getId));
+        assertEquals(ListUtil.of(START_USER_NODE_ID, "task1"), convertList(nodes, ActivityNode::getId));
         assertEquals(BpmTaskStatusEnum.REJECT.getStatus(), nodes.get(1).getStatus());
         assertEquals("不同意", nodes.get(1).getTasks().get(0).getReason());
         assertNull(respVO.getTodoTask());
@@ -179,7 +182,7 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         // 断言：进行中的子流程节点关联子流程实例（CallActivity 没有自身的任务）
         // 注意：BPMN 设计器的预测（BpmnModelUtils#simulateProcess）不会越过 CallActivity，因此不断言后续预测节点
         List<ActivityNode> nodes = respVO.getActivityNodes();
-        assertEquals(List.of(START_USER_NODE_ID, "child"), convertList(nodes.subList(0, 2), ActivityNode::getId));
+        assertEquals(ListUtil.of(START_USER_NODE_ID, "child"), convertList(nodes.subList(0, 2), ActivityNode::getId));
         ActivityNode childNode = nodes.get(1);
         assertEquals(BpmSimpleModelNodeTypeEnum.CHILD_PROCESS.getType(), childNode.getNodeType());
         assertEquals(BpmTaskStatusEnum.RUNNING.getStatus(), childNode.getStatus());
@@ -194,25 +197,25 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         // 准备参数：A -> 排他网关 -> 金额大于 100：B -> B2；否则：C；最后汇聚到 D
         String processInstanceId = startReturnBranchProcessInstance();
         // 第一次：金额 200，经过 A、B、B2 到达 D，D 退回到 A
-        approveRunningTask(processInstanceId, "A", Map.of("amount", 200));
+        approveRunningTask(processInstanceId, "A", ImmutableMap.of("amount", 200));
         approveRunningTask(processInstanceId, "B", null);
         approveRunningTask(processInstanceId, "B2", null);
         returnRunningTask(processInstanceId, "D", "A");
         // 第二次：金额 50，经过 A、C 到达 D，D 再次退回到 A
-        approveRunningTask(processInstanceId, "A", Map.of("amount", 50));
+        approveRunningTask(processInstanceId, "A", ImmutableMap.of("amount", 50));
         approveRunningTask(processInstanceId, "C", null);
         returnRunningTask(processInstanceId, "D", "A");
         // 第三次：金额 200，A 审批通过后，B 进行中。此时，退回记录的预测节点只有 D、C，不包括 B2
-        approveRunningTask(processInstanceId, "A", Map.of("amount", 200));
+        approveRunningTask(processInstanceId, "A", ImmutableMap.of("amount", 200));
 
         // 调用
         BpmApprovalDetailRespVO respVO = processInstanceQueryService.getApprovalDetail(1L,
                 new BpmApprovalDetailReqVO().setProcessInstanceId(processInstanceId));
         // 断言：B 进行中；B 之后的 B2、D、结束节点都需要预测，即使 B2 在第一次执行过
         List<ActivityNode> nodes = respVO.getActivityNodes();
-        assertEquals(List.of("B"), convertList(filterList(nodes,
+        assertEquals(ListUtil.of("B"), convertList(filterList(nodes,
                 node -> BpmTaskStatusEnum.RUNNING.getStatus().equals(node.getStatus())), ActivityNode::getId));
-        assertEquals(List.of("B2", "D", "end"), convertList(filterList(nodes,
+        assertEquals(ListUtil.of("B2", "D", "end"), convertList(filterList(nodes,
                 node -> BpmTaskStatusEnum.NOT_START.getStatus().equals(node.getStatus())), ActivityNode::getId));
     }
 
@@ -220,11 +223,11 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
     public void testGetApprovalDetail_returnThenVariableChangedAfterGateway() {
         // 准备参数：金额 200，经过 A、B、B2 到达 D，D 退回到 A；A 再次审批通过后，B 进行中
         String processInstanceId = startReturnBranchProcessInstance();
-        approveRunningTask(processInstanceId, "A", Map.of("amount", 200));
+        approveRunningTask(processInstanceId, "A", ImmutableMap.of("amount", 200));
         approveRunningTask(processInstanceId, "B", null);
         approveRunningTask(processInstanceId, "B2", null);
         returnRunningTask(processInstanceId, "D", "A");
-        approveRunningTask(processInstanceId, "A", Map.of("amount", 200));
+        approveRunningTask(processInstanceId, "A", ImmutableMap.of("amount", 200));
         // 准备参数：通过网关后，金额修改为 50（例如说，修改表单）。从头预测会走 C 分支
         runtimeService.setVariable(processInstanceId, "amount", 50);
 
@@ -233,9 +236,9 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
                 new BpmApprovalDetailReqVO().setProcessInstanceId(processInstanceId));
         // 断言：从进行中的 B 开始预测：B2、D、结束节点，不展示没有走的 C 分支
         List<ActivityNode> nodes = respVO.getActivityNodes();
-        assertEquals(List.of("B"), convertList(filterList(nodes,
+        assertEquals(ListUtil.of("B"), convertList(filterList(nodes,
                 node -> BpmTaskStatusEnum.RUNNING.getStatus().equals(node.getStatus())), ActivityNode::getId));
-        assertEquals(List.of("B2", "D", "end"), convertList(filterList(nodes,
+        assertEquals(ListUtil.of("B2", "D", "end"), convertList(filterList(nodes,
                 node -> BpmTaskStatusEnum.NOT_START.getStatus().equals(node.getStatus())), ActivityNode::getId));
     }
 
@@ -265,7 +268,7 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
                 new BpmApprovalDetailReqVO().setProcessInstanceId(processInstanceId));
         // 断言
         assertNull(respVO.getTodoTask());
-        assertEquals(Map.of("a", "1", "b", "3", "c", "1"), respVO.getFormFieldsPermission());
+        assertEquals(ImmutableMap.of("a", "1", "b", "3", "c", "1"), respVO.getFormFieldsPermission());
     }
 
     @Test // 审批人有本流程的待办：使用待办所在节点的权限，保留可编辑
@@ -279,7 +282,7 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
                 new BpmApprovalDetailReqVO().setProcessInstanceId(processInstanceId));
         // 断言
         assertEquals(task1.getId(), respVO.getTodoTask().getId());
-        assertEquals(Map.of("a", "1", "b", "2", "c", "3"), respVO.getFormFieldsPermission());
+        assertEquals(ImmutableMap.of("a", "1", "b", "2", "c", "3"), respVO.getFormFieldsPermission());
     }
 
     @Test // 传递其它流程实例的待办 taskId：忽略该任务，使用本流程实例的待办
@@ -295,7 +298,7 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         // 断言
         assertEquals(task1.getId(), respVO.getTodoTask().getId());
         assertEquals(processInstanceId, respVO.getTodoTask().getProcessInstanceId());
-        assertEquals(Map.of("a", "1", "b", "2", "c", "3"), respVO.getFormFieldsPermission());
+        assertEquals(ImmutableMap.of("a", "1", "b", "2", "c", "3"), respVO.getFormFieldsPermission());
     }
 
     @Test // 发起人传递其他审批人的 taskId：忽略该任务，回落发起人节点的权限
@@ -309,7 +312,7 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
                 new BpmApprovalDetailReqVO().setProcessInstanceId(processInstanceId).setTaskId(task1.getId()));
         // 断言
         assertNull(respVO.getTodoTask());
-        assertEquals(Map.of("a", "1", "b", "3", "c", "1"), respVO.getFormFieldsPermission());
+        assertEquals(ImmutableMap.of("a", "1", "b", "3", "c", "1"), respVO.getFormFieldsPermission());
     }
 
     @Test // 流程已结束：已办使用办理节点的权限，发起人使用发起人节点的权限，参与者使用自己审批通过的节点的权限，均降级为只读；其他人不返回权限
@@ -324,15 +327,15 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
                 new BpmApprovalDetailReqVO().setProcessInstanceId(processInstanceId).setTaskId(task1.getId()));
         assertEquals(BpmProcessInstanceStatusEnum.APPROVE.getStatus(), doneRespVO.getStatus());
         assertNull(doneRespVO.getTodoTask());
-        assertEquals(Map.of("a", "1", "b", "1", "c", "3"), doneRespVO.getFormFieldsPermission());
+        assertEquals(ImmutableMap.of("a", "1", "b", "1", "c", "3"), doneRespVO.getFormFieldsPermission());
         // 调用 + 断言：发起人 1 从“我的流程”进入
         BpmApprovalDetailRespVO startUserRespVO = processInstanceQueryService.getApprovalDetail(1L,
                 new BpmApprovalDetailReqVO().setProcessInstanceId(processInstanceId));
-        assertEquals(Map.of("a", "1", "b", "3", "c", "1"), startUserRespVO.getFormFieldsPermission());
+        assertEquals(ImmutableMap.of("a", "1", "b", "3", "c", "1"), startUserRespVO.getFormFieldsPermission());
         // 调用 + 断言：用户 2 不传 taskId，既不是发起人也没有待办：使用自己审批通过的 task1 的权限
         BpmApprovalDetailRespVO otherRespVO = processInstanceQueryService.getApprovalDetail(2L,
                 new BpmApprovalDetailReqVO().setProcessInstanceId(processInstanceId));
-        assertEquals(Map.of("a", "1", "b", "1", "c", "3"), otherRespVO.getFormFieldsPermission());
+        assertEquals(ImmutableMap.of("a", "1", "b", "1", "c", "3"), otherRespVO.getFormFieldsPermission());
 
         // 调用，并断言：没有参与的用户 3 不传 taskId，不返回权限
         assertNull(processInstanceQueryService.getApprovalDetail(3L,
@@ -368,7 +371,7 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
                 .setProcessDefinitionId(processDefinitionId).setActivityId(START_USER_NODE_ID));
         // 断言
         assertNull(respVO.getTodoTask());
-        assertEquals(Map.of("a", "2", "b", "3", "c", "1"), respVO.getFormFieldsPermission());
+        assertEquals(ImmutableMap.of("a", "2", "b", "3", "c", "1"), respVO.getFormFieldsPermission());
     }
 
     @Test
@@ -380,15 +383,15 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         // 调用
         BpmProcessInstanceBpmnModelViewRespVO respVO = processInstanceQueryService.getProcessInstanceBpmnModelView(processInstanceId);
         // 断言：进度信息
-        assertEquals(Set.of("task2"), respVO.getUnfinishedTaskActivityIds());
-        assertTrue(respVO.getFinishedTaskActivityIds().containsAll(Set.of("start", "task1")));
+        assertEquals(ImmutableSet.of("task2"), respVO.getUnfinishedTaskActivityIds());
+        assertTrue(respVO.getFinishedTaskActivityIds().containsAll(ImmutableSet.of("start", "task1")));
         assertFalse(respVO.getFinishedTaskActivityIds().contains("task2"));
-        assertEquals(Set.of("flow-start", "flow-task1"), respVO.getFinishedSequenceFlowActivityIds());
+        assertEquals(ImmutableSet.of("flow-start", "flow-task1"), respVO.getFinishedSequenceFlowActivityIds());
         assertTrue(respVO.getRejectedTaskActivityIds().isEmpty());
         // 断言：基础信息
         assertEquals(BpmProcessInstanceStatusEnum.RUNNING.getStatus(), respVO.getProcessInstance().getStatus());
         assertEquals("用户1", respVO.getProcessInstance().getStartUser().getNickname());
-        assertEquals(List.of(BpmTaskStatusEnum.APPROVE.getStatus(), BpmTaskStatusEnum.RUNNING.getStatus()),
+        assertEquals(ListUtil.of(BpmTaskStatusEnum.APPROVE.getStatus(), BpmTaskStatusEnum.RUNNING.getStatus()),
                 convertList(respVO.getTasks(), task -> task.getStatus()));
         assertTrue(respVO.getBpmnXml().contains("twoStepApprove"));
         assertNull(respVO.getSimpleModel());
@@ -409,7 +412,7 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         BpmProcessInstanceBpmnModelViewRespVO respVO = processInstanceQueryService.getProcessInstanceBpmnModelView(processInstanceId);
         // 断言：只取最后一个不通过的节点
         assertEquals(BpmProcessInstanceStatusEnum.REJECT.getStatus(), respVO.getProcessInstance().getStatus());
-        assertEquals(Set.of("task1"), respVO.getRejectedTaskActivityIds());
+        assertEquals(ImmutableSet.of("task1"), respVO.getRejectedTaskActivityIds());
         assertFalse(respVO.getFinishedTaskActivityIds().contains("task1"));
         assertTrue(respVO.getUnfinishedTaskActivityIds().isEmpty());
     }
@@ -425,30 +428,30 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         String approvedId = startProcessInstance(1L, null);
         approveRunningTask(approvedId);
         approveRunningTask(approvedId);
-        String runningId = startProcessInstance(2L, new HashMap<>(Map.of("day", 3)));
+        String runningId = startProcessInstance(2L, new HashMap<>(ImmutableMap.of("day", 3)));
         LocalDateTime now = LocalDateTime.now();
 
         // 调用 + 断言：【我的流程】按发起人过滤
-        assertPageIds(List.of(approvedId), processInstanceQueryService.getProcessInstancePage(1L, new BpmProcessInstancePageReqVO()));
+        assertPageIds(ListUtil.of(approvedId), processInstanceQueryService.getProcessInstancePage(1L, new BpmProcessInstancePageReqVO()));
         // 调用 + 断言：【管理流程】按 startUserId 过滤
-        assertPageIds(List.of(runningId), processInstanceQueryService.getProcessInstancePage(null,
+        assertPageIds(ListUtil.of(runningId), processInstanceQueryService.getProcessInstancePage(null,
                 (BpmProcessInstancePageReqVO) new BpmProcessInstancePageReqVO().setStartUserId(2L)));
         // 调用 + 断言：名称、流程标识、发起时间，按发起时间倒序
         BpmProcessInstancePageReqVO reqVO = new BpmProcessInstancePageReqVO();
         reqVO.setName("两级").setProcessDefinitionKey("twoStepApprove")
                 .setCreateTime(new LocalDateTime[]{now.minusHours(1), now.plusHours(1)});
-        assertEquals(Set.of(approvedId, runningId),
+        assertEquals(ImmutableSet.of(approvedId, runningId),
                 new HashSet<>(convertList(processInstanceQueryService.getProcessInstancePage(null, reqVO).getList(),
                         HistoricProcessInstance::getId)));
         // 调用 + 断言：状态、结束时间
         reqVO = new BpmProcessInstancePageReqVO();
         reqVO.setStatus(BpmProcessInstanceStatusEnum.APPROVE.getStatus())
                 .setEndTime(new LocalDateTime[]{now.minusHours(1), now.plusHours(1)});
-        assertPageIds(List.of(approvedId), processInstanceQueryService.getProcessInstancePage(null, reqVO));
+        assertPageIds(ListUtil.of(approvedId), processInstanceQueryService.getProcessInstancePage(null, reqVO));
         // 调用 + 断言：表单字段，空值的字段被忽略
         reqVO = new BpmProcessInstancePageReqVO();
         reqVO.setFormFieldsParams("{\"day\": 3, \"reason\": \"\"}");
-        assertPageIds(List.of(runningId), processInstanceQueryService.getProcessInstancePage(null, reqVO));
+        assertPageIds(ListUtil.of(runningId), processInstanceQueryService.getProcessInstancePage(null, reqVO));
 
         // 调用，并断言：分类不匹配时返回空
         reqVO = new BpmProcessInstancePageReqVO();
@@ -468,23 +471,23 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         String id5 = startProcessInstance(1L, parseVariables("{\"amount\": 100.0, \"day\": 5, \"applyDate\": \"2025-12-31 23:59:59\", \"reason\": \"其它\"}"));
         String id6 = startProcessInstance(1L, parseVariables("{\"day\": 5}"));
         // mock 数据：确认 amount 变量在 Flowable 中覆盖 integer、double、long 三种存储类型
-        assertEquals(List.of("integer", "integer", "double", "long", "double"), convertList(List.of(id1, id2, id3, id4, id5),
+        assertEquals(ListUtil.of("integer", "integer", "double", "long", "double"), convertList(ListUtil.of(id1, id2, id3, id4, id5),
                 id -> historyService.createHistoricVariableInstanceQuery().processInstanceId(id).variableName("amount")
                         .singleResult().getVariableTypeName()));
 
         // 调用 + 断言：数字范围，两端包含（包括 0），整数、小数、Long 均匹配；不匹配其它字段（day）
-        assertEquals(Set.of(id1, id2, id3), getPageIds("{\"amount\": {\"op\": \"numberRange\", \"value\": [0, 10.5]}}"));
-        assertEquals(Set.of(id3, id4, id5), getPageIds("{\"amount\": {\"op\": \"numberRange\", \"value\": [10.2, null]}}"));
-        assertEquals(Set.of(id1), getPageIds("{\"amount\": {\"op\": \"numberRange\", \"value\": [null, 0]}}"));
+        assertEquals(ImmutableSet.of(id1, id2, id3), getPageIds("{\"amount\": {\"op\": \"numberRange\", \"value\": [0, 10.5]}}"));
+        assertEquals(ImmutableSet.of(id3, id4, id5), getPageIds("{\"amount\": {\"op\": \"numberRange\", \"value\": [10.2, null]}}"));
+        assertEquals(ImmutableSet.of(id1), getPageIds("{\"amount\": {\"op\": \"numberRange\", \"value\": [null, 0]}}"));
         PageResult<HistoricProcessInstance> pageResult = getPage("{\"amount\": {\"op\": \"numberRange\", \"value\": [0.5, 9.9]}}", 1, 10);
         assertEquals(0, pageResult.getTotal());
         assertTrue(pageResult.getList().isEmpty());
         // 调用 + 断言：日期区间，包含开始日期的 00:00:00、结束日期的 23:59:59.999，不包含结束日期下一天的 00:00:00
-        assertEquals(Set.of(id1, id2, id3), getPageIds("{\"applyDate\": {\"op\": \"dateRange\", \"value\": [\"2026-01-01\", \"2026-01-31\"]}}"));
-        assertEquals(Set.of(id4), getPageIds("{\"applyDate\": {\"op\": \"dateRange\", \"value\": [\"2026-02-01\", null]}}"));
+        assertEquals(ImmutableSet.of(id1, id2, id3), getPageIds("{\"applyDate\": {\"op\": \"dateRange\", \"value\": [\"2026-01-01\", \"2026-01-31\"]}}"));
+        assertEquals(ImmutableSet.of(id4), getPageIds("{\"applyDate\": {\"op\": \"dateRange\", \"value\": [\"2026-02-01\", null]}}"));
         // 调用 + 断言：模糊匹配，_ 作为 LIKE 通配符匹配任意一个字符
-        assertEquals(Set.of(id1, id2, id4), getPageIds("{\"reason\": {\"op\": \"like\", \"value\": \"差旅\"}}"));
-        assertEquals(Set.of(id1, id2), getPageIds("{\"reason\": {\"op\": \"like\", \"value\": \"差旅_\"}}"));
+        assertEquals(ImmutableSet.of(id1, id2, id4), getPageIds("{\"reason\": {\"op\": \"like\", \"value\": \"差旅\"}}"));
+        assertEquals(ImmutableSet.of(id1, id2), getPageIds("{\"reason\": {\"op\": \"like\", \"value\": \"差旅_\"}}"));
         // 调用 + 断言：组合条件，并分页：总数一致，跨页不重复，超出范围时为空页
         String combined = "{\"amount\": {\"op\": \"numberRange\", \"value\": [0, 100]},"
                 + " \"applyDate\": {\"op\": \"dateRange\", \"value\": [\"2026-01-01\", \"2026-01-31\"]},"
@@ -492,16 +495,16 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         PageResult<HistoricProcessInstance> page1 = getPage(combined, 1, 1);
         PageResult<HistoricProcessInstance> page2 = getPage(combined, 2, 1);
         PageResult<HistoricProcessInstance> page3 = getPage(combined, 3, 1);
-        assertEquals(List.of(2L, 2L, 2L), List.of(page1.getTotal(), page2.getTotal(), page3.getTotal()));
+        assertEquals(ListUtil.of(2L, 2L, 2L), ListUtil.of(page1.getTotal(), page2.getTotal(), page3.getTotal()));
         assertEquals(1, page1.getList().size());
         assertEquals(1, page2.getList().size());
-        assertEquals(Set.of(id1, id2), Set.of(page1.getList().get(0).getId(), page2.getList().get(0).getId()));
+        assertEquals(ImmutableSet.of(id1, id2), ImmutableSet.of(page1.getList().get(0).getId(), page2.getList().get(0).getId()));
         assertTrue(page3.getList().isEmpty());
         // 调用 + 断言：原有的标量全等匹配
-        assertEquals(Set.of(id3), getPageIds("{\"reason\": \"采购\", \"amount\": 10.5}"));
-        assertEquals(Set.of(id2), getPageIds("{\"amount\": 10}"));
+        assertEquals(ImmutableSet.of(id3), getPageIds("{\"reason\": \"采购\", \"amount\": 10.5}"));
+        assertEquals(ImmutableSet.of(id2), getPageIds("{\"amount\": 10}"));
         // 调用 + 断言：空条件，不进行筛选
-        assertEquals(Set.of(id1, id2, id3, id4, id5, id6), getPageIds("{\"amount\": {\"op\": \"numberRange\", \"value\": [null, null]},"
+        assertEquals(ImmutableSet.of(id1, id2, id3, id4, id5, id6), getPageIds("{\"amount\": {\"op\": \"numberRange\", \"value\": [null, null]},"
                 + " \"applyDate\": {\"op\": \"dateRange\", \"value\": null}, \"reason\": {\"op\": \"like\", \"value\": \"\"}, \"day\": null}"));
 
         // 调用，并断言：不支持的查询方式、日期格式
@@ -524,7 +527,7 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         assertEquals("task2", nodes.get(0).getId());
         assertEquals(BpmSimpleModelNodeTypeEnum.APPROVE_NODE.getType(), nodes.get(0).getNodeType());
         assertEquals(BpmTaskStatusEnum.RUNNING.getStatus(), nodes.get(0).getStatus());
-        assertEquals(List.of(1L), nodes.get(0).getCandidateUserIds());
+        assertEquals(ListUtil.of(1L), nodes.get(0).getCandidateUserIds());
         assertEquals("用户1", nodes.get(0).getCandidateUsers().get(0).getNickname());
 
         // 调用，并断言：task2 的下一个节点为结束节点，无需审批
@@ -553,7 +556,7 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         }
         doAnswer(invocation -> {
             DelegateExecution execution = invocation.getArgument(0);
-            return START_USER_NODE_ID.equals(execution.getCurrentActivityId()) ? Set.of(1L) : Set.of(2L);
+            return START_USER_NODE_ID.equals(execution.getCurrentActivityId()) ? ImmutableSet.of(1L) : ImmutableSet.of(2L);
         }).when(taskCandidateInvoker).calculateUsersByTask(any());
         return processInstanceUpdateService.createProcessInstance(1L, new BpmProcessInstanceCreateReqDTO()
                 .setProcessDefinitionKey("formPermission"));
@@ -595,7 +598,7 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         deploymentIds.add(repositoryService.createDeployment().addString("return-branch.bpmn20.xml", bpmnXml)
                 .deploy().getId());
         return processInstanceUpdateService.createProcessInstance(1L, new BpmProcessInstanceCreateReqDTO()
-                .setProcessDefinitionKey("returnBranch").setVariables(new HashMap<>(Map.of("amount", 200))));
+                .setProcessDefinitionKey("returnBranch").setVariables(new HashMap<>(ImmutableMap.of("amount", 200))));
     }
 
     private void approveRunningTask(String processInstanceId, String taskDefinitionKey, Map<String, Object> variables) {

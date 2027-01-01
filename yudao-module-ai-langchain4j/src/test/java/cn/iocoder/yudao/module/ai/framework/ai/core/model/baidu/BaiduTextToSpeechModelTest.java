@@ -17,7 +17,13 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class BaiduTextToSpeechModelTest {
 
+    /**
+     * 测试用的 API Key
+     */
     private static final String API_KEY = "bce-v3/ALTAK-test/secret-part";
+    /**
+     * 测试用的模型标识
+     */
     private static final String MODEL = "baidu-tts";
 
     private static BaiduTextToSpeechModel createModel(SpeechMockServer server) {

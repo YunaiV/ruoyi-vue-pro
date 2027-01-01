@@ -35,12 +35,18 @@ import java.util.stream.Collectors;
  */
 public class TencentOcrModel implements OcrModel {
 
+    /**
+     * 平台标识
+     */
     public static final String PLATFORM = "TENCENT";
 
     /**
      * 默认接入点和地域（GeneralAccurateOCR 的 Region 为可选参数）
      */
     public static final String DEFAULT_ENDPOINT = "ocr.tencentcloudapi.com";
+    /**
+     * 默认的地域
+     */
     public static final String DEFAULT_REGION = "ap-guangzhou";
 
     /**
@@ -52,9 +58,18 @@ public class TencentOcrModel implements OcrModel {
      * 支持 PNG、JPG、JPEG、BMP（PDF 首版不支持）；Base64 编码后不超过 10M
      */
     static final Set<String> ALLOWED_MIME_TYPES = ImmutableSet.of("image/jpeg", "image/png", "image/bmp");
+    /**
+     * 图片 Base64 的最大长度，单位：字节
+     */
     static final long MAX_BASE64_LENGTH = 10L * 1024 * 1024;
 
+    /**
+     * 默认的连接超时时间
+     */
     static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(10);
+    /**
+     * 默认的读取超时时间
+     */
     static final Duration DEFAULT_READ_TIMEOUT = Duration.ofSeconds(30);
 
     /**

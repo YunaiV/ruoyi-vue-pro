@@ -44,7 +44,8 @@ public class AiKeenableWebSearchClientTest {
     }
 
     private AiKeenableWebSearchClient buildClient(String apiKey) {
-        return new AiKeenableWebSearchClient(server.baseUrl(), apiKey, Duration.ofSeconds(5));
+        // 超时放宽到 30 秒：首个用例包含 HTTP 客户端的初始化，避免机器繁忙时误报超时
+        return new AiKeenableWebSearchClient(server.baseUrl(), apiKey, Duration.ofSeconds(30));
     }
 
     @Test

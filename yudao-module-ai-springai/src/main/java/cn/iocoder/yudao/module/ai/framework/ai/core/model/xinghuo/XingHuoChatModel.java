@@ -33,10 +33,19 @@ public class XingHuoChatModel implements ChatModel {
      */
     public static final String MODEL_X2_FLASH = "x2-flash";
 
+    /**
+     * X2 模型的接口地址
+     */
     private static final String BASE_URL_X2 = "https://spark-api-open.xf-yun.com/x2";
 
+    /**
+     * X2 Flash 模型的接口地址
+     */
     private static final String BASE_URL_X2_FLASH = "https://spark-api-open.xf-yun.com/agent/v1";
 
+    /**
+     * 默认的模型
+     */
     public static final String MODEL_DEFAULT = MODEL_X2_FLASH;
 
     /**
@@ -139,8 +148,14 @@ public class XingHuoChatModel implements ChatModel {
 
     public static final class Builder {
 
+        /**
+         * API Key
+         */
         private String apiKey;
 
+        /**
+         * 对话参数
+         */
         private DeepSeekChatOptions options;
 
         public Builder apiKey(String apiKey) {

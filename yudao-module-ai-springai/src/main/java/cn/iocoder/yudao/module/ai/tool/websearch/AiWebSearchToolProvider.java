@@ -98,6 +98,9 @@ public class AiWebSearchToolProvider implements AiToolProvider {
      */
     static final String SYSTEM_PROMPT_FETCH = "\n- 需要某个搜索结果或用户给出网址的完整内容时，使用 web_fetch 读取";
 
+    /**
+     * 入参 JSON Schema
+     */
     private static final String INPUT_SCHEMA = "{\n"
             + "  \"type\": \"object\",\n"
             + "  \"properties\": {\n"
@@ -106,6 +109,9 @@ public class AiWebSearchToolProvider implements AiToolProvider {
             + "  \"required\": [\"query\"]\n"
             + "}";
 
+    /**
+     * 工具定义：名称、描述与入参 Schema
+     */
     private static final ToolDefinition TOOL_DEFINITION = ToolDefinition.builder().name(NAME)
             .description("联网搜索最新信息，返回可引用的网页标题、链接与摘要。需要实时、最新或知识范围外的信息时调用；"
                     + "查询近期信息时，在关键词中带上年份等时间限定。")
@@ -251,6 +257,9 @@ public class AiWebSearchToolProvider implements AiToolProvider {
      */
     private class WebSearchToolCallback implements ToolCallback {
 
+        /**
+         * 工具上下文
+         */
         private final AiToolContext context;
 
         WebSearchToolCallback(AiToolContext context) {
