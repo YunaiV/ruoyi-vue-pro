@@ -27,6 +27,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUti
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryService;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateService;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionSourceService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyRespondentService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
@@ -66,6 +67,8 @@ public class SurveyPortalAnswerController {
     private SurveyAnswerUpdateService answerUpdateService;
     @Resource
     private SurveyService surveyService;
+    @Resource
+    private SurveyOptionSourceService optionSourceService;
     @Resource
     private SurveyRespondentService respondentService;
     @Resource
@@ -224,8 +227,10 @@ public class SurveyPortalAnswerController {
             throw exception(ANSWER_NOT_EXISTS);
         }
 
-        // 2. 拼装详情
-        return success(buildAnswerDetailVO(answer, survey, versionService.getSchema(surveyId, answer.getVersion())));
+        // 2. 拼装详情；动态选项包含该答卷已选的历史选项
+        SurveySchema schema = optionSourceService.resolveSchemaOptions(
+                versionService.getSchema(surveyId, answer.getVersion()), answer.getAnswers());
+        return success(buildAnswerDetailVO(answer, survey, schema));
     }
 
     // ========== VO 拼装 ==========

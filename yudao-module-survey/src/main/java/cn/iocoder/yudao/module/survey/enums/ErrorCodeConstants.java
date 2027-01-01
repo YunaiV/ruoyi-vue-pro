@@ -160,4 +160,7 @@ public interface ErrorCodeConstants {
     ErrorCode SENSITIVE_WORD_NOT_EXISTS = new ErrorCode(1_061_018_000, "敏感词不存在");
     ErrorCode SENSITIVE_WORD_DUPLICATED = new ErrorCode(1_061_018_001, "敏感词 '{}' 已存在");
 
+    // ========== 动态选项 1-061-019-000 ==========
+    ErrorCode HTTP_OPTION_FETCH_FAIL = new ErrorCode(1_061_019_000, "外部选项拉取失败：{}");
+
 }

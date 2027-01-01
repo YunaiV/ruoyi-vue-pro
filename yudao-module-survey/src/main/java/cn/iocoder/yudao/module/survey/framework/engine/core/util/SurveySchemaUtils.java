@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyStyleConfig;
@@ -12,9 +13,12 @@ import lombok.experimental.UtilityClass;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 
 /**
@@ -111,13 +115,71 @@ public class SurveySchemaUtils {
     }
 
     /**
-     * 去掉计分规则，避免答题端看到分值
+     * 获得选项来自系统字典或外部接口的题目，包含子表单的子题
+     */
+    public static List<SurveyQuestion> getDynamicOptionQuestions(SurveySchema schema) {
+        List<SurveyQuestion> questions = new ArrayList<>();
+        for (SurveyQuestion question : CollUtil.emptyIfNull(schema.getQuestions())) {
+            questions.add(question);
+            questions.addAll(CollUtil.emptyIfNull(question.getChildren()));
+        }
+        return filterList(questions, SurveyValueUtils::isDynamicOption);
+    }
+
+    /**
+     * 判断是否有题目的选项来自系统字典或外部接口
+     */
+    public static boolean hasDynamicOption(SurveySchema schema) {
+        return schema != null && CollUtil.isNotEmpty(getDynamicOptionQuestions(schema));
+    }
+
+    /**
+     * 动态选项只保留当前可选的，以及答案已选的；答案中找不到文案的选项，以 Key 作为文案
+     *
+     * @param schema 已填充全部动态选项的问卷内容，会被修改
+     * @param answers 已有的答案，可为空
+     */
+    public static void retainAnswerOptions(SurveySchema schema, Map<String, Object> answers) {
+        for (SurveyQuestion question : CollUtil.emptyIfNull(schema.getQuestions())) {
+            Object answer = answers != null ? answers.get(question.getKey()) : null;
+            retainAnswerOptions(question, Collections.singletonList(answer));
+            for (SurveyQuestion child : CollUtil.emptyIfNull(question.getChildren())) {
+                retainAnswerOptions(child, convertList(SurveyValueUtils.asList(answer),
+                        row -> SurveyValueUtils.asMap(row).get(child.getKey())));
+            }
+        }
+    }
+
+    /**
+     * 处理一道题的动态选项；子题在每行各有一个答案
+     */
+    private static void retainAnswerOptions(SurveyQuestion question, List<Object> answers) {
+        if (!SurveyValueUtils.isDynamicOption(question)) {
+            return;
+        }
+        Set<String> selectedKeys = new LinkedHashSet<>();
+        for (Object answer : answers) {
+            selectedKeys.addAll(SurveyValueUtils.asKeys(SurveyValueUtils.asMap(answer).get("keys")));
+        }
+        List<SurveyOption> options = new ArrayList<>(CollUtil.emptyIfNull(question.getOptions()));
+        options.removeIf(option -> Boolean.TRUE.equals(option.getRemoved()) && !selectedKeys.contains(option.getKey()));
+        selectedKeys.removeAll(SurveyValueUtils.getOptionKeys(options));
+        for (String key : selectedKeys) {
+            options.add(new SurveyOption().setKey(key).setLabel(SurveyTextUtils.escapeHtml(key)).setRemoved(true));
+        }
+        question.setOptions(options);
+    }
+
+    /**
+     * 去掉计分规则与外部接口配置，避免答题端看到分值，以及接口地址、请求头中的令牌
      *
      * @param schema 问卷内容，不会被修改
      * @return 新的问卷内容
      */
     public static SurveySchema stripForPublic(SurveySchema schema) {
-        return copy(schema).setEvaluation(null);
+        SurveySchema result = copy(schema).setEvaluation(null);
+        getDynamicOptionQuestions(result).forEach(question -> question.setOptionHttp(null).setOptionDictType(null));
+        return result;
     }
 
 }

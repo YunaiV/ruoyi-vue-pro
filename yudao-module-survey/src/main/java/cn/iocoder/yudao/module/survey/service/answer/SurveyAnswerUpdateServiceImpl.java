@@ -60,6 +60,7 @@ import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportExcelRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionSourceService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyRespondentService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
@@ -165,6 +166,8 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     @Resource
     private SurveyOptionQuotaService optionQuotaService;
     @Resource
+    private SurveyOptionSourceService optionSourceService;
+    @Resource
     private SurveyRespondentService respondentService;
     @Resource
     private SurveyWebhookLogService webhookLogService;
@@ -197,8 +200,8 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         SurveyVersionDO version = validatePublishedVersion(survey);
 
         // 2. 补录
-        return createAnswer(survey, version, createReqVO.getAnswers(), createReqVO.getChannelCode(),
-                createReqVO.getReviewRemark());
+        return createAnswer(survey, version, getResolvedSchema(survey, version), createReqVO.getAnswers(),
+                createReqVO.getChannelCode(), createReqVO.getReviewRemark());
     }
 
     /**
@@ -221,16 +224,23 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     }
 
     /**
+     * 获得版本内容，并填充当前可选的动态选项
+     */
+    private SurveySchema getResolvedSchema(SurveyDO survey, SurveyVersionDO version) {
+        return optionSourceService.resolveSchemaOptions(versionService.getSchema(survey.getId(), version.getVersion()));
+    }
+
+    /**
      * 校验答案并写入一份补录的答卷；不校验权限，由调用方负责
      *
      * @return 答卷编号
      */
-    private Long createAnswer(SurveyDO survey, SurveyVersionDO version, Map<String, Object> answers,
-                              String channelCode, String reviewRemark) {
+    private Long createAnswer(SurveyDO survey, SurveyVersionDO version, SurveySchema schema,
+                              Map<String, Object> answers, String channelCode, String reviewRemark) {
         // 1. 校验答案，并以版本内容为准重算逻辑与得分
         SurveyAnswerSubmitReqBO answerSubmitBO = buildAnswerSubmitBO(new SurveySubmitReqBO().setSurvey(survey)
                 .setClientAnswerId(IdUtil.fastSimpleUUID()).setVersion(version.getVersion()).setAnswers(answers)
-                .setChannelCode(channelCode).setAdminCreate(true), version);
+                .setChannelCode(channelCode).setAdminCreate(true), version, schema);
         // 操作人不是填写人，因此不记录身份与 IP；没有作答过程，因此不记录开始时间与用时
         SurveyAnswerDO answer = answerSubmitBO.getAnswer().setStartTime(null).setDuration(null)
                 .setReviewRemark(StrUtil.emptyToNull(reviewRemark));
@@ -246,22 +256,27 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         SurveyAnswerDO answer = answerQueryService.validateAnswerExists(updateReqVO.getId());
         permissionService.validateSurveyWritable(answer.getSurveyId(), userId);
 
-        // 2. 在事务内读取最新的答卷，再校验状态与答案
+        // 2. 填充动态选项，已选的历史选项仍然有效；可能请求外部接口，因此在事务外执行
+        SurveySchema schema = optionSourceService.resolveSchemaOptions(
+                versionService.getSchema(answer.getSurveyId(), answer.getVersion()), answer.getAnswers());
+
+        // 3. 在事务内读取最新的答卷，再校验状态与答案
         getSelf().updateAnswer(answer.getSurveyId(), answer.getId(),
-                latestAnswer -> buildUpdateAnswer(latestAnswer, updateReqVO));
+                latestAnswer -> buildUpdateAnswer(latestAnswer, schema, updateReqVO));
     }
 
     /**
      * 按答卷所属版本重新校验、清洗与计分，构建需要更新的答卷
      *
      * @param answer 最新的答卷
+     * @param schema 答卷所属版本的内容，已填充动态选项
      */
-    private SurveyAnswerDO buildUpdateAnswer(SurveyAnswerDO answer, SurveyAnswerUpdateReqVO updateReqVO) {
+    private SurveyAnswerDO buildUpdateAnswer(SurveyAnswerDO answer, SurveySchema schema,
+                                             SurveyAnswerUpdateReqVO updateReqVO) {
         if (ObjUtil.notEqual(answer.getStatus(), SurveyAnswerStatusEnum.VALID.getStatus())) {
             throw exception(ANSWER_UPDATE_NOT_VALID);
         }
         // 1.1 校验答案；随机编号沿用原值，不接受前端传入的编号
-        SurveySchema schema = versionService.getSchema(answer.getSurveyId(), answer.getVersion());
         List<SurveyQuestion> randomNumberQuestions = filterList(schema.getQuestions(), SurveyAnswerUpdateServiceImpl::isRandomNumber);
         Map<String, Object> rawAnswers = removeRandomNumbers(schema, updateReqVO.getAnswers());
         randomNumberQuestions.forEach(question ->
@@ -307,7 +322,8 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     public SurveyExportExcelRespBO getImportTemplate(Long surveyId, Long userId) {
         // 1. 校验
         SurveyDO survey = permissionService.validateSurveyWritable(surveyId, userId);
-        Map<String, SurveyQuestion> headQuestionMap = getImportQuestionMap(survey, validatePublishedVersion(survey));
+        Map<String, SurveyQuestion> headQuestionMap = getImportQuestionMap(
+                getResolvedSchema(survey, validatePublishedVersion(survey)));
 
         // 2. 第 1 行为表头，第 2 行为填写说明
         return new SurveyExportExcelRespBO(SurveyAnswerExportUtils.buildFilename(survey, "答卷导入模板", ".xlsx"),
@@ -320,9 +336,8 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
      *
      * @return 题目 Map，Key 为表头文案
      */
-    private Map<String, SurveyQuestion> getImportQuestionMap(SurveyDO survey, SurveyVersionDO version) {
-        Map<String, SurveyQuestion> headQuestionMap = SurveyAnswerImportUtils.getHeadQuestionMap(
-                versionService.getSchema(survey.getId(), version.getVersion()));
+    private static Map<String, SurveyQuestion> getImportQuestionMap(SurveySchema schema) {
+        Map<String, SurveyQuestion> headQuestionMap = SurveyAnswerImportUtils.getHeadQuestionMap(schema);
         if (CollUtil.isEmpty(headQuestionMap)) {
             throw exception(IMPORT_QUESTION_EMPTY);
         }
@@ -334,7 +349,8 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         // 1.1 校验权限与版本
         SurveyDO survey = permissionService.validateSurveyWritable(surveyId, userId);
         SurveyVersionDO version = validatePublishedVersion(survey);
-        Map<String, SurveyQuestion> headQuestionMap = getImportQuestionMap(survey, version);
+        SurveySchema schema = getResolvedSchema(survey, version); // 整批使用相同的动态选项
+        Map<String, SurveyQuestion> headQuestionMap = getImportQuestionMap(schema);
         // 1.2 读取文件；第 1 行为表头
         List<SurveyAnswerImportUtils.ImportRow> rows = SurveyAnswerImportUtils.readRows(readImportFile(file));
         Map<Integer, SurveyQuestion> columnMap = SurveyAnswerImportUtils.parseHeadRow(headQuestionMap, rows.get(0));
@@ -344,7 +360,7 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         respVO.setTotalCount(rows.size() - 1);
         for (SurveyAnswerImportUtils.ImportRow row : CollUtil.sub(rows, 1, rows.size())) {
             try {
-                createAnswer(survey, version, SurveyAnswerImportUtils.parseAnswers(columnMap, row), null, null);
+                createAnswer(survey, version, schema, SurveyAnswerImportUtils.parseAnswers(columnMap, row), null, null);
                 respVO.setSuccessCount(respVO.getSuccessCount() + 1);
             } catch (ServiceException e) {
                 respVO.getFailures().add(new SurveyAnswerImportRespVO.Failure(row.getRowNum(), e.getMessage()));
@@ -953,7 +969,7 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         }
         SurveyVersionDO version = validateVersion(survey, submitBO.getVersion());
         // 2. 校验答案，以版本内容为准重算逻辑与得分；全员问卷的员工在提交事务之前登记为填报对象
-        SurveyAnswerSubmitReqBO answerSubmitBO = buildAnswerSubmitBO(submitBO, version);
+        SurveyAnswerSubmitReqBO answerSubmitBO = buildAnswerSubmitBO(submitBO, version, getResolvedSchema(survey, version));
         validateMinAnswerDuration(submitBO, answerSubmitBO.getAnswer());
         SurveyRespondentDO respondent = submitBO.getRespondent();
         if (respondent == null && submitBO.getUserId() != null) {
@@ -1007,11 +1023,13 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
 
     /**
      * 校验答案，并构建要保存的答卷
+     *
+     * @param schema 版本内容，已填充当前可选的动态选项
      */
-    private SurveyAnswerSubmitReqBO buildAnswerSubmitBO(SurveySubmitReqBO submitBO, SurveyVersionDO version) {
+    private SurveyAnswerSubmitReqBO buildAnswerSubmitBO(SurveySubmitReqBO submitBO, SurveyVersionDO version,
+                                                        SurveySchema schema) {
         SurveyDO survey = submitBO.getSurvey();
         // 1.1 公开填报不支持成员、部门选择题；问卷发布后仍可修改访问模式，因此提交时再次校验
-        SurveySchema schema = versionService.getSchema(survey.getId(), version.getVersion());
         if (submitBO.getUserId() == null && !Boolean.TRUE.equals(submitBO.getAdminCreate())
                 && SurveySchemaUtils.hasOrganizationSelect(schema)) {
             throw exception(SHARE_QUESTION_NOT_SUPPORTED);

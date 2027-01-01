@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.survey.framework.engine.core.schema;
 
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyOptionSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import lombok.Data;
 
@@ -35,7 +36,19 @@ public class SurveyQuestion {
      */
     private Boolean required;
     /**
-     * 选项列表
+     * 选项来源，枚举 {@link SurveyOptionSourceEnum}，为空时是静态选项；仅单选、多选、下拉单选与下拉多选支持动态选项
+     */
+    private String optionSource;
+    /**
+     * 选项绑定的系统字典类型
+     */
+    private String optionDictType;
+    /**
+     * 选项的外部接口配置
+     */
+    private SurveyHttpOptionConfig optionHttp;
+    /**
+     * 选项列表；来源为系统字典时不持久化，来源为外部接口时是拉取失败后使用的兜底快照
      */
     private List<SurveyOption> options;
     /**

@@ -62,6 +62,10 @@ public class SurveyPublishCheckUtils {
      * 包含敏感词
      */
     private static final String CODE_SENSITIVE_WORD = "E11";
+    /**
+     * 动态选项不可用
+     */
+    private static final String CODE_OPTION_SOURCE = "E12";
 
     /**
      * 定位目标：设计器中的题目
@@ -97,16 +101,19 @@ public class SurveyPublishCheckUtils {
     /**
      * 检查问卷草稿与投放设置是否可以发布
      *
-     * @param survey 问卷，须包含 content 与投放设置
+     * @param survey 问卷，须包含 content 与投放设置；content 中的动态选项须已填充为当前可选的选项
      * @param respondentCount 名单人数；没有固定名单的问卷为空
      * @param bookingQuestionKeys 已设置时段的预约题 Key
+     * @param optionQuotaQuestionKeys 已设置选项名额的题目 Key
      * @param versions 历史版本列表，按版本号倒序，须包含 content；尚未发布过时为空列表
      * @param sensitiveWordFinder 查找纯文本中的敏感词，没有命中时返回空列表
+     * @param optionSourceErrorFinder 查找题目的动态选项无法使用的原因，可以使用时返回 null
      * @return 阻断发布的错误，为空表示可以发布
      */
     public static List<SurveyCheckItem> check(SurveyDO survey, Long respondentCount, Set<String> bookingQuestionKeys,
-                                              List<SurveyVersionDO> versions,
-                                              Function<String, List<String>> sensitiveWordFinder) {
+                                              Set<String> optionQuotaQuestionKeys, List<SurveyVersionDO> versions,
+                                              Function<String, List<String>> sensitiveWordFinder,
+                                              Function<SurveyQuestion, String> optionSourceErrorFinder) {
         // 1. 检查问卷内容自身
         SurveySchema schema = survey.getContent();
         List<SurveyCheckItem> items = new ArrayList<>(SurveySchemaChecker.check(schema));
@@ -124,6 +131,8 @@ public class SurveyPublishCheckUtils {
         checkShape(survey, versions, labels, items);
         // 2.5 检查展示文案是否包含敏感词
         checkSensitiveWords(survey, labels, sensitiveWordFinder, items);
+        // 2.6 检查动态选项是否可用
+        checkOptionSources(schema, labels, optionQuotaQuestionKeys, optionSourceErrorFinder, items);
         return items;
     }
 
@@ -277,6 +286,37 @@ public class SurveyPublishCheckUtils {
     private static String getTypeName(String type) {
         SurveyQuestionTypeEnum typeEnum = SurveyQuestionTypeEnum.of(type);
         return typeEnum != null ? typeEnum.getName() : type;
+    }
+
+    // ========== 动态选项 ==========
+
+    /**
+     * 检查动态选项题目：系统字典、外部接口须有可用选项；选项会随时变化，不支持选项名额
+     */
+    private static void checkOptionSources(SurveySchema schema, Map<String, String> labels,
+                                           Set<String> optionQuotaQuestionKeys,
+                                           Function<SurveyQuestion, String> optionSourceErrorFinder,
+                                           List<SurveyCheckItem> items) {
+        for (SurveyQuestion question : SurveySchemaUtils.getAnswerableQuestions(schema)) {
+            String label = labels.get(question.getKey());
+            // 1. 题目自身
+            String error = optionSourceErrorFinder.apply(question);
+            if (error != null) {
+                addQuestionItem(items, CODE_OPTION_SOURCE, TARGET_QUESTION, question.getKey(), label + error);
+            }
+            if (SurveyValueUtils.isDynamicOption(question) && optionQuotaQuestionKeys.contains(question.getKey())) {
+                addQuestionItem(items, CODE_OPTION_SOURCE, TARGET_QUESTION, question.getKey(),
+                        label + "的选项来自系统字典或外部接口，暂不支持选项名额，请删除名额或改为静态选项");
+            }
+            // 2. 子表单的子题
+            for (SurveyQuestion child : CollUtil.emptyIfNull(question.getChildren())) {
+                String childError = optionSourceErrorFinder.apply(child);
+                if (childError != null) {
+                    addQuestionItem(items, CODE_OPTION_SOURCE, TARGET_QUESTION, question.getKey(),
+                            label + "的子题「" + SurveyAnswerUtils.toSingleLineText(child.getTitle()) + "」" + childError);
+                }
+            }
+        }
     }
 
     // ========== 敏感词 ==========

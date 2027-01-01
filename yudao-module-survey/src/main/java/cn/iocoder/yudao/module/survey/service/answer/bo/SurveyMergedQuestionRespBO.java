@@ -43,6 +43,10 @@ public class SurveyMergedQuestionRespBO {
      */
     private Boolean historyOther = false;
     /**
+     * 是否有任一版本的选项来自系统字典或外部接口；这类题目的答案可能包含已无法识别的选项
+     */
+    private Boolean dynamicOption = false;
+    /**
      * 历史版本是否有分值开启追问；最新版本关闭后，历史答卷的补充说明仍要导出
      */
     private Boolean historyScoreInput = false;

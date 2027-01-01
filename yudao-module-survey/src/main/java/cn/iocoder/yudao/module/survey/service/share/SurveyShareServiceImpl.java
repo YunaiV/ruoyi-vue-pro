@@ -65,6 +65,7 @@ import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.statistics.bo.SurveyStatisticsReportRespBO;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionSourceService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyRespondentService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
@@ -185,6 +186,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     private SurveyAnswerUpdateService answerUpdateService;
     @Resource
     private SurveyOptionQuotaService optionQuotaService;
+    @Resource
+    private SurveyOptionSourceService optionSourceService;
     @Resource
     private SurveyStatisticsService statisticsService;
     @Autowired(required = false) // 由于 yudao.captcha.enable 配置项，可以关闭验证码的功能，所以这里只能不强制注入
@@ -588,7 +591,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             if (survey == null) {
                 throw exception(SHARE_CODE_INVALID);
             }
-            SurveySchema schema = SurveySchemaUtils.stripForPublic(survey.getContent());
+            SurveySchema schema = SurveySchemaUtils.stripForPublic(
+                    optionSourceService.resolveSchemaOptions(survey.getContent()));
             return new SurveyFormRespVO().setCode(survey.getCode()).setVersion(survey.getVersion())
                     .setTitle(survey.getTitle()).setDescription(survey.getDescription()).setAnonymous(survey.getAnonymous())
                     .setSchema(schema).setQuotas(optionQuotaService.getPreviewQuotaList(survey.getId(), schema))
@@ -602,6 +606,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     public SurveyShareQueryRespVO getQuery(String queryCode) {
         return executeByQueryCode(queryCode, (survey, shareQuery) -> {
             SurveySchema schema = versionService.getSchema(survey.getId(), survey.getVersion());
+            // 条件题包含已停用的动态选项，仍可以查询到历史答卷
+            optionSourceService.fillHistoryOptions(Collections.singletonList(schema));
             return new SurveyShareQueryRespVO().setName(shareQuery.getName())
                     .setSurveyTitle(versionService.getPublishedTitle(survey))
                     .setHasPassword(StrUtil.isNotEmpty(shareQuery.getPassword()))
@@ -653,6 +659,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             return convertList(answers, answer -> {
                 SurveySchema visibleSchema = schemaMap.computeIfAbsent(answer.getVersion(), version -> {
                     SurveySchema answerSchema = versionService.getSchema(survey.getId(), version);
+                    optionSourceService.fillHistoryOptions(Collections.singletonList(answerSchema));
                     return SurveyShareQueryUtils.buildVisibleSchema(answerSchema,
                             SurveyShareQueryUtils.getFields(shareQuery, answerSchema).keySet());
                 });
@@ -686,7 +693,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             SurveyAnswerDO answer = validateAnswerMatched(session, shareQuery, reqVO.getAnswerId(), matcher, ip);
 
             // 2. 按答卷所属版本返回可见题目、字段权限，以及可修改题目的名额余量
-            SurveySchema schema = versionService.getSchema(survey.getId(), answer.getVersion());
+            SurveySchema schema = optionSourceService.resolveSchemaOptions(
+                    versionService.getSchema(survey.getId(), answer.getVersion()), answer.getAnswers());
             Map<String, Integer> fields = SurveyShareQueryUtils.getFields(shareQuery, schema);
             Set<String> writableKeys = SurveyShareQueryUtils.getWritableKeys(fields);
             SurveyShareQueryAnswerDetailRespVO respVO = new SurveyShareQueryAnswerDetailRespVO().setFields(fields)
@@ -708,12 +716,16 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             Predicate<SurveyAnswerDO> matcher = buildUpdatableMatcher(survey, shareQuery, reqVO.getConditions());
             SurveyAnswerDO answer = validateAnswerMatched(session, shareQuery, reqVO.getAnswerId(), matcher, ip);
 
-            // 2. 更新；期间答卷可能已被修改或作废，需要重新校验
+            // 2. 填充动态选项，已选的历史选项仍然有效；可能请求外部接口，因此在事务外执行
+            SurveySchema schema = optionSourceService.resolveSchemaOptions(
+                    versionService.getSchema(survey.getId(), answer.getVersion()), answer.getAnswers());
+
+            // 3. 更新；期间答卷可能已被修改或作废，需要重新校验
             answerUpdateService.updateAnswer(survey.getId(), answer.getId(), latestAnswer -> {
                 if (!matcher.test(latestAnswer)) {
                     throw exception(ANSWER_NOT_EXISTS);
                 }
-                return buildUpdateAnswer(shareQuery, latestAnswer, reqVO.getAnswers());
+                return buildUpdateAnswer(shareQuery, latestAnswer, schema, reqVO.getAnswers());
             });
             return null;
         });
@@ -762,12 +774,13 @@ public class SurveyShareServiceImpl implements SurveyShareService {
 
     /**
      * 合并修改的答案，并按答卷所属版本重新校验、清洗与计分
+     *
+     * @param schema 答卷所属版本的内容，已填充动态选项
      */
     @VisibleForTesting
-    SurveyAnswerDO buildUpdateAnswer(SurveyDO.ShareQuery shareQuery, SurveyAnswerDO answer,
+    SurveyAnswerDO buildUpdateAnswer(SurveyDO.ShareQuery shareQuery, SurveyAnswerDO answer, SurveySchema schema,
                                      Map<String, Object> updateAnswers) {
         // 1. 校验字段权限
-        SurveySchema schema = versionService.getSchema(answer.getSurveyId(), answer.getVersion());
         Map<String, Integer> fields = SurveyShareQueryUtils.getFields(shareQuery, schema);
         if (!SurveyShareQueryUtils.getWritableKeys(fields).containsAll(updateAnswers.keySet())) {
             throw exception(SHARE_QUERY_FIELD_FORBIDDEN);

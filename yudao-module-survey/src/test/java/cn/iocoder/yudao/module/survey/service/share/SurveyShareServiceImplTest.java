@@ -48,6 +48,7 @@ import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyPreviewCodeRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyShareFailRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyShareTokenRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.survey.SurveyHttpOptionRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyDraftSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
@@ -58,8 +59,11 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.ai.core.SurveyAiClient;
 import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyHttpOptionConfig;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUtils;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryServiceImpl;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateServiceImpl;
@@ -70,6 +74,7 @@ import cn.iocoder.yudao.module.survey.service.sensitiveword.SurveySensitiveWordS
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.statistics.bo.SurveyStatisticsReportRespBO;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaServiceImpl;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionSourceServiceImpl;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyRespondentService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyServiceImpl;
@@ -78,6 +83,7 @@ import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
 import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
 import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.sms.SmsCodeApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -115,6 +121,7 @@ import static cn.iocoder.yudao.module.survey.service.answer.SurveySubmitTestData
 import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.OTHER_TENANT_ID;
 import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.OWNER_ID;
 import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.TENANT_ID;
+import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.buildDictData;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -129,11 +136,13 @@ import static org.mockito.Mockito.*;
 @Import({SurveyShareServiceImpl.class, SurveyServiceImpl.class, SurveyAnswerQueryServiceImpl.class,
         SurveyAnswerUpdateServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyShareFailRedisDAO.class,
         SurveyIpLimitRedisDAO.class, SurveyAnswerDraftRedisDAO.class, SurveyPreviewCodeRedisDAO.class,
-        SurveyShareTokenRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
+        SurveyShareTokenRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class,
+        SurveyOptionSourceServiceImpl.class})
 @ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，连表查询按返回类型映射时需要
 @MockitoBean(types = {SurveyWebhookLogService.class, SurveyGroupService.class, SurveyTemplateService.class,
         SurveySensitiveWordService.class, SurveyAiClient.class, AdminUserApi.class,
-        DeptApi.class, FileApi.class, MailSendApi.class, SmsCodeApi.class, WebProperties.class})
+        DeptApi.class, FileApi.class, MailSendApi.class, SmsCodeApi.class, WebProperties.class,
+        SurveyHttpOptionRedisDAO.class})
 @TestPropertySource(properties = "spring.servlet.multipart.max-file-size=16MB")
 public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
 
@@ -166,6 +175,8 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     @Resource
     private StringRedisTemplate stringRedisTemplate;
 
+    @MockitoBean
+    private DictDataApi dictDataApi;
     @MockitoBean
     private SurveyPermissionService permissionService;
     @MockitoBean
@@ -1303,6 +1314,79 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         // 断言：条件题的答案保留
         assertEquals("芋艿", getAnswer().getAnswers().get("q_name"));
         assertEquals(1, getUsedCount(quotaA));
+    }
+
+    @Test
+    public void testQueryAnswer_dictOption() {
+        // mock 数据：字典题可修改，答卷选了已停用的 9
+        createShareQuery();
+        mockDictQuestion();
+        updateShareQuery(true, map2("q_name", 1, "q_dict", 2), "q_name");
+        TenantUtils.execute(TENANT_ID, () -> {
+            answerMapper.updateById(new SurveyAnswerDO().setId(queryAnswer.getId())
+                    .setAnswers(map("q_radio", choice("b"), "q_name", "芋艿", "q_dict", choice("9"))));
+        });
+
+        // 调用，并断言：列表包含全部字典项，用于展示
+        SurveyShareQueryReqVO queryReqVO = new SurveyShareQueryReqVO();
+        queryReqVO.setConditions(map("q_name", "芋艿"));
+        SurveyQuestion question = findDictQuestion(
+                shareService.getQueryAnswerList(verifyQuery(), queryReqVO, ip).get(0).getSchema());
+        assertEquals(Arrays.asList("0", "1", "9"), convertList(question.getOptions(), SurveyOption::getKey));
+
+        // 调用，并断言：修改时只能选择启用项与原来选中的
+        question = findDictQuestion(shareService.getQueryAnswer(
+                verifyQuery(), buildAnswerReqVO(queryAnswer.getId()), ip).getSchema());
+        assertEquals(Arrays.asList("0", "1", "9"), convertList(question.getOptions(), SurveyOption::getKey));
+        assertEquals("停用", question.getOptions().get(2).getLabel());
+
+        // 调用，并断言：可以保留原来选中的，也可以改为启用项
+        shareService.updateQueryAnswer(verifyQuery(), buildUpdateReqVO("q_dict", choice("9")), ip);
+        assertEquals(choice("9"), getAnswer().getAnswers().get("q_dict"));
+        shareService.updateQueryAnswer(verifyQuery(), buildUpdateReqVO("q_dict", choice("0")), ip);
+        assertEquals(choice("0"), getAnswer().getAnswers().get("q_dict"));
+
+        // 调用，并断言异常：改掉之后不能再选停用项
+        ServiceException exception = assertThrows(ServiceException.class, () -> shareService.updateQueryAnswer(
+                verifyQuery(), buildUpdateReqVO("q_dict", choice("9")), ip));
+        // 断言
+        assertEquals(ANSWER_INVALID.getCode(), exception.getCode());
+    }
+
+    @Test
+    public void testGetPreviewForm_dynamicOption() {
+        // mock 数据：草稿包含字典题与外部接口题
+        mockDictQuestion();
+        SurveySchema content = buildDictSchema();
+        content.getQuestions().add(question("q_http", "radio", "接口").setOptionSource("http")
+                .setOptionHttp(new SurveyHttpOptionConfig().setUrl("https://www.iocoder.cn/options?token=http-token")
+                        .setHeaders(Collections.singletonMap("X-Token", "http-token"))));
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()).setContent(content));
+
+        // 调用
+        SurveySchema schema = shareService.getPreviewForm(createPreviewCode(survey)).getSchema();
+        // 断言：只返回启用项，且不泄露接口地址与请求头
+        assertEquals(Arrays.asList("0", "1"), convertList(findDictQuestion(schema).getOptions(), SurveyOption::getKey));
+        assertFalse(SurveySchemaUtils.toJson(schema).contains("http-token"));
+    }
+
+    /**
+     * 在默认题目之后追加字典题 q_dict；0、1 已启用，9 已停用
+     */
+    private void mockDictQuestion() {
+        when(dictDataApi.getDictDataList(eq("survey_level"))).thenReturn(Arrays.asList(buildDictData("0", "否", true),
+                buildDictData("1", "是", true), buildDictData("9", "停用", false)));
+        when(versionService.getSchema(any(), any())).thenAnswer(invocation -> buildDictSchema());
+    }
+
+    private static SurveySchema buildDictSchema() {
+        SurveySchema schema = buildSchema();
+        schema.getQuestions().add(question("q_dict", "radio", "字典").setOptionSource("dict").setOptionDictType("survey_level"));
+        return schema;
+    }
+
+    private static SurveyQuestion findDictQuestion(SurveySchema schema) {
+        return SurveySchemaUtils.getQuestionMap(schema).get("q_dict");
     }
 
     @Test

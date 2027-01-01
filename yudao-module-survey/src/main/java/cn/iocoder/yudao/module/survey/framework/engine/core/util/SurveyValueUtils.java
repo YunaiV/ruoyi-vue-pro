@@ -2,7 +2,9 @@ package cn.iocoder.yudao.module.survey.framework.engine.core.util;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyCellTypeEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyOptionSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
@@ -267,6 +269,16 @@ public class SurveyValueUtils {
         return (type == SurveyQuestionTypeEnum.RATE || type == SurveyQuestionTypeEnum.NPS)
                 && asMap(getProp(question, PROP_SCORE_CONFIGS)).values().stream()
                 .anyMatch(config -> Boolean.TRUE.equals(asMap(config).get("showInput")));
+    }
+
+    /**
+     * 判断选项是否为动态选项，即来自系统字典或外部接口
+     */
+    public static boolean isDynamicOption(SurveyQuestion question) {
+        SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
+        SurveyOptionSourceEnum source = SurveyOptionSourceEnum.of(question.getOptionSource());
+        return type != null && type.isDynamicOptionSupported()
+                && ObjectUtils.equalsAny(source, SurveyOptionSourceEnum.DICT, SurveyOptionSourceEnum.HTTP);
     }
 
     /**

@@ -129,6 +129,13 @@ public enum SurveyQuestionTypeEnum implements ArrayValuable<String> {
     }
 
     /**
+     * 是否支持动态选项，即选项来自系统字典或外部接口
+     */
+    public boolean isDynamicOptionSupported() {
+        return this == RADIO || this == CHECKBOX || this == SELECT_RADIO || this == SELECT_CHECKBOX;
+    }
+
+    /**
      * 是否为单个数值的题型，不含公式
      */
     public boolean isNumber() {

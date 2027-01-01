@@ -4,15 +4,22 @@ import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.framework.engine.core.check.SurveyCheckItem;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationConfig;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationItem;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyHttpOptionConfig;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyLogicCondition;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyLogicRule;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyTestData;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
@@ -115,6 +122,99 @@ public class SurveyPublishCheckUtilsTest {
                 buildQuestion("radio").setKey("q_child").setOptions(Collections.singletonList(option)))));
     }
 
+    @Test
+    public void testCheck_dictOption() {
+        // 准备参数：字典值为数字，且两道题绑定同一字典
+        SurveyQuestion first = buildDictQuestion("q_a").setOptions(Arrays.asList(
+                new SurveyOption().setKey("0").setLabel("否"), new SurveyOption().setKey("1").setLabel("是")));
+        SurveyQuestion second = buildDictQuestion("q_b").setOptions(first.getOptions());
+
+        // 调用，并断言：不检查 Key 的格式与全卷唯一
+        assertTrue(checkOptionSource(Collections.emptySet(), first, second).isEmpty());
+
+        // 调用，并断言：字典没有可用项时只提示一次，不提示没有选项
+        assertEquals(Collections.singletonList(new SurveyCheckItem().setCode("E12").setTarget("question")
+                        .setQuestionKey("q_b").setMessage("第 2 题绑定的系统字典不存在或无可用项")),
+                checkOptionSource(Collections.emptySet(), first, second.setOptions(null)));
+
+        // 调用，并断言：没有选择字典类型
+        assertEquals(Collections.singletonList("第 1 题没有选择系统字典"), convertList(checkOptionSource(
+                Collections.emptySet(), first.setOptionDictType(null)), SurveyCheckItem::getMessage));
+    }
+
+    @Test
+    public void testCheck_dictOptionReference() {
+        // 准备参数：q_text 在 q_a 选择 9 时显示，但字典已没有 9
+        SurveyQuestion question = buildDictQuestion("q_a").setOptions(Collections.singletonList(
+                new SurveyOption().setKey("0").setLabel("否")));
+        SurveyDO survey = buildSurvey(question, buildQuestion("input_text").setKey("q_text"));
+        survey.getContent().setLogicRules(Collections.singletonList(new SurveyLogicRule().setId("l_1").setAction("show")
+                .setMatch("all").setTargets(Collections.singletonList("q_text")).setConditions(Collections.singletonList(
+                        new SurveyLogicCondition().setQuestionKey("q_a").setOp("in")
+                                .setValue(Collections.singletonList("9"))))));
+
+        // 调用，并断言
+        List<SurveyCheckItem> items = checkOptionSource(Collections.emptySet(), survey);
+        assertEquals(1, items.size());
+        assertEquals("E02", items.get(0).getCode());
+    }
+
+    @Test
+    public void testCheck_dynamicOptionUnsupported() {
+        // 准备参数：同时设置了选项名额与按选项计分
+        SurveyDO survey = buildSurvey(buildDictQuestion("q_a").setOptions(Collections.singletonList(
+                new SurveyOption().setKey("0").setLabel("否"))));
+        survey.getContent().setEvaluation(new SurveyEvaluationConfig().setEnabled(true)
+                .setItems(Collections.singletonList(new SurveyEvaluationItem().setQuestionKey("q_a").setMode("OPTION_SUM")
+                        .setScores(Collections.singletonMap("0", BigDecimal.ONE)))));
+
+        // 调用，并断言
+        List<String> messages = convertList(checkOptionSource(Collections.singleton("q_a"), survey),
+                SurveyCheckItem::getMessage);
+        assertTrue(messages.contains("第 1 题的选项来自系统字典或外部接口，暂不支持按选项计分，请改为静态选项或移除该计分题"), messages::toString);
+        assertTrue(messages.contains("第 1 题的选项来自系统字典或外部接口，暂不支持选项名额，请删除名额或改为静态选项"), messages::toString);
+    }
+
+    @Test
+    public void testCheck_httpOption() {
+        // 准备参数
+        SurveyHttpOptionConfig config = new SurveyHttpOptionConfig().setLabelField("label").setValueField("value");
+        SurveyQuestion question = buildQuestion("select_radio").setOptionSource("http").setOptionHttp(config)
+                .setOptions(Collections.singletonList(new SurveyOption().setKey("CN-SH").setLabel("上海")));
+
+        // 调用，并断言：地址缺失、不是 http、为内网地址
+        assertEquals(Collections.singletonList("第 1 题的外部接口地址不能为空"),
+                convertList(checkOptionSource(Collections.emptySet(), question), SurveyCheckItem::getMessage));
+        config.setUrl("ftp://www.iocoder.cn/options");
+        assertEquals(Collections.singletonList("第 1 题的外部接口地址仅支持 http 或 https"),
+                convertList(checkOptionSource(Collections.emptySet(), question), SurveyCheckItem::getMessage));
+        config.setUrl("http://169.254.169.254/latest/meta-data");
+        assertEquals(Collections.singletonList("第 1 题的外部接口地址不能是内网地址"),
+                convertList(checkOptionSource(Collections.emptySet(), question), SurveyCheckItem::getMessage));
+
+        // 调用，并断言：配置正确
+        config.setUrl("https://www.iocoder.cn/options");
+        assertTrue(checkOptionSource(Collections.emptySet(), question).isEmpty());
+    }
+
+    private static SurveyQuestion buildDictQuestion(String key) {
+        return buildQuestion("radio").setKey(key).setOptionSource("dict").setOptionDictType("infra_boolean_string");
+    }
+
+    private static List<SurveyCheckItem> checkOptionSource(Set<String> optionQuotaQuestionKeys, SurveyQuestion... questions) {
+        return checkOptionSource(optionQuotaQuestionKeys, buildSurvey(questions));
+    }
+
+    /**
+     * 执行发布检查；动态选项为空时视为不可用
+     */
+    private static List<SurveyCheckItem> checkOptionSource(Set<String> optionQuotaQuestionKeys, SurveyDO survey) {
+        return SurveyPublishCheckUtils.check(survey, null, Collections.emptySet(), optionQuotaQuestionKeys,
+                Collections.emptyList(), text -> Collections.emptyList(),
+                question -> "dict".equals(question.getOptionSource()) && question.getOptionDictType() != null
+                        && question.getOptions() == null ? "绑定的系统字典不存在或无可用项" : null);
+    }
+
     private static void assertQuestionHit(SurveyQuestion question) {
         assertEquals(Collections.singletonList(new SurveyCheckItem().setCode("E11").setTarget("question")
                 .setQuestionKey(question.getKey()).setMessage("第 1 题包含敏感词：刷单")), check(buildSurvey(question)));
@@ -125,7 +225,8 @@ public class SurveyPublishCheckUtilsTest {
      */
     private static List<SurveyCheckItem> check(SurveyDO survey) {
         List<SurveyCheckItem> items = SurveyPublishCheckUtils.check(survey, null, Collections.emptySet(),
-                Collections.emptyList(), text -> filterList(SENSITIVE_WORDS, text::contains));
+                Collections.emptySet(), Collections.emptyList(), text -> filterList(SENSITIVE_WORDS, text::contains),
+                question -> null);
         return filterList(items, item -> "E11".equals(item.getCode()));
     }
 

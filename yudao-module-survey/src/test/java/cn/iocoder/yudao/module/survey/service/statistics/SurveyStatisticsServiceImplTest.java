@@ -31,6 +31,7 @@ import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyPermissionMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyRespondentMapper;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.survey.SurveyHttpOptionRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyPermissionLevelEnum;
@@ -47,6 +48,7 @@ import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
 import cn.iocoder.yudao.module.survey.service.sensitiveword.SurveySensitiveWordService;
 import cn.iocoder.yudao.module.survey.service.statistics.bo.SurveyStatisticsReportRespBO;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionSourceServiceImpl;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyRespondentServiceImpl;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyServiceImpl;
@@ -54,8 +56,10 @@ import cn.iocoder.yudao.module.survey.service.survey.SurveyTestData;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
 import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
 import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
+import cn.iocoder.yudao.module.survey.util.SurveyQuestionUtils;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
+import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
@@ -87,6 +91,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 
 /**
@@ -95,18 +100,22 @@ import static org.mockito.Mockito.when;
  * @author 芋道源码
  */
 @Import({SurveyStatisticsServiceImpl.class, SurveyAnswerQueryServiceImpl.class, SurveyRespondentServiceImpl.class,
-        SurveyServiceImpl.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
+        SurveyServiceImpl.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class,
+        SurveyOptionSourceServiceImpl.class})
 @MockitoBean(types = {SurveyAnswerDraftRedisDAO.class, SurveyIpLimitRedisDAO.class, SurveyOptionQuotaService.class,
         SurveyAnswerUpdateService.class, SurveyWebhookLogService.class, SurveyGroupService.class, SurveyTemplateService.class,
         SurveySensitiveWordService.class, SurveyAiClient.class,
         AdminUserApi.class, FileApi.class, MailSendApi.class, NotifyMessageSendApi.class,
-        PermissionApi.class, WebProperties.class})
+        PermissionApi.class, WebProperties.class,
+        SurveyHttpOptionRedisDAO.class})
 public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
 
     private static final Long USER_ID = 1L;
 
     @Resource
     private SurveyStatisticsServiceImpl statisticsService;
+    @Resource
+    private SurveyOptionSourceServiceImpl optionSourceService;
 
     @Resource
     private SurveyAnswerMapper answerMapper;
@@ -117,6 +126,8 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
     @Resource
     private SurveyPermissionMapper permissionMapper;
 
+    @MockitoBean
+    private DictDataApi dictDataApi;
     @MockitoBean
     private SurveyPermissionService permissionService;
     @MockitoBean
@@ -522,6 +533,40 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
                 Collections.singletonList("q_1"), USER_ID).get(0);
         // 断言：不并入历史版本的选项
         assertEquals(Arrays.asList("m", "f"), convertList(stat.getSorts(), SurveyQuestionStatRespVO.Sort::getKey));
+    }
+
+    @Test
+    public void testGetQuestionStatList_dictOption() {
+        // mock 方法：q_1 绑定字典；0、1 已启用，9 已停用
+        when(dictDataApi.getDictDataList(eq("survey_level"))).thenReturn(Arrays.asList(buildDictData("0", "否", true),
+                buildDictData("1", "是", true), buildDictData("9", "停用", false)));
+        when(versionService.getSchema(any(), any())).thenAnswer(invocation -> {
+            SurveySchema schema = buildSchema(VERSION).setEvaluation(null);
+            schema.getQuestions().get(0).setOptionSource("dict").setOptionDictType("survey_level").setOptions(null);
+            return schema;
+        });
+        doAnswer(invocation -> SurveyQuestionUtils.mergeQuestionMap(buildVersions(false), version -> {
+            SurveySchema schema = versionService.getSchema(SURVEY_ID, version);
+            optionSourceService.fillHistoryOptions(Collections.singletonList(schema));
+            return schema;
+        })).when(versionService).getMergedQuestionMap(any());
+        // mock 数据：404 已从字典删除
+        for (String key : Arrays.asList("0", "0", "1", "9", "404")) {
+            insertAnswer(buildAnswer(VERSION, "q_1", choice(key)));
+        }
+
+        // 调用
+        SurveyQuestionStatRespVO stat = statisticsService.getQuestionStatList(SURVEY_ID,
+                Collections.singletonList("q_1"), USER_ID).get(0);
+        // 断言：停用、删除的字典值仍然计数，删除的以原始值展示
+        assertEquals(5L, stat.getAnswerCount());
+        assertEquals(4, stat.getOptions().size());
+        assertOption(stat.getOptions().get(0), "0", 2L, "0.4", false);
+        assertOption(stat.getOptions().get(1), "1", 1L, "0.2", false);
+        assertOption(stat.getOptions().get(2), "9", 1L, "0.2", true);
+        assertEquals("停用", stat.getOptions().get(2).getLabel());
+        assertOption(stat.getOptions().get(3), "404", 1L, "0.2", true);
+        assertEquals("404", stat.getOptions().get(3).getLabel());
     }
 
     @Test

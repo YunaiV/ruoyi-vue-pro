@@ -11,6 +11,7 @@ import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyOptionSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.template.SurveyTemplateTypeEnum;
@@ -21,6 +22,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.*;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyFormatUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils;
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyQuestionBuildReqBO;
 import lombok.Data;
 import lombok.experimental.UtilityClass;
@@ -226,18 +228,55 @@ public class SurveyContentUtils {
             throw exception(SURVEY_CONTENT_INVALID, "存在不支持的题型");
         }
         validateKey(question.getKey());
+        if (SurveyOptionSourceEnum.of(question.getOptionSource()) == null) {
+            throw exception(SURVEY_CONTENT_INVALID, "存在不支持的选项来源");
+        }
         if (child && CollUtil.isNotEmpty(question.getChildren())) {
             throw exception(SURVEY_CONTENT_INVALID, "子表单只支持一层");
         }
         question.setTitle(cleanHtml(question.getTitle())).setDescription(cleanHtml(question.getDescription()))
                 .setProps(cleanProps(question.getProps()));
-        cleanOptions(question.getOptions());
+        if (SurveyValueUtils.isDynamicOption(question)) {
+            cleanOptionSource(question);
+        } else {
+            question.setOptionSource(null).setOptionDictType(null).setOptionHttp(null);
+            cleanOptions(question.getOptions());
+        }
         cleanAxes(question.getRows());
         cleanAxes(question.getCols());
         cleanAxes(question.getBlanks());
         for (SurveyQuestion item : CollUtil.emptyIfNull(question.getChildren())) {
             cleanQuestion(item, true);
         }
+    }
+
+    /**
+     * 清洗动态选项：系统字典每次实时读取，不保存选项；外部接口的选项作为兜底快照保存
+     */
+    private static void cleanOptionSource(SurveyQuestion question) {
+        // 1. 系统字典
+        if (SurveyOptionSourceEnum.DICT.getSource().equals(question.getOptionSource())) {
+            question.setOptionHttp(null).setOptions(null);
+            return;
+        }
+        // 2.1 外部接口的配置
+        question.setOptionDictType(null);
+        if (question.getOptionHttp() != null) {
+            question.setOptionHttp(SurveyHttpOptionUtils.normalizeConfig(question.getOptionHttp()));
+            String error = SurveyHttpOptionUtils.getConfigSizeError(question.getOptionHttp());
+            if (error != null) {
+                throw exception(SURVEY_CONTENT_INVALID, "外部接口" + error);
+            }
+        }
+        // 2.2 兜底快照；Key 由外部接口决定，不校验格式，只保留 Key 与文案
+        List<SurveyOption> options = new ArrayList<>();
+        for (SurveyOption option : CollUtil.emptyIfNull(question.getOptions())) {
+            if (option == null || StrUtil.isBlank(option.getKey())) {
+                throw exception(SURVEY_CONTENT_INVALID, "存在空选项");
+            }
+            options.add(new SurveyOption().setKey(option.getKey()).setLabel(cleanHtml(option.getLabel())));
+        }
+        question.setOptions(SurveyHttpOptionUtils.distinctOptionList(options));
     }
 
     /**
@@ -250,7 +289,7 @@ public class SurveyContentUtils {
             }
             validateKey(option.getKey());
             validateUrl(option.getImage());
-            option.setLabel(cleanHtml(option.getLabel()));
+            option.setLabel(cleanHtml(option.getLabel())).setRemoved(null);
             cleanOptions(option.getChildren());
         }
     }
@@ -440,7 +479,19 @@ public class SurveyContentUtils {
         if (schema == null || CollUtil.isEmpty(schema.getQuestions())) {
             throw exception(TEMPLATE_CONTENT_INVALID, "请至少添加 1 道题目");
         }
-        return JsonUtils.toJsonString(new SurveyTemplateContent().setSchema(clean(schema)));
+        return JsonUtils.toJsonString(new SurveyTemplateContent().setSchema(removeOptionHeaders(clean(schema))));
+    }
+
+    /**
+     * 去掉外部接口的请求头；模板对其他人可见，请求头可能包含令牌
+     */
+    private static SurveySchema removeOptionHeaders(SurveySchema schema) {
+        for (SurveyQuestion question : SurveySchemaUtils.getDynamicOptionQuestions(schema)) {
+            if (question.getOptionHttp() != null) {
+                question.getOptionHttp().setHeaders(null);
+            }
+        }
+        return schema;
     }
 
     /**
@@ -464,7 +515,8 @@ public class SurveyContentUtils {
         if (questions.size() > MAX_GROUP_QUESTION_COUNT) {
             throw exception(TEMPLATE_CONTENT_INVALID, "常用题组最多 " + MAX_GROUP_QUESTION_COUNT + " 道题");
         }
-        SurveySchema schema = clean(new SurveySchema().setQuestions(questions).setLogicRules(logicRules));
+        SurveySchema schema = removeOptionHeaders(clean(
+                new SurveySchema().setQuestions(questions).setLogicRules(logicRules)));
         Set<String> keys = convertSet(schema.getQuestions(), SurveyQuestion::getKey);
         schema.setLogicRules(filterList(schema.getLogicRules(), rule -> isClosedRule(rule, keys)));
         // 题组会插入到任意问卷，公式、文案引用了组外题目时插入后必然失效

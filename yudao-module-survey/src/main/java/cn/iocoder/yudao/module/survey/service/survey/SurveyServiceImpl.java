@@ -144,6 +144,8 @@ public class SurveyServiceImpl implements SurveyService {
     @Resource
     private SurveyOptionQuotaService optionQuotaService;
     @Resource
+    private SurveyOptionSourceService optionSourceService;
+    @Resource
     private SurveyRespondentService respondentService;
     @Resource
     private SurveyAnswerQueryService answerQueryService;
@@ -622,10 +624,12 @@ public class SurveyServiceImpl implements SurveyService {
         Integer respondentType = SurveyRespondentUtils.getAssignedRespondentType(survey);
         Long respondentCount = respondentType != null
                 ? respondentService.getAssignedRespondentCount(id, respondentType) : null;
-        // 1.2 查询已设置时段的预约题
-        Set<String> bookingQuestionKeys = convertSet(optionQuotaService.getQuotaListBySurveyId(id),
-                SurveyOptionQuotaDO::getQuestionKey,
+        // 1.2 查询已设置时段的预约题，以及已设置选项名额的题目
+        List<SurveyOptionQuotaDO> quotas = optionQuotaService.getQuotaListBySurveyId(id);
+        Set<String> bookingQuestionKeys = convertSet(quotas, SurveyOptionQuotaDO::getQuestionKey,
                 quota -> SurveyOptionQuotaTypeEnum.BOOKING.getType().equals(quota.getType()));
+        Set<String> optionQuotaQuestionKeys = convertSet(quotas, SurveyOptionQuotaDO::getQuestionKey,
+                quota -> ObjUtil.notEqual(quota.getType(), SurveyOptionQuotaTypeEnum.BOOKING.getType()));
         // 1.3 查询历史版本的内容，按版本号倒序；已发布的版本不可变，从缓存读取；尚未发布过时没有历史版本
         List<SurveyVersionDO> versions = Collections.emptyList();
         if (survey.getVersion() != null) {
@@ -633,9 +637,14 @@ public class SurveyServiceImpl implements SurveyService {
                     version -> versionService.getVersionFromCache(id, version.getVersion()));
         }
 
+        // 1.4 填充动态选项；使用副本检查，避免将实时选项写入发布的版本
+        SurveyDO resolvedSurvey = BeanUtils.toBean(survey, SurveyDO.class)
+                .setContent(optionSourceService.resolveSchemaOptions(survey.getContent()));
+
         // 2. 检查
-        return BeanUtils.toBean(SurveyPublishCheckUtils.check(survey, respondentCount, bookingQuestionKeys, versions,
-                sensitiveWordService::findSensitiveWords), SurveyPublishCheckRespVO.class);
+        return BeanUtils.toBean(SurveyPublishCheckUtils.check(resolvedSurvey, respondentCount, bookingQuestionKeys,
+                optionQuotaQuestionKeys, versions, sensitiveWordService::findSensitiveWords,
+                optionSourceService::getOptionSourceError), SurveyPublishCheckRespVO.class);
     }
 
     @Override

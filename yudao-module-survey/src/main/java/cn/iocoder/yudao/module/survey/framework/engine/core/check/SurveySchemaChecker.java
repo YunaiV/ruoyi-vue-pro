@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyLogicOperatorEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyOptionSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyAnswerEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyAnswerValidator;
@@ -27,6 +28,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyNumberRul
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyRandomNumberUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyHttpOptionUtils;
 import lombok.experimental.UtilityClass;
 
 import java.math.BigDecimal;
@@ -177,6 +179,11 @@ public class SurveySchemaChecker {
      */
     private static void checkQuestionOptions(CheckContext context, int index, SurveyQuestion question,
                                              SurveyQuestionTypeEnum type, Set<String> optionKeys) {
+        // 动态选项的 Key 由外部决定，不检查格式；是否有可用选项，由发布服务实时读取后检查
+        if (isDynamicOption(question)) {
+            checkOptionSource(context, index, question);
+            return;
+        }
         boolean needOptions = type.isChoice() || type == SurveyQuestionTypeEnum.SORT
                 || type == SurveyQuestionTypeEnum.PROPORTION || type == SurveyQuestionTypeEnum.CASCADER;
         if (needOptions && CollUtil.isEmpty(question.getOptions())) {
@@ -190,6 +197,29 @@ public class SurveySchemaChecker {
             context.addQuestionItem(CODE_STRUCTURE, index, "最多支持 " + MAX_CASCADER_DEPTH + " 级选项");
         }
         checkOptions(context, index, question.getOptions(), optionKeys);
+    }
+
+    /**
+     * 检查动态选项的来源配置
+     */
+    private static void checkOptionSource(CheckContext context, int index, SurveyQuestion question) {
+        if (SurveyOptionSourceEnum.DICT.getSource().equals(question.getOptionSource())) {
+            if (StrUtil.isBlank(question.getOptionDictType())) {
+                context.addQuestionItem(CODE_STRUCTURE, index, "没有选择系统字典");
+            }
+            return;
+        }
+        String error = SurveyHttpOptionUtils.getConfigError(question.getOptionHttp());
+        if (error != null) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的外部接口" + error);
+        }
+    }
+
+    /**
+     * 判断动态选项是否尚未填充；此时无法判断引用的选项是否存在
+     */
+    private static boolean isOptionUnresolved(SurveyQuestion question) {
+        return isDynamicOption(question) && CollUtil.isEmpty(question.getOptions());
     }
 
     /**
@@ -326,7 +356,8 @@ public class SurveySchemaChecker {
         checkLimitProps(context, index, question, "minLength", "maxLength", "字数");
         checkLimitProps(context, index, question, "minSelect", "maxSelect", "选择数");
         checkLimitProps(context, index, question, "minRows", "maxRows", "行数");
-        if (type.isMultiChoice() && getIntProp(question, "minSelect", 0) > CollUtil.size(question.getOptions())) {
+        if (type.isMultiChoice() && !isOptionUnresolved(question)
+                && getIntProp(question, "minSelect", 0) > CollUtil.size(question.getOptions())) {
             context.addQuestionItem(CODE_STRUCTURE, index, "的最少选择数不能大于选项数");
         }
         if (type == SurveyQuestionTypeEnum.MATRIX_AUTO || type == SurveyQuestionTypeEnum.SUBFORM) {
@@ -486,13 +517,19 @@ public class SurveySchemaChecker {
     }
 
     /**
-     * 收集题目、列与子题的全部选项 Key
+     * 收集题目、列与子题的全部选项 Key；动态选项在各题内独立，允许不同题目出现相同的 Key
      */
     private static List<String> collectOptionKeys(SurveyQuestion question) {
         List<String> keys = new ArrayList<>();
-        collectOptionKeys(question.getOptions(), keys);
+        if (!isDynamicOption(question)) {
+            collectOptionKeys(question.getOptions(), keys);
+        }
         CollUtil.emptyIfNull(question.getCols()).forEach(col -> collectOptionKeys(col.getOptions(), keys));
-        CollUtil.emptyIfNull(question.getChildren()).forEach(child -> collectOptionKeys(child.getOptions(), keys));
+        for (SurveyQuestion child : CollUtil.emptyIfNull(question.getChildren())) {
+            if (!isDynamicOption(child)) {
+                collectOptionKeys(child.getOptions(), keys);
+            }
+        }
         return keys;
     }
 
@@ -647,6 +684,9 @@ public class SurveySchemaChecker {
         if (missing || (operator == SurveyLogicOperatorEnum.BETWEEN && values.size() != 2)) {
             return "缺少比较值";
         }
+        if (isOptionUnresolved(question)) {
+            return null;
+        }
         List<String> keys = SurveyConditionMatcher.getValueKeys(question, columnKey);
         return keys != null && !keys.containsAll(asKeys(values)) ? "引用了不存在的选项" : null;
     }
@@ -677,6 +717,9 @@ public class SurveySchemaChecker {
         if (sourceType == null || targetType == null || !sourceType.isCarrySource()
                 || !(applyRows ? targetType.isFixedMatrix() : targetType.isCarryOptionTarget())) {
             addRuleError(context, CODE_PIPING, ruleIndex, rule, "的题型不支持选项关联");
+            return;
+        }
+        if (isOptionUnresolved(source) || (!applyRows && isOptionUnresolved(target))) {
             return;
         }
         List<String> targetKeys = applyRows ? getAxisKeys(target.getRows()) : getOptionKeys(target.getOptions());
@@ -726,12 +769,17 @@ public class SurveySchemaChecker {
         texts.add(question.getTitle());
         texts.add(question.getDescription());
         texts.add(toText(getProp(question, "content")));
-        collectLabels(question.getOptions(), texts);
+        // 动态选项的文案来自外部，不支持引用题目
+        if (!isDynamicOption(question)) {
+            collectLabels(question.getOptions(), texts);
+        }
         CollUtil.emptyIfNull(question.getCols()).forEach(col -> collectLabels(col.getOptions(), texts));
         for (SurveyQuestion child : CollUtil.emptyIfNull(question.getChildren())) {
             texts.add(child.getTitle());
             texts.add(child.getDescription());
-            collectLabels(child.getOptions(), texts);
+            if (!isDynamicOption(child)) {
+                collectLabels(child.getOptions(), texts);
+            }
         }
         // 同一题多处引用同一题目时，只报一次
         Set<String> checkedKeys = new HashSet<>();
@@ -849,6 +897,9 @@ public class SurveySchemaChecker {
         SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
         if (type == null) {
             return "的题型不支持计分";
+        }
+        if (isDynamicOption(question)) {
+            return "的选项来自系统字典或外部接口，暂不支持按选项计分，请改为静态选项或移除该计分题";
         }
         boolean matrixChoice = type == SurveyQuestionTypeEnum.MATRIX_RADIO || type == SurveyQuestionTypeEnum.MATRIX_CHECKBOX;
         boolean matrixNumber = type == SurveyQuestionTypeEnum.MATRIX_SCALE || type == SurveyQuestionTypeEnum.MATRIX_RATE

@@ -66,6 +66,7 @@ import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportFileRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionSourceService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
 import cn.iocoder.yudao.module.survey.util.SurveyAnswerExportUtils;
@@ -140,6 +141,8 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
     private SurveyVersionService versionService;
     @Resource
     private SurveyOptionQuotaService optionQuotaService;
+    @Resource
+    private SurveyOptionSourceService optionSourceService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private SurveyStatisticsService statisticsService;
@@ -412,8 +415,14 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
     private List<SurveyAnswerDetailRespVO> buildDetailList(List<SurveyAnswerDO> answerList) {
         List<SurveyAnswerDetailRespVO> details = buildAnswerList(answerList, SurveyAnswerDetailRespVO.class);
         Map<Integer, SurveySchema> schemaMap = getSchemaMap(answerList);
+        optionSourceService.fillHistoryOptions(schemaMap.values());
         details.forEach(detail -> {
+            // 修改答卷时只能选择当前可选的选项，已选的历史选项仍然保留，因此各答卷的选项可能不同
             SurveySchema schema = schemaMap.get(detail.getVersion());
+            if (SurveySchemaUtils.hasDynamicOption(schema)) {
+                schema = SurveySchemaUtils.copy(schema);
+                SurveySchemaUtils.retainAnswerOptions(schema, detail.getAnswers());
+            }
             detail.setSchema(schema).setEvaluation(buildEvaluation(detail, schema));
         });
         return details;
@@ -540,10 +549,12 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
     }
 
     /**
-     * 获得指定版本的题目
+     * 获得指定版本的题目，用于将答案翻译为文案，因此包含已停用的动态选项
      */
     private Map<String, SurveyQuestion> getQuestionMap(Long surveyId, Integer version) {
-        return SurveySchemaUtils.getQuestionMap(versionService.getSchema(surveyId, version));
+        SurveySchema schema = versionService.getSchema(surveyId, version);
+        optionSourceService.fillHistoryOptions(Collections.singletonList(schema));
+        return SurveySchemaUtils.getQuestionMap(schema);
     }
 
     @Override
@@ -731,7 +742,8 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
     public SurveyFormRespVO getForm(SurveyDO survey, Long userId, SurveyRespondentDO respondent) {
         // 1. 构建表单
         SurveyVersionDO version = versionService.getVersion(survey.getId(), survey.getVersion());
-        SurveySchema schema = versionService.getSchema(survey.getId(), survey.getVersion());
+        SurveySchema schema = optionSourceService.resolveSchemaOptions(
+                versionService.getSchema(survey.getId(), survey.getVersion()));
         SurveyDO.Collect collect = SurveySettingUtils.getCollect(survey);
         boolean submitConfirmEnabled = Boolean.TRUE.equals(collect.getSubmitConfirmEnabled());
         SurveyFormRespVO respVO = new SurveyFormRespVO().setCode(survey.getCode()).setVersion(version.getVersion())

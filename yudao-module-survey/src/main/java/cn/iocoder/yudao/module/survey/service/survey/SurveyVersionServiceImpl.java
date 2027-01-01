@@ -16,6 +16,7 @@ import java.util.*;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.VERSION_NOT_EXISTS;
 
 /**
@@ -29,6 +30,9 @@ public class SurveyVersionServiceImpl implements SurveyVersionService {
 
     @Resource
     private SurveyVersionMapper versionMapper;
+
+    @Resource
+    private SurveyOptionSourceService optionSourceService;
 
     @Override
     public SurveyVersionDO getVersion(Long surveyId, Integer version) {
@@ -63,8 +67,14 @@ public class SurveyVersionServiceImpl implements SurveyVersionService {
 
     @Override
     public Map<String, SurveyMergedQuestionRespBO> getMergedQuestionMap(Long surveyId) {
+        // 1. 获得各版本的内容，并填充动态选项
         List<SurveyVersionDO> versions = getVersionListBySurveyId(surveyId);
-        return SurveyQuestionUtils.mergeQuestionMap(versions, version -> getSchema(surveyId, version));
+        Map<Integer, SurveySchema> schemaMap = convertMap(versions, SurveyVersionDO::getVersion,
+                version -> getSchema(surveyId, version.getVersion()));
+        optionSourceService.fillHistoryOptions(schemaMap.values());
+
+        // 2. 合并
+        return SurveyQuestionUtils.mergeQuestionMap(versions, schemaMap::get);
     }
 
     @Override

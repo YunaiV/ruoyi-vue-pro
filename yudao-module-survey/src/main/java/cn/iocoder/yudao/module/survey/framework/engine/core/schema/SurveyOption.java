@@ -36,5 +36,9 @@ public class SurveyOption {
      * 级联下级选项
      */
     private List<SurveyOption> children;
+    /**
+     * 动态选项是否已停用或删除；查看历史答卷时实时标记，不持久化
+     */
+    private Boolean removed;
 
 }

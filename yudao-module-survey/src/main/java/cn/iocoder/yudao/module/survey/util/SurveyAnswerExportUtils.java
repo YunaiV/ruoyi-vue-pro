@@ -315,6 +315,12 @@ public class SurveyAnswerExportUtils {
                                 : SurveyAnswerUtils.getChoiceKeys(answer).contains(option.getKey())
                                 ? scores.getOrDefault(option.getKey(), BigDecimal.ONE) : BigDecimal.ZERO);
             }
+            if (Boolean.TRUE.equals(merged.getDynamicOption())) {
+                // 动态选项被删除后没有对应的列，原样输出 Key，避免丢失答案
+                Set<String> optionKeys = convertSet(options, SurveyOption::getKey);
+                add(question, "未匹配的选项", (current, scores, answer) -> StrUtil.join("，",
+                        filterList(SurveyAnswerUtils.getChoiceKeys(answer), key -> !optionKeys.contains(key))));
+            }
             if (Boolean.TRUE.equals(merged.getHistoryOther())
                     || CollUtil.contains(options, option -> Boolean.TRUE.equals(option.getOther()))) {
                 add(question, "补充文本", (current, scores, answer) -> StrUtil.join("，", convertList(

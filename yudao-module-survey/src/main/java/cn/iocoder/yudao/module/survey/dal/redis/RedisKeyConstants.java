@@ -61,4 +61,22 @@ public interface RedisKeyConstants {
      */
     String ANSWER_DRAFT = "survey:answer_draft:%d:%s";
 
+    /**
+     * 外部接口返回的题目选项
+     *
+     * KEY 格式：survey:http_options:{接口配置的 SHA-256 摘要}
+     * VALUE 数据类型：String 选项列表 JSON
+     * 过期时间：60 秒
+     */
+    String HTTP_OPTIONS = "survey:http_options:%s";
+
+    /**
+     * 外部接口的选项拉取失败标记，存在时直接使用兜底快照
+     *
+     * KEY 格式：survey:http_options_fail:{接口配置的 SHA-256 摘要}
+     * VALUE 数据类型：String 固定为 1
+     * 过期时间：10 秒
+     */
+    String HTTP_OPTIONS_FAIL = "survey:http_options_fail:%s";
+
 }

@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.survey.service.survey;
 
 import cn.hutool.core.util.IdUtil;
+import cn.iocoder.yudao.framework.common.biz.system.dict.dto.DictDataRespDTO;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.mybatis.core.util.MyBatisUtils;
 import cn.iocoder.yudao.framework.security.core.LoginUser;
@@ -150,6 +152,17 @@ public class SurveyTestData {
     private static SurveyDO getActiveSurvey(SurveyMapper surveyMapper, Long id) {
         SurveyDO survey = surveyMapper.selectById(id);
         return survey != null && SurveyStatusEnum.ACTIVE_STATUSES.contains(survey.getStatus()) ? survey : null;
+    }
+
+    /**
+     * 构建字典数据
+     */
+    public static DictDataRespDTO buildDictData(String value, String label, boolean enabled) {
+        DictDataRespDTO dictData = new DictDataRespDTO();
+        dictData.setValue(value);
+        dictData.setLabel(label);
+        dictData.setStatus((enabled ? CommonStatusEnum.ENABLE : CommonStatusEnum.DISABLE).getStatus());
+        return dictData;
     }
 
 }

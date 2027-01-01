@@ -70,6 +70,37 @@ public class SurveyAnswerEngineTest {
     }
 
     @Test
+    public void testDynamicOption() {
+        // 准备参数：字典与外部接口的选项 Key 不受静态选项的格式限制
+        SurveySchema dynamicSchema = SurveySchemaUtils.parse("{\"questions\":["
+                + "{\"key\":\"q1\",\"type\":\"radio\",\"title\":\"字典\",\"optionSource\":\"dict\",\"optionDictType\":\"t\","
+                + "\"options\":[{\"key\":\"0\",\"label\":\"否\"},{\"key\":\"1\",\"label\":\"是\"}]},"
+                + "{\"key\":\"q2\",\"type\":\"select_checkbox\",\"title\":\"接口\",\"optionSource\":\"http\","
+                + "\"options\":[{\"key\":\"dept-a\",\"label\":\"A\"},{\"key\":\"中文\",\"label\":\"B\"},{\"key\":\"101\",\"label\":\"C\"}]}]}");
+        Map<String, Object> answers = newMap("q1", newMap("keys", Collections.singletonList("0")),
+                "q2", newMap("keys", Arrays.asList("dept-a", "中文", "101")));
+        SurveyEvaluateResult result = SurveyLogicEngine.evaluate(dynamicSchema, answers);
+
+        // 调用，并断言：校验通过，清洗后保持不变；数字形式的 Key 也能匹配
+        assertTrue(SurveyAnswerEngine.validate(dynamicSchema, result, answers).isEmpty());
+        assertEquals(answers, SurveyAnswerEngine.clean(dynamicSchema, result, answers));
+        assertTrue(SurveyAnswerEngine.validate(dynamicSchema, result,
+                newMap("q1", newMap("keys", Collections.singletonList(1)))).isEmpty());
+
+        // 调用，并断言：提交已停用的选项时明确报错
+        Map<String, Object> removedAnswers = newMap("q1", newMap("keys", Collections.singletonList("9")));
+        List<SurveyAnswerError> errors = SurveyAnswerEngine.validate(dynamicSchema,
+                SurveyLogicEngine.evaluate(dynamicSchema, removedAnswers), removedAnswers);
+        assertEquals(1, errors.size());
+        assertEquals("OPTION", errors.get(0).getCode());
+
+        // 调用，并断言：历史答案归一化时保留已无定义的选项；静态选项仍然剔除
+        SurveyQuestion question = dynamicSchema.getQuestions().get(0);
+        assertEquals(removedAnswers.get("q1"), SurveyAnswerNormalizer.normalize(question, removedAnswers.get("q1")));
+        assertNull(SurveyAnswerNormalizer.normalize(question.setOptionSource(null), removedAnswers.get("q1")));
+    }
+
+    @Test
     public void testRemoveInvalidAnswers() {
         // 准备参数：q1 未答时才显示 q2；q3 的两行均必填
         SurveySchema invalidSchema = SurveySchemaUtils.parse("{\"questions\":["

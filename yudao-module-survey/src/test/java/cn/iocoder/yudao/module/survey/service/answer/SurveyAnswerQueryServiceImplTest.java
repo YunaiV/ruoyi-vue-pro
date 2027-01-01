@@ -33,6 +33,7 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.survey.SurveyHttpOptionRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterLogicEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyDraftSourceEnum;
@@ -52,12 +53,14 @@ import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportFileRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionSourceServiceImpl;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyTestData;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
 import cn.iocoder.yudao.module.survey.util.SurveyQuestionUtils;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
+import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.github.yulichang.autoconfigure.MybatisPlusJoinAutoConfiguration;
@@ -97,6 +100,7 @@ import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerTestData.*;
 import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.OTHER_TENANT_ID;
 import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.TENANT_ID;
+import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.buildDictData;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -110,9 +114,11 @@ import static org.mockito.Mockito.*;
  * @author 芋道源码
  */
 @Import({SurveyAnswerQueryServiceImpl.class, SurveyAnswerDraftRedisDAO.class, SurveyIpLimitRedisDAO.class,
-        SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
+        SurveyProperties.class, SurveyTestData.TenantConfiguration.class,
+        SurveyOptionSourceServiceImpl.class})
 @ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，连表查询按返回类型映射时需要
-@MockitoBean(types = SurveyOptionQuotaService.class)
+@MockitoBean(types = {SurveyOptionQuotaService.class,
+        SurveyHttpOptionRedisDAO.class})
 public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static final Long USER_ID = 1L;
@@ -122,6 +128,8 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
     private SurveyAnswerQueryServiceImpl answerQueryService;
 
     @Resource
+    private SurveyOptionSourceServiceImpl optionSourceService;
+    @Resource
     private SurveyAnswerMapper answerMapper;
     @Resource
     private DataSource dataSource;
@@ -130,6 +138,8 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
     @Resource
     private SurveyIpLimitRedisDAO ipLimitRedisDAO;
 
+    @MockitoBean
+    private DictDataApi dictDataApi;
     @MockitoBean
     private SurveyPermissionService permissionService;
     @MockitoBean
@@ -821,6 +831,42 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
             assertEquals("'+服务", getText(sheet.getRow(2), columns, "2. 关注点", "补充文本"));
             assertEquals("", getText(sheet.getRow(3), columns, "2. 关注点", "价格"));
         }
+    }
+
+    @Test
+    public void testExportAnswerExcel_dictOption() throws IOException {
+        // mock 方法：q_2 绑定字典；0 已启用，9 已停用，404 已删除
+        when(dictDataApi.getDictDataList(eq("survey_level"))).thenReturn(Arrays.asList(
+                buildDictData("0", "否", true), buildDictData("9", "停用", false)));
+        when(versionService.getSchema(any(), any())).thenAnswer(invocation -> buildDictSchema());
+        when(versionService.getMergedQuestionMap(eq(SURVEY_ID))).thenAnswer(invocation ->
+                SurveyQuestionUtils.mergeQuestionMap(buildVersions(false), version -> {
+                    SurveySchema schema = buildDictSchema();
+                    optionSourceService.fillHistoryOptions(Collections.singletonList(schema));
+                    return schema;
+                }));
+        mockAnswerList(buildRespVO(1L, VERSION, "q_2", choice("0", "9", "404")));
+
+        // 调用，并断言：停用项仍有文案，已删除的输出原始值
+        try (Workbook workbook = writeExcel(answerQueryService.getAnswerExcel(buildExportReqVO(false), USER_ID))) {
+            Sheet sheet = workbook.getSheetAt(0);
+            assertEquals("否，停用，404", getText(sheet.getRow(2), getColumns(sheet), "2. 关注点", "2. 关注点"));
+        }
+
+        // 调用，并断言：按选项展开时，已删除的放入单独一列
+        try (Workbook workbook = writeExcel(answerQueryService.getAnswerExcel(buildExportReqVO(true), USER_ID))) {
+            Sheet sheet = workbook.getSheetAt(0);
+            Map<String, Integer> columns = getColumns(sheet);
+            assertEquals(1, sheet.getRow(2).getCell(columns.get("2. 关注点|否")).getNumericCellValue());
+            assertEquals(1, sheet.getRow(2).getCell(columns.get("2. 关注点|停用（已删除）")).getNumericCellValue());
+            assertEquals("404", getText(sheet.getRow(2), columns, "2. 关注点", "未匹配的选项"));
+        }
+    }
+
+    private static SurveySchema buildDictSchema() {
+        SurveySchema schema = buildSchema(VERSION);
+        getQuestion(schema, "q_2").setOptionSource("dict").setOptionDictType("survey_level").setOptions(null);
+        return schema;
     }
 
     @Test

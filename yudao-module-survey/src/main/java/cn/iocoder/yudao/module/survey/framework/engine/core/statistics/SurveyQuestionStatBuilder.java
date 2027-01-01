@@ -114,9 +114,7 @@ public class SurveyQuestionStatBuilder {
                 } else if (getType(question).isOrganizationSelect()) {
                     stat.setOptions(buildOrganizationOptions(question.getKey(), stat.getAnswerCount()));
                 } else {
-                    stat.setOptions(buildOptions(SurveyAnswerUtils.getOptions(question),
-                            merged.getRemovedOptionKeys(), getValueCountMap(question.getKey(), "", ""),
-                            stat.getAnswerCount()));
+                    stat.setOptions(buildChoiceOptions(merged, stat.getAnswerCount()));
                 }
                 break;
             case MATRIX:
@@ -139,6 +137,23 @@ public class SurveyQuestionStatBuilder {
     }
 
     // ==================== 选择 ====================
+
+    /**
+     * 构建选择题的分布；动态选项被删除后没有定义，但已有答卷选择，以 Key 作为文案排在最后
+     */
+    private List<SurveyQuestionStatRespVO.Option> buildChoiceOptions(SurveyMergedQuestionRespBO merged, long total) {
+        SurveyQuestion question = merged.getQuestion();
+        Map<String, Long> counts = getValueCountMap(question.getKey(), "", "");
+        List<SurveyQuestionStatRespVO.Option> options = buildOptions(SurveyAnswerUtils.getOptions(question),
+                merged.getRemovedOptionKeys(), counts, total);
+        if (Boolean.TRUE.equals(merged.getDynamicOption())) {
+            Map<String, Long> undefinedCounts = new TreeMap<>(counts);
+            undefinedCounts.keySet().removeAll(convertSet(options, SurveyQuestionStatRespVO.Option::getKey));
+            undefinedCounts.forEach((key, count) -> options.add(new SurveyQuestionStatRespVO.Option().setKey(key)
+                    .setLabel(key).setCount(count).setRate(SurveyStatUtils.rate(count, total)).setRemoved(true)));
+        }
+        return options;
+    }
 
     /**
      * 按选项定义的顺序组装分布

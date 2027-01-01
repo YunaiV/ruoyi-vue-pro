@@ -51,7 +51,8 @@ public class SurveyAnswerNormalizer {
         }
         List<String> options = optionKeys != null ? optionKeys : getOptionKeys(question.getOptions());
         if (type.isChoice()) {
-            return normalizeChoice(question.getOptions(), type.isMultiChoice(), value, options);
+            return normalizeChoice(question.getOptions(), type.isMultiChoice(), value,
+                    isDynamicOption(question) ? appendUndefinedKeys(question, value, options) : options);
         }
         if (type.isFixedMatrix()) {
             return normalizeMatrix(question, type, value, rowKeys != null ? rowKeys : getAxisKeys(question.getRows()));
@@ -186,6 +187,17 @@ public class SurveyAnswerNormalizer {
             result.put("texts", texts);
         }
         return result;
+    }
+
+    /**
+     * 动态选项可能已停用或删除，保留题目中没有定义的选中项，避免丢失历史答案；新提交的答案由校验环节拒绝无效选项
+     */
+    private static List<String> appendUndefinedKeys(SurveyQuestion question, Object value, List<String> optionKeys) {
+        List<String> undefinedKeys = asKeys(asMap(value).get("keys"));
+        undefinedKeys.removeAll(getOptionKeys(question.getOptions()));
+        List<String> keys = new ArrayList<>(optionKeys);
+        keys.addAll(undefinedKeys);
+        return keys;
     }
 
     /**

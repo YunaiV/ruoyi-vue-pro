@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.survey.service.survey;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
@@ -54,6 +55,7 @@ import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyVersionMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.webhook.SurveyWebhookLogMapper;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.survey.SurveyHttpOptionRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyIpLimitPeriodEnum;
@@ -73,6 +75,7 @@ import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookPresetEnum;
 import cn.iocoder.yudao.module.survey.framework.ai.core.SurveyAiClient;
 import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationConfig;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlot;
@@ -80,6 +83,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUt
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryServiceImpl;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateServiceImpl;
 import cn.iocoder.yudao.module.survey.service.answer.SurveySubmitTestData;
+import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupServiceImpl;
 import cn.iocoder.yudao.module.survey.service.sensitiveword.SurveySensitiveWordServiceImpl;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
@@ -87,6 +91,7 @@ import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
 import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogServiceImpl;
 import cn.iocoder.yudao.module.survey.util.SurveyAiUtils;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
@@ -145,10 +150,12 @@ import static org.mockito.Mockito.*;
         SurveyVersionServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyRespondentServiceImpl.class,
         SurveyAnswerQueryServiceImpl.class, SurveyAnswerUpdateServiceImpl.class, SurveyWebhookLogServiceImpl.class,
         SurveySensitiveWordServiceImpl.class,
-        SurveyAnswerDraftRedisDAO.class, SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
+        SurveyAnswerDraftRedisDAO.class, SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class,
+        SurveyOptionSourceServiceImpl.class})
 @ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，连表查询按返回类型映射时需要
 @MockitoBean(types = {SurveyStatisticsService.class, DeptApi.class, FileApi.class,
-        MailSendApi.class, NotifyMessageSendApi.class, SmsCodeApi.class, WebProperties.class})
+        MailSendApi.class, NotifyMessageSendApi.class, SmsCodeApi.class, WebProperties.class,
+        SurveyHttpOptionRedisDAO.class})
 public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static final Long SURVEY_ID = 1024L;
@@ -157,6 +164,8 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @Resource
     private SurveyServiceImpl surveyService;
+    @Resource
+    private SurveyVersionServiceImpl versionService;
     @Resource
     private SurveyGroupServiceImpl groupService;
     @MockitoSpyBean
@@ -186,6 +195,8 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     @Resource
     private DataSource dataSource;
 
+    @MockitoBean
+    private DictDataApi dictDataApi;
     @MockitoBean
     private SurveyTemplateService templateService;
     @MockitoBean
@@ -1002,6 +1013,41 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyVersionDO oldVersion = getVersion(id, first);
         assertEquals("满意度调查", oldVersion.getTitle());
         assertEquals(firstVersion.getContent(), oldVersion.getContent());
+    }
+
+    @Test
+    public void testPublish_dictOption() {
+        // mock 数据
+        Long id = createSurvey(buildSurvey());
+        SurveySchema schema = buildSchema();
+        schema.getQuestions().add(new SurveyQuestion().setKey("q_dict").setType("radio").setTitle("字典")
+                .setOptionSource("dict").setOptionDictType("survey_level")
+                .setOptions(Collections.singletonList(new SurveyOption().setKey("0").setLabel("否"))));
+
+        // 调用：保存草稿
+        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("字典").setContent(schema), OWNER_ID);
+        // 断言：不保存字典的选项
+        SurveyQuestion question = CollUtil.getLast(surveyMapper.selectById(id).getContent().getQuestions());
+        assertEquals("survey_level", question.getOptionDictType());
+        assertNull(question.getOptions());
+
+        // 调用，并断言异常：字典不存在
+        assertServiceException(() -> surveyService.publish(id, OWNER_ID), SURVEY_PUBLISH_CHECK_FAIL,
+                "第 " + schema.getQuestions().size() + " 题绑定的系统字典不存在或无可用项");
+
+        // mock 方法
+        when(dictDataApi.getDictDataList(eq("survey_level"))).thenReturn(Arrays.asList(
+                buildDictData("0", "否", true), buildDictData("9", "停用", false)));
+
+        // 调用，并断言：发布的版本同样不固化选项
+        Integer version = surveyService.publish(id, OWNER_ID);
+        assertNull(CollUtil.getLast(getVersion(id, version).getContent().getQuestions()).getOptions());
+
+        // 调用，并断言：合并题目时实时读取字典，停用项标记为已删除
+        SurveyMergedQuestionRespBO merged = versionService.getMergedQuestionMap(id).get("q_dict");
+        assertEquals(Arrays.asList("0", "9"), convertList(merged.getQuestion().getOptions(), SurveyOption::getKey));
+        assertEquals(Collections.singleton("9"), merged.getRemovedOptionKeys());
+        assertTrue(merged.getDynamicOption());
     }
 
     @Test

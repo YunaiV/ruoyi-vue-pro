@@ -9,6 +9,7 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.version.SurveyVersionRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionSourceService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -45,6 +46,8 @@ public class SurveyVersionController {
     private SurveyVersionService versionService;
     @Resource
     private SurveyService surveyService;
+    @Resource
+    private SurveyOptionSourceService optionSourceService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -73,7 +76,8 @@ public class SurveyVersionController {
         if (versionDO == null) {
             return success(null);
         }
-        return success(buildVersionVOList(Collections.singletonList(versionDO), survey).get(0));
+        SurveyVersionRespVO respVO = buildVersionVOList(Collections.singletonList(versionDO), survey).get(0);
+        return success(respVO.setContent(optionSourceService.resolveSchemaOptions(versionDO.getContent())));
     }
 
     @PutMapping("/restore-draft")

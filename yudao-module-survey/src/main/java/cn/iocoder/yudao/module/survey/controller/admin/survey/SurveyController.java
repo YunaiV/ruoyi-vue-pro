@@ -22,6 +22,8 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveyS
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.*;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyHttpOptionConfig;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.service.share.SurveyShareService;
 import cn.iocoder.yudao.module.survey.service.survey.*;
 import cn.iocoder.yudao.module.survey.util.SurveyContentUtils;
@@ -59,6 +61,8 @@ public class SurveyController {
     private SurveyVersionService versionService;
     @Resource
     private SurveyPermissionService permissionService;
+    @Resource
+    private SurveyOptionSourceService optionSourceService;
     @Resource
     private SurveyShareService shareService;
 
@@ -211,6 +215,23 @@ public class SurveyController {
     public CommonResult<Boolean> saveDraft(@Valid @RequestBody SurveyDraftSaveReqVO saveReqVO) {
         surveyService.saveDraft(saveReqVO, getLoginUserId());
         return success(true);
+    }
+
+    @GetMapping("/dict-options")
+    @Operation(summary = "查询系统字典的可用选项", description = "用于设计问卷时预览，只返回启用的字典数据")
+    @Parameter(name = "dictType", description = "字典类型", required = true, example = "system_user_sex")
+    @PreAuthorize("@ss.hasPermission('survey:survey:query')")
+    public CommonResult<List<SurveyOption>> getDictOptionList(@RequestParam("dictType") String dictType) {
+        return success(optionSourceService.getDictOptionList(dictType));
+    }
+
+    @PostMapping("/fetch-http-options")
+    @Operation(summary = "拉取外部接口的选项", description = "用于设计问卷时测试，实时请求，不读取缓存")
+    @PreAuthorize("@ss.hasPermission('survey:survey:update')")
+    @ApiAccessLog(sanitizeKeys = {"url", "headers"})
+    public CommonResult<List<SurveyOption>> fetchHttpOptionList(@Valid @RequestBody SurveyHttpOptionFetchReqVO fetchReqVO) {
+        return success(optionSourceService.fetchHttpOptionList(
+                BeanUtils.toBean(fetchReqVO, SurveyHttpOptionConfig.class)));
     }
 
     @PostMapping("/create-preview-code")
@@ -389,7 +410,9 @@ public class SurveyController {
 
     private SurveyDraftRespVO buildDraftVO(SurveyDO survey) {
         SurveyVersionDO version = versionService.getVersion(survey.getId(), survey.getVersion());
+        // 草稿不保存系统字典的选项，这里填充当前启用的选项，供设计器预览与配置逻辑
         return BeanUtils.toBean(survey, SurveyDraftRespVO.class)
+                .setContent(optionSourceService.resolveSchemaOptions(survey.getContent()))
                 .setHasUnpublishedChange(SurveyContentUtils.hasUnpublishedChange(survey, version))
                 .setPermissionLevel(permissionService.getPermissionLevel(survey, getLoginUserId()));
     }

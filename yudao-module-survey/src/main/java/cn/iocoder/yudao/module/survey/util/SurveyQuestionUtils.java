@@ -16,6 +16,8 @@ import lombok.experimental.UtilityClass;
 import java.util.*;
 import java.util.function.Function;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
+
 // TODO DONE @AI：QuestionUtils，是不是可以去掉 Merged 这个关键字噢？；已重命名为 SurveyQuestionUtils
 /**
  * 跨版本题目工具类
@@ -46,8 +48,11 @@ public class SurveyQuestionUtils {
             for (SurveyQuestion question : SurveySchemaUtils.getAnswerableQuestions(schema)) {
                 SurveyMergedQuestionRespBO merged = result.get(question.getKey());
                 if (merged == null) {
-                    result.put(question.getKey(), new SurveyMergedQuestionRespBO().setQuestion(question)
-                            .setRemoved(i > 0).setVersion(version.getVersion()));
+                    merged = new SurveyMergedQuestionRespBO().setQuestion(question).setRemoved(i > 0)
+                            .setVersion(version.getVersion()).setDynamicOption(SurveyValueUtils.isDynamicOption(question));
+                    merged.getRemovedOptionKeys().addAll(convertSet(question.getOptions(), SurveyOption::getKey,
+                            option -> Boolean.TRUE.equals(option.getRemoved())));
+                    result.put(question.getKey(), merged);
                     continue;
                 }
                 mergeQuestion(merged, question);
@@ -69,6 +74,9 @@ public class SurveyQuestionUtils {
         // 只登记标记，不改最新版本选项的「其他」属性
         if (CollUtil.contains(history.getOptions(), option -> Boolean.TRUE.equals(option.getOther()))) {
             merged.setHistoryOther(true);
+        }
+        if (SurveyValueUtils.isDynamicOption(history)) {
+            merged.setDynamicOption(true);
         }
         if (SurveyValueUtils.hasScoreInput(history)) {
             merged.setHistoryScoreInput(true);
@@ -152,7 +160,15 @@ public class SurveyQuestionUtils {
                 merged.getRemovedColumnKeys().add(history.getKey());
                 continue;
             }
-            child.setOptions(mergeOptions(child.getOptions(), history.getOptions(), merged.getRemovedOptionKeys()));
+            if (!SurveyValueUtils.isDynamicOption(child)) {
+                child.setOptions(mergeOptions(child.getOptions(), history.getOptions(), merged.getRemovedOptionKeys()));
+                continue;
+            }
+            // 不同子题的动态选项 Key 可能相同，因此标记在选项上，不放入整题共用的集合
+            Set<String> removedKeys = new HashSet<>();
+            child.setOptions(mergeOptions(child.getOptions(), history.getOptions(), removedKeys));
+            child.getOptions().stream().filter(option -> removedKeys.contains(option.getKey()))
+                    .forEach(option -> option.setRemoved(true));
         }
         return new ArrayList<>(result.values());
     }
@@ -183,7 +199,7 @@ public class SurveyQuestionUtils {
      */
     private static void markRemovedOptions(List<SurveyOption> options, Set<String> removedKeys) {
         for (SurveyOption option : CollUtil.emptyIfNull(options)) {
-            if (removedKeys.contains(option.getKey())) {
+            if (removedKeys.contains(option.getKey()) || Boolean.TRUE.equals(option.getRemoved())) {
                 option.setLabel(getRemovedLabel(option.getKey(), option.getLabel()));
             } else {
                 markRemovedOptions(option.getChildren(), removedKeys);

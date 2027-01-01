@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.survey.SurveyHttpOptionRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.ai.core.SurveyAiClient;
@@ -23,6 +24,7 @@ import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService
 import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
 import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
@@ -51,12 +53,14 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 @Import({SurveyServiceImpl.class, SurveyPermissionServiceImpl.class, SurveyAnswerQueryServiceImpl.class,
         SurveyAnswerUpdateServiceImpl.class, SurveyAnswerDraftRedisDAO.class, SurveyIpLimitRedisDAO.class,
-        SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
+        SurveyProperties.class, SurveyTestData.TenantConfiguration.class,
+        SurveyOptionSourceServiceImpl.class})
 @MockitoBean(types = {SurveyVersionService.class, SurveyGroupService.class, SurveyTemplateService.class,
         SurveySensitiveWordService.class, SurveyOptionQuotaService.class, SurveyWebhookLogService.class, SurveyRespondentService.class,
         SurveyStatisticsService.class, SurveyAiClient.class, PermissionApi.class,
         AdminUserApi.class, DeptApi.class, FileApi.class, MailSendApi.class, NotifyMessageSendApi.class,
-        SmsCodeApi.class, WebProperties.class})
+        SmsCodeApi.class, WebProperties.class,
+        SurveyHttpOptionRedisDAO.class, DictDataApi.class})
 public class SurveyPurgeConcurrentTest extends BaseDbAndRedisUnitTest {
 
     private static final int ROUND_COUNT = 5;

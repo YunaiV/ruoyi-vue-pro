@@ -25,6 +25,7 @@ import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyRespondentMapper;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.survey.SurveyHttpOptionRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentFillStatusEnum;
@@ -39,6 +40,7 @@ import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyRespondentSheetRes
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyUnfilledUserRespBO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
+import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.mail.dto.MailSendSingleToUserReqDTO;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
@@ -90,8 +92,10 @@ import static org.mockito.Mockito.*;
  * @author 芋道源码
  */
 @Import({SurveyRespondentServiceImpl.class, SurveyAnswerQueryServiceImpl.class, SurveyAnswerDraftRedisDAO.class,
-        SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
-@MockitoBean(types = {SurveyStatisticsService.class, FileApi.class})
+        SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class,
+        SurveyOptionSourceServiceImpl.class})
+@MockitoBean(types = {SurveyStatisticsService.class, FileApi.class,
+        SurveyHttpOptionRedisDAO.class, DictDataApi.class})
 public class SurveyRespondentServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static final List<String> HEADS = Arrays.asList("凭证（留空时自动生成）", "姓名", "邮箱");

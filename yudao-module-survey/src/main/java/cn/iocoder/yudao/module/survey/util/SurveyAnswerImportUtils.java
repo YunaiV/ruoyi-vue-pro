@@ -29,6 +29,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -514,13 +515,23 @@ public class SurveyAnswerImportUtils {
      * 匹配文本开头的选项；多个选项都匹配时取最长的，例如「红，黄」优先于「红」
      */
     private static SurveyOption matchOption(List<SurveyOption> options, String text) {
+        // 优先匹配文案：动态选项的 Key 可能是数字，会与其它选项的文案相同
+        SurveyOption matched = matchOption(options, text, SurveyAnswerImportUtils::getOptionName);
+        return matched != null ? matched : matchOption(options, text, SurveyOption::getKey);
+    }
+
+    /**
+     * 按文案或选项 Key 匹配文本开头的选项，取最长的
+     */
+    private static SurveyOption matchOption(List<SurveyOption> options, String text,
+                                            Function<SurveyOption, String> nameFunction) {
         SurveyOption matched = null;
         int matchedLength = 0;
         for (SurveyOption option : options) {
-            int length = getMatchedLength(option, text);
-            if (length > matchedLength) {
+            String name = nameFunction.apply(option);
+            if (name.length() > matchedLength && isOptionPrefix(option, name, text)) {
                 matched = option;
-                matchedLength = length;
+                matchedLength = name.length();
             }
         }
         return matched;
