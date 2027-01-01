@@ -201,6 +201,10 @@ public class MemberLevelServiceImpl implements MemberLevelService {
         }
         // 等级未发生变化
         if (ObjUtil.equal(user.getLevelId(), updateReqVO.getLevelId())) {
+            // 原等级也要校验启用，空和 0 都表示没有等级
+            if (updateReqVO.getLevelId() != null && updateReqVO.getLevelId() > 0) {
+                validateLevelEnable(updateReqVO.getLevelId());
+            }
             return;
         }
 

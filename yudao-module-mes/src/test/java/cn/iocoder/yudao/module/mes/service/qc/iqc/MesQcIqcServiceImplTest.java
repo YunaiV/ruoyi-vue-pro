@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.mes.service.qc.iqc;
 
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.mes.controller.admin.qc.iqc.vo.MesQcIqcSaveReqVO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.qc.iqc.MesQcIqcDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.qc.iqc.MesQcIqcMapper;
 import cn.iocoder.yudao.module.mes.enums.MesBizTypeConstants;
@@ -202,6 +204,140 @@ public class MesQcIqcServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常（不是草稿状态）
         assertServiceException(() -> iqcService.finishIqc(iqc.getId()), QC_IQC_NOT_PREPARE);
+    }
+
+    @Test
+    public void testCreateIqc_vendorDisabled() {
+        // 准备参数
+        MesQcIqcSaveReqVO reqVO = new MesQcIqcSaveReqVO();
+        reqVO.setCode("IQC-TEST-001");
+        reqVO.setVendorId(randomLongId());
+        reqVO.setItemId(randomLongId());
+        // mock 方法（供应商已停用）
+        ServiceException disabledException = new ServiceException(1, "供应商已停用");
+        when(vendorService.validateVendorExistsAndEnable(reqVO.getVendorId())).thenThrow(disabledException);
+
+        // 调用，并断言异常
+        assertSame(disabledException, assertThrows(ServiceException.class, () -> iqcService.createIqc(reqVO)));
+        // 断言：未保存
+        assertNull(iqcMapper.selectByCode(reqVO.getCode()));
+    }
+
+    @Test
+    public void testCreateIqc_itemDisabled() {
+        // 准备参数
+        MesQcIqcSaveReqVO reqVO = new MesQcIqcSaveReqVO();
+        reqVO.setCode("IQC-TEST-002");
+        reqVO.setVendorId(randomLongId());
+        reqVO.setItemId(randomLongId());
+        // mock 方法（物料已停用）
+        ServiceException disabledException = new ServiceException(1, "物料已停用");
+        when(itemService.validateItemExistsAndEnable(reqVO.getItemId())).thenThrow(disabledException);
+
+        // 调用，并断言异常
+        assertSame(disabledException, assertThrows(ServiceException.class, () -> iqcService.createIqc(reqVO)));
+        // 断言：未保存
+        assertNull(iqcMapper.selectByCode(reqVO.getCode()));
+    }
+
+    @Test
+    public void testUpdateIqc_vendorDisabledNotChanged() {
+        // mock 数据（没有来源单据）
+        MesQcIqcDO dbIqc = randomPojo(MesQcIqcDO.class, o -> {
+            o.setStatus(MesQcStatusEnum.DRAFT.getStatus());
+            o.setSourceDocType(null);
+            o.setSourceDocId(null);
+            o.setSourceLineId(null);
+        });
+        iqcMapper.insert(dbIqc);
+        // 准备参数（供应商不变，请求里的来源单据不生效）
+        MesQcIqcSaveReqVO reqVO = new MesQcIqcSaveReqVO();
+        reqVO.setId(dbIqc.getId());
+        reqVO.setCode("IQC-TEST-003");
+        reqVO.setVendorId(dbIqc.getVendorId());
+        reqVO.setItemId(dbIqc.getItemId());
+        reqVO.setSourceDocType(MesBizTypeConstants.WM_ARRIVAL_NOTICE);
+        // mock 方法（供应商已停用）
+        ServiceException disabledException = new ServiceException(1, "供应商已停用");
+        when(vendorService.validateVendorExistsAndEnable(reqVO.getVendorId())).thenThrow(disabledException);
+
+        // 调用，并断言异常
+        assertSame(disabledException, assertThrows(ServiceException.class, () -> iqcService.updateIqc(reqVO)));
+        // 断言：未更新
+        assertEquals(dbIqc.getCode(), iqcMapper.selectById(dbIqc.getId()).getCode());
+    }
+
+    @Test
+    public void testValidateIqcSaveData_createFromSource() {
+        // 准备参数
+        MesQcIqcSaveReqVO reqVO = new MesQcIqcSaveReqVO();
+        reqVO.setCode("IQC-TEST-004");
+        reqVO.setVendorId(randomLongId());
+        reqVO.setItemId(randomLongId());
+        reqVO.setSourceDocType(MesBizTypeConstants.WM_ARRIVAL_NOTICE);
+        reqVO.setSourceDocId(randomLongId());
+        reqVO.setSourceLineId(randomLongId());
+
+        // 调用
+        iqcService.validateIqcSaveData(reqVO, null);
+        // 断言：来源单据带入的供应商、物料只校验存在
+        verify(vendorService).validateVendorExists(reqVO.getVendorId());
+        verify(vendorService, never()).validateVendorExistsAndEnable(any());
+        verify(itemService).validateItemExists(reqVO.getItemId());
+        verify(itemService, never()).validateItemExistsAndEnable(any());
+    }
+
+    @Test
+    public void testUpdateIqc_fromSource() {
+        // mock 数据（来源为到货通知单）
+        MesQcIqcDO dbIqc = randomPojo(MesQcIqcDO.class, o -> {
+            o.setStatus(MesQcStatusEnum.DRAFT.getStatus());
+            o.setSourceDocType(MesBizTypeConstants.WM_ARRIVAL_NOTICE);
+        });
+        iqcMapper.insert(dbIqc);
+        // 准备参数
+        MesQcIqcSaveReqVO reqVO = new MesQcIqcSaveReqVO();
+        reqVO.setId(dbIqc.getId());
+        reqVO.setCode("IQC-TEST-005");
+        reqVO.setVendorId(dbIqc.getVendorId());
+        reqVO.setItemId(dbIqc.getItemId());
+        reqVO.setQualifiedQuantity(BigDecimal.TEN);
+        reqVO.setUnqualifiedQuantity(BigDecimal.ZERO);
+
+        // 调用
+        iqcService.updateIqc(reqVO);
+        // 断言：更新成功
+        assertEquals(reqVO.getCode(), iqcMapper.selectById(dbIqc.getId()).getCode());
+        // 断言：来源单据带入的供应商、物料只校验存在
+        verify(vendorService).validateVendorExists(reqVO.getVendorId());
+        verify(vendorService, never()).validateVendorExistsAndEnable(any());
+        verify(itemService).validateItemExists(reqVO.getItemId());
+        verify(itemService, never()).validateItemExistsAndEnable(any());
+    }
+
+    @Test
+    public void testUpdateIqc_fromSource_changeToDisabledVendor() {
+        // mock 数据（来源为到货通知单）
+        MesQcIqcDO dbIqc = randomPojo(MesQcIqcDO.class, o -> {
+            o.setStatus(MesQcStatusEnum.DRAFT.getStatus());
+            o.setSourceDocType(MesBizTypeConstants.WM_ARRIVAL_NOTICE);
+            o.setVendorId(1L);
+        });
+        iqcMapper.insert(dbIqc);
+        // 准备参数（改选供应商）
+        MesQcIqcSaveReqVO reqVO = new MesQcIqcSaveReqVO();
+        reqVO.setId(dbIqc.getId());
+        reqVO.setCode("IQC-TEST-006");
+        reqVO.setVendorId(2L);
+        reqVO.setItemId(dbIqc.getItemId());
+        // mock 方法（供应商已停用）
+        ServiceException disabledException = new ServiceException(1, "供应商已停用");
+        when(vendorService.validateVendorExistsAndEnable(reqVO.getVendorId())).thenThrow(disabledException);
+
+        // 调用，并断言异常
+        assertSame(disabledException, assertThrows(ServiceException.class, () -> iqcService.updateIqc(reqVO)));
+        // 断言：未更新
+        assertEquals(dbIqc.getVendorId(), iqcMapper.selectById(dbIqc.getId()).getVendorId());
     }
 
     @Test

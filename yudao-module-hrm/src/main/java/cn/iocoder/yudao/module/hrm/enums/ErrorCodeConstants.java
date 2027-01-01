@@ -105,6 +105,7 @@ public interface ErrorCodeConstants {
 
     // ========== 招聘职位类型 1-055-200-004 ==========
     ErrorCode RECRUIT_POST_TYPE_NOT_EXISTS = new ErrorCode(1_055_200_004, "招聘职位类型不存在");
+    ErrorCode RECRUIT_POST_TYPE_DISABLED = new ErrorCode(1_055_200_020, "招聘职位类型已停用");
 
     // ========== 考勤组 1-055-300-002 ==========
     ErrorCode ATTENDANCE_GROUP_NOT_EXISTS = new ErrorCode(1_055_300_002, "考勤组不存在");

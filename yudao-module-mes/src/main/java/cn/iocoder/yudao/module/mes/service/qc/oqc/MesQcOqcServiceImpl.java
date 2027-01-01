@@ -76,7 +76,7 @@ public class MesQcOqcServiceImpl implements MesQcOqcService {
     @Transactional(rollbackFor = Exception.class)
     public Long createOqc(MesQcOqcSaveReqVO createReqVO) {
         // 1.1 校验数据
-        validateOqcSaveData(createReqVO);
+        validateOqcSaveData(createReqVO, null);
         // 1.2 校验来源单据参数，并验证数据存在
         String sourceDocCode = validateAndGetSourceDocCode(
                 createReqVO.getSourceDocType(), createReqVO.getSourceLineId());
@@ -100,9 +100,9 @@ public class MesQcOqcServiceImpl implements MesQcOqcService {
     @Override
     public void updateOqc(MesQcOqcSaveReqVO updateReqVO) {
         // 1.1 校验存在 + 草稿状态
-        validateOqcStatusPrepare(updateReqVO.getId());
+        MesQcOqcDO oqc = validateOqcStatusPrepare(updateReqVO.getId());
         // 1.2 校验数据
-        validateOqcSaveData(updateReqVO);
+        validateOqcSaveData(updateReqVO, oqc);
 
         // 2. 更新
         MesQcOqcDO updateObj = BeanUtils.toBean(updateReqVO, MesQcOqcDO.class);
@@ -113,15 +113,33 @@ public class MesQcOqcServiceImpl implements MesQcOqcService {
     }
 
     /**
-     * 校验出货检验单的保存数据：编码唯一，客户、物料、检测人员存在
+     * 校验出货检验单的保存数据：编码唯一，客户、物料存在且启用，检测人员存在
+     *
+     * 客户、物料由来源单据带入时，只校验存在，避免停用后无法完成既有单据
+     *
+     * @param reqVO 保存信息
+     * @param oqc 已有的出货检验单，新增时为空
      */
     @VisibleForTesting
-    void validateOqcSaveData(MesQcOqcSaveReqVO reqVO) {
+    void validateOqcSaveData(MesQcOqcSaveReqVO reqVO, MesQcOqcDO oqc) {
         // 校验编号唯一
         validateOqcCodeUnique(reqVO.getId(), reqVO.getCode());
-        // 校验客户、物料、检测人员存在
-        clientService.validateClientExists(reqVO.getClientId());
-        itemService.validateItemExists(reqVO.getItemId());
+        // 校验客户：编辑时改选客户，不属于来源单据带入
+        boolean fromSource = oqc == null
+                ? !ObjUtil.hasNull(reqVO.getSourceDocType(), reqVO.getSourceLineId())
+                : !ObjUtil.hasNull(oqc.getSourceDocType(), oqc.getSourceLineId());
+        if (fromSource && (oqc == null || Objects.equals(oqc.getClientId(), reqVO.getClientId()))) {
+            clientService.validateClientExists(reqVO.getClientId());
+        } else {
+            clientService.validateClientExistsAndEnable(reqVO.getClientId());
+        }
+        // 校验物料
+        if (fromSource) {
+            itemService.validateItemExists(reqVO.getItemId());
+        } else {
+            itemService.validateItemExistsAndEnable(reqVO.getItemId());
+        }
+        // 校验检测人员存在
         adminUserApi.validateUser(reqVO.getInspectorUserId());
     }
 

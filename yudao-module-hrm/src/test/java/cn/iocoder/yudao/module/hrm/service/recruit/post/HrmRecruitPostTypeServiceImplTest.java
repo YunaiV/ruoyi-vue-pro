@@ -17,6 +17,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.*;
+import static cn.iocoder.yudao.module.hrm.enums.ErrorCodeConstants.RECRUIT_POST_TYPE_DISABLED;
 import static cn.iocoder.yudao.module.hrm.enums.ErrorCodeConstants.RECRUIT_POST_TYPE_NOT_EXISTS;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
@@ -37,29 +38,42 @@ public class HrmRecruitPostTypeServiceImplTest extends BaseDbUnitTest {
     private HrmRecruitPostTypeMapper recruitPostTypeMapper;
 
     @Test
-    public void testValidateRecruitPostTypeExists_null() {
+    public void testValidateRecruitPostTypeExistsAndEnable_null() {
         // 调用，并断言：编号为空时跳过校验
-        assertDoesNotThrow(() -> recruitPostTypeService.validateRecruitPostTypeExists(null));
+        assertDoesNotThrow(() -> recruitPostTypeService.validateRecruitPostTypeExistsAndEnable(null));
     }
 
     @Test
-    public void testValidateRecruitPostTypeExists_success() {
+    public void testValidateRecruitPostTypeExistsAndEnable_success() {
         // mock 数据
-        HrmRecruitPostTypeDO dbPostType = randomRecruitPostTypeDO();
+        HrmRecruitPostTypeDO dbPostType = randomRecruitPostTypeDO(o -> o
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()));
         recruitPostTypeMapper.insert(dbPostType);
 
         // 调用，并断言
-        assertDoesNotThrow(() -> recruitPostTypeService.validateRecruitPostTypeExists(dbPostType.getId()));
+        assertDoesNotThrow(() -> recruitPostTypeService.validateRecruitPostTypeExistsAndEnable(dbPostType.getId()));
     }
 
     @Test
-    public void testValidateRecruitPostTypeExists_notExists() {
+    public void testValidateRecruitPostTypeExistsAndEnable_notExists() {
         // 准备参数
         Long id = randomLongId();
 
         // 调用，并断言异常
-        assertServiceException(() -> recruitPostTypeService.validateRecruitPostTypeExists(id),
+        assertServiceException(() -> recruitPostTypeService.validateRecruitPostTypeExistsAndEnable(id),
                 RECRUIT_POST_TYPE_NOT_EXISTS);
+    }
+
+    @Test
+    public void testValidateRecruitPostTypeExistsAndEnable_disabled() {
+        // mock 数据
+        HrmRecruitPostTypeDO dbPostType = randomRecruitPostTypeDO(o -> o
+                .setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        recruitPostTypeMapper.insert(dbPostType);
+
+        // 调用，并断言异常
+        assertServiceException(() -> recruitPostTypeService.validateRecruitPostTypeExistsAndEnable(dbPostType.getId()),
+                RECRUIT_POST_TYPE_DISABLED);
     }
 
     @Test

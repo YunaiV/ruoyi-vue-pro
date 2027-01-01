@@ -9,19 +9,28 @@ import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.group.BpmUserG
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.group.BpmUserGroupPageReqVO;
 import cn.iocoder.yudao.module.bpm.dal.dataobject.definition.BpmUserGroupDO;
 import cn.iocoder.yudao.module.bpm.dal.mysql.definition.BpmUserGroupMapper;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import jakarta.annotation.Resource;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
 
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildTime;
 import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.cloneIgnoreId;
 import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.USER_GROUP_IS_DISABLE;
 import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.USER_GROUP_NOT_EXISTS;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.USER_IS_DISABLE;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.USER_NOT_EXISTS;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 /**
  * {@link BpmUserGroupServiceImpl} 的单元测试类
@@ -36,6 +45,9 @@ public class BpmUserGroupServiceTest extends BaseDbUnitTest {
     @Resource
     private BpmUserGroupMapper userGroupMapper;
 
+    @MockitoBean
+    private AdminUserApi adminUserApi;
+
     @Test
     public void testCreateUserGroup_success() {
         // 准备参数
@@ -49,6 +61,36 @@ public class BpmUserGroupServiceTest extends BaseDbUnitTest {
         // 校验记录的属性是否正确
         BpmUserGroupDO userGroup = userGroupMapper.selectById(userGroupId);
         AssertUtils.assertPojoEquals(reqVO, userGroup);
+        // 校验成员用户的有效性校验被调用
+        verify(adminUserApi).validateUserList(eq(reqVO.getUserIds()));
+    }
+
+    @Test
+    public void testCreateUserGroup_userNotExists() {
+        // 准备参数
+        BpmUserGroupSaveReqVO reqVO = RandomUtils.randomPojo(BpmUserGroupSaveReqVO.class,
+                o -> o.setStatus(RandomUtils.randomCommonStatus()));
+        // mock 方法
+        doThrow(exception(USER_NOT_EXISTS)).when(adminUserApi).validateUserList(eq(reqVO.getUserIds()));
+
+        // 调用，并断言异常
+        AssertUtils.assertServiceException(() -> userGroupService.createUserGroup(reqVO), USER_NOT_EXISTS);
+        // 断言：未新增用户组
+        Assertions.assertTrue(userGroupMapper.selectList().isEmpty());
+    }
+
+    @Test
+    public void testCreateUserGroup_userDisable() {
+        // 准备参数
+        BpmUserGroupSaveReqVO reqVO = RandomUtils.randomPojo(BpmUserGroupSaveReqVO.class,
+                o -> o.setStatus(RandomUtils.randomCommonStatus()));
+        // mock 方法
+        doThrow(exception(USER_IS_DISABLE, "芋艿")).when(adminUserApi).validateUserList(eq(reqVO.getUserIds()));
+
+        // 调用，并断言异常
+        AssertUtils.assertServiceException(() -> userGroupService.createUserGroup(reqVO), USER_IS_DISABLE, "芋艿");
+        // 断言：未新增用户组
+        Assertions.assertTrue(userGroupMapper.selectList().isEmpty());
     }
 
     @Test
@@ -68,6 +110,47 @@ public class BpmUserGroupServiceTest extends BaseDbUnitTest {
         // 校验是否更新正确
         BpmUserGroupDO userGroup = userGroupMapper.selectById(reqVO.getId()); // 获取最新的
         AssertUtils.assertPojoEquals(reqVO, userGroup);
+        // 校验成员用户的有效性校验被调用
+        verify(adminUserApi).validateUserList(eq(reqVO.getUserIds()));
+    }
+
+    @Test
+    public void testUpdateUserGroup_userNotExists() {
+        // mock 数据
+        BpmUserGroupDO dbUserGroup = RandomUtils.randomPojo(BpmUserGroupDO.class);
+        userGroupMapper.insert(dbUserGroup);
+        // 准备参数
+        BpmUserGroupSaveReqVO reqVO = RandomUtils.randomPojo(BpmUserGroupSaveReqVO.class, o -> {
+            o.setId(dbUserGroup.getId());
+            o.setStatus(RandomUtils.randomCommonStatus());
+        });
+        // mock 方法
+        doThrow(exception(USER_NOT_EXISTS)).when(adminUserApi).validateUserList(eq(reqVO.getUserIds()));
+
+        // 调用，并断言异常
+        AssertUtils.assertServiceException(() -> userGroupService.updateUserGroup(reqVO), USER_NOT_EXISTS);
+        // 断言：用户组保持原值
+        AssertUtils.assertPojoEquals(dbUserGroup, userGroupMapper.selectById(dbUserGroup.getId()));
+    }
+
+    @Test
+    public void testUpdateUserGroup_unchangedUserDisable() {
+        // mock 数据
+        BpmUserGroupDO dbUserGroup = RandomUtils.randomPojo(BpmUserGroupDO.class);
+        userGroupMapper.insert(dbUserGroup);
+        // 准备参数
+        BpmUserGroupSaveReqVO reqVO = RandomUtils.randomPojo(BpmUserGroupSaveReqVO.class, o -> {
+            o.setId(dbUserGroup.getId());
+            o.setUserIds(dbUserGroup.getUserIds()); // 成员未变更，也需要校验启用
+            o.setStatus(RandomUtils.randomCommonStatus());
+        });
+        // mock 方法
+        doThrow(exception(USER_IS_DISABLE, "芋艿")).when(adminUserApi).validateUserList(eq(reqVO.getUserIds()));
+
+        // 调用，并断言异常
+        AssertUtils.assertServiceException(() -> userGroupService.updateUserGroup(reqVO), USER_IS_DISABLE, "芋艿");
+        // 断言：用户组保持原值
+        AssertUtils.assertPojoEquals(dbUserGroup, userGroupMapper.selectById(dbUserGroup.getId()));
     }
 
     @Test
@@ -77,6 +160,8 @@ public class BpmUserGroupServiceTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         AssertUtils.assertServiceException(() -> userGroupService.updateUserGroup(reqVO), USER_GROUP_NOT_EXISTS);
+        // 断言：未校验成员用户
+        verifyNoInteractions(adminUserApi);
     }
 
     @Test

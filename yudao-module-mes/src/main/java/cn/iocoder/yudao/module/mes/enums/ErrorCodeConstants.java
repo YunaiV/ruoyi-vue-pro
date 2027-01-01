@@ -433,6 +433,7 @@ public interface ErrorCodeConstants {
     ErrorCode WM_WAREHOUSE_AREA_HAS_MATERIAL_STOCK = new ErrorCode(1_041_702_006, "库位下有库存记录，无法删除");
     ErrorCode WM_WAREHOUSE_AREA_WAREHOUSE_MISMATCH = new ErrorCode(1_041_702_007, "库位不属于所选仓库");
     ErrorCode WM_WAREHOUSE_AREA_IS_VIRTUAL = new ErrorCode(1_041_702_008, "虚拟库位不允许操作");
+    ErrorCode WM_WAREHOUSE_AREA_IS_DISABLE = new ErrorCode(1_041_702_009, "库位已停用");
 
     // ========== MES 仓库管理-库存（1-041-703-000） ==========
     ErrorCode WM_MATERIAL_STOCK_NOT_EXISTS = new ErrorCode(1_041_703_000, "库存记录不存在");

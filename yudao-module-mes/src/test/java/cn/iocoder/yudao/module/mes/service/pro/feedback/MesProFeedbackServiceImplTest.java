@@ -1,7 +1,9 @@
 package cn.iocoder.yudao.module.mes.service.pro.feedback;
 
 import cn.hutool.core.collection.ListUtil;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.mes.controller.admin.pro.feedback.vo.MesProFeedbackSaveReqVO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.pro.feedback.MesProFeedbackDO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.pro.route.MesProRouteProcessDO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.productproduce.MesWmProductProduceDO;
@@ -62,6 +64,45 @@ public class MesProFeedbackServiceImplTest extends BaseDbUnitTest {
     private MesWmProductProduceService productProduceService;
     @MockitoBean
     private MesWmProductProduceLineService produceLineService;
+
+    @Test
+    public void testCreateFeedback_workstationDisable() {
+        // 准备参数
+        Long workstationId = randomLongId();
+        MesProFeedbackSaveReqVO reqVO = new MesProFeedbackSaveReqVO().setWorkstationId(workstationId);
+        // mock 方法（工作站已停用）
+        ServiceException disableException = new ServiceException(1, "工作站已停用");
+        when(workstationService.validateWorkstationExistsAndEnable(workstationId)).thenThrow(disableException);
+
+        // 调用，并断言异常
+        assertSame(disableException,
+                assertThrows(ServiceException.class, () -> feedbackService.createFeedback(reqVO)));
+        // 断言：没有新增
+        assertEquals(0, feedbackMapper.selectCount());
+    }
+
+    @Test
+    public void testUpdateFeedback_workstationDisable() {
+        // mock 数据（草稿状态的报工单，原来就使用该工作站）
+        Long workstationId = randomLongId();
+        MesProFeedbackDO feedback = randomPojo(MesProFeedbackDO.class, o -> {
+            o.setStatus(MesProFeedbackStatusEnum.PREPARE.getStatus());
+            o.setWorkstationId(workstationId);
+        });
+        feedbackMapper.insert(feedback);
+        // 准备参数：工作站不变，只改备注
+        MesProFeedbackSaveReqVO reqVO = new MesProFeedbackSaveReqVO().setId(feedback.getId())
+                .setWorkstationId(workstationId).setRemark("修改备注");
+        // mock 方法（工作站已停用）
+        ServiceException disableException = new ServiceException(1, "工作站已停用");
+        when(workstationService.validateWorkstationExistsAndEnable(workstationId)).thenThrow(disableException);
+
+        // 调用，并断言异常
+        assertSame(disableException,
+                assertThrows(ServiceException.class, () -> feedbackService.updateFeedback(reqVO)));
+        // 断言：备注没有被修改
+        assertEquals(feedback.getRemark(), feedbackMapper.selectById(feedback.getId()).getRemark());
+    }
 
     @Test
     public void testUpdateFeedbackWhenIpqcFinish_success_withUnqualified() {

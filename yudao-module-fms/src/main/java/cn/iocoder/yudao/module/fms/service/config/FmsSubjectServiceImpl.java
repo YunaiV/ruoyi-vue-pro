@@ -838,7 +838,7 @@ public class FmsSubjectServiceImpl implements FmsSubjectService {
         for (Map.Entry<Long, Long> entry : itemIdMap.entrySet()) {
             FmsAuxiliaryItemDO item = itemMap.get(entry.getKey());
             if (item == null || ObjUtil.notEqual(item.getId(), entry.getValue())
-                    || ObjUtil.notEqual(item.getStatus(), CommonStatusEnum.ENABLE.getStatus())) {
+                    || !CommonStatusEnum.isEnable(item.getStatus())) {
                 throw exception(SUBJECT_AUXILIARY_MIGRATION_INVALID);
             }
         }

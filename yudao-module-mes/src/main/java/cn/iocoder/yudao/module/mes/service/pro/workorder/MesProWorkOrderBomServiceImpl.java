@@ -93,14 +93,14 @@ public class MesProWorkOrderBomServiceImpl implements MesProWorkOrderBomService 
     }
 
     /**
-     * 校验工单 BOM 的保存数据：工单、物料存在，且物料属于工单产品的 BOM
+     * 校验工单 BOM 的保存数据：工单存在，物料存在且启用，且物料属于工单产品的 BOM
      */
     @VisibleForTesting
     void validateWorkOrderBomSaveData(MesProWorkOrderBomSaveReqVO reqVO) {
         // 校验工单存在
         MesProWorkOrderDO workOrder = workOrderService.validateWorkOrderExists(reqVO.getWorkOrderId());
-        // 校验物料存在
-        itemService.validateItemExists(reqVO.getItemId());
+        // 校验物料存在且启用
+        itemService.validateItemExistsAndEnable(reqVO.getItemId());
         // 校验物料属于产品 BOM
         if (!CollUtil.anyMatch(productBomService.getProductBomListByItemId(workOrder.getProductId()),
                 productBom -> productBom.getBomItemId().equals(reqVO.getItemId()))) {

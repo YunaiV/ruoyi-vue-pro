@@ -56,6 +56,13 @@ public interface ImChannelService {
     @SuppressWarnings("UnusedReturnValue")
     ImChannelDO validateChannelExists(Long id);
 
+    /**
+     * 校验频道存在且启用
+     *
+     * @param id 频道编号
+     */
+    void validateChannelExistsAndEnable(Long id);
+
     // ==================== 管理后台 ====================
 
     /**

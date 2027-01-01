@@ -60,6 +60,7 @@ import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.INITIAL_BALAN
 import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.INITIAL_BALANCE_IMPORT_ROW_INVALID;
 import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.INITIAL_BALANCE_PERIOD_CLOSED;
 import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.INITIAL_BALANCE_PROFIT_LOSS_YEAR_OPENING_INVALID;
+import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.INITIAL_BALANCE_SUBJECT_DISABLED;
 import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.INITIAL_BALANCE_SUBJECT_NOT_LEAF;
 import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.SUBJECT_NOT_EXISTS;
 import static cn.iocoder.yudao.module.fms.enums.LogRecordConstants.*;
@@ -363,7 +364,7 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
     }
 
     /**
-     * 校验科目余额：科目必须存在且为末级，损益类科目的年初余额必须为 0
+     * 校验科目余额：科目必须存在、为末级且未停用，损益类科目的年初余额必须为 0
      */
     @VisibleForTesting
     void validateSaveBalance(FmsSubjectDO subject, Set<Long> parentIds,
@@ -373,6 +374,9 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
         }
         if (parentIds.contains(subject.getId())) {
             throw exception(INITIAL_BALANCE_SUBJECT_NOT_LEAF);
+        }
+        if (CommonStatusEnum.isDisable(subject.getStatus())) {
+            throw exception(INITIAL_BALANCE_SUBJECT_DISABLED);
         }
         validateProfitLossBalance(subject, reqVO.getYearOpeningAmount());
     }
@@ -508,6 +512,7 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
             FmsInitialBalanceDO balance, Map<Long, FmsAuxiliaryTypeDO> auxiliaryTypeMap) {
         FmsInitialBalanceRespVO respVO = new FmsInitialBalanceRespVO().setSubjectId(subject.getId())
                 .setSubjectCode(subject.getCode()).setSubjectName(subject.getName())
+                .setSubjectStatus(subject.getStatus())
                 .setParentId(subject.getParentId()).setType(subject.getType())
                 .setBalanceDirection(subject.getBalanceDirection())
                 .setQuantityAccounting(subject.getQuantityAccounting()).setQuantityUnit(subject.getQuantityUnit())
@@ -616,7 +621,7 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
     }
 
     /**
-     * 校验导入行的科目：编码必填且存在、是末级科目、余额方向与科目一致，数量和金额不能为负
+     * 校验导入行的科目：编码必填且存在、是末级科目、未停用、余额方向与科目一致，数量和金额不能为负
      */
     @VisibleForTesting
     void validateImportSubject(FmsInitialBalanceExcelVO row, FmsSubjectDO subject,
@@ -629,6 +634,9 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
         }
         if (parentIds.contains(subject.getId())) {
             throw importRowException(row, "只能导入末级科目");
+        }
+        if (CommonStatusEnum.isDisable(subject.getStatus())) {
+            throw importRowException(row, "科目已停用");
         }
         FmsDebitCreditDirectionEnum direction = FmsDebitCreditDirectionEnum
                 .valueOf(subject.getBalanceDirection());

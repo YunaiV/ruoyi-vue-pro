@@ -132,6 +132,15 @@ public class MesWmWarehouseAreaServiceImpl implements MesWmWarehouseAreaService 
         return area;
     }
 
+    @Override
+    public MesWmWarehouseAreaDO validateWarehouseAreaExistsAndEnable(Long id) {
+        MesWmWarehouseAreaDO area = validateWarehouseAreaExists(id);
+        if (CommonStatusEnum.isDisable(area.getStatus())) {
+            throw exception(WM_WAREHOUSE_AREA_IS_DISABLE);
+        }
+        return area;
+    }
+
     /**
      * 校验库位编码在同一库区下唯一
      */
@@ -193,8 +202,8 @@ public class MesWmWarehouseAreaServiceImpl implements MesWmWarehouseAreaService 
         if (areaId == null) {
             return;
         }
-        // 1.1 校验库位存在
-        MesWmWarehouseAreaDO area = validateWarehouseAreaExists(areaId);
+        // 1.1 校验库位存在且启用
+        MesWmWarehouseAreaDO area = validateWarehouseAreaExistsAndEnable(areaId);
         // 1.2 校验库位所属的库区是否匹配
         if (locationId != null && ObjUtil.notEqual(area.getLocationId(), locationId)) {
             throw exception(WM_WAREHOUSE_AREA_RELATION_INVALID);
