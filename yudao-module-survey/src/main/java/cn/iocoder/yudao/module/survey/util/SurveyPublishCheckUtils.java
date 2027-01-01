@@ -344,7 +344,7 @@ public class SurveyPublishCheckUtils {
             addItem(items, CODE_SENSITIVE_WORD, TARGET_SETTING, "收集设置中的感谢语包含敏感词：" + resultWords);
         }
 
-        // 2. 题目；图文说明、分页符没有题号，用题型名称提示
+        // 2. 题目；图文说明、图片轮播、分页符没有题号，用题型名称提示
         for (SurveyQuestion question : survey.getContent().getQuestions()) {
             List<String> texts = new ArrayList<>();
             collectQuestionTexts(question, texts);
@@ -386,7 +386,7 @@ public class SurveyPublishCheckUtils {
         collectAxisTexts(question.getCols(), texts);
         collectAxisTexts(question.getBlanks(), texts);
 
-        // 2. 题型属性，包含各分值的释义与追问提示
+        // 2. 题型属性，包含各分值的释义与追问提示、轮播图片的说明
         for (String prop : TEXT_PROPS) {
             texts.add(SurveyValueUtils.toText(SurveyValueUtils.getProp(question, prop)));
         }
@@ -399,6 +399,9 @@ public class SurveyPublishCheckUtils {
             Map<String, Object> scoreConfig = SurveyValueUtils.asMap(value);
             texts.add(SurveyValueUtils.toText(scoreConfig.get("explain")));
             texts.add(SurveyValueUtils.toText(scoreConfig.get("placeholder")));
+        }
+        for (Object image : SurveyValueUtils.asList(SurveyValueUtils.getProp(question, SurveyValueUtils.PROP_IMAGES))) {
+            texts.add(SurveyValueUtils.toText(SurveyValueUtils.asMap(image).get("caption")));
         }
 
         // 3. 子题

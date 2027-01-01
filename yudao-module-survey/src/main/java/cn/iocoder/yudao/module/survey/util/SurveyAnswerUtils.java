@@ -533,7 +533,8 @@ public class SurveyAnswerUtils {
         if (typeEnum.isChoice()) {
             return "choice";
         }
-        if (typeEnum.isText()) {
+        // 颜色选择的答案只能是色值，不能与其它文本题互换
+        if (typeEnum.isText() && typeEnum != SurveyQuestionTypeEnum.COLOR) {
             return "text";
         }
         if (typeEnum.isNumber() || typeEnum == SurveyQuestionTypeEnum.FORMULA) {
@@ -812,7 +813,7 @@ public class SurveyAnswerUtils {
     }
 
     /**
-     * 按投影规则归一化比较值：手机号去空格与短横线，邮箱转小写，证件号去空格转大写
+     * 按投影规则归一化比较值：手机号去空格与短横线，邮箱转小写，证件号去空格转大写，色值转大写
      */
     private static String normalizeValue(SurveyQuestion question, String columnKey, String value) {
         SurveyQuestion child = getChild(question, columnKey);
@@ -827,6 +828,8 @@ public class SurveyAnswerUtils {
                 return value.trim().toLowerCase(Locale.ROOT);
             case INPUT_ID_CARD:
                 return value.replaceAll("\\s", "").toUpperCase(Locale.ROOT);
+            case COLOR:
+                return StrUtil.nullToEmpty(SurveyAnswerNormalizer.normalizeText(type.getType(), value));
             default:
                 return value;
         }

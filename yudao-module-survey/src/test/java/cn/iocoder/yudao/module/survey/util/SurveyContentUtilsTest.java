@@ -93,6 +93,42 @@ public class SurveyContentUtilsTest {
     }
 
     @Test
+    public void testClean_imageUrl() {
+        // 准备参数：图片轮播、图片热点的地址不正确
+        SurveyQuestion carousel = new SurveyQuestion().setKey("q_1").setType("carousel").setTitle("").setProps(
+                Collections.singletonMap("images", Collections.singletonList(
+                        Collections.singletonMap("url", "javascript:alert(1)"))));
+        SurveyQuestion hotspot = new SurveyQuestion().setKey("q_1").setType("image_hotspot").setTitle("热点")
+                .setProps(Collections.singletonMap("image", "//evil.com/a.png"));
+
+        // 调用，并断言异常
+        for (SurveyQuestion question : Arrays.asList(carousel, hotspot)) {
+            assertServiceException(() -> SurveyContentUtils.clean(
+                    new SurveySchema().setQuestions(Collections.singletonList(question))),
+                    SURVEY_CONTENT_INVALID, "图片地址不正确");
+        }
+    }
+
+    @Test
+    public void testClean_imageDraft() {
+        // 准备参数：还没有上传图片，跳转链接尚未填写完整
+        Map<String, Object> image = new LinkedHashMap<>();
+        image.put("url", "");
+        image.put("caption", "说明<script>alert(1)</script>");
+        image.put("link", "https:");
+        SurveyQuestion carousel = new SurveyQuestion().setKey("q_1").setType("carousel").setTitle("")
+                .setProps(Collections.singletonMap("images", Collections.singletonList(image)));
+
+        // 调用
+        SurveySchema result = SurveyContentUtils.clean(new SurveySchema().setQuestions(Collections.singletonList(carousel)));
+        // 断言：可以保存草稿，图片说明被清洗
+        List<?> images = (List<?>) result.getQuestions().get(0).getProps().get("images");
+        Map<?, ?> cleanedImage = (Map<?, ?>) images.get(0);
+        assertEquals("说明", cleanedImage.get("caption"));
+        assertEquals("https:", cleanedImage.get("link"));
+    }
+
+    @Test
     public void testCleanHtml_keepFormat() {
         // 准备参数：加粗、颜色、列表
         String html = "<p><strong>感谢</strong><font color=\"#ff0000\">参与</font></p><ul><li>第一</li></ul>";

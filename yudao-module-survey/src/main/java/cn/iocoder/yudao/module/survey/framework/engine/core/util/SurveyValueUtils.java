@@ -38,7 +38,7 @@ public class SurveyValueUtils {
      */
     public static final String PROP_NOT_REPEAT = "notRepeat";
     /**
-     * 成员、部门选择题的属性名：是否可以多选
+     * 成员、部门选择题与图片热点的属性名：是否可以多选
      */
     public static final String PROP_MULTIPLE = "multiple";
     /**
@@ -97,6 +97,22 @@ public class SurveyValueUtils {
      * 日期区间题的属性名：结束日期与开始日期最多相差的天数，不大于 0 时不限制
      */
     public static final String PROP_MAX_SPAN_DAYS = "maxSpanDays";
+    /**
+     * 单行文本题的属性名：填写页是否支持扫码或识图填写
+     */
+    public static final String PROP_SCAN_ENABLED = "scanEnabled";
+    /**
+     * 颜色选择题的属性名：预设色板，元素为 #RRGGBB
+     */
+    public static final String PROP_PRESETS = "presets";
+    /**
+     * 图片热点的属性名：底图地址
+     */
+    public static final String PROP_IMAGE = "image";
+    /**
+     * 图片轮播的属性名：图片列表，元素为 {url, caption, link}
+     */
+    public static final String PROP_IMAGES = "images";
 
     /**
      * 普通十进制数字文本，整数、小数部分均不超过 40 位，不支持科学计数法
@@ -248,6 +264,23 @@ public class SurveyValueUtils {
      */
     public static boolean isTrueProp(SurveyQuestion question, String name) {
         return Boolean.TRUE.equals(getProp(question, name));
+    }
+
+    /**
+     * 判断题目是否只能选择 1 个选项；图片热点由是否多选的属性决定
+     */
+    public static boolean isSingleChoice(SurveyQuestion question) {
+        SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
+        return type != null && type.isChoice() && !isMultiChoice(question);
+    }
+
+    /**
+     * 判断题目是否可以选择多个选项；图片热点由是否多选的属性决定
+     */
+    public static boolean isMultiChoice(SurveyQuestion question) {
+        SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
+        return type != null && (type.isMultiChoice()
+                || (type == SurveyQuestionTypeEnum.IMAGE_HOTSPOT && isTrueProp(question, PROP_MULTIPLE)));
     }
 
     /**

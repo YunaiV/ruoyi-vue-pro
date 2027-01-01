@@ -82,6 +82,20 @@ public class SurveyPrivacyUtilsTest {
     }
 
     @Test
+    public void testHideTexts_color() {
+        // 准备参数：色值只由数字组成、色值次数过少
+        SurveyQuestionStatRespVO color = new SurveyQuestionStatRespVO().setQuestionKey("q_1").setType("color")
+                .setWords(Arrays.asList(new SurveyQuestionStatRespVO.WordItem("#123456", 5L),
+                        new SurveyQuestionStatRespVO.WordItem("#FF0000", 2L)));
+
+        // 调用
+        SurveyPrivacyUtils.hideTexts(Collections.singletonList(color));
+        // 断言：色值不视为号码，次数过少的仍不公开
+        assertEquals(Collections.singletonList("#123456"),
+                convertList(color.getWords(), SurveyQuestionStatRespVO.WordItem::getWord));
+    }
+
+    @Test
     public void testHideTexts_organizationSelect() {
         // 准备参数
         SurveyQuestionStatRespVO radio = new SurveyQuestionStatRespVO().setQuestionKey("q_1").setType("radio")

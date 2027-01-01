@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import static cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyFormatUtils.*;
 import static cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils.*;
@@ -28,6 +29,11 @@ import static cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyVa
  */
 @UtilityClass
 public class SurveyAnswerNormalizer {
+
+    /**
+     * 大写的 3 位色值缩写，格式 #RGB
+     */
+    private static final Pattern SHORT_COLOR_PATTERN = Pattern.compile("#[0-9A-F]{3}");
 
     /**
      * 规范化题目答案，不限制可用的选项与行
@@ -52,7 +58,7 @@ public class SurveyAnswerNormalizer {
         }
         List<String> options = optionKeys != null ? optionKeys : getOptionKeys(question.getOptions());
         if (type.isChoice()) {
-            return normalizeChoice(question, type.isMultiChoice(), value,
+            return normalizeChoice(question, isMultiChoice(question), value,
                     isDynamicOption(question) ? appendUndefinedKeys(question, value, options) : options);
         }
         if (type.isFixedMatrix()) {
@@ -64,6 +70,7 @@ public class SurveyAnswerNormalizer {
             case INPUT_MOBILE:
             case INPUT_EMAIL:
             case INPUT_ID_CARD:
+            case COLOR:
             case DATE:
             case TIME:
             case SIGNATURE:
@@ -113,7 +120,7 @@ public class SurveyAnswerNormalizer {
     }
 
     /**
-     * 归一化文本；手机号、邮箱、身份证按各自规则统一写法
+     * 归一化文本；手机号、邮箱、身份证、颜色按各自规则统一写法
      */
     public static String normalizeText(String type, Object value) {
         if (!(value instanceof String) || SurveyTextUtils.isBlank((String) value)) {
@@ -129,7 +136,18 @@ public class SurveyAnswerNormalizer {
         if (SurveyQuestionTypeEnum.INPUT_ID_CARD.getType().equals(type)) {
             return SurveyTextUtils.removeBlank(text).replace('x', 'X');
         }
+        if (SurveyQuestionTypeEnum.COLOR.getType().equals(type)) {
+            return normalizeColor(text);
+        }
         return text;
+    }
+
+    /**
+     * 统一色值的写法：去除首尾空白并转大写，3 位缩写展开为 6 位；不是色值时由校验环节拒绝
+     */
+    private static String normalizeColor(String text) {
+        String color = SurveyTextUtils.trimBlank(text).toUpperCase(Locale.ROOT);
+        return SHORT_COLOR_PATTERN.matcher(color).matches() ? color.replaceAll("([0-9A-F])", "$1$1") : color;
     }
 
     /**

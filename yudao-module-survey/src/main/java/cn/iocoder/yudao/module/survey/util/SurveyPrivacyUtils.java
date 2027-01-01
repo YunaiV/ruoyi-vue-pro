@@ -63,7 +63,8 @@ public class SurveyPrivacyUtils {
     /**
      * 隐藏分题统计中的原始作答：清空最近作答内容与成员、部门名单，只保留可公开的高频词
      *
-     * 姓名、电话等短文本会整体成为一个词语，因此只公开多次出现、且不像联系方式或证件号的词语
+     * 姓名、电话等短文本会整体成为一个词语，因此只公开多次出现、且不像联系方式或证件号的词语；
+     * 颜色选择题的色值可能全为数字，只限制出现次数
      *
      * @param stats 分题统计列表，会被修改
      */
@@ -77,7 +78,8 @@ public class SurveyPrivacyUtils {
             if (stat.getWords() != null) {
                 stat.setWords(CollectionUtils.filterList(stat.getWords(),
                         word -> word.getCount() >= PUBLIC_WORD_MIN_COUNT
-                                && !ReUtil.contains(SENSITIVE_WORD_PATTERN, word.getWord())));
+                                && (type == SurveyQuestionTypeEnum.COLOR
+                                || !ReUtil.contains(SENSITIVE_WORD_PATTERN, word.getWord()))));
             }
         }
     }

@@ -188,10 +188,10 @@ public class SurveyAnswerImportUtils {
      */
     private static String buildHint(SurveyQuestion question) {
         SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
-        if (type.isSingleChoice()) {
+        if (SurveyValueUtils.isSingleChoice(question)) {
             return "单选，填写选项文案：" + buildOptionHint(question);
         }
-        if (type.isMultiChoice()) {
+        if (SurveyValueUtils.isMultiChoice(question)) {
             return "多选，用逗号分隔：" + buildOptionHint(question);
         }
         switch (type) {
@@ -211,6 +211,8 @@ public class SurveyAnswerImportUtils {
                 return "填写邮箱";
             case INPUT_ID_CARD:
                 return "填写 18 位身份证号，单元格须设为文本格式";
+            case COLOR:
+                return "填写 # 开头的 6 位十六进制色值，例如 #FF0000";
             case DATE:
                 SurveyDateGranularityEnum granularity = SurveyValueUtils.getDateGranularity(question);
                 return "日期格式 " + granularity.getPattern() + "，例如 " + granularity.getExample();
@@ -376,7 +378,7 @@ public class SurveyAnswerImportUtils {
         SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
         String text = toCellText(cell);
         if (type.isChoice()) {
-            return parseChoice(question, type.isSingleChoice(), text);
+            return parseChoice(question, SurveyValueUtils.isSingleChoice(question), text);
         }
         switch (type) {
             case RATE:

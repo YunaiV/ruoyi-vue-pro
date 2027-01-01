@@ -187,6 +187,7 @@ public class SurveyCrossStatBuilder {
             case CHECKBOX:
             case IMAGE_RADIO:
             case IMAGE_CHECKBOX:
+            case IMAGE_HOTSPOT:
             case BOOLEAN:
             case SELECT_RADIO:
             case SELECT_CHECKBOX:

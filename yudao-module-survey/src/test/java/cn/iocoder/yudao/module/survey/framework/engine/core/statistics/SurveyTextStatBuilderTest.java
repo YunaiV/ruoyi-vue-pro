@@ -117,6 +117,14 @@ public class SurveyTextStatBuilderTest {
                 .setProps(Collections.singletonMap("format", "url")), "https://www.iocoder.cn").isEmpty());
     }
 
+    @Test
+    public void testBuildWords_color() {
+        // 调用
+        List<WordItem> words = buildWords(buildQuestion(SurveyQuestionTypeEnum.COLOR), "#FF0000", "#00FF00", "#FF0000");
+        // 断言：按整个色值统计次数
+        assertEquals(Arrays.asList(new WordItem("#FF0000", 2L), new WordItem("#00FF00", 1L)), words);
+    }
+
     private static List<WordItem> buildWords(SurveyQuestion question, Object... values) {
         SurveyTextStatBuilder builder = new SurveyTextStatBuilder(QUESTION_KEY, null, false);
         SurveySchema schema = buildSchema(question);

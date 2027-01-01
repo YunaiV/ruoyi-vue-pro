@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterLogicEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyItem;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyItemProjector;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerFilterReqBO;
@@ -95,6 +96,45 @@ public class SurveyAnswerUtilsTest {
         assertTrue(matchFilter(question, "BM-20261231-482910", null, "eq", "BM-20261231-482910", null));
         assertTrue(matchFilter(question, "BM-20261231-482910", null, "like", "482910", null));
         assertFalse(matchFilter(question, "BM-20261231-482910", null, "like", "482911", null));
+    }
+
+    @Test
+    public void testMatchFilters_color() {
+        // 准备参数
+        SurveyQuestion question = new SurveyQuestion().setKey("q_1").setType("color");
+
+        // 调用，并断言：筛选值统一为大写
+        assertEquals("#FF0000", SurveyAnswerUtils.format(question, "#FF0000"));
+        assertTrue(matchFilter(question, "#FF0000", null, "eq", "#ff0000", null));
+        assertTrue(matchFilter(question, "#FF0000", null, "eq", "#f00", null));
+        assertTrue(matchFilter(question, "#FF0000", null, "like", "ff00", null));
+        assertFalse(matchFilter(question, "#FF0000", null, "eq", "#00FF00", null));
+    }
+
+    @Test
+    public void testMatchFilters_imageHotspot() {
+        // 准备参数
+        SurveyQuestion question = new SurveyQuestion().setKey("q_1").setType("image_hotspot")
+                .setProps(map("multiple", true)).setOptions(Arrays.asList(
+                        new SurveyOption().setKey("a").setLabel("大厅"), new SurveyOption().setKey("b").setLabel("走廊")));
+
+        // 调用，并断言：展示热区名称，按热区筛选
+        assertEquals("大厅，走廊", SurveyAnswerUtils.format(question, map("keys", Arrays.asList("a", "b"))));
+        assertTrue(matchFilter(question, map("keys", Arrays.asList("a", "b")), null, "eq", "b", null));
+        assertFalse(matchFilter(question, map("keys", Collections.singletonList("a")), null, "eq", "b", null));
+    }
+
+    @Test
+    public void testIsSameShape_colorAndHotspot() {
+        // 准备参数
+        SurveyQuestion color = new SurveyQuestion().setKey("q_1").setType("color");
+        SurveyQuestion hotspot = new SurveyQuestion().setKey("q_1").setType("image_hotspot");
+
+        // 调用，并断言：颜色不与文本互换，热点与选择题形态相同
+        assertTrue(SurveyAnswerUtils.isSameShape(color, color));
+        assertFalse(SurveyAnswerUtils.isSameShape(color, new SurveyQuestion().setKey("q_1").setType("input_text")));
+        assertTrue(SurveyAnswerUtils.isSameShape(hotspot, new SurveyQuestion().setKey("q_1").setType("radio")));
+        assertFalse(SurveyAnswerUtils.isSameShape(hotspot, color));
     }
 
     @Test

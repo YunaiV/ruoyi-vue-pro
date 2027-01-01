@@ -8,7 +8,7 @@ import lombok.Getter;
 import java.util.Arrays;
 
 /**
- * 问卷题型枚举，45 种可答题型与 2 种版式节点
+ * 问卷题型枚举，47 种可答题型与 3 种版式节点
  *
  * @author 芋道源码
  */
@@ -22,12 +22,14 @@ public enum SurveyQuestionTypeEnum implements ArrayValuable<String> {
     INPUT_MOBILE("input_mobile", "Input", "手机号"),
     INPUT_EMAIL("input_email", "Input", "邮箱"),
     INPUT_ID_CARD("input_id_card", "Input", "身份证"),
+    COLOR("color", "Input", "颜色选择"),
     MULTI_BLANK("multi_blank", "MultiBlank", "多项填空"),
     HORZ_BLANK("horz_blank", "MultiBlank", "横向填空"),
     RADIO("radio", "Choice", "单选"),
     CHECKBOX("checkbox", "Choice", "多选"),
     IMAGE_RADIO("image_radio", "Choice", "图片单选"),
     IMAGE_CHECKBOX("image_checkbox", "Choice", "图片多选"),
+    IMAGE_HOTSPOT("image_hotspot", "Choice", "图片热点"),
     BOOLEAN("boolean", "Choice", "判断"),
     SELECT_RADIO("select_radio", "Select", "下拉单选"),
     SELECT_CHECKBOX("select_checkbox", "Select", "下拉多选"),
@@ -62,6 +64,7 @@ public enum SurveyQuestionTypeEnum implements ArrayValuable<String> {
     SIGNATURE("signature", "Signature", "手写签名"),
     LOCATION("location", "Location", "地理定位"),
     DESCRIPTION("description", "Static", "图文说明"),
+    CAROUSEL("carousel", "Static", "图片轮播"),
     PAGE_BREAK("page_break", "Static", "分页符");
 
     public static final String[] ARRAYS = Arrays.stream(values()).map(SurveyQuestionTypeEnum::getType).toArray(String[]::new);
@@ -104,28 +107,28 @@ public enum SurveyQuestionTypeEnum implements ArrayValuable<String> {
      * @return 是否静态
      */
     public boolean isStatic() {
-        return this == DESCRIPTION || this == PAGE_BREAK;
+        return this == DESCRIPTION || this == CAROUSEL || this == PAGE_BREAK;
     }
 
     /**
-     * 是否为单选类，答案为只含 1 个 Key 的 {keys, texts}
+     * 是否为单选类，答案为只含 1 个 Key 的 {keys, texts}；图片热点由题目属性决定单选或多选，不在此列
      */
     public boolean isSingleChoice() {
         return this == RADIO || this == IMAGE_RADIO || this == BOOLEAN || this == SELECT_RADIO;
     }
 
     /**
-     * 是否为多选类，答案为 {keys, texts}
+     * 是否为多选类，答案为 {keys, texts}；图片热点由题目属性决定单选或多选，不在此列
      */
     public boolean isMultiChoice() {
         return this == CHECKBOX || this == IMAGE_CHECKBOX || this == SELECT_CHECKBOX;
     }
 
     /**
-     * 是否为选择类，包含单选类与多选类
+     * 是否为选择类，包含单选类、多选类与图片热点
      */
     public boolean isChoice() {
-        return isSingleChoice() || isMultiChoice();
+        return isSingleChoice() || isMultiChoice() || this == IMAGE_HOTSPOT;
     }
 
     /**
@@ -143,10 +146,10 @@ public enum SurveyQuestionTypeEnum implements ArrayValuable<String> {
     }
 
     /**
-     * 是否为单段文本的题型
+     * 是否为单段文本的题型，含答案为色值的颜色选择
      */
     public boolean isText() {
-        return this == INPUT_TEXT || this == INPUT_TEXTAREA || isPii();
+        return this == INPUT_TEXT || this == INPUT_TEXTAREA || this == COLOR || isPii();
     }
 
     /**
@@ -260,7 +263,7 @@ public enum SurveyQuestionTypeEnum implements ArrayValuable<String> {
      */
     public boolean isDefaultValueSupported() {
         return this == INPUT_TEXT || this == INPUT_TEXTAREA || this == INPUT_NUMBER || this == SLIDER || this == RATE
-                || this == DATE || this == TIME || isDynamicOptionSupported();
+                || this == DATE || this == TIME || this == COLOR || isDynamicOptionSupported();
     }
 
     /**
@@ -275,15 +278,16 @@ public enum SurveyQuestionTypeEnum implements ArrayValuable<String> {
     }
 
     /**
-     * 是否可作为公开查询的条件题：只支持答案为单个确定值的题型
+     * 是否可作为公开查询的条件题：只支持答案为单个确定值的题型，颜色不能用于核对身份
      *
      * @param type 题型编码
      * @return 是否可作为条件题；题型未知时返回 false
      */
     public static boolean isQueryCondition(String type) {
         SurveyQuestionTypeEnum typeEnum = of(type);
-        return typeEnum != null && typeEnum != INPUT_TEXTAREA && (typeEnum.isText() || typeEnum == INPUT_NUMBER
-                || typeEnum == DATE || typeEnum == RANDOM_NUMBER || typeEnum.isSingleChoice());
+        return typeEnum != null && typeEnum != INPUT_TEXTAREA && typeEnum != COLOR
+                && (typeEnum.isText() || typeEnum == INPUT_NUMBER || typeEnum == DATE || typeEnum == RANDOM_NUMBER
+                || typeEnum.isSingleChoice());
     }
 
 }

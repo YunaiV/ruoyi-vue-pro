@@ -3136,6 +3136,197 @@
         },
         "answers": { "q1": { "b1": 3 }, "q2": { "r1": { "c1": "无" } }, "q3": [{ "c2": "很好" }] },
         "expected": []
+      },
+      {
+        "desc": "颜色：支持 3 位缩写与小写，格式不正确时报错",
+        "schema": {
+          "questions": [
+            { "key": "q1", "type": "color", "title": "缩写" },
+            { "key": "q2", "type": "color", "title": "小写" },
+            { "key": "q3", "type": "color", "title": "英文名称" },
+            { "key": "q4", "type": "color", "title": "带透明度" },
+            { "key": "q5", "type": "color", "title": "缺少井号" },
+            { "key": "q6", "type": "color", "title": "必填", "required": true },
+            { "key": "q7", "type": "color", "title": "不检查字数", "props": { "minLength": 20 } }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "q1": "#f0a",
+          "q2": " #12abef ",
+          "q3": "red",
+          "q4": "#FF0000FF",
+          "q5": "FF0000",
+          "q7": "#FF0000"
+        },
+        "expected": [
+          {
+            "questionKey": "q3",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 3 题「英文名称」格式不正确"
+          },
+          {
+            "questionKey": "q4",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 4 题「带透明度」格式不正确"
+          },
+          {
+            "questionKey": "q5",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 5 题「缺少井号」格式不正确"
+          },
+          {
+            "questionKey": "q6",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "REQUIRED",
+            "message": "第 6 题「必填」不能为空"
+          }
+        ]
+      },
+      {
+        "desc": "图片热点：单选只能选择 1 项，多选检查选择数",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "image_hotspot",
+              "title": "单选",
+              "options": [
+                { "key": "a1", "label": "甲", "x": 10.5, "y": 10.5, "w": 20.5, "h": 20.5 },
+                { "key": "a2", "label": "乙", "x": 50.5, "y": 10.5, "w": 20.5, "h": 20.5 }
+              ],
+              "props": { "image": "https://example.com/map.png", "multiple": false }
+            },
+            {
+              "key": "q2",
+              "type": "image_hotspot",
+              "title": "多选过少",
+              "options": [
+                { "key": "b1", "label": "甲", "x": 10.5, "y": 10.5, "w": 20.5, "h": 20.5 },
+                { "key": "b2", "label": "乙", "x": 50.5, "y": 10.5, "w": 20.5, "h": 20.5 }
+              ],
+              "props": { "image": "https://example.com/map.png", "multiple": true, "minSelect": 2 }
+            },
+            {
+              "key": "q3",
+              "type": "image_hotspot",
+              "title": "多选过多",
+              "options": [
+                { "key": "c1", "label": "甲", "x": 10.5, "y": 10.5, "w": 20.5, "h": 20.5 },
+                { "key": "c2", "label": "乙", "x": 50.5, "y": 10.5, "w": 20.5, "h": 20.5 }
+              ],
+              "props": { "image": "https://example.com/map.png", "multiple": true, "maxSelect": 1 }
+            },
+            {
+              "key": "q4",
+              "type": "image_hotspot",
+              "title": "无效热区",
+              "options": [
+                { "key": "d1", "label": "甲", "x": 10.5, "y": 10.5, "w": 20.5, "h": 20.5 }
+              ],
+              "props": { "image": "https://example.com/map.png" }
+            },
+            {
+              "key": "q5",
+              "type": "image_hotspot",
+              "title": "必填",
+              "required": true,
+              "options": [
+                { "key": "e1", "label": "甲", "x": 10.5, "y": 10.5, "w": 20.5, "h": 20.5 }
+              ],
+              "props": { "image": "https://example.com/map.png" }
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "q1": { "keys": ["a1", "a2"] },
+          "q2": { "keys": ["b1"] },
+          "q3": { "keys": ["c1", "c2"] },
+          "q4": { "keys": ["d9"] },
+          "q5": { "keys": [] }
+        },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "COUNT",
+            "message": "第 1 题「单选」只能选择 1 项"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "COUNT",
+            "message": "第 2 题「多选过少」至少选择 2 项"
+          },
+          {
+            "questionKey": "q3",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "COUNT",
+            "message": "第 3 题「多选过多」最多选择 1 项"
+          },
+          {
+            "questionKey": "q4",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "OPTION",
+            "message": "第 4 题「无效热区」包含无效的选项"
+          },
+          {
+            "questionKey": "q5",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "REQUIRED",
+            "message": "第 5 题「必填」不能为空"
+          }
+        ]
+      },
+      {
+        "desc": "扫码填写：校验规则与单行文本一致",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "input_text",
+              "title": "条码",
+              "props": { "scanEnabled": true, "maxLength": 5 }
+            },
+            {
+              "key": "q2",
+              "type": "input_text",
+              "title": "编号",
+              "props": { "scanEnabled": true, "pattern": "^SN\\d+$", "patternMessage": "请扫描设备编号" }
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": { "q1": "6901234567892", "q2": "https://example.com" },
+        "expected": [
+          {
+            "questionKey": "q1",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "LENGTH",
+            "message": "第 1 题「条码」最多输入 5 个字"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "columnKey": "",
+            "code": "FORMAT",
+            "message": "第 2 题「编号」请扫描设备编号"
+          }
+        ]
       }
     ],
     "check": [
@@ -5837,6 +6028,319 @@
             "questionKey": "q3"
           }
         ]
+      },
+      {
+        "desc": "颜色、图片热点、图片轮播、扫码填写内容合法",
+        "schema": {
+          "questions": [
+            {
+              "key": "d1",
+              "type": "carousel",
+              "title": "",
+              "props": {
+                "images": [
+                  {
+                    "url": "https://example.com/a.png",
+                    "caption": "说明",
+                    "link": "https://example.com"
+                  },
+                  { "url": "/admin-api/infra/file/b.png", "caption": "", "link": "" }
+                ],
+                "autoplay": true,
+                "interval": 4,
+                "height": 260
+              }
+            },
+            {
+              "key": "q1",
+              "type": "color",
+              "title": "颜色",
+              "props": { "defaultValue": "#FF0000", "presets": ["#FF0000", "#00FF00"] }
+            },
+            {
+              "key": "q2",
+              "type": "image_hotspot",
+              "title": "热点",
+              "options": [
+                { "key": "a1", "label": "甲", "x": 0, "y": 0, "w": 50, "h": 100 },
+                { "key": "a2", "label": "乙", "x": 50, "y": 0, "w": 50.01, "h": 100.01 }
+              ],
+              "props": { "image": "https://example.com/map.png", "multiple": true, "minSelect": 1 }
+            },
+            {
+              "key": "q3",
+              "type": "input_text",
+              "title": "条码",
+              "props": { "scanEnabled": true }
+            }
+          ],
+          "logicRules": []
+        },
+        "expected": []
+      },
+      {
+        "desc": "颜色预设色板与扫码开关",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "color",
+              "title": "不是数组",
+              "props": { "presets": "#FF0000" }
+            },
+            {
+              "key": "q2",
+              "type": "color",
+              "title": "超出数量",
+              "props": {
+                "presets": [
+                  "#000001",
+                  "#000002",
+                  "#000003",
+                  "#000004",
+                  "#000005",
+                  "#000006",
+                  "#000007",
+                  "#000008",
+                  "#000009",
+                  "#00000A",
+                  "#00000B",
+                  "#00000C",
+                  "#00000D"
+                ]
+              }
+            },
+            {
+              "key": "q3",
+              "type": "color",
+              "title": "格式",
+              "props": { "presets": ["#FF0000", "#F00"] }
+            },
+            {
+              "key": "q4",
+              "type": "input_text",
+              "title": "开关",
+              "props": { "scanEnabled": "true" }
+            }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题的预设颜色格式不正确",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的预设颜色不能超过 12 个",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 3 题的预设颜色须为 #RRGGBB 格式",
+            "questionKey": "q3"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 4 题的扫码填写开关格式不正确",
+            "questionKey": "q4"
+          }
+        ]
+      },
+      {
+        "desc": "图片热点的底图、坐标与选择数",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "image_hotspot",
+              "title": "没有底图与热区",
+              "options": [],
+              "props": { "image": "" }
+            },
+            {
+              "key": "q2",
+              "type": "image_hotspot",
+              "title": "坐标",
+              "options": [
+                { "key": "a1", "label": "没有坐标" },
+                { "key": "a2", "label": "负数", "x": -1, "y": 0, "w": 10, "h": 10 },
+                { "key": "a3", "label": "起点越界", "x": 0, "y": 100, "w": 10, "h": 10 },
+                { "key": "a4", "label": "宽度为零", "x": 0, "y": 0, "w": 0, "h": 10 },
+                { "key": "a5", "label": "右侧越界", "x": 95, "y": 0, "w": 10, "h": 10 },
+                { "key": "a6", "label": "正确", "x": 90, "y": 90, "w": 10, "h": 10 }
+              ],
+              "props": { "image": "https://example.com/map.png" }
+            },
+            {
+              "key": "q3",
+              "type": "image_hotspot",
+              "title": "多选",
+              "options": [
+                { "key": "b1", "label": "甲", "x": 0, "y": 0, "w": 10, "h": 10, "other": true }
+              ],
+              "props": { "image": "javascript:alert(1)", "multiple": true, "minSelect": 2 }
+            },
+            {
+              "key": "q4",
+              "type": "image_hotspot",
+              "title": "开关",
+              "options": [{ "key": "c1", "label": "甲", "x": 0, "y": 0, "w": 10, "h": 10 }],
+              "props": { "image": "https://example.com/map.png", "multiple": "true" }
+            }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题没有选项",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题的底图为空或地址不正确",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的第 1 个热区位置不正确，请在底图范围内重新框选",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的第 2 个热区位置不正确，请在底图范围内重新框选",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的第 3 个热区位置不正确，请在底图范围内重新框选",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的第 4 个热区位置不正确，请在底图范围内重新框选",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的第 5 个热区位置不正确，请在底图范围内重新框选",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 3 题的最少选择数不能大于选项数",
+            "questionKey": "q3"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 3 题的底图为空或地址不正确",
+            "questionKey": "q3"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 3 题的第 1 个热区不支持补充填写",
+            "questionKey": "q3"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 4 题的多选开关格式不正确",
+            "questionKey": "q4"
+          }
+        ]
+      },
+      {
+        "desc": "图片轮播的图片与播放设置",
+        "schema": {
+          "questions": [
+            { "key": "d1", "type": "carousel", "title": "", "props": { "images": [] } },
+            {
+              "key": "d2",
+              "type": "carousel",
+              "title": "",
+              "props": {
+                "images": [
+                  { "url": "", "caption": "", "link": "javascript:alert(1)" },
+                  {
+                    "url": "//evil.com/a.png",
+                    "caption": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字"
+                  }
+                ],
+                "autoplay": "true",
+                "interval": 1,
+                "height": 260.5
+              }
+            },
+            { "key": "q1", "type": "input_text", "title": "文本" }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "图片轮播没有图片",
+            "questionKey": "d1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "图片轮播的第 1 张图片地址为空或不正确",
+            "questionKey": "d2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "图片轮播的第 1 张图片跳转链接不正确",
+            "questionKey": "d2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "图片轮播的第 2 张图片地址为空或不正确",
+            "questionKey": "d2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "图片轮播的第 2 张图片说明不能超过 100 个字",
+            "questionKey": "d2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "图片轮播的自动轮播格式不正确",
+            "questionKey": "d2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "图片轮播的切换间隔须为 2 到 30 的整数",
+            "questionKey": "d2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "图片轮播的高度须为 120 到 600 的整数",
+            "questionKey": "d2"
+          }
+        ]
       }
     ],
     "types": [
@@ -5885,6 +6389,19 @@
           { "key": "q_1", "type": "input_id_card", "title": "身份证", "required": false }
         ],
         "answers": { "q_1": "11010519491231002X" }
+      },
+      {
+        "type": "color",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "color",
+            "title": "颜色选择",
+            "required": false,
+            "props": { "presets": ["#FF0000", "#00FF00"] }
+          }
+        ],
+        "answers": { "q_1": "#FF0000" }
       },
       {
         "type": "multi_blank",
@@ -5984,6 +6501,23 @@
           }
         ],
         "answers": { "q_1": { "keys": ["o_2"] } }
+      },
+      {
+        "type": "image_hotspot",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "image_hotspot",
+            "title": "图片热点",
+            "required": false,
+            "options": [
+              { "key": "o_2", "label": "热区 1", "x": 10.5, "y": 12.25, "w": 30.5, "h": 25.75 },
+              { "key": "o_3", "label": "热区 2", "x": 50.5, "y": 12.25, "w": 30.5, "h": 25.75 }
+            ],
+            "props": { "image": "https://example.com/files/map.png", "multiple": true }
+          }
+        ],
+        "answers": { "q_1": { "keys": ["o_2", "o_3"] } }
       },
       {
         "type": "boolean",
@@ -6527,6 +7061,29 @@
             "type": "description",
             "title": "",
             "props": { "content": "请输入说明内容", "divider": false }
+          }
+        ],
+        "answers": {}
+      },
+      {
+        "type": "carousel",
+        "questions": [
+          {
+            "key": "q_1",
+            "type": "carousel",
+            "title": "",
+            "props": {
+              "images": [
+                {
+                  "url": "https://example.com/files/a.png",
+                  "caption": "说明",
+                  "link": "https://example.com"
+                }
+              ],
+              "autoplay": true,
+              "interval": 4,
+              "height": 260
+            }
           }
         ],
         "answers": {}

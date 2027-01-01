@@ -44,6 +44,16 @@ public class SurveyUrlUtils {
     private static final String DATA_URL_TEMPLATE = "{}/survey/survey/detail?id={}&tab=data";
 
     /**
+     * 判断地址能否用于页面中的图片或跳转链接：只允许 http(s) 地址与站内相对地址，禁止 javascript: 等协议
+     *
+     * @param url 地址
+     * @return 是否安全；地址为空时返回 false
+     */
+    public static boolean isSafeUrl(String url) {
+        return HttpUtils.isHttpOrRelativeUrl(url);
+    }
+
+    /**
      * 构建公开填报页的地址
      *
      * @param baseUrl 管理后台地址

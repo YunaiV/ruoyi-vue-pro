@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.survey.framework.engine.core.answer;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyEvaluateResult;
 import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyLogicEngine;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
@@ -244,6 +245,112 @@ public class SurveyAnswerEngineTest {
                 SurveyAnswerEngine.getAnswerKeys(question, newMap("value", new BigDecimal("1"), "reason", "说明")));
         assertEquals(Collections.singletonList("1"), SurveyAnswerEngine.getAnswerKeys(question, new BigDecimal("1")));
         assertTrue(SurveyAnswerEngine.getAnswerKeys(question, null).isEmpty());
+    }
+
+    @Test
+    public void testColor() {
+        // 准备参数
+        SurveyQuestion question = new SurveyQuestion().setKey("q1").setType("color").setTitle("颜色").setRequired(true);
+
+        // 调用，并断言：去首尾空白并转大写，3 位缩写补齐为 6 位
+        assertEquals("#FF0000", clean(question, " #ff0000 ").get("q1"));
+        assertEquals("#FF00AA", clean(question, "#f0a").get("q1"));
+        assertTrue(validate(question, "#f0a").isEmpty());
+
+        // 调用，并断言：格式不正确
+        for (String value : Arrays.asList("red", "FF0000", "#FF00", "#GG0000", "#FF0000FF", "rgb(255, 0, 0)")) {
+            List<SurveyAnswerError> errors = validate(question, value);
+            assertEquals(1, errors.size(), value);
+            assertEquals("FORMAT", errors.get(0).getCode(), value);
+        }
+
+        // 调用，并断言：没有作答
+        assertEquals("REQUIRED", validate(question, " ").get(0).getCode());
+    }
+
+    @Test
+    public void testColor_defaultValue() {
+        // 准备参数
+        SurveyQuestion question = new SurveyQuestion().setKey("q1").setType("color").setTitle("颜色");
+
+        // 调用，并断言：未设置与格式正确
+        assertTrue(SurveyAnswerEngine.validateDefaultValue(question).isEmpty());
+        assertTrue(SurveyAnswerEngine.validateDefaultValue(
+                question.setProps(newMap("defaultValue", "#FF0000"))).isEmpty());
+
+        // 调用，并断言：格式不正确
+        List<SurveyAnswerError> errors = SurveyAnswerEngine.validateDefaultValue(
+                question.setProps(newMap("defaultValue", "red")));
+        assertEquals(1, errors.size());
+        assertEquals("FORMAT", errors.get(0).getCode());
+    }
+
+    @Test
+    public void testImageHotspot_radio() {
+        // 准备参数：没有设置 multiple 时为单选
+        SurveyQuestion question = buildHotspot(newMap("image", "https://www.iocoder.cn/map.png"));
+
+        // 调用，并断言：单选保留最先选中的一项；无效热区被剔除，不保存补充内容
+        assertEquals(newMap("keys", Collections.singletonList("b")),
+                clean(question, newMap("keys", Arrays.asList("b", "a"))).get("q1"));
+        assertEquals(newMap("keys", Collections.singletonList("a")),
+                clean(question, newMap("keys", Arrays.asList("z", "a"), "texts", newMap("a", "补充"))).get("q1"));
+        assertNull(clean(question, newMap("keys", Collections.singletonList("z"))).get("q1"));
+
+        // 调用，并断言：只能选择 1 项
+        assertTrue(validate(question, newMap("keys", Collections.singletonList("a"))).isEmpty());
+        assertEquals("COUNT", validate(question, newMap("keys", Arrays.asList("a", "b"))).get(0).getCode());
+        assertEquals("OPTION", validate(question, newMap("keys", Collections.singletonList("z"))).get(0).getCode());
+    }
+
+    @Test
+    public void testImageHotspot_checkbox() {
+        // 准备参数
+        SurveyQuestion question = buildHotspot(newMap("multiple", true, "minSelect", 2, "maxSelect", 2));
+
+        // 调用，并断言：按热区的顺序保存
+        Map<String, Object> answers = clean(question, newMap("keys", Arrays.asList("c", "a")));
+        assertEquals(newMap("keys", Arrays.asList("a", "c")), answers.get("q1"));
+
+        // 调用，并断言：检查选择数
+        assertTrue(validate(question, newMap("keys", Arrays.asList("c", "a"))).isEmpty());
+        assertEquals("COUNT", validate(question, newMap("keys", Collections.singletonList("a"))).get(0).getCode());
+        assertEquals("COUNT", validate(question, newMap("keys", Arrays.asList("a", "b", "c"))).get(0).getCode());
+
+        // 调用，并断言：每个选中的热区投影为一行
+        List<SurveyItem> items = SurveyItemProjector.project(
+                new SurveySchema().setQuestions(Collections.singletonList(question)), answers);
+        assertEquals(Arrays.asList("a", "c"), convertList(items, SurveyItem::getValue));
+    }
+
+    @Test
+    public void testInputText_scanEnabled() {
+        // 准备参数
+        SurveyQuestion question = new SurveyQuestion().setKey("q1").setType("input_text").setTitle("条码")
+                .setProps(newMap("scanEnabled", true, "maxLength", 13));
+
+        // 调用，并断言：识别结果按单行文本保存与校验
+        assertEquals("6901234567892", clean(question, "6901234567892").get("q1"));
+        assertTrue(validate(question, "6901234567892").isEmpty());
+        assertEquals("LENGTH", validate(question, "https://www.iocoder.cn").get(0).getCode());
+    }
+
+    private static SurveyQuestion buildHotspot(Map<String, Object> props) {
+        return new SurveyQuestion().setKey("q1").setType("image_hotspot").setTitle("热点").setProps(props)
+                .setOptions(convertList(Arrays.asList("a", "b", "c"), key -> new SurveyOption().setKey(key).setLabel(key)
+                        .setX(0D).setY(0D).setW(10D).setH(10D)));
+    }
+
+    private static Map<String, Object> clean(SurveyQuestion question, Object answer) {
+        SurveySchema schema = new SurveySchema().setQuestions(Collections.singletonList(question));
+        Map<String, Object> answers = newMap(question.getKey(), answer);
+        return SurveyAnswerEngine.clean(schema, SurveyLogicEngine.evaluate(schema, answers), answers);
+    }
+
+    private static List<SurveyAnswerError> validate(SurveyQuestion question, Object answer) {
+        SurveySchema schema = new SurveySchema().setQuestions(Collections.singletonList(question));
+        Map<String, Object> answers = newMap(question.getKey(), answer);
+        return SurveyAnswerEngine.validate(schema, SurveyLogicEngine.evaluate(schema, answers), answers);
     }
 
     private Map<String, Object> clean(Map<String, Object> answers) {

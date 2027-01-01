@@ -35,6 +35,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyRandomNum
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyHttpOptionUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyUrlUtils;
 import lombok.experimental.UtilityClass;
 
 import java.math.BigDecimal;
@@ -116,6 +117,22 @@ public class SurveySchemaChecker {
      * 选项说明的最大码点数
      */
     private static final int MAX_OPTION_DESCRIPTION_LENGTH = 200;
+    /**
+     * 颜色选择题预设色板的数量上限
+     */
+    private static final int MAX_COLOR_PRESETS = 12;
+    /**
+     * 热区右边界、下边界的最大百分比；略大于 100，兼容坐标取整产生的误差
+     */
+    private static final double MAX_HOTSPOT_EDGE = 100.01;
+    /**
+     * 图片轮播的图片数量上限
+     */
+    private static final int MAX_CAROUSEL_IMAGES = 10;
+    /**
+     * 轮播图片说明的最大码点数
+     */
+    private static final int MAX_CAROUSEL_CAPTION_LENGTH = 100;
 
     /**
      * 检查问卷内容
@@ -167,6 +184,9 @@ public class SurveySchemaChecker {
             if (Boolean.TRUE.equals(question.getRequired())) {
                 context.addQuestionItem(CODE_STRUCTURE, index, "不收集答案，不能设为必填");
             }
+            if (type == SurveyQuestionTypeEnum.CAROUSEL) {
+                checkCarousel(context, index, question);
+            }
             return;
         }
         if (isBlankTitle(question.getTitle())) {
@@ -180,6 +200,38 @@ public class SurveySchemaChecker {
         if (type == SurveyQuestionTypeEnum.SUBFORM) {
             checkChildren(context, index, question, optionKeys);
         }
+    }
+
+    /**
+     * 检查图片轮播的图片、切换间隔与高度
+     */
+    private static void checkCarousel(CheckContext context, int index, SurveyQuestion question) {
+        // 1. 图片
+        List<Object> images = asList(getProp(question, PROP_IMAGES));
+        if (images.isEmpty()) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "没有图片");
+        } else if (images.size() > MAX_CAROUSEL_IMAGES) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "最多包含 " + MAX_CAROUSEL_IMAGES + " 张图片");
+        }
+        for (int i = 0; i < images.size(); i++) {
+            Map<String, Object> image = asMap(images.get(i));
+            String name = "的第 " + (i + 1) + " 张图片";
+            if (!SurveyUrlUtils.isSafeUrl(toText(image.get("url")))) {
+                context.addQuestionItem(CODE_STRUCTURE, index, name + "地址为空或不正确");
+            }
+            String link = toText(image.get("link"));
+            if (!link.isEmpty() && !SurveyUrlUtils.isSafeUrl(link)) {
+                context.addQuestionItem(CODE_STRUCTURE, index, name + "跳转链接不正确");
+            }
+            if (getPlainLength(image.get("caption")) > MAX_CAROUSEL_CAPTION_LENGTH) {
+                context.addQuestionItem(CODE_STRUCTURE, index,
+                        name + "说明不能超过 " + MAX_CAROUSEL_CAPTION_LENGTH + " 个字");
+            }
+        }
+        // 2. 播放设置
+        checkBooleanProp(context, index, question, "autoplay", "自动轮播");
+        checkIntegerRange(context, index, question, "interval", 2, 30, "切换间隔");
+        checkIntegerRange(context, index, question, "height", 120, 600, "高度");
     }
 
     /**
@@ -404,7 +456,7 @@ public class SurveySchemaChecker {
         checkLimitProps(context, index, question, "minLength", "maxLength", "字数");
         checkLimitProps(context, index, question, "minSelect", "maxSelect", "选择数");
         checkLimitProps(context, index, question, "minRows", "maxRows", "行数");
-        if (type.isMultiChoice() && !isOptionUnresolved(question)
+        if (isMultiChoice(question) && !isOptionUnresolved(question)
                 && getIntProp(question, "minSelect", 0) > CollUtil.size(question.getOptions())) {
             context.addQuestionItem(CODE_STRUCTURE, index, "的最少选择数不能大于选项数");
         }
@@ -429,6 +481,15 @@ public class SurveySchemaChecker {
         }
         if (type == SurveyQuestionTypeEnum.INPUT_TEXT || type == SurveyQuestionTypeEnum.INPUT_TEXTAREA) {
             checkPattern(context, index, question);
+        }
+        if (type == SurveyQuestionTypeEnum.INPUT_TEXT) {
+            checkBooleanProp(context, index, question, PROP_SCAN_ENABLED, "扫码填写开关");
+        }
+        if (type == SurveyQuestionTypeEnum.COLOR) {
+            checkColorPresets(context, index, question);
+        }
+        if (type == SurveyQuestionTypeEnum.IMAGE_HOTSPOT) {
+            checkHotspot(context, index, question);
         }
         if (type.isCarrySource()) {
             checkOtherProps(context, index, question);
@@ -466,6 +527,55 @@ public class SurveySchemaChecker {
             context.addQuestionItem(CODE_STRUCTURE, index,
                     "的正则提示不能超过 " + SurveyPatternUtils.MAX_PATTERN_MESSAGE_LENGTH + " 个字");
         }
+    }
+
+    /**
+     * 检查颜色选择题的预设色板
+     */
+    private static void checkColorPresets(CheckContext context, int index, SurveyQuestion question) {
+        Object presets = getProp(question, PROP_PRESETS);
+        if (presets != null && !(presets instanceof Collection)) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的预设颜色格式不正确");
+            return;
+        }
+        List<Object> colors = asList(presets);
+        if (colors.size() > MAX_COLOR_PRESETS) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的预设颜色不能超过 " + MAX_COLOR_PRESETS + " 个");
+        }
+        if (CollUtil.contains(colors, color -> !SurveyFormatUtils.isColor(toText(color)))) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的预设颜色须为 #RRGGBB 格式");
+        }
+    }
+
+    /**
+     * 检查图片热点的底图与热区
+     */
+    private static void checkHotspot(CheckContext context, int index, SurveyQuestion question) {
+        if (!SurveyUrlUtils.isSafeUrl(toText(getProp(question, PROP_IMAGE)))) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的底图为空或地址不正确");
+        }
+        checkBooleanProp(context, index, question, PROP_MULTIPLE, "多选开关");
+        List<SurveyOption> options = CollUtil.emptyIfNull(question.getOptions());
+        for (int i = 0; i < options.size(); i++) {
+            String name = "的第 " + (i + 1) + " 个热区";
+            if (!isHotspotAreaValid(options.get(i))) {
+                context.addQuestionItem(CODE_STRUCTURE, index, name + "位置不正确，请在底图范围内重新框选");
+            }
+            if (Boolean.TRUE.equals(options.get(i).getOther())) {
+                context.addQuestionItem(CODE_STRUCTURE, index, name + "不支持补充填写");
+            }
+        }
+    }
+
+    /**
+     * 判断热区的坐标是否完整，且位于底图范围内
+     */
+    private static boolean isHotspotAreaValid(SurveyOption option) {
+        return !ArrayUtil.hasNull(option.getX(), option.getY(), option.getW(), option.getH())
+                && option.getX() >= 0 && option.getX() < 100 && option.getY() >= 0 && option.getY() < 100
+                && option.getW() > 0 && option.getH() > 0
+                && option.getX() + option.getW() <= MAX_HOTSPOT_EDGE
+                && option.getY() + option.getH() <= MAX_HOTSPOT_EDGE;
     }
 
     /**
@@ -543,6 +653,28 @@ public class SurveySchemaChecker {
         }
         BigDecimal value = getDecimalProp(question, name);
         return value != null && value.stripTrailingZeros().scale() <= 0;
+    }
+
+    /**
+     * 检查整数属性的取值范围，未设置时不检查
+     */
+    private static void checkIntegerRange(CheckContext context, int index, SurveyQuestion question, String propName,
+                                          int min, int max, String name) {
+        int value = getIntProp(question, propName, min);
+        if (!isIntegerProp(question, propName) || value < min || value > max) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的" + name + "须为 " + min + " 到 " + max + " 的整数");
+        }
+    }
+
+    /**
+     * 检查开关属性的类型，未设置时不检查
+     */
+    private static void checkBooleanProp(CheckContext context, int index, SurveyQuestion question, String propName,
+                                         String name) {
+        Object value = getProp(question, propName);
+        if (value != null && !(value instanceof Boolean)) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的" + name + "格式不正确");
+        }
     }
 
     /**

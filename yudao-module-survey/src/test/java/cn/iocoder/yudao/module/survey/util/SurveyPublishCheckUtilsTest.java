@@ -132,6 +132,22 @@ public class SurveyPublishCheckUtilsTest {
     }
 
     @Test
+    public void testCheck_sensitiveWordImage() {
+        // 准备参数：第 2 张图片的说明包含敏感词
+        SurveyQuestion carousel = buildQuestion("carousel").setTitle("").setProps(MapUtil.of("images", Arrays.asList(
+                MapUtil.of("url", "https://www.iocoder.cn/a.png"),
+                MapUtil.builder("url", "https://www.iocoder.cn/b.png").put("caption", "兼职刷单").build())));
+
+        // 调用，并断言：图片轮播的图片说明
+        assertEquals(Collections.singletonList(new SurveyCheckItem().setCode("E11").setTarget("question")
+                .setQuestionKey("q_question").setMessage("图片轮播包含敏感词：刷单")), check(buildSurvey(carousel)));
+
+        // 调用，并断言：图片热点的热区名称
+        assertQuestionHit(buildQuestion("image_hotspot").setOptions(Collections.singletonList(
+                new SurveyOption().setKey("o_1").setLabel("刷单"))));
+    }
+
+    @Test
     public void testCheck_dictOption() {
         // 准备参数：字典值为数字，且两道题绑定同一字典
         SurveyQuestion first = buildDictQuestion("q_a").setOptions(Arrays.asList(

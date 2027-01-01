@@ -266,6 +266,42 @@ public class SurveyAnswerImportUtilsTest {
                 SurveyAnswerImportUtils.buildHintRow(Collections.singletonMap("1. 月份", month)));
     }
 
+    @Test
+    public void testParseAnswer_color() {
+        // 准备参数
+        SurveyQuestion color = question("q", "color", "颜色");
+
+        // 调用，并断言：内容由归一化统一写法
+        assertEquals("#FF0000", SurveyAnswerImportUtils.parseAnswer(color, "#FF0000"));
+
+        // 调用，并断言：填写说明
+        assertEquals(Collections.singletonList("【填写说明】选填；填写 # 开头的 6 位十六进制色值，例如 #FF0000"),
+                SurveyAnswerImportUtils.buildHintRow(Collections.singletonMap("1. 颜色", color)));
+    }
+
+    @Test
+    public void testParseAnswer_imageHotspot() {
+        // 准备参数
+        SurveyQuestion radio = question("q", "image_hotspot", "区域")
+                .setOptions(Arrays.asList(option("a", "大厅"), option("b", "走廊")));
+        SurveyQuestion checkbox = question("q", "image_hotspot", "区域").setProps(map("multiple", true))
+                .setOptions(Arrays.asList(option("a", "大厅"), option("b", "走廊")));
+
+        // 调用，并断言：按热区名称识别
+        assertEquals(map("keys", Collections.singletonList("b")), SurveyAnswerImportUtils.parseAnswer(radio, "走廊"));
+        assertEquals(map("keys", Arrays.asList("a", "b")), SurveyAnswerImportUtils.parseAnswer(checkbox, "大厅，走廊"));
+
+        // 调用，并断言异常：热区不存在
+        assertServiceException(() -> SurveyAnswerImportUtils.parseAnswer(radio, "餐厅"),
+                ANSWER_INVALID, "「区域」的选项「餐厅」不存在");
+
+        // 调用，并断言：填写说明由题目的多选开关决定
+        assertEquals(Collections.singletonList("【填写说明】选填；单选，填写选项文案：大厅、走廊"),
+                SurveyAnswerImportUtils.buildHintRow(Collections.singletonMap("1. 区域", radio)));
+        assertEquals(Collections.singletonList("【填写说明】选填；多选，用逗号分隔：大厅、走廊"),
+                SurveyAnswerImportUtils.buildHintRow(Collections.singletonMap("1. 区域", checkbox)));
+    }
+
     private static SurveyQuestion buildChoiceQuestion(String type) {
         SurveyOption other = option("o", "其他").setOther(true);
         return question("q", type, "颜色").setOptions(Arrays.asList(

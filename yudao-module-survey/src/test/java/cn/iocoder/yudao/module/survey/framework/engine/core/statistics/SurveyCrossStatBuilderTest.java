@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.survey.framework.engine.core.statistics;
 
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyCrossStatRespVO;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyItem;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
 import org.junit.jupiter.api.Test;
@@ -143,6 +144,24 @@ public class SurveyCrossStatBuilderTest {
                         row.getCells().get(i).getCount());
             }
         }
+    }
+
+    @Test
+    public void testBuild_imageHotspot() {
+        // 准备参数
+        Map<String, SurveyMergedQuestionRespBO> questionMap = buildQuestionMap();
+        questionMap.get("q_1").getQuestion().setType("image_hotspot").setOptions(Arrays.asList(
+                new SurveyOption().setKey("a").setLabel("大厅"), new SurveyOption().setKey("b").setLabel("走廊")));
+        SurveyCrossStatBuilder builder = new SurveyCrossStatBuilder(questionMap, false, "q_1", "q_2");
+        builder.add(buildItems(Arrays.asList("a", "b"), Collections.singleton("1")));
+        builder.add(buildItems(Collections.singleton("b"), Collections.singleton("2")));
+
+        // 调用
+        SurveyCrossStatRespVO respVO = build(builder);
+        // 断言：每个热区为一行
+        assertEquals(2, respVO.getSampleCount());
+        assertEquals(Arrays.asList("a", "b"), convertList(respVO.getRows(), SurveyCrossStatRespVO.Row::getKey));
+        assertEquals(Arrays.asList(1L, 2L), convertList(respVO.getRows(), SurveyCrossStatRespVO.Row::getTotal));
     }
 
     private static SurveyCrossStatRespVO build(SurveyCrossStatBuilder builder) {

@@ -249,11 +249,26 @@ public class SurveyContentUtils {
             question.setOptionSource(null).setOptionDictType(null).setOptionHttp(null);
             cleanOptions(question.getOptions());
         }
+        validateImages(question);
         cleanAxes(question.getRows());
         cleanAxes(question.getCols());
         cleanAxes(question.getBlanks());
         for (SurveyQuestion item : CollUtil.emptyIfNull(question.getChildren())) {
             cleanQuestion(item, true);
+        }
+    }
+
+    /**
+     * 校验图片热点的底图、图片轮播的图片地址；跳转链接由用户手工输入，编辑中可能不完整，发布时才检查
+     */
+    private static void validateImages(SurveyQuestion question) {
+        if (IMAGE_HOTSPOT.getType().equals(question.getType())) {
+            validateUrl(SurveyValueUtils.toText(SurveyValueUtils.getProp(question, SurveyValueUtils.PROP_IMAGE)));
+        }
+        if (CAROUSEL.getType().equals(question.getType())) {
+            for (Object image : SurveyValueUtils.asList(SurveyValueUtils.getProp(question, SurveyValueUtils.PROP_IMAGES))) {
+                validateUrl(SurveyValueUtils.toText(SurveyValueUtils.asMap(image).get("url")));
+            }
         }
     }
 

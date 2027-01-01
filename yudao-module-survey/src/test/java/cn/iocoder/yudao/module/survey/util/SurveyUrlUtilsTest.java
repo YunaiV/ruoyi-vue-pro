@@ -4,7 +4,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import java.util.Arrays;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * {@link SurveyUrlUtils} 的单元测试类
@@ -36,6 +38,22 @@ public class SurveyUrlUtilsTest {
         // 调用，并断言
         assertEquals("https://www.iocoder.cn/survey/survey/detail?id=1024&tab=data",
                 SurveyUrlUtils.buildDataUrl("https://www.iocoder.cn/", 1024L));
+    }
+
+    @Test
+    public void testIsSafeUrl() {
+        // 调用，并断言：网址与站内地址
+        for (String url : Arrays.asList("https://www.iocoder.cn/a.png", "http://127.0.0.1:48080/a.png?b=1",
+                "/admin-api/infra/file/4/get/a.png")) {
+            assertTrue(SurveyUrlUtils.isSafeUrl(url), url);
+        }
+
+        // 调用，并断言：危险协议、省略协议的外部地址，以及包含空白、引号的地址
+        for (String url : Arrays.asList(null, "", "javascript:alert(1)", "JavaScript:alert(1)", " javascript:alert(1)",
+                "data:text/html,<script>alert(1)</script>", "vbscript:msgbox(1)", "//evil.com/a.png", "a.png",
+                "https://www.iocoder.cn/a b.png", "https://www.iocoder.cn/\"onerror=alert(1)")) {
+            assertFalse(SurveyUrlUtils.isSafeUrl(url), url);
+        }
     }
 
     @ParameterizedTest

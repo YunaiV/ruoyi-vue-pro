@@ -37,6 +37,22 @@ public class SurveyOption {
      */
     private Boolean exclusive;
     /**
+     * 热区左上角的横坐标，占底图宽度的百分比；x、y、w、h 仅用于图片热点
+     */
+    private Double x;
+    /**
+     * 热区左上角的纵坐标，占底图高度的百分比
+     */
+    private Double y;
+    /**
+     * 热区宽度，占底图宽度的百分比
+     */
+    private Double w;
+    /**
+     * 热区高度，占底图高度的百分比
+     */
+    private Double h;
+    /**
      * 级联下级选项
      */
     private List<SurveyOption> children;

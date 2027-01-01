@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.survey.framework.engine.core.statistics;
 
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyQuestionStatRespVO;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyItemProjector;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils;
@@ -94,6 +95,29 @@ public class SurveyQuestionStatBuilderTest {
         assertEquals(Arrays.asList("张三（新）", "李四"),
                 convertList(stat.getOptions(), SurveyQuestionStatRespVO.Option::getLabel));
         assertEquals(Arrays.asList(2L, 1L), convertList(stat.getOptions(), SurveyQuestionStatRespVO.Option::getCount));
+    }
+
+    @Test
+    public void testBuild_imageHotspot() {
+        // 准备参数
+        SurveyQuestion question = new SurveyQuestion().setKey("q_1").setType("image_hotspot").setTitle("热点")
+                .setProps(newMap("multiple", true)).setOptions(Arrays.asList(
+                        new SurveyOption().setKey("a").setLabel("大厅"), new SurveyOption().setKey("b").setLabel("走廊"),
+                        new SurveyOption().setKey("c").setLabel("餐厅")));
+        SurveySchema schema = new SurveySchema().setQuestions(Collections.singletonList(question));
+        SurveyQuestionStatBuilder builder = new SurveyQuestionStatBuilder(Collections.singletonList(
+                new SurveyMergedQuestionRespBO().setQuestion(question).setRemoved(false)), Collections.emptySet());
+        builder.add(SurveyItemProjector.project(schema, newMap("q_1", newMap("keys", Arrays.asList("a", "b")))));
+        builder.add(SurveyItemProjector.project(schema, newMap("q_1", newMap("keys", Collections.singletonList("b")))));
+
+        // 调用
+        SurveyQuestionStatRespVO stat = builder.build().get(0);
+        // 断言：按热区统计选择人数
+        assertEquals("CHOICE", stat.getCard());
+        assertEquals(2L, stat.getAnswerCount());
+        assertEquals(Arrays.asList("大厅", "走廊", "餐厅"),
+                convertList(stat.getOptions(), SurveyQuestionStatRespVO.Option::getLabel));
+        assertEquals(Arrays.asList(1L, 2L, 0L), convertList(stat.getOptions(), SurveyQuestionStatRespVO.Option::getCount));
     }
 
     /**

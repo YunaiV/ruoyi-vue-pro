@@ -369,7 +369,7 @@ public class SurveyScoreEngine {
             case MODE_NUMBER_VALUE:
                 return isNumberQuestion(question) ? getNumberRange(question, item) : newScore();
             case MODE_OPTION_SUM:
-                return type.isChoice() ? getKeysRange(item, getOptionKeys(question.getOptions()), type.isMultiChoice())
+                return type.isChoice() ? getKeysRange(item, getOptionKeys(question.getOptions()), isMultiChoice(question))
                         : newScore();
             case MODE_MATRIX_ROW:
                 BigDecimal[] row;

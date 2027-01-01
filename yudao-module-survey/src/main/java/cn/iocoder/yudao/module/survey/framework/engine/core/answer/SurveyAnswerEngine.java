@@ -197,7 +197,7 @@ public class SurveyAnswerEngine {
             if (type != null && (type.isNumber() || type == SurveyQuestionTypeEnum.FORMULA)) {
                 BigDecimal number = toDecimal(item);
                 key = number != null ? formatNumber(number) : item;
-            } else if (type != null && type.isPii()) {
+            } else if (type != null && (type.isPii() || type == SurveyQuestionTypeEnum.COLOR)) {
                 key = SurveyAnswerNormalizer.normalizeText(question.getType(), item);
             }
             if (key != null && !keys.contains(key)) {

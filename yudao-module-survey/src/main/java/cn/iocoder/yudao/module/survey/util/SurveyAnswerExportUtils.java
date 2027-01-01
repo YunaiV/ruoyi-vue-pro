@@ -242,6 +242,13 @@ public class SurveyAnswerExportUtils {
                         addSingle(question, QuestionColumnBuilder::getChoiceValue);
                     }
                     break;
+                case IMAGE_HOTSPOT:
+                    if (expandMultiple && SurveyValueUtils.isMultiChoice(question)) {
+                        addMultipleChoice(merged);
+                    } else {
+                        addSingle(question, QuestionColumnBuilder::getChoiceValue);
+                    }
+                    break;
                 case RATE:
                 case SCALE:
                 case NPS:

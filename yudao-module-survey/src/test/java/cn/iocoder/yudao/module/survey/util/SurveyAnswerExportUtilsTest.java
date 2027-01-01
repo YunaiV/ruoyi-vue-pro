@@ -162,6 +162,36 @@ public class SurveyAnswerExportUtilsTest {
     }
 
     @Test
+    public void testBuildRow_colorAndHotspot() {
+        // 准备参数：颜色、单选热点与多选热点
+        List<SurveyOption> options = Arrays.asList(new SurveyOption().setKey("a").setLabel("大厅"),
+                new SurveyOption().setKey("b").setLabel("走廊"));
+        List<SurveyQuestion> questions = Arrays.asList(
+                new SurveyQuestion().setKey("q_1").setType("color").setTitle("颜色"),
+                new SurveyQuestion().setKey("q_2").setType("image_hotspot").setTitle("单选热点").setOptions(options),
+                new SurveyQuestion().setKey("q_3").setType("image_hotspot").setTitle("多选热点").setOptions(options)
+                        .setProps(map("multiple", true)));
+        Map<String, SurveyQuestion> questionMap = new HashMap<>();
+        questions.forEach(question -> questionMap.put(question.getKey(), question));
+        List<SurveyMergedQuestionRespBO> mergedQuestions = convertList(questions,
+                question -> new SurveyMergedQuestionRespBO().setQuestion(question).setRemoved(false));
+        SurveyAnswerRespVO answer = new SurveyAnswerRespVO().setAnswers(
+                map("q_1", "#FF0000", "q_2", choice("b"), "q_3", choice("a", "b")));
+
+        // 调用，并断言：颜色导出色值，热点导出热区名称
+        assertEquals(Arrays.asList("#FF0000", "走廊", "大厅，走廊"),
+                SurveyAnswerExportUtils.buildRow(answer, Collections.emptyList(), SurveyAnswerExportUtils
+                        .buildQuestionColumns(mergedQuestions, false, null), questionMap, Collections.emptyMap()));
+
+        // 调用，并断言：多选拆列时，只有多选热点按热区拆开
+        assertEquals(Arrays.asList("#FF0000", "走廊", BigDecimal.ZERO, BigDecimal.ONE),
+                SurveyAnswerExportUtils.buildRow(answer.setAnswers(
+                        map("q_1", "#FF0000", "q_2", choice("b"), "q_3", choice("b"))), Collections.emptyList(),
+                        SurveyAnswerExportUtils.buildQuestionColumns(mergedQuestions, true, null), questionMap,
+                        Collections.emptyMap()));
+    }
+
+    @Test
     public void testGetOptionScoreMap_disabled() {
         // 准备参数
         SurveySchema schema = buildScoreSchema();

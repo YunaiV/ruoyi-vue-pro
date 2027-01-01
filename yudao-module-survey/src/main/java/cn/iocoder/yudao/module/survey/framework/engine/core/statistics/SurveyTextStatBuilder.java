@@ -136,7 +136,7 @@ public class SurveyTextStatBuilder {
     }
 
     /**
-     * 累计一题的高频词，只统计文本题与填空题的文本项；填空题逐项统计，不包含填空项名称
+     * 累计一题的高频词，只统计文本题、颜色选择题与填空题的文本项；填空题逐项统计，不包含填空项名称
      */
     private void addWords(SurveyQuestion question, Object value) {
         SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
@@ -145,6 +145,10 @@ public class SurveyTextStatBuilder {
             if (!"url".equals(SurveyValueUtils.getProp(question, "format"))) {
                 addWords(SurveyValueUtils.toText(value));
             }
+            return;
+        }
+        if (type == SurveyQuestionTypeEnum.COLOR) {
+            addWords(SurveyValueUtils.toText(value));
             return;
         }
         if (type == SurveyQuestionTypeEnum.MULTI_BLANK || type == SurveyQuestionTypeEnum.HORZ_BLANK) {

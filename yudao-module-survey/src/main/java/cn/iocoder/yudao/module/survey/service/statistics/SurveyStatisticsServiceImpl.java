@@ -332,8 +332,8 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
         for (SurveySchema schema : versionService.getSchemaList(surveyId)) {
             SurveySchemaUtils.getQuestionMap(schema).forEach((key, question) -> {
                 SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
-                if (type != null && (type.isMultiChoice() || (type.isOrganizationSelect()
-                        && SurveyValueUtils.isTrueProp(question, SurveyValueUtils.PROP_MULTIPLE)))) {
+                if (SurveyValueUtils.isMultiChoice(question) || (type != null && type.isOrganizationSelect()
+                        && SurveyValueUtils.isTrueProp(question, SurveyValueUtils.PROP_MULTIPLE))) {
                     keys.add(key);
                 }
             });

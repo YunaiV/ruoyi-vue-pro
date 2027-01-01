@@ -11,7 +11,7 @@ import java.util.List;
 import static cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum.*;
 
 /**
- * 分题统计卡片枚举，45 种可作答题型各归入一类；未归类的题型是版式元素，没有答案
+ * 分题统计卡片枚举，47 种可作答题型各归入一类；未归类的题型是版式元素，没有答案
  *
  * @author 芋道源码
  */
@@ -22,7 +22,7 @@ public enum SurveyStatCardEnum {
     /**
      * 选择：各选项频次与作答人数占比
      */
-    CHOICE(Arrays.asList(RADIO, CHECKBOX, IMAGE_RADIO, IMAGE_CHECKBOX, BOOLEAN,
+    CHOICE(Arrays.asList(RADIO, CHECKBOX, IMAGE_RADIO, IMAGE_CHECKBOX, IMAGE_HOTSPOT, BOOLEAN,
             SELECT_RADIO, SELECT_CHECKBOX, CASCADER, USER_SELECT, DEPT_SELECT)),
     /**
      * 矩阵：行列交叉频次与行均分
@@ -44,7 +44,7 @@ public enum SurveyStatCardEnum {
     /**
      * 列表：最近的作答内容
      */
-    LIST(Arrays.asList(INPUT_TEXT, INPUT_TEXTAREA, INPUT_MOBILE, INPUT_EMAIL, INPUT_ID_CARD,
+    LIST(Arrays.asList(INPUT_TEXT, INPUT_TEXTAREA, INPUT_MOBILE, INPUT_EMAIL, INPUT_ID_CARD, COLOR,
             MULTI_BLANK, HORZ_BLANK, ADDRESS, DATE, TIME, DATE_RANGE,
             MATRIX_INPUT, MATRIX_MIXED, MATRIX_AUTO, SUBFORM,
             BOOKING, RANDOM_NUMBER, UPLOAD, SIGNATURE, LOCATION));

@@ -164,7 +164,7 @@ public class SurveyAnswerValidator {
         // 2. 已答：按题型校验
         List<String> options = optionKeys != null ? optionKeys : getOptionKeys(question.getOptions());
         if (type.isChoice()) {
-            validateChoice(question, type, raw, options, location);
+            validateChoice(question, raw, options, location);
             return;
         }
         if (type == SurveyQuestionTypeEnum.RATE || type == SurveyQuestionTypeEnum.NPS) {
@@ -278,6 +278,9 @@ public class SurveyAnswerValidator {
             case INPUT_ID_CARD:
                 valid = isIdCard(text);
                 break;
+            case COLOR:
+                valid = isColor(text);
+                break;
             default:
                 if (FORMAT_URL.equals(getProp(question, "format"))) {
                     valid = isUrl(text);
@@ -285,6 +288,9 @@ public class SurveyAnswerValidator {
         }
         if (!valid) {
             addError("FORMAT", INVALID_FORMAT, location);
+            return;
+        }
+        if (type == SurveyQuestionTypeEnum.COLOR) {
             return;
         }
         // 自定义正则只用于单行、多行文本
@@ -380,11 +386,10 @@ public class SurveyAnswerValidator {
     /**
      * 校验选择题的选项、选择数量与补充文本
      */
-    private void validateChoice(SurveyQuestion question, SurveyQuestionTypeEnum type, Object raw, List<String> options,
-                                Location location) {
+    private void validateChoice(SurveyQuestion question, Object raw, List<String> options, Location location) {
         List<String> keys = asKeys(asMap(raw).get("keys"));
         int errorCount = errors.size();
-        validateSelection(question, type, keys, options, location);
+        validateSelection(question, keys, options, location);
         // 选项与数量正确后，才检查补充内容，避免同时出现多条提示
         if (errors.size() == errorCount) {
             validateOtherTexts(question, keys, asMap(asMap(raw).get("texts")), location);
@@ -394,8 +399,7 @@ public class SurveyAnswerValidator {
     /**
      * 校验选中的选项与数量
      */
-    private void validateSelection(SurveyQuestion question, SurveyQuestionTypeEnum type, List<String> keys,
-                                   List<String> options, Location location) {
+    private void validateSelection(SurveyQuestion question, List<String> keys, List<String> options, Location location) {
         if (keys.isEmpty()) {
             addError("FORMAT", INVALID_FORMAT, location);
             return;
@@ -404,7 +408,7 @@ public class SurveyAnswerValidator {
             addError("OPTION", INVALID_OPTION, location);
             return;
         }
-        if (type.isSingleChoice()) {
+        if (isSingleChoice(question)) {
             if (keys.size() > 1) {
                 addError("COUNT", "只能选择 1 项", location);
             }
