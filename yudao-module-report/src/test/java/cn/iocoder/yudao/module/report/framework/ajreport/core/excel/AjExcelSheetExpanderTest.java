@@ -1420,21 +1420,21 @@ public class AjExcelSheetExpanderTest {
             dataSetService = Mockito.mock(AjDataSetService.class);
         }
 
-        private String cell(int r, int c, String text) {
+        private static String cell(int r, int c, String text) {
             return "{\"r\":" + r + ",\"c\":" + c + ",\"v\":{\"v\":\"" + text + "\",\"m\":\"" + text + "\"}}";
         }
 
-        private String cell(int r, int c, String text, String extra) {
+        private static String cell(int r, int c, String text, String extra) {
             return "{\"r\":" + r + ",\"c\":" + c + ",\"v\":{\"v\":\"" + text + "\",\"m\":\"" + text + "\"," + extra + "}}";
         }
 
-        private List<JSONObject> sheets(String config, String... cells) {
+        private static List<JSONObject> sheets(String config, String... cells) {
             String json = "[{\"name\":\"Sheet1\",\"index\":\"1\",\"row\":20,\"column\":4,\"config\":" + config + ","
                     + "\"celldata\":[" + String.join(",", cells) + "]}]";
             return new ArrayList<>(JSON.parseArray(json).toJavaList(JSONObject.class));
         }
 
-        private JSONObject rowOf(Object... keyValues) {
+        private static JSONObject rowOf(Object... keyValues) {
             JSONObject row = new JSONObject();
             for (int i = 0; i < keyValues.length; i += 2) {
                 row.put((String) keyValues[i], keyValues[i + 1]);
@@ -1452,7 +1452,7 @@ public class AjExcelSheetExpanderTest {
             return sheets;
         }
 
-        private Map<String, JSONObject> cells(JSONObject sheet) {
+        private static Map<String, JSONObject> cells(JSONObject sheet) {
             Map<String, JSONObject> map = new LinkedHashMap<>();
             for (Object o : sheet.getJSONArray("celldata")) {
                 JSONObject cell = (JSONObject) o;
@@ -1461,13 +1461,13 @@ public class AjExcelSheetExpanderTest {
             return map;
         }
 
-        private Object value(Map<String, JSONObject> cells, int r, int c) {
+        private static Object value(Map<String, JSONObject> cells, int r, int c) {
             JSONObject cell = cells.get(r + "," + c);
             assertNotNull(cell, "(" + r + "," + c + ") 应该有单元格，实际有 " + cells.keySet());
             return cell.getJSONObject("v").get("v");
         }
 
-        private List<JSONObject> salesRows() {
+        private static List<JSONObject> salesRows() {
             return Arrays.asList(rowOf("region", "华东", "month", "1月", "amount", 10),
                     rowOf("region", "华东", "month", "2月", "amount", 20),
                     rowOf("region", "华北", "month", "1月", "amount", 5),
@@ -1684,7 +1684,7 @@ public class AjExcelSheetExpanderTest {
             assertEquals(2, ((Number) value(cells, 1, 1)).intValue());
         }
 
-        private String formula(Map<String, JSONObject> cells, int r, int c) {
+        private static String formula(Map<String, JSONObject> cells, int r, int c) {
             JSONObject cell = cells.get(r + "," + c);
             assertNotNull(cell, "(" + r + "," + c + ") 应该有单元格，实际有 " + cells.keySet());
             return cell.getJSONObject("v").getString("f");
@@ -1794,7 +1794,7 @@ public class AjExcelSheetExpanderTest {
             assertHiddenRow(out.toByteArray());
         }
 
-        private void assertHiddenRow(byte[] xlsx) throws Exception {
+        private static void assertHiddenRow(byte[] xlsx) throws Exception {
             try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(xlsx))) {
                 Sheet sheet = workbook.getSheetAt(0);
                 assertFalse(sheet.getRow(0).getZeroHeight());

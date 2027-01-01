@@ -228,7 +228,7 @@ public class AjRedisExecutorTest {
             return executor.query(config, "{\"dataType\":\"" + dataType + "\",\"key\":\"" + key + "\"" + extra + "}", params("p", prefix), page);
         }
 
-        private List<String> json(PageResult<JSONObject> result) {
+        private static List<String> json(PageResult<JSONObject> result) {
             return result.getList().stream().map(row -> row.toJSONString()).collect(Collectors.toList());
         }
 
