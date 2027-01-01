@@ -26,6 +26,15 @@ public interface RedisKeyConstants {
     String DEVICE_LIMIT = "survey:device_limit:%d:%d:%s:%s";
 
     /**
+     * 单微信号在固定周期内的提交次数
+     *
+     * KEY 格式：survey:wechat_limit:{surveyId}:{period}:{周期开始时间}:{问卷编号与 openid 的 SHA-256 摘要}
+     * VALUE 数据类型：String 次数
+     * 过期时间：一个周期；不限周期时为 365 天。匿名答卷不保存微信身份，过期后重新计数
+     */
+    String WECHAT_LIMIT = "survey:wechat_limit:%d:%d:%s:%s";
+
+    /**
      * 访问密码、查询密码、数据同步 API 密钥、公开统计报表密码等凭证的校验失败次数
      *
      * KEY 格式：survey:share_fail:{scene}:{对象}
@@ -35,7 +44,7 @@ public interface RedisKeyConstants {
     String SHARE_FAIL = "survey:share_fail:%s:%s";
 
     /**
-     * 免登分享的访问凭证，公开填报、公开查询、公开统计报表共用，按场景隔离
+     * 免登分享的访问凭证，公开填报、微信授权、公开查询、公开统计报表共用，按场景隔离
      *
      * KEY 格式：survey:share_token:{token}
      * VALUE 数据类型：String 会话 JSON，包含场景、租户、问卷、身份与访问设置指纹，不包含明文密码

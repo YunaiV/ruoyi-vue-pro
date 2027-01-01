@@ -108,6 +108,39 @@ public class SurveySettingUtilsTest {
     }
 
     @Test
+    public void testBuildPortableCollect_wechat() {
+        // 准备参数
+        SurveyDO.Collect collect = new SurveyDO.Collect().setWechatAuthEnabled(true)
+                .setWechatLimitPeriod(SurveyIpLimitPeriodEnum.DAY.getPeriod()).setWechatLimitCount(1)
+                .setWechatShareTitle(StrUtil.repeat('题', 101)).setWechatShareDesc("描述")
+                .setWechatShareImage("https://www.iocoder.cn/share.png");
+
+        // 调用
+        SurveyDO.Collect result = SurveySettingUtils.buildPortableCollect(collect);
+        // 断言：标题截断，其余保留
+        assertTrue(result.getWechatOnly());
+        assertTrue(result.getWechatAuthEnabled());
+        assertEquals(SurveyIpLimitPeriodEnum.DAY.getPeriod(), result.getWechatLimitPeriod());
+        assertEquals(1, result.getWechatLimitCount());
+        assertEquals(100, result.getWechatShareTitle().length());
+        assertEquals("描述", result.getWechatShareDesc());
+        assertEquals("https://www.iocoder.cn/share.png", result.getWechatShareImage());
+
+        // 调用：不合法的取值
+        result = SurveySettingUtils.buildPortableCollect(collect.setWechatLimitPeriod(99)
+                .setWechatShareImage("javascript:alert(1)"));
+        // 断言：恢复默认
+        assertNull(result.getWechatLimitPeriod());
+        assertNull(result.getWechatLimitCount());
+        assertNull(result.getWechatShareImage());
+
+        // 调用，并断言：没有设置时，开关为关闭而不是空
+        result = SurveySettingUtils.buildPortableCollect(null);
+        assertFalse(result.getWechatOnly());
+        assertFalse(result.getWechatAuthEnabled());
+    }
+
+    @Test
     public void testBuildPortableCollect_result() {
         // 准备参数：感谢语超过关闭提示的长度上限
         String resultMessage = "<p>" + StrUtil.repeat('谢', 4000) + "</p>";

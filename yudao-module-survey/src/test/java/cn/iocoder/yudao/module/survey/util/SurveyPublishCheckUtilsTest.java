@@ -46,7 +46,8 @@ public class SurveyPublishCheckUtilsTest {
     public void testCheck_sensitiveWordSurvey() {
         // 准备参数：标题包含多个敏感词
         SurveyDO survey = SurveyTestData.buildSurvey().setTitle("博彩与刷单").setDescription("<p>兼职日结</p>")
-                .setCollect(new SurveyDO.Collect().setResultMessage("<p>感谢参与<b>博彩</b></p>"));
+                .setCollect(new SurveyDO.Collect().setResultMessage("<p>感谢参与<b>博彩</b></p>")
+                        .setWechatShareTitle("刷单").setWechatShareDesc("博彩"));
 
         // 调用
         List<SurveyCheckItem> items = check(survey);
@@ -54,7 +55,8 @@ public class SurveyPublishCheckUtilsTest {
         assertEquals(Arrays.asList(
                 new SurveyCheckItem().setCode("E11").setTarget("survey").setMessage("问卷标题包含敏感词：刷单、博彩"),
                 new SurveyCheckItem().setCode("E11").setTarget("survey").setMessage("问卷说明包含敏感词：兼职日结"),
-                new SurveyCheckItem().setCode("E11").setTarget("setting").setMessage("收集设置中的感谢语包含敏感词：博彩")), items);
+                new SurveyCheckItem().setCode("E11").setTarget("setting").setMessage("收集设置中的感谢语包含敏感词：博彩"),
+                new SurveyCheckItem().setCode("E11").setTarget("setting").setMessage("收集设置中的微信分享文案包含敏感词：刷单、博彩")), items);
     }
 
     @Test

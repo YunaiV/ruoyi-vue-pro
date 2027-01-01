@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.survey.service.survey;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
@@ -96,8 +97,10 @@ import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.sms.SmsCodeApi;
+import cn.iocoder.yudao.module.system.api.social.SocialClientApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import cn.iocoder.yudao.module.system.enums.social.SocialTypeEnum;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -205,6 +208,8 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     private AdminUserApi adminUserApi;
     @MockitoBean
     private SurveyAiClient aiClient;
+    @MockitoBean
+    private SocialClientApi socialClientApi;
 
     /**
      * 投放设置单测使用的问卷；由 {@link #createSettingSurvey()} 准备
@@ -1811,6 +1816,95 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         surveyService.updateCollect(reqVO, OWNER_ID);
         // 断言
         assertNull(getSurvey().getCollect().getCaptchaAfterCount());
+    }
+
+    @Test
+    public void testUpdateCollect_wechat() {
+        // mock 数据：已发布，并已回收 5 份答卷
+        createSettingSurvey();
+        // 准备参数：只开启微信授权，文案带有首尾空格
+        SurveySettingUpdateCollectReqVO reqVO = buildCollectReqVO(new SurveyDO.Collect().setWechatAuthEnabled(true)
+                .setWechatLimitPeriod(SurveyIpLimitPeriodEnum.MONTH.getPeriod()).setWechatLimitCount(2)
+                .setWechatShareTitle(" 邀请填写 ").setWechatShareDesc(" ").setWechatShareImage(" /share.png "));
+
+        // 调用
+        surveyService.updateCollect(reqVO, OWNER_ID);
+        // 断言：同时开启仅微信内填写
+        SurveySettingRespVO.Collect collect = surveyService.getSurveySetting(settingSurvey.getId(), OWNER_ID).getCollect();
+        assertTrue(collect.getWechatOnly());
+        assertTrue(collect.getWechatAuthEnabled());
+        assertEquals(SurveyIpLimitPeriodEnum.MONTH.getPeriod(), collect.getWechatLimitPeriod());
+        assertEquals(2, collect.getWechatLimitCount());
+        assertEquals("邀请填写", collect.getWechatShareTitle());
+        assertNull(collect.getWechatShareDesc());
+        assertEquals("/share.png", collect.getWechatShareImage());
+
+        // 调用：关闭微信授权，保留仅微信内填写
+        reqVO.getCollect().setWechatOnly(true).setWechatAuthEnabled(false);
+        surveyService.updateCollect(reqVO, OWNER_ID);
+        // 断言：清空限次
+        SurveyDO.Collect dbCollect = getSurvey().getCollect();
+        assertTrue(dbCollect.getWechatOnly());
+        assertFalse(dbCollect.getWechatAuthEnabled());
+        assertNull(dbCollect.getWechatLimitPeriod());
+        assertNull(dbCollect.getWechatLimitCount());
+
+        // 调用：切换为内部员工
+        reqVO.getCollect().setWechatAuthEnabled(true);
+        surveyService.updateCollect(reqVO.setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode())
+                .setRespondentScope(SurveyRespondentScopeEnum.ALL.getScope()), OWNER_ID);
+        // 断言：全部清空
+        dbCollect = getSurvey().getCollect();
+        assertFalse(dbCollect.getWechatOnly());
+        assertFalse(dbCollect.getWechatAuthEnabled());
+        assertNull(dbCollect.getWechatLimitPeriod());
+        assertNull(dbCollect.getWechatLimitCount());
+        assertNull(dbCollect.getWechatShareTitle());
+        assertNull(dbCollect.getWechatShareImage());
+    }
+
+    @Test
+    public void testUpdateCollect_wechatInvalid() {
+        // 调用，并断言：合法的取值
+        assertCollectViolation(new SurveyDO.Collect().setWechatLimitPeriod(1).setWechatLimitCount(1000), null);
+
+        // 调用，并断言异常：限次只填一半、超出范围，文案过长
+        String limitMessage = "微信号限次的周期与次数必须同时设置";
+        assertCollectViolation(new SurveyDO.Collect().setWechatLimitCount(1), limitMessage);
+        assertCollectViolation(new SurveyDO.Collect().setWechatLimitPeriod(1), limitMessage);
+        assertCollectViolation(new SurveyDO.Collect().setWechatLimitPeriod(1).setWechatLimitCount(0), "微信号限次次数最小值为 1");
+        assertCollectViolation(new SurveyDO.Collect().setWechatLimitPeriod(1).setWechatLimitCount(1001), "微信号限次次数最大值为 1000");
+        assertCollectViolation(new SurveyDO.Collect().setWechatShareTitle("a".repeat(101)), "微信分享标题长度不能超过 100 个字符");
+        assertCollectViolation(new SurveyDO.Collect().setWechatShareDesc("a".repeat(201)), "微信分享描述长度不能超过 200 个字符");
+
+        // mock 数据：已发布，并已回收 5 份答卷
+        createSettingSurvey();
+
+        // 调用，并断言异常：分享图标地址不安全
+        for (String image : Arrays.asList("javascript:alert(1)", "//www.iocoder.cn/a.png", "data:image/png;base64,AA")) {
+            assertServiceException(() -> surveyService.updateCollect(
+                            buildCollectReqVO(new SurveyDO.Collect().setWechatShareImage(image)), OWNER_ID),
+                    SETTING_INVALID, "微信分享图标地址须以 http://、https:// 或 / 开头");
+        }
+    }
+
+    @Test
+    public void testGetSurveySetting_wechatMpConfigured() {
+        // mock 数据：已发布，并已回收 5 份答卷
+        createSettingSurvey();
+        Integer userType = UserTypeEnum.MEMBER.getValue();
+
+        // 调用，并断言：没有配置
+        assertFalse(surveyService.getSurveySetting(settingSurvey.getId(), OWNER_ID).getWechatMpConfigured());
+
+        // 调用，并断言：已配置
+        when(socialClientApi.getAvailableSocialTypeList(eq(userType))).thenReturn(
+                Collections.singletonList(SocialTypeEnum.WECHAT_MP.getType()));
+        assertTrue(surveyService.getSurveySetting(settingSurvey.getId(), OWNER_ID).getWechatMpConfigured());
+
+        // 调用，并断言：查询失败时按未配置处理，不影响打开设置
+        when(socialClientApi.getAvailableSocialTypeList(eq(userType))).thenThrow(new IllegalStateException("连接失败"));
+        assertFalse(surveyService.getSurveySetting(settingSurvey.getId(), OWNER_ID).getWechatMpConfigured());
     }
 
     @Test

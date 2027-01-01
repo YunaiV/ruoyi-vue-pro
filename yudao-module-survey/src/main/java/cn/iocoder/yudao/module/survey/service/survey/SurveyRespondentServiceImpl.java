@@ -603,6 +603,33 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
     }
 
     @Override
+    public Long saveWechatRespondent(Long surveyId, String openid, String nickname) {
+        SurveyRespondentDO respondent = SurveyRespondentUtils.buildWechatRespondent(surveyId, openid, nickname);
+        SurveyRespondentDO dbRespondent = respondentMapper.selectBySurveyIdAndExtKey(surveyId, respondent.getExtKey());
+        // 情况一：首次填写，登记
+        if (dbRespondent == null) {
+            respondentMapper.insert(respondent);
+            return respondent.getId();
+        }
+        // 情况二：已登记，只更新变化的昵称；没有获取到昵称时保留原值
+        if (respondent.getExtName() != null && ObjUtil.notEqual(respondent.getExtName(), dbRespondent.getExtName())) {
+            respondentMapper.updateById(new SurveyRespondentDO().setId(dbRespondent.getId())
+                    .setExtName(respondent.getExtName()));
+        }
+        return dbRespondent.getId();
+    }
+
+    @Override
+    public Map<Long, String> getWechatNicknameMap(Collection<Long> ids) {
+        if (CollUtil.isEmpty(ids)) {
+            return Collections.emptyMap();
+        }
+        return convertMap(filterList(respondentMapper.selectByIds(ids), respondent ->
+                        SurveyRespondentUtils.isWechatRespondent(respondent) && StrUtil.isNotEmpty(respondent.getExtName())),
+                SurveyRespondentDO::getId, SurveyRespondentDO::getExtName);
+    }
+
+    @Override
     public Long getAssignedRespondentCount(Long surveyId, Integer respondentType) {
         return respondentMapper.selectCountBySurveyIdAndType(surveyId, respondentType,
                 SurveyRespondentSourceEnum.ASSIGNED.getSource(), false);

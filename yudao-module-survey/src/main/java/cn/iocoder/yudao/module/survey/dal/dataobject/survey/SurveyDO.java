@@ -63,6 +63,18 @@ public class SurveyDO extends TenantBaseDO {
      */
     public static final int CAPTCHA_AFTER_COUNT_MAX = 1000;
     /**
+     * 微信号限次次数的最大值
+     */
+    public static final int WECHAT_LIMIT_COUNT_MAX = 1000;
+    /**
+     * 微信分享标题的最大长度
+     */
+    public static final int WECHAT_SHARE_TITLE_MAX_LENGTH = 100;
+    /**
+     * 微信分享描述的最大长度
+     */
+    public static final int WECHAT_SHARE_DESC_MAX_LENGTH = 200;
+    /**
      * 感谢语的最大长度，包含富文本标签
      */
     public static final int RESULT_MESSAGE_MAX_LENGTH = 5000;
@@ -243,6 +255,36 @@ public class SurveyDO extends TenantBaseDO {
          * 同一 IP 提交达到该次数后才触发滑块验证；NULL 表示每次提交都验证
          */
         private Integer captchaAfterCount;
+        /**
+         * 是否仅允许在微信内填写；内部问卷始终关闭
+         */
+        private Boolean wechatOnly;
+        /**
+         * 是否开启微信授权填报；开启时 {@link #wechatOnly} 同时开启
+         */
+        private Boolean wechatAuthEnabled;
+        /**
+         * 微信号限次周期，仅开启微信授权填报时生效
+         *
+         * 枚举 {@link SurveyIpLimitPeriodEnum}
+         */
+        private Integer wechatLimitPeriod;
+        /**
+         * 微信号限次次数；NULL 表示不限次
+         */
+        private Integer wechatLimitCount;
+        /**
+         * 微信分享标题；NULL 表示使用问卷标题
+         */
+        private String wechatShareTitle;
+        /**
+         * 微信分享描述；NULL 表示使用问卷说明
+         */
+        private String wechatShareDesc;
+        /**
+         * 微信分享图标地址；NULL 表示使用默认图标
+         */
+        private String wechatShareImage;
         /**
          * 停止收集提示
          */

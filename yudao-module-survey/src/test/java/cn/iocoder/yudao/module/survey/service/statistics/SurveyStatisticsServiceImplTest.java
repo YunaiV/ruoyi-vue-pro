@@ -63,6 +63,7 @@ import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
+import cn.iocoder.yudao.module.system.api.social.SocialClientApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
@@ -106,7 +107,7 @@ import static org.mockito.Mockito.when;
         SurveyAnswerUpdateService.class, SurveyWebhookLogService.class, SurveyGroupService.class, SurveyTemplateService.class,
         SurveySensitiveWordService.class, SurveyAiClient.class,
         AdminUserApi.class, FileApi.class, MailSendApi.class, NotifyMessageSendApi.class,
-        PermissionApi.class, WebProperties.class,
+        PermissionApi.class, WebProperties.class, SocialClientApi.class,
         SurveyHttpOptionRedisDAO.class})
 public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
 

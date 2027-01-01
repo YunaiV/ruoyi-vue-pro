@@ -177,6 +177,15 @@ public interface SurveyAnswerQueryService {
     boolean isDeviceLimited(SurveyDO survey, String deviceId);
 
     /**
+     * 判断微信号在当前周期内是否已达到填写次数上限；用于获取表单时提前提示，提交时仍会占用次数
+     *
+     * @param survey 问卷
+     * @param openid 微信 openid
+     * @return 是否已达到上限；没有开启单微信号限填时返回 false
+     */
+    boolean isWechatLimited(SurveyDO survey, String openid);
+
+    /**
      * 获得填报表单，不识别填写人，不返回预填答案
      *
      * @param survey 问卷

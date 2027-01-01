@@ -41,4 +41,19 @@ public class SurveyShareRespVO {
     @Schema(description = "外观")
     private SurveyStyleConfig style;
 
+    @Schema(description = "是否仅允许在微信内填写", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+    private Boolean wechatOnly;
+
+    @Schema(description = "是否需要微信授权后填写", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+    private Boolean wechatAuthEnabled;
+
+    @Schema(description = "微信分享标题，为空表示使用问卷标题", example = "邀您填写客户满意度调查")
+    private String wechatShareTitle;
+
+    @Schema(description = "微信分享描述，为空表示使用问卷说明", example = "只需 3 分钟")
+    private String wechatShareDesc;
+
+    @Schema(description = "微信分享图标地址，为空表示使用默认图标", example = "https://www.iocoder.cn/share.png")
+    private String wechatShareImage;
+
 }

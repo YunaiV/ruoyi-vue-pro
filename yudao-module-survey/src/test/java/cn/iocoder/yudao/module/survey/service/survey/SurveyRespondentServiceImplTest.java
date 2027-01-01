@@ -635,6 +635,38 @@ public class SurveyRespondentServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testSaveWechatRespondent() {
+        // 调用：首次填写
+        Long id = respondentService.saveWechatRespondent(survey.getId(), "openid", "芋艿");
+        // 断言
+        SurveyRespondentDO respondent = respondentMapper.selectById(id);
+        assertEquals("wx:openid", respondent.getExtKey());
+        assertEquals("芋艿", respondent.getExtName());
+        assertEquals(SurveyRespondentTypeEnum.EXTERNAL.getType(), respondent.getType());
+        assertEquals(SurveyRespondentSourceEnum.AUTO.getSource(), respondent.getSource());
+        assertEquals(0, respondent.getSubmitCount());
+
+        // 调用，并断言：没有获取到昵称时保留原值，昵称过长时截断
+        assertEquals(id, respondentService.saveWechatRespondent(survey.getId(), "openid", null));
+        assertEquals("芋艿", respondentMapper.selectById(id).getExtName());
+        assertEquals(id, respondentService.saveWechatRespondent(survey.getId(), "openid", "a".repeat(65)));
+        assertEquals("a".repeat(64), respondentMapper.selectById(id).getExtName());
+        assertEquals(1, respondentMapper.selectCount());
+    }
+
+    @Test
+    public void testGetWechatNicknameMap() {
+        // mock 数据：微信填写人、没有昵称的微信填写人、员工
+        Long id = respondentService.saveWechatRespondent(survey.getId(), "openid", "芋艿");
+        Long emptyId = respondentService.saveWechatRespondent(survey.getId(), "openid2", null);
+        Long userRespondentId = createRespondent(10L, SurveyRespondentSourceEnum.ASSIGNED, 1).getId();
+
+        // 调用，并断言
+        assertEquals(Map.of(id, "芋艿"), respondentService.getWechatNicknameMap(Arrays.asList(id, emptyId, userRespondentId)));
+        assertTrue(respondentService.getWechatNicknameMap(Collections.emptySet()).isEmpty());
+    }
+
+    @Test
     public void testGetUnfilledUser() {
         // mock 数据：10 已填，11 未填，12 自动登记
         createRespondent(10L, SurveyRespondentSourceEnum.ASSIGNED, 1);

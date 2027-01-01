@@ -324,12 +324,12 @@ public class SurveyPublishCheckUtils {
     // ========== 敏感词 ==========
 
     /**
-     * 检查问卷标题、说明、感谢语与题目文案是否包含敏感词；同一位置的多个敏感词合并为一项
+     * 检查问卷标题、说明、感谢语、微信分享文案与题目文案是否包含敏感词；同一位置的多个敏感词合并为一项
      */
     private static void checkSensitiveWords(SurveyDO survey, Map<String, String> labels,
                                             Function<String, List<String>> sensitiveWordFinder,
                                             List<SurveyCheckItem> items) {
-        // 1. 标题、说明与感谢语
+        // 1. 标题、说明、感谢语与微信分享文案
         String titleWords = findSensitiveWords(Collections.singletonList(survey.getTitle()), sensitiveWordFinder);
         if (!titleWords.isEmpty()) {
             addItem(items, CODE_SENSITIVE_WORD, TARGET_SURVEY, "问卷标题包含敏感词：" + titleWords);
@@ -338,10 +338,15 @@ public class SurveyPublishCheckUtils {
         if (!descriptionWords.isEmpty()) {
             addItem(items, CODE_SENSITIVE_WORD, TARGET_SURVEY, "问卷说明包含敏感词：" + descriptionWords);
         }
-        String resultWords = findSensitiveWords(Collections.singletonList(
-                SurveySettingUtils.getCollect(survey).getResultMessage()), sensitiveWordFinder);
+        SurveyDO.Collect collect = SurveySettingUtils.getCollect(survey);
+        String resultWords = findSensitiveWords(Collections.singletonList(collect.getResultMessage()), sensitiveWordFinder);
         if (!resultWords.isEmpty()) {
             addItem(items, CODE_SENSITIVE_WORD, TARGET_SETTING, "收集设置中的感谢语包含敏感词：" + resultWords);
+        }
+        String wechatShareWords = findSensitiveWords(Arrays.asList(collect.getWechatShareTitle(), collect.getWechatShareDesc()),
+                sensitiveWordFinder);
+        if (!wechatShareWords.isEmpty()) {
+            addItem(items, CODE_SENSITIVE_WORD, TARGET_SETTING, "收集设置中的微信分享文案包含敏感词：" + wechatShareWords);
         }
 
         // 2. 题目；图文说明、图片轮播、分页符没有题号，用题型名称提示

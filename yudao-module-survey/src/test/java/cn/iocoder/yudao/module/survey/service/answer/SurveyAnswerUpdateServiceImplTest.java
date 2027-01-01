@@ -79,6 +79,7 @@ import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.sms.SmsCodeApi;
 import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeSendReqDTO;
 import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeUseReqDTO;
+import cn.iocoder.yudao.module.system.api.social.SocialClientApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import cn.iocoder.yudao.module.system.enums.sms.SmsSceneEnum;
@@ -146,7 +147,7 @@ import static org.mockito.Mockito.*;
         SurveyOptionSourceServiceImpl.class, SurveyHttpOptionRedisDAO.class})
 @ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，查询回收站时需要
 @MockitoBean(types = {SurveyGroupService.class, SurveyTemplateService.class, SurveySensitiveWordService.class,
-        SurveyAiClient.class, NotifyMessageSendApi.class, PermissionApi.class})
+        SurveyAiClient.class, NotifyMessageSendApi.class, PermissionApi.class, SocialClientApi.class})
 public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static final Long USER_ID = 1L;
@@ -166,6 +167,8 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     private SurveyOptionQuotaMapper optionQuotaMapper;
     @Resource
     private SurveyRespondentMapper respondentMapper;
+    @Resource
+    private SurveyIpLimitRedisDAO ipLimitRedisDAO;
     @Resource
     private DataSource dataSource;
     @MockitoSpyBean
@@ -1727,6 +1730,96 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testSubmit_wechatLimit() {
+        // mock 数据：单微信号每天限 1 次
+        SurveyDO survey = createSurvey(buildSurvey(buildWechatLimitCollect(SurveyIpLimitPeriodEnum.DAY)));
+        String openid = IdUtil.fastSimpleUUID();
+        // 准备参数
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a")).setWechatOpenid(openid).setWechatNickname("芋艿");
+
+        // 调用
+        answerUpdateService.submit(submitBO);
+        // 断言：登记微信填写人，并关联答卷
+        SurveyRespondentDO respondent = respondentMapper.selectBySurveyIdAndExtKey(survey.getId(), "wx:" + openid);
+        assertEquals("芋艿", respondent.getExtName());
+        assertEquals(SurveyRespondentSourceEnum.AUTO.getSource(), respondent.getSource());
+        assertEquals(1, respondent.getSubmitCount());
+        assertEquals(respondent.getId(), getAnswer(submitBO).getRespondentId());
+
+        // 调用，并断言异常：更换 IP 仍受限；没有微信身份时拒绝提交
+        assertServiceException(() -> answerUpdateService.submit(
+                buildSubmitBO(survey, "q_radio", choice("a")).setWechatOpenid(openid)), SURVEY_WECHAT_LIMIT_EXCEEDED);
+        assertServiceException(() -> answerUpdateService.submit(
+                buildSubmitBO(survey, "q_radio", choice("a"))), SURVEY_WECHAT_AUTH_REQUIRED);
+        // 断言：没有写入
+        assertEquals(1L, answerMapper.selectCount());
+
+        // 调用：其它微信号
+        answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a")).setWechatOpenid(IdUtil.fastSimpleUUID()));
+        // 断言
+        assertEquals(2L, answerMapper.selectCount());
+    }
+
+    @Test
+    public void testSubmit_wechatUnlimited() {
+        // mock 数据：开启微信授权，不限次数
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setWechatAuthEnabled(true)));
+        String openid = IdUtil.fastSimpleUUID();
+
+        // 调用：同一微信号提交 2 次，第 2 次修改了昵称
+        answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a")).setWechatOpenid(openid).setWechatNickname("芋艿"));
+        answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a")).setWechatOpenid(openid).setWechatNickname("芋道"));
+        // 断言：只登记 1 个填写人
+        assertEquals(1L, respondentMapper.selectCount());
+        SurveyRespondentDO respondent = respondentMapper.selectBySurveyIdAndExtKey(survey.getId(), "wx:" + openid);
+        assertEquals("芋道", respondent.getExtName());
+        assertEquals(2, respondent.getSubmitCount());
+    }
+
+    @Test
+    public void testSubmit_wechatLimit_anonymous() {
+        // mock 数据：匿名问卷，单微信号限 1 次
+        SurveyIpLimitPeriodEnum period = SurveyIpLimitPeriodEnum.TOTAL;
+        SurveyDO survey = createSurvey(buildSurvey(buildWechatLimitCollect(period)).setAnonymous(true));
+        String openid = IdUtil.fastSimpleUUID();
+        // 准备参数
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a")).setWechatOpenid(openid).setWechatNickname("芋艿");
+
+        // 调用
+        answerUpdateService.submit(submitBO);
+        // 断言：不登记填写人，计数键不包含 openid
+        assertNull(getAnswer(submitBO).getRespondentId());
+        assertEquals(0L, respondentMapper.selectCount());
+        String key = SurveyIpLimitRedisDAO.formatWechatKey(survey.getId(), period.getPeriod(), null, openid);
+        assertFalse(key.contains(openid));
+        assertEquals(1, ipLimitRedisDAO.getCount(key));
+
+        // 调用，并断言异常：仍然限次
+        assertServiceException(() -> answerUpdateService.submit(
+                buildSubmitBO(survey, "q_radio", choice("a")).setWechatOpenid(openid)), SURVEY_WECHAT_LIMIT_EXCEEDED);
+    }
+
+    @Test
+    public void testSubmit_wechatLimitReleased() {
+        // mock 数据：单微信号限 1 次；读取后、写入前被暂停
+        SurveyDO survey = createSurvey(buildSurvey(buildWechatLimitCollect(SurveyIpLimitPeriodEnum.TOTAL)));
+        surveyMapper.updateById(new SurveyDO().setId(survey.getId()).setStatus(SurveyStatusEnum.PAUSED.getStatus()));
+        // 准备参数
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a")).setWechatOpenid(IdUtil.fastSimpleUUID());
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.submit(submitBO), SHARE_NOT_OPEN, "问卷已停止收集");
+        // 断言：没有登记填写人
+        assertEquals(0L, respondentMapper.selectCount());
+
+        // mock 数据：恢复收集
+        surveyMapper.updateById(new SurveyDO().setId(survey.getId()).setStatus(SurveyStatusEnum.COLLECTING.getStatus()));
+
+        // 调用，并断言：次数已退回，可以重新提交
+        assertEquals(SurveySubmitOutcomeEnum.SUBMITTED.getOutcome(), answerUpdateService.submit(submitBO).getOutcome());
+    }
+
+    @Test
     public void testSubmit_deviceLimitReleasedWhenIpLimited() {
         // mock 数据：单设备、单 IP 各限 1 次，该 IP 已提交 1 次
         Integer period = SurveyIpLimitPeriodEnum.TOTAL.getPeriod();
@@ -3100,6 +3193,11 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
                 limitCount, 0);
         optionQuotaMapper.insert(quota);
         return quota;
+    }
+
+    private static SurveyDO.Collect buildWechatLimitCollect(SurveyIpLimitPeriodEnum period) {
+        return new SurveyDO.Collect().setWechatOnly(true).setWechatAuthEnabled(true)
+                .setWechatLimitPeriod(period.getPeriod()).setWechatLimitCount(1);
     }
 
     private SurveyAnswerDO getAnswer(SurveySubmitReqBO submitBO) {

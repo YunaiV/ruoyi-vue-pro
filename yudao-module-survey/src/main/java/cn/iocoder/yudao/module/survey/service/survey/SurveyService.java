@@ -277,6 +277,13 @@ public interface SurveyService {
     SurveySettingRespVO getSurveySetting(Long surveyId, Long userId);
 
     /**
+     * 判断当前租户是否已配置可用的微信公众号，用于微信授权填报；查询失败时返回 false
+     *
+     * @return 是否已配置
+     */
+    boolean isWechatMpConfigured();
+
+    /**
      * 更新收集设置
      *
      * @param updateReqVO 更新信息

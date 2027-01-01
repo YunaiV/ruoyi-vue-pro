@@ -26,6 +26,10 @@ public class SurveyShareTokenRedisDAO {
      */
     public static final String SCENE_FILL = "FILL";
     /**
+     * 场景：微信授权；只证明微信身份，不能直接填报，需要通过门禁后换取公开填报的凭证
+     */
+    public static final String SCENE_WECHAT = "WECHAT";
+    /**
      * 场景：公开查询
      */
     public static final String SCENE_QUERY = "QUERY";
@@ -131,6 +135,14 @@ public class SurveyShareTokenRedisDAO {
          * 冗余 {@link SurveyRespondentDO#getExtKey()}
          */
         private String extKey;
+        /**
+         * 微信 openid；仅微信授权，以及开启微信授权的公开填报有值
+         */
+        private String wechatOpenid;
+        /**
+         * 微信昵称；匿名问卷不保存
+         */
+        private String wechatNickname;
         /**
          * 查询密码是否正确；仅公开查询时有值，不正确时与没有匹配的答卷返回相同
          */

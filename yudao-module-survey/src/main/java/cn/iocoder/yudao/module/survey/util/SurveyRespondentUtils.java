@@ -27,6 +27,14 @@ public class SurveyRespondentUtils {
      * 自动生成的凭证长度
      */
     private static final int KEY_LENGTH = 12;
+    /**
+     * 微信填写人的凭证前缀，后面拼接 openid
+     */
+    private static final String WECHAT_KEY_PREFIX = "wx:";
+    /**
+     * 外部姓名的最大长度
+     */
+    private static final int EXT_NAME_MAX_LENGTH = 64;
 
     /**
      * 校验并组装外部填报对象
@@ -45,6 +53,28 @@ public class SurveyRespondentUtils {
                 .setType(SurveyRespondentTypeEnum.EXTERNAL.getType()).setSource(SurveyRespondentSourceEnum.ASSIGNED.getSource())
                 .setExtKey(extKey != null ? extKey : StrUtils.randomReadableString(KEY_LENGTH))
                 .setExtName(StrUtil.trimToNull(reqVO.getExtName())).setExtEmail(extEmail).setSubmitCount(0);
+    }
+
+    /**
+     * 构建自动登记的微信填写人
+     *
+     * @param surveyId 问卷编号
+     * @param openid 微信 openid
+     * @param nickname 微信昵称，可为空
+     * @return 填报对象
+     */
+    public static SurveyRespondentDO buildWechatRespondent(Long surveyId, String openid, String nickname) {
+        return new SurveyRespondentDO().setSurveyId(surveyId)
+                .setType(SurveyRespondentTypeEnum.EXTERNAL.getType()).setSource(SurveyRespondentSourceEnum.AUTO.getSource())
+                .setExtKey(WECHAT_KEY_PREFIX + openid)
+                .setExtName(StrUtil.trimToNull(StrUtil.sub(nickname, 0, EXT_NAME_MAX_LENGTH))).setSubmitCount(0);
+    }
+
+    /**
+     * 是否为微信填写人
+     */
+    public static boolean isWechatRespondent(SurveyRespondentDO respondent) {
+        return StrUtil.startWith(respondent.getExtKey(), WECHAT_KEY_PREFIX);
     }
 
     /**

@@ -11,7 +11,7 @@ import java.time.temporal.TemporalAmount;
 import java.util.Arrays;
 
 /**
- * 问卷 IP、设备限次周期枚举
+ * 问卷 IP、设备、微信号限次周期枚举
  *
  * @author 芋道源码
  */

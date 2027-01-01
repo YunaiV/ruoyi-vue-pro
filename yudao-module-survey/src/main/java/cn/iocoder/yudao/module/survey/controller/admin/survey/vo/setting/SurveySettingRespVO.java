@@ -64,6 +64,9 @@ public class SurveySettingRespVO {
     @Schema(description = "当前用户的权限级别，参见 SurveyPermissionLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer permissionLevel;
 
+    @Schema(description = "当前租户是否已配置微信公众号", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+    private Boolean wechatMpConfigured;
+
     @Schema(description = "收集设置")
     @Data
     public static class Collect {
@@ -88,6 +91,27 @@ public class SurveySettingRespVO {
 
         @Schema(description = "同一 IP 提交达到该次数后才触发滑块验证，为空表示每次提交都验证", example = "1")
         private Integer captchaAfterCount;
+
+        @Schema(description = "是否仅允许在微信内填写", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+        private Boolean wechatOnly;
+
+        @Schema(description = "是否开启微信授权填报", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+        private Boolean wechatAuthEnabled;
+
+        @Schema(description = "微信号限次周期，参见 SurveyIpLimitPeriodEnum 枚举；不限次时为空", example = "3")
+        private Integer wechatLimitPeriod;
+
+        @Schema(description = "微信号限次次数，为空表示不限次", example = "1")
+        private Integer wechatLimitCount;
+
+        @Schema(description = "微信分享标题，为空表示使用问卷标题", example = "邀您填写客户满意度调查")
+        private String wechatShareTitle;
+
+        @Schema(description = "微信分享描述，为空表示使用问卷说明", example = "只需 3 分钟")
+        private String wechatShareDesc;
+
+        @Schema(description = "微信分享图标地址，为空表示使用默认图标", example = "https://www.iocoder.cn/share.png")
+        private String wechatShareImage;
 
         @Schema(description = "停止收集提示", example = "问卷已停止收集")
         private String closedMessage;

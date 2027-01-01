@@ -132,6 +132,11 @@ public interface ErrorCodeConstants {
     ErrorCode SHARE_QUESTION_NOT_SUPPORTED = new ErrorCode(1_061_013_026, "问卷包含仅限内部员工填写的题目，不支持公开填写");
     ErrorCode SHARE_CHANNEL_DISABLED = new ErrorCode(1_061_013_027, "该投放渠道已暂停收集");
     ErrorCode SHARE_TOKEN_INVALID = new ErrorCode(1_061_013_028, "访问凭证已失效，请重新验证");
+    ErrorCode SURVEY_WECHAT_ONLY = new ErrorCode(1_061_013_029, "请在微信中打开问卷填写");
+    ErrorCode SURVEY_WECHAT_AUTH_REQUIRED = new ErrorCode(1_061_013_030, "请先完成微信授权");
+    ErrorCode SURVEY_WECHAT_LIMIT_EXCEEDED = new ErrorCode(1_061_013_031, "当前微信号已达到填写次数上限");
+    ErrorCode SURVEY_WECHAT_NOT_CONFIGURED = new ErrorCode(1_061_013_032, "微信公众号未配置或暂不可用，请联系问卷负责人");
+    ErrorCode SURVEY_WECHAT_URL_INVALID = new ErrorCode(1_061_013_033, "页面地址不合法");
 
     // ========== 公开查询 1-061-014-000 ==========
     ErrorCode SHARE_QUERY_INVALID = new ErrorCode(1_061_014_000, "查询链接无效或已关闭");

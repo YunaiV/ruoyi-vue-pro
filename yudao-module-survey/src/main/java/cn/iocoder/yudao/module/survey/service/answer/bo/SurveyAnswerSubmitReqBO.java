@@ -43,5 +43,13 @@ public class SurveyAnswerSubmitReqBO {
      * 短信验证码，Key 为手机号题的 Key；没有时为空
      */
     private Map<String, String> smsCodes;
+    /**
+     * 微信 openid；仅需要登记微信填写人时有值，匿名答卷始终为空
+     */
+    private String wechatOpenid;
+    /**
+     * 微信昵称；没有获取到时为空
+     */
+    private String wechatNickname;
 
 }

@@ -2,8 +2,7 @@ package cn.iocoder.yudao.module.survey.util;
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * {@link SurveyClientInfoUtils} 的单元测试类
@@ -17,6 +16,14 @@ public class SurveyClientInfoUtilsTest {
     private static final String MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)" + WEBKIT;
     private static final String IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X)" + WEBKIT;
     private static final String ANDROID = "Mozilla/5.0 (Linux; Android 13; V2 Build/TP1A)" + WEBKIT;
+
+    @Test
+    public void testIsWechatBrowser() {
+        assertTrue(SurveyClientInfoUtils.isWechatBrowser(IPHONE + "Mobile/15E148 MicroMessenger/8.0.49(0x18003137) NetType/WIFI"));
+        assertTrue(SurveyClientInfoUtils.isWechatBrowser(ANDROID + "Chrome/116.0.0.0 micromessenger/8.0.49"));
+        assertFalse(SurveyClientInfoUtils.isWechatBrowser(IPHONE + "Version/17.1 Mobile/15E148 Safari/604.1"));
+        assertFalse(SurveyClientInfoUtils.isWechatBrowser(null));
+    }
 
     @Test
     public void testGetIpRegion() {

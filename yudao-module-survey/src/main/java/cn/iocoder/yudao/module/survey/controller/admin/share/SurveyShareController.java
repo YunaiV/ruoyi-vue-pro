@@ -24,6 +24,8 @@ import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSmsCo
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSubmitReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareUploadReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareVerifyRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareWechatJsapiRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareWechatVerifyReqVO;
 import cn.iocoder.yudao.module.survey.service.share.SurveyShareService;
 import cn.iocoder.yudao.module.survey.util.SurveyDeviceUtils;
 import io.swagger.v3.oas.annotations.Operation;
@@ -79,16 +81,48 @@ public class SurveyShareController {
     }
 
     @PostMapping("/verify")
-    @Operation(summary = "验证公开问卷门禁", description = "返回访问凭证；没有门禁的问卷同样需要先换取凭证")
-    public CommonResult<SurveyShareVerifyRespVO> verifySurvey(@Valid @RequestBody SurveyShareGateReqVO reqVO) {
-        return success(shareService.verifySurvey(reqVO, getClientIP()));
+    @Operation(summary = "验证公开问卷门禁", description = "返回访问凭证；没有门禁的问卷同样需要先换取凭证。开启微信授权时，需要携带微信授权签发的凭证")
+    public CommonResult<SurveyShareVerifyRespVO> verifySurvey(
+            @RequestHeader(value = SHARE_TOKEN_HEADER, required = false) String wechatToken,
+            @Valid @RequestBody SurveyShareGateReqVO reqVO) {
+        return success(shareService.verifySurvey(reqVO, wechatToken, getClientIP(), getUserAgent()));
+    }
+
+    @GetMapping("/wechat-auth-url")
+    @Operation(summary = "查询微信授权的跳转地址")
+    @Parameters({
+            @Parameter(name = "code", description = "问卷短码", required = true, example = "aB3dE6gH"),
+            @Parameter(name = "redirectUri", description = "授权后的回调地址", required = true,
+                    example = "https://www.iocoder.cn/survey/share/aB3dE6gH")
+    })
+    public CommonResult<String> getWechatAuthUrl(@RequestParam("code") String code,
+                                                 @RequestParam("redirectUri") String redirectUri) {
+        return success(shareService.getWechatAuthUrl(code, redirectUri));
+    }
+
+    @PostMapping("/wechat-verify")
+    @Operation(summary = "验证微信授权", description = "返回微信授权的访问凭证，只能用于验证公开问卷门禁")
+    public CommonResult<SurveyShareVerifyRespVO> verifyWechat(@Valid @RequestBody SurveyShareWechatVerifyReqVO reqVO) {
+        return success(shareService.verifyWechat(reqVO, getUserAgent()));
+    }
+
+    @GetMapping("/wechat-jsapi-signature")
+    @Operation(summary = "查询微信 JS-SDK 签名")
+    @Parameters({
+            @Parameter(name = "code", description = "问卷短码", required = true, example = "aB3dE6gH"),
+            @Parameter(name = "url", description = "当前页面地址，不含 # 及其后面部分", required = true,
+                    example = "https://www.iocoder.cn/survey/share/aB3dE6gH")
+    })
+    public CommonResult<SurveyShareWechatJsapiRespVO> getWechatJsapiSignature(@RequestParam("code") String code,
+                                                                              @RequestParam("url") String url) {
+        return success(shareService.getWechatJsapiSignature(code, url));
     }
 
     @GetMapping("/get-form")
     @Operation(summary = "查询填报表单")
     public CommonResult<SurveyFormRespVO> getForm(
             @RequestHeader(value = SHARE_TOKEN_HEADER, required = false) String shareToken) {
-        return success(shareService.getForm(shareToken));
+        return success(shareService.getForm(shareToken, getUserAgent()));
     }
 
     @GetMapping("/get-quota")

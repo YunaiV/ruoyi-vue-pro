@@ -212,7 +212,7 @@ public class SurveySettingUtils {
     }
 
     /**
-     * 获得 IP、设备限次当前周期的开始时间；每周从周一开始
+     * 获得 IP、设备、微信号限次当前周期的开始时间；每周从周一开始
      *
      * @param period 限次周期，枚举 {@link SurveyIpLimitPeriodEnum}
      * @param now 当前时间
@@ -245,7 +245,7 @@ public class SurveySettingUtils {
     }
 
     /**
-     * 获得 IP、设备限次当前周期的完整时长；计数键带有周期的开始时间，用它作为过期时间即可覆盖整个周期
+     * 获得 IP、设备、微信号限次当前周期的完整时长；计数键带有周期的开始时间，用它作为过期时间即可覆盖整个周期
      *
      * @param period 限次周期，枚举 {@link SurveyIpLimitPeriodEnum}
      * @param now 当前时间
@@ -269,6 +269,59 @@ public class SurveySettingUtils {
      */
     public static boolean isDeviceLimitEnabled(SurveyDO.Collect collect) {
         return collect.getDeviceLimitPeriod() != null && collect.getDeviceLimitCount() != null;
+    }
+
+    /**
+     * 是否仅允许在微信内填写；开启微信授权时同样只能在微信内填写，内部问卷始终关闭
+     */
+    public static boolean isWechatOnly(SurveyDO survey) {
+        return ObjUtil.notEqual(survey.getAccessMode(), SurveyAccessModeEnum.PRIVATE.getMode())
+                && (Boolean.TRUE.equals(getCollect(survey).getWechatOnly()) || isWechatAuthEnabled(survey));
+    }
+
+    /**
+     * 是否开启微信授权填报；内部问卷按员工账号识别，始终关闭
+     */
+    public static boolean isWechatAuthEnabled(SurveyDO survey) {
+        return ObjUtil.notEqual(survey.getAccessMode(), SurveyAccessModeEnum.PRIVATE.getMode())
+                && Boolean.TRUE.equals(getCollect(survey).getWechatAuthEnabled());
+    }
+
+    /**
+     * 是否开启单微信号限填；没有开启微信授权时无法识别微信号，始终关闭
+     */
+    public static boolean isWechatLimitEnabled(SurveyDO survey) {
+        SurveyDO.Collect collect = getCollect(survey);
+        return isWechatAuthEnabled(survey) && collect.getWechatLimitPeriod() != null && collect.getWechatLimitCount() != null;
+    }
+
+    /**
+     * 整理微信投放与分享设置：开启微信授权时同时开启仅微信内填写，不适用的设置清空
+     *
+     * @param collect 收集设置，会被修改
+     * @param internal 是否为内部问卷；内部问卷不支持微信投放与分享
+     */
+    public static void normalizeWechat(SurveyDO.Collect collect, boolean internal) {
+        boolean authEnabled = !internal && Boolean.TRUE.equals(collect.getWechatAuthEnabled());
+        collect.setWechatAuthEnabled(authEnabled)
+                .setWechatOnly(authEnabled || (!internal && Boolean.TRUE.equals(collect.getWechatOnly())))
+                .setWechatShareTitle(internal ? null : StrUtil.trimToNull(collect.getWechatShareTitle()))
+                .setWechatShareDesc(internal ? null : StrUtil.trimToNull(collect.getWechatShareDesc()))
+                .setWechatShareImage(internal ? null : StrUtil.trimToNull(collect.getWechatShareImage()));
+        if (!authEnabled || collect.getWechatLimitCount() == null) {
+            collect.setWechatLimitPeriod(null).setWechatLimitCount(null);
+        }
+    }
+
+    /**
+     * 校验微信分享图标的地址，为空时使用默认图标
+     *
+     * @param collect 收集设置
+     */
+    public static void validateWechatShare(SurveyDO.Collect collect) {
+        if (StrUtil.isNotEmpty(collect.getWechatShareImage()) && !SurveyUrlUtils.isSafeUrl(collect.getWechatShareImage())) {
+            throw exception(SETTING_INVALID, "微信分享图标地址须以 http://、https:// 或 / 开头");
+        }
     }
 
     /**
@@ -334,6 +387,7 @@ public class SurveySettingUtils {
         SurveyDO.Collect result = new SurveyDO.Collect().setCaptchaEnabled(false).setOwnerMailEnabled(false)
                 .setTempSaveEnabled(false).setFillLastAnswer(false)
                 .setSubmitConfirmEnabled(false).setRedirectWithAnswerId(false)
+                .setWechatOnly(false).setWechatAuthEnabled(false)
                 .setResultType(SurveyResultTypeEnum.THANKS.getType());
         if (collect == null) {
             return result;
@@ -368,6 +422,19 @@ public class SurveySettingUtils {
                 && isInRange(collect.getCaptchaAfterCount(), SurveyDO.CAPTCHA_AFTER_COUNT_MAX)) {
             result.setCaptchaAfterCount(collect.getCaptchaAfterCount());
         }
+
+        // 3.4 复制微信投放与分享；规则同上，分享图标只接受 http(s) 地址或站内路径
+        result.setWechatOnly(collect.getWechatOnly()).setWechatAuthEnabled(collect.getWechatAuthEnabled())
+                .setWechatShareTitle(StrUtil.subPre(collect.getWechatShareTitle(), SurveyDO.WECHAT_SHARE_TITLE_MAX_LENGTH))
+                .setWechatShareDesc(StrUtil.subPre(collect.getWechatShareDesc(), SurveyDO.WECHAT_SHARE_DESC_MAX_LENGTH));
+        if (SurveyUrlUtils.isSafeUrl(collect.getWechatShareImage())) {
+            result.setWechatShareImage(collect.getWechatShareImage());
+        }
+        if (ArrayUtil.contains(SurveyIpLimitPeriodEnum.ARRAYS, collect.getWechatLimitPeriod())
+                && isInRange(collect.getWechatLimitCount(), SurveyDO.WECHAT_LIMIT_COUNT_MAX)) {
+            result.setWechatLimitPeriod(collect.getWechatLimitPeriod()).setWechatLimitCount(collect.getWechatLimitCount());
+        }
+        normalizeWechat(result, false);
 
         // 4.1 复制跳转地址，以及是否携带答卷编号；只接受 http(s) 地址
         boolean redirectValid = HttpUtils.isHttpUrl(collect.getRedirectUrl());
@@ -433,6 +500,7 @@ public class SurveySettingUtils {
                         .setHasPassword(StrUtil.isNotEmpty(collect.getPassword()))
                         .setSubmitConfirmEnabled(Boolean.TRUE.equals(collect.getSubmitConfirmEnabled()))
                         .setRedirectWithAnswerId(isRedirectWithAnswerId(survey))
+                        .setWechatOnly(isWechatOnly(survey)).setWechatAuthEnabled(isWechatAuthEnabled(survey))
                         .setTempSaveEnabled(isTempSaveEnabled(survey)).setFillLastAnswer(isFillLastAnswer(survey)))
                 .setChannels(convertList(survey.getChannels(),
                         channel -> BeanUtils.toBean(channel, SurveySettingRespVO.Channel.class)

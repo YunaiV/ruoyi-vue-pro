@@ -71,6 +71,14 @@ public class SurveySubmitReqBO {
      */
     private String deviceId;
     /**
+     * 微信 openid；仅开启微信授权的公开填报有值
+     */
+    private String wechatOpenid;
+    /**
+     * 微信昵称；没有获取到时为空
+     */
+    private String wechatNickname;
+    /**
      * 用户 IP
      */
     private String userIp;

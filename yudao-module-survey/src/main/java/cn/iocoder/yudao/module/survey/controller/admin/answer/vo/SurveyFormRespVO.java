@@ -54,6 +54,21 @@ public class SurveyFormRespVO {
     @Schema(description = "提交前确认提示语；没有开启，或使用默认提示语时为空", example = "确认提交答卷吗？")
     private String submitConfirmMessage;
 
+    @Schema(description = "是否仅允许在微信内填写", example = "false")
+    private Boolean wechatOnly;
+
+    @Schema(description = "是否需要微信授权后填写", example = "false")
+    private Boolean wechatAuthEnabled;
+
+    @Schema(description = "微信分享标题，为空表示使用问卷标题", example = "邀您填写客户满意度调查")
+    private String wechatShareTitle;
+
+    @Schema(description = "微信分享描述，为空表示使用问卷说明", example = "只需 3 分钟")
+    private String wechatShareDesc;
+
+    @Schema(description = "微信分享图标地址，为空表示使用默认图标", example = "https://www.iocoder.cn/share.png")
+    private String wechatShareImage;
+
     @Schema(description = "是否支持云端暂存；问卷已开启，且能识别当前填写人时支持", example = "true")
     private Boolean tempSaveEnabled;
 

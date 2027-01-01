@@ -68,6 +68,7 @@ import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionSourceService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyRespondentService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
 import cn.iocoder.yudao.module.survey.util.SurveyAnswerExportUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyAnswerUtils;
@@ -146,6 +147,9 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private SurveyStatisticsService statisticsService;
+    @Resource
+    @Lazy // 延迟加载，避免循环依赖
+    private SurveyRespondentService respondentService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -398,9 +402,15 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(
                 convertSet(hiddenAnswerList, SurveyAnswerDO::getUserId));
         Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(hiddenAnswerList, SurveyAnswerDO::getDeptId));
+        // 匿名答卷的填报对象已隐藏，不会查出微信昵称
+        Map<Long, String> wechatNicknameMap = respondentService.getWechatNicknameMap(
+                convertSet(hiddenAnswerList, SurveyAnswerDO::getRespondentId, answer -> answer.getRespondentId() != null));
+        Map<Long, Long> respondentIdMap = convertMap(filterList(hiddenAnswerList, answer -> answer.getRespondentId() != null),
+                SurveyAnswerDO::getId, SurveyAnswerDO::getRespondentId);
         Map<Integer, SurveySchema> schemaMap = getSchemaMap(answerList);
         return BeanUtils.toBean(hiddenAnswerList, clazz, respVO -> {
             respVO.setLevelName(getLevelName(schemaMap.get(respVO.getVersion()), respVO.getTotalScore()));
+            MapUtils.findAndThen(wechatNicknameMap, respondentIdMap.get(respVO.getId()), respVO::setUserName);
             MapUtils.findAndThen(userMap, respVO.getUserId(), user -> respVO.setUserName(user.getNickname()));
             MapUtils.findAndThen(deptMap, respVO.getDeptId(), dept -> respVO.setDeptName(dept.getName()));
             respVO.setIpRegion(SurveyClientInfoUtils.getIpRegion(respVO.getUserIp()));
@@ -734,6 +744,17 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
     }
 
     @Override
+    public boolean isWechatLimited(SurveyDO survey, String openid) {
+        if (!SurveySettingUtils.isWechatLimitEnabled(survey) || StrUtil.isEmpty(openid)) {
+            return false;
+        }
+        SurveyDO.Collect collect = SurveySettingUtils.getCollect(survey);
+        LocalDateTime beginTime = SurveySettingUtils.getLimitBeginTime(collect.getWechatLimitPeriod(), LocalDateTime.now());
+        String key = SurveyIpLimitRedisDAO.formatWechatKey(survey.getId(), collect.getWechatLimitPeriod(), beginTime, openid);
+        return ipLimitRedisDAO.getCount(key) >= collect.getWechatLimitCount();
+    }
+
+    @Override
     public SurveyFormRespVO getForm(SurveyDO survey) {
         return getForm(survey, null, null);
     }
@@ -753,7 +774,11 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
                 .setMaxUploadMb(getMaxUploadMb()).setServerTime(LocalDateTime.now())
                 .setAnswerTimeLimit(collect.getAnswerTimeLimit()).setMinAnswerDuration(collect.getMinAnswerDuration())
                 .setSubmitConfirmEnabled(submitConfirmEnabled)
-                .setSubmitConfirmMessage(submitConfirmEnabled ? collect.getSubmitConfirmMessage() : null);
+                .setSubmitConfirmMessage(submitConfirmEnabled ? collect.getSubmitConfirmMessage() : null)
+                .setWechatOnly(SurveySettingUtils.isWechatOnly(survey))
+                .setWechatAuthEnabled(SurveySettingUtils.isWechatAuthEnabled(survey))
+                .setWechatShareTitle(collect.getWechatShareTitle()).setWechatShareDesc(collect.getWechatShareDesc())
+                .setWechatShareImage(collect.getWechatShareImage());
 
         // 2. 填充实时票数与预填答案
         respVO.setVoteStats(getVoteStatMap(survey.getId(), schema));

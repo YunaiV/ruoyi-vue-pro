@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.survey.dal.redis.answer;
 
 import cn.hutool.core.util.ObjUtil;
+import cn.hutool.crypto.digest.DigestUtil;
 import jakarta.annotation.Resource;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -15,9 +16,10 @@ import java.util.function.Supplier;
 import static cn.hutool.core.date.DatePattern.PURE_DATETIME_FORMATTER;
 import static cn.iocoder.yudao.module.survey.dal.redis.RedisKeyConstants.DEVICE_LIMIT;
 import static cn.iocoder.yudao.module.survey.dal.redis.RedisKeyConstants.IP_LIMIT;
+import static cn.iocoder.yudao.module.survey.dal.redis.RedisKeyConstants.WECHAT_LIMIT;
 
 /**
- * 单 IP、单设备提交次数的 Redis DAO
+ * 单 IP、单设备、单微信号提交次数的 Redis DAO
  *
  * 计数与过期时间在同一个 Lua 脚本内设置，避免进程在两步之间中断后留下不过期的计数键
  *
@@ -66,7 +68,8 @@ public class SurveyIpLimitRedisDAO {
      * 占用 1 次提交次数
      *
      * @param key 计数键，参见 {@link #formatKey(Long, Integer, LocalDateTime, String)}、
-     *            {@link #formatDeviceKey(Long, Integer, LocalDateTime, String)}
+     *            {@link #formatDeviceKey(Long, Integer, LocalDateTime, String)}、
+     *            {@link #formatWechatKey(Long, Integer, LocalDateTime, String)}
      * @param limit 上限
      * @param timeout 过期时间
      * @param usedCountSupplier 计数键不存在时，获得已提交的次数
@@ -103,6 +106,14 @@ public class SurveyIpLimitRedisDAO {
 
     public static String formatDeviceKey(Long surveyId, Integer period, LocalDateTime beginTime, String deviceId) {
         return String.format(DEVICE_LIMIT, surveyId, period, formatBeginTime(beginTime), deviceId);
+    }
+
+    /**
+     * 格式化微信号的计数键；只保存散列，避免匿名问卷通过计数键得知谁填过，同一微信号在不同问卷的散列也不同
+     */
+    public static String formatWechatKey(Long surveyId, Integer period, LocalDateTime beginTime, String openid) {
+        return String.format(WECHAT_LIMIT, surveyId, period, formatBeginTime(beginTime),
+                DigestUtil.sha256Hex(surveyId + ":" + openid));
     }
 
     /**

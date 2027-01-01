@@ -19,6 +19,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.Map;
 
 /**
  * 问卷填报对象 Service 接口
@@ -149,6 +150,26 @@ public interface SurveyRespondentService {
      * @return 填报对象
      */
     SurveyRespondentDO ensureRespondentExists(SurveyDO survey, Long userId);
+
+    /**
+     * 登记微信填写人为填报对象，已存在时更新昵称；只用于实名答卷
+     * <p>
+     * 须在答卷事务内、更新问卷之后调用，同一问卷的提交已经排队，同一微信号不会重复登记
+     *
+     * @param surveyId 问卷编号
+     * @param openid 微信 openid
+     * @param nickname 微信昵称，可为空
+     * @return 填报对象编号
+     */
+    Long saveWechatRespondent(Long surveyId, String openid, String nickname);
+
+    /**
+     * 获得微信填写人的昵称
+     *
+     * @param ids 填报对象编号列表
+     * @return 昵称 Map，Key 为填报对象编号；不是微信填写人，或没有昵称时不返回
+     */
+    Map<Long, String> getWechatNicknameMap(Collection<Long> ids);
 
     /**
      * 获得管理员指定的填报对象数量，不含自动登记的

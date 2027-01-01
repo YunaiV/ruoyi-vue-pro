@@ -6,6 +6,7 @@ import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
@@ -70,8 +71,10 @@ import cn.iocoder.yudao.module.survey.util.SurveyPublishCheckUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyRespondentUtils;
 import cn.iocoder.yudao.module.survey.util.SurveySettingUtils;
 import cn.iocoder.yudao.module.survey.util.SurveySlotUtils;
+import cn.iocoder.yudao.module.system.api.social.SocialClientApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import cn.iocoder.yudao.module.system.enums.social.SocialTypeEnum;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -162,6 +165,8 @@ public class SurveyServiceImpl implements SurveyService {
 
     @Resource
     private AdminUserApi adminUserApi;
+    @Resource
+    private SocialClientApi socialClientApi;
 
     @Resource
     private SurveyAiClient aiClient;
@@ -710,7 +715,8 @@ public class SurveyServiceImpl implements SurveyService {
     public SurveySettingRespVO getSurveySetting(Long surveyId, Long userId) {
         // 1. 构建投放设置
         SurveyDO survey = permissionService.validateSurveyReadable(surveyId, userId);
-        SurveySettingRespVO respVO = SurveySettingUtils.buildSetting(survey, permissionService.getPermissionLevel(survey, userId));
+        SurveySettingRespVO respVO = SurveySettingUtils.buildSetting(survey, permissionService.getPermissionLevel(survey, userId))
+                .setWechatMpConfigured(isWechatMpConfigured());
 
         // 2. 填充各渠道的有效答卷数；匿名问卷不展示渠道分布，避免按渠道推断谁填过
         if (CollUtil.isEmpty(respVO.getChannels()) || Boolean.TRUE.equals(survey.getAnonymous())) {
@@ -720,6 +726,18 @@ public class SurveyServiceImpl implements SurveyService {
         respVO.getChannels().forEach(channel ->
                 channel.setAnswerCount(answerCountMap.getOrDefault(channel.getCode(), 0L)));
         return respVO;
+    }
+
+    @Override
+    public boolean isWechatMpConfigured() {
+        try {
+            return CollUtil.contains(socialClientApi.getAvailableSocialTypeList(UserTypeEnum.MEMBER.getValue()),
+                    SocialTypeEnum.WECHAT_MP.getType());
+        } catch (Exception e) {
+            // 只用于提示，查询失败时不影响打开投放设置
+            log.warn("[isWechatMpConfigured][查询可用的社交平台失败]", e);
+            return false;
+        }
     }
 
     @Override
@@ -748,6 +766,7 @@ public class SurveyServiceImpl implements SurveyService {
         if (internal || collect.getDeviceLimitCount() == null) {
             collect.setDeviceLimitPeriod(null).setDeviceLimitCount(null);
         }
+        SurveySettingUtils.normalizeWechat(collect, internal);
         // 内部员工不需要滑块验证
         if (internal || !Boolean.TRUE.equals(collect.getCaptchaEnabled())) {
             collect.setCaptchaAfterCount(null);
@@ -756,6 +775,7 @@ public class SurveyServiceImpl implements SurveyService {
         // 2. 校验
         SurveySettingUtils.validateAccess(updateReqVO, collect);
         SurveySettingUtils.validateResult(survey, collect);
+        SurveySettingUtils.validateWechatShare(collect);
         Integer maxAnswerCount = ObjUtil.defaultIfNull(updateReqVO.getMaxAnswerCount(), 0);
         SurveySettingUtils.validateMaxAnswerCount(survey, maxAnswerCount);
 
@@ -767,7 +787,7 @@ public class SurveyServiceImpl implements SurveyService {
                 .setRedirectWithAnswerId(SurveySettingUtils.isRedirectWithAnswerId(survey));
         surveyMapper.updateCollectById(survey
                 .setRespondentScope(internal ? updateReqVO.getRespondentScope() : null)
-                // 公开与密码访问无法识别填写人，只能按 IP、设备限次
+                // 公开与密码访问无法识别填写人，只能按 IP、设备、微信号限次
                 .setPerRespondentLimit(identified ? updateReqVO.getPerRespondentLimit() : null)
                 .setStartTime(updateReqVO.getStartTime()).setEndTime(updateReqVO.getEndTime())
                 .setMaxAnswerCount(maxAnswerCount));

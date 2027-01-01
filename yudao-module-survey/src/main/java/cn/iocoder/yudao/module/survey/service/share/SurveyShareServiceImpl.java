@@ -4,8 +4,11 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.DigestUtil;
 import cn.iocoder.yudao.framework.common.biz.system.tenant.TenantCommonApi;
+import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuotaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
@@ -31,6 +34,8 @@ import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSmsCo
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareSubmitReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareUploadReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareVerifyRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareWechatJsapiRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareWechatVerifyReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyStatisticsOverviewRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
@@ -72,17 +77,23 @@ import cn.iocoder.yudao.module.survey.service.survey.SurveyRespondentService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
 import cn.iocoder.yudao.module.survey.util.SurveyAnswerUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyClientInfoUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyContentUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyPrivacyUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyQuestionUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyRespondentUtils;
 import cn.iocoder.yudao.module.survey.util.SurveySettingUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyShareQueryUtils;
+import cn.iocoder.yudao.module.system.api.social.SocialClientApi;
+import cn.iocoder.yudao.module.system.api.social.SocialUserApi;
+import cn.iocoder.yudao.module.system.api.social.dto.SocialUserRespDTO;
+import cn.iocoder.yudao.module.system.enums.social.SocialTypeEnum;
 import com.anji.captcha.model.common.CaptchaTypeEnum;
 import com.anji.captcha.model.vo.CaptchaVO;
 import com.anji.captcha.service.CaptchaService;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -118,6 +129,7 @@ import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
  */
 @Service
 @Validated
+@Slf4j
 public class SurveyShareServiceImpl implements SurveyShareService {
 
     /**
@@ -197,6 +209,10 @@ public class SurveyShareServiceImpl implements SurveyShareService {
 
     @Resource
     private TenantCommonApi tenantCommonApi;
+    @Resource
+    private SocialClientApi socialClientApi;
+    @Resource
+    private SocialUserApi socialUserApi;
 
     // ========== 公开填报 ==========
 
@@ -204,17 +220,24 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     public SurveyShareRespVO getSurvey(String code, String channelCode, String ip, String deviceId) {
         return executeByChannel(code, channelCode, survey -> {
             SurveyVersionDO version = versionService.getVersion(survey.getId(), survey.getVersion());
+            SurveyDO.Collect collect = SurveySettingUtils.getCollect(survey);
+            boolean wechatAuthEnabled = SurveySettingUtils.isWechatAuthEnabled(survey);
             SurveyShareRespVO respVO = new SurveyShareRespVO().setCode(survey.getCode())
                     .setTitle(version.getTitle()).setDescription(version.getDescription())
                     .setAnonymous(version.getAnonymous()).setAccessMode(survey.getAccessMode())
-                    .setStyle(versionService.getSchema(survey.getId(), survey.getVersion()).getStyle());
+                    .setStyle(versionService.getSchema(survey.getId(), survey.getVersion()).getStyle())
+                    .setWechatOnly(SurveySettingUtils.isWechatOnly(survey)).setWechatAuthEnabled(wechatAuthEnabled)
+                    .setWechatShareTitle(collect.getWechatShareTitle()).setWechatShareDesc(collect.getWechatShareDesc())
+                    .setWechatShareImage(collect.getWechatShareImage());
             // 情况一：内部问卷需要登录后填写，由前端跳转，浏览数在内部填报页累计
             if (SurveyAccessModeEnum.PRIVATE.getMode().equals(survey.getAccessMode())) {
                 return respVO.setSurveyId(survey.getId()).setCaptcha(false).setDeviceLimited(false)
                         .setState(SurveyCollectStateEnum.NEED_LOGIN.getState());
             }
-            // 情况二：公开问卷
-            surveyService.increaseViewCount(survey.getId());
+            // 情况二：公开问卷；微信授权前后会各打开一次，因此在授权成功后才累计浏览数
+            if (!wechatAuthEnabled) {
+                surveyService.increaseViewCount(survey.getId());
+            }
             SurveyCollectStateRespBO state = answerQueryService.getCollectState(survey);
             return respVO.setState(state.getState().getState()).setMessage(state.getMessage())
                     .setCaptcha(captchaService != null && answerQueryService.isCaptchaRequired(survey, ip))
@@ -223,9 +246,12 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     }
 
     @Override
-    public SurveyShareVerifyRespVO verifySurvey(SurveyShareGateReqVO reqVO, String ip) {
+    public SurveyShareVerifyRespVO verifySurvey(SurveyShareGateReqVO reqVO, String wechatToken, String ip, String userAgent) {
         return executeByChannel(reqVO.getCode(), reqVO.getChannelCode(), survey -> {
-            // 1. 校验门禁
+            // 1.1 校验微信环境与微信授权；排在门禁之前，避免浪费密码的尝试次数
+            validateWechatBrowser(survey, userAgent);
+            SurveyShareToken wechatSession = validateWechatToken(survey, wechatToken);
+            // 1.2 校验门禁
             SurveyRespondentDO respondent = validateGate(survey, reqVO, ip);
 
             // 2. 签发访问凭证
@@ -235,17 +261,72 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             if (respondent != null) {
                 session.setRespondentId(respondent.getId()).setExtKey(respondent.getExtKey());
             }
+            if (wechatSession != null) {
+                session.setWechatOpenid(wechatSession.getWechatOpenid()).setWechatNickname(wechatSession.getWechatNickname());
+            }
             return createShareToken(session);
         });
     }
 
     @Override
-    public SurveyFormRespVO getForm(String shareToken) {
+    public String getWechatAuthUrl(String code, String redirectUri) {
+        return executeByCode(code, survey -> {
+            validateWechatAuth(survey, redirectUri);
+            return socialClientApi.getAuthorizeUrl(SocialTypeEnum.WECHAT_MP.getType(), UserTypeEnum.MEMBER.getValue(), redirectUri);
+        });
+    }
+
+    @Override
+    public SurveyShareVerifyRespVO verifyWechat(SurveyShareWechatVerifyReqVO reqVO, String userAgent) {
+        return executeByChannel(reqVO.getCode(), reqVO.getChannelCode(), survey -> {
+            // 1. 校验
+            validateWechatAuth(survey, reqVO.getRedirectUri());
+            validateWechatBrowser(survey, userAgent);
+            // 2. 使用授权码换取微信身份
+            SocialUserRespDTO socialUser = socialUserApi.getSocialUserByCode(UserTypeEnum.MEMBER.getValue(),
+                    SocialTypeEnum.WECHAT_MP.getType(), reqVO.getWechatCode(), reqVO.getWechatState(), reqVO.getRedirectUri());
+            if (socialUser == null || StrUtil.isBlank(socialUser.getOpenid())) {
+                throw exception(SURVEY_WECHAT_AUTH_REQUIRED);
+            }
+            surveyService.increaseViewCount(survey.getId());
+            // 3. 签发访问凭证；匿名问卷不保存昵称
+            return createShareToken(new SurveyShareToken().setScene(SurveyShareTokenRedisDAO.SCENE_WECHAT)
+                    .setTenantId(survey.getTenantId()).setSurveyId(survey.getId()).setCode(survey.getCode())
+                    .setWechatOpenid(socialUser.getOpenid())
+                    .setWechatNickname(Boolean.TRUE.equals(survey.getAnonymous()) ? null : socialUser.getNickname()));
+        });
+    }
+
+    @Override
+    public SurveyShareWechatJsapiRespVO getWechatJsapiSignature(String code, String url) {
+        return executeByCode(code, survey -> {
+            // 1. 校验；内部问卷不支持微信投放
+            if (SurveyAccessModeEnum.PRIVATE.getMode().equals(survey.getAccessMode())) {
+                throw exception(SHARE_CODE_INVALID);
+            }
+            validateWechatUrl(url);
+            // 2. 签名；分享卡片不影响填写，失败时统一提示，由前端静默降级
+            try {
+                return BeanUtils.toBean(socialClientApi.createWxMpJsapiSignature(UserTypeEnum.MEMBER.getValue(),
+                        StrUtil.subBefore(url, "#", false)), SurveyShareWechatJsapiRespVO.class);
+            } catch (Exception e) {
+                log.warn("[getWechatJsapiSignature][问卷({}) 获取微信 JS-SDK 签名失败]", survey.getId(), e);
+                throw exception(SURVEY_WECHAT_NOT_CONFIGURED);
+            }
+        });
+    }
+
+    @Override
+    public SurveyFormRespVO getForm(String shareToken, String userAgent) {
         SurveyShareToken session = validateShareToken(shareToken, SurveyShareTokenRedisDAO.SCENE_FILL);
         return executeByFillSession(session, true, (survey, respondent) -> {
-            // 1. 校验收集状态与填写次数
+            // 1. 校验微信环境、收集状态与填写次数
+            validateWechatBrowser(survey, userAgent);
             answerQueryService.validateShareOpen(survey);
             SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
+            if (answerQueryService.isWechatLimited(survey, session.getWechatOpenid())) {
+                throw exception(SURVEY_WECHAT_LIMIT_EXCEEDED);
+            }
             // 成员、部门选择题只能由内部员工填写；问卷发布后仍可修改访问模式，因此打开时再次校验
             if (SurveySchemaUtils.hasOrganizationSelect(versionService.getSchema(survey.getId(), survey.getVersion()))) {
                 throw exception(SHARE_QUESTION_NOT_SUPPORTED);
@@ -298,6 +379,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
         SurveyShareToken session = validateShareToken(shareToken, SurveyShareTokenRedisDAO.SCENE_FILL);
         // 渠道、收集状态与填写次数由提交逻辑在幂等之后校验，断网重试时不会误报
         return executeByFillSession(session, false, (survey, respondent) -> {
+            validateWechatBrowser(survey, userAgent);
             // 以凭证中的渠道码为准，避免提交时更换渠道码绕过停用校验
             String channelCode = StrUtil.blankToDefault(session.getChannelCode(), reqVO.getChannelCode());
             SurveySubmitReqBO submitBO = new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
@@ -305,6 +387,9 @@ public class SurveyShareServiceImpl implements SurveyShareService {
                     .setChannelCode(channelCode).setExt(reqVO.getExt()).setDuration(reqVO.getDuration())
                     .setAutoSubmit(reqVO.getAutoSubmit()).setSmsCodes(reqVO.getSmsCodes())
                     .setDeviceId(deviceId).setUserIp(ip).setUserAgent(userAgent);
+            if (SurveySettingUtils.isWechatAuthEnabled(survey)) {
+                submitBO.setWechatOpenid(session.getWechatOpenid()).setWechatNickname(session.getWechatNickname());
+            }
             // 凭证只能核销一次，由答卷提交在幂等、状态与限次校验之后，按触发条件执行
             if (Boolean.TRUE.equals(SurveySettingUtils.getCollect(survey).getCaptchaEnabled())) {
                 submitBO.setCaptchaValidator(() -> validateCaptcha(reqVO.getCaptchaVerification()));
@@ -374,6 +459,59 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     }
 
     /**
+     * 校验开启仅微信内填写的问卷，在微信内置浏览器中打开
+     */
+    @VisibleForTesting
+    static void validateWechatBrowser(SurveyDO survey, String userAgent) {
+        if (SurveySettingUtils.isWechatOnly(survey) && !SurveyClientInfoUtils.isWechatBrowser(userAgent)) {
+            throw exception(SURVEY_WECHAT_ONLY);
+        }
+    }
+
+    /**
+     * 校验可以发起微信授权：问卷已开启微信授权，回调地址合法，且公众号已配置
+     */
+    @VisibleForTesting
+    void validateWechatAuth(SurveyDO survey, String redirectUri) {
+        if (!SurveySettingUtils.isWechatAuthEnabled(survey)) {
+            throw exception(SHARE_CODE_INVALID);
+        }
+        validateWechatUrl(redirectUri);
+        if (!surveyService.isWechatMpConfigured()) {
+            throw exception(SURVEY_WECHAT_NOT_CONFIGURED);
+        }
+    }
+
+    /**
+     * 校验页面地址只使用 http 或 https 协议
+     */
+    @VisibleForTesting
+    static void validateWechatUrl(String url) {
+        if (!HttpUtils.isHttpUrl(url)) {
+            throw exception(SURVEY_WECHAT_URL_INVALID);
+        }
+    }
+
+    /**
+     * 校验微信授权的访问凭证属于当前问卷，并续期
+     *
+     * @return 会话信息；没有开启微信授权时返回 null
+     */
+    @VisibleForTesting
+    SurveyShareToken validateWechatToken(SurveyDO survey, String wechatToken) {
+        if (!SurveySettingUtils.isWechatAuthEnabled(survey)) {
+            return null;
+        }
+        SurveyShareToken session = StrUtil.isBlank(wechatToken) ? null : shareTokenRedisDAO.get(wechatToken);
+        if (session == null || !SurveyShareTokenRedisDAO.SCENE_WECHAT.equals(session.getScene())
+                || !survey.getId().equals(session.getSurveyId())) {
+            throw exception(SURVEY_WECHAT_AUTH_REQUIRED);
+        }
+        shareTokenRedisDAO.renew(session.getToken());
+        return session;
+    }
+
+    /**
      * 校验外部凭证在白名单中；自动登记的是已移出名单的对象，不能再填写
      */
     @VisibleForTesting
@@ -386,7 +524,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     }
 
     /**
-     * 在公开填报会话所属的租户内执行；每次都重新校验问卷、渠道、访问设置与白名单
+     * 在公开填报会话所属的租户内执行；每次都重新校验问卷、渠道、访问设置、白名单与微信授权
      *
      * @param session 会话信息
      * @param validateChannel 是否校验投放渠道没有停用；提交时由提交逻辑校验
@@ -413,6 +551,10 @@ public class SurveyShareServiceImpl implements SurveyShareService {
                 if (!respondent.getId().equals(session.getRespondentId())) {
                     throw exception(SHARE_IDENTITY_INVALID);
                 }
+            }
+            // 1.4 校验已绑定微信身份；签发凭证之后才开启微信授权的，需要重新验证
+            if (SurveySettingUtils.isWechatAuthEnabled(survey) && StrUtil.isEmpty(session.getWechatOpenid())) {
+                throw exception(SURVEY_WECHAT_AUTH_REQUIRED);
             }
 
             // 2. 续期后执行

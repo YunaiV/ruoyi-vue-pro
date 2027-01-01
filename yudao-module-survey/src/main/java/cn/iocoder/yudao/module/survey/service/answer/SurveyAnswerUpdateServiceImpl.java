@@ -145,6 +145,10 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
      */
     private static final Duration DEVICE_LIMIT_TOTAL_TIMEOUT = Duration.ofDays(365);
     /**
+     * 不限周期的微信号计数，在 Redis 中的保留时长；匿名答卷不保存微信身份，过期后重新计数
+     */
+    private static final Duration WECHAT_LIMIT_TOTAL_TIMEOUT = Duration.ofDays(365);
+    /**
      * 随机编号与已有答卷重复时，最多生成的次数
      */
     private static final int RANDOM_NUMBER_MAX_TIMES = 5;
@@ -544,8 +548,12 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         }
         // 2.3 核销短信验证码；排在其它校验之后，避免提交失败时浪费验证码
         useSmsCodes(submitBO);
-        // 2.4 生成随机编号，写入答卷
+        // 2.4 生成随机编号，登记微信填写人，写入答卷
         fillRandomNumbers(submitBO);
+        if (submitBO.getWechatOpenid() != null) {
+            answer.setRespondentId(respondentService.saveWechatRespondent(survey.getId(),
+                    submitBO.getWechatOpenid(), submitBO.getWechatNickname()));
+        }
         answerMapper.insert(answer);
         // 3. 登记填报对象的提交次数
         if (answer.getRespondentId() != null) {
@@ -976,6 +984,10 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
             respondent = respondentService.ensureRespondentExists(survey, submitBO.getUserId());
         }
         answerSubmitBO.getAnswer().setRespondentId(respondent != null ? respondent.getId() : null);
+        // 已通过白名单识别填写人时不再登记；匿名答卷不能关联微信身份，只按散列限次
+        if (respondent == null && !Boolean.TRUE.equals(answerSubmitBO.getAnswer().getAnonymous())) {
+            answerSubmitBO.setWechatOpenid(submitBO.getWechatOpenid()).setWechatNickname(submitBO.getWechatNickname());
+        }
         // 3. 落库
         submitAnswerWithLimit(submitBO, collect, answerSubmitBO);
         // 4. 清除云端草稿，提醒负责人，并构建提交结果
@@ -1242,16 +1254,16 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     }
 
     /**
-     * 占用设备、IP 次数后落库；没有写入新答卷时，退回已占用的全部次数
+     * 占用设备、IP、微信号次数后落库；没有写入新答卷时，退回已占用的全部次数
      */
     private void submitAnswerWithLimit(SurveySubmitReqBO submitBO, SurveyDO.Collect collect,
                                        SurveyAnswerSubmitReqBO answerSubmitBO) {
-        // 1. 内部员工按账号限次，同一出口 IP、同一设备会有多名员工，因此不限 IP 与设备
+        // 1. 内部员工按账号限次，同一出口 IP、同一设备会有多名员工，因此不限 IP、设备与微信号
         if (submitBO.getUserId() != null) {
             getSelf().submitAnswer(answerSubmitBO);
             return;
         }
-        // 2. 依次占用设备次数、IP 次数，再落库；任一步失败时，退回已占用的次数
+        // 2. 依次占用设备、IP、微信号次数，再落库；任一步失败时，退回已占用的次数
         List<String> limitKeys = new ArrayList<>();
         boolean success = false;
         try {
@@ -1260,6 +1272,9 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
             }
             if (SurveySettingUtils.isIpLimitEnabled(collect)) {
                 limitKeys.add(acquireIpLimit(submitBO, collect));
+            }
+            if (SurveySettingUtils.isWechatLimitEnabled(submitBO.getSurvey())) {
+                limitKeys.add(acquireWechatLimit(submitBO, collect));
             }
             getSelf().submitAnswer(answerSubmitBO);
             success = true;
@@ -1307,6 +1322,27 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         if (!ipLimitRedisDAO.tryAcquire(key, collect.getIpLimitCount(), timeout,
                 () -> answerMapper.selectCountBySurveyIdAndUserIp(surveyId, submitBO.getUserIp(), beginTime))) {
             throw exception(SHARE_IP_LIMIT_EXCEEDED);
+        }
+        return key;
+    }
+
+    /**
+     * 占用 1 次微信号次数，已达上限或没有完成微信授权时抛出异常
+     *
+     * @return 计数键
+     */
+    private String acquireWechatLimit(SurveySubmitReqBO submitBO, SurveyDO.Collect collect) {
+        if (StrUtil.isEmpty(submitBO.getWechatOpenid())) {
+            throw exception(SURVEY_WECHAT_AUTH_REQUIRED);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        Integer period = collect.getWechatLimitPeriod();
+        String key = SurveyIpLimitRedisDAO.formatWechatKey(submitBO.getSurvey().getId(), period,
+                SurveySettingUtils.getLimitBeginTime(period, now), submitBO.getWechatOpenid());
+        Duration timeout = ObjUtil.defaultIfNull(SurveySettingUtils.getLimitTimeout(period, now), WECHAT_LIMIT_TOTAL_TIMEOUT);
+        // 匿名答卷没有保存微信身份，无法从数据库恢复，计数键不存在时从 0 开始
+        if (!ipLimitRedisDAO.tryAcquire(key, collect.getWechatLimitCount(), timeout, () -> 0L)) {
+            throw exception(SURVEY_WECHAT_LIMIT_EXCEEDED);
         }
         return key;
     }

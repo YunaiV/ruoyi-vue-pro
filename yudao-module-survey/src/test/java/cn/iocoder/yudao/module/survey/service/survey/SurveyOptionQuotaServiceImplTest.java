@@ -73,7 +73,7 @@ import static org.mockito.Mockito.when;
         SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class,
         SurveyOptionSourceServiceImpl.class})
 @MockitoBean(types = {SurveyStatisticsService.class, AdminUserApi.class, DeptApi.class, FileApi.class,
-        SurveyHttpOptionRedisDAO.class, DictDataApi.class})
+        SurveyRespondentService.class, SurveyHttpOptionRedisDAO.class, DictDataApi.class})
 public class SurveyOptionQuotaServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @Resource

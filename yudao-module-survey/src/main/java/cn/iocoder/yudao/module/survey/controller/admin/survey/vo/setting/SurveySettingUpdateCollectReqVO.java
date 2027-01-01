@@ -99,6 +99,33 @@ public class SurveySettingUpdateCollectReqVO {
         @Max(value = SurveyDO.CAPTCHA_AFTER_COUNT_MAX, message = "滑块验证触发次数最大值为 {value}")
         private Integer captchaAfterCount;
 
+        @Schema(description = "是否仅允许在微信内填写，为空表示关闭；内部员工模式不生效", example = "false")
+        private Boolean wechatOnly;
+
+        @Schema(description = "是否开启微信授权填报，为空表示关闭；开启时自动开启仅微信内填写，内部员工模式不生效", example = "false")
+        private Boolean wechatAuthEnabled;
+
+        @Schema(description = "微信号限次周期，参见 SurveyIpLimitPeriodEnum 枚举；限次时必填", example = "3")
+        @InEnum(value = SurveyIpLimitPeriodEnum.class, message = "微信号限次周期必须是 {value}")
+        private Integer wechatLimitPeriod;
+
+        @Schema(description = "微信号限次次数，为空表示不限次；仅开启微信授权填报时生效", example = "1")
+        @Min(value = 1, message = "微信号限次次数最小值为 1")
+        @Max(value = SurveyDO.WECHAT_LIMIT_COUNT_MAX, message = "微信号限次次数最大值为 {value}")
+        private Integer wechatLimitCount;
+
+        @Schema(description = "微信分享标题，为空表示使用问卷标题", example = "邀您填写客户满意度调查")
+        @Size(max = SurveyDO.WECHAT_SHARE_TITLE_MAX_LENGTH, message = "微信分享标题长度不能超过 {max} 个字符")
+        private String wechatShareTitle;
+
+        @Schema(description = "微信分享描述，为空表示使用问卷说明", example = "只需 3 分钟")
+        @Size(max = SurveyDO.WECHAT_SHARE_DESC_MAX_LENGTH, message = "微信分享描述长度不能超过 {max} 个字符")
+        private String wechatShareDesc;
+
+        @Schema(description = "微信分享图标地址，支持 http(s) 地址或站内路径，为空表示使用默认图标", example = "https://www.iocoder.cn/share.png")
+        @Size(max = 1000, message = "微信分享图标地址长度不能超过 1000 个字符")
+        private String wechatShareImage;
+
         @Schema(description = "停止收集提示", example = "问卷已停止收集")
         @Size(max = 2000, message = "停止收集提示长度不能超过 2000 个字符")
         private String closedMessage;
@@ -177,6 +204,13 @@ public class SurveySettingUpdateCollectReqVO {
         public boolean isDeviceLimitValid() {
             return (deviceLimitPeriod == null && deviceLimitCount == null)
                     || (deviceLimitPeriod != null && deviceLimitCount != null);
+        }
+
+        @AssertTrue(message = "微信号限次的周期与次数必须同时设置")
+        @JsonIgnore
+        public boolean isWechatLimitValid() {
+            return (wechatLimitPeriod == null && wechatLimitCount == null)
+                    || (wechatLimitPeriod != null && wechatLimitCount != null);
         }
 
         @AssertTrue(message = "每日可填时段须同时设置开始与结束时间，且开始时间早于结束时间")

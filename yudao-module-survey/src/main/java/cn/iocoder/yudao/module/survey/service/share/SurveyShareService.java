@@ -23,7 +23,7 @@ public interface SurveyShareService {
     // ========== 公开填报 ==========
 
     /**
-     * 获得公开问卷的状态与门禁，不含题目；同时累计浏览数
+     * 获得公开问卷的状态与门禁，不含题目；同时累计浏览数，开启微信授权的问卷在授权成功后累计
      *
      * @param code 问卷短码
      * @param channelCode 渠道码，可为空；渠道已停用时抛出异常
@@ -37,18 +37,48 @@ public interface SurveyShareService {
      * 校验公开问卷的门禁并签发访问凭证；没有门禁的问卷同样需要先换取凭证
      *
      * @param reqVO 门禁信息
+     * @param wechatToken 微信授权的访问凭证，由 {@link #verifyWechat} 签发；没有开启微信授权时可为空
      * @param ip 用户 IP
+     * @param userAgent 浏览器 UA
      * @return 访问凭证，只能用于公开填报
      */
-    SurveyShareVerifyRespVO verifySurvey(@Valid SurveyShareGateReqVO reqVO, String ip);
+    SurveyShareVerifyRespVO verifySurvey(@Valid SurveyShareGateReqVO reqVO, String wechatToken, String ip, String userAgent);
+
+    /**
+     * 获得微信网页授权的跳转地址
+     *
+     * @param code 问卷短码
+     * @param redirectUri 授权后的回调地址
+     * @return 跳转地址
+     */
+    String getWechatAuthUrl(String code, String redirectUri);
+
+    /**
+     * 使用微信授权码识别填写人并签发访问凭证；该凭证只证明微信身份，还需要通过 {@link #verifySurvey} 换取公开填报的凭证
+     *
+     * @param reqVO 微信授权信息
+     * @param userAgent 浏览器 UA
+     * @return 访问凭证，只能用于校验门禁
+     */
+    SurveyShareVerifyRespVO verifyWechat(@Valid SurveyShareWechatVerifyReqVO reqVO, String userAgent);
+
+    /**
+     * 获得微信 JS-SDK 签名；公众号未配置或请求失败时抛出异常
+     *
+     * @param code 问卷短码
+     * @param url 当前页面地址，忽略 # 及其后面部分
+     * @return 微信 JS-SDK 签名
+     */
+    SurveyShareWechatJsapiRespVO getWechatJsapiSignature(String code, String url);
 
     /**
      * 获得填报表单
      *
      * @param shareToken 访问凭证
+     * @param userAgent 浏览器 UA
      * @return 填报表单
      */
-    SurveyFormRespVO getForm(String shareToken);
+    SurveyFormRespVO getForm(String shareToken, String userAgent);
 
     /**
      * 获得名额余量

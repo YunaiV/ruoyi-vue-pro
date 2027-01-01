@@ -35,6 +35,11 @@ public class SurveyClientInfoUtils {
      */
     public static final String NAME_OTHER = "其他";
 
+    /**
+     * 微信内置浏览器的 UA 标识
+     */
+    private static final String KEYWORD_WECHAT = "MicroMessenger";
+
     private static final String OS_HARMONY = "HarmonyOS";
     /**
      * 操作系统名称，Key 为 Hutool 的平台名
@@ -50,7 +55,7 @@ public class SurveyClientInfoUtils {
      * 按顺序匹配：企业微信的 UA 也带微信标识，微信的 UA 可能带 QQ 浏览器标识
      */
     private static final Map<String, String> BROWSER_KEYWORDS = MapUtil.builder(new LinkedHashMap<String, String>())
-            .put("wxwork", "企业微信").put("MicroMessenger", "微信").put("DingTalk", "钉钉")
+            .put("wxwork", "企业微信").put(KEYWORD_WECHAT, "微信").put("DingTalk", "钉钉")
             .put("Lark", "飞书").put("Feishu", "飞书").put("QQBrowser", "QQ浏览器")
             .put("OPR/", "Opera").put("FxiOS", "Firefox").build();
     /**
@@ -59,6 +64,16 @@ public class SurveyClientInfoUtils {
     private static final Map<String, String> BROWSER_NAMES = MapUtil.<String, String>builder()
             .put("MSEdge", "Edge").put("Chrome", "Chrome").put("Safari", "Safari")
             .put("Firefox", "Firefox").put("Opera", "Opera").build();
+
+    /**
+     * 是否为微信内置浏览器，企业微信也视为微信
+     *
+     * @param userAgent 浏览器 UA，可为空
+     * @return 是否为微信内置浏览器
+     */
+    public static boolean isWechatBrowser(String userAgent) {
+        return StrUtil.containsIgnoreCase(userAgent, KEYWORD_WECHAT);
+    }
 
     /**
      * 获得 IP 归属地

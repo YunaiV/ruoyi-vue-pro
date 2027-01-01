@@ -55,6 +55,7 @@ import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionSourceServiceImpl;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
+import cn.iocoder.yudao.module.survey.service.survey.SurveyRespondentService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyTestData;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyVersionService;
 import cn.iocoder.yudao.module.survey.util.SurveyQuestionUtils;
@@ -147,6 +148,8 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
     @MockitoBean
     private SurveyStatisticsService statisticsService;
     @MockitoBean
+    private SurveyRespondentService respondentService;
+    @MockitoBean
     private AdminUserApi adminUserApi;
     @MockitoBean
     private DeptApi deptApi;
@@ -214,6 +217,22 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals("湖北省 襄阳市", page.getList().get(0).getIpRegion());
         assertEquals("Windows", page.getList().get(0).getOs());
         assertEquals("Chrome", page.getList().get(0).getBrowser());
+    }
+
+    @Test
+    public void testGetAnswerPage_wechat() {
+        // mock 数据：微信填写人的实名、匿名答卷
+        SurveyAnswerDO answer = insertAnswer(buildAnswer(VERSION).setUserId(null).setDeptId(null).setRespondentId(10L));
+        SurveyAnswerDO anonymousAnswer = insertAnswer(buildAnswer(VERSION).setUserId(null).setDeptId(null)
+                .setRespondentId(11L).setAnonymous(true));
+        // mock 方法
+        when(respondentService.getWechatNicknameMap(eq(Collections.singleton(10L)))).thenReturn(Map.of(10L, "微信昵称"));
+
+        // 调用
+        List<SurveyAnswerRespVO> list = answerQueryService.getAnswerPage(buildPageReqVO(null), USER_ID).getList();
+        // 断言：实名答卷展示微信昵称；匿名答卷不查询也不展示
+        assertEquals("微信昵称", CollUtil.findOne(list, item -> item.getId().equals(answer.getId())).getUserName());
+        assertAnonymous(CollUtil.findOne(list, item -> item.getId().equals(anonymousAnswer.getId())));
     }
 
     @Test
@@ -1307,6 +1326,58 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用，并断言：没有开启
         collect.setDeviceLimitPeriod(null).setDeviceLimitCount(null);
         assertFalse(answerQueryService.isDeviceLimited(survey, deviceId));
+    }
+
+    @Test
+    public void testIsWechatLimited() {
+        // 准备参数
+        String openid = IdUtil.fastSimpleUUID();
+        Integer period = SurveyIpLimitPeriodEnum.TOTAL.getPeriod();
+        SurveyDO.Collect collect = new SurveyDO.Collect().setWechatAuthEnabled(true)
+                .setWechatLimitPeriod(period).setWechatLimitCount(1);
+        SurveyDO survey = buildCollectingSurvey(collect).setId(SURVEY_ID);
+
+        // 调用，并断言：没有提交过
+        assertFalse(answerQueryService.isWechatLimited(survey, openid));
+
+        // mock 数据：已占用 1 次
+        String key = SurveyIpLimitRedisDAO.formatWechatKey(SURVEY_ID, period, null, openid);
+        assertTrue(ipLimitRedisDAO.tryAcquire(key, 1, Duration.ofMinutes(1), () -> 0L));
+
+        // 调用，并断言：达到上限，其它微信号不受影响
+        assertTrue(answerQueryService.isWechatLimited(survey, openid));
+        assertFalse(answerQueryService.isWechatLimited(survey, IdUtil.fastSimpleUUID()));
+        assertFalse(answerQueryService.isWechatLimited(survey, null));
+
+        // 调用，并断言：关闭微信授权后不再限次
+        collect.setWechatAuthEnabled(false);
+        assertFalse(answerQueryService.isWechatLimited(survey, openid));
+    }
+
+    @Test
+    public void testGetForm_wechat() {
+        // mock 数据
+        SurveyDO survey = buildFormSurvey(SurveyAccessModeEnum.PUBLIC, false, false, false);
+
+        // 调用，并断言：没有设置时关闭
+        SurveyFormRespVO respVO = answerQueryService.getForm(survey);
+        assertFalse(respVO.getWechatOnly());
+        assertFalse(respVO.getWechatAuthEnabled());
+
+        // 调用，并断言：开启微信授权时，同时视为仅微信内可填
+        survey.getCollect().setWechatAuthEnabled(true).setWechatShareTitle("标题").setWechatShareDesc("描述")
+                .setWechatShareImage("/share.png");
+        respVO = answerQueryService.getForm(survey);
+        assertTrue(respVO.getWechatOnly());
+        assertTrue(respVO.getWechatAuthEnabled());
+        assertEquals("标题", respVO.getWechatShareTitle());
+        assertEquals("描述", respVO.getWechatShareDesc());
+        assertEquals("/share.png", respVO.getWechatShareImage());
+
+        // 调用，并断言：内部问卷始终关闭
+        respVO = answerQueryService.getForm(survey.setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode()));
+        assertFalse(respVO.getWechatOnly());
+        assertFalse(respVO.getWechatAuthEnabled());
     }
 
     @Test
