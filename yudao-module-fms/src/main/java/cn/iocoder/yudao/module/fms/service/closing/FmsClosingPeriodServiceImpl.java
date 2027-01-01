@@ -420,8 +420,8 @@ public class FmsClosingPeriodServiceImpl implements FmsClosingPeriodService {
      */
     private boolean isVoucherNumberContinuous(List<FmsVoucherDO> vouchers) {
         // 1. 按凭证字分组
-        Map<Long, List<FmsVoucherDO>> voucherMap = vouchers.stream().collect(java.util.stream.Collectors.groupingBy(
-                FmsVoucherDO::getVoucherWordId, LinkedHashMap::new, java.util.stream.Collectors.toList()));
+        Map<Long, List<FmsVoucherDO>> voucherMap = convertMultiMap(vouchers, FmsVoucherDO::getVoucherWordId,
+                Function.identity(), LinkedHashMap<Long, List<FmsVoucherDO>>::new);
 
         // 2. 校验各凭证字的号码从 1 开始连续递增
         for (List<FmsVoucherDO> wordVouchers : voucherMap.values()) {
