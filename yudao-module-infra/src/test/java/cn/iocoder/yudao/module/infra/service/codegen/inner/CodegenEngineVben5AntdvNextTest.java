@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.infra.service.codegen.inner;
 
+import cn.hutool.core.collection.ListUtil;
 import cn.hutool.core.io.resource.ResourceUtil;
 import cn.iocoder.yudao.module.infra.dal.dataobject.codegen.CodegenColumnDO;
 import cn.iocoder.yudao.module.infra.dal.dataobject.codegen.CodegenTableDO;
@@ -279,7 +280,7 @@ public class CodegenEngineVben5AntdvNextTest extends CodegenEngineAbstractTest {
             }
         });
         return codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
-                List.of(subTable), List.of(subColumns));
+                ListUtil.of(subTable), ListUtil.of(subColumns));
     }
 
     private Map<String, String> executeMaster(Integer frontType, CodegenTemplateTypeEnum templateType) {

@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.framework.mq.redis.core.job;
 
+import cn.hutool.core.collection.ListUtil;
 import cn.iocoder.yudao.framework.mq.redis.core.RedisMQTemplate;
 import cn.iocoder.yudao.framework.mq.redis.core.stream.AbstractRedisStreamMessage;
 import cn.iocoder.yudao.framework.mq.redis.core.stream.AbstractRedisStreamMessageListener;
@@ -87,7 +88,7 @@ public class RedisPendingMessageResendJobTest {
         // mock 数据：一条超时消息，一条未超时消息
         RecordId expiredId = RecordId.of("1-0");
         RecordId freshId = RecordId.of("2-0");
-        mockPending(2L, List.of(buildPendingMessage(expiredId, Duration.ofMinutes(6)),
+        mockPending(2L, ListUtil.of(buildPendingMessage(expiredId, Duration.ofMinutes(6)),
                 buildPendingMessage(freshId, Duration.ofMinutes(1))));
         Map<Object, Object> body = singletonMap("payload", "{\"id\":1}");
         MapRecord<String, Object, Object> record = StreamRecords.newRecord().in(STREAM_KEY).withId(expiredId).ofMap(body);

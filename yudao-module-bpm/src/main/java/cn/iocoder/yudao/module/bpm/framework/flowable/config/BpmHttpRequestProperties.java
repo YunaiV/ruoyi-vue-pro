@@ -14,8 +14,8 @@ import java.util.Set;
  *
  * <pre>
  * private Boolean enabled = true;
- * private Set&lt;String&gt; allowHosts = new HashSet&lt;&gt;(Set.of("erp.example.internal", "10.0.0.8"));
- * private Set&lt;String&gt; denyHosts = new HashSet&lt;&gt;(Set.of("169.254.169.254"));
+ * private Set&lt;String&gt; allowHosts = new HashSet&lt;&gt;(Arrays.asList("erp.example.internal", "10.0.0.8"));
+ * private Set&lt;String&gt; denyHosts = new HashSet&lt;&gt;(Arrays.asList("169.254.169.254"));
  * </pre>
  *
  * 注意：只校验流程模型中填写的 URL 的域名 / IP，不解析 DNS，不能防御 DNS 重绑定、代理、重定向等场景，不是完整的 SSRF 防护

@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.bpm.framework.flowable.core.trigger.form;
 
+import cn.hutool.core.collection.ListUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.simple.BpmSimpleModelNodeVO.TriggerSetting.FormTriggerSetting;
@@ -7,6 +8,8 @@ import cn.iocoder.yudao.module.bpm.enums.definition.BpmSimpleModeConditionTypeEn
 import cn.iocoder.yudao.module.bpm.framework.flowable.core.util.BpmnModelUtils;
 import cn.iocoder.yudao.module.bpm.service.task.BpmProcessInstanceQueryService;
 import cn.iocoder.yudao.module.bpm.service.task.BpmProcessInstanceUpdateService;
+import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.ImmutableSet;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
@@ -38,15 +41,15 @@ public class BpmFormDeleteTriggerTest extends BaseMockitoUnitTest {
     @Test
     public void testExecute_conditionFilter() {
         // mock 方法
-        Map<String, Object> processVariables = Map.of("day", 3);
+        Map<String, Object> processVariables = ImmutableMap.of("day", 3);
         ProcessInstance processInstance = mock(ProcessInstance.class);
         when(processInstance.getProcessVariables()).thenReturn(processVariables);
         when(processInstanceQueryService.getProcessInstance("process-instance-1")).thenReturn(processInstance);
         // 准备参数：无条件、条件满足、条件不满足
-        List<FormTriggerSetting> settings = List.of(
-                buildDeleteSetting(null, Set.of("a")),
-                buildDeleteSetting("${match}", Set.of("b")),
-                buildDeleteSetting("${notMatch}", Set.of("c")));
+        List<FormTriggerSetting> settings = ListUtil.of(
+                buildDeleteSetting(null, ImmutableSet.of("a")),
+                buildDeleteSetting("${match}", ImmutableSet.of("b")),
+                buildDeleteSetting("${notMatch}", ImmutableSet.of("c")));
 
         try (MockedStatic<BpmnModelUtils> bpmnModelUtilsMockedStatic = mockStatic(BpmnModelUtils.class)) {
             bpmnModelUtilsMockedStatic.when(() -> BpmnModelUtils.evalConditionExpress(processVariables, "${match}"))
@@ -58,7 +61,7 @@ public class BpmFormDeleteTriggerTest extends BaseMockitoUnitTest {
             formDeleteTrigger.execute("process-instance-1", JsonUtils.toJsonString(settings));
         }
         // 断言：合并删除无条件、条件满足的表单字段
-        verify(processInstanceUpdateService).removeProcessInstanceVariables("process-instance-1", Set.of("a", "b"));
+        verify(processInstanceUpdateService).removeProcessInstanceVariables("process-instance-1", ImmutableSet.of("a", "b"));
     }
 
     @Test
@@ -67,7 +70,7 @@ public class BpmFormDeleteTriggerTest extends BaseMockitoUnitTest {
         ProcessInstance processInstance = mock(ProcessInstance.class);
         when(processInstanceQueryService.getProcessInstance("process-instance-1")).thenReturn(processInstance);
         // 准备参数：条件不满足
-        List<FormTriggerSetting> settings = List.of(buildDeleteSetting("${notMatch}", Set.of("c")));
+        List<FormTriggerSetting> settings = ListUtil.of(buildDeleteSetting("${notMatch}", ImmutableSet.of("c")));
 
         try (MockedStatic<BpmnModelUtils> bpmnModelUtilsMockedStatic = mockStatic(BpmnModelUtils.class)) {
             bpmnModelUtilsMockedStatic.when(() -> BpmnModelUtils.evalConditionExpress(any(), eq("${notMatch}")))

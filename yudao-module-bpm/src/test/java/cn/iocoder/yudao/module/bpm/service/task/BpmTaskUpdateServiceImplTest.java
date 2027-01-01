@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.bpm.service.task;
 
+import cn.hutool.core.collection.ListUtil;
 import cn.hutool.core.io.resource.ResourceUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
@@ -37,6 +38,8 @@ import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.ImmutableSet;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validation;
 import org.flowable.bpmn.model.BpmnModel;
@@ -69,7 +72,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -194,18 +196,18 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
         // 准备参数：task1 开启签名，下一个节点 task2 为审批人自选；task1 曾被退回过
         BpmTaskUpdateServiceImpl spyService = spy(taskService);
         BpmnModel bpmnModel = mockApproveTaskSuccess(spyService, BpmTaskCandidateStrategyEnum.APPROVE_USER_SELECT,
-                Map.of("reason", "事假"));
+                ImmutableMap.of("reason", "事假"));
         BpmnModelUtils.addExtensionElement(bpmnModel.getFlowElement("task1"), BpmnModelConstants.SIGN_ENABLE, "true");
         when(runtimeService.getVariable("process-instance-1",
                 BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_NEED_SIMULATE_TASK_IDS))
-                .thenReturn(new HashSet<>(Set.of("task1", "task2")));
+                .thenReturn(new HashSet<>(ImmutableSet.of("task1", "task2")));
         String returnFlagKey = String.format(BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_RETURN_FLAG, "task1");
         when(runtimeService.hasVariable("process-instance-1", returnFlagKey)).thenReturn(true);
         BpmTaskApproveReqVO reqVO = new BpmTaskApproveReqVO().setId("task-1").setReason("同意")
                 .setSignPicUrl("https://www.iocoder.cn/sign.png")
-                .setAttachments(List.of("https://www.iocoder.cn/files/a.pdf"))
-                .setVariables(Map.of("day", 3))
-                .setNextAssignees(Map.of("task2", List.of(2L)));
+                .setAttachments(ListUtil.of("https://www.iocoder.cn/files/a.pdf"))
+                .setVariables(ImmutableMap.of("day", 3))
+                .setNextAssignees(ImmutableMap.of("task2", ListUtil.of(2L)));
 
         // 调用
         spyService.approveTask(1L, reqVO);
@@ -222,20 +224,20 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
         Map<String, Object> processVariables = captureProcessVariables();
         assertEquals("事假", processVariables.get("reason"));
         assertEquals(3, processVariables.get("day"));
-        assertEquals(Map.of("task2", List.of(2L)), processVariables.get(
+        assertEquals(ImmutableMap.of("task2", ListUtil.of(2L)), processVariables.get(
                 BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_APPROVE_USER_SELECT_ASSIGNEES));
         // 断言：移除预测节点、清理退回标记，并完成任务
         verify(runtimeService).setVariable("process-instance-1",
-                BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_NEED_SIMULATE_TASK_IDS, Set.of("task2"));
+                BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_NEED_SIMULATE_TASK_IDS, ImmutableSet.of("task2"));
         verify(runtimeService).removeVariable("process-instance-1", returnFlagKey);
-        verify(flowableTaskService).complete("task-1", Map.of("day", 3), true);
+        verify(flowableTaskService).complete("task-1", ImmutableMap.of("day", 3), true);
     }
 
     @Test
     public void testApproveTask_approveUserSelectNotConfig() {
         // 准备参数：下一个节点 task2 为审批人自选，但未选择审批人
         BpmTaskUpdateServiceImpl spyService = spy(taskService);
-        mockApproveTaskSuccess(spyService, BpmTaskCandidateStrategyEnum.APPROVE_USER_SELECT, Map.of());
+        mockApproveTaskSuccess(spyService, BpmTaskCandidateStrategyEnum.APPROVE_USER_SELECT, ImmutableMap.of());
 
         // 调用，并断言异常
         assertServiceException(() -> spyService.approveTask(1L, new BpmTaskApproveReqVO().setId("task-1")
@@ -247,7 +249,7 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
     public void testApproveTask_startUserSelectNotConfig() {
         // 准备参数：下一个节点 task2 为发起人自选，但发起时、审批时都未选择审批人
         BpmTaskUpdateServiceImpl spyService = spy(taskService);
-        mockApproveTaskSuccess(spyService, BpmTaskCandidateStrategyEnum.START_USER_SELECT, Map.of());
+        mockApproveTaskSuccess(spyService, BpmTaskCandidateStrategyEnum.START_USER_SELECT, ImmutableMap.of());
 
         // 调用，并断言异常
         assertServiceException(() -> spyService.approveTask(1L, new BpmTaskApproveReqVO().setId("task-1")
@@ -258,17 +260,17 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
     public void testApproveTask_startUserSelectAlreadyConfig() {
         // 准备参数：下一个节点 task2 为发起人自选，发起时已经选择审批人
         BpmTaskUpdateServiceImpl spyService = spy(taskService);
-        Map<String, List<Long>> startUserSelectAssignees = Map.of("task2", List.of(2L));
-        mockApproveTaskSuccess(spyService, BpmTaskCandidateStrategyEnum.START_USER_SELECT, Map.of(
+        Map<String, List<Long>> startUserSelectAssignees = ImmutableMap.of("task2", ListUtil.of(2L));
+        mockApproveTaskSuccess(spyService, BpmTaskCandidateStrategyEnum.START_USER_SELECT, ImmutableMap.of(
                 BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_START_USER_SELECT_ASSIGNEES, startUserSelectAssignees));
 
         // 调用：审批时传入的审批人，不允许覆盖发起时选择的审批人
         spyService.approveTask(1L, new BpmTaskApproveReqVO().setId("task-1").setReason("同意")
-                .setNextAssignees(Map.of("task2", List.of(3L))));
+                .setNextAssignees(ImmutableMap.of("task2", ListUtil.of(3L))));
         // 断言
         assertEquals(startUserSelectAssignees, captureProcessVariables().get(
                 BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_START_USER_SELECT_ASSIGNEES));
-        verify(flowableTaskService).complete("task-1", Map.of(), true);
+        verify(flowableTaskService).complete("task-1", ImmutableMap.of(), true);
         verify(runtimeService, never()).removeVariable(anyString(), anyString());
     }
 
@@ -276,7 +278,7 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
     public void testMoveTaskToEnd_noRunningTask() {
         // 准备参数
         BpmTaskUpdateServiceImpl spyService = spy(taskService);
-        doReturn(List.of()).when(taskQueryService).getRunningTaskListByProcessInstanceId("process-instance-1", null, null);
+        doReturn(ListUtil.of()).when(taskQueryService).getRunningTaskListByProcessInstanceId("process-instance-1", null, null);
 
         // 调用
         spyService.moveTaskToEnd("process-instance-1", "结束流程");
@@ -386,11 +388,11 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
         doReturn(taskEntity).when(taskQueryService).validateTask(1L, "task-1");
         TaskQuery taskQuery = mock(TaskQuery.class, RETURNS_SELF);
         when(flowableTaskService.createTaskQuery()).thenReturn(taskQuery);
-        when(taskQuery.list()).thenReturn(List.of());
+        when(taskQuery.list()).thenReturn(ListUtil.of());
 
         // 调用，并断言异常
         assertServiceException(() -> spyService.createSignTask(1L, new BpmTaskSignCreateReqVO().setId("task-1")
-                        .setType(BpmTaskSignTypeEnum.BEFORE.getType()).setUserIds(Set.of(2L)).setReason("加签")),
+                        .setType(BpmTaskSignTypeEnum.BEFORE.getType()).setUserIds(ImmutableSet.of(2L)).setReason("加签")),
                 TASK_SIGN_CREATE_USER_NOT_EXIST);
     }
 
@@ -398,7 +400,7 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
     public void testCreateSignTask_typeNotExists() {
         // 调用，并断言异常
         assertServiceException(() -> taskService.createSignTask(1L, new BpmTaskSignCreateReqVO().setId("task-1")
-                        .setType("unknown").setUserIds(Set.of(2L)).setReason("加签")),
+                        .setType("unknown").setUserIds(ImmutableSet.of(2L)).setReason("加签")),
                 TASK_SIGN_CREATE_TYPE_NOT_EXISTS, "unknown");
     }
 
@@ -431,12 +433,12 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testCopyTask_success() {
         // 准备参数
-        BpmTaskCopyReqVO reqVO = new BpmTaskCopyReqVO().setId("task-1").setCopyUserIds(Set.of(2L)).setReason("抄送");
+        BpmTaskCopyReqVO reqVO = new BpmTaskCopyReqVO().setId("task-1").setCopyUserIds(ImmutableSet.of(2L)).setReason("抄送");
 
         // 调用
         taskService.copyTask(1L, reqVO);
         // 断言
-        verify(processInstanceCopyService).createProcessInstanceCopy(Set.of(2L), "抄送", "task-1");
+        verify(processInstanceCopyService).createProcessInstanceCopy(ImmutableSet.of(2L), "抄送", "task-1");
     }
 
     @Test
@@ -468,7 +470,7 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testProcessTaskCreated_statusExists() {
         // 准备参数
-        when(task.getTaskLocalVariables()).thenReturn(Map.of(BpmnVariableConstants.TASK_VARIABLE_STATUS,
+        when(task.getTaskLocalVariables()).thenReturn(ImmutableMap.of(BpmnVariableConstants.TASK_VARIABLE_STATUS,
                 BpmTaskStatusEnum.RUNNING.getStatus()));
 
         // 调用
@@ -508,7 +510,7 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testProcessTaskCreated_userApproveHasAssignee() {
         // 准备参数：人工审批且已有审批人，不自动处理
-        mockProcessTaskCreated("1", Map.of(BpmnModelConstants.USER_TASK_APPROVE_TYPE,
+        mockProcessTaskCreated("1", ImmutableMap.of(BpmnModelConstants.USER_TASK_APPROVE_TYPE,
                 BpmUserTaskApproveTypeEnum.USER.getType(), BpmnModelConstants.USER_TASK_ASSIGN_EMPTY_HANDLER_TYPE,
                 BpmUserTaskAssignEmptyHandlerTypeEnum.APPROVE.getType()));
 
@@ -522,7 +524,7 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testProcessTaskCreated_rolledBack() {
         // 准备参数
-        mockProcessTaskCreated("1", Map.of(BpmnModelConstants.USER_TASK_APPROVE_TYPE,
+        mockProcessTaskCreated("1", ImmutableMap.of(BpmnModelConstants.USER_TASK_APPROVE_TYPE,
                 BpmUserTaskApproveTypeEnum.AUTO_APPROVE.getType()));
 
         // 调用
@@ -537,7 +539,7 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
         // 准备参数：配置任务前置通知
         BpmModelMetaInfoVO.HttpRequestSetting setting = new BpmModelMetaInfoVO.HttpRequestSetting()
                 .setUrl("http://127.0.0.1/task-before");
-        mockProcessTaskCreated("1", Map.of(BpmnModelConstants.USER_TASK_APPROVE_TYPE,
+        mockProcessTaskCreated("1", ImmutableMap.of(BpmnModelConstants.USER_TASK_APPROVE_TYPE,
                 BpmUserTaskApproveTypeEnum.USER.getType()),
                 new BpmProcessDefinitionInfoDO().setTaskBeforeTriggerSetting(setting));
 
@@ -556,7 +558,7 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
     public void testProcessTaskCreated_unknownStatusTaskNotExists() {
         // 准备参数：事务状态未知，且任务已经不存在（例如说，已被自动审批）
         BpmTaskUpdateServiceImpl spyService = spy(taskService);
-        mockProcessTaskCreated("1", Map.of(BpmnModelConstants.USER_TASK_APPROVE_TYPE,
+        mockProcessTaskCreated("1", ImmutableMap.of(BpmnModelConstants.USER_TASK_APPROVE_TYPE,
                 BpmUserTaskApproveTypeEnum.AUTO_APPROVE.getType()));
         doReturn(null).when(taskQueryService).getTask("task-1");
 
@@ -571,7 +573,7 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
     public void testProcessTaskCreated_unknownStatusTaskExists() {
         // 准备参数：事务状态未知，但任务仍然存在
         BpmTaskUpdateServiceImpl spyService = spy(taskService);
-        mockProcessTaskCreated("1", Map.of(BpmnModelConstants.USER_TASK_APPROVE_TYPE,
+        mockProcessTaskCreated("1", ImmutableMap.of(BpmnModelConstants.USER_TASK_APPROVE_TYPE,
                 BpmUserTaskApproveTypeEnum.AUTO_APPROVE.getType()));
         doReturn(task).when(taskQueryService).getTask("task-1");
 
@@ -599,7 +601,7 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
         // 准备参数
         BpmTaskUpdateServiceImpl spyService = spy(taskService);
         doReturn(task).when(taskQueryService).getTask("task-1");
-        when(task.getTaskLocalVariables()).thenReturn(Map.of(BpmnVariableConstants.TASK_VARIABLE_STATUS,
+        when(task.getTaskLocalVariables()).thenReturn(ImmutableMap.of(BpmnVariableConstants.TASK_VARIABLE_STATUS,
                 BpmTaskStatusEnum.APPROVE.getStatus()));
 
         // 调用
@@ -613,7 +615,7 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
         // 准备参数
         BpmTaskUpdateServiceImpl spyService = spy(taskService);
         doReturn(task).when(taskQueryService).getTask("task-1");
-        when(task.getTaskLocalVariables()).thenReturn(Map.of(BpmnVariableConstants.TASK_VARIABLE_STATUS,
+        when(task.getTaskLocalVariables()).thenReturn(ImmutableMap.of(BpmnVariableConstants.TASK_VARIABLE_STATUS,
                 BpmTaskStatusEnum.RUNNING.getStatus()));
 
         // 调用
@@ -683,7 +685,7 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
                 String.format(BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_RETURN_FLAG, "task2"), Boolean.class))
                 .thenReturn(true);
         when(modelService.getBpmnModelByDefinitionId("definition-1")).thenReturn(buildBpmnModel("task2",
-                Map.of(BpmnModelConstants.USER_TASK_ASSIGN_START_USER_HANDLER_TYPE,
+                ImmutableMap.of(BpmnModelConstants.USER_TASK_ASSIGN_START_USER_HANDLER_TYPE,
                         BpmUserTaskAssignStartUserHandlerTypeEnum.SKIP.getType())));
         when(adminUserApi.getUser(1L)).thenReturn(new AdminUserRespDTO().setId(1L).setNickname("张三"));
 
@@ -702,7 +704,7 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
         when(processInstance.getStartUserId()).thenReturn("1");
         when(processInstance.getProcessInstanceId()).thenReturn("process-instance-1");
         when(modelService.getBpmnModelByDefinitionId("definition-1")).thenReturn(buildBpmnModel("task2",
-                Map.of(BpmnModelConstants.USER_TASK_ASSIGN_START_USER_HANDLER_TYPE,
+                ImmutableMap.of(BpmnModelConstants.USER_TASK_ASSIGN_START_USER_HANDLER_TYPE,
                         BpmUserTaskAssignStartUserHandlerTypeEnum.TRANSFER_DEPT_LEADER.getType())));
         when(adminUserApi.getUser(1L)).thenReturn(new AdminUserRespDTO().setId(1L).setDeptId(10L));
         when(deptApi.getDept(10L)).thenReturn(new DeptRespDTO().setId(10L).setLeaderUserId(2L));
@@ -780,7 +782,7 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
         // 准备参数
         BpmTaskUpdateServiceImpl spyService = spy(taskService);
         when(processInstanceQueryService.getProcessInstance("process-instance-1")).thenReturn(processInstance);
-        doReturn(List.of()).when(taskQueryService).getRunningTaskListByProcessInstanceId("process-instance-1", true, "task1");
+        doReturn(ListUtil.of()).when(taskQueryService).getRunningTaskListByProcessInstanceId("process-instance-1", true, "task1");
 
         // 调用
         spyService.processTaskTimeout("process-instance-1", "task1",
@@ -800,7 +802,7 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
         when(runtimeService.createActivityInstanceQuery()).thenReturn(activityInstanceQuery);
         when(activityInstanceQuery.processInstanceId("process-instance-1")).thenReturn(activityInstanceQuery);
         when(activityInstanceQuery.activityId("child1")).thenReturn(activityInstanceQuery);
-        when(activityInstanceQuery.list()).thenReturn(List.of(activityInstance));
+        when(activityInstanceQuery.list()).thenReturn(ListUtil.of(activityInstance));
         // mock 方法：记录结束子流程时的租户
         AtomicReference<Long> tenantIdInCallback = new AtomicReference<>();
         doAnswer(invocation -> {

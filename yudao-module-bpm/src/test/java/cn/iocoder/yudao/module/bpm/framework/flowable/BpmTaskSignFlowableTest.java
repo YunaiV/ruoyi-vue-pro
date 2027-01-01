@@ -21,6 +21,7 @@ import cn.iocoder.yudao.module.bpm.service.task.BpmProcessInstanceQueryServiceIm
 import cn.iocoder.yudao.module.bpm.service.task.BpmProcessInstanceUpdateServiceImpl;
 import cn.iocoder.yudao.module.bpm.service.task.BpmTaskQueryServiceImpl;
 import cn.iocoder.yudao.module.bpm.service.task.BpmTaskUpdateServiceImpl;
+import com.google.common.collect.ImmutableSet;
 import jakarta.annotation.Resource;
 import org.flowable.bpmn.model.UserTask;
 import org.flowable.common.engine.impl.identity.Authentication;
@@ -38,7 +39,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -218,14 +218,14 @@ public class BpmTaskSignFlowableTest extends BaseFlowableUnitTest {
     @Test
     public void testApproveTask_emptyAssigneeAndOwner_withoutUserId() {
         // 准备参数：task1 计算不到审批人，没有 assignee、owner
-        when(taskCandidateInvoker.calculateUsersByTask(any())).thenReturn(Set.of());
+        when(taskCandidateInvoker.calculateUsersByTask(any())).thenReturn(ImmutableSet.of());
         String processInstanceId = startProcessInstance();
         Task task1 = getRunningTask(processInstanceId);
         assertNull(task1.getAssignee());
         assertNull(task1.getOwner());
 
         // 调用：保持自动审批的历史行为，userId 为 null 时允许审批
-        when(taskCandidateInvoker.calculateUsersByTask(any())).thenReturn(Set.of(1L));
+        when(taskCandidateInvoker.calculateUsersByTask(any())).thenReturn(ImmutableSet.of(1L));
         approveTask(null, task1.getId());
         // 断言：流程流转到 task2
         assertEquals(BpmTaskStatusEnum.APPROVE.getStatus(), getTaskStatus(task1.getId()));
@@ -678,7 +678,7 @@ public class BpmTaskSignFlowableTest extends BaseFlowableUnitTest {
 
     private List<Task> createSignTask(Long userId, String taskId, BpmTaskSignTypeEnum type, Long... userIds) {
         taskUpdateService.createSignTask(userId, new BpmTaskSignCreateReqVO().setId(taskId)
-                .setType(type.getType()).setUserIds(Set.of(userIds)).setReason("加签"));
+                .setType(type.getType()).setUserIds(ImmutableSet.copyOf(userIds)).setReason("加签"));
         List<Task> childTasks = taskQueryService.getTaskListByParentTaskId(taskId);
         assertEquals(userIds.length, childTasks.size());
         return childTasks;

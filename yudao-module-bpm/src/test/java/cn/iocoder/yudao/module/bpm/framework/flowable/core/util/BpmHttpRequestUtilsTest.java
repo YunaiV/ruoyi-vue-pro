@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.bpm.api.event.BpmProcessInstanceStatusEvent;
 import cn.iocoder.yudao.module.bpm.framework.flowable.config.BpmHttpRequestProperties;
 import cn.iocoder.yudao.module.bpm.service.task.BpmProcessInstanceQueryService;
 import cn.iocoder.yudao.module.bpm.service.task.BpmProcessInstanceUpdateService;
+import com.google.common.collect.ImmutableSet;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -74,7 +75,7 @@ public class BpmHttpRequestUtilsTest extends BaseMockitoUnitTest {
     public void testExecuteBpmHttpRequest_disabled() {
         // 准备参数：默认关闭，不做任何校验，与原有行为一致
         BpmHttpRequestProperties properties = new BpmHttpRequestProperties();
-        properties.setDenyHosts(Set.of("169.254.169.254"));
+        properties.setDenyHosts(ImmutableSet.of("169.254.169.254"));
 
         // 调用，并断言：仍然发起请求
         executeBpmHttpRequestSuccess(properties, "http://169.254.169.254/latest");
@@ -83,7 +84,7 @@ public class BpmHttpRequestUtilsTest extends BaseMockitoUnitTest {
     @Test
     public void testExecuteBpmHttpRequest_allowHostMatch() {
         // 准备参数：域名、IP 精确匹配，忽略大小写
-        BpmHttpRequestProperties properties = buildProperties(Set.of("ERP.example.internal", "10.0.0.8", "::1"), Set.of());
+        BpmHttpRequestProperties properties = buildProperties(ImmutableSet.of("ERP.example.internal", "10.0.0.8", "::1"), ImmutableSet.of());
 
         // 调用，并断言：发起请求
         executeBpmHttpRequestSuccess(properties, "https://erp.EXAMPLE.internal/api",
@@ -93,7 +94,7 @@ public class BpmHttpRequestUtilsTest extends BaseMockitoUnitTest {
     @Test
     public void testExecuteBpmHttpRequest_denyHostFirst() {
         // 准备参数：同时在黑名单、白名单中，黑名单优先
-        BpmHttpRequestProperties properties = buildProperties(Set.of("10.0.0.8"), Set.of(" 10.0.0.8 "));
+        BpmHttpRequestProperties properties = buildProperties(ImmutableSet.of("10.0.0.8"), ImmutableSet.of(" 10.0.0.8 "));
 
         // 调用，并断言：拒绝请求
         executeBpmHttpRequestFail(properties, "http://10.0.0.8/callback");
@@ -102,7 +103,7 @@ public class BpmHttpRequestUtilsTest extends BaseMockitoUnitTest {
     @Test
     public void testExecuteBpmHttpRequest_notInAllowHosts() {
         // 准备参数：白名单非空时，只允许列表中的域名或 IP，不做后缀、包含匹配
-        BpmHttpRequestProperties properties = buildProperties(Set.of("erp.example.internal"), Set.of());
+        BpmHttpRequestProperties properties = buildProperties(ImmutableSet.of("erp.example.internal"), ImmutableSet.of());
 
         // 调用，并断言：拒绝请求
         executeBpmHttpRequestFail(properties, "http://a.erp.example.internal/callback",
@@ -112,7 +113,7 @@ public class BpmHttpRequestUtilsTest extends BaseMockitoUnitTest {
     @Test
     public void testExecuteBpmHttpRequest_emptyHosts() {
         // 准备参数：开启，但黑白名单都为空时，不额外限制
-        BpmHttpRequestProperties properties = buildProperties(Set.of(), Set.of());
+        BpmHttpRequestProperties properties = buildProperties(ImmutableSet.of(), ImmutableSet.of());
 
         // 调用，并断言：发起请求
         executeBpmHttpRequestSuccess(properties, "http://169.254.169.254/latest");
@@ -121,7 +122,7 @@ public class BpmHttpRequestUtilsTest extends BaseMockitoUnitTest {
     @Test
     public void testExecuteBpmHttpRequest_denyHostsOnly() {
         // 准备参数：只配置黑名单时，命中黑名单拒绝
-        BpmHttpRequestProperties properties = buildProperties(Set.of(), Set.of("169.254.169.254"));
+        BpmHttpRequestProperties properties = buildProperties(ImmutableSet.of(), ImmutableSet.of("169.254.169.254"));
 
         // 调用，并断言：拒绝请求
         executeBpmHttpRequestFail(properties, "http://169.254.169.254/latest");
@@ -130,7 +131,7 @@ public class BpmHttpRequestUtilsTest extends BaseMockitoUnitTest {
     @Test
     public void testExecuteBpmHttpRequest_invalidUrl() {
         // 准备参数：开启后，只允许带域名或 IP 的 http、https 地址
-        BpmHttpRequestProperties properties = buildProperties(Set.of(), Set.of());
+        BpmHttpRequestProperties properties = buildProperties(ImmutableSet.of(), ImmutableSet.of());
 
         // 调用，并断言：拒绝请求
         executeBpmHttpRequestFail(properties, "ftp://10.0.0.8/callback", "file:///etc/passwd",

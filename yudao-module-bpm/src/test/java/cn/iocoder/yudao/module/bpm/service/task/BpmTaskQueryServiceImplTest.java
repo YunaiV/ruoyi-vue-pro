@@ -1,9 +1,11 @@
 package cn.iocoder.yudao.module.bpm.service.task;
 
+import cn.hutool.core.collection.ListUtil;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.bpm.enums.task.BpmAttachmentTypeEnum;
 import cn.iocoder.yudao.module.bpm.enums.task.BpmTaskStatusEnum;
 import cn.iocoder.yudao.module.bpm.framework.flowable.core.enums.BpmnVariableConstants;
+import com.google.common.collect.ImmutableMap;
 import org.flowable.engine.TaskService;
 import org.flowable.engine.impl.persistence.entity.AttachmentEntityImpl;
 import org.flowable.engine.task.Attachment;
@@ -15,7 +17,6 @@ import org.mockito.Mock;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.*;
@@ -94,7 +95,7 @@ public class BpmTaskQueryServiceImplTest extends BaseMockitoUnitTest {
         // 准备参数：被委派的任务向前加签后等待中，没有 assignee，等待人记录在任务变量中
         BpmTaskQueryServiceImpl spyService = spy(taskService);
         doReturn(task).when(spyService).validateTaskExists("task-1");
-        when(task.getTaskLocalVariables()).thenReturn(Map.of(BpmnVariableConstants.TASK_VARIABLE_STATUS,
+        when(task.getTaskLocalVariables()).thenReturn(ImmutableMap.of(BpmnVariableConstants.TASK_VARIABLE_STATUS,
                 BpmTaskStatusEnum.WAIT.getStatus()));
 
         // 调用，并断言异常：即使 owner 为空，也不允许操作
@@ -108,7 +109,7 @@ public class BpmTaskQueryServiceImplTest extends BaseMockitoUnitTest {
         BpmTaskQueryServiceImpl spyService = spy(taskService);
         doReturn(task).when(spyService).validateTaskExists("task-1");
         when(task.getAssignee()).thenReturn("1");
-        when(task.getTaskLocalVariables()).thenReturn(Map.of(BpmnVariableConstants.TASK_VARIABLE_STATUS,
+        when(task.getTaskLocalVariables()).thenReturn(ImmutableMap.of(BpmnVariableConstants.TASK_VARIABLE_STATUS,
                 BpmTaskStatusEnum.APPROVING.getStatus()));
 
         // 调用，并断言异常
@@ -135,11 +136,11 @@ public class BpmTaskQueryServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         List<TaskEntityImpl> result = taskService.getAllChildrenTaskListByParentTaskId("parent",
-                List.of(parent, child1, child2, other));
+                ListUtil.of(parent, child1, child2, other));
         // 断言
-        assertEquals(List.of("child1", "child2"), result.stream().map(TaskEntityImpl::getId).toList());
-        assertTrue(taskService.getAllChildrenTaskListByParentTaskId("parent", List.of(parent)).isEmpty());
-        assertTrue(taskService.getAllChildrenTaskListByParentTaskId("parent", List.<Task>of()).isEmpty());
+        assertEquals(ListUtil.of("child1", "child2"), result.stream().map(TaskEntityImpl::getId).toList());
+        assertTrue(taskService.getAllChildrenTaskListByParentTaskId("parent", ListUtil.of(parent)).isEmpty());
+        assertTrue(taskService.getAllChildrenTaskListByParentTaskId("parent", Collections.<Task>emptyList()).isEmpty());
     }
 
     @Test
@@ -149,13 +150,13 @@ public class BpmTaskQueryServiceImplTest extends BaseMockitoUnitTest {
         Attachment attachment2 = buildAttachment("task-2", BpmAttachmentTypeEnum.TASK_ATTACHMENT.getType());
         Attachment attachment3 = buildAttachment("task-1", "other");
         when(flowableTaskService.getProcessInstanceAttachments("process-instance-1"))
-                .thenReturn(List.of(attachment1, attachment2, attachment3));
+                .thenReturn(ListUtil.of(attachment1, attachment2, attachment3));
 
         // 调用
         List<Attachment> result = taskService.getAttachmentList("process-instance-1", Collections.singleton("task-1"),
                 BpmAttachmentTypeEnum.TASK_ATTACHMENT);
         // 断言
-        assertEquals(List.of(attachment1), result);
+        assertEquals(ListUtil.of(attachment1), result);
         assertEquals(3, taskService.getAttachmentList("process-instance-1", null, null).size());
     }
 

@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.bpm.service.task.BpmProcessInstanceUpdateServiceI
 import cn.iocoder.yudao.module.bpm.service.task.BpmTaskUpdateServiceImpl;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.google.common.collect.ImmutableSet;
 import jakarta.annotation.Resource;
 import org.flowable.engine.HistoryService;
 import org.flowable.engine.RepositoryService;
@@ -34,7 +35,6 @@ import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static cn.iocoder.yudao.module.bpm.framework.flowable.core.enums.BpmnModelConstants.START_USER_NODE_ID;
@@ -85,7 +85,7 @@ public class BpmProcessLifecycleFlowableTest extends BaseFlowableUnitTest {
     public void testProcessTaskCreated_assignEmptyApprove() {
         // 准备参数：人工审批，计算不到审批人时自动通过
         deploy("bpmn/lifecycle/assign-empty-approve.bpmn20.xml");
-        when(taskCandidateInvoker.calculateUsersByTask(any())).thenReturn(Set.of());
+        when(taskCandidateInvoker.calculateUsersByTask(any())).thenReturn(ImmutableSet.of());
 
         // 调用
         String processInstanceId = startProcessInstance("assignEmptyApprove", 1L);
@@ -101,7 +101,7 @@ public class BpmProcessLifecycleFlowableTest extends BaseFlowableUnitTest {
     public void testProcessTaskCreated_assignEmptyReject() {
         // 准备参数：人工审批，计算不到审批人时自动拒绝
         deploy("bpmn/lifecycle/assign-empty-reject.bpmn20.xml");
-        when(taskCandidateInvoker.calculateUsersByTask(any())).thenReturn(Set.of());
+        when(taskCandidateInvoker.calculateUsersByTask(any())).thenReturn(ImmutableSet.of());
 
         // 调用
         String processInstanceId = startProcessInstance("assignEmptyReject", 1L);

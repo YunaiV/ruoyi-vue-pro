@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.bpm.framework.flowable.core.util;
 
+import cn.hutool.core.collection.ListUtil;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.simple.BpmSimpleModelNodeVO;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmAutoApproveTypeEnum;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmChildProcessStartUserEmptyTypeEnum;
@@ -15,6 +16,7 @@ import cn.iocoder.yudao.module.bpm.enums.definition.BpmUserTaskApproveTypeEnum;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmUserTaskTimeoutHandlerTypeEnum;
 import cn.iocoder.yudao.module.bpm.framework.flowable.BaseFlowableUnitTest;
 import cn.iocoder.yudao.module.bpm.framework.flowable.core.enums.BpmTaskCandidateStrategyEnum;
+import com.google.common.collect.ImmutableMap;
 import org.flowable.bpmn.model.BoundaryEvent;
 import org.flowable.bpmn.model.BpmnModel;
 import org.flowable.bpmn.model.CallActivity;
@@ -194,16 +196,16 @@ public class SimpleModelUtilsTest extends BaseFlowableUnitTest {
         BpmSimpleModelNodeVO transactor = node("t", BpmSimpleModelNodeTypeEnum.TRANSACTOR_NODE)
                 .setApproveType(BpmUserTaskApproveTypeEnum.USER.getType()).setChildNode(auto);
         BpmSimpleModelNodeVO inclusive = node("inclusive", BpmSimpleModelNodeTypeEnum.INCLUSIVE_BRANCH_NODE)
-                .setConditionNodes(List.of(conditionNode("i-1", userApproveNode("i1")))).setChildNode(transactor);
+                .setConditionNodes(ListUtil.of(conditionNode("i-1", userApproveNode("i1")))).setChildNode(transactor);
         BpmSimpleModelNodeVO nested = node("nested", BpmSimpleModelNodeTypeEnum.CONDITION_BRANCH_NODE)
-                .setConditionNodes(List.of(conditionNode("n-1", userApproveNode("n1"))));
+                .setConditionNodes(ListUtil.of(conditionNode("n-1", userApproveNode("n1"))));
         BpmSimpleModelNodeVO parallel = node("parallel", BpmSimpleModelNodeTypeEnum.PARALLEL_BRANCH_NODE)
-                .setConditionNodes(List.of(conditionNode("p-1", userApproveNode("p1")),
+                .setConditionNodes(ListUtil.of(conditionNode("p-1", userApproveNode("p1")),
                         conditionNode("p-2", userApproveNode("p2").setChildNode(nested))))
                 .setChildNode(inclusive);
         BpmSimpleModelNodeVO b1 = userApproveNode("b1").setChildNode(userApproveNode("b2"));
         BpmSimpleModelNodeVO branch = node("branch", BpmSimpleModelNodeTypeEnum.CONDITION_BRANCH_NODE)
-                .setConditionNodes(List.of(conditionNode("c-1", b1), conditionNode("c-2", userApproveNode("c1"))))
+                .setConditionNodes(ListUtil.of(conditionNode("c-1", b1), conditionNode("c-2", userApproveNode("c1"))))
                 .setChildNode(parallel);
         BpmSimpleModelNodeVO root = node("start-user", BpmSimpleModelNodeTypeEnum.START_USER_NODE)
                 .setChildNode(userApproveNode("a").setChildNode(branch));
@@ -252,42 +254,42 @@ public class SimpleModelUtilsTest extends BaseFlowableUnitTest {
     public void testSimulateProcessAfterNodes() {
         // 准备参数：发起人 -> A -> 条件分支（金额大于 100：B1 -> B2；默认：C1）-> 并行分支（P1；P2）-> D -> 结束
         BpmSimpleModelNodeVO parallel = node("parallel", BpmSimpleModelNodeTypeEnum.PARALLEL_BRANCH_NODE)
-                .setConditionNodes(List.of(conditionNode("p-1", userApproveNode("p1")),
+                .setConditionNodes(ListUtil.of(conditionNode("p-1", userApproveNode("p1")),
                         conditionNode("p-2", userApproveNode("p2"))))
                 .setChildNode(userApproveNode("d").setChildNode(node("end", BpmSimpleModelNodeTypeEnum.END_NODE)));
         BpmSimpleModelNodeVO branch = node("branch", BpmSimpleModelNodeTypeEnum.CONDITION_BRANCH_NODE)
-                .setConditionNodes(List.of(
+                .setConditionNodes(ListUtil.of(
                         expressionConditionNode("c-1", "${amount > 100}", userApproveNode("b1").setChildNode(userApproveNode("b2"))),
                         expressionConditionNode("c-2", null, userApproveNode("c1"))))
                 .setChildNode(parallel);
         BpmSimpleModelNodeVO root = node("start-user", BpmSimpleModelNodeTypeEnum.START_USER_NODE)
                 .setChildNode(userApproveNode("a").setChildNode(branch));
-        Map<String, Object> variables = Map.of("amount", 200);
+        Map<String, Object> variables = ImmutableMap.of("amount", 200);
 
         // 调用，并断言：从头预测时，按流程变量走 B1 分支
-        assertEquals(List.of("start-user", "a", "b1", "b2", "p1", "p2", "d", "end"),
+        assertEquals(ListUtil.of("start-user", "a", "b1", "b2", "p1", "p2", "d", "end"),
                 getNodeIds(SimpleModelUtils.simulateProcess(root, variables)));
         // 断言：跨条件分支跳转到 C1 后，只预测 C1 之后的节点，不包括按流程变量选择的 B1、B2 分支
-        assertEquals(List.of("p1", "p2", "d", "end"),
-                getNodeIds(SimpleModelUtils.simulateProcessAfterNodes(root, List.of("c1"), variables)));
+        assertEquals(ListUtil.of("p1", "p2", "d", "end"),
+                getNodeIds(SimpleModelUtils.simulateProcessAfterNodes(root, ListUtil.of("c1"), variables)));
         // 断言：往回跳转到 A 后，之后的节点（包括并行分支）都需要预测，分支仍然按流程变量选择
-        assertEquals(List.of("b1", "b2", "p1", "p2", "d", "end"),
-                getNodeIds(SimpleModelUtils.simulateProcessAfterNodes(root, List.of("a"), variables)));
-        assertEquals(List.of("c1", "p1", "p2", "d", "end"),
-                getNodeIds(SimpleModelUtils.simulateProcessAfterNodes(root, List.of("a"), Map.of("amount", 50))));
+        assertEquals(ListUtil.of("b1", "b2", "p1", "p2", "d", "end"),
+                getNodeIds(SimpleModelUtils.simulateProcessAfterNodes(root, ListUtil.of("a"), variables)));
+        assertEquals(ListUtil.of("c1", "p1", "p2", "d", "end"),
+                getNodeIds(SimpleModelUtils.simulateProcessAfterNodes(root, ListUtil.of("a"), ImmutableMap.of("amount", 50))));
         // 断言：并行分支内多个进行中的节点，分支聚合之后的节点去重，不包括进行中的节点
-        assertEquals(List.of("d", "end"),
-                getNodeIds(SimpleModelUtils.simulateProcessAfterNodes(root, List.of("p1", "p2"), variables)));
+        assertEquals(ListUtil.of("d", "end"),
+                getNodeIds(SimpleModelUtils.simulateProcessAfterNodes(root, ListUtil.of("p1", "p2"), variables)));
         // 断言：进行中的节点不在模型中时，无法预测，返回空
-        assertEquals(List.of(),
-                getNodeIds(SimpleModelUtils.simulateProcessAfterNodes(root, List.of("not-exists"), variables)));
+        assertEquals(ListUtil.of(),
+                getNodeIds(SimpleModelUtils.simulateProcessAfterNodes(root, ListUtil.of("not-exists"), variables)));
     }
 
     @Test
     public void testSimulateProcessAfterNodes_parallelBranchOrder() {
         // 准备参数：发起人 -> 并行分支（P1a -> P1b；P2a -> P2b）-> D -> 结束
         BpmSimpleModelNodeVO parallel = node("parallel", BpmSimpleModelNodeTypeEnum.PARALLEL_BRANCH_NODE)
-                .setConditionNodes(List.of(
+                .setConditionNodes(ListUtil.of(
                         conditionNode("p-1", userApproveNode("p1a").setChildNode(userApproveNode("p1b"))),
                         conditionNode("p-2", userApproveNode("p2a").setChildNode(userApproveNode("p2b")))))
                 .setChildNode(userApproveNode("d").setChildNode(node("end", BpmSimpleModelNodeTypeEnum.END_NODE)));
@@ -295,13 +297,13 @@ public class SimpleModelUtilsTest extends BaseFlowableUnitTest {
         Map<String, Object> variables = Collections.emptyMap();
 
         // 调用，并断言：两个分支都有后续节点时，各分支的后续节点，都在分支聚合之后的 D、结束之前；与进行中节点的顺序无关
-        assertEquals(List.of("p1b", "p2b", "d", "end"),
-                getNodeIds(SimpleModelUtils.simulateProcessAfterNodes(root, List.of("p1a", "p2a"), variables)));
-        assertEquals(List.of("p1b", "p2b", "d", "end"),
-                getNodeIds(SimpleModelUtils.simulateProcessAfterNodes(root, List.of("p2a", "p1a"), variables)));
+        assertEquals(ListUtil.of("p1b", "p2b", "d", "end"),
+                getNodeIds(SimpleModelUtils.simulateProcessAfterNodes(root, ListUtil.of("p1a", "p2a"), variables)));
+        assertEquals(ListUtil.of("p1b", "p2b", "d", "end"),
+                getNodeIds(SimpleModelUtils.simulateProcessAfterNodes(root, ListUtil.of("p2a", "p1a"), variables)));
         // 断言：一个分支已经到最后一个节点时，另一个分支的后续节点，仍然在 D、结束之前
-        assertEquals(List.of("p2b", "d", "end"),
-                getNodeIds(SimpleModelUtils.simulateProcessAfterNodes(root, List.of("p1b", "p2a"), variables)));
+        assertEquals(ListUtil.of("p2b", "d", "end"),
+                getNodeIds(SimpleModelUtils.simulateProcessAfterNodes(root, ListUtil.of("p1b", "p2a"), variables)));
     }
 
     @Test

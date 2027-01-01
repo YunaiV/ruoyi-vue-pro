@@ -125,18 +125,14 @@ public class RewardActivityServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateRewardActivity_couponTemplateDisabled() {
-        // 准备参数
         RewardActivitySaveReqVO reqVO = randomPojo(RewardActivitySaveReqVO.class, o -> {
             o.setProductScope(PromotionProductScopeEnum.ALL.getScope());
             o.getRules().forEach(rule -> rule.setGiveCouponTemplateCounts(MapUtil.of(100L, 1)));
         });
-        // mock 方法（赠送的优惠券模板已停用）
         when(couponTemplateService.getCouponTemplateList(eq(singleton(100L)))).thenReturn(singletonList(
                 new CouponTemplateDO().setId(100L).setStatus(CommonStatusEnum.DISABLE.getStatus())));
 
-        // 调用，并断言异常
         assertServiceException(() -> rewardActivityServiceImpl.createRewardActivity(reqVO), COUPON_TEMPLATE_IS_DISABLE);
-        // 断言：未新增活动
         assertEquals(0, rewardActivityMapper.selectCount());
     }
 
@@ -173,25 +169,20 @@ public class RewardActivityServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateRewardActivity_couponTemplateDisabled() {
-        // mock 数据
         RewardActivityDO dbRewardActivity = randomPojo(RewardActivityDO.class, o -> {
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());
             o.getRules().forEach(rule -> rule.setGiveCouponTemplateCounts(MapUtil.of(100L, 1)));
         });
         rewardActivityMapper.insert(dbRewardActivity);
-        // 准备参数
         RewardActivitySaveReqVO reqVO = randomPojo(RewardActivitySaveReqVO.class, o -> {
             o.setId(dbRewardActivity.getId());
             o.setProductScope(PromotionProductScopeEnum.ALL.getScope());
-            o.getRules().forEach(rule -> rule.setGiveCouponTemplateCounts(MapUtil.of(100L, 1))); // 模板未变化，也不允许引用停用模板
+            o.getRules().forEach(rule -> rule.setGiveCouponTemplateCounts(MapUtil.of(100L, 1)));
         });
-        // mock 方法（赠送的优惠券模板已停用）
         when(couponTemplateService.getCouponTemplateList(eq(singleton(100L)))).thenReturn(singletonList(
                 new CouponTemplateDO().setId(100L).setStatus(CommonStatusEnum.DISABLE.getStatus())));
 
-        // 调用，并断言异常
         assertServiceException(() -> rewardActivityServiceImpl.updateRewardActivity(reqVO), COUPON_TEMPLATE_IS_DISABLE);
-        // 断言：原活动未被更改
         assertPojoEquals(dbRewardActivity, rewardActivityMapper.selectById(dbRewardActivity.getId()), "rules");
     }
 
