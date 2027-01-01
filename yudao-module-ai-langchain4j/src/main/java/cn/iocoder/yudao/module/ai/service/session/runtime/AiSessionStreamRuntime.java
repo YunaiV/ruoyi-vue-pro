@@ -31,6 +31,8 @@ import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai.enums.session.AiSessionStreamEventEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai.framework.ai.core.a2a.AiA2aClient;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesDelegateStreamingChatModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesOutputItem;
 import cn.iocoder.yudao.module.ai.framework.ai.core.tool.AiToolCallback;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai.service.memory.AiMemoryTool;
@@ -73,7 +75,6 @@ import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import dev.langchain4j.model.chat.response.ChatResponse;
-import javax.annotation.Resource;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -98,8 +99,8 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-import reactor.core.publisher.Flux;
 
+import javax.annotation.Resource;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.AbstractMap;
@@ -1521,6 +1522,11 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         AiSessionCompactor.View view = sessionCompactor.loadView(sessionId, messageId, model, maxTokens,
                 getPromptOverheadChars(systemMessage, userMessage, attachmentMessage, toolCallbacks) + noticeChars);
         view.setCompactionConfig(agent.getCompactionConfig());
+        // 续接走 OpenAI Responses（官方端点、Azure v1）时，本轮同一模型连续暂停保存的输出项（加密 reasoning、原 call_id）按原顺序回放，
+        // 并计入视图的估算；其它路由不回放密文
+        StreamingChatModel chatModel = modelService.getChatModel(model.getId(), sessionId);
+        view.setResponsesReplayModelId(continuation && chatModel instanceof OpenAiResponsesDelegateStreamingChatModel
+                ? model.getId() : null);
         // 4.3 续接：从本轮的原提问恢复附件，回放时替换历史里的原提问（最近一轮始终在视图里，即视图中最后一条 user 消息），见 buildMessages。
         // 原提问的正文已按历史计入视图，这里只把附件正文计入固定占用，按已有算法重算历史预算；压缩后重读视图沿用这个预算
         if (continuation) {
@@ -1551,18 +1557,15 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         // 5. 模型参数：思考参数随本次请求的 ChatRequestParameters 发送；供应商请求 Header 的 {session} 占位符替换为会话编号。
         // 工具定义由工具循环在每次模型请求时带上，工具所需的上下文在装配时已绑定到各工具实例
         Map<String, Object> reasoningOptions = resolveReasoningOptions(model, reasoningLevel);
-        StreamingChatModel chatModel = modelService.getChatModel(model.getId(), sessionId);
         ChatRequestParameters chatOptions = AiChatUtils.buildChatRequestParameters(platform,
                 model.getModel(), ObjUtil.defaultIfNull(agent.getTemperature(), model.getTemperature()),
                 maxTokens, reasoningOptions, model.getTopP(), model.getTopK());
-        // 本制品的对话请求都走 Chat Completions，没有 OpenAI 官方 Responses 的密文回放
-        Long responsesReplayModelId = null;
 
         // 6. 流式会话。首个对话请求被供应商明确拒为输入超窗时，补救压缩一次，并在同一占位上重发一次
         try {
             streamChat(context, buffer, result, toolContext, messageId, agentId, session, model, chatModel,
-                    systemMessage, buildMessages(view, noticeMessage, userMessage, attachmentMessage, continuation,
-                            responsesReplayModelId), toolCallbacks, chatOptions);
+                    systemMessage, buildMessages(view, noticeMessage, userMessage, attachmentMessage, continuation),
+                    toolCallbacks, chatOptions);
         } catch (RuntimeException e) {
             // 6.1 只按平台的精确错误码识别，不根据状态码、错误文案或 finish_reason 推断
             if (context.isStopped() || !AiChatUtils.isContextLengthExceeded(platform, e)) {
@@ -1584,7 +1587,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             try {
                 streamChat(context, buffer, result, toolContext, messageId, agentId, session, model, chatModel,
                         systemMessage, buildMessages(compactedView, noticeMessage, userMessage, attachmentMessage,
-                                continuation, responsesReplayModelId), toolCallbacks, chatOptions);
+                                continuation), toolCallbacks, chatOptions);
             } catch (RuntimeException retryException) {
                 if (!context.isStopped() && AiChatUtils.isContextLengthExceeded(platform, retryException)) {
                     throw new ContextTooLongException(retryException);
@@ -1673,9 +1676,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * 通知排在历史之后：续接时在原 tool call 与工具结果之后，先接上原工具结果；新一轮时在当前提问之前；续轮时只有通知
      */
     private List<ChatMessage> buildMessages(AiSessionCompactor.View view, ChatMessage noticeMessage,
-                                    ChatMessage userMessage, ChatMessage attachmentMessage, boolean continuation,
-                                    Long responsesReplayModelId) {
-        List<ChatMessage> messages = new ArrayList<>(sessionCompactor.buildHistoryMessages(view, responsesReplayModelId));
+                                    ChatMessage userMessage, ChatMessage attachmentMessage, boolean continuation) {
+        List<ChatMessage> messages = new ArrayList<>(sessionCompactor.buildHistoryMessages(view));
         // 1. 续接：在原位置替换原提问，附件紧随其后；通知追加在最后
         if (continuation) {
             int index = getLastUserMessageIndex(messages);
@@ -1781,16 +1783,23 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 conversation.add(aiMessage);
                 List<ToolExecutionRequest> toolCalls = aiMessage.toolExecutionRequests();
                 toolContext.getCurrentToolCalls().set(toolCalls);
+                // 只在 OpenAI Responses 路由有输出项（含加密 reasoning）：ask_question 据此保存续接时需要回放的输出项
+                List<OpenAiResponsesOutputItem> outputItems = OpenAiResponsesDelegateStreamingChatModel.getOutputItems(aiMessage);
+                toolContext.getCurrentOutputItems().set(outputItems);
                 // 工具循环进入新的一轮：是否超出最大迭代轮数由 AiToolCallbackRecorder 判定
                 toolContext.getIteration().incrementAndGet();
+                List<ToolExecutionResultMessage> toolResults = new ArrayList<>(toolCalls.size());
                 try {
                     for (ToolExecutionRequest toolCall : toolCalls) {
                         context.checkActive();
-                        conversation.add(ToolExecutionResultMessage.from(toolCall,
-                                executeTool(toolCallbackMap.get(toolCall.name()), toolCall)));
+                        ToolExecutionResultMessage toolResult = ToolExecutionResultMessage.from(toolCall,
+                                executeTool(toolCallbackMap.get(toolCall.name()), toolCall));
+                        toolResults.add(toolResult);
+                        conversation.add(toolResult);
                     }
                 } finally {
                     toolContext.getCurrentToolCalls().set(Collections.emptyList());
+                    toolContext.getCurrentOutputItems().set(Collections.emptyList());
                 }
                 // 2.3 ask_question 已登记提问并随分块保存：本轮按成功收尾，等用户回答后续接
                 if (toolContext.isAskPending()) {
@@ -1799,11 +1808,31 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                     }
                     break;
                 }
-                // 2.4 读取后台子 Agent 的通知：接在这批工具结果之后，之后每次模型请求都带上
+                // 2.4 记录这批已执行完的工具（输出项 + 结果）：之后的 ask_question 连同它们一起保存，续接时按原顺序回放
+                if (!outputItems.isEmpty()) {
+                    List<AiSessionMessageDO.ResponsesItem> batchItems = AiAskQuestionUtils.buildResponsesBatchItems(
+                            outputItems, toolResults);
+                    if (!batchItems.isEmpty()) {
+                        toolContext.getCompletedResponsesItems().updateAndGet(items -> {
+                            List<AiSessionMessageDO.ResponsesItem> merged = new ArrayList<>(items);
+                            merged.addAll(batchItems);
+                            return merged;
+                        });
+                    }
+                }
+                // 2.5 读取后台子 Agent 的通知：接在这批工具结果之后，之后每次模型请求都带上；
+                // OpenAI Responses 路由同时在输出项里记下通知的位置，续接时按原顺序回放（内容在消息的通知分块里）
                 if (toolContext.getNoticeSource() != null) {
                     ChatMessage notice = toolContext.getNoticeSource().poll();
                     if (notice != null) {
                         conversation.add(notice);
+                        if (!outputItems.isEmpty()) {
+                            toolContext.getCompletedResponsesItems().updateAndGet(items -> {
+                                List<AiSessionMessageDO.ResponsesItem> merged = new ArrayList<>(items);
+                                merged.add(new AiSessionMessageDO.ResponsesItem().setType(AiAskQuestionUtils.RESPONSES_ITEM_NOTICE));
+                                return merged;
+                            });
+                        }
                     }
                 }
             }
@@ -2093,7 +2122,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     public static void validateImageInputSupported(AiModelDO model, List<String> attachmentUrls) {
         // TODO @yunai：【LangChain4j / Ollama】图片输入（F-11 一级）未支持，带图片的提问在发送时拒绝：
         //  1. 缺少的行为：Ollama 的对话模型无法接收图片附件
-        //  2. 已知原因：本制品按 URL 直传图片，不下载、不转 Base64；LangChain4j 1.25.0 的 OllamaStreamingChatModel 只接受图片内容
+        //  2. 已知原因：本制品按 URL 直传图片，不下载、不转 Base64；LangChain4j 的 OllamaStreamingChatModel 只接受图片内容
         //  （ImageUtils#base64Image 遇到 URL 抛 UnsupportedFeatureException），Ollama 的 /api/chat 与 OpenAI 兼容接口也只收 Base64 图片
         //  3. 后续验证方向：确认是否允许由服务端读取图片并转 Base64（需要限制来源地址与大小），或 Ollama、LangChain4j 后续版本是否支持图片 URL
         if (!AiPlatformEnum.OLLAMA.getPlatform().equals(model.getPlatform())

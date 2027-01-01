@@ -26,6 +26,7 @@ import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.AiModelFactory;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.AiModelFactoryImpl;
 import io.agentscope.core.model.ChatResponse;
 import io.agentscope.core.model.Model;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
@@ -41,13 +42,13 @@ import cn.iocoder.yudao.module.ai.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai.util.AiCommonUtils;
 import cn.iocoder.yudao.module.ai.util.AiReasoningUtils;
 import cn.iocoder.yudao.module.ai.util.AiSanitizerUtils;
-import javax.annotation.Resource;
 import lombok.Value;
 import lombok.experimental.Accessors;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
+import javax.annotation.Resource;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -196,14 +197,17 @@ public class AiModelServiceImpl implements AiModelService {
     /**
      * 校验思考配置的业务规则；档位格式、判重、默认档位、思考参数 null 已由 {@link AiModelSaveReqVO} 校验
      *
-     * 未配置或清空时，不做平台相关的校验
+     * 未配置或清空时，不做平台相关的校验；供应商走 OpenAI Responses 时按 Responses 能发送的键校验
      */
     private static void validateReasoningConfig(AiPlatformEnum platform, AiModelProviderDO provider, Integer type,
                                                 AiModelDO.ReasoningConfig config) {
         if (!AiReasoningUtils.isReasoningConfigured(config)) {
             return;
         }
-        AiReasoningUtils.validateReasoningConfig(platform, AiPlatformEnum.validatePlatform(provider.getPlatform()), type, config);
+        AiPlatformEnum providerPlatform = AiPlatformEnum.validatePlatform(provider.getPlatform());
+        AiReasoningUtils.validateReasoningConfig(platform, providerPlatform, type, config,
+                AiModelFactoryImpl.isProviderResponsesRoute(providerPlatform, provider.getApiKey(), provider.getUrl(),
+                        provider.getHeaders()));
     }
 
     @Override
@@ -588,7 +592,7 @@ public class AiModelServiceImpl implements AiModelService {
 
         // 创建或获取向量库：内部使用对应的向量模型
         return modelFactory.getOrCreateVectorStore(model.getId(), platform, provider.getApiKey(), provider.getUrl(),
-                provider.getHeaders(), model.getModel());
+                provider.getHeaders(), model.getModel(), metadataFields);
     }
 
     @Override

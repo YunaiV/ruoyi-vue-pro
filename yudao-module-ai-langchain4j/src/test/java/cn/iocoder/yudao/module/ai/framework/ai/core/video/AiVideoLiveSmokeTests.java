@@ -48,7 +48,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * 视频生成真实调用的冒烟测试：会产生服务商费用，默认不执行
  *
  * 启用方式：
- * 1. 环境变量 YUDAO_AI1_VIDEO_LIVE=true；
+ * 1. 环境变量 YUDAO_AI_VIDEO_LIVE=true；
  * 2. AI_VIDEO_LIVE_OUTPUT_DIR 为仓库之外的本地绝对路径；
  * 3. AI_VIDEO_LIVE_CASES 显式列出要执行的用例（逗号分隔），未列出的用例不发请求，避免误计费。
  *
@@ -76,7 +76,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  *
  * @author 芋道源码
  */
-@EnabledIfEnvironmentVariable(named = "YUDAO_AI1_VIDEO_LIVE", matches = "true")
+@EnabledIfEnvironmentVariable(named = "YUDAO_AI_VIDEO_LIVE", matches = "true")
 public class AiVideoLiveSmokeTests {
 
     private static final String PROMPT = "一只橘猫在窗台上慢慢伸懒腰，午后阳光柔和，固定镜头";

@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.ai.framework.ai.core.image;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.HttpRequest;
 import cn.hutool.http.Method;
+import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.extern.slf4j.Slf4j;
@@ -11,20 +12,26 @@ import java.time.Duration;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * 通义万相（阿里云百炼 DashScope）的绘图模型：异步任务，提交后轮询结果
+ * 通义万相（阿里云百炼 DashScope）的绘图模型
  *
- * 与 Spring AI Alibaba 的 DashScopeImageModel 对齐：
- * 1. 提交：{@code POST {baseUrl}/api/v1/services/aigc/text2image/image-synthesis}，请求头 {@code X-DashScope-Async: enable}；
- *    请求体只带 model、input.prompt、parameters.size（宽*高）、parameters.n = 1
- * 2. 查询：{@code GET {baseUrl}/api/v1/tasks/{task_id}}，默认每 10 秒一次、最多 5 分钟；
- *    task_status 为 SUCCEEDED 时取 output.results[].url（或 output.choices[].message.content[].image）
- * 3. 只接入万相文生图（wanx 系列、万相 2.5 及以下）的 text2image 接口，即项目绘图已登记的模型；
- *    其它接口（wan2.6-image、qwen-image 等）的型号同样提交到该接口，由平台返回错误说明
+ * 与 Spring AI Alibaba 的 DashScopeImageModel 对齐，按型号路由：
+ * 1. 万相 2.7（wan2.7-image、wan2.7-image-pro）文生图：同步调用，与 DashScope SDK 默认的 AUTO 调用方式一致
+ *    1.1 请求：{@code POST {baseUrl}/api/v1/services/aigc/multimodal-generation/generation}，不带异步请求头；
+ *        请求体为 model、input.messages（单条 user 消息，content 只有 text）、parameters.size（宽*高）、parameters.n = 1
+ *    1.2 响应：取 output.choices[].message.content[].image
+ * 2. 其它型号（wanx 系列、万相 2.5 及以下）：异步任务，提交后轮询结果
+ *    2.1 提交：{@code POST {baseUrl}/api/v1/services/aigc/text2image/image-synthesis}，请求头 {@code X-DashScope-Async: enable}；
+ *        请求体只带 model、input.prompt、parameters.size（宽*高）、parameters.n = 1
+ *    2.2 查询：{@code GET {baseUrl}/api/v1/tasks/{task_id}}，默认每 10 秒一次、最多 5 分钟；
+ *        task_status 为 SUCCEEDED 时取 output.results[].url（或 output.choices[].message.content[].image）
+ *    2.3 未接入的其它接口（wan2.6-image、qwen-image 等）的型号同样提交到该接口，由平台返回错误说明
  *
  * @author 芋道源码
+ * @see <a href="https://help.aliyun.com/zh/model-studio/wan-image-generation-and-editing-api-reference">万相-图像生成与编辑 2.7 API 参考</a>
  */
 @Slf4j
 public class TongYiImageModel extends AbstractAiImageModel {
@@ -36,6 +43,14 @@ public class TongYiImageModel extends AbstractAiImageModel {
 
     private static final String SUBMIT_PATH = "/api/v1/services/aigc/text2image/image-synthesis";
     private static final String QUERY_PATH = "/api/v1/tasks/";
+    /**
+     * 万相 2.7 文生图的同步接口
+     */
+    private static final String MULTIMODAL_GENERATION_PATH = "/api/v1/services/aigc/multimodal-generation/generation";
+    /**
+     * 走同步接口的万相 2.7 型号：与 DashScope SDK 登记的同步型号一致
+     */
+    private static final Set<String> MULTIMODAL_GENERATION_MODELS = SetUtils.asSet("wan2.7-image", "wan2.7-image-pro");
     private static final String HEADER_ASYNC = "X-DashScope-Async";
     /**
      * 任务编号的格式：拼接在查询地址中，只允许字母、数字、下划线、中划线
@@ -70,18 +85,28 @@ public class TongYiImageModel extends AbstractAiImageModel {
 
     @Override
     public AiImageResponse call(AiImageRequest request) {
-        // 1. 提交异步任务
+        // 情况一：万相 2.7 同步调用，响应直接返回图片
+        if (isMultimodalGenerationModel(request.getModel())) {
+            HttpRequest httpRequest = createRequest(Method.POST, baseUrl + MULTIMODAL_GENERATION_PATH)
+                    .body(JsonUtils.toJsonString(buildBody(request)), "application/json");
+            return parseImage(execute(httpRequest, request.getModel()).path("output"));
+        }
+
+        // 情况二：其它型号异步任务
+        // 2.1 提交异步任务
         HttpRequest submitRequest = createRequest(Method.POST, buildEndpoint()).header(HEADER_ASYNC, "enable")
                 .body(JsonUtils.toJsonString(buildBody(request)), "application/json");
         String taskId = execute(submitRequest, request.getModel()).path("output").path("task_id").asText(null);
         if (StrUtil.isBlank(taskId) || !TASK_ID_PATTERN.matcher(taskId).matches()) {
             throw new IllegalStateException("绘图服务没有返回任务编号");
         }
-
-        // 2. 轮询任务结果
+        // 2.2 轮询任务结果
         return pollTask(taskId, request.getModel());
     }
 
+    /**
+     * 异步任务的提交地址；万相 2.7 的同步地址见 {@link #MULTIMODAL_GENERATION_PATH}
+     */
     @Override
     protected String buildEndpoint() {
         return baseUrl + SUBMIT_PATH;
@@ -96,15 +121,39 @@ public class TongYiImageModel extends AbstractAiImageModel {
         parameters.put("n", 1);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", request.getModel());
-        body.put("input", Collections.singletonMap("prompt", request.getPrompt()));
+        body.put("input", isMultimodalGenerationModel(request.getModel()) ? buildMessagesInput(request.getPrompt())
+                : Collections.singletonMap("prompt", request.getPrompt()));
         body.put("parameters", parameters);
         return body;
     }
 
     /**
-     * 解析成功任务的第一张图片：优先 output.results[].url，其次 output.choices[].message.content[].image
+     * 是否为走同步接口的万相 2.7 文生图型号
      *
-     * @param output 任务结果的 output
+     * @param model 型号
+     * @return 是否
+     */
+    private static boolean isMultimodalGenerationModel(String model) {
+        return MULTIMODAL_GENERATION_MODELS.contains(model);
+    }
+
+    /**
+     * 构建万相 2.7 的 input：单条 user 消息，content 只有提示词文本
+     *
+     * @param prompt 提示词
+     * @return input
+     */
+    private static Map<String, Object> buildMessagesInput(String prompt) {
+        Map<String, Object> message = new LinkedHashMap<>();
+        message.put("role", "user");
+        message.put("content", Collections.singletonList(Collections.singletonMap("text", prompt)));
+        return Collections.singletonMap("messages", Collections.singletonList(message));
+    }
+
+    /**
+     * 解析第一张图片：优先 output.results[].url，其次 output.choices[].message.content[].image
+     *
+     * @param output 异步任务成功的 output，或同步调用响应的 output
      * @return 绘图结果
      */
     @Override

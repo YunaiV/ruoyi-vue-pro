@@ -21,7 +21,7 @@ import java.util.UUID;
  * 简单的 LangChain4j 向量存储：基于内存向量索引 {@link AiSimpleVectorIndex}，带 JSON 文件持久化
  *
  * 类路径里只有 langchain4j-core，没有官方的 InMemoryEmbeddingStore（在 langchain4j 主模块里），所以实现 {@link EmbeddingStore} 扩展点；
- * 换成 Qdrant、Milvus 等时，引入对应的 langchain4j 向量存储模块并替换这里即可。
+ * 外部向量库（Redis Stack、Qdrant、Milvus）由 yudao.ai.knowledge.vector-store 配置，见 {@link AiLazyEmbeddingStore}。
  * 注意：仅适合本地测试、小数据量使用
  *
  * @author 芋道源码

@@ -119,12 +119,12 @@ public class AiSandboxSshExecBackendTest {
         String command = commandCaptor.getValue();
         assertTrue(command.startsWith("cd -- '" + REMOTE_DIR + "' && exec env "), command);
         assertTrue(command.contains("'NAME=it'\\''s " + REMOTE_DIR + "/b'"), command);
-        assertTrue(command.contains("'AI1_SKILLS_DIR=" + REMOTE_SKILLS + "'"), command);
+        assertTrue(command.contains("'AI_SKILLS_DIR=" + REMOTE_SKILLS + "'"), command);
         assertTrue(command.endsWith("bash -c 'cat " + REMOTE_DIR + "/a.txt && ls " + REMOTE_SKILLS + " " + workspace + "0'"),
                 command);
         // 断言：正常结束只清理遗留进程（不放结束标记），回写后释放远端资源
         String execId = getExecId(command);
-        verify(client).execute(argThat(kill -> kill.contains("AI1_EXEC_ID=" + execId) && !kill.endsWith(" 1")));
+        verify(client).execute(argThat(kill -> kill.contains("AI_EXEC_ID=" + execId) && !kill.endsWith(" 1")));
         verify(channel).connect(anyInt());
         verify(remote).syncBack();
         verify(remote).close();
@@ -143,7 +143,7 @@ public class AiSandboxSshExecBackendTest {
         ArgumentCaptor<String> commandCaptor = ArgumentCaptor.forClass(String.class);
         verify(client).openExec(commandCaptor.capture());
         String execId = getExecId(commandCaptor.getValue());
-        verify(client).execute(argThat(kill -> kill.contains("AI1_EXEC_ID=" + execId) && kill.endsWith(" 1")));
+        verify(client).execute(argThat(kill -> kill.contains("AI_EXEC_ID=" + execId) && kill.endsWith(" 1")));
         verify(channel).disconnect();
         verify(remote).syncBack();
         verify(remote).close();
@@ -230,7 +230,7 @@ public class AiSandboxSshExecBackendTest {
         // 断言：执行请求可能已送达，按标记结束远端命令，并清理远端资源
         assertEquals(AiExecResult.Status.LAUNCH_FAILED, result.status());
         assertTrue(result.stderr().contains("timeout"), result.stderr());
-        verify(client).execute(argThat(kill -> kill.contains("AI1_EXEC_ID=") && kill.endsWith(" 1")));
+        verify(client).execute(argThat(kill -> kill.contains("AI_EXEC_ID=") && kill.endsWith(" 1")));
         verify(remote, never()).syncBack();
         verify(remote).close();
         verify(client).close();
@@ -267,7 +267,7 @@ public class AiSandboxSshExecBackendTest {
         handle.kill();
         // 断言：放结束标记结束远端命令，回写后释放
         assertFalse(handle.isAlive());
-        verify(client).execute(argThat(kill -> kill.contains("AI1_EXEC_ID=") && kill.endsWith(" 1")));
+        verify(client).execute(argThat(kill -> kill.contains("AI_EXEC_ID=") && kill.endsWith(" 1")));
         verify(remote).syncBack();
         verify(remote).close();
         verify(client).close();
@@ -310,11 +310,11 @@ public class AiSandboxSshExecBackendTest {
         assertTrue(AiSandboxSshClientTest.decodePowerShell(commandCaptor.getValue())
                 .endsWith(". ([ScriptBlock]::Create([IO.File]::ReadAllText('" + WINDOWS_ROOT + "\\exec.ps1')))"));
         // 断言：脚本进入远端工作目录，命令与环境变量按 Base64 嵌入，本地路径映射为远端路径
-        assertTrue(script.get().contains("$ai1Root = '" + WINDOWS_ROOT + "'"), script.get());
+        assertTrue(script.get().contains("$aiRoot = '" + WINDOWS_ROOT + "'"), script.get());
         assertTrue(script.get().contains("Set-Location -LiteralPath '" + WINDOWS_ROOT + "\\workspace'"), script.get());
         assertTrue(script.get().contains("SetEnvironmentVariable('NAME', "
                 + AiSandboxSshExecBackend.toPowerShellText("x \"y\" " + WINDOWS_ROOT + "\\workspace") + ")"), script.get());
-        assertTrue(script.get().contains("SetEnvironmentVariable('AI1_SKILLS_DIR', "
+        assertTrue(script.get().contains("SetEnvironmentVariable('AI_SKILLS_DIR', "
                 + AiSandboxSshExecBackend.toPowerShellText(WINDOWS_ROOT + "\\skills") + ")"), script.get());
         assertTrue(script.get().contains(AiSandboxSshExecBackend.toPowerShellText(
                 "Get-Content " + WINDOWS_ROOT + "\\workspace/a.txt; Write-Output 'it''s 中文 \"q\"'")), script.get());
@@ -408,7 +408,7 @@ public class AiSandboxSshExecBackendTest {
     }
 
     private static String getExecId(String command) {
-        Matcher matcher = Pattern.compile("AI1_EXEC_ID=([0-9a-f]{32})").matcher(command);
+        Matcher matcher = Pattern.compile("AI_EXEC_ID=([0-9a-f]{32})").matcher(command);
         assertTrue(matcher.find(), command);
         return matcher.group(1);
     }

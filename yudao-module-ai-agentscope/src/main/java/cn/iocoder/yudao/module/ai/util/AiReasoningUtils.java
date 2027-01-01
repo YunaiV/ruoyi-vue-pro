@@ -7,6 +7,7 @@ import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesDelegateChatModel;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -208,6 +209,17 @@ public class AiReasoningUtils {
      */
     public static void validateReasoningConfig(AiPlatformEnum platform, AiPlatformEnum apiKeyPlatform, Integer type,
                                                AiModelDO.ReasoningConfig config) {
+        validateReasoningConfig(platform, apiKeyPlatform, type, config, false);
+    }
+
+    /**
+     * 校验思考配置的业务规则，见 {@link #validateReasoningConfig(AiPlatformEnum, AiPlatformEnum, Integer, AiModelDO.ReasoningConfig)}
+     *
+     * @param responsesRoute 是否走 OpenAI Responses（见 AiModelFactoryImpl#isResponsesRoute）：是时 OPENAI 路由按 Responses 能发送的键校验，
+     *                       见 {@link #validateResponsesReasoningOptions}
+     */
+    public static void validateReasoningConfig(AiPlatformEnum platform, AiPlatformEnum apiKeyPlatform, Integer type,
+                                               AiModelDO.ReasoningConfig config, boolean responsesRoute) {
         // 1. 未配置或清空：不做平台相关的校验
         if (!isReasoningConfigured(config)) {
             return;
@@ -225,7 +237,23 @@ public class AiReasoningUtils {
 
         // 3. 逐个档位：思考参数满足路由的键规则
         for (AiModelDO.ReasoningLevel item : config.getLevels()) {
-            validateReasoningOptionKeys(route, item.getLevel(), item.getOptions());
+            validateReasoningOptionKeys(route, item.getLevel(), item.getOptions(), responsesRoute);
+        }
+    }
+
+    /**
+     * 校验思考参数能否由 OpenAI Responses 发送：扩展只按白名单构建请求体，发不出的键（含无状态调用不能使用的 store）直接拒绝，
+     * 规则见 OpenAiResponsesDelegateChatModel#validateReasoningOptions。保存模型、会话调用前使用（供应商改为官方端点之前保存的配置）
+     *
+     * @param level   档位值，用于错误提示，可为空
+     * @param options 思考参数，可为空
+     */
+    public static void validateResponsesReasoningOptions(String level, Map<String, Object> options) {
+        try {
+            OpenAiResponsesDelegateChatModel.validateReasoningOptions(options);
+        } catch (IllegalArgumentException ex) {
+            throw exception(MODEL_REASONING_CONFIG_INVALID,
+                    level != null ? "档位(" + level + ")：" + ex.getMessage() : ex.getMessage());
         }
     }
 
@@ -235,8 +263,10 @@ public class AiReasoningUtils {
      * @param route 平台路由
      * @param level 档位值，用于错误提示
      * @param options 该档位的思考参数
+     * @param responsesRoute 是否走 OpenAI Responses，只对 OPENAI 路由生效
      */
-    private static void validateReasoningOptionKeys(ReasoningRoute route, String level, Map<String, Object> options) {
+    private static void validateReasoningOptionKeys(ReasoningRoute route, String level, Map<String, Object> options,
+                                                    boolean responsesRoute) {
         switch (route) {
             case HTTP:
                 // HTTP：整体合并到请求体，只禁止 SDK 负责的键
@@ -248,11 +278,16 @@ public class AiReasoningUtils {
                 }
                 return;
             case OPENAI:
-                // OPENAI：extraBody 展平到顶层，不能与强类型字段同名
-                for (String key : options.keySet()) {
-                    if (REASONING_OPENAI_FORBIDDEN_KEYS.contains(key)) {
-                        throw exception(MODEL_REASONING_CONFIG_INVALID,
-                                "档位(" + level + ")的思考参数不能覆盖已有字段：" + key);
+                if (responsesRoute) {
+                    // OPENAI 走 Responses：只能发送扩展白名单内的键（prompt_cache_key 等在 Responses 是合法参数）
+                    validateResponsesReasoningOptions(level, options);
+                } else {
+                    // OPENAI 走 Chat Completions：extraBody 展平到顶层，不能与强类型字段同名
+                    for (String key : options.keySet()) {
+                        if (REASONING_OPENAI_FORBIDDEN_KEYS.contains(key)) {
+                            throw exception(MODEL_REASONING_CONFIG_INVALID,
+                                    "档位(" + level + ")的思考参数不能覆盖已有字段：" + key);
+                        }
                     }
                 }
                 // reasoning_effort 写入强类型字段，只能是非空字符串

@@ -57,7 +57,7 @@ public class AiDockerExecBackendTest {
             "fi",
             "exec \"$@\"",
             "");
-    private static final Pattern EXEC_ID_PATTERN = Pattern.compile("AI1_EXEC_ID=([0-9a-f]{32})");
+    private static final Pattern EXEC_ID_PATTERN = Pattern.compile("AI_EXEC_ID=([0-9a-f]{32})");
 
     @TempDir
     Path tempDir;
@@ -77,7 +77,7 @@ public class AiDockerExecBackendTest {
     public void testRun() throws Exception {
         // 调用：当前目录、单次命令的环境变量传入「容器」，标准输出、标准错误、退出码原样返回
         AiExecResult result = backend.run(new AiExecSpec("pwd -P; echo \"$DEMO\"; echo err >&2; exit 3", 10_000,
-                MapUtil.builder("DEMO", "a b").put("AI1_EXEC_ID", "fake").build()));
+                MapUtil.builder("DEMO", "a b").put("AI_EXEC_ID", "fake").build()));
         assertEquals(AiExecResult.Status.COMPLETED, result.status());
         assertEquals(3, result.exitCode());
         assertEquals(workingDirectory.toRealPath() + "\na b\n", result.stdout());
@@ -86,7 +86,7 @@ public class AiDockerExecBackendTest {
         String args = FileUtil.readUtf8String(tempDir.resolve("args.log").toFile());
         String execId = getExecId(args);
         assertTrue(args.startsWith("exec -w " + workingDirectory + " -e "), args);
-        assertTrue(args.contains(" -e AI1_EXEC_ID=" + execId + " cid-1 /bin/sh -c "), args);
+        assertTrue(args.contains(" -e AI_EXEC_ID=" + execId + " cid-1 /bin/sh -c "), args);
         // 断言：正常结束不在 /tmp 留下文件，也没有调用结束脚本
         assertFalse(Files.exists(getKillMarkFile(execId)));
         assertEquals(1, StrUtil.count(args, '\n'));
@@ -104,7 +104,7 @@ public class AiDockerExecBackendTest {
         String args = FileUtil.readUtf8String(tempDir.resolve("args.log").toFile());
         String execId = getExecId(args);
         assertTrue(args.contains("exec cid-1 /bin/sh -c "), args);
-        assertTrue(args.trim().endsWith(" kill AI1_EXEC_ID=" + execId + " " + getKillMarkFile(execId)), args);
+        assertTrue(args.trim().endsWith(" kill AI_EXEC_ID=" + execId + " " + getKillMarkFile(execId)), args);
         Thread.sleep(6_000);
         assertFalse(Files.exists(marker));
         deleteKillMarkFile(execId);

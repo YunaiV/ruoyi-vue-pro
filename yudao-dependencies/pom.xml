@@ -88,7 +88,7 @@
         <j2mod.version>3.4.0</j2mod.version>
         <httpclient5.version>5.5.1</httpclient5.version> <!-- WxJava 4.8.x 需要 HttpClient5 5.4+，Spring Boot 2.7 默认 5.1.4 不兼容；JDK8 兼容不能升级到 5.5.2+ -->
         <httpcore5.version>5.3.6</httpcore5.version> <!-- 配套 httpclient5 5.5.1，Spring Boot 2.7 默认 5.1.5 不兼容 -->
-        <rhino.version>1.7.15.1</rhino.version>
+        <rhino.version>1.7.15.1</rhino.version> <!-- 统一使用 Rhino，避免依赖 JDK 内置 Nashorn；Nashorn 从 JDK15 起移除 -->
         <!-- 三方云服务相关 -->
         <awssdk.version>2.61.7</awssdk.version>
         <justauth.version>1.16.7</justauth.version>
@@ -106,7 +106,7 @@
         <!-- AI 相关 -->
         <spring-ai.version>2.1.2-jdk8-preview-20261218</spring-ai.version>
         <spring-ai-alibaba.version>2.1.0.2-jdk8-preview-20261218</spring-ai-alibaba.version>
-        <spring-ai-agent-utils.version>0.14.0-jdk8-20261123</spring-ai-agent-utils.version> <!-- 必须使用 jdk8 版本，0.14.0-20261123 需要 JDK17 -->
+        <spring-ai-agent-utils.version>0.14.0-jdk8-20261123</spring-ai-agent-utils.version>
         <langchain4j.version>1.26.0-jdk8-preview-20261218</langchain4j.version>
         <agentscope-a2a-sdk.version>2.1.0-jdk8-preview-20261202</agentscope-a2a-sdk.version> <!-- A2A Java SDK 1.5 的 JDK8 版本 -->
         <jgit.version>5.13.5.202508271544-r</jgit.version> <!-- JDK8 只能使用 5.13.X，6.X 起需要 JDK11 -->
@@ -114,7 +114,6 @@
         <volcengine-ark-runtime.version>2.0.44</volcengine-ark-runtime.version>
         <tencentcloud-sdk.version>3.2.68</tencentcloud-sdk.version>
         <volc-sdk.version>1.0.295</volc-sdk.version>
-        <!-- https://mvnrepository.com/artifact/com.alibaba/dashscope-sdk-java -->
         <dashscope-sdk.version>2.23.8</dashscope-sdk.version>
         <langgraph4j.version>1.9.10-jdk8-20261128</langgraph4j.version>
     </properties>

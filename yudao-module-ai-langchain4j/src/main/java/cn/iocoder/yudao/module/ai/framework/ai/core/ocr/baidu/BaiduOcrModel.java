@@ -22,7 +22,6 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -263,7 +262,7 @@ public class BaiduOcrModel implements OcrModel {
             int status = ex.getRawStatusCode();
             OcrException.Type type = HttpStatusCode.valueOf(status).is4xxClientError() && status != HttpStatus.TOO_MANY_REQUESTS.value()
                     ? OcrException.Type.AUTH_FAILED : OcrUtils.typeOfHttpStatus(status);
-            throw buildTokenException(type, JsonUtils.parseObjectQuietly(ex.getResponseBodyAsString(StandardCharsets.UTF_8), JsonNode.class),
+            throw buildTokenException(type, JsonUtils.parseObjectQuietly(ex.getResponseBodyAsString(), JsonNode.class),
                     "HTTP " + status);
         } catch (RestClientException ex) {
             throw OcrUtils.convertRestClientException(PLATFORM, ex, clientId, clientSecret);

@@ -27,10 +27,10 @@ import static org.junit.jupiter.api.Assertions.*;
  *
  * <pre>
  * mvn test -Dtest=AiSandboxSshRemoteIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false \
- *     -Dai1.sandbox.ssh-it.host=127.0.0.1 -Dai1.sandbox.ssh-it.port=2222 -Dai1.sandbox.ssh-it.username=runner \
- *     -Dai1.sandbox.ssh-it.password=口令 | -Dai1.sandbox.ssh-it.private-key-file=/绝对路径/id_ed25519（不带口令短语） \
- *     -Dai1.sandbox.ssh-it.fingerprint=SHA256:...（ssh-keyscan -p 2222 127.0.0.1 | ssh-keygen -lf -） \
- *     [-Dai1.sandbox.ssh-it.os=linux|windows]（指定时断言自动判断的结果）
+ *     -Dai.sandbox.ssh-it.host=127.0.0.1 -Dai.sandbox.ssh-it.port=2222 -Dai.sandbox.ssh-it.username=runner \
+ *     -Dai.sandbox.ssh-it.password=口令 | -Dai.sandbox.ssh-it.private-key-file=/绝对路径/id_ed25519（不带口令短语） \
+ *     -Dai.sandbox.ssh-it.fingerprint=SHA256:...（ssh-keyscan -p 2222 127.0.0.1 | ssh-keygen -lf -） \
+ *     [-Dai.sandbox.ssh-it.os=linux|windows]（指定时断言自动判断的结果）
  * </pre>
  *
  * 覆盖：连接测试与系统判断、工作目录与技能的上传和回写、中文与引号（命令、环境变量、文件名、输出）、退出码、
@@ -92,9 +92,9 @@ public class AiSandboxSshRemoteIntegrationTest {
         String value = "it's \"引号\" & | ; $HOME %PATH% `x`";
         String command = windows
                 ? "Get-Content 输入.txt; Set-Content env.txt $env:NAME -NoNewline; '中文输出'; "
-                + "Get-Content (Join-Path $env:AI1_SKILLS_DIR 'demo\\SKILL.md'); Set-Content 输出.txt '结果'; Remove-Item 删除.txt; exit 3"
+                + "Get-Content (Join-Path $env:AI_SKILLS_DIR 'demo\\SKILL.md'); Set-Content 输出.txt '结果'; Remove-Item 删除.txt; exit 3"
                 : "cat 输入.txt; echo; printf '%s' \"$NAME\" > env.txt; echo 中文输出; "
-                + "cat \"$AI1_SKILLS_DIR/demo/SKILL.md\"; echo 结果 > 输出.txt; rm 删除.txt; exit 3";
+                + "cat \"$AI_SKILLS_DIR/demo/SKILL.md\"; echo 结果 > 输出.txt; rm 删除.txt; exit 3";
 
         // 调用
         AiExecResult result = new AiSandboxSshExecBackend(config, workspace, skills)

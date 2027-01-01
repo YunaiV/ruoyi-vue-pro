@@ -10,10 +10,26 @@ import dev.langchain4j.model.image.ImageModel;
 import dev.langchain4j.model.openai.OpenAiImageModel;
 import java.io.File;
 import cn.hutool.core.io.FileUtil;
+import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties.Knowledge.VectorStoreType;
+import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiLazyEmbeddingStore;
+import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiMilvusEmbeddingStore;
+import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiRedisEmbeddingStore;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiSimpleVectorIndex;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiVectorStore;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.LangChain4jVectorStore;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiSimpleEmbeddingStore;
+import dev.langchain4j.store.embedding.qdrant.QdrantEmbeddingStore;
+import io.milvus.client.MilvusServiceClient;
+import io.milvus.param.ConnectParam;
+import io.milvus.param.R;
+import io.milvus.param.collection.HasCollectionParam;
+import io.qdrant.client.QdrantClient;
+import io.qdrant.client.QdrantGrpcClient;
+import io.qdrant.client.grpc.Collections.Distance;
+import io.qdrant.client.grpc.Collections.VectorParams;
+import lombok.SneakyThrows;
+import redis.clients.jedis.JedisPooled;
+import dev.langchain4j.http.client.HttpClientBuilder;
 import dev.langchain4j.model.ollama.OllamaEmbeddingModel;
 import dev.langchain4j.model.openai.OpenAiEmbeddingModel;
 import dev.langchain4j.model.embedding.EmbeddingModel;
@@ -36,6 +52,7 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.model.deepseek.DeepSeekTextT
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.baidu.BaiduTextToSpeechModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.doubao.DouBaoTextToSpeechModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.minimax.MiniMaxTextToSpeechModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.tongyi.TongYiStreamErrorListener;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.tongyi.TongYiTextToSpeechModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.tencent.TencentTextToSpeechModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.speech.AiTextToSpeechModel;
@@ -49,6 +66,8 @@ import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.midjourney.api.MidjourneyApi;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.anthropic.AnthropicReasoningStreamingChatModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.azure.AzureDeploymentStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.baichuan.BaiChuanStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.doubao.DouBaoStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.gemini.GeminiStreamingChatModel;
@@ -57,8 +76,10 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.model.hunyuan.HunYuanStreami
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.mimo.MiMoStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.minimax.MiniMaxStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.moonshot.MoonshotStreamingChatModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.ollama.OllamaThinkStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiCompatibleStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiDelegateStreamingChatModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesDelegateStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.siliconflow.SiliconFlowApiConstants;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.siliconflow.SiliconFlowStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.stepfun.StepFunStreamingChatModel;
@@ -68,6 +89,7 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.model.xinghuo.XingHuoStreami
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.yiyan.YiYanStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.zhipu.ZhiPuStreamingChatModel;
 import cn.iocoder.yudao.module.ai.util.AiCommonUtils;
+import cn.iocoder.yudao.module.ai.util.AiReasoningUtils;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import com.volcengine.ark.runtime.service.ArkService;
@@ -75,15 +97,21 @@ import dev.langchain4j.model.anthropic.AnthropicStreamingChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.ollama.OllamaStreamingChatModel;
 
+import java.io.UnsupportedEncodingException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.Future;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.MODEL_PROVIDER_HEADERS_NOT_SUPPORTED;
@@ -126,11 +154,26 @@ public class AiModelFactoryImpl implements AiModelFactory {
     private static final String ALIBABA_MODEL_DEFAULT = "qwen3.8-flash";
     private static final String DEEPSEEK_MODEL_DEFAULT = "deepseek-flash";
     private static final String ANTHROPIC_MODEL_DEFAULT = "claude-haiku-5-5";
+    /**
+     * Azure v1 Responses 原生客户端构建时必填的默认型号：只为通过构建校验，请求时总是由部署名覆盖，不会发出
+     */
+    private static final String AZURE_RESPONSES_MODEL_PLACEHOLDER = "azure-deployment";
 
     /**
      * Azure OpenAI 的密钥 Header
      */
     private static final String AZURE_API_KEY_HEADER = "api-key";
+    /**
+     * Azure OpenAI 对话模型部署路径（/openai/deployments/{部署名}）的接口版本，v1 接口地址不带：
+     * 2024-10-21 不支持 o1、o3-mini 等推理模型的参数，使用支持推理模型的预览版
+     */
+    private static final Map<String, String> AZURE_CHAT_QUERY_PARAMS = Collections.singletonMap("api-version",
+            "2025-04-01-preview");
+    /**
+     * Azure OpenAI 向量模型部署路径的接口版本，v1 接口地址不带
+     */
+    private static final Map<String, String> AZURE_EMBEDDING_QUERY_PARAMS = Collections.singletonMap("api-version",
+            "2024-10-21");
 
     /**
      * 模型请求的超时时间：与 OpenAI 兼容协议的客户端一致
@@ -141,7 +184,7 @@ public class AiModelFactoryImpl implements AiModelFactory {
      * 向量模型支持自定义请求 Header 的平台
      */
     private static final Set<AiPlatformEnum> HEADERS_EMBEDDING_PLATFORMS = EnumSet.of(AiPlatformEnum.OPENAI,
-            AiPlatformEnum.OLLAMA);
+            AiPlatformEnum.AZURE, AiPlatformEnum.OLLAMA);
     /**
      * 向量模型单次请求的最大文本数：阿里云百炼的 text-embedding-v3 / v4 最多 10 条
      */
@@ -172,6 +215,19 @@ public class AiModelFactoryImpl implements AiModelFactory {
      */
     private final Cache<String, OpenAiImageModel> openAiImageModelCache = CacheBuilder.newBuilder()
             .maximumSize(100).expireAfterAccess(Duration.ofMinutes(30)).build();
+
+    /**
+     * 知识库的向量存储配置
+     */
+    private final YudaoAiProperties.Knowledge.VectorStore vectorStoreProperties;
+
+    public AiModelFactoryImpl() {
+        this(new YudaoAiProperties.Knowledge.VectorStore());
+    }
+
+    public AiModelFactoryImpl(YudaoAiProperties.Knowledge.VectorStore vectorStoreProperties) {
+        this.vectorStoreProperties = vectorStoreProperties;
+    }
 
     @Override
     public StreamingChatModel getOrCreateChatModel(AiPlatformEnum platform, String rawApiKey, String rawUrl,
@@ -213,6 +269,17 @@ public class AiModelFactoryImpl implements AiModelFactory {
     }
 
     /**
+     * 凭据的缓存指纹：取 SHA-256，缓存键里不出现用户名、密码、密钥原文；凭据变化后重新创建客户端
+     */
+    private static String buildCredentialFingerprint(String... credentials) {
+        StringBuilder canonical = new StringBuilder();
+        for (String credential : credentials) {
+            canonical.append(StrUtil.nullToEmpty(credential)).append('\n');
+        }
+        return "credential-" + DigestUtil.sha256Hex(canonical.toString());
+    }
+
+    /**
      * 按平台创建对话模型
      *
      * 不支持自定义 Header 的平台（见 {@link #HEADERS_CHAT_PLATFORMS}）在调用前已拒绝 Header，这里不再传递
@@ -232,7 +299,7 @@ public class AiModelFactoryImpl implements AiModelFactory {
                 //  1. 缺少的行为：原生协议独有的多模态通道（multiModel）等参数不发送
                 //  2. 已知原因：芋道自编译的 LangChain4j 没有 DashScope 模块，官方 community 模块依赖官方 core
                 //  3. 后续验证方向：用真实密钥核对思考（enable_thinking、thinking_budget）、图片输入、工具调用在兼容地址下的表现
-                return buildOpenAiCompatibleChatModel(ALIBABA_BASE_URL, apiKey, headers, true, ALIBABA_MODEL_DEFAULT);
+                return buildTongYiChatModel(ALIBABA_BASE_URL, apiKey, headers);
             case DEEPSEEK:
                 return buildOpenAiCompatibleChatModel(DEEPSEEK_BASE_URL, apiKey, headers, true, DEEPSEEK_MODEL_DEFAULT);
             case BYTEDANCE:
@@ -458,8 +525,9 @@ public class AiModelFactoryImpl implements AiModelFactory {
                     return OllamaEmbeddingModel.builder().baseUrl(StrUtil.blankToDefault(url, OLLAMA_BASE_URL))
                             .modelName(model).maxRetries(0)
                             .customHeaders(headers).build();
+                case AZURE:
+                    return buildAzureOpenAiEmbeddingModel(apiKey, url, headers, model);
                 default:
-                    // TODO @yunai：【LangChain4j / 向量模型】微软 Azure OpenAI 的向量模型尚未支持（Spring AI 制品支持），需要时按部署名与 api-version 的地址规则补上
                     throw new IllegalArgumentException(StrUtil.format("平台({})不支持向量模型", platform));
             }
         });
@@ -467,9 +535,19 @@ public class AiModelFactoryImpl implements AiModelFactory {
 
     @Override
     public AiVectorStore getOrCreateVectorStore(Long modelId, AiPlatformEnum platform, String apiKey, String url,
-                                                Map<String, String> headers, String model) {
+                                                Map<String, String> headers, String model,
+                                                Map<String, Class<?>> metadataFields) {
         EmbeddingModel embeddingModel = getOrCreateEmbeddingModel(platform, apiKey, url, headers, model);
-        // 注意：内存向量索引仅适合本地测试使用，生产建议换成 Qdrant、Milvus 等向量库
+        // 情况一：外部向量库，每个向量模型一个集合，按模型编号、平台、型号命名，不含密钥等配置
+        VectorStoreType type = vectorStoreProperties.getType();
+        if (type != VectorStoreType.SIMPLE) {
+            String name = buildVectorStoreName(vectorStoreProperties.getCollectionPrefix(), modelId, platform, model);
+            Set<String> filterFields = metadataFields != null ? new LinkedHashSet<>(metadataFields.keySet())
+                    : Collections.<String>emptySet();
+            return new LangChain4jVectorStore(embeddingModel, getOrCreateExternalEmbeddingStore(type, name, filterFields));
+        }
+
+        // 情况二：本地文件。注意：内存向量索引仅适合本地测试使用，生产建议使用外部向量库
         // 1. 本地文件按模型编号、平台、型号命名，不含密钥等配置：不同模型互不覆盖，更换密钥、地址后仍读写同一份数据
         String directory = FileUtil.getUserHomePath() + "/vector_store";
         String modelName = StrUtil.nullToEmpty(model).replaceAll("[^A-Za-z0-9._-]", "_");
@@ -478,6 +556,107 @@ public class AiModelFactoryImpl implements AiModelFactory {
         AiSimpleVectorIndex index = Singleton.get(buildClientCacheKey(AiSimpleVectorIndex.class, file.getAbsolutePath()),
                 (Func0<AiSimpleVectorIndex>) () -> new AiSimpleVectorIndex(file));
         return new LangChain4jVectorStore(embeddingModel, new AiSimpleEmbeddingStore(index));
+    }
+
+    /**
+     * 构建外部向量库的集合名：{前缀}_{模型编号}_{平台}_{型号}，非字母数字替换为下划线并转小写，兼容 Qdrant、Milvus、Redis 的命名限制
+     */
+    static String buildVectorStoreName(String prefix, Long modelId, AiPlatformEnum platform, String model) {
+        return StrUtil.format("{}_{}_{}_{}", prefix, modelId, platform.getPlatform(), StrUtil.nullToEmpty(model))
+                .replaceAll("[^A-Za-z0-9_]", "_").toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * 构建 Qdrant 客户端的缓存键：地址、端口、是否 TLS 与 API Key 指纹，不含密钥原文
+     */
+    static String buildQdrantClientCacheKey(YudaoAiProperties.Knowledge.VectorStore.Qdrant config) {
+        return buildClientCacheKey(QdrantClient.class, config.getHost(), config.getPort(),
+                config.getUseTls(), buildCredentialFingerprint(config.getApiKey()));
+    }
+
+    /**
+     * 获得外部向量库的向量存储：集合在首次写入时按向量维度创建
+     *
+     * 先获得按连接配置复用的客户端，再获得按客户端、集合名、可过滤字段复用的向量存储；两次缓存调用不嵌套，
+     * 避免 Hutool {@link Singleton} 在同一个 ConcurrentHashMap 里递归 computeIfAbsent（Recursive update）
+     *
+     * Qdrant 使用 LangChain4j 官方的 {@link QdrantEmbeddingStore}，Milvus 使用基于官方实现、写入改为 upsert 的
+     * {@link AiMilvusEmbeddingStore}，Redis 使用 {@link AiRedisEmbeddingStore}
+     */
+    @SuppressWarnings("EnhancedSwitchMigration")
+    private AiLazyEmbeddingStore getOrCreateExternalEmbeddingStore(VectorStoreType type, String name, Set<String> filterFields) {
+        // 可过滤字段排序后参与缓存键：Redis 按它创建 TAG 字段
+        String storeKeySuffix = name + "_" + StrUtil.join(",", new TreeSet<>(filterFields));
+        switch (type) {
+            case REDIS: {
+                YudaoAiProperties.Knowledge.VectorStore.Redis config = vectorStoreProperties.getRedis();
+                String clientKey = buildClientCacheKey(JedisPooled.class, config.getHost(), config.getPort(),
+                        buildCredentialFingerprint(config.getUsername(), config.getPassword()));
+                JedisPooled jedis = Singleton.get(clientKey, (Func0<JedisPooled>) () -> new JedisPooled(
+                        config.getHost(), config.getPort(), StrUtil.emptyToNull(config.getUsername()),
+                        StrUtil.emptyToNull(config.getPassword())));
+                return Singleton.get(buildClientCacheKey(AiLazyEmbeddingStore.class, clientKey, storeKeySuffix),
+                        (Func0<AiLazyEmbeddingStore>) () -> new AiLazyEmbeddingStore(
+                                () -> AiRedisEmbeddingStore.exists(jedis, name),
+                                dimension -> new AiRedisEmbeddingStore(jedis, name, filterFields, dimension)));
+            }
+            case QDRANT: {
+                YudaoAiProperties.Knowledge.VectorStore.Qdrant config = vectorStoreProperties.getQdrant();
+                String clientKey = buildQdrantClientCacheKey(config);
+                QdrantClient client = Singleton.get(clientKey, (Func0<QdrantClient>) () -> {
+                    // 不做创建时的版本兼容检查：避免启动时访问网络，连接问题在首次读写时报错
+                    QdrantGrpcClient.Builder builder = QdrantGrpcClient.newBuilder(config.getHost(), config.getPort(),
+                            Boolean.TRUE.equals(config.getUseTls()), false);
+                    if (StrUtil.isNotEmpty(config.getApiKey())) {
+                        builder.withApiKey(config.getApiKey());
+                    }
+                    return new QdrantClient(builder.build());
+                });
+                return Singleton.get(buildClientCacheKey(AiLazyEmbeddingStore.class, clientKey, storeKeySuffix),
+                        (Func0<AiLazyEmbeddingStore>) () -> new AiLazyEmbeddingStore(
+                                () -> await(client.collectionExistsAsync(name)), dimension -> {
+                            if (dimension != null) {
+                                await(client.createCollectionAsync(name, VectorParams.newBuilder()
+                                        .setDistance(Distance.Cosine).setSize(dimension).build()));
+                            }
+                            // 文本存在 payload 的 doc_content，与 Spring AI 的 QdrantVectorStore 一致
+                            return QdrantEmbeddingStore.builder().client(client).collectionName(name)
+                                    .payloadTextKey("doc_content").build();
+                        }));
+            }
+            case MILVUS: {
+                YudaoAiProperties.Knowledge.VectorStore.Milvus config = vectorStoreProperties.getMilvus();
+                String clientKey = buildClientCacheKey(MilvusServiceClient.class, config.getHost(), config.getPort(),
+                        config.getDatabaseName(), buildCredentialFingerprint(config.getUsername(), config.getPassword()));
+                MilvusServiceClient client = Singleton.get(clientKey, (Func0<MilvusServiceClient>) () -> {
+                    ConnectParam.Builder builder = ConnectParam.newBuilder().withHost(config.getHost())
+                            .withPort(config.getPort()).withDatabaseName(config.getDatabaseName());
+                    if (StrUtil.isNotEmpty(config.getUsername())) {
+                        builder.withAuthorization(config.getUsername(), StrUtil.nullToEmpty(config.getPassword()));
+                    }
+                    return new MilvusServiceClient(builder.build());
+                });
+                return Singleton.get(buildClientCacheKey(AiLazyEmbeddingStore.class, clientKey, storeKeySuffix),
+                        (Func0<AiLazyEmbeddingStore>) () -> new AiLazyEmbeddingStore(
+                                () -> hasMilvusCollection(client, name),
+                                dimension -> new AiMilvusEmbeddingStore(client, name, dimension)));
+            }
+            default:
+                throw new IllegalArgumentException(StrUtil.format("未知向量存储类型({})", type));
+        }
+    }
+
+    private static boolean hasMilvusCollection(MilvusServiceClient client, String name) {
+        R<Boolean> response = client.hasCollection(HasCollectionParam.newBuilder().withCollectionName(name).build());
+        if (response.getStatus() != R.Status.Success.getCode()) {
+            throw new IllegalStateException(StrUtil.format("查询 Milvus 集合({}) 失败", name), response.getException());
+        }
+        return Boolean.TRUE.equals(response.getData());
+    }
+
+    @SneakyThrows
+    private static <T> T await(Future<T> future) {
+        return future.get();
     }
 
     @Override
@@ -553,42 +732,140 @@ public class AiModelFactoryImpl implements AiModelFactory {
     }
 
     /**
-     * 创建 OpenAI 对话模型，带上供应商的请求 Header
+     * 创建通义千问的对话模型：百炼的 OpenAI 兼容模式，HTTP 200 的流内超窗错误帧经 {@link TongYiStreamErrorListener} 保留错误码
      *
-     * 官方端点（默认地址、api.openai.com 及其数据驻留子域名）按官方型号的规则调整参数，见 {@link OpenAiDelegateStreamingChatModel}；
-     * 厂商中转等其它地址原样发送
+     * @param baseUrl 接口地址，固定为百炼的兼容地址
      */
-    private static StreamingChatModel buildOpenAiChatModel(String apiKey, String url, Map<String, String> headers) {
-        String baseUrl = buildVersionedBaseUrl(url, OPENAI_DEFAULT_BASE_URL);
-        StreamingChatModel chatModel = buildOpenAiCompatibleChatModel(baseUrl, apiKey, headers, false, OPENAI_MODEL_DEFAULT);
-        if (!OpenAiDelegateStreamingChatModel.isOfficialEndpoint(baseUrl)) {
-            return chatModel;
-        }
-        // TODO @芋艿：【LangChain4j】OpenAI 官方端点目前走 Chat Completions，没有走 Responses API：
-        //  1. 缺少的行为：推理摘要（reasoning.summary）不展示；工具调用之间、ask_question 续接时不回放 reasoning 加密内容
-        //  2. 已知原因：OpenAiResponsesStreamingChatModel 的输出项回放还没有接入自写的工具循环
-        //  3. 后续验证方向：用官方密钥核对 Responses 路由的思考展示、工具循环与续接，再切换
-        return new OpenAiDelegateStreamingChatModel(chatModel);
+    private static StreamingChatModel buildTongYiChatModel(String baseUrl, String apiKey, Map<String, String> headers) {
+        return OpenAiCompatibleStreamingChatModel.buildChatModel(baseUrl, apiKey, headers, Collections.<String, String>emptyMap(),
+                true, ALIBABA_MODEL_DEFAULT, TongYiStreamErrorListener::new);
     }
 
     /**
-     * 创建微软 Azure OpenAI 的对话模型
+     * 创建 OpenAI 对话模型，带上供应商的请求 Header
      *
-     * 只支持 v1 接口地址（路径以 /openai/v1 结尾，见 {@link #isAzureOpenAiV1Endpoint(String)}）：请求发到 {endpoint}/openai/v1/chat/completions，
-     * 不带 api-version；密钥放在 api-key Header；请求体的 model 为部署名（即模型配置的型号）
+     * 1. 官方端点（默认地址、api.openai.com 及其数据驻留子域名）：走 Responses API，见 {@link OpenAiResponsesDelegateStreamingChatModel}
+     * 2. 厂商中转等其它地址：保持 Chat Completions，原样发送
+     */
+    private static StreamingChatModel buildOpenAiChatModel(String apiKey, String url, Map<String, String> headers) {
+        String baseUrl = buildVersionedBaseUrl(url, OPENAI_DEFAULT_BASE_URL);
+        if (!OpenAiDelegateStreamingChatModel.isOfficialEndpoint(baseUrl)) {
+            return buildOpenAiCompatibleChatModel(baseUrl, apiKey, headers, false, OPENAI_MODEL_DEFAULT);
+        }
+        return new OpenAiResponsesDelegateStreamingChatModel(extraBody -> OpenAiResponsesDelegateStreamingChatModel
+                .buildClient(baseUrl, apiKey, headers, OPENAI_MODEL_DEFAULT, extraBody, CHAT_TIMEOUT), false);
+    }
+
+    /**
+     * 创建微软 Azure OpenAI 的对话模型，url 为 Azure 的 endpoint
+     *
+     * 1. v1 接口地址（路径以 /openai/v1 结尾，可经网关前缀，见 {@link #isAzureOpenAiV1Endpoint(String)}）：走 Responses API，
+     *    请求发到 {endpoint}/responses，不带 api-version，请求体的 model 为部署名（即模型配置的型号），见 {@link OpenAiResponsesDelegateStreamingChatModel}
+     * 2. 根地址：请求发到 /openai/deployments/{部署名}/chat/completions?api-version=...，部署名取每次请求的型号，
+     *    按部署名路由到各自的客户端，见 {@link AzureDeploymentStreamingChatModel}
+     *
+     * 两种地址都用 api-key 请求 Header 鉴权，不发送 Authorization；供应商的请求 Header 原样带上
      */
     private static StreamingChatModel buildAzureOpenAiChatModel(String apiKey, String url, Map<String, String> headers) {
-        if (!isAzureOpenAiV1Endpoint(url)) {
-            // TODO @芋艿：【LangChain4j】Azure OpenAI 的旧版部署路径（/openai/deployments/{部署名}/chat/completions?api-version=...）尚未支持：
-            //  1. 缺少的行为：根地址等非 v1 接口地址无法对话
-            //  2. 已知原因：部署名在请求路径里，而客户端按供应商缓存、型号在每次请求的参数中；芋道自编译的 LangChain4j 没有 azure-open-ai 模块
-            //  3. 后续验证方向：评估按部署名缓存客户端，或引入 langchain4j-azure-open-ai
-            throw new IllegalArgumentException("Azure OpenAI 只支持 v1 接口地址，例如 https://{资源名}.openai.azure.com/openai/v1");
+        Map<String, String> azureHeaders = buildAzureHeaders(apiKey, headers);
+        if (isAzureOpenAiV1Endpoint(url)) {
+            // 部署名必须由请求指定，原生客户端构建时要求的默认型号不会发出，见 OpenAiResponsesDelegateStreamingChatModel#chat
+            String baseUrl = StrUtil.removeSuffix(StrUtil.trim(url), "/");
+            return new OpenAiResponsesDelegateStreamingChatModel(extraBody -> OpenAiResponsesDelegateStreamingChatModel
+                    .buildClient(baseUrl, null, azureHeaders, AZURE_RESPONSES_MODEL_PLACEHOLDER, extraBody, CHAT_TIMEOUT), true);
         }
+        String rootUrl = buildAzureRootUrl(url);
+        return new AzureDeploymentStreamingChatModel(deployment -> OpenAiCompatibleStreamingChatModel.buildChatModel(
+                buildAzureDeploymentBaseUrl(rootUrl, deployment), null, azureHeaders, AZURE_CHAT_QUERY_PARAMS,
+                false, null));
+    }
+
+    /**
+     * 创建微软 Azure OpenAI 的向量模型，url 为 Azure 的 endpoint，model 为部署名
+     *
+     * 1. v1 接口地址：请求发到 {endpoint}/embeddings，请求体的 model 为部署名
+     * 2. 根地址：请求发到 /openai/deployments/{部署名}/embeddings?api-version=...
+     *
+     * 两种地址都用 api-key 请求 Header 鉴权；部署名在创建时确定，实例按部署名、Header 指纹分别缓存
+     */
+    private static EmbeddingModel buildAzureOpenAiEmbeddingModel(String apiKey, String url, Map<String, String> headers,
+                                                                 String model) {
+        String deployment = StrUtil.trim(model);
+        if (StrUtil.isEmpty(deployment)) {
+            throw new IllegalArgumentException("Azure OpenAI 向量模型的部署名不能为空");
+        }
+        OpenAiEmbeddingModel.OpenAiEmbeddingModelBuilder builder = OpenAiEmbeddingModel.builder().modelName(deployment)
+                .maxRetries(0).customHeaders(buildAzureHeaders(apiKey, headers));
+        if (isAzureOpenAiV1Endpoint(url)) {
+            return builder.baseUrl(StrUtil.removeSuffix(StrUtil.trim(url), "/")).build();
+        }
+        return builder.baseUrl(buildAzureDeploymentBaseUrl(buildAzureRootUrl(url), deployment))
+                .customQueryParams(AZURE_EMBEDDING_QUERY_PARAMS).build();
+    }
+
+    /**
+     * 构建 Azure OpenAI 的请求 Header：供应商的 Header 加上 api-key；同名（忽略大小写）的 api-key 以密钥为准
+     *
+     * @param apiKey  API KEY，为空时不发送 api-key，由供应商的 Header 鉴权
+     * @param headers 供应商的请求 Header，可为空 Map
+     * @return 请求 Header
+     */
+    private static Map<String, String> buildAzureHeaders(String apiKey, Map<String, String> headers) {
         Map<String, String> azureHeaders = new LinkedHashMap<>(headers);
-        azureHeaders.put(AZURE_API_KEY_HEADER, apiKey);
-        return buildOpenAiCompatibleChatModel(StrUtil.removeSuffix(StrUtil.trim(url), "/"), null, azureHeaders, false,
-                null);
+        if (StrUtil.isNotBlank(apiKey)) {
+            azureHeaders.keySet().removeIf(AZURE_API_KEY_HEADER::equalsIgnoreCase);
+            azureHeaders.put(AZURE_API_KEY_HEADER, apiKey);
+        }
+        return azureHeaders;
+    }
+
+    /**
+     * 校验并获得 Azure OpenAI 的根地址：必须带主机，不带查询参数；去掉末尾的斜杠和 /openai
+     *
+     * endpoint 为空时直接拒绝：原生客户端会回落到 OpenAI 官方地址，api-key 会被发往 OpenAI
+     *
+     * @param url Azure 的 endpoint
+     * @return 根地址，例如 https://{资源名}.openai.azure.com
+     */
+    static String buildAzureRootUrl(String url) {
+        if (StrUtil.isBlank(url)) {
+            throw new IllegalArgumentException("Azure OpenAI 的 endpoint 不能为空，例如 https://{资源名}.openai.azure.com");
+        }
+        String rootUrl = StrUtil.removeSuffix(url.trim(), "/");
+        try {
+            URI uri = new URI(rootUrl);
+            if (StrUtil.isBlank(uri.getHost()) || uri.getRawQuery() != null || uri.getRawFragment() != null) {
+                throw new IllegalArgumentException("Azure OpenAI 的 endpoint 必须是不带查询参数的地址，例如 https://{资源名}.openai.azure.com");
+            }
+            // 只对路径去掉末尾的 /openai，不裁主机名（如 http://openai）；地址不带查询参数、片段与末尾斜杠，以路径结尾
+            if (StrUtil.endWithIgnoreCase(uri.getRawPath(), "/openai")) {
+                return rootUrl.substring(0, rootUrl.length() - "/openai".length());
+            }
+            return rootUrl;
+        } catch (URISyntaxException ex) {
+            throw new IllegalArgumentException("Azure OpenAI 的 endpoint 格式不正确，例如 https://{资源名}.openai.azure.com");
+        }
+    }
+
+    /**
+     * 获得 Azure OpenAI 部署的接口地址：{根地址}/openai/deployments/{部署名}，部署名按路径段编码
+     *
+     * @param rootUrl    根地址，见 {@link #buildAzureRootUrl(String)}
+     * @param deployment 部署名，已去掉首尾空白
+     * @return 接口地址，请求路径为该地址 + /chat/completions 或 /embeddings
+     */
+    static String buildAzureDeploymentBaseUrl(String rootUrl, String deployment) {
+        // 「.」「..」编码后不变，会被当成相对路径
+        if (".".equals(deployment) || "..".equals(deployment)) {
+            throw new IllegalArgumentException(StrUtil.format("Azure OpenAI 的部署名({})不正确", deployment));
+        }
+        String segment;
+        try {
+            segment = URLEncoder.encode(deployment, StandardCharsets.UTF_8.name()).replace("+", "%20");
+        } catch (UnsupportedEncodingException ex) {
+            throw new IllegalStateException(ex);
+        }
+        return rootUrl + "/openai/deployments/" + segment;
     }
 
     /**
@@ -604,7 +881,7 @@ public class AiModelFactoryImpl implements AiModelFactory {
         try {
             URI uri = new URI(url.trim());
             return StrUtil.isNotBlank(uri.getHost()) && uri.getRawQuery() == null && uri.getRawFragment() == null
-                    && StrUtil.removeSuffix(uri.getPath(), "/").endsWith("/openai/v1");
+                    && StrUtil.removeSuffix(uri.getRawPath(), "/").endsWith("/openai/v1");
         } catch (URISyntaxException ex) {
             return false;
         }
@@ -612,12 +889,34 @@ public class AiModelFactoryImpl implements AiModelFactory {
 
     /**
      * 创建 Anthropic 的对话模型：请求没有型号时使用默认型号
+     *
+     * thinking.display、output_config.effort 只能在构建客户端时指定，按每次请求的值路由到各自的客户端，
+     * 见 {@link AnthropicReasoningStreamingChatModel}
      */
     private static StreamingChatModel buildAnthropicChatModel(String apiKey, String url, Map<String, String> headers) {
+        return new AnthropicReasoningStreamingChatModel(buildAnthropicClient(apiKey, url, headers, null, null),
+                key -> buildAnthropicClient(apiKey, url, headers, key.thinkingDisplay(), key.effort()));
+    }
+
+    /**
+     * 创建 Anthropic 的原生客户端
+     *
+     * @param thinkingDisplay thinking.display，可为空；只在请求带 thinking.type 时随 thinking 发出
+     * @param effort          output_config.effort，可为空；经 customParameters 合并到请求体顶层，只配置 effort 时同样发出
+     */
+    private static StreamingChatModel buildAnthropicClient(String apiKey, String url, Map<String, String> headers,
+                                                           String thinkingDisplay, String effort) {
         AnthropicStreamingChatModel.AnthropicStreamingChatModelBuilder builder = AnthropicStreamingChatModel.builder()
                 .apiKey(apiKey).modelName(ANTHROPIC_MODEL_DEFAULT).timeout(CHAT_TIMEOUT)
                 // 思考内容通过 onPartialThinking 回调；工具调用的续调用回传思考内容与签名
                 .returnThinking(true).sendThinking(true);
+        if (StrUtil.isNotEmpty(thinkingDisplay)) {
+            builder.thinkingDisplay(thinkingDisplay);
+        }
+        if (StrUtil.isNotEmpty(effort)) {
+            builder.customParameters(Collections.singletonMap(AiReasoningUtils.ANTHROPIC_OUTPUT_CONFIG,
+                    Collections.singletonMap(AiReasoningUtils.ANTHROPIC_EFFORT, effort)));
+        }
         if (StrUtil.isNotEmpty(url)) {
             // LangChain4j 的 Anthropic 接口地址需要带 /v1/，API 秘钥配置的 url 不带时补上
             String baseUrl = StrUtil.removeSuffix(url.trim(), "/");
@@ -631,10 +930,26 @@ public class AiModelFactoryImpl implements AiModelFactory {
 
     /**
      * 创建 Ollama 的对话模型：地址为空时使用默认地址；型号必须由请求指定（本机已拉取的型号），不设默认型号
+     *
+     * think 为 low / medium / high 档位时，按档位路由到改写请求体的客户端，见 {@link OllamaThinkStreamingChatModel}
      */
     private static StreamingChatModel buildOllamaChatModel(String url, Map<String, String> headers) {
+        return new OllamaThinkStreamingChatModel(buildOllamaClient(url, headers, null),
+                thinkLevel -> buildOllamaClient(url, headers, OllamaThinkStreamingChatModel.buildHttpClientBuilder(thinkLevel)));
+    }
+
+    /**
+     * 创建 Ollama 的原生对话客户端
+     *
+     * @param httpClientBuilder HTTP 客户端 builder，为空时使用类路径上的默认实现
+     */
+    private static StreamingChatModel buildOllamaClient(String url, Map<String, String> headers,
+                                                        HttpClientBuilder httpClientBuilder) {
         OllamaStreamingChatModel.OllamaStreamingChatModelBuilder builder = OllamaStreamingChatModel.builder()
                 .baseUrl(StrUtil.blankToDefault(url, OLLAMA_BASE_URL)).timeout(CHAT_TIMEOUT).returnThinking(true);
+        if (httpClientBuilder != null) {
+            builder.httpClientBuilder(httpClientBuilder);
+        }
         if (CollUtil.isNotEmpty(headers)) {
             builder.customHeaders(headers);
         }

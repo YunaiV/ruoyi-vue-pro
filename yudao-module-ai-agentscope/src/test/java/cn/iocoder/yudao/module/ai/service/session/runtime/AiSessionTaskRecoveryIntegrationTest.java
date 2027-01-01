@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.ai.service.session.runtime;
 
-import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionMessageDO;
@@ -16,6 +15,7 @@ import cn.iocoder.yudao.module.ai.service.safety.AiSensitiveWordConfigService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionService;
 import cn.iocoder.yudao.module.ai.tool.AiToolProvider;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -202,7 +202,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
     }
 
     private StreamMessageId addTask() {
-        return taskStream.add(StreamAddArgs.entries(MapUtil.builder("messageId", String.valueOf(MESSAGE_ID))
-                .put("agentId", "1").put("sessionId", String.valueOf(SESSION_ID)).put("content", "你好").build()));
+        return taskStream.add(StreamAddArgs.entries(ImmutableMap.of("messageId", String.valueOf(MESSAGE_ID),
+                "agentId", "1", "sessionId", String.valueOf(SESSION_ID), "content", "你好")));
     }
 }

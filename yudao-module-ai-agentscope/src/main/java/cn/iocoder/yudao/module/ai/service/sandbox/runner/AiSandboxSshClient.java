@@ -79,7 +79,7 @@ public class AiSandboxSshClient implements AutoCloseable {
      * PowerShell 脚本的公共开头：不输出进度；标准输出、标准错误以及传给外部程序的管道都用 UTF-8（无 BOM），没有控制台时忽略
      */
     private static final String POWERSHELL_PRELUDE = "$ProgressPreference = 'SilentlyContinue'\n"
-            + "try { $ai1Utf8 = New-Object Text.UTF8Encoding $false; [Console]::OutputEncoding = $ai1Utf8; $OutputEncoding = $ai1Utf8 } catch {}\n";
+            + "try { $aiUtf8 = New-Object Text.UTF8Encoding $false; [Console]::OutputEncoding = $aiUtf8; $OutputEncoding = $aiUtf8 } catch {}\n";
 
     /**
      * 指纹前缀：OpenSSH 的 ssh-keygen -lf 输出格式，例如说 SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8

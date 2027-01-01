@@ -1,6 +1,10 @@
 package cn.iocoder.yudao.module.ai.framework.ai.core.model;
 
+import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.extra.spring.SpringUtil;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.module.ai.enums.agent.AiToolChoiceStrategyEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.baichuan.BaiChuanChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.doubao.DouBaoChatModel;
@@ -11,6 +15,9 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.model.mimo.MiMoChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.minimax.MiniMaxChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.moonshot.MoonshotChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiDelegateChatModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesDelegateChatModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesSseFixture;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesStubServer;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.siliconflow.SiliconFlowApiConstants;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.siliconflow.SiliconFlowChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.stepfun.StepFunChatModel;
@@ -22,9 +29,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
+import com.sun.net.httpserver.HttpServer;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.model.GenerateOptions;
 import io.agentscope.core.model.Model;
+import io.agentscope.core.model.ToolSchema;
 import io.agentscope.core.model.transport.HttpRequest;
 import io.agentscope.core.model.transport.HttpResponse;
 import io.agentscope.core.model.transport.HttpTransport;
@@ -34,19 +43,33 @@ import lombok.experimental.Accessors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
+import org.springframework.core.env.ConfigurableEnvironment;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.mock.env.MockEnvironment;
 import reactor.core.publisher.Flux;
 
 import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.API_CONFIG_PLACEHOLDER_NOT_RESOLVED;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mockStatic;
 
 /**
  * {@link AiModelFactoryImpl} 的单元测试类：OpenAI 兼容协议的 13 家供应商封装为独立的 XxxChatModel 后，工厂的路由与实际发出的请求
  *
- * 替换 AgentScope 的默认传输层，记录请求，不发网络请求
+ * 替换 AgentScope 的默认传输层，记录请求，不发网络请求；Azure 另有一个用例换回默认传输层，请求本机临时端口，核对实际发出的路径与 Header
  *
  * @author 芋道源码
  */
@@ -59,6 +82,10 @@ public class AiModelFactoryImplChatModelTest {
      * 固定使用官方地址的平台：传入该地址时应被忽略
      */
     private static final String IGNORED_URL = "http://127.0.0.1:1/ignored";
+    /**
+     * 区分用例的请求 Header，见 {@link #uniqueHeaders()}
+     */
+    private static final String TEST_ID_HEADER = "X-Test-Id";
 
     private final AiModelFactoryImpl modelFactory = new AiModelFactoryImpl();
 
@@ -208,42 +235,269 @@ public class AiModelFactoryImplChatModelTest {
 
     @Test
     public void testGetOrCreateChatModel_mainstreamDefaultModel() throws IOException {
-        // 调用：OpenAI、DeepSeek 请求不带型号（与供应商连通测试一致）
-        stream(modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, fakeApiKey(), null, null, null), null);
+        // 调用：OpenAI（官方端点没有密钥时走 Chat Completions）、DeepSeek 请求不带型号（与供应商连通测试一致）
+        stream(modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "", null, uniqueHeaders(), null), null);
         stream(modelFactory.getOrCreateChatModel(AiPlatformEnum.DEEPSEEK, fakeApiKey(), null, null, null), null);
         // 断言：使用平台默认型号，不再发送占位型号 default
         assertEquals("gpt-6-luna", body(recordingTransport.requests.get(0)).path("model").asText());
         assertEquals("deepseek-flash", body(recordingTransport.requests.get(1)).path("model").asText());
 
-        // 调用：通义、Anthropic 按型号路由，没有型号时的客户端
+        // 调用：OpenAI 官方端点（Responses，openai-java 自带 HTTP 客户端）、通义、Anthropic 按型号路由，没有型号时的客户端
+        Model openAi = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, fakeApiKey(), null, null, null);
         Model alibaba = modelFactory.getOrCreateChatModel(AiPlatformEnum.ALIBABA, fakeApiKey(), null, null, null);
         Model anthropic = modelFactory.getOrCreateChatModel(AiPlatformEnum.ANTHROPIC, fakeApiKey(), null, null, null);
         // 断言：没有型号时的客户端型号为平台默认型号
+        assertEquals("gpt-6-luna", openAi.getModelName());
         assertEquals("qwen3.8-flash", alibaba.getModelName());
         assertEquals("claude-haiku-5-5", anthropic.getModelName());
     }
 
     @Test
-    public void testGetOrCreateChatModel_azureBlankUrl() {
-        // 调用，并断言异常：Azure 未填写 endpoint 时直接拒绝，不回落到 OpenAI 官方地址
+    public void testGetOrCreateChatModel_azureInvalidUrl() {
+        // 调用，并断言异常：Azure 未填写 endpoint、endpoint 带查询参数时直接拒绝，不回落到 OpenAI 官方地址
         assertThrows(IllegalArgumentException.class, () -> modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE,
                 fakeApiKey(), null, null, null));
         assertThrows(IllegalArgumentException.class, () -> modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE,
                 fakeApiKey(), " ", null, null));
+        assertThrows(IllegalArgumentException.class, () -> modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE,
+                fakeApiKey(), "https://demo.openai.azure.com?api-version=2024-10-21", null, null));
         // 断言：没有发出任何请求，密钥不会带到其它域名
         assertTrue(recordingTransport.requests.isEmpty());
     }
 
     @Test
-    public void testGetOrCreateChatModel_openAiOfficialEndpoint() throws IOException {
-        // 准备参数：未填写地址，即官方端点
-        Model model = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, fakeApiKey(), null, null, null);
+    public void testGetOrCreateChatModel_azureRootUrl() throws IOException {
+        // 准备参数：根地址带 /openai 与末尾斜杠；供应商 Header 带同名（大小写不同）的 api-key，以密钥为准
+        String apiKey = fakeApiKey();
+        Model model = modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, apiKey, "https://demo.openai.azure.com/openai/",
+                ImmutableMap.of("X-Trace", "trace-1", "API-KEY", "header-key"), null);
+
+        // 调用：同一实例先后请求两个部署名，其中一个带首尾空白与空格
+        stream(model, GenerateOptions.builder().modelName("gpt-4o-prod").build());
+        stream(model, GenerateOptions.builder().modelName(" my deploy ").build());
+        // 断言：按每次请求的部署名路由，去掉末尾的 /openai，带支持推理模型的 api-version；请求体的 model 为部署名
+        assertEquals(2, recordingTransport.requests.size());
+        HttpRequest first = recordingTransport.requests.get(0);
+        assertEquals("https://demo.openai.azure.com/openai/deployments/gpt-4o-prod/chat/completions"
+                + "?api-version=2025-04-01-preview", first.getUrl());
+        assertEquals("gpt-4o-prod", body(first).path("model").asText());
+        // 断言：部署名去掉首尾空白，空格只编码一次
+        assertEquals("https://demo.openai.azure.com/openai/deployments/my%20deploy/chat/completions"
+                + "?api-version=2025-04-01-preview", recordingTransport.requests.get(1).getUrl());
+        // 断言：api-key 以密钥为准且只发一个，不发送 Authorization；自定义 Header 原样发送
+        for (HttpRequest request : recordingTransport.requests) {
+            assertEquals(apiKey, request.getHeaders().get("api-key"));
+            assertFalse(request.getHeaders().containsKey("API-KEY"));
+            assertEquals("trace-1", request.getHeaders().get("X-Trace"));
+            assertNull(request.getHeaders().get("Authorization"));
+        }
+    }
+
+    @Test
+    public void testGetOrCreateChatModel_azureOpenAiHost() throws IOException {
+        // 准备参数：主机名为 openai 的根地址，以及路径为 /v1 的根地址
+        Model root = modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, fakeApiKey(), "http://openai/", null, null);
+        Model v1Like = modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, fakeApiKey(), "http://openai/v1", null, null);
+
+        // 调用
+        stream(root, GenerateOptions.builder().modelName("gpt-4o").build());
+        stream(v1Like, GenerateOptions.builder().modelName("gpt-4o").build());
+        // 断言：只对路径匹配 /openai、/openai/v1：不裁主机名，http://openai/v1 仍按根地址走部署路径
+        assertEquals("http://openai/openai/deployments/gpt-4o/chat/completions?api-version=2025-04-01-preview",
+                recordingTransport.requests.get(0).getUrl());
+        assertEquals("http://openai/v1/openai/deployments/gpt-4o/chat/completions?api-version=2025-04-01-preview",
+                recordingTransport.requests.get(1).getUrl());
+    }
+
+    @Test
+    public void testGetOrCreateChatModel_azureLocalServer() throws Exception {
+        // 准备参数：换回默认传输层（模型构建时取用），请求发到本机临时端口
+        HttpTransportFactory.setDefault(originalTransport);
+        List<RecordedRequest> requests = new CopyOnWriteArrayList<>();
+        HttpServer server = startChatCompletionsServer(requests);
+        try {
+            String apiKey = fakeApiKey();
+            String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/openai/";
+            Model model = modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, apiKey, url,
+                    ImmutableMap.of("X-Trace", "trace-1", "API-KEY", "header-key"), null);
+
+            // 调用
+            stream(model, GenerateOptions.builder().modelName(" my deploy ").build());
+            // 断言：实际请求的路径里部署名只编码一次，带 api-version
+            assertEquals(1, requests.size());
+            RecordedRequest request = requests.get(0);
+            assertEquals("/openai/deployments/my%20deploy/chat/completions", request.path());
+            assertEquals("api-version=2025-04-01-preview", request.query());
+            // 断言：api-key 以密钥为准且只发一个，不发送 Authorization；自定义 Header 原样发送
+            assertEquals(Collections.singletonList(apiKey), request.headers().get("api-key"));
+            assertEquals(Collections.singletonList("trace-1"), request.headers().get("x-trace"));
+            assertNull(request.headers().get("authorization"));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    public void testGetOrCreateChatModel_azureV1UrlWithoutKey() throws IOException {
+        // 准备参数：v1 接口地址，没有密钥，由供应商的 Header 鉴权（每次不同，避免复用其它用例缓存的、绑定旧传输层的实例）
+        String headerKey = fakeApiKey();
+        Model model = modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, "",
+                "https://demo.openai.azure.com/openai/v1/", ImmutableMap.of("api-key", headerKey), null);
+
+        // 调用
+        stream(model, GenerateOptions.builder().modelName("gpt-4o-prod").build());
+        // 断言：仍走 Chat Completions：请求发到 {endpoint}/chat/completions，不带 api-version，请求体的 model 为部署名
+        assertFalse(model instanceof OpenAiResponsesDelegateChatModel);
+        HttpRequest request = lastRequest();
+        assertEquals("https://demo.openai.azure.com/openai/v1/chat/completions", request.getUrl());
+        assertEquals("gpt-4o-prod", body(request).path("model").asText());
+        assertEquals(headerKey, request.getHeaders().get("api-key"));
+        assertNull(request.getHeaders().get("Authorization"));
+    }
+
+    @Test
+    public void testGetOrCreateChatModel_azureV1Responses() throws Exception {
+        try (OpenAiResponsesStubServer server = OpenAiResponsesStubServer.start(
+                OpenAiResponsesSseFixture.response("resp_1", "my-deploy").text("msg_1", "o", "k").completed(5, 0, 1, 0))) {
+            // 准备参数：v1 接口地址的路径为大写、带末尾斜杠；供应商 Header 带同名（大小写不同）的 api-key，以密钥为准
+            String apiKey = fakeApiKey();
+            Model model = modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, apiKey, server.url("/OpenAI/V1/"),
+                    ImmutableMap.of("X-Trace", "trace-1", "API-KEY", "header-key"), null);
+
+            // 调用：部署名为自定义别名，带 temperature
+            stream(model, GenerateOptions.builder().modelName("my-deploy").temperature(0.5).build());
+            // 断言：走 Responses，请求发到 /openai/v1/responses，不带 api-version；api-key 以密钥为准且只发一个
+            assertInstanceOf(OpenAiResponsesDelegateChatModel.class, model);
+            assertEquals(1, server.getRequests().size());
+            OpenAiResponsesStubServer.RecordedRequest request = server.getRequests().get(0);
+            assertEquals("/openai/v1/responses", request.path());
+            assertNull(request.query());
+            assertEquals(Collections.singletonList(apiKey), request.headers("api-key"));
+            assertEquals(Collections.singletonList("trace-1"), request.headers("x-trace"));
+            // 断言：无状态；请求体的 model 为部署名；temperature 按 Azure 语义原样发送，自定义别名不请求推理摘要
+            JsonNode body = request.body();
+            assertFalse(body.path("store").asBoolean(true));
+            assertEquals("my-deploy", body.path("model").asText());
+            assertEquals(0.5, body.path("temperature").asDouble());
+            assertTrue(body.path("reasoning").isMissingNode());
+            // 断言：Responses 不经过 AgentScope 的传输层
+            assertTrue(recordingTransport.requests.isEmpty());
+        }
+    }
+
+    @Test
+    public void testGetOrCreateChatModel_azureV1CustomAuthorization() throws IOException {
+        // 准备参数：v1 接口地址、配置了密钥，供应商 Header 自定义 Authorization（每次不同，避免复用其它用例缓存的实例）
+        String apiKey = fakeApiKey();
+        String authorization = "Bearer " + IdUtil.fastSimpleUUID();
+        Map<String, String> headers = ImmutableMap.of("authorization", authorization);
+        Model model = modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, apiKey,
+                "https://demo.openai.azure.com/openai/v1", headers, null);
+
+        // 调用
+        stream(model, GenerateOptions.builder().modelName("gpt-4o-prod").build());
+        // 断言：不走 Responses（openai-java 会按密钥改写 Azure 请求的 Authorization），仍走 Chat Completions，自定义 Authorization 原样发送
+        assertFalse(AiModelFactoryImpl.isResponsesRoute(AiPlatformEnum.AZURE, apiKey,
+                "https://demo.openai.azure.com/openai/v1", headers));
+        assertFalse(model instanceof OpenAiResponsesDelegateChatModel);
+        HttpRequest request = lastRequest();
+        assertEquals("https://demo.openai.azure.com/openai/v1/chat/completions", request.getUrl());
+        assertEquals(apiKey, request.getHeaders().get("api-key"));
+        assertEquals(authorization, request.getHeaders().get("authorization"));
+        // 断言：没有自定义 Authorization 时走 Responses；中转、Azure 根地址、没有密钥时不走
+        assertTrue(AiModelFactoryImpl.isResponsesRoute(AiPlatformEnum.AZURE, apiKey,
+                "https://demo.openai.azure.com/openai/v1", ImmutableMap.of("X-Trace", "trace-1")));
+        assertFalse(AiModelFactoryImpl.isResponsesRoute(AiPlatformEnum.AZURE, apiKey, "https://demo.openai.azure.com", null));
+        assertFalse(AiModelFactoryImpl.isResponsesRoute(AiPlatformEnum.AZURE, "", "https://demo.openai.azure.com/openai/v1", null));
+        assertTrue(AiModelFactoryImpl.isResponsesRoute(AiPlatformEnum.OPENAI, apiKey, null, null));
+        assertFalse(AiModelFactoryImpl.isResponsesRoute(AiPlatformEnum.OPENAI, apiKey, "https://relay.example.com/v1", null));
+    }
+
+    @Test
+    public void testIsProviderResponsesRoute_placeholder() {
+        try (MockedStatic<SpringUtil> spring = mockStatic(SpringUtil.class)) {
+            // mock 数据：密钥、地址保存为环境变量占位符
+            MockEnvironment environment = new MockEnvironment();
+            environment.getPropertySources().addLast(new MapPropertySource(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+                    ImmutableMap.<String, Object>of("AI_TEST_KEY", "sk-env", "AI_TEST_OPENAI_URL", "https://api.openai.com/v1",
+                            "AI_TEST_AZURE_URL", "https://demo.openai.azure.com/openai/v1")));
+            spring.when(() -> SpringUtil.getBean(ConfigurableEnvironment.class)).thenReturn(environment);
+
+            // 断言：与运行时一致，按解析后的密钥、地址判断
+            assertTrue(AiModelFactoryImpl.isProviderResponsesRoute(AiPlatformEnum.OPENAI, "${AI_TEST_KEY}",
+                    "${AI_TEST_OPENAI_URL}", null));
+            assertFalse(AiModelFactoryImpl.isProviderResponsesRoute(AiPlatformEnum.OPENAI, "${AI_TEST_KEY}",
+                    "${AI_TEST_RELAY_URL:https://relay.example.com/v1}", null));
+            // 断言：Header 只看名称，不解析值；{session} 不影响路由
+            assertTrue(AiModelFactoryImpl.isProviderResponsesRoute(AiPlatformEnum.AZURE, "${AI_TEST_KEY}",
+                    "${AI_TEST_AZURE_URL}", ImmutableMap.of("X-Session", "{session}")));
+            assertFalse(AiModelFactoryImpl.isProviderResponsesRoute(AiPlatformEnum.AZURE, "${AI_TEST_KEY}",
+                    "${AI_TEST_AZURE_URL}", ImmutableMap.of("Authorization", "Bearer ${AI_TEST_UNDEFINED}")));
+            // 断言：其它平台不解析，未定义的变量不报错
+            assertFalse(AiModelFactoryImpl.isProviderResponsesRoute(AiPlatformEnum.ALIBABA, "${AI_TEST_UNDEFINED}",
+                    "${AI_TEST_UNDEFINED}", null));
+            // 断言：保存时变量未注入，按不走 Responses 处理，不报错
+            assertFalse(AiModelFactoryImpl.isProviderResponsesRoute(AiPlatformEnum.OPENAI, "${AI_TEST_UNDEFINED}",
+                    null, null));
+            assertFalse(AiModelFactoryImpl.isProviderResponsesRoute(AiPlatformEnum.AZURE, "${AI_TEST_KEY}",
+                    "${AI_TEST_UNDEFINED}", null));
+            // 调用，并断言异常：调用时仍严格解析
+            ServiceException ex = assertThrows(ServiceException.class, () -> modelFactory.getOrCreateChatModel(
+                    AiPlatformEnum.OPENAI, "${AI_TEST_UNDEFINED}", null, null, null));
+            assertEquals(API_CONFIG_PLACEHOLDER_NOT_RESOLVED.getCode(), ex.getCode());
+        }
+    }
+
+    @Test
+    public void testGetOrCreateChatModel_azureInvalidDeployment() {
+        // 准备参数
+        Model model = modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, fakeApiKey(),
+                "https://demo.openai.azure.com", null, null);
+
+        // 调用，并断言异常：根地址的请求没有部署名、部署名为相对路径或带斜杠时拒绝，不发出请求
+        assertThrows(IllegalArgumentException.class, () -> AiChatUtils.streamText(model, MESSAGES, null)
+                .collectList().block(Duration.ofSeconds(20)));
+        assertThrows(IllegalArgumentException.class, () -> AiChatUtils.streamText(model, MESSAGES,
+                GenerateOptions.builder().modelName(" ").build()).collectList().block(Duration.ofSeconds(20)));
+        assertThrows(IllegalArgumentException.class, () -> AiChatUtils.streamText(model, MESSAGES,
+                GenerateOptions.builder().modelName("..").build()).collectList().block(Duration.ofSeconds(20)));
+        assertThrows(IllegalArgumentException.class, () -> AiChatUtils.streamText(model, MESSAGES,
+                GenerateOptions.builder().modelName("a/b").build()).collectList().block(Duration.ofSeconds(20)));
+        // 断言
+        assertTrue(recordingTransport.requests.isEmpty());
+    }
+
+    @Test
+    public void testGetOrCreateChatModel_openAiOfficialEndpoint() {
+        // 调用：未填写地址、填写官方地址、数据驻留子域名，均配置了密钥
+        Model defaultUrl = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, fakeApiKey(), null, null, null);
+        Model officialUrl = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, fakeApiKey(),
+                "https://api.openai.com/v1", null, null);
+        Model residencyUrl = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, fakeApiKey(),
+                "https://us.api.openai.com", null, null);
+        // 断言：走 Responses（请求与响应见 OpenAiResponsesDelegateChatModelTest）
+        assertInstanceOf(OpenAiResponsesDelegateChatModel.class, defaultUrl);
+        assertInstanceOf(OpenAiResponsesDelegateChatModel.class, officialUrl);
+        assertInstanceOf(OpenAiResponsesDelegateChatModel.class, residencyUrl);
+    }
+
+    @Test
+    public void testGetOrCreateChatModel_openAiOfficialEndpointWithoutKey() throws IOException {
+        // 准备参数：未填写地址，即官方端点；没有密钥（扩展会读取 OPENAI_API_KEY 环境变量，不走 Responses）
+        Map<String, String> headers = uniqueHeaders();
+        Model model = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "", null, headers, null);
 
         // 调用：不接受 temperature 的推理型号、接受 temperature 的型号各一次
         stream(model, GenerateOptions.builder().modelName("gpt-5").temperature(0.7).maxTokens(128).build());
         stream(model, GenerateOptions.builder().modelName("gpt-4.1").temperature(0.5).maxTokens(256).build());
-        // 断言：官方端点经过包装；推理型号去掉 temperature，最大输出 Token 都以 max_completion_tokens 发送
+        // 断言：Chat Completions，官方端点经过包装；两次请求都由本用例的实例发出，不带 Authorization
         assertInstanceOf(OpenAiDelegateChatModel.class, model);
+        assertEquals(2, recordingTransport.requests.size());
+        for (HttpRequest request : recordingTransport.requests) {
+            assertEquals(headers.get(TEST_ID_HEADER), request.getHeaders().get(TEST_ID_HEADER));
+            assertNull(request.getHeaders().get("Authorization"));
+        }
+        // 断言：推理型号去掉 temperature，最大输出 Token 都以 max_completion_tokens 发送
         HttpRequest reasoning = recordingTransport.requests.get(0);
         assertTrue(reasoning.getUrl().startsWith("https://api.openai.com/v1"), reasoning.getUrl());
         assertTrue(body(reasoning).path("temperature").isMissingNode());
@@ -287,6 +541,46 @@ public class AiModelFactoryImplChatModelTest {
     }
 
     @Test
+    public void testGetOrCreateChatModel_ollamaSpecificTool() throws IOException {
+        // 准备参数：两个工具，指定其中一个
+        Model model = modelFactory.getOrCreateChatModel(AiPlatformEnum.OLLAMA, fakeApiKey(), null, null, null);
+        List<ToolSchema> tools = ImmutableList.of(ToolSchema.builder().name("order_query").description("测试").build(),
+                ToolSchema.builder().name("weather").description("测试").build());
+        GenerateOptions options = AiChatUtils.applyToolChoice(GenerateOptions.builder().modelName("qwen3").build(), tools,
+                AiToolChoiceStrategyEnum.SPECIFIC.getStrategy(), "order_query");
+
+        // 调用：只核对发出的请求，桩响应不是 Ollama 格式，解析结果忽略
+        model.stream(MESSAGES, tools, options).onErrorResume(e -> Flux.empty()).blockLast(Duration.ofSeconds(20));
+        // 断言：Ollama 没有 tool_choice，只下发指定的工具，不发送 tool_choice
+        JsonNode body = body(lastRequest());
+        assertEquals(1, body.path("tools").size());
+        assertEquals("order_query", body.path("tools").path(0).path("function").path("name").asText());
+        assertTrue(body.path("tool_choice").isMissingNode());
+    }
+
+    @Test
+    public void testGetOrCreateChatModel_ollamaNoneAndRequiredTool() throws IOException {
+        // 准备参数：两个工具，不使用、必须使用各一次
+        Model model = modelFactory.getOrCreateChatModel(AiPlatformEnum.OLLAMA, fakeApiKey(), null, null, null);
+        List<ToolSchema> tools = ImmutableList.of(ToolSchema.builder().name("order_query").description("测试").build(),
+                ToolSchema.builder().name("weather").description("测试").build());
+        GenerateOptions none = AiChatUtils.applyToolChoice(GenerateOptions.builder().modelName("qwen3").build(), tools,
+                AiToolChoiceStrategyEnum.NONE.getStrategy(), null);
+        GenerateOptions required = AiChatUtils.applyToolChoice(GenerateOptions.builder().modelName("qwen3").build(), tools,
+                AiToolChoiceStrategyEnum.REQUIRED.getStrategy(), null);
+
+        // 调用：只核对发出的请求，桩响应不是 Ollama 格式，解析结果忽略
+        model.stream(MESSAGES, tools, none).onErrorResume(e -> Flux.empty()).blockLast(Duration.ofSeconds(20));
+        model.stream(MESSAGES, tools, required).onErrorResume(e -> Flux.empty()).blockLast(Duration.ofSeconds(20));
+        // 断言：不使用时不下发工具，也不发送 tool_choice
+        JsonNode noneBody = body(recordingTransport.requests.get(0));
+        assertTrue(noneBody.path("tools").isMissingNode());
+        assertTrue(noneBody.path("tool_choice").isMissingNode());
+        // 断言：必须使用保持原有行为，下发全部工具
+        assertEquals(2, body(recordingTransport.requests.get(1)).path("tools").size());
+    }
+
+    @Test
     public void testGetOrCreateChatModel_headersNotSupported() {
         // 调用，并断言异常：不支持自定义 Header 的平台仍直接拒绝
         assertThrows(RuntimeException.class, () -> modelFactory.getOrCreateChatModel(AiPlatformEnum.ZHIPU,
@@ -295,6 +589,14 @@ public class AiModelFactoryImplChatModelTest {
 
     private static String fakeApiKey() {
         return "fake-" + IdUtil.fastSimpleUUID();
+    }
+
+    /**
+     * 没有密钥时区分实例的请求 Header：模型按「平台 + 密钥 + 地址 + Header」全局缓存，并绑定构建时的传输层，
+     * 每个用例取值不同，避免复用其它用例缓存的实例，请求记到别的传输层
+     */
+    private static Map<String, String> uniqueHeaders() {
+        return ImmutableMap.of(TEST_ID_HEADER, IdUtil.fastSimpleUUID());
     }
 
     /**
@@ -313,6 +615,50 @@ public class AiModelFactoryImplChatModelTest {
 
     private static JsonNode body(HttpRequest request) throws IOException {
         return OBJECT_MAPPER.readTree(request.getBody());
+    }
+
+    /**
+     * 启动本机临时端口的 Chat Completions 流式接口：记录请求的路径、查询参数、Header（名称小写）与请求体，固定返回文本 ok
+     */
+    private static HttpServer startChatCompletionsServer(List<RecordedRequest> requests) throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            byte[] body = IoUtil.readBytes(exchange.getRequestBody(), false);
+            Map<String, List<String>> headers = new HashMap<>();
+            exchange.getRequestHeaders().forEach((name, values) -> headers.put(name.toLowerCase(Locale.ROOT), values));
+            requests.add(new RecordedRequest(exchange.getRequestURI().getRawPath(), exchange.getRequestURI().getRawQuery(),
+                    headers, OBJECT_MAPPER.readTree(new String(body, StandardCharsets.UTF_8))));
+            String sse = "data: " + RecordingHttpTransport.CHUNK_CONTENT + "\n\n"
+                    + "data: " + RecordingHttpTransport.CHUNK_FINISH + "\n\n"
+                    + "data: " + RecordingHttpTransport.SSE_DONE + "\n\n";
+            byte[] response = sse.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "text/event-stream");
+            exchange.sendResponseHeaders(200, response.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(response);
+            }
+        });
+        server.start();
+        return server;
+    }
+
+    /**
+     * 本机接口记录的请求
+     *
+     * @param path    请求路径原文（未解码）
+     * @param query   查询参数原文，没有时为空
+     * @param headers 请求 Header，名称小写
+     * @param body    请求体
+     */
+    @Value
+    @Accessors(fluent = true)
+    private static class RecordedRequest {
+
+        String path;
+        String query;
+        Map<String, List<String>> headers;
+        JsonNode body;
+
     }
 
     /**

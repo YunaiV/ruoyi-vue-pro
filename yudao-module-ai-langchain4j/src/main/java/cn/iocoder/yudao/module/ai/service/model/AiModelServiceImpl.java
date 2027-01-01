@@ -42,13 +42,13 @@ import cn.iocoder.yudao.module.ai.util.AiSanitizerUtils;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.embedding.EmbeddingModel;
-import javax.annotation.Resource;
 import lombok.Value;
 import lombok.experimental.Accessors;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
+import javax.annotation.Resource;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -595,7 +595,7 @@ public class AiModelServiceImpl implements AiModelService {
 
         // 创建或获取向量库：内部使用对应的向量模型
         return modelFactory.getOrCreateVectorStore(model.getId(), platform, provider.getApiKey(), provider.getUrl(),
-                provider.getHeaders(), model.getModel());
+                provider.getHeaders(), model.getModel(), metadataFields);
     }
 
     @Override

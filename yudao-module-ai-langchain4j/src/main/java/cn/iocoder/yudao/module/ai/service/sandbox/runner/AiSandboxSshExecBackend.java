@@ -53,11 +53,11 @@ public class AiSandboxSshExecBackend implements AiExecBackend {
     /**
      * 远端 Skills 目录的环境变量名
      */
-    static final String SKILLS_DIR_ENV = "AI1_SKILLS_DIR";
+    static final String SKILLS_DIR_ENV = "AI_SKILLS_DIR";
     /**
      * 标记命令进程的环境变量名，值为每次执行的唯一编号
      */
-    static final String EXEC_ID_ENV = "AI1_EXEC_ID";
+    static final String EXEC_ID_ENV = "AI_EXEC_ID";
     /**
      * 包装脚本：$1 结束标记文件，其后为实际命令。标记已存在说明启动前已被结束，删除标记后退出；
      * 否则 exec 成实际命令（退出码不变），标准输入接 /dev/null，避免读取输入的命令一直等待
@@ -87,7 +87,7 @@ public class AiSandboxSshExecBackend implements AiExecBackend {
     private static final String WINDOWS_JOB_TYPE = String.join("\n",
             "using System;",
             "using System.Runtime.InteropServices;",
-            "public static class Ai1ExecJob {",
+            "public static class AiExecJob {",
             "    [DllImport(\"kernel32.dll\")] static extern IntPtr CreateJobObjectW(IntPtr attributes, IntPtr name);",
             "    [DllImport(\"kernel32.dll\")] static extern bool SetInformationJobObject(IntPtr job, int type, IntPtr info, int length);",
             "    [DllImport(\"kernel32.dll\")] static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);",
@@ -120,18 +120,18 @@ public class AiSandboxSshExecBackend implements AiExecBackend {
             "$PSDefaultParameterValues['Set-Content:Encoding'] = 'utf8'",
             "$PSDefaultParameterValues['Add-Content:Encoding'] = 'utf8'",
             "$PSDefaultParameterValues['Get-Content:Encoding'] = 'utf8'",
-            "$ai1Root = %1$s",
-            "$ai1Job = 0",
+            "$aiRoot = %1$s",
+            "$aiJob = 0",
             // C# 代码不含单引号，直接作为单引号字符串
-            "try { Add-Type -ErrorAction Stop -TypeDefinition '" + WINDOWS_JOB_TYPE + "'; if ([Ai1ExecJob]::Bind()) { $ai1Job = 1 } } catch {}",
-            "[IO.File]::WriteAllText($ai1Root + '\\exec.pid', [string]$PID + ' ' + (Get-Process -Id $PID).StartTime.ToFileTimeUtc() + ' ' + $ai1Job)",
-            "if ([IO.File]::Exists($ai1Root + '\\exec.killed')) { exit 143 }",
+            "try { Add-Type -ErrorAction Stop -TypeDefinition '" + WINDOWS_JOB_TYPE + "'; if ([AiExecJob]::Bind()) { $aiJob = 1 } } catch {}",
+            "[IO.File]::WriteAllText($aiRoot + '\\exec.pid', [string]$PID + ' ' + (Get-Process -Id $PID).StartTime.ToFileTimeUtc() + ' ' + $aiJob)",
+            "if ([IO.File]::Exists($aiRoot + '\\exec.killed')) { exit 143 }",
             "Set-Location -LiteralPath %2$s",
             "[Environment]::CurrentDirectory = (Get-Location).ProviderPath",
             "%3$s$global:LASTEXITCODE = 0",
-            "$ai1Ok = $true",
-            "try { . ([ScriptBlock]::Create(%4$s + \"`n\" + '$ai1Ok = $?')) } catch { [Console]::Error.WriteLine(($_ | Out-String).Trim()); exit 1 }",
-            "if ($ai1Ok) { exit 0 }",
+            "$aiOk = $true",
+            "try { . ([ScriptBlock]::Create(%4$s + \"`n\" + '$aiOk = $?')) } catch { [Console]::Error.WriteLine(($_ | Out-String).Trim()); exit 1 }",
+            "if ($aiOk) { exit 0 }",
             "if ($LASTEXITCODE) { exit $LASTEXITCODE }",
             "exit 1");
     /**

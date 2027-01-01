@@ -18,12 +18,12 @@ import cn.iocoder.yudao.module.ai.tool.AiToolProvider;
 import cn.iocoder.yudao.module.ai.tool.skill.AiSkillToolCallback;
 import cn.iocoder.yudao.module.ai.util.AiSandboxCommandUtils;
 import com.google.common.collect.ImmutableSet;
-import javax.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import cn.iocoder.yudao.module.ai.tool.AiAgentTool;
 import io.agentscope.core.tool.AgentTool;
 import org.springframework.stereotype.Component;
 
+import javax.annotation.Resource;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -266,8 +266,8 @@ public class AiSandboxToolProvider implements AiToolProvider {
                 "技能文件在只读目录 %1$s 下，每个技能一个子目录（「技能名/SKILL.md」，脚本在其下的 scripts 目录）："
                         + (sandbox.isShellEnabled()
                         ? "需要时先用 Read 读取对应的 SKILL.md，再按说明读取其它文件，或用 Bash 运行其中的脚本；不要修改技能目录，产物写到工作目录。"
-                        + (!remote ? "" : Boolean.TRUE.equals(remoteWindows) ? "Bash 中技能目录也可用环境变量 $env:AI1_SKILLS_DIR 引用。"
-                        : "Bash 中技能目录也可用环境变量 AI1_SKILLS_DIR 引用" + (remoteWindows == null ? "（PowerShell 中为 $env:AI1_SKILLS_DIR）。" : "。"))
+                        + (!remote ? "" : Boolean.TRUE.equals(remoteWindows) ? "Bash 中技能目录也可用环境变量 $env:AI_SKILLS_DIR 引用。"
+                        : "Bash 中技能目录也可用环境变量 AI_SKILLS_DIR 引用" + (remoteWindows == null ? "（PowerShell 中为 $env:AI_SKILLS_DIR）。" : "。"))
                         : "需要时先用 Read 读取对应的 SKILL.md，再按说明读取其它文件；本沙箱没有提供命令执行工具，不能运行其中的脚本；不要修改技能目录。"),
                 snapshot.getPath()));
     }

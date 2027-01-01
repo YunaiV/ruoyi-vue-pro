@@ -314,6 +314,7 @@
             <groupId>cn.iocoder.langgraph4j</groupId>
             <artifactId>langgraph4j-core</artifactId>
         </dependency>
+        <!-- TODO @AI：要不要额外支持 AI 工作流，可以 groovy 噢？也就说，工作流、自定义工具，都可以 bean、js、javascript、groovy？ -->
         <!-- Rhino：AI 工作流「JS 代码」节点，解释模式 + 拒绝全部 Java 类 -->
         <dependency>
             <groupId>org.mozilla</groupId>

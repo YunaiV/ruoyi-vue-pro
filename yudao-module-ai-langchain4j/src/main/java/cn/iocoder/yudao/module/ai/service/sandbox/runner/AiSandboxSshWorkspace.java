@@ -90,19 +90,19 @@ public class AiSandboxSshWorkspace implements AutoCloseable {
      */
     private static final String WINDOWS_REMOVE_SCRIPT = String.join("\n",
             "$ErrorActionPreference = 'Stop'",
-            "function Remove-Ai1Tree([string] $path) {",
+            "function Remove-AiTree([string] $path) {",
             "    foreach ($item in [IO.Directory]::GetFileSystemEntries($path)) {",
             "        $attributes = [IO.File]::GetAttributes($item)",
             "        $directory = ($attributes -band [IO.FileAttributes]::Directory) -ne 0",
             "        if (($attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) {",
-            "            if ($directory) { Remove-Ai1Tree $item }",
+            "            if ($directory) { Remove-AiTree $item }",
             "            [IO.File]::SetAttributes($item, [IO.FileAttributes]::Normal)",
             "        }",
             "        if ($directory) { [IO.Directory]::Delete($item) } else { [IO.File]::Delete($item) }",
             "    }",
             "}",
             "$root = %1$s",
-            "if ([IO.Directory]::Exists($root)) { Remove-Ai1Tree $root; [IO.Directory]::Delete($root) }");
+            "if ([IO.Directory]::Exists($root)) { Remove-AiTree $root; [IO.Directory]::Delete($root) }");
     /**
      * 冲突副本的后缀：远端版本另存为「原文件名 + 后缀」
      */

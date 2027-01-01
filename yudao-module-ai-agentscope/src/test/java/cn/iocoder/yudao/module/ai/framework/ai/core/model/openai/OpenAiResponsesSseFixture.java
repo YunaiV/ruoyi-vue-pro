@@ -7,7 +7,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 /**
  * OpenAI Responses 流式响应（SSE）夹具：按官方事件格式拼接，供本机 HTTP 服务返回，经 SDK 真实解码
  *
- * 依次调用 reasoning、text、functionCall 追加输出项，最后 completed 生成完整的 SSE 文本
+ * 依次调用 reasoning、text、functionCall 追加输出项，最后 completed 生成完整的 SSE 文本（truncated 生成被截断的 SSE 文本）
  *
  * @author 芋道源码
  */
@@ -106,6 +106,15 @@ public class OpenAiResponsesSseFixture {
         ObjectNode completed = event("response.completed");
         completed.set("response", response("completed", output, usage));
         append(completed);
+        return sse.toString();
+    }
+
+    /**
+     * 不结束响应：模拟连接在终态事件（response.completed）之前被截断，之后服务端正常关闭连接
+     *
+     * @return 截断的 SSE 文本
+     */
+    public String truncated() {
         return sse.toString();
     }
 

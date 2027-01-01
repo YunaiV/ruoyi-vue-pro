@@ -32,7 +32,7 @@ public class AiDockerExecBackend implements AiExecBackend {
     /**
      * 标记命令进程的环境变量名，值为每次执行的唯一编号
      */
-    private static final String EXEC_ID_ENV = "AI1_EXEC_ID";
+    private static final String EXEC_ID_ENV = "AI_EXEC_ID";
     /**
      * 包装脚本：$1 结束标记文件，其后为实际命令。标记已存在说明启动前已被结束，删除标记后退出；否则 exec 成实际命令（退出码不变）
      */

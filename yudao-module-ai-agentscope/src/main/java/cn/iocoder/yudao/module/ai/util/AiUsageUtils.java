@@ -87,8 +87,8 @@ public class AiUsageUtils {
             return UsageSnapshot.unknown();
         }
         // 2. 输入、输出：AgentScope 已归一为完整输入、输出
-        // TODO @yunai：【AgentScope / 全部供应商】缓存读取无法区分“未返回”和“明确返回 0”；原因：ChatUsage 的 cachedTokens 是 int，
-        //  未返回时也是 0；这里 0 一律按未知处理，缓存命中率的分母会少算明确返回 0 的请求；后续验证方向：AgentScope 保留原生用量后改读原生字段
+        // TODO @AI：【等官方库】ChatUsage 的 cachedTokens 能区分「未返回」和「明确返回 0」（可空或附带原生用量）后，改为原样读取，删除这里的「0 按未知」：
+        //  现在 cachedTokens 是 int，未返回时也是 0，这里 0 一律按未知，缓存命中率的分母会少算明确返回 0 的请求 https://github.com/agentscope-ai/agentscope-java/issues/5032
         Long cacheReadTokens = usage.getCachedTokens() > 0 ? (long) usage.getCachedTokens() : null;
         return new UsageSnapshot((long) usage.getInputTokens(), (long) usage.getOutputTokens(), cacheReadTokens);
     }

@@ -367,7 +367,7 @@ public class AiSandboxToolProviderTest {
         assertTrue(prompt.contains("远程 Linux 主机") && prompt.contains(sessionDir.toString()), prompt);
         assertTrue(prompt.contains("通过 bash 执行命令") && !prompt.contains("PowerShell") && !prompt.contains("uname"), prompt);
         assertTrue(prompt.contains("独立的临时目录") && prompt.contains("命令结束后") && prompt.contains("优先使用相对路径"), prompt);
-        assertTrue(prompt.contains("AI1_SKILLS_DIR") && prompt.contains(skillRoot.toString()), prompt);
+        assertTrue(prompt.contains("AI_SKILLS_DIR") && prompt.contains(skillRoot.toString()), prompt);
         assertFalse(prompt.contains("服务器主机"), prompt);
         // 断言：凭据不出现在运行信息的 toString 中
         assertFalse(sandbox.toString().contains("secret-pwd"), sandbox.toString());
@@ -385,7 +385,7 @@ public class AiSandboxToolProviderTest {
             client.when(() -> AiSandboxSshClient.isWindowsHost(remoteConfig)).thenReturn(true);
             String windows = provider.getSystemPrompt(buildContext(buildRemoteSandbox(remoteConfig, sessionDir, skillRoot, true)), callbacks);
             assertTrue(windows.contains("远程 Windows 主机") && windows.contains("通过 Windows PowerShell 5.1 执行命令，请使用 PowerShell 的语法"), windows);
-            assertTrue(windows.contains("$env:AI1_SKILLS_DIR") && !windows.contains("通过 bash") && !windows.contains("uname"), windows);
+            assertTrue(windows.contains("$env:AI_SKILLS_DIR") && !windows.contains("通过 bash") && !windows.contains("uname"), windows);
 
             // 2. 无法连接：说明两种系统，不抛出
             client.when(() -> AiSandboxSshClient.isWindowsHost(remoteConfig)).thenThrow(new RuntimeException("连接失败"));

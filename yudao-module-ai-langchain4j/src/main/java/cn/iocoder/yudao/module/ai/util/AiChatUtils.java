@@ -18,6 +18,8 @@ import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.exception.HttpException;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.anthropic.AnthropicReasoningChatRequestParameters;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.ollama.OllamaThinkChatRequestParameters;
 import dev.langchain4j.model.anthropic.AnthropicChatRequestParameters;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
@@ -219,38 +221,52 @@ public class AiChatUtils {
                 if (reasoningOptions == null) {
                     // 未配置思考：与原有行为一致
                     builder.temperature(temperature).topP(topP).topK(topK);
-                } else {
-                    // 已配置思考：不传模型上的默认温度，较新的 Claude 型号对非默认 temperature 返回 400，开启思考时也不兼容
-                    // TODO @yunai：【LangChain4j / Anthropic】thinking 的 display 与 output_config.effort 未映射；
-                    //  原因：AnthropicChatRequestParameters 只有 thinkingType、thinkingBudgetTokens，没有请求级的自定义请求体参数；
-                    //  后续验证方向：确认 LangChain4j 是否提供 output_config 的强类型字段，或改为模型构建参数
-                    Map<String, Object> thinking = (Map<String, Object>) reasoningOptions.get(AiReasoningUtils.ANTHROPIC_THINKING);
-                    if (thinking != null) {
-                        Object type = thinking.get(AiReasoningUtils.ANTHROPIC_THINKING_TYPE);
-                        Object budgetTokens = thinking.get(AiReasoningUtils.ANTHROPIC_THINKING_BUDGET_TOKENS);
-                        if (type instanceof String) {
-                            builder.thinkingType((String) type);
-                        }
-                        if (budgetTokens instanceof Integer) {
-                            builder.thinkingBudgetTokens((Integer) budgetTokens);
-                        }
+                    return builder.build();
+                }
+                // 已配置思考：不传模型上的默认温度，较新的 Claude 型号对非默认 temperature 返回 400，开启思考时也不兼容
+                // 1. thinking.type、budget_tokens 是请求级参数
+                Map<String, Object> thinking = (Map<String, Object>) reasoningOptions.get(AiReasoningUtils.ANTHROPIC_THINKING);
+                Object display = null;
+                if (thinking != null) {
+                    Object type = thinking.get(AiReasoningUtils.ANTHROPIC_THINKING_TYPE);
+                    Object budgetTokens = thinking.get(AiReasoningUtils.ANTHROPIC_THINKING_BUDGET_TOKENS);
+                    display = thinking.get(AiReasoningUtils.ANTHROPIC_THINKING_DISPLAY);
+                    if (type instanceof String) {
+                        builder.thinkingType((String) type);
+                    }
+                    if (budgetTokens instanceof Integer) {
+                        builder.thinkingBudgetTokens((Integer) budgetTokens);
                     }
                 }
-                return builder.build();
+                // 2. thinking.display、output_config.effort 只能在构建客户端时指定：随请求携带，由模型按它们路由到对应的客户端，
+                //    见 AnthropicReasoningStreamingChatModel；只配置 effort 时同样生效
+                Map<String, Object> outputConfig = (Map<String, Object>) reasoningOptions.get(AiReasoningUtils.ANTHROPIC_OUTPUT_CONFIG);
+                Object effort = outputConfig != null ? outputConfig.get(AiReasoningUtils.ANTHROPIC_EFFORT) : null;
+                if (!(display instanceof String) && !(effort instanceof String)) {
+                    return builder.build();
+                }
+                return new AnthropicReasoningChatRequestParameters(builder.build(),
+                        display instanceof String ? (String) display : null, effort instanceof String ? (String) effort : null);
             }
             case OLLAMA: {
                 OllamaChatRequestParameters.Builder builder = OllamaChatRequestParameters.builder().modelName(model)
                         .temperature(temperature).topP(topP).topK(topK).maxOutputTokens(maxTokens);
-                if (reasoningOptions != null) {
-                    // 已配置思考：保存时已保证 think 为布尔值，或 low / medium / high
-                    // TODO @yunai：【LangChain4j / Ollama】think 的 low / medium / high 档位未映射；
-                    //  原因：OllamaChatRequestParameters 的 think 只有布尔值，档位按开启处理；后续验证方向：确认 LangChain4j 是否支持字符串档位
-                    Object think = reasoningOptions.get(AiReasoningUtils.OLLAMA_THINK);
-                    if (think != null) {
-                        builder.think(!Boolean.FALSE.equals(think));
-                    }
+                // 未配置思考：不发送 think，由模型决定
+                if (reasoningOptions == null) {
+                    return builder.build();
                 }
-                return builder.build();
+                // 已配置思考：保存时已保证 think 为布尔值，或 low / medium / high
+                Object think = reasoningOptions.get(AiReasoningUtils.OLLAMA_THINK);
+                if (think instanceof Boolean) {
+                    builder.think((Boolean) think);
+                    return builder.build();
+                }
+                if (!(think instanceof String)) {
+                    return builder.build();
+                }
+                // 档位：原生参数的 think 只有布尔值，先按开启处理；档位随请求携带，
+                // 由 OllamaThinkStreamingChatModel 路由到把 think 改为档位字符串的客户端
+                return new OllamaThinkChatRequestParameters(builder.think(true).build(), (String) think);
             }
             default:
                 throw new IllegalArgumentException(StrUtil.format("未知平台({})", platform));
@@ -287,9 +303,9 @@ public class AiChatUtils {
      * 1. 没有工具：返回原对象
      * 2. 不使用：带着工具定义发送 tool_choice=none；Ollama 没有 tool_choice，不下发工具定义
      * 3. 必须使用：发送 tool_choice=required
-     * 4. 指定工具：LangChain4j 的 tool_choice 不能指定函数名，改为只下发这一个工具并发送 tool_choice=required；
+     * 4. 指定工具：LangChain4j 的 tool_choice 不能指定函数名，改为只下发这一个工具并发送 tool_choice=required（Ollama 只下发这一个工具）；
      *    指定的工具不在本次的工具里（已停用、无权使用）时按自动
-     * 5. 自动、未配置，以及 Ollama 的「必须使用 / 指定工具」：只下发工具定义，由模型决定
+     * 5. 自动、未配置，以及 Ollama 的「必须使用」：只下发工具定义，由模型决定
      *
      * @param options            对话参数
      * @param toolSpecifications 本次可用的工具定义
@@ -302,7 +318,8 @@ public class AiChatUtils {
         if (toolSpecifications.isEmpty()) {
             return options;
         }
-        boolean toolChoiceSupported = !(options instanceof OllamaChatRequestParameters);
+        boolean toolChoiceSupported = !(options instanceof OllamaChatRequestParameters)
+                && !(options instanceof OllamaThinkChatRequestParameters);
         if (AiToolChoiceStrategyEnum.isNone(toolChoiceStrategy)) {
             return toolChoiceSupported ? options.overrideWith(ChatRequestParameters.builder()
                     .toolSpecifications(toolSpecifications).toolChoice(ToolChoice.NONE).build()) : options;
@@ -311,12 +328,12 @@ public class AiChatUtils {
             return options.overrideWith(ChatRequestParameters.builder()
                     .toolSpecifications(toolSpecifications).toolChoice(ToolChoice.REQUIRED).build());
         }
-        if (toolChoiceSupported && AiToolChoiceStrategyEnum.isSpecific(toolChoiceStrategy)) {
+        if (AiToolChoiceStrategyEnum.isSpecific(toolChoiceStrategy)) {
             List<ToolSpecification> specific = toolSpecifications.stream()
                     .filter(toolSpecification -> toolSpecification.name().equals(toolChoiceName)).collect(Collectors.toList());
             if (!specific.isEmpty()) {
-                return options.overrideWith(ChatRequestParameters.builder()
-                        .toolSpecifications(specific).toolChoice(ToolChoice.REQUIRED).build());
+                return options.overrideWith(ChatRequestParameters.builder().toolSpecifications(specific)
+                        .toolChoice(toolChoiceSupported ? ToolChoice.REQUIRED : null).build());
             }
         }
         return options.overrideWith(ChatRequestParameters.builder().toolSpecifications(toolSpecifications).build());
@@ -496,14 +513,15 @@ public class AiChatUtils {
 
     // ========== 输入上下文超窗的识别 ==========
     // 只认各平台结构化返回的精确错误码：
-    // 1. 取码入口：LangChain4j 的 HttpException（非 2xx 响应，消息即响应体）
+    // 1. 取码入口：LangChain4j 的 HttpException（非 2xx 响应，消息即响应体）；通义 HTTP 200 的流内错误帧由 TongYiStreamErrorListener
+    //  转为同样的 HttpException
     // 2. 按「平台 + 精确错误码」匹配：不根据 HTTP 状态码、错误文案或 finish_reason 推断，没有返回该字段时一律不算
     // 3. 没有列出的平台不识别：未证实不等于不支持，拿到实证后再加
 
     /**
      * 输入上下文超窗的错误码：OpenAI、Azure OpenAI、豆包（火山方舟）、阿里百炼
      */
-    private static final String CODE_CONTEXT_LENGTH_EXCEEDED = "context_length_exceeded";
+    public static final String CODE_CONTEXT_LENGTH_EXCEEDED = "context_length_exceeded";
     /**
      * 智谱：Prompt 超长；1210 是通用参数错误，不算
      */
@@ -532,25 +550,27 @@ public class AiChatUtils {
             case GEMINI:
             case GROK:
             case BYTEDANCE:
-            case ALIBABA: // 通义走 OpenAI 兼容模式，错误体同为 error.code
-                // TODO @yunai：【LangChain4j / 上下文超窗】HTTP 200 的流内错误帧未识别；原因：流内错误的异常类型与错误码字段未核实，
-                //  这里只取 HTTP 非 2xx 响应体的 error.code；后续验证方向：用超长输入触发流内错误帧，确认异常类型后补充
-                return CODE_CONTEXT_LENGTH_EXCEEDED.equals(getHttpErrorCode(e));
+                return CODE_CONTEXT_LENGTH_EXCEEDED.equals(getBodyErrorCode(getHttpErrorBody(e), "/error/code"));
+            case ALIBABA:
+                // 通义走 OpenAI 兼容模式，错误体为 error.code；流内错误帧也可能是 DashScope 原生的根节点 code
+                String body = getHttpErrorBody(e);
+                return CODE_CONTEXT_LENGTH_EXCEEDED.equals(getBodyErrorCode(body, "/error/code"))
+                        || CODE_CONTEXT_LENGTH_EXCEEDED.equals(getBodyErrorCode(body, "/code"));
             case ZHIPU:
-                return CODE_ZHIPU_PROMPT_TOO_LONG.equals(getHttpErrorCode(e));
+                return CODE_ZHIPU_PROMPT_TOO_LONG.equals(getBodyErrorCode(getHttpErrorBody(e), "/error/code"));
             default:
                 return false;
         }
     }
 
     /**
-     * 从异常链中取 HTTP 异常响应体的 /error/code
+     * 从异常链中取 HTTP 异常的响应体（LangChain4j 的 HttpException 消息即响应体）
      */
-    private static String getHttpErrorCode(Throwable e) {
+    private static String getHttpErrorBody(Throwable e) {
         int depth = 0;
         for (Throwable cause = e; cause != null && depth < CAUSE_MAX_DEPTH; cause = cause.getCause(), depth++) {
             if (cause instanceof HttpException) {
-                return getBodyErrorCode(cause.getMessage(), "/error/code");
+                return cause.getMessage();
             }
         }
         return null;

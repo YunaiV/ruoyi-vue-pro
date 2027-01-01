@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.ai.service.session.runtime;
 
+import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai.tool.AiToolContext;
+import cn.iocoder.yudao.module.ai.util.AiAskQuestionUtils;
 import cn.iocoder.yudao.module.ai.util.AiChatUtils;
 import io.agentscope.core.agent.Agent;
 import io.agentscope.core.agent.RuntimeContext;
@@ -27,6 +29,7 @@ import java.util.function.Function;
  * 3. 这批工具的原始调用：执行前记到 {@link AiToolContext#getCurrentToolCalls()}，执行后清空
  * 4. 后台子 Agent 的通知：每批工具执行之后读取一次，读到的通知接在这批工具结果之后，之后每次模型请求都带上
  * 5. 最大迭代轮数、工具选择策略：每批工具执行之前轮数加一；每次模型请求之前按 Agent 的配置设置 tool_choice
+ * 6. OpenAI Responses 路由：每次模型请求之前把本次回复已执行完的工具批次记到 {@link AiToolContext#getCompletedResponsesItems()}
  *
  * 有状态：每次回复创建一个实例
  *
@@ -45,6 +48,11 @@ public class AiSessionAgentMiddleware implements MiddlewareBase {
      * 已读取的通知，按读取顺序排列
      */
     private final List<Notice> notices = new ArrayList<>();
+    /**
+     * 第一次模型请求时 ReActAgent 上下文的消息数：之前是预置的历史与本次输入，之后是本次回复新增的消息；尚未确定时为 -1。
+     * 与 {@link #notices} 共用同一把锁
+     */
+    private int replyStartIndex = -1;
 
     public AiSessionAgentMiddleware(AiToolContext toolContext) {
         this.toolContext = toolContext;
@@ -90,25 +98,47 @@ public class AiSessionAgentMiddleware implements MiddlewareBase {
         // 配置为「必须使用 / 指定工具」且已达最大迭代轮数时，toolContext 给出的是「不使用」，让模型基于已有结果收尾
         GenerateOptions options = AiChatUtils.applyToolChoice(input.options(), input.tools(),
                 toolContext.getToolChoiceStrategy(), toolContext.getToolChoiceName());
-        // 2. 后台子 Agent 的通知
-        List<Msg> messages;
+        List<Msg> messages = input.messages();
         synchronized (notices) {
-            if (notices.isEmpty()) {
-                return next.apply(options == input.options() ? input
-                        : new ReasoningInput(input.messages(), input.tools(), options));
+            if (replyStartIndex < 0) {
+                replyStartIndex = input.messages().size();
             }
-            // 通知不在 ReActAgent 自己的上下文里：按读取时的位置插回，之后的消息顺延
-            messages = new ArrayList<>(input.messages());
-            int inserted = 0;
-            for (Notice notice : notices) {
-                if (notice.index < 0) {
-                    notice.index = input.messages().size();
+            // 2. 后台子 Agent 的通知：不在 ReActAgent 自己的上下文里，按读取时的位置插回，之后的消息顺延
+            if (!notices.isEmpty()) {
+                messages = new ArrayList<>(input.messages());
+                int inserted = 0;
+                for (Notice notice : notices) {
+                    if (notice.index < 0) {
+                        notice.index = input.messages().size();
+                    }
+                    messages.add(Math.min(notice.index + inserted, messages.size()), notice.message);
+                    inserted++;
                 }
-                messages.add(Math.min(notice.index + inserted, messages.size()), notice.message);
-                inserted++;
+            }
+            // 3. OpenAI Responses 路由：记录本次回复已执行完的工具批次（含通知位置），之后的提问连同它们一起保存，续接时按原顺序回放
+            if (toolContext.getResponsesRoute().get()) {
+                toolContext.getCompletedResponsesItems().set(buildCompletedResponsesItems(input.messages()));
             }
         }
-        return next.apply(new ReasoningInput(messages, input.tools(), options));
+        return next.apply(messages == input.messages() && options == input.options() ? input
+                : new ReasoningInput(messages, input.tools(), options));
+    }
+
+    /**
+     * 本次回复已执行完的工具批次：ReActAgent 上下文中第一次模型请求之后新增的消息，及其间读到的通知
+     *
+     * 上下文比第一次模型请求时还短（被框架改写）时无法对应，返回空列表，提问续接时按原 tool call 回放
+     */
+    private List<AiSessionMessageDO.ResponsesItem> buildCompletedResponsesItems(List<Msg> contextMessages) {
+        if (contextMessages.size() < replyStartIndex) {
+            return Collections.emptyList();
+        }
+        List<Integer> noticeIndexes = new ArrayList<>(notices.size());
+        for (Notice notice : notices) {
+            noticeIndexes.add(notice.index - replyStartIndex);
+        }
+        return AiAskQuestionUtils.buildResponsesBatchItems(
+                contextMessages.subList(replyStartIndex, contextMessages.size()), noticeIndexes);
     }
 
     /**

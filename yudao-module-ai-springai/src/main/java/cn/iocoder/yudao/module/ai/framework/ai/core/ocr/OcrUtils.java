@@ -24,7 +24,6 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.io.InterruptedIOException;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
@@ -227,7 +226,7 @@ public final class OcrUtils {
         RestClientResponseException responseEx = (RestClientResponseException) ex;
         // 兼容 {"error":{"code","message"}}、{"code","message"}、百度的 {"error_code","error_msg"} / {"error","error_description"}
         int status = responseEx.getRawStatusCode();
-        JsonNode body = JsonUtils.parseObjectQuietly(responseEx.getResponseBodyAsString(StandardCharsets.UTF_8), JsonNode.class);
+        JsonNode body = JsonUtils.parseObjectQuietly(responseEx.getResponseBodyAsString(), JsonNode.class);
         JsonNode error = body != null && body.path("error").isObject() ? body.get("error") : body;
         String vendorCode = StrUtil.blankToDefault(getText(error, "code"), getText(body, "error_code"));
         String vendorMessage = StrUtil.blankToDefault(getText(error, "message"),
