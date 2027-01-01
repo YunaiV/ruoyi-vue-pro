@@ -125,6 +125,33 @@ public class SurveyAnswerEngineTest {
     }
 
     @Test
+    public void testClean_blankText() {
+        // 准备参数：填空项为手机号、邮箱、不限与数字；q2 在邮箱等于指定值时显示，比较值为大写
+        SurveySchema blankSchema = SurveySchemaUtils.parse("{\"questions\":["
+                + "{\"key\":\"q1\",\"type\":\"multi_blank\",\"title\":\"信息\",\"blanks\":["
+                + "{\"key\":\"b1\",\"label\":\"手机\",\"format\":\"mobile\"},{\"key\":\"b2\",\"label\":\"邮箱\",\"format\":\"email\"},"
+                + "{\"key\":\"b3\",\"label\":\"备注\"},{\"key\":\"b4\",\"label\":\"人数\",\"type\":\"number\",\"format\":\"mobile\"}]},"
+                + "{\"key\":\"q2\",\"type\":\"input_text\",\"title\":\"说明\"}],"
+                + "\"logicRules\":[{\"id\":\"l1\",\"action\":\"show\",\"targets\":[\"q2\"],\"match\":\"all\","
+                + "\"conditions\":[{\"questionKey\":\"q1\",\"colKey\":\"b2\",\"op\":\"eq\",\"value\":\"Demo@Example.com\"}]}]}");
+        Map<String, Object> answers = newMap("q1", newMap("b1", " 138-0013-8000 ", "b2", " Demo@Example.com ",
+                "b3", " 原样 ", "b4", "3.0"), "q2", "可见");
+
+        // 调用
+        SurveyEvaluateResult result = SurveyLogicEngine.evaluate(blankSchema, answers);
+        Map<String, Object> cleaned = SurveyAnswerEngine.clean(blankSchema, result, answers);
+        // 断言：按格式统一写法，没有设置格式时保持原样，数字不受格式影响
+        assertEquals(newMap("b1", "13800138000", "b2", "demo@example.com", "b3", " 原样 ", "b4", new BigDecimal("3")),
+                cleaned.get("q1"));
+        // 断言：条件的比较值使用相同写法
+        assertEquals("可见", cleaned.get("q2"));
+        // 断言：校验通过，且可重复执行
+        assertTrue(SurveyAnswerEngine.validate(blankSchema, result, answers).isEmpty());
+        assertEquals(cleaned, SurveyAnswerEngine.clean(blankSchema,
+                SurveyLogicEngine.evaluate(blankSchema, cleaned), cleaned));
+    }
+
+    @Test
     public void testRemoveInvalidAnswers_otherText() {
         // 准备参数：补充内容必填，且为邮箱
         SurveySchema otherSchema = SurveySchemaUtils.parse("{\"questions\":[{\"key\":\"q1\",\"type\":\"radio\",\"title\":\"来源\","

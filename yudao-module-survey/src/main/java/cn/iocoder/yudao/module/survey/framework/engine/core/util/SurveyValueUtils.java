@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.survey.framework.engine.core.util;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyCellTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyDateGranularityEnum;
@@ -420,6 +421,25 @@ public class SurveyValueUtils {
             default:
                 return SurveyCellTypeEnum.TEXT;
         }
+    }
+
+    /**
+     * 判断是否为多项填空、横向填空
+     */
+    public static boolean isBlankQuestion(SurveyQuestion question) {
+        return SurveyQuestionTypeEnum.MULTI_BLANK.getType().equals(question.getType())
+                || SurveyQuestionTypeEnum.HORZ_BLANK.getType().equals(question.getType());
+    }
+
+    /**
+     * 获得填空项的纯文本名称，名称为空时按序号返回，例如「第 2 空」
+     *
+     * @param blank 填空项
+     * @param index 填空项的下标，从 0 开始
+     * @return 名称
+     */
+    public static String getBlankLabel(SurveyAxis blank, int index) {
+        return StrUtil.emptyToDefault(SurveyTextUtils.toPlainText(blank.getLabel()), "第 " + (index + 1) + " 空");
     }
 
 }

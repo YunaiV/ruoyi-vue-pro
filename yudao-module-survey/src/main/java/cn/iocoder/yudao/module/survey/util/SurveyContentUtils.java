@@ -287,7 +287,7 @@ public class SurveyContentUtils {
     }
 
     /**
-     * 清洗各级选项
+     * 清洗各级选项；补充说明按纯文本展示，保留原文
      */
     private static void cleanOptions(List<SurveyOption> options) {
         for (SurveyOption option : CollUtil.emptyIfNull(options)) {
@@ -296,7 +296,8 @@ public class SurveyContentUtils {
             }
             validateKey(option.getKey());
             validateUrl(option.getImage());
-            option.setLabel(cleanHtml(option.getLabel())).setRemoved(null);
+            option.setLabel(cleanHtml(option.getLabel())).setRemoved(null)
+                    .setDescription(StrUtil.trimToNull(option.getDescription()));
             cleanOptions(option.getChildren());
         }
     }

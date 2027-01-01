@@ -408,11 +408,12 @@ public class SurveyPublishCheckUtils {
     }
 
     /**
-     * 收集各级选项的文案
+     * 收集各级选项的文案与补充说明
      */
     private static void collectOptionTexts(List<SurveyOption> options, List<String> texts) {
         for (SurveyOption option : CollUtil.emptyIfNull(options)) {
             texts.add(option.getLabel());
+            texts.add(option.getDescription());
             collectOptionTexts(option.getChildren(), texts);
         }
     }

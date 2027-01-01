@@ -101,6 +101,10 @@ public class SurveyPublishCheckUtilsTest {
         assertQuestionHit(buildQuestion("input_text").setDescription("刷单"));
         assertQuestionHit(buildQuestion("radio").setOptions(Collections.singletonList(option)));
         assertQuestionHit(buildQuestion("cascader").setOptions(Collections.singletonList(parentOption)));
+        for (String type : Arrays.asList("radio", "checkbox", "image_radio", "image_checkbox")) {
+            assertQuestionHit(buildQuestion(type).setOptions(Collections.singletonList(
+                    new SurveyOption().setKey("o_3").setLabel("名称").setDescription("刷单"))));
+        }
 
         // 调用，并断言：矩阵行列与填空项
         assertQuestionHit(buildQuestion("matrix_radio").setRows(Collections.singletonList(axis)));
@@ -112,6 +116,10 @@ public class SurveyPublishCheckUtilsTest {
         for (String prop : Arrays.asList("placeholder", "unit", "lowText", "highText", "template",
                 "patternMessage", "otherPlaceholder", "defaultValue")) {
             assertQuestionHit(buildQuestion("input_text").setProps(MapUtil.of(prop, "刷单")));
+        }
+        for (String type : Arrays.asList("matrix_scale", "matrix_rate")) {
+            assertQuestionHit(buildQuestion(type).setProps(MapUtil.of("lowText", "刷单")));
+            assertQuestionHit(buildQuestion(type).setProps(MapUtil.of("highText", "刷单")));
         }
         for (String prop : Arrays.asList("explain", "placeholder")) {
             assertQuestionHit(buildQuestion("rate").setProps(MapUtil.of("scoreConfigs",

@@ -23,6 +23,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.module.survey.enums.survey.SurveyLogicOperatorEnum.*;
 import static cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils.*;
 
@@ -69,10 +70,19 @@ public class SurveyConditionMatcher {
          * 左值，类型由形态决定
          */
         private final Object value;
+        /**
+         * 填空项的文本格式，其它左值为空
+         */
+        private final String format;
 
         Operand(Kind kind, Object value) {
+            this(kind, value, null);
+        }
+
+        Operand(Kind kind, Object value, String format) {
             this.kind = kind;
             this.value = value;
+            this.format = format;
         }
 
     }
@@ -214,7 +224,7 @@ public class SurveyConditionMatcher {
             case CHECKBOX:
                 return new Operand(Operand.Kind.KEYS, asKeys(cell));
             default:
-                return new Operand(Operand.Kind.TEXT, cell);
+                return new Operand(Operand.Kind.TEXT, cell, isBlankQuestion(question) ? axis.getFormat() : null);
         }
     }
 
@@ -237,7 +247,9 @@ public class SurveyConditionMatcher {
             case ORDERED:
                 return compareOrdered((String) operand.value, toTexts(null, items), operator);
             case TEXT:
-                return compareText((String) operand.value, toTexts(question.getType(), items), operator);
+                List<String> texts = convertList(items,
+                        item -> SurveyAnswerNormalizer.normalizeFormatText(operand.format, toText(item)));
+                return compareText((String) operand.value, toTexts(question.getType(), texts), operator);
             case KEYS:
                 return compareKeys((List<String>) operand.value, toTexts(null, items), operator);
             case PATH:
@@ -250,7 +262,7 @@ public class SurveyConditionMatcher {
     /**
      * 比较值转文本，空值忽略；手机号等按题型归一化，与答案写法保持一致
      */
-    private static List<String> toTexts(String type, List<Object> items) {
+    private static List<String> toTexts(String type, List<?> items) {
         List<String> texts = new ArrayList<>();
         for (Object item : items) {
             String text = SurveyAnswerNormalizer.normalizeText(type, toText(item));

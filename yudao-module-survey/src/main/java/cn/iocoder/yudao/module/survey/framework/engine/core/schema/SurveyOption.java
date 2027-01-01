@@ -21,6 +21,10 @@ public class SurveyOption {
      */
     private String label;
     /**
+     * 选项补充说明，纯文本；仅单选、多选、图片单选、图片多选的静态选项展示
+     */
+    private String description;
+    /**
      * 选项图片地址
      */
     private String image;

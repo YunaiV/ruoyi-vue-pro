@@ -1,13 +1,16 @@
 package cn.iocoder.yudao.module.survey.util;
 
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyStyleConfig;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -70,6 +73,23 @@ public class SurveyContentUtilsTest {
         assertEquals(props.get("patternMessage"), cleanedProps.get("patternMessage"));
         assertEquals(props.get("defaultValue"), cleanedProps.get("defaultValue"));
         assertEquals("请输入", cleanedProps.get("placeholder"));
+    }
+
+    @Test
+    public void testClean_optionDescription() {
+        // 准备参数：说明包含尖括号、只有空格
+        SurveyQuestion question = new SurveyQuestion().setKey("q_1").setType("radio").setTitle("套餐").setOptions(Arrays.asList(
+                new SurveyOption().setKey("o_1").setLabel("基础版").setDescription(" 适合 <10 人 & 以下 "),
+                new SurveyOption().setKey("o_2").setLabel("专业版").setDescription("  "),
+                new SurveyOption().setKey("o_3").setLabel("企业版")));
+
+        // 调用
+        SurveySchema result = SurveyContentUtils.clean(new SurveySchema().setQuestions(Collections.singletonList(question)));
+        // 断言：纯文本保持原文，只去掉首尾空格；没有内容时为空
+        List<SurveyOption> options = result.getQuestions().get(0).getOptions();
+        assertEquals("适合 <10 人 & 以下", options.get(0).getDescription());
+        assertNull(options.get(1).getDescription());
+        assertNull(options.get(2).getDescription());
     }
 
     @Test

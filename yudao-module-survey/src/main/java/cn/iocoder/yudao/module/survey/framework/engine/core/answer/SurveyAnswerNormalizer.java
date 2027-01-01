@@ -136,8 +136,18 @@ public class SurveyAnswerNormalizer {
      * 归一化选项的补充内容；设置了格式时，写法与对应的文本题一致
      */
     static String normalizeOtherText(SurveyQuestion question, Object value) {
-        String format = toText(getProp(question, PROP_OTHER_FORMAT));
-        switch (format) {
+        return normalizeFormatText(toText(getProp(question, PROP_OTHER_FORMAT)), value);
+    }
+
+    /**
+     * 按文本格式归一化文本，写法与对应的文本题一致
+     *
+     * @param format 文本格式，参见 SurveyFormatUtils 的 TEXT_FORMATS；为空时不限制
+     * @param value 原始文本
+     * @return 归一化后的文本；未填写时返回 null
+     */
+    public static String normalizeFormatText(String format, Object value) {
+        switch (StrUtil.nullToEmpty(format)) {
             case FORMAT_MOBILE:
                 return normalizeText(SurveyQuestionTypeEnum.INPUT_MOBILE.getType(), value);
             case FORMAT_EMAIL:
@@ -377,7 +387,7 @@ public class SurveyAnswerNormalizer {
     }
 
     /**
-     * 按单元格类型规范化矩阵单元格的值
+     * 按单元格类型规范化矩阵单元格、填空项的值
      */
     private static Object normalizeCell(SurveyQuestion question, SurveyAxis axis, Object value) {
         switch (getCellType(question, axis)) {
@@ -390,7 +400,7 @@ public class SurveyAnswerNormalizer {
             case CHECKBOX:
                 return emptyToNull(orderKeys(asKeys(value), getOptionKeys(getCellOptions(question, axis))));
             default:
-                return normalizeText(null, value);
+                return normalizeFormatText(isBlankQuestion(question) ? axis.getFormat() : null, value);
         }
     }
 

@@ -41,7 +41,7 @@ public class SurveyFormatUtils {
      */
     public static final String FORMAT_URL = "url";
     /**
-     * 选项补充内容支持的文本格式
+     * 选项补充内容、填空项支持的文本格式
      */
     public static final List<String> TEXT_FORMATS = Collections.unmodifiableList(Arrays.asList(
             FORMAT_MOBILE, FORMAT_EMAIL, FORMAT_NUMBER, FORMAT_ID_CARD, FORMAT_URL));

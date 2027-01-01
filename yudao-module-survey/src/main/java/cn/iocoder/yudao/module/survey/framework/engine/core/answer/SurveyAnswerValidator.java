@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.survey.framework.engine.core.answer;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyDateGranularityEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
@@ -49,6 +50,10 @@ public class SurveyAnswerValidator {
      * 选项补充内容的最大码点数，与填写页输入框的限制一致
      */
     public static final int MAX_OTHER_TEXT_LENGTH = 500;
+    /**
+     * 填空项字数限制的上限，与设计器中文本题的字数上限一致
+     */
+    public static final int MAX_TEXT_LENGTH = 10000;
     /**
      * 错误编码：必填项未填
      */
@@ -675,15 +680,18 @@ public class SurveyAnswerValidator {
         if (hasUnknownKey(source, getAxisKeys(axes))) {
             addError("OPTION", "包含无效的列", rowLocation);
         }
-        for (SurveyAxis axis : CollUtil.emptyIfNull(axes)) {
+        boolean blankQuestion = isBlankQuestion(question);
+        for (int i = 0; i < CollUtil.size(axes); i++) {
+            SurveyAxis axis = axes.get(i);
+            String axisLabel = blankQuestion ? getBlankLabel(axis, i) : getAxisLabel(axis);
             Location location = new Location(rowKey, axis.getKey(),
-                    "的「" + (rowLabel.isEmpty() ? "" : rowLabel + " / ") + getAxisLabel(axis) + "」");
+                    "的「" + (rowLabel.isEmpty() ? "" : rowLabel + " / ") + axisLabel + "」");
             validateCell(question, axis, source.get(axis.getKey()), required, location);
         }
     }
 
     /**
-     * 校验矩阵单元格的必填、格式与限制
+     * 校验矩阵单元格、填空项的必填、格式与限制
      */
     private void validateCell(SurveyQuestion question, SurveyAxis axis, Object value, boolean required, Location location) {
         if (isEmptyValue(value)) {
@@ -715,7 +723,28 @@ public class SurveyAnswerValidator {
             default:
                 if (!(value instanceof String)) {
                     addError("FORMAT", INVALID_FORMAT, location);
+                } else if (isBlankQuestion(question)) {
+                    validateBlankText(axis, value, location);
                 }
+        }
+    }
+
+    /**
+     * 校验文本类型填空项的格式与字数，只提示首个不符合的限制
+     */
+    private void validateBlankText(SurveyAxis blank, Object value, Location location) {
+        String text = SurveyAnswerNormalizer.normalizeFormatText(blank.getFormat(), value);
+        if (text == null || !isFormatMatched(blank.getFormat(), text)) {
+            addError("FORMAT", INVALID_FORMAT, location);
+            return;
+        }
+        int length = SurveyTextUtils.getCodePointLength(text);
+        int minLength = ObjUtil.defaultIfNull(blank.getMinLength(), 0);
+        int maxLength = ObjUtil.defaultIfNull(blank.getMaxLength(), 0);
+        if (length < minLength) {
+            addError("LENGTH", "至少输入 " + minLength + " 个字", location);
+        } else if (maxLength > 0 && length > maxLength) {
+            addError("LENGTH", "最多输入 " + maxLength + " 个字", location);
         }
     }
 

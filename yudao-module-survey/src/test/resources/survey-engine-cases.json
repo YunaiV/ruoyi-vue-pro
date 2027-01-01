@@ -2893,6 +2893,249 @@
             "message": "第 6 题「己」不能晚于 2026-01-31"
           }
         ]
+      },
+      {
+        "desc": "填空项格式：逐空校验，归一化后再匹配",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "multi_blank",
+              "title": "合法",
+              "blanks": [
+                { "key": "b1", "label": "手机", "format": "mobile" },
+                { "key": "b2", "label": "邮箱", "format": "email" },
+                { "key": "b3", "label": "数字", "format": "number" },
+                { "key": "b4", "label": "身份证", "format": "id_card" },
+                { "key": "b5", "label": "网址", "format": "url" }
+              ]
+            },
+            {
+              "key": "q2",
+              "type": "multi_blank",
+              "title": "错误",
+              "blanks": [
+                { "key": "b1", "label": "手机", "format": "mobile" },
+                { "key": "b2", "label": "邮箱", "format": "email" },
+                { "key": "b3", "label": "数字", "format": "number" },
+                { "key": "b4", "label": "身份证", "format": "id_card" },
+                { "key": "b5", "label": "网址", "format": "url" }
+              ]
+            },
+            {
+              "key": "q3",
+              "type": "multi_blank",
+              "title": "未填",
+              "blanks": [
+                { "key": "b1", "label": "手机", "format": "mobile" },
+                { "key": "b2", "label": "邮箱", "format": "email" },
+                { "key": "b3", "label": "数字", "format": "number" },
+                { "key": "b4", "label": "身份证", "format": "id_card" },
+                { "key": "b5", "label": "网址", "format": "url" }
+              ]
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "q1": {
+            "b1": "138-0013 8000",
+            "b2": " A@Example.com ",
+            "b3": " 12.5 ",
+            "b4": "11010519491231002x",
+            "b5": " https://www.iocoder.cn "
+          },
+          "q2": {
+            "b1": "12345",
+            "b2": "a@b",
+            "b3": "十二",
+            "b4": "110105194912310021",
+            "b5": "www.iocoder.cn"
+          },
+          "q3": { "b1": " " }
+        },
+        "expected": [
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "columnKey": "b1",
+            "code": "FORMAT",
+            "message": "第 2 题「错误」的「手机」格式不正确"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "columnKey": "b2",
+            "code": "FORMAT",
+            "message": "第 2 题「错误」的「邮箱」格式不正确"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "columnKey": "b3",
+            "code": "FORMAT",
+            "message": "第 2 题「错误」的「数字」格式不正确"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "columnKey": "b4",
+            "code": "FORMAT",
+            "message": "第 2 题「错误」的「身份证」格式不正确"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "columnKey": "b5",
+            "code": "FORMAT",
+            "message": "第 2 题「错误」的「网址」格式不正确"
+          }
+        ]
+      },
+      {
+        "desc": "填空项字数：按码点计数，格式优先，没有名称时提示第几空",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "multi_blank",
+              "title": "边界",
+              "blanks": [
+                { "key": "b1", "label": "姓名", "minLength": 2, "maxLength": 4 },
+                { "key": "b2", "label": "昵称", "minLength": 2, "maxLength": 4 }
+              ]
+            },
+            {
+              "key": "q2",
+              "type": "multi_blank",
+              "title": "越界",
+              "blanks": [
+                { "key": "b1", "label": "姓名", "minLength": 2 },
+                { "key": "b2", "label": "昵称", "maxLength": 4 },
+                { "key": "b3", "label": "手机", "format": "mobile", "minLength": 20 }
+              ]
+            },
+            {
+              "key": "q3",
+              "type": "horz_blank",
+              "title": "句子",
+              "blanks": [
+                { "key": "b1", "label": "", "maxLength": 2 },
+                { "key": "b2", "label": "城市", "minLength": 2 },
+                { "key": "b3", "label": "", "required": true }
+              ],
+              "props": { "template": "我叫 ___，来自 ___，电话 ___" }
+            },
+            {
+              "key": "q4",
+              "type": "multi_blank",
+              "title": "空值",
+              "blanks": [
+                {
+                  "key": "b1",
+                  "label": "姓名",
+                  "format": null,
+                  "minLength": null,
+                  "maxLength": null
+                },
+                { "key": "b2", "label": "昵称", "format": "", "maxLength": 0 }
+              ]
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": {
+          "q1": { "b1": "张三", "b2": "张三😀😀" },
+          "q2": { "b1": "😀", "b2": "张三李四王", "b3": "123" },
+          "q3": { "b1": "张小三", "b2": "杭" },
+          "q4": { "b1": "张", "b2": "李四" }
+        },
+        "expected": [
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "columnKey": "b1",
+            "code": "LENGTH",
+            "message": "第 2 题「越界」的「姓名」至少输入 2 个字"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "columnKey": "b2",
+            "code": "LENGTH",
+            "message": "第 2 题「越界」的「昵称」最多输入 4 个字"
+          },
+          {
+            "questionKey": "q2",
+            "rowKey": "",
+            "columnKey": "b3",
+            "code": "FORMAT",
+            "message": "第 2 题「越界」的「手机」格式不正确"
+          },
+          {
+            "questionKey": "q3",
+            "rowKey": "",
+            "columnKey": "b1",
+            "code": "LENGTH",
+            "message": "第 3 题「句子」的「第 1 空」最多输入 2 个字"
+          },
+          {
+            "questionKey": "q3",
+            "rowKey": "",
+            "columnKey": "b2",
+            "code": "LENGTH",
+            "message": "第 3 题「句子」的「城市」至少输入 2 个字"
+          },
+          {
+            "questionKey": "q3",
+            "rowKey": "",
+            "columnKey": "b3",
+            "code": "REQUIRED",
+            "message": "第 3 题「句子」的「第 3 空」不能为空"
+          }
+        ]
+      },
+      {
+        "desc": "填空项格式与字数：数字类型、矩阵单元格不生效",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "multi_blank",
+              "title": "数字",
+              "blanks": [
+                {
+                  "key": "b1",
+                  "label": "人数",
+                  "type": "number",
+                  "format": "mobile",
+                  "minLength": 5,
+                  "maxLength": 6
+                }
+              ]
+            },
+            {
+              "key": "q2",
+              "type": "matrix_mixed",
+              "title": "矩阵",
+              "rows": [{ "key": "r1", "label": "甲" }],
+              "cols": [
+                { "key": "c1", "label": "备注", "type": "text", "format": "mobile", "minLength": 5 }
+              ]
+            },
+            {
+              "key": "q3",
+              "type": "matrix_auto",
+              "title": "自增",
+              "cols": [
+                { "key": "c2", "label": "备注", "type": "text", "format": "email", "maxLength": 1 }
+              ]
+            }
+          ],
+          "logicRules": []
+        },
+        "answers": { "q1": { "b1": 3 }, "q2": { "r1": { "c1": "无" } }, "q3": [{ "c2": "很好" }] },
+        "expected": []
       }
     ],
     "check": [
@@ -5343,6 +5586,257 @@
             "ruleId": "l2"
           }
         ]
+      },
+      {
+        "desc": "低分、高分文案的字数",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "scale",
+              "title": "量表",
+              "props": {
+                "min": 1,
+                "max": 5,
+                "lowText": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字",
+                "highText": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字"
+              }
+            },
+            {
+              "key": "q2",
+              "type": "nps",
+              "title": "推荐",
+              "props": {
+                "highText": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字"
+              }
+            },
+            {
+              "key": "q3",
+              "type": "matrix_scale",
+              "title": "矩阵量表",
+              "rows": [{ "key": "r1", "label": "服务" }],
+              "props": {
+                "min": 1,
+                "max": 5,
+                "lowText": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字"
+              }
+            },
+            {
+              "key": "q4",
+              "type": "matrix_rate",
+              "title": "矩阵评分",
+              "rows": [{ "key": "r1", "label": "服务" }],
+              "props": {
+                "max": 5,
+                "highText": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字"
+              }
+            },
+            {
+              "key": "q5",
+              "type": "matrix_scale",
+              "title": "边界",
+              "rows": [{ "key": "r1", "label": "服务" }],
+              "props": {
+                "min": 1,
+                "max": 5,
+                "lowText": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字",
+                "highText": "&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;"
+              }
+            },
+            {
+              "key": "q6",
+              "type": "matrix_rate",
+              "title": "未设置",
+              "rows": [{ "key": "r1", "label": "服务" }],
+              "props": { "max": 5 }
+            }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题的低分文案不能超过 100 个字",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题的高分文案不能超过 100 个字",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的高分文案不能超过 100 个字",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 3 题的低分文案不能超过 100 个字",
+            "questionKey": "q3"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 4 题的高分文案不能超过 100 个字",
+            "questionKey": "q4"
+          }
+        ]
+      },
+      {
+        "desc": "选项说明的字数",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "radio",
+              "title": "单选",
+              "options": [
+                {
+                  "key": "a1",
+                  "label": "甲",
+                  "description": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+                },
+                {
+                  "key": "a2",
+                  "label": "乙",
+                  "description": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字"
+                }
+              ]
+            },
+            {
+              "key": "q2",
+              "type": "image_checkbox",
+              "title": "图片",
+              "options": [
+                {
+                  "key": "b1",
+                  "label": "",
+                  "image": "https://example.com/a.png",
+                  "description": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字"
+                }
+              ]
+            }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题的选项「乙」说明不能超过 200 个字",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的选项说明不能超过 200 个字",
+            "questionKey": "q2"
+          }
+        ]
+      },
+      {
+        "desc": "填空项的格式与字数限制",
+        "schema": {
+          "questions": [
+            {
+              "key": "q1",
+              "type": "multi_blank",
+              "title": "格式",
+              "blanks": [
+                { "key": "b1", "label": "手机", "format": "phone" },
+                { "key": "b2", "label": "邮箱", "format": "email" }
+              ]
+            },
+            {
+              "key": "q2",
+              "type": "multi_blank",
+              "title": "字数",
+              "blanks": [
+                { "key": "b1", "label": "负数", "minLength": -1 },
+                { "key": "b2", "label": "超出", "minLength": 10001 },
+                { "key": "b3", "label": "为零", "maxLength": 0 },
+                { "key": "b4", "label": "过大", "maxLength": 10001 },
+                { "key": "b5", "label": "倒置", "minLength": 5, "maxLength": 4 },
+                { "key": "b6", "label": "边界", "minLength": 0, "maxLength": 10000 },
+                { "key": "b7", "label": "相等", "minLength": 3, "maxLength": 3 }
+              ]
+            },
+            {
+              "key": "q3",
+              "type": "horz_blank",
+              "title": "句子",
+              "blanks": [
+                { "key": "b1", "label": "姓名" },
+                { "key": "b2", "label": "", "minLength": 2, "maxLength": 1 }
+              ],
+              "props": { "template": "我叫 ___，来自 ___" }
+            },
+            {
+              "key": "q4",
+              "type": "multi_blank",
+              "title": "数字不生效",
+              "blanks": [
+                {
+                  "key": "b1",
+                  "label": "人数",
+                  "type": "number",
+                  "format": "phone",
+                  "minLength": -1,
+                  "maxLength": 0
+                }
+              ]
+            }
+          ],
+          "logicRules": []
+        },
+        "expected": [
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 1 题的填空项「手机」格式不支持",
+            "questionKey": "q1"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的填空项「负数」最少字数须为 0 到 10000",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的填空项「超出」最少字数须为 0 到 10000",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的填空项「为零」最多字数须为 1 到 10000",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的填空项「过大」最多字数须为 1 到 10000",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 2 题的填空项「倒置」最少字数不能大于最多字数",
+            "questionKey": "q2"
+          },
+          {
+            "code": "E01",
+            "target": "question",
+            "message": "第 3 题的填空项「第 2 空」最少字数不能大于最多字数",
+            "questionKey": "q3"
+          }
+        ]
       }
     ],
     "types": [
@@ -6056,7 +6550,7 @@
         "options": [
           { "key": "ko01", "label": "产品甲", "image": "https://example.com/a.png" },
           { "key": "ko02", "label": "其他", "other": true },
-          { "key": "ko03", "label": "都没有", "exclusive": true }
+          { "key": "ko03", "label": "都没有", "description": "从未用过以上产品", "exclusive": true }
         ],
         "props": { "minSelect": 1, "maxSelect": 2, "columns": 2, "showQuota": true }
       },
@@ -6118,7 +6612,15 @@
         "title": "基本信息",
         "blanks": [
           { "key": "kb01", "label": "城市", "type": "text", "placeholder": "如杭州" },
-          { "key": "kb02", "label": "人数", "type": "number" }
+          { "key": "kb02", "label": "人数", "type": "number" },
+          {
+            "key": "kb03",
+            "label": "邮箱",
+            "type": "text",
+            "format": "email",
+            "minLength": 6,
+            "maxLength": 50
+          }
         ]
       },
       {

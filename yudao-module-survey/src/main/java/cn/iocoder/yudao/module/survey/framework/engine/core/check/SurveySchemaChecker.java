@@ -2,8 +2,10 @@ package cn.iocoder.yudao.module.survey.framework.engine.core.check;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyCellTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyDateGranularityEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyLogicOperatorEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyOptionSourceEnum;
@@ -106,6 +108,14 @@ public class SurveySchemaChecker {
      * 追问提示的最大码点数
      */
     private static final int MAX_SCORE_PLACEHOLDER_LENGTH = 100;
+    /**
+     * 低分、高分文案的最大码点数
+     */
+    private static final int MAX_SCORE_TEXT_LENGTH = 100;
+    /**
+     * 选项说明的最大码点数
+     */
+    private static final int MAX_OPTION_DESCRIPTION_LENGTH = 200;
 
     /**
      * 检查问卷内容
@@ -228,14 +238,20 @@ public class SurveySchemaChecker {
     }
 
     /**
-     * 检查各级选项的标识与名称
+     * 检查各级选项的标识、名称与说明
      */
     private static void checkOptions(CheckContext context, int index, List<SurveyOption> options,
                                      Set<String> optionKeys) {
         for (SurveyOption option : CollUtil.emptyIfNull(options)) {
             checkKey(context, index, option.getKey(), optionKeys, "选项");
-            if (SurveyTextUtils.toPlainText(option.getLabel()).isEmpty() && StrUtil.isEmpty(option.getImage())) {
+            String label = SurveyTextUtils.toPlainText(option.getLabel());
+            if (label.isEmpty() && StrUtil.isEmpty(option.getImage())) {
                 context.addQuestionItem(CODE_STRUCTURE, index, "存在空选项");
+            }
+            if (SurveyTextUtils.getCodePointLength(StrUtil.nullToEmpty(option.getDescription()))
+                    > MAX_OPTION_DESCRIPTION_LENGTH) {
+                context.addQuestionItem(CODE_STRUCTURE, index, "的选项" + (label.isEmpty() ? "" : "「" + label + "」")
+                        + "说明不能超过 " + MAX_OPTION_DESCRIPTION_LENGTH + " 个字");
             }
             checkOptions(context, index, option.getChildren(), optionKeys);
         }
@@ -264,6 +280,7 @@ public class SurveySchemaChecker {
             // 横向填空由句子说明含义，填空项可以没有名称
             boolean horizontal = type == SurveyQuestionTypeEnum.HORZ_BLANK;
             checkAxisList(context, index, question.getBlanks(), "填空项", !horizontal);
+            checkBlankLimits(context, index, question);
             if (horizontal && countTemplateBlanks(toText(getProp(question, "template")))
                     != CollUtil.size(question.getBlanks())) {
                 context.addQuestionItem(CODE_STRUCTURE, index, "句子中的空位数量与填空项不一致");
@@ -285,6 +302,32 @@ public class SurveySchemaChecker {
             checkKey(context, index, axis.getKey(), keys, name);
             if (labelRequired && SurveyTextUtils.toPlainText(axis.getLabel()).isEmpty()) {
                 context.addQuestionItem(CODE_STRUCTURE, index, "存在没有名称的" + name);
+            }
+        }
+    }
+
+    /**
+     * 检查填空项的格式与字数限制；数字类型的填空项不生效，不报错
+     */
+    private static void checkBlankLimits(CheckContext context, int index, SurveyQuestion question) {
+        int maxLimit = SurveyAnswerValidator.MAX_TEXT_LENGTH;
+        for (int i = 0; i < CollUtil.size(question.getBlanks()); i++) {
+            SurveyAxis blank = question.getBlanks().get(i);
+            if (getCellType(question, blank) != SurveyCellTypeEnum.TEXT) {
+                continue;
+            }
+            String name = "的填空项「" + getBlankLabel(blank, i) + "」";
+            if (StrUtil.isNotEmpty(blank.getFormat()) && !SurveyFormatUtils.TEXT_FORMATS.contains(blank.getFormat())) {
+                context.addQuestionItem(CODE_STRUCTURE, index, name + "格式不支持");
+            }
+            int minLength = ObjUtil.defaultIfNull(blank.getMinLength(), 0);
+            int maxLength = ObjUtil.defaultIfNull(blank.getMaxLength(), maxLimit);
+            if (minLength < 0 || minLength > maxLimit) {
+                context.addQuestionItem(CODE_STRUCTURE, index, name + "最少字数须为 0 到 " + maxLimit);
+            } else if (maxLength < 1 || maxLength > maxLimit) {
+                context.addQuestionItem(CODE_STRUCTURE, index, name + "最多字数须为 1 到 " + maxLimit);
+            } else if (minLength > maxLength) {
+                context.addQuestionItem(CODE_STRUCTURE, index, name + "最少字数不能大于最多字数");
             }
         }
     }
@@ -379,6 +422,10 @@ public class SurveySchemaChecker {
         }
         if (type == SurveyQuestionTypeEnum.RATE || type == SurveyQuestionTypeEnum.NPS) {
             checkScoreConfigs(context, index, question);
+        }
+        if (type == SurveyQuestionTypeEnum.SCALE || type == SurveyQuestionTypeEnum.NPS
+                || type == SurveyQuestionTypeEnum.MATRIX_SCALE || type == SurveyQuestionTypeEnum.MATRIX_RATE) {
+            checkScoreTexts(context, index, question);
         }
         if (type == SurveyQuestionTypeEnum.INPUT_TEXT || type == SurveyQuestionTypeEnum.INPUT_TEXTAREA) {
             checkPattern(context, index, question);
@@ -524,6 +571,18 @@ public class SurveySchemaChecker {
                 context.addQuestionItem(CODE_STRUCTURE, index,
                         name + " 追问提示不能超过 " + MAX_SCORE_PLACEHOLDER_LENGTH + " 个字");
             }
+        }
+    }
+
+    /**
+     * 检查低分、高分文案的字数
+     */
+    private static void checkScoreTexts(CheckContext context, int index, SurveyQuestion question) {
+        if (getPlainLength(getProp(question, "lowText")) > MAX_SCORE_TEXT_LENGTH) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的低分文案不能超过 " + MAX_SCORE_TEXT_LENGTH + " 个字");
+        }
+        if (getPlainLength(getProp(question, "highText")) > MAX_SCORE_TEXT_LENGTH) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的高分文案不能超过 " + MAX_SCORE_TEXT_LENGTH + " 个字");
         }
     }
 
