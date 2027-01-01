@@ -62,6 +62,9 @@ public class SurveyRespVO {
     @Schema(description = "线上版本号，为空表示未发布", example = "2")
     private Integer version;
 
+    @Schema(description = "草稿修订号", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    private Integer draftRevision;
+
     @Schema(description = "是否有未发布的修改", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean hasUnpublishedChange;
 

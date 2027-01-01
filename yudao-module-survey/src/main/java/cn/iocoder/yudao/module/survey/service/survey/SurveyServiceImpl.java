@@ -202,7 +202,7 @@ public class SurveyServiceImpl implements SurveyService {
                 .setCollect(SurveySettingUtils.buildPortableCollect(survey.getCollect()))
                 .setChannels(ObjUtil.defaultIfNull(survey.getChannels(), Collections.emptyList()))
                 .setWebhooks(Collections.emptyList()).setShareQueries(Collections.emptyList())
-                .setAnswerCount(0).setViewCount(0);
+                .setDraftRevision(0).setAnswerCount(0).setViewCount(0);
         surveyMapper.insert(survey);
         return survey.getId();
     }
@@ -563,27 +563,44 @@ public class SurveyServiceImpl implements SurveyService {
     // ========== 草稿与发布 ==========
 
     @Override
-    public void saveDraft(SurveyDraftSaveReqVO saveReqVO, Long userId) {
+    public Integer saveDraft(SurveyDraftSaveReqVO saveReqVO, Long userId) {
         // 1. 校验权限
         SurveyDO survey = permissionService.validateSurveyWritable(saveReqVO.getId(), userId);
 
         // 2. 更新
-        SurveyDO updateObj = new SurveyDO().setId(survey.getId()).setTitle(saveReqVO.getTitle())
+        SurveyDO updateObj = new SurveyDO().setTitle(saveReqVO.getTitle())
                 .setDescription(cleanDescription(saveReqVO.getDescription()))
                 .setContent(SurveyContentUtils.clean(saveReqVO.getContent()));
-        surveyMapper.updateById(updateObj);
+        return updateDraft(survey, saveReqVO.getDraftRevision(), updateObj);
     }
 
     @Override
-    public void restoreDraft(Long surveyId, Integer version, Long userId) {
+    public Integer restoreDraft(Long surveyId, Integer version, Integer draftRevision, Long userId) {
         // 1. 校验
-        permissionService.validateSurveyWritable(surveyId, userId);
+        SurveyDO survey = permissionService.validateSurveyWritable(surveyId, userId);
         SurveyVersionDO versionDO = versionService.validateVersionExists(surveyId, version);
 
         // 2. 覆盖草稿
-        SurveyDO updateObj = new SurveyDO().setId(surveyId).setTitle(versionDO.getTitle())
+        SurveyDO updateObj = new SurveyDO().setTitle(versionDO.getTitle())
                 .setDescription(versionDO.getDescription()).setContent(versionDO.getContent());
-        surveyMapper.updateById(updateObj);
+        return updateDraft(survey, draftRevision, updateObj);
+    }
+
+    /**
+     * 更新草稿，并递增修订号；草稿已被他人修改时抛出异常
+     *
+     * @param survey 问卷
+     * @param draftRevision 修改所基于的修订号；为空时取问卷当前的修订号
+     * @param updateObj 更新内容
+     * @return 最新的修订号
+     */
+    private Integer updateDraft(SurveyDO survey, Integer draftRevision, SurveyDO updateObj) {
+        Integer oldRevision = ObjUtil.defaultIfNull(draftRevision, survey.getDraftRevision());
+        int updateCount = surveyMapper.updateByIdAndDraftRevision(survey.getId(), oldRevision, updateObj);
+        if (updateCount == 0) {
+            throw exception(SURVEY_DRAFT_CONFLICT);
+        }
+        return oldRevision + 1;
     }
 
     /**
@@ -649,17 +666,25 @@ public class SurveyServiceImpl implements SurveyService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Integer publish(Long id, Long userId) {
+    public Integer publish(Long id, Integer draftRevision, Long userId) {
         // 1.1 校验权限
         SurveyDO survey = permissionService.validateSurveyWritable(id, userId);
-        // 1.2 校验有未发布的修改；重复点击或重试的请求在此拦截
+        // 1.2 校验草稿没有被他人修改，避免发布用户没有看到的内容
+        if (draftRevision != null && ObjUtil.notEqual(draftRevision, survey.getDraftRevision())) {
+            throw exception(SURVEY_DRAFT_CONFLICT);
+        }
+        // 1.3 校验有未发布的修改；重复点击或重试的请求在此拦截
         if (!SurveyContentUtils.hasUnpublishedChange(survey, versionService.getVersion(id, survey.getVersion()))) {
             throw exception(SURVEY_NO_UNPUBLISHED_CHANGE);
         }
-        // 1.3 重新检查
+        // 1.4 重新检查
         List<SurveyPublishCheckRespVO> errors = checkSurvey(survey);
         if (CollUtil.isNotEmpty(errors)) {
             throw exception(SURVEY_PUBLISH_CHECK_FAIL, errors.get(0).getMessage());
+        }
+        // 1.5 锁定草稿；检查期间草稿被修改时影响 0 行
+        if (surveyMapper.updateDraftRevisionCheck(id, survey.getDraftRevision()) == 0) {
+            throw exception(SURVEY_DRAFT_CONFLICT);
         }
 
         // 2.1 写入不可变版本
@@ -761,9 +786,8 @@ public class SurveyServiceImpl implements SurveyService {
             }
         }
 
-        // 2. 测评随版本冻结，因此写入草稿
-        SurveyDO updateObj = new SurveyDO().setId(survey.getId()).setContent(content);
-        surveyMapper.updateById(updateObj);
+        // 2. 测评随版本冻结，因此写入草稿；同时递增修订号，避免被打开中的设计器覆盖
+        updateDraft(survey, null, new SurveyDO().setContent(content));
     }
 
     @Override

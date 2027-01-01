@@ -36,6 +36,7 @@ public interface ErrorCodeConstants {
     ErrorCode SURVEY_ANONYMOUS_COLLECTING = new ErrorCode(1_061_002_016, "收集中的问卷不能修改匿名设置，请先暂停");
     ErrorCode SURVEY_ANONYMOUS_NOT_PUBLISHED = new ErrorCode(1_061_002_017, "匿名设置已修改，请重新发布后再开始收集");
     ErrorCode SURVEY_NO_UNPUBLISHED_CHANGE = new ErrorCode(1_061_002_018, "当前草稿已发布，没有未发布的修改");
+    ErrorCode SURVEY_DRAFT_CONFLICT = new ErrorCode(1_061_002_019, "问卷草稿已被他人修改，请刷新加载最新版本");
 
     // ========== 版本 1-061-003-000 ==========
     ErrorCode VERSION_NOT_EXISTS = new ErrorCode(1_061_003_000, "问卷版本不存在");

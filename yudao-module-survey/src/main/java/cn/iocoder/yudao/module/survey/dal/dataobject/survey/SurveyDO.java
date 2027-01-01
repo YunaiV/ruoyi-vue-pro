@@ -182,6 +182,10 @@ public class SurveyDO extends TenantBaseDO {
      */
     private Integer version;
     /**
+     * 草稿修订号；从 0 开始，草稿每次修改后加 1
+     */
+    private Integer draftRevision;
+    /**
      * 标签
      */
     @TableField(typeHandler = StringListTypeHandler.class)

@@ -210,11 +210,10 @@ public class SurveyController {
     }
 
     @PutMapping("/save-draft")
-    @Operation(summary = "保存问卷草稿")
+    @Operation(summary = "保存问卷草稿", description = "返回最新的草稿修订号")
     @PreAuthorize("@ss.hasPermission('survey:survey:update')")
-    public CommonResult<Boolean> saveDraft(@Valid @RequestBody SurveyDraftSaveReqVO saveReqVO) {
-        surveyService.saveDraft(saveReqVO, getLoginUserId());
-        return success(true);
+    public CommonResult<Integer> saveDraft(@Valid @RequestBody SurveyDraftSaveReqVO saveReqVO) {
+        return success(surveyService.saveDraft(saveReqVO, getLoginUserId()));
     }
 
     @GetMapping("/dict-options")
@@ -252,10 +251,14 @@ public class SurveyController {
 
     @PostMapping("/publish")
     @Operation(summary = "发布问卷", description = "返回新的线上版本号")
-    @Parameter(name = "id", description = "编号", required = true, example = "1024")
+    @Parameters({
+            @Parameter(name = "id", description = "编号", required = true, example = "1024"),
+            @Parameter(name = "draftRevision", description = "待发布的草稿修订号，为空表示不校验", example = "3")
+    })
     @PreAuthorize("@ss.hasPermission('survey:survey:publish')")
-    public CommonResult<Integer> publish(@RequestParam("id") Long id) {
-        return success(surveyService.publish(id, getLoginUserId()));
+    public CommonResult<Integer> publish(@RequestParam("id") Long id,
+                                         @RequestParam(value = "draftRevision", required = false) Integer draftRevision) {
+        return success(surveyService.publish(id, draftRevision, getLoginUserId()));
     }
 
     // ========== 投放设置 ==========

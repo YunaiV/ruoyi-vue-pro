@@ -265,6 +265,26 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
                 .eq(SurveyDO::getStatus, status));
     }
 
+    /**
+     * 更新草稿，并将修订号加 1；修订号已变化时影响 0 行
+     */
+    default int updateByIdAndDraftRevision(Long id, Integer draftRevision, SurveyDO updateObj) {
+        return update(updateObj, new LambdaUpdateWrapper<SurveyDO>()
+                .setIncrBy(SurveyDO::getDraftRevision, 1)
+                .eq(SurveyDO::getId, id)
+                .eq(SurveyDO::getDraftRevision, draftRevision));
+    }
+
+    /**
+     * 发布前校验草稿未变化；修订号的值不变，通过更新锁定问卷行，发布完成前草稿不能再被修改
+     */
+    default int updateDraftRevisionCheck(Long id, Integer draftRevision) {
+        return update(new LambdaUpdateWrapper<SurveyDO>()
+                .set(SurveyDO::getDraftRevision, draftRevision)
+                .eq(SurveyDO::getId, id)
+                .eq(SurveyDO::getDraftRevision, draftRevision));
+    }
+
     default int updateGroupIdByIds(Collection<Long> ids, Long groupId) {
         return update(new LambdaUpdateWrapper<SurveyDO>()
                 .set(SurveyDO::getGroupId, groupId, JDBC_TYPE_BIGINT)

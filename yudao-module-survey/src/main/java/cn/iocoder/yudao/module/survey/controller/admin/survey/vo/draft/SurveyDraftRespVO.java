@@ -32,6 +32,9 @@ public class SurveyDraftRespVO {
     @Schema(description = "线上版本号，为空表示未发布", example = "2")
     private Integer version;
 
+    @Schema(description = "草稿修订号", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    private Integer draftRevision;
+
     @Schema(description = "问卷内容", requiredMode = Schema.RequiredMode.REQUIRED)
     private SurveySchema content;
 

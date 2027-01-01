@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS "survey_survey" (
     "webhooks" clob NOT NULL,
     "share_queries" clob NOT NULL,
     "version" int,
+    "draft_revision" int NOT NULL DEFAULT 0,
     "tags" varchar(255) NOT NULL DEFAULT '',
     "answer_count" int NOT NULL DEFAULT 0,
     "view_count" int NOT NULL DEFAULT 0,

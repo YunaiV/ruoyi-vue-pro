@@ -225,21 +225,24 @@ public interface SurveyService {
     // ========== 草稿与发布 ==========
 
     /**
-     * 保存草稿；多人同时编辑时，以最后保存的为准
+     * 保存草稿；草稿已被他人修改时抛出异常，不覆盖对方的内容
      *
      * @param saveReqVO 草稿信息
      * @param userId 用户编号
+     * @return 最新的草稿修订号
      */
-    void saveDraft(@Valid SurveyDraftSaveReqVO saveReqVO, Long userId);
+    Integer saveDraft(@Valid SurveyDraftSaveReqVO saveReqVO, Long userId);
 
     /**
      * 将历史版本的标题、说明与内容恢复为草稿；不影响投放设置与匿名设置
      *
      * @param surveyId 问卷编号
      * @param version 版本号
+     * @param draftRevision 被覆盖的草稿修订号，与最新修订号不一致时抛出异常；为空表示不校验
      * @param userId 用户编号
+     * @return 最新的草稿修订号
      */
-    void restoreDraft(Long surveyId, Integer version, Long userId);
+    Integer restoreDraft(Long surveyId, Integer version, Integer draftRevision, Long userId);
 
     /**
      * 发布前检查
@@ -256,10 +259,11 @@ public interface SurveyService {
      * 没有未发布的修改时抛出异常，不产生内容相同的版本
      *
      * @param id 问卷编号
+     * @param draftRevision 待发布的草稿修订号，与最新修订号不一致时抛出异常；为空表示不校验
      * @param userId 用户编号
      * @return 新的线上版本号
      */
-    Integer publish(Long id, Long userId);
+    Integer publish(Long id, Integer draftRevision, Long userId);
 
     // ========== 投放设置，各分区独立保存，同一分区以最后保存的为准 ==========
 

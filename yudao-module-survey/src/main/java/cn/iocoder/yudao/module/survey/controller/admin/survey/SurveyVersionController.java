@@ -81,16 +81,17 @@ public class SurveyVersionController {
     }
 
     @PutMapping("/restore-draft")
-    @Operation(summary = "用历史版本覆盖当前草稿")
+    @Operation(summary = "用历史版本覆盖当前草稿", description = "返回最新的草稿修订号")
     @Parameters({
             @Parameter(name = "surveyId", description = "问卷编号", required = true, example = "1024"),
-            @Parameter(name = "version", description = "版本号", required = true, example = "2")
+            @Parameter(name = "version", description = "版本号", required = true, example = "2"),
+            @Parameter(name = "draftRevision", description = "被覆盖的草稿修订号，为空表示不校验", example = "3")
     })
     @PreAuthorize("@ss.hasPermission('survey:survey:update')")
-    public CommonResult<Boolean> restoreDraft(@RequestParam("surveyId") Long surveyId,
-                                              @RequestParam("version") Integer version) {
-        surveyService.restoreDraft(surveyId, version, getLoginUserId());
-        return success(true);
+    public CommonResult<Integer> restoreDraft(@RequestParam("surveyId") Long surveyId,
+                                              @RequestParam("version") Integer version,
+                                              @RequestParam(value = "draftRevision", required = false) Integer draftRevision) {
+        return success(surveyService.restoreDraft(surveyId, version, draftRevision, getLoginUserId()));
     }
 
     // ========== VO 拼装 ==========

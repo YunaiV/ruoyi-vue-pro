@@ -235,6 +235,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(SurveyStatusEnum.DRAFT.getStatus(), survey.getStatus());
         assertNull(survey.getGroupId());
         assertNull(survey.getVersion());
+        assertEquals(0, survey.getDraftRevision());
         assertFalse(survey.getAnonymous());
         assertEquals(0, survey.getMaxAnswerCount());
         // 断言：内容补全默认样式，设置写入默认值
@@ -502,7 +503,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     public void testCopySurvey() {
         // mock 数据：设置含密码、渠道、推送与公开查询
         SurveyDO source = buildSurvey().setStatus(SurveyStatusEnum.COLLECTING.getStatus()).setVersion(3)
-                .setAnswerCount(5).setViewCount(9).setAccessMode(SurveyAccessModeEnum.PASSWORD.getMode())
+                .setDraftRevision(7).setAnswerCount(5).setViewCount(9).setAccessMode(SurveyAccessModeEnum.PASSWORD.getMode())
                 .setCollect(new SurveyDO.Collect().setPassword("abc123").setSyncApiEnabled(true).setSyncApiKey("sync-key")
                         .setReportShareEnabled(true).setReportSharePassword("report-pwd")
                         .setResultType(SurveyResultTypeEnum.THANKS.getType()).setResultMessage("感谢"))
@@ -520,6 +521,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertNotEquals(source.getCode(), copy.getCode());
         assertEquals(SurveyStatusEnum.DRAFT.getStatus(), copy.getStatus());
         assertNull(copy.getVersion());
+        assertEquals(0, copy.getDraftRevision());
         assertEquals(0, copy.getAnswerCount());
         assertEquals(0, copy.getViewCount());
         // 断言：内容一致
@@ -809,7 +811,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         Long draftId = createSurvey(buildSurvey());
         createPermission(draftId, SurveyPermissionLevelEnum.WRITE);
         Long publishedId = createSurvey(buildSurvey());
-        surveyService.publish(publishedId, OWNER_ID);
+        surveyService.publish(publishedId, null, OWNER_ID);
         // mock 方法
         when(adminUserApi.getUserMap(Collections.singleton(OWNER_ID))).thenReturn(
                 Collections.singletonMap(OWNER_ID, new AdminUserRespDTO().setId(OWNER_ID).setNickname("芋艿")));
@@ -957,6 +959,66 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testSaveDraft_draftRevision() {
+        // mock 数据
+        Long id = createSurvey(buildSurvey());
+        // 准备参数
+        SurveySchema schema = buildSchema();
+        schema.getQuestions().get(0).setTitle("修改后");
+
+        // 调用，并断言：修订号一致时保存，并加 1
+        assertEquals(1, surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("第一次")
+                .setContent(buildSchema()).setDraftRevision(0), OWNER_ID));
+        assertEquals(2, surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("第二次")
+                .setContent(schema).setDraftRevision(1), OWNER_ID));
+        // 断言：内容完整写入
+        SurveyDO survey = surveyMapper.selectById(id);
+        assertEquals(2, survey.getDraftRevision());
+        assertEquals("第二次", survey.getTitle());
+        assertEquals(schema, survey.getContent());
+
+        // 调用，并断言：没有传入修订号时不校验，仍加 1
+        assertEquals(3, surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("第三次")
+                .setContent(schema), OWNER_ID));
+        assertEquals(3, surveyMapper.selectById(id).getDraftRevision());
+    }
+
+    @Test
+    public void testSaveDraft_conflict() {
+        // mock 数据：修订号 0 的草稿已被他人修改
+        Long id = createSurvey(buildSurvey());
+        SurveySchema schema = buildSchema();
+        schema.getQuestions().get(0).setTitle("他人的修改");
+        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("他人的标题")
+                .setContent(schema).setDraftRevision(0), OWNER_ID);
+
+        // 调用，并断言异常
+        assertServiceException(() -> surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("过期的标题")
+                .setContent(buildSchema()).setDraftRevision(0), OWNER_ID), SURVEY_DRAFT_CONFLICT);
+        // 断言：没有覆盖他人的修改
+        SurveyDO survey = surveyMapper.selectById(id);
+        assertEquals(1, survey.getDraftRevision());
+        assertEquals("他人的标题", survey.getTitle());
+        assertEquals(schema, survey.getContent());
+    }
+
+    @Test
+    public void testSaveDraft_concurrently() throws Exception {
+        // mock 数据
+        Long id = createSurvey(buildSurvey());
+
+        // 调用：基于同一修订号，同时保存 4 次
+        List<Throwable> errors = SurveySubmitTestData.runConcurrently(4, index -> surveyService.saveDraft(
+                new SurveyDraftSaveReqVO().setId(id).setTitle("标题 " + index).setContent(buildSchema())
+                        .setDraftRevision(0), OWNER_ID));
+        // 断言：只有 1 次成功，其余冲突
+        assertEquals(3, errors.size());
+        errors.forEach(error -> assertEquals(SURVEY_DRAFT_CONFLICT.getCode(),
+                assertInstanceOf(ServiceException.class, error).getCode()));
+        assertEquals(1, surveyMapper.selectById(id).getDraftRevision());
+    }
+
+    @Test
     public void testSaveDraft_nullElement() {
         // mock 数据
         Long id = createSurvey(buildSurvey());
@@ -993,7 +1055,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         Long id = createSurvey(buildSurvey());
 
         // 调用：首次发布
-        Integer first = surveyService.publish(id, OWNER_ID);
+        Integer first = surveyService.publish(id, null, OWNER_ID);
         // 断言
         assertEquals(1, first);
         SurveyDO survey = surveyMapper.selectById(id);
@@ -1006,7 +1068,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveySchema schema = buildSchema();
         schema.getQuestions().get(1).setTitle("修改后的标题");
         surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("第二版").setContent(schema), OWNER_ID);
-        Integer second = surveyService.publish(id, OWNER_ID);
+        Integer second = surveyService.publish(id, null, OWNER_ID);
         // 断言：版本号递增，旧版本保持不变
         assertEquals(2, second);
         assertEquals(second, surveyMapper.selectById(id).getVersion());
@@ -1032,7 +1094,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertNull(question.getOptions());
 
         // 调用，并断言异常：字典不存在
-        assertServiceException(() -> surveyService.publish(id, OWNER_ID), SURVEY_PUBLISH_CHECK_FAIL,
+        assertServiceException(() -> surveyService.publish(id, null, OWNER_ID), SURVEY_PUBLISH_CHECK_FAIL,
                 "第 " + schema.getQuestions().size() + " 题绑定的系统字典不存在或无可用项");
 
         // mock 方法
@@ -1040,7 +1102,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
                 buildDictData("0", "否", true), buildDictData("9", "停用", false)));
 
         // 调用，并断言：发布的版本同样不固化选项
-        Integer version = surveyService.publish(id, OWNER_ID);
+        Integer version = surveyService.publish(id, null, OWNER_ID);
         assertNull(CollUtil.getLast(getVersion(id, version).getContent().getQuestions()).getOptions());
 
         // 调用，并断言：合并题目时实时读取字典，停用项标记为已删除
@@ -1065,7 +1127,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(schema, surveyMapper.selectById(id).getContent());
 
         // 调用：发布，再关闭草稿的随机排序
-        Integer version = surveyService.publish(id, OWNER_ID);
+        Integer version = surveyService.publish(id, null, OWNER_ID);
         surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("随机排序").setContent(buildSchema()), OWNER_ID);
         // 断言：版本快照不受草稿影响
         SurveySchema content = getVersion(id, version).getContent();
@@ -1081,7 +1143,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         Long id = createSurvey(buildSurvey());
 
         // 调用：同时发布 4 次
-        List<Throwable> errors = SurveySubmitTestData.runConcurrently(4, index -> surveyService.publish(id, OWNER_ID));
+        List<Throwable> errors = SurveySubmitTestData.runConcurrently(4, index -> surveyService.publish(id, null, OWNER_ID));
         // 断言：只有 1 次成功，其余被拦截
         assertEquals(3, errors.size());
         errors.forEach(error -> assertTrue(SetUtils.asSet(SURVEY_STATUS_ERROR.getCode(), SURVEY_NO_UNPUBLISHED_CHANGE.getCode())
@@ -1098,22 +1160,58 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         // mock 数据：读取问卷后，已被其它请求首次发布
         Long id = createSurvey(buildSurvey());
         SurveyDO oldSurvey = surveyMapper.selectById(id);
-        surveyService.publish(id, OWNER_ID);
+        surveyService.publish(id, null, OWNER_ID);
         // mock 方法：返回发布前读取的问卷
         doReturn(oldSurvey).when(permissionService).validateSurveyWritable(id, OWNER_ID);
 
         // 调用，并断言异常
-        assertServiceException(() -> surveyService.publish(id, OWNER_ID), SURVEY_STATUS_ERROR);
+        assertServiceException(() -> surveyService.publish(id, null, OWNER_ID), SURVEY_STATUS_ERROR);
         // 断言：写入的版本已回滚
         assertEquals(1, versionMapper.selectCount(SurveyVersionDO::getSurveyId, id));
         assertEquals(1, surveyMapper.selectById(id).getVersion());
     }
 
     @Test
+    public void testPublish_draftRevision() {
+        // mock 数据：修订号 0 的草稿已被他人修改
+        Long id = createSurvey(buildSurvey());
+        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("他人的标题")
+                .setContent(buildSchema()).setDraftRevision(0), OWNER_ID);
+
+        // 调用，并断言异常：修订号已过期
+        assertServiceException(() -> surveyService.publish(id, 0, OWNER_ID), SURVEY_DRAFT_CONFLICT);
+        // 断言：没有产生版本
+        assertEquals(0, versionMapper.selectCount(SurveyVersionDO::getSurveyId, id));
+        assertEquals(SurveyStatusEnum.DRAFT.getStatus(), surveyMapper.selectById(id).getStatus());
+
+        // 调用，并断言：修订号一致时发布，且不改变修订号
+        assertEquals(1, surveyService.publish(id, 1, OWNER_ID));
+        assertEquals(1, surveyMapper.selectById(id).getDraftRevision());
+    }
+
+    @Test
+    public void testPublish_draftChangedDuringCheck() {
+        // mock 数据：读取问卷后，草稿被他人修改
+        Long id = createSurvey(buildSurvey());
+        SurveyDO oldSurvey = surveyMapper.selectById(id);
+        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("他人的标题")
+                .setContent(buildSchema()), OWNER_ID);
+        // mock 方法：返回修改前读取的问卷
+        doReturn(oldSurvey).when(permissionService).validateSurveyWritable(id, OWNER_ID);
+
+        // 调用，并断言异常：传入的修订号与读取时一致，写入前仍被拦截；没有传入时同样拦截
+        assertServiceException(() -> surveyService.publish(id, 0, OWNER_ID), SURVEY_DRAFT_CONFLICT);
+        assertServiceException(() -> surveyService.publish(id, null, OWNER_ID), SURVEY_DRAFT_CONFLICT);
+        // 断言：没有产生版本
+        assertEquals(0, versionMapper.selectCount(SurveyVersionDO::getSurveyId, id));
+        assertNull(surveyMapper.selectById(id).getVersion());
+    }
+
+    @Test
     public void testPublish_versionOrStatusChanged() {
         // mock 数据：已发布，并修改了草稿
         Long id = createSurvey(buildSurvey());
-        surveyService.publish(id, OWNER_ID);
+        surveyService.publish(id, null, OWNER_ID);
         surveyMapper.updateById(new SurveyDO().setId(id).setTitle("第二版"));
         SurveyDO oldSurvey = surveyMapper.selectById(id);
         // mock 方法：返回修改前读取的问卷
@@ -1121,7 +1219,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常：读取之后被暂停
         surveyMapper.updateById(new SurveyDO().setId(id).setStatus(SurveyStatusEnum.PAUSED.getStatus()));
-        assertServiceException(() -> surveyService.publish(id, OWNER_ID), SURVEY_STATUS_ERROR);
+        assertServiceException(() -> surveyService.publish(id, null, OWNER_ID), SURVEY_STATUS_ERROR);
         // 断言：写入的版本已回滚，保持暂停
         assertEquals(1, versionMapper.selectCount(SurveyVersionDO::getSurveyId, id));
         assertEquals(1, surveyMapper.selectById(id).getVersion());
@@ -1129,7 +1227,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常：读取之后线上版本已变化
         surveyMapper.updateById(new SurveyDO().setId(id).setStatus(SurveyStatusEnum.COLLECTING.getStatus()).setVersion(9));
-        assertServiceException(() -> surveyService.publish(id, OWNER_ID), SURVEY_STATUS_ERROR);
+        assertServiceException(() -> surveyService.publish(id, null, OWNER_ID), SURVEY_STATUS_ERROR);
         // 断言：写入的版本已回滚
         assertEquals(1, versionMapper.selectCount(SurveyVersionDO::getSurveyId, id));
         assertEquals(9, surveyMapper.selectById(id).getVersion());
@@ -1145,7 +1243,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         surveyMapper.updateById(new SurveyDO().setId(id).setVersion(1).setTitle("最新版本"));
 
         // 调用，并断言异常：与最新一条一致，没有未发布的修改
-        assertServiceException(() -> surveyService.publish(id, OWNER_ID), SURVEY_NO_UNPUBLISHED_CHANGE);
+        assertServiceException(() -> surveyService.publish(id, null, OWNER_ID), SURVEY_NO_UNPUBLISHED_CHANGE);
     }
 
     @Test
@@ -1188,24 +1286,24 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     public void testPublish_noUnpublishedChange() {
         // mock 数据：已发布，之后只修改了立即生效的投放设置
         Long id = createSurvey(buildSurvey());
-        surveyService.publish(id, OWNER_ID);
+        surveyService.publish(id, null, OWNER_ID);
         surveyMapper.updateById(new SurveyDO().setId(id)
                 .setCollect(new SurveyDO.Collect().setOwnerMailEnabled(true)));
 
         // 调用，并断言异常
-        assertServiceException(() -> surveyService.publish(id, OWNER_ID), SURVEY_NO_UNPUBLISHED_CHANGE);
+        assertServiceException(() -> surveyService.publish(id, null, OWNER_ID), SURVEY_NO_UNPUBLISHED_CHANGE);
         // 断言：没有产生新版本
         assertEquals(1, versionMapper.selectCount());
         assertTrue(surveyService.getUnpublishedChangeSurveyIds(Collections.singleton(id)).isEmpty());
 
         // mock 数据：只修改标题的大小写
         surveyMapper.updateById(new SurveyDO().setId(id).setTitle("Survey"));
-        surveyService.publish(id, OWNER_ID);
+        surveyService.publish(id, null, OWNER_ID);
         surveyMapper.updateById(new SurveyDO().setId(id).setTitle("SURVEY"));
 
         // 调用，并断言：算作未发布的修改
         assertEquals(Collections.singleton(id), surveyService.getUnpublishedChangeSurveyIds(Collections.singleton(id)));
-        assertEquals(3, surveyService.publish(id, OWNER_ID));
+        assertEquals(3, surveyService.publish(id, null, OWNER_ID));
     }
 
     @Test
@@ -1213,9 +1311,9 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         // mock 数据：尚未发布、已发布、发布后修改了匿名设置
         Long draftId = createSurvey(buildSurvey());
         Long publishedId = createSurvey(buildSurvey());
-        surveyService.publish(publishedId, OWNER_ID);
+        surveyService.publish(publishedId, null, OWNER_ID);
         Long changedId = createSurvey(buildSurvey());
-        surveyService.publish(changedId, OWNER_ID);
+        surveyService.publish(changedId, null, OWNER_ID);
         surveyMapper.updateById(new SurveyDO().setId(changedId).setAnonymous(true));
 
         // 调用，并断言
@@ -1230,7 +1328,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         Long id = createSurvey(buildSurvey().setStatus(SurveyStatusEnum.PAUSED.getStatus()));
 
         // 调用，并断言
-        surveyService.publish(id, OWNER_ID);
+        surveyService.publish(id, null, OWNER_ID);
         assertEquals(SurveyStatusEnum.PAUSED.getStatus(), surveyMapper.selectById(id).getStatus());
     }
 
@@ -1240,7 +1338,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         Long id = createSurvey(buildSurvey().setAccessMode(SurveyAccessModeEnum.PASSWORD.getMode()));
 
         // 调用，并断言异常
-        assertServiceException(() -> surveyService.publish(id, OWNER_ID),
+        assertServiceException(() -> surveyService.publish(id, null, OWNER_ID),
                 SURVEY_PUBLISH_CHECK_FAIL, "已选择密码访问，请设置访问密码");
     }
 
@@ -1257,7 +1355,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals("E05", errors.get(0).getCode());
 
         // 调用，并断言异常：发布时重新检查
-        assertServiceException(() -> surveyService.publish(id, OWNER_ID),
+        assertServiceException(() -> surveyService.publish(id, null, OWNER_ID),
                 SURVEY_PUBLISH_CHECK_FAIL, errors.get(0).getMessage());
         // 断言：没有产生版本
         assertEquals(0, versionMapper.selectCount());
@@ -1268,7 +1366,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     public void testCheckPublish_shape() {
         // mock 数据：发布后，同一题目由单选改为数字
         Long id = createSurvey(buildSurvey());
-        surveyService.publish(id, OWNER_ID);
+        surveyService.publish(id, null, OWNER_ID);
         SurveySchema schema = buildSchema().setLogicRules(Collections.emptyList());
         schema.getQuestions().set(0, new SurveyQuestion().setKey("q_1").setType("input_number").setTitle("人数"));
         surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("标题").setContent(schema), OWNER_ID);
@@ -1285,20 +1383,45 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     public void testRestoreDraft() {
         // mock 数据
         Long id = createSurvey(buildSurvey());
-        Integer version = surveyService.publish(id, OWNER_ID);
+        Integer version = surveyService.publish(id, null, OWNER_ID);
         SurveySchema schema = buildSchema();
         schema.getQuestions().get(0).setTitle("修改后");
         surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("修改后").setContent(schema), OWNER_ID);
 
         // 调用，并断言异常：版本不存在
-        assertServiceException(() -> surveyService.restoreDraft(id, version + 1, OWNER_ID), VERSION_NOT_EXISTS);
+        assertServiceException(() -> surveyService.restoreDraft(id, version + 1, null, OWNER_ID), VERSION_NOT_EXISTS);
 
         // 调用：恢复
-        surveyService.restoreDraft(id, version, OWNER_ID);
+        Integer draftRevision = surveyService.restoreDraft(id, version, null, OWNER_ID);
         // 断言
+        assertEquals(2, draftRevision);
         SurveyDO survey = surveyMapper.selectById(id);
+        assertEquals(draftRevision, survey.getDraftRevision());
         assertEquals("满意度调查", survey.getTitle());
         assertEquals("是否参加", survey.getContent().getQuestions().get(0).getTitle());
+    }
+
+    @Test
+    public void testRestoreDraft_conflict() {
+        // mock 数据：发布后，修订号 0 的草稿已被他人修改
+        Long id = createSurvey(buildSurvey());
+        Integer version = surveyService.publish(id, null, OWNER_ID);
+        SurveySchema schema = buildSchema();
+        schema.getQuestions().get(0).setTitle("他人的修改");
+        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("他人的标题")
+                .setContent(schema).setDraftRevision(0), OWNER_ID);
+
+        // 调用，并断言异常
+        assertServiceException(() -> surveyService.restoreDraft(id, version, 0, OWNER_ID), SURVEY_DRAFT_CONFLICT);
+        // 断言：没有覆盖他人的修改
+        SurveyDO survey = surveyMapper.selectById(id);
+        assertEquals(1, survey.getDraftRevision());
+        assertEquals("他人的标题", survey.getTitle());
+        assertEquals(schema, survey.getContent());
+
+        // 调用，并断言：修订号一致时恢复
+        assertEquals(2, surveyService.restoreDraft(id, version, 1, OWNER_ID));
+        assertEquals("满意度调查", surveyMapper.selectById(id).getTitle());
     }
 
     @Test
@@ -1547,7 +1670,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setQuestionKey("q_2").setMessage("第 2 题包含敏感词：刷单")), items);
 
         // 调用，并断言异常
-        assertServiceException(() -> surveyService.publish(id, OWNER_ID), SURVEY_PUBLISH_CHECK_FAIL, "第 2 题包含敏感词：刷单");
+        assertServiceException(() -> surveyService.publish(id, null, OWNER_ID), SURVEY_PUBLISH_CHECK_FAIL, "第 2 题包含敏感词：刷单");
         // 断言：没有产生版本
         assertEquals(0, versionMapper.selectCount());
 
@@ -1555,7 +1678,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         sensitiveWordService.updateSensitiveWord(buildSensitiveWordReqVO("刷单", CommonStatusEnum.DISABLE).setId(wordId));
         // 断言
         assertTrue(surveyService.checkPublish(id, OWNER_ID).isEmpty());
-        assertEquals(1, surveyService.publish(id, OWNER_ID));
+        assertEquals(1, surveyService.publish(id, null, OWNER_ID));
     }
 
     @Test
@@ -2064,6 +2187,10 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertFalse(content.getEvaluation().getEnabled());
         assertTrue(content.getEvaluation().getShowQuestionDetail());
         assertEquals(settingSurvey.getContent().getQuestions().size(), content.getQuestions().size());
+        // 断言：修订号加 1，修改前打开的设计器不能再覆盖
+        assertEquals(1, getSurvey().getDraftRevision());
+        assertServiceException(() -> surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(settingSurvey.getId())
+                .setTitle("标题").setContent(buildSchema()).setDraftRevision(0), OWNER_ID), SURVEY_DRAFT_CONFLICT);
     }
 
     @Test
