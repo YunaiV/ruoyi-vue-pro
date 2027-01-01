@@ -378,7 +378,7 @@ public class AjExcelSheetExpanderTest {
     static String resource(String name) {
         try (java.io.InputStream in = AjExcelSheetExpanderTest.class.getResourceAsStream("/ajreport/excel/" + name)) {
             assertNotNull(in, name);
-            return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            return new String(cn.hutool.core.io.IoUtil.readBytes(in), java.nio.charset.StandardCharsets.UTF_8);
         } catch (java.io.IOException ex) {
             throw new java.io.UncheckedIOException(ex);
         }
