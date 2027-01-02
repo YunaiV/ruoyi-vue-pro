@@ -127,9 +127,9 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
                 .setFrontType(CodegenFrontTypeEnum.VUE3_ADMIN_UNIAPP_WOT.getType())
                 .setSubJoinColumnId(100L).setSubJoinMany(true);
         List<CodegenColumnDO> contactColumns = getColumnList("contact");
-        contactColumns.stream().filter(CodegenColumnDO::getPrimaryKey).findFirst().orElseThrow(IllegalStateException::new).setJavaType("String");
+        contactColumns.stream().filter(CodegenColumnDO::getPrimaryKey).findFirst().orElseThrow(AssertionError::new).setJavaType("String");
         contactColumns.stream().filter(column -> ObjUtil.equals(column.getId(), 100L))
-                .findFirst().orElseThrow(IllegalStateException::new).setJavaType("String");
+                .findFirst().orElseThrow(AssertionError::new).setJavaType("String");
 
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, columns,

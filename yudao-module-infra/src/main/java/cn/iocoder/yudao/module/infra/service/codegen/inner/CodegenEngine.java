@@ -7,7 +7,6 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.template.TemplateConfig;
 import cn.hutool.extra.template.TemplateEngine;
 import cn.hutool.extra.template.engine.velocity.VelocityEngine;
-import cn.hutool.system.SystemUtil;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum;
 import cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil;
@@ -35,14 +34,12 @@ import cn.iocoder.yudao.module.infra.enums.codegen.CodegenTemplateTypeEnum;
 import cn.iocoder.yudao.module.infra.enums.codegen.CodegenVOTypeEnum;
 import cn.iocoder.yudao.module.infra.framework.codegen.config.CodegenProperties;
 import com.baomidou.mybatisplus.annotation.DbType;
-import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableTable;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Table;
 import lombok.Setter;
 import org.springframework.stereotype.Component;
-import org.springframework.util.ClassUtils;
 
 import javax.annotation.PostConstruct;
 import javax.annotation.Resource;
@@ -308,22 +305,10 @@ public class CodegenEngine {
     private CodegenProperties codegenProperties;
 
     /**
-     * 是否使用 jakarta 包，用于解决 Spring Boot 2.X 和 3.X 的兼容性问题
-     *
-     * true  - 使用 javax.validation.constraints.*
-     * false - 使用 javax.validation.constraints.*
+     * 模板 Helper，其中的能力特征用于解决 Spring Boot 2.X、3.X、4.X，以及 Boot、Cloud 的兼容性问题
      */
     @Setter // 允许设置的原因，是因为单测需要手动改变
-    private Boolean jakartaEnable;
-
-    /**
-     * 是否为 yudao-cloud 项目，用于解决 Boot 和 Cloud 的 api 模块兼容性问题
-     *
-     * true  - 需要有 yudao-module-xxx-api 模块
-     * false - 不需要有，使用 api、enum 包即可
-     */
-    @Setter
-    private Boolean cloudEnable;
+    private CodegenHelper codegenHelper = new CodegenHelper();
 
     /**
      * 模板引擎，由 hutool 实现
@@ -339,12 +324,6 @@ public class CodegenEngine {
         TemplateConfig config = new TemplateConfig();
         config.setResourceMode(TemplateConfig.ResourceMode.CLASSPATH);
         this.templateEngine = new VelocityEngine(config);
-        // 设置 javaxEnable，按照是否使用 JDK17 来判断
-        this.jakartaEnable = SystemUtil.getJavaInfo().getVersionFloat() >= 17
-                && ClassUtils.isPresent("javax.annotation.Resource", ClassUtils.getDefaultClassLoader());
-        // 设置 cloudEnable，按照是否使用 Spring Cloud 来判断
-        this.cloudEnable = ClassUtils.isPresent("cn.iocoder.yudao.module.infra.framework.rpc.config.RpcConfiguration",
-                ClassUtils.getDefaultClassLoader());
     }
 
     @PostConstruct
@@ -354,7 +333,9 @@ public class CodegenEngine {
         globalBindingMap.put("basePackage", codegenProperties.getBasePackage());
         globalBindingMap.put("baseFrameworkPackage", codegenProperties.getBasePackage()
                 + '.' + "framework"); // 用于后续获取测试类的 package 地址
-        globalBindingMap.put("jakartaPackage", jakartaEnable ? "jakarta" : "javax");
+        // 能力特征：模板只读取能力，不判断 JDK 版本、项目目录
+        globalBindingMap.put("jakartaPackage", codegenHelper.getAnnotationPackage());
+        // 生成选项
         globalBindingMap.put("voType", codegenProperties.getVoType());
         globalBindingMap.put("deleteBatchEnable", codegenProperties.getDeleteBatchEnable());
         globalBindingMap.put("importEnable", Boolean.TRUE.equals(codegenProperties.getImportEnable()));
@@ -381,9 +362,8 @@ public class CodegenEngine {
         globalBindingMap.put("OperateTypeEnumClassName", OperateTypeEnum.class.getName());
         globalBindingMap.put("BeanUtils", BeanUtils.class.getName());
         globalBindingMap.put("CollectionUtilsClassName", CollectionUtils.class.getName());
-        // 模板 Helper：集合（多选）字段等通用逻辑
-        globalBindingMap.put("codegenHelper", new CodegenHelper());
-        globalBindingMap.put("JacksonTypeHandlerClassName", JacksonTypeHandler.class.getName());
+        // 模板 Helper：集合（多选）字段、能力特征等通用逻辑
+        globalBindingMap.put("codegenHelper", codegenHelper);
         globalBindingMap.put("JsonUtilsClassName", JsonUtils.class.getName());
     }
 
@@ -713,7 +693,7 @@ public class CodegenEngine {
         templates.putAll(SERVER_TEMPLATES);
         templates.putAll(FRONT_TEMPLATES.row(frontType));
         // 如果是 Boot 项目，则不使用 api/server 模块
-        if (Boolean.FALSE.equals(cloudEnable)) {
+        if (codegenHelper.isBoot()) {
             SERVER_TEMPLATES.forEach((templatePath, filePath) -> {
                 filePath = StrUtil.replace(filePath, "/yudao-module-${table.moduleName}-api", "");
                 filePath = StrUtil.replace(filePath, "/yudao-module-${table.moduleName}-server", "");

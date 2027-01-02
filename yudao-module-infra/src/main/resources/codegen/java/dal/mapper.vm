@@ -100,7 +100,7 @@ public interface ${table.className}Mapper extends BaseMapperX<${table.className}
     /**
      * 构建集合字段“包含该元素”的查询条件
      *
-     * 集合字段通过 JacksonTypeHandler 存储为 JSON 数组字符串，例如说 ["a","b"]、[1,2]，所以按照元素的边界匹配
+     * 集合字段通过 ${codegenHelper.jacksonTypeHandlerSimpleClassName} 存储为 JSON 数组字符串，例如说 ["a","b"]、[1,2]，所以按照元素的边界匹配
      */
     static Consumer<LambdaQueryWrapper<${table.className}DO>> jsonArrayContains(SFunction<${table.className}DO, ?> column, Object value) {
         String json = JsonUtils.toJsonString(value);

@@ -249,7 +249,7 @@ export function get${subSimpleClassName}Page(params: PageParam & { ${subJoinColu
 /** 查询${subTable.classComment}列表 */
 export function get${subSimpleClassName}ListBy${SubJoinColumnName}(${subJoinColumn.javaField}: ${subJoinTsType}) {
   return requestClient.get<${subSimpleClassName}[]>(
-    `${baseURL}/${subSimpleClassName_strikeCase}/list-by-${subJoinColumn_strikeCase}?${subJoinColumn.javaField}=${${subJoinColumn.javaField}}`,
+    `${baseURL}/${subSimpleClassName_strikeCase}/list-by-${subJoinColumn_strikeCase}?${subJoinColumn.javaField}=#[[${]]#${subJoinColumn.javaField}}`,
   );
 }
 #else
@@ -257,7 +257,7 @@ export function get${subSimpleClassName}ListBy${SubJoinColumnName}(${subJoinColu
 /** 查询${subTable.classComment} */
 export function get${subSimpleClassName}By${SubJoinColumnName}(${subJoinColumn.javaField}: ${subJoinTsType}) {
   return requestClient.get<null | ${subSimpleClassName}>(
-    `${baseURL}/${subSimpleClassName_strikeCase}/get-by-${subJoinColumn_strikeCase}?${subJoinColumn.javaField}=${${subJoinColumn.javaField}}`,
+    `${baseURL}/${subSimpleClassName_strikeCase}/get-by-${subJoinColumn_strikeCase}?${subJoinColumn.javaField}=#[[${]]#${subJoinColumn.javaField}}`,
   );
 }
 #end
