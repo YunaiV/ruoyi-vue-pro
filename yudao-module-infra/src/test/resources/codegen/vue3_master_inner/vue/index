@@ -78,8 +78,9 @@ async function handleDelete(id: number) {
   } catch {}
 }
 
-/** 记录勾选的学生编号 */
 const checkedIds = ref<number[]>([])
+
+/** 记录勾选的学生编号 */
 function handleRowCheckboxChange(records: InfraStudentRespVO[]) {
   checkedIds.value = records.map((item) => item.id!)
 }

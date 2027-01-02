@@ -70,7 +70,9 @@ async function getDetail() {
 #else
   const id = props.id
 #end
-  if (!id || deleting.value) return
+  if (!id || deleting.value) {
+    return
+  }
   try {
     toast.loading('加载中...')
     detailData.value = (await get${simpleClassName}(id)) ?? undefined
@@ -94,7 +96,9 @@ function handleEdit() {
 #else
   const id = props.id
 #end
-  if (!id) return
+  if (!id) {
+    return
+  }
   uni.navigateTo({
     url: `/pages-${frontModuleName}/${frontBusinessName}/form/index?id=#[[${]]#id#[[}]]#`,
   })
@@ -107,7 +111,9 @@ async function handleDelete() {
 #else
   const id = props.id
 #end
-  if (!id) return
+  if (!id) {
+    return
+  }
   try {
     await dialog.confirm({
       title: '提示',

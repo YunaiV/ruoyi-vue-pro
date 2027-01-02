@@ -3,15 +3,23 @@ package cn.iocoder.yudao.codegen.runtime;
 import org.junit.jupiter.engine.JupiterTestEngine;
 import org.junit.platform.engine.*;
 import org.junit.platform.engine.discovery.DiscoverySelectors;
-import org.junit.platform.engine.support.store.NamespacedHierarchicalStore;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.function.BiFunction;
 
+/**
+ * 执行生成的单测。所有项目共用这份源码，JUnit Platform 1.8、1.12、6.0 的接口差异通过反射识别：
+ * 1. 输出目录：1.12 为 OutputDirectoryProvider，6.0 为 OutputDirectoryCreator，更早的版本没有
+ * 2. 执行请求：更早的版本使用构造方法，之后使用静态方法 create，并逐步增加输出目录、存储、取消令牌参数
+ */
 public class GeneratedTestRunner implements BiFunction<Class<?>, Path, List<String>> {
 
     @Override
@@ -22,23 +30,9 @@ public class GeneratedTestRunner implements BiFunction<Class<?>, Path, List<Stri
             @SuppressWarnings("deprecation") public int size() { return 0; }
             public Set<String> keySet() { return Collections.emptySet(); }
         };
-        OutputDirectoryCreator outputDirectoryCreator = new OutputDirectoryCreator() {
-            public Path getRootDirectory() { return outputDir; }
-            public Path createOutputDirectory(TestDescriptor descriptor) throws java.io.IOException {
-                return Files.createDirectories(outputDir.resolve(Integer.toHexString(descriptor.getUniqueId().hashCode())));
-            }
-        };
-        EngineDiscoveryRequest request = new EngineDiscoveryRequest() {
-            public <T extends DiscoverySelector> List<T> getSelectorsByType(Class<T> type) {
-                DiscoverySelector selector = DiscoverySelectors.selectClass(testClass);
-                return type.isInstance(selector) ? Collections.singletonList(type.cast(selector)) : Collections.emptyList();
-            }
-            public <T extends DiscoveryFilter<?>> List<T> getFiltersByType(Class<T> type) { return Collections.emptyList(); }
-            public ConfigurationParameters getConfigurationParameters() { return parameters; }
-            public OutputDirectoryCreator getOutputDirectoryCreator() { return outputDirectoryCreator; }
-        };
         JupiterTestEngine engine = new JupiterTestEngine();
-        TestDescriptor root = engine.discover(request, UniqueId.forEngine(engine.getId()));
+        TestDescriptor root = engine.discover(createDiscoveryRequest(testClass, parameters, outputDir),
+                UniqueId.forEngine(engine.getId()));
         List<String> results = new ArrayList<>();
         EngineExecutionListener listener = new EngineExecutionListener() {
             public void executionSkipped(TestDescriptor descriptor, String reason) {
@@ -51,9 +45,93 @@ public class GeneratedTestRunner implements BiFunction<Class<?>, Path, List<Stri
                 }
             }
         };
-        engine.execute(ExecutionRequest.create(root, listener, parameters, outputDirectoryCreator,
-                new NamespacedHierarchicalStore<>(new NamespacedHierarchicalStore<>(null)), CancellationToken.disabled()));
+        try {
+            engine.execute(createExecutionRequest(root, listener, parameters, outputDir));
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("不支持当前的 JUnit Platform 版本", e);
+        }
         return results;
+    }
+
+    private static EngineDiscoveryRequest createDiscoveryRequest(Class<?> testClass, ConfigurationParameters parameters,
+                                                                 Path outputDir) {
+        return createProxy(EngineDiscoveryRequest.class, (proxy, method, args) -> {
+            switch (method.getName()) {
+                case "getSelectorsByType":
+                    DiscoverySelector selector = DiscoverySelectors.selectClass(testClass);
+                    return ((Class<?>) args[0]).isInstance(selector)
+                            ? Collections.singletonList(selector) : Collections.emptyList();
+                case "getFiltersByType":
+                    return Collections.emptyList();
+                case "getConfigurationParameters":
+                    return parameters;
+                case "getDiscoveryListener":
+                    return EngineDiscoveryListener.NOOP;
+                case "getOutputDirectoryProvider":
+                case "getOutputDirectoryCreator":
+                    return createOutputDirectory(method.getReturnType(), outputDir);
+                default:
+                    throw new UnsupportedOperationException(method.toString());
+            }
+        });
+    }
+
+    private static ExecutionRequest createExecutionRequest(TestDescriptor root, EngineExecutionListener listener,
+                                                           ConfigurationParameters parameters, Path outputDir)
+            throws ReflectiveOperationException {
+        // 优先使用参数最多的静态方法 create，没有时使用构造方法
+        Optional<Method> create = Arrays.stream(ExecutionRequest.class.getMethods())
+                .filter(method -> method.getName().equals("create"))
+                .max(Comparator.comparingInt(Method::getParameterCount));
+        if (!create.isPresent()) {
+            Constructor<ExecutionRequest> constructor = ExecutionRequest.class.getConstructor(
+                    TestDescriptor.class, EngineExecutionListener.class, ConfigurationParameters.class);
+            return constructor.newInstance(root, listener, parameters);
+        }
+        Class<?>[] types = create.get().getParameterTypes();
+        Object[] args = new Object[types.length];
+        for (int i = 0; i < types.length; i++) {
+            switch (types[i].getSimpleName()) {
+                case "TestDescriptor":
+                    args[i] = root;
+                    break;
+                case "EngineExecutionListener":
+                    args[i] = listener;
+                    break;
+                case "ConfigurationParameters":
+                    args[i] = parameters;
+                    break;
+                case "NamespacedHierarchicalStore":
+                    // 和 Launcher 一致：请求级存储的父级是会话级存储
+                    Constructor<?> constructor = types[i].getConstructor(types[i]);
+                    args[i] = constructor.newInstance(constructor.newInstance((Object) null));
+                    break;
+                case "CancellationToken":
+                    args[i] = types[i].getMethod("disabled").invoke(null);
+                    break;
+                default:
+                    args[i] = createOutputDirectory(types[i], outputDir);
+            }
+        }
+        return (ExecutionRequest) create.get().invoke(null, args);
+    }
+
+    private static Object createOutputDirectory(Class<?> type, Path outputDir) {
+        return createProxy(type, (proxy, method, args) -> {
+            switch (method.getName()) {
+                case "getRootDirectory":
+                    return outputDir;
+                case "createOutputDirectory":
+                    return Files.createDirectories(outputDir.resolve(
+                            Integer.toHexString(((TestDescriptor) args[0]).getUniqueId().hashCode())));
+                default:
+                    throw new UnsupportedOperationException(method.toString());
+            }
+        });
+    }
+
+    private static <T> T createProxy(Class<T> type, InvocationHandler handler) {
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, handler));
     }
 
     private static String stackTrace(Throwable throwable) {

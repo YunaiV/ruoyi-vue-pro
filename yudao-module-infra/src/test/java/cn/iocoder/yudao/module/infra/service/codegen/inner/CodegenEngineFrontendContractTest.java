@@ -254,7 +254,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
                 + "        studentTeacherFormRef.value!.load(data.id),"));
         String teacherForm = findFile(result, "/student-teacher-form.vue");
         // 断言：一对一子表查不到时保留空表单，不把 null 写进表单数据
-        assertTrue(teacherForm.contains("if (!data) return;"));
+        assertTrue(Pattern.compile("if \\(!data\\) \\{\\s+return;\\s+}").matcher(teacherForm).find());
         assertFalse(parentForm.contains("TODO 列表值校验"));
         // 断言：父表单等待各子表校验，一对多按 boolean、一对一按 Promise<boolean> 或 reject 拦截并切到对应页签
         if (frontType.name().endsWith("SCHEMA")) {
@@ -406,14 +406,14 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         // 断言：没有主表时，子表清空旧数据；schema 的分页查询仍返回分页结构
         String list = findFile(result, "/student-contact-list.vue");
         if (frontType.name().endsWith("SCHEMA")) {
-            assertTrue(list.contains("return { list: [], total: 0 };"));
+            assertTrue(Pattern.compile("return \\{\\s+list: \\[],\\s+total: 0,\\s+};").matcher(list).find(), list);
         } else {
             assertTrue(list.contains("list.value = [];\n      total.value = 0;"));
             // 断言：general 的 ERP 子表单不在实例为空时跳过校验，ele 按 validate 回调入口的结果拦截
             String form = findFile(result, "/student-contact-form.vue");
             assertFalse(form.contains("?.validate()"), form);
             assertTrue(form.contains(frontType == CodegenFrontTypeEnum.VUE3_VBEN5_EP_GENERAL
-                    ? "const valid = await formRef.value!.validate(() => undefined);\n      if (!valid) return;"
+                    ? "const valid = await formRef.value!.validate(() => undefined);\n      if (!valid) {\n        return;\n      }"
                     : "await formRef.value!.validate();"), form);
         }
     }
@@ -788,7 +788,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         assertTrue(api.contains("params: InfraStudentPageReqVO"));
         String list = result.entrySet().stream()
                 .filter(entry -> entry.getKey().endsWith("/index.vue") && entry.getValue().contains("<z-paging"))
-                .findFirst().orElseThrow().getValue();
+                .findFirst().get().getValue();
         assertTrue(list.contains("completeByTotal(data.list, data.total)"));
         assertTrue(list.contains("complete(false)"));
         assertTrue(list.contains("uni.$off("));
@@ -1075,8 +1075,8 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         assertTrue(form.contains("// 校验表单"));
         // 断言：schema 表单按 Vben 表单 API 返回值判断；general 的 ele 用 validate 回调入口取 boolean，
         // antd 系沿用组件库 validate 的抛错中断；实例不用 ?. 跳过校验
-        assertTrue(form.contains(schema ? "const { valid } = await formApi.validate();\n    if (!valid) return;"
-                : ele ? "const valid = await formRef.value!.validate(() => undefined);\n    if (!valid) return;"
+        assertTrue(form.contains(schema ? "const { valid } = await formApi.validate();\n    if (!valid) {\n      return;\n    }"
+                : ele ? "const valid = await formRef.value!.validate(() => undefined);\n    if (!valid) {\n      return;\n    }"
                 : "await formRef.value!.validate();"));
         assertFalse(form.contains("formRef.value?.validate()"), "主表单不能在实例为空时跳过校验");
         assertTrue(form.contains("// 提交请求"));

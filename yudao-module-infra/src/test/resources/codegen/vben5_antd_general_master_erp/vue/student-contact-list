@@ -23,9 +23,9 @@ const props = defineProps<{
   studentId?: number // 学生编号（主表的关联字段）
 }>()
 
-const loading = ref(true) // 列表的加载中
-const list = ref<StudentContact[]>([]) // 列表的数据
-const total = ref(0) // 列表的总页数
+const loading = ref(true)
+const list = ref<StudentContact[]>([])
+const total = ref(0)
 const queryParams = reactive({
   pageNo: 1,
   pageSize: 10,
@@ -102,7 +102,7 @@ async function handleDeleteBatch() {
   }
 }
 
-const checkedIds = ref<number[]>([]); // 勾选的学生联系人编号
+const checkedIds = ref<number[]>([]);
 
 /** 记录勾选的学生联系人编号 */
 function handleRowCheckboxChange({
@@ -124,7 +124,6 @@ watch(
   },
 );
 
-/** 初始化 */
 const { tableToolbarRef, tableRef } = useTableToolbar();
 function setTableToolbarRef(el: any) {
   tableToolbarRef.value = el;
@@ -132,6 +131,8 @@ function setTableToolbarRef(el: any) {
 function setTableRef(el: any) {
   tableRef.value = el;
 }
+
+/** 初始化 */
 onMounted(handleRefresh);
 </script>
 

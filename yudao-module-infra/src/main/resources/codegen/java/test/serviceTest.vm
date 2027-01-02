@@ -56,7 +56,6 @@ public class ${table.className}ServiceImplTest extends BaseDbUnitTest {
         // 断言：落库的属性与请求一致
         ${table.className}DO ${classNameVar} = ${classNameVar}Mapper.selectById(${classNameVar}Id);
 #if ($voType == 20)
-        // DO 模式下，数据库的时间精度可能低于自动填充的时间精度
         assertPojoEquals(createReqVO, ${classNameVar}, "id", "createTime", "updateTime");
 #else
         assertPojoEquals(createReqVO, ${classNameVar}, "id");

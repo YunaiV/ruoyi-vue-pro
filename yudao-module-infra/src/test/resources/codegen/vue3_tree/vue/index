@@ -77,14 +77,17 @@ async function handleExport() {
   }
 }
 
-/** 展开或折叠全部分类 */
 const tableRef = ref<TableInstance>()
 const isExpandAll = ref(true) // 是否展开，默认全部展开
+
+/** 展开或折叠全部分类 */
 function handleToggleExpandAll() {
   isExpandAll.value = !isExpandAll.value
   // 逐个切换父节点，不重建表格
   eachTree(list.value, (row: InfraCategoryRespVO) => {
-    if (!row.children?.length) return
+    if (!row.children?.length) {
+      return
+    }
     tableRef.value?.toggleRowExpansion(row, isExpandAll.value)
   })
 }

@@ -7,25 +7,24 @@ import { ref, h, reactive, onMounted } from 'vue';
 import { confirm, ContentWrap, Page, useVbenModal } from '@vben/common-ui';
 import { DICT_TYPE } from '@vben/constants';
 import { getBoolDictOptions, getIntDictOptions } from '@vben/hooks';
-import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
-import { cloneDeep, download, formatDateTime } from '@vben/utils';
-import { ElButton, ElMessage, ElLoading, ElTabs, ElTabPane, ElPagination, ElForm, ElFormItem, ElDatePicker, ElSelect, ElOption, ElInput } from 'element-plus';
-import StudentForm from './modules/form.vue';
 import { Download, Plus, Trash2 } from '@vben/icons';
+import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
+import { cloneDeep, download, formatDateTime, isEmpty } from '@vben/utils';
+import { ElButton, ElMessage, ElLoading, ElTabs, ElTabPane, ElPagination, ElForm, ElFormItem, ElDatePicker, ElSelect, ElOption, ElInput } from 'element-plus';
+
 import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
-
-    import StudentContactList from './modules/student-contact-list.vue'
-    import StudentTeacherList from './modules/student-teacher-list.vue'
-
-import { $t } from '#/locales';
-import { isEmpty } from '@vben/utils';
 import { getStudentPage, deleteStudent, deleteStudentList, exportStudent } from '#/api/infra/demo';
+import { $t } from '#/locales';
+
+import StudentForm from './modules/form.vue';
+import StudentContactList from './modules/student-contact-list.vue';
+import StudentTeacherList from './modules/student-teacher-list.vue';
 
 const subTabsName = ref('studentContact')
 const selectStudent = ref<InfraStudentRespVO>();
-const loading = ref(true) // 列表的加载中
-const list = ref<InfraStudentRespVO[]>([]) // 列表的数据
-const total = ref(0) // 列表的总页数
+const loading = ref(true)
+const list = ref<InfraStudentRespVO[]>([])
+const total = ref(0)
 const queryParams = reactive({
   pageNo: 1,
   pageSize: 10,
@@ -35,8 +34,8 @@ const queryParams = reactive({
         enabled: undefined,
         createTime: undefined,
 })
-const queryFormRef = ref() // 搜索的表单
-const exportLoading = ref(false) // 导出的加载中
+const queryFormRef = ref()
+const exportLoading = ref(false)
 const checkedIds = ref<number[]>([])
 
 const [FormModal, formModalApi] = useVbenModal({
@@ -153,7 +152,6 @@ function handleCellClick({ row }: { row: InfraStudentRespVO }) {
   selectStudent.value = row
 }
 
-/** 初始化 */
 const { hiddenSearchBar, tableToolbarRef, tableRef } = useTableToolbar();
 function setTableToolbarRef(el: any) {
   tableToolbarRef.value = el;
@@ -161,6 +159,8 @@ function setTableToolbarRef(el: any) {
 function setTableRef(el: any) {
   tableRef.value = el;
 }
+
+/** 初始化 */
 onMounted(handleRefresh);
 </script>
 

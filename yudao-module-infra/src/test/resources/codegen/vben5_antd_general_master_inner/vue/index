@@ -7,27 +7,27 @@ import { ref, h, reactive, onMounted } from 'vue';
 import { confirm, Page, useVbenModal } from '@vben/common-ui';
 import { DICT_TYPE } from '@vben/constants';
 import { getBoolDictOptions, getIntDictOptions } from '@vben/hooks';
+import { Download, Plus, Trash2 } from '@vben/icons';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
 import { cloneDeep, download, formatDateTime, isEmpty } from '@vben/utils';
 import { Button, Card, message, Tabs, Pagination, Form, RangePicker, DatePicker, Select, Input } from 'ant-design-vue';
-import StudentForm from './modules/form.vue';
-import { Download, Plus, Trash2 } from '@vben/icons';
-import { DictTag } from '#/components/dict-tag';
+
 import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
+import { getStudentPage, deleteStudent, deleteStudentList, exportStudent } from '#/api/infra/demo';
+import { DictTag } from '#/components/dict-tag';
+import { $t } from '#/locales';
 import { getRangePickerDefaultProps } from '#/utils/rangePickerProps';
 
+import StudentForm from './modules/form.vue';
 import StudentContactList from './modules/student-contact-list.vue';
 import StudentTeacherList from './modules/student-teacher-list.vue';
 
-import { $t } from '#/locales';
-import { getStudentPage, deleteStudent, deleteStudentList, exportStudent } from '#/api/infra/demo';
-
 const subTabsName = ref('studentContact');
 
-const loading = ref(true) // 列表的加载中
-const list = ref<InfraStudentRespVO[]>([]) // 列表的数据
+const loading = ref(true)
+const list = ref<InfraStudentRespVO[]>([])
 
-const total = ref(0) // 列表的总页数
+const total = ref(0)
 const queryParams = reactive({
   pageNo: 1,
   pageSize: 10,
@@ -37,8 +37,8 @@ const queryParams = reactive({
         enabled: undefined,
         createTime: undefined,
 })
-const queryFormRef = ref() // 搜索的表单
-const exportLoading = ref(false) // 导出的加载中
+const queryFormRef = ref()
+const exportLoading = ref(false)
 
 /** 刷新列表 */
 async function handleRefresh() {
@@ -118,7 +118,7 @@ async function handleDeleteBatch() {
   }
 }
 
-const checkedIds = ref<number[]>([]); // 勾选的学生编号
+const checkedIds = ref<number[]>([]);
 
 /** 记录勾选的学生编号 */
 function handleRowCheckboxChange({
@@ -149,7 +149,6 @@ try {
 
 
 
-/** 初始化 */
 const { hiddenSearchBar, tableToolbarRef, tableRef } = useTableToolbar();
 function setTableToolbarRef(el: any) {
   tableToolbarRef.value = el;
@@ -157,6 +156,8 @@ function setTableToolbarRef(el: any) {
 function setTableRef(el: any) {
   tableRef.value = el;
 }
+
+/** 初始化 */
 onMounted(handleRefresh);
 </script>
 

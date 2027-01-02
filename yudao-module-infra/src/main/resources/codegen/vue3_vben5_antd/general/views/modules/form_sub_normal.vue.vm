@@ -8,6 +8,12 @@
 #set ($subFormColumns = $codegenHelper.excludeColumn($subColumns, $subJoinColumn))## 一对多、一对一都不渲染 join 字段：由主表编号带入，后端保存时写入
 #set ($hasRequiredColumn = $codegenHelper.hasFormRequiredColumn($codegenHelper.excludeColumn($subColumns, $subJoinColumn)))## 是否有必填字段（排除 join 字段）
 <script lang="ts" setup>
+#if ($subTable.subJoinMany)## 一对多
+import type { VxeTableInstance } from '#/adapter/vxe-table';
+#else
+import type { Rule } from 'ant-design-vue/es/form';
+
+#end
 import type { ${subSimpleClassName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 
 #if ($subTable.subJoinMany)## 一对多
@@ -29,12 +35,10 @@ import { Form#if ($codegenHelper.hasFormHtmlType($subFormColumns, "input")), Inp
 #end
 
 #if ($subTable.subJoinMany)## 一对多
-import type { VxeTableInstance } from '#/adapter/vxe-table';
 import { Plus } from "@vben/icons";
 import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
 import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 #else
-import type { Rule } from 'ant-design-vue/es/form';
 #if ($codegenHelper.hasFormHtmlType($subFormColumns, "editor"))
 import { Tinymce as RichTextarea } from '#/components/tinymce';
 #end
@@ -144,7 +148,9 @@ const rules: Record<string, Rule[]> = {
 /** 加载${subTable.classComment}，不存在时保留可编辑的空表单 */
 async function load(${subJoinColumn.javaField}: ${subJoinTsType}) {
   const data = await get${subSimpleClassName}By${SubJoinColumnName}(${subJoinColumn.javaField});
-  if (!data) return;
+  if (!data) {
+    return;
+  }
   formData.value = data;
 #foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
 #if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失

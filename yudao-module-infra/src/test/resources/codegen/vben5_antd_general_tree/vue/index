@@ -5,27 +5,27 @@ import type { InfraCategoryRespVO } from '#/api/infra/demo';
 import { ref, h, reactive, onMounted } from 'vue';
 
 import { confirm, Page, useVbenModal } from '@vben/common-ui';
+import { Download, Plus } from '@vben/icons';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
 import { cloneDeep, download, isEmpty } from '@vben/utils';
 import { Button, Card, message, Form, Select, Input } from 'ant-design-vue';
-import CategoryForm from './modules/form.vue';
-import { Download, Plus } from '@vben/icons';
-import { DictTag } from '#/components/dict-tag';
+
 import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
-
-
-import { $t } from '#/locales';
 import { getCategoryList, deleteCategory, exportCategory } from '#/api/infra/demo';
+import { DictTag } from '#/components/dict-tag';
+import { $t } from '#/locales';
+
+import CategoryForm from './modules/form.vue';
 
 
-const loading = ref(true) // 列表的加载中
+const loading = ref(true)
 const list = ref<any[]>([]) // 树列表的数据
 
 const queryParams = reactive({
         name: undefined,
 })
-const queryFormRef = ref() // 搜索的表单
-const exportLoading = ref(false) // 导出的加载中
+const queryFormRef = ref()
+const exportLoading = ref(false)
 
 /** 刷新列表 */
 async function handleRefresh() {
@@ -99,7 +99,6 @@ function handleToggleExpandAll() {
   tableRef.value?.setAllTreeExpand(isExpanded.value);
 }
 
-/** 初始化 */
 const { hiddenSearchBar, tableToolbarRef, tableRef } = useTableToolbar();
 function setTableToolbarRef(el: any) {
   tableToolbarRef.value = el;
@@ -107,6 +106,8 @@ function setTableToolbarRef(el: any) {
 function setTableRef(el: any) {
   tableRef.value = el;
 }
+
+/** 初始化 */
 onMounted(handleRefresh);
 </script>
 

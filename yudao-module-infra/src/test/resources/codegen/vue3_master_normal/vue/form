@@ -44,8 +44,7 @@ const formRules = reactive<FormRules>({
 })
 const formRef = ref<FormInstance>()
 
-/** 子表的表单 */
-const subTabsName = ref('studentContact')
+const subTabsName = ref('studentContact') // 当前子表页签
 const studentContactFormRef = ref<InstanceType<typeof StudentContactForm>>()
 const studentTeacherFormRef = ref<InstanceType<typeof StudentTeacherForm>>()
 
@@ -119,6 +118,7 @@ function resetForm() {
   formRef.value?.clearValidate()
 }
 
+/** 供父组件打开表单弹窗 */
 defineExpose({ open })
 </script>
 

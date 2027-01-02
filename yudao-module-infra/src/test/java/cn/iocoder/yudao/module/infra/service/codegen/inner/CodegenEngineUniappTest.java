@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.infra.service.codegen.inner;
 
-import cn.hutool.core.collection.ListUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
@@ -14,6 +13,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -61,7 +61,8 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         assertTrue(searchForm.contains(":columns=\"getBoolDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING)\""));
 
         // 调用，并断言：字符串字典
-        columns.stream().filter(column -> "sex".equals(column.getJavaField())).findFirst().orElseThrow()
+        columns.stream().filter(column -> "sex".equals(column.getJavaField())).findFirst()
+                .orElseThrow(AssertionError::new)
                 .setJavaType("String");
         result = codegenEngine.execute(DbType.MYSQL, table, columns, null, null);
         searchForm = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/modules/search-form.vue");
@@ -90,7 +91,8 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
                 .setFrontType(CodegenFrontTypeEnum.VUE3_ADMIN_UNIAPP_WOT.getType())
                 .setTemplateType(CodegenTemplateTypeEnum.ONE.getType());
         List<CodegenColumnDO> columns = getColumnList("student");
-        columns.stream().filter(column -> "memo".equals(column.getJavaField())).findFirst().orElseThrow()
+        columns.stream().filter(column -> "memo".equals(column.getJavaField())).findFirst()
+                .orElseThrow(AssertionError::new)
                 .setJavaType("Float").setHtmlType("input");
 
         // 调用
@@ -117,20 +119,21 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
                 .setFrontType(CodegenFrontTypeEnum.VUE3_ADMIN_UNIAPP_WOT.getType())
                 .setTemplateType(CodegenTemplateTypeEnum.MASTER_ERP.getType());
         List<CodegenColumnDO> columns = getColumnList("student");
-        columns.stream().filter(CodegenColumnDO::getPrimaryKey).findFirst().orElseThrow().setJavaType("String");
+        columns.stream().filter(CodegenColumnDO::getPrimaryKey).findFirst()
+                .orElseThrow(AssertionError::new).setJavaType("String");
         // 准备子表
         CodegenTableDO contactTable = getTable("contact")
                 .setTemplateType(CodegenTemplateTypeEnum.SUB.getType())
                 .setFrontType(CodegenFrontTypeEnum.VUE3_ADMIN_UNIAPP_WOT.getType())
                 .setSubJoinColumnId(100L).setSubJoinMany(true);
         List<CodegenColumnDO> contactColumns = getColumnList("contact");
-        contactColumns.stream().filter(CodegenColumnDO::getPrimaryKey).findFirst().orElseThrow().setJavaType("String");
+        contactColumns.stream().filter(CodegenColumnDO::getPrimaryKey).findFirst().orElseThrow(AssertionError::new).setJavaType("String");
         contactColumns.stream().filter(column -> ObjUtil.equals(column.getId(), 100L))
-                .findFirst().orElseThrow().setJavaType("String");
+                .findFirst().orElseThrow(AssertionError::new).setJavaType("String");
 
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, columns,
-                ListUtil.of(contactTable), ListUtil.of(contactColumns));
+                Collections.singletonList(contactTable), Collections.singletonList(contactColumns));
         // 断言
         String api = result.get("yudao-ui-admin-uniapp/src/api/infra/demo/index.ts");
         assertTrue(api.contains("return http.post<string>('/infra/student/create', data)"));
@@ -330,20 +333,20 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         assertFalse(index.contains("function reload"));
         assertFalse(form.contains("getTitle"));
         // 断言：表单入口编号，未传（微信小程序为 null）按新增；数字主键经过 parseId，0、空串或非法值返回上一页；字符串主键按原值使用
-        assertTrue(form.contains("  if (props.id == null) return\n"));
+        assertTrue(form.contains("  if (props.id == null) {\n    return\n  }\n"));
         assertFalse(form.contains("props.id === undefined"));
         if (stringPrimaryKey) {
-            assertTrue(form.contains("  const id = props.id\n  if (!id) return handleBack()\n"));
+            assertTrue(form.contains("  const id = props.id\n  if (!id) {\n    return handleBack()\n  }\n"));
             assertFalse(form.contains("parseId(props.id)"));
             assertFalse(detail.contains("parseId(props.id)"));
         } else {
-            assertTrue(form.contains("  const id = parseId(props.id)\n  if (!id) return handleBack()\n"));
+            assertTrue(form.contains("  const id = parseId(props.id)\n  if (!id) {\n    return handleBack()\n  }\n"));
             assertTrue(form.contains("import { parseId } from '@/utils/id'"));
             assertTrue(detail.contains("const id = parseId(props.id)"));
         }
         // 断言：先写入编号再加载详情，提交按已加载的编号判断新增或更新
         assertTrue(form.contains("  formData.value.id = id\n  formLoading.value = true\n"));
-        assertTrue(form.contains("if (props.id != null && !formData.value.id) return"));
+        assertTrue(form.contains("if (props.id != null && !formData.value.id) {\n    return\n  }"));
         assertFalse(form.contains("props.id !== undefined"));
         // 断言：详情查无记录时先提示再延迟返回，留出提示展示时间，也不回填空表单
         assertTrue(form.contains("    if (!data) {\n      toast.warning('记录不存在或已删除')\n"
@@ -400,8 +403,9 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
             assertEquals(3, StrUtil.count(detail, "hasAccessByCodes(['infra:student:delete'])"), detail);
             // ERP：子表表单未传编号（微信小程序为 null）按新增，仍要求带主表编号；提交同样按 null 判断
             String subForm = result.get(root + "student-contact/form/index.vue");
-            assertTrue(subForm.contains("  if (props.id == null) {\n    if (!formData.value.studentId) handleBack()\n    return\n  }\n"));
-            assertTrue(subForm.contains("if (props.id != null && !formData.value.id) return"));
+            assertTrue(subForm.contains("  if (props.id == null) {\n    if (!formData.value.studentId) {\n"
+                    + "      handleBack()\n    }\n    return\n  }\n"));
+            assertTrue(subForm.contains("if (props.id != null && !formData.value.id) {\n    return\n  }"));
             assertTrue(subForm.contains("    const data = await getStudentContact(id)\n    if (!data) {\n"
                     + "      toast.warning('记录不存在或已删除')\n      return delay(handleBack)\n    }\n"
                     + "    formData.value = data\n"), subForm);
@@ -410,7 +414,7 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
             assertEquals(1, StrUtil.count(subForm, "toast.warning('记录不存在或已删除')"), subForm);
             assertFalse(subForm.contains("uni.showToast"), subForm);
             assertFalse(subForm.contains("showRecordNotFound"), subForm);
-            assertFalse(subForm.contains("if (!data) return handleBack()"));
+            assertFalse(subForm.contains("if (!data) {\n      return handleBack()"));
         }
     }
 
@@ -441,7 +445,8 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
                 .setFrontType(CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS.getType())
                 .setTemplateType(templateType.getType());
         List<CodegenColumnDO> columns = getColumnList("student");
-        columns.stream().filter(column -> "memo".equals(column.getJavaField())).findFirst().orElseThrow()
+        columns.stream().filter(column -> "memo".equals(column.getJavaField())).findFirst()
+                .orElseThrow(AssertionError::new)
                 .setJavaField("items");
         // 准备一对多子表 Item，生成属性名 items
         CodegenTableDO itemTable = getTable("contact").setModuleName("crm").setClassName("CrmItem")
@@ -450,7 +455,7 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         // 调用并断言
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> codegenEngine.execute(DbType.MYSQL, table, columns,
-                        ListUtil.of(itemTable), ListUtil.of(getColumnList("contact"))));
+                        Collections.singletonList(itemTable), Collections.singletonList(getColumnList("contact"))));
         assertTrue(exception.getMessage().contains("主子表属性名(items)重复"));
     }
 
