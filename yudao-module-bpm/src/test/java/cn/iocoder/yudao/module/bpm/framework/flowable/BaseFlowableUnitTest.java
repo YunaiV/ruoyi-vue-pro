@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.bpm.framework.flowable;
 
+import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.bpm.dal.dataobject.definition.BpmProcessDefinitionInfoDO;
 import cn.iocoder.yudao.module.bpm.dal.redis.BpmProcessIdRedisDAO;
@@ -22,7 +23,6 @@ import cn.iocoder.yudao.module.bpm.service.task.BpmTaskUpdateServiceImpl;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
-import com.google.common.collect.ImmutableSet;
 import jakarta.annotation.Resource;
 import org.flowable.engine.RepositoryService;
 import org.flowable.spring.boot.ProcessEngineAutoConfiguration;
@@ -97,7 +97,7 @@ public abstract class BaseFlowableUnitTest {
         @Primary
         public BpmTaskCandidateInvoker bpmTaskCandidateInvoker() {
             BpmTaskCandidateInvoker invoker = mock(BpmTaskCandidateInvoker.class);
-            when(invoker.calculateUsersByTask(any())).thenReturn(ImmutableSet.of(1L));
+            when(invoker.calculateUsersByTask(any())).thenReturn(SetUtils.asSet(1L));
             return invoker;
         }
 
@@ -120,7 +120,7 @@ public abstract class BaseFlowableUnitTest {
     public void resetTaskCandidateInvoker() {
         // 默认：任务的审批人为用户 1
         reset(taskCandidateInvoker);
-        when(taskCandidateInvoker.calculateUsersByTask(any())).thenReturn(ImmutableSet.of(1L));
+        when(taskCandidateInvoker.calculateUsersByTask(any())).thenReturn(SetUtils.asSet(1L));
     }
 
     /**

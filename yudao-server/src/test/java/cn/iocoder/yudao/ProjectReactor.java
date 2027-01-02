@@ -214,7 +214,7 @@ public class ProjectReactor {
 
     private static String keepPomContent(String content, Pattern pattern, List<String> keeps) {
         Matcher matcher = pattern.matcher(content);
-        StringBuilder result = new StringBuilder();
+        StringBuffer result = new StringBuffer();
         while (matcher.find()) {
             matcher.appendReplacement(result, String.format(POM_KEEP_PLACEHOLDER, keeps.size()));
             keeps.add(matcher.group());

@@ -1,9 +1,9 @@
 package cn.iocoder.yudao.module.bpm.framework.flowable;
 
+import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
 import cn.iocoder.yudao.module.bpm.framework.flowable.core.behavior.BpmUserTaskActivityBehavior;
 import cn.iocoder.yudao.module.bpm.framework.flowable.core.util.FlowableUtils;
 import com.google.common.collect.ImmutableMap;
-import com.google.common.collect.ImmutableSet;
 import jakarta.annotation.Resource;
 import org.flowable.engine.RepositoryService;
 import org.flowable.engine.RuntimeService;
@@ -51,7 +51,7 @@ public class BpmUserTaskActivityBehaviorFlowableTest extends BaseFlowableUnitTes
     @Test
     public void testHandleAssignments_success() {
         // 准备参数：发起人为用户 1，审批人计算结果为用户 2
-        when(taskCandidateInvoker.calculateUsersByTask(any())).thenReturn(ImmutableSet.of(2L));
+        when(taskCandidateInvoker.calculateUsersByTask(any())).thenReturn(SetUtils.asSet(2L));
 
         // 调用
         String processInstanceId = startProcessInstance();
@@ -64,7 +64,7 @@ public class BpmUserTaskActivityBehaviorFlowableTest extends BaseFlowableUnitTes
     @Test
     public void testHandleAssignments_candidateEmpty() {
         // 准备参数：计算不到审批人
-        when(taskCandidateInvoker.calculateUsersByTask(any())).thenReturn(ImmutableSet.of());
+        when(taskCandidateInvoker.calculateUsersByTask(any())).thenReturn(SetUtils.asSet());
 
         // 调用
         String processInstanceId = startProcessInstance();
