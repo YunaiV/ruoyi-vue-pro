@@ -36,7 +36,7 @@ public class MesMdWorkstationWorkerDO extends BaseDO {
     /**
      * 岗位编号
      *
-     * 关联 system_post 的 id
+     * 关联 PostDO 的 id 字段
      */
     private Long postId;
     /**

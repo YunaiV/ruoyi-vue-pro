@@ -39,7 +39,7 @@ public class MemberUserDO extends TenantBaseDO {
     // ========== 账号信息 ==========
 
     /**
-     * 用户ID
+     * 用户编号
      */
     @TableId
     private Long id;
@@ -73,7 +73,7 @@ public class MemberUserDO extends TenantBaseDO {
      */
     private Integer registerTerminal;
     /**
-     * 最后登录IP
+     * 最后登录 IP
      */
     private String loginIp;
     /**

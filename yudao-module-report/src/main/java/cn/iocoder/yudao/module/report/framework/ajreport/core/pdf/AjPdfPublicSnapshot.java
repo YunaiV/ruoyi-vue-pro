@@ -75,27 +75,57 @@ public final class AjPdfPublicSnapshot {
 
     }
 
+    /**
+     * 页面尺寸的字段
+     */
     private static final Map<String, Object> PAGE_SIZE = spec("width", Kind.NUMBER, "height", Kind.NUMBER, "preset", Kind.STRING);
+    /**
+     * 图片裁剪框的字段
+     */
     private static final Map<String, Object> CROP_BOX = spec("left", Kind.NUMBER, "top", Kind.NUMBER,
             "width", Kind.NUMBER, "height", Kind.NUMBER);
+    /**
+     * 文档的字段
+     */
     private static final Map<String, Object> DOCUMENT = spec("pageSize", PAGE_SIZE, "margins", Kind.NUMBER_LIST);
+    /**
+     * 页面的字段
+     */
     private static final Map<String, Object> PAGE = spec("id", Kind.STRING, "pageSize", PAGE_SIZE,
             "backgroundColor", Kind.STRING, "rotation", Kind.NUMBER, "cropBox", CROP_BOX);
+    /**
+     * 元素位置与尺寸的字段
+     */
     private static final Map<String, Object> TRANSFORM = spec("left", Kind.NUMBER, "top", Kind.NUMBER, "width", Kind.NUMBER,
             "height", Kind.NUMBER, "angle", Kind.NUMBER, "flipX", Kind.BOOLEAN, "flipY", Kind.BOOLEAN);
+    /**
+     * 边框宽度的字段
+     */
     private static final Map<String, Object> BORDER_WIDTHS = spec("top", Kind.NUMBER, "right", Kind.NUMBER,
             "bottom", Kind.NUMBER, "left", Kind.NUMBER);
+    /**
+     * 元素样式的字段
+     */
     private static final Map<String, Object> STYLE = spec("fontFamily", Kind.STRING, "fontSize", Kind.NUMBER,
             "fontWeight", Kind.STRING, "italic", Kind.BOOLEAN, "underline", Kind.BOOLEAN, "strikethrough", Kind.BOOLEAN,
             "characterSpacing", Kind.NUMBER, "color", Kind.STRING, "backgroundColor", Kind.STRING, "borderColor", Kind.STRING,
             "borderWidth", Kind.NUMBER, "borderRadius", Kind.NUMBER, "textAlign", Kind.STRING, "verticalAlign", Kind.STRING,
             "lineHeight", Kind.NUMBER, "padding", Kind.NUMBER, "borderStyle", Kind.STRING, "borderWidths", BORDER_WIDTHS);
+    /**
+     * 富文本片段的字段
+     */
     private static final Map<String, Object> RICH_SPAN = spec("text", Kind.STRING, "bold", Kind.BOOLEAN, "italic", Kind.BOOLEAN,
             "color", Kind.STRING, "fontSize", Kind.NUMBER, "underline", Kind.BOOLEAN, "strikethrough", Kind.BOOLEAN,
             "code", Kind.BOOLEAN, "backgroundColor", Kind.STRING);
+    /**
+     * 表格列的字段
+     */
     private static final Map<String, Object> COLUMN = spec("header", Kind.STRING, "widthRatio", Kind.NUMBER,
             "align", Kind.STRING, "verticalAlign", Kind.STRING, "format", Kind.STRING, "decimals", Kind.NUMBER,
             "currencySymbol", Kind.STRING, "autoFitFontSize", Kind.BOOLEAN, "minFontSize", Kind.NUMBER);
+    /**
+     * 合并单元格的字段
+     */
     private static final Map<String, Object> MERGE = spec("row", Kind.NUMBER, "col", Kind.NUMBER,
             "rowSpan", Kind.NUMBER, "colSpan", Kind.NUMBER);
     /**

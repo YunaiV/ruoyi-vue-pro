@@ -44,7 +44,7 @@ public interface MesWmProductIssueDetailService {
     /**
      * 按行编号查询领料出库明细列表
      *
-     * @param lineId 行ID
+     * @param lineId 行 ID
      * @return 领料出库明细列表
      */
     List<MesWmProductIssueDetailDO> getProductIssueDetailListByLineId(Long lineId);

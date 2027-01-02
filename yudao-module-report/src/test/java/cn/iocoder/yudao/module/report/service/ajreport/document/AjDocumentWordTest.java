@@ -124,6 +124,9 @@ import static org.mockito.Mockito.*;
 @SpringExtensionConfig(useTestClassScopedExtensionContext = true)
 public class AjDocumentWordTest extends BaseDbUnitTest {
 
+    /**
+     * 本租户编号
+     */
     private static final Long TENANT_ID = 2L;
     /**
      * 另一个租户，跨租户用例用
@@ -135,6 +138,9 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
      */
     private static final int CONTENT_MAX_BYTES = (Integer) ReflectionTestUtils.getField(AjDocumentWordHandler.class, "CONTENT_MAX_BYTES");
 
+    /**
+     * 报表编码
+     */
     private static final String REPORT_CODE = "word_sales";
     /**
      * 报表类型：Word

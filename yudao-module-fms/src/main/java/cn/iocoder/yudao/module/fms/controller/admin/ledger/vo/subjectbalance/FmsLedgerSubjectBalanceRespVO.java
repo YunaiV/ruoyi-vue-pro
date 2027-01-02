@@ -16,7 +16,13 @@ import java.util.List;
 @ExcelIgnoreUnannotated
 public class FmsLedgerSubjectBalanceRespVO {
 
+    /**
+     * 节点类型：科目
+     */
     public static final int NODE_TYPE_SUBJECT = 1;
+    /**
+     * 节点类型：辅助核算组合
+     */
     public static final int NODE_TYPE_AUXILIARY_COMBINATION = 2;
 
     @Schema(description = "节点唯一键", example = "S:1024")

@@ -334,7 +334,7 @@ public class ProductSpuServiceImplTest extends BaseDbUnitTest {
         List<List<T>> res = null; // 结果集(当前为第N个List，则该处存放的就为前N-1个List的笛卡尔积集合)
         for (List<T> list : data) { // 遍历数据
             List<List<T>> temp = new ArrayList<>(); // 临时结果集，存放本次循环后生成的笛卡尔积集合
-            if (res == null) { // 结果集为null表示第一次循环既list为第一个List
+            if (res == null) { // 结果集为 null 表示第一次循环，即 list 为第一个 List
                 for (T t : list) { // 便利第一个List
                     // 利用stream生成List，第一个List的笛卡尔积集合约等于自己本身（需要创建一个List并把对象添加到当中），存放到临时结果集
                     temp.add(Stream.of(t).collect(Collectors.toList()));

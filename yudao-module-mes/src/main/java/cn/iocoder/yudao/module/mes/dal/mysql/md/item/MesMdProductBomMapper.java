@@ -11,7 +11,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * MES 产品BOM Mapper
+ * MES 产品 BOM Mapper
  *
  * @author 芋道源码
  */

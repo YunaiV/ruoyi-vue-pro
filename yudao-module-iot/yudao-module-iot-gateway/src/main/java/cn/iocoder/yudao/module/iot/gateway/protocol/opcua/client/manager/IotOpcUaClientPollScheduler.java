@@ -271,6 +271,9 @@ public class IotOpcUaClientPollScheduler {
      */
     static class DevicePoll {
 
+        /**
+         * 设备所在的会话
+         */
         private final IotOpcUaClientSession session;
         /**
          * 采集间隔 -> 定时器 ID
@@ -293,7 +296,13 @@ public class IotOpcUaClientPollScheduler {
     @AllArgsConstructor
     static class InFlight {
 
+        /**
+         * 发起时的会话代数
+         */
         private final long generation;
+        /**
+         * 发起时的设备配置版本
+         */
         private final long epoch;
 
     }

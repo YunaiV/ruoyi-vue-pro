@@ -1257,10 +1257,22 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         assertEquals(new HashSet<>(Arrays.asList("a", "b")), respVO.getSampleFields());
     }
 
+    /**
+     * JavaScript 转换脚本
+     */
     private static final String JS_SCRIPT = "function dataTransform(data){return data}";
+    /**
+     * Groovy 转换脚本
+     */
     private static final String GROOVY_SCRIPT = "class A implements cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler"
             + " { List transform(List d){d} }";
+    /**
+     * 恒通过的校验规则
+     */
     private static final String RULE = "function verification(v){return true}";
+    /**
+     * 返回字符串的校验规则
+     */
     private static final String RULE_2 = "function verification(v){return 'id'}";
 
     private AjDataSetSaveReqVO scriptReq(String code) {
@@ -2387,6 +2399,9 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     // 需要真实 SQL 的用例先调用 prepareBizOrderSource()：关系型数据源 ds1 指向另一个 H2 内存库（MySQL 模式），
     // AjJdbcManager#query 的 Mock 把收到的 SQL 和绑定值交给它执行，并记录实际执行的 SQL、绑定值
 
+    /**
+     * H2 数据源地址
+     */
     private static final String H2_URL = "jdbc:h2:mem:ajext;MODE=MySQL;DATABASE_TO_UPPER=false;DB_CLOSE_DELAY=-1";
 
     private final List<String> executedSql = new ArrayList<>();
@@ -4051,8 +4066,14 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     // 真实脚本执行器：JS 参数校验、JS → 字典 → Groovy 转换链
     // 本类的脚本执行器是 Mock；这一组用例把它的三个方法委托给真实实例，真实执行 JS、Groovy（执行器本身见 AjScriptExecutorTest）
 
+    /**
+     * 真实的脚本执行器
+     */
     private static final AjScriptExecutor REAL_SCRIPT_EXECUTOR = new AjScriptExecutor();
 
+    /**
+     * Groovy 转换处理器的接口全名
+     */
     private static final String GROOVY_HANDLER = "cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler";
 
     /**
@@ -4060,8 +4081,14 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
      */
     private static final String UPPER_RULE = "function verification(p){ if (p.sampleItem == 'bad') { return false; }"
             + " return p.sampleItem.toUpperCase(); }";
+    /**
+     * 计算合计的 JavaScript 转换脚本
+     */
     private static final String JS_TOTAL = "function dataTransform(data){ for (var i = 0; i < data.size(); i++) {"
             + " var r = data.get(i); r.put('total', r.get('price') * r.get('qty')); } return data; }";
+    /**
+     * 状态字段的字典配置
+     */
     private static final String DICT_STATUS = "{\"status\":{\"1\":\"启用\",\"0\":\"停用\"}}";
     /**
      * Groovy：新接口、Fastjson2 的 JSONObject；
@@ -4266,6 +4293,9 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             AjDataSetServiceImplTest.ExecutorConfig.class})
     class ProTest extends BaseDbUnitTest {
 
+        /**
+         * 追加字段的 Groovy 转换脚本
+         */
         private static final String GROOVY_APPEND_B = "import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler\n"
                 + "import com.alibaba.fastjson2.JSONObject\n"
                 + "class P implements AjGroovyHandler {\n"
@@ -4294,7 +4324,13 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         @MockitoBean
         private PermissionApi permissionApi;
 
+        /**
+         * 执行过的 SQL
+         */
         private final List<String> executedSql = new ArrayList<>();
+        /**
+         * 执行过的 SQL 参数
+         */
         private final List<List<Object>> executedArgs = new ArrayList<>();
 
         @BeforeEach
@@ -4608,6 +4644,9 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
 
         // PRO.03 登录用户变量
 
+        /**
+         * 引用登录用户变量的 SQL
+         */
         private static final String LOGIN_SQL = "select id from biz_order where owner_id = ${loginUserId} and owner = '${loginUsername}'"
                 + " and owner_name = '${loginNickname}' and role_code in (${loginRoleCodes})";
 
@@ -5659,9 +5698,21 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     @Import({AjDataSetServiceImpl.class, AjDataSetResultCache.class, AjJdbcManager.class, AjScriptExecutor.class, AjDataSetServiceImplTest.TestConfig.class})
     class MysqlIntegrationTest extends BaseDbUnitTest {
 
+        /**
+         * MySQL 地址，从环境变量读取
+         */
         private final String url = System.getenv("AJ_IT_MYSQL_URL");
+        /**
+         * MySQL 用户名，从环境变量读取
+         */
         private final String user = System.getenv("AJ_IT_MYSQL_USER");
+        /**
+         * MySQL 密码，从环境变量读取
+         */
         private final String password = System.getenv("AJ_IT_MYSQL_PASSWORD");
+        /**
+         * 数据源编码
+         */
         private static final String SOURCE_CODE = "mysql_it";
         /**
          * MySQL SQL_SELECT_LIMIT 的默认值（不限制）
@@ -5684,6 +5735,9 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         @MockitoBean
         private PermissionApi permissionApi;
 
+        /**
+         * 数据源编号
+         */
         private Long sourceId;
 
         @BeforeEach

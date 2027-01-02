@@ -20,6 +20,9 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
  */
 public class IotHttpRegisterHandler extends IotHttpAbstractHandler {
 
+    /**
+     * 路由路径：设备动态注册
+     */
     public static final String PATH = "/auth/register/device";
 
     private final IotDeviceCommonApi deviceApi;

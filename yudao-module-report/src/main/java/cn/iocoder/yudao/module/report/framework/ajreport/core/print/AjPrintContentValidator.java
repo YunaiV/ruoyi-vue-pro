@@ -38,7 +38,13 @@ public final class AjPrintContentValidator {
      */
     private static final Set<String> ELEMENT_TYPES = new HashSet<>(Arrays.asList(
             "text", "longText", "table", "image", "barcode", "qrcode", "hline", "vline", "rect", "oval"));
+    /**
+     * 文本元素允许的内容类型
+     */
     private static final Set<String> TEXT_TYPES = new HashSet<>(Arrays.asList("text", "barcode", "qrcode"));
+    /**
+     * 表格单元格允许的内容类型
+     */
     private static final Set<String> TABLE_TEXT_TYPES = new HashSet<>(Arrays.asList(
             "text", "barcode", "qrcode", "image", "sequence"));
 
@@ -46,13 +52,34 @@ public final class AjPrintContentValidator {
      * 以 formatter、styler 结尾、可带数字后缀的键（已转小写）
      */
     private static final Pattern SCRIPT_KEY = Pattern.compile("^.*(formatter|styler)\\d*$");
+    /**
+     * 可执行脚本的配置键，需要拒绝
+     */
     private static final Set<String> SCRIPT_KEYS = new HashSet<>(Arrays.asList("stylerheader", "rowscolumnsmerge"));
+    /**
+     * 字段名的格式
+     */
     private static final Pattern FIELD_PATTERN = Pattern.compile("^[A-Za-z0-9_\\u4e00-\\u9fa5.-]+$");
+    /**
+     * 允许的图片 data URL 格式
+     */
     private static final Pattern DATA_IMAGE_PATTERN = Pattern.compile("^data:image/(png|jpeg|gif|webp);base64,.*",
             Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    /**
+     * HTTP 地址的格式
+     */
     private static final Pattern HTTP_PATTERN = Pattern.compile("^https?://.+", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    /**
+     * 页码格式里禁止出现的字符
+     */
     private static final String PAPER_NUMBER_FORBIDDEN = "`$\\{}";
+    /**
+     * 页码格式的占位符：当前页
+     */
     private static final String PAPER_NUMBER_NO = "${paperNo}";
+    /**
+     * 页码格式的占位符：总页数
+     */
     private static final String PAPER_NUMBER_COUNT = "${paperCount}";
 
     private AjPrintContentValidator() {

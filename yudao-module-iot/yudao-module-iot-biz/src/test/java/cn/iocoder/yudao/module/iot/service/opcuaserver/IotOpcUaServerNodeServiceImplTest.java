@@ -34,8 +34,17 @@ import static org.mockito.Mockito.when;
 @Import(IotOpcUaServerNodeServiceImpl.class)
 public class IotOpcUaServerNodeServiceImplTest extends BaseDbUnitTest {
 
+    /**
+     * 服务端配置编号
+     */
     private static final Long CONFIG_ID = 1L;
+    /**
+     * 设备编号
+     */
     private static final Long DEVICE_ID = 10L;
+    /**
+     * 产品编号
+     */
     private static final Long PRODUCT_ID = 100L;
 
     @Resource

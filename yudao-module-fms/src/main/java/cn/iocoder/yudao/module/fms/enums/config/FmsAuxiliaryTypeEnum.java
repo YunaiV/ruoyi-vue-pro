@@ -24,9 +24,15 @@ public enum FmsAuxiliaryTypeEnum implements ArrayValuable<Integer> {
     INVENTORY(6, "存货"),
     CUSTOM(7, "自定义");
 
+    /**
+     * 全部类别的类型值，用于参数校验
+     */
     public static final Integer[] ARRAYS = Arrays.stream(values())
             .map(FmsAuxiliaryTypeEnum::getType).toArray(Integer[]::new);
 
+    /**
+     * 系统预置的辅助核算类别，不含自定义类别
+     */
     public static final FmsAuxiliaryTypeEnum[] SYSTEM_PRESET_TYPES = Arrays.stream(values())
             .filter(type -> type != CUSTOM).toArray(FmsAuxiliaryTypeEnum[]::new);
 

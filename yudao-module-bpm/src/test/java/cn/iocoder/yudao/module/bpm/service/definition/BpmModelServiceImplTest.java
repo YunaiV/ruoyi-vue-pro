@@ -52,7 +52,13 @@ import static org.mockito.Mockito.*;
  */
 public class BpmModelServiceImplTest extends BaseMockitoUnitTest {
 
+    /**
+     * 租户编号
+     */
     private static final Long TENANT_ID = 1L;
+    /**
+     * 流程模型编号
+     */
     private static final String MODEL_ID = "model-id";
 
     @InjectMocks

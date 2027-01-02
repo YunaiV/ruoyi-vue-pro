@@ -335,8 +335,14 @@ public enum ImContentTypeEnum implements ArrayValuable<Integer> {
      */
     GROUP_BANNED(1533, "群封禁变更", true, false);
 
+    /**
+     * 全部类型值，用于参数校验
+     */
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(ImContentTypeEnum::getType).toArray(Integer[]::new);
 
+    /**
+     * 好友类通知的类型
+     */
     private static final Set<Integer> FRIEND_NOTIFICATION_TYPES = CollUtil.newHashSet(
             FRIEND_REQUEST_APPROVED.type,
             FRIEND_REQUEST_REJECTED.type,
@@ -348,11 +354,17 @@ public enum ImContentTypeEnum implements ArrayValuable<Integer> {
             FRIEND_INFO_UPDATED.type,
             FRIEND_UPDATE.type);
 
+    /**
+     * 加群申请类通知的类型
+     */
     private static final Set<Integer> GROUP_REQUEST_NOTIFICATION_TYPES = CollUtil.newHashSet(
             GROUP_REQUEST_RECEIVED.type,
             GROUP_REQUEST_APPROVED.type,
             GROUP_REQUEST_REJECTED.type);
 
+    /**
+     * 音视频通话类通知的类型
+     */
     private static final Set<Integer> RTC_NOTIFICATION_TYPES = CollUtil.newHashSet(
             RTC_CALL.type,
             RTC_PARTICIPANT_CONNECTED.type,

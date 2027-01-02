@@ -32,7 +32,7 @@ public class SftpFileClientTest {
 //    foo:pass:1001
 
     @Test
-    @Disabled
+    @Disabled // 依赖真实 SFTP 服务，如果要集成测试，可以注释本行
     public void testUpload() {
         // 创建客户端
         SftpFileClientConfig config = new SftpFileClientConfig();

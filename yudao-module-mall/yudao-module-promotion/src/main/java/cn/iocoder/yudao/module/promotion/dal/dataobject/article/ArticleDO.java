@@ -33,7 +33,9 @@ public class ArticleDO extends BaseDO {
      */
     private Long categoryId;
     /**
-     * 关联商品编号 {@link cn.iocoder.yudao.module.product.dal.dataobject.spu.ProductSpuDO#getId()}
+     * 商品 SPU 编号
+     *
+     * 关联 ProductSpuDO 的 id 字段
      */
     private Long spuId;
     /**

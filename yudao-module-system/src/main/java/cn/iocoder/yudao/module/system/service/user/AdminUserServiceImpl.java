@@ -76,8 +76,14 @@ import static cn.iocoder.yudao.module.system.enums.LogRecordConstants.*;
 @Slf4j
 public class AdminUserServiceImpl implements AdminUserService {
 
+    /**
+     * 用户初始密码的参数配置键
+     */
     static final String USER_INIT_PASSWORD_KEY = "system.user.init-password";
 
+    /**
+     * 是否开启用户注册的参数配置键
+     */
     static final String USER_REGISTER_ENABLED_KEY = "system.user.register-enabled";
 
     @Resource

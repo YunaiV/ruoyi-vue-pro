@@ -15,6 +15,9 @@ import org.eclipse.californium.core.server.resources.Resource;
 @Slf4j
 public class IotCoapMessageResource extends CoapResource {
 
+    /**
+     * 资源路径：转发消息的根资源
+     */
     public static final String PATH = "message";
 
     private final IotCoapMessageHandler messageHandler;

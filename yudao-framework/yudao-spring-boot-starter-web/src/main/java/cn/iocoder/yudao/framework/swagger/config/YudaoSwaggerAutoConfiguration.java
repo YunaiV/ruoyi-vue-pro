@@ -162,7 +162,7 @@ public class YudaoSwaggerAutoConfiguration {
     }
 
     /**
-     * 核心：自定义OperationId生成规则，组合「类名前缀 + 方法名」
+     * 核心：自定义 OperationId 生成规则，组合「类名前缀 + 方法名」
      *
      * @see <a href="https://github.com/YunaiV/ruoyi-vue-pro/issues/957">app-api 前缀不生效，都是使用 admin-api</a>
      */

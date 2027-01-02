@@ -59,6 +59,9 @@ public class AjXlsExportUtilTest {
         return new XSSFWorkbook(new ByteArrayInputStream(AjXlsExportUtil.toXlsxBytes(sheets)));
     }
 
+    /**
+     * 测试用的工作簿
+     */
     private static final String WORKBOOK = "[{\"name\":\"销售报表\",\"status\":1,\"config\":{"
             + "\"columnlen\":{\"0\":100,\"1\":80},\"rowlen\":{\"0\":30},"
             + "\"borderInfo\":["

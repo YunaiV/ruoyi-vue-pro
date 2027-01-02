@@ -49,6 +49,9 @@ import static org.mockito.Mockito.*;
  */
 public class IotModbusTcpClientUtilsTest {
 
+    /**
+     * 从站地址
+     */
     private static final int SLAVE_ID = 1;
     /**
      * 03 00 10 00 02：读 2 个保持寄存器
@@ -489,8 +492,17 @@ public class IotModbusTcpClientUtilsTest {
      */
     private static class FakeRegisterSlave implements AutoCloseable {
 
+        /**
+         * 模拟从站监听的本地端口
+         */
         private final ServerSocket serverSocket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+        /**
+         * 保存的寄存器值
+         */
         private final AtomicInteger register;
+        /**
+         * 写应答的延迟时间，单位：毫秒
+         */
         private volatile long writeAckDelayMillis;
         /**
          * 收到的 FC06 次数

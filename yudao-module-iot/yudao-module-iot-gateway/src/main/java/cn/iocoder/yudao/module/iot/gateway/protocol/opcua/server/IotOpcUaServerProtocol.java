@@ -68,6 +68,9 @@ import static org.eclipse.milo.opcua.stack.core.types.builtin.unsigned.Unsigned.
 @Slf4j
 public class IotOpcUaServerProtocol implements IotProtocol {
 
+    /**
+     * 停止服务的超时时间，单位：毫秒
+     */
     private static final long STOP_TIMEOUT_MILLIS = 10000;
     /**
      * 用户名令牌策略：口令始终按 Basic256Sha256 加密（包括 None 安全通道）
@@ -385,8 +388,17 @@ public class IotOpcUaServerProtocol implements IotProtocol {
      */
     static class DynamicLimits implements OpcUaServerConfigLimits {
 
+        /**
+         * 服务端配置
+         */
         private final IotOpcUaServerConfig config;
+        /**
+         * 单个会话的最多订阅数
+         */
         private volatile int maxSubscriptionsPerSession;
+        /**
+         * 单个会话的最多监控项数
+         */
         private volatile int maxMonitoredItemsPerSession;
 
         DynamicLimits(IotOpcUaServerConfig config) {

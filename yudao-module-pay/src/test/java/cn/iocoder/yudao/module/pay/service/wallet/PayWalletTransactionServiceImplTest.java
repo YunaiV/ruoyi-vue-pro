@@ -48,7 +48,13 @@ import static org.mockito.Mockito.when;
 @Import({PayWalletTransactionServiceImpl.class, PayNoRedisDAO.class})
 public class PayWalletTransactionServiceImplTest extends BaseDbAndRedisUnitTest {
 
+    /**
+     * 用户编号
+     */
     private static final Long USER_ID = 1024L;
+    /**
+     * 用户类型
+     */
     private static final Integer USER_TYPE = UserTypeEnum.MEMBER.getValue();
     /**
      * 用户（USER_ID + USER_TYPE）对应的钱包编号
@@ -62,7 +68,13 @@ public class PayWalletTransactionServiceImplTest extends BaseDbAndRedisUnitTest 
      * 查询时间范围：2026-12-01 00:00:00 至 2026-12-31 23:59:59
      */
     private static final LocalDateTime BEGIN_TIME = LocalDateTime.of(2026, 12, 1, 0, 0, 0);
+    /**
+     * 查询的结束时间
+     */
     private static final LocalDateTime END_TIME = LocalDateTime.of(2026, 12, 31, 23, 59, 59);
+    /**
+     * 查询范围内的交易时间
+     */
     private static final LocalDateTime IN_RANGE_TIME = LocalDateTime.of(2026, 12, 15, 12, 0, 0);
 
     @Resource

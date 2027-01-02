@@ -67,7 +67,13 @@ import static org.mockito.Mockito.when;
 @Import(HrmPerformanceAssessmentReviewServiceImpl.class)
 public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTest {
 
+    /**
+     * 考核模板指标编号
+     */
     private static final Long QUOTA_TEMPLATE_ID = 100L;
+    /**
+     * 考核指标编号
+     */
     private static final Long QUOTA_ASSESSMENT_ID = 300L;
 
     @Resource
@@ -928,10 +934,25 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
 
     private static final class PreviewFixture {
 
+        /**
+         * 结果模板
+         */
         private final HrmPerformanceResultTemplateDO resultTemplate;
+        /**
+         * 绩效计划
+         */
         private final HrmPerformancePlanDO plan;
+        /**
+         * 绩效考核
+         */
         private final HrmPerformanceAssessmentDO assessment;
+        /**
+         * 考核指标
+         */
         private final HrmPerformanceAssessmentQuotaDO quota;
+        /**
+         * 评分阶段
+         */
         private final HrmPerformanceAssessmentStageDO reviewStage;
 
         private PreviewFixture(HrmPerformanceResultTemplateDO resultTemplate, HrmPerformancePlanDO plan,

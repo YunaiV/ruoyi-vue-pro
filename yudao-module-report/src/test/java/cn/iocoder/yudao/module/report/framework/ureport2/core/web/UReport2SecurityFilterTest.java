@@ -72,10 +72,22 @@ public class UReport2SecurityFilterTest extends BaseMockitoUnitTest {
      * 异常日志不能包含的敏感数据：token、模板内容中的数据源密码、JSON 请求体
      */
     private static final String FAKE_TOKEN = "fake-refresh-token-7f3a9c";
+    /**
+     * 模板内容中的数据源密码
+     */
     private static final String FAKE_PASSWORD = "FakeDatasourcePassword42";
+    /**
+     * 包含数据库账号的假报表内容
+     */
     private static final String FAKE_CONTENT = "<ureport><datasource name=\"demo\" type=\"jdbc\" username=\"root\" password=\""
             + FAKE_PASSWORD + "\"/></ureport>";
+    /**
+     * 假请求体中的密码
+     */
     private static final String FAKE_BODY_PASSWORD = "FakeJsonBodyPassword42";
+    /**
+     * 包含密码的假请求体
+     */
     private static final String FAKE_BODY = "{\"password\":\"" + FAKE_BODY_PASSWORD + "\"}";
 
     private UReport2SecurityFilter filter;

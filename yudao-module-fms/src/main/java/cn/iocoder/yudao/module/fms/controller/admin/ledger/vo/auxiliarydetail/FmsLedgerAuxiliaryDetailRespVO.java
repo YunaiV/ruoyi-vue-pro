@@ -14,9 +14,21 @@ import java.time.LocalDate;
 @ExcelIgnoreUnannotated
 public class FmsLedgerAuxiliaryDetailRespVO {
 
+    /**
+     * 行类型：期初余额
+     */
     public static final Integer ROW_TYPE_OPENING = 1;
+    /**
+     * 行类型：凭证
+     */
     public static final Integer ROW_TYPE_VOUCHER = 2;
+    /**
+     * 行类型：本期合计
+     */
     public static final Integer ROW_TYPE_PERIOD_TOTAL = 3;
+    /**
+     * 行类型：本年累计
+     */
     public static final Integer ROW_TYPE_YEAR_TOTAL = 4;
 
     @Schema(description = "行类型：1 期初余额，2 凭证分录，3 本期合计，4 本年累计", example = "2")

@@ -22,6 +22,9 @@ import java.util.Map;
  */
 public class MockPayClient extends AbstractPayClient<NonePayClientConfig> {
 
+    /**
+     * 模拟支付成功时返回的原始数据
+     */
     private static final String MOCK_RESP_SUCCESS_DATA = "MOCK_SUCCESS";
 
     public MockPayClient(Long channelId, NonePayClientConfig config) {

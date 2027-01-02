@@ -18,6 +18,9 @@ import java.time.LocalDateTime;
 @Slf4j
 public class PmsKnowledgeRecycleCleanJob implements JobHandler {
 
+    /**
+     * 回收站文档的保留天数
+     */
     private static final int RETAIN_DAYS = 30;
 
     @Resource

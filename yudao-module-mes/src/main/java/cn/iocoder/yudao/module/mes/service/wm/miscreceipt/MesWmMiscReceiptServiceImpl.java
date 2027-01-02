@@ -191,7 +191,7 @@ public class MesWmMiscReceiptServiceImpl implements MesWmMiscReceiptService {
     /**
      * 校验入库单是否可编辑（存在且为草稿状态）
      *
-     * @param id 入库单ID
+     * @param id 入库单 ID
      */
     public void validateMiscReceiptEditable(Long id) {
         validateMiscReceiptExistsAndPrepare(id);

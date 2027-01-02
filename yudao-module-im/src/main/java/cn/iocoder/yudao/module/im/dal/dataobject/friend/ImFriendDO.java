@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
  * IM 好友关系 DO
  * <p>
  * 业务语义：
- * - 双向关系：A-B 互为好友会存 2 条记录（userId=A, friendUserId=B 和 userId=B, friendUserId=A）
+ * - 双向关系：A-B 互为好友会存 2 条记录（userId = A, friendUserId = B 和 userId=B, friendUserId=A）
  * - 状态管理：{@link #status} 使用 {@link CommonStatusEnum}，ENABLE=正常，DISABLE=已删除
  * - 免打扰：{@link #silent} 控制是否屏蔽来自该好友的通知
  * - 联系人置顶：{@link #pinned} 单边，影响联系人 / 会话排序
@@ -41,13 +41,13 @@ public class ImFriendDO extends BaseDO {
     /**
      * 用户编号
      * <p>
-     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
+     * 关联 AdminUserDO 的 id 字段
      */
     private Long userId;
     /**
      * 好友用户编号
      * <p>
-     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
+     * 关联 AdminUserDO 的 id 字段
      */
     private Long friendUserId;
     /**

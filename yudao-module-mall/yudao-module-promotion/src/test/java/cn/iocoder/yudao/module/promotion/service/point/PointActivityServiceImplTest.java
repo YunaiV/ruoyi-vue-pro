@@ -48,7 +48,13 @@ import static org.mockito.Mockito.when;
  */
 public class PointActivityServiceImplTest extends BaseMockitoUnitTest {
 
+    /**
+     * 积分商城活动编号
+     */
     private static final Long ACTIVITY_ID = 100L;
+    /**
+     * 商品 SPU 编号
+     */
     private static final Long SPU_ID = 200L;
 
     @InjectMocks

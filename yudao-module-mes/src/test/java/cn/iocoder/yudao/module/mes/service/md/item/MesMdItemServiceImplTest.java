@@ -45,7 +45,13 @@ import static org.mockito.Mockito.when;
 @Import(MesMdItemServiceImpl.class)
 public class MesMdItemServiceImplTest extends BaseDbUnitTest {
 
+    /**
+     * 物料分类编号
+     */
     private static final Long ITEM_TYPE_ID = 10L;
+    /**
+     * 计量单位编号
+     */
     private static final Long UNIT_MEASURE_ID = 20L;
 
     @Resource

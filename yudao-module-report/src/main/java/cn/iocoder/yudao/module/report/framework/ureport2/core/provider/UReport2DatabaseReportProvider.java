@@ -33,8 +33,14 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.UREPORT2_F
 @RequiredArgsConstructor
 public class UReport2DatabaseReportProvider implements ReportProvider {
 
+    /**
+     * 数据库报表的文件名前缀
+     */
     public static final String PREFIX = UReport2FileNameUtils.PREFIX;
 
+    /**
+     * 报表存储的名称
+     */
     private static final String NAME = "数据库";
 
     private final UReport2FileService ureport2FileService;

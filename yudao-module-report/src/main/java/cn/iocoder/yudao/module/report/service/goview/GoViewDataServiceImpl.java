@@ -83,7 +83,13 @@ public class GoViewDataServiceImpl implements GoViewDataService {
      */
     static final int MAX_SQL_LENGTH = 100000;
 
+    /**
+     * 开启只读事务的 SQL：先设置下一个事务为只读
+     */
     static final String SET_TRANSACTION_READ_ONLY_SQL = "SET TRANSACTION READ ONLY";
+    /**
+     * 开启只读事务的 SQL：直接开启只读事务
+     */
     static final String START_TRANSACTION_READ_ONLY_SQL = "START TRANSACTION READ ONLY";
     /**
      * MySQL 驱动的 setMaxRows 通过会话变量 SQL_SELECT_LIMIT 实现，查询后需要复原，避免影响连接池中该连接的后续查询
@@ -115,7 +121,13 @@ public class GoViewDataServiceImpl implements GoViewDataService {
             "lo_import", "lo_export", "pg_file_write", "pg_file_unlink", "pg_file_rename",
             "pg_terminate_backend", "pg_cancel_backend", "pg_reload_conf");
 
+    /**
+     * MySQL 的 SQL 防火墙
+     */
     private static final WallProvider MYSQL_WALL_PROVIDER = initWallProvider(new MySqlWallProvider());
+    /**
+     * PostgreSQL 的 SQL 防火墙
+     */
     private static final WallProvider POSTGRESQL_WALL_PROVIDER = initWallProvider(new PGWallProvider());
 
     @Resource

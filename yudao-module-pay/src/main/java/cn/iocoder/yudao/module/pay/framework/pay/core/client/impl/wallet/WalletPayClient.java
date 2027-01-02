@@ -42,6 +42,9 @@ import static cn.iocoder.yudao.module.pay.enums.ErrorCodeConstants.REFUND_NOT_FO
 @Slf4j
 public class WalletPayClient extends AbstractPayClient<NonePayClientConfig> {
 
+    /**
+     * 渠道额外参数的键：钱包编号
+     */
     public static final String WALLET_ID_KEY = "walletId";
 
     private PayWalletService wallService;

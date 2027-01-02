@@ -14,8 +14,17 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @Data
 public class ErpPurchaseReturnPageReqVO extends PageParam {
 
+    /**
+     * 退款状态：未退款
+     */
     public static final Integer REFUND_STATUS_NONE = 0;
+    /**
+     * 退款状态：部分退款
+     */
     public static final Integer REFUND_STATUS_PART = 1;
+    /**
+     * 退款状态：全部退款
+     */
     public static final Integer REFUND_STATUS_ALL = 2;
 
     @Schema(description = "采购单编号", example = "XS001")

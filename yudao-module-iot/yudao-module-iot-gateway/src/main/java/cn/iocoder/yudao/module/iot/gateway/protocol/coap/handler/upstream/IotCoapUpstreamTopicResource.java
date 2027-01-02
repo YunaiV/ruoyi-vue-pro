@@ -17,6 +17,9 @@ import org.eclipse.californium.core.server.resources.Resource;
 @Slf4j
 public class IotCoapUpstreamTopicResource extends CoapResource {
 
+    /**
+     * 资源路径：上行 Topic 的根资源
+     */
     public static final String PATH = "topic";
 
     private final String serverId;

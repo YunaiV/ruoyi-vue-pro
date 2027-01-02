@@ -25,8 +25,11 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class IotOtaTaskRecordDO extends BaseDO {
 
-    public static final String DESCRIPTION_CANCEL_BY_TASK = "管理员手动取消升级任务（批量）";
+    /** 升级描述 - 取消升级任务时，批量取消记录 */ public static final String DESCRIPTION_CANCEL_BY_TASK = "管理员手动取消升级任务（批量）";
 
+    /**
+     * 升级描述 - 取消单个升级记录
+     */
     public static final String DESCRIPTION_CANCEL_BY_RECORD = "管理员手动取消升级记录（单个）";
 
     /**

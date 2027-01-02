@@ -2,23 +2,23 @@ import request from '@/config/axios'
 
 // MES SN 码 VO
 export interface WmSnVO {
-  id: number
-  snCode: string
-  itemId: number
-  itemCode: string
-  itemName: string
-  specification: string
-  batchCode: string
-  workOrderId: number
-  createTime: string
+  id: number // 编号
+  snCode: string // SN 码
+  itemId: number // 物料编号
+  itemCode: string // 物料编码
+  itemName: string // 物料名称
+  specification: string // 规格型号
+  batchCode: string // 批次号
+  workOrderId: number // 生产工单编号
+  createTime: string // 创建时间
 }
 
 // MES SN 码生成 VO
 export interface WmSnGenerateVO {
-  itemId: number
-  batchCode?: string
-  workOrderId?: number
-  snNum: number
+  itemId: number // 物料编号
+  batchCode?: string // 批次号
+  workOrderId?: number // 生产工单编号
+  snNum: number // 生成数量
 }
 
 // MES SN 码 API

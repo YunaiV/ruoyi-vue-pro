@@ -7,7 +7,6 @@ import cn.iocoder.yudao.framework.mybatis.core.type.LongListTypeHandler;
 import cn.iocoder.yudao.module.iot.dal.dataobject.rule.IotSceneRuleDO;
 import cn.iocoder.yudao.module.iot.enums.DictTypeConstants;
 import cn.iocoder.yudao.module.iot.enums.alert.IotAlertReceiveTypeEnum;
-import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -69,7 +68,7 @@ public class IotAlertConfigDO extends BaseDO {
     /**
      * 接收的用户编号数组
      *
-     * 关联 {@link AdminUserRespDTO#getId()}
+     * 关联 AdminUserDO 的 id 字段
      */
     @TableField(typeHandler = LongListTypeHandler.class)
     private List<Long> receiveUserIds;
@@ -84,19 +83,19 @@ public class IotAlertConfigDO extends BaseDO {
     /**
      * 短信模板编号
      *
-     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.sms.SmsTemplateDO#getCode()}
+     * 关联 SmsTemplateDO 的 code 字段
      */
     private String smsTemplateCode;
     /**
      * 邮件模板编号
      *
-     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.mail.MailTemplateDO#getCode()}
+     * 关联 MailTemplateDO 的 code 字段
      */
     private String mailTemplateCode;
     /**
      * 站内信模板编号
      *
-     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.notify.NotifyTemplateDO#getCode()}
+     * 关联 NotifyTemplateDO 的 code 字段
      */
     private String notifyTemplateCode;
 }

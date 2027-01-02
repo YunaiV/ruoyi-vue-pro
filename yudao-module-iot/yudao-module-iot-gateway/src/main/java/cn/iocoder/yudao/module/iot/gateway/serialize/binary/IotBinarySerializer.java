@@ -31,7 +31,7 @@ import java.nio.charset.StandardCharsets;
  *
  * 消息体格式：
  * - 请求消息：params 数据(JSON)
- * - 响应消息：code (4字节) + msg 长度(2字节) + msg 字符串 + data 数据(JSON)
+ * - 响应消息：code (4 字节) + msg 长度(2 字节) + msg 字符串 + data 数据(JSON)
  *
  * @author 芋道源码
  */
@@ -64,7 +64,7 @@ public class IotBinarySerializer implements IotMessageSerializer {
     private static final int HEADER_FIXED_LENGTH = 7;
 
     /**
-     * 最小消息长度（头部 + 消息ID长度 + 方法名长度）
+     * 最小消息长度（头部 + 消息 ID 长度 + 方法名长度）
      */
     private static final int MIN_MESSAGE_LENGTH = HEADER_FIXED_LENGTH + 4;
 

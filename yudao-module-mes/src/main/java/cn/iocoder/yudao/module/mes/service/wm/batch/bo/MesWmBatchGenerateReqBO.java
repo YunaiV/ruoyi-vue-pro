@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
 public class MesWmBatchGenerateReqBO {
 
     /**
-     * 物料ID
+     * 物料 ID
      */
     @NotNull(message = "物料 ID 不能为空")
     private Long itemId;

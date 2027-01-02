@@ -64,6 +64,9 @@ import static cn.iocoder.yudao.module.fms.enums.LogRecordConstants.FMS_CLOSING_T
 @Validated
 public class FmsClosingTemplateServiceImpl implements FmsClosingTemplateService {
 
+    /**
+     * 结账模板预置文件路径
+     */
     private static final String PRESET_RESOURCE = "fms/closing/closing-template-presets.json";
 
     @Resource

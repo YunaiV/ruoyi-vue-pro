@@ -25,7 +25,13 @@ import static cn.iocoder.yudao.module.pay.framework.pay.core.client.impl.alipay.
  */
 public class AlipayLitePayClient extends AbstractAlipayPayClient {
 
+    /**
+     * 渠道额外参数的键：买家支付宝用户编号
+     */
     public static final String BUYER_ID_KEY = "buyer_id";
+    /**
+     * 渠道额外参数的键：买家支付宝 openId
+     */
     public static final String BUYER_OPEN_ID_KEY = "buyer_open_id";
 
     public AlipayLitePayClient(Long channelId, AlipayPayClientConfig config) {

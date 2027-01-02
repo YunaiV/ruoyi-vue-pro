@@ -40,8 +40,17 @@ import static org.mockito.Mockito.*;
 @SpringJUnitConfig(PayWalletRechargeControllerSecurityTest.Config.class)
 public class PayWalletRechargeControllerSecurityTest {
 
+    /**
+     * 发起钱包充值退款所需的权限标识
+     */
     private static final String PERMISSION = "pay:wallet:update-balance";
+    /**
+     * 用户编号
+     */
     private static final Long USER_ID = 1L;
+    /**
+     * 充值记录编号
+     */
     private static final Long RECHARGE_ID = 1024L;
 
     @Resource

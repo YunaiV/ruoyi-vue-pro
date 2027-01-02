@@ -19,7 +19,7 @@ public interface MesWmProductProduceDetailService {
     /**
      * 按行编号查询生产入库明细列表
      *
-     * @param lineId 行ID
+     * @param lineId 行 ID
      * @return 生产入库明细列表
      */
     List<MesWmProductProduceDetailDO> getProductProduceDetailListByLineId(Long lineId);

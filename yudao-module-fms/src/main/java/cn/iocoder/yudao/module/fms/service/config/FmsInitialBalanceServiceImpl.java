@@ -74,6 +74,9 @@ import static cn.iocoder.yudao.module.fms.enums.LogRecordConstants.*;
 @Validated
 public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
 
+    /**
+     * 金额零值
+     */
     private static final BigDecimal ZERO = BigDecimal.ZERO;
 
     @Resource

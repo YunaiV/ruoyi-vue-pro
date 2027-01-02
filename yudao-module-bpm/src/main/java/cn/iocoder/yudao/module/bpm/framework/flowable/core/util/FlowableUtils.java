@@ -244,7 +244,7 @@ public class FlowableUtils {
      * 获得流程实例的审批用户选择的下一个节点的审批人 Map
      *
      * @param processInstance 流程实例
-     * @return 审批用户选择的下一个节点的审批人Map
+     * @return 审批用户选择的下一个节点的审批人 Map
      */
     public static Map<String, List<Long>> getApproveUserSelectAssignees(ProcessInstance processInstance) {
         return processInstance != null ? getApproveUserSelectAssignees(processInstance.getProcessVariables()) : null;

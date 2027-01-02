@@ -4,7 +4,7 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * BizTracer配置类
+ * BizTracer 配置类
  *
  * @author 麻薯
  */

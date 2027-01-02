@@ -69,11 +69,29 @@ import static org.mockito.Mockito.when;
         MesWmStockTakingTaskServiceImpl.class, MesWmStockTakingTaskLineServiceImpl.class})
 public class MesWmTransferServiceImplTest extends BaseDbUnitTest {
 
+    /**
+     * 物料编号
+     */
     private static final Long ITEM_ID = 101L;
+    /**
+     * 批次编号
+     */
     private static final Long BATCH_ID = 31L;
+    /**
+     * 移出仓库编号
+     */
     private static final Long FROM_WAREHOUSE_ID = 41L;
+    /**
+     * 移出库区编号
+     */
     private static final Long FROM_LOCATION_ID = 51L;
+    /**
+     * 移入仓库编号
+     */
     private static final Long TO_WAREHOUSE_ID = 42L;
+    /**
+     * 移入库区编号
+     */
     private static final Long TO_LOCATION_ID = 52L;
 
     @Resource

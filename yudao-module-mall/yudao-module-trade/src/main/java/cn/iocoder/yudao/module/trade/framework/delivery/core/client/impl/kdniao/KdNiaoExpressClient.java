@@ -41,6 +41,9 @@ import static cn.iocoder.yudao.module.trade.framework.delivery.core.client.conve
 @AllArgsConstructor
 public class KdNiaoExpressClient implements ExpressClient {
 
+    /**
+     * 实时查询物流的接口地址
+     */
     private static final String REAL_TIME_QUERY_URL = "https://api.kdniao.com/Ebusiness/EbusinessOrderHandle.aspx";
 
     private final RestTemplate restTemplate;

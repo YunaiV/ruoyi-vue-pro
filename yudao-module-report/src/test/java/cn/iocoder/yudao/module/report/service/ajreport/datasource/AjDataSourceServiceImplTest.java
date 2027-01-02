@@ -127,7 +127,13 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         doCallRealMethod().when(executor).testConnection(any(), any());
     }
 
+    /**
+     * MySQL 驱动类名
+     */
     private static final String MYSQL_DRIVER = "com.mysql.cj.jdbc.Driver";
+    /**
+     * MySQL 数据源地址
+     */
     private static final String MYSQL_URL = "jdbc:mysql://127.0.0.1:3306/db";
 
     @Resource

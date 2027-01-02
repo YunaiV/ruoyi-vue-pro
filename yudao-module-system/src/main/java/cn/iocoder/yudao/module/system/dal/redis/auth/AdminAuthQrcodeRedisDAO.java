@@ -27,6 +27,9 @@ import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.AUTH_QRCOD
 @Repository
 public class AdminAuthQrcodeRedisDAO {
 
+    /**
+     * 二维码的有效期
+     */
     public static final Duration EXPIRE_TIME = Duration.ofSeconds(180);
 
     /**

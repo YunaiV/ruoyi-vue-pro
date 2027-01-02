@@ -382,8 +382,17 @@ public final class AjWordSnapshotFiller {
      */
     private static final class Scope {
 
+        /**
+         * 明细数据集的键
+         */
         private final String listKey;
+        /**
+         * 当前行的数据，没有数据时为 null
+         */
         private final JSONObject item;
+        /**
+         * 行号，从 0 开始
+         */
         private final int index;
 
         private Scope(String listKey, JSONObject item, int index) {

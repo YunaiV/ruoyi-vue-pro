@@ -16,6 +16,9 @@ import org.springframework.validation.annotation.Validated;
 @Data
 public class IotStorageProperties {
 
+    /**
+     * 时序库存储的配置项前缀
+     */
     public static final String PREFIX = "yudao.iot.storage";
 
     /**

@@ -40,8 +40,17 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
  */
 public class TencentSmsClient extends AbstractSmsClient {
 
+    /**
+     * 短信 API 的域名
+     */
     private static final String HOST = "sms.tencentcloudapi.com";
+    /**
+     * 短信 API 的版本
+     */
     private static final String VERSION = "2021-01-11";
+    /**
+     * 短信 API 的地域
+     */
     private static final String REGION = "ap-guangzhou";
 
     /**

@@ -185,7 +185,7 @@ public class ImFriendServiceImpl implements ImFriendService {
         addFriend0(toUserId, fromUserId, null, request.getAddSource());
 
         // 2. 发送 FRIEND_ADD 入库（双方拉历史都能看到「你们已成为好友」会话气泡）+ 双向 WebSocket 自动覆盖双方多端
-        //    operatorUserId=fromUserId 标记申请发起方；前端按 (currentUserId === operatorUserId) 区分视角，文案固定不依赖此字段
+        //    operatorUserId = fromUserId 标记申请发起方；前端按 (currentUserId === operatorUserId) 区分视角，文案固定不依赖此字段
         FriendAddNotification payload = (FriendAddNotification) new FriendAddNotification()
                 .setOperatorUserId(fromUserId).setFriendUserId(toUserId);
         privateMessageService.sendPrivateMessage(fromUserId, new ImPrivateMessageSendDTO()

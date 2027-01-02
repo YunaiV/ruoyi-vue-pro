@@ -71,11 +71,29 @@ public final class AjWordPdfWriter {
      * 默认纸张、页边距，单位磅：同 {@link AjWordDocxWriter}
      */
     private static final float DEFAULT_PAGE_WIDTH = 595.28f;
+    /**
+     * 默认的页面高度，单位：pt
+     */
     private static final float DEFAULT_PAGE_HEIGHT = 841.89f;
+    /**
+     * 默认的上边距，单位：pt
+     */
     private static final float DEFAULT_MARGIN_TOP = 56;
+    /**
+     * 默认的下边距，单位：pt
+     */
     private static final float DEFAULT_MARGIN_BOTTOM = 56;
+    /**
+     * 默认的左边距，单位：pt
+     */
     private static final float DEFAULT_MARGIN_LEFT = 64;
+    /**
+     * 默认的右边距，单位：pt
+     */
     private static final float DEFAULT_MARGIN_RIGHT = 64;
+    /**
+     * 默认的页眉边距，单位：pt
+     */
     private static final float DEFAULT_MARGIN_HEADER = 36;
     /**
      * 默认字号，单位磅：同 docx 导出的默认样式（22 半磅）
@@ -93,6 +111,9 @@ public final class AjWordPdfWriter {
      * 单元格没有设置内边距时的默认值，单位磅：左右同 Word 默认（0.08 英寸），上下留 1 磅
      */
     private static final float CELL_PADDING_HORIZONTAL = 5.4f;
+    /**
+     * 单元格的默认上下内边距，单位：pt
+     */
     private static final float CELL_PADDING_VERTICAL = 1f;
     /**
      * 没有列宽时整表的宽度，单位磅：同 docx 导出
@@ -102,6 +123,9 @@ public final class AjWordPdfWriter {
      * 图片没有大小时的默认值，单位磅：同 docx 导出
      */
     private static final float DEFAULT_IMAGE_WIDTH = 140;
+    /**
+     * 默认的图片高度，单位：pt
+     */
     private static final float DEFAULT_IMAGE_HEIGHT = 90;
     /**
      * 没有边框设置的表格用的网格线：颜色 CBD5E1、0.5 磅，同 docx 导出
@@ -404,11 +428,17 @@ public final class AjWordPdfWriter {
      */
     private final class Paginator {
 
+        /**
+         * 已排版的页面，每页为定位后的内容
+         */
         private final List<List<Placed>> pages = new ArrayList<>();
         /**
          * 当前页剩余区域的顶部、正文区域的底部
          */
         private float y;
+        /**
+         * 当前页可用区域的下边界
+         */
         private float bottom;
 
         private Paginator() {
@@ -622,9 +652,21 @@ public final class AjWordPdfWriter {
      */
     private static final class ParagraphLayout {
 
+        /**
+         * 断好的各行
+         */
         private final List<Line> lines = new ArrayList<>();
+        /**
+         * 段前距，单位磅
+         */
         private float spaceAbove;
+        /**
+         * 段后间距
+         */
         private float spaceBelow;
+        /**
+         * 是否段前分页
+         */
         private boolean pageBreakBefore;
 
     }
@@ -1093,8 +1135,17 @@ public final class AjWordPdfWriter {
      */
     private final class TableBox {
 
+        /**
+         * 各列宽度
+         */
         private final float[] columnWidths;
+        /**
+         * 各行高度
+         */
         private final float[] rowHeights;
+        /**
+         * 单元格列表
+         */
         private final List<Cell> cells = new ArrayList<>();
         /**
          * 从第一行起连续的表头行数（跨页重复）
@@ -1104,17 +1155,26 @@ public final class AjWordPdfWriter {
          * 相对可用区域左边的偏移：表格居中、右对齐
          */
         private float offset;
+        /**
+         * 默认的边框配置
+         */
         private JSONObject borderDefaults;
 
         /**
          * 按起始行分组的单元格、最大跨行数：画某几行时只看相关的单元格
          */
         private final List<List<Cell>> cellsByRow = new ArrayList<>();
+        /**
+         * 最大的跨行数
+         */
         private int maxRowSpan = 1;
         /**
          * 行高确定后（{@link #finish}）算出：每个格子所属的单元格（没有单元格的为 null）、各行顶边到表格顶边的距离
          */
         private Cell[][] grid;
+        /**
+         * 各行的顶部位置
+         */
         private float[] rowTops;
 
         private TableBox(float[] columnWidths, int rowCount) {
@@ -1467,16 +1527,49 @@ public final class AjWordPdfWriter {
      */
     private static final class Cell {
 
+        /**
+         * 起始行
+         */
         private final int row;
+        /**
+         * 起始列
+         */
         private final int column;
+        /**
+         * 跨行数
+         */
         private final int rowSpan;
+        /**
+         * 跨列数
+         */
         private final int columnSpan;
+        /**
+         * 单元格配置
+         */
         private final JSONObject definition;
+        /**
+         * 左内边距
+         */
         private float paddingLeft;
+        /**
+         * 右内边距
+         */
         private float paddingRight;
+        /**
+         * 上内边距
+         */
         private float paddingTop;
+        /**
+         * 下内边距
+         */
         private float paddingBottom;
+        /**
+         * 单元格内容
+         */
         private List<Box> content = Collections.emptyList();
+        /**
+         * 内容高度
+         */
         private float contentHeight;
 
         private Cell(int row, int column, int rowSpan, int columnSpan, JSONObject definition) {
@@ -1498,8 +1591,17 @@ public final class AjWordPdfWriter {
      */
     private static final class Border {
 
+        /**
+         * 边框颜色，RGB
+         */
         private final int[] color;
+        /**
+         * 边框宽度
+         */
         private final float width;
+        /**
+         * 虚线类型
+         */
         private final int dash;
 
         private Border(int[] color, float width, int dash) {
@@ -1609,12 +1711,33 @@ public final class AjWordPdfWriter {
      */
     private static final class Style {
 
+        /**
+         * 字号
+         */
         private float size = DEFAULT_FONT_SIZE;
+        /**
+         * 是否加粗
+         */
         private boolean bold;
+        /**
+         * 是否斜体
+         */
         private boolean italic;
+        /**
+         * 是否有下划线
+         */
         private boolean underline;
+        /**
+         * 是否有删除线
+         */
         private boolean strike;
+        /**
+         * 文字颜色，RGB
+         */
         private int[] color;
+        /**
+         * 背景颜色，RGB
+         */
         private int[] background;
         /**
          * 上下标：2 下标、3 上标
@@ -1833,6 +1956,9 @@ public final class AjWordPdfWriter {
      */
     private static final class TableItem implements Item {
 
+        /**
+         * 表格
+         */
         private final TableBox table;
 
         private TableItem(TableBox table) {
@@ -1846,8 +1972,17 @@ public final class AjWordPdfWriter {
      */
     private final class LineItem implements Item, Box {
 
+        /**
+         * 文本行
+         */
         private final Line line;
+        /**
+         * 行上方的间距
+         */
         private final float spaceAbove;
+        /**
+         * 行下方的间距
+         */
         private final float spaceBelow;
 
         private LineItem(Line line, float spaceAbove, float spaceBelow) {
@@ -1873,6 +2008,9 @@ public final class AjWordPdfWriter {
      */
     private static final class StackBox implements Box {
 
+        /**
+         * 纵向排列的内容
+         */
         private final List<? extends Box> boxes;
 
         private StackBox(List<? extends Box> boxes) {
@@ -1900,7 +2038,13 @@ public final class AjWordPdfWriter {
      */
     private static final class OffsetBox implements Box {
 
+        /**
+         * 被偏移的内容
+         */
         private final Box box;
+        /**
+         * 水平偏移量
+         */
         private final float offset;
 
         private OffsetBox(Box box, float offset) {
@@ -1925,13 +2069,25 @@ public final class AjWordPdfWriter {
      */
     private static final class RowsBox implements Box {
 
+        /**
+         * 所属的表格
+         */
         private final TableBox table;
+        /**
+         * 起始行，包含
+         */
         private final int fromRow;
+        /**
+         * 结束行，不包含
+         */
         private final int toRow;
         /**
          * 本段从 fromRow 顶边往下多少开始、本段的高度：不切开时为 0、几行的总高
          */
         private final float skip;
+        /**
+         * 高度
+         */
         private final float height;
         /**
          * 顶边上面紧接着的行（同一页上前一段的最后一行），没有时为 -1（表格顶边或续页的切口）
@@ -1978,8 +2134,17 @@ public final class AjWordPdfWriter {
      */
     private static final class Placed {
 
+        /**
+         * 已定位的内容
+         */
         private final Box box;
+        /**
+         * 左侧位置
+         */
         private final float x;
+        /**
+         * 顶部位置
+         */
         private final float yTop;
 
         private Placed(Box box, float x, float yTop) {
@@ -1999,15 +2164,33 @@ public final class AjWordPdfWriter {
          * 行的起点（相对段落左边）、可用宽度
          */
         private final float offset;
+        /**
+         * 可用宽度
+         */
         private final float available;
+        /**
+         * 行内的片段
+         */
         private final List<Piece> pieces = new ArrayList<>();
+        /**
+         * 内容宽度
+         */
         private float contentWidth;
         /**
          * 各片的位置（相对段落左边），结束一行时算出
          */
         private float[] xs = new float[0];
+        /**
+         * 基线以上的高度
+         */
         private float ascent;
+        /**
+         * 基线以下的高度
+         */
         private float descent;
+        /**
+         * 行高
+         */
         private float height;
         /**
          * 本行之后是否分页（硬分页符）
@@ -2021,6 +2204,9 @@ public final class AjWordPdfWriter {
          * 列表符号及其位置
          */
         private Piece marker;
+        /**
+         * 列表标记的水平位置
+         */
         private float markerX;
 
         private Line(float offset, float available) {
@@ -2048,11 +2234,29 @@ public final class AjWordPdfWriter {
      */
     private static final class Piece {
 
+        /**
+         * 片段类型
+         */
         private PieceType type;
+        /**
+         * 文本内容
+         */
         private final String text;
+        /**
+         * 文字样式
+         */
         private final Style style;
+        /**
+         * 宽度
+         */
         private final float width;
+        /**
+         * 高度
+         */
         private float height;
+        /**
+         * 图片
+         */
         private PDImageXObject image;
 
         private Piece(PieceType type, String text, Style style, float width) {

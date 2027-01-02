@@ -191,7 +191,7 @@ public class AliyunSmsClient extends AbstractSmsClient {
     }
 
     /**
-     * 对指定的字符串进行 URL 编码，并对特定的字符进行替换，以符合URL编码规范
+     * 对指定的字符串进行 URL 编码，并对特定的字符进行替换，以符合 URL 编码规范
      *
      * @param str 需要进行 URL 编码的字符串
      * @return 编码后的字符串

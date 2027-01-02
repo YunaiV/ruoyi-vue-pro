@@ -26,7 +26,7 @@ public class FtpFileClientTest {
 //    fauria/vsftpd
 
     @Test
-    @Disabled
+    @Disabled // 依赖真实 FTP 服务，如果要集成测试，可以注释本行
     public void testUpload() {
         // 创建客户端
         FtpFileClientConfig config = new FtpFileClientConfig();

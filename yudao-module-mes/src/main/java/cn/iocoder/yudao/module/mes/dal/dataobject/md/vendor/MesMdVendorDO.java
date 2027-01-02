@@ -48,7 +48,7 @@ public class MesMdVendorDO extends BaseDO {
      */
     private String description;
     /**
-     * 供应商LOGO地址
+     * 供应商 LOGO 地址
      */
     private String logo;
     /**
