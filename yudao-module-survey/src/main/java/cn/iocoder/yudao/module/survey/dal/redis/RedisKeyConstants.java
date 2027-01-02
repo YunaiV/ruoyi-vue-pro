@@ -64,7 +64,7 @@ public interface RedisKeyConstants {
     /**
      * 填写人在云端暂存的答卷草稿
      *
-     * KEY 格式：survey:answer_draft:{surveyId}:{填写人标识}，标识为 u:{userId} 或 r:{respondentId}
+     * KEY 格式：survey:answer_draft:{surveyId}:{填写人标识}，标识为 u:{userId}、r:{respondentId} 或 wx:{openid 摘要}
      * VALUE 数据类型：String 草稿 JSON，包含版本号、答案、作答用时与保存时间
      * 过期时间：7 天，每次暂存重新计算
      */

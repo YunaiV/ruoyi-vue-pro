@@ -27,12 +27,14 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyLogicRu
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyStyleConfig;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyFormatUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyNumberRule;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyPatternUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyRandomNumberUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyHttpOptionUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyUrlUtils;
@@ -133,6 +135,10 @@ public class SurveySchemaChecker {
      * 轮播图片说明的最大码点数
      */
     private static final int MAX_CAROUSEL_CAPTION_LENGTH = 100;
+    /**
+     * 满额提示文案的最大码点数
+     */
+    private static final int MAX_QUOTA_FULL_TEXT_LENGTH = 60;
 
     /**
      * 检查问卷内容
@@ -157,7 +163,20 @@ public class SurveySchemaChecker {
         checkReferences(context);
         // 3. 测评规则
         checkEvaluations(context);
+        // 4. 外观
+        checkStyle(context);
         return context.items;
+    }
+
+    /**
+     * 检查外观中的页眉视频地址
+     */
+    private static void checkStyle(CheckContext context) {
+        SurveyStyleConfig style = context.schema.getStyle();
+        if (style != null && StrUtil.isNotEmpty(style.getHeaderVideo())
+                && !SurveyUrlUtils.isSafeUrl(style.getHeaderVideo())) {
+            context.addItem(CODE_STRUCTURE, "survey", "页眉视频地址不正确，请在外观中修改");
+        }
     }
 
     /**
@@ -493,6 +512,11 @@ public class SurveySchemaChecker {
         }
         if (type.isCarrySource()) {
             checkOtherProps(context, index, question);
+        }
+        if (SurveySlotKeyUtils.isQuotable(type.getType()) && SurveyTextUtils.getCodePointLength(
+                toText(getProp(question, PROP_QUOTA_FULL_TEXT))) > MAX_QUOTA_FULL_TEXT_LENGTH) {
+            context.addQuestionItem(CODE_STRUCTURE, index,
+                    "的满额提示文案不能超过 " + MAX_QUOTA_FULL_TEXT_LENGTH + " 个字");
         }
         if (type == SurveyQuestionTypeEnum.DATE) {
             checkDateGranularity(context, index, question, min, max);

@@ -43,6 +43,10 @@ public class SurveyStyleConfig {
      */
     private Integer headerHeight;
     /**
+     * 页眉视频地址；设置后优先展示视频，头图作为视频封面
+     */
+    private String headerVideo;
+    /**
      * Logo 地址
      */
     private String logoUrl;
@@ -78,6 +82,10 @@ public class SurveyStyleConfig {
      * 分页模式：single 单页、page 按分页符、one_by_one 一题一页
      */
     private String paginationMode;
+    /**
+     * 是否显示答题卡（题目导航）；NULL 表示不显示
+     */
+    private Boolean answerSheetVisible;
     /**
      * 是否随机题目顺序
      */

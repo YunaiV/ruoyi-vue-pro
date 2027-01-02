@@ -209,7 +209,20 @@ public interface SurveyAnswerQueryService {
      * @param respondent 填报对象，可为空
      * @return 填报表单
      */
-    SurveyFormRespVO getForm(SurveyDO survey, Long userId, SurveyRespondentDO respondent);
+    default SurveyFormRespVO getForm(SurveyDO survey, Long userId, SurveyRespondentDO respondent) {
+        return getForm(survey, userId, respondent, null);
+    }
+
+    /**
+     * 获得填报表单，并按填写人返回预填答案；没有员工、填报对象身份时，按微信授权的 openid 识别
+     *
+     * @param survey 问卷
+     * @param userId 内部员工编号，公开填报为空
+     * @param respondent 填报对象，可为空
+     * @param wechatOpenid 微信 openid，问卷没有开启微信授权时为空
+     * @return 填报表单
+     */
+    SurveyFormRespVO getForm(SurveyDO survey, Long userId, SurveyRespondentDO respondent, String wechatOpenid);
 
     /**
      * 获得名额余量

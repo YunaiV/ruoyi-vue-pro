@@ -1177,6 +1177,44 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testSaveDraft_wechat() {
+        // mock 数据：公开问卷，开启微信授权
+        SurveyDO survey = buildWechatSurvey();
+        survey.getCollect().setTempSaveEnabled(true);
+        createSurvey(survey);
+        // mock 方法
+        mockWechatMp();
+        mockSocialUser("openid", "芋艿");
+        // 准备参数
+        String shareToken = verifyWechatSurvey(survey);
+
+        // 调用
+        shareService.saveDraft(shareToken, buildDraftReqVO());
+        // 断言：换设备重新授权后，用相同的微信号恢复
+        String newToken = verifyWechatSurvey(survey);
+        assertNotEquals(shareToken, newToken);
+        SurveyFormRespVO respVO = shareService.getForm(newToken, WECHAT_USER_AGENT, IdUtil.fastSimpleUUID());
+        assertTrue(respVO.getTempSaveEnabled());
+        assertEquals(SurveyDraftSourceEnum.DRAFT.getSource(), respVO.getDraftSource());
+        assertEquals(map("q_name", "张三"), respVO.getDraftAnswers());
+        assertEquals(60, respVO.getDraftDuration());
+
+        // mock 方法：其它微信号
+        mockSocialUser("openid2", "芋道");
+
+        // 调用，并断言：不能看到他人的草稿，删除时也不影响他人
+        String otherToken = verifyWechatSurvey(survey);
+        assertNull(shareService.getForm(otherToken, WECHAT_USER_AGENT, deviceId).getDraftSource());
+        shareService.deleteDraft(otherToken);
+        assertNotNull(shareService.getForm(newToken, WECHAT_USER_AGENT, deviceId).getDraftSource());
+
+        // 调用
+        shareService.deleteDraft(newToken);
+        // 断言
+        assertNull(shareService.getForm(newToken, WECHAT_USER_AGENT, deviceId).getDraftSource());
+    }
+
+    @Test
     public void testSaveDraft_public() {
         // mock 数据：公开问卷，残留了暂存开关
         SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setTempSaveEnabled(true)));
@@ -1968,6 +2006,13 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
      */
     private String verifyWechat(SurveyDO survey) {
         return shareService.verifyWechat(buildWechatVerifyReqVO(survey), WECHAT_USER_AGENT).getShareToken();
+    }
+
+    /**
+     * 微信授权后，再通过填写门禁
+     */
+    private String verifyWechatSurvey(SurveyDO survey) {
+        return shareService.verifySurvey(buildGateReqVO(survey), verifyWechat(survey), ip, WECHAT_USER_AGENT).getShareToken();
     }
 
     private void mockWechatMp() {

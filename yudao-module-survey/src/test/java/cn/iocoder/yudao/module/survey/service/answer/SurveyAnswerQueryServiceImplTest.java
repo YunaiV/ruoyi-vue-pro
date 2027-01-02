@@ -1791,6 +1791,67 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testGetForm_draftWechat() {
+        // mock 数据：公开问卷，开启微信授权；该微信号与其它微信号各提交过答卷
+        SurveyDO survey = buildFormSurvey(SurveyAccessModeEnum.PUBLIC, false, true, true);
+        survey.getCollect().setWechatAuthEnabled(true);
+        insertAnswer(buildAnswer(OLD_VERSION, "q_4", "更早").setUserId(null).setRespondentId(200L));
+        insertAnswer(buildAnswer(VERSION, "q_4", "上次").setUserId(null).setRespondentId(200L));
+        insertAnswer(buildAnswer(VERSION, "q_4", "他人").setUserId(null).setRespondentId(201L));
+        // mock 方法
+        when(respondentService.getRespondentByExtKey(eq(SURVEY_ID), eq("wx:openid")))
+                .thenReturn(new SurveyRespondentDO().setId(200L));
+
+        // 调用
+        SurveyFormRespVO respVO = answerQueryService.getForm(survey, null, null, "openid");
+        // 断言：没有草稿时，回填该微信号最近提交的答卷
+        assertTrue(respVO.getTempSaveEnabled());
+        assertDraft(respVO, SurveyDraftSourceEnum.LAST_ANSWER, map("q_4", "上次"), null);
+
+        // mock 数据：暂存草稿
+        saveDraft(SurveyAnswerDraftRedisDAO.buildWechatIdentity("openid"), "q_4", "草稿");
+
+        // 调用，并断言：优先恢复草稿
+        assertDraft(answerQueryService.getForm(survey, null, null, "openid"),
+                SurveyDraftSourceEnum.DRAFT, map("q_4", "草稿"), 60);
+
+        // 调用，并断言：首次填写的微信号没有填报对象，不会串到其他人的草稿与答卷
+        respVO = answerQueryService.getForm(survey, null, null, "other");
+        assertTrue(respVO.getTempSaveEnabled());
+        assertDraft(respVO, null, null, null);
+
+        // 调用，并断言：没有微信授权时，不能暂存与回填
+        respVO = answerQueryService.getForm(survey);
+        assertFalse(respVO.getTempSaveEnabled());
+        assertDraft(respVO, null, null, null);
+    }
+
+    @Test
+    public void testGetForm_draftWechatAnonymous() {
+        // mock 数据：匿名问卷；改为匿名之前，该微信号提交过实名答卷
+        SurveyDO survey = buildFormSurvey(SurveyAccessModeEnum.PUBLIC, true, true, true);
+        survey.getCollect().setWechatAuthEnabled(true);
+        insertAnswer(buildAnswer(OLD_VERSION, "q_4", "上次").setUserId(null).setRespondentId(200L));
+        // mock 方法
+        when(respondentService.getRespondentByExtKey(eq(SURVEY_ID), eq("wx:openid")))
+                .thenReturn(new SurveyRespondentDO().setId(200L));
+
+        // 调用
+        SurveyFormRespVO respVO = answerQueryService.getForm(survey, null, null, "openid");
+        // 断言：不回填上次答卷，也不查询填报对象；仍然可以暂存
+        assertTrue(respVO.getTempSaveEnabled());
+        assertDraft(respVO, null, null, null);
+        verify(respondentService, never()).getRespondentByExtKey(any(), any());
+
+        // mock 数据：暂存草稿
+        saveDraft(SurveyAnswerDraftRedisDAO.buildWechatIdentity("openid"), "q_4", "草稿");
+
+        // 调用，并断言：可以恢复草稿
+        assertDraft(answerQueryService.getForm(survey, null, null, "openid"),
+                SurveyDraftSourceEnum.DRAFT, map("q_4", "草稿"), 60);
+    }
+
+    @Test
     public void testGetForm_lastAnswer() {
         // mock 数据：最近一份已作废，取之前最新的有效答卷；历史版本中有已删除的题目
         SurveyDO survey = buildFormSurvey(SurveyAccessModeEnum.PRIVATE, false, false, true);
@@ -1934,6 +1995,7 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
                                      boolean tempSaveEnabled, boolean fillLastAnswer) {
         answerDraftRedisDAO.delete(SURVEY_ID, "u:100");
         answerDraftRedisDAO.delete(SURVEY_ID, "r:200");
+        answerDraftRedisDAO.delete(SURVEY_ID, SurveyAnswerDraftRedisDAO.buildWechatIdentity("openid"));
         when(versionService.getVersion(eq(SURVEY_ID), eq(VERSION))).thenReturn(buildVersions(anonymous).get(0));
         return SurveyDO.builder().id(SURVEY_ID).code("aB3dE6gH").version(VERSION).anonymous(anonymous)
                 .accessMode(accessMode.getMode()).collect(new SurveyDO.Collect()

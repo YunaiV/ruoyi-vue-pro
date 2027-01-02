@@ -165,10 +165,10 @@ public class SurveySettingUpdateCollectReqVO {
         @Size(max = SurveyDO.NOTIFY_EMAIL_MAX_COUNT, message = "额外通知邮箱不能超过 {max} 个")
         private List<String> notifyEmails;
 
-        @Schema(description = "是否允许云端暂存续填，为空表示关闭；仅内部员工、外部白名单模式生效", example = "false")
+        @Schema(description = "是否允许云端暂存续填，为空表示关闭；仅内部员工、外部白名单模式，或开启微信授权时生效", example = "false")
         private Boolean tempSaveEnabled;
 
-        @Schema(description = "再次填写时，是否自动回填上次提交的答卷，为空表示关闭；仅内部员工、外部白名单模式的非匿名问卷生效", example = "false")
+        @Schema(description = "再次填写时，是否自动回填上次提交的答卷，为空表示关闭；仅内部员工、外部白名单模式，或开启微信授权的非匿名问卷生效", example = "false")
         private Boolean fillLastAnswer;
 
         @Schema(description = "答题限时，单位：分钟；为空表示不限时", example = "30")

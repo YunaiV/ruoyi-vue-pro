@@ -86,6 +86,10 @@ public class SurveyValueUtils {
      */
     public static final String PROP_OTHER_PLACEHOLDER = "otherPlaceholder";
     /**
+     * 可设名额题型的属性名：选项或时段满额时展示的文案，纯文本；为空时展示「已满」
+     */
+    public static final String PROP_QUOTA_FULL_TEXT = "quotaFullText";
+    /**
      * 日期题的属性名：填写粒度，参见 {@link SurveyDateGranularityEnum}
      */
     public static final String PROP_GRANULARITY = "granularity";

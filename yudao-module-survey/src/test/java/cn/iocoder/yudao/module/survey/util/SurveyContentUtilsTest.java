@@ -44,6 +44,20 @@ public class SurveyContentUtilsTest {
     }
 
     @Test
+    public void testCleanStyle_headerVideo() {
+        // 调用，并断言：http(s) 地址、站内地址，或没有设置
+        for (String url : Arrays.asList("https://www.iocoder.cn/a.mp4", "/admin-api/infra/file/1/get/a.webm", "", null)) {
+            assertEquals(url, SurveyContentUtils.cleanStyle(new SurveyStyleConfig().setHeaderVideo(url)).getHeaderVideo());
+        }
+
+        // 调用，并断言异常：其它协议
+        for (String url : Arrays.asList("javascript:alert(1)", "data:video/mp4;base64,AA==", "//evil.com/a.mp4")) {
+            assertServiceException(() -> SurveyContentUtils.cleanStyle(new SurveyStyleConfig().setHeaderVideo(url)),
+                    SURVEY_CONTENT_INVALID, "页眉视频地址不正确");
+        }
+    }
+
+    @Test
     public void testClean_submitButtonText() {
         // 准备参数
         SurveySchema schema = new SurveySchema().setStyle(new SurveyStyleConfig().setSubmitButtonText(" 交卷 "));
@@ -61,6 +75,7 @@ public class SurveyContentUtilsTest {
         props.put("pattern", "^(?<code>[^<>&]+)$");
         props.put("patternMessage", "不能包含 <b> & </b>");
         props.put("defaultValue", "<p>原文</p>");
+        props.put("quotaFullText", "已满 <请选其它>");
         props.put("placeholder", "<script>alert(1)</script>请输入");
         SurveyQuestion question = new SurveyQuestion().setKey("q_1").setType("input_text").setTitle("编码")
                 .setProps(new LinkedHashMap<>(props));
@@ -72,6 +87,7 @@ public class SurveyContentUtilsTest {
         assertEquals(props.get("pattern"), cleanedProps.get("pattern"));
         assertEquals(props.get("patternMessage"), cleanedProps.get("patternMessage"));
         assertEquals(props.get("defaultValue"), cleanedProps.get("defaultValue"));
+        assertEquals(props.get("quotaFullText"), cleanedProps.get("quotaFullText"));
         assertEquals("请输入", cleanedProps.get("placeholder"));
     }
 

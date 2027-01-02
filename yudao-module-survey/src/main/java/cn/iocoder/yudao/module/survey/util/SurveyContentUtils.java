@@ -76,7 +76,8 @@ public class SurveyContentUtils {
      */
     private static final List<String> PLAIN_TEXT_PROPS = Collections.unmodifiableList(Arrays.asList(
             SurveyValueUtils.PROP_PATTERN, SurveyValueUtils.PROP_PATTERN_MESSAGE,
-            SurveyValueUtils.PROP_DEFAULT_VALUE, SurveyValueUtils.PROP_OTHER_PLACEHOLDER));
+            SurveyValueUtils.PROP_DEFAULT_VALUE, SurveyValueUtils.PROP_OTHER_PLACEHOLDER,
+            SurveyValueUtils.PROP_QUOTA_FULL_TEXT));
 
     /**
      * 相对地址的解析基准，仅用于 Jsoup 判断协议，不会写入结果
@@ -386,6 +387,9 @@ public class SurveyContentUtils {
         validateUrl(style.getBackgroundImage());
         validateUrl(style.getHeaderImage());
         validateUrl(style.getLogoUrl());
+        if (!isValidUrl(style.getHeaderVideo())) {
+            throw exception(SURVEY_CONTENT_INVALID, "页眉视频地址不正确");
+        }
         if (style.getHeaderHeight() != null && (style.getHeaderHeight() < 80 || style.getHeaderHeight() > 400)) {
             throw exception(SURVEY_CONTENT_INVALID, "页眉高度须为 80 至 400");
         }
@@ -457,7 +461,7 @@ public class SurveyContentUtils {
     }
 
     /**
-     * 是否为可用的图片地址，为空时视为可用
+     * 是否为可用的图片、视频地址，为空时视为可用
      */
     public static boolean isValidUrl(String url) {
         return StrUtil.isEmpty(url) || HttpUtils.isHttpOrRelativeUrl(url);

@@ -2039,6 +2039,31 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testUpdateCollect_draftWechat() {
+        // mock 数据：已发布，并已回收 5 份答卷
+        createSettingSurvey();
+        // 准备参数：公开问卷，开启微信授权、云端暂存与自动回填
+        SurveySettingUpdateCollectReqVO reqVO = buildCollectReqVO(new SurveyDO.Collect()
+                .setWechatAuthEnabled(true).setTempSaveEnabled(true).setFillLastAnswer(true));
+
+        // 调用，并断言：微信授权能识别填写人，两个开关都生效
+        surveyService.updateCollect(reqVO, OWNER_ID);
+        assertDraftSetting(true, true);
+
+        // mock 数据：匿名问卷
+        surveyMapper.updateById(new SurveyDO().setId(settingSurvey.getId()).setAnonymous(true));
+
+        // 调用，并断言：可以暂存，不能回填
+        surveyService.updateCollect(reqVO, OWNER_ID);
+        assertDraftSetting(true, false);
+
+        // 调用，并断言：关闭微信授权后，无法识别填写人
+        reqVO.getCollect().setWechatAuthEnabled(false);
+        surveyService.updateCollect(reqVO, OWNER_ID);
+        assertDraftSetting(false, false);
+    }
+
+    @Test
     public void testUpdateCollect_draftAnonymous() {
         // mock 数据：已发布，并已回收 5 份答卷；匿名问卷
         createSettingSurvey();

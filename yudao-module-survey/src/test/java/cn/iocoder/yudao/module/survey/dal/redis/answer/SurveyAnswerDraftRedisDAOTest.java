@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.survey.dal.redis.answer;
 
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.crypto.digest.DigestUtil;
 import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseRedisUnitTest;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
@@ -91,6 +92,25 @@ public class SurveyAnswerDraftRedisDAOTest extends BaseRedisUnitTest {
         assertEquals("u:1", SurveyAnswerDraftRedisDAO.buildIdentity(1L, respondent));
         assertEquals("r:2", SurveyAnswerDraftRedisDAO.buildIdentity(null, respondent));
         assertNull(SurveyAnswerDraftRedisDAO.buildIdentity(null, null));
+    }
+
+    @Test
+    public void testBuildIdentity_wechat() {
+        // 准备参数
+        SurveyRespondentDO respondent = new SurveyRespondentDO().setId(2L);
+
+        // 调用，并断言：只保存 openid 的摘要
+        String identity = SurveyAnswerDraftRedisDAO.buildIdentity(null, null, "openid");
+        assertEquals("wx:" + DigestUtil.sha256Hex("openid"), identity);
+        assertNotEquals(identity, SurveyAnswerDraftRedisDAO.buildIdentity(null, null, "openid2"));
+
+        // 调用，并断言：已有员工、填报对象身份时，优先使用原身份
+        assertEquals("u:1", SurveyAnswerDraftRedisDAO.buildIdentity(1L, null, "openid"));
+        assertEquals("r:2", SurveyAnswerDraftRedisDAO.buildIdentity(null, respondent, "openid"));
+
+        // 调用，并断言：没有微信授权
+        assertNull(SurveyAnswerDraftRedisDAO.buildIdentity(null, null, null));
+        assertNull(SurveyAnswerDraftRedisDAO.buildIdentity(null, null, ""));
     }
 
 }

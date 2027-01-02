@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.survey.util;
 
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyIpLimitPeriodEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
 import org.junit.jupiter.api.Test;
@@ -202,6 +203,44 @@ public class SurveySettingUtilsTest {
 
         // 调用，并断言：匿名问卷始终关闭
         assertFalse(SurveySettingUtils.isRedirectWithAnswerId(survey.setAnonymous(true)));
+    }
+
+    @Test
+    public void testIsTempSaveEnabled() {
+        // 准备参数
+        SurveyDO.Collect collect = new SurveyDO.Collect().setTempSaveEnabled(true);
+        SurveyDO survey = new SurveyDO().setAnonymous(false).setCollect(collect);
+
+        // 调用，并断言：公开、密码访问无法识别填写人
+        for (SurveyAccessModeEnum accessMode : Arrays.asList(SurveyAccessModeEnum.PUBLIC, SurveyAccessModeEnum.PASSWORD)) {
+            collect.setWechatAuthEnabled(false);
+            assertFalse(SurveySettingUtils.isTempSaveEnabled(survey.setAccessMode(accessMode.getMode())));
+            // 调用，并断言：开启微信授权后可以识别，匿名问卷同样可以暂存
+            collect.setWechatAuthEnabled(true);
+            assertTrue(SurveySettingUtils.isTempSaveEnabled(survey.setAnonymous(false)));
+            assertTrue(SurveySettingUtils.isTempSaveEnabled(survey.setAnonymous(true)));
+        }
+
+        // 调用，并断言：没有开启暂存
+        collect.setTempSaveEnabled(false);
+        assertFalse(SurveySettingUtils.isTempSaveEnabled(survey));
+    }
+
+    @Test
+    public void testIsFillLastAnswer() {
+        // 准备参数
+        SurveyDO.Collect collect = new SurveyDO.Collect().setFillLastAnswer(true);
+        SurveyDO survey = new SurveyDO().setAnonymous(false).setCollect(collect)
+                .setAccessMode(SurveyAccessModeEnum.PUBLIC.getMode());
+
+        // 调用，并断言：开启微信授权后可以识别填写人
+        assertFalse(SurveySettingUtils.isFillLastAnswer(survey));
+        collect.setWechatAuthEnabled(true);
+        assertTrue(SurveySettingUtils.isFillLastAnswer(survey));
+
+        // 调用，并断言：匿名问卷始终关闭
+        assertFalse(SurveySettingUtils.isFillLastAnswer(survey.setAnonymous(true)));
+        assertFalse(SurveySettingUtils.isFillLastAnswer(survey.setAccessMode(SurveyAccessModeEnum.WHITELIST.getMode())));
     }
 
     @Test

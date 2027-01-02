@@ -1002,10 +1002,18 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     }
 
     /**
+     * 构建云端暂存草稿的填写人标识；没有稳定身份时返回空
+     */
+    private static String buildDraftIdentity(SurveySubmitReqBO submitBO) {
+        return SurveyAnswerDraftRedisDAO.buildIdentity(submitBO.getUserId(), submitBO.getRespondent(),
+                submitBO.getWechatOpenid());
+    }
+
+    /**
      * 获得云端暂存草稿已累计的作答用时，单位：秒；没有草稿时返回 0
      */
     private int getDraftDuration(SurveySubmitReqBO submitBO) {
-        String identity = SurveyAnswerDraftRedisDAO.buildIdentity(submitBO.getUserId(), submitBO.getRespondent());
+        String identity = buildDraftIdentity(submitBO);
         if (identity == null || !SurveySettingUtils.isTempSaveEnabled(submitBO.getSurvey())) {
             return 0;
         }
@@ -1525,7 +1533,7 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     private void clearAnswerDraft(SurveySubmitReqBO submitBO) {
         Long surveyId = submitBO.getSurvey().getId();
         try {
-            deleteAnswerDraft(surveyId, submitBO.getRespondent(), submitBO.getUserId());
+            deleteAnswerDraft(surveyId, submitBO.getRespondent(), submitBO.getUserId(), submitBO.getWechatOpenid());
         } catch (Exception e) {
             log.error("[clearAnswerDraft][问卷({}) 清除云端草稿失败]", surveyId, e);
         }
@@ -1681,7 +1689,7 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     public void saveAnswerDraft(SurveySubmitReqBO submitBO) {
         // 1.1 校验问卷已开启暂存，且能识别填写人
         SurveyDO survey = submitBO.getSurvey();
-        String identity = SurveyAnswerDraftRedisDAO.buildIdentity(submitBO.getUserId(), submitBO.getRespondent());
+        String identity = buildDraftIdentity(submitBO);
         if (identity == null || !SurveySettingUtils.isTempSaveEnabled(survey)) {
             throw exception(SHARE_DRAFT_DISABLED);
         }
@@ -1703,8 +1711,8 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     }
 
     @Override
-    public void deleteAnswerDraft(Long surveyId, SurveyRespondentDO respondent, Long userId) {
-        String identity = SurveyAnswerDraftRedisDAO.buildIdentity(userId, respondent);
+    public void deleteAnswerDraft(Long surveyId, SurveyRespondentDO respondent, Long userId, String wechatOpenid) {
+        String identity = SurveyAnswerDraftRedisDAO.buildIdentity(userId, respondent, wechatOpenid);
         if (identity != null) {
             answerDraftRedisDAO.delete(surveyId, identity);
         }

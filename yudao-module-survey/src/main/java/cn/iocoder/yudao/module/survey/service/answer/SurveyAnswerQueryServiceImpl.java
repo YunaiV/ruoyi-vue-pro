@@ -75,6 +75,7 @@ import cn.iocoder.yudao.module.survey.util.SurveyClientInfoUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyItemUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyPrivacyUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyQuestionUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyRespondentUtils;
 import cn.iocoder.yudao.module.survey.util.SurveySettingUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyShareQueryUtils;
 import cn.iocoder.yudao.module.survey.util.SurveySpssExportUtils;
@@ -899,7 +900,7 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
     }
 
     @Override
-    public SurveyFormRespVO getForm(SurveyDO survey, Long userId, SurveyRespondentDO respondent) {
+    public SurveyFormRespVO getForm(SurveyDO survey, Long userId, SurveyRespondentDO respondent, String wechatOpenid) {
         // 1. 构建表单
         SurveyVersionDO version = versionService.getVersion(survey.getId(), survey.getVersion());
         SurveySchema schema = optionSourceService.resolveSchemaOptions(
@@ -921,7 +922,7 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
 
         // 2. 填充实时票数与预填答案
         respVO.setVoteStats(getVoteStatMap(survey.getId(), schema));
-        fillDraft(respVO, survey, schema, userId, respondent);
+        fillDraft(respVO, survey, schema, userId, respondent, wechatOpenid);
         return respVO;
     }
 
@@ -956,8 +957,8 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
      * 填充预填答案：优先取云端暂存草稿，其次取上次提交的有效答卷；当前版本已删除的题目，以及提交时才生成的随机编号不返回
      */
     private void fillDraft(SurveyFormRespVO respVO, SurveyDO survey, SurveySchema schema,
-                           Long userId, SurveyRespondentDO respondent) {
-        String identity = SurveyAnswerDraftRedisDAO.buildIdentity(userId, respondent);
+                           Long userId, SurveyRespondentDO respondent, String wechatOpenid) {
+        String identity = SurveyAnswerDraftRedisDAO.buildIdentity(userId, respondent, wechatOpenid);
         boolean tempSaveEnabled = identity != null && SurveySettingUtils.isTempSaveEnabled(survey);
         respVO.setTempSaveEnabled(tempSaveEnabled);
         if (identity == null) {
@@ -980,9 +981,7 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         if (!SurveySettingUtils.isFillLastAnswer(survey)) {
             return;
         }
-        SurveyAnswerDO lastAnswer = userId != null
-                ? answerMapper.selectLatestValidBySurveyIdAndUserId(survey.getId(), userId)
-                : answerMapper.selectLatestValidBySurveyIdAndRespondentId(survey.getId(), respondent.getId());
+        SurveyAnswerDO lastAnswer = getLastValidAnswer(survey.getId(), userId, respondent, wechatOpenid);
         if (lastAnswer == null) {
             return;
         }
@@ -990,6 +989,20 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         if (MapUtil.isNotEmpty(lastAnswers)) {
             respVO.setDraftAnswers(lastAnswers).setDraftSource(SurveyDraftSourceEnum.LAST_ANSWER.getSource());
         }
+    }
+
+    /**
+     * 获得填写人上次提交的有效答卷；没有员工、填报对象身份时，取该微信号提交时登记的填报对象
+     */
+    private SurveyAnswerDO getLastValidAnswer(Long surveyId, Long userId, SurveyRespondentDO respondent,
+                                              String wechatOpenid) {
+        if (userId != null) {
+            return answerMapper.selectLatestValidBySurveyIdAndUserId(surveyId, userId);
+        }
+        SurveyRespondentDO lastRespondent = respondent != null ? respondent : respondentService.getRespondentByExtKey(
+                surveyId, SurveyRespondentUtils.WECHAT_KEY_PREFIX + wechatOpenid);
+        return lastRespondent != null
+                ? answerMapper.selectLatestValidBySurveyIdAndRespondentId(surveyId, lastRespondent.getId()) : null;
     }
 
     @Override

@@ -196,8 +196,9 @@ public interface SurveyAnswerUpdateService {
      * @param surveyId 问卷编号
      * @param respondent 填报对象，可为空
      * @param userId 内部员工编号，公开填报为空
+     * @param wechatOpenid 微信 openid，问卷没有开启微信授权时为空
      */
-    void deleteAnswerDraft(Long surveyId, SurveyRespondentDO respondent, Long userId);
+    void deleteAnswerDraft(Long surveyId, SurveyRespondentDO respondent, Long userId, String wechatOpenid);
 
     /**
      * 修改有效答卷的答案，同步更新名额并写入投递日志；自助修改与后台编辑共用

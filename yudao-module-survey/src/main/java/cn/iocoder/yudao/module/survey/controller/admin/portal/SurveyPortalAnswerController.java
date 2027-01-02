@@ -190,7 +190,7 @@ public class SurveyPortalAnswerController {
     @PreAuthorize("@ss.hasPermission('survey:portal-survey:query')")
     @ApiAccessLog(enable = false)
     public CommonResult<Boolean> deleteDraft(@RequestParam("surveyId") Long surveyId) {
-        answerUpdateService.deleteAnswerDraft(surveyId, null, getLoginUserId());
+        answerUpdateService.deleteAnswerDraft(surveyId, null, getLoginUserId(), null);
         return success(true);
     }
 

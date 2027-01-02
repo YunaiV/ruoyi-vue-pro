@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.survey.service.answer;
 
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.crypto.digest.DigestUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
@@ -3133,6 +3134,65 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testSaveAnswerDraft_wechat() {
+        // mock 数据：公开问卷，开启微信授权
+        SurveyDO survey = createSurvey(buildWechatDraftSurvey(false));
+        String openid = IdUtil.fastSimpleUUID();
+        String otherOpenid = IdUtil.fastSimpleUUID();
+        String identity = "wx:" + DigestUtil.sha256Hex(openid);
+        String otherIdentity = "wx:" + DigestUtil.sha256Hex(otherOpenid);
+
+        // 调用
+        answerUpdateService.saveAnswerDraft(buildSubmitBO(survey, "q_name", "张三").setWechatOpenid(openid).setDuration(90));
+        answerUpdateService.saveAnswerDraft(buildSubmitBO(survey, "q_name", "李四").setWechatOpenid(otherOpenid));
+        // 断言：按微信号分别保存，不登记填写人
+        SurveyAnswerDraftRedisDAO.DraftData draft = answerDraftRedisDAO.get(survey.getId(), identity);
+        assertEquals(map("q_name", "张三"), draft.getAnswers());
+        assertEquals(90, draft.getDuration());
+        assertEquals(map("q_name", "李四"), answerDraftRedisDAO.get(survey.getId(), otherIdentity).getAnswers());
+        assertEquals(0L, respondentMapper.selectCount());
+
+        // 调用：提交失败
+        assertAnswerInvalid(buildSubmitBO(survey, "q_name", "张三").setWechatOpenid(openid));
+        // 断言：草稿保留
+        assertNotNull(answerDraftRedisDAO.get(survey.getId(), identity));
+
+        // 调用：提交成功
+        answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a")).setWechatOpenid(openid));
+        // 断言：只清除该微信号的草稿
+        assertNull(answerDraftRedisDAO.get(survey.getId(), identity));
+        assertNotNull(answerDraftRedisDAO.get(survey.getId(), otherIdentity));
+
+        // 调用：删除草稿
+        answerUpdateService.deleteAnswerDraft(survey.getId(), null, null, otherOpenid);
+        // 断言
+        assertNull(answerDraftRedisDAO.get(survey.getId(), otherIdentity));
+
+        // 调用，并断言异常：没有微信授权
+        assertServiceException(() -> answerUpdateService.saveAnswerDraft(buildSubmitBO(survey)), SHARE_DRAFT_DISABLED);
+    }
+
+    @Test
+    public void testSaveAnswerDraft_wechatAnonymous() {
+        // mock 数据：匿名问卷
+        SurveyDO survey = createSurvey(buildWechatDraftSurvey(true));
+        String openid = IdUtil.fastSimpleUUID();
+        String identity = SurveyAnswerDraftRedisDAO.buildWechatIdentity(openid);
+
+        // 调用
+        answerUpdateService.saveAnswerDraft(buildSubmitBO(survey, "q_name", "张三").setWechatOpenid(openid));
+        // 断言：可以暂存，标识不包含 openid
+        assertFalse(identity.contains(openid));
+        assertEquals(map("q_name", "张三"), answerDraftRedisDAO.get(survey.getId(), identity).getAnswers());
+
+        // 调用：提交
+        answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a")).setWechatOpenid(openid));
+        // 断言：清除草稿，不登记填写人
+        assertNull(answerDraftRedisDAO.get(survey.getId(), identity));
+        assertEquals(0L, respondentMapper.selectCount());
+    }
+
+    @Test
     public void testSaveAnswerDraft_notAllowed() {
         // mock 数据
         SurveyDO survey = createSurvey(buildDraftSurvey(SurveyAccessModeEnum.PRIVATE));
@@ -3165,13 +3225,13 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         answerUpdateService.saveAnswerDraft(buildSubmitBO(survey, "q_name", "李四").setUserId(2L));
 
         // 调用
-        answerUpdateService.deleteAnswerDraft(survey.getId(), null, USER_ID);
+        answerUpdateService.deleteAnswerDraft(survey.getId(), null, USER_ID, null);
         // 断言：只清除本人的草稿
         assertNull(answerDraftRedisDAO.get(survey.getId(), "u:" + USER_ID));
         assertNotNull(answerDraftRedisDAO.get(survey.getId(), "u:2"));
 
         // 调用，并断言：没有稳定身份时不处理
-        assertDoesNotThrow(() -> answerUpdateService.deleteAnswerDraft(survey.getId(), null, null));
+        assertDoesNotThrow(() -> answerUpdateService.deleteAnswerDraft(survey.getId(), null, null, null));
     }
 
     @Test
@@ -3570,6 +3630,10 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     private static SurveyDO buildDraftSurvey(SurveyAccessModeEnum accessMode) {
         return buildInternalSurvey(SurveyRespondentScopeEnum.ALL, null).setAccessMode(accessMode.getMode())
                 .setCollect(new SurveyDO.Collect().setTempSaveEnabled(true));
+    }
+
+    private static SurveyDO buildWechatDraftSurvey(boolean anonymous) {
+        return buildSurvey(new SurveyDO.Collect().setWechatAuthEnabled(true).setTempSaveEnabled(true)).setAnonymous(anonymous);
     }
 
     private SurveyOptionQuotaDO createQuota(SurveyDO survey, String optionKey, int limitCount) {

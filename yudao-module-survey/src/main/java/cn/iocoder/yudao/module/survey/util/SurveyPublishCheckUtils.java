@@ -101,11 +101,12 @@ public class SurveyPublishCheckUtils {
 
     /**
      * 题型属性中对填写者展示的文案：图文说明正文、占位提示、单位、低分与高分文案、横向填空的句子、
-     * 自定义正则与选项补充内容的提示
+     * 自定义正则与选项补充内容的提示、满额提示
      */
     private static final List<String> TEXT_PROPS = Collections.unmodifiableList(Arrays.asList(
             "content", "placeholder", "unit", "lowText", "highText", "template",
-            SurveyValueUtils.PROP_PATTERN_MESSAGE, SurveyValueUtils.PROP_OTHER_PLACEHOLDER));
+            SurveyValueUtils.PROP_PATTERN_MESSAGE, SurveyValueUtils.PROP_OTHER_PLACEHOLDER,
+            SurveyValueUtils.PROP_QUOTA_FULL_TEXT));
 
     /**
      * 检查问卷草稿与投放设置是否可以发布

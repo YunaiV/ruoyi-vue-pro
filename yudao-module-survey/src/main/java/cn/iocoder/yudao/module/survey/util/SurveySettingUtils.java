@@ -95,18 +95,25 @@ public class SurveySettingUtils {
     }
 
     /**
-     * 是否开启云端暂存续填；公开、密码访问无法识别填写人，始终关闭
+     * 是否能在换设备后识别同一填写人：内部员工、外部白名单，或开启了微信授权
+     */
+    private static boolean isRespondentIdentified(SurveyDO survey) {
+        return SurveyAccessModeEnum.isIdentified(survey.getAccessMode()) || isWechatAuthEnabled(survey);
+    }
+
+    /**
+     * 是否开启云端暂存续填；无法识别填写人时始终关闭。草稿不计入答卷，匿名问卷也可开启
      */
     public static boolean isTempSaveEnabled(SurveyDO survey) {
-        return SurveyAccessModeEnum.isIdentified(survey.getAccessMode())
+        return isRespondentIdentified(survey)
                 && Boolean.TRUE.equals(getCollect(survey).getTempSaveEnabled());
     }
 
     /**
-     * 是否开启自动回填上次提交的答卷；公开、密码访问与匿名问卷始终关闭
+     * 是否开启自动回填上次提交的答卷；无法识别填写人，或匿名问卷始终关闭
      */
     public static boolean isFillLastAnswer(SurveyDO survey) {
-        return SurveyAccessModeEnum.isIdentified(survey.getAccessMode())
+        return isRespondentIdentified(survey)
                 && !Boolean.TRUE.equals(survey.getAnonymous())
                 && Boolean.TRUE.equals(getCollect(survey).getFillLastAnswer());
     }

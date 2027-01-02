@@ -346,11 +346,10 @@ public class SurveyShareServiceImpl implements SurveyShareService {
                 throw exception(SHARE_QUESTION_NOT_SUPPORTED);
             }
             // 2. 获得表单，并记录首次打开时间；填写人的识别方式须与提交时一致
-            SurveySubmitReqBO submitBO = new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent).setDeviceId(deviceId);
-            if (SurveySettingUtils.isWechatAuthEnabled(survey)) {
-                submitBO.setWechatOpenid(session.getWechatOpenid());
-            }
-            return answerQueryService.getForm(survey, null, respondent)
+            String wechatOpenid = getFillWechatOpenid(survey, session);
+            SurveySubmitReqBO submitBO = new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
+                    .setWechatOpenid(wechatOpenid).setDeviceId(deviceId);
+            return answerQueryService.getForm(survey, null, respondent, wechatOpenid)
                     .setElapsedDuration(answerUpdateService.openAnswerForm(submitBO));
         });
     }
@@ -431,7 +430,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
         executeByFillSession(session, true, (survey, respondent) -> {
             // 是否开启暂存、收集状态与填写次数由暂存逻辑校验
             answerUpdateService.saveAnswerDraft(new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
-                    .setVersion(reqVO.getVersion()).setAnswers(reqVO.getAnswers()).setDuration(reqVO.getDuration()));
+                    .setWechatOpenid(getFillWechatOpenid(survey, session)).setVersion(reqVO.getVersion())
+                    .setAnswers(reqVO.getAnswers()).setDuration(reqVO.getDuration()));
             return null;
         });
     }
@@ -440,9 +440,16 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     public void deleteDraft(String shareToken) {
         SurveyShareToken session = validateShareToken(shareToken, SurveyShareTokenRedisDAO.SCENE_FILL);
         executeByFillSession(session, true, (survey, respondent) -> {
-            answerUpdateService.deleteAnswerDraft(survey.getId(), respondent, null);
+            answerUpdateService.deleteAnswerDraft(survey.getId(), respondent, null, getFillWechatOpenid(survey, session));
             return null;
         });
+    }
+
+    /**
+     * 获得用于识别填写人的微信 openid；问卷没有开启微信授权时返回空，不使用凭证中残留的授权
+     */
+    private static String getFillWechatOpenid(SurveyDO survey, SurveyShareToken session) {
+        return SurveySettingUtils.isWechatAuthEnabled(survey) ? session.getWechatOpenid() : null;
     }
 
     /**

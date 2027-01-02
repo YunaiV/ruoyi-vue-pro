@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.survey.util;
 
 import cn.hutool.core.map.MapUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.framework.engine.core.check.SurveyCheckItem;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
@@ -14,6 +15,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyLogicRu
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyStyleConfig;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyTestData;
 import org.junit.jupiter.api.Test;
 
@@ -153,7 +155,7 @@ public class SurveyPublishCheckUtilsTest {
 
         // 调用，并断言：题型属性、分值释义与追问提示
         for (String prop : Arrays.asList("placeholder", "unit", "lowText", "highText", "template",
-                "patternMessage", "otherPlaceholder", "defaultValue")) {
+                "patternMessage", "otherPlaceholder", "quotaFullText", "defaultValue")) {
             assertQuestionHit(buildQuestion("input_text").setProps(MapUtil.of(prop, "刷单")));
         }
         for (String type : Arrays.asList("matrix_scale", "matrix_rate")) {
@@ -259,6 +261,46 @@ public class SurveyPublishCheckUtilsTest {
         // 调用，并断言：配置正确
         config.setUrl("https://www.iocoder.cn/options");
         assertTrue(checkOptionSource(Collections.emptySet(), question).isEmpty());
+    }
+
+    @Test
+    public void testCheck_quotaFullText() {
+        // 调用，并断言：长度按码点计算，最多 60 个字
+        SurveyQuestion question = buildQuestion("booking").setProps(MapUtil.of("quotaFullText", StrUtil.repeat("😀", 60)));
+        assertTrue(checkStructure(buildSurvey(question)).isEmpty());
+
+        // 调用，并断言：超过上限
+        question.setProps(MapUtil.of("quotaFullText", StrUtil.repeat('满', 61)));
+        assertEquals(Collections.singletonList(new SurveyCheckItem().setCode("E01").setTarget("question")
+                .setQuestionKey(question.getKey()).setMessage("第 1 题的满额提示文案不能超过 60 个字")),
+                checkStructure(buildSurvey(question)));
+    }
+
+    @Test
+    public void testCheck_headerVideo() {
+        // 准备参数
+        SurveyDO survey = buildSurvey(buildQuestion("input_text"));
+        SurveyStyleConfig style = new SurveyStyleConfig();
+        survey.getContent().setStyle(style);
+
+        // 调用，并断言：没有设置，或地址正确
+        assertTrue(checkStructure(survey).isEmpty());
+        style.setHeaderVideo("https://www.iocoder.cn/a.mp4");
+        assertTrue(checkStructure(survey).isEmpty());
+
+        // 调用，并断言：其它协议
+        style.setHeaderVideo("javascript:alert(1)");
+        assertEquals(Collections.singletonList(new SurveyCheckItem().setCode("E01").setTarget("survey")
+                .setMessage("页眉视频地址不正确，请在外观中修改")), checkStructure(survey));
+    }
+
+    /**
+     * 执行发布检查，只返回内容结构的检查结果
+     */
+    private static List<SurveyCheckItem> checkStructure(SurveyDO survey) {
+        List<SurveyCheckItem> items = SurveyPublishCheckUtils.check(survey, null, Collections.emptySet(),
+                Collections.emptySet(), Collections.emptyList(), text -> Collections.emptyList(), question -> null);
+        return filterList(items, item -> "E01".equals(item.getCode()));
     }
 
     private static SurveyQuestion buildDictQuestion(String key) {
