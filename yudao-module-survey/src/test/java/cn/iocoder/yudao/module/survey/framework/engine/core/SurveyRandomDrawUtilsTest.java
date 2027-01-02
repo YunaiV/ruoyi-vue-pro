@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.survey.framework.engine.core;
 
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyI18nConfig;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyStyleConfig;
@@ -59,6 +60,16 @@ public class SurveyRandomDrawUtilsTest {
         assertFalse(SurveyRandomDrawUtils.isValid(schema, Arrays.asList("q_1", "q_2", "q_3", "q_3")));
         assertFalse(SurveyRandomDrawUtils.isValid(schema, Arrays.asList("q_1", "q_2", "q_3", "q_none")));
         assertFalse(SurveyRandomDrawUtils.isValid(schema, Arrays.asList("q_1", "q_2", "q_3", "p_1")));
+    }
+
+    @Test
+    public void testBuildDrawnSchema_i18n() {
+        // 准备参数
+        SurveyI18nConfig i18n = new SurveyI18nConfig().setDefaultLocale("zh-CN").setLocales(Arrays.asList("zh-CN", "en-US"));
+        SurveySchema schema = buildSchema().setI18n(i18n);
+
+        // 调用，并断言：抽题后保留多语言
+        assertEquals(i18n, SurveyRandomDrawUtils.buildDrawnSchema(schema, Arrays.asList("q_1", "q_2", "q_3")).getI18n());
     }
 
     @Test

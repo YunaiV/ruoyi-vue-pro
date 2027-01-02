@@ -368,6 +368,33 @@ public class SurveySettingUtils {
     }
 
     /**
+     * 合并 Word 套打模板：没有传入地址时保留原模板，传入空串时移除
+     *
+     * @param oldCollect 原收集设置
+     * @param collect 新的收集设置，会被修改
+     */
+    public static void mergeWordTemplate(SurveyDO.Collect oldCollect, SurveyDO.Collect collect) {
+        // 情况一：不修改；保存其它收集设置时不传，避免覆盖同时上传的模板
+        if (collect.getWordPrintTemplateUrl() == null) {
+            collect.setWordPrintTemplateUrl(oldCollect.getWordPrintTemplateUrl())
+                    .setWordPrintTemplateName(oldCollect.getWordPrintTemplateName());
+            return;
+        }
+        // 情况二：移除
+        String url = StrUtil.trimToNull(collect.getWordPrintTemplateUrl());
+        if (url == null) {
+            collect.setWordPrintTemplateUrl(null).setWordPrintTemplateName(null);
+            return;
+        }
+        // 情况三：修改
+        if (!SurveyUrlUtils.isSafeUrl(url)) {
+            throw exception(SETTING_INVALID, "Word 套打模板地址须以 http://、https:// 或 / 开头");
+        }
+        collect.setWordPrintTemplateUrl(url)
+                .setWordPrintTemplateName(StrUtil.trimToNull(collect.getWordPrintTemplateName()));
+    }
+
+    /**
      * 是否为系统保留的渠道码
      */
     public static boolean isReservedChannel(String code) {
@@ -513,6 +540,11 @@ public class SurveySettingUtils {
         if (result.getSwitchScreenMonitorEnabled()
                 && isInRange(collect.getMaxSwitchScreenCount(), SurveyDO.SWITCH_SCREEN_COUNT_MAX)) {
             result.setMaxSwitchScreenCount(collect.getMaxSwitchScreenCount());
+        }
+        // 5.4 复制 Word 套打模板；题目 Key 不变，占位符仍然有效
+        if (SurveyUrlUtils.isSafeUrl(collect.getWordPrintTemplateUrl())) {
+            result.setWordPrintTemplateUrl(collect.getWordPrintTemplateUrl()).setWordPrintTemplateName(StrUtil.subPre(
+                    collect.getWordPrintTemplateName(), SurveyDO.WORD_PRINT_TEMPLATE_NAME_MAX_LENGTH));
         }
         return result;
     }

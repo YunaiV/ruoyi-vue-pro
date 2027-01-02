@@ -20,6 +20,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveyS
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateShareQueriesReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateSyncApiReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveyWordTemplateRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyCreateFromTemplateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyCreateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyExportRespVO;
@@ -32,6 +33,7 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.service.survey.bo.SurveyPortalRespBO;
 import jakarta.validation.Valid;
+import org.springframework.web.multipart.MultipartFile;
 import reactor.core.publisher.Flux;
 
 import java.util.Collection;
@@ -297,6 +299,25 @@ public interface SurveyService {
      * @param userId 用户编号
      */
     void updateCollect(@Valid SurveySettingUpdateCollectReqVO updateReqVO, Long userId);
+
+    /**
+     * 上传 Word 套打模板，并保存到收集设置；已有模板时替换
+     *
+     * @param surveyId 问卷编号
+     * @param file 模板文件，.docx 格式
+     * @param userId 用户编号
+     * @return 模板地址与文件名
+     */
+    SurveyWordTemplateRespVO uploadWordTemplate(Long surveyId, MultipartFile file, Long userId);
+
+    /**
+     * 生成 Word 套打的示例模板，按线上版本的题目生成；尚未发布时使用草稿
+     *
+     * @param surveyId 问卷编号
+     * @param userId 用户编号
+     * @return .docx 文件内容
+     */
+    byte[] getWordPrintSample(Long surveyId, Long userId);
 
     /**
      * 更新测评设置，写入草稿

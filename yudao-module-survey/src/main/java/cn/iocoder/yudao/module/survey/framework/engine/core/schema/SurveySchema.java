@@ -32,5 +32,9 @@ public class SurveySchema {
      * 测评配置
      */
     private SurveyEvaluationConfig evaluation;
+    /**
+     * 多语言配置；为空时只有一种语言
+     */
+    private SurveyI18nConfig i18n;
 
 }

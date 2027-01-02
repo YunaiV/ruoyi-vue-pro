@@ -21,6 +21,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerPag
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRecyclePageReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRecycleRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerWordExportReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerPageReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerRespVO;
@@ -43,8 +44,11 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyCollectStateEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyIpLimitPeriodEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyI18nConfig;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyLocaleTranslation;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestionTranslation;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerFilterReqBO;
@@ -68,6 +72,7 @@ import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.github.yulichang.autoconfigure.MybatisPlusJoinAutoConfiguration;
 import jakarta.annotation.Resource;
+import lombok.SneakyThrows;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
@@ -75,6 +80,8 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -100,6 +107,7 @@ import java.util.zip.ZipFile;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.SetUtils.asSet;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerTestData.*;
@@ -1376,6 +1384,132 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testExportAnswerWord_single() throws IOException {
+        // mock 数据：历史版本的选项文案不同；另有一份其它问卷的答卷
+        SurveyAnswerDO answer = insertAnswer(buildAnswer(OLD_VERSION, "q_1", choice("m")));
+        SurveyAnswerDO otherAnswer = insertAnswer(buildAnswer(VERSION).setSurveyId(2048L));
+        // mock 方法
+        mockWordTemplate("{{surveyTitle}}|{{answerId}}|{{userName}}|{{deptName}}|{{submitTime}}|{{q_1}}|{{q_4}}|{{q_none}}|");
+
+        // 调用
+        SurveyExportFileRespBO exportFileBO = answerQueryService.exportAnswerWord(
+                buildWordExportReqVO(otherAnswer.getId(), answer.getId()), USER_ID);
+        exportFile = exportFileBO.getFile();
+        // 断言：文件名去掉非法字符；答案按所属版本翻译，没有作答与不存在的题目为空
+        assertEquals("员工调研_答卷" + answer.getId() + ".docx", exportFileBO.getFilename());
+        assertEquals("员工/调研|" + answer.getId() + "|芋艿|研发部|2026-01-10 10:30:15|先生|||",
+                readWordText(FileUtil.readBytes(exportFile)));
+        // 断言：读取模板时去掉地址参数，并限制大小
+        verify(fileApi).getFileContentByUrl(eq(URL_PREFIX + "print.docx"), eq(5 * 1024 * 1024L));
+    }
+
+    @Test
+    public void testExportAnswerWord_multiple() throws IOException {
+        // mock 数据
+        SurveyAnswerDO answer01 = insertAnswer(buildAnswer(VERSION, "q_1", choice("m")));
+        SurveyAnswerDO answer02 = insertAnswer(buildAnswer(VERSION, "q_1", choice("f")));
+        // mock 方法
+        mockWordTemplate("{{answerId}}|{{q_1}}");
+
+        // 调用：编号重复
+        SurveyExportFileRespBO exportFileBO = answerQueryService.exportAnswerWord(
+                buildWordExportReqVO(answer01.getId(), answer02.getId(), answer01.getId()), USER_ID);
+        exportFile = exportFileBO.getFile();
+        // 断言
+        assertEquals("员工调研_Word套打.zip", exportFileBO.getFilename());
+        assertEquals(asSet("答卷_" + answer01.getId() + ".docx", "答卷_" + answer02.getId() + ".docx"),
+                new HashSet<>(getEntryNames()));
+        assertEquals(2, getEntryNames().size());
+        assertEquals(answer01.getId() + "|男", readWordEntry("答卷_" + answer01.getId() + ".docx"));
+        assertEquals(answer02.getId() + "|女", readWordEntry("答卷_" + answer02.getId() + ".docx"));
+    }
+
+    @Test
+    public void testExportAnswerWord_anonymous() throws IOException {
+        // mock 数据
+        mockAnonymous(true);
+        SurveyAnswerDO answer01 = insertAnswer(buildAnswer(VERSION, "q_1", choice("m")).setAnonymous(true).setCheckInCode("A1B2C3"));
+        SurveyAnswerDO answer02 = insertAnswer(buildAnswer(VERSION, "q_1", choice("m")).setAnonymous(true).setCheckInCode("D4E5F6"));
+        // mock 方法
+        mockWordTemplate("[{{answerId}}{{userName}}{{deptName}}{{channelName}}{{checkInCode}}{{checkInTime}}]{{q_1}}");
+
+        // 调用：多份
+        exportFile = answerQueryService.exportAnswerWord(buildWordExportReqVO(answer01.getId(), answer02.getId()), USER_ID).getFile();
+        // 断言：文件名与内容都不含身份信息
+        assertEquals(Arrays.asList("答卷1.docx", "答卷2.docx"), getEntryNames());
+        assertEquals("[]男", readWordEntry("答卷1.docx"));
+        assertEquals("[]男", readWordEntry("答卷2.docx"));
+        FileUtil.del(exportFile);
+
+        // 调用：一份
+        SurveyExportFileRespBO exportFileBO = answerQueryService.exportAnswerWord(buildWordExportReqVO(answer02.getId()), USER_ID);
+        exportFile = exportFileBO.getFile();
+        // 断言
+        assertEquals("员工调研_答卷1.docx", exportFileBO.getFilename());
+        assertEquals("[]男", readWordText(FileUtil.readBytes(exportFile)));
+    }
+
+    @Test
+    public void testExportAnswerWord_invalid() {
+        // mock 数据
+        SurveyAnswerDO answer = insertAnswer(buildAnswer(VERSION));
+        SurveyAnswerDO otherAnswer = insertAnswer(buildAnswer(VERSION).setSurveyId(2048L));
+
+        // 调用，并断言异常：没有配置模板
+        assertServiceException(() -> answerQueryService.exportAnswerWord(buildWordExportReqVO(answer.getId()), USER_ID),
+                WORD_TEMPLATE_NOT_CONFIGURED);
+        verifyNoInteractions(fileApi);
+
+        // 调用，并断言异常：没有属于该问卷的答卷
+        mockWordTemplate("{{q_1}}");
+        assertServiceException(() -> answerQueryService.exportAnswerWord(buildWordExportReqVO(otherAnswer.getId()), USER_ID),
+                ANSWER_NOT_EXISTS);
+        verify(fileApi, never()).getFileContentByUrl(any(), anyLong());
+
+        // 调用，并断言异常：模板文件不存在、已损坏
+        when(fileApi.getFileContentByUrl(any(), anyLong())).thenReturn(null);
+        assertServiceException(() -> answerQueryService.exportAnswerWord(buildWordExportReqVO(answer.getId()), USER_ID),
+                WORD_TEMPLATE_READ_FAIL);
+        when(fileApi.getFileContentByUrl(any(), anyLong())).thenReturn(new byte[]{1});
+        assertServiceException(() -> answerQueryService.exportAnswerWord(buildWordExportReqVO(answer.getId()), USER_ID),
+                WORD_TEMPLATE_READ_FAIL);
+
+        // 调用，并断言异常：没有权限
+        when(permissionService.validateSurveyReadable(eq(SURVEY_ID), eq(USER_ID))).thenThrow(exception(SURVEY_NO_PERMISSION));
+        assertServiceException(() -> answerQueryService.exportAnswerWord(buildWordExportReqVO(answer.getId()), USER_ID),
+                SURVEY_NO_PERMISSION);
+    }
+
+    private static SurveyAnswerWordExportReqVO buildWordExportReqVO(Long... ids) {
+        return new SurveyAnswerWordExportReqVO().setSurveyId(SURVEY_ID).setIds(Arrays.asList(ids));
+    }
+
+    /**
+     * 配置只有一个段落的 Word 套打模板
+     */
+    @SneakyThrows
+    private void mockWordTemplate(String text) {
+        when(permissionService.validateSurveyReadable(eq(SURVEY_ID), eq(USER_ID))).thenReturn(SurveyDO.builder()
+                .id(SURVEY_ID).title("员工/调研").collect(new SurveyDO.Collect()
+                        .setWordPrintTemplateUrl(URL_PREFIX + "print.docx?token=1")).build());
+        try (XWPFDocument document = new XWPFDocument(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            document.createParagraph().createRun().setText(text);
+            document.write(output);
+            when(fileApi.getFileContentByUrl(any(), anyLong())).thenReturn(output.toByteArray());
+        }
+    }
+
+    private String readWordEntry(String name) throws IOException {
+        return readWordText(ZipUtil.unzipFileBytes(exportFile, StandardCharsets.UTF_8, name));
+    }
+
+    private static String readWordText(byte[] content) throws IOException {
+        try (XWPFWordExtractor extractor = new XWPFWordExtractor(new XWPFDocument(new ByteArrayInputStream(content)))) {
+            return extractor.getText().trim();
+        }
+    }
+
+    @Test
     public void testExportAnswerAttachment_anonymous() throws IOException {
         // mock 数据
         mockAnonymous(true);
@@ -1740,6 +1874,22 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         respVO = answerQueryService.getForm(survey);
         assertEquals(30, respVO.getAnswerTimeLimit());
         assertEquals(60, respVO.getMinAnswerDuration());
+    }
+
+    @Test
+    public void testGetForm_i18n() {
+        // mock 数据
+        SurveyDO survey = buildFormSurvey(SurveyAccessModeEnum.PUBLIC, false, false, false);
+        SurveyI18nConfig i18n = new SurveyI18nConfig().setDefaultLocale("zh-CN").setLocales(Arrays.asList("zh-CN", "en-US"))
+                .setTranslations(Collections.singletonMap("en-US", new SurveyLocaleTranslation().setTitle("Survey")
+                        .setQuestions(Collections.singletonMap("q_1", new SurveyQuestionTranslation().setTitle("Gender")
+                                .setOptions(Collections.singletonMap("m", "Male"))))));
+        when(versionService.getSchema(eq(SURVEY_ID), eq(VERSION))).thenReturn(buildSchema(VERSION).setI18n(i18n));
+
+        // 调用，并断言：完整返回多语言，原文不变
+        SurveySchema schema = answerQueryService.getForm(survey).getSchema();
+        assertEquals(i18n, schema.getI18n());
+        assertEquals("性别", getQuestion(schema, "q_1").getTitle());
     }
 
     @Test

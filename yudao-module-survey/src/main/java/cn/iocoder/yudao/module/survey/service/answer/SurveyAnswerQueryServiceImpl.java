@@ -26,6 +26,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerPag
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRecyclePageReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRecycleRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerWordExportReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuotaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerPageReqVO;
@@ -81,6 +82,7 @@ import cn.iocoder.yudao.module.survey.util.SurveyRespondentUtils;
 import cn.iocoder.yudao.module.survey.util.SurveySettingUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyShareQueryUtils;
 import cn.iocoder.yudao.module.survey.util.SurveySpssExportUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyWordPrintUtils;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -112,6 +114,7 @@ import java.util.*;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -693,6 +696,55 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         SurveySchema schema = versionService.getSchema(surveyId, version);
         optionSourceService.fillHistoryOptions(Collections.singletonList(schema));
         return SurveySchemaUtils.getQuestionMap(schema);
+    }
+
+    @Override
+    public SurveyExportFileRespBO exportAnswerWord(SurveyAnswerWordExportReqVO reqVO, Long userId) {
+        // 1.1 校验权限与模板
+        Long surveyId = reqVO.getSurveyId();
+        SurveyDO survey = permissionService.validateSurveyReadable(surveyId, userId);
+        String templateUrl = SurveySettingUtils.getCollect(survey).getWordPrintTemplateUrl();
+        if (StrUtil.isEmpty(templateUrl)) {
+            throw exception(WORD_TEMPLATE_NOT_CONFIGURED);
+        }
+        // 1.2 查询答卷，不属于该问卷的忽略
+        List<SurveyAnswerRespVO> answers = getAnswerList(filterSurveyAnswerIds(surveyId, reqVO.getIds()));
+        if (CollUtil.isEmpty(answers)) {
+            throw exception(ANSWER_NOT_EXISTS);
+        }
+        // 1.3 读取模板；只读取已登记的文件，不按地址发起请求
+        byte[] template = fileApi.getFileContentByUrl(StrUtil.subBefore(StrUtil.subBefore(templateUrl, "?", false), "#", false),
+                SurveyWordPrintUtils.TEMPLATE_MAX_SIZE);
+        if (ArrayUtil.isEmpty(template) || !SurveyWordPrintUtils.isValidTemplate(template)) {
+            throw exception(WORD_TEMPLATE_READ_FAIL);
+        }
+
+        // 2. 准备渲染逻辑；选项文案按答卷所属版本翻译，已删除的题目替换为空串
+        boolean anonymous = isAnonymousSurvey(surveyId);
+        Set<String> questionKeys = versionService.getMergedQuestionMap(surveyId).keySet();
+        Map<Integer, Map<String, SurveyQuestion>> versionQuestionMap = new HashMap<>();
+        Function<SurveyAnswerRespVO, byte[]> renderer = answer -> SurveyWordPrintUtils.render(template,
+                SurveyWordPrintUtils.buildVariables(survey, answer, anonymous, questionKeys, versionQuestionMap.computeIfAbsent(
+                        answer.getVersion(), version -> getQuestionMap(surveyId, version))));
+        String title = SurveyAnswerExportUtils.getFilenameTitle(survey);
+
+        // 3.1 一份：直接输出文档；匿名时不输出答卷编号
+        if (answers.size() == 1) {
+            SurveyAnswerRespVO answer = answers.get(0);
+            File file = writeTempFile(".docx", outputStream -> outputStream.write(renderer.apply(answer)));
+            return new SurveyExportFileRespBO(file, title + "_答卷" + (anonymous ? 1 : answer.getId()) + ".docx");
+        }
+        // 3.2 多份：逐份写入压缩包，内存里最多只有一份文档
+        File file = writeTempFile(".zip", outputStream -> {
+            try (ZipOutputStream zip = new ZipOutputStream(outputStream, StandardCharsets.UTF_8)) {
+                for (int i = 0; i < answers.size(); i++) {
+                    SurveyAnswerRespVO answer = answers.get(i);
+                    writeZipEntry(zip, anonymous ? "答卷" + (i + 1) + ".docx" : "答卷_" + answer.getId() + ".docx",
+                            renderer.apply(answer));
+                }
+            }
+        });
+        return new SurveyExportFileRespBO(file, title + "_Word套打.zip");
     }
 
     @Override

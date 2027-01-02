@@ -1,8 +1,11 @@
 package cn.iocoder.yudao.module.survey.util;
 
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyI18nConfig;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyLocaleTranslation;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestionTranslation;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyStyleConfig;
 import org.junit.jupiter.api.Test;
@@ -10,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -176,6 +180,103 @@ public class SurveyContentUtilsTest {
                 "javascript", "<script", "<iframe", "<svg"}) {
             assertFalse(result.contains(keyword), keyword);
         }
+    }
+
+    @Test
+    public void testClean_i18n() {
+        // 准备参数：默认语言不在首位、大小写重复的语言、未启用的语言、已删除的题目与空译文
+        Map<String, SurveyQuestionTranslation> questions = new LinkedHashMap<>();
+        questions.put("q_1", new SurveyQuestionTranslation().setTitle(" Members ").setOptions(Collections.singletonMap("o_1", " ")));
+        questions.put("q_child", new SurveyQuestionTranslation().setPlaceholder("Name"));
+        questions.put("q_2", new SurveyQuestionTranslation().setTitle("  ").setRows(Collections.singletonMap("r_1", "")));
+        questions.put("q_deleted", new SurveyQuestionTranslation().setTitle("Deleted"));
+        Map<String, SurveyLocaleTranslation> translations = new LinkedHashMap<>();
+        translations.put("EN-us", new SurveyLocaleTranslation().setTitle(" Survey ").setDescription(" ").setQuestions(questions));
+        translations.put("ja-JP", new SurveyLocaleTranslation().setTitle(" ").setQuestions(new LinkedHashMap<>()));
+        translations.put("zh-CN", new SurveyLocaleTranslation().setTitle("默认语言"));
+        translations.put("fr-FR", new SurveyLocaleTranslation().setTitle("Enquête"));
+        SurveyI18nConfig i18n = new SurveyI18nConfig().setDefaultLocale("zh-CN")
+                .setLocales(Arrays.asList("en-US", "zh-cn", "ja-JP", "en-us")).setTranslations(translations);
+
+        // 调用
+        SurveyI18nConfig result = cleanI18n(i18n);
+        // 断言：默认语言排在首位，语言去重
+        assertEquals("zh-CN", result.getDefaultLocale());
+        assertEquals(Arrays.asList("zh-CN", "en-US", "ja-JP"), result.getLocales());
+        // 断言：只保留有效译文，语言代码与启用的语言一致
+        assertEquals(Collections.singleton("en-US"), result.getTranslations().keySet());
+        SurveyLocaleTranslation translation = result.getTranslations().get("en-US");
+        assertEquals("Survey", translation.getTitle());
+        assertNull(translation.getDescription());
+        assertEquals(new LinkedHashSet<>(Arrays.asList("q_1", "q_child")), translation.getQuestions().keySet());
+        assertEquals("Members", translation.getQuestions().get("q_1").getTitle());
+        assertNull(translation.getQuestions().get("q_1").getOptions());
+        assertEquals("Name", translation.getQuestions().get("q_child").getPlaceholder());
+    }
+
+    @Test
+    public void testClean_i18nEmpty() {
+        // 调用，并断言：旧问卷没有多语言
+        assertNull(cleanI18n(null));
+
+        // 调用，并断言：没有设置时补全默认语言
+        SurveyI18nConfig result = cleanI18n(new SurveyI18nConfig());
+        assertEquals("zh-CN", result.getDefaultLocale());
+        assertEquals(Collections.singletonList("zh-CN"), result.getLocales());
+        assertNull(result.getTranslations());
+    }
+
+    @Test
+    public void testClean_i18nXss() {
+        // 准备参数
+        String html = "<b onclick=\"alert(1)\">Hi</b><script>alert(1)</script><img src=\"x\" onerror=\"alert(1)\">";
+        Map<String, String> texts = Collections.singletonMap("k_1", html);
+        SurveyQuestionTranslation question = new SurveyQuestionTranslation().setTitle(html).setDescription(html).setContent(html)
+                .setPlaceholder(html).setOptions(texts).setRows(texts).setColumns(texts).setMinLabel(html).setMaxLabel(html);
+        SurveyLocaleTranslation translation = new SurveyLocaleTranslation().setDescription(html).setWelcome(html)
+                .setSubmitButtonText("Submit <now>").setQuestions(Collections.singletonMap("q_1", question));
+
+        // 调用
+        SurveyLocaleTranslation result = cleanI18n(new SurveyI18nConfig().setLocales(Arrays.asList("zh-CN", "en-US"))
+                .setTranslations(Collections.singletonMap("en-US", translation))).getTranslations().get("en-US");
+        // 断言：富文本只留下安全的内容
+        SurveyQuestionTranslation resultQuestion = result.getQuestions().get("q_1");
+        for (String text : Arrays.asList(result.getDescription(), result.getWelcome(), resultQuestion.getTitle(),
+                resultQuestion.getDescription(), resultQuestion.getContent(), resultQuestion.getPlaceholder(),
+                resultQuestion.getOptions().get("k_1"), resultQuestion.getRows().get("k_1"),
+                resultQuestion.getColumns().get("k_1"), resultQuestion.getMinLabel(), resultQuestion.getMaxLabel())) {
+            assertTrue(text.contains("<b>Hi</b>"), text);
+            assertFalse(text.contains("alert"), text);
+        }
+        // 断言：纯文本保持原样
+        assertEquals("Submit <now>", result.getSubmitButtonText());
+    }
+
+    @Test
+    public void testClean_i18nInvalid() {
+        // 调用，并断言异常：语言代码格式不正确
+        for (String locale : Arrays.asList("中文", "english", "en_US", "en-US-x", "<script>", "")) {
+            assertServiceException(() -> cleanI18n(new SurveyI18nConfig().setLocales(Arrays.asList("zh-CN", locale))),
+                    SURVEY_CONTENT_INVALID, "语言代码「" + locale + "」格式不正确");
+        }
+        assertServiceException(() -> cleanI18n(new SurveyI18nConfig().setDefaultLocale("x")),
+                SURVEY_CONTENT_INVALID, "语言代码「x」格式不正确");
+
+        // 调用，并断言异常：加上默认语言后超过 10 种
+        assertServiceException(() -> cleanI18n(new SurveyI18nConfig().setLocales(
+                        Arrays.asList("aa", "ab", "ac", "ad", "ae", "af", "ag", "ah", "ai", "aj"))),
+                SURVEY_CONTENT_INVALID, "最多启用 10 种语言");
+    }
+
+    /**
+     * 清洗多语言；问卷包含子表单 q_1（子题 q_child）与 q_2
+     */
+    private static SurveyI18nConfig cleanI18n(SurveyI18nConfig i18n) {
+        SurveyQuestion child = new SurveyQuestion().setKey("q_child").setType("input_text").setTitle("姓名");
+        SurveyQuestion subform = new SurveyQuestion().setKey("q_1").setType("subform").setTitle("成员")
+                .setChildren(Collections.singletonList(child));
+        SurveyQuestion text = new SurveyQuestion().setKey("q_2").setType("input_text").setTitle("备注");
+        return SurveyContentUtils.clean(new SurveySchema().setQuestions(Arrays.asList(subform, text)).setI18n(i18n)).getI18n();
     }
 
     private static String cleanSubmitButtonText(String text) {

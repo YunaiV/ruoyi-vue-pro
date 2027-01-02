@@ -904,10 +904,20 @@ public class SurveyAnswerExportUtils {
      * @return 文件名
      */
     public static String buildFilename(SurveyDO survey, String suffix, String extension) {
+        return getFilenameTitle(survey) + "_" + suffix + "_"
+                + LocalDateTimeUtil.format(LocalDateTime.now(), DatePattern.PURE_DATETIME_PATTERN) + extension;
+    }
+
+    /**
+     * 获得文件名中的问卷标题：去掉非法字符，过长时截断
+     *
+     * @param survey 问卷
+     * @return 标题；没有可用的字符时为「问卷」
+     */
+    public static String getFilenameTitle(SurveyDO survey) {
         String title = StrUtil.blankToDefault(
                 FileUtil.cleanInvalid(SurveyAnswerUtils.toSingleLineText(survey.getTitle())), "问卷");
-        return StrUtil.maxLength(title, 50) + "_" + suffix + "_"
-                + LocalDateTimeUtil.format(LocalDateTime.now(), DatePattern.PURE_DATETIME_PATTERN) + extension;
+        return StrUtil.maxLength(title, 50);
     }
 
 }

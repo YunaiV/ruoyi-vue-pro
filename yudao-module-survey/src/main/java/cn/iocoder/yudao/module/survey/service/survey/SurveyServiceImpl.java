@@ -1,11 +1,14 @@
 package cn.iocoder.yudao.module.survey.service.survey;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.enums.ContentTypeEnum;
 import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
@@ -15,6 +18,7 @@ import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.util.string.StrUtils;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
+import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyAiFormulaReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyAiFormulaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.SurveyAiGenerateReqVO;
@@ -32,6 +36,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveyS
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateShareQueriesReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateSyncApiReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveyWordTemplateRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyCreateFromTemplateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyCreateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyExportRespVO;
@@ -67,22 +72,26 @@ import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
 import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
 import cn.iocoder.yudao.module.survey.util.SurveyAiUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyContentUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyFileUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyImportUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyPublishCheckUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyRespondentUtils;
 import cn.iocoder.yudao.module.survey.util.SurveySettingUtils;
 import cn.iocoder.yudao.module.survey.util.SurveySlotUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyWordPrintUtils;
 import cn.iocoder.yudao.module.system.api.social.SocialClientApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import cn.iocoder.yudao.module.system.enums.social.SocialTypeEnum;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
+import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.multipart.MultipartFile;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -170,6 +179,8 @@ public class SurveyServiceImpl implements SurveyService {
     private AdminUserApi adminUserApi;
     @Resource
     private SocialClientApi socialClientApi;
+    @Resource
+    private FileApi fileApi;
 
     @Resource
     private SurveyAiClient aiClient;
@@ -823,6 +834,7 @@ public class SurveyServiceImpl implements SurveyService {
                 .setSyncApiEnabled(oldCollect.getSyncApiEnabled()).setSyncApiKey(oldCollect.getSyncApiKey())
                 .setReportShareEnabled(oldCollect.getReportShareEnabled())
                 .setReportSharePassword(oldCollect.getReportSharePassword());
+        SurveySettingUtils.mergeWordTemplate(oldCollect, collect);
         Integer accessMode = updateReqVO.getAccessMode();
         boolean internal = SurveyAccessModeEnum.PRIVATE.getMode().equals(accessMode);
         // 内部员工按账号限次，同一出口 IP 会有多名员工
@@ -860,6 +872,74 @@ public class SurveyServiceImpl implements SurveyService {
                 .setPerRespondentLimit(identified ? updateReqVO.getPerRespondentLimit() : null)
                 .setStartTime(updateReqVO.getStartTime()).setEndTime(updateReqVO.getEndTime())
                 .setMaxAnswerCount(maxAnswerCount));
+    }
+
+    @Override
+    public SurveyWordTemplateRespVO uploadWordTemplate(Long surveyId, MultipartFile file, Long userId) {
+        // 1.1 先校验编辑权限，避免无权限的用户触发文件解析
+        permissionService.validateSurveyWritable(surveyId, userId);
+        // 1.2 校验文件
+        String name = FileUtil.getName(file.getOriginalFilename());
+        byte[] content = validateWordTemplate(file, name);
+
+        // 2. 上传；文件名由后端生成，避免覆盖与猜测
+        String fileName = IdUtil.fastSimpleUUID() + "." + SurveyWordPrintUtils.TEMPLATE_EXTENSION;
+        String url = fileApi.createFile(content, fileName, null, ContentTypeEnum.DOCX.getType());
+
+        // 3. 更新；上传耗时较长，因此上传完成后才开启事务锁定问卷
+        getSelf().updateWordTemplate(surveyId, url, name, userId);
+        return new SurveyWordTemplateRespVO(url, name);
+    }
+
+    /**
+     * 校验 Word 套打模板的文件名、大小与内容
+     *
+     * @return 文件内容
+     */
+    @SneakyThrows
+    private static byte[] validateWordTemplate(MultipartFile file, String name) {
+        if (!SurveyWordPrintUtils.TEMPLATE_EXTENSION.equalsIgnoreCase(FileUtil.extName(name))) {
+            throw exception(WORD_TEMPLATE_INVALID, "只支持 .docx 格式");
+        }
+        if (name.length() > SurveyDO.WORD_PRINT_TEMPLATE_NAME_MAX_LENGTH) {
+            throw exception(WORD_TEMPLATE_INVALID, "文件名不能超过 " + SurveyDO.WORD_PRINT_TEMPLATE_NAME_MAX_LENGTH + " 个字符");
+        }
+        if (file.isEmpty()) {
+            throw exception(WORD_TEMPLATE_INVALID, "文件内容为空");
+        }
+        if (file.getSize() > SurveyWordPrintUtils.TEMPLATE_MAX_SIZE) {
+            throw exception(WORD_TEMPLATE_INVALID, "文件不能超过 5 MB");
+        }
+        byte[] content = file.getBytes();
+        SurveyFileUtils.validateFileContent(SurveyWordPrintUtils.TEMPLATE_EXTENSION, content);
+        if (!SurveyWordPrintUtils.isValidTemplate(content)) {
+            throw exception(WORD_TEMPLATE_INVALID, "文件已损坏，或不是有效的 Word 文档");
+        }
+        return content;
+    }
+
+    /**
+     * 保存 Word 套打模板；需经代理对象调用，事务才会生效
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void updateWordTemplate(Long surveyId, String url, String name, Long userId) {
+        // 1. 锁定问卷后再校验，避免并发修改 collect 时互相覆盖
+        surveyMapper.lockById(surveyId);
+        SurveyDO survey = permissionService.validateSurveyWritable(surveyId, userId);
+
+        // 2. 更新
+        SurveyDO updateObj = new SurveyDO().setId(surveyId).setCollect(SurveySettingUtils.getCollect(survey)
+                .setWordPrintTemplateUrl(url).setWordPrintTemplateName(name));
+        surveyMapper.updateById(updateObj);
+    }
+
+    @Override
+    public byte[] getWordPrintSample(Long surveyId, Long userId) {
+        SurveyDO survey = permissionService.validateSurveyReadable(surveyId, userId);
+        SurveySchema schema = survey.getVersion() != null
+                ? versionService.getSchema(surveyId, survey.getVersion()) : survey.getContent();
+        boolean anonymous = Boolean.TRUE.equals(survey.getAnonymous()) || answerQueryService.isAnonymousSurvey(surveyId);
+        return SurveyWordPrintUtils.buildSampleTemplate(schema, anonymous);
     }
 
     @Override

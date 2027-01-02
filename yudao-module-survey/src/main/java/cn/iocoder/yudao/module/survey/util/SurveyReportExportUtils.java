@@ -552,7 +552,7 @@ public class SurveyReportExportUtils {
     /**
      * 设置 A4 页面与默认字体
      */
-    private static void initDocument(XWPFDocument document) {
+    static void initDocument(XWPFDocument document) {
         // 1. 页面
         CTSectPr section = document.getDocument().getBody().addNewSectPr();
         CTPageSz pageSize = section.addNewPgSz();
@@ -575,7 +575,7 @@ public class SurveyReportExportUtils {
     /**
      * 输出章节标题
      */
-    private static void addSectionTitle(XWPFDocument document, String title) {
+    static void addSectionTitle(XWPFDocument document, String title) {
         XWPFParagraph paragraph = document.createParagraph();
         paragraph.setSpacingBefore(360);
         paragraph.setSpacingAfter(160);
@@ -595,7 +595,7 @@ public class SurveyReportExportUtils {
     /**
      * 向段落追加文字
      */
-    private static void addRun(XWPFParagraph paragraph, String text, int fontSize, boolean bold) {
+    static void addRun(XWPFParagraph paragraph, String text, int fontSize, boolean bold) {
         XWPFRun run = paragraph.createRun();
         run.setFontSize(fontSize);
         run.setBold(bold);
@@ -613,7 +613,7 @@ public class SurveyReportExportUtils {
     /**
      * 输出表格；没有数据行时，改为输出提示
      */
-    private static void addTable(XWPFDocument document, List<String> headers, List<List<String>> rows) {
+    static void addTable(XWPFDocument document, List<String> headers, List<List<String>> rows) {
         if (CollUtil.isEmpty(rows)) {
             addText(document, "暂无数据");
             return;

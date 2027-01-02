@@ -31,6 +31,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveyS
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateShareQueriesReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateSyncApiReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveyWordTemplateRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyCreateFromTemplateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyCreateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyPageReqVO;
@@ -79,6 +80,8 @@ import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookPresetEnum;
 import cn.iocoder.yudao.module.survey.framework.ai.core.SurveyAiClient;
 import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationConfig;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyI18nConfig;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyLocaleTranslation;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
@@ -94,6 +97,7 @@ import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService
 import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
 import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogServiceImpl;
 import cn.iocoder.yudao.module.survey.util.SurveyAiUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyWordPrintUtils;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import cn.iocoder.yudao.module.system.api.mail.MailSendApi;
@@ -111,6 +115,8 @@ import com.github.yulichang.autoconfigure.MybatisPlusJoinAutoConfiguration;
 import jakarta.annotation.Resource;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
+import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -120,6 +126,7 @@ import org.springframework.ai.chat.messages.part.ReasoningPart;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -127,6 +134,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import reactor.core.publisher.Flux;
 
 import javax.sql.DataSource;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -160,7 +169,7 @@ import static org.mockito.Mockito.*;
         SurveyAnswerDraftRedisDAO.class, SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class,
         SurveyOptionSourceServiceImpl.class})
 @ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，连表查询按返回类型映射时需要
-@MockitoBean(types = {SurveyStatisticsService.class, DeptApi.class, FileApi.class,
+@MockitoBean(types = {SurveyStatisticsService.class, DeptApi.class,
         MailSendApi.class, NotifyMessageSendApi.class, SmsCodeApi.class, WebProperties.class,
         SurveyHttpOptionRedisDAO.class})
 public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
@@ -214,6 +223,8 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     private SurveyAiClient aiClient;
     @MockitoBean
     private SocialClientApi socialClientApi;
+    @MockitoBean
+    private FileApi fileApi;
 
     /**
      * 投放设置单测使用的问卷；由 {@link #createSettingSurvey()} 准备
@@ -1859,6 +1870,133 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> surveyService.updateCollect(buildCollectReqVO(), OWNER_ID), SURVEY_NOT_EXISTS);
+    }
+
+    @Test
+    public void testUploadWordTemplate_success() {
+        // mock 数据：已发布，并已回收 5 份答卷
+        createSettingSurvey();
+        surveyService.updateCollect(buildCollectReqVO(new SurveyDO.Collect().setClosedMessage("已结束")), OWNER_ID);
+        // mock 方法
+        byte[] content = SurveyWordPrintUtils.buildSampleTemplate(buildSchema(), false);
+        when(fileApi.createFile(eq(content), endsWith(".docx"), isNull(), any())).thenReturn("/file/print.docx");
+
+        // 调用：扩展名忽略大小写，文件名去掉目录
+        SurveyWordTemplateRespVO respVO = surveyService.uploadWordTemplate(settingSurvey.getId(),
+                buildWordFile("C:\\模板\\报名表.DOCX", content), OWNER_ID);
+        // 断言：只修改模板，其它收集设置不变
+        assertEquals("/file/print.docx", respVO.getUrl());
+        assertEquals("报名表.DOCX", respVO.getName());
+        SurveyDO.Collect collect = getSurvey().getCollect();
+        assertEquals("/file/print.docx", collect.getWordPrintTemplateUrl());
+        assertEquals("报名表.DOCX", collect.getWordPrintTemplateName());
+        assertEquals("已结束", collect.getClosedMessage());
+
+        // 调用：保存其它收集设置，不传模板
+        surveyService.updateCollect(buildCollectReqVO(), OWNER_ID);
+        // 断言：模板保留，且能够回显
+        SurveySettingRespVO settingRespVO = surveyService.getSurveySetting(settingSurvey.getId(), OWNER_ID);
+        assertEquals("/file/print.docx", settingRespVO.getCollect().getWordPrintTemplateUrl());
+        assertEquals("报名表.DOCX", settingRespVO.getCollect().getWordPrintTemplateName());
+
+        // 调用：移除模板
+        surveyService.updateCollect(buildCollectReqVO(new SurveyDO.Collect().setWordPrintTemplateUrl("")), OWNER_ID);
+        // 断言
+        assertNull(getSurvey().getCollect().getWordPrintTemplateUrl());
+        assertNull(getSurvey().getCollect().getWordPrintTemplateName());
+    }
+
+    @Test
+    public void testUploadWordTemplate_invalid() {
+        // mock 数据：已发布，并已回收 5 份答卷
+        createSettingSurvey();
+        Long surveyId = settingSurvey.getId();
+        byte[] content = SurveyWordPrintUtils.buildSampleTemplate(buildSchema(), false);
+
+        // 调用，并断言异常：扩展名、文件名长度、空文件、超过 5 MB
+        assertServiceException(() -> surveyService.uploadWordTemplate(surveyId, buildWordFile("a.doc", content), OWNER_ID),
+                WORD_TEMPLATE_INVALID, "只支持 .docx 格式");
+        assertServiceException(() -> surveyService.uploadWordTemplate(surveyId,
+                        buildWordFile(StrUtil.repeat('a', 196) + ".docx", content), OWNER_ID),
+                WORD_TEMPLATE_INVALID, "文件名不能超过 200 个字符");
+        assertServiceException(() -> surveyService.uploadWordTemplate(surveyId, buildWordFile("a.docx", new byte[0]), OWNER_ID),
+                WORD_TEMPLATE_INVALID, "文件内容为空");
+        assertServiceException(() -> surveyService.uploadWordTemplate(surveyId,
+                        buildWordFile("a.docx", Arrays.copyOf(content, 5 * 1024 * 1024 + 1)), OWNER_ID),
+                WORD_TEMPLATE_INVALID, "文件不能超过 5 MB");
+        // 调用，并断言异常：内容不是压缩包、压缩包损坏
+        assertServiceException(() -> surveyService.uploadWordTemplate(surveyId, buildWordFile("a.docx", "text".getBytes()), OWNER_ID),
+                SHARE_UPLOAD_INVALID, "文件内容与类型不匹配");
+        assertServiceException(() -> surveyService.uploadWordTemplate(surveyId,
+                        buildWordFile("a.docx", Arrays.copyOf(content, 100)), OWNER_ID),
+                WORD_TEMPLATE_INVALID, "文件已损坏，或不是有效的 Word 文档");
+        // 断言：没有上传文件
+        verifyNoInteractions(fileApi);
+        assertNull(getSurvey().getCollect().getWordPrintTemplateUrl());
+    }
+
+    @Test
+    public void testUploadWordTemplate_noPermission() {
+        // mock 数据：已发布，并已回收 5 份答卷
+        createSettingSurvey();
+        byte[] content = SurveyWordPrintUtils.buildSampleTemplate(buildSchema(), false);
+
+        // 调用，并断言异常
+        assertServiceException(() -> surveyService.uploadWordTemplate(settingSurvey.getId(),
+                buildWordFile("a.docx", content), OTHER_USER_ID), SURVEY_NO_PERMISSION);
+        assertServiceException(() -> surveyService.getWordPrintSample(settingSurvey.getId(), OTHER_USER_ID),
+                SURVEY_NO_PERMISSION);
+        verifyNoInteractions(fileApi);
+    }
+
+    @Test
+    public void testGetWordPrintSample() throws IOException {
+        // mock 数据：尚未发布
+        SurveyDO survey = buildSurvey();
+        surveyMapper.insert(survey);
+
+        // 调用，并断言：使用草稿的题目
+        String text = getWordPrintSampleText(survey.getId());
+        assertTrue(text.contains("{{userName}}"));
+        assertTrue(text.contains("1. 是否参加\t{{q_1}}"));
+        assertTrue(text.contains("{{q_2}}"));
+
+        // mock 数据：匿名
+        surveyMapper.updateById(new SurveyDO().setId(survey.getId()).setAnonymous(true));
+        // 调用，并断言：不含身份类占位符
+        text = getWordPrintSampleText(survey.getId());
+        assertFalse(text.contains("{{userName}}"));
+        assertFalse(text.contains("{{answerId}}"));
+        assertTrue(text.contains("{{q_1}}"));
+    }
+
+    private String getWordPrintSampleText(Long surveyId) throws IOException {
+        byte[] content = surveyService.getWordPrintSample(surveyId, OWNER_ID);
+        try (XWPFWordExtractor extractor = new XWPFWordExtractor(new XWPFDocument(new ByteArrayInputStream(content)))) {
+            return extractor.getText();
+        }
+    }
+
+    private static MockMultipartFile buildWordFile(String name, byte[] content) {
+        return new MockMultipartFile("file", name, null, content);
+    }
+
+    @Test
+    public void testSaveDraft_i18n() {
+        // mock 数据
+        SurveyDO survey = buildSurvey();
+        surveyMapper.insert(survey);
+        // 准备参数
+        SurveyI18nConfig i18n = new SurveyI18nConfig().setDefaultLocale("zh-CN").setLocales(Arrays.asList("zh-CN", "en-US"))
+                .setTranslations(Collections.singletonMap("en-US", new SurveyLocaleTranslation().setTitle("Survey")));
+
+        // 调用
+        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(survey.getId()).setTitle(survey.getTitle())
+                .setDraftRevision(survey.getDraftRevision()).setContent(buildSchema().setI18n(i18n)), OWNER_ID);
+        // 断言：草稿与复制的问卷都保留多语言
+        assertEquals(i18n, surveyMapper.selectById(survey.getId()).getContent().getI18n());
+        Long copyId = surveyService.copySurvey(survey.getId(), OWNER_ID);
+        assertEquals(i18n, surveyMapper.selectById(copyId).getContent().getI18n());
     }
 
     @Test

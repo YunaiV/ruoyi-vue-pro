@@ -90,6 +90,10 @@ public class SurveyDO extends TenantBaseDO {
      * 允许切屏次数的最大值
      */
     public static final int SWITCH_SCREEN_COUNT_MAX = 99;
+    /**
+     * Word 套打模板文件名的最大长度
+     */
+    public static final int WORD_PRINT_TEMPLATE_NAME_MAX_LENGTH = 200;
 
     /**
      * 问卷编号
@@ -391,6 +395,14 @@ public class SurveyDO extends TenantBaseDO {
          * 公开统计报表的访问密码；NULL 表示无需密码
          */
         private String reportSharePassword;
+        /**
+         * Word 套打模板地址（.docx 格式）；NULL 表示没有上传
+         */
+        private String wordPrintTemplateUrl;
+        /**
+         * Word 套打模板的原文件名；NULL 表示没有上传
+         */
+        private String wordPrintTemplateName;
 
     }
 

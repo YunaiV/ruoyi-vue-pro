@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.survey.controller.admin.survey;
 
 import cn.hutool.core.io.IoUtil;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
+import cn.iocoder.yudao.framework.common.enums.ContentTypeEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
@@ -21,6 +22,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveyS
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateShareQueriesReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateSyncApiReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateWebhooksReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveyWordTemplateRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.*;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
@@ -279,6 +281,27 @@ public class SurveyController {
     public CommonResult<Boolean> updateCollect(@Valid @RequestBody SurveySettingUpdateCollectReqVO updateReqVO) {
         surveyService.updateCollect(updateReqVO, getLoginUserId());
         return success(true);
+    }
+
+    @PostMapping("/upload-word-template")
+    @Operation(summary = "上传 Word 套打模板", description = "只支持 .docx 格式，最大 5 MB；已有模板时替换")
+    @Parameters({
+            @Parameter(name = "surveyId", description = "问卷编号", required = true, example = "1024"),
+            @Parameter(name = "file", description = "模板文件", required = true)
+    })
+    @PreAuthorize("@ss.hasPermission('survey:survey:update')")
+    public CommonResult<SurveyWordTemplateRespVO> uploadWordTemplate(@RequestParam("surveyId") Long surveyId,
+                                                                     @RequestParam("file") MultipartFile file) {
+        return success(surveyService.uploadWordTemplate(surveyId, file, getLoginUserId()));
+    }
+
+    @GetMapping("/word-print-sample")
+    @Operation(summary = "下载 Word 套打的示例模板", description = "按线上版本的题目生成，尚未发布时使用草稿")
+    @Parameter(name = "surveyId", description = "问卷编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('survey:survey:query')")
+    public void getWordPrintSample(@RequestParam("surveyId") Long surveyId, HttpServletResponse response) throws IOException {
+        ServletUtils.writeAttachment(response, "Word套打示例模板.docx", ContentTypeEnum.DOCX.getType(),
+                surveyService.getWordPrintSample(surveyId, getLoginUserId()));
     }
 
     @PutMapping("/update-evaluation")

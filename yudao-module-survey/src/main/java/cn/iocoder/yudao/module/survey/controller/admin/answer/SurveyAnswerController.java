@@ -235,6 +235,18 @@ public class SurveyAnswerController {
         }
     }
 
+    @PostMapping("/export-word")
+    @Operation(summary = "按 Word 模板套打答卷", description = "一份时返回 .docx 文件，多份时返回 ZIP 压缩包")
+    @PreAuthorize("@ss.hasPermission('survey:answer:export')")
+    @ApiAccessLog(operateType = EXPORT)
+    public void exportAnswerWord(@Valid @RequestBody SurveyAnswerWordExportReqVO reqVO,
+                                 HttpServletResponse response) throws IOException {
+        SurveyExportFileRespBO exportFile = answerQueryService.exportAnswerWord(reqVO, getLoginUserId());
+        ContentTypeEnum contentType = exportFile.getFilename().endsWith(".docx") ? ContentTypeEnum.DOCX : ContentTypeEnum.ZIP;
+        ServletUtils.writeAttachment(response, exportFile.getFilename(), contentType.getType(),
+                exportFile.getFile(), true);
+    }
+
     @GetMapping("/export-attachment")
     @Operation(summary = "导出答卷附件 ZIP")
     @Parameter(name = "surveyId", description = "问卷编号", required = true, example = "1024")

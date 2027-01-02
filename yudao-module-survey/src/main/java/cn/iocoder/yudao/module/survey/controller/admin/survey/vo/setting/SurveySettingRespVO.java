@@ -176,6 +176,12 @@ public class SurveySettingRespVO {
         @Schema(description = "每日可填的结束时间，HH:mm 格式；为空表示全天可填", example = "18:00")
         private String dailyEndTime;
 
+        @Schema(description = "Word 套打模板地址；为空表示没有上传", example = "https://www.iocoder.cn/print.docx")
+        private String wordPrintTemplateUrl;
+
+        @Schema(description = "Word 套打模板的原文件名；为空表示没有上传", example = "报名表.docx")
+        private String wordPrintTemplateName;
+
     }
 
     @Schema(description = "投放渠道")

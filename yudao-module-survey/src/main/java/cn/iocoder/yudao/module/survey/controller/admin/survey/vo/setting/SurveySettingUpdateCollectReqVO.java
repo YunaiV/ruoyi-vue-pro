@@ -207,6 +207,14 @@ public class SurveySettingUpdateCollectReqVO {
         @Pattern(regexp = DateUtils.REGEX_HOUR_MINUTE, message = "每日结束时间格式不正确")
         private String dailyEndTime;
 
+        @Schema(description = "Word 套打模板地址，缺省时不修改，空串时移除模板", example = "https://www.iocoder.cn/print.docx")
+        @Size(max = 1000, message = "Word 套打模板地址长度不能超过 1000 个字符")
+        private String wordPrintTemplateUrl;
+
+        @Schema(description = "Word 套打模板的原文件名，随模板地址一起修改", example = "报名表.docx")
+        @Size(max = SurveyDO.WORD_PRINT_TEMPLATE_NAME_MAX_LENGTH, message = "Word 套打模板文件名长度不能超过 {max} 个字符")
+        private String wordPrintTemplateName;
+
         @AssertTrue(message = "请选择 IP 限次周期")
         @JsonIgnore
         public boolean isIpLimitValid() {

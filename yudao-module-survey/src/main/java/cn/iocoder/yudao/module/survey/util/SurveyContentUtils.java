@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.survey.util;
 
+import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ObjUtil;
@@ -193,9 +194,10 @@ public class SurveyContentUtils {
                 throw exception(SURVEY_CONTENT_INVALID, "存在空的逻辑条件");
             }
         }
-        // 3. 外观与测评
+        // 3. 外观、测评与多语言
         cleanStyle(schema.getStyle());
         cleanEvaluation(schema.getEvaluation());
+        cleanI18n(schema);
         // 4. 大小
         validateSize(schema);
         return schema;
@@ -455,6 +457,93 @@ public class SurveyContentUtils {
             }
             level.setName(cleanHtml(level.getName())).setDescription(cleanHtml(level.getDescription()));
         }
+    }
+
+    /**
+     * 清洗多语言配置：默认语言排在首位，去掉未启用的语言、已不存在的题目与空译文
+     */
+    private static void cleanI18n(SurveySchema schema) {
+        SurveyI18nConfig i18n = schema.getI18n();
+        if (i18n == null) {
+            return;
+        }
+        // 1. 语言；不区分大小写去重
+        String defaultLocale = StrUtil.blankToDefault(StrUtil.trim(i18n.getDefaultLocale()), SurveyI18nConfig.DEFAULT_LOCALE);
+        Map<String, String> localeMap = new LinkedHashMap<>();
+        localeMap.put(defaultLocale.toLowerCase(), defaultLocale);
+        for (String locale : CollUtil.emptyIfNull(i18n.getLocales())) {
+            String value = StrUtil.trimToEmpty(locale);
+            localeMap.putIfAbsent(value.toLowerCase(), value);
+        }
+        String error = SurveySchemaChecker.getLocaleError(localeMap.values());
+        if (error != null) {
+            throw exception(SURVEY_CONTENT_INVALID, error);
+        }
+
+        // 2. 译文
+        Set<String> questionKeys = new HashSet<>();
+        for (SurveyQuestion question : schema.getQuestions()) {
+            questionKeys.add(question.getKey());
+            questionKeys.addAll(convertSet(question.getChildren(), SurveyQuestion::getKey));
+        }
+        Map<String, SurveyLocaleTranslation> translations = new LinkedHashMap<>();
+        MapUtil.emptyIfNull(i18n.getTranslations()).forEach((key, translation) -> {
+            String locale = localeMap.get(key.toLowerCase());
+            if (locale == null || locale.equals(defaultLocale) || translation == null) {
+                return;
+            }
+            cleanTranslation(translation, questionKeys);
+            if (!BeanUtil.isEmpty(translation)) {
+                translations.put(locale, translation);
+            }
+        });
+        i18n.setDefaultLocale(defaultLocale).setLocales(new ArrayList<>(localeMap.values()))
+                .setTranslations(translations.isEmpty() ? null : translations);
+    }
+
+    /**
+     * 清洗单个语言的译文；富文本规则与原文相同，空白译文清空后展示原文
+     */
+    private static void cleanTranslation(SurveyLocaleTranslation translation, Set<String> questionKeys) {
+        Map<String, SurveyQuestionTranslation> questions = new LinkedHashMap<>();
+        MapUtil.emptyIfNull(translation.getQuestions()).forEach((key, question) -> {
+            if (question == null || !questionKeys.contains(key)) {
+                return;
+            }
+            question.setTitle(cleanTranslationText(question.getTitle()))
+                    .setDescription(cleanTranslationText(question.getDescription()))
+                    .setContent(cleanTranslationText(question.getContent()))
+                    .setPlaceholder(cleanTranslationText(question.getPlaceholder()))
+                    .setOptions(cleanTranslationMap(question.getOptions()))
+                    .setRows(cleanTranslationMap(question.getRows()))
+                    .setColumns(cleanTranslationMap(question.getColumns()))
+                    .setMinLabel(cleanTranslationText(question.getMinLabel()))
+                    .setMaxLabel(cleanTranslationText(question.getMaxLabel()))
+                    .setOtherPlaceholder(StrUtil.trimToNull(question.getOtherPlaceholder()));
+            if (!BeanUtil.isEmpty(question)) {
+                questions.put(key, question);
+            }
+        });
+        translation.setTitle(StrUtil.trimToNull(translation.getTitle()))
+                .setDescription(cleanTranslationText(translation.getDescription()))
+                .setWelcome(cleanTranslationText(translation.getWelcome()))
+                .setSubmitButtonText(StrUtil.trimToNull(translation.getSubmitButtonText()))
+                .setQuestions(questions.isEmpty() ? null : questions);
+    }
+
+    private static Map<String, String> cleanTranslationMap(Map<String, String> texts) {
+        Map<String, String> result = new LinkedHashMap<>();
+        MapUtil.emptyIfNull(texts).forEach((key, text) -> {
+            String value = cleanTranslationText(text);
+            if (value != null) {
+                result.put(key, value);
+            }
+        });
+        return result.isEmpty() ? null : result;
+    }
+
+    private static String cleanTranslationText(String html) {
+        return StrUtil.trimToNull(cleanHtml(html));
     }
 
     /**

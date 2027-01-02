@@ -177,6 +177,9 @@ public interface ErrorCodeConstants {
     ErrorCode EXPORT_ANSWER_COUNT_EXCEEDED = new ErrorCode(1_061_017_005, "单次最多导出 {} 份答卷，请缩小提交时间或筛选条件，分批导出");
     ErrorCode EXPORT_ATTACHMENT_COUNT_EXCEEDED = new ErrorCode(1_061_017_006, "单次最多导出 {} 个附件，请缩小提交时间或筛选条件，分批导出");
     ErrorCode EXPORT_ATTACHMENT_SIZE_EXCEEDED = new ErrorCode(1_061_017_007, "单次导出的附件总大小不能超过 {} MB，请缩小提交时间或筛选条件，分批导出");
+    ErrorCode WORD_TEMPLATE_INVALID = new ErrorCode(1_061_017_008, "Word 套打模板不合法：{}");
+    ErrorCode WORD_TEMPLATE_NOT_CONFIGURED = new ErrorCode(1_061_017_009, "问卷尚未配置 Word 套打模板，请先上传");
+    ErrorCode WORD_TEMPLATE_READ_FAIL = new ErrorCode(1_061_017_010, "Word 套打模板读取失败，请重新上传");
 
     // ========== 敏感词 1-061-018-000 ==========
     ErrorCode SENSITIVE_WORD_NOT_EXISTS = new ErrorCode(1_061_018_000, "敏感词不存在");

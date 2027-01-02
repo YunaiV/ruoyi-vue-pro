@@ -1,10 +1,13 @@
 package cn.iocoder.yudao.module.survey.framework.engine.core.check;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.ReUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
+import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyCellTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyDateGranularityEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyLogicOperatorEnum;
@@ -22,6 +25,8 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationConfig;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationDimension;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationItem;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyI18nConfig;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyLocaleTranslation;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyLogicCondition;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyLogicRule;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
@@ -167,7 +172,59 @@ public class SurveySchemaChecker {
         // 4. 外观与随机抽题
         checkStyle(context);
         checkRandomDraw(context);
+        // 5. 多语言
+        checkI18n(context);
         return context.items;
+    }
+
+    /**
+     * 检查多语言的语言与译文长度；没有翻译完整时展示原文，因此不检查
+     */
+    private static void checkI18n(CheckContext context) {
+        SurveyI18nConfig i18n = context.schema.getI18n();
+        if (i18n == null) {
+            return;
+        }
+        // 1. 语言
+        String error = getLocaleError(i18n.getLocales());
+        if (error != null) {
+            context.addItem(CODE_STRUCTURE, "survey", error + "，请在多语言中修改");
+        }
+        // 2. 译文长度
+        MapUtil.emptyIfNull(i18n.getTranslations()).forEach((locale, translation) -> {
+            checkTranslationLength(context, locale, "问卷标题", translation.getTitle(), SurveyDO.TITLE_MAX_LENGTH);
+            checkTranslationLength(context, locale, "问卷说明", translation.getDescription(), SurveyDO.DESCRIPTION_MAX_LENGTH);
+            checkTranslationLength(context, locale, "提交按钮文案", translation.getSubmitButtonText(),
+                    SurveyLocaleTranslation.SUBMIT_BUTTON_TEXT_MAX_LENGTH);
+        });
+    }
+
+    private static void checkTranslationLength(CheckContext context, String locale, String name, String text, int maxLength) {
+        if (StrUtil.length(text) > maxLength) {
+            context.addItem(CODE_STRUCTURE, "survey",
+                    name + "的 " + locale + " 译文不能超过 " + maxLength + " 个字符，请在多语言中修改");
+        }
+    }
+
+    /**
+     * 获得启用的语言不合法的原因：数量超出上限，或语言代码格式不正确
+     *
+     * @param locales 语言代码，可为空
+     * @return 原因；合法时返回 null
+     */
+    public static String getLocaleError(Collection<String> locales) {
+        if (CollUtil.isEmpty(locales)) {
+            return null;
+        }
+        if (locales.size() > SurveyI18nConfig.LOCALE_MAX_COUNT) {
+            return "最多启用 " + SurveyI18nConfig.LOCALE_MAX_COUNT + " 种语言";
+        }
+        for (String locale : locales) {
+            if (!ReUtil.isMatch(SurveyI18nConfig.LOCALE_REGEX, locale)) {
+                return "语言代码「" + StrUtil.maxLength(locale, 32) + "」格式不正确";
+            }
+        }
+        return null;
     }
 
     /**

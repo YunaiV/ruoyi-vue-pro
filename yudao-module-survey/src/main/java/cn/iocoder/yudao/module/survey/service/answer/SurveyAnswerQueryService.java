@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerPag
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRecyclePageReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRecycleRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerWordExportReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuotaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerPageReqVO;
@@ -125,6 +126,15 @@ public interface SurveyAnswerQueryService {
      * @return 导出文件；为临时文件，由调用方输出后删除
      */
     SurveyExportFileRespBO exportAnswerSpss(SurveyAnswerExportReqVO reqVO, Long userId);
+
+    /**
+     * 按问卷的 Word 模板套打答卷；一份时为 .docx 文件，多份时为压缩包
+     *
+     * @param reqVO 问卷编号与答卷编号列表
+     * @param userId 用户编号
+     * @return 导出文件；为临时文件，由调用方输出后删除
+     */
+    SurveyExportFileRespBO exportAnswerWord(SurveyAnswerWordExportReqVO reqVO, Long userId);
 
     /**
      * 导出答卷附件（文件上传、手写签名）压缩包，使用默认命名

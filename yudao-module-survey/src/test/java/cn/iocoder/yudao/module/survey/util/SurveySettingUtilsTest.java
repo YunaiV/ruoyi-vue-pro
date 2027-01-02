@@ -52,7 +52,8 @@ public class SurveySettingUtilsTest {
                 .setResultType(SurveyResultTypeEnum.REDIRECT.getType()).setRedirectUrl("https://www.iocoder.cn")
                 .setClosedMessage("已结束").setResultMessage("<p>谢谢</p><script>alert(1)</script>")
                 .setSyncApiEnabled(true).setSyncApiKey("sync-key")
-                .setReportShareEnabled(true).setReportSharePassword("report-pwd");
+                .setReportShareEnabled(true).setReportSharePassword("report-pwd")
+                .setWordPrintTemplateUrl("/print.docx").setWordPrintTemplateName("报名表.docx");
 
         // 调用
         SurveyDO.Collect result = SurveySettingUtils.buildPortableCollect(collect);
@@ -73,6 +74,8 @@ public class SurveySettingUtilsTest {
         assertEquals("https://www.iocoder.cn", result.getRedirectUrl());
         assertEquals("已结束", result.getClosedMessage());
         assertFalse(result.getResultMessage().contains("script"));
+        assertEquals("/print.docx", result.getWordPrintTemplateUrl());
+        assertEquals("报名表.docx", result.getWordPrintTemplateName());
         assertEquals("123456", collect.getPassword());
         assertEquals("sync-key", collect.getSyncApiKey());
     }
@@ -390,6 +393,37 @@ public class SurveySettingUtilsTest {
                 LocalDateTime.of(2028, 2, 1, 0, 0), Duration.ofDays(29));
         assertLimitPeriod(SurveyIpLimitPeriodEnum.YEAR, LocalDateTime.of(2028, 12, 31, 23, 59, 59),
                 LocalDateTime.of(2028, 1, 1, 0, 0), Duration.ofDays(366));
+    }
+
+    @Test
+    public void testMergeWordTemplate() {
+        // 调用，并断言：没有传入时保留
+        SurveyDO.Collect collect = mergeWordTemplate(null, null);
+        assertEquals("/old.docx", collect.getWordPrintTemplateUrl());
+        assertEquals("旧模板.docx", collect.getWordPrintTemplateName());
+
+        // 调用，并断言：空串时移除
+        collect = mergeWordTemplate("", "新模板.docx");
+        assertNull(collect.getWordPrintTemplateUrl());
+        assertNull(collect.getWordPrintTemplateName());
+
+        // 调用，并断言：修改
+        collect = mergeWordTemplate(" https://www.iocoder.cn/new.docx ", "新模板.docx");
+        assertEquals("https://www.iocoder.cn/new.docx", collect.getWordPrintTemplateUrl());
+        assertEquals("新模板.docx", collect.getWordPrintTemplateName());
+
+        // 调用，并断言异常：其它协议
+        for (String url : Arrays.asList("javascript:alert(1)", "file:///etc/passwd", "//evil.com/a.docx")) {
+            assertServiceException(() -> mergeWordTemplate(url, "新模板.docx"),
+                    SETTING_INVALID, "Word 套打模板地址须以 http://、https:// 或 / 开头");
+        }
+    }
+
+    private static SurveyDO.Collect mergeWordTemplate(String url, String name) {
+        SurveyDO.Collect collect = new SurveyDO.Collect().setWordPrintTemplateUrl(url).setWordPrintTemplateName(name);
+        SurveySettingUtils.mergeWordTemplate(new SurveyDO.Collect().setWordPrintTemplateUrl("/old.docx")
+                .setWordPrintTemplateName("旧模板.docx"), collect);
+        return collect;
     }
 
     private static void assertLimitPeriod(SurveyIpLimitPeriodEnum period, LocalDateTime now,

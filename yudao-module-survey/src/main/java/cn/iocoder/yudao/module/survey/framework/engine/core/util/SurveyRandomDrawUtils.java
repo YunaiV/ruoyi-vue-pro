@@ -106,7 +106,8 @@ public class SurveyRandomDrawUtils {
         return new SurveySchema().setWelcome(schema.getWelcome())
                 .setQuestions(filterList(schema.getQuestions(), question -> keys.contains(question.getKey())
                         || !SurveySchemaUtils.isAnswerable(question.getType())))
-                .setLogicRules(schema.getLogicRules()).setStyle(schema.getStyle()).setEvaluation(schema.getEvaluation());
+                .setLogicRules(schema.getLogicRules()).setStyle(schema.getStyle()).setEvaluation(schema.getEvaluation())
+                .setI18n(schema.getI18n());
     }
 
     /**
