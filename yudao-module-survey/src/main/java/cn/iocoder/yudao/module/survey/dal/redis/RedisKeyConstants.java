@@ -115,4 +115,13 @@ public interface RedisKeyConstants {
      */
     String HTTP_OPTIONS_FAIL = "survey:http_options_fail:%s";
 
+    /**
+     * 单个 IP 或单个用户的 OCR 识别次数，用于限频
+     *
+     * KEY 格式：survey:ocr_rate:{ip:客户端 IP 或 user:用户编号}
+     * VALUE 数据类型：String 次数
+     * 过期时间：60 秒，从首次识别开始计算
+     */
+    String OCR_RATE_LIMIT = "survey:ocr_rate:%s";
+
 }

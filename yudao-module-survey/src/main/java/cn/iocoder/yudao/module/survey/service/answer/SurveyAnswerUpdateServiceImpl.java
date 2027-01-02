@@ -22,10 +22,12 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerChe
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerCheckInRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerCreateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerImportRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerOcrRecognizeReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateStatusReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateStatusRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUploadReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyOcrRecognizeRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyUploadRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
@@ -70,6 +72,7 @@ import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerSubmitReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportExcelRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
+import cn.iocoder.yudao.module.survey.service.ocr.SurveyOcrService;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionSourceService;
@@ -224,6 +227,8 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     @Resource
     private SurveyStatisticsService statisticsService;
     @Resource
+    private SurveyOcrService ocrService;
+    @Resource
     @Lazy // 延迟加载，避免循环依赖
     private SurveyService surveyService;
 
@@ -373,6 +378,18 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
 
         // 2. 上传
         return uploadFile(survey, uploadReqVO.getVersion(), uploadReqVO.getQuestionKey(), uploadReqVO.getFile());
+    }
+
+    @Override
+    public SurveyOcrRecognizeRespVO recognizeOcr(SurveyAnswerOcrRecognizeReqVO reqVO, Long userId) {
+        // 1. 校验
+        SurveyDO survey = permissionService.validateSurveyWritable(reqVO.getSurveyId(), userId);
+        validateSurveyPublished(survey);
+        Integer version = reqVO.getVersion() != null
+                ? validateVersion(survey, reqVO.getVersion()).getVersion() : survey.getVersion();
+
+        // 2. 识别，按用户限制频率
+        return ocrService.recognizeQuestion(survey.getId(), version, reqVO.getQuestionKey(), reqVO.getFile(), "user:" + userId);
     }
 
     @Override

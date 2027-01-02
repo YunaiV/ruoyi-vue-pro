@@ -1,8 +1,11 @@
 package cn.iocoder.yudao.module.survey.framework.engine.core.check;
 
+import cn.hutool.core.map.MapBuilder;
+import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyI18nConfig;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyLocaleTranslation;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import org.junit.jupiter.api.Test;
@@ -11,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static org.junit.jupiter.api.Assertions.*;
@@ -66,6 +70,105 @@ public class SurveySchemaCheckerTest {
         assertEquals(Arrays.asList("问卷标题的 en-US 译文不能超过 200 个字符，请在多语言中修改",
                 "问卷说明的 en-US 译文不能超过 1000 个字符，请在多语言中修改",
                 "提交按钮文案的 en-US 译文不能超过 50 个字符，请在多语言中修改"), check(i18n));
+    }
+
+    @Test
+    public void testCheck_ocr() {
+        // 调用，并断言：没有启用、没有字段映射、回填到全部支持的题型
+        assertEquals(Collections.emptyList(), checkOcr("rate", buildOcr("passport").put("enabled", false)));
+        for (String type : Arrays.asList("upload", "input_text", "input_textarea")) {
+            assertEquals(Collections.emptyList(), checkOcr(type, buildOcr("id_card")), type);
+        }
+        assertEquals(Collections.emptyList(), checkOcr("upload", buildOcr("id_card", "name", "q_text", "address", "q_textarea",
+                "idNumber", "q_id_card", "nation", "q_number", "gender", "q_radio", "birthDate", "q_date")));
+        assertEquals(Collections.emptyList(), checkOcr("input_text", buildOcr("bank_card", "cardType", "q_select", "bankCardNo", "q_ocr")));
+    }
+
+    @Test
+    public void testCheck_ocrScene() {
+        // 调用，并断言：题型不支持、场景不正确
+        assertEquals(Collections.singletonList("第 1 题不支持 OCR 识图填表"), checkOcr("rate", buildOcr("id_card")));
+        assertEquals(Collections.singletonList("第 1 题的 OCR 识别场景不正确"), checkOcr("upload", buildOcr("passport")));
+        assertEquals(Collections.singletonList("第 1 题的 OCR 识别场景不正确"), checkOcr("upload", buildOcr(null)));
+    }
+
+    @Test
+    public void testCheck_ocrMapping() {
+        // 调用，并断言：字段不属于场景
+        assertEquals(Collections.singletonList("第 1 题的 OCR 字段映射包含身份证不支持的字段"),
+                checkOcr("upload", buildOcr("id_card", "bankCardNo", "q_text")));
+
+        // 调用，并断言：目标题不存在、是子题、是说明文字、是附件题
+        assertEquals(Collections.singletonList("第 1 题的 OCR 字段映射引用了不存在的题目"),
+                checkOcr("upload", buildOcr("id_card", "name", "q_unknown")));
+        assertEquals(Collections.singletonList("第 1 题的 OCR 字段映射引用了不存在的题目"),
+                checkOcr("upload", buildOcr("id_card", "name", "q_child")));
+        for (String targetKey : Arrays.asList("q_ocr", "q_description", "q_subform")) {
+            List<String> messages = checkOcr("upload", buildOcr("id_card", "name", targetKey));
+            assertEquals(1, messages.size(), targetKey);
+            assertTrue(messages.get(0).startsWith("第 1 题的 OCR 字段不能回填到"), messages.get(0));
+        }
+
+        // 调用，并断言：多个字段回填到同一题
+        assertEquals(Collections.singletonList("第 1 题的多个 OCR 字段回填到了第 2 题"),
+                checkOcr("upload", buildOcr("id_card", "name", "q_text", "address", "q_text")));
+    }
+
+    @Test
+    public void testCheck_ocrMappingCount() {
+        // 准备参数：超过 20 条
+        String[] mappings = new String[42];
+        for (int i = 0; i < mappings.length; i += 2) {
+            mappings[i] = "name";
+            mappings[i + 1] = "q_text";
+        }
+
+        // 调用，并断言
+        assertTrue(checkOcr("upload", buildOcr("id_card", mappings)).contains("第 1 题的 OCR 字段映射不能超过 20 条"));
+    }
+
+    @Test
+    public void testCheck_ocrChild() {
+        // 准备参数：子题开启识图填表
+        SurveyQuestion child = buildQuestion("q_child", "input_text")
+                .setProps(MapUtil.of("ocr", buildOcr("id_card").build()));
+        SurveySchema schema = new SurveySchema().setQuestions(Collections.singletonList(
+                buildQuestion("q_subform", "subform").setChildren(Collections.singletonList(child))));
+
+        // 调用，并断言
+        assertEquals(Collections.singletonList("第 1 题的子题不支持 OCR 识图填表"),
+                convertList(SurveySchemaChecker.check(schema), SurveyCheckItem::getMessage));
+    }
+
+    private static MapBuilder<String, Object> buildOcr(String scene, String... mappings) {
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (int i = 0; i < mappings.length; i += 2) {
+            list.add(MapUtil.builder("field", (Object) mappings[i]).put("targetKey", mappings[i + 1]).build());
+        }
+        return MapUtil.builder("enabled", (Object) true).put("scene", scene).put("mappings", list);
+    }
+
+    /**
+     * 检查第 1 题的识图填表配置；其余题目覆盖各种目标题型
+     */
+    private static List<String> checkOcr(String type, MapBuilder<String, Object> ocr) {
+        SurveySchema schema = new SurveySchema().setQuestions(Arrays.asList(
+                buildQuestion("q_ocr", type).setProps(MapUtil.of("ocr", ocr.build())),
+                buildQuestion("q_text", "input_text"), buildQuestion("q_textarea", "input_textarea"),
+                buildQuestion("q_id_card", "input_id_card"), buildQuestion("q_number", "input_number"),
+                buildQuestion("q_radio", "radio").setOptions(buildOptions("o_1", "o_2")),
+                buildQuestion("q_select", "select_radio").setOptions(buildOptions("o_3", "o_4")), buildQuestion("q_date", "date"),
+                buildQuestion("q_description", "description"),
+                buildQuestion("q_subform", "subform").setChildren(Collections.singletonList(buildQuestion("q_child", "input_text")))));
+        return convertList(SurveySchemaChecker.check(schema), SurveyCheckItem::getMessage);
+    }
+
+    private static List<SurveyOption> buildOptions(String... keys) {
+        return convertList(Arrays.asList(keys), key -> new SurveyOption().setKey(key).setLabel("选项 " + key));
+    }
+
+    private static SurveyQuestion buildQuestion(String key, String type) {
+        return new SurveyQuestion().setKey(key).setType(type).setTitle("题目");
     }
 
     private static SurveyI18nConfig buildI18n(String... locales) {

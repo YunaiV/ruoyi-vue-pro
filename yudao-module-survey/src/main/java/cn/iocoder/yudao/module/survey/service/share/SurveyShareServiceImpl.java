@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.survey.service.share;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.DigestUtil;
 import cn.iocoder.yudao.framework.common.biz.system.tenant.TenantCommonApi;
@@ -12,6 +13,7 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuotaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyOcrRecognizeRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyUploadRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerPageReqVO;
@@ -19,6 +21,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAns
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncFieldsRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareDraftSaveReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareGateReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareOcrRecognizeReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareOptionSearchReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerDetailRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerReqVO;
@@ -73,6 +76,7 @@ import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyCollectStateRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
+import cn.iocoder.yudao.module.survey.service.ocr.SurveyOcrService;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.statistics.bo.SurveyStatisticsReportRespBO;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
@@ -222,6 +226,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     private SurveyOptionSourceService optionSourceService;
     @Resource
     private SurveyStatisticsService statisticsService;
+    @Resource
+    private SurveyOcrService ocrService;
     @Autowired(required = false) // 由于 yudao.captcha.enable 配置项，可以关闭验证码的功能，所以这里只能不强制注入
     private CaptchaService captchaService;
 
@@ -391,6 +397,25 @@ public class SurveyShareServiceImpl implements SurveyShareService {
 
             // 2. 上传
             return answerUpdateService.uploadFile(survey, reqVO.getVersion(), reqVO.getQuestionKey(), reqVO.getFile());
+        });
+    }
+
+    @Override
+    public SurveyOcrRecognizeRespVO recognizeOcr(String shareToken, SurveyShareOcrRecognizeReqVO reqVO, String ip,
+                                                 String userAgent) {
+        SurveyShareToken session = validateShareToken(shareToken, SurveyShareTokenRedisDAO.SCENE_FILL);
+        if (ObjUtil.notEqual(session.getCode(), reqVO.getCode())) {
+            throw exception(SHARE_TOKEN_INVALID);
+        }
+        return executeByFillSession(session, true, (survey, respondent) -> {
+            // 1. 校验微信环境、收集状态与填写次数
+            validateWechatBrowser(survey, userAgent);
+            answerQueryService.validateShareOpen(survey);
+            SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
+
+            // 2. 识别，按 IP 限制频率
+            return ocrService.recognizeQuestion(survey.getId(), survey.getVersion(), reqVO.getQuestionKey(),
+                    reqVO.getFile(), "ip:" + ip);
         });
     }
 
@@ -793,7 +818,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
                     .setTitle(survey.getTitle()).setDescription(survey.getDescription()).setAnonymous(survey.getAnonymous())
                     .setSchema(schema).setQuotas(optionQuotaService.getPreviewQuotaList(survey.getId(), schema))
                     .setDrawnQuestionKeys(SurveyRandomDrawUtils.isEnabled(schema) ? SurveyRandomDrawUtils.draw(schema) : null)
-                    .setMaxUploadMb(answerQueryService.getMaxUploadMb()).setServerTime(LocalDateTime.now());
+                    .setMaxUploadMb(answerQueryService.getMaxUploadMb()).setOcrEnabled(ocrService.isEnabled())
+                    .setServerTime(LocalDateTime.now());
         });
     }
 

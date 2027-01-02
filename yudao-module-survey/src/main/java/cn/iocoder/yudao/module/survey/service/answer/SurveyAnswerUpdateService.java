@@ -6,10 +6,12 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerChe
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerCheckInRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerCreateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerImportRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerOcrRecognizeReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateStatusReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateStatusRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUploadReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyOcrRecognizeRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyUploadRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
@@ -64,6 +66,15 @@ public interface SurveyAnswerUpdateService {
      * @return 附件信息；匿名问卷不返回原始文件名
      */
     SurveyUploadRespVO uploadFile(@Valid SurveyAnswerUploadReqVO uploadReqVO, Long userId);
+
+    /**
+     * 后台补录或编辑答卷时，识别图片用于回填答案；只支持已开启识图填表的题目，按用户限制识别频率
+     *
+     * @param reqVO 题目与图片
+     * @param userId 用户编号
+     * @return 识别结果
+     */
+    SurveyOcrRecognizeRespVO recognizeOcr(@Valid SurveyAnswerOcrRecognizeReqVO reqVO, Long userId);
 
     /**
      * 获得答卷导入模板，按当前线上版本中支持导入的题目生成

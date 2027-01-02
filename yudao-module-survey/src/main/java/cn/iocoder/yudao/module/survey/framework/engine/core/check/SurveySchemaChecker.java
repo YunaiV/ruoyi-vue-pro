@@ -8,6 +8,7 @@ import cn.hutool.core.util.ReUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
+import cn.iocoder.yudao.module.survey.enums.ocr.SurveyOcrSceneEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyCellTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyDateGranularityEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyLogicOperatorEnum;
@@ -145,6 +146,10 @@ public class SurveySchemaChecker {
      * 满额提示文案的最大码点数
      */
     private static final int MAX_QUOTA_FULL_TEXT_LENGTH = 60;
+    /**
+     * 单题 OCR 字段映射的数量上限
+     */
+    private static final int MAX_OCR_MAPPINGS = 20;
 
     /**
      * 检查问卷内容
@@ -545,6 +550,9 @@ public class SurveySchemaChecker {
             checkProps(context, index, child, type);
             if (isVerifySms(child)) {
                 context.addQuestionItem(CODE_STRUCTURE, index, "的子题不支持短信验证码校验");
+            }
+            if (isOcrEnabled(child)) {
+                context.addQuestionItem(CODE_STRUCTURE, index, "的子题不支持 OCR 识图填表");
             }
         }
     }
@@ -966,6 +974,7 @@ public class SurveySchemaChecker {
         for (int i = 0; i < context.questions.size(); i++) {
             checkFormula(context, i);
             checkPiping(context, i);
+            checkOcr(context, i);
         }
     }
 
@@ -1223,6 +1232,51 @@ public class SurveySchemaChecker {
                 context.addQuestionItem(CODE_PIPING, index, "的公式无法从" + label + "取到数字，请检查引用的行、列或题型");
             } else if (SurveyFormulaEngine.isListReference(target) && !Boolean.TRUE.equals(reference.getAggregated())) {
                 context.addQuestionItem(CODE_PIPING, index, "的公式引用" + label + "的列时，须放在 SUM、AVG、MIN 或 MAX 内");
+            }
+        }
+    }
+
+    /**
+     * 检查 OCR 识图填表的场景与字段映射；目标题可以在本题之前或之后
+     */
+    private static void checkOcr(CheckContext context, int index) {
+        // 1. 题型与场景
+        SurveyQuestion question = context.questions.get(index);
+        if (!isOcrEnabled(question)) {
+            return;
+        }
+        SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
+        if (type == null || !type.isOcrSupported()) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "不支持 OCR 识图填表");
+            return;
+        }
+        SurveyOcrSceneEnum scene = getOcrScene(question);
+        if (scene == null) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的 OCR 识别场景不正确");
+            return;
+        }
+
+        // 2. 字段映射
+        List<Object> mappings = asList(asMap(getProp(question, PROP_OCR)).get("mappings"));
+        if (mappings.size() > MAX_OCR_MAPPINGS) {
+            context.addQuestionItem(CODE_STRUCTURE, index, "的 OCR 字段映射不能超过 " + MAX_OCR_MAPPINGS + " 条");
+        }
+        Set<String> targetKeys = new HashSet<>();
+        for (Object mapping : mappings) {
+            if (!scene.isValidField(toText(asMap(mapping).get("field")))) {
+                context.addQuestionItem(CODE_STRUCTURE, index, "的 OCR 字段映射包含" + scene.getName() + "不支持的字段");
+            }
+            String targetKey = toText(asMap(mapping).get("targetKey"));
+            Integer targetIndex = context.orderMap.get(targetKey);
+            if (targetIndex == null) {
+                context.addQuestionItem(CODE_REFERENCE, index, "的 OCR 字段映射引用了不存在的题目");
+                continue;
+            }
+            SurveyQuestionTypeEnum targetType = SurveyQuestionTypeEnum.of(context.questions.get(targetIndex).getType());
+            if (targetType == null || !targetType.isOcrTarget()) {
+                context.addQuestionItem(CODE_REFERENCE, index, "的 OCR 字段不能回填到" + context.getLabel(targetIndex));
+            } else if (!targetKeys.add(targetKey)) {
+                context.addQuestionItem(CODE_STRUCTURE, index, "的多个 OCR 字段回填到了" + context.getLabel(targetIndex));
             }
         }
     }

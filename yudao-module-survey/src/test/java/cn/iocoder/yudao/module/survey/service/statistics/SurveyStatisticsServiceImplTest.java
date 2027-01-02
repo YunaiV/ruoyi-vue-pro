@@ -45,6 +45,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryServiceImpl;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateService;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
+import cn.iocoder.yudao.module.survey.service.ocr.SurveyOcrService;
 import cn.iocoder.yudao.module.survey.service.sensitiveword.SurveySensitiveWordService;
 import cn.iocoder.yudao.module.survey.service.statistics.bo.SurveyStatisticsReportRespBO;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
@@ -112,7 +113,7 @@ import static org.mockito.Mockito.when;
         SurveySensitiveWordService.class, SurveyAiClient.class,
         AdminUserApi.class, FileApi.class, MailSendApi.class, NotifyMessageSendApi.class,
         PermissionApi.class, WebProperties.class, SocialClientApi.class,
-        SurveyHttpOptionRedisDAO.class})
+        SurveyHttpOptionRedisDAO.class, SurveyOcrService.class})
 public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
 
     private static final Long USER_ID = 1L;

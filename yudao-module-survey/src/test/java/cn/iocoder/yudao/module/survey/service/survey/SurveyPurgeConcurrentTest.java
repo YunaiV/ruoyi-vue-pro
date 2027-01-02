@@ -22,6 +22,7 @@ import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryServiceImp
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateServiceImpl;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerSubmitReqBO;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
+import cn.iocoder.yudao.module.survey.service.ocr.SurveyOcrService;
 import cn.iocoder.yudao.module.survey.service.sensitiveword.SurveySensitiveWordService;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
@@ -65,7 +66,7 @@ import static org.junit.jupiter.api.Assertions.*;
         SurveyStatisticsService.class, SurveyAiClient.class, PermissionApi.class,
         AdminUserApi.class, DeptApi.class, FileApi.class, MailSendApi.class, NotifyMessageSendApi.class,
         SmsCodeApi.class, WebProperties.class, SocialClientApi.class,
-        SurveyHttpOptionRedisDAO.class, DictDataApi.class})
+        SurveyHttpOptionRedisDAO.class, DictDataApi.class, SurveyOcrService.class})
 public class SurveyPurgeConcurrentTest extends BaseDbAndRedisUnitTest {
 
     private static final int ROUND_COUNT = 5;

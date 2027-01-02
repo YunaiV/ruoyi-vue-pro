@@ -66,6 +66,7 @@ import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyCollectStateRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportFileRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
+import cn.iocoder.yudao.module.survey.service.ocr.SurveyOcrService;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionSourceService;
@@ -156,6 +157,8 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
     private SurveyOptionQuotaService optionQuotaService;
     @Resource
     private SurveyOptionSourceService optionSourceService;
+    @Resource
+    private SurveyOcrService ocrService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private SurveyStatisticsService statisticsService;
@@ -972,7 +975,7 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
                 .setTitle(version.getTitle()).setDescription(version.getDescription()).setAnonymous(version.getAnonymous())
                 .setQuotas(optionQuotaService.getPublicQuotaList(survey.getId(), schema))
                 .setSchema(SurveySchemaUtils.stripForPublic(schema))
-                .setMaxUploadMb(getMaxUploadMb()).setServerTime(LocalDateTime.now())
+                .setMaxUploadMb(getMaxUploadMb()).setOcrEnabled(ocrService.isEnabled()).setServerTime(LocalDateTime.now())
                 .setAnswerTimeLimit(collect.getAnswerTimeLimit()).setMinAnswerDuration(collect.getMinAnswerDuration())
                 .setSwitchScreenMonitorEnabled(SurveySettingUtils.isSwitchScreenMonitorEnabled(survey))
                 .setMaxSwitchScreenCount(SurveySettingUtils.getMaxSwitchScreenCount(survey))

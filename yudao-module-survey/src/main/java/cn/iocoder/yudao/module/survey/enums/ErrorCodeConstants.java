@@ -189,4 +189,12 @@ public interface ErrorCodeConstants {
     ErrorCode HTTP_OPTION_FETCH_FAIL = new ErrorCode(1_061_019_000, "外部选项拉取失败：{}");
     ErrorCode OPTION_SEARCH_QUESTION_INVALID = new ErrorCode(1_061_019_001, "题目不存在或不支持搜索选项");
 
+    // ========== OCR 识图填表 1-061-020-000 ==========
+    ErrorCode OCR_NOT_CONFIGURED = new ErrorCode(1_061_020_000, "尚未配置 OCR 服务商");
+    ErrorCode OCR_CONFIG_INVALID = new ErrorCode(1_061_020_001, "{}的密钥配置不完整");
+    ErrorCode OCR_RATE_LIMITED = new ErrorCode(1_061_020_002, "识别过于频繁，请稍后重试");
+    ErrorCode OCR_IMAGE_INVALID = new ErrorCode(1_061_020_003, "图片不符合要求：{}");
+    ErrorCode OCR_RECOGNIZE_FAILED = new ErrorCode(1_061_020_004, "识别失败：{}");
+    ErrorCode OCR_QUESTION_INVALID = new ErrorCode(1_061_020_005, "题目不存在或未开启识图填表");
+
 }

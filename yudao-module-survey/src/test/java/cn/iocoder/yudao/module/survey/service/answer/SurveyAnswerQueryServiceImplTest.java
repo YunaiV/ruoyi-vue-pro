@@ -56,6 +56,7 @@ import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyCollectStateRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportFileRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
+import cn.iocoder.yudao.module.survey.service.ocr.SurveyOcrService;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionSourceServiceImpl;
@@ -169,6 +170,8 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
     private DeptApi deptApi;
     @MockitoBean
     private FileApi fileApi;
+    @MockitoBean
+    private SurveyOcrService ocrService;
 
     /**
      * 导出的文件，用例结束后删除
@@ -1857,6 +1860,21 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         respVO = answerQueryService.getForm(survey.setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode()));
         assertFalse(respVO.getWechatOnly());
         assertFalse(respVO.getWechatAuthEnabled());
+    }
+
+    @Test
+    public void testGetForm_ocrEnabled() {
+        // mock 数据
+        SurveyDO survey = buildFormSurvey(SurveyAccessModeEnum.PUBLIC, false, false, false);
+
+        // 调用，并断言：没有配置服务商
+        assertFalse(answerQueryService.getForm(survey).getOcrEnabled());
+
+        // mock 方法：已配置服务商
+        when(ocrService.isEnabled()).thenReturn(true);
+
+        // 调用，并断言
+        assertTrue(answerQueryService.getForm(survey).getOcrEnabled());
     }
 
     @Test

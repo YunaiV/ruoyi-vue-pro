@@ -28,6 +28,7 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyHttpOptionConfig;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
+import cn.iocoder.yudao.module.survey.service.ocr.SurveyOcrService;
 import cn.iocoder.yudao.module.survey.service.share.SurveyShareService;
 import cn.iocoder.yudao.module.survey.service.survey.*;
 import cn.iocoder.yudao.module.survey.util.SurveyContentUtils;
@@ -69,6 +70,8 @@ public class SurveyController {
     private SurveyOptionSourceService optionSourceService;
     @Resource
     private SurveyShareService shareService;
+    @Resource
+    private SurveyOcrService ocrService;
 
     // ========== 问卷 ==========
 
@@ -235,6 +238,13 @@ public class SurveyController {
     public CommonResult<List<SurveyOption>> fetchHttpOptionList(@Valid @RequestBody SurveyHttpOptionFetchReqVO fetchReqVO) {
         return success(optionSourceService.fetchHttpOptionList(
                 BeanUtils.toBean(fetchReqVO, SurveyHttpOptionConfig.class)));
+    }
+
+    @GetMapping("/ocr-status")
+    @Operation(summary = "查询 OCR 服务商的配置状态", description = "用于设计问卷时提示，以及后台填写答卷时判断是否展示识图按钮")
+    @PreAuthorize("@ss.hasPermission('survey:survey:query')")
+    public CommonResult<SurveyOcrStatusRespVO> getOcrStatus() {
+        return success(ocrService.getConfigStatus());
     }
 
     @PostMapping("/create-preview-code")

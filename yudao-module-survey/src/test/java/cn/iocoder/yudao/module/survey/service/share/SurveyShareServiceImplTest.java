@@ -13,11 +13,13 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.framework.web.config.WebProperties;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyOcrRecognizeRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerPageReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncFieldsRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareDraftSaveReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareGateReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareOcrRecognizeReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerDetailRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerRespVO;
@@ -51,6 +53,7 @@ import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerOpenTimeRedis
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyDrawPoolRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyUploadSizeRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.ocr.SurveyOcrRateLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyPreviewCodeRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyShareFailRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyShareTokenRedisDAO;
@@ -74,11 +77,13 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestio
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUtils;
+import cn.iocoder.yudao.module.survey.framework.ocr.config.SurveyOcrAutoConfiguration;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryServiceImpl;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateServiceImpl;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
+import cn.iocoder.yudao.module.survey.service.ocr.SurveyOcrServiceImpl;
 import cn.iocoder.yudao.module.survey.service.sensitiveword.SurveySensitiveWordService;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.statistics.bo.SurveyStatisticsReportRespBO;
@@ -113,6 +118,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -152,13 +158,14 @@ import static org.mockito.Mockito.*;
         SurveyIpLimitRedisDAO.class, SurveyAnswerDraftRedisDAO.class, SurveyAnswerOpenTimeRedisDAO.class, SurveyDrawPoolRedisDAO.class,
         SurveyUploadSizeRedisDAO.class, SurveyPreviewCodeRedisDAO.class,
         SurveyShareTokenRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class,
-        SurveyOptionSourceServiceImpl.class})
+        SurveyOptionSourceServiceImpl.class, SurveyOcrServiceImpl.class, SurveyOcrRateLimitRedisDAO.class,
+        SurveyOcrAutoConfiguration.class})
 @ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，连表查询按返回类型映射时需要
 @MockitoBean(types = {SurveyWebhookLogService.class, SurveyGroupService.class, SurveyTemplateService.class,
         SurveySensitiveWordService.class, SurveyAiClient.class, AdminUserApi.class,
         DeptApi.class, FileApi.class, MailSendApi.class, SmsCodeApi.class, WebProperties.class,
         SurveyHttpOptionRedisDAO.class})
-@TestPropertySource(properties = "spring.servlet.multipart.max-file-size=16MB")
+@TestPropertySource(properties = {"spring.servlet.multipart.max-file-size=16MB", "yudao.survey.ocr.client=mock"})
 public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
 
     /**
@@ -1001,6 +1008,94 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testRecognizeOcr_success() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        mockOcrSchema();
+
+        // 调用
+        SurveyOcrRecognizeRespVO respVO = shareService.recognizeOcr(verifySurvey(survey, null),
+                buildOcrReqVO(survey, "q_upload"), ip, USER_AGENT);
+        // 断言：场景取自题目配置，按问卷所属租户查询
+        assertEquals("id_card", respVO.getScene());
+        assertEquals("mock", respVO.getClient());
+        assertEquals("张三", respVO.getFields().get("name"));
+        assertEquals(OTHER_TENANT_ID, tenantId.get());
+    }
+
+    @Test
+    public void testRecognizeOcr_questionInvalid() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        mockOcrSchema();
+        // 准备参数
+        String shareToken = verifySurvey(survey, null);
+
+        // 调用，并断言异常：没有开启识图填表的题目、不存在的题目
+        for (String questionKey : Arrays.asList("q_name", "q_unknown")) {
+            assertServiceException(() -> shareService.recognizeOcr(shareToken, buildOcrReqVO(survey, questionKey), ip, USER_AGENT),
+                    OCR_QUESTION_INVALID);
+        }
+    }
+
+    @Test
+    public void testRecognizeOcr_tokenInvalid() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        SurveyDO otherSurvey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        mockOcrSchema();
+        // 准备参数
+        SurveyShareOcrRecognizeReqVO reqVO = buildOcrReqVO(survey, "q_upload");
+        String otherToken = verifySurvey(otherSurvey, null);
+
+        // 调用，并断言异常：没有凭证、凭证无效、其它问卷的凭证
+        for (String shareToken : Arrays.asList(null, IdUtil.fastSimpleUUID(), otherToken)) {
+            assertServiceException(() -> shareService.recognizeOcr(shareToken, reqVO, ip, USER_AGENT), SHARE_TOKEN_INVALID);
+        }
+    }
+
+    @Test
+    public void testRecognizeOcr_gate() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        SurveyDO wechatSurvey = createSurvey(buildSurvey(new SurveyDO.Collect().setWechatOnly(true)));
+        mockOcrSchema();
+        // 准备参数
+        String shareToken = verifySurvey(survey, null);
+        String wechatToken = shareService.verifySurvey(buildGateReqVO(wechatSurvey), null, ip, WECHAT_USER_AGENT).getShareToken();
+
+        // 调用，并断言异常：仅限微信内填写
+        assertServiceException(() -> shareService.recognizeOcr(wechatToken, buildOcrReqVO(wechatSurvey, "q_upload"), ip, USER_AGENT),
+                SURVEY_WECHAT_ONLY);
+
+        // mock 数据：暂停收集
+        updateSurvey(new SurveyDO().setId(survey.getId()).setStatus(SurveyStatusEnum.PAUSED.getStatus()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> shareService.recognizeOcr(shareToken, buildOcrReqVO(survey, "q_upload"), ip, USER_AGENT),
+                SHARE_NOT_OPEN, "问卷已暂停收集");
+    }
+
+    @Test
+    public void testRecognizeOcr_rateLimited() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        mockOcrSchema();
+        // 准备参数
+        SurveyShareOcrRecognizeReqVO reqVO = buildOcrReqVO(survey, "q_upload");
+
+        // 调用：单 IP 每分钟 20 次
+        for (int i = 0; i < 20; i++) {
+            shareService.recognizeOcr(verifySurvey(survey, null), reqVO, ip, USER_AGENT);
+        }
+        // 调用，并断言异常：重新换取凭证也不能绕过
+        assertServiceException(() -> shareService.recognizeOcr(verifySurvey(survey, null), reqVO, ip, USER_AGENT), OCR_RATE_LIMITED);
+
+        // 调用，并断言：其它 IP 不受影响
+        assertNotNull(shareService.recognizeOcr(verifySurvey(survey, null), reqVO, randomIp(), USER_AGENT));
+    }
+
+    @Test
     public void testUploadFile_ipRateLimited() {
         // mock 数据
         SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
@@ -1296,6 +1391,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         assertNull(respVO.getVersion());
         assertEquals("草稿标题", respVO.getTitle());
         assertFalse(respVO.getAnonymous());
+        assertTrue(respVO.getOcrEnabled());
         assertEquals(buildSchema().getQuestions().size(), respVO.getSchema().getQuestions().size());
         assertNull(respVO.getSchema().getEvaluation());
         // 断言：名额按上限演示，不返回已删除的选项
@@ -1999,6 +2095,27 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     /**
      * 以负责人身份生成预览码
      */
+    /**
+     * 附件题开启身份证识别
+     */
+    private void mockOcrSchema() {
+        when(versionService.getSchema(any(), eq(VERSION))).thenAnswer(invocation -> {
+            tenantId.set(TenantContextHolder.getTenantId());
+            SurveySchema schema = buildSchema();
+            getQuestion(schema, "q_upload").setProps(map("ocr", map("enabled", true, "scene", "id_card")));
+            return schema;
+        });
+    }
+
+    private static SurveyShareOcrRecognizeReqVO buildOcrReqVO(SurveyDO survey, String questionKey) {
+        byte[] content = Arrays.copyOf(new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}, 100);
+        SurveyShareOcrRecognizeReqVO reqVO = new SurveyShareOcrRecognizeReqVO();
+        reqVO.setCode(survey.getCode());
+        reqVO.setQuestionKey(questionKey);
+        reqVO.setFile(new MockMultipartFile("file", "证件.png", "image/png", content));
+        return reqVO;
+    }
+
     private String createPreviewCode(SurveyDO survey) {
         when(permissionService.validateSurveyReadable(eq(survey.getId()), eq(OWNER_ID)))
                 .thenReturn(TenantUtils.execute(OTHER_TENANT_ID, () -> surveyMapper.selectById(survey.getId())));

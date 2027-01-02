@@ -92,6 +92,7 @@ import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateServiceIm
 import cn.iocoder.yudao.module.survey.service.answer.SurveySubmitTestData;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyMergedQuestionRespBO;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupServiceImpl;
+import cn.iocoder.yudao.module.survey.service.ocr.SurveyOcrService;
 import cn.iocoder.yudao.module.survey.service.sensitiveword.SurveySensitiveWordServiceImpl;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
@@ -171,7 +172,7 @@ import static org.mockito.Mockito.*;
 @ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，连表查询按返回类型映射时需要
 @MockitoBean(types = {SurveyStatisticsService.class, DeptApi.class,
         MailSendApi.class, NotifyMessageSendApi.class, SmsCodeApi.class, WebProperties.class,
-        SurveyHttpOptionRedisDAO.class})
+        SurveyHttpOptionRedisDAO.class, SurveyOcrService.class})
 public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static final Long SURVEY_ID = 1024L;

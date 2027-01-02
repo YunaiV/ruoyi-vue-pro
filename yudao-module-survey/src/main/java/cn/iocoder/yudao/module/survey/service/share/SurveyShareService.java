@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.survey.service.share;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuotaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyOcrRecognizeRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyUploadRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerPageReqVO;
@@ -108,6 +109,18 @@ public interface SurveyShareService {
      * @return 附件信息
      */
     SurveyUploadRespVO uploadFile(String shareToken, @Valid SurveyShareUploadReqVO reqVO, String ip);
+
+    /**
+     * 识别图片，用于回填答案；只支持已开启识图填表的题目，按 IP 限制识别频率
+     *
+     * @param shareToken 访问凭证
+     * @param reqVO 题目与图片
+     * @param ip 用户 IP
+     * @param userAgent 浏览器 UA
+     * @return 识别结果
+     */
+    SurveyOcrRecognizeRespVO recognizeOcr(String shareToken, @Valid SurveyShareOcrRecognizeReqVO reqVO, String ip,
+                                          String userAgent);
 
     /**
      * 发送手机号题的短信验证码，按 IP 与问卷限制发送频率

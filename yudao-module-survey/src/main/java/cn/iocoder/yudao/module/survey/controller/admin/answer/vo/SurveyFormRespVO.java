@@ -45,6 +45,9 @@ public class SurveyFormRespVO {
     @Schema(description = "单文件上传上限，单位：MB", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer maxUploadMb;
 
+    @Schema(description = "是否已配置 OCR 服务商；没有配置时，填写页不展示识图按钮", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+    private Boolean ocrEnabled;
+
     @Schema(description = "答题限时，单位：分钟；为空表示不限时", example = "30")
     private Integer answerTimeLimit;
 

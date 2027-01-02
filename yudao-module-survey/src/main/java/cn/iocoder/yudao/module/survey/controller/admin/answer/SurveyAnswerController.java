@@ -102,6 +102,13 @@ public class SurveyAnswerController {
         return success(answerUpdateService.uploadFile(uploadReqVO, getLoginUserId()));
     }
 
+    @PostMapping("/ocr-recognize")
+    @Operation(summary = "识别图片并返回可回填的字段", description = "用于补录、编辑答卷；只支持已开启 OCR 识图填表的题目")
+    @PreAuthorize("@ss.hasPermission('survey:answer:update')")
+    public CommonResult<SurveyOcrRecognizeRespVO> recognizeOcr(@Valid SurveyAnswerOcrRecognizeReqVO reqVO) {
+        return success(answerUpdateService.recognizeOcr(reqVO, getLoginUserId()));
+    }
+
     @GetMapping("/import-template")
     @Operation(summary = "下载答卷导入模板", description = "按当前线上版本中支持导入的题目生成")
     @Parameter(name = "surveyId", description = "问卷编号", required = true, example = "1024")

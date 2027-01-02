@@ -160,6 +160,21 @@ public enum SurveyQuestionTypeEnum implements ArrayValuable<String> {
     }
 
     /**
+     * 是否支持 OCR 识图填表
+     */
+    public boolean isOcrSupported() {
+        return this == UPLOAD || this == INPUT_TEXT || this == INPUT_TEXTAREA;
+    }
+
+    /**
+     * 是否可作为 OCR 字段的回填目标题
+     */
+    public boolean isOcrTarget() {
+        return this == INPUT_TEXT || this == INPUT_TEXTAREA || this == INPUT_ID_CARD || this == INPUT_NUMBER
+                || this == RADIO || this == SELECT_RADIO || this == DATE;
+    }
+
+    /**
      * 是否为单个数值的题型，不含公式
      */
     public boolean isNumber() {

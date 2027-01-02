@@ -23,10 +23,12 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerChe
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerCreateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerExportReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerImportRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerOcrRecognizeReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateStatusReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateStatusRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUploadReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyOcrRecognizeRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyUploadRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.statistics.vo.SurveyQuestionStatRespVO;
@@ -72,6 +74,7 @@ import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerSubmitReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportExcelRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
+import cn.iocoder.yudao.module.survey.service.ocr.SurveyOcrService;
 import cn.iocoder.yudao.module.survey.service.sensitiveword.SurveySensitiveWordService;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionQuotaServiceImpl;
@@ -234,6 +237,8 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     private SmsCodeApi smsCodeApi;
     @MockitoBean
     private WebProperties webProperties;
+    @MockitoBean
+    private SurveyOcrService ocrService;
 
     /**
      * 已提交的答卷，及其占用的名额与填报对象；由 {@link #createSubmittedAnswer()} 准备
@@ -586,6 +591,41 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
                 .thenThrow(exception(SURVEY_NO_PERMISSION));
         assertServiceException(() -> answerUpdateService.uploadFile(uploadReqVO, 2L), SURVEY_NO_PERMISSION);
         verify(fileApi, times(1)).createFile(any(), any(), any(), any());
+    }
+
+    @Test
+    public void testRecognizeOcr_success() {
+        // mock 数据
+        SurveyDO survey = createUploadSurvey();
+        mockWritable(survey);
+        // mock 方法
+        MockMultipartFile file = buildFile("证件.png", 10);
+        SurveyOcrRecognizeRespVO respVO = new SurveyOcrRecognizeRespVO().setScene("id_card");
+        when(ocrService.recognizeQuestion(eq(survey.getId()), eq(SurveySubmitTestData.VERSION), eq("q_upload"),
+                same(file), eq("user:" + USER_ID))).thenReturn(respVO);
+        // 准备参数
+        SurveyAnswerOcrRecognizeReqVO reqVO = new SurveyAnswerOcrRecognizeReqVO().setSurveyId(survey.getId())
+                .setQuestionKey("q_upload").setFile(file);
+
+        // 调用，并断言：没有版本时取线上版本，也可以指定版本
+        assertSame(respVO, answerUpdateService.recognizeOcr(reqVO, USER_ID));
+        assertSame(respVO, answerUpdateService.recognizeOcr(reqVO.setVersion(SurveySubmitTestData.VERSION), USER_ID));
+    }
+
+    @Test
+    public void testRecognizeOcr_noPermission() {
+        // mock 数据
+        SurveyDO survey = createUploadSurvey();
+        // mock 方法
+        when(permissionService.validateSurveyWritable(eq(survey.getId()), eq(USER_ID)))
+                .thenThrow(exception(SURVEY_NO_PERMISSION));
+        // 准备参数
+        SurveyAnswerOcrRecognizeReqVO reqVO = new SurveyAnswerOcrRecognizeReqVO().setSurveyId(survey.getId())
+                .setQuestionKey("q_upload").setFile(buildFile("证件.png", 10));
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.recognizeOcr(reqVO, USER_ID), SURVEY_NO_PERMISSION);
+        verifyNoInteractions(ocrService);
     }
 
     @Test

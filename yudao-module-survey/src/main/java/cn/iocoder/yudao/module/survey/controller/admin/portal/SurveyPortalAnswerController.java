@@ -5,12 +5,14 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuotaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyOcrRecognizeRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyUploadRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalAnswerDetailRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalAnswerRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalDeptSimpleRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalDraftSaveReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalOcrRecognizeReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalOptionSearchReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalSmsCodeSendReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalSubmitReqVO;
@@ -31,6 +33,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUti
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryService;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateService;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
+import cn.iocoder.yudao.module.survey.service.ocr.SurveyOcrService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionSourceService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyRespondentService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
@@ -77,6 +80,8 @@ public class SurveyPortalAnswerController {
     private SurveyRespondentService respondentService;
     @Resource
     private SurveyVersionService versionService;
+    @Resource
+    private SurveyOcrService ocrService;
 
     @GetMapping("/get-form")
     @Operation(summary = "查询内部问卷填报表单", description = "同时累计浏览数")
@@ -151,6 +156,22 @@ public class SurveyPortalAnswerController {
 
         // 2. 上传
         return success(answerUpdateService.uploadFile(survey, reqVO.getVersion(), reqVO.getQuestionKey(), reqVO.getFile()));
+    }
+
+    @PostMapping("/ocr-recognize")
+    @Operation(summary = "识别图片并返回可回填的字段", description = "只支持已开启 OCR 识图填表的题目，识别场景以题目配置为准")
+    @PreAuthorize("@ss.hasPermission('survey:portal-survey:query')")
+    @ApiAccessLog(enable = false)
+    public CommonResult<SurveyOcrRecognizeRespVO> recognizeOcr(@Valid SurveyPortalOcrRecognizeReqVO reqVO) {
+        // 1. 校验
+        SurveyDO survey = surveyService.validateInternalSurvey(reqVO.getSurveyId());
+        SurveyRespondentDO respondent = respondentService.validateUserRespondent(survey, getLoginUserId());
+        answerQueryService.validateShareOpen(survey);
+        SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
+
+        // 2. 识别，按用户限制频率
+        return success(ocrService.recognizeQuestion(survey.getId(), survey.getVersion(), reqVO.getQuestionKey(),
+                reqVO.getFile(), "user:" + getLoginUserId()));
     }
 
     @PostMapping("/send-sms-code")

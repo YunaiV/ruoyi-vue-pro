@@ -31,6 +31,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlot;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUtils;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryServiceImpl;
+import cn.iocoder.yudao.module.survey.service.ocr.SurveyOcrService;
 import cn.iocoder.yudao.module.survey.service.statistics.SurveyStatisticsService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
@@ -75,7 +76,8 @@ import static org.mockito.Mockito.*;
         SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class,
         SurveyOptionSourceServiceImpl.class})
 @MockitoBean(types = {SurveyStatisticsService.class, AdminUserApi.class, DeptApi.class, FileApi.class,
-        SurveyRespondentService.class, SurveyHttpOptionRedisDAO.class, DictDataApi.class})
+        SurveyRespondentService.class, SurveyHttpOptionRedisDAO.class, DictDataApi.class,
+        SurveyOcrService.class})
 public class SurveyOptionQuotaServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @Resource

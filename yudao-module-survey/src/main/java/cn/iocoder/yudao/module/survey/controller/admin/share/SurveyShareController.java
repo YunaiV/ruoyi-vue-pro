@@ -5,10 +5,12 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormQuotaRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyFormRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyOcrRecognizeRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyUploadRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareDraftSaveReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareGateReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareOcrRecognizeReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareOptionSearchReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerDetailRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerReqVO;
@@ -151,6 +153,14 @@ public class SurveyShareController {
             @RequestHeader(value = SHARE_TOKEN_HEADER, required = false) String shareToken,
             @Valid SurveyShareUploadReqVO reqVO) {
         return success(shareService.uploadFile(shareToken, reqVO, getClientIP()));
+    }
+
+    @PostMapping("/ocr-recognize")
+    @Operation(summary = "识别图片并返回可回填的字段", description = "只支持已开启 OCR 识图填表的题目，识别场景以题目配置为准")
+    public CommonResult<SurveyOcrRecognizeRespVO> recognizeOcr(
+            @RequestHeader(value = SHARE_TOKEN_HEADER, required = false) String shareToken,
+            @Valid SurveyShareOcrRecognizeReqVO reqVO) {
+        return success(shareService.recognizeOcr(shareToken, reqVO, getClientIP(), getUserAgent()));
     }
 
     @PostMapping("/send-sms-code")

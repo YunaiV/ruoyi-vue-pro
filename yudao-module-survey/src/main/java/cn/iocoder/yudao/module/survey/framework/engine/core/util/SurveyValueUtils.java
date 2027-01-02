@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
+import cn.iocoder.yudao.module.survey.enums.ocr.SurveyOcrSceneEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyCellTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyDateGranularityEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyOptionSourceEnum;
@@ -117,6 +118,10 @@ public class SurveyValueUtils {
      * 图片轮播的属性名：图片列表，元素为 {url, caption, link}
      */
     public static final String PROP_IMAGES = "images";
+    /**
+     * 文件上传，单行、多行文本题的属性名：OCR 识图填表配置，格式为 {enabled, scene, mappings: [{field, targetKey}]}
+     */
+    public static final String PROP_OCR = "ocr";
 
     /**
      * 普通十进制数字文本，整数、小数部分均不超过 40 位，不支持科学计数法
@@ -317,6 +322,20 @@ public class SurveyValueUtils {
     public static boolean isVerifySms(SurveyQuestion question) {
         return SurveyQuestionTypeEnum.INPUT_MOBILE.getType().equals(question.getType())
                 && isTrueProp(question, PROP_VERIFY_SMS);
+    }
+
+    /**
+     * 判断题目是否开启了 OCR 识图填表
+     */
+    public static boolean isOcrEnabled(SurveyQuestion question) {
+        return Boolean.TRUE.equals(asMap(getProp(question, PROP_OCR)).get("enabled"));
+    }
+
+    /**
+     * 获得题目的 OCR 识别场景，未设置或不支持时返回空
+     */
+    public static SurveyOcrSceneEnum getOcrScene(SurveyQuestion question) {
+        return SurveyOcrSceneEnum.of(toText(asMap(getProp(question, PROP_OCR)).get("scene")));
     }
 
     /**
