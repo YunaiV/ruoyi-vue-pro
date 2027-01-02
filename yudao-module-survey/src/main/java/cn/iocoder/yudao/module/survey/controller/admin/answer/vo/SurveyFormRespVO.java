@@ -81,6 +81,9 @@ public class SurveyFormRespVO {
     @Schema(description = "云端暂存时已累计的作答用时，单位：秒；仅来源为云端暂存草稿时返回", example = "120")
     private Integer draftDuration;
 
+    @Schema(description = "服务端确认的已用时，从首次打开表单开始计算，单位：秒；没有设置答题限时与最短答题时长，或无法识别填写人时为空", example = "120")
+    private Integer elapsedDuration;
+
     @Schema(description = "实时票数，Key 为题目 Key；匿名问卷，或没有题目开启作答页实时票数时为空")
     private Map<String, QuestionVoteStat> voteStats;
 

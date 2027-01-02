@@ -21,7 +21,6 @@ import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyCollectStateRespBO;
-import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportExcelRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportFileRespBO;
 
 import java.time.LocalDateTime;
@@ -91,13 +90,13 @@ public interface SurveyAnswerQueryService {
     // ========== 答卷导出 ==========
 
     /**
-     * 获得答卷 Excel 的导出内容，列覆盖全部历史版本的题目
+     * 导出答卷 Excel，列覆盖全部历史版本的题目
      *
      * @param reqVO 导出条件，忽略分页参数
      * @param userId 用户编号
-     * @return 文件名、表头与数据行
+     * @return 导出文件；为临时文件，由调用方输出后删除
      */
-    SurveyExportExcelRespBO getAnswerExcel(SurveyAnswerExportReqVO reqVO, Long userId);
+    SurveyExportFileRespBO exportAnswerExcel(SurveyAnswerExportReqVO reqVO, Long userId);
 
     /**
      * 导出答卷 CSV，内容同 Excel，两级表头合并为一行

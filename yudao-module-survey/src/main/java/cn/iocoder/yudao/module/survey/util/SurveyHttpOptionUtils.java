@@ -20,9 +20,6 @@ import okhttp3.ResponseBody;
 
 import java.io.IOException;
 import java.io.InterruptedIOException;
-import java.net.Inet4Address;
-import java.net.InetAddress;
-import java.net.Proxy;
 import java.net.UnknownHostException;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -106,12 +103,9 @@ public class SurveyHttpOptionUtils {
     private static final long MAX_BODY_BYTES = 1024 * 1024;
 
     /**
-     * HTTP 客户端：不跟随重定向、不使用代理；建立连接时只使用校验过的公网地址，避免校验后域名又解析到内网
+     * HTTP 客户端，只允许访问公网地址
      */
-    private static final OkHttpClient HTTP_CLIENT = new OkHttpClient.Builder()
-            .followRedirects(false).followSslRedirects(false).proxy(Proxy.NO_PROXY)
-            .dns(SurveyHttpOptionUtils::resolvePublicAddressList)
-            .callTimeout(TIMEOUT).connectTimeout(TIMEOUT).readTimeout(TIMEOUT).build();
+    private static final OkHttpClient HTTP_CLIENT = SurveyNetworkUtils.buildHttpClient(TIMEOUT, false);
 
     // ========== 配置 ==========
 
@@ -190,7 +184,7 @@ public class SurveyHttpOptionUtils {
         if (!httpUrl.username().isEmpty() || !httpUrl.password().isEmpty()) {
             return "地址不能包含账号密码";
         }
-        if (isForbiddenHost(httpUrl.host())) {
+        if (SurveyNetworkUtils.isForbiddenHost(httpUrl.host(), false)) {
             return "地址不能是内网地址";
         }
         // 2. 字段名
@@ -214,21 +208,6 @@ public class SurveyHttpOptionUtils {
     }
 
     /**
-     * 判断地址是否指向内网，会解析域名；域名无法解析时视为否，由请求时提示
-     *
-     * @param url 地址，须已通过 {@link #getConfigError(SurveyHttpOptionConfig)} 检查
-     * @return 是否指向内网
-     */
-    public static boolean isIntranetUrl(String url) {
-        try {
-            InetAddress[] addresses = InetAddress.getAllByName(HttpUrl.parse(url).host());
-            return !Arrays.stream(addresses).allMatch(SurveyHttpOptionUtils::isPublicAddress);
-        } catch (UnknownHostException e) {
-            return false;
-        }
-    }
-
-    /**
      * 构建缓存键；配置相同时，不同题目、问卷共用缓存
      *
      * @param config 规范化后的配置
@@ -238,65 +217,6 @@ public class SurveyHttpOptionUtils {
         Map<String, String> headers = config.getHeaders() != null ? new TreeMap<>(config.getHeaders()) : null;
         return DigestUtil.sha256Hex(JsonUtils.toJsonString(Arrays.asList(config.getUrl(), config.getDataPath(),
                 config.getLabelField(), config.getValueField(), headers)));
-    }
-
-    // ========== 地址安全 ==========
-
-    /**
-     * 判断主机是否为 localhost 或内网 IP；其它域名在请求时解析后再校验
-     */
-    private static boolean isForbiddenHost(String host) {
-        if (StrUtil.equalsIgnoreCase(host, "localhost") || StrUtil.endWithIgnoreCase(host, ".localhost")) {
-            return true;
-        }
-        // 只有 IP 才会包含冒号，或全部由数字与点组成
-        if (!host.contains(":") && !host.matches("[\\d.]+")) {
-            return false;
-        }
-        try {
-            return !isPublicAddress(InetAddress.getByName(host));
-        } catch (UnknownHostException e) {
-            return true;
-        }
-    }
-
-    /**
-     * 解析域名，任一地址不是公网地址时拒绝访问
-     */
-    private static List<InetAddress> resolvePublicAddressList(String host) throws UnknownHostException {
-        List<InetAddress> addresses = Arrays.asList(InetAddress.getAllByName(host));
-        for (InetAddress address : addresses) {
-            if (!isPublicAddress(address)) {
-                throw new UnknownHostException("禁止访问内网地址");
-            }
-        }
-        return addresses;
-    }
-
-    /**
-     * 判断是否为公网地址；回环、内网、链路本地（含云主机元数据）、运营商内网、保留与组播地址都不是
-     */
-    @VisibleForTesting
-    public static boolean isPublicAddress(InetAddress address) {
-        if (address.isAnyLocalAddress() || address.isLoopbackAddress() || address.isLinkLocalAddress()
-                || address.isSiteLocalAddress() || address.isMulticastAddress()) {
-            return false;
-        }
-        byte[] bytes = address.getAddress();
-        int first = bytes[0] & 0xFF;
-        int second = bytes[1] & 0xFF;
-        int third = bytes[2] & 0xFF;
-        if (address instanceof Inet4Address) {
-            return first != 0 && first < 224
-                    && !(first == 100 && second >= 64 && second < 128)
-                    && !(first == 192 && second == 0 && third == 0)
-                    && !(first == 198 && (second == 18 || second == 19));
-        }
-        // IPv6 只允许 2000::/3 全球单播地址，并排除能嵌入 IPv4 地址的 6to4（2002::/16）与 Teredo（2001::/32）
-        boolean globalUnicast = (first & 0xE0) == 0x20;
-        boolean sixToFour = first == 0x20 && second == 0x02;
-        boolean teredo = first == 0x20 && second == 0x01 && third == 0 && bytes[3] == 0;
-        return globalUnicast && !sixToFour && !teredo;
     }
 
     // ========== 拉取 ==========
@@ -313,7 +233,7 @@ public class SurveyHttpOptionUtils {
         if (error != null) {
             throw exception(HTTP_OPTION_FETCH_FAIL, error);
         }
-        if (isIntranetUrl(config.getUrl())) {
+        if (SurveyNetworkUtils.isForbiddenUrl(config.getUrl(), false)) {
             throw exception(HTTP_OPTION_FETCH_FAIL, "地址不能是内网地址");
         }
 

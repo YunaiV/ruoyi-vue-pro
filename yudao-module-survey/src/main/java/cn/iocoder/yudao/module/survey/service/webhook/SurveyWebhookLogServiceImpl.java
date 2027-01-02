@@ -5,10 +5,6 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
-import cn.hutool.http.HttpRequest;
-import cn.hutool.http.HttpResponse;
-import cn.hutool.http.HttpUtil;
-import cn.hutool.http.Method;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
@@ -23,16 +19,24 @@ import cn.iocoder.yudao.module.survey.dal.mysql.webhook.SurveyWebhookLogMapper;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookEventEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookLogStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookMethodEnum;
+import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
 import cn.iocoder.yudao.module.survey.service.webhook.bo.SurveyWebhookRequestBuildRespBO;
 import cn.iocoder.yudao.module.survey.service.webhook.bo.SurveyWebhookSendRespBO;
+import cn.iocoder.yudao.module.survey.util.SurveyNetworkUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyPrivacyUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyWebhookUtils;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import okhttp3.Headers;
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.scheduling.annotation.Async;
@@ -72,13 +76,21 @@ public class SurveyWebhookLogServiceImpl implements SurveyWebhookLogService {
      */
     private static final Duration[] RETRY_DELAYS = {Duration.ofSeconds(30), Duration.ofSeconds(120)};
     /**
-     * 请求对方的连接、读取超时时间，单位毫秒
+     * 请求对方的总超时时间，包含建立连接与读取响应
      */
-    private static final int REQUEST_TIMEOUT = 5000;
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
     /**
-     * 响应体的最大保留长度，超长时截断
+     * 响应体的最大读取大小，单位字节；超出的部分不读取，避免对方返回超大内容时占满内存
      */
-    private static final int RESPONSE_MAX_LENGTH = 8 * 1024;
+    private static final long RESPONSE_MAX_BYTES = 8 * 1024;
+    /**
+     * 测试推送时，返回给页面的响应摘要的最大长度
+     */
+    private static final int TEST_RESPONSE_MAX_LENGTH = 200;
+    /**
+     * 请求体类型
+     */
+    private static final MediaType MEDIA_TYPE_JSON = MediaType.get("application/json; charset=utf-8");
     /**
      * 发送中的超时时间，须大于一次请求的最长耗时
      */
@@ -88,8 +100,20 @@ public class SurveyWebhookLogServiceImpl implements SurveyWebhookLogService {
      */
     private static final int RETRY_BATCH_SIZE = 200;
 
+    /**
+     * HTTP 客户端，只允许推送到公网地址
+     */
+    private static final OkHttpClient HTTP_CLIENT = SurveyNetworkUtils.buildHttpClient(REQUEST_TIMEOUT, false);
+    /**
+     * HTTP 客户端，还允许推送到私网地址，由 {@link SurveyProperties#getWebhookAllowPrivateAddress()} 开启
+     */
+    private static final OkHttpClient PRIVATE_HTTP_CLIENT = SurveyNetworkUtils.buildHttpClient(REQUEST_TIMEOUT, true);
+
     @Resource
     private SurveyWebhookLogMapper webhookLogMapper;
+
+    @Resource
+    private SurveyProperties surveyProperties;
 
     @Resource
     private SurveyPermissionService permissionService;
@@ -243,25 +267,22 @@ public class SurveyWebhookLogServiceImpl implements SurveyWebhookLogService {
         SurveyWebhookSendRespBO result = new SurveyWebhookSendRespBO();
         try {
             // 1. 校验地址
-            SurveyWebhookUtils.validateUrl(url);
+            boolean allowPrivate = surveyProperties.getWebhookAllowPrivateAddress();
+            SurveyWebhookUtils.validateUrl(url, allowPrivate);
 
             // 2. 发送；不跟随重定向，避免签名与载荷被转发到未配置的地址
             SurveyWebhookRequestBuildRespBO request = SurveyWebhookUtils.buildRequest(preset, method, url, secret, deliveryId,
                     event, payload, System.currentTimeMillis());
-            HttpRequest httpRequest;
-            if (SurveyWebhookMethodEnum.GET.getMethod().equals(request.getMethod())) {
-                httpRequest = HttpUtil.createGet(request.getUrl());
-            } else if (SurveyWebhookMethodEnum.PUT.getMethod().equals(request.getMethod())) {
-                httpRequest = HttpUtil.createRequest(Method.PUT, request.getUrl()).body(request.getBody());
-            } else {
-                httpRequest = HttpUtil.createPost(request.getUrl()).body(request.getBody());
-            }
-            try (HttpResponse response = httpRequest.setFollowRedirects(false)
-                    .timeout(REQUEST_TIMEOUT).addHeaders(request.getHeaders()).execute()) {
-                result.setHttpStatus(response.getStatus())
-                        .setResponseBody(StrUtil.maxLength(response.body(), RESPONSE_MAX_LENGTH));
-                if (!response.isOk()) {
-                    return result.setErrorMessage("HTTP 状态码 " + response.getStatus());
+            RequestBody requestBody = request.getBody() != null
+                    ? RequestBody.create(request.getBody(), MEDIA_TYPE_JSON) : null;
+            Request httpRequest = new Request.Builder().url(request.getUrl()).headers(Headers.of(request.getHeaders()))
+                    .method(request.getMethod(), requestBody).build();
+            OkHttpClient httpClient = allowPrivate ? PRIVATE_HTTP_CLIENT : HTTP_CLIENT;
+            try (Response response = httpClient.newCall(httpRequest).execute()) {
+                result.setHttpStatus(response.code())
+                        .setResponseBody(response.peekBody(RESPONSE_MAX_BYTES).string());
+                if (!response.isSuccessful()) {
+                    return result.setErrorMessage("HTTP 状态码 " + response.code());
                 }
             }
 
@@ -364,19 +385,31 @@ public class SurveyWebhookLogServiceImpl implements SurveyWebhookLogService {
             url = StrUtil.isNotBlank(url) ? url : webhook.getUrl();
             secret = secret != null ? secret : webhook.getSecret();
         }
-        SurveyWebhookUtils.validateUrl(url);
+        SurveyWebhookUtils.validateUrl(url, surveyProperties.getWebhookAllowPrivateAddress());
         // 2. 发送
         long startTime = System.currentTimeMillis();
         SurveyWebhookSendRespBO result = sendRequest(reqVO.getPreset(),
                 SurveyWebhookMethodEnum.normalize(reqVO.getPreset(), method), url, secret,
                 IdUtil.fastSimpleUUID(), SurveyWebhookUtils.EVENT_TEST,
                 SurveyWebhookUtils.buildTestPayload(reqVO.getPreset(), survey));
-        String message = result.getSuccess() ? result.getResponseBody()
-                : StrUtil.join("；", CollUtil.removeBlank(CollUtil.newArrayList(
-                        result.getErrorMessage(), result.getResponseBody())));
+        long costMs = System.currentTimeMillis() - startTime;
+        // 3. 返回结果；响应只带摘要，避免借测试推送读取接口的完整内容
         return new SurveyWebhookTestRespVO().setSuccess(result.getSuccess()).setHttpStatus(result.getHttpStatus())
-                .setPlatformCode(result.getPlatformCode()).setCostMs(System.currentTimeMillis() - startTime)
-                .setMessage(StrUtil.nullToEmpty(message));
+                .setPlatformCode(result.getPlatformCode()).setCostMs(costMs).setMessage(buildTestMessage(url, result));
+    }
+
+    /**
+     * 构建测试推送的提示：错误信息与响应摘要；推送到私网失败时不带响应内容，避免借此探测内网服务
+     */
+    private static String buildTestMessage(String url, SurveyWebhookSendRespBO result) {
+        String body = StrUtil.sub(StrUtil.trim(result.getResponseBody()), 0, TEST_RESPONSE_MAX_LENGTH);
+        if (result.getSuccess()) {
+            return StrUtil.nullToEmpty(body);
+        }
+        if (StrUtil.isEmpty(body) || SurveyNetworkUtils.isForbiddenUrl(url, false)) {
+            return result.getErrorMessage();
+        }
+        return result.getErrorMessage() + "；" + body;
     }
 
     /**

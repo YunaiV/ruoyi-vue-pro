@@ -38,10 +38,12 @@ import jakarta.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
@@ -61,8 +63,7 @@ import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.OWNER
 import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.TENANT_ID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 /**
  * {@link SurveyOptionQuotaServiceImpl} 的单元测试类
@@ -92,6 +93,8 @@ public class SurveyOptionQuotaServiceImplTest extends BaseDbAndRedisUnitTest {
     private SurveyPermissionService permissionService;
     @MockitoBean
     private SurveyVersionService versionService;
+    @MockitoBean
+    private SurveyService surveyService;
 
     private SurveyDO survey;
 
@@ -156,6 +159,28 @@ public class SurveyOptionQuotaServiceImplTest extends BaseDbAndRedisUnitTest {
         assertServiceException(() -> optionQuotaService.createQuotaList(reqVO, OWNER_ID), QUOTA_EXISTS);
         item.setItemKey("x");
         assertServiceException(() -> optionQuotaService.createQuotaList(reqVO, OWNER_ID), QUOTA_QUESTION_INVALID);
+    }
+
+    @Test
+    public void testCreateQuotaList_lockSurvey() {
+        // mock 方法：锁定问卷前，另一份答卷刚刚提交
+        doAnswer(invocation -> {
+            assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+            createAnswer("q_radio", choice("a"));
+            return null;
+        }).when(surveyService).lockSurvey(survey.getId());
+        // 准备参数
+        SurveyOptionQuotaCreateListReqVO.Item item = new SurveyOptionQuotaCreateListReqVO.Item();
+        item.setQuestionKey("q_radio").setItemKey("a").setLimitCount(1).setFullStrategy(1);
+
+        // 调用
+        optionQuotaService.createQuotaList(new SurveyOptionQuotaCreateListReqVO().setSurveyId(survey.getId())
+                .setItems(Collections.singletonList(item)), OWNER_ID);
+        // 断言：先锁定问卷，再统计已占用数，没有漏计
+        assertEquals(1, optionQuotaMapper.selectList().get(0).getUsedCount());
+        InOrder inOrder = inOrder(surveyService, permissionService);
+        inOrder.verify(surveyService).lockSurvey(survey.getId());
+        inOrder.verify(permissionService).validateSurveyWritable(survey.getId(), OWNER_ID);
     }
 
     @Test

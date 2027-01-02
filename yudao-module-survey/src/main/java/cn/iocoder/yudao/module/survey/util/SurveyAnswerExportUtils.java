@@ -29,6 +29,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.UtilityClass;
 import lombok.extern.slf4j.Slf4j;
 
+import java.io.IOException;
+import java.io.Writer;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -453,6 +455,10 @@ public class SurveyAnswerExportUtils {
          * 压缩包内的路径
          */
         private final String entryName;
+        /**
+         * 文件大小，单位：字节；取自答案，手写签名没有时为 0
+         */
+        private final long size;
 
     }
 
@@ -530,8 +536,10 @@ public class SurveyAnswerExportUtils {
                 // 原始文件名可能含姓名，匿名时不使用；只取文件名部分，避免解压时越出目录
                 String originalName = anonymous ? ""
                         : FileUtil.cleanInvalid(FileUtil.getName(SurveyValueUtils.toText(item.get("name"))));
+                BigDecimal size = SurveyValueUtils.toDecimal(item.get("size"));
                 attachments.add(new Attachment(url, resolveAttachmentEntryName(
-                        answer, question, questionName, originalName, FileUtil.extName(url), i + 1)));
+                        answer, question, questionName, originalName, FileUtil.extName(url), i + 1),
+                        size != null ? size.longValue() : 0));
             }
         }
 
@@ -750,33 +758,42 @@ public class SurveyAnswerExportUtils {
     }
 
     /**
-     * 构建 CSV 内容；带 UTF-8 BOM，避免 Excel 打开时中文乱码
+     * 写入 CSV 表头；带 UTF-8 BOM，避免 Excel 打开时中文乱码
      *
+     * @param writer 输出，需使用 UTF-8 编码
      * @param heads 两级表头，参见 {@link #buildHeads(List, List)}
-     * @param rows 数据行，参见 {@link #buildRow}；公式注入已在构建表头与数据行时处理
-     * @return CSV 内容
      */
-    public static byte[] buildCsvBytes(List<List<String>> heads, List<List<Object>> rows) {
-        StringBuilder csv = new StringBuilder("\uFEFF");
+    public static void writeCsvHeads(Writer writer, List<List<String>> heads) throws IOException {
+        writer.write("\uFEFF");
         // 两级表头合并为一行，相同时只保留一个
-        appendCsvLine(csv, convertList(heads, head -> StrUtil.join(" - ", new LinkedHashSet<>(head))));
-        rows.forEach(row -> appendCsvLine(csv, row));
-        return StrUtil.utf8Bytes(csv);
+        writeCsvLine(writer, convertList(heads, head -> StrUtil.join(" - ", new LinkedHashSet<>(head))));
     }
 
     /**
-     * 追加一行 CSV，按 RFC 4180 转义：含逗号、引号、换行的单元格用双引号包裹，内部的双引号写两遍
+     * 写入 CSV 数据行；可分批多次调用
+     *
+     * @param writer 输出，需使用 UTF-8 编码
+     * @param rows 数据行，参见 {@link #buildRow}；公式注入已在构建表头与数据行时处理
      */
-    private static void appendCsvLine(StringBuilder csv, List<?> cells) {
+    public static void writeCsvRows(Writer writer, List<List<Object>> rows) throws IOException {
+        for (List<Object> row : rows) {
+            writeCsvLine(writer, row);
+        }
+    }
+
+    /**
+     * 写入一行 CSV，按 RFC 4180 转义：含逗号、引号、换行的单元格用双引号包裹，内部的双引号写两遍
+     */
+    private static void writeCsvLine(Writer writer, List<?> cells) throws IOException {
         for (int i = 0; i < cells.size(); i++) {
             if (i > 0) {
-                csv.append(',');
+                writer.write(',');
             }
             String text = SurveyValueUtils.toText(cells.get(i));
-            csv.append(StrUtil.containsAny(text, ',', '"', '\r', '\n')
+            writer.write(StrUtil.containsAny(text, ',', '"', '\r', '\n')
                     ? '"' + text.replace("\"", "\"\"") + '"' : text);
         }
-        csv.append("\r\n");
+        writer.write("\r\n");
     }
 
     // ==================== 附件 ZIP ====================

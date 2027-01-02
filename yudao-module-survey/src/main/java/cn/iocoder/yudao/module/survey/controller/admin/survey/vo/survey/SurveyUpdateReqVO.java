@@ -37,4 +37,7 @@ public class SurveyUpdateReqVO {
     private List<@NotBlank(message = "标签不能为空") @Size(max = 20, message = "标签长度不能超过 20 个字符")
             @Pattern(regexp = "^[^,]*$", message = "标签不能包含英文逗号") String> tags;
 
+    @Schema(description = "编辑所基于的草稿修订号；标题、简介或匿名变化时，与最新修订号不一致则拒绝保存，为空表示不校验", example = "3")
+    private Integer draftRevision;
+
 }

@@ -22,16 +22,19 @@ import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookEventEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookLogStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookMethodEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookPresetEnum;
+import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyPermissionService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyTestData;
 import cn.iocoder.yudao.module.survey.service.webhook.bo.SurveyWebhookSendRespBO;
+import cn.iocoder.yudao.module.survey.util.SurveyNetworkUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyWebhookUtils;
 import com.sun.net.httpserver.HttpServer;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -67,7 +70,7 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import({SurveyWebhookLogServiceImpl.class, SurveyTestData.TenantConfiguration.class})
+@Import({SurveyWebhookLogServiceImpl.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class})
 public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
 
     private static final Long USER_ID = 1L;
@@ -83,6 +86,8 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
     private SurveyMapper surveyMapper;
     @Resource
     private DataSource dataSource;
+    @Resource
+    private SurveyProperties surveyProperties;
 
     @MockitoBean
     private SurveyPermissionService permissionService;
@@ -95,6 +100,10 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
     private SurveyDO survey;
 
     private HttpServer server;
+    /**
+     * 放行本地服务的地址；只对当前线程生效
+     */
+    private MockedStatic<SurveyNetworkUtils> networkUtilsMock;
     /**
      * 桩收到的签名
      */
@@ -142,7 +151,9 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
     public void tearDown() {
         if (server != null) {
             server.stop(0);
+            networkUtilsMock.close();
         }
+        surveyProperties.setWebhookAllowPrivateAddress(false);
         TenantContextHolder.clear();
     }
 
@@ -409,6 +420,86 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
         // 断言：使用填写的值
         verify(webhookLogService).sendRequest(eq(SurveyWebhookPresetEnum.GENERIC.getPreset()),
                 eq("POST"), eq("https://1.1.1.1/hook"), eq("SEC123"), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    public void testTestWebhook_responseTruncated() {
+        // 准备参数
+        SurveyWebhookTestReqVO reqVO = new SurveyWebhookTestReqVO().setSurveyId(survey.getId()).setWebhookId("w_1")
+                .setPreset(SurveyWebhookPresetEnum.GENERIC.getPreset());
+        String body = StrUtil.repeat('a', 5000);
+
+        // mock 方法：推送成功
+        doReturn(new SurveyWebhookSendRespBO().setSuccess(true).setHttpStatus(200).setResponseBody(body))
+                .when(webhookLogService).sendRequest(any(), any(), any(), any(), any(), any(), any());
+        // 调用，并断言：只返回摘要
+        assertEquals(StrUtil.repeat('a', 200), webhookLogService.testWebhook(reqVO, USER_ID).getMessage());
+
+        // mock 方法：推送失败
+        doReturn(new SurveyWebhookSendRespBO().setHttpStatus(500).setErrorMessage("HTTP 状态码 500").setResponseBody(body))
+                .when(webhookLogService).sendRequest(any(), any(), any(), any(), any(), any(), any());
+        // 调用，并断言：错误信息与摘要
+        assertEquals("HTTP 状态码 500；" + StrUtil.repeat('a', 200),
+                webhookLogService.testWebhook(reqVO, USER_ID).getMessage());
+    }
+
+    @Test
+    public void testTestWebhook_private() {
+        // 准备参数
+        SurveyWebhookTestReqVO reqVO = new SurveyWebhookTestReqVO().setSurveyId(survey.getId())
+                .setPreset(SurveyWebhookPresetEnum.GENERIC.getPreset()).setUrl("http://10.0.0.1/hook");
+        // mock 方法
+        doReturn(new SurveyWebhookSendRespBO().setHttpStatus(404).setErrorMessage("HTTP 状态码 404").setResponseBody("nginx"))
+                .when(webhookLogService).sendRequest(any(), any(), any(), any(), any(), any(), any());
+
+        // 调用，并断言异常：默认不允许推送到私网
+        assertServiceException(() -> webhookLogService.testWebhook(reqVO, USER_ID),
+                WEBHOOK_URL_INVALID, "不能指向内网或本机地址");
+        verify(webhookLogService, never()).sendRequest(any(), any(), any(), any(), any(), any(), any());
+
+        // mock 方法：允许推送到私网
+        surveyProperties.setWebhookAllowPrivateAddress(true);
+        // 调用
+        SurveyWebhookTestRespVO respVO = webhookLogService.testWebhook(reqVO, USER_ID);
+        // 断言：失败时不带响应内容
+        assertEquals(404, respVO.getHttpStatus());
+        assertEquals("HTTP 状态码 404", respVO.getMessage());
+
+        // 调用，并断言异常：回环地址与云主机元数据仍然禁止
+        for (String url : Arrays.asList("http://127.0.0.1/hook", "http://169.254.169.254/latest/meta-data")) {
+            assertServiceException(() -> webhookLogService.testWebhook(reqVO.setUrl(url), USER_ID),
+                    WEBHOOK_URL_INVALID, "不能指向内网或本机地址");
+        }
+    }
+
+    @Test
+    public void testSendRequest_intranet() {
+        // 准备参数：保存后才禁止的地址，发送前同样校验
+        surveyProperties.setWebhookAllowPrivateAddress(true);
+
+        // 调用
+        SurveyWebhookSendRespBO result = webhookLogService.sendRequest(SurveyWebhookPresetEnum.GENERIC.getPreset(),
+                SurveyWebhookMethodEnum.POST.getMethod(), "http://127.0.0.1/hook", null, "1", "TEST", "{}");
+        // 断言
+        assertFalse(result.getSuccess());
+        assertNull(result.getHttpStatus());
+        assertEquals("推送地址不合法：不能指向内网或本机地址", result.getErrorMessage());
+    }
+
+    @Test
+    public void testSendRequest_responseLimit() throws IOException {
+        // mock 方法
+        startServer();
+        // mock 数据：响应超过读取上限
+        responseBody = StrUtil.repeat('a', 100 * 1024);
+
+        // 调用
+        SurveyWebhookSendRespBO result = webhookLogService.sendRequest(SurveyWebhookPresetEnum.GENERIC.getPreset(),
+                SurveyWebhookMethodEnum.POST.getMethod(), buildServerWebhook(SurveyWebhookPresetEnum.GENERIC).getUrl(),
+                null, "1", "TEST", "{}");
+        // 断言：只读取 8 KB
+        assertTrue(result.getSuccess());
+        assertEquals(8 * 1024, result.getResponseBody().length());
     }
 
     @Test
@@ -780,6 +871,9 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
             exchange.close();
         });
         server.start();
+        // 单测没有公网服务，将本地服务视为公网地址
+        networkUtilsMock = mockStatic(SurveyNetworkUtils.class, CALLS_REAL_METHODS);
+        networkUtilsMock.when(() -> SurveyNetworkUtils.isPublicAddress(any())).thenReturn(true);
     }
 
     /**

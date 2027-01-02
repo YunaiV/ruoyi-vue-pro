@@ -17,6 +17,8 @@ import cn.iocoder.yudao.module.survey.util.SurveyAnswerExportUtils.BaseColumn;
 import cn.iocoder.yudao.module.survey.util.SurveyAnswerExportUtils.QuestionColumn;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.io.StringWriter;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -35,22 +37,27 @@ public class SurveyAnswerExportUtilsTest {
     private static final String URL_PREFIX = "http://127.0.0.1:48080/admin-api/infra/file/4/get/";
 
     @Test
-    public void testBuildCsvBytes_success() {
+    public void testWriteCsv_success() throws IOException {
         // 准备参数
         List<List<String>> heads = Arrays.asList(Arrays.asList("状态", "状态"),
                 Arrays.asList("1. 评价", "服务,态度"), Arrays.asList("2. 建议", "2. 建议"));
         List<List<Object>> rows = Arrays.asList(
                 Arrays.asList("有效", new BigDecimal("5.00"), "他说\"好\""),
                 Arrays.asList("", new BigDecimal("-1.5"), "第一行\r\n第二行"));
+        StringWriter writer = new StringWriter();
 
-        // 调用
-        byte[] bytes = SurveyAnswerExportUtils.buildCsvBytes(heads, rows);
+        // 调用：数据行分两批写入
+        SurveyAnswerExportUtils.writeCsvHeads(writer, heads);
+        SurveyAnswerExportUtils.writeCsvRows(writer, rows);
+        SurveyAnswerExportUtils.writeCsvRows(writer, Collections.singletonList(Arrays.asList(null, "", "结束")));
         // 断言：以 UTF-8 BOM 开头
+        byte[] bytes = writer.toString().getBytes(StandardCharsets.UTF_8);
         assertArrayEquals(new byte[]{(byte) 0xEF, (byte) 0xBB, (byte) 0xBF}, Arrays.copyOf(bytes, 3));
         // 断言：两级表头相同取一级，不同则拼接；逗号、引号、换行按 RFC 4180 转义
         assertEquals("状态,\"1. 评价 - 服务,态度\",2. 建议\r\n"
                         + "有效,5,\"他说\"\"好\"\"\"\r\n"
-                        + ",-1.5,\"第一行\r\n第二行\"\r\n",
+                        + ",-1.5,\"第一行\r\n第二行\"\r\n"
+                        + ",,结束\r\n",
                 new String(bytes, 3, bytes.length - 3, StandardCharsets.UTF_8));
     }
 

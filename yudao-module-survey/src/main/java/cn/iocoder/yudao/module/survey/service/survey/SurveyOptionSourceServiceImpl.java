@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyHttpOptionUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyNetworkUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyWebhookUtils;
 import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import jakarta.annotation.Resource;
@@ -198,7 +199,7 @@ public class SurveyOptionSourceServiceImpl implements SurveyOptionSourceService 
         if (SurveyHttpOptionUtils.getConfigError(config) != null) {
             return null;
         }
-        if (SurveyHttpOptionUtils.isIntranetUrl(config.getUrl())) {
+        if (SurveyNetworkUtils.isForbiddenUrl(config.getUrl(), false)) {
             return "的外部接口地址不能是内网地址";
         }
         return CollUtil.isEmpty(question.getOptions()) ? "的外部接口没有可用选项，请检查接口，或先拉取一次作为兜底快照" : null;

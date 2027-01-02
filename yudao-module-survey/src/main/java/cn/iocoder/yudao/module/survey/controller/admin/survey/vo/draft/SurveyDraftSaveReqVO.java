@@ -28,7 +28,8 @@ public class SurveyDraftSaveReqVO {
     @NotNull(message = "问卷内容不能为空")
     private SurveySchema content;
 
-    @Schema(description = "编辑所基于的草稿修订号，与最新修订号不一致时拒绝保存；为空表示不校验", example = "3")
+    @Schema(description = "编辑所基于的草稿修订号，与最新修订号不一致时拒绝保存", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    @NotNull(message = "草稿修订号不能为空")
     private Integer draftRevision;
 
 }

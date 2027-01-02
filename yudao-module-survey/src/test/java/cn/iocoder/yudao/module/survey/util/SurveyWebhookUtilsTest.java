@@ -77,20 +77,34 @@ public class SurveyWebhookUtilsTest {
 
     @Test
     public void testValidateUrl() {
-        // 调用，并断言：IP、域名与内网地址不抛异常
-        SurveyWebhookUtils.validateUrl("https://1.1.1.1/hook");
-        SurveyWebhookUtils.validateUrl("https://[2606:4700:4700::1111]/hook");
-        SurveyWebhookUtils.validateUrl("https://survey.invalid/hook");
-        SurveyWebhookUtils.validateUrl("http://127.0.0.1:48080/hook");
+        // 调用，并断言：公网 IP 与域名不抛异常
+        SurveyWebhookUtils.validateUrl("https://1.1.1.1/hook", false);
+        SurveyWebhookUtils.validateUrl("https://[2606:4700:4700::1111]/hook", false);
+        SurveyWebhookUtils.validateUrl("https://survey.invalid/hook", false);
 
         // 调用，并断言异常
-        assertServiceException(() -> SurveyWebhookUtils.validateUrl(" "), WEBHOOK_URL_INVALID, "不能为空");
-        assertServiceException(() -> SurveyWebhookUtils.validateUrl("https://www.iocoder.cn/" + StrUtil.repeat('a', 500)),
-                WEBHOOK_URL_INVALID, "长度不能超过 500");
-        assertServiceException(() -> SurveyWebhookUtils.validateUrl("ftp://www.iocoder.cn"),
+        assertServiceException(() -> SurveyWebhookUtils.validateUrl(" ", false), WEBHOOK_URL_INVALID, "不能为空");
+        assertServiceException(() -> SurveyWebhookUtils.validateUrl(
+                "https://www.iocoder.cn/" + StrUtil.repeat('a', 500), false), WEBHOOK_URL_INVALID, "长度不能超过 500");
+        assertServiceException(() -> SurveyWebhookUtils.validateUrl("ftp://www.iocoder.cn", false),
                 WEBHOOK_URL_INVALID, "仅支持 http 或 https 地址");
-        assertServiceException(() -> SurveyWebhookUtils.validateUrl("https://user:pwd@www.iocoder.cn"),
+        assertServiceException(() -> SurveyWebhookUtils.validateUrl("https://user:pwd@www.iocoder.cn", false),
                 WEBHOOK_URL_INVALID, "不能包含账号密码");
+    }
+
+    @Test
+    public void testValidateUrl_intranet() {
+        // 调用，并断言：私网地址默认禁止，开启后允许
+        assertServiceException(() -> SurveyWebhookUtils.validateUrl("http://192.168.1.1/hook", false),
+                WEBHOOK_URL_INVALID, "不能指向内网或本机地址");
+        SurveyWebhookUtils.validateUrl("http://192.168.1.1/hook", true);
+
+        // 调用，并断言异常：回环地址与云主机元数据，开启后仍然禁止
+        for (String url : Arrays.asList("http://127.0.0.1:48080/hook", "http://localhost/hook", "http://[::1]/hook",
+                "http://169.254.169.254/latest/meta-data")) {
+            assertServiceException(() -> SurveyWebhookUtils.validateUrl(url, true),
+                    WEBHOOK_URL_INVALID, "不能指向内网或本机地址");
+        }
     }
 
     @Test

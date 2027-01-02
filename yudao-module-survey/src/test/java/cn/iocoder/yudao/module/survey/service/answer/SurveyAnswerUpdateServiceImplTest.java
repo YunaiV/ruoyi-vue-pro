@@ -30,7 +30,9 @@ import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyOptionQuotaMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyRespondentMapper;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerOpenTimeRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyUploadSizeRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.survey.SurveyHttpOptionRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveySubmitOutcomeEnum;
@@ -109,6 +111,7 @@ import javax.sql.DataSource;
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -144,7 +147,8 @@ import static org.mockito.Mockito.*;
 @Import({SurveyAnswerUpdateServiceImpl.class, SurveyAnswerQueryServiceImpl.class, SurveyServiceImpl.class,
         SurveyRespondentServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyAnswerDraftRedisDAO.class,
         SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class,
-        SurveyOptionSourceServiceImpl.class, SurveyHttpOptionRedisDAO.class})
+        SurveyOptionSourceServiceImpl.class, SurveyHttpOptionRedisDAO.class, SurveyAnswerOpenTimeRedisDAO.class,
+        SurveyUploadSizeRedisDAO.class})
 @ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，查询回收站时需要
 @MockitoBean(types = {SurveyGroupService.class, SurveyTemplateService.class, SurveySensitiveWordService.class,
         SurveyAiClient.class, NotifyMessageSendApi.class, PermissionApi.class, SocialClientApi.class})
@@ -175,6 +179,10 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     private SurveyAnswerDraftRedisDAO answerDraftRedisDAO;
     @Resource
     private SurveyHttpOptionRedisDAO httpOptionRedisDAO;
+    @Resource
+    private SurveyAnswerOpenTimeRedisDAO answerOpenTimeRedisDAO;
+    @Resource
+    private SurveyUploadSizeRedisDAO uploadSizeRedisDAO;
 
     @MockitoBean
     private DictDataApi dictDataApi;
@@ -650,11 +658,11 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyAnswerDO rejected = insertAnswer(buildAnswer(VERSION));
         SurveyAnswerDO error = insertAnswer(buildAnswer(VERSION));
         // mock 方法
-        doReturn(true).when(answerUpdateService).invalidAnswer(eq(success.getId()), eq("重复"));
-        doReturn(false).when(answerUpdateService).invalidAnswer(eq(skipped.getId()), eq("重复"));
-        doThrow(exception(ANSWER_NOT_EXISTS)).when(answerUpdateService).invalidAnswer(eq(rejected.getId()), eq("重复"));
+        doReturn(true).when(answerUpdateService).invalidAnswer(eq(SURVEY_ID), eq(success.getId()), eq("重复"));
+        doReturn(false).when(answerUpdateService).invalidAnswer(eq(SURVEY_ID), eq(skipped.getId()), eq("重复"));
+        doThrow(exception(ANSWER_NOT_EXISTS)).when(answerUpdateService).invalidAnswer(eq(SURVEY_ID), eq(rejected.getId()), eq("重复"));
         doThrow(new IllegalStateException("数据库异常")).when(answerUpdateService)
-                .invalidAnswer(eq(error.getId()), eq("重复"));
+                .invalidAnswer(eq(SURVEY_ID), eq(error.getId()), eq("重复"));
 
         // 调用：入参乱序
         SurveyAnswerUpdateStatusRespVO respVO = updateStatus(SurveyAnswerStatusEnum.INVALID, "重复",
@@ -676,7 +684,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyAnswerDO second = insertAnswer(buildAnswer(VERSION));
         SurveyAnswerDO third = insertAnswer(buildAnswer(VERSION));
         // mock 方法
-        doReturn(true).when(answerUpdateService).invalidAnswer(anyLong(), eq("重复"));
+        doReturn(true).when(answerUpdateService).invalidAnswer(anyLong(), anyLong(), eq("重复"));
 
         // 调用：编号乱序且有重复
         SurveyAnswerUpdateStatusRespVO respVO = updateStatus(SurveyAnswerStatusEnum.INVALID, "重复",
@@ -684,10 +692,10 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         // 断言：每份只处理一次，按编号升序
         assertEquals(3, respVO.getSuccess());
         InOrder inOrder = inOrder(answerUpdateService);
-        inOrder.verify(answerUpdateService).invalidAnswer(eq(first.getId()), eq("重复"));
-        inOrder.verify(answerUpdateService).invalidAnswer(eq(second.getId()), eq("重复"));
-        inOrder.verify(answerUpdateService).invalidAnswer(eq(third.getId()), eq("重复"));
-        verify(answerUpdateService, times(3)).invalidAnswer(anyLong(), any());
+        inOrder.verify(answerUpdateService).invalidAnswer(eq(SURVEY_ID), eq(first.getId()), eq("重复"));
+        inOrder.verify(answerUpdateService).invalidAnswer(eq(SURVEY_ID), eq(second.getId()), eq("重复"));
+        inOrder.verify(answerUpdateService).invalidAnswer(eq(SURVEY_ID), eq(third.getId()), eq("重复"));
+        verify(answerUpdateService, times(3)).invalidAnswer(anyLong(), anyLong(), any());
     }
 
     @Test
@@ -699,8 +707,8 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setStatus(SurveyAnswerStatusEnum.INVALID.getStatus()));
         // mock 方法
         doThrow(exception(ANSWER_SCREENED_CANNOT_RESTORE)).when(answerUpdateService)
-                .restoreAnswer(eq(screened.getId()), any());
-        doReturn(true).when(answerUpdateService).restoreAnswer(eq(invalid.getId()), any());
+                .restoreAnswer(eq(SURVEY_ID), eq(screened.getId()), any());
+        doReturn(true).when(answerUpdateService).restoreAnswer(eq(SURVEY_ID), eq(invalid.getId()), any());
 
         // 调用
         SurveyAnswerUpdateStatusRespVO respVO = updateStatus(SurveyAnswerStatusEnum.VALID, null,
@@ -723,7 +731,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用，并断言异常：混入无权限的问卷时整批拒绝
         assertServiceException(() -> updateStatus(SurveyAnswerStatusEnum.INVALID, "重复",
                 answer.getId(), otherAnswer.getId()), SURVEY_NO_PERMISSION);
-        verify(answerUpdateService, never()).invalidAnswer(anyLong(), any());
+        verify(answerUpdateService, never()).invalidAnswer(anyLong(), anyLong(), any());
     }
 
     @Test
@@ -732,13 +740,13 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyAnswerDO answer = insertAnswer(buildAnswer(VERSION));
 
         // mock 方法
-        doNothing().when(answerUpdateService).deleteAnswerAndRelease(eq(answer.getId()));
+        doNothing().when(answerUpdateService).deleteAnswerAndRelease(eq(SURVEY_ID), eq(answer.getId()));
 
         // 调用
         answerUpdateService.deleteAnswer(answer.getId(), USER_ID);
         // 断言
         verify(permissionService).validateSurveyOwner(eq(SURVEY_ID), eq(USER_ID));
-        verify(answerUpdateService).deleteAnswerAndRelease(eq(answer.getId()));
+        verify(answerUpdateService).deleteAnswerAndRelease(eq(SURVEY_ID), eq(answer.getId()));
     }
 
     @Test
@@ -751,7 +759,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> answerUpdateService.deleteAnswer(answer.getId(), USER_ID), SURVEY_NO_PERMISSION);
-        verify(answerUpdateService, never()).deleteAnswerAndRelease(anyLong());
+        verify(answerUpdateService, never()).deleteAnswerAndRelease(anyLong(), anyLong());
     }
 
     @Test
@@ -807,7 +815,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     public void testRestoreRecycledAnswer_conflict() {
         // mock 数据：移入回收站后，名额被他人占用
         createSubmittedAnswer();
-        answerUpdateService.deleteAnswerAndRelease(submittedAnswer.getId());
+        answerUpdateService.deleteAnswerAndRelease(submittedSurvey.getId(), submittedAnswer.getId());
         optionQuotaMapper.updateById(new SurveyOptionQuotaDO().setId(quotaA.getId()).setUsedCount(1));
 
         // 调用，并断言异常：名额已满
@@ -859,7 +867,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     public void testRestoreRecycledAnswer_concurrently() throws Exception {
         // mock 数据：总量与次数充足，只由是否在回收站决定能否恢复
         createSubmittedAnswer();
-        answerUpdateService.deleteAnswerAndRelease(submittedAnswer.getId());
+        answerUpdateService.deleteAnswerAndRelease(submittedSurvey.getId(), submittedAnswer.getId());
         optionQuotaMapper.updateById(new SurveyOptionQuotaDO().setId(quotaA.getId()).setLimitCount(100));
         surveyMapper.updateById(new SurveyDO().setId(submittedSurvey.getId()).setMaxAnswerCount(100).setPerRespondentLimit(100));
 
@@ -881,7 +889,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         createSubmittedAnswer();
         SurveyAnswerDO other = insertAnswer(buildAnswer(submittedSurvey.getId(), "q_radio", choice("a")));
         SurveyAnswerDO notRecycled = insertAnswer(buildAnswer(submittedSurvey.getId(), "q_radio", choice("b")));
-        answerUpdateService.deleteAnswerAndRelease(submittedAnswer.getId());
+        answerUpdateService.deleteAnswerAndRelease(submittedSurvey.getId(), submittedAnswer.getId());
         answerMapper.deleteById(other.getId());
 
         // 调用
@@ -907,7 +915,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         assertNotNull(answerMapper.selectById(id));
 
         // 调用：移入回收站后彻底删除
-        answerUpdateService.deleteAnswerAndRelease(id);
+        answerUpdateService.deleteAnswerAndRelease(submittedSurvey.getId(), id);
         answerUpdateService.purgeRecycledAnswer(id, USER_ID);
         // 断言：物理删除，并清理投递日志；不重复释放占用
         assertEquals(0L, countAnswerRows(id));
@@ -1000,7 +1008,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         createSubmittedAnswer();
 
         // 调用：作废
-        assertTrue(answerUpdateService.invalidAnswer(submittedAnswer.getId(), "重复"));
+        assertTrue(answerUpdateService.invalidAnswer(submittedSurvey.getId(), submittedAnswer.getId(), "重复"));
         // 断言
         SurveyAnswerDO dbAnswer = answerMapper.selectById(submittedAnswer.getId());
         assertEquals(SurveyAnswerStatusEnum.INVALID.getStatus(), dbAnswer.getStatus());
@@ -1010,11 +1018,11 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
                 eq(SurveyWebhookEventEnum.ANSWER_STATUS_CHANGE), eq("invalid"));
 
         // 调用，并断言：重复作废不再扣减
-        assertFalse(answerUpdateService.invalidAnswer(submittedAnswer.getId(), "重复"));
+        assertFalse(answerUpdateService.invalidAnswer(submittedSurvey.getId(), submittedAnswer.getId(), "重复"));
         assertUsed(0, 0, 0, 0);
 
         // 调用：恢复
-        assertTrue(answerUpdateService.restoreAnswer(submittedAnswer.getId(), null));
+        assertTrue(answerUpdateService.restoreAnswer(submittedSurvey.getId(), submittedAnswer.getId(), null));
         // 断言
         dbAnswer = answerMapper.selectById(submittedAnswer.getId());
         assertEquals(SurveyAnswerStatusEnum.VALID.getStatus(), dbAnswer.getStatus());
@@ -1029,11 +1037,11 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         // mock 数据：已有 1 份选了甲的有效答卷
         createSubmittedAnswer();
         // mock 数据：作废后名额被他人占用
-        answerUpdateService.invalidAnswer(submittedAnswer.getId(), "重复");
+        answerUpdateService.invalidAnswer(submittedSurvey.getId(), submittedAnswer.getId(), "重复");
         optionQuotaMapper.updateById(new SurveyOptionQuotaDO().setId(quotaA.getId()).setUsedCount(1));
 
         // 调用，并断言异常：名额不足时整体回滚
-        assertServiceException(() -> answerUpdateService.restoreAnswer(submittedAnswer.getId(), null),
+        assertServiceException(() -> answerUpdateService.restoreAnswer(submittedSurvey.getId(), submittedAnswer.getId(), null),
                 QUOTA_FULL, "1", "甲");
         // 断言：占用与状态都没有变化
         assertUsed(1, 0, 0, 0);
@@ -1045,7 +1053,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         surveyMapper.updateById(new SurveyDO().setId(submittedSurvey.getId()).setAnswerCount(2));
 
         // 调用，并断言异常
-        assertServiceException(() -> answerUpdateService.restoreAnswer(submittedAnswer.getId(), null),
+        assertServiceException(() -> answerUpdateService.restoreAnswer(submittedSurvey.getId(), submittedAnswer.getId(), null),
                 ANSWER_RESTORE_TOTAL_FULL);
         // 断言：占用没有变化
         assertUsed(0, 0, 0, 2);
@@ -1055,7 +1063,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         respondentMapper.updateById(new SurveyRespondentDO().setId(submittedRespondent.getId()).setSubmitCount(1));
 
         // 调用，并断言异常
-        assertServiceException(() -> answerUpdateService.restoreAnswer(submittedAnswer.getId(), null),
+        assertServiceException(() -> answerUpdateService.restoreAnswer(submittedSurvey.getId(), submittedAnswer.getId(), null),
                 RESPONDENT_RESTORE_LIMIT_EXCEEDED);
         // 断言：占用没有变化
         assertUsed(0, 0, 1, 0);
@@ -1067,12 +1075,12 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         createSubmittedAnswer();
         // mock 数据：作废后移除员工，重新加入名单并再次提交
         answerMapper.updateById(new SurveyAnswerDO().setId(submittedAnswer.getId()).setUserId(USER_ID));
-        answerUpdateService.invalidAnswer(submittedAnswer.getId(), "重复");
+        answerUpdateService.invalidAnswer(submittedSurvey.getId(), submittedAnswer.getId(), "重复");
         removeRespondent();
         submittedRespondent = createRespondent(1);
 
         // 调用，并断言异常：新对象已达到限次
-        assertServiceException(() -> answerUpdateService.restoreAnswer(submittedAnswer.getId(), null),
+        assertServiceException(() -> answerUpdateService.restoreAnswer(submittedSurvey.getId(), submittedAnswer.getId(), null),
                 RESPONDENT_RESTORE_LIMIT_EXCEEDED);
         // 断言：占用与状态都没有变化
         assertUsed(0, 0, 1, 0);
@@ -1083,7 +1091,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         respondentMapper.updateById(new SurveyRespondentDO().setId(submittedRespondent.getId()).setSubmitCount(0));
 
         // 调用：恢复
-        assertTrue(answerUpdateService.restoreAnswer(submittedAnswer.getId(), null));
+        assertTrue(answerUpdateService.restoreAnswer(submittedSurvey.getId(), submittedAnswer.getId(), null));
         // 断言：答卷关联到新对象，并登记次数
         assertEquals(submittedRespondent.getId(), answerMapper.selectById(submittedAnswer.getId()).getRespondentId());
         assertUsed(1, 0, 1, 1);
@@ -1095,11 +1103,11 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         createSubmittedAnswer();
         // mock 数据：作废后移除员工，没有重新加入
         answerMapper.updateById(new SurveyAnswerDO().setId(submittedAnswer.getId()).setUserId(USER_ID));
-        answerUpdateService.invalidAnswer(submittedAnswer.getId(), "重复");
+        answerUpdateService.invalidAnswer(submittedSurvey.getId(), submittedAnswer.getId(), "重复");
         removeRespondent();
 
         // 调用，并断言异常
-        assertServiceException(() -> answerUpdateService.restoreAnswer(submittedAnswer.getId(), null),
+        assertServiceException(() -> answerUpdateService.restoreAnswer(submittedSurvey.getId(), submittedAnswer.getId(), null),
                 RESPONDENT_NOT_EXISTS);
         // 断言：占用与状态都没有变化
         assertEquals(SurveyAnswerStatusEnum.INVALID.getStatus(),
@@ -1118,8 +1126,59 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         answerMapper.insert(screened);
 
         // 调用，并断言异常
-        assertServiceException(() -> answerUpdateService.restoreAnswer(screened.getId(), null),
+        assertServiceException(() -> answerUpdateService.restoreAnswer(submittedSurvey.getId(), screened.getId(), null),
                 ANSWER_SCREENED_CANNOT_RESTORE);
+    }
+
+    @Test
+    public void testRestoreAnswer_notRepeat() {
+        // mock 数据：作废后，姓名被其它答卷使用
+        SurveyDO survey = createNotRepeatSurvey();
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("b"), "q_name", "芋艿");
+        answerUpdateService.submit(submitBO);
+        Long id = getAnswer(submitBO).getId();
+        answerUpdateService.invalidAnswer(survey.getId(), id, "重复");
+        SurveySubmitReqBO otherSubmitBO = buildSubmitBO(survey, "q_radio", choice("b"), "q_name", "芋艿");
+        answerUpdateService.submit(otherSubmitBO);
+
+        // 调用，并断言异常
+        assertServiceException(() -> answerUpdateService.restoreAnswer(survey.getId(), id, null),
+                ANSWER_DUPLICATE_VALUE, 2, "姓名");
+        // 断言：整体回滚
+        assertEquals(SurveyAnswerStatusEnum.INVALID.getStatus(), answerMapper.selectById(id).getStatus());
+        assertEquals(1, surveyMapper.selectById(survey.getId()).getAnswerCount());
+
+        // mock 数据：另一份答卷也作废，姓名不再重复
+        answerUpdateService.invalidAnswer(survey.getId(), getAnswer(otherSubmitBO).getId(), "重复");
+
+        // 调用，并断言
+        assertTrue(answerUpdateService.restoreAnswer(survey.getId(), id, null));
+        assertEquals(1, surveyMapper.selectById(survey.getId()).getAnswerCount());
+    }
+
+    @Test
+    public void testUpdateAndInvalidAnswer_concurrently() throws Exception {
+        // mock 数据：已有 1 份选了甲的有效答卷；占用均为 5，避免多释放时因减到 0 而无法发现
+        createSubmittedAnswer();
+        optionQuotaMapper.updateById(new SurveyOptionQuotaDO().setId(quotaA.getId()).setLimitCount(100).setUsedCount(5));
+        optionQuotaMapper.updateById(new SurveyOptionQuotaDO().setId(quotaB.getId()).setLimitCount(100).setUsedCount(5));
+        respondentMapper.updateById(new SurveyRespondentDO().setId(submittedRespondent.getId()).setSubmitCount(5));
+        surveyMapper.updateById(new SurveyDO().setId(submittedSurvey.getId()).setAnswerCount(5));
+
+        // 调用：同时修改为乙与作废
+        List<Throwable> errors = runConcurrently(6, index -> {
+            if (index == 0) {
+                answerUpdateService.invalidAnswer(submittedSurvey.getId(), submittedAnswer.getId(), "重复");
+            } else {
+                updateAnswer("b");
+            }
+        });
+        // 断言：作废之后的修改被拒绝；无论先后，只释放这份答卷的占用，名额不漂移
+        errors.forEach(error -> assertEquals(ANSWER_NOT_EXISTS.getCode(),
+                assertInstanceOf(ServiceException.class, error).getCode()));
+        assertEquals(SurveyAnswerStatusEnum.INVALID.getStatus(),
+                answerMapper.selectById(submittedAnswer.getId()).getStatus());
+        assertUsed(4, 5, 4, 4);
     }
 
     @Test
@@ -1128,7 +1187,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         createSubmittedAnswer();
 
         // 调用
-        answerUpdateService.deleteAnswerAndRelease(submittedAnswer.getId());
+        answerUpdateService.deleteAnswerAndRelease(submittedSurvey.getId(), submittedAnswer.getId());
         // 断言：有效答卷删除后释放占用
         assertNull(answerMapper.selectById(submittedAnswer.getId()));
         assertUsed(0, 0, 0, 0);
@@ -1146,11 +1205,11 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         // mock 数据：已有 1 份选了甲的有效答卷
         createSubmittedAnswer();
         // mock 数据：作废时已释放过
-        answerUpdateService.invalidAnswer(submittedAnswer.getId(), "重复");
+        answerUpdateService.invalidAnswer(submittedSurvey.getId(), submittedAnswer.getId(), "重复");
         optionQuotaMapper.updateById(new SurveyOptionQuotaDO().setId(quotaA.getId()).setUsedCount(1));
 
         // 调用
-        answerUpdateService.deleteAnswerAndRelease(submittedAnswer.getId());
+        answerUpdateService.deleteAnswerAndRelease(submittedSurvey.getId(), submittedAnswer.getId());
         // 断言：不重复释放
         assertNull(answerMapper.selectById(submittedAnswer.getId()));
         assertUsed(1, 0, 0, 0);
@@ -1203,7 +1262,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用：同时作废同一份答卷
         AtomicInteger successCount = new AtomicInteger();
         List<Throwable> errors = runConcurrently(5, index -> {
-            if (answerUpdateService.invalidAnswer(submittedAnswer.getId(), "重复")) {
+            if (answerUpdateService.invalidAnswer(submittedSurvey.getId(), submittedAnswer.getId(), "重复")) {
                 successCount.incrementAndGet();
             }
         });
@@ -1217,7 +1276,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setStatus(SurveyAnswerStatusEnum.VALID.getStatus()));
 
         // 调用：同时删除同一份答卷
-        errors = runConcurrently(5, index -> answerUpdateService.deleteAnswerAndRelease(submittedAnswer.getId()));
+        errors = runConcurrently(5, index -> answerUpdateService.deleteAnswerAndRelease(submittedSurvey.getId(), submittedAnswer.getId()));
         // 断言：只有一次成功，只释放一次
         assertEquals(4, errors.size(), errors::toString);
         errors.forEach(error -> assertEquals(ANSWER_NOT_EXISTS.getCode(),
@@ -2116,12 +2175,40 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testSubmit_durationForged() {
+        // mock 数据：至少作答 30 秒，打开表单只有 10 秒
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setMinAnswerDuration(30)));
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a")).setDuration(9999)
+                .setDeviceId(IdUtil.fastSimpleUUID());
+        mockOpenTime(submitBO, 10);
+
+        // 调用，并断言异常：以服务端确认的已用时为准，不能上报过大的用时绕过
+        assertServiceException(() -> answerUpdateService.submit(submitBO), SHARE_DURATION_TOO_SHORT, 30);
+        // 断言：没有落库
+        assertEquals(0L, answerMapper.selectCount());
+
+        // mock 数据：打开表单已有 40 秒
+        SurveySubmitReqBO otherSubmitBO = buildSubmitBO(survey, "q_radio", choice("a")).setDuration(9999)
+                .setDeviceId(IdUtil.fastSimpleUUID());
+        mockOpenTime(otherSubmitBO, 40);
+
+        // 调用
+        answerUpdateService.submit(otherSubmitBO);
+        // 断言：保存修正后的用时
+        Integer duration = getAnswer(otherSubmitBO).getDuration();
+        assertTrue(duration >= 40 && duration < 100, duration::toString);
+    }
+
+    @Test
     public void testSubmit_auto() {
         // mock 数据：限时 1 分钟，至少作答 30 秒
         SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setAnswerTimeLimit(1).setMinAnswerDuration(30)));
         // 准备参数：必填的 q_radio 未填，预约与附件的格式不正确；时长不足
         Map<String, Object> answers = map("q_name", "芋艿", "q_booking", map("date", "2026", "slot", "上午"), "q_upload", "a.pdf");
-        SurveySubmitReqBO submitBO = buildSubmitBO(survey).setAnswers(answers).setDuration(1);
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey).setAnswers(answers).setDuration(1)
+                .setDeviceId(IdUtil.fastSimpleUUID());
+        // mock 数据：已到限时，允许前端提前几秒
+        mockOpenTime(submitBO, 56);
 
         // 调用，并断言异常：不是自动提交时，仍校验必填
         assertServiceException(() -> answerUpdateService.submit(submitBO), ANSWER_INVALID, "第 1 题「选择」不能为空");
@@ -2136,6 +2223,98 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(1, surveyMapper.selectById(survey.getId()).getAnswerCount());
         // 断言：不修改入参
         assertEquals(3, answers.size());
+    }
+
+    @Test
+    public void testSubmit_autoForged() {
+        // mock 数据：限时 1 分钟，至少作答 30 秒
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setAnswerTimeLimit(1).setMinAnswerDuration(30)));
+        // 准备参数：打开 10 秒后提交空答卷
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey).setDuration(0).setAutoSubmit(true)
+                .setDeviceId(IdUtil.fastSimpleUUID());
+        mockOpenTime(submitBO, 10);
+
+        // 调用，并断言异常：没有到限时，按正常提交校验必填与最短时长
+        assertServiceException(() -> answerUpdateService.submit(submitBO), ANSWER_INVALID, "第 1 题「选择」不能为空");
+        assertServiceException(() -> answerUpdateService.submit(submitBO.setAutoSubmit(true).setDuration(9999)
+                .setAnswers(map("q_radio", choice("a")))), SHARE_DURATION_TOO_SHORT, 30);
+
+        // 调用，并断言异常：没有打开表单的记录，同样按正常提交校验
+        assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey).setDuration(0).setAutoSubmit(true)
+                .setDeviceId(IdUtil.fastSimpleUUID())), ANSWER_INVALID, "第 1 题「选择」不能为空");
+        // 断言：没有落库
+        assertEquals(0L, answerMapper.selectCount());
+    }
+
+    @Test
+    public void testSubmit_answerTimeout() {
+        // mock 数据：限时 1 分钟，打开已有 130 秒
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setAnswerTimeLimit(1)));
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a")).setDeviceId(IdUtil.fastSimpleUUID());
+        mockOpenTime(submitBO, 130);
+
+        // 调用，并断言异常：手动提交已超时
+        assertServiceException(() -> answerUpdateService.submit(submitBO), SHARE_ANSWER_TIMEOUT, 1);
+        // 断言：没有落库
+        assertEquals(0L, answerMapper.selectCount());
+
+        // 调用：到时自动提交
+        answerUpdateService.submit(submitBO.setAutoSubmit(true));
+        // 断言
+        assertNotNull(getAnswer(submitBO));
+
+        // mock 数据：超过限时不久，仍在宽限时间内
+        SurveySubmitReqBO otherSubmitBO = buildSubmitBO(survey, "q_radio", choice("a")).setDeviceId(IdUtil.fastSimpleUUID());
+        mockOpenTime(otherSubmitBO, 80);
+
+        // 调用
+        answerUpdateService.submit(otherSubmitBO);
+        // 断言
+        assertNotNull(getAnswer(otherSubmitBO));
+    }
+
+    @Test
+    public void testOpenAnswerForm() {
+        // mock 数据：没有计时要求、设置了答题限时
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        SurveyDO limitSurvey = createSurvey(buildSurvey(new SurveyDO.Collect().setAnswerTimeLimit(30)));
+        SurveySubmitReqBO submitBO = buildSubmitBO(limitSurvey, "q_radio", choice("a")).setDeviceId(IdUtil.fastSimpleUUID());
+
+        // 调用，并断言：没有计时要求、无法识别填写人时不记录
+        assertNull(answerUpdateService.openAnswerForm(buildSubmitBO(survey).setDeviceId(submitBO.getDeviceId())));
+        assertNull(answerUpdateService.openAnswerForm(buildSubmitBO(limitSurvey)));
+
+        // mock 数据：60 秒前打开过
+        mockOpenTime(submitBO, 60);
+
+        // 调用，并断言：重复打开不会重新计时
+        assertTrue(answerUpdateService.openAnswerForm(submitBO) >= 60);
+        assertTrue(answerUpdateService.openAnswerForm(submitBO) >= 60);
+
+        // 调用：提交
+        answerUpdateService.submit(submitBO);
+        // 断言：再次填写时重新计时
+        assertTrue(answerUpdateService.openAnswerForm(submitBO) < 60);
+    }
+
+    @Test
+    public void testOpenAnswerForm_draft() {
+        // mock 数据：开启暂存与答题限时，并已暂存，累计作答 90 秒
+        SurveyDO survey = buildDraftSurvey(SurveyAccessModeEnum.PRIVATE);
+        survey.getCollect().setAnswerTimeLimit(30);
+        createSurvey(survey);
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_name", "张三").setUserId(USER_ID).setDuration(90);
+        answerUpdateService.saveAnswerDraft(submitBO);
+
+        // 调用，并断言：从已累计的用时继续计算
+        Integer elapsedDuration = answerUpdateService.openAnswerForm(submitBO);
+        assertTrue(elapsedDuration >= 90 && elapsedDuration < 150, elapsedDuration::toString);
+
+        // 调用：暂存时上报过大的用时
+        answerUpdateService.saveAnswerDraft(submitBO.setDuration(9999));
+        // 断言：不能超过服务端确认的已用时
+        Integer duration = answerDraftRedisDAO.get(survey.getId(), "u:" + USER_ID).getDuration();
+        assertTrue(duration >= 90 && duration < 150, duration::toString);
     }
 
     @Test
@@ -2157,8 +2336,12 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setAnswerTimeLimit(1)));
         SurveyOptionQuotaDO quota = createQuota(survey, "a", 1);
 
+        // mock 数据：已到限时
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a")).setAutoSubmit(true)
+                .setDeviceId(IdUtil.fastSimpleUUID());
+        mockOpenTime(submitBO, 60);
+
         // 调用
-        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a")).setAutoSubmit(true);
         answerUpdateService.submit(submitBO);
         // 断言：正常计分并占用名额
         assertEquals(0, BigDecimal.TEN.compareTo(getAnswer(submitBO).getTotalScore()));
@@ -2213,6 +2396,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_name", "芋艿",
                 "q_user", map("ids", Arrays.asList(1, 3)), "q_dept", map("ids", Collections.singletonList(100)))
                 .setUserId(USER_ID).setAutoSubmit(true);
+        mockOpenTime(submitBO, 60);
 
         // 调用
         answerUpdateService.submit(submitBO);
@@ -2306,7 +2490,9 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         doThrow(exception(SMS_CODE_NOT_FOUND)).when(smsCodeApi)
                 .validateSmsCode(argThat(reqDTO -> !"1024".equals(reqDTO.getCode())));
         SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_mobile", "13800138000", "q_mobile2", "13900139000")
-                .setSmsCodes(newSmsCodes("q_mobile", "0000", "q_mobile2", "1024")).setAutoSubmit(true);
+                .setSmsCodes(newSmsCodes("q_mobile", "0000", "q_mobile2", "1024")).setAutoSubmit(true)
+                .setDeviceId(IdUtil.fastSimpleUUID());
+        mockOpenTime(submitBO, 60);
 
         // 调用
         answerUpdateService.submit(submitBO);
@@ -2872,6 +3058,35 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testUploadFile_quotaExceeded() {
+        // mock 数据：单个问卷的附件总大小上限为 1024 MB，剩余 15 字节
+        SurveyDO survey = createUploadSurvey();
+        SurveyDO otherSurvey = createUploadSurvey();
+        long usedSize = 1024 * 1024 * 1024L - 15;
+        uploadSizeRedisDAO.increment(survey.getId(), usedSize);
+
+        // 调用：上传 10 字节
+        answerUpdateService.uploadFile(survey, null, "q_upload", buildFile("a.pdf", 10));
+        // 断言：累计大小
+        assertEquals(usedSize + 10, uploadSizeRedisDAO.get(survey.getId()));
+
+        // 调用，并断言异常：剩余 5 字节，不足以上传
+        assertServiceException(() -> answerUpdateService.uploadFile(survey, null, "q_upload", buildFile("a.pdf", 10)),
+                SHARE_UPLOAD_QUOTA_EXCEEDED, 1024);
+        // 断言：没有存储文件，也没有累计大小
+        verify(fileApi).createFile(any(), any(), any(), any());
+        assertEquals(usedSize + 10, uploadSizeRedisDAO.get(survey.getId()));
+
+        // 调用，并断言：其它问卷不受影响
+        assertDoesNotThrow(() -> answerUpdateService.uploadFile(otherSurvey, null, "q_upload", buildFile("a.pdf", 10)));
+
+        // 调用：清空答卷
+        answerUpdateService.deleteAnswerListBySurveyId(survey.getId());
+        // 断言：重新累计
+        assertEquals(0L, uploadSizeRedisDAO.get(survey.getId()));
+    }
+
+    @Test
     public void testUploadFile_anonymous() {
         // mock 数据
         SurveyDO survey = createUploadSurvey().setAnonymous(true);
@@ -3074,6 +3289,16 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(usedB, optionQuotaMapper.selectById(quotaB.getId()).getUsedCount());
         assertEquals(submitCount, respondentMapper.selectById(submittedRespondent.getId()).getSubmitCount());
         assertEquals(answerCount, surveyMapper.selectById(submittedSurvey.getId()).getAnswerCount());
+    }
+
+    /**
+     * 模拟填写人在指定秒数之前首次打开表单
+     */
+    private void mockOpenTime(SurveySubmitReqBO submitBO, int seconds) {
+        answerOpenTimeRedisDAO.setIfAbsent(submitBO.getSurvey().getId(), SurveyAnswerOpenTimeRedisDAO.buildIdentity(
+                submitBO.getSurvey().getId(), submitBO.getUserId(), submitBO.getRespondent(),
+                submitBO.getWechatOpenid(), submitBO.getDeviceId()),
+                LocalDateTime.now().minusSeconds(seconds), Duration.ofDays(1));
     }
 
     private void assertAnswerInvalid(SurveySubmitReqBO submitBO) {

@@ -10,6 +10,8 @@ import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.framework.idempotent.core.annotation.Idempotent;
 import cn.iocoder.yudao.framework.idempotent.core.keyresolver.impl.UserIdempotentKeyResolver;
+import cn.iocoder.yudao.framework.ratelimiter.core.annotation.RateLimiter;
+import cn.iocoder.yudao.framework.ratelimiter.core.keyresolver.impl.UserRateLimiterKeyResolver;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.draft.*;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.setting.SurveySettingUpdateChannelsReqVO;
@@ -384,6 +386,7 @@ public class SurveyController {
     @PostMapping("/ai-generate")
     @Operation(summary = "AI 生成题目", description = "只返回生成结果，不保存")
     @PreAuthorize("@ss.hasAnyPermissions('survey:survey:create', 'survey:survey:update')")
+    @RateLimiter(time = 60, count = 10, keyResolver = UserRateLimiterKeyResolver.class)
     public CommonResult<SurveyAiGenerateRespVO> generateByAi(@Valid @RequestBody SurveyAiGenerateReqVO reqVO) {
         return success(surveyService.generateByAi(reqVO, getLoginUserId()));
     }
@@ -391,6 +394,7 @@ public class SurveyController {
     @PostMapping(value = "/ai-generate-stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "AI 流式生成题目", description = "只返回生成结果，不保存；传入现有题目时，在其基础上调整")
     @PreAuthorize("@ss.hasAnyPermissions('survey:survey:create', 'survey:survey:update')")
+    @RateLimiter(time = 60, count = 10, keyResolver = UserRateLimiterKeyResolver.class)
     public Flux<CommonResult<SurveyAiGenerateStreamRespVO>> generateByAiStream(@Valid @RequestBody SurveyAiGenerateReqVO reqVO) {
         return surveyService.generateByAiStream(reqVO, getLoginUserId());
     }
@@ -398,6 +402,7 @@ public class SurveyController {
     @PostMapping("/ai-generate-formula")
     @Operation(summary = "AI 生成公式", description = "只返回生成结果，不保存")
     @PreAuthorize("@ss.hasPermission('survey:survey:update')")
+    @RateLimiter(time = 60, count = 10, keyResolver = UserRateLimiterKeyResolver.class)
     public CommonResult<SurveyAiFormulaRespVO> generateFormulaByAi(@Valid @RequestBody SurveyAiFormulaReqVO reqVO) {
         return success(surveyService.generateFormulaByAi(reqVO, getLoginUserId()));
     }

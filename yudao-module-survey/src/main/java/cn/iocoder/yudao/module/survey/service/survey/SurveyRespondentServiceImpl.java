@@ -128,6 +128,7 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
     public PageResult<SurveyRespondentRespVO> getRespondentPage(SurveyRespondentPageReqVO pageReqVO, Long userId) {
         // 1. 校验
         SurveyDO survey = permissionService.validateSurveyReadable(pageReqVO.getSurveyId(), userId);
+        validateRespondentType(pageReqVO.getType());
         boolean anonymous = Boolean.TRUE.equals(survey.getAnonymous());
         validateFillStatusFilter(anonymous, pageReqVO);
 
@@ -164,6 +165,15 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
             });
             return respVO;
         });
+    }
+
+    /**
+     * 校验名单的对象类型；微信用户不属于名单，且凭证包含 openid，不允许查询与导出
+     */
+    private static void validateRespondentType(Integer type) {
+        if (SurveyRespondentTypeEnum.WECHAT.getType().equals(type)) {
+            throw exception(RESPONDENT_TYPE_NOT_SUPPORTED);
+        }
     }
 
     /**
@@ -336,6 +346,7 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
                 ? respondentMapper.selectById(updateReqVO.getId()) : null;
         if (respondent == null || !survey.getId().equals(respondent.getSurveyId())
                 || !SurveyRespondentTypeEnum.EXTERNAL.getType().equals(respondent.getType())
+                || SurveyRespondentUtils.isWechatRespondent(respondent)
                 || (source != null && !source.equals(respondent.getSource()))) {
             throw exception(RESPONDENT_NOT_EXISTS);
         }
@@ -374,19 +385,24 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteRespondentList(Long surveyId, Collection<Long> ids, Long userId) {
+        // 1. 校验权限；微信用户不属于名单，忽略
         permissionService.validateSurveyWritable(surveyId, userId);
-        if (CollUtil.isEmpty(ids)) {
+        List<Long> respondentIds = CollUtil.isEmpty(ids) ? Collections.emptyList()
+                : convertList(respondentMapper.selectByIds(ids), SurveyRespondentDO::getId,
+                respondent -> !SurveyRespondentUtils.isWechatRespondent(respondent));
+        if (CollUtil.isEmpty(respondentIds)) {
             return;
         }
-        // 1. 删除没有答卷引用的；答卷作废后提交次数会归零，但恢复时仍要按原对象校验限次，因此不能只看提交次数
-        Set<Long> usedIds = answerQueryService.getAnsweredRespondentIds(surveyId, ids);
-        List<Long> deleteIds = convertList(ids, id -> id, id -> !usedIds.contains(id));
+        // 2. 删除没有答卷引用的；答卷作废后提交次数会归零，但恢复时仍要按原对象校验限次，因此不能只看提交次数
+        Set<Long> usedIds = answerQueryService.getAnsweredRespondentIds(surveyId, respondentIds);
+        List<Long> deleteIds = filterList(respondentIds, id -> !usedIds.contains(id));
         if (CollUtil.isNotEmpty(deleteIds)) {
             respondentMapper.deleteListBySurveyIdAndIdsAndSubmitCountZero(surveyId, deleteIds);
         }
 
-        // 2. 剩下的都是提交过的，保留记录并降级
-        respondentMapper.updateListSourceBySurveyIdAndIds(surveyId, ids, SurveyRespondentSourceEnum.AUTO.getSource());
+        // 3. 剩下的都是提交过的，保留记录并降级
+        respondentMapper.updateListSourceBySurveyIdAndIds(surveyId, respondentIds,
+                SurveyRespondentSourceEnum.AUTO.getSource());
     }
 
     @Override
@@ -515,6 +531,7 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
     @Override
     public SurveyRespondentSheetRespBO getExportSheet(SurveyRespondentPageReqVO reqVO, Long userId) {
         SurveyDO survey = permissionService.validateSurveyWritable(reqVO.getSurveyId(), userId);
+        validateRespondentType(reqVO.getType());
         boolean anonymous = Boolean.TRUE.equals(survey.getAnonymous());
         validateFillStatusFilter(anonymous, reqVO);
         boolean internal = SurveyRespondentTypeEnum.INTERNAL.getType().equals(reqVO.getType());
@@ -611,22 +628,24 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
             respondentMapper.insert(respondent);
             return respondent.getId();
         }
-        // 情况二：已登记，只更新变化的昵称；没有获取到昵称时保留原值
-        if (respondent.getExtName() != null && ObjUtil.notEqual(respondent.getExtName(), dbRespondent.getExtName())) {
+        // 情况二：已登记，只在变化时更新；没有获取到昵称时保留原值，历史数据的类型由外部白名单修正为微信用户
+        boolean nameChanged = respondent.getExtName() != null
+                && ObjUtil.notEqual(respondent.getExtName(), dbRespondent.getExtName());
+        if (nameChanged || ObjUtil.notEqual(respondent.getType(), dbRespondent.getType())) {
             respondentMapper.updateById(new SurveyRespondentDO().setId(dbRespondent.getId())
-                    .setExtName(respondent.getExtName()));
+                    .setType(respondent.getType()).setExtName(respondent.getExtName()));
         }
         return dbRespondent.getId();
     }
 
     @Override
-    public Map<Long, String> getWechatNicknameMap(Collection<Long> ids) {
+    public Map<Long, String> getRespondentDisplayNameMap(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptyMap();
         }
-        return convertMap(filterList(respondentMapper.selectByIds(ids), respondent ->
-                        SurveyRespondentUtils.isWechatRespondent(respondent) && StrUtil.isNotEmpty(respondent.getExtName())),
-                SurveyRespondentDO::getId, SurveyRespondentDO::getExtName);
+        return convertMap(filterList(respondentMapper.selectByIds(ids),
+                respondent -> StrUtil.isNotEmpty(SurveyRespondentUtils.getDisplayName(respondent))),
+                SurveyRespondentDO::getId, SurveyRespondentUtils::getDisplayName);
     }
 
     @Override

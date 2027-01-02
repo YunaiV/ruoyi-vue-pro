@@ -152,7 +152,7 @@ public interface SurveyRespondentService {
     SurveyRespondentDO ensureRespondentExists(SurveyDO survey, Long userId);
 
     /**
-     * 登记微信填写人为填报对象，已存在时更新昵称；只用于实名答卷
+     * 登记微信填写人为填报对象，已存在时更新昵称，并修正历史数据的类型；只用于实名答卷
      * <p>
      * 须在答卷事务内、更新问卷之后调用，同一问卷的提交已经排队，同一微信号不会重复登记
      *
@@ -164,12 +164,12 @@ public interface SurveyRespondentService {
     Long saveWechatRespondent(Long surveyId, String openid, String nickname);
 
     /**
-     * 获得微信填写人的昵称
+     * 获得外部填报对象的展示名称：白名单为姓名，没有姓名时为打码后的凭证；微信用户为昵称
      *
      * @param ids 填报对象编号列表
-     * @return 昵称 Map，Key 为填报对象编号；不是微信填写人，或没有昵称时不返回
+     * @return 名称 Map，Key 为填报对象编号；内部员工，或微信用户没有昵称时不返回
      */
-    Map<Long, String> getWechatNicknameMap(Collection<Long> ids);
+    Map<Long, String> getRespondentDisplayNameMap(Collection<Long> ids);
 
     /**
      * 获得管理员指定的填报对象数量，不含自动登记的

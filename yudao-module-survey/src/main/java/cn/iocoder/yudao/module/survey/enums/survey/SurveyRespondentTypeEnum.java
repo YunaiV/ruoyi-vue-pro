@@ -16,7 +16,8 @@ import java.util.Arrays;
 public enum SurveyRespondentTypeEnum implements ArrayValuable<Integer> {
 
     INTERNAL(1, "内部员工"),
-    EXTERNAL(2, "外部白名单");
+    EXTERNAL(2, "外部白名单"),
+    WECHAT(3, "微信用户"); // 微信授权后自动登记，不属于白名单
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(SurveyRespondentTypeEnum::getType).toArray(Integer[]::new);
 

@@ -120,9 +120,12 @@ public class SurveyShareController {
 
     @GetMapping("/get-form")
     @Operation(summary = "查询填报表单")
+    @Parameter(name = "deviceId", description = "设备标识", example = "3f2504e0-4f89-41d3-9a0c-0305e82c3301")
     public CommonResult<SurveyFormRespVO> getForm(
-            @RequestHeader(value = SHARE_TOKEN_HEADER, required = false) String shareToken) {
-        return success(shareService.getForm(shareToken, getUserAgent()));
+            @RequestHeader(value = SHARE_TOKEN_HEADER, required = false) String shareToken,
+            @RequestParam(value = "deviceId", required = false) String deviceId, HttpServletRequest request) {
+        String effectiveDeviceId = SurveyDeviceUtils.getDeviceId(request, deviceId);
+        return success(shareService.getForm(shareToken, getUserAgent(), effectiveDeviceId));
     }
 
     @GetMapping("/get-quota")
@@ -137,7 +140,7 @@ public class SurveyShareController {
     public CommonResult<SurveyUploadRespVO> uploadFile(
             @RequestHeader(value = SHARE_TOKEN_HEADER, required = false) String shareToken,
             @Valid SurveyShareUploadReqVO reqVO) {
-        return success(shareService.uploadFile(shareToken, reqVO));
+        return success(shareService.uploadFile(shareToken, reqVO, getClientIP()));
     }
 
     @PostMapping("/send-sms-code")

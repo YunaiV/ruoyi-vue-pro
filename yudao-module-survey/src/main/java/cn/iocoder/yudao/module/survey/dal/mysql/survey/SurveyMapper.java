@@ -285,6 +285,17 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
                 .eq(SurveyDO::getDraftRevision, draftRevision));
     }
 
+    /**
+     * 锁定问卷行；修订号的值不变，通过更新加锁，使同一问卷的并发修改依次执行
+     *
+     * 须作为事务内的第一条 SQL：可重复读隔离级别下，加锁之后的首次查询才能读到其它事务已提交的最新数据
+     */
+    default int lockById(Long id) {
+        return update(new LambdaUpdateWrapper<SurveyDO>()
+                .setSql("draft_revision = draft_revision")
+                .eq(SurveyDO::getId, id));
+    }
+
     default int updateGroupIdByIds(Collection<Long> ids, Long groupId) {
         return update(new LambdaUpdateWrapper<SurveyDO>()
                 .set(SurveyDO::getGroupId, groupId, JDBC_TYPE_BIGINT)

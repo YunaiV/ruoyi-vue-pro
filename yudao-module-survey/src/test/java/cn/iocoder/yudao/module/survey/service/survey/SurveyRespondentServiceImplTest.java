@@ -642,7 +642,7 @@ public class SurveyRespondentServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyRespondentDO respondent = respondentMapper.selectById(id);
         assertEquals("wx:openid", respondent.getExtKey());
         assertEquals("芋艿", respondent.getExtName());
-        assertEquals(SurveyRespondentTypeEnum.EXTERNAL.getType(), respondent.getType());
+        assertEquals(SurveyRespondentTypeEnum.WECHAT.getType(), respondent.getType());
         assertEquals(SurveyRespondentSourceEnum.AUTO.getSource(), respondent.getSource());
         assertEquals(0, respondent.getSubmitCount());
 
@@ -655,15 +655,95 @@ public class SurveyRespondentServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void testGetWechatNicknameMap() {
-        // mock 数据：微信填写人、没有昵称的微信填写人、员工
+    public void testSaveWechatRespondent_history() {
+        // mock 数据：历史数据的类型为外部白名单，已提交 2 次
+        SurveyRespondentDO respondent = createExternalRespondent("wx:openid", SurveyRespondentSourceEnum.AUTO, 2);
+
+        // 调用：没有获取到昵称
+        Long id = respondentService.saveWechatRespondent(survey.getId(), "openid", null);
+        // 断言：沿用原对象，只修正类型
+        assertEquals(respondent.getId(), id);
+        assertEquals(1, respondentMapper.selectCount());
+        SurveyRespondentDO dbRespondent = respondentMapper.selectById(id);
+        assertEquals(SurveyRespondentTypeEnum.WECHAT.getType(), dbRespondent.getType());
+        assertEquals("张三", dbRespondent.getExtName());
+        assertEquals(2, dbRespondent.getSubmitCount());
+    }
+
+    @Test
+    public void testGetRespondentPage_wechatIsolated() {
+        // mock 数据：白名单对象、微信用户、历史的微信用户
+        SurveyRespondentDO respondent = createExternalRespondent("A001", SurveyRespondentSourceEnum.ASSIGNED, 1);
+        respondentService.saveWechatRespondent(survey.getId(), "openid", "芋艿");
+        createExternalRespondent("wx:openid2", SurveyRespondentSourceEnum.AUTO, 1);
+        // 准备参数
+        SurveyRespondentPageReqVO pageReqVO = new SurveyRespondentPageReqVO().setSurveyId(survey.getId())
+                .setType(SurveyRespondentTypeEnum.EXTERNAL.getType());
+
+        // 调用，并断言：分页、导出都只有白名单对象
+        PageResult<SurveyRespondentRespVO> pageResult = respondentService.getRespondentPage(pageReqVO, OWNER_ID);
+        assertEquals(1L, pageResult.getTotal());
+        assertEquals(respondent.getId(), pageResult.getList().get(0).getId());
+        SurveyRespondentSheetRespBO sheet = respondentService.getExportSheet(pageReqVO, OWNER_ID);
+        assertEquals(Collections.singletonList("A001"), convertList(sheet.getRows(), row -> row.get(0)));
+
+        // 调用，并断言异常：不支持查询微信用户
+        pageReqVO.setType(SurveyRespondentTypeEnum.WECHAT.getType());
+        assertServiceException(() -> respondentService.getRespondentPage(pageReqVO, OWNER_ID),
+                RESPONDENT_TYPE_NOT_SUPPORTED);
+        assertServiceException(() -> respondentService.getExportSheet(pageReqVO, OWNER_ID),
+                RESPONDENT_TYPE_NOT_SUPPORTED);
+    }
+
+    @Test
+    public void testUpdateAndDeleteRespondent_wechatIsolated() {
+        // mock 数据：微信用户、历史的微信用户，都没有答卷
         Long id = respondentService.saveWechatRespondent(survey.getId(), "openid", "芋艿");
-        Long emptyId = respondentService.saveWechatRespondent(survey.getId(), "openid2", null);
+        Long historyId = createExternalRespondent("wx:openid2", SurveyRespondentSourceEnum.AUTO, 0).getId();
+
+        // 调用，并断言异常：不能编辑
+        assertServiceException(() -> respondentService.updateExternalRespondent(buildUpdateReqVO(id, "A001"), OWNER_ID),
+                RESPONDENT_NOT_EXISTS);
+        assertServiceException(() -> respondentService.updateExternalRespondent(buildUpdateReqVO(historyId, "A001"), OWNER_ID),
+                RESPONDENT_NOT_EXISTS);
+
+        // 调用：移出名单
+        respondentService.deleteRespondentList(survey.getId(), Arrays.asList(id, historyId), OWNER_ID);
+        // 断言：不会被删除
+        assertEquals(2, respondentMapper.selectCount());
+        assertEquals("芋艿", respondentMapper.selectById(id).getExtName());
+    }
+
+    @Test
+    public void testCreateExternalRespondent_wechatKey() {
+        // 调用，并断言异常：不能使用微信用户的凭证前缀
+        assertServiceException(() -> respondentService.createExternalRespondent(
+                buildUpdateReqVO(null, " wx:openid"), OWNER_ID), RESPONDENT_KEY_INVALID, "不能以 wx: 开头");
+
+        // 调用：导入
+        SurveyRespondentImportRespVO respVO = respondentService.importRespondentList(survey.getId(), true,
+                buildImportFile("wx:openid"), OWNER_ID);
+        // 断言
+        assertEquals(0, respVO.getCreateCount());
+        assertEquals(1, respVO.getFailures().size());
+        assertEquals("凭证格式不正确：不能以 wx: 开头", respVO.getFailures().get(0).getMessage());
+        assertEquals(0L, respondentMapper.selectCount());
+    }
+
+    @Test
+    public void testGetRespondentDisplayNameMap() {
+        // mock 数据：白名单对象、没有姓名的白名单对象、微信用户、没有昵称的微信用户、员工
+        Long externalId = createRespondent("A001", "张三", 1).getId();
+        Long unnamedId = createRespondent("13800000000", null, 1).getId();
+        Long wechatId = respondentService.saveWechatRespondent(survey.getId(), "openid", "芋艿");
+        Long unnamedWechatId = respondentService.saveWechatRespondent(survey.getId(), "openid2", null);
         Long userRespondentId = createRespondent(10L, SurveyRespondentSourceEnum.ASSIGNED, 1).getId();
 
-        // 调用，并断言
-        assertEquals(Map.of(id, "芋艿"), respondentService.getWechatNicknameMap(Arrays.asList(id, emptyId, userRespondentId)));
-        assertTrue(respondentService.getWechatNicknameMap(Collections.emptySet()).isEmpty());
+        // 调用，并断言：没有姓名的白名单对象展示打码后的凭证，微信用户不展示 openid
+        assertEquals(Map.of(externalId, "张三", unnamedId, "13****00", wechatId, "芋艿"),
+                respondentService.getRespondentDisplayNameMap(
+                        Arrays.asList(externalId, unnamedId, wechatId, unnamedWechatId, userRespondentId)));
+        assertTrue(respondentService.getRespondentDisplayNameMap(Collections.emptySet()).isEmpty());
     }
 
     @Test

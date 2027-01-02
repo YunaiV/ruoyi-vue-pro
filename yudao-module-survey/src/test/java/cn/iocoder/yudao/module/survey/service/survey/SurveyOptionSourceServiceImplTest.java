@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestio
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyHttpOptionUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyNetworkUtils;
 import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import com.sun.net.httpserver.HttpServer;
 import jakarta.annotation.Resource;
@@ -78,7 +79,7 @@ public class SurveyOptionSourceServiceImplTest extends BaseRedisUnitTest {
     /**
      * 放行本地服务的地址；只对当前线程生效
      */
-    private MockedStatic<SurveyHttpOptionUtils> optionUtilsMock;
+    private MockedStatic<SurveyNetworkUtils> networkUtilsMock;
 
     @BeforeEach
     public void setUp() throws Exception {
@@ -98,8 +99,8 @@ public class SurveyOptionSourceServiceImplTest extends BaseRedisUnitTest {
     @AfterEach
     public void tearDown() {
         server.stop(0);
-        if (optionUtilsMock != null) {
-            optionUtilsMock.close();
+        if (networkUtilsMock != null) {
+            networkUtilsMock.close();
         }
     }
 
@@ -344,8 +345,8 @@ public class SurveyOptionSourceServiceImplTest extends BaseRedisUnitTest {
      * 单测没有公网服务，将本地服务视为公网地址
      */
     private void allowLocalServer() {
-        optionUtilsMock = mockStatic(SurveyHttpOptionUtils.class, CALLS_REAL_METHODS);
-        optionUtilsMock.when(() -> SurveyHttpOptionUtils.isPublicAddress(any())).thenReturn(true);
+        networkUtilsMock = mockStatic(SurveyNetworkUtils.class, CALLS_REAL_METHODS);
+        networkUtilsMock.when(() -> SurveyNetworkUtils.isPublicAddress(any())).thenReturn(true);
     }
 
     private void assertFetchFail(String reason) {

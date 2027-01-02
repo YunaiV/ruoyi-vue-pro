@@ -87,8 +87,10 @@ public class SurveyPortalAnswerController {
         answerQueryService.validateShareOpen(survey);
         SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
 
-        // 2. 获得表单
-        return success(answerQueryService.getForm(survey, getLoginUserId(), respondent).setSurveyId(id));
+        // 2. 获得表单，并记录首次打开时间
+        return success(answerQueryService.getForm(survey, getLoginUserId(), respondent).setSurveyId(id)
+                .setElapsedDuration(answerUpdateService.openAnswerForm(
+                        new SurveySubmitReqBO().setSurvey(survey).setUserId(getLoginUserId()).setRespondent(respondent))));
     }
 
     @GetMapping("/get-quota")

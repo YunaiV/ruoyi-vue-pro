@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookMethodEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookPresetEnum;
 import cn.iocoder.yudao.module.survey.service.webhook.bo.SurveyWebhookRequestBuildRespBO;
 import lombok.experimental.UtilityClass;
+import okhttp3.HttpUrl;
 
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -100,23 +101,28 @@ public class SurveyWebhookUtils {
     // ========== 地址 ==========
 
     /**
-     * 校验地址为合法的 http 或 https 地址
+     * 校验地址为合法的 http 或 https 地址，且不指向禁止访问的主机
      *
      * @param url 地址
+     * @param allowPrivate 是否允许访问私网地址，参见 {@link SurveyNetworkUtils}
      */
-    public static void validateUrl(String url) {
+    public static void validateUrl(String url, boolean allowPrivate) {
         if (StrUtil.isBlank(url)) {
             throw exception(WEBHOOK_URL_INVALID, "不能为空");
         }
         if (url.length() > URL_MAX_LENGTH) {
             throw exception(WEBHOOK_URL_INVALID, "长度不能超过 " + URL_MAX_LENGTH);
         }
-        URL httpUrl = parseHttpUrl(url);
+        // 与发送请求时使用相同的解析方法，避免校验的主机与实际访问的主机不一致
+        HttpUrl httpUrl = HttpUtils.isHttpUrl(url) ? HttpUrl.parse(url) : null;
         if (httpUrl == null) {
             throw exception(WEBHOOK_URL_INVALID, "仅支持 http 或 https 地址");
         }
-        if (StrUtil.isNotEmpty(httpUrl.getUserInfo())) {
+        if (!httpUrl.username().isEmpty() || !httpUrl.password().isEmpty()) {
             throw exception(WEBHOOK_URL_INVALID, "不能包含账号密码");
+        }
+        if (SurveyNetworkUtils.isForbiddenUrl(url, allowPrivate)) {
+            throw exception(WEBHOOK_URL_INVALID, "不能指向内网或本机地址");
         }
     }
 
@@ -140,7 +146,7 @@ public class SurveyWebhookUtils {
     }
 
     /**
-     * 解析 http(s) 地址；与 Hutool 发送请求时使用同一个解析方法，避免校验的主机与实际访问的主机不一致
+     * 解析 http(s) 地址
      *
      * @return 解析结果，不合法时返回 null
      */

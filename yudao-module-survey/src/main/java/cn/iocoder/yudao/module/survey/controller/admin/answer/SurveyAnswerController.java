@@ -193,8 +193,9 @@ public class SurveyAnswerController {
     @ApiAccessLog(operateType = EXPORT)
     public void exportAnswerExcel(@Valid SurveyAnswerExportReqVO reqVO,
                                   HttpServletResponse response) throws IOException {
-        SurveyExportExcelRespBO excel = answerQueryService.getAnswerExcel(reqVO, getLoginUserId());
-        ExcelUtils.write(response, excel.getFilename(), "答卷", excel.getHeads(), excel.getRows());
+        SurveyExportFileRespBO exportFile = answerQueryService.exportAnswerExcel(reqVO, getLoginUserId());
+        ServletUtils.writeAttachment(response, exportFile.getFilename(), ContentTypeEnum.XLSX.getType(),
+                exportFile.getFile(), true);
     }
 
     @PostMapping("/export")

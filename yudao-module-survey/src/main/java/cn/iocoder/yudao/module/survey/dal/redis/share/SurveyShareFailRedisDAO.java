@@ -13,15 +13,24 @@ import java.util.Collections;
 import static cn.iocoder.yudao.module.survey.dal.redis.RedisKeyConstants.SHARE_FAIL;
 
 /**
- * 访问密码、查询密码、数据同步 API 密钥、公开统计报表密码等凭证失败锁定，以及短信验证码发送限频的 Redis DAO
+ * 访问密码、查询密码、数据同步 API 密钥、公开统计报表密码等凭证失败锁定，以及短信验证码发送、附件上传限频的 Redis DAO
  *
- * 先登记再校验，校验通过后撤销，并发试错也不会超过上限；计数与过期时间在同一个 Lua 脚本内设置
+ * 校验凭证时先登记再校验，校验通过后撤销，并发试错也不会超过上限；限频时每次都登记，不撤销。
+ * 计数与过期时间在同一个 Lua 脚本内设置
  *
  * @author 芋道源码
  */
 @Repository
 public class SurveyShareFailRedisDAO {
 
+    /**
+     * 场景：公开填报的门禁，包含访问密码与外部白名单
+     */
+    public static final String SCENE_GATE = "gate";
+    /**
+     * 场景：公开查询的查询密码与查询条件
+     */
+    public static final String SCENE_QUERY = "query";
     /**
      * 场景：公开统计报表的访问密码
      */
@@ -32,9 +41,18 @@ public class SurveyShareFailRedisDAO {
     public static final String SCENE_SYNC = "sync";
     /**
      * 场景：公开填报发送短信验证码；每次发送都计数，不撤销
+     *
+     * 短信按条计费，而 system 模块只按手机号限频，更换手机号即可绕过，因此还需要按问卷与 IP 限频
      */
-    // TODO @AI：为什么这里要计数噢？
     public static final String SCENE_SMS = "sms";
+    /**
+     * 场景：公开填报上传附件，按问卷与 IP 限频；每次上传都计数，不撤销
+     */
+    public static final String SCENE_UPLOAD_IP = "upload_ip";
+    /**
+     * 场景：公开填报上传附件，按问卷限频；每次上传都计数，不撤销
+     */
+    public static final String SCENE_UPLOAD_SURVEY = "upload_survey";
 
     /**
      * 登记成功

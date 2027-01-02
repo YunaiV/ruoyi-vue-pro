@@ -47,7 +47,9 @@ import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyOptionQuotaMapper;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerOpenTimeRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyUploadSizeRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyPreviewCodeRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyShareFailRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyShareTokenRedisDAO;
@@ -145,7 +147,8 @@ import static org.mockito.Mockito.*;
  */
 @Import({SurveyShareServiceImpl.class, SurveyServiceImpl.class, SurveyAnswerQueryServiceImpl.class,
         SurveyAnswerUpdateServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyShareFailRedisDAO.class,
-        SurveyIpLimitRedisDAO.class, SurveyAnswerDraftRedisDAO.class, SurveyPreviewCodeRedisDAO.class,
+        SurveyIpLimitRedisDAO.class, SurveyAnswerDraftRedisDAO.class, SurveyAnswerOpenTimeRedisDAO.class,
+        SurveyUploadSizeRedisDAO.class, SurveyPreviewCodeRedisDAO.class,
         SurveyShareTokenRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class,
         SurveyOptionSourceServiceImpl.class})
 @ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，连表查询按返回类型映射时需要
@@ -192,6 +195,8 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     private SurveyAnswerMapper answerMapper;
     @Resource
     private SurveyIpLimitRedisDAO ipLimitRedisDAO;
+    @Resource
+    private SurveyAnswerOpenTimeRedisDAO answerOpenTimeRedisDAO;
     @Resource
     private SurveyOptionQuotaMapper optionQuotaMapper;
     @Resource
@@ -370,11 +375,11 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言：微信内可以填写
         String shareToken = shareService.verifySurvey(buildGateReqVO(survey), null, ip, WECHAT_USER_AGENT).getShareToken();
-        assertEquals(VERSION, shareService.getForm(shareToken, WECHAT_USER_AGENT).getVersion());
+        assertEquals(VERSION, shareService.getForm(shareToken, WECHAT_USER_AGENT, deviceId).getVersion());
         shareService.submit(shareToken, new SurveyShareSubmitReqVO(), ip, WECHAT_USER_AGENT, deviceId);
 
         // 调用，并断言异常：已有凭证时，非微信同样不能打开与提交
-        assertServiceException(() -> shareService.getForm(shareToken, USER_AGENT), SURVEY_WECHAT_ONLY);
+        assertServiceException(() -> shareService.getForm(shareToken, USER_AGENT, deviceId), SURVEY_WECHAT_ONLY);
         assertServiceException(() -> shareService.submit(shareToken, new SurveyShareSubmitReqVO(), ip, USER_AGENT, deviceId),
                 SURVEY_WECHAT_ONLY);
         // 断言：只提交了微信内的一次
@@ -432,7 +437,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         // 断言：凭证绑定微信身份，但不能绕过密码直接填写
         assertEquals("openid", getSession(wechatToken).getWechatOpenid());
         assertEquals("芋艿", getSession(wechatToken).getWechatNickname());
-        assertServiceException(() -> shareService.getForm(wechatToken, WECHAT_USER_AGENT), SHARE_TOKEN_INVALID);
+        assertServiceException(() -> shareService.getForm(wechatToken, WECHAT_USER_AGENT, deviceId), SHARE_TOKEN_INVALID);
 
         // 调用，并断言异常：没有微信授权；密码错误后，微信授权仍然有效
         SurveyShareGateReqVO reqVO = buildGateReqVO(survey).setPassword("123456");
@@ -442,7 +447,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用：校验密码，再提交
         String shareToken = shareService.verifySurvey(reqVO, wechatToken, ip, WECHAT_USER_AGENT).getShareToken();
-        assertEquals(VERSION, shareService.getForm(shareToken, WECHAT_USER_AGENT).getVersion());
+        assertEquals(VERSION, shareService.getForm(shareToken, WECHAT_USER_AGENT, deviceId).getVersion());
         shareService.submit(shareToken, new SurveyShareSubmitReqVO(), ip, WECHAT_USER_AGENT, deviceId);
         // 断言
         ArgumentCaptor<SurveySubmitReqBO> captor = ArgumentCaptor.forClass(SurveySubmitReqBO.class);
@@ -495,6 +500,12 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         // 断言：只保留用于限次的 openid，不保存昵称
         assertEquals("openid", session.getWechatOpenid());
         assertNull(session.getWechatNickname());
+
+        // mock 数据：草稿改为实名，但还没有发布
+        updateSurvey(new SurveyDO().setId(survey.getId()).setAnonymous(false));
+
+        // 调用，并断言：仍以已发布的匿名版本为准
+        assertNull(getSession(verifyWechat(survey)).getWechatNickname());
     }
 
     @Test
@@ -505,10 +516,10 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         updateSurvey(new SurveyDO().setId(survey.getId()).setCollect(new SurveyDO.Collect().setWechatAuthEnabled(true)));
 
         // 调用，并断言异常：没有绑定微信身份，不能打开、提交与上传
-        assertServiceException(() -> shareService.getForm(shareToken, WECHAT_USER_AGENT), SURVEY_WECHAT_AUTH_REQUIRED);
+        assertServiceException(() -> shareService.getForm(shareToken, WECHAT_USER_AGENT, deviceId), SURVEY_WECHAT_AUTH_REQUIRED);
         assertServiceException(() -> shareService.submit(shareToken, new SurveyShareSubmitReqVO(), ip, WECHAT_USER_AGENT, deviceId),
                 SURVEY_WECHAT_AUTH_REQUIRED);
-        assertServiceException(() -> shareService.uploadFile(shareToken, new SurveyShareUploadReqVO()), SURVEY_WECHAT_AUTH_REQUIRED);
+        assertServiceException(() -> shareService.uploadFile(shareToken, new SurveyShareUploadReqVO(), ip), SURVEY_WECHAT_AUTH_REQUIRED);
         verify(answerUpdateService, never()).submit(any());
     }
 
@@ -543,14 +554,14 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
                 .getShareToken();
 
         // 调用，并断言：没有提交过
-        assertEquals(VERSION, shareService.getForm(shareToken, WECHAT_USER_AGENT).getVersion());
+        assertEquals(VERSION, shareService.getForm(shareToken, WECHAT_USER_AGENT, deviceId).getVersion());
 
         // mock 数据：已提交 1 次
         ipLimitRedisDAO.tryAcquire(SurveyIpLimitRedisDAO.formatWechatKey(survey.getId(), period, null, "openid"),
                 1, Duration.ofMinutes(1), () -> 0L);
 
         // 调用，并断言异常
-        assertServiceException(() -> shareService.getForm(shareToken, WECHAT_USER_AGENT), SURVEY_WECHAT_LIMIT_EXCEEDED);
+        assertServiceException(() -> shareService.getForm(shareToken, WECHAT_USER_AGENT, deviceId), SURVEY_WECHAT_LIMIT_EXCEEDED);
     }
 
     @Test
@@ -604,9 +615,9 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         assertServiceException(() -> shareService.getSurvey(survey.getCode(), "wechat", ip, deviceId), SHARE_CHANNEL_DISABLED);
         assertServiceException(() -> shareService.verifySurvey(buildGateReqVO(survey).setChannelCode("wechat"), null, ip, USER_AGENT),
                 SHARE_CHANNEL_DISABLED);
-        assertServiceException(() -> shareService.getForm(shareToken, USER_AGENT), SHARE_CHANNEL_DISABLED);
+        assertServiceException(() -> shareService.getForm(shareToken, USER_AGENT, deviceId), SHARE_CHANNEL_DISABLED);
         assertServiceException(() -> shareService.getQuota(shareToken), SHARE_CHANNEL_DISABLED);
-        assertServiceException(() -> shareService.uploadFile(shareToken, new SurveyShareUploadReqVO()), SHARE_CHANNEL_DISABLED);
+        assertServiceException(() -> shareService.uploadFile(shareToken, new SurveyShareUploadReqVO(), ip), SHARE_CHANNEL_DISABLED);
         assertServiceException(() -> shareService.sendSmsCode(shareToken, buildSmsCodeSendReqVO(), ip), SHARE_CHANNEL_DISABLED);
         assertServiceException(() -> shareService.saveDraft(shareToken, buildDraftReqVO()), SHARE_CHANNEL_DISABLED);
         assertServiceException(() -> shareService.deleteDraft(shareToken), SHARE_CHANNEL_DISABLED);
@@ -614,7 +625,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(0, TenantUtils.execute(OTHER_TENANT_ID, () -> surveyMapper.selectById(survey.getId())).getViewCount());
 
         // 调用，并断言：没有携带渠道码的凭证不受影响
-        assertEquals(VERSION, shareService.getForm(otherToken, USER_AGENT).getVersion());
+        assertEquals(VERSION, shareService.getForm(otherToken, USER_AGENT, deviceId).getVersion());
     }
 
     @Test
@@ -627,8 +638,9 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         for (String channelCode : Arrays.asList(null, "", "weibo", "email", "unknown")) {
             assertEquals(SurveyCollectStateEnum.OPEN.getState(),
                     shareService.getSurvey(survey.getCode(), channelCode, ip, deviceId).getState());
-            assertEquals(VERSION, shareService.getForm(shareService.verifySurvey(
-                    buildGateReqVO(survey).setChannelCode(channelCode), null, ip, USER_AGENT).getShareToken(), USER_AGENT).getVersion());
+            String shareToken = shareService.verifySurvey(
+                    buildGateReqVO(survey).setChannelCode(channelCode), null, ip, USER_AGENT).getShareToken();
+            assertEquals(VERSION, shareService.getForm(shareToken, USER_AGENT, deviceId).getVersion());
         }
     }
 
@@ -647,7 +659,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         assertNull(TenantContextHolder.getTenantId());
 
         // 调用
-        SurveyFormRespVO formRespVO = shareService.getForm(respVO.getShareToken(), USER_AGENT);
+        SurveyFormRespVO formRespVO = shareService.getForm(respVO.getShareToken(), USER_AGENT, deviceId);
         // 断言：在问卷所属租户内执行，不含计分规则
         assertNull(formRespVO.getSchema().getEvaluation());
         assertEquals(VERSION, formRespVO.getVersion());
@@ -681,7 +693,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         reqVO.setPassword("123456");
         assertServiceException(() -> shareService.verifySurvey(reqVO, null, ip, USER_AGENT), SHARE_RATE_LIMITED);
         // 断言：已签发的凭证不受影响
-        assertEquals(VERSION, shareService.getForm(shareToken, USER_AGENT).getVersion());
+        assertEquals(VERSION, shareService.getForm(shareToken, USER_AGENT, deviceId).getVersion());
     }
 
     @Test
@@ -700,16 +712,16 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         }
 
         // 调用，并断言：手工填写凭证时去除首尾空格
-        assertEquals(VERSION, shareService.getForm(verifyRespondent(survey, " 1001 "), USER_AGENT).getVersion());
+        assertEquals(VERSION, shareService.getForm(verifyRespondent(survey, " 1001 "), USER_AGENT, deviceId).getVersion());
 
         // 调用，并断言：专属链接中的凭证优先
         String shareToken = shareService.verifySurvey(buildGateReqVO(survey).setExtKey("1003").setK("1001"), null, ip, USER_AGENT)
                 .getShareToken();
-        assertEquals(VERSION, shareService.getForm(shareToken, USER_AGENT).getVersion());
+        assertEquals(VERSION, shareService.getForm(shareToken, USER_AGENT, deviceId).getVersion());
 
         // 调用，并断言异常：已达限填次数
         respondent.setSubmitCount(1);
-        assertServiceException(() -> shareService.getForm(shareToken, USER_AGENT), SHARE_LIMIT_EXCEEDED);
+        assertServiceException(() -> shareService.getForm(shareToken, USER_AGENT, deviceId), SHARE_LIMIT_EXCEEDED);
     }
 
     @Test
@@ -721,9 +733,9 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常：未携带、不存在、已过期
         for (String shareToken : Arrays.asList(null, "", "notExists", expiredToken)) {
-            assertServiceException(() -> shareService.getForm(shareToken, USER_AGENT), SHARE_TOKEN_INVALID);
+            assertServiceException(() -> shareService.getForm(shareToken, USER_AGENT, deviceId), SHARE_TOKEN_INVALID);
             assertServiceException(() -> shareService.getQuota(shareToken), SHARE_TOKEN_INVALID);
-            assertServiceException(() -> shareService.uploadFile(shareToken, new SurveyShareUploadReqVO()), SHARE_TOKEN_INVALID);
+            assertServiceException(() -> shareService.uploadFile(shareToken, new SurveyShareUploadReqVO(), ip), SHARE_TOKEN_INVALID);
             assertServiceException(() -> shareService.sendSmsCode(shareToken, buildSmsCodeSendReqVO(), ip), SHARE_TOKEN_INVALID);
             assertServiceException(() -> shareService.submit(shareToken, new SurveyShareSubmitReqVO(), ip, "agent", deviceId),
                     SHARE_TOKEN_INVALID);
@@ -749,7 +761,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常：其它场景的凭证不能填报
         for (String shareToken : Arrays.asList(queryToken, reportToken)) {
-            assertServiceException(() -> shareService.getForm(shareToken, USER_AGENT), SHARE_TOKEN_INVALID);
+            assertServiceException(() -> shareService.getForm(shareToken, USER_AGENT, deviceId), SHARE_TOKEN_INVALID);
             assertServiceException(() -> shareService.submit(shareToken, new SurveyShareSubmitReqVO(), ip, "agent", deviceId),
                     SHARE_TOKEN_INVALID);
         }
@@ -772,7 +784,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         verify(statisticsService, never()).getPublicReport(any());
 
         // 调用，并断言：各自场景可以正常使用
-        assertEquals(VERSION, shareService.getForm(fillToken, USER_AGENT).getVersion());
+        assertEquals(VERSION, shareService.getForm(fillToken, USER_AGENT, deviceId).getVersion());
         assertEquals(1, shareService.getQueryAnswerList(queryToken, buildQueryReqVO("芋艿"), ip).size());
         when(statisticsService.getPublicReport(any())).thenAnswer(invocation -> buildReport());
         assertEquals(5L, shareService.getReportData(reportToken).getAnswerCount());
@@ -791,9 +803,9 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         when(statisticsService.getPublicReport(any())).thenAnswer(invocation -> buildReport());
 
         // 调用，并断言：每次使用都重新计算过期时间
-        assertRenewed(fillToken, () -> shareService.getForm(fillToken, USER_AGENT));
+        assertRenewed(fillToken, () -> shareService.getForm(fillToken, USER_AGENT, deviceId));
         assertRenewed(fillToken, () -> shareService.getQuota(fillToken));
-        assertRenewed(fillToken, () -> shareService.uploadFile(fillToken, new SurveyShareUploadReqVO()));
+        assertRenewed(fillToken, () -> shareService.uploadFile(fillToken, new SurveyShareUploadReqVO(), ip));
         assertRenewed(fillToken, () -> shareService.sendSmsCode(fillToken, buildSmsCodeSendReqVO(), ip));
         assertRenewed(fillToken, () -> assertServiceException(
                 () -> shareService.saveDraft(fillToken, buildDraftReqVO()), SHARE_DRAFT_DISABLED));
@@ -811,7 +823,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         updateSurvey(new SurveyDO().setId(survey.getId()).setAccessMode(SurveyAccessModeEnum.PASSWORD.getMode()));
 
         // 调用，并断言异常：提示输入密码
-        assertServiceException(() -> shareService.getForm(publicToken, USER_AGENT), SHARE_PASSWORD_CHANGED);
+        assertServiceException(() -> shareService.getForm(publicToken, USER_AGENT, deviceId), SHARE_PASSWORD_CHANGED);
 
         // mock 数据：修改了密码
         String passwordToken = verifySurvey(survey, "123456");
@@ -829,13 +841,13 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         updateSurvey(new SurveyDO().setId(survey.getId()).setAccessMode(SurveyAccessModeEnum.WHITELIST.getMode()));
 
         // 调用，并断言异常
-        assertServiceException(() -> shareService.getForm(newPasswordToken, USER_AGENT), SHARE_TOKEN_INVALID);
+        assertServiceException(() -> shareService.getForm(newPasswordToken, USER_AGENT, deviceId), SHARE_TOKEN_INVALID);
 
         // mock 数据：改为内部问卷
         updateSurvey(new SurveyDO().setId(survey.getId()).setAccessMode(SurveyAccessModeEnum.PRIVATE.getMode()));
 
         // 调用，并断言异常：不能绕过登录
-        assertServiceException(() -> shareService.getForm(newPasswordToken, USER_AGENT), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.getForm(newPasswordToken, USER_AGENT, deviceId), SHARE_CODE_INVALID);
     }
 
     @Test
@@ -846,19 +858,19 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         // mock 方法
         SurveyRespondentDO respondent = mockRespondent(survey, 1L, "1001");
         String shareToken = verifyRespondent(survey, "1001");
-        assertEquals(VERSION, shareService.getForm(shareToken, USER_AGENT).getVersion());
+        assertEquals(VERSION, shareService.getForm(shareToken, USER_AGENT, deviceId).getVersion());
 
         // mock 方法：已提交过的对象移出名单后，转为自动登记
         respondent.setSource(SurveyRespondentSourceEnum.AUTO.getSource());
 
         // 调用，并断言异常
-        assertServiceException(() -> shareService.getForm(shareToken, USER_AGENT), SHARE_IDENTITY_INVALID);
+        assertServiceException(() -> shareService.getForm(shareToken, USER_AGENT, deviceId), SHARE_IDENTITY_INVALID);
 
         // mock 方法：移出名单后，使用相同凭证重新加入
         mockRespondent(survey, 2L, "1001");
 
         // 调用，并断言异常：属于新的对象，需要重新验证
-        assertServiceException(() -> shareService.getForm(shareToken, USER_AGENT), SHARE_IDENTITY_INVALID);
+        assertServiceException(() -> shareService.getForm(shareToken, USER_AGENT, deviceId), SHARE_IDENTITY_INVALID);
 
         // mock 方法：已删除
         when(respondentService.getRespondentByExtKey(eq(survey.getId()), eq("1001"))).thenReturn(null);
@@ -880,20 +892,20 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         updateSurvey(new SurveyDO().setId(survey.getId()).setStatus(SurveyStatusEnum.PAUSED.getStatus()));
 
         // 调用，并断言异常
-        assertServiceException(() -> shareService.getForm(shareToken, USER_AGENT), SHARE_NOT_OPEN, "问卷已暂停收集");
+        assertServiceException(() -> shareService.getForm(shareToken, USER_AGENT, deviceId), SHARE_NOT_OPEN, "问卷已暂停收集");
 
         // mock 方法：租户停用
         doThrow(new ServiceException(1, "租户已停用")).when(tenantCommonApi).validateTenant(eq(OTHER_TENANT_ID));
 
         // 调用，并断言异常
-        assertServiceException(() -> shareService.getForm(shareToken, USER_AGENT), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.getForm(shareToken, USER_AGENT, deviceId), SHARE_CODE_INVALID);
         doNothing().when(tenantCommonApi).validateTenant(eq(OTHER_TENANT_ID));
 
         // mock 数据：移入回收站
         updateSurvey(new SurveyDO().setId(survey.getId()).setStatus(SurveyStatusEnum.RECYCLED.getStatus()));
 
         // 调用，并断言异常
-        assertServiceException(() -> shareService.getForm(shareToken, USER_AGENT), SHARE_CODE_INVALID);
+        assertServiceException(() -> shareService.getForm(shareToken, USER_AGENT, deviceId), SHARE_CODE_INVALID);
     }
 
     @Test
@@ -905,7 +917,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         when(versionService.getSchema(any(), any())).thenReturn(schema);
 
         // 调用，并断言异常
-        assertServiceException(() -> shareService.getForm(verifySurvey(survey, null), USER_AGENT), SHARE_QUESTION_NOT_SUPPORTED);
+        assertServiceException(() -> shareService.getForm(verifySurvey(survey, null), USER_AGENT, deviceId), SHARE_QUESTION_NOT_SUPPORTED);
     }
 
     @Test
@@ -981,9 +993,76 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         reqVO.setQuestionKey("q_upload");
 
         // 调用
-        shareService.uploadFile(verifySurvey(survey, null), reqVO);
+        shareService.uploadFile(verifySurvey(survey, null), reqVO, ip);
         // 断言：按打开表单时的版本校验附件
         verify(answerUpdateService).uploadFile(any(), eq(VERSION), eq("q_upload"), any());
+    }
+
+    @Test
+    public void testUploadFile_ipRateLimited() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        SurveyDO otherSurvey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        // 准备参数
+        String shareToken = verifySurvey(survey, null);
+
+        // 调用：单 IP 每分钟 10 次
+        for (int i = 0; i < 10; i++) {
+            shareService.uploadFile(shareToken, new SurveyShareUploadReqVO(), ip);
+        }
+        // 调用，并断言异常：达到上限，重新换取凭证也不能绕过
+        assertServiceException(() -> shareService.uploadFile(shareToken, new SurveyShareUploadReqVO(), ip), SHARE_RATE_LIMITED);
+        assertServiceException(() -> shareService.uploadFile(verifySurvey(survey, null), new SurveyShareUploadReqVO(), ip),
+                SHARE_RATE_LIMITED);
+        verify(answerUpdateService, times(10)).uploadFile(any(), any(), any(), any());
+
+        // 调用：其它 IP、其它问卷不受影响
+        shareService.uploadFile(shareToken, new SurveyShareUploadReqVO(), randomIp());
+        shareService.uploadFile(verifySurvey(otherSurvey, null), new SurveyShareUploadReqVO(), ip);
+        // 断言
+        verify(answerUpdateService, times(12)).uploadFile(any(), any(), any(), any());
+    }
+
+    @Test
+    public void testUploadFile_surveyRateLimited() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        // 准备参数
+        String shareToken = verifySurvey(survey, null);
+
+        // 调用：单个问卷每分钟 60 次
+        for (int i = 0; i < 60; i++) {
+            shareService.uploadFile(shareToken, new SurveyShareUploadReqVO(), "192.168.1." + i);
+        }
+        // 调用，并断言异常：更换 IP 也不能绕过
+        assertServiceException(() -> shareService.uploadFile(shareToken, new SurveyShareUploadReqVO(), "192.168.2.1"),
+                SHARE_RATE_LIMITED);
+        verify(answerUpdateService, times(60)).uploadFile(any(), any(), any(), any());
+    }
+
+    @Test
+    public void testGetForm_elapsedDuration() {
+        // mock 数据：没有计时要求、设置了答题限时
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        SurveyDO limitSurvey = createSurvey(buildSurvey(new SurveyDO.Collect().setAnswerTimeLimit(30)));
+
+        // 调用，并断言：没有计时要求时不记录
+        assertNull(shareService.getForm(verifySurvey(survey, null), USER_AGENT, deviceId).getElapsedDuration());
+
+        // mock 数据：同一设备在 60 秒前打开过
+        answerOpenTimeRedisDAO.setIfAbsent(limitSurvey.getId(), "d:" + deviceId,
+                LocalDateTime.now().minusSeconds(60), Duration.ofMinutes(1));
+
+        // 调用，并断言：重新验证、重复打开都不会重新计时
+        for (int i = 0; i < 2; i++) {
+            Integer elapsedDuration = shareService.getForm(verifySurvey(limitSurvey, null), USER_AGENT, deviceId)
+                    .getElapsedDuration();
+            assertTrue(elapsedDuration >= 60 && elapsedDuration < 120, elapsedDuration::toString);
+        }
+        // 调用，并断言：其它设备、无法识别设备
+        assertTrue(shareService.getForm(verifySurvey(limitSurvey, null), USER_AGENT, IdUtil.fastSimpleUUID())
+                .getElapsedDuration() < 60);
+        assertNull(shareService.getForm(verifySurvey(limitSurvey, null), USER_AGENT, null).getElapsedDuration());
     }
 
     @Test
@@ -1085,7 +1164,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用
         shareService.saveDraft(shareToken, buildDraftReqVO());
         // 断言：换设备后，用相同的身份恢复
-        SurveyFormRespVO respVO = shareService.getForm(verifyRespondent(survey, "1001"), USER_AGENT);
+        SurveyFormRespVO respVO = shareService.getForm(verifyRespondent(survey, "1001"), USER_AGENT, deviceId);
         assertTrue(respVO.getTempSaveEnabled());
         assertEquals(SurveyDraftSourceEnum.DRAFT.getSource(), respVO.getDraftSource());
         assertEquals(map("q_name", "张三"), respVO.getDraftAnswers());
@@ -1094,7 +1173,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用
         shareService.deleteDraft(shareToken);
         // 断言
-        assertNull(shareService.getForm(shareToken, USER_AGENT).getDraftSource());
+        assertNull(shareService.getForm(shareToken, USER_AGENT, deviceId).getDraftSource());
     }
 
     @Test
@@ -1109,7 +1188,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         assertServiceException(() -> shareService.saveDraft(shareToken, buildDraftReqVO()), SHARE_DRAFT_DISABLED);
 
         // 调用，并断言：表单不展示暂存
-        assertFalse(shareService.getForm(shareToken, USER_AGENT).getTempSaveEnabled());
+        assertFalse(shareService.getForm(shareToken, USER_AGENT, deviceId).getTempSaveEnabled());
     }
 
     @Test
@@ -1751,6 +1830,34 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
                 SHARE_QUERY_UPDATE_FORBIDDEN);
         // 断言：答卷没有被修改
         assertAnswerNotUpdated();
+    }
+
+    @Test
+    public void testUpdateQueryAnswer_randomNumber() {
+        // mock 数据：q_code 仅选「甲」时显示，已提交的答卷选了乙，没有编号
+        createShareQuery();
+        when(versionService.getSchema(any(), any())).thenAnswer(invocation -> {
+            SurveySchema schema = buildSchema();
+            schema.getQuestions().add(question("q_code", "random_number", "编号").setProps(map("prefix", "BM-")));
+            schema.getLogicRules().get(0).setTargets(Arrays.asList("q_extra", "q_code"));
+            return schema;
+        });
+
+        // 调用：修改其它答案，编号仍隐藏
+        shareService.updateQueryAnswer(verifyQuery(), buildUpdateReqVO("q_radio", choice("b")), ip);
+        // 断言
+        assertNull(getAnswer().getAnswers().get("q_code"));
+
+        // 调用：由乙改为甲
+        shareService.updateQueryAnswer(verifyQuery(), buildUpdateReqVO("q_radio", choice("a")), ip);
+        // 断言：编号变为可见，补充生成
+        String code = (String) getAnswer().getAnswers().get("q_code");
+        assertTrue(StrUtil.startWith(code, "BM-"), code);
+
+        // 调用：再次修改
+        shareService.updateQueryAnswer(verifyQuery(), buildUpdateReqVO("q_radio", choice("a")), ip);
+        // 断言：保留已生成的编号
+        assertEquals(code, getAnswer().getAnswers().get("q_code"));
     }
 
     @Test

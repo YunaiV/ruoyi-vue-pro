@@ -342,7 +342,8 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
     }
 
     @Override
-    @Cacheable(cacheNames = "survey:vote_stat#10s", key = "#surveyId + ':' + #questionKeys.hashCode()")
+    // 结果的顺序与 questionKeys 一致，因此按传入顺序拼接；不使用 hashCode，避免不同题目碰撞后返回错误的票数
+    @Cacheable(cacheNames = "survey:vote_stat#10s", key = "#surveyId + ':' + T(String).join(',', #questionKeys)")
     public List<SurveyQuestionStatRespVO> getVoteStatList(Long surveyId, List<String> questionKeys) {
         Map<String, SurveyMergedQuestionRespBO> questionMap = versionService.getMergedQuestionMap(surveyId);
         List<SurveyMergedQuestionRespBO> questions = filterList(convertList(new LinkedHashSet<>(questionKeys), questionMap::get),

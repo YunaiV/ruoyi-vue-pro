@@ -71,8 +71,12 @@ import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.serializer.RedisSerializer;
+import org.springframework.expression.Expression;
+import org.springframework.expression.spel.standard.SpelExpressionParser;
+import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.io.ByteArrayInputStream;
@@ -723,6 +727,26 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
         assertEquals(0L, stats.get(0).getAnswerCount());
         assertTrue(CollUtil.isNotEmpty(stats.get(0).getOptions()));
         stats.get(0).getOptions().forEach(option -> assertEquals(0L, option.getCount()));
+    }
+
+    @Test
+    public void testGetVoteStatList_cacheKey() throws Exception {
+        // 准备参数：哈希值相同的两组题目
+        List<String> questionKeys = Collections.singletonList("q_Aa");
+        List<String> collisionKeys = Collections.singletonList("q_BB");
+        assertEquals(questionKeys.hashCode(), collisionKeys.hashCode());
+        Expression expression = new SpelExpressionParser().parseExpression(SurveyStatisticsServiceImpl.class
+                .getMethod("getVoteStatList", Long.class, List.class).getAnnotation(Cacheable.class).key());
+
+        // 调用，并断言：缓存键不会碰撞
+        StandardEvaluationContext context = new StandardEvaluationContext();
+        context.setVariable("surveyId", SURVEY_ID);
+        context.setVariable("questionKeys", questionKeys);
+        assertEquals(SURVEY_ID + ":q_Aa", expression.getValue(context));
+        context.setVariable("questionKeys", collisionKeys);
+        assertEquals(SURVEY_ID + ":q_BB", expression.getValue(context));
+        context.setVariable("questionKeys", Arrays.asList("q_1", "q_2"));
+        assertEquals(SURVEY_ID + ":q_1,q_2", expression.getValue(context));
     }
 
     @Test

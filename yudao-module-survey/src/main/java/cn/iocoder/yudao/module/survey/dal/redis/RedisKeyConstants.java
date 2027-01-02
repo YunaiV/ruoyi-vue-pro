@@ -35,11 +35,11 @@ public interface RedisKeyConstants {
     String WECHAT_LIMIT = "survey:wechat_limit:%d:%d:%s:%s";
 
     /**
-     * 访问密码、查询密码、数据同步 API 密钥、公开统计报表密码等凭证的校验失败次数
+     * 访问密码、查询密码、数据同步 API 密钥、公开统计报表密码等凭证的校验失败次数，以及发送短信、上传附件的次数
      *
      * KEY 格式：survey:share_fail:{scene}:{对象}
      * VALUE 数据类型：String 次数
-     * 过期时间：由场景决定，单个对象为 15 分钟，整个查询页为 1 小时
+     * 过期时间：由场景决定，校验凭证与发送短信为 15 分钟，上传附件为 1 分钟
      */
     String SHARE_FAIL = "survey:share_fail:%s:%s";
 
@@ -69,6 +69,24 @@ public interface RedisKeyConstants {
      * 过期时间：7 天，每次暂存重新计算
      */
     String ANSWER_DRAFT = "survey:answer_draft:%d:%s";
+
+    /**
+     * 填写人首次打开表单的时间，用于在服务端确认作答用时；仅问卷设置了答题限时或最短答题时长时记录
+     *
+     * KEY 格式：survey:answer_open_time:{surveyId}:{填写人标识}，标识为 u:{userId}、r:{respondentId}、w:{openid 摘要} 或 d:{deviceId}
+     * VALUE 数据类型：String 毫秒时间戳
+     * 过期时间：24 小时加上答题限时，重复打开不续期；提交成功后删除
+     */
+    String ANSWER_OPEN_TIME = "survey:answer_open_time:%d:%s";
+
+    /**
+     * 单个问卷累计上传的附件大小
+     *
+     * KEY 格式：survey:upload_size:{surveyId}
+     * VALUE 数据类型：String 字节数
+     * 过期时间：不过期，彻底删除问卷时删除
+     */
+    String UPLOAD_SIZE = "survey:upload_size:%d";
 
     /**
      * 外部接口返回的题目选项

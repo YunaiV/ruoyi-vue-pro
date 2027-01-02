@@ -12,12 +12,15 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyUploadRes
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
+import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyEvaluateResult;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyExportExcelRespBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
 import jakarta.validation.Valid;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Collection;
+import java.util.Map;
 import java.util.function.Function;
 
 /**
@@ -138,7 +141,17 @@ public interface SurveyAnswerUpdateService {
     // ========== 填报 ==========
 
     /**
-     * 上传附件；调用前需完成身份校验
+     * 打开填报表单时，记录填写人的首次打开时间，提交时据此确认作答用时；重复打开不会重新计时，提交成功后清除
+     * <p>
+     * 调用前需完成身份校验
+     *
+     * @param submitBO 填写信息，只使用问卷与身份；身份须与提交时一致
+     * @return 从首次打开开始计算的已用时，单位：秒；没有设置答题限时与最短答题时长，或无法识别填写人时返回空
+     */
+    Integer openAnswerForm(SurveySubmitReqBO submitBO);
+
+    /**
+     * 上传附件；调用前需完成身份校验，累计大小超过单个问卷的上限时抛出异常
      *
      * @param survey 问卷
      * @param version 打开表单时的版本号；为空时按当前线上版本校验
@@ -194,5 +207,17 @@ public interface SurveyAnswerUpdateService {
      * @param function 修改逻辑；入参为最新的答卷，返回需要更新的答案与得分
      */
     void updateAnswer(Long surveyId, Long id, Function<SurveyAnswerDO, SurveyAnswerDO> function);
+
+    /**
+     * 为可见、且还没有编号的随机编号题生成编号，直接写入传入的答案；用于修改答卷后才显示的题目
+     * <p>
+     * 须在 {@link #updateAnswer(Long, Long, Function)} 的修改逻辑中调用，此时问卷已锁定，并发时不会生成相同编号
+     *
+     * @param surveyId 问卷编号
+     * @param schema 答卷所属版本的内容
+     * @param result 修改后的逻辑计算结果
+     * @param answers 修改后的答案
+     */
+    void fillRandomNumbers(Long surveyId, SurveySchema schema, SurveyEvaluateResult result, Map<String, Object> answers);
 
 }

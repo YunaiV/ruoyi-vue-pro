@@ -55,7 +55,9 @@ import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyRespondentMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyVersionMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.webhook.SurveyWebhookLogMapper;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerOpenTimeRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyUploadSizeRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.survey.SurveyHttpOptionRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
@@ -120,6 +122,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import reactor.core.publisher.Flux;
 
 import javax.sql.DataSource;
@@ -152,7 +155,7 @@ import static org.mockito.Mockito.*;
 @Import({SurveyServiceImpl.class, SurveyPermissionServiceImpl.class, SurveyGroupServiceImpl.class,
         SurveyVersionServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyRespondentServiceImpl.class,
         SurveyAnswerQueryServiceImpl.class, SurveyAnswerUpdateServiceImpl.class, SurveyWebhookLogServiceImpl.class,
-        SurveySensitiveWordServiceImpl.class,
+        SurveySensitiveWordServiceImpl.class, SurveyAnswerOpenTimeRedisDAO.class, SurveyUploadSizeRedisDAO.class,
         SurveyAnswerDraftRedisDAO.class, SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class,
         SurveyOptionSourceServiceImpl.class})
 @ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，连表查询按返回类型映射时需要
@@ -955,7 +958,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用
         surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("新标题")
-                .setDescription("<b>说明</b><script>alert(1)</script>").setContent(schema), OWNER_ID);
+                .setDescription("<b>说明</b><script>alert(1)</script>").setContent(schema).setDraftRevision(0), OWNER_ID);
         // 断言
         SurveyDO survey = surveyMapper.selectById(id);
         assertEquals("新标题", survey.getTitle());
@@ -982,10 +985,65 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals("第二次", survey.getTitle());
         assertEquals(schema, survey.getContent());
 
-        // 调用，并断言：没有传入修订号时不校验，仍加 1
-        assertEquals(3, surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("第三次")
-                .setContent(schema), OWNER_ID));
+        // 调用，并断言异常：接口必须传入修订号，避免旧页面不经校验就覆盖
+        assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(
+                new SurveyDraftSaveReqVO().setId(id).setTitle("第三次").setContent(schema)));
+    }
+
+    @Test
+    public void testSaveDraft_surveyUpdated() {
+        // mock 数据：设计器打开修订号 0 的草稿后，标题、说明、匿名在列表中被修改
+        Long id = createSurvey(buildSurvey());
+        surveyService.updateSurvey(buildUpdateReqVO(id).setTitle("列表改的标题"), OWNER_ID);
+
+        // 调用，并断言异常：设计器的自动保存不能覆盖列表的修改
+        assertServiceException(() -> surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("设计器的标题")
+                .setContent(buildSchema()).setDraftRevision(0), OWNER_ID), SURVEY_DRAFT_CONFLICT);
+        // 断言
+        SurveyDO survey = surveyMapper.selectById(id);
+        assertEquals("列表改的标题", survey.getTitle());
+        assertEquals(1, survey.getDraftRevision());
+
+        // 调用，并断言：说明、匿名变化时，同样递增修订号
+        surveyService.updateSurvey(buildUpdateReqVO(id).setTitle("列表改的标题").setDescription("新说明"), OWNER_ID);
+        assertEquals(2, surveyMapper.selectById(id).getDraftRevision());
+        surveyService.updateSurvey(buildUpdateReqVO(id).setTitle("列表改的标题").setDescription("新说明")
+                .setAnonymous(true), OWNER_ID);
         assertEquals(3, surveyMapper.selectById(id).getDraftRevision());
+    }
+
+    @Test
+    public void testUpdateSurvey_draftRevision() {
+        // mock 数据：修订号 0 的草稿已被设计器修改
+        Long id = createSurvey(buildSurvey());
+        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("设计器的标题")
+                .setContent(buildSchema()).setDraftRevision(0), OWNER_ID);
+
+        // 调用，并断言异常：编辑弹窗打开时的修订号已过期
+        assertServiceException(() -> surveyService.updateSurvey(buildUpdateReqVO(id).setTitle("列表改的标题")
+                .setDraftRevision(0), OWNER_ID), SURVEY_DRAFT_CONFLICT);
+        // 断言
+        assertEquals("设计器的标题", surveyMapper.selectById(id).getTitle());
+
+        // 调用，并断言：修订号一致时保存，并加 1
+        surveyService.updateSurvey(buildUpdateReqVO(id).setTitle("列表改的标题").setDraftRevision(1), OWNER_ID);
+        assertEquals("列表改的标题", surveyMapper.selectById(id).getTitle());
+        assertEquals(2, surveyMapper.selectById(id).getDraftRevision());
+    }
+
+    @Test
+    public void testUpdateSurvey_draftNotChanged() {
+        // mock 数据
+        Long id = createSurvey(buildSurvey());
+        surveyService.updateSurvey(buildUpdateReqVO(id), OWNER_ID);
+        Integer draftRevision = surveyMapper.selectById(id).getDraftRevision();
+
+        // 调用：只修改标签
+        surveyService.updateSurvey(buildUpdateReqVO(id).setTags(Collections.singletonList("新标签")), OWNER_ID);
+        // 断言：不影响已打开的设计器
+        SurveyDO survey = surveyMapper.selectById(id);
+        assertEquals(Collections.singletonList("新标签"), survey.getTags());
+        assertEquals(draftRevision, survey.getDraftRevision());
     }
 
     @Test
@@ -1035,9 +1093,9 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("标题")
-                .setContent(conditionSchema), OWNER_ID), SURVEY_CONTENT_INVALID, "存在空的逻辑条件");
+                .setContent(conditionSchema).setDraftRevision(0), OWNER_ID), SURVEY_CONTENT_INVALID, "存在空的逻辑条件");
         assertServiceException(() -> surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("标题")
-                .setContent(itemSchema), OWNER_ID), SURVEY_CONTENT_INVALID, "存在空的计分题目");
+                .setContent(itemSchema).setDraftRevision(0), OWNER_ID), SURVEY_CONTENT_INVALID, "存在空的计分题目");
         // 断言：草稿没有变化
         assertEquals("满意度调查", surveyMapper.selectById(id).getTitle());
     }
@@ -1051,7 +1109,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id)
-                .setTitle("标题").setContent(buildSchema()), OTHER_USER_ID), SURVEY_NO_PERMISSION);
+                .setTitle("标题").setContent(buildSchema()).setDraftRevision(0), OTHER_USER_ID), SURVEY_NO_PERMISSION);
     }
 
     @Test
@@ -1072,7 +1130,8 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用：修改草稿后再次发布
         SurveySchema schema = buildSchema();
         schema.getQuestions().get(1).setTitle("修改后的标题");
-        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("第二版").setContent(schema), OWNER_ID);
+        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("第二版").setContent(schema)
+                .setDraftRevision(0), OWNER_ID);
         Integer second = surveyService.publish(id, null, OWNER_ID);
         // 断言：版本号递增，旧版本保持不变
         assertEquals(2, second);
@@ -1092,7 +1151,8 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setOptions(Collections.singletonList(new SurveyOption().setKey("0").setLabel("否"))));
 
         // 调用：保存草稿
-        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("字典").setContent(schema), OWNER_ID);
+        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("字典").setContent(schema)
+                .setDraftRevision(0), OWNER_ID);
         // 断言：不保存字典的选项
         SurveyQuestion question = CollUtil.getLast(surveyMapper.selectById(id).getContent().getQuestions());
         assertEquals("survey_level", question.getOptionDictType());
@@ -1118,6 +1178,43 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testPublish_optionSourceOutsideTransaction() {
+        // mock 数据：题目绑定动态选项
+        SurveySchema schema = buildSchema();
+        schema.getQuestions().add(new SurveyQuestion().setKey("q_dict").setType("radio").setTitle("字典")
+                .setOptionSource("dict").setOptionDictType("survey_level"));
+        Long id = createSurvey(buildSurvey().setContent(schema));
+        // mock 方法：记录获取动态选项时是否处于事务中
+        List<Boolean> transactionActives = new ArrayList<>();
+        when(dictDataApi.getDictDataList(eq("survey_level"))).thenAnswer(invocation -> {
+            transactionActives.add(TransactionSynchronizationManager.isActualTransactionActive());
+            return Collections.singletonList(buildDictData("0", "否", true));
+        });
+
+        // 调用
+        assertEquals(1, surveyService.publish(id, null, OWNER_ID));
+        // 断言：全部在事务外获取
+        assertFalse(transactionActives.isEmpty());
+        assertFalse(transactionActives.contains(true));
+    }
+
+    @Test
+    public void testPublish_settingChangedDuringCheck() {
+        // mock 数据：读取问卷后，他人改为密码访问，但没有设置密码；投放设置不影响草稿修订号
+        Long id = createSurvey(buildSurvey());
+        SurveyDO oldSurvey = surveyMapper.selectById(id);
+        surveyMapper.updateById(new SurveyDO().setId(id).setAccessMode(SurveyAccessModeEnum.PASSWORD.getMode()));
+        // mock 方法：返回修改前读取的问卷
+        doReturn(oldSurvey).when(permissionService).validateSurveyWritable(id, OWNER_ID);
+
+        // 调用，并断言异常：事务内使用最新的投放设置复核
+        assertServiceException(() -> surveyService.publish(id, null, OWNER_ID),
+                SURVEY_PUBLISH_CHECK_FAIL, "已选择密码访问，请设置访问密码");
+        // 断言：没有产生版本
+        assertEquals(0, versionMapper.selectCount(SurveyVersionDO::getSurveyId, id));
+    }
+
+    @Test
     public void testPublish_shuffle() {
         // mock 数据
         Long id = createSurvey(buildSurvey());
@@ -1127,13 +1224,15 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         schema.getQuestions().get(0).setProps(Collections.singletonMap("shuffleOptions", true));
 
         // 调用：保存草稿
-        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("随机排序").setContent(schema), OWNER_ID);
+        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("随机排序").setContent(schema)
+                .setDraftRevision(0), OWNER_ID);
         // 断言：设置保留，题目与选项仍按原顺序存储
         assertEquals(schema, surveyMapper.selectById(id).getContent());
 
         // 调用：发布，再关闭草稿的随机排序
         Integer version = surveyService.publish(id, null, OWNER_ID);
-        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("随机排序").setContent(buildSchema()), OWNER_ID);
+        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("随机排序").setContent(buildSchema())
+                .setDraftRevision(1), OWNER_ID);
         // 断言：版本快照不受草稿影响
         SurveySchema content = getVersion(id, version).getContent();
         assertEquals(schema, content);
@@ -1200,7 +1299,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         Long id = createSurvey(buildSurvey());
         SurveyDO oldSurvey = surveyMapper.selectById(id);
         surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("他人的标题")
-                .setContent(buildSchema()), OWNER_ID);
+                .setContent(buildSchema()).setDraftRevision(0), OWNER_ID);
         // mock 方法：返回修改前读取的问卷
         doReturn(oldSurvey).when(permissionService).validateSurveyWritable(id, OWNER_ID);
 
@@ -1374,7 +1473,8 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         surveyService.publish(id, null, OWNER_ID);
         SurveySchema schema = buildSchema().setLogicRules(Collections.emptyList());
         schema.getQuestions().set(0, new SurveyQuestion().setKey("q_1").setType("input_number").setTitle("人数"));
-        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("标题").setContent(schema), OWNER_ID);
+        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("标题").setContent(schema)
+                .setDraftRevision(0), OWNER_ID);
 
         // 调用
         List<SurveyPublishCheckRespVO> errors = surveyService.checkPublish(id, OWNER_ID);
@@ -1391,7 +1491,8 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         Integer version = surveyService.publish(id, null, OWNER_ID);
         SurveySchema schema = buildSchema();
         schema.getQuestions().get(0).setTitle("修改后");
-        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("修改后").setContent(schema), OWNER_ID);
+        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("修改后").setContent(schema)
+                .setDraftRevision(0), OWNER_ID);
 
         // 调用，并断言异常：版本不存在
         assertServiceException(() -> surveyService.restoreDraft(id, version + 1, null, OWNER_ID), VERSION_NOT_EXISTS);
@@ -1665,7 +1766,8 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         schema.getQuestions().get(1).setTitle("是否参与过刷单");
 
         // 调用：保存草稿不受影响
-        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("满意度调查").setContent(schema), OWNER_ID);
+        surveyService.saveDraft(new SurveyDraftSaveReqVO().setId(id).setTitle("满意度调查").setContent(schema)
+                .setDraftRevision(0), OWNER_ID);
         // 断言
         assertEquals("是否参与过刷单", surveyMapper.selectById(id).getContent().getQuestions().get(1).getTitle());
 
@@ -2543,6 +2645,104 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         // 断言：开关与密码不被覆盖
         assertTrue(getSurvey().getCollect().getReportShareEnabled());
         assertEquals("report-pwd", getSurvey().getCollect().getReportSharePassword());
+    }
+
+    @Test
+    public void testUpdateCollect_concurrently() throws Exception {
+        // mock 数据：已发布，并已回收 5 份答卷
+        createSettingSurvey();
+
+        for (int i = 0; i < 5; i++) {
+            // 准备参数：三个分区都保存在 collect 中
+            SurveySettingUpdateCollectReqVO collectReqVO = buildCollectReqVO(
+                    new SurveyDO.Collect().setClosedMessage("安排 " + i));
+            SurveySettingUpdateSyncApiReqVO syncApiReqVO = new SurveySettingUpdateSyncApiReqVO()
+                    .setSurveyId(settingSurvey.getId()).setEnabled(i % 2 == 0);
+            SurveySettingUpdateReportShareReqVO reportShareReqVO = new SurveySettingUpdateReportShareReqVO()
+                    .setSurveyId(settingSurvey.getId()).setEnabled(true).setPassword("report-" + i);
+
+            // 调用：同时修改
+            List<Runnable> tasks = Arrays.asList(() -> surveyService.updateCollect(collectReqVO, OWNER_ID),
+                    () -> surveyService.updateSyncApi(syncApiReqVO, OWNER_ID),
+                    () -> surveyService.updateReportShare(reportShareReqVO, OWNER_ID));
+            List<Throwable> errors = SurveySubmitTestData.runConcurrently(tasks.size(), index -> tasks.get(index).run());
+            // 断言：互不覆盖
+            assertTrue(errors.isEmpty(), errors::toString);
+            SurveyDO.Collect collect = getSurvey().getCollect();
+            assertEquals("安排 " + i, collect.getClosedMessage());
+            assertEquals(i % 2 == 0, collect.getSyncApiEnabled());
+            assertEquals("report-" + i, collect.getReportSharePassword());
+        }
+    }
+
+    @Test
+    public void testUpdateSetting_passwordTooShort() {
+        // mock 数据：已发布，并已回收 5 份答卷
+        createSettingSurvey();
+        // 准备参数
+        String reason = "密码长度不能少于 4 位";
+        SurveySettingUpdateCollectReqVO collectReqVO = buildCollectReqVO(new SurveyDO.Collect().setPassword("123"));
+        SurveySettingUpdateReportShareReqVO reportShareReqVO = new SurveySettingUpdateReportShareReqVO()
+                .setSurveyId(settingSurvey.getId()).setEnabled(true).setPassword("123");
+        SurveySettingUpdateShareQueriesReqVO.ShareQuery item = toShareQueryItem(
+                buildShareQuery(null, "查询", "q_name", 1)).setPassword("123");
+
+        // 调用，并断言异常：访问密码、公开报表密码、公开查询密码
+        assertServiceException(() -> surveyService.updateCollect(collectReqVO, OWNER_ID), SETTING_INVALID, reason);
+        assertServiceException(() -> surveyService.updateReportShare(reportShareReqVO, OWNER_ID), SETTING_INVALID, reason);
+        assertServiceException(() -> surveyService.updateShareQueries(buildShareQueriesReqVO(item), OWNER_ID),
+                SETTING_INVALID, reason);
+
+        // 调用：刚好 4 位
+        collectReqVO.getCollect().setPassword("1234");
+        surveyService.updateCollect(collectReqVO, OWNER_ID);
+        surveyService.updateReportShare(reportShareReqVO.setPassword("1234"), OWNER_ID);
+        surveyService.updateShareQueries(buildShareQueriesReqVO(item.setPassword("1234")), OWNER_ID);
+        // 断言
+        assertEquals("1234", getSurvey().getCollect().getPassword());
+        assertEquals("1234", getSurvey().getCollect().getReportSharePassword());
+        assertEquals("1234", getSurvey().getShareQueries().get(0).getPassword());
+    }
+
+    @Test
+    public void testUpdateReportShare_oldShortPassword() {
+        // mock 数据：规则上线前保存的短密码
+        createSettingSurvey();
+        surveyMapper.updateById(new SurveyDO().setId(settingSurvey.getId())
+                .setCollect(new SurveyDO.Collect().setReportShareEnabled(true).setReportSharePassword("123")));
+
+        // 调用：密码不变，只关闭报表
+        surveyService.updateReportShare(new SurveySettingUpdateReportShareReqVO()
+                .setSurveyId(settingSurvey.getId()).setEnabled(false).setPassword("123"), OWNER_ID);
+        // 断言
+        assertFalse(getSurvey().getCollect().getReportShareEnabled());
+        assertEquals("123", getSurvey().getCollect().getReportSharePassword());
+    }
+
+    @Test
+    public void testUpdateWebhooks_privateAddress() {
+        // mock 数据：已发布，并已回收 5 份答卷
+        createSettingSurvey();
+        // 准备参数
+        SurveySettingUpdateWebhooksReqVO reqVO = buildWebhooksReqVO(buildWebhookItem().setUrl("http://10.0.0.8/hook"));
+
+        // 调用，并断言异常：默认不能推送到内网
+        assertServiceException(() -> surveyService.updateWebhooks(reqVO, OWNER_ID),
+                WEBHOOK_URL_INVALID, "不能指向内网或本机地址");
+
+        // mock 方法：允许推送到企业内网
+        surveyProperties.setWebhookAllowPrivateAddress(true);
+        try {
+            // 调用，并断言
+            surveyService.updateWebhooks(reqVO, OWNER_ID);
+            assertEquals("http://10.0.0.8/hook", getSurvey().getWebhooks().get(0).getUrl());
+            // 调用，并断言异常：云元数据地址始终禁止
+            reqVO.getWebhooks().get(0).setUrl("http://169.254.169.254/latest");
+            assertServiceException(() -> surveyService.updateWebhooks(reqVO, OWNER_ID),
+                    WEBHOOK_URL_INVALID, "不能指向内网或本机地址");
+        } finally {
+            surveyProperties.setWebhookAllowPrivateAddress(false);
+        }
     }
 
     @Test

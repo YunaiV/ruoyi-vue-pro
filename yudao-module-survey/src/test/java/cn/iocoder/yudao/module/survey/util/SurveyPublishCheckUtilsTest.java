@@ -5,7 +5,9 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.framework.engine.core.check.SurveyCheckItem;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationConfig;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationDimension;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationItem;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationLevel;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyHttpOptionConfig;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyLogicCondition;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyLogicRule;
@@ -57,6 +59,41 @@ public class SurveyPublishCheckUtilsTest {
                 new SurveyCheckItem().setCode("E11").setTarget("survey").setMessage("问卷说明包含敏感词：兼职日结"),
                 new SurveyCheckItem().setCode("E11").setTarget("setting").setMessage("收集设置中的感谢语包含敏感词：博彩"),
                 new SurveyCheckItem().setCode("E11").setTarget("setting").setMessage("收集设置中的微信分享文案包含敏感词：刷单、博彩")), items);
+    }
+
+    @Test
+    public void testCheck_sensitiveWordCollect() {
+        // 准备参数
+        SurveyDO survey = SurveyTestData.buildSurvey().setCollect(new SurveyDO.Collect()
+                .setClosedMessage("<p>博彩</p>").setSubmitConfirmMessage("确认刷单吗"));
+
+        // 调用，并断言
+        assertEquals(Arrays.asList(
+                new SurveyCheckItem().setCode("E11").setTarget("setting").setMessage("收集设置中的关闭提示包含敏感词：博彩"),
+                new SurveyCheckItem().setCode("E11").setTarget("setting").setMessage("收集设置中的提交确认提示包含敏感词：刷单")),
+                check(survey));
+    }
+
+    @Test
+    public void testCheck_sensitiveWordEvaluation() {
+        // 准备参数：总分与维度的等级
+        SurveyEvaluationLevel level = new SurveyEvaluationLevel().setKey("lv_1").setName("刷单").setDescription("正常");
+        SurveyEvaluationLevel dimensionLevel = new SurveyEvaluationLevel().setKey("lv_2").setName("正常")
+                .setDescription("<p>博彩</p>");
+        SurveyEvaluationConfig evaluation = new SurveyEvaluationConfig().setEnabled(true)
+                .setLevels(Collections.singletonList(level)).setDimensions(Collections.singletonList(
+                        new SurveyEvaluationDimension().setKey("d_1").setName("兼职日结")
+                                .setLevels(Collections.singletonList(dimensionLevel))));
+        SurveyDO survey = SurveyTestData.buildSurvey();
+        survey.getContent().setEvaluation(evaluation);
+
+        // 调用，并断言
+        assertEquals(Collections.singletonList(new SurveyCheckItem().setCode("E11").setTarget("evaluation")
+                .setMessage("测评的维度或等级包含敏感词：兼职日结、刷单、博彩")), check(survey));
+
+        // 调用，并断言：没有开启测评时不检查
+        evaluation.setEnabled(false);
+        assertTrue(check(survey).isEmpty());
     }
 
     @Test

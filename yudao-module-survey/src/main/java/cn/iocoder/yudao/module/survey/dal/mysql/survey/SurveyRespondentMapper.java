@@ -7,12 +7,15 @@ import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.respondent.SurveyRespondentPageReqVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentFillStatusEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyRespondentTypeEnum;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+
+import static cn.iocoder.yudao.module.survey.util.SurveyRespondentUtils.WECHAT_KEY_PREFIX;
 
 /**
  * 问卷填报对象 Mapper
@@ -45,6 +48,9 @@ public interface SurveyRespondentMapper extends BaseMapperX<SurveyRespondentDO> 
                 .eq(SurveyRespondentDO::getType, reqVO.getType())
                 .eqIfPresent(SurveyRespondentDO::getSource, source)
                 .inIfPresent(SurveyRespondentDO::getUserId, userIds);
+        // 微信用户的历史数据，类型为外部白名单，需要排除
+        wrapper.notLikeRight(SurveyRespondentTypeEnum.EXTERNAL.getType().equals(reqVO.getType()),
+                SurveyRespondentDO::getExtKey, WECHAT_KEY_PREFIX);
         if (reqVO.getFilled() != null) {
             wrapper.gt(reqVO.getFilled(), SurveyRespondentDO::getSubmitCount, 0)
                     .eq(!reqVO.getFilled(), SurveyRespondentDO::getSubmitCount, 0);

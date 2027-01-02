@@ -181,6 +181,19 @@ public class SurveyShareServiceImpl implements SurveyShareService {
      */
     private static final Duration SMS_IP_LIMIT_DURATION = Duration.ofMinutes(15);
 
+    /**
+     * 单 IP 对单个问卷的附件上传上限
+     */
+    private static final int UPLOAD_IP_MAX_COUNT = 10;
+    /**
+     * 单个问卷的附件上传上限
+     */
+    private static final int UPLOAD_SURVEY_MAX_COUNT = 60;
+    /**
+     * 附件上传次数的统计时长；达到上限后，到期前不能再上传
+     */
+    private static final Duration UPLOAD_LIMIT_DURATION = Duration.ofMinutes(1);
+
     @Resource
     private SurveyShareFailRedisDAO shareFailRedisDAO;
     @Resource
@@ -289,11 +302,12 @@ public class SurveyShareServiceImpl implements SurveyShareService {
                 throw exception(SURVEY_WECHAT_AUTH_REQUIRED);
             }
             surveyService.increaseViewCount(survey.getId());
-            // 3. 签发访问凭证；匿名问卷不保存昵称
+            // 3. 签发访问凭证；匿名问卷不保存昵称，以已发布的版本为准，草稿中的修改尚未生效
+            Boolean anonymous = versionService.getVersion(survey.getId(), survey.getVersion()).getAnonymous();
             return createShareToken(new SurveyShareToken().setScene(SurveyShareTokenRedisDAO.SCENE_WECHAT)
                     .setTenantId(survey.getTenantId()).setSurveyId(survey.getId()).setCode(survey.getCode())
                     .setWechatOpenid(socialUser.getOpenid())
-                    .setWechatNickname(Boolean.TRUE.equals(survey.getAnonymous()) ? null : socialUser.getNickname()));
+                    .setWechatNickname(Boolean.TRUE.equals(anonymous) ? null : socialUser.getNickname()));
         });
     }
 
@@ -317,7 +331,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     }
 
     @Override
-    public SurveyFormRespVO getForm(String shareToken, String userAgent) {
+    public SurveyFormRespVO getForm(String shareToken, String userAgent, String deviceId) {
         SurveyShareToken session = validateShareToken(shareToken, SurveyShareTokenRedisDAO.SCENE_FILL);
         return executeByFillSession(session, true, (survey, respondent) -> {
             // 1. 校验微信环境、收集状态与填写次数
@@ -331,8 +345,13 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             if (SurveySchemaUtils.hasOrganizationSelect(versionService.getSchema(survey.getId(), survey.getVersion()))) {
                 throw exception(SHARE_QUESTION_NOT_SUPPORTED);
             }
-            // 2. 获得表单
-            return answerQueryService.getForm(survey, null, respondent);
+            // 2. 获得表单，并记录首次打开时间；填写人的识别方式须与提交时一致
+            SurveySubmitReqBO submitBO = new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent).setDeviceId(deviceId);
+            if (SurveySettingUtils.isWechatAuthEnabled(survey)) {
+                submitBO.setWechatOpenid(session.getWechatOpenid());
+            }
+            return answerQueryService.getForm(survey, null, respondent)
+                    .setElapsedDuration(answerUpdateService.openAnswerForm(submitBO));
         });
     }
 
@@ -343,12 +362,20 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     }
 
     @Override
-    public SurveyUploadRespVO uploadFile(String shareToken, SurveyShareUploadReqVO reqVO) {
+    public SurveyUploadRespVO uploadFile(String shareToken, SurveyShareUploadReqVO reqVO, String ip) {
         SurveyShareToken session = validateShareToken(shareToken, SurveyShareTokenRedisDAO.SCENE_FILL);
         return executeByFillSession(session, true, (survey, respondent) -> {
-            // 1. 校验收集状态与填写次数
+            // 1.1 校验收集状态与填写次数
             answerQueryService.validateShareOpen(survey);
             SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
+            // 1.2 校验上传频率，每次请求都计数；先校验 IP，避免单个 IP 耗尽整个问卷的次数
+            if (!shareFailRedisDAO.tryAttempt(SurveyShareFailRedisDAO.SCENE_UPLOAD_IP, survey.getId() + ":" + ip,
+                    UPLOAD_IP_MAX_COUNT, UPLOAD_LIMIT_DURATION)
+                    || !shareFailRedisDAO.tryAttempt(SurveyShareFailRedisDAO.SCENE_UPLOAD_SURVEY,
+                    String.valueOf(survey.getId()), UPLOAD_SURVEY_MAX_COUNT, UPLOAD_LIMIT_DURATION)) {
+                throw exception(SHARE_RATE_LIMITED);
+            }
+
             // 2. 上传
             return answerUpdateService.uploadFile(survey, reqVO.getVersion(), reqVO.getQuestionKey(), reqVO.getFile());
         });
@@ -439,7 +466,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
         // 情况三：密码、白名单
         // 1. 先登记 1 次尝试，通过后再撤销，并发试错时也不会超过上限
         String object = survey.getId() + ":" + ip;
-        if (!shareFailRedisDAO.tryAttempt("gate", object, GATE_MAX_FAIL_COUNT, GATE_LOCK_DURATION)) {
+        if (!shareFailRedisDAO.tryAttempt(SurveyShareFailRedisDAO.SCENE_GATE, object,
+                GATE_MAX_FAIL_COUNT, GATE_LOCK_DURATION)) {
             throw exception(SHARE_RATE_LIMITED);
         }
         // 2. 校验密码或白名单
@@ -454,7 +482,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
                     StrUtil.trim(StrUtil.blankToDefault(reqVO.getK(), reqVO.getExtKey())));
         }
         // 3. 校验通过，撤销登记
-        shareFailRedisDAO.releaseAttempt("gate", object);
+        shareFailRedisDAO.releaseAttempt(SurveyShareFailRedisDAO.SCENE_GATE, object);
         return respondent;
     }
 
@@ -942,6 +970,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
         // 只有新选择的预约时段需要校验是否截止
         optionQuotaService.validateBookingNotExpired(schema, answers, CollUtil.subtractToList(
                 SurveySlotKeyUtils.build(schema, answers), SurveySlotKeyUtils.build(schema, answer.getAnswers())));
+        // 修改后才显示的随机编号题，补充生成编号
+        answerUpdateService.fillRandomNumbers(answer.getSurveyId(), schema, result, answers);
 
         // 3. 重新计分
         SurveyAnswerDO updateObj = new SurveyAnswerDO().setAnswers(answers);
@@ -1025,7 +1055,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
      * 校验凭证前登记 1 次尝试，成功后撤销；并发试错时也不会超过上限
      */
     private void beginAttempt(SurveyDO.ShareQuery shareQuery, String ip) {
-        if (!shareFailRedisDAO.tryAttempt("query", shareQuery.getQueryCode() + ":" + ip,
+        if (!shareFailRedisDAO.tryAttempt(SurveyShareFailRedisDAO.SCENE_QUERY, shareQuery.getQueryCode() + ":" + ip,
                 QUERY_IP_MAX_FAIL_COUNT, QUERY_IP_LOCK_DURATION)) {
             throw exception(SHARE_RATE_LIMITED);
         }
@@ -1035,7 +1065,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
      * 凭证校验通过后，归还占用的尝试次数
      */
     private void releaseAttempt(SurveyDO.ShareQuery shareQuery, String ip) {
-        shareFailRedisDAO.releaseAttempt("query", shareQuery.getQueryCode() + ":" + ip);
+        shareFailRedisDAO.releaseAttempt(SurveyShareFailRedisDAO.SCENE_QUERY, shareQuery.getQueryCode() + ":" + ip);
     }
 
     /**

@@ -13,6 +13,9 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.check.SurveyCheckIte
 import cn.iocoder.yudao.module.survey.framework.engine.core.check.SurveySchemaChecker;
 import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyPipingEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationConfig;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationDimension;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationLevel;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
@@ -91,6 +94,10 @@ public class SurveyPublishCheckUtils {
      * 定位目标：设计器顶部的问卷标题与说明
      */
     private static final String TARGET_SURVEY = "survey";
+    /**
+     * 定位目标：测评设置
+     */
+    private static final String TARGET_EVALUATION = "evaluation";
 
     /**
      * 题型属性中对填写者展示的文案：图文说明正文、占位提示、单位、低分与高分文案、横向填空的句子、
@@ -324,12 +331,12 @@ public class SurveyPublishCheckUtils {
     // ========== 敏感词 ==========
 
     /**
-     * 检查问卷标题、说明、感谢语、微信分享文案与题目文案是否包含敏感词；同一位置的多个敏感词合并为一项
+     * 检查问卷标题、说明、收集设置、测评与题目中对填写者展示的文案是否包含敏感词；同一位置的多个敏感词合并为一项
      */
     private static void checkSensitiveWords(SurveyDO survey, Map<String, String> labels,
                                             Function<String, List<String>> sensitiveWordFinder,
                                             List<SurveyCheckItem> items) {
-        // 1. 标题、说明、感谢语与微信分享文案
+        // 1.1 标题与说明
         String titleWords = findSensitiveWords(Collections.singletonList(survey.getTitle()), sensitiveWordFinder);
         if (!titleWords.isEmpty()) {
             addItem(items, CODE_SENSITIVE_WORD, TARGET_SURVEY, "问卷标题包含敏感词：" + titleWords);
@@ -338,7 +345,16 @@ public class SurveyPublishCheckUtils {
         if (!descriptionWords.isEmpty()) {
             addItem(items, CODE_SENSITIVE_WORD, TARGET_SURVEY, "问卷说明包含敏感词：" + descriptionWords);
         }
+        // 1.2 收集设置：关闭提示、提交确认提示、感谢语与微信分享文案
         SurveyDO.Collect collect = SurveySettingUtils.getCollect(survey);
+        String closedWords = findSensitiveWords(Collections.singletonList(collect.getClosedMessage()), sensitiveWordFinder);
+        if (!closedWords.isEmpty()) {
+            addItem(items, CODE_SENSITIVE_WORD, TARGET_SETTING, "收集设置中的关闭提示包含敏感词：" + closedWords);
+        }
+        String confirmWords = findSensitiveWords(Collections.singletonList(collect.getSubmitConfirmMessage()), sensitiveWordFinder);
+        if (!confirmWords.isEmpty()) {
+            addItem(items, CODE_SENSITIVE_WORD, TARGET_SETTING, "收集设置中的提交确认提示包含敏感词：" + confirmWords);
+        }
         String resultWords = findSensitiveWords(Collections.singletonList(collect.getResultMessage()), sensitiveWordFinder);
         if (!resultWords.isEmpty()) {
             addItem(items, CODE_SENSITIVE_WORD, TARGET_SETTING, "收集设置中的感谢语包含敏感词：" + resultWords);
@@ -347,6 +363,11 @@ public class SurveyPublishCheckUtils {
                 sensitiveWordFinder);
         if (!wechatShareWords.isEmpty()) {
             addItem(items, CODE_SENSITIVE_WORD, TARGET_SETTING, "收集设置中的微信分享文案包含敏感词：" + wechatShareWords);
+        }
+        // 1.3 测评：维度名称，以及总分、各维度的等级名称与评语
+        String evaluationWords = findSensitiveWords(getEvaluationTexts(survey.getContent().getEvaluation()), sensitiveWordFinder);
+        if (!evaluationWords.isEmpty()) {
+            addItem(items, CODE_SENSITIVE_WORD, TARGET_EVALUATION, "测评的维度或等级包含敏感词：" + evaluationWords);
         }
 
         // 2. 题目；图文说明、图片轮播、分页符没有题号，用题型名称提示
@@ -377,6 +398,26 @@ public class SurveyPublishCheckUtils {
             }
         }
         return String.join("、", words);
+    }
+
+    /**
+     * 获得测评对填写者展示的文案；没有开启测评时为空
+     */
+    private static List<String> getEvaluationTexts(SurveyEvaluationConfig evaluation) {
+        if (evaluation == null || !Boolean.TRUE.equals(evaluation.getEnabled())) {
+            return Collections.emptyList();
+        }
+        List<String> texts = new ArrayList<>();
+        List<SurveyEvaluationLevel> levels = new ArrayList<>(CollUtil.emptyIfNull(evaluation.getLevels()));
+        for (SurveyEvaluationDimension dimension : CollUtil.emptyIfNull(evaluation.getDimensions())) {
+            texts.add(dimension.getName());
+            levels.addAll(CollUtil.emptyIfNull(dimension.getLevels()));
+        }
+        for (SurveyEvaluationLevel level : levels) {
+            texts.add(level.getName());
+            texts.add(level.getDescription());
+        }
+        return texts;
     }
 
     /**

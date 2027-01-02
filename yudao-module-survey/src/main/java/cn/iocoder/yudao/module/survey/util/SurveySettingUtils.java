@@ -82,6 +82,10 @@ public class SurveySettingUtils {
      * 查询码中随机串的长度
      */
     private static final int QUERY_CODE_RANDOM_LENGTH = 10;
+    /**
+     * 访问密码、查询密码的最小长度
+     */
+    private static final int PASSWORD_MIN_LENGTH = 4;
 
     /**
      * 获得收集设置，未设置过时返回空对象
@@ -594,10 +598,12 @@ public class SurveySettingUtils {
      *
      * @param oldWebhook 原订阅，新增时为空
      * @param item 更新信息
+     * @param allowPrivate 推送地址是否允许为私网地址
      * @return Webhook 订阅
      */
-    public static SurveyDO.Webhook buildWebhook(SurveyDO.Webhook oldWebhook, SurveySettingUpdateWebhooksReqVO.Webhook item) {
-        SurveyWebhookUtils.validateUrl(item.getUrl());
+    public static SurveyDO.Webhook buildWebhook(SurveyDO.Webhook oldWebhook, SurveySettingUpdateWebhooksReqVO.Webhook item,
+                                                boolean allowPrivate) {
+        SurveyWebhookUtils.validateUrl(item.getUrl(), allowPrivate);
         return new SurveyDO.Webhook()
                 .setId(oldWebhook != null ? oldWebhook.getId() : IdUtil.fastSimpleUUID())
                 .setName(item.getName()).setPreset(item.getPreset()).setEnabled(item.getEnabled())
@@ -700,14 +706,16 @@ public class SurveySettingUtils {
         // 3. 查询码包含问卷短码，公开端先按短码定位问卷
         String queryCode = oldQuery != null ? oldQuery.getQueryCode()
                 : survey.getCode() + "_" + RandomUtil.randomString(QUERY_CODE_RANDOM_LENGTH);
+        String oldPassword = oldQuery != null ? oldQuery.getPassword() : null;
         SurveyDO.ShareQuery shareQuery = new SurveyDO.ShareQuery().setQueryCode(queryCode)
                 .setName(item.getName()).setEnabled(item.getEnabled())
-                .setPassword(mergeSecret(oldQuery != null ? oldQuery.getPassword() : null, item.getPassword()))
+                .setPassword(mergeSecret(oldPassword, item.getPassword()))
                 .setStartTime(item.getStartTime()).setEndTime(item.getEndTime())
                 .setConditionKeys(item.getConditionKeys()).setFields(fields).setAllowUpdate(item.getAllowUpdate());
         if (Boolean.TRUE.equals(shareQuery.getEnabled())) {
             validateAllowUpdate(shareQuery);
         }
+        validatePassword(oldPassword, item.getPassword());
         return shareQuery;
     }
 
@@ -740,6 +748,19 @@ public class SurveySettingUtils {
                 && Objects.equals(oldQuery.getConditionKeys(), item.getConditionKeys())
                 && Objects.equals(oldQuery.getFields(), item.getFields())
                 && Objects.equals(oldQuery.getAllowUpdate(), item.getAllowUpdate());
+    }
+
+    /**
+     * 校验访问密码、查询密码的长度；为空表示不设密码或不修改，与原值相同时不校验，避免较短的旧密码拦截其它设置的保存
+     *
+     * @param oldPassword 原密码，可为空
+     * @param password 新密码，可为空
+     */
+    public static void validatePassword(String oldPassword, String password) {
+        if (StrUtil.isNotEmpty(password) && password.length() < PASSWORD_MIN_LENGTH
+                && ObjUtil.notEqual(password, oldPassword)) {
+            throw exception(SETTING_INVALID, "密码长度不能少于 " + PASSWORD_MIN_LENGTH + " 位");
+        }
     }
 
     /**

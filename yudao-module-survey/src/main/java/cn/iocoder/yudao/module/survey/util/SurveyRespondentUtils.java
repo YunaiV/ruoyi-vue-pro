@@ -30,7 +30,7 @@ public class SurveyRespondentUtils {
     /**
      * 微信填写人的凭证前缀，后面拼接 openid
      */
-    private static final String WECHAT_KEY_PREFIX = "wx:";
+    public static final String WECHAT_KEY_PREFIX = "wx:";
     /**
      * 外部姓名的最大长度
      */
@@ -49,6 +49,9 @@ public class SurveyRespondentUtils {
             throw exception(RESPONDENT_EMAIL_INVALID, extEmail);
         }
         String extKey = StrUtil.trimToNull(reqVO.getExtKey());
+        if (StrUtil.startWith(extKey, WECHAT_KEY_PREFIX)) {
+            throw exception(RESPONDENT_KEY_INVALID, "不能以 " + WECHAT_KEY_PREFIX + " 开头");
+        }
         return new SurveyRespondentDO().setSurveyId(surveyId)
                 .setType(SurveyRespondentTypeEnum.EXTERNAL.getType()).setSource(SurveyRespondentSourceEnum.ASSIGNED.getSource())
                 .setExtKey(extKey != null ? extKey : StrUtils.randomReadableString(KEY_LENGTH))
@@ -65,16 +68,33 @@ public class SurveyRespondentUtils {
      */
     public static SurveyRespondentDO buildWechatRespondent(Long surveyId, String openid, String nickname) {
         return new SurveyRespondentDO().setSurveyId(surveyId)
-                .setType(SurveyRespondentTypeEnum.EXTERNAL.getType()).setSource(SurveyRespondentSourceEnum.AUTO.getSource())
+                .setType(SurveyRespondentTypeEnum.WECHAT.getType()).setSource(SurveyRespondentSourceEnum.AUTO.getSource())
                 .setExtKey(WECHAT_KEY_PREFIX + openid)
                 .setExtName(StrUtil.trimToNull(StrUtil.sub(nickname, 0, EXT_NAME_MAX_LENGTH))).setSubmitCount(0);
     }
 
     /**
-     * 是否为微信填写人
+     * 是否为微信填写人；历史数据的类型为外部白名单，按凭证前缀识别
      */
     public static boolean isWechatRespondent(SurveyRespondentDO respondent) {
-        return StrUtil.startWith(respondent.getExtKey(), WECHAT_KEY_PREFIX);
+        return SurveyRespondentTypeEnum.WECHAT.getType().equals(respondent.getType())
+                || StrUtil.startWith(respondent.getExtKey(), WECHAT_KEY_PREFIX);
+    }
+
+    /**
+     * 获得外部填报对象在答卷中的展示名称
+     *
+     * @param respondent 填报对象
+     * @return 姓名或微信昵称；白名单没有姓名时为打码后的凭证；内部员工，或微信用户没有昵称时返回空
+     */
+    public static String getDisplayName(SurveyRespondentDO respondent) {
+        if (SurveyRespondentTypeEnum.INTERNAL.getType().equals(respondent.getType())) {
+            return null;
+        }
+        if (StrUtil.isNotEmpty(respondent.getExtName()) || isWechatRespondent(respondent)) {
+            return StrUtil.emptyToNull(respondent.getExtName());
+        }
+        return maskExtKey(respondent.getExtKey());
     }
 
     /**

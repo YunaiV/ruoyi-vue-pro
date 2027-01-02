@@ -55,6 +55,9 @@ public class SurveyOptionQuotaServiceImpl implements SurveyOptionQuotaService {
     private SurveyVersionService versionService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
+    private SurveyService surveyService;
+    @Resource
+    @Lazy // 延迟加载，避免循环依赖
     private SurveyAnswerQueryService answerQueryService;
 
     // ========== 管理 ==========
@@ -84,8 +87,10 @@ public class SurveyOptionQuotaServiceImpl implements SurveyOptionQuotaService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void createQuotaList(SurveyOptionQuotaCreateListReqVO createReqVO, Long userId) {
-        // 1. 校验
+        // 1.1 锁定问卷，避免统计已占用数之后、新增名额之前，又有答卷提交而漏计
         Long surveyId = createReqVO.getSurveyId();
+        surveyService.lockSurvey(surveyId);
+        // 1.2 校验
         SurveyDO survey = permissionService.validateSurveyWritable(surveyId, userId);
         Map<String, SurveyQuestion> questionMap = getQuestionMap(survey);
         Map<SurveySlot, SurveyOptionQuotaDO> quotaMap = new TreeMap<>(SurveySlotKeyUtils.COMPARATOR);
@@ -145,10 +150,11 @@ public class SurveyOptionQuotaServiceImpl implements SurveyOptionQuotaService {
     @Transactional(rollbackFor = Exception.class)
     public SurveyOptionQuotaCreateBookingListRespVO createBookingQuotaList(
             SurveyOptionQuotaCreateBookingListReqVO createReqVO, Long userId) {
-        // 1.1 校验权限
+        // 1.1 锁定问卷后再校验权限，避免同时生成时产生重复的时段
         Long surveyId = createReqVO.getSurveyId();
         String questionKey = createReqVO.getQuestionKey();
         boolean updateExisting = Boolean.TRUE.equals(createReqVO.getUpdateExisting());
+        surveyService.lockSurvey(surveyId);
         SurveyDO survey = permissionService.validateSurveyWritable(surveyId, userId);
         // 1.2 校验题目
         SurveyQuestion question = getQuestionMap(survey).get(questionKey);
@@ -259,7 +265,8 @@ public class SurveyOptionQuotaServiceImpl implements SurveyOptionQuotaService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public List<SurveyOptionQuotaReconcileRespVO> reconcileQuotaList(Long surveyId, Long userId) {
-        // 1. 校验权限与非收集中
+        // 1. 锁定问卷，避免统计期间答卷被修改、作废；再校验权限与非收集中
+        surveyService.lockSurvey(surveyId);
         SurveyDO survey = permissionService.validateSurveyWritable(surveyId, userId);
         if (SurveyStatusEnum.COLLECTING.getStatus().equals(survey.getStatus())) {
             throw exception(QUOTA_RECONCILE_NOT_PAUSED);

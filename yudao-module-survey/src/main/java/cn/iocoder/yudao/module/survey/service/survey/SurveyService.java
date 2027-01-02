@@ -171,6 +171,13 @@ public interface SurveyService {
     SurveyDO validateSurveyExists(Long id);
 
     /**
+     * 锁定问卷，使同一问卷的并发修改依次执行；须在事务内调用，且早于任何查询，之后才能读到最新数据
+     *
+     * @param id 问卷编号
+     */
+    void lockSurvey(Long id);
+
+    /**
      * 获得问卷列表，不含回收站中的问卷；不校验权限
      *
      * @param ids 问卷编号列表

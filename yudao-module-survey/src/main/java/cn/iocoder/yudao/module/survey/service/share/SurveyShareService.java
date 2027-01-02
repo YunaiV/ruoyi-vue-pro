@@ -72,13 +72,14 @@ public interface SurveyShareService {
     SurveyShareWechatJsapiRespVO getWechatJsapiSignature(String code, String url);
 
     /**
-     * 获得填报表单
+     * 获得填报表单；设置了答题限时或最短答题时长时，记录首次打开时间
      *
      * @param shareToken 访问凭证
      * @param userAgent 浏览器 UA
+     * @param deviceId 识别后的设备标识，无法识别时为空
      * @return 填报表单
      */
-    SurveyFormRespVO getForm(String shareToken, String userAgent);
+    SurveyFormRespVO getForm(String shareToken, String userAgent, String deviceId);
 
     /**
      * 获得名额余量
@@ -89,13 +90,14 @@ public interface SurveyShareService {
     SurveyFormQuotaRespVO getQuota(String shareToken);
 
     /**
-     * 上传附件
+     * 上传附件，按 IP 与问卷限制上传频率
      *
      * @param shareToken 访问凭证
      * @param reqVO 题目与文件
+     * @param ip 用户 IP
      * @return 附件信息
      */
-    SurveyUploadRespVO uploadFile(String shareToken, @Valid SurveyShareUploadReqVO reqVO);
+    SurveyUploadRespVO uploadFile(String shareToken, @Valid SurveyShareUploadReqVO reqVO, String ip);
 
     /**
      * 发送手机号题的短信验证码，按 IP 与问卷限制发送频率

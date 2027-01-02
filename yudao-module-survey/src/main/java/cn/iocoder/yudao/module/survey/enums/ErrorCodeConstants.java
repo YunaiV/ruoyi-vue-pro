@@ -71,6 +71,7 @@ public interface ErrorCodeConstants {
     ErrorCode RESPONDENT_REMIND_EMPTY = new ErrorCode(1_061_007_005, "没有可催填的对象");
     ErrorCode RESPONDENT_RESTORE_LIMIT_EXCEEDED = new ErrorCode(1_061_007_008, "填报对象已达到每人限填次数，不能恢复");
     ErrorCode RESPONDENT_EMAIL_INVALID = new ErrorCode(1_061_007_011, "邮箱格式不正确：{}");
+    ErrorCode RESPONDENT_TYPE_NOT_SUPPORTED = new ErrorCode(1_061_007_012, "微信用户由系统自动登记，不支持查询与导出");
 
     // ========== Webhook 1-061-008-000 ==========
     ErrorCode WEBHOOK_NOT_EXISTS = new ErrorCode(1_061_008_000, "Webhook 不存在");
@@ -137,6 +138,8 @@ public interface ErrorCodeConstants {
     ErrorCode SURVEY_WECHAT_LIMIT_EXCEEDED = new ErrorCode(1_061_013_031, "当前微信号已达到填写次数上限");
     ErrorCode SURVEY_WECHAT_NOT_CONFIGURED = new ErrorCode(1_061_013_032, "微信公众号未配置或暂不可用，请联系问卷负责人");
     ErrorCode SURVEY_WECHAT_URL_INVALID = new ErrorCode(1_061_013_033, "页面地址不合法");
+    ErrorCode SHARE_UPLOAD_QUOTA_EXCEEDED = new ErrorCode(1_061_013_034, "该问卷的附件总大小已达到 {} MB 上限，请联系问卷负责人");
+    ErrorCode SHARE_ANSWER_TIMEOUT = new ErrorCode(1_061_013_035, "已超过答题限时 {} 分钟，不能再提交");
 
     // ========== 公开查询 1-061-014-000 ==========
     ErrorCode SHARE_QUERY_INVALID = new ErrorCode(1_061_014_000, "查询链接无效或已关闭");
@@ -161,6 +164,9 @@ public interface ErrorCodeConstants {
     ErrorCode IMPORT_FILE_INVALID = new ErrorCode(1_061_017_000, "导入文件不合法：{}");
     ErrorCode EXPORT_ATTACHMENT_EMPTY = new ErrorCode(1_061_017_003, "没有可导出的附件");
     ErrorCode IMPORT_QUESTION_EMPTY = new ErrorCode(1_061_017_004, "问卷没有支持导入的题目");
+    ErrorCode EXPORT_ANSWER_COUNT_EXCEEDED = new ErrorCode(1_061_017_005, "单次最多导出 {} 份答卷，请缩小提交时间或筛选条件，分批导出");
+    ErrorCode EXPORT_ATTACHMENT_COUNT_EXCEEDED = new ErrorCode(1_061_017_006, "单次最多导出 {} 个附件，请缩小提交时间或筛选条件，分批导出");
+    ErrorCode EXPORT_ATTACHMENT_SIZE_EXCEEDED = new ErrorCode(1_061_017_007, "单次导出的附件总大小不能超过 {} MB，请缩小提交时间或筛选条件，分批导出");
 
     // ========== 敏感词 1-061-018-000 ==========
     ErrorCode SENSITIVE_WORD_NOT_EXISTS = new ErrorCode(1_061_018_000, "敏感词不存在");

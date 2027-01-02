@@ -94,6 +94,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
@@ -280,16 +281,30 @@ public class SurveyServiceImpl implements SurveyService {
             }
         }
 
-        // 2.1 更新；标题、说明与匿名随发布生效
+        // 2.1 更新；标题、说明与匿名随发布生效，变化时递增草稿修订号，避免被打开中的设计器覆盖
         SurveyDO updateObj = BeanUtils.toBean(updateReqVO, SurveyDO.class)
                 .setDescription(cleanDescription(updateReqVO.getDescription()))
                 .setTags(CollUtil.emptyIfNull(updateReqVO.getTags()))
+                .setDraftRevision(null) // 由 updateDraft 校验并递增
                 .setGroupId(null); // 分组可置空，由 2.2 单独更新
-        surveyMapper.updateById(updateObj);
+        if (isDraftChanged(survey, updateObj)) {
+            updateDraft(survey, updateReqVO.getDraftRevision(), updateObj);
+        } else {
+            surveyMapper.updateById(updateObj);
+        }
         // 2.2 更新分组，可置空
         if (ObjUtil.notEqual(updateReqVO.getGroupId(), survey.getGroupId())) {
             surveyMapper.updateGroupIdByIds(Collections.singleton(survey.getId()), updateReqVO.getGroupId());
         }
+    }
+
+    /**
+     * 判断基础信息中随发布生效的标题、说明与匿名是否变化
+     */
+    private static boolean isDraftChanged(SurveyDO survey, SurveyDO updateObj) {
+        return ObjUtil.notEqual(updateObj.getTitle(), survey.getTitle())
+                || ObjUtil.notEqual(updateObj.getDescription(), StrUtil.nullToEmpty(survey.getDescription()))
+                || (updateObj.getAnonymous() != null && ObjUtil.notEqual(updateObj.getAnonymous(), survey.getAnonymous()));
     }
 
     /**
@@ -493,6 +508,11 @@ public class SurveyServiceImpl implements SurveyService {
     }
 
     @Override
+    public void lockSurvey(Long id) {
+        surveyMapper.lockById(id);
+    }
+
+    @Override
     public List<SurveyDO> getSurveyList(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptyList();
@@ -641,6 +661,19 @@ public class SurveyServiceImpl implements SurveyService {
      */
     @VisibleForTesting
     List<SurveyPublishCheckRespVO> checkSurvey(SurveyDO survey) {
+        return checkSurvey(survey, optionSourceService.resolveSchemaOptions(survey.getContent()),
+                optionSourceService::getOptionSourceError);
+    }
+
+    /**
+     * 检查问卷草稿与投放设置是否可以发布；只查询数据库，不请求外部接口
+     *
+     * @param survey 问卷
+     * @param content 已填充动态选项的草稿内容
+     * @param optionSourceErrorFinder 查找题目的动态选项无法使用的原因，可以使用时返回 null
+     */
+    private List<SurveyPublishCheckRespVO> checkSurvey(SurveyDO survey, SurveySchema content,
+                                                       Function<SurveyQuestion, String> optionSourceErrorFinder) {
         // 1.1 查询名单人数；没有固定名单的问卷不需要
         Long id = survey.getId();
         Integer respondentType = SurveyRespondentUtils.getAssignedRespondentType(survey);
@@ -659,18 +692,14 @@ public class SurveyServiceImpl implements SurveyService {
                     version -> versionService.getVersionFromCache(id, version.getVersion()));
         }
 
-        // 1.4 填充动态选项；使用副本检查，避免将实时选项写入发布的版本
-        SurveyDO resolvedSurvey = BeanUtils.toBean(survey, SurveyDO.class)
-                .setContent(optionSourceService.resolveSchemaOptions(survey.getContent()));
-
-        // 2. 检查
+        // 2. 检查；使用副本，避免将实时选项写入发布的版本
+        SurveyDO resolvedSurvey = BeanUtils.toBean(survey, SurveyDO.class).setContent(content);
         return BeanUtils.toBean(SurveyPublishCheckUtils.check(resolvedSurvey, respondentCount, bookingQuestionKeys,
                 optionQuotaQuestionKeys, versions, sensitiveWordService::findSensitiveWords,
-                optionSourceService::getOptionSourceError), SurveyPublishCheckRespVO.class);
+                optionSourceErrorFinder), SurveyPublishCheckRespVO.class);
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public Integer publish(Long id, Integer draftRevision, Long userId) {
         // 1.1 校验权限
         SurveyDO survey = permissionService.validateSurveyWritable(id, userId);
@@ -682,15 +711,39 @@ public class SurveyServiceImpl implements SurveyService {
         if (!SurveyContentUtils.hasUnpublishedChange(survey, versionService.getVersion(id, survey.getVersion()))) {
             throw exception(SURVEY_NO_UNPUBLISHED_CHANGE);
         }
-        // 1.4 重新检查
-        List<SurveyPublishCheckRespVO> errors = checkSurvey(survey);
+        // 1.4 重新检查；动态选项会请求外部接口，因此在事务外完成，避免长时间占用数据库连接
+        SurveySchema content = optionSourceService.resolveSchemaOptions(survey.getContent());
+        validatePublishCheck(checkSurvey(survey, content, optionSourceService::getOptionSourceError));
+
+        // 2. 写入版本并切换
+        return getSelf().publishSurvey(survey, content);
+    }
+
+    /**
+     * 校验发布检查没有错误
+     */
+    private static void validatePublishCheck(List<SurveyPublishCheckRespVO> errors) {
         if (CollUtil.isNotEmpty(errors)) {
             throw exception(SURVEY_PUBLISH_CHECK_FAIL, errors.get(0).getMessage());
         }
-        // 1.5 锁定草稿；检查期间草稿被修改时影响 0 行
+    }
+
+    /**
+     * 写入不可变版本，并切换为线上版本
+     *
+     * @param survey 事务外检查通过的问卷
+     * @param content 已填充动态选项的草稿内容
+     * @return 版本号
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Integer publishSurvey(SurveyDO survey, SurveySchema content) {
+        Long id = survey.getId();
+        // 1.1 锁定草稿；检查期间草稿被修改时影响 0 行
         if (surveyMapper.updateDraftRevisionCheck(id, survey.getDraftRevision()) == 0) {
             throw exception(SURVEY_DRAFT_CONFLICT);
         }
+        // 1.2 复核投放设置、名单与名额，检查期间可能被修改；草稿未变化，动态选项沿用事务外的结果
+        validatePublishCheck(checkSurvey(surveyMapper.selectById(id), content, question -> null));
 
         // 2.1 写入不可变版本
         SurveyVersionDO version = new SurveyVersionDO().setSurveyId(id).setTitle(survey.getTitle())
@@ -741,11 +794,15 @@ public class SurveyServiceImpl implements SurveyService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateCollect(SurveySettingUpdateCollectReqVO updateReqVO, Long userId) {
-        // 1. 构建收集设置
+        // 1.1 锁定问卷后再读取；数据接口、公开报表也保存在 collect 中，避免并发修改时互相覆盖
+        surveyMapper.lockById(updateReqVO.getSurveyId());
         SurveyDO survey = permissionService.validateSurveyWritable(updateReqVO.getSurveyId(), userId);
+        // 1.2 构建收集设置
         SurveyDO.Collect oldCollect = SurveySettingUtils.getCollect(survey);
         SurveyDO.Collect collect = BeanUtils.toBean(updateReqVO.getCollect(), SurveyDO.Collect.class);
+        SurveySettingUtils.validatePassword(oldCollect.getPassword(), collect.getPassword());
         collect.setPassword(SurveySettingUtils.mergeSecret(oldCollect.getPassword(), collect.getPassword()))
                 .setClosedMessage(SurveyContentUtils.cleanHtml(collect.getClosedMessage()))
                 .setSubmitConfirmEnabled(Boolean.TRUE.equals(collect.getSubmitConfirmEnabled()))
@@ -836,7 +893,8 @@ public class SurveyServiceImpl implements SurveyService {
             if (oldWebhook == null && StrUtil.isNotEmpty(item.getId())) {
                 throw exception(WEBHOOK_NOT_EXISTS);
             }
-            webhooks.add(SurveySettingUtils.buildWebhook(oldWebhook, item));
+            webhooks.add(SurveySettingUtils.buildWebhook(oldWebhook, item,
+                    surveyProperties.getWebhookAllowPrivateAddress()));
         }
 
         // 3. 更新
@@ -869,8 +927,10 @@ public class SurveyServiceImpl implements SurveyService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateSyncApi(SurveySettingUpdateSyncApiReqVO updateReqVO, Long userId) {
-        // 1. 校验
+        // 1. 锁定问卷后再校验，避免并发修改 collect 时互相覆盖
+        surveyMapper.lockById(updateReqVO.getSurveyId());
         SurveyDO survey = permissionService.validateSurveyWritable(updateReqVO.getSurveyId(), userId);
 
         // 2. 构建设置；首次开启或要求重置时生成密钥，关闭后保留密钥，再次开启时继续使用
@@ -887,14 +947,18 @@ public class SurveyServiceImpl implements SurveyService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateReportShare(SurveySettingUpdateReportShareReqVO updateReqVO, Long userId) {
-        // 1. 校验
+        // 1.1 锁定问卷后再校验，避免并发修改 collect 时互相覆盖
+        surveyMapper.lockById(updateReqVO.getSurveyId());
         SurveyDO survey = permissionService.validateSurveyWritable(updateReqVO.getSurveyId(), userId);
+        // 1.2 校验密码；全为空白时视为不设密码，否则原样保存
+        SurveyDO.Collect collect = SurveySettingUtils.getCollect(survey);
+        String password = StrUtil.blankToDefault(updateReqVO.getPassword(), null);
+        SurveySettingUtils.validatePassword(collect.getReportSharePassword(), password);
 
-        // 2. 更新；密码全为空白时视为不设密码，否则原样保存
-        SurveyDO.Collect collect = SurveySettingUtils.getCollect(survey)
-                .setReportShareEnabled(updateReqVO.getEnabled())
-                .setReportSharePassword(StrUtil.blankToDefault(updateReqVO.getPassword(), null));
+        // 2. 更新
+        collect.setReportShareEnabled(updateReqVO.getEnabled()).setReportSharePassword(password);
         SurveyDO updateObj = new SurveyDO().setId(survey.getId()).setCollect(collect);
         surveyMapper.updateById(updateObj);
     }
