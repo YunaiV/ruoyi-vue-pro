@@ -5,6 +5,7 @@ import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpProductItemImportRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.product.vo.product.ErpProductRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.order.ErpPurchaseOrderItemImportExcelVO;
+import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.order.ErpSaleOrderItemImportExcelVO;
 import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.check.ErpStockCheckItemImportExcelVO;
 import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.move.ErpStockMoveItemImportExcelVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockDO;
@@ -91,6 +92,29 @@ public class ErpProductItemImportServiceImplTest extends BaseMockitoUnitTest {
         assertDecimalEquals("30", row.getTotalProductPrice());
         assertDecimalEquals("3.9", row.getTaxPrice());
         assertDecimalEquals("33.9", row.getTotalPrice());
+    }
+
+    @Test
+    public void testImportProductItemList_saleOrder() {
+        // 准备参数：第 1 行未填单价，第 2 行显式填写零元
+        ErpSaleOrderItemImportExcelVO item = ErpSaleOrderItemImportExcelVO.builder().productBarCode("A001")
+                .count(new BigDecimal("3")).taxPercent(new BigDecimal("13")).build();
+        ErpSaleOrderItemImportExcelVO freeItem = ErpSaleOrderItemImportExcelVO.builder().productBarCode("A001")
+                .count(BigDecimal.ONE).productPrice(BigDecimal.ZERO).build();
+        when(productService.getProductVOListByBarCodes(Collections.singleton("A001")))
+                .thenReturn(Collections.singletonList(buildProduct()));
+
+        // 调用
+        ErpImportRespVO respVO = productItemImportService.importProductItemList(Arrays.asList(item, freeItem));
+
+        // 断言：未填单价时按销售价计算金额和税额，已填的零元单价保持不变
+        assertEquals(2, respVO.getRows().size());
+        ErpProductItemImportRespVO row = respVO.getRows().get(0);
+        assertDecimalEquals("20", row.getProductPrice());
+        assertDecimalEquals("60", row.getTotalProductPrice());
+        assertDecimalEquals("7.8", row.getTaxPrice());
+        assertDecimalEquals("67.8", row.getTotalPrice());
+        assertDecimalEquals("0", respVO.getRows().get(1).getProductPrice());
     }
 
     @Test
@@ -222,7 +246,7 @@ public class ErpProductItemImportServiceImplTest extends BaseMockitoUnitTest {
 
     private static ErpProductRespVO buildProduct() {
         return new ErpProductRespVO().setId(1000L).setBarCode("A001").setUnitId(7L).setUnitName("个")
-                .setPurchasePrice(new BigDecimal("10.00"));
+                .setPurchasePrice(new BigDecimal("10.00")).setSalePrice(new BigDecimal("20.00"));
     }
 
     private static void assertDecimalEquals(String expected, BigDecimal actual) {

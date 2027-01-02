@@ -17,7 +17,7 @@ public abstract class ErpProductItemImportVO {
     public abstract String getProductBarCode();
 
     /**
-     * 产品单价（为空时取产品采购价）
+     * 产品单价（为空时，销售订单取产品销售价，其它单据取产品采购价）
      */
     public abstract BigDecimal getProductPrice();
 

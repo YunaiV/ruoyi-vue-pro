@@ -86,8 +86,8 @@ public class ErpProductItemImportServiceImpl implements ErpProductItemImportServ
         for (int i = 0; i < items.size(); i++) {
             ErpProductItemImportVO item = items.get(i);
             // 3.1 按明细 VO 类型识别单据场景
-            boolean taxMode = item instanceof ErpPurchaseOrderItemImportExcelVO
-                    || item instanceof ErpSaleOrderItemImportExcelVO;
+            boolean saleOrder = item instanceof ErpSaleOrderItemImportExcelVO;
+            boolean taxMode = saleOrder || item instanceof ErpPurchaseOrderItemImportExcelVO;
             boolean checkMode = item instanceof ErpStockCheckItemImportExcelVO;
             boolean moveMode = item instanceof ErpStockMoveItemImportExcelVO;
             boolean singleWarehouse = item instanceof ErpStockInItemImportExcelVO
@@ -165,8 +165,10 @@ public class ErpProductItemImportServiceImpl implements ErpProductItemImportServ
                 }
             }
             // 3.6 组装回填行
-            BigDecimal price = item.getProductPrice() != null
-                    ? item.getProductPrice() : product.getPurchasePrice();
+            BigDecimal price = item.getProductPrice();
+            if (price == null) {
+                price = saleOrder ? product.getSalePrice() : product.getPurchasePrice();
+            }
             BigDecimal totalProductPrice = price != null && count != null
                     ? price.multiply(count) : null;
             BigDecimal taxPrice = taxMode && totalProductPrice != null && item.getTaxPercent() != null
