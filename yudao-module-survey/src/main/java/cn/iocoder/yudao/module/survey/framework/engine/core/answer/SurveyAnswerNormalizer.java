@@ -285,20 +285,31 @@ public class SurveyAnswerNormalizer {
     }
 
     /**
-     * 级联：从首个无效层级起截断
+     * 级联：从首个无效层级起截断；动态选项可能已下线，保留完整路径与文案快照，由校验环节拒绝新提交的无效选项
      */
     private static Map<String, Object> normalizeCascader(SurveyQuestion question, Object value) {
         List<String> paths = new ArrayList<>();
+        boolean dynamic = isDynamicOption(question);
         List<SurveyOption> options = question.getOptions();
         for (Object item : asList(asMap(value).get("paths"))) {
-            SurveyOption option = findOption(options, toText(item));
-            if (option == null) {
+            String key = toText(item);
+            SurveyOption option = findOption(options, key);
+            if (option == null && (!dynamic || key.isEmpty())) {
                 break;
             }
-            paths.add(option.getKey());
-            options = option.getChildren();
+            paths.add(key);
+            options = option != null ? option.getChildren() : null;
         }
-        return paths.isEmpty() ? null : newMap("paths", paths);
+        if (paths.isEmpty()) {
+            return null;
+        }
+        Map<String, Object> result = newMap("paths", paths);
+        Map<String, Object> labels = dynamic ? normalizeLabels(asMap(value).get("labels"), paths)
+                : Collections.<String, Object>emptyMap();
+        if (!labels.isEmpty()) {
+            result.put("labels", labels);
+        }
+        return result;
     }
 
     /**

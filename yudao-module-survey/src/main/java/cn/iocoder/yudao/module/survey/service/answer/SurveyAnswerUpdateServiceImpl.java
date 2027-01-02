@@ -36,6 +36,7 @@ import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerOpenTimeRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyDrawPoolRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyUploadSizeRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.MessageTemplateConstants;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerAuditStatusEnum;
@@ -58,6 +59,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreResult;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyRandomNumberUtils;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyRandomDrawUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlot;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUtils;
@@ -112,6 +114,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
@@ -199,6 +202,8 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     private SurveyAnswerDraftRedisDAO answerDraftRedisDAO;
     @Resource
     private SurveyAnswerOpenTimeRedisDAO answerOpenTimeRedisDAO;
+    @Resource
+    private SurveyDrawPoolRedisDAO drawPoolRedisDAO;
     @Resource
     private SurveyUploadSizeRedisDAO uploadSizeRedisDAO;
 
@@ -290,7 +295,8 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
                               String reviewRemark, LocalDateTime endTime) {
         // 1. 校验答案，并以版本内容为准重算逻辑与得分
         SurveyAnswerSubmitReqBO answerSubmitBO = buildAnswerSubmitBO(
-                submitBO.setVersion(version.getVersion()).setAdminCreate(true), version, schema);
+                submitBO.setVersion(version.getVersion()).setAdminCreate(true), version,
+                SurveyRandomDrawUtils.buildAnswerSchema(schema, Collections.singletonList(submitBO.getAnswers())));
         // 操作人不是填写人，因此不记录身份与 IP；没有作答过程，因此不记录开始时间与用时
         SurveyAnswerDO answer = answerSubmitBO.getAnswer().setStartTime(null).setDuration(null)
                 .setReviewRemark(StrUtil.emptyToNull(reviewRemark));
@@ -315,7 +321,8 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
 
         // 3. 在事务内读取最新的答卷，再校验状态与答案
         getSelf().updateAnswer(answer.getSurveyId(), answer.getId(),
-                latestAnswer -> buildUpdateAnswer(latestAnswer, schema, updateReqVO));
+                latestAnswer -> buildUpdateAnswer(latestAnswer, SurveyRandomDrawUtils.buildAnswerSchema(schema,
+                        Arrays.asList(latestAnswer.getAnswers(), updateReqVO.getAnswers())), updateReqVO));
     }
 
     /**
@@ -1121,8 +1128,89 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         return getElapsedDuration(submitBO);
     }
 
+    @Override
+    public List<String> drawQuestionList(SurveySubmitReqBO submitBO) {
+        // 1. 没有开启时无需抽题
+        SurveyDO survey = submitBO.getSurvey();
+        SurveySchema schema = versionService.getSchema(survey.getId(), survey.getVersion());
+        if (!SurveyRandomDrawUtils.isEnabled(schema)) {
+            return null;
+        }
+
+        // 2. 优先复用已有的结果，其次使用云端草稿中的结果；都没有时重新抽题
+        List<String> drawnQuestionKeys = getDrawnQuestionKeys(submitBO, survey.getVersion(), schema);
+        boolean drawn = drawnQuestionKeys != null;
+        if (!drawn) {
+            drawnQuestionKeys = getDraftDrawnQuestionKeys(submitBO, schema);
+        }
+        if (drawnQuestionKeys == null) {
+            drawnQuestionKeys = SurveyRandomDrawUtils.draw(schema);
+        }
+
+        // 3. 保存结果；无法识别填写人时不保存，提交时校验前端传回的结果
+        String identity = buildOpenIdentity(submitBO);
+        if (identity == null) {
+            return drawnQuestionKeys;
+        }
+        SurveyDrawPoolRedisDAO.DrawData data = new SurveyDrawPoolRedisDAO.DrawData().setVersion(survey.getVersion())
+                .setDrawnQuestionKeys(drawnQuestionKeys);
+        if (!drawn && !drawPoolRedisDAO.saveIfAbsent(survey.getId(), identity, data)) {
+            // 同时打开的另一个页面已经抽题，使用它的结果；此前版本的结果则直接覆盖
+            List<String> latestKeys = getDrawnQuestionKeys(submitBO, survey.getVersion(), schema);
+            data.setDrawnQuestionKeys(ObjUtil.defaultIfNull(latestKeys, drawnQuestionKeys));
+        }
+        drawPoolRedisDAO.save(survey.getId(), identity, data);
+        return data.getDrawnQuestionKeys();
+    }
+
     /**
-     * 构建首次打开时间的填写人标识；打开表单与提交时须一致
+     * 获得服务端保存的抽题结果；没有保存、版本不一致或不再合法时返回空
+     */
+    private List<String> getDrawnQuestionKeys(SurveySubmitReqBO submitBO, Integer version, SurveySchema schema) {
+        String identity = buildOpenIdentity(submitBO);
+        SurveyDrawPoolRedisDAO.DrawData data = identity != null
+                ? drawPoolRedisDAO.get(submitBO.getSurvey().getId(), identity) : null;
+        return data != null && version.equals(data.getVersion())
+                && SurveyRandomDrawUtils.isValid(schema, data.getDrawnQuestionKeys()) ? data.getDrawnQuestionKeys() : null;
+    }
+
+    /**
+     * 获得云端草稿中的抽题结果；草稿的保留时间更长，避免恢复草稿后换题
+     */
+    private List<String> getDraftDrawnQuestionKeys(SurveySubmitReqBO submitBO, SurveySchema schema) {
+        SurveyDO survey = submitBO.getSurvey();
+        String identity = buildDraftIdentity(submitBO);
+        if (identity == null || !SurveySettingUtils.isTempSaveEnabled(survey)) {
+            return null;
+        }
+        SurveyAnswerDraftRedisDAO.DraftData draft = answerDraftRedisDAO.get(survey.getId(), identity);
+        return draft != null && survey.getVersion().equals(draft.getVersion())
+                && SurveyRandomDrawUtils.isValid(schema, draft.getDrawnQuestionKeys()) ? draft.getDrawnQuestionKeys() : null;
+    }
+
+    /**
+     * 按抽题结果构建提交依据的问卷内容，没有抽中的题目不校验、不保存；没有开启抽题时返回原内容
+     */
+    private SurveySchema buildDrawnSchema(SurveySubmitReqBO submitBO, SurveyVersionDO version, SurveySchema schema) {
+        if (!SurveyRandomDrawUtils.isEnabled(schema)) {
+            return schema;
+        }
+        // 1. 以服务端保存的结果为准；没有时使用前端传回的结果，并校验合法
+        List<String> submitKeys = submitBO.getDrawnQuestionKeys();
+        List<String> drawnQuestionKeys = getDrawnQuestionKeys(submitBO, version.getVersion(), schema);
+        if (drawnQuestionKeys == null) {
+            drawnQuestionKeys = submitKeys;
+        }
+        // 2. 两者不一致时，页面展示的不是当前抽中的题目，不能继续提交
+        if (!SurveyRandomDrawUtils.isValid(schema, drawnQuestionKeys)
+                || (submitKeys != null && !new HashSet<>(submitKeys).equals(new HashSet<>(drawnQuestionKeys)))) {
+            throw exception(ANSWER_RANDOM_DRAW_INVALID);
+        }
+        return SurveyRandomDrawUtils.buildDrawnSchema(schema, drawnQuestionKeys);
+    }
+
+    /**
+     * 构建首次打开时间与抽题结果的填写人标识；打开表单与提交时须一致
      */
     private static String buildOpenIdentity(SurveySubmitReqBO submitBO) {
         return SurveyAnswerOpenTimeRedisDAO.buildIdentity(submitBO.getSurvey().getId(), submitBO.getUserId(),
@@ -1250,7 +1338,8 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         }
         SurveyVersionDO version = validateVersion(survey, submitBO.getVersion());
         // 2. 校验答案，以版本内容为准重算逻辑与得分；全员问卷的员工在提交事务之前登记为填报对象
-        SurveyAnswerSubmitReqBO answerSubmitBO = buildAnswerSubmitBO(submitBO, version, getResolvedSchema(survey, version));
+        SurveyAnswerSubmitReqBO answerSubmitBO = buildAnswerSubmitBO(submitBO, version,
+                buildDrawnSchema(submitBO, version, getResolvedSchema(survey, version)));
         validateMinAnswerDuration(submitBO, answerSubmitBO.getAnswer());
         SurveyRespondentDO respondent = submitBO.getRespondent();
         if (respondent == null && submitBO.getUserId() != null) {
@@ -1263,9 +1352,10 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         }
         // 3. 落库
         submitAnswerWithLimit(submitBO, collect, answerSubmitBO);
-        // 4. 清除云端草稿与打开时间，提醒负责人，并构建提交结果
+        // 4. 清除云端草稿、打开时间与抽题结果，提醒负责人，并构建提交结果
         clearAnswerDraft(submitBO);
         clearAnswerOpenTime(submitBO);
+        clearDrawPool(submitBO);
         if (SurveyAnswerStatusEnum.VALID.getStatus().equals(answerSubmitBO.getAnswer().getStatus())) {
             sendOwnerMail(survey, collect);
         }
@@ -1700,6 +1790,22 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     }
 
     /**
+     * 清除抽题结果，下次填写时重新抽题；答卷已经提交成功，清除失败只记录日志，到期后自动删除
+     */
+    private void clearDrawPool(SurveySubmitReqBO submitBO) {
+        Long surveyId = submitBO.getSurvey().getId();
+        String identity = buildOpenIdentity(submitBO);
+        if (identity == null) {
+            return;
+        }
+        try {
+            drawPoolRedisDAO.delete(surveyId, identity);
+        } catch (Exception e) {
+            log.error("[clearDrawPool][问卷({}) 清除抽题结果失败]", surveyId, e);
+        }
+    }
+
+    /**
      * 提醒负责人有新答卷；答卷已经提交成功，提醒失败只记录日志
      */
     private void sendOwnerMail(SurveyDO survey, SurveyDO.Collect collect) {
@@ -1851,7 +1957,7 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         }
         SurveyAnswerDraftRedisDAO.DraftData draft = new SurveyAnswerDraftRedisDAO.DraftData()
                 .setVersion(version.getVersion()).setAnswers(submitBO.getAnswers())
-                .setDuration(duration).setSwitchScreenCount(submitBO.getSwitchScreenCount()).setSavedAt(LocalDateTime.now());
+                .setDrawnQuestionKeys(submitBO.getDrawnQuestionKeys()).setDuration(duration).setSwitchScreenCount(submitBO.getSwitchScreenCount()).setSavedAt(LocalDateTime.now());
         answerDraftRedisDAO.save(survey.getId(), identity, draft);
     }
 

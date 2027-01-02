@@ -23,6 +23,7 @@ import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -292,6 +293,116 @@ public class SurveyPublishCheckUtilsTest {
         style.setHeaderVideo("javascript:alert(1)");
         assertEquals(Collections.singletonList(new SurveyCheckItem().setCode("E01").setTarget("survey")
                 .setMessage("页眉视频地址不正确，请在外观中修改")), checkStructure(survey));
+    }
+
+    @Test
+    public void testCheck_randomDraw() {
+        // 准备参数：q_1 固定，q_2、q_3 为随机池，说明不参与抽题
+        SurveyDO survey = buildSurvey(buildQuestion("input_text").setKey("q_1"), buildQuestion("input_text").setKey("q_2"),
+                buildQuestion("input_text").setKey("q_3"), buildQuestion("description").setKey("q_desc"));
+        SurveyStyleConfig style = new SurveyStyleConfig().setRandomDrawEnabled(true).setRandomDrawCount(2)
+                .setFixedQuestionKeys(Collections.singletonList("q_1"));
+        survey.getContent().setStyle(style);
+        // 调用，并断言
+        assertTrue(checkStructure(survey).isEmpty());
+
+        // 调用，并断言：抽取题数不正确
+        style.setRandomDrawCount(0);
+        assertEquals(Collections.singletonList("卷内随机抽题的抽取题数不能小于 1，请在外观中修改"),
+                convertList(checkStructure(survey), SurveyCheckItem::getMessage));
+        style.setRandomDrawCount(3);
+        assertEquals(Collections.singletonList("卷内随机抽题每次抽取 3 题，超过了随机池的 2 题，请在外观中修改"),
+                convertList(checkStructure(survey), SurveyCheckItem::getMessage));
+        style.setRandomDrawEnabled(false);
+        assertTrue(checkStructure(survey).isEmpty());
+    }
+
+    @Test
+    public void testCheck_randomDrawReference() {
+        // 准备参数：规则、公式与文案都引用了随机池的题目
+        SurveyDO survey = buildSurvey(buildQuestion("input_number").setKey("q_1"), buildQuestion("input_number").setKey("q_2"),
+                buildQuestion("input_text").setKey("q_3").setTitle("您填写了 {{q_1}}"),
+                buildQuestion("formula").setKey("q_4").setProps(MapUtil.of("expression", "{q_1} + 1")));
+        survey.getContent().setLogicRules(Collections.singletonList(buildSetValueRule("q_1", "q_2", 1)))
+                .setStyle(new SurveyStyleConfig().setRandomDrawEnabled(true).setRandomDrawCount(1)
+                        .setFixedQuestionKeys(Arrays.asList("q_2", "q_3", "q_4")));
+
+        // 调用，并断言：逐处提示
+        List<String> messages = filterList(convertList(checkAll(survey), SurveyCheckItem::getMessage),
+                message -> message.contains("随机池"));
+        assertEquals(3, messages.size(), messages::toString);
+        messages.forEach(message -> assertTrue(message.contains("引用了随机池中的第 1 题"), message));
+
+        // 调用，并断言：设为固定题后没有错误
+        survey.getContent().getStyle().setFixedQuestionKeys(Arrays.asList("q_1", "q_2", "q_3"));
+        survey.getContent().getQuestions().get(3).setProps(MapUtil.of("expression", "{q_2} + 1"));
+        assertTrue(checkAll(survey).isEmpty(), () -> checkAll(survey).toString());
+    }
+
+    @Test
+    public void testCheck_setValue() {
+        SurveyOption optionA = new SurveyOption().setKey("a").setLabel("甲");
+        SurveyOption optionB = new SurveyOption().setKey("b").setLabel("乙");
+        // 准备参数
+        SurveyQuestion[] questions = {buildQuestion("input_number").setKey("q_1"),
+                buildQuestion("radio").setKey("q_radio").setOptions(Arrays.asList(optionA, optionB)),
+                buildQuestion("checkbox").setKey("q_checkbox").setOptions(Arrays.asList(optionA, optionB)),
+                buildQuestion("input_text").setKey("q_text"), buildQuestion("input_number").setKey("q_number"),
+                buildQuestion("boolean").setKey("q_boolean").setOptions(Arrays.asList(optionA, optionB)),
+                buildQuestion("signature").setKey("q_signature")};
+
+        // 调用，并断言：赋值内容与题型一致
+        assertSetValueError(null, "q_radio", choice("a"), questions);
+        assertSetValueError(null, "q_checkbox", choice("a", "b"), questions);
+        assertSetValueError(null, "q_text", "已满足", questions);
+        assertSetValueError(null, "q_number", 5, questions);
+        assertSetValueError(null, "q_boolean", false, questions);
+
+        // 调用，并断言：内容缺失、类型不符、选项不存在
+        assertSetValueError("缺少赋值内容", "q_radio", null, questions);
+        assertSetValueError("缺少赋值内容", "q_radio", choice(), questions);
+        assertSetValueError("的赋值内容有误", "q_radio", choice("x"), questions);
+        assertSetValueError("的赋值内容有误", "q_radio", choice("a", "b"), questions);
+        assertSetValueError("的赋值内容与题型不一致", "q_text", 1, questions);
+        assertSetValueError("的赋值内容与题型不一致", "q_number", "5", questions);
+        assertSetValueError("的赋值内容与题型不一致", "q_boolean", "true", questions);
+
+        // 调用，并断言：目标题不存在、不支持，或不在条件题之后
+        assertSetValueError("的目标题不存在", "q_none", "1", questions);
+        assertSetValueError("该题型不支持", "q_signature", "1", questions);
+        assertSetValueError("的条件题必须在目标第 1 题之前", "q_1", 1, questions);
+    }
+
+    private static Map<String, Object> choice(String... keys) {
+        return MapUtil.of("keys", Arrays.asList(keys));
+    }
+
+    private static SurveyLogicRule buildSetValueRule(String questionKey, String targetKey, Object value) {
+        return new SurveyLogicRule().setId("l_1").setAction("set_value").setMatch("all").setTargetQuestionKey(targetKey)
+                .setSetValue(value).setConditions(Collections.singletonList(
+                        new SurveyLogicCondition().setQuestionKey(questionKey).setOp("gt").setValue(1)));
+    }
+
+    /**
+     * 断言以第 1 题为条件的赋值规则的检查结果
+     *
+     * @param message 错误提示中包含的内容，为空时没有错误
+     */
+    private static void assertSetValueError(String message, String targetKey, Object value, SurveyQuestion... questions) {
+        SurveyDO survey = buildSurvey(questions);
+        survey.getContent().setLogicRules(Collections.singletonList(buildSetValueRule("q_1", targetKey, value)));
+        List<String> messages = filterList(convertList(checkAll(survey), SurveyCheckItem::getMessage), item -> item.contains("条逻辑"));
+        if (message == null) {
+            assertTrue(messages.isEmpty(), messages::toString);
+            return;
+        }
+        assertEquals(1, messages.size(), messages::toString);
+        assertTrue(messages.get(0).contains(message), messages.get(0));
+    }
+
+    private static List<SurveyCheckItem> checkAll(SurveyDO survey) {
+        return SurveyPublishCheckUtils.check(survey, null, Collections.emptySet(), Collections.emptySet(),
+                Collections.emptyList(), text -> Collections.emptyList(), question -> null);
     }
 
     /**

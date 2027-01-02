@@ -61,6 +61,9 @@ public interface ErrorCodeConstants {
     ErrorCode QUOTA_RECONCILE_NOT_PAUSED = new ErrorCode(1_061_006_005, "请先暂停收集，再校准名额");
     ErrorCode QUOTA_QUESTION_INVALID = new ErrorCode(1_061_006_007, "题目不支持设置名额");
     ErrorCode BOOKING_SLOT_EXPIRED = new ErrorCode(1_061_006_008, "第 {} 题所选时段已截止预约，请重新选择");
+    ErrorCode QUOTA_CROSS_QUESTION_INVALID = new ErrorCode(1_061_006_009, "交叉配额须选择两道不同的单选、多选或下拉题，且选项存在");
+    ErrorCode QUOTA_CROSS_KEY_TOO_LONG = new ErrorCode(1_061_006_010, "两道题目的标识合计不能超过 {} 个字符，暂不支持设置交叉配额");
+    ErrorCode QUOTA_CROSS_FULL = new ErrorCode(1_061_006_011, "第 {} 题「{}」与第 {} 题「{}」的组合名额已满，请重新选择");
 
     // ========== 填报对象 1-061-007-000 ==========
     ErrorCode RESPONDENT_NOT_EXISTS = new ErrorCode(1_061_007_000, "填报对象不存在");
@@ -146,6 +149,7 @@ public interface ErrorCodeConstants {
     ErrorCode SURVEY_WECHAT_URL_INVALID = new ErrorCode(1_061_013_033, "页面地址不合法");
     ErrorCode SHARE_UPLOAD_QUOTA_EXCEEDED = new ErrorCode(1_061_013_034, "该问卷的附件总大小已达到 {} MB 上限，请联系问卷负责人");
     ErrorCode SHARE_ANSWER_TIMEOUT = new ErrorCode(1_061_013_035, "已超过答题限时 {} 分钟，不能再提交");
+    ErrorCode ANSWER_RANDOM_DRAW_INVALID = new ErrorCode(1_061_013_036, "抽题结果已失效，请刷新页面后重新填写");
 
     // ========== 公开查询 1-061-014-000 ==========
     ErrorCode SHARE_QUERY_INVALID = new ErrorCode(1_061_014_000, "查询链接无效或已关闭");
@@ -180,5 +184,6 @@ public interface ErrorCodeConstants {
 
     // ========== 动态选项 1-061-019-000 ==========
     ErrorCode HTTP_OPTION_FETCH_FAIL = new ErrorCode(1_061_019_000, "外部选项拉取失败：{}");
+    ErrorCode OPTION_SEARCH_QUESTION_INVALID = new ErrorCode(1_061_019_001, "题目不存在或不支持搜索选项");
 
 }

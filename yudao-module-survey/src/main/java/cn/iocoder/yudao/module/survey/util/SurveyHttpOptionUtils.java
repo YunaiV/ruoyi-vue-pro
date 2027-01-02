@@ -5,8 +5,11 @@ import cn.hutool.core.collection.ListUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.DigestUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
+import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyItemProjector;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyHttpOptionConfig;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.google.common.annotations.VisibleForTesting;
@@ -24,10 +27,12 @@ import java.net.UnknownHostException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
 
@@ -53,6 +58,10 @@ public class SurveyHttpOptionUtils {
      * 动态选项 Key 的最大长度
      */
     public static final int MAX_KEY_LENGTH = 200;
+    /**
+     * 级联题动态选项的最大层级
+     */
+    public static final int MAX_OPTION_DEPTH = 5;
 
     /**
      * 地址的最大长度
@@ -130,7 +139,22 @@ public class SurveyHttpOptionUtils {
                         SurveyHttpOptionConfig.DEFAULT_LABEL_FIELD))
                 .setValueField(StrUtil.blankToDefault(StrUtil.trim(config.getValueField()),
                         SurveyHttpOptionConfig.DEFAULT_VALUE_FIELD))
+                .setChildrenField(StrUtil.trimToNull(config.getChildrenField()))
                 .setHeaders(headers.isEmpty() ? null : headers);
+    }
+
+    /**
+     * 规范化题目的外部接口配置：级联题补齐下级字段，其它题型只读取一层
+     *
+     * @param question 题目，须有外部接口配置，不会被修改
+     * @return 新的配置
+     */
+    public static SurveyHttpOptionConfig normalizeConfig(SurveyQuestion question) {
+        SurveyHttpOptionConfig config = normalizeConfig(question.getOptionHttp());
+        boolean cascader = SurveyQuestionTypeEnum.CASCADER.getType().equals(question.getType());
+        config.setChildrenField(cascader ? StrUtil.emptyToDefault(config.getChildrenField(),
+                SurveyHttpOptionConfig.DEFAULT_CHILDREN_FIELD) : null);
+        return config;
     }
 
     /**
@@ -147,7 +171,8 @@ public class SurveyHttpOptionUtils {
             return "数据路径长度不能超过 " + MAX_DATA_PATH_LENGTH;
         }
         if (StrUtil.length(config.getLabelField()) > MAX_FIELD_LENGTH
-                || StrUtil.length(config.getValueField()) > MAX_FIELD_LENGTH) {
+                || StrUtil.length(config.getValueField()) > MAX_FIELD_LENGTH
+                || StrUtil.length(config.getChildrenField()) > MAX_FIELD_LENGTH) {
             return "字段名长度不能超过 " + MAX_FIELD_LENGTH;
         }
         if (config.getHeaders() == null) {
@@ -216,7 +241,7 @@ public class SurveyHttpOptionUtils {
     public static String buildCacheKey(SurveyHttpOptionConfig config) {
         Map<String, String> headers = config.getHeaders() != null ? new TreeMap<>(config.getHeaders()) : null;
         return DigestUtil.sha256Hex(JsonUtils.toJsonString(Arrays.asList(config.getUrl(), config.getDataPath(),
-                config.getLabelField(), config.getValueField(), headers)));
+                config.getLabelField(), config.getValueField(), config.getChildrenField(), headers)));
     }
 
     // ========== 拉取 ==========
@@ -225,7 +250,7 @@ public class SurveyHttpOptionUtils {
      * 请求外部接口，获得选项
      *
      * @param config 规范化后的配置
-     * @return 选项列表，按响应的顺序，Key 不重复
+     * @return 选项列表，按响应的顺序，Key 不重复；设置了下级字段时为树形
      */
     public static List<SurveyOption> fetchOptionList(SurveyHttpOptionConfig config) {
         // 1. 校验配置与地址
@@ -293,18 +318,73 @@ public class SurveyHttpOptionUtils {
                     ? "接口返回的内容不是数组，请填写数据路径" : "数据路径「" + config.getDataPath() + "」对应的内容不是数组");
         }
 
-        // 2. 转换为选项；没有值的忽略
-        List<SurveyOption> options = new ArrayList<>();
-        for (JsonNode item : node) {
-            String key = getFieldText(item, config.getValueField());
-            if (StrUtil.isNotBlank(key)) {
-                options.add(buildOption(key, getFieldText(item, config.getLabelField())));
-            }
-        }
+        // 2. 转换为选项
+        List<SurveyOption> options = buildOptionList(node, config, 1);
         if (options.isEmpty() && !node.isEmpty()) {
             throw exception(HTTP_OPTION_FETCH_FAIL, "没有读取到选项，请检查值字段「" + config.getValueField() + "」是否正确");
         }
-        return distinctOptionList(options);
+        if (config.getChildrenField() == null) {
+            return distinctOptionList(options);
+        }
+        String error = getOptionTreeError(options);
+        if (error != null) {
+            throw exception(HTTP_OPTION_FETCH_FAIL, error);
+        }
+        return options;
+    }
+
+    /**
+     * 将一级数组转换为选项，没有值的忽略；超过最大层级时不再向下读取，由调用方提示
+     */
+    private static List<SurveyOption> buildOptionList(JsonNode node, SurveyHttpOptionConfig config, int depth) {
+        List<SurveyOption> options = new ArrayList<>();
+        for (JsonNode item : node) {
+            String key = getFieldText(item, config.getValueField());
+            if (StrUtil.isBlank(key)) {
+                continue;
+            }
+            SurveyOption option = buildOption(key, getFieldText(item, config.getLabelField()));
+            JsonNode children = config.getChildrenField() != null ? item.get(config.getChildrenField()) : null;
+            if (children != null && children.isArray() && depth <= MAX_OPTION_DEPTH) {
+                List<SurveyOption> childOptions = buildOptionList(children, config, depth + 1);
+                option.setChildren(childOptions.isEmpty() ? null : childOptions);
+            }
+            options.add(option);
+        }
+        return options;
+    }
+
+    /**
+     * 获得树形选项的错误；不截断超出的部分，否则上级会变成可以直接选择的末级
+     *
+     * @param options 树形选项
+     * @return 错误原因，符合时返回 null
+     */
+    public static String getOptionTreeError(List<SurveyOption> options) {
+        if (SurveyItemProjector.getDepth(options) > MAX_OPTION_DEPTH) {
+            return "级联选项最多支持 " + MAX_OPTION_DEPTH + " 级";
+        }
+        List<String> keys = new ArrayList<>();
+        collectOptionKeys(options, keys);
+        if (keys.size() > MAX_OPTION_COUNT) {
+            return "级联选项的总数不能超过 " + MAX_OPTION_COUNT + " 个";
+        }
+        if (CollUtil.contains(keys, key -> key.length() > MAX_KEY_LENGTH)) {
+            return "级联选项的值长度不能超过 " + MAX_KEY_LENGTH;
+        }
+        Set<String> usedKeys = new HashSet<>();
+        String duplicateKey = CollUtil.findOne(keys, key -> !usedKeys.add(key));
+        return duplicateKey != null ? "级联选项的值「" + duplicateKey + "」重复，各级的值都不能重复" : null;
+    }
+
+    /**
+     * 收集各级选项的 Key
+     */
+    private static void collectOptionKeys(List<SurveyOption> options, List<String> keys) {
+        for (SurveyOption option : CollUtil.emptyIfNull(options)) {
+            keys.add(option.getKey());
+            collectOptionKeys(option.getChildren(), keys);
+        }
     }
 
     /**

@@ -156,6 +156,10 @@ public class SurveyAnswerDraftRedisDAO {
          */
         private Map<String, Object> answers;
         /**
+         * 抽中的题目 Key；没有开启卷内随机抽题时为空
+         */
+        private List<String> drawnQuestionKeys;
+        /**
          * 已累计的作答用时，单位：秒
          */
         private Integer duration;

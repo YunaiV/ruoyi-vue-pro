@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.survey.framework.engine.core.util;
 
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyOptionQuotaTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyAnswerNormalizer;
@@ -7,10 +8,16 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import lombok.experimental.UtilityClass;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 
 import static cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils.asKeys;
 import static cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils.asMap;
@@ -19,7 +26,8 @@ import static cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyVa
 /**
  * 名额槽位工具类
  *
- * 名额项 Key 的格式：选项为 {选项 Key}，矩阵格为 {行 Key}:{列 Key}，预约时段为 {yyyyMMdd}:{HHmm-HHmm}
+ * 名额项 Key 的格式：选项为 {选项 Key}，矩阵格为 {行 Key}:{列 Key}，预约时段为 {yyyyMMdd}:{HHmm-HHmm}，
+ * 交叉配额为 {选项 A 的 Key}|{选项 B 的 Key}，此时题目 Key 为 {题目 A 的 Key}|{题目 B 的 Key}
  *
  * @author 芋道源码
  */
@@ -30,6 +38,10 @@ public class SurveySlotKeyUtils {
      * 名额项 Key 中各部分的分隔符
      */
     private static final String SEPARATOR = ":";
+    /**
+     * 交叉配额中两道题、两个选项的分隔符；题目与选项 Key 只含字母、数字与下划线，不会冲突
+     */
+    private static final String CROSS_SEPARATOR = "|";
 
     /**
      * 名额槽位的统一顺序；插入与扣减都按此顺序加锁，避免死锁
@@ -59,6 +71,64 @@ public class SurveySlotKeyUtils {
      */
     public static SurveySlot booking(String questionKey, String date, String slot) {
         return new SurveySlot(questionKey, SurveyOptionQuotaTypeEnum.BOOKING.getType(), date + SEPARATOR + slot);
+    }
+
+    /**
+     * 构建交叉配额的槽位
+     */
+    public static SurveySlot cross(String questionKeyA, String questionKeyB, String optionKeyA, String optionKeyB) {
+        return new SurveySlot(questionKeyA + CROSS_SEPARATOR + questionKeyB, SurveyOptionQuotaTypeEnum.CROSS.getType(),
+                optionKeyA + CROSS_SEPARATOR + optionKeyB);
+    }
+
+    /**
+     * 拆分交叉配额的题目 Key 或名额项 Key
+     *
+     * @return 固定 2 段；格式不正确时返回 null
+     */
+    public static String[] splitCrossKey(String key) {
+        String[] parts = key.split(Pattern.quote(CROSS_SEPARATOR), -1);
+        return parts.length == 2 && !parts[0].isEmpty() && !parts[1].isEmpty() ? parts : null;
+    }
+
+    /**
+     * 获得名额关联的题目 Key；交叉配额有 2 个，其余类型只有 1 个
+     *
+     * @param questionKey 名额的题目 Key
+     */
+    public static List<String> getQuestionKeys(String questionKey) {
+        return StrUtil.split(questionKey, CROSS_SEPARATOR);
+    }
+
+    /**
+     * 根据选项槽位构建占用的交叉配额槽位：两道题选中项的笛卡尔积
+     *
+     * @param slots 答案占用的槽位
+     * @param crossQuestionKeys 已设置交叉配额的题对，格式 {题目 A 的 Key}|{题目 B 的 Key}
+     * @return 按统一顺序排列、去重的交叉槽位
+     */
+    public static List<SurveySlot> buildCross(Collection<SurveySlot> slots, Collection<String> crossQuestionKeys) {
+        // 1. 各题选中的选项
+        Map<String, Set<String>> optionKeyMap = new HashMap<>();
+        for (SurveySlot slot : slots) {
+            if (SurveyOptionQuotaTypeEnum.OPTION.getType().equals(slot.getType())) {
+                optionKeyMap.computeIfAbsent(slot.getQuestionKey(), key -> new LinkedHashSet<>()).add(slot.getItemKey());
+            }
+        }
+        // 2. 逐个题对组合
+        TreeSet<SurveySlot> crossSlots = new TreeSet<>(COMPARATOR);
+        for (String crossQuestionKey : new LinkedHashSet<>(crossQuestionKeys)) {
+            String[] questionKeys = splitCrossKey(crossQuestionKey);
+            if (questionKeys == null) {
+                continue;
+            }
+            for (String optionKeyA : optionKeyMap.getOrDefault(questionKeys[0], Collections.emptySet())) {
+                for (String optionKeyB : optionKeyMap.getOrDefault(questionKeys[1], Collections.emptySet())) {
+                    crossSlots.add(cross(questionKeys[0], questionKeys[1], optionKeyA, optionKeyB));
+                }
+            }
+        }
+        return new ArrayList<>(crossSlots);
     }
 
     /**

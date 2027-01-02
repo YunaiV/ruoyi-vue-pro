@@ -22,6 +22,11 @@ import lombok.*;
 public class SurveyOptionQuotaDO extends TenantBaseDO {
 
     /**
+     * {@link #questionKey} 的最大长度
+     */
+    public static final Integer QUESTION_KEY_MAX_LENGTH = 32;
+
+    /**
      * 配额编号
      */
     @TableId
@@ -33,7 +38,7 @@ public class SurveyOptionQuotaDO extends TenantBaseDO {
      */
     private Long surveyId;
     /**
-     * 题目 Key
+     * 题目 Key；{@link SurveyOptionQuotaTypeEnum#CROSS} 时，为 questionKeyA|questionKeyB，按创建时的题目顺序
      */
     private String questionKey;
     /**
@@ -49,6 +54,7 @@ public class SurveyOptionQuotaDO extends TenantBaseDO {
      * 1. {@link SurveyOptionQuotaTypeEnum#OPTION} 时，为 optionKey
      * 2. {@link SurveyOptionQuotaTypeEnum#MATRIX} 时，为 rowKey:colKey
      * 3. {@link SurveyOptionQuotaTypeEnum#BOOKING} 时，为 yyyyMMdd:HHmm-HHmm
+     * 4. {@link SurveyOptionQuotaTypeEnum#CROSS} 时，为 optionKeyA|optionKeyB，与 questionKey 中的题目依次对应
      */
     private String itemKey;
     /**

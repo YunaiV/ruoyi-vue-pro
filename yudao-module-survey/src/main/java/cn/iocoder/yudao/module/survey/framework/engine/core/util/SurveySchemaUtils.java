@@ -157,6 +157,12 @@ public class SurveySchemaUtils {
         if (!SurveyValueUtils.isDynamicOption(question)) {
             return;
         }
+        if (SurveyQuestionTypeEnum.CASCADER.getType().equals(question.getType())) {
+            Map<String, Object> answer = SurveyValueUtils.asMap(CollUtil.getFirst(answers));
+            question.setOptions(retainPathOptions(question.getOptions(), SurveyValueUtils.asKeys(answer.get("paths")),
+                    SurveyValueUtils.asMap(answer.get("labels"))));
+            return;
+        }
         Set<String> selectedKeys = new LinkedHashSet<>();
         Map<String, Object> labels = new LinkedHashMap<>();
         for (Object answer : answers) {
@@ -171,6 +177,33 @@ public class SurveySchemaUtils {
             options.add(new SurveyOption().setKey(key).setLabel(SurveyTextUtils.escapeHtml(label)).setRemoved(true));
         }
         question.setOptions(options);
+    }
+
+    /**
+     * 处理级联的一级选项：移除没有选中的历史选项，并补齐路径中已不存在的选项
+     *
+     * @param options 当前层级的选项，会被修改
+     * @param paths 从当前层级开始的选中路径
+     * @param labels 答案中的文案快照，Key 为选项 Key
+     * @return 处理后的选项
+     */
+    private static List<SurveyOption> retainPathOptions(List<SurveyOption> options, List<String> paths,
+                                                        Map<String, Object> labels) {
+        String selectedKey = CollUtil.getFirst(paths);
+        List<String> childPaths = CollUtil.sub(paths, 1, paths.size());
+        List<SurveyOption> result = filterList(options,
+                option -> !Boolean.TRUE.equals(option.getRemoved()) || option.getKey().equals(selectedKey));
+        if (selectedKey != null && SurveyValueUtils.findOption(result, selectedKey) == null) {
+            String label = StrUtil.emptyToDefault(SurveyValueUtils.toText(labels.get(selectedKey)), selectedKey);
+            result.add(new SurveyOption().setKey(selectedKey).setLabel(SurveyTextUtils.escapeHtml(label)).setRemoved(true));
+        }
+        for (SurveyOption option : result) {
+            List<SurveyOption> children = retainPathOptions(option.getChildren(),
+                    option.getKey().equals(selectedKey) ? childPaths : Collections.emptyList(), labels);
+            // 没有下级时须为空，否则会被当作还能继续选择
+            option.setChildren(CollUtil.isEmpty(children) ? null : children);
+        }
+        return result;
     }
 
     /**

@@ -67,9 +67,10 @@ public class SurveyOptionQuotaServiceImpl implements SurveyOptionQuotaService {
         // 1. 校验权限
         SurveyDO survey = permissionService.validateSurveyReadable(surveyId, userId);
 
-        // 2. 查询名额，题目为空时查询全部
-        List<SurveyOptionQuotaDO> quotas = optionQuotaMapper.selectListBySurveyId(surveyId,
-                StrUtil.emptyToNull(questionKey));
+        // 2. 查询名额，题目为空时查询全部；交叉配额关联两道题，因此查询后再过滤
+        List<SurveyOptionQuotaDO> quotas = filterList(optionQuotaMapper.selectListBySurveyId(surveyId, null),
+                quota -> StrUtil.isEmpty(questionKey) || quota.getQuestionKey().equals(questionKey)
+                        || SurveySlotKeyUtils.getQuestionKeys(quota.getQuestionKey()).contains(questionKey));
         if (CollUtil.isEmpty(quotas)) {
             return Collections.emptyList();
         }
@@ -102,12 +103,17 @@ public class SurveyOptionQuotaServiceImpl implements SurveyOptionQuotaService {
                 throw exception(QUOTA_EXISTS);
             }
         }
-        if (CollUtil.isNotEmpty(getExistSlots(surveyId, quotaMap.keySet()))) {
+        // 1.3 校验没有重复；题目调整过顺序时，已有的交叉配额可能是相反的写法
+        Set<SurveySlot> checkSlots = new HashSet<>(quotaMap.keySet());
+        checkSlots.addAll(convertSet(quotaMap.keySet(), SurveyOptionQuotaServiceImpl::reverseCrossSlot,
+                SurveyOptionQuotaServiceImpl::isCross));
+        if (CollUtil.isNotEmpty(getExistSlots(surveyId, checkSlots))) {
             throw exception(QUOTA_EXISTS);
         }
 
         // 2. 新增；已有答卷时，把已占用数初始化为实际值，否则会超发
-        Map<SurveySlot, Integer> usedCountMap = getUsedCountMap(surveyId);
+        Map<SurveySlot, Integer> usedCountMap = getUsedCountMap(surveyId,
+                convertSet(quotaMap.keySet(), SurveySlot::getQuestionKey, SurveyOptionQuotaServiceImpl::isCross));
         quotaMap.forEach((slot, quota) -> quota.setUsedCount(usedCountMap.getOrDefault(slot, 0)));
         optionQuotaMapper.insertBatch(quotaMap.values());
     }
@@ -123,12 +129,47 @@ public class SurveyOptionQuotaServiceImpl implements SurveyOptionQuotaService {
         return existSlots;
     }
 
+    private static boolean isCross(SurveySlot slot) {
+        return SurveyOptionQuotaTypeEnum.CROSS.getType().equals(slot.getType());
+    }
+
     /**
-     * 校验名额对应的选项或矩阵格存在，并构建槽位；预约时段只能批量生成
+     * 交换交叉配额的两道题，得到含义相同的槽位
+     */
+    private static SurveySlot reverseCrossSlot(SurveySlot slot) {
+        String[] questionKeys = SurveySlotKeyUtils.splitCrossKey(slot.getQuestionKey());
+        String[] optionKeys = SurveySlotKeyUtils.splitCrossKey(slot.getItemKey());
+        return SurveySlotKeyUtils.cross(questionKeys[1], questionKeys[0], optionKeys[1], optionKeys[0]);
+    }
+
+    /**
+     * 校验交叉配额的两道题与选项，并按题目顺序构建槽位，避免同一组合出现两种写法
+     */
+    private static SurveySlot validateCrossSlot(Map<String, SurveyQuestion> questionMap,
+                                                SurveyOptionQuotaCreateListReqVO.Item item) {
+        // 1. 校验题目与选项
+        SurveySlot slot = new SurveySlot(item.getQuestionKey(), SurveyOptionQuotaTypeEnum.CROSS.getType(), item.getItemKey());
+        if (!SurveySlotUtils.exists(questionMap, slot)) {
+            throw exception(QUOTA_CROSS_QUESTION_INVALID);
+        }
+        if (slot.getQuestionKey().length() > SurveyOptionQuotaDO.QUESTION_KEY_MAX_LENGTH) {
+            throw exception(QUOTA_CROSS_KEY_TOO_LONG, SurveyOptionQuotaDO.QUESTION_KEY_MAX_LENGTH - 1);
+        }
+        // 2. 按题目顺序排列
+        String[] questionKeys = SurveySlotKeyUtils.splitCrossKey(slot.getQuestionKey());
+        List<String> orderKeys = new ArrayList<>(questionMap.keySet());
+        return orderKeys.indexOf(questionKeys[0]) > orderKeys.indexOf(questionKeys[1]) ? reverseCrossSlot(slot) : slot;
+    }
+
+    /**
+     * 校验名额对应的选项、矩阵格或交叉组合存在，并构建槽位；预约时段只能批量生成
      */
     @VisibleForTesting
     static SurveySlot validateSlot(Map<String, SurveyQuestion> questionMap,
                                    SurveyOptionQuotaCreateListReqVO.Item item) {
+        if (SurveySlotKeyUtils.getQuestionKeys(item.getQuestionKey()).size() > 1) {
+            return validateCrossSlot(questionMap, item);
+        }
         // 1. 校验题目存在，且支持单独设置名额
         SurveyQuestion question = questionMap.get(item.getQuestionKey());
         if (question == null || SurveyQuestionTypeEnum.BOOKING.getType().equals(question.getType())
@@ -273,9 +314,11 @@ public class SurveyOptionQuotaServiceImpl implements SurveyOptionQuotaService {
         }
 
         // 2. 按有效答卷重新统计，只更新有变化的名额
-        Map<SurveySlot, Integer> usedCountMap = getUsedCountMap(surveyId);
+        List<SurveyOptionQuotaDO> quotas = optionQuotaMapper.selectListBySurveyId(surveyId, null);
+        Map<SurveySlot, Integer> usedCountMap = getUsedCountMap(surveyId, convertSet(quotas,
+                SurveyOptionQuotaDO::getQuestionKey, quota -> isCross(buildSlot(quota))));
         List<SurveyOptionQuotaReconcileRespVO> result = new ArrayList<>();
-        for (SurveyOptionQuotaDO quota : optionQuotaMapper.selectListBySurveyId(surveyId, null)) {
+        for (SurveyOptionQuotaDO quota : quotas) {
             Integer usedCount = usedCountMap.getOrDefault(buildSlot(quota), 0);
             if (usedCount.equals(quota.getUsedCount())) {
                 continue;
@@ -289,12 +332,25 @@ public class SurveyOptionQuotaServiceImpl implements SurveyOptionQuotaService {
 
     /**
      * 按有效答卷统计各槽位的占用数量
+     *
+     * @param surveyId 问卷编号
+     * @param crossQuestionKeys 需要统计的交叉配额题对
      */
-    private Map<SurveySlot, Integer> getUsedCountMap(Long surveyId) {
+    private Map<SurveySlot, Integer> getUsedCountMap(Long surveyId, Collection<String> crossQuestionKeys) {
         Map<SurveySlot, Integer> usedCountMap = new HashMap<>();
         answerQueryService.forEachValidAnswer(surveyId, (answer, schema) ->
-                SurveySlotKeyUtils.build(schema, answer.getAnswers()).forEach(slot -> usedCountMap.merge(slot, 1, Integer::sum)));
+                appendCrossSlots(SurveySlotKeyUtils.build(schema, answer.getAnswers()), crossQuestionKeys)
+                        .forEach(slot -> usedCountMap.merge(slot, 1, Integer::sum)));
         return usedCountMap;
+    }
+
+    /**
+     * 在答案占用的槽位之后，追加占用的交叉配额槽位
+     */
+    private static List<SurveySlot> appendCrossSlots(Collection<SurveySlot> slots, Collection<String> crossQuestionKeys) {
+        List<SurveySlot> result = new ArrayList<>(slots);
+        result.addAll(SurveySlotKeyUtils.buildCross(slots, crossQuestionKeys));
+        return result;
     }
 
     /**
@@ -351,14 +407,15 @@ public class SurveyOptionQuotaServiceImpl implements SurveyOptionQuotaService {
             }
             SurveyQuestion question = questionMap.get(slot.getQuestionKey());
             boolean booking = SurveyOptionQuotaTypeEnum.BOOKING.getType().equals(slot.getType());
-            // 2.2 判断是否展示余量：预约默认展示，选项与矩阵默认不展示
+            // 2.2 判断是否展示余量：预约默认展示，选项与矩阵默认不展示；交叉配额须两道题都开启
             boolean showRemain = booking ? !Boolean.FALSE.equals(SurveyValueUtils.getProp(question, "showRemain"))
-                    : SurveyValueUtils.isTrueProp(question, "showRemain");
+                    : SurveySlotKeyUtils.getQuestionKeys(slot.getQuestionKey()).stream()
+                    .allMatch(key -> SurveyValueUtils.isTrueProp(questionMap.get(key), "showRemain"));
             // 2.3 不展示余量时，只返回是否已满
             int remain = Math.max(quota.getLimitCount() - quota.getUsedCount(), 0);
             result.add(new SurveyQuotaRespVO().setQuestionKey(quota.getQuestionKey())
                     .setType(quota.getType()).setItemKey(quota.getItemKey())
-                    .setRemain(showRemain ? remain : null).setFull(remain == 0)
+                    .setFullStrategy(quota.getFullStrategy()).setRemain(showRemain ? remain : null).setFull(remain == 0)
                     .setExpired(booking && SurveySlotUtils.isBookingExpired(question, slot, now)));
         }
         return result;
@@ -373,7 +430,7 @@ public class SurveyOptionQuotaServiceImpl implements SurveyOptionQuotaService {
 
         // 2. 按上限构建名额余量
         return convertList(quotas, quota -> new SurveyQuotaRespVO().setQuestionKey(quota.getQuestionKey())
-                .setType(quota.getType()).setItemKey(quota.getItemKey())
+                .setType(quota.getType()).setItemKey(quota.getItemKey()).setFullStrategy(quota.getFullStrategy())
                 .setRemain(quota.getLimitCount()).setFull(quota.getLimitCount() <= 0).setExpired(false));
     }
 
@@ -402,10 +459,14 @@ public class SurveyOptionQuotaServiceImpl implements SurveyOptionQuotaService {
     @Override
     public void updateQuotaUsedCount(Long surveyId, SurveySchema schema, Map<String, Object> answers,
                                      Collection<SurveySlot> releaseSlots, Collection<SurveySlot> occupySlots) {
-        // 1. 只处理差集；释放与占用合并后统一排序，保证所有写路径更新名额的顺序一致，避免死锁
+        // 1.1 补充交叉配额的槽位；在这里统一处理，提交、修改、作废、恢复、补录与导入都会生效
+        Set<String> crossQuestionKeys = releaseSlots.isEmpty() && occupySlots.isEmpty() ? Collections.emptySet()
+                : convertSet(optionQuotaMapper.selectListBySurveyIdAndType(surveyId,
+                SurveyOptionQuotaTypeEnum.CROSS.getType()), SurveyOptionQuotaDO::getQuestionKey);
+        // 1.2 只处理差集；释放与占用合并后统一排序，保证所有写路径更新名额的顺序一致，避免死锁
         TreeMap<SurveySlot, Boolean> changes = new TreeMap<>(SurveySlotKeyUtils.COMPARATOR);
-        releaseSlots.forEach(slot -> changes.put(slot, false));
-        occupySlots.forEach(slot -> {
+        appendCrossSlots(releaseSlots, crossQuestionKeys).forEach(slot -> changes.put(slot, false));
+        appendCrossSlots(occupySlots, crossQuestionKeys).forEach(slot -> {
             if (changes.remove(slot) == null) {
                 changes.put(slot, true);
             }
@@ -438,7 +499,19 @@ public class SurveyOptionQuotaServiceImpl implements SurveyOptionQuotaService {
      */
     private static RuntimeException buildQuotaFullException(SurveySchema schema, Map<String, Object> answers,
                                                             SurveySlot slot) {
-        SurveyQuestion question = SurveySchemaUtils.getQuestionMap(schema).get(slot.getQuestionKey());
+        Map<String, SurveyQuestion> questionMap = SurveySchemaUtils.getQuestionMap(schema);
+        if (isCross(slot)) {
+            List<Object> params = new ArrayList<>();
+            String[] questionKeys = SurveySlotKeyUtils.splitCrossKey(slot.getQuestionKey());
+            String[] optionKeys = SurveySlotKeyUtils.splitCrossKey(slot.getItemKey());
+            for (int i = 0; i < questionKeys.length; i++) {
+                params.add(SurveySlotUtils.getQuestionNumber(schema, answers, questionKeys[i]));
+                params.add(SurveySlotUtils.getLabel(questionMap.get(questionKeys[i]),
+                        SurveySlotKeyUtils.option(questionKeys[i], optionKeys[i])));
+            }
+            return exception(QUOTA_CROSS_FULL, params.toArray());
+        }
+        SurveyQuestion question = questionMap.get(slot.getQuestionKey());
         return exception(QUOTA_FULL, SurveySlotUtils.getQuestionNumber(schema, answers, slot.getQuestionKey()),
                 SurveySlotUtils.getLabel(question, slot));
     }

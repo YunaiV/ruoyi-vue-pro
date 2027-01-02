@@ -170,9 +170,10 @@ public class SurveyPipingEngine {
             case CASCADER:
                 List<String> labels = new ArrayList<>();
                 List<SurveyOption> options = question.getOptions();
+                Map<String, Object> pathLabels = asMap(asMap(answer).get("labels"));
                 for (String key : asKeys(asMap(answer).get("paths"))) {
                     SurveyOption option = findOption(options, key);
-                    labels.add(getOptionLabel(option, key));
+                    labels.add(getOptionLabel(option, StrUtil.emptyToDefault(toText(pathLabels.get(key)), key)));
                     options = option != null ? option.getChildren() : null;
                 }
                 return String.join("/", labels);

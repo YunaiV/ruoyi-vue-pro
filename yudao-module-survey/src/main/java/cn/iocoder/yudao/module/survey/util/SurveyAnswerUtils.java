@@ -124,7 +124,7 @@ public class SurveyAnswerUtils {
             case NPS:
                 return formatScore(answer);
             case CASCADER:
-                return formatCascader(question.getOptions(), asList(asMap(answer).get("paths")));
+                return formatCascader(question.getOptions(), asMap(answer));
             case ADDRESS:
                 return formatAddress(asMap(answer));
             case USER_SELECT:
@@ -349,14 +349,13 @@ public class SurveyAnswerUtils {
     }
 
     /**
-     * 级联：按层取文案
+     * 级联：按层取文案；选项已下线时，使用答案中的文案快照
      */
-    private static String formatCascader(List<SurveyOption> options, List<Object> paths) {
+    private static String formatCascader(List<SurveyOption> options, Map<String, Object> answer) {
         List<String> labels = new ArrayList<>();
         List<SurveyOption> current = options;
-        for (Object item : paths) {
-            String key = toText(item);
-            labels.add(getOptionLabel(current, key));
+        for (String key : asKeys(answer.get("paths"))) {
+            labels.add(getChoiceLabel(current, answer, key));
             SurveyOption option = CollUtil.findOne(CollUtil.emptyIfNull(current),
                     node -> StrUtil.equals(node.getKey(), key));
             current = option != null ? option.getChildren() : null;

@@ -8,11 +8,13 @@ import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.survey.dal.redis.survey.SurveyHttpOptionRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyOptionSourceEnum;
+import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyHttpOptionConfig;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyHttpOptionUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyNetworkUtils;
@@ -31,9 +33,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
+import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.OPTION_SEARCH_QUESTION_INVALID;
 
 /**
  * 问卷动态选项 Service 实现类
@@ -152,7 +156,7 @@ public class SurveyOptionSourceServiceImpl implements SurveyOptionSourceService 
                     options = buildHttpOptionList(question, httpOptionMap);
                 }
                 // 后续会标注、合并各题的选项，因此不能共用对象
-                question.setOptions(new ArrayList<>(BeanUtils.toBean(options, SurveyOption.class)));
+                question.setOptions(copyOptions(options));
             }
         }
     }
@@ -166,23 +170,60 @@ public class SurveyOptionSourceServiceImpl implements SurveyOptionSourceService 
         if (question.getOptionHttp() == null) {
             return snapshots;
         }
-        SurveyHttpOptionConfig config = SurveyHttpOptionUtils.normalizeConfig(question.getOptionHttp());
+        SurveyHttpOptionConfig config = SurveyHttpOptionUtils.normalizeConfig(question);
         Optional<List<SurveyOption>> options = httpOptionMap.computeIfAbsent(config, this::getHttpOptionList);
         return options.map(liveOptions -> appendRemovedOptions(liveOptions, snapshots)).orElse(snapshots);
     }
 
     /**
-     * 在当前选项之后，追加已不可选的历史选项并标记
+     * 复制各级选项
+     */
+    private static List<SurveyOption> copyOptions(List<SurveyOption> options) {
+        List<SurveyOption> result = new ArrayList<>();
+        for (SurveyOption option : options) {
+            result.add(BeanUtils.toBean(option, SurveyOption.class).setChildren(
+                    CollUtil.isEmpty(option.getChildren()) ? null : copyOptions(option.getChildren())));
+        }
+        return result;
+    }
+
+    /**
+     * 在当前选项之后，追加已不可选的历史选项并标记；级联逐级处理
      */
     private static List<SurveyOption> appendRemovedOptions(List<SurveyOption> options, List<SurveyOption> histories) {
-        List<SurveyOption> result = new ArrayList<>(options);
-        Collection<String> keys = convertSet(options, SurveyOption::getKey);
+        // 当前选项可能来自多题共用的缓存，追加下级前需要复制
+        List<SurveyOption> result = copyOptions(options);
+        Map<String, SurveyOption> optionMap = convertMap(result, SurveyOption::getKey);
         for (SurveyOption history : histories) {
-            if (!keys.contains(history.getKey())) {
-                result.add(new SurveyOption().setKey(history.getKey()).setLabel(history.getLabel()).setRemoved(true));
+            SurveyOption option = optionMap.get(history.getKey());
+            if (option == null) {
+                option = new SurveyOption().setKey(history.getKey()).setLabel(history.getLabel()).setRemoved(true);
+                result.add(option);
+            }
+            if (CollUtil.isNotEmpty(history.getChildren())) {
+                option.setChildren(appendRemovedOptions(CollUtil.emptyIfNull(option.getChildren()), history.getChildren()));
             }
         }
         return result;
+    }
+
+    @Override
+    public List<SurveyOption> searchOptionList(SurveySchema schema, String questionKey, String keyword, Integer limit) {
+        // 1. 校验题目
+        SurveyQuestion question = SurveySchemaUtils.getQuestionMap(schema).get(questionKey);
+        if (question == null || !SurveyQuestionTypeEnum.of(question.getType()).isChoice()) {
+            throw exception(OPTION_SEARCH_QUESTION_INVALID);
+        }
+
+        // 2. 只填充该题的选项，避免请求其它题目的外部接口
+        SurveySchema questionSchema = new SurveySchema().setQuestions(Collections.singletonList(question));
+        List<SurveyOption> options = CollUtil.emptyIfNull(
+                CollUtil.getFirst(resolveSchemaOptions(questionSchema).getQuestions()).getOptions());
+
+        // 3. 按展示的文案过滤
+        String text = StrUtil.trimToEmpty(keyword);
+        return CollUtil.sub(filterList(options, option -> text.isEmpty() || StrUtil.containsIgnoreCase(
+                SurveyTextUtils.toPlainText(option.getLabel()), text)), 0, limit);
     }
 
     @Override

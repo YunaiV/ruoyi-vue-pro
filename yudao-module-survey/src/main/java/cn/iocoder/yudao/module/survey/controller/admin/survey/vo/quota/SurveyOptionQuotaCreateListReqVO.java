@@ -27,11 +27,11 @@ public class SurveyOptionQuotaCreateListReqVO {
     @Data
     public static class Item {
 
-        @Schema(description = "题目 Key", requiredMode = Schema.RequiredMode.REQUIRED, example = "q_1")
+        @Schema(description = "题目 Key，交叉配额为题目 A 的 Key|题目 B 的 Key", requiredMode = Schema.RequiredMode.REQUIRED, example = "q_1")
         @NotEmpty(message = "题目不能为空")
         private String questionKey;
 
-        @Schema(description = "名额项 Key，选择题为选项 Key，矩阵题为行 Key:列 Key", requiredMode = Schema.RequiredMode.REQUIRED, example = "q_1_o1")
+        @Schema(description = "名额项 Key，选择题为选项 Key，矩阵题为行 Key:列 Key，交叉配额为选项 A 的 Key|选项 B 的 Key", requiredMode = Schema.RequiredMode.REQUIRED, example = "q_1_o1")
         @NotEmpty(message = "名额项不能为空")
         private String itemKey;
 

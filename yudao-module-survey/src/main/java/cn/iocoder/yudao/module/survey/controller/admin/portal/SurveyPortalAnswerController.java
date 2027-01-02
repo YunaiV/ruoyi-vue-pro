@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalAns
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalAnswerRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalDeptSimpleRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalDraftSaveReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalOptionSearchReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalSmsCodeSendReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalSubmitReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalUploadReqVO;
@@ -22,8 +23,10 @@ import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerAuditStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyLogicEngine;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyRandomDrawUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryService;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateService;
@@ -90,9 +93,11 @@ public class SurveyPortalAnswerController {
 
         // 2. 获得表单，并记录首次访问与首次打开时间
         respondentService.updateRespondentVisited(survey, respondent);
+        SurveySubmitReqBO submitBO = new SurveySubmitReqBO().setSurvey(survey).setUserId(getLoginUserId())
+                .setRespondent(respondent);
         return success(answerQueryService.getForm(survey, getLoginUserId(), respondent).setSurveyId(id)
-                .setElapsedDuration(answerUpdateService.openAnswerForm(
-                        new SurveySubmitReqBO().setSurvey(survey).setUserId(getLoginUserId()).setRespondent(respondent))));
+                .setElapsedDuration(answerUpdateService.openAnswerForm(submitBO))
+                .setDrawnQuestionKeys(answerUpdateService.drawQuestionList(submitBO)));
     }
 
     @GetMapping("/get-quota")
@@ -104,6 +109,17 @@ public class SurveyPortalAnswerController {
         SurveyDO survey = surveyService.validateInternalSurvey(id);
         respondentService.validateUserRespondent(survey, getLoginUserId());
         return success(answerQueryService.getFormQuota(survey));
+    }
+
+    @GetMapping("/option-search")
+    @Operation(summary = "搜索内部问卷选择题的选项")
+    @PreAuthorize("@ss.hasPermission('survey:portal-survey:query')")
+    @ApiAccessLog(enable = false)
+    public CommonResult<List<SurveyOption>> searchOptionList(@Valid SurveyPortalOptionSearchReqVO reqVO) {
+        SurveyDO survey = surveyService.validateInternalSurvey(reqVO.getSurveyId());
+        respondentService.validateUserRespondent(survey, getLoginUserId());
+        return success(answerQueryService.searchOptionList(survey, reqVO.getVersion(), reqVO.getQuestionKey(),
+                reqVO.getKeyword(), reqVO.getLimit()));
     }
 
     @GetMapping("/user-simple-list")
@@ -166,6 +182,7 @@ public class SurveyPortalAnswerController {
         return success(answerUpdateService.submit(new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
                 .setUserId(getLoginUserId()).setClientAnswerId(reqVO.getClientAnswerId())
                 .setVersion(reqVO.getVersion()).setAnswers(reqVO.getAnswers()).setExt(reqVO.getExt())
+                .setDrawnQuestionKeys(reqVO.getDrawnQuestionKeys())
                 .setDuration(reqVO.getDuration()).setAutoSubmit(reqVO.getAutoSubmit())
                 .setSwitchScreenCount(reqVO.getSwitchScreenCount()).setSmsCodes(reqVO.getSmsCodes())
                 .setUserIp(getClientIP()).setUserAgent(getUserAgent())));
@@ -183,6 +200,7 @@ public class SurveyPortalAnswerController {
         // 2. 暂存
         answerUpdateService.saveAnswerDraft(new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
                 .setUserId(getLoginUserId()).setVersion(reqVO.getVersion()).setAnswers(reqVO.getAnswers())
+                .setDrawnQuestionKeys(reqVO.getDrawnQuestionKeys())
                 .setDuration(reqVO.getDuration()).setSwitchScreenCount(reqVO.getSwitchScreenCount()));
         return success(true);
     }
@@ -233,8 +251,9 @@ public class SurveyPortalAnswerController {
         }
 
         // 2. 拼装详情；动态选项包含该答卷已选的历史选项
-        SurveySchema schema = optionSourceService.resolveSchemaOptions(
-                versionService.getSchema(surveyId, answer.getVersion()), answer.getAnswers());
+        SurveySchema schema = SurveyRandomDrawUtils.buildAnswerSchema(optionSourceService.resolveSchemaOptions(
+                versionService.getSchema(surveyId, answer.getVersion()), answer.getAnswers()),
+                Collections.singletonList(answer.getAnswers()));
         return success(buildAnswerDetailVO(answer, survey, schema));
     }
 

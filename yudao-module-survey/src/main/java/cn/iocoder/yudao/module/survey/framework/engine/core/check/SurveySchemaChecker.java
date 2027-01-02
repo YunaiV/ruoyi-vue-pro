@@ -32,6 +32,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEng
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyFormatUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyNumberRule;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyPatternUtils;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyRandomDrawUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyRandomNumberUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUtils;
@@ -163,8 +164,9 @@ public class SurveySchemaChecker {
         checkReferences(context);
         // 3. 测评规则
         checkEvaluations(context);
-        // 4. 外观
+        // 4. 外观与随机抽题
         checkStyle(context);
+        checkRandomDraw(context);
         return context.items;
     }
 
@@ -176,6 +178,46 @@ public class SurveySchemaChecker {
         if (style != null && StrUtil.isNotEmpty(style.getHeaderVideo())
                 && !SurveyUrlUtils.isSafeUrl(style.getHeaderVideo())) {
             context.addItem(CODE_STRUCTURE, "survey", "页眉视频地址不正确，请在外观中修改");
+        }
+    }
+
+    /**
+     * 检查卷内随机抽题：抽取题数不超过随机池；逻辑、公式与文案不能引用随机池的题目，否则没有抽中时会失效
+     */
+    private static void checkRandomDraw(CheckContext context) {
+        if (!SurveyRandomDrawUtils.isEnabled(context.schema)) {
+            return;
+        }
+        // 1. 抽取题数
+        List<String> poolKeys = SurveyRandomDrawUtils.getPoolKeys(context.schema);
+        Integer drawCount = context.schema.getStyle().getRandomDrawCount();
+        if (drawCount == null || drawCount < 1) {
+            context.addItem(CODE_STRUCTURE, "survey", "卷内随机抽题的抽取题数不能小于 1，请在外观中修改");
+        } else if (drawCount > poolKeys.size()) {
+            context.addItem(CODE_STRUCTURE, "survey", "卷内随机抽题每次抽取 " + drawCount + " 题，超过了随机池的 "
+                    + poolKeys.size() + " 题，请在外观中修改");
+        }
+        // 2. 逻辑规则
+        List<SurveyLogicRule> rules = CollUtil.emptyIfNull(context.schema.getLogicRules());
+        for (int i = 0; i < rules.size(); i++) {
+            for (String key : CollUtil.intersectionDistinct(SurveyLogicEngine.getQuestionKeys(rules.get(i)), poolKeys)) {
+                addRuleError(context, CODE_REFERENCE, i, rules.get(i), "引用了随机池中的"
+                        + context.getLabel(context.orderMap.get(key)) + "，请先将其设为固定必出题");
+            }
+        }
+        // 3. 公式与文案
+        for (int i = 0; i < context.questions.size(); i++) {
+            SurveyQuestion question = context.questions.get(i);
+            Set<String> keys = new HashSet<>();
+            if (SurveyQuestionTypeEnum.FORMULA.getType().equals(question.getType())) {
+                SurveyFormulaEngine.parseReferences(toText(getProp(question, "expression")))
+                        .forEach(reference -> keys.add(reference.getQuestionKey()));
+            }
+            collectTexts(question).forEach(text -> keys.addAll(SurveyPipingEngine.parseReferences(text)));
+            for (String key : CollUtil.intersectionDistinct(keys, poolKeys)) {
+                context.addQuestionItem(CODE_REFERENCE, i, "的公式或文案引用了随机池中的"
+                        + context.getLabel(context.orderMap.get(key)) + "，请先将其设为固定必出题");
+            }
         }
     }
 
@@ -879,7 +921,8 @@ public class SurveySchemaChecker {
             return;
         }
         boolean show = SurveyLogicEngine.ACTION_SHOW.equals(rule.getAction());
-        if (!show && !SurveyLogicEngine.isFlowAction(rule.getAction())) {
+        boolean setValue = SurveyLogicEngine.ACTION_SET_VALUE.equals(rule.getAction());
+        if (!show && !setValue && !SurveyLogicEngine.isFlowAction(rule.getAction())) {
             addRuleError(context, CODE_REFERENCE, ruleIndex, rule, "的动作不支持");
             return;
         }
@@ -898,6 +941,8 @@ public class SurveySchemaChecker {
         // 2. 目标与触发题
         if (show) {
             checkShowTargets(context, ruleIndex, rule, lastConditionIndex);
+        } else if (setValue) {
+            checkSetValueRule(context, ruleIndex, rule, lastConditionIndex);
         } else {
             checkFlowRule(context, ruleIndex, rule, lastConditionIndex);
         }
@@ -920,6 +965,60 @@ public class SurveySchemaChecker {
                         "的显示条件必须在目标" + context.getLabel(index) + "之前");
             }
         }
+    }
+
+    /**
+     * 检查赋值规则的条件、目标题与赋值内容；目标题在全部条件题之后，因此不会循环赋值
+     */
+    private static void checkSetValueRule(CheckContext context, int ruleIndex, SurveyLogicRule rule,
+                                          int lastConditionIndex) {
+        // 1. 条件与目标题
+        if (CollUtil.isEmpty(rule.getConditions())) {
+            addRuleError(context, CODE_REFERENCE, ruleIndex, rule, "没有条件，请至少设置 1 个");
+        }
+        Integer targetIndex = context.orderMap.get(rule.getTargetQuestionKey());
+        if (targetIndex == null) {
+            addRuleError(context, CODE_REFERENCE, ruleIndex, rule, "的目标题不存在");
+            return;
+        }
+        String label = context.getLabel(targetIndex);
+        if (targetIndex <= lastConditionIndex) {
+            addRuleError(context, CODE_DIRECTION, ruleIndex, rule, "的条件题必须在目标" + label + "之前");
+        }
+        SurveyQuestion target = context.questions.get(targetIndex);
+        SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(target.getType());
+        if (type == null || !type.isSetValueSupported()) {
+            addRuleError(context, CODE_REFERENCE, ruleIndex, rule, "不能为" + label + "赋值，该题型不支持");
+            return;
+        }
+        // 2. 赋值内容
+        String error = getSetValueError(target, type, rule.getSetValue());
+        if (error != null) {
+            addRuleError(context, CODE_REFERENCE, ruleIndex, rule, error);
+        }
+    }
+
+    /**
+     * 获得赋值内容的错误原因，合法时返回 null
+     */
+    private static String getSetValueError(SurveyQuestion question, SurveyQuestionTypeEnum type, Object value) {
+        // 1. 值的类型
+        boolean choice = type.isChoice() && type != SurveyQuestionTypeEnum.BOOLEAN;
+        if (isEmptyValue(choice ? asMap(value).get("keys") : value)) {
+            return "缺少赋值内容";
+        }
+        if (type == SurveyQuestionTypeEnum.BOOLEAN) {
+            return value instanceof Boolean ? null : "的赋值内容与题型不一致";
+        }
+        if ((type.isText() && !(value instanceof String)) || (type.isNumber() && !(value instanceof Number))) {
+            return "的赋值内容与题型不一致";
+        }
+        // 2. 选项、范围与字数
+        if (isOptionUnresolved(question)) {
+            return null;
+        }
+        SurveyAnswerError error = CollUtil.getFirst(SurveyAnswerEngine.validateInitialValue(question, value, ""));
+        return error != null ? "的赋值内容有误：" + error.getMessage() : null;
     }
 
     /**
@@ -1075,7 +1174,25 @@ public class SurveySchemaChecker {
      * 检查题目文案中的引用
      */
     private static void checkPiping(CheckContext context, int index) {
-        SurveyQuestion question = context.questions.get(index);
+        List<String> texts = collectTexts(context.questions.get(index));
+        // 同一题多处引用同一题目时，只报一次
+        Set<String> checkedKeys = new HashSet<>();
+        for (String text : texts) {
+            for (String key : SurveyPipingEngine.parseReferences(text)) {
+                if (checkedKeys.add(key)) {
+                    checkPipingReference(context, index, key);
+                }
+            }
+        }
+        if (texts.stream().anyMatch(SurveyPipingEngine::hasAttributeToken)) {
+            context.addQuestionItem(CODE_PIPING, index, "的引用不能放在链接、图片等 HTML 标签的属性中");
+        }
+    }
+
+    /**
+     * 收集题目及子题中支持引用其它题目的文案
+     */
+    private static List<String> collectTexts(SurveyQuestion question) {
         List<String> texts = new ArrayList<>();
         texts.add(question.getTitle());
         texts.add(question.getDescription());
@@ -1092,18 +1209,7 @@ public class SurveySchemaChecker {
                 collectLabels(child.getOptions(), texts);
             }
         }
-        // 同一题多处引用同一题目时，只报一次
-        Set<String> checkedKeys = new HashSet<>();
-        for (String text : texts) {
-            for (String key : SurveyPipingEngine.parseReferences(text)) {
-                if (checkedKeys.add(key)) {
-                    checkPipingReference(context, index, key);
-                }
-            }
-        }
-        if (texts.stream().anyMatch(SurveyPipingEngine::hasAttributeToken)) {
-            context.addQuestionItem(CODE_PIPING, index, "的引用不能放在链接、图片等 HTML 标签的属性中");
-        }
+        return texts;
     }
 
     /**

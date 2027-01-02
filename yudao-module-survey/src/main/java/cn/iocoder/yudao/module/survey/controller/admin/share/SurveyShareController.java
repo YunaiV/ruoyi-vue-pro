@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveySubmitRes
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyUploadRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareDraftSaveReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareGateReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareOptionSearchReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerDetailRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerRespVO;
@@ -26,6 +27,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareUploa
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareVerifyRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareWechatJsapiRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareWechatVerifyReqVO;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.service.share.SurveyShareService;
 import cn.iocoder.yudao.module.survey.util.SurveyDeviceUtils;
 import io.swagger.v3.oas.annotations.Operation;
@@ -133,6 +135,14 @@ public class SurveyShareController {
     public CommonResult<SurveyFormQuotaRespVO> getQuota(
             @RequestHeader(value = SHARE_TOKEN_HEADER, required = false) String shareToken) {
         return success(shareService.getQuota(shareToken));
+    }
+
+    @GetMapping("/option-search")
+    @Operation(summary = "搜索选择题的选项")
+    public CommonResult<List<SurveyOption>> searchOptionList(
+            @RequestHeader(value = SHARE_TOKEN_HEADER, required = false) String shareToken,
+            @Valid SurveyShareOptionSearchReqVO reqVO) {
+        return success(shareService.searchOptionList(shareToken, reqVO));
     }
 
     @PostMapping("/upload")

@@ -103,13 +103,20 @@ public class SurveyAnswerEngine {
                 continue;
             }
             Map<String, Object> labels = new LinkedHashMap<>();
-            for (String key : asKeys(answer.get("keys"))) {
+            boolean cascader = SurveyQuestionTypeEnum.CASCADER.getType().equals(question.getType());
+            List<SurveyOption> options = question.getOptions();
+            for (String key : asKeys(answer.get(cascader ? "paths" : "keys"))) {
+                SurveyOption option = findOption(options, key);
                 String label = toText(oldLabels.get(key));
                 if (label.isEmpty()) {
-                    label = getSnapshotLabel(findOption(question.getOptions(), key), key);
+                    label = getSnapshotLabel(option, key);
                 }
                 if (!label.isEmpty()) {
                     labels.put(key, label);
+                }
+                // 级联的每个 Key 依次对应下一级选项
+                if (cascader) {
+                    options = option != null ? option.getChildren() : null;
                 }
             }
             answer.remove("labels");
@@ -166,7 +173,7 @@ public class SurveyAnswerEngine {
      * @return 错误列表，合法或未设置时为空
      */
     public static List<SurveyAnswerError> validateDefaultValue(SurveyQuestion question) {
-        // 1. 转为答案的形态；选择题的默认值只有选项 Key
+        // 选择题的默认值只有选项 Key，需要转为答案的形态
         SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
         Object value = getProp(question, PROP_DEFAULT_VALUE);
         if (isEmptyValue(value)) {
@@ -175,12 +182,26 @@ public class SurveyAnswerEngine {
         if (type.isChoice()) {
             value = Collections.singletonMap("keys", value instanceof Collection ? value : Collections.singletonList(value));
         }
-        // 2. 按题型校验
-        Map<String, Object> props = new LinkedHashMap<>(question.getProps());
+        return validateInitialValue(question, value, "的默认值");
+    }
+
+    /**
+     * 校验系统为题目填入的初始值，填写人之后仍可补充，因此不校验下限、正则与其它补充内容
+     *
+     * @param question 题目，选项已确定
+     * @param value 初始值，形态与该题答案一致
+     * @param prefix 错误提示的前缀
+     * @return 错误列表，合法时为空
+     */
+    public static List<SurveyAnswerError> validateInitialValue(SurveyQuestion question, Object value, String prefix) {
+        Map<String, Object> props = new LinkedHashMap<>();
+        if (question.getProps() != null) {
+            props.putAll(question.getProps());
+        }
         props.keySet().removeAll(DEFAULT_VALUE_IGNORED_PROPS);
-        SurveyQuestion defaultQuestion = new SurveyQuestion().setKey(question.getKey()).setType(question.getType())
+        SurveyQuestion initialQuestion = new SurveyQuestion().setKey(question.getKey()).setType(question.getType())
                 .setOptions(question.getOptions()).setProps(props);
-        return new SurveyAnswerValidator(defaultQuestion, "的默认值").validate(value, null, null);
+        return new SurveyAnswerValidator(initialQuestion, prefix).validate(value, null, null);
     }
 
     /**

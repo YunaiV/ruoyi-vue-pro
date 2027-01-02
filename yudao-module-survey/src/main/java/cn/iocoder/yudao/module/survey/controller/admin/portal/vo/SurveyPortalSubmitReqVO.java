@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 
+import java.util.List;
 import java.util.Map;
 
 @Schema(description = "管理后台 - 内部问卷提交 Request VO")
@@ -29,6 +30,9 @@ public class SurveyPortalSubmitReqVO {
     @Schema(description = "答案", requiredMode = Schema.RequiredMode.REQUIRED, example = "{\"q1\":\"张三\"}")
     @NotNull(message = "答案不能为空")
     private Map<String, Object> answers;
+
+    @Schema(description = "抽中的题目 Key，问卷开启卷内随机抽题时传回", example = "[\"q1\",\"q3\"]")
+    private List<String> drawnQuestionKeys;
 
     @Schema(description = "外部透传参数", example = "order-1024")
     private String ext;

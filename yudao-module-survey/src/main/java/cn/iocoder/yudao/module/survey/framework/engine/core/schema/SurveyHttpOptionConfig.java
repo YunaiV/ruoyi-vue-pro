@@ -20,6 +20,10 @@ public class SurveyHttpOptionConfig {
      * 选项 Key 的默认字段名
      */
     public static final String DEFAULT_VALUE_FIELD = "value";
+    /**
+     * 下级选项的默认字段名
+     */
+    public static final String DEFAULT_CHILDREN_FIELD = "children";
 
     /**
      * 接口地址
@@ -37,6 +41,10 @@ public class SurveyHttpOptionConfig {
      * 选项 Key 的字段名，为空时使用 {@link #DEFAULT_VALUE_FIELD}
      */
     private String valueField;
+    /**
+     * 下级选项数组的字段名，仅级联题使用，为空时使用 {@link #DEFAULT_CHILDREN_FIELD}；其它题型固定为空，只读取一层
+     */
+    private String childrenField;
     /**
      * 自定义请求头，可能包含令牌，不能返回给填写者
      */

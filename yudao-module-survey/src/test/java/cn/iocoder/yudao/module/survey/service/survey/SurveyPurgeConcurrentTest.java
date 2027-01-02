@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerOpenTimeRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyDrawPoolRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyUploadSizeRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.survey.SurveyHttpOptionRedisDAO;
@@ -56,7 +57,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 @Import({SurveyServiceImpl.class, SurveyPermissionServiceImpl.class, SurveyAnswerQueryServiceImpl.class,
         SurveyAnswerUpdateServiceImpl.class, SurveyAnswerDraftRedisDAO.class, SurveyIpLimitRedisDAO.class,
-        SurveyAnswerOpenTimeRedisDAO.class, SurveyUploadSizeRedisDAO.class,
+        SurveyAnswerOpenTimeRedisDAO.class, SurveyDrawPoolRedisDAO.class, SurveyUploadSizeRedisDAO.class,
         SurveyProperties.class, SurveyTestData.TenantConfiguration.class,
         SurveyOptionSourceServiceImpl.class})
 @MockitoBean(types = {SurveyVersionService.class, SurveyGroupService.class, SurveyTemplateService.class,

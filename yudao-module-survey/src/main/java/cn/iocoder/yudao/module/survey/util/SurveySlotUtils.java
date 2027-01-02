@@ -47,6 +47,9 @@ public class SurveySlotUtils {
      * 槽位对应的题目、选项或行列是否存在
      */
     public static boolean exists(Map<String, SurveyQuestion> questionMap, SurveySlot slot) {
+        if (slot != null && SurveyOptionQuotaTypeEnum.CROSS.getType().equals(slot.getType())) {
+            return existsCross(questionMap, slot);
+        }
         SurveyQuestion question = slot != null ? questionMap.get(slot.getQuestionKey()) : null;
         if (question == null || !SurveySlotKeyUtils.isQuotable(question.getType())) {
             return false;
@@ -63,6 +66,26 @@ public class SurveySlotUtils {
         }
         return SurveyOptionQuotaTypeEnum.OPTION.getType().equals(slot.getType())
                 && SurveyValueUtils.findOption(question.getOptions(), slot.getItemKey()) != null;
+    }
+
+    /**
+     * 交叉配额的两道题、两个选项是否都存在，且为不同的单选、多选题
+     */
+    private static boolean existsCross(Map<String, SurveyQuestion> questionMap, SurveySlot slot) {
+        String[] questionKeys = SurveySlotKeyUtils.splitCrossKey(slot.getQuestionKey());
+        String[] optionKeys = SurveySlotKeyUtils.splitCrossKey(slot.getItemKey());
+        if (questionKeys == null || optionKeys == null || questionKeys[0].equals(questionKeys[1])) {
+            return false;
+        }
+        for (int i = 0; i < questionKeys.length; i++) {
+            SurveyQuestion question = questionMap.get(questionKeys[i]);
+            SurveyQuestionTypeEnum type = question != null ? SurveyQuestionTypeEnum.of(question.getType()) : null;
+            if (type == null || !type.isCrossQuotaSupported()
+                    || SurveyValueUtils.findOption(question.getOptions(), optionKeys[i]) == null) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

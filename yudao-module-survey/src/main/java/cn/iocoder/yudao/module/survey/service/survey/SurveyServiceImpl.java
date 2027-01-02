@@ -56,6 +56,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.check.SurveySchemaCh
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUtils;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryService;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateService;
 import cn.iocoder.yudao.module.survey.service.group.SurveyGroupService;
@@ -95,6 +96,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
@@ -686,8 +688,9 @@ public class SurveyServiceImpl implements SurveyService {
         List<SurveyOptionQuotaDO> quotas = optionQuotaService.getQuotaListBySurveyId(id);
         Set<String> bookingQuestionKeys = convertSet(quotas, SurveyOptionQuotaDO::getQuestionKey,
                 quota -> SurveyOptionQuotaTypeEnum.BOOKING.getType().equals(quota.getType()));
-        Set<String> optionQuotaQuestionKeys = convertSet(quotas, SurveyOptionQuotaDO::getQuestionKey,
-                quota -> ObjUtil.notEqual(quota.getType(), SurveyOptionQuotaTypeEnum.BOOKING.getType()));
+        Set<String> optionQuotaQuestionKeys = convertSetByFlatMap(quotas,
+                quota -> SurveyOptionQuotaTypeEnum.BOOKING.getType().equals(quota.getType()) ? Stream.empty()
+                        : SurveySlotKeyUtils.getQuestionKeys(quota.getQuestionKey()).stream());
         // 1.3 查询历史版本的内容，按版本号倒序；已发布的版本不可变，从缓存读取；尚未发布过时没有历史版本
         List<SurveyVersionDO> versions = Collections.emptyList();
         if (survey.getVersion() != null) {

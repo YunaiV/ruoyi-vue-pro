@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAns
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAnswerRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncFieldsRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.*;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import jakarta.validation.Valid;
 
 import java.util.List;
@@ -88,6 +89,15 @@ public interface SurveyShareService {
      * @return 名额余量
      */
     SurveyFormQuotaRespVO getQuota(String shareToken);
+
+    /**
+     * 搜索选择题的选项
+     *
+     * @param shareToken 访问凭证
+     * @param reqVO 搜索条件
+     * @return 选项列表
+     */
+    List<SurveyOption> searchOptionList(String shareToken, SurveyShareOptionSearchReqVO reqVO);
 
     /**
      * 上传附件，按 IP 与问卷限制上传频率

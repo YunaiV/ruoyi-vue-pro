@@ -4,6 +4,7 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import lombok.Data;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -38,6 +39,10 @@ public class SurveySubmitReqBO {
      * 原始答案
      */
     private Map<String, Object> answers;
+    /**
+     * 前端传回的抽中题目 Key；没有开启卷内随机抽题时为空
+     */
+    private List<String> drawnQuestionKeys;
     /**
      * 渠道码
      */

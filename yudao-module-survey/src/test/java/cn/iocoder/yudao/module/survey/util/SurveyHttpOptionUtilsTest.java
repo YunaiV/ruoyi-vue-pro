@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.survey.util;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyHttpOptionConfig;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -98,6 +99,64 @@ public class SurveyHttpOptionUtilsTest {
         assertParseFail("{}", "data.list", "数据路径「data.list」不存在");
         assertParseFail("{\"data\":1}", "data", "数据路径「data」对应的内容不是数组");
         assertParseFail("[{\"id\":1}]", null, "没有读取到选项，请检查值字段「value」是否正确");
+    }
+
+    @Test
+    public void testParseOptionList_tree() {
+        // 准备参数：下级为空数组、没有值的忽略
+        String body = "[{\"label\":\"北京\",\"value\":\"bj\",\"sub\":[{\"label\":\"海淀\",\"value\":\"hd\",\"sub\":[]},"
+                + "{\"label\":\"空\"}]},{\"label\":\"上海\",\"value\":\"sh\"}]";
+
+        // 调用
+        List<SurveyOption> options = SurveyHttpOptionUtils.parseOptionList(body, buildConfig().setChildrenField("sub"));
+        // 断言
+        assertEquals(Arrays.asList("bj", "sh"), convertList(options, SurveyOption::getKey));
+        assertEquals(Collections.singletonList(new SurveyOption().setKey("hd").setLabel("海淀")), options.get(0).getChildren());
+        assertNull(options.get(1).getChildren());
+
+        // 调用，并断言：没有设置下级字段时只读取一层
+        assertNull(SurveyHttpOptionUtils.parseOptionList(body, buildConfig()).get(0).getChildren());
+    }
+
+    @Test
+    public void testParseOptionList_treeInvalid() {
+        // 调用，并断言：5 级可以，6 级不可以
+        assertEquals(1, SurveyHttpOptionUtils.parseOptionList(buildTreeBody(5), buildConfig().setChildrenField("children")).size());
+        assertTreeParseFail(buildTreeBody(6), "级联选项最多支持 5 级");
+
+        // 调用，并断言：各级合计超过 500 个
+        StringBuilder children = new StringBuilder();
+        for (int i = 0; i < 500; i++) {
+            children.append(i > 0 ? "," : "").append("{\"value\":").append(i).append("}");
+        }
+        assertTreeParseFail("[{\"value\":\"root\",\"children\":[" + children + "]}]", "级联选项的总数不能超过 500 个");
+
+        // 调用，并断言：不同上级下的值重复
+        assertTreeParseFail("[{\"value\":\"a\",\"children\":[{\"value\":\"x\"}]},{\"value\":\"b\",\"children\":[{\"value\":\"x\"}]}]",
+                "级联选项的值「x」重复，各级的值都不能重复");
+    }
+
+    @Test
+    public void testNormalizeConfig_question() {
+        // 调用，并断言：级联题补齐下级字段，其它题型不保留
+        SurveyQuestion question = new SurveyQuestion().setType("cascader").setOptionHttp(buildConfig());
+        assertEquals("children", SurveyHttpOptionUtils.normalizeConfig(question).getChildrenField());
+        question.getOptionHttp().setChildrenField(" sub ");
+        assertEquals("sub", SurveyHttpOptionUtils.normalizeConfig(question).getChildrenField());
+        assertNull(SurveyHttpOptionUtils.normalizeConfig(question.setType("radio")).getChildrenField());
+    }
+
+    private static String buildTreeBody(int depth) {
+        String body = "";
+        for (int i = depth; i > 0; i--) {
+            body = "[{\"value\":\"v" + i + "\"" + (body.isEmpty() ? "" : ",\"children\":" + body) + "}]";
+        }
+        return body;
+    }
+
+    private static void assertTreeParseFail(String body, String reason) {
+        assertServiceException(() -> SurveyHttpOptionUtils.parseOptionList(body, buildConfig().setChildrenField("children")),
+                HTTP_OPTION_FETCH_FAIL, reason);
     }
 
     private static void assertParseFail(String body, String dataPath, String reason) {

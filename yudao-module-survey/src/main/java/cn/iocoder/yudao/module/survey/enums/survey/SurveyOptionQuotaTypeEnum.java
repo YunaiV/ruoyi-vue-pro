@@ -17,7 +17,8 @@ public enum SurveyOptionQuotaTypeEnum implements ArrayValuable<Integer> {
 
     OPTION(1, "选项"),
     MATRIX(2, "矩阵格"),
-    BOOKING(3, "预约时段");
+    BOOKING(3, "预约时段"),
+    CROSS(4, "交叉配额");
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(SurveyOptionQuotaTypeEnum::getType).toArray(Integer[]::new);
 

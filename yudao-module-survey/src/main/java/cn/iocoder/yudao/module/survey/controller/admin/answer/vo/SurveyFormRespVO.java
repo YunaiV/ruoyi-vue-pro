@@ -33,6 +33,9 @@ public class SurveyFormRespVO {
     @Schema(description = "问卷内容，不含计分规则", requiredMode = Schema.RequiredMode.REQUIRED)
     private SurveySchema schema;
 
+    @Schema(description = "抽中的题目 Key，只展示这些题目与说明、分页，提交时传回；没有开启卷内随机抽题时为空", example = "[\"q1\",\"q3\"]")
+    private List<String> drawnQuestionKeys;
+
     @Schema(description = "名额余量", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<SurveyQuotaRespVO> quotas;
 

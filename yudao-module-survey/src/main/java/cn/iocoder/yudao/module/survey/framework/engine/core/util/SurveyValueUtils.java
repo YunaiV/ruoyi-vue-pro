@@ -370,11 +370,14 @@ public class SurveyValueUtils {
     }
 
     /**
-     * 判断选项是否为动态选项，即来自系统字典或外部接口
+     * 判断选项是否为动态选项，即来自系统字典或外部接口；级联只支持外部接口
      */
     public static boolean isDynamicOption(SurveyQuestion question) {
         SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
         SurveyOptionSourceEnum source = SurveyOptionSourceEnum.of(question.getOptionSource());
+        if (type == SurveyQuestionTypeEnum.CASCADER) {
+            return source == SurveyOptionSourceEnum.HTTP;
+        }
         return type != null && type.isDynamicOptionSupported()
                 && ObjectUtils.equalsAny(source, SurveyOptionSourceEnum.DICT, SurveyOptionSourceEnum.HTTP);
     }

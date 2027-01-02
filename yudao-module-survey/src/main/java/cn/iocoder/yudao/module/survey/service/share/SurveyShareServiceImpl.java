@@ -19,6 +19,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncAns
 import cn.iocoder.yudao.module.survey.controller.admin.open.vo.SurveyOpenSyncFieldsRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareDraftSaveReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareGateReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareOptionSearchReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerDetailRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.share.vo.SurveyShareQueryAnswerRespVO;
@@ -56,10 +57,12 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.answer.SurveyAnswerEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyEvaluateResult;
 import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyLogicEngine;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreResult;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyRandomDrawUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
@@ -102,6 +105,7 @@ import org.springframework.validation.annotation.Validated;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -352,7 +356,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             SurveySubmitReqBO submitBO = new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
                     .setWechatOpenid(wechatOpenid).setDeviceId(deviceId);
             return answerQueryService.getForm(survey, null, respondent, wechatOpenid)
-                    .setElapsedDuration(answerUpdateService.openAnswerForm(submitBO));
+                    .setElapsedDuration(answerUpdateService.openAnswerForm(submitBO))
+                    .setDrawnQuestionKeys(answerUpdateService.drawQuestionList(submitBO));
         });
     }
 
@@ -360,6 +365,13 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     public SurveyFormQuotaRespVO getQuota(String shareToken) {
         SurveyShareToken session = validateShareToken(shareToken, SurveyShareTokenRedisDAO.SCENE_FILL);
         return executeByFillSession(session, true, (survey, respondent) -> answerQueryService.getFormQuota(survey));
+    }
+
+    @Override
+    public List<SurveyOption> searchOptionList(String shareToken, SurveyShareOptionSearchReqVO reqVO) {
+        SurveyShareToken session = validateShareToken(shareToken, SurveyShareTokenRedisDAO.SCENE_FILL);
+        return executeByFillSession(session, true, (survey, respondent) -> answerQueryService.searchOptionList(survey,
+                reqVO.getVersion(), reqVO.getQuestionKey(), reqVO.getKeyword(), reqVO.getLimit()));
     }
 
     @Override
@@ -414,7 +426,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
                     .setClientAnswerId(reqVO.getClientAnswerId()).setVersion(reqVO.getVersion()).setAnswers(reqVO.getAnswers())
                     .setChannelCode(channelCode).setExt(reqVO.getExt()).setDuration(reqVO.getDuration())
                     .setAutoSubmit(reqVO.getAutoSubmit()).setSwitchScreenCount(reqVO.getSwitchScreenCount())
-                    .setSmsCodes(reqVO.getSmsCodes())
+                    .setSmsCodes(reqVO.getSmsCodes()).setDrawnQuestionKeys(reqVO.getDrawnQuestionKeys())
                     .setDeviceId(deviceId).setUserIp(ip).setUserAgent(userAgent);
             if (SurveySettingUtils.isWechatAuthEnabled(survey)) {
                 submitBO.setWechatOpenid(session.getWechatOpenid()).setWechatNickname(session.getWechatNickname());
@@ -434,7 +446,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             // 是否开启暂存、收集状态与填写次数由暂存逻辑校验
             answerUpdateService.saveAnswerDraft(new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
                     .setWechatOpenid(getFillWechatOpenid(survey, session)).setVersion(reqVO.getVersion())
-                    .setAnswers(reqVO.getAnswers()).setDuration(reqVO.getDuration())
+                    .setAnswers(reqVO.getAnswers()).setDrawnQuestionKeys(reqVO.getDrawnQuestionKeys())
+                    .setDuration(reqVO.getDuration())
                     .setSwitchScreenCount(reqVO.getSwitchScreenCount()));
             return null;
         });
@@ -779,6 +792,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             return new SurveyFormRespVO().setCode(survey.getCode()).setVersion(survey.getVersion())
                     .setTitle(survey.getTitle()).setDescription(survey.getDescription()).setAnonymous(survey.getAnonymous())
                     .setSchema(schema).setQuotas(optionQuotaService.getPreviewQuotaList(survey.getId(), schema))
+                    .setDrawnQuestionKeys(SurveyRandomDrawUtils.isEnabled(schema) ? SurveyRandomDrawUtils.draw(schema) : null)
                     .setMaxUploadMb(answerQueryService.getMaxUploadMb()).setServerTime(LocalDateTime.now());
         });
     }
@@ -851,7 +865,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
                 SurveyShareQueryAnswerRespVO respVO = new SurveyShareQueryAnswerRespVO()
                         .setAnswers(SurveyShareQueryUtils.filterAnswers(answer.getAnswers(),
                                 convertSet(visibleSchema.getQuestions(), SurveyQuestion::getKey)))
-                        .setSchema(visibleSchema);
+                        .setSchema(SurveyRandomDrawUtils.buildAnswerSchema(visibleSchema,
+                                Collections.singletonList(answer.getAnswers())));
                 fillQueryAnswer(respVO, answer);
                 return respVO;
             });
@@ -896,10 +911,12 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             SurveyShareQueryAnswerDetailRespVO respVO = new SurveyShareQueryAnswerDetailRespVO().setFields(fields)
                     .setQuotas(writableKeys.isEmpty() ? Collections.emptyList()
                             : filterList(optionQuotaService.getPublicQuotaList(survey.getId(), schema),
-                                    quota -> writableKeys.contains(quota.getQuestionKey())));
+                                    quota -> writableKeys.containsAll(
+                                            SurveySlotKeyUtils.getQuestionKeys(quota.getQuestionKey()))));
             fillQueryAnswer(respVO, answer);
             respVO.setAnswers(SurveyShareQueryUtils.filterAnswers(answer.getAnswers(), fields.keySet()))
-                    .setSchema(SurveyShareQueryUtils.buildVisibleSchema(schema, fields.keySet()));
+                    .setSchema(SurveyShareQueryUtils.buildVisibleSchema(SurveyRandomDrawUtils.buildAnswerSchema(schema,
+                            Collections.singletonList(answer.getAnswers())), fields.keySet()));
             return respVO;
         });
     }
@@ -921,7 +938,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
                 if (!matcher.test(latestAnswer)) {
                     throw exception(ANSWER_NOT_EXISTS);
                 }
-                return buildUpdateAnswer(shareQuery, latestAnswer, schema, reqVO.getAnswers());
+                return buildUpdateAnswer(shareQuery, latestAnswer, SurveyRandomDrawUtils.buildAnswerSchema(schema,
+                        Arrays.asList(latestAnswer.getAnswers(), reqVO.getAnswers())), reqVO.getAnswers());
             });
             return null;
         });

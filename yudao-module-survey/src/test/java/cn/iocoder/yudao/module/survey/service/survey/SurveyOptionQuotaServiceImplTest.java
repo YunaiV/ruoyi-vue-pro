@@ -27,6 +27,7 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyOptionQuotaTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuotaFullStrategyEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlot;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUtils;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryServiceImpl;
@@ -579,6 +580,181 @@ public class SurveyOptionQuotaServiceImplTest extends BaseDbAndRedisUnitTest {
         assertTrue(optionQuotaService.isCollectStopped(survey.getId(), buildSchema()));
     }
 
+    @Test
+    public void testCreateQuotaList_cross() {
+        mockCrossSchema();
+        // mock 数据：北京 + 女 2 份，其中 1 份同时选了多个兴趣；上海 + 女 1 份
+        createAnswer("q_city", choice("bj"), "q_sex", choice("f"));
+        createAnswer("q_city", choice("bj"), "q_sex", choice("f"), "q_hobby", choice("run", "read"));
+        createAnswer("q_city", choice("sh"), "q_sex", choice("f"));
+        // 准备参数：题目顺序写反，以及同一题对的另一个组合
+        SurveyOptionQuotaCreateListReqVO reqVO = new SurveyOptionQuotaCreateListReqVO().setSurveyId(survey.getId())
+                .setItems(Arrays.asList(buildCrossItem("q_sex|q_city", "f|bj"), buildCrossItem("q_city|q_hobby", "bj|run")));
+
+        // 调用
+        optionQuotaService.createQuotaList(reqVO, OWNER_ID);
+        // 断言：按题目顺序保存，并按已有答卷初始化占用数
+        Map<String, SurveyOptionQuotaDO> quotaMap = convertMap(optionQuotaMapper.selectList(), SurveyOptionQuotaDO::getItemKey);
+        assertEquals(2, quotaMap.size());
+        assertEquals("q_city|q_sex", quotaMap.get("bj|f").getQuestionKey());
+        assertEquals(SurveyOptionQuotaTypeEnum.CROSS.getType(), quotaMap.get("bj|f").getType());
+        assertEquals(2, quotaMap.get("bj|f").getUsedCount());
+        assertEquals(1, quotaMap.get("bj|run").getUsedCount());
+
+        // 调用，并断言：按任一题目都能查询到
+        assertEquals(2, optionQuotaService.getQuotaList(survey.getId(), "q_city", OWNER_ID).size());
+        List<SurveyOptionQuotaRespVO> quotas = optionQuotaService.getQuotaList(survey.getId(), "q_sex", OWNER_ID);
+        assertEquals(1, quotas.size());
+        assertFalse(quotas.get(0).getRemoved());
+
+        // 调用，并断言异常：相同的组合，两种写法都不能重复
+        for (SurveyOptionQuotaCreateListReqVO.Item item : Arrays.asList(
+                buildCrossItem("q_city|q_sex", "bj|f"), buildCrossItem("q_sex|q_city", "f|bj"))) {
+            assertServiceException(() -> optionQuotaService.createQuotaList(reqVO.setItems(
+                    Collections.singletonList(item)), OWNER_ID), QUOTA_EXISTS);
+        }
+    }
+
+    @Test
+    public void testCreateQuotaList_crossInvalid() {
+        mockCrossSchema();
+
+        // 调用，并断言异常：同一道题、题目不存在、题型不支持、选项不存在、格式不正确
+        for (SurveyOptionQuotaCreateListReqVO.Item item : Arrays.asList(
+                buildCrossItem("q_city|q_city", "bj|sh"), buildCrossItem("q_city|q_none", "bj|f"),
+                buildCrossItem("q_city|q_name", "bj|f"), buildCrossItem("q_city|q_sex", "bj|x"),
+                buildCrossItem("q_city|q_sex", "bj"), buildCrossItem("q_city|q_sex|q_hobby", "bj|f|run"))) {
+            assertServiceException(() -> optionQuotaService.createQuotaList(new SurveyOptionQuotaCreateListReqVO()
+                            .setSurveyId(survey.getId()).setItems(Collections.singletonList(item)), OWNER_ID),
+                    QUOTA_CROSS_QUESTION_INVALID);
+        }
+        // 断言：没有写入
+        assertEquals(0, optionQuotaMapper.selectCount());
+
+        // mock 数据：两道题目的标识过长
+        SurveySchema schema = buildCrossSchema();
+        schema.getQuestions().get(0).setKey("q_city_012345678901234567890");
+        survey.setContent(schema);
+        // 调用，并断言异常
+        assertServiceException(() -> optionQuotaService.createQuotaList(new SurveyOptionQuotaCreateListReqVO()
+                .setSurveyId(survey.getId()).setItems(Collections.singletonList(
+                        buildCrossItem("q_city_012345678901234567890|q_sex", "bj|f"))), OWNER_ID), QUOTA_CROSS_KEY_TOO_LONG, 31);
+    }
+
+    @Test
+    public void testUpdateQuotaUsedCount_cross() {
+        // mock 数据：北京 + 女剩余 1 个，上海 + 女剩余 1 个
+        SurveySchema schema = buildCrossSchema();
+        SurveyOptionQuotaDO quotaBj = buildQuota(survey.getId(), SurveySlotKeyUtils.cross("q_city", "q_sex", "bj", "f"), 1, 0);
+        SurveyOptionQuotaDO quotaSh = buildQuota(survey.getId(), SurveySlotKeyUtils.cross("q_city", "q_sex", "sh", "f"), 1, 0);
+        optionQuotaMapper.insertBatch(Arrays.asList(quotaBj, quotaSh));
+        Map<String, Object> answersBj = map("q_city", choice("bj"), "q_sex", choice("f"));
+        Map<String, Object> answersSh = map("q_city", choice("sh"), "q_sex", choice("f"));
+        List<SurveySlot> slotsBj = SurveySlotKeyUtils.build(schema, answersBj);
+        List<SurveySlot> slotsSh = SurveySlotKeyUtils.build(schema, answersSh);
+
+        // 调用：提交
+        optionQuotaService.updateQuotaUsedCount(survey.getId(), schema, answersBj, Collections.emptyList(), slotsBj);
+        // 断言
+        assertEquals(1, optionQuotaMapper.selectById(quotaBj.getId()).getUsedCount());
+        assertEquals(0, optionQuotaMapper.selectById(quotaSh.getId()).getUsedCount());
+
+        // 调用，并断言异常：组合已满
+        assertServiceException(() -> optionQuotaService.updateQuotaUsedCount(survey.getId(), schema, answersBj,
+                Collections.emptyList(), slotsBj), QUOTA_CROSS_FULL, 1, "北京", 2, "女");
+
+        // 调用：只修改城市，性别没有变化
+        optionQuotaService.updateQuotaUsedCount(survey.getId(), schema, answersSh, slotsBj, slotsSh);
+        // 断言：释放原组合，占用新组合
+        assertEquals(0, optionQuotaMapper.selectById(quotaBj.getId()).getUsedCount());
+        assertEquals(1, optionQuotaMapper.selectById(quotaSh.getId()).getUsedCount());
+
+        // 调用：作废
+        optionQuotaService.updateQuotaUsedCount(survey.getId(), schema, answersSh, slotsSh, Collections.emptyList());
+        // 断言
+        assertEquals(0, optionQuotaMapper.selectById(quotaSh.getId()).getUsedCount());
+    }
+
+    @Test
+    public void testUpdateQuotaUsedCount_crossConcurrently() throws Exception {
+        // mock 数据
+        SurveySchema schema = buildCrossSchema();
+        SurveyOptionQuotaDO quota = buildQuota(survey.getId(), SurveySlotKeyUtils.cross("q_city", "q_sex", "bj", "f"), 5, 0);
+        optionQuotaMapper.insert(quota);
+        Map<String, Object> answers = map("q_city", choice("bj"), "q_sex", choice("f"));
+
+        // 调用
+        List<Throwable> errors = runConcurrently(12, index -> optionQuotaService.updateQuotaUsedCount(survey.getId(),
+                schema, answers, Collections.emptyList(), SurveySlotKeyUtils.build(schema, answers)));
+        // 断言：不超发
+        assertEquals(7, errors.size());
+        errors.forEach(error -> assertEquals(QUOTA_CROSS_FULL.getCode(),
+                assertInstanceOf(ServiceException.class, error).getCode()));
+        assertEquals(5, optionQuotaMapper.selectById(quota.getId()).getUsedCount());
+    }
+
+    @Test
+    public void testReconcileQuotaList_cross() {
+        mockCrossSchema();
+        // mock 数据：实际 1 份，占用数记为 4
+        createAnswer("q_city", choice("bj"), "q_sex", choice("f"));
+        SurveyOptionQuotaDO quota = buildQuota(survey.getId(), SurveySlotKeyUtils.cross("q_city", "q_sex", "bj", "f"), 5, 4);
+        optionQuotaMapper.insert(quota);
+
+        // 调用
+        assertEquals(1, optionQuotaService.reconcileQuotaList(survey.getId(), OWNER_ID).size());
+        // 断言
+        assertEquals(1, optionQuotaMapper.selectById(quota.getId()).getUsedCount());
+    }
+
+    @Test
+    public void testGetPublicQuotaList_cross() {
+        // mock 数据：已满的组合，以及选项已删除的组合
+        optionQuotaMapper.insertBatch(Arrays.asList(
+                buildQuota(survey.getId(), SurveySlotKeyUtils.cross("q_city", "q_sex", "bj", "f"), 2, 2),
+                buildQuota(survey.getId(), SurveySlotKeyUtils.cross("q_city", "q_sex", "removed", "f"), 2, 0)));
+        SurveySchema schema = buildCrossSchema();
+
+        // 调用
+        List<SurveyQuotaRespVO> quotas = optionQuotaService.getPublicQuotaList(survey.getId(), schema);
+        // 断言：只有两道题都开启时才展示余量
+        assertEquals(1, quotas.size());
+        assertEquals("q_city|q_sex", quotas.get(0).getQuestionKey());
+        assertEquals("bj|f", quotas.get(0).getItemKey());
+        assertEquals(SurveyQuotaFullStrategyEnum.DISABLE_OPTION.getStrategy(), quotas.get(0).getFullStrategy());
+        assertTrue(quotas.get(0).getFull());
+        assertNull(quotas.get(0).getRemain());
+        schema.getQuestions().get(0).setProps(map("showRemain", true));
+        assertNull(optionQuotaService.getPublicQuotaList(survey.getId(), schema).get(0).getRemain());
+        schema.getQuestions().get(1).setProps(map("showRemain", true));
+        assertEquals(0, optionQuotaService.getPublicQuotaList(survey.getId(), schema).get(0).getRemain());
+
+        // 调用，并断言：预览时返回全部名额
+        SurveyQuotaRespVO previewQuota = optionQuotaService.getPreviewQuotaList(survey.getId(), schema).get(0);
+        assertEquals(2, previewQuota.getRemain());
+    }
+
+    private void mockCrossSchema() {
+        survey.setContent(buildCrossSchema());
+        when(versionService.getSchema(any(), any())).thenAnswer(invocation -> buildCrossSchema());
+        when(versionService.getVersion(any(), any())).thenReturn(buildVersion(survey).setContent(buildCrossSchema()));
+    }
+
+    private static SurveySchema buildCrossSchema() {
+        return new SurveySchema().setQuestions(Arrays.asList(
+                question("q_city", "radio", "城市").setOptions(Arrays.asList(option("bj", "北京"), option("sh", "上海"))),
+                question("q_sex", "select_radio", "性别").setOptions(Arrays.asList(option("m", "男"), option("f", "女"))),
+                question("q_hobby", "checkbox", "兴趣").setOptions(Arrays.asList(option("run", "跑步"), option("read", "阅读"))),
+                question("q_name", "input_text", "姓名")));
+    }
+
+    private static SurveyOptionQuotaCreateListReqVO.Item buildCrossItem(String questionKey, String itemKey) {
+        SurveyOptionQuotaCreateListReqVO.Item item = new SurveyOptionQuotaCreateListReqVO.Item();
+        item.setQuestionKey(questionKey).setItemKey(itemKey).setLimitCount(5)
+                .setFullStrategy(SurveyQuotaFullStrategyEnum.DISABLE_OPTION.getStrategy());
+        return item;
+    }
+
     /**
      * 新增从未发布的草稿，并作为当前问卷
      */
@@ -616,8 +792,8 @@ public class SurveyOptionQuotaServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setEndTime(endTime).setIntervalMinutes(intervalMinutes).setLimitCount(2);
     }
 
-    private void createAnswer(String questionKey, Map<String, Object> value) {
-        answerMapper.insert(buildAnswer(survey.getId(), questionKey, value));
+    private void createAnswer(Object... answers) {
+        answerMapper.insert(buildAnswer(survey.getId(), answers));
     }
 
     private static SurveySlot buildBookingSlot(LocalDate date, String slot) {

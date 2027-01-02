@@ -29,6 +29,10 @@ public class SurveyHttpOptionFetchReqVO {
     @Size(max = 64, message = "值字段长度不能超过 64")
     private String valueField;
 
+    @Schema(description = "下级选项数组的字段名，仅级联题传入；为空时只读取一层", example = "children")
+    @Size(max = 64, message = "下级字段长度不能超过 64")
+    private String childrenField;
+
     @Schema(description = "自定义请求头，最多 10 个", example = "{\"X-Api-Key\": \"yudao\"}")
     @Size(max = 10, message = "请求头不能超过 10 个")
     private Map<String, String> headers;

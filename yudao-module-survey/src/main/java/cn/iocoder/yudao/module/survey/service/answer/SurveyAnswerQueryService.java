@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyCollectStateRespBO;
@@ -231,6 +232,19 @@ public interface SurveyAnswerQueryService {
      * @return 名额余量
      */
     SurveyFormQuotaRespVO getFormQuota(SurveyDO survey);
+
+    /**
+     * 按关键词搜索选择题当前可选的选项；调用前需完成身份校验
+     *
+     * @param survey 问卷
+     * @param version 打开表单时的版本号，为空时使用线上版本
+     * @param questionKey 题目 Key
+     * @param keyword 关键词，为空时不过滤
+     * @param limit 最多返回的数量
+     * @return 选项列表
+     */
+    List<SurveyOption> searchOptionList(SurveyDO survey, Integer version, String questionKey, String keyword,
+                                        Integer limit);
 
     /**
      * 获得成员选择题可选的用户：全部已启用的用户，不受当前用户的数据权限限制

@@ -51,10 +51,12 @@ import cn.iocoder.yudao.module.survey.framework.config.SurveyProperties;
 import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyLogicEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationLevel;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreResult;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyRandomDrawUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyTextUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils;
@@ -451,6 +453,7 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
                 schema = SurveySchemaUtils.copy(schema);
                 SurveySchemaUtils.retainAnswerOptions(schema, detail.getAnswers());
             }
+            schema = SurveyRandomDrawUtils.buildAnswerSchema(schema, Collections.singletonList(detail.getAnswers()));
             detail.setSchema(schema).setEvaluation(buildEvaluation(detail, schema));
         });
         return details;
@@ -1019,6 +1022,20 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
     public SurveyFormQuotaRespVO getFormQuota(SurveyDO survey) {
         return new SurveyFormQuotaRespVO(survey.getVersion(), LocalDateTime.now(), optionQuotaService.getPublicQuotaList(
                 survey.getId(), versionService.getSchema(survey.getId(), survey.getVersion())));
+    }
+
+    @Override
+    public List<SurveyOption> searchOptionList(SurveyDO survey, Integer version, String questionKey, String keyword,
+                                               Integer limit) {
+        // 1. 校验版本；打开表单后重新发布的，仍按打开时的版本搜索
+        Integer validVersion = ObjUtil.defaultIfNull(version, survey.getVersion());
+        if (versionService.getVersion(survey.getId(), validVersion) == null) {
+            throw exception(SHARE_VERSION_OUTDATED);
+        }
+
+        // 2. 搜索
+        return optionSourceService.searchOptionList(versionService.getSchema(survey.getId(), validVersion),
+                questionKey, keyword, limit);
     }
 
     @Override

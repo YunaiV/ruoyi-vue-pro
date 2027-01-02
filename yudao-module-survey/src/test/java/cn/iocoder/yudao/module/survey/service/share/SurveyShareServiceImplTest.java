@@ -48,6 +48,7 @@ import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyOptionQuotaMapper;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerOpenTimeRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyDrawPoolRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyUploadSizeRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyPreviewCodeRedisDAO;
@@ -148,7 +149,7 @@ import static org.mockito.Mockito.*;
  */
 @Import({SurveyShareServiceImpl.class, SurveyServiceImpl.class, SurveyAnswerQueryServiceImpl.class,
         SurveyAnswerUpdateServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyShareFailRedisDAO.class,
-        SurveyIpLimitRedisDAO.class, SurveyAnswerDraftRedisDAO.class, SurveyAnswerOpenTimeRedisDAO.class,
+        SurveyIpLimitRedisDAO.class, SurveyAnswerDraftRedisDAO.class, SurveyAnswerOpenTimeRedisDAO.class, SurveyDrawPoolRedisDAO.class,
         SurveyUploadSizeRedisDAO.class, SurveyPreviewCodeRedisDAO.class,
         SurveyShareTokenRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class,
         SurveyOptionSourceServiceImpl.class})

@@ -23,6 +23,7 @@ import jakarta.validation.Valid;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -170,6 +171,16 @@ public interface SurveyAnswerUpdateService {
      * @return 从首次打开开始计算的已用时，单位：秒；没有设置答题限时与最短答题时长，或无法识别填写人时返回空
      */
     Integer openAnswerForm(SurveySubmitReqBO submitBO);
+
+    /**
+     * 打开填报表单时抽题；填写人此前抽过的，继续使用原来的结果，提交成功后清除
+     * <p>
+     * 调用前需完成身份校验
+     *
+     * @param submitBO 填写信息，只使用问卷与身份；身份须与提交时一致
+     * @return 抽中的题目 Key，按题序；没有开启卷内随机抽题时返回空
+     */
+    List<String> drawQuestionList(SurveySubmitReqBO submitBO);
 
     /**
      * 上传附件；调用前需完成身份校验，累计大小超过单个问卷的上限时抛出异常

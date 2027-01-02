@@ -17,6 +17,7 @@ import cn.iocoder.yudao.module.survey.enums.survey.SurveyStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.template.SurveyTemplateTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.check.SurveyCheckItem;
 import cn.iocoder.yudao.module.survey.framework.engine.core.check.SurveySchemaChecker;
+import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyLogicEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyPipingEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.*;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyFormatUtils;
@@ -285,21 +286,40 @@ public class SurveyContentUtils {
         // 2.1 外部接口的配置
         question.setOptionDictType(null);
         if (question.getOptionHttp() != null) {
-            question.setOptionHttp(SurveyHttpOptionUtils.normalizeConfig(question.getOptionHttp()));
+            question.setOptionHttp(SurveyHttpOptionUtils.normalizeConfig(question));
             String error = SurveyHttpOptionUtils.getConfigSizeError(question.getOptionHttp());
             if (error != null) {
                 throw exception(SURVEY_CONTENT_INVALID, "外部接口" + error);
             }
         }
-        // 2.2 兜底快照；Key 由外部接口决定，不校验格式，只保留 Key 与文案
-        List<SurveyOption> options = new ArrayList<>();
-        for (SurveyOption option : CollUtil.emptyIfNull(question.getOptions())) {
+        // 2.2 兜底快照；级联保留层级，其它题型只保留一层
+        boolean cascader = CASCADER.getType().equals(question.getType());
+        List<SurveyOption> options = cleanSnapshotOptions(question.getOptions(), cascader);
+        if (!cascader) {
+            question.setOptions(SurveyHttpOptionUtils.distinctOptionList(options));
+            return;
+        }
+        String error = SurveyHttpOptionUtils.getOptionTreeError(options);
+        if (error != null) {
+            throw exception(SURVEY_CONTENT_INVALID, error);
+        }
+        question.setOptions(options);
+    }
+
+    /**
+     * 清洗兜底快照；Key 由外部接口决定，不校验格式，只保留 Key、文案与下级
+     */
+    private static List<SurveyOption> cleanSnapshotOptions(List<SurveyOption> options, boolean tree) {
+        List<SurveyOption> result = new ArrayList<>();
+        for (SurveyOption option : CollUtil.emptyIfNull(options)) {
             if (option == null || StrUtil.isBlank(option.getKey())) {
                 throw exception(SURVEY_CONTENT_INVALID, "存在空选项");
             }
-            options.add(new SurveyOption().setKey(option.getKey()).setLabel(cleanHtml(option.getLabel())));
+            List<SurveyOption> children = tree ? cleanSnapshotOptions(option.getChildren(), true) : null;
+            result.add(new SurveyOption().setKey(option.getKey()).setLabel(cleanHtml(option.getLabel()))
+                    .setChildren(CollUtil.isEmpty(children) ? null : children));
         }
-        question.setOptions(SurveyHttpOptionUtils.distinctOptionList(options));
+        return result;
     }
 
     /**
@@ -397,6 +417,10 @@ public class SurveyContentUtils {
         style.setSubmitButtonText(StrUtil.trimToNull(style.getSubmitButtonText()));
         if (StrUtil.length(style.getSubmitButtonText()) > SUBMIT_BUTTON_TEXT_MAX_LENGTH) {
             throw exception(SURVEY_CONTENT_INVALID, "提交按钮文案不能超过 " + SUBMIT_BUTTON_TEXT_MAX_LENGTH + " 个字符");
+        }
+        // 没有开启卷内随机抽题时，不保存其设置
+        if (!Boolean.TRUE.equals(style.getRandomDrawEnabled())) {
+            style.setRandomDrawCount(null).setFixedQuestionKeys(null);
         }
         return style.setFooterText(cleanHtml(style.getFooterText()));
     }
@@ -542,6 +566,8 @@ public class SurveyContentUtils {
                 style.getBackgroundColor())) {
             throw exception(TEMPLATE_CONTENT_INVALID, "请设置完整的主题颜色");
         }
+        // 抽题设置引用了具体的题目，不属于主题
+        style.setRandomDrawEnabled(null);
         return JsonUtils.toJsonString(cleanStyle(style));
     }
 
@@ -572,11 +598,7 @@ public class SurveyContentUtils {
      * 判断逻辑规则是否只引用组内题目
      */
     private static boolean isClosedRule(SurveyLogicRule rule, Set<String> keys) {
-        Set<String> references = new HashSet<>(CollUtil.emptyIfNull(rule.getTargets()));
-        Collections.addAll(references, rule.getAnchor(), rule.getSourceQuestionKey(), rule.getTargetQuestionKey());
-        CollUtil.emptyIfNull(rule.getConditions()).forEach(condition -> references.add(condition.getQuestionKey()));
-        references.removeIf(StrUtil::isEmpty);
-        return keys.containsAll(references);
+        return keys.containsAll(SurveyLogicEngine.getQuestionKeys(rule));
     }
 
     /**

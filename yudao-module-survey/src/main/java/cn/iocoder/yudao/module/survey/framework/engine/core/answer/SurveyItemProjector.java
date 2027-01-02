@@ -164,8 +164,10 @@ public class SurveyItemProjector {
             case CASCADER:
             case ADDRESS:
                 List<Object> paths = asList(asMap(answer).get("paths"));
+                Map<String, Object> pathLabels = asMap(asMap(answer).get("labels"));
                 for (int i = 0; i < paths.size(); i++) {
                     addText(items, key, "", "L" + (i + 1), toText(paths.get(i)));
+                    CollUtil.getLast(items).setLabel(StrUtil.emptyToNull(toText(pathLabels.get(toText(paths.get(i))))));
                 }
                 break;
             case USER_SELECT:

@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
+import java.util.List;
 import java.util.Map;
 
 @Schema(description = "匿名访问 - 公开答卷草稿暂存 Request VO")
@@ -19,6 +20,9 @@ public class SurveyShareDraftSaveReqVO {
     @Schema(description = "答案，允许未填完", requiredMode = Schema.RequiredMode.REQUIRED, example = "{\"q1\":\"张三\"}")
     @NotNull(message = "答案不能为空")
     private Map<String, Object> answers;
+
+    @Schema(description = "抽中的题目 Key，问卷开启卷内随机抽题时传回", example = "[\"q1\",\"q3\"]")
+    private List<String> drawnQuestionKeys;
 
     @Schema(description = "作答用时，单位：秒", requiredMode = Schema.RequiredMode.REQUIRED, example = "120")
     @NotNull(message = "作答用时不能为空")

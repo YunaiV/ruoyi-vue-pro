@@ -132,10 +132,31 @@ public enum SurveyQuestionTypeEnum implements ArrayValuable<String> {
     }
 
     /**
-     * 是否支持动态选项，即选项来自系统字典或外部接口
+     * 是否支持动态选项，即选项来自系统字典或外部接口；级联只支持外部接口，系统字典没有层级
      */
     public boolean isDynamicOptionSupported() {
+        return isListChoice() || this == CASCADER;
+    }
+
+    /**
+     * 是否为列表形式的单选、多选，不含图片类与判断
+     */
+    private boolean isListChoice() {
         return this == RADIO || this == CHECKBOX || this == SELECT_RADIO || this == SELECT_CHECKBOX;
+    }
+
+    /**
+     * 是否支持设置交叉配额
+     */
+    public boolean isCrossQuotaSupported() {
+        return isListChoice();
+    }
+
+    /**
+     * 是否可作为 set_value 的目标题：支持单选、多选、单行与多行文本、单个数值的题型
+     */
+    public boolean isSetValueSupported() {
+        return isSingleChoice() || isMultiChoice() || this == INPUT_TEXT || this == INPUT_TEXTAREA || isNumber();
     }
 
     /**
@@ -263,7 +284,7 @@ public enum SurveyQuestionTypeEnum implements ArrayValuable<String> {
      */
     public boolean isDefaultValueSupported() {
         return this == INPUT_TEXT || this == INPUT_TEXTAREA || this == INPUT_NUMBER || this == SLIDER || this == RATE
-                || this == DATE || this == TIME || this == COLOR || isDynamicOptionSupported();
+                || this == DATE || this == TIME || this == COLOR || isListChoice();
     }
 
     /**

@@ -13,10 +13,13 @@ import lombok.experimental.UtilityClass;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils.*;
 
@@ -48,6 +51,10 @@ public class SurveyLogicEngine {
      * 规则动作：选项关联，按来源题的答案显示选项
      */
     public static final String ACTION_SHOW_OPTIONS = "show_options";
+    /**
+     * 规则动作：条件成立时为目标题赋值；只在填写时由前端联动，服务端求值时忽略，以提交的答案为准
+     */
+    public static final String ACTION_SET_VALUE = "set_value";
 
     /**
      * 提前结束的结果：有效答卷
@@ -133,6 +140,18 @@ public class SurveyLogicEngine {
             break;
         }
         return result;
+    }
+
+    /**
+     * 获得规则引用的全部题目 Key，包含条件题、触发题、源题与目标题
+     */
+    public static Set<String> getQuestionKeys(SurveyLogicRule rule) {
+        Set<String> keys = new LinkedHashSet<>();
+        CollUtil.emptyIfNull(rule.getConditions()).forEach(condition -> keys.add(condition.getQuestionKey()));
+        Collections.addAll(keys, rule.getAnchor(), rule.getSourceQuestionKey(), rule.getTargetQuestionKey());
+        keys.addAll(CollUtil.emptyIfNull(rule.getTargets()));
+        keys.removeIf(StrUtil::isEmpty);
+        return keys;
     }
 
     /**

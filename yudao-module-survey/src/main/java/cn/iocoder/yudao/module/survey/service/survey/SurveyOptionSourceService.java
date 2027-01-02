@@ -57,6 +57,17 @@ public interface SurveyOptionSourceService {
     void fillHistoryOptions(Collection<SurveySchema> schemas);
 
     /**
+     * 按关键词搜索选择题当前可选的选项；外部接口优先读取缓存，不可用时使用兜底快照
+     *
+     * @param schema 已发布版本的问卷内容，不会被修改
+     * @param questionKey 题目 Key，须为选择题
+     * @param keyword 关键词，匹配文案且不区分大小写；为空时不过滤
+     * @param limit 最多返回的数量
+     * @return 选项列表
+     */
+    List<SurveyOption> searchOptionList(SurveySchema schema, String questionKey, String keyword, Integer limit);
+
+    /**
      * 获得动态选项无法用于发布的原因
      *
      * @param question 已填充当前可选选项的题目

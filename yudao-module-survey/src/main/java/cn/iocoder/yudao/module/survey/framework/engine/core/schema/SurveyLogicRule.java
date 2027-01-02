@@ -17,7 +17,7 @@ public class SurveyLogicRule {
      */
     private String id;
     /**
-     * 动作：show、jump、finish_valid、finish_screen、show_options
+     * 动作：show、jump、finish_valid、finish_screen、show_options、set_value
      */
     private String action;
     /**
@@ -41,7 +41,7 @@ public class SurveyLogicRule {
      */
     private String sourceQuestionKey;
     /**
-     * show_options 的目标题
+     * show_options、set_value 的目标题
      */
     private String targetQuestionKey;
     /**
@@ -52,5 +52,13 @@ public class SurveyLogicRule {
      * show_options 模式：selected、unselected
      */
     private String mode;
+    /**
+     * set_value 写入的值：选择题为 {"keys": [选项 Key]}，判断题为布尔值，文本题为字符串，数值题为数字
+     */
+    private Object setValue;
+    /**
+     * set_value 的条件不再满足时，是否清空目标题；NULL 表示不清空
+     */
+    private Boolean clearOnUnmatch;
 
 }

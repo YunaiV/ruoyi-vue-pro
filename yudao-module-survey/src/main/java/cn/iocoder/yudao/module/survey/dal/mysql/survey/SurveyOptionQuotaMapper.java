@@ -33,6 +33,12 @@ public interface SurveyOptionQuotaMapper extends BaseMapperX<SurveyOptionQuotaDO
                 .in(SurveyOptionQuotaDO::getItemKey, itemKeys));
     }
 
+    default List<SurveyOptionQuotaDO> selectListBySurveyIdAndType(Long surveyId, Integer type) {
+        return selectList(new LambdaQueryWrapperX<SurveyOptionQuotaDO>()
+                .eq(SurveyOptionQuotaDO::getSurveyId, surveyId)
+                .eq(SurveyOptionQuotaDO::getType, type));
+    }
+
     /**
      * 查询已满且采用指定满额策略的名额
      */

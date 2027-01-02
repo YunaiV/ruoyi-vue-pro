@@ -2,6 +2,8 @@ package cn.iocoder.yudao.module.survey.framework.engine.core.schema;
 
 import lombok.Data;
 
+import java.util.List;
+
 /**
  * 问卷外观配置
  *
@@ -90,5 +92,17 @@ public class SurveyStyleConfig {
      * 是否随机题目顺序
      */
     private Boolean shuffleQuestions;
+    /**
+     * 是否开启卷内随机抽题；NULL 表示不开启
+     */
+    private Boolean randomDrawEnabled;
+    /**
+     * 每次从随机池抽取的题数
+     */
+    private Integer randomDrawCount;
+    /**
+     * 固定必出的题目 Key；其余可作答的题目自动进入随机池
+     */
+    private List<String> fixedQuestionKeys;
 
 }

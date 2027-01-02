@@ -41,6 +41,7 @@ import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyOptionQuotaMapper;
 import cn.iocoder.yudao.module.survey.dal.mysql.survey.SurveyRespondentMapper;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerOpenTimeRedisDAO;
+import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyDrawPoolRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyUploadSizeRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.survey.SurveyHttpOptionRedisDAO;
@@ -63,6 +64,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestio
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreResult;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyRandomDrawUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyRandomNumberUtils;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlot;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySlotKeyUtils;
@@ -168,7 +170,7 @@ import static org.mockito.Mockito.*;
         SurveyRespondentServiceImpl.class, SurveyOptionQuotaServiceImpl.class, SurveyAnswerDraftRedisDAO.class,
         SurveyIpLimitRedisDAO.class, SurveyProperties.class, SurveyTestData.TenantConfiguration.class,
         SurveyOptionSourceServiceImpl.class, SurveyHttpOptionRedisDAO.class, SurveyAnswerOpenTimeRedisDAO.class,
-        SurveyUploadSizeRedisDAO.class})
+        SurveyUploadSizeRedisDAO.class, SurveyDrawPoolRedisDAO.class})
 @ImportAutoConfiguration(MybatisPlusJoinAutoConfiguration.class) // 基类未引入，查询回收站时需要
 @MockitoBean(types = {SurveyGroupService.class, SurveyTemplateService.class, SurveySensitiveWordService.class,
         SurveyAiClient.class, NotifyMessageSendApi.class, PermissionApi.class, SocialClientApi.class})
@@ -207,6 +209,8 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     private SurveyAnswerOpenTimeRedisDAO answerOpenTimeRedisDAO;
     @Resource
     private SurveyUploadSizeRedisDAO uploadSizeRedisDAO;
+    @Resource
+    private SurveyDrawPoolRedisDAO drawPoolRedisDAO;
 
     @MockitoBean
     private DictDataApi dictDataApi;
@@ -3405,6 +3409,138 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         // 断言：使用同一模板与参数
         assertEquals("survey_owner_new_response", reqDTOs.get(2).getTemplateCode());
         assertEquals(reqDTOs.get(0).getTemplateParams(), reqDTOs.get(2).getTemplateParams());
+    }
+
+    @Test
+    public void testDrawQuestionList() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        SurveySubmitReqBO openBO = new SurveySubmitReqBO().setSurvey(survey).setDeviceId("d1");
+
+        // 调用，并断言：没有开启
+        assertNull(answerUpdateService.drawQuestionList(openBO));
+
+        // mock 方法：姓名、备注与补充说明中抽取 1 题
+        mockDrawSchema();
+        // 调用，并断言：再次打开时不换题
+        List<String> keys = answerUpdateService.drawQuestionList(openBO);
+        assertTrue(SurveyRandomDrawUtils.isValid(buildDrawSchema(), keys), keys.toString());
+        for (int i = 0; i < 10; i++) {
+            assertEquals(keys, answerUpdateService.drawQuestionList(openBO));
+        }
+        assertEquals(keys, drawPoolRedisDAO.get(survey.getId(), "d:d1").getDrawnQuestionKeys());
+
+        // mock 数据：抽题后重新发布，版本不一致
+        drawPoolRedisDAO.save(survey.getId(), "d:d1", new SurveyDrawPoolRedisDAO.DrawData().setVersion(0)
+                .setDrawnQuestionKeys(Arrays.asList("q_radio", "q_name")));
+        // 调用，并断言：重新抽题并覆盖
+        answerUpdateService.drawQuestionList(openBO);
+        assertEquals(SurveySubmitTestData.VERSION, drawPoolRedisDAO.get(survey.getId(), "d:d1").getVersion());
+
+        // 调用，并断言：无法识别填写人时仍然返回
+        assertEquals(2, answerUpdateService.drawQuestionList(new SurveySubmitReqBO().setSurvey(survey)).size());
+    }
+
+    @Test
+    public void testDrawQuestionList_draft() {
+        // mock 数据：抽题结果已过期，但云端草稿仍保留
+        SurveyDO survey = createSurvey(buildDraftSurvey(SurveyAccessModeEnum.PRIVATE));
+        mockDrawSchema();
+        answerUpdateService.saveAnswerDraft(buildSubmitBO(survey, "q_secret", "备注").setUserId(USER_ID)
+                .setDrawnQuestionKeys(Arrays.asList("q_radio", "q_secret")));
+
+        // 调用，并断言：继续使用草稿中的结果，并重新保存
+        assertEquals(Arrays.asList("q_radio", "q_secret"), answerUpdateService.drawQuestionList(
+                new SurveySubmitReqBO().setSurvey(survey).setUserId(USER_ID)));
+        assertEquals(Arrays.asList("q_radio", "q_secret"),
+                drawPoolRedisDAO.get(survey.getId(), "u:" + USER_ID).getDrawnQuestionKeys());
+    }
+
+    @Test
+    public void testSubmit_randomDraw() {
+        // mock 数据：抽中姓名；备注、姓名都是必填
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        mockDrawSchema();
+        mockDrawPool(survey, "d1", "q_radio", "q_name");
+
+        // 调用，并断言异常：抽中的题目仍然校验必填
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a"), "q_secret", "没有抽中").setDeviceId("d1");
+        assertServiceException(() -> answerUpdateService.submit(submitBO), ANSWER_INVALID, "第 2 题「姓名」不能为空");
+
+        // 调用：没有抽中的题目不校验必填，也不保存
+        submitBO.getAnswers().put("q_name", "芋艿");
+        answerUpdateService.submit(submitBO);
+        // 断言
+        SurveyAnswerDO answer = getAnswer(submitBO);
+        assertEquals(map("q_radio", choice("a"), "q_name", "芋艿"), answer.getAnswers());
+        assertEquals(0, BigDecimal.TEN.compareTo(answer.getTotalScore()));
+        // 断言：抽题结果已清除
+        assertNull(drawPoolRedisDAO.get(survey.getId(), "d:d1"));
+    }
+
+    @Test
+    public void testSubmit_randomDrawKeys() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        mockDrawSchema();
+        Object[] answers = {"q_radio", choice("a"), "q_name", "芋艿"};
+
+        // 调用，并断言异常：没有保存结果时，前端传回的结果必须合法
+        for (List<String> keys : Arrays.asList(null, Collections.<String>emptyList(), Collections.singletonList("q_radio"),
+                Arrays.asList("q_name", "q_secret"), Arrays.asList("q_radio", "q_name", "q_secret"))) {
+            assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, answers)
+                    .setDrawnQuestionKeys(keys)), ANSWER_RANDOM_DRAW_INVALID);
+        }
+        // 调用，并断言：合法时可以提交
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, answers).setDrawnQuestionKeys(Arrays.asList("q_name", "q_radio"));
+        answerUpdateService.submit(submitBO);
+        assertNotNull(getAnswer(submitBO));
+
+        // mock 数据：服务端保存的是另一道题
+        mockDrawPool(survey, "d2", "q_radio", "q_secret");
+        // 调用，并断言异常：以服务端为准，不能自行换题
+        assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, answers).setDeviceId("d2")
+                .setDrawnQuestionKeys(Arrays.asList("q_radio", "q_name"))), ANSWER_RANDOM_DRAW_INVALID);
+    }
+
+    @Test
+    public void testUpdateAnswer_randomDraw() {
+        // mock 数据：答卷只回答了姓名，没有抽中备注
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        mockDrawSchema();
+        SurveyAnswerDO answer = SurveySubmitTestData.buildAnswer(survey.getId(), "q_radio", choice("a"), "q_name", "芋艿");
+        answerMapper.insert(answer);
+
+        // 调用：不要求填写没有抽中的必填题
+        answerUpdateService.updateAnswer(new SurveyAnswerUpdateReqVO().setId(answer.getId())
+                .setAnswers(map("q_radio", choice("a"), "q_name", "芋道")), OWNER_ID);
+        // 断言
+        assertEquals("芋道", answerMapper.selectById(answer.getId()).getAnswers().get("q_name"));
+        // 调用，并断言异常：已抽中的必填题不能清空
+        assertServiceException(() -> answerUpdateService.updateAnswer(new SurveyAnswerUpdateReqVO().setId(answer.getId())
+                .setAnswers(map("q_radio", choice("a"))), OWNER_ID), ANSWER_INVALID, "第 2 题「姓名」不能为空");
+    }
+
+    /**
+     * 构建抽题问卷：固定必出 q_radio，从必填的 q_name、q_secret 中抽取 1 题
+     */
+    private static SurveySchema buildDrawSchema() {
+        SurveySchema schema = buildSchema();
+        schema.getQuestions().removeIf(question -> !Arrays.asList("q_radio", "q_name", "q_secret").contains(question.getKey()));
+        schema.getQuestions().forEach(question -> question.setRequired(true));
+        schema.getLogicRules().clear();
+        schema.getStyle().setRandomDrawEnabled(true).setRandomDrawCount(1)
+                .setFixedQuestionKeys(Collections.singletonList("q_radio"));
+        return schema;
+    }
+
+    private void mockDrawSchema() {
+        when(versionService.getSchema(any(), any())).thenAnswer(invocation -> buildDrawSchema());
+    }
+
+    private void mockDrawPool(SurveyDO survey, String deviceId, String... questionKeys) {
+        drawPoolRedisDAO.save(survey.getId(), "d:" + deviceId, new SurveyDrawPoolRedisDAO.DrawData()
+                .setVersion(SurveySubmitTestData.VERSION).setDrawnQuestionKeys(Arrays.asList(questionKeys)));
     }
 
     @Test

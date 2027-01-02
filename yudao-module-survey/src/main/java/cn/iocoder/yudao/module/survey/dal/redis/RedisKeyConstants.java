@@ -80,6 +80,15 @@ public interface RedisKeyConstants {
     String ANSWER_OPEN_TIME = "survey:answer_open_time:%d:%s";
 
     /**
+     * 填写人的卷内随机抽题结果，刷新页面后不换题
+     *
+     * KEY 格式：survey:draw_pool:{surveyId}:{填写人标识}，标识与首次打开时间一致
+     * VALUE 数据类型：String 抽题结果 JSON，包含版本号与抽中的题目 Key
+     * 过期时间：24 小时，再次打开时重新计算；提交成功后删除
+     */
+    String DRAW_POOL = "survey:draw_pool:%d:%s";
+
+    /**
      * 单个问卷累计上传的附件大小
      *
      * KEY 格式：survey:upload_size:{surveyId}

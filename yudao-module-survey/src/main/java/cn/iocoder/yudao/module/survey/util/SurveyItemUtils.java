@@ -13,8 +13,10 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyLogicEng
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreResult;
+import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyRandomDrawUtils;
 import lombok.experimental.UtilityClass;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -38,8 +40,11 @@ public class SurveyItemUtils {
         SurveyAnswerDO hiddenAnswer = SurveyPrivacyUtils.hideIdentity(answer);
         Map<String, Object> answers = hiddenAnswer.getAnswers();
         // 等级没有落库，按版本规则重算
-        SurveyScoreResult score = needScore && hiddenAnswer.getTotalScore() != null
-                ? SurveyScoreEngine.score(schema, SurveyLogicEngine.evaluate(schema, answers), answers) : null;
+        SurveyScoreResult score = null;
+        if (needScore && hiddenAnswer.getTotalScore() != null) {
+            SurveySchema answerSchema = SurveyRandomDrawUtils.buildAnswerSchema(schema, Collections.singletonList(answers));
+            score = SurveyScoreEngine.score(answerSchema, SurveyLogicEngine.evaluate(answerSchema, answers), answers);
+        }
         List<SurveyItem> items = SurveyItemProjector.project(schema, answers);
         items.addAll(SurveyItemProjector.projectSystem(new SurveySystemItemContext()
                 .setAnonymous(hiddenAnswer.getAnonymous()).setInternal(hiddenAnswer.getUserId() != null)

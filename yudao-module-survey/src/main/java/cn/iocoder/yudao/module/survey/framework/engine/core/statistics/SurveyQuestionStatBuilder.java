@@ -148,14 +148,25 @@ public class SurveyQuestionStatBuilder {
         List<SurveyQuestionStatRespVO.Option> options = buildOptions(SurveyAnswerUtils.getOptions(question),
                 merged.getRemovedOptionKeys(), counts, total);
         if (Boolean.TRUE.equals(merged.getDynamicOption())) {
-            Map<String, Long> undefinedCounts = new TreeMap<>(counts);
-            undefinedCounts.keySet().removeAll(convertSet(options, SurveyQuestionStatRespVO.Option::getKey));
-            Map<String, String> labels = convertMap(counter.getValueCountList(question.getKey()),
-                    SurveyStatCountRespBO::getValue, count -> StrUtil.blankToDefault(count.getLabel(), count.getValue()));
-            undefinedCounts.forEach((key, count) -> options.add(new SurveyQuestionStatRespVO.Option().setKey(key)
-                    .setLabel(labels.get(key)).setCount(count).setRate(SurveyStatUtils.rate(count, total)).setRemoved(true)));
+            appendUndefinedOptions(question.getKey(), options, counts, total);
         }
         return options;
+    }
+
+    /**
+     * 追加没有定义但已被答卷选择的选项，文案取答卷中的快照
+     */
+    private void appendUndefinedOptions(String questionKey, List<SurveyQuestionStatRespVO.Option> options,
+                                        Map<String, Long> counts, long total) {
+        Map<String, Long> undefinedCounts = new TreeMap<>(counts);
+        undefinedCounts.keySet().removeAll(convertSet(options, SurveyQuestionStatRespVO.Option::getKey));
+        if (undefinedCounts.isEmpty()) {
+            return;
+        }
+        Map<String, String> labels = convertMap(counter.getValueCountList(questionKey),
+                SurveyStatCountRespBO::getValue, count -> StrUtil.blankToDefault(count.getLabel(), count.getValue()));
+        undefinedCounts.forEach((key, count) -> options.add(new SurveyQuestionStatRespVO.Option().setKey(key)
+                .setLabel(labels.get(key)).setCount(count).setRate(SurveyStatUtils.rate(count, total)).setRemoved(true)));
     }
 
     /**
@@ -168,7 +179,7 @@ public class SurveyQuestionStatBuilder {
             return new SurveyQuestionStatRespVO.Option().setKey(option.getKey())
                     .setLabel(SurveyAnswerUtils.toSingleLineText(option.getLabel()))
                     .setCount(count).setRate(SurveyStatUtils.rate(count, total))
-                    .setRemoved(removedKeys.contains(option.getKey()));
+                    .setRemoved(removedKeys.contains(option.getKey()) || Boolean.TRUE.equals(option.getRemoved()));
         });
     }
 
@@ -187,17 +198,24 @@ public class SurveyQuestionStatBuilder {
     }
 
     /**
-     * 级联：逐层统计，第 n 层投影在 L{n} 列
+     * 级联：逐层统计，第 n 层投影在 L{n} 列；动态选项追加已不存在、但有答卷选择的选项
      */
     private List<List<SurveyQuestionStatRespVO.Option>> buildLevels(SurveyMergedQuestionRespBO merged, long total) {
+        String questionKey = merged.getQuestion().getKey();
+        boolean dynamicOption = Boolean.TRUE.equals(merged.getDynamicOption());
         List<List<SurveyQuestionStatRespVO.Option>> levels = new ArrayList<>();
         List<SurveyOption> current = CollUtil.emptyIfNull(merged.getQuestion().getOptions());
-        while (CollUtil.isNotEmpty(current)) {
-            Map<String, Long> counts = getValueCountMap(merged.getQuestion().getKey(), "", "L" + (levels.size() + 1));
-            levels.add(buildOptions(current, merged.getRemovedOptionKeys(), counts, total));
+        Map<String, Long> counts = getValueCountMap(questionKey, "", "L1");
+        while (CollUtil.isNotEmpty(current) || (dynamicOption && !counts.isEmpty())) {
+            List<SurveyQuestionStatRespVO.Option> options = buildOptions(current, merged.getRemovedOptionKeys(), counts, total);
+            if (dynamicOption) {
+                appendUndefinedOptions(questionKey, options, counts, total);
+            }
+            levels.add(options);
             List<SurveyOption> children = new ArrayList<>();
             current.forEach(option -> children.addAll(CollUtil.emptyIfNull(option.getChildren())));
             current = children;
+            counts = getValueCountMap(questionKey, "", "L" + (levels.size() + 1));
         }
         return levels;
     }

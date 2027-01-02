@@ -38,6 +38,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.survey.dal.redis.RedisKeyConstants.HTTP_OPTIONS;
 import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.HTTP_OPTION_FETCH_FAIL;
+import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.OPTION_SEARCH_QUESTION_INVALID;
 import static cn.iocoder.yudao.module.survey.framework.engine.core.SurveyEngineTestUtils.newMap;
 import static cn.iocoder.yudao.module.survey.service.survey.SurveyTestData.buildDictData;
 import static org.junit.jupiter.api.Assertions.*;
@@ -339,6 +340,80 @@ public class SurveyOptionSourceServiceImplTest extends BaseRedisUnitTest {
         assertNull(optionSourceService.getOptionSourceError(question));
         assertEquals("的外部接口没有可用选项，请检查接口，或先拉取一次作为兜底快照",
                 optionSourceService.getOptionSourceError(question.setOptions(new ArrayList<>())));
+    }
+
+    @Test
+    public void testResolveSchemaOptions_httpCascader() {
+        allowLocalServer();
+        // mock 数据：外部只剩北京 / 海淀；快照中还有北京 / 朝阳与上海
+        responseBody = "[{\"label\":\"北京\",\"value\":\"bj\",\"children\":[{\"label\":\"海淀\",\"value\":\"hd\"}]}]";
+        SurveyQuestion question = buildHttpQuestion().setType("cascader").setOptions(Arrays.asList(
+                new SurveyOption().setKey("bj").setLabel("北京").setChildren(Collections.singletonList(
+                        new SurveyOption().setKey("cy").setLabel("朝阳"))),
+                new SurveyOption().setKey("sh").setLabel("上海")));
+        SurveySchema schema = buildSchema(question);
+
+        // 调用，并断言：填写时使用实时的树形选项
+        List<SurveyOption> options = optionSourceService.resolveSchemaOptions(schema).getQuestions().get(0).getOptions();
+        assertEquals(Collections.singletonList("bj"), convertList(options, SurveyOption::getKey));
+        assertEquals(Collections.singletonList("hd"), convertList(options.get(0).getChildren(), SurveyOption::getKey));
+
+        // 调用，并断言：查看答卷时，只补齐已选路径中下线的选项，快照也没有的使用答案中的文案
+        options = resolveCascader(schema, Arrays.asList("bj", "cy"), newMap());
+        assertEquals(Collections.singletonList("bj"), convertList(options, SurveyOption::getKey));
+        assertEquals(Arrays.asList("海淀", "朝阳"), convertList(options.get(0).getChildren(), SurveyOption::getLabel));
+        assertTrue(options.get(0).getChildren().get(1).getRemoved());
+        assertNull(options.get(0).getChildren().get(1).getChildren());
+        options = resolveCascader(schema, Arrays.asList("gz", "th"), newMap("gz", "广州", "th", "天河"));
+        assertEquals(Arrays.asList("北京", "广州"), convertList(options, SurveyOption::getLabel));
+        assertEquals("天河", options.get(1).getChildren().get(0).getLabel());
+
+        // 断言：缓存没有被历史选项污染
+        options = optionSourceService.resolveSchemaOptions(schema).getQuestions().get(0).getOptions();
+        assertEquals(1, options.size());
+        assertEquals(1, options.get(0).getChildren().size());
+        assertEquals(1, requestCount.get());
+    }
+
+    @Test
+    public void testSearchOptionList() {
+        // mock 方法
+        mockDict(buildDictData("1", "Beijing 北京", true), buildDictData("2", "BEIHAI 北海", true), buildDictData("3", "上海", true),
+                buildDictData("4", "北京（停用）", false));
+        // 准备参数
+        SurveySchema schema = buildSchema(buildDictQuestion("q_1"), new SurveyQuestion().setKey("q_2").setType("input_text"));
+
+        // 调用，并断言：不区分大小写，不返回已停用的；关键词为空时不过滤
+        assertEquals(Arrays.asList("1", "2"), convertList(
+                optionSourceService.searchOptionList(schema, "q_1", " bei ", 50), SurveyOption::getKey));
+        assertEquals(Collections.singletonList("1"), convertList(
+                optionSourceService.searchOptionList(schema, "q_1", "北", 1), SurveyOption::getKey));
+        assertEquals(3, optionSourceService.searchOptionList(schema, "q_1", null, 50).size());
+        assertTrue(optionSourceService.searchOptionList(schema, "q_1", "广州", 50).isEmpty());
+
+        // 调用，并断言异常：题目不存在，或不是选择题
+        assertServiceException(() -> optionSourceService.searchOptionList(schema, "q_none", "", 50), OPTION_SEARCH_QUESTION_INVALID);
+        assertServiceException(() -> optionSourceService.searchOptionList(schema, "q_2", "", 50), OPTION_SEARCH_QUESTION_INVALID);
+    }
+
+    @Test
+    public void testSearchOptionList_http() {
+        allowLocalServer();
+        // mock 数据
+        responseBody = "[{\"label\":\"张三\",\"value\":\"1\"},{\"label\":\"李四\",\"value\":\"2\"}]";
+        SurveySchema schema = buildSchema(buildHttpQuestion());
+
+        // 调用，并断言：只请求一次，之后读取缓存
+        assertEquals(Collections.singletonList("2"), convertList(
+                optionSourceService.searchOptionList(schema, "q_http", "李", 50), SurveyOption::getKey));
+        assertEquals(Collections.singletonList("1"), convertList(
+                optionSourceService.searchOptionList(schema, "q_http", "张", 50), SurveyOption::getKey));
+        assertEquals(1, requestCount.get());
+    }
+
+    private List<SurveyOption> resolveCascader(SurveySchema schema, List<String> paths, Map<String, Object> labels) {
+        return optionSourceService.resolveSchemaOptions(schema,
+                newMap("q_http", newMap("paths", paths, "labels", labels))).getQuestions().get(0).getOptions();
     }
 
     /**
