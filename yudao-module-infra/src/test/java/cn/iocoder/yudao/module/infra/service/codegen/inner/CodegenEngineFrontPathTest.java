@@ -178,7 +178,7 @@ public class CodegenEngineFrontPathTest extends CodegenEngineAbstractTest {
      */
     private void exportResult(Map<String, String> result, String name) {
         String outputPath = System.getProperty("codegen.frontPathOutput");
-        if (outputPath != null && !outputPath.isBlank()) {
+        if (outputPath != null && !outputPath.trim().isEmpty()) {
             writeResult(result, outputPath + "/" + name);
         }
     }

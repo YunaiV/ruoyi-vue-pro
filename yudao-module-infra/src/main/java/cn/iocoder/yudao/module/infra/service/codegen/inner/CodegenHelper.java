@@ -2,11 +2,17 @@ package cn.iocoder.yudao.module.infra.service.codegen.inner;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.BooleanUtil;
+import cn.hutool.core.util.ReflectUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.excel.core.convert.JsonConvert;
 import cn.iocoder.yudao.framework.excel.core.convert.MultiDictConvert;
 import cn.iocoder.yudao.module.infra.dal.dataobject.codegen.CodegenColumnDO;
 import cn.iocoder.yudao.module.infra.enums.codegen.CodegenColumnHtmlTypeEnum;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import org.springframework.util.ClassUtils;
+import org.springframework.web.servlet.HttpServletBean;
 
 import java.util.Collection;
 import java.util.Comparator;
@@ -28,8 +34,12 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
  * 一、【集合（多选）字段】的逻辑，规则如下：
  *   1. htmlType 为 checkbox 复选框，javaType 为 String、Integer、Long
  *   2. javaType 保留元素类型，生成代码时派生为 List&lt;T&gt;
- *   3. 数据库使用 varchar / text 存储 JSON 数组字符串（例如 ["a","b"]、[1,2]），通过 MyBatis Plus 的 JacksonTypeHandler 转换
+ *   3. 数据库使用 varchar / text 存储 JSON 数组字符串（例如 ["a","b"]、[1,2]），通过 MyBatis Plus 的 JacksonTypeHandler（Spring Boot 4.X 为 Jackson3TypeHandler）转换
  * 二、【表单：组件按需导入】的逻辑：判断表单使用到的组件、必填校验等，避免生成未使用的 import
+ * 三、【能力特征】：所有版本共用一套模板，模板和文件路径只读取能力，不判断 JDK 版本、项目目录，规则如下：
+ *   1. Spring Boot 2.X、3.X、4.X 的差异，由 {@link Profile} 描述
+ *   2. Boot、Cloud 的差异，由 {@link #cloud} 描述，可以和任意 {@link Profile} 组合
+ *   3. 新增版本差异时，先在这里增加能力，再由模板读取，并补充 CodegenEngineCapabilityTest 的用例
  *
  * @author 芋道源码
  */
@@ -43,6 +53,92 @@ public class CodegenHelper {
      * Excel 转换器的使用场景：Excel 导入 VO（createOperation 字段）
      */
     public static final String EXCEL_SCENE_IMPORT = "import";
+
+    /**
+     * Cloud 项目才有的配置类
+     */
+    private static final String CLOUD_CLASS_NAME = "cn.iocoder.yudao.module.infra.framework.rpc.config.RpcConfiguration";
+
+    // ==================== 能力特征 ====================
+
+    /**
+     * 技术栈特征
+     */
+    @Getter
+    private final Profile profile;
+    /**
+     * 是否为 yudao-cloud 项目
+     *
+     * true  - 生成到 yudao-module-xxx-api、yudao-module-xxx-server 子模块
+     * false - 生成到 yudao-module-xxx 模块
+     */
+    @Getter
+    private final boolean cloud;
+
+    /**
+     * 判断是否为单体 Boot 项目
+     *
+     * @return 是否为单体 Boot 项目
+     */
+    public boolean isBoot() {
+        return !cloud;
+    }
+
+    /**
+     * 使用当前项目的能力特征，按照实际依赖识别
+     */
+    public CodegenHelper() {
+        this(detectProfile(), ClassUtils.isPresent(CLOUD_CLASS_NAME, ClassUtils.getDefaultClassLoader()));
+    }
+
+    /**
+     * 使用指定的能力特征
+     *
+     * @param profile 技术栈特征
+     * @param cloud   是否为 yudao-cloud 项目
+     */
+    public CodegenHelper(Profile profile, boolean cloud) {
+        this.profile = profile;
+        this.cloud = cloud;
+    }
+
+    private static Profile detectProfile() {
+        // Spring MVC 实际使用的 Servlet 包名，和注解的包名一致
+        if (!HttpServletBean.class.getSuperclass().getName().startsWith("jakarta.")) {
+            return Profile.BOOT2;
+        }
+        // 项目 JSON 工具实际使用的 Jackson 版本。不能判断 Jackson3TypeHandler 是否存在，因为 MyBatis Plus 的 jar 同时包含两个版本的处理器
+        boolean jackson3 = ReflectUtil.getMethodByName(JsonUtils.class, "getObjectMapper")
+                .getReturnType().getName().startsWith("tools.jackson.");
+        return jackson3 ? Profile.BOOT4 : Profile.BOOT3;
+    }
+
+    /**
+     * 获得注解、校验、Servlet 的包名前缀
+     *
+     * @return 包名前缀，例如说 javax、jakarta
+     */
+    public String getAnnotationPackage() {
+        return profile.getAnnotationPackage();
+    }
+
+    /**
+     * 获得 JSON 字段的 MyBatis Plus 类型处理器类名（全类名）
+     *
+     * @return 类型处理器全类名
+     */
+    public String getJacksonTypeHandlerClassName() {
+        return profile.getJacksonTypeHandlerClassName();
+    }
+
+    /**
+     * 获得 JSON 字段的 MyBatis Plus 类型处理器类名（简单类名）
+     *
+     * @return 类型处理器类名
+     */
+    public String getJacksonTypeHandlerSimpleClassName() {
+        return StrUtil.subAfter(profile.getJacksonTypeHandlerClassName(), '.', true);
+    }
 
     // ==================== 集合字段：判断 ====================
 
@@ -329,6 +425,37 @@ public class CodegenHelper {
 
     private static boolean isFormColumn(CodegenColumnDO column) {
         return BooleanUtil.isTrue(column.getCreateOperation()) || BooleanUtil.isTrue(column.getUpdateOperation());
+    }
+
+    /**
+     * 技术栈特征
+     */
+    @Getter
+    @AllArgsConstructor
+    public enum Profile {
+
+        /**
+         * Spring Boot 2.X：javax + Jackson 2
+         */
+        BOOT2("javax", "com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"),
+        /**
+         * Spring Boot 3.X：jakarta + Jackson 2
+         */
+        BOOT3("jakarta", "com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"),
+        /**
+         * Spring Boot 4.X：jakarta + Jackson 3
+         */
+        BOOT4("jakarta", "com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler");
+
+        /**
+         * 注解、校验、Servlet 的包名前缀
+         */
+        private final String annotationPackage;
+        /**
+         * JSON 字段的 MyBatis Plus 类型处理器
+         */
+        private final String jacksonTypeHandlerClassName;
+
     }
 
 }

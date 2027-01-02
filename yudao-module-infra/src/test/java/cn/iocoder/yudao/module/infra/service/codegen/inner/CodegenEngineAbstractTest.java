@@ -41,6 +41,14 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 public abstract class CodegenEngineAbstractTest extends BaseMockitoUnitTest {
 
     /**
+     * 快照使用的能力特征：所有项目共用一份快照，所以固定为 Spring Boot 3.X + 单体，不随运行环境变化
+     *
+     * 其它能力特征的生成结果，由 {@link CodegenEngineCapabilityTest} 基于同一份快照转换后断言
+     */
+    protected static final CodegenHelper SNAPSHOT_CODEGEN_HELPER = new CodegenHelper(
+            CodegenHelper.Profile.BOOT3, false);
+
+    /**
      * 测试文件资源目录
      */
     private String resourcesPath = "";
@@ -59,11 +67,20 @@ public abstract class CodegenEngineAbstractTest extends BaseMockitoUnitTest {
 
     @BeforeEach
     public void setUp() {
-        codegenEngine.setJakartaEnable(true); // 强制使用 jakarta，保证单测可以基于 jakarta 断言
-        codegenEngine.initGlobalBindingMap();
+        useCodegenHelper(SNAPSHOT_CODEGEN_HELPER);
         // 获取测试文件 resources 路径，writeResult 调试用
         String absolutePath = FileUtil.getAbsolutePath("application-unit-test.yaml");
         resourcesPath = absolutePath.split("/target")[0] + "/src/test/resources/codegen/";
+    }
+
+    /**
+     * 切换生成使用的能力特征
+     *
+     * @param codegenHelper 模板 Helper，包含能力特征
+     */
+    protected void useCodegenHelper(CodegenHelper codegenHelper) {
+        codegenEngine.setCodegenHelper(codegenHelper);
+        codegenEngine.initGlobalBindingMap();
     }
 
     protected static CodegenTableDO getTable(String name) {
@@ -102,26 +119,68 @@ public abstract class CodegenEngineAbstractTest extends BaseMockitoUnitTest {
      */
     private static final boolean REGENERATE = Boolean.parseBoolean(System.getProperty("codegen.regenerate", "false"));
 
-    @SuppressWarnings("rawtypes")
     protected void assertResult(Map<String, String> result, String path) {
         if (REGENERATE) {
             writeResult(result, resourcesPath + path);
             return;
         }
+        assertResult(result, path, SNAPSHOT_CODEGEN_HELPER);
+    }
+
+    /**
+     * 断言生成结果和快照一致
+     *
+     * @param result        生成结果
+     * @param path          快照目录
+     * @param codegenHelper 生成使用的能力特征，快照按它转换后再比较
+     */
+    @SuppressWarnings("rawtypes")
+    protected void assertResult(Map<String, String> result, String path, CodegenHelper codegenHelper) {
+        if (REGENERATE) {
+            return; // 正在重新生成快照，不和旧快照比较
+        }
         String assertContent = ResourceUtil.readUtf8Str("codegen/" + path + "/assert.json");
         List<HashMap> asserts = JsonUtils.parseArray(assertContent, HashMap.class);
         Set<String> expectedFiles = asserts.stream()
-                .map(m -> (String) m.get("filePath"))
+                .map(m -> convertSnapshotPath((String) m.get("filePath"), codegenHelper))
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         assertEquals(expectedFiles, result.keySet(), "生成文件集合不匹配");
         // 校验每个文件；归一化 \r\n 为 \n，让断言不依赖文件落盘的换行风格
         asserts.forEach(assertMap -> {
             String contentPath = (String) assertMap.get("contentPath");
-            String filePath = (String) assertMap.get("filePath");
-            String expected = normalizeLineEndings(ResourceUtil.readUtf8Str("codegen/" + path + "/" + contentPath));
+            String filePath = convertSnapshotPath((String) assertMap.get("filePath"), codegenHelper);
+            String expected = normalizeLineEndings(convertSnapshotContent(
+                    ResourceUtil.readUtf8Str("codegen/" + path + "/" + contentPath), codegenHelper));
             String actual = result.get(filePath);
             assertEquals(expected, normalizeLineEndings(actual), filePath + "：不匹配");
         });
+    }
+
+    /**
+     * 把快照的文件路径，转换成指定能力特征的文件路径
+     *
+     * Cloud 项目的错误码生成到 api 子模块，其它后端文件生成到 server 子模块。前端、SQL 文件不变
+     */
+    private static String convertSnapshotPath(String filePath, CodegenHelper codegenHelper) {
+        if (codegenHelper.isBoot()) {
+            return filePath;
+        }
+        String subModule = filePath.contains("/enums/ErrorCodeConstants") ? "api" : "server";
+        return filePath.replaceFirst("^(yudao-module-[^/]+)/src/", "$1/$1-" + subModule + "/src/");
+    }
+
+    /**
+     * 把快照的文件内容，转换成指定能力特征的文件内容
+     */
+    private static String convertSnapshotContent(String content, CodegenHelper codegenHelper) {
+        switch (codegenHelper.getProfile()) {
+            case BOOT2:
+                return content.replace("import jakarta.", "import javax.");
+            case BOOT4:
+                return content.replace("JacksonTypeHandler", "Jackson3TypeHandler");
+            default:
+                return content;
+        }
     }
 
     /**

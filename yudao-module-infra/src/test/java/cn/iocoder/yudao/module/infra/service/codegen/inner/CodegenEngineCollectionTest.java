@@ -3,9 +3,11 @@ package cn.iocoder.yudao.module.infra.service.codegen.inner;
 import cn.hutool.core.collection.ListUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.io.resource.ResourceUtil;
+import cn.hutool.core.util.ReflectUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.biz.system.dict.DictDataCommonApi;
 import cn.iocoder.yudao.framework.common.biz.system.dict.dto.DictDataRespDTO;
+import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.util.json.databind.NumberSerializer;
@@ -25,40 +27,17 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.MybatisSqlSessionFactoryBuilder;
 import com.baomidou.mybatisplus.core.config.GlobalConfig;
 import com.baomidou.mybatisplus.core.toolkit.GlobalConfigUtils;
-import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.google.common.collect.ImmutableSet;
-import org.apache.fesod.sheet.FesodSheet;
-import org.apache.ibatis.datasource.unpooled.UnpooledDataSource;
-import org.apache.ibatis.mapping.Environment;
-import org.apache.ibatis.session.SqlSession;
-import org.apache.ibatis.session.SqlSessionFactory;
-import org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.EnumSource;
-import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.annotation.DirtiesContext.HierarchyMode;
-import org.springframework.test.context.TestContextManager;
-
-import javax.sql.DataSource;
-import javax.tools.Diagnostic;
-import javax.tools.DiagnosticCollector;
-import javax.tools.JavaCompiler;
-import javax.tools.JavaFileObject;
-import javax.tools.StandardJavaFileManager;
-import javax.tools.ToolProvider;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
+import java.lang.annotation.Annotation;
+import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.net.URI;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -79,20 +58,37 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BiFunction;
 import java.util.jar.Attributes;
 import java.util.jar.JarFile;
-import java.util.function.BiFunction;
 import java.util.jar.Manifest;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import javax.sql.DataSource;
+import org.apache.fesod.sheet.FesodSheet;
+import org.apache.ibatis.datasource.unpooled.UnpooledDataSource;
+import org.apache.ibatis.mapping.Environment;
+import org.apache.ibatis.session.SqlSession;
+import org.apache.ibatis.session.SqlSessionFactory;
+import org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.annotation.DirtiesContext.HierarchyMode;
+import org.springframework.test.context.TestContextManager;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * {@link CodegenEngine} 的集合（多选 checkbox）字段测试
  *
- * 集合字段使用 JSON 数组存储：javaType 保留元素类型，生成 List&lt;T&gt;，通过 JacksonTypeHandler 转换。包括：
+ * 集合字段使用 JSON 数组存储：javaType 保留元素类型，生成 List&lt;T&gt;，通过 MyBatis Plus 的 JSON 类型处理器转换。包括：
  * 1. 后端、前端：断言生成的代码
  * 2. 运行时：将真实生成的 DO、Mapper、VO 代码动态编译，基于 H2 + MyBatis Plus 验证 JSON 数组的保存、读取、更新、查询，
  * 以及基于真实 Excel 文件的导入、导出
@@ -111,7 +107,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
      *
      * 当前模块仅在测试运行期依赖 junit-jupiter-engine（junit-jupiter 的 runtime 依赖），所以与生成代码一起动态编译：
      * 直接使用 JupiterTestEngine 发现、执行测试类，返回每个用例「方法名 状态」，失败时附带异常堆栈。
-     * 源码放在测试资源中，保持本类与 JDK 8 分支的源码兼容。
+     * 源码放在测试资源中，通过反射兼容各版本的 JUnit Platform。
      */
     private static final String JUNIT_RUNNER_SOURCE = ResourceUtil.readUtf8Str("codegen/runtime/GeneratedTestRunner.java.txt");
 
@@ -167,7 +163,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
                 + "                .and(ObjectUtil.isNotEmpty(reqVO.getRefIds()), w -> w.isNull(InfraStudentDO::getRefIds)\n"
                 + "                        .or().not(jsonArrayContains(InfraStudentDO::getRefIds, reqVO.getRefIds())))\n"
                 + "                .orderByDesc(InfraStudentDO::getId));"), mapper);
-        assertTrue(mapper.contains("private static Consumer<LambdaQueryWrapper<InfraStudentDO>> jsonArrayContains("
+        assertTrue(mapper.contains("    static Consumer<LambdaQueryWrapper<InfraStudentDO>> jsonArrayContains("
                 + "SFunction<InfraStudentDO, ?> column, Object value) {"));
         assertTrue(mapper.contains(".likeIfPresent(InfraStudentDO::getName, reqVO.getName())"));
         // 断言：H2 建表使用 varchar
@@ -250,6 +246,8 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         assertTrue(serviceTest.contains("InfraStudentDO updateReqVO = randomPojo(InfraStudentDO.class, o -> {"), serviceTest);
         assertTrue(serviceTest.contains("InfraStudentDO updateReqVO = randomPojo(InfraStudentDO.class);"), serviceTest);
         assertFalse(serviceTest.contains("SaveReqVO"), serviceTest);
+        // 断言：ServiceImplTest 新增成功用例排除自动填充的时间，避免受数据库的时间精度影响
+        assertTrue(serviceTest.contains("        assertPojoEquals(createReqVO, student, \"id\", \"createTime\", \"updateTime\");\n"), serviceTest);
         // 断言：ServiceImplTest 更新成功用例只排除被 clean() 清空的审计字段，并校验创建信息保持不变
         assertTrue(serviceTest.contains("        studentService.updateStudent(updateReqVO);\n"
                 + "        // 断言：业务字段已更新（DO 模式下 Service 会 clean() 清空请求中的审计字段，由数据库维护）\n"
@@ -490,7 +488,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
                 assertTrue(data.contains("getStringDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"));
                 assertFalse(data.contains("getDictOptions("));
                 assertTrue(data.contains("from '@vben/hooks';"));
-                data.lines().filter(line -> line.contains("from '@vben/hooks'")).forEach(line -> {
+                Arrays.stream(data.split("\n")).filter(line -> line.contains("from '@vben/hooks'")).forEach(line -> {
                     for (String dictMethod : new String[]{"getBoolDictOptions", "getIntDictOptions", "getStringDictOptions"}) {
                         if (line.contains(dictMethod)) {
                             assertTrue(StrUtil.count(data, dictMethod) > 1, "未使用的导入：" + dictMethod);
@@ -608,7 +606,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
     public void testExecute_runtime_h2(CodegenVOTypeEnum voType) throws Exception {
         // 准备参数
         codegenProperties.setVoType(voType.getType()).setImportEnable(true);
-        codegenEngine.initGlobalBindingMap();
+        useCodegenHelper(CODEGEN_HELPER); // 需要在当前项目编译、运行
         CodegenTableDO table = new CodegenTableDO().setId(1L).setScene(CodegenSceneEnum.ADMIN.getScene())
                 .setTableName("infra_codegen_collection").setTableComment("代码生成集合字段测试表")
                 .setModuleName("infra").setBusinessName("collectiontest")
@@ -659,7 +657,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         // 准备参数
         boolean tree = templateType == CodegenTemplateTypeEnum.TREE;
         codegenProperties.setVoType(voType.getType());
-        codegenEngine.initGlobalBindingMap();
+        useCodegenHelper(CODEGEN_HELPER); // 需要在当前项目编译、运行
         CodegenTableDO table = new CodegenTableDO().setId(1L).setScene(CodegenSceneEnum.ADMIN.getScene())
                 .setTableName("codegen_sample").setTableComment("代码生成单测示例表")
                 .setModuleName("codegen").setBusinessName("sample")
@@ -741,7 +739,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         // 准备参数：status 带字典，覆盖导出的字典转换 import
         boolean tree = templateType == CodegenTemplateTypeEnum.TREE;
         codegenProperties.setVoType(voType.getType()).setImportEnable(importEnable).setExportEnable(exportEnable);
-        codegenEngine.initGlobalBindingMap();
+        useCodegenHelper(CODEGEN_HELPER); // 需要在当前项目编译、运行
         CodegenTableDO table = new CodegenTableDO().setId(1L).setScene(CodegenSceneEnum.ADMIN.getScene())
                 .setTableName("codegen_sample").setTableComment("代码生成单测示例表")
                 .setModuleName("codegen").setBusinessName("sample")
@@ -846,7 +844,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         assertEquals(ListUtil.of("1"), get(reqVO, "tags"));
         assertEquals(ListUtil.of(1, 2), get(reqVO, "levels"));
         assertEquals(ListUtil.of(BIG_LONG, 3L), get(reqVO, "refIds"));
-        assertNotNull(saveReqVOClass.getDeclaredField("tags").getAnnotation(jakarta.validation.constraints.NotEmpty.class));
+        assertTrue(hasConstraint(saveReqVOClass.getDeclaredField("tags"), "NotEmpty"));
     }
 
     /**
@@ -1049,37 +1047,26 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
      * 把生成的 Java 代码编译到临时目录，返回 classes 目录
      *
      * 先写出源码和与项目一致的 lombok.config，再用当前 classpath 开启 Lombok 注解处理器编译。
-     * 编译失败时断言信息里带上全部错误诊断。需要在 JDK 下运行。
+     * 编译失败时断言信息里带上 javac 的输出。需要在 JDK 下运行。
      */
-    private Path compile(Map<String, String> sources) throws IOException {
-        JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
-        assertNotNull(compiler, "需要使用 JDK（而不是 JRE）运行该单测");
+    private Path compile(Map<String, String> sources) throws IOException, InterruptedException {
         Path sourceDir = Files.createDirectories(tempDir.resolve("src"));
         Path classesDir = Files.createDirectories(tempDir.resolve("classes"));
         // 与项目根目录的 lombok.config 保持一致
-        Files.writeString(sourceDir.resolve("lombok.config"), "config.stopBubbling = true\n"
+        FileUtil.writeUtf8String("config.stopBubbling = true\n"
                 + "lombok.tostring.callsuper=CALL\nlombok.equalsandhashcode.callsuper=CALL\nlombok.accessors.chain=true\n",
-                StandardCharsets.UTF_8);
-        List<File> files = new ArrayList<>();
+                sourceDir.resolve("lombok.config").toFile());
+        String classpath = resolveClasspath();
+        List<String> options = new ArrayList<>(Arrays.asList("-encoding", "UTF-8", "-nowarn", "-parameters",
+                "-classpath", classpath, "-processorpath", classpath,
+                "-processor", "lombok.launch.AnnotationProcessorHider$AnnotationProcessor",
+                "-d", classesDir.toString()));
         for (Map.Entry<String, String> entry : sources.entrySet()) {
             Path file = sourceDir.resolve(StrUtil.subAfter(entry.getKey(), JAVA_SOURCE_ROOT, false));
-            Files.createDirectories(file.getParent());
-            Files.writeString(file, entry.getValue(), StandardCharsets.UTF_8);
-            files.add(file.toFile());
+            FileUtil.writeUtf8String(entry.getValue(), file.toFile());
+            options.add(file.toString());
         }
-        String classpath = resolveClasspath();
-        DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
-        try (StandardJavaFileManager fileManager = compiler.getStandardFileManager(diagnostics, null, StandardCharsets.UTF_8)) {
-            List<String> options = Arrays.asList("-encoding", "UTF-8", "-nowarn", "-parameters",
-                    "-classpath", classpath, "-processorpath", classpath,
-                    "-processor", "lombok.launch.AnnotationProcessorHider$AnnotationProcessor",
-                    "-d", classesDir.toString());
-            Boolean success = compiler.getTask(null, fileManager, diagnostics, options, null,
-                    fileManager.getJavaFileObjectsFromFiles(files)).call();
-            assertTrue(Boolean.TRUE.equals(success), () -> "生成代码编译失败：\n" + diagnostics.getDiagnostics().stream()
-                    .filter(diagnostic -> diagnostic.getKind() == Diagnostic.Kind.ERROR)
-                    .map(Object::toString).collect(Collectors.joining("\n")));
-        }
+        compile(tempDir, options);
         return classesDir;
     }
 
@@ -1132,26 +1119,24 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
 
     /**
      * 使用编译后的类执行回调：模拟 YudaoJacksonAutoConfiguration + YudaoMybatisAutoConfiguration，
-     * Long 超过安全范围时序列化为字符串；执行结束后，还原 JsonUtils、JacksonTypeHandler 的 ObjectMapper
+     * Long 超过安全范围时序列化为字符串；执行结束后，还原 JsonUtils、类型处理器的 ObjectMapper
      *
      * 类加载器同时作为线程上下文类加载器，供 Spring 扫描生成的类、读取生成的 sql 脚本。
      */
     private static void runWithClassLoader(Path classesDir, RuntimeCallback callback) throws Exception {
-        ObjectMapper oldJsonUtilsMapper = JsonUtils.getObjectMapper();
-        ObjectMapper oldTypeHandlerMapper = JacksonTypeHandler.getObjectMapper();
+        Object oldJsonUtilsMapper = JsonUtils.getObjectMapper();
+        Object oldTypeHandlerMapper = getTypeHandlerObjectMapper();
         ClassLoader oldContextClassLoader = Thread.currentThread().getContextClassLoader();
         try (URLClassLoader classLoader = new GeneratedClassLoader(new URL[]{classesDir.toUri().toURL()},
                 CodegenEngineCollectionTest.class.getClassLoader())) {
             Thread.currentThread().setContextClassLoader(classLoader);
-            ObjectMapper objectMapper = oldJsonUtilsMapper.copy().registerModule(new SimpleModule()
-                    .addSerializer(Long.class, NumberSerializer.INSTANCE)
-                    .addSerializer(Long.TYPE, NumberSerializer.INSTANCE));
-            JsonUtils.init(objectMapper);
-            JacksonTypeHandler.setObjectMapper(objectMapper);
+            Object objectMapper = buildObjectMapper();
+            setJsonUtilsObjectMapper(objectMapper);
+            setTypeHandlerObjectMapper(objectMapper);
             callback.run(classLoader);
         } finally {
-            JsonUtils.init(oldJsonUtilsMapper);
-            JacksonTypeHandler.setObjectMapper(oldTypeHandlerMapper);
+            setJsonUtilsObjectMapper(oldJsonUtilsMapper);
+            setTypeHandlerObjectMapper(oldTypeHandlerMapper);
             Thread.currentThread().setContextClassLoader(oldContextClassLoader);
         }
     }
@@ -1167,7 +1152,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
                 new DictDataRespDTO().setDictType("system_user_sex").setValue("1").setLabel("男").setStatus(0),
                 new DictDataRespDTO().setDictType("system_user_sex").setValue("2").setLabel("女").setStatus(0),
                 new DictDataRespDTO().setDictType("system_user_sex").setValue(String.valueOf(BIG_LONG)).setLabel("大号").setStatus(0));
-        DictFrameworkUtils.init(dictType -> dictDatas);
+        DictFrameworkUtils.init(buildDictDataApi(dictDatas));
         DictFrameworkUtils.clearCache();
         try {
             runnable.run();
@@ -1382,7 +1367,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
      */
     private void exportResult(Map<String, String> result, String name) {
         String outputPath = System.getProperty("codegen.collectionOutput");
-        if (outputPath != null && !outputPath.isBlank()) {
+        if (StrUtil.isNotBlank(outputPath)) {
             writeResult(result, outputPath + "/" + name);
         }
     }
@@ -1417,4 +1402,112 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
                 .findFirst().orElseThrow(() -> new AssertionError("缺少生成文件：" + suffix)).getValue();
     }
 
+
+    // 编译、运行生成代码的测试支持
+
+
+    /**
+     * 编译的超时时间，单位：秒
+     */
+    private static final int COMPILE_TIMEOUT_SECONDS = 120;
+
+    /**
+     * 当前项目的能力特征
+     */
+    static final CodegenHelper CODEGEN_HELPER = new CodegenHelper();
+
+    /**
+     * 调用 javac 编译代码
+     *
+     * 使用独立进程的原因：JDK 8 的进程内编译器会隔离 tools.jar，导致 Lombok 找不到 javac 的类型
+     *
+     * @param workDir 工作目录，存放参数文件、编译日志
+     * @param options 编译参数，包括源文件
+     */
+    static void compile(Path workDir, List<String> options) throws IOException, InterruptedException {
+        // JDK 8 的 java.home 指向 jre 子目录
+        String javacName = File.separatorChar == '/' ? "javac" : "javac.exe";
+        Path javaHome = Paths.get(System.getProperty("java.home"));
+        Path javac = javaHome.resolve("bin").resolve(javacName);
+        if (!Files.isRegularFile(javac)) {
+            javac = javaHome.getParent().resolve("bin").resolve(javacName);
+        }
+        assertTrue(Files.isRegularFile(javac), "需要使用 JDK（而不是 JRE）运行该单测");
+        // classpath 较长，通过参数文件传递，避免超过 Windows 的命令行长度限制
+        Path argFile = workDir.resolve("javac.args");
+        Files.write(argFile, options.stream().map(option -> '"' + option.replace("\\", "\\\\") + '"')
+                .collect(Collectors.toList()), StandardCharsets.UTF_8);
+        Path logFile = workDir.resolve("javac.log");
+        Process process = new ProcessBuilder(javac.toString(), "@" + argFile)
+                .redirectErrorStream(true).redirectOutput(logFile.toFile()).start();
+        try {
+            assertTrue(process.waitFor(COMPILE_TIMEOUT_SECONDS, TimeUnit.SECONDS), "编译生成代码超时");
+            assertEquals(0, process.exitValue(), "生成代码编译失败：\n"
+                    + new String(Files.readAllBytes(logFile), StandardCharsets.UTF_8));
+        } finally {
+            process.destroyForcibly();
+        }
+    }
+
+    /**
+     * 构建 ObjectMapper：在 JsonUtils 的基础上，Long 超过安全范围时序列化为字符串，和 YudaoJacksonAutoConfiguration 一致
+     */
+    static Object buildObjectMapper() throws ClassNotFoundException {
+        Object objectMapper = JsonUtils.getObjectMapper();
+        boolean jackson3 = objectMapper.getClass().getName().startsWith("tools.jackson.");
+        Object module = ReflectUtil.newInstance(Class.forName((jackson3 ? "tools.jackson" : "com.fasterxml.jackson")
+                + ".databind.module.SimpleModule"));
+        Method addSerializer = Arrays.stream(module.getClass().getMethods())
+                .filter(method -> method.getName().equals("addSerializer") && method.getParameterCount() == 2)
+                .findFirst().orElseThrow(() -> new AssertionError("缺少 addSerializer 方法"));
+        ReflectUtil.invoke(module, addSerializer, Long.class, NumberSerializer.INSTANCE);
+        ReflectUtil.invoke(module, addSerializer, Long.TYPE, NumberSerializer.INSTANCE);
+        // Jackson 3 的 ObjectMapper 不可变，需要通过 builder 重建
+        if (jackson3) {
+            Object builder = ReflectUtil.invoke(objectMapper, "rebuild");
+            return ReflectUtil.invoke(ReflectUtil.<Object>invoke(builder, "addModule", module), "build");
+        }
+        return ReflectUtil.invoke(ReflectUtil.<Object>invoke(objectMapper, "copy"), "registerModule", module);
+    }
+
+    /**
+     * 设置 JsonUtils 的 ObjectMapper
+     */
+    static void setJsonUtilsObjectMapper(Object objectMapper) {
+        ReflectUtil.invokeStatic(ReflectUtil.getMethodByName(JsonUtils.class, "init"), objectMapper);
+    }
+
+    static Object getTypeHandlerObjectMapper() throws ClassNotFoundException {
+        return ReflectUtil.invokeStatic(ReflectUtil.getMethodByName(getTypeHandlerClass(), "getObjectMapper"));
+    }
+
+    static void setTypeHandlerObjectMapper(Object objectMapper) throws ClassNotFoundException {
+        ReflectUtil.invokeStatic(ReflectUtil.getMethodByName(getTypeHandlerClass(), "setObjectMapper"), objectMapper);
+    }
+
+    private static Class<?> getTypeHandlerClass() throws ClassNotFoundException {
+        return Class.forName(CODEGEN_HELPER.getJacksonTypeHandlerClassName());
+    }
+
+    /**
+     * 构建字典数据 API，返回固定的字典数据。Boot 直接返回列表，Cloud 返回 CommonResult
+     */
+    static DictDataCommonApi buildDictDataApi(List<DictDataRespDTO> dictDatas) {
+        return (DictDataCommonApi) Proxy.newProxyInstance(DictDataCommonApi.class.getClassLoader(),
+                new Class<?>[]{DictDataCommonApi.class}, (proxy, method, args) ->
+                        method.getReturnType() == CommonResult.class ? CommonResult.success(dictDatas) : dictDatas);
+    }
+
+    /**
+     * 判断是否有指定的校验注解
+     *
+     * @param element        类、字段等
+     * @param simpleClassName 注解的类名，例如说 NotEmpty
+     * @return 是否有
+     */
+    static boolean hasConstraint(AnnotatedElement element, String simpleClassName) {
+        String className = CODEGEN_HELPER.getAnnotationPackage() + ".validation.constraints." + simpleClassName;
+        return Arrays.stream(element.getAnnotations()).map(Annotation::annotationType)
+                .anyMatch(annotationType -> annotationType.getName().equals(className));
+    }
 }

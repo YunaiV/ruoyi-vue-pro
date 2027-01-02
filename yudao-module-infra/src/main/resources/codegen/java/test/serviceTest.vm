@@ -55,7 +55,11 @@ public class ${table.className}ServiceImplTest extends BaseDbUnitTest {
         assertNotNull(${classNameVar}Id);
         // 断言：落库的属性与请求一致
         ${table.className}DO ${classNameVar} = ${classNameVar}Mapper.selectById(${classNameVar}Id);
+#if ($voType == 20)
+        assertPojoEquals(createReqVO, ${classNameVar}, "id", "createTime", "updateTime");
+#else
         assertPojoEquals(createReqVO, ${classNameVar}, "id");
+#end
     }
 
     @Test

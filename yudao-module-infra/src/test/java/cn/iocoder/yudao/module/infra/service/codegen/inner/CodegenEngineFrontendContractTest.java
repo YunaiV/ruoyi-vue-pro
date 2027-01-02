@@ -788,7 +788,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         assertTrue(api.contains("params: InfraStudentPageReqVO"));
         String list = result.entrySet().stream()
                 .filter(entry -> entry.getKey().endsWith("/index.vue") && entry.getValue().contains("<z-paging"))
-                .findFirst().orElseThrow().getValue();
+                .findFirst().get().getValue();
         assertTrue(list.contains("completeByTotal(data.list, data.total)"));
         assertTrue(list.contains("complete(false)"));
         assertTrue(list.contains("uni.$off("));

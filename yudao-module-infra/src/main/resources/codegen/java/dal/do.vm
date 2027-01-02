@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 #end
 import com.baomidou.mybatisplus.annotation.*;
 #if ($codegenHelper.hasCollection($columns))## 集合字段：JSON 数组存储
-import ${JacksonTypeHandlerClassName};
+import ${codegenHelper.jacksonTypeHandlerClassName};
 #end
 import ${BaseDOClassName};
 ## 处理 Excel 导出 + Schema 注解（仅 DO 模式；Excel 导出仅开启导出时）
@@ -94,7 +94,7 @@ public class ${table.className}DO extends BaseDO {
 #end
 ## 3. 处理字段定义
 #if ($codegenHelper.isCollection($column))## 集合字段：JSON 数组存储
-    @TableField(typeHandler = JacksonTypeHandler.class)
+    @TableField(typeHandler = ${codegenHelper.jacksonTypeHandlerSimpleClassName}.class)
 #end
     private ${codegenHelper.getJavaType($column)} ${column.javaField};
 #end
