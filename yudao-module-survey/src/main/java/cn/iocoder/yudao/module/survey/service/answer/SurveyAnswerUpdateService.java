@@ -1,6 +1,9 @@
 package cn.iocoder.yudao.module.survey.service.answer;
 
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerAuditReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerBatchRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerCheckInReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerCheckInRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerCreateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerImportRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateReqVO;
@@ -88,6 +91,24 @@ public interface SurveyAnswerUpdateService {
      * @return 处理结果
      */
     SurveyAnswerUpdateStatusRespVO updateAnswerStatusList(@Valid SurveyAnswerUpdateStatusReqVO updateReqVO, Long userId);
+
+    /**
+     * 批量审核答卷；只能审核有效答卷，可以重复审核，单份失败不影响其它
+     *
+     * @param auditReqVO 答卷编号与审核结果
+     * @param userId 用户编号
+     * @return 处理结果
+     */
+    SurveyAnswerBatchRespVO auditAnswerList(@Valid SurveyAnswerAuditReqVO auditReqVO, Long userId);
+
+    /**
+     * 核销答卷；已经核销时抛出异常，并提示核销时间
+     *
+     * @param checkInReqVO 问卷编号，以及核销码或答卷编号
+     * @param userId 用户编号
+     * @return 核销结果
+     */
+    SurveyAnswerCheckInRespVO checkInAnswer(@Valid SurveyAnswerCheckInReqVO checkInReqVO, Long userId);
 
     /**
      * 删除答卷，移入回收站，仅负责人或管理员可操作

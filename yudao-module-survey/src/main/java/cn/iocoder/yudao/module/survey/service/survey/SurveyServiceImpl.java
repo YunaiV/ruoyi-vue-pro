@@ -321,12 +321,15 @@ public class SurveyServiceImpl implements SurveyService {
     }
 
     /**
-     * 校验现有的投放设置可用于匿名问卷；公开投票结果与公开查询会让他人看到答案，需先关闭，否则切换后无法发布
+     * 校验现有的投放设置可用于匿名问卷；公开投票结果与公开查询会让他人看到答案，签到核销会关联到填写人，需先关闭
      */
     @VisibleForTesting
     void validateAnonymousSupported(SurveyDO survey) {
         if (SurveyResultTypeEnum.VOTE.getType().equals(SurveySettingUtils.getCollect(survey).getResultType())) {
             throw exception(SETTING_ANONYMOUS_NOT_ALLOWED, "公开投票结果，请先关闭公开投票");
+        }
+        if (SurveySettingUtils.isCheckInEnabled(survey)) {
+            throw exception(SETTING_ANONYMOUS_NOT_ALLOWED, "签到核销，请先关闭签到核销");
         }
         if (anyMatch(CollUtil.emptyIfNull(survey.getShareQueries()),
                 shareQuery -> Boolean.TRUE.equals(shareQuery.getEnabled()))) {
@@ -811,6 +814,9 @@ public class SurveyServiceImpl implements SurveyService {
                 .setResultImageUrl(StrUtil.trimToNull(collect.getResultImageUrl()))
                 .setNotifyEmails(SurveySettingUtils.normalizeNotifyEmails(collect.getNotifyEmails()))
                 .setAllowedWeekdays(SurveySettingUtils.normalizeWeekdays(collect.getAllowedWeekdays()))
+                .setAuditEnabled(Boolean.TRUE.equals(collect.getAuditEnabled()))
+                .setCheckInEnabled(Boolean.TRUE.equals(collect.getCheckInEnabled()))
+                .setSwitchScreenMonitorEnabled(Boolean.TRUE.equals(collect.getSwitchScreenMonitorEnabled()))
                 .setSyncApiEnabled(oldCollect.getSyncApiEnabled()).setSyncApiKey(oldCollect.getSyncApiKey())
                 .setReportShareEnabled(oldCollect.getReportShareEnabled())
                 .setReportSharePassword(oldCollect.getReportSharePassword());
@@ -828,9 +834,12 @@ public class SurveyServiceImpl implements SurveyService {
         if (internal || !Boolean.TRUE.equals(collect.getCaptchaEnabled())) {
             collect.setCaptchaAfterCount(null);
         }
+        if (!collect.getSwitchScreenMonitorEnabled()) {
+            collect.setMaxSwitchScreenCount(null);
+        }
 
         // 2. 校验
-        SurveySettingUtils.validateAccess(updateReqVO, collect);
+        SurveySettingUtils.validateAccess(survey, updateReqVO, collect);
         SurveySettingUtils.validateResult(survey, collect);
         SurveySettingUtils.validateWechatShare(collect);
         Integer maxAnswerCount = ObjUtil.defaultIfNull(updateReqVO.getMaxAnswerCount(), 0);

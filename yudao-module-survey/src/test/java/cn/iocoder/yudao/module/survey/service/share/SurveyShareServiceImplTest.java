@@ -55,6 +55,7 @@ import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyShareFailRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyShareTokenRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyShareTokenRedisDAO.SurveyShareToken;
 import cn.iocoder.yudao.module.survey.dal.redis.survey.SurveyHttpOptionRedisDAO;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerAuditStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyDraftSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
@@ -1075,6 +1076,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         reqVO.setVersion(VERSION);
         reqVO.setClientAnswerId("client-1");
         reqVO.setAutoSubmit(true);
+        reqVO.setSwitchScreenCount(3);
         reqVO.setSmsCodes(Collections.singletonMap("q_mobile", "1024"));
 
         // 调用
@@ -1088,6 +1090,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(ip, captor.getValue().getUserIp());
         assertEquals(deviceId, captor.getValue().getDeviceId());
         assertTrue(captor.getValue().getAutoSubmit());
+        assertEquals(3, captor.getValue().getSwitchScreenCount());
         assertEquals("1024", captor.getValue().getSmsCodes().get("q_mobile"));
         assertNull(captor.getValue().getUserId());
         // 断言：没有开启滑块验证时，不传入校验逻辑
@@ -1162,9 +1165,15 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         String shareToken = verifyRespondent(survey, "1001");
 
         // 调用
-        shareService.saveDraft(shareToken, buildDraftReqVO());
+        SurveyShareDraftSaveReqVO draftReqVO = buildDraftReqVO();
+        draftReqVO.setSwitchScreenCount(2);
+        shareService.saveDraft(shareToken, draftReqVO);
         // 断言：换设备后，用相同的身份恢复
         SurveyFormRespVO respVO = shareService.getForm(verifyRespondent(survey, "1001"), USER_AGENT, deviceId);
+        assertEquals(2, respVO.getDraftSwitchScreenCount());
+        // 断言：记录该填报对象的首次访问时间
+        verify(respondentService).updateRespondentVisited(argThat(item -> survey.getId().equals(item.getId())),
+                argThat(item -> item != null && "1001".equals(item.getExtKey())));
         assertTrue(respVO.getTempSaveEnabled());
         assertEquals(SurveyDraftSourceEnum.DRAFT.getSource(), respVO.getDraftSource());
         assertEquals(map("q_name", "张三"), respVO.getDraftAnswers());
@@ -1403,6 +1412,36 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(Arrays.asList("q_radio", "q_name"), convertList(result.getSchema().getQuestions(), SurveyQuestion::getKey));
         assertNull(result.getSchema().getEvaluation());
         assertTrue(result.getSchema().getLogicRules().isEmpty());
+    }
+
+    @Test
+    public void testGetQueryAnswerList_auditAndCheckIn() {
+        // mock 数据：没有审核结论，备注为内部处理的记录
+        createShareQuery();
+        LocalDateTime checkInTime = LocalDateTime.of(2026, 1, 10, 10, 30);
+        TenantUtils.execute(TENANT_ID, () -> {
+            answerMapper.updateById(new SurveyAnswerDO().setId(queryAnswer.getId()).setReviewRemark("误作废")
+                    .setAuditStatus(SurveyAnswerAuditStatusEnum.PENDING.getStatus())
+                    .setCheckInCode("CK22222222").setCheckInTime(checkInTime));
+        });
+
+        // 调用，并断言：返回核销凭证，不返回备注
+        SurveyShareQueryAnswerRespVO result = shareService.getQueryAnswerList(verifyQuery(), buildQueryReqVO("芋艿"), ip).get(0);
+        assertEquals(SurveyAnswerAuditStatusEnum.PENDING.getStatus(), result.getAuditStatus());
+        assertNull(result.getReviewRemark());
+        assertEquals("CK22222222", result.getCheckInCode());
+        assertEquals(checkInTime, result.getCheckInTime());
+
+        // mock 数据：审核通过
+        TenantUtils.execute(TENANT_ID, () -> {
+            answerMapper.updateById(new SurveyAnswerDO().setId(queryAnswer.getId()).setReviewRemark("材料齐全")
+                    .setAuditStatus(SurveyAnswerAuditStatusEnum.APPROVED.getStatus()));
+        });
+
+        // 调用，并断言：返回审核意见
+        result = shareService.getQueryAnswerList(verifyQuery(), buildQueryReqVO("芋艿"), ip).get(0);
+        assertEquals(SurveyAnswerAuditStatusEnum.APPROVED.getStatus(), result.getAuditStatus());
+        assertEquals("材料齐全", result.getReviewRemark());
     }
 
     @Test

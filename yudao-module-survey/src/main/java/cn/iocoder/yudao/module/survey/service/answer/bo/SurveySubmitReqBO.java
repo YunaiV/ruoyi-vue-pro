@@ -51,9 +51,13 @@ public class SurveySubmitReqBO {
      */
     private Integer duration;
     /**
-     * 是否为答题限时结束后的自动提交；仅问卷设置了答题限时时生效
+     * 是否为答题限时结束，或切屏达到上限后的自动提交；仅问卷设置了答题限时或切屏上限时生效
      */
     private Boolean autoSubmit;
+    /**
+     * 前端上报的切屏次数；仅问卷开启切屏监测时记录，为空按 0 处理
+     */
+    private Integer switchScreenCount;
     /**
      * 是否为管理员在后台补录；补录不识别填写人，并允许填写成员、部门选择题
      */

@@ -73,6 +73,10 @@ public class SurveyRespondentDO extends TenantBaseDO {
      */
     private Integer submitCount;
     /**
+     * 首次访问表单时间；NULL 表示没有访问过，匿名问卷始终不记录
+     */
+    private LocalDateTime visitedTime;
+    /**
      * 最后提交时间
      */
     private LocalDateTime lastSubmitTime;

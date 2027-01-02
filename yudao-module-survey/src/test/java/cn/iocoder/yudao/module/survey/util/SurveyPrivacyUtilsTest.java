@@ -36,6 +36,8 @@ public class SurveyPrivacyUtilsTest {
         assertNull(result.getExtValue());
         assertNull(result.getChannelCode());
         assertNull(result.getStartTime());
+        assertNull(result.getCheckInCode());
+        assertNull(result.getCheckInTime());
         assertEquals(LocalDateTime.of(2026, 1, 10, 0, 0), result.getEndTime());
         assertNull(result.getCreator());
         assertNull(result.getUpdater());

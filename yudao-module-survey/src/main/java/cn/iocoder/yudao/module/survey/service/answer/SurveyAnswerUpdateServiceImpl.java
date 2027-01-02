@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.survey.service.answer;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.map.MapUtil;
@@ -10,11 +11,15 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.common.util.string.StrUtils;
 import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
 import cn.iocoder.yudao.framework.datapermission.core.util.DataPermissionUtils;
 import cn.iocoder.yudao.framework.web.config.WebProperties;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerAuditReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerBatchRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerCheckInReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerCheckInRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerCreateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerImportRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateReqVO;
@@ -33,6 +38,7 @@ import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerOpenTimeRedis
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyUploadSizeRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.MessageTemplateConstants;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerAuditStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterOperatorEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
@@ -157,6 +163,19 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
      * 随机编号与已有答卷重复时，最多生成的次数
      */
     private static final int RANDOM_NUMBER_MAX_TIMES = 5;
+
+    /**
+     * 核销码的前缀
+     */
+    private static final String CHECK_IN_CODE_PREFIX = "CK";
+    /**
+     * 核销码前缀之后的随机字符数量
+     */
+    private static final int CHECK_IN_CODE_RANDOM_LENGTH = 8;
+    /**
+     * 核销码与已有答卷重复时，最多生成的次数
+     */
+    private static final int CHECK_IN_CODE_MAX_TIMES = 5;
 
     /**
      * 首次打开表单时间的保留时长；设置了答题限时的，再加上答题限时
@@ -485,6 +504,92 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     }
 
     @Override
+    public SurveyAnswerBatchRespVO auditAnswerList(SurveyAnswerAuditReqVO auditReqVO, Long userId) {
+        // 1. 先由答卷查出问卷，再逐个问卷鉴权；任一问卷无权限时整批拒绝
+        Map<Long, Long> surveyIdMap = convertMap(answerMapper.selectSimpleListByIds(auditReqVO.getIds()),
+                SurveyAnswerDO::getId, SurveyAnswerDO::getSurveyId);
+        new HashSet<>(surveyIdMap.values()).forEach(surveyId ->
+                permissionService.validateSurveyWritable(surveyId, userId));
+        // 2. 逐份审核；只更新审核状态与备注，不影响答卷状态、统计与名额
+        String remark = StrUtil.emptyToNull(auditReqVO.getRemark());
+        SurveyAnswerBatchRespVO respVO = new SurveyAnswerBatchRespVO();
+        for (Long id : new TreeSet<>(auditReqVO.getIds())) {
+            try {
+                if (!surveyIdMap.containsKey(id)) {
+                    throw exception(ANSWER_NOT_EXISTS);
+                }
+                if (answerMapper.updateAuditStatusByIdAndStatus(id, SurveyAnswerStatusEnum.VALID.getStatus(),
+                        auditReqVO.getAuditStatus(), remark) == 0) {
+                    throw exception(ANSWER_AUDIT_NOT_VALID);
+                }
+                respVO.setSuccess(respVO.getSuccess() + 1);
+            } catch (ServiceException e) {
+                respVO.getFailures().add(new SurveyAnswerBatchRespVO.Failure(id, e.getMessage()));
+            } catch (Exception e) {
+                // 前面的答卷已经审核，不能让一份的意外错误丢掉整批结果
+                log.error("[auditAnswerList][id({}) auditStatus({}) 审核答卷失败]", id, auditReqVO.getAuditStatus(), e);
+                respVO.getFailures().add(new SurveyAnswerBatchRespVO.Failure(id, INTERNAL_SERVER_ERROR.getMsg()));
+            }
+        }
+        return respVO;
+    }
+
+    @Override
+    public SurveyAnswerCheckInRespVO checkInAnswer(SurveyAnswerCheckInReqVO checkInReqVO, Long userId) {
+        // 1. 校验权限，定位答卷并校验可以核销
+        SurveyDO survey = permissionService.validateSurveyWritable(checkInReqVO.getSurveyId(), userId);
+        SurveyAnswerDO answer = getCheckInAnswer(checkInReqVO);
+        validateAnswerCheckIn(survey, answer);
+
+        // 2. 条件更新；影响 0 行说明同时被他人核销，或状态已变化，重新读取后提示具体原因
+        LocalDateTime now = LocalDateTime.now();
+        if (answerMapper.updateCheckInTimeByIdAndStatus(
+                answer.getId(), SurveyAnswerStatusEnum.VALID.getStatus(), now) == 0) {
+            validateAnswerCheckIn(survey, getCheckInAnswer(checkInReqVO));
+            throw exception(ANSWER_STATUS_CHANGED);
+        }
+        return new SurveyAnswerCheckInRespVO().setAnswerId(answer.getId()).setCheckInCode(answer.getCheckInCode())
+                .setUserName(answerQueryService.getAnswerUserName(answer)).setCheckInTime(now).setRepeated(false);
+    }
+
+    /**
+     * 按核销码或答卷编号定位要核销的答卷
+     */
+    private SurveyAnswerDO getCheckInAnswer(SurveyAnswerCheckInReqVO checkInReqVO) {
+        Long surveyId = checkInReqVO.getSurveyId();
+        if (StrUtil.isNotBlank(checkInReqVO.getCheckInCode())) {
+            SurveyAnswerDO answer = answerMapper.selectBySurveyIdAndCheckInCode(surveyId,
+                    SurveyAnswerUtils.normalizeCheckInCode(checkInReqVO.getCheckInCode()));
+            if (answer == null) {
+                throw exception(ANSWER_CHECK_IN_CODE_NOT_EXISTS);
+            }
+            return answer;
+        }
+        SurveyAnswerDO answer = answerMapper.selectById(checkInReqVO.getAnswerId());
+        if (answer == null || ObjUtil.notEqual(answer.getSurveyId(), surveyId)) {
+            throw exception(ANSWER_NOT_EXISTS);
+        }
+        return answer;
+    }
+
+    /**
+     * 校验答卷可以核销；关闭签到核销后，已生成核销码的答卷仍可核销
+     */
+    @VisibleForTesting
+    static void validateAnswerCheckIn(SurveyDO survey, SurveyAnswerDO answer) {
+        if (Boolean.TRUE.equals(answer.getAnonymous())
+                || (answer.getCheckInCode() == null && !SurveySettingUtils.isCheckInEnabled(survey))) {
+            throw exception(ANSWER_CHECK_IN_NOT_SUPPORTED);
+        }
+        if (ObjUtil.notEqual(answer.getStatus(), SurveyAnswerStatusEnum.VALID.getStatus())) {
+            throw exception(ANSWER_CHECK_IN_NOT_VALID);
+        }
+        if (answer.getCheckInTime() != null) {
+            throw exception(ANSWER_CHECK_IN_REPEATED, LocalDateTimeUtil.formatNormal(answer.getCheckInTime()));
+        }
+    }
+
+    @Override
     public void deleteAnswer(Long id, Long userId) {
         // 1. 校验
         SurveyAnswerDO answer = answerQueryService.validateAnswerExists(id);
@@ -598,8 +703,11 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         }
         // 2.3 核销短信验证码；排在其它校验之后，避免提交失败时浪费验证码
         useSmsCodes(submitBO);
-        // 2.4 生成随机编号，登记微信填写人，写入答卷
+        // 2.4 生成随机编号与核销码，登记微信填写人，写入答卷
         fillRandomNumbers(submitBO);
+        if (!screened) {
+            fillCheckInCode(survey, answer);
+        }
         if (submitBO.getWechatOpenid() != null) {
             answer.setRespondentId(respondentService.saveWechatRespondent(survey.getId(),
                     submitBO.getWechatOpenid(), submitBO.getWechatNickname()));
@@ -641,18 +749,38 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         if (answerMapper.selectIdBySurveyIdAndClientAnswerId(surveyId, answer.getClientAnswerId()) != null) {
             throw exception(ANSWER_EXISTS);
         }
-        // 2. 校验答案不可重复，生成随机编号，写入答卷；甄别淘汰不占名额、不推送
+        // 2. 校验答案不可重复，生成随机编号与核销码，写入答卷；甄别淘汰不占名额、不推送
         if (screened) {
             answerMapper.insert(answer);
             return;
         }
         validateNotRepeat(surveyId, submitBO.getSchema(), answer.getAnswers(), null);
         fillRandomNumbers(submitBO);
+        fillCheckInCode(survey, answer);
         answerMapper.insert(answer);
         // 3. 占用名额，写入投递日志
         optionQuotaService.updateQuotaUsedCount(surveyId, submitBO.getSchema(), answer.getAnswers(),
                 Collections.emptyList(), submitBO.getSlots());
         webhookLogService.createWebhookLogList(survey, answer, SurveyWebhookEventEnum.ANSWER_SUBMIT, ACTION_CREATE);
+    }
+
+    /**
+     * 生成问卷内唯一的核销码；没有开启签到核销，或匿名答卷不生成
+     *
+     * 须在更新问卷之后调用：同一问卷的提交已经排队，并发时不会生成相同的核销码
+     */
+    private void fillCheckInCode(SurveyDO survey, SurveyAnswerDO answer) {
+        if (!SurveySettingUtils.isCheckInEnabled(survey) || Boolean.TRUE.equals(answer.getAnonymous())) {
+            return;
+        }
+        for (int i = 0; i < CHECK_IN_CODE_MAX_TIMES; i++) {
+            String checkInCode = CHECK_IN_CODE_PREFIX + StrUtils.randomReadableString(CHECK_IN_CODE_RANDOM_LENGTH);
+            if (answerMapper.selectCountBySurveyIdAndCheckInCode(survey.getId(), checkInCode) == 0) {
+                answer.setCheckInCode(checkInCode);
+                return;
+            }
+        }
+        throw exception(ANSWER_CHECK_IN_CODE_GENERATE_FAIL);
     }
 
     /**
@@ -1161,12 +1289,13 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
      */
     private void validateAnswerTimeLimit(SurveySubmitReqBO submitBO, SurveyDO.Collect collect) {
         Integer elapsedDuration = getElapsedDuration(submitBO);
-        // 1. 服务端确认已到限时，才按自动提交处理；否则按正常提交校验，避免伪造标识绕过必填与最短时长
+        // 1. 服务端确认已到限时，或切屏达到上限，才按自动提交处理；否则按正常提交校验，避免伪造标识绕过必填与最短时长
         Integer timeLimit = collect.getAnswerTimeLimit();
         if (timeLimit != null) {
             int timeLimitSeconds = timeLimit * 60;
-            boolean autoSubmit = Boolean.TRUE.equals(submitBO.getAutoSubmit()) && elapsedDuration != null
-                    && elapsedDuration >= timeLimitSeconds - AUTO_SUBMIT_EARLY_SECONDS;
+            boolean autoSubmit = isSwitchScreenExceeded(submitBO)
+                    || (Boolean.TRUE.equals(submitBO.getAutoSubmit()) && elapsedDuration != null
+                    && elapsedDuration >= timeLimitSeconds - AUTO_SUBMIT_EARLY_SECONDS);
             if (!autoSubmit && elapsedDuration != null && elapsedDuration > timeLimitSeconds + ANSWER_TIMEOUT_GRACE_SECONDS) {
                 throw exception(SHARE_ANSWER_TIMEOUT, timeLimit);
             }
@@ -1179,11 +1308,21 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     }
 
     /**
-     * 是否按答题限时结束后的自动提交处理；没有设置答题限时时始终为否，避免绕过必填校验
+     * 是否按答题限时结束，或切屏达到上限后的自动提交处理；两者都没有设置时始终为否，避免绕过必填校验
      */
     private static boolean isAutoSubmit(SurveySubmitReqBO submitBO) {
         return Boolean.TRUE.equals(submitBO.getAutoSubmit())
-                && SurveySettingUtils.getCollect(submitBO.getSurvey()).getAnswerTimeLimit() != null;
+                && (SurveySettingUtils.getCollect(submitBO.getSurvey()).getAnswerTimeLimit() != null
+                || isSwitchScreenExceeded(submitBO));
+    }
+
+    /**
+     * 是否为切屏达到上限后的自动提交；没有设置切屏上限，或切屏次数未达到上限时为否
+     */
+    private static boolean isSwitchScreenExceeded(SurveySubmitReqBO submitBO) {
+        Integer maxSwitchScreenCount = SurveySettingUtils.getMaxSwitchScreenCount(submitBO.getSurvey());
+        return Boolean.TRUE.equals(submitBO.getAutoSubmit()) && maxSwitchScreenCount != null
+                && submitBO.getSwitchScreenCount() != null && submitBO.getSwitchScreenCount() >= maxSwitchScreenCount;
     }
 
     /**
@@ -1229,15 +1368,20 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         // 1.3 校验成员、部门，并以真实名称作为快照；动态选项同样保存文案快照
         fillOrganizationNames(schema, answers, Collections.emptyMap());
         SurveyAnswerEngine.fillOptionLabels(schema, answers, Collections.emptyMap());
-        // 2. 组装答卷；甄别淘汰不计分、不占名额
+        // 2. 组装答卷；甄别淘汰不计分、不占名额，甄别淘汰与后台补录也无需审核
         boolean screened = SurveyLogicEngine.FINISH_SCREEN.equals(result.getFinish());
         LocalDateTime now = LocalDateTime.now();
         int duration = calibrateDuration(submitBO.getDuration(), version, now);
+        boolean auditRequired = !screened && !Boolean.TRUE.equals(submitBO.getAdminCreate())
+                && SurveySettingUtils.isAuditEnabled(survey);
+        int switchScreenCount = SurveySettingUtils.isSwitchScreenMonitorEnabled(survey)
+                ? ObjUtil.defaultIfNull(submitBO.getSwitchScreenCount(), 0) : 0;
         SurveyAnswerDO answer = new SurveyAnswerDO().setClientAnswerId(submitBO.getClientAnswerId())
                 .setSurveyId(survey.getId()).setVersion(version.getVersion()).setChannelCode(getChannelCode(submitBO))
                 .setStatus((screened ? SurveyAnswerStatusEnum.SCREENED : SurveyAnswerStatusEnum.VALID).getStatus())
+                .setAuditStatus((auditRequired ? SurveyAnswerAuditStatusEnum.PENDING : SurveyAnswerAuditStatusEnum.NONE).getStatus())
                 .setAnswers(answers).setStartTime(now.minusSeconds(duration)).setEndTime(now).setDuration(duration)
-                .setAnonymous(version.getAnonymous());
+                .setSwitchScreenCount(switchScreenCount).setAnonymous(version.getAnonymous());
         fillIdentity(submitBO, answer);
         SurveyAnswerSubmitReqBO answerSubmitBO = new SurveyAnswerSubmitReqBO().setSurvey(survey).setSchema(schema).setAnswer(answer)
                 .setSmsCodes(submitBO.getSmsCodes());
@@ -1630,7 +1774,8 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         }
         respVO.setOutcome(SurveySubmitOutcomeEnum.SUBMITTED.getOutcome())
                 .setMessage(StrUtil.blankToDefault(collect.getResultMessage(), "提交成功，感谢您的参与"))
-                .setResultImageUrl(collect.getResultImageUrl());
+                .setResultImageUrl(collect.getResultImageUrl())
+                .setCheckInCode(answerSubmitBO.getAnswer().getCheckInCode());
         // 2. 补充随机编号，以及结果页类型对应的内容；此时答卷已经落库，出错时退回感谢语，不能让用户误以为提交失败
         try {
             respVO.setGeneratedCodes(buildGeneratedCodes(answerSubmitBO));
@@ -1706,7 +1851,7 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         }
         SurveyAnswerDraftRedisDAO.DraftData draft = new SurveyAnswerDraftRedisDAO.DraftData()
                 .setVersion(version.getVersion()).setAnswers(submitBO.getAnswers())
-                .setDuration(duration).setSavedAt(LocalDateTime.now());
+                .setDuration(duration).setSwitchScreenCount(submitBO.getSwitchScreenCount()).setSavedAt(LocalDateTime.now());
         answerDraftRedisDAO.save(survey.getId(), identity, draft);
     }
 

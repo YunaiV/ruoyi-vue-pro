@@ -46,6 +46,7 @@ import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyPreviewCodeRedisDAO.
 import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyShareFailRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyShareTokenRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.share.SurveyShareTokenRedisDAO.SurveyShareToken;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerAuditStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyCollectStateEnum;
@@ -345,7 +346,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             if (SurveySchemaUtils.hasOrganizationSelect(versionService.getSchema(survey.getId(), survey.getVersion()))) {
                 throw exception(SHARE_QUESTION_NOT_SUPPORTED);
             }
-            // 2. 获得表单，并记录首次打开时间；填写人的识别方式须与提交时一致
+            // 2. 获得表单，并记录首次访问与首次打开时间；填写人的识别方式须与提交时一致
+            respondentService.updateRespondentVisited(survey, respondent);
             String wechatOpenid = getFillWechatOpenid(survey, session);
             SurveySubmitReqBO submitBO = new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
                     .setWechatOpenid(wechatOpenid).setDeviceId(deviceId);
@@ -411,7 +413,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             SurveySubmitReqBO submitBO = new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
                     .setClientAnswerId(reqVO.getClientAnswerId()).setVersion(reqVO.getVersion()).setAnswers(reqVO.getAnswers())
                     .setChannelCode(channelCode).setExt(reqVO.getExt()).setDuration(reqVO.getDuration())
-                    .setAutoSubmit(reqVO.getAutoSubmit()).setSmsCodes(reqVO.getSmsCodes())
+                    .setAutoSubmit(reqVO.getAutoSubmit()).setSwitchScreenCount(reqVO.getSwitchScreenCount())
+                    .setSmsCodes(reqVO.getSmsCodes())
                     .setDeviceId(deviceId).setUserIp(ip).setUserAgent(userAgent);
             if (SurveySettingUtils.isWechatAuthEnabled(survey)) {
                 submitBO.setWechatOpenid(session.getWechatOpenid()).setWechatNickname(session.getWechatNickname());
@@ -431,7 +434,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             // 是否开启暂存、收集状态与填写次数由暂存逻辑校验
             answerUpdateService.saveAnswerDraft(new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
                     .setWechatOpenid(getFillWechatOpenid(survey, session)).setVersion(reqVO.getVersion())
-                    .setAnswers(reqVO.getAnswers()).setDuration(reqVO.getDuration()));
+                    .setAnswers(reqVO.getAnswers()).setDuration(reqVO.getDuration())
+                    .setSwitchScreenCount(reqVO.getSwitchScreenCount()));
             return null;
         });
     }
@@ -844,12 +848,23 @@ public class SurveyShareServiceImpl implements SurveyShareService {
                     return SurveyShareQueryUtils.buildVisibleSchema(answerSchema,
                             SurveyShareQueryUtils.getFields(shareQuery, answerSchema).keySet());
                 });
-                return new SurveyShareQueryAnswerRespVO().setAnswerId(answer.getId())
+                SurveyShareQueryAnswerRespVO respVO = new SurveyShareQueryAnswerRespVO()
                         .setAnswers(SurveyShareQueryUtils.filterAnswers(answer.getAnswers(),
                                 convertSet(visibleSchema.getQuestions(), SurveyQuestion::getKey)))
-                        .setEndTime(answer.getEndTime()).setSchema(visibleSchema);
+                        .setSchema(visibleSchema);
+                fillQueryAnswer(respVO, answer);
+                return respVO;
             });
         });
+    }
+
+    /**
+     * 填充答卷的提交时间、审核结果与核销凭证；备注也用于恢复等内部处理，没有审核结论时不返回
+     */
+    private static void fillQueryAnswer(SurveyShareQueryAnswerRespVO respVO, SurveyAnswerDO answer) {
+        respVO.setAnswerId(answer.getId()).setEndTime(answer.getEndTime()).setAuditStatus(answer.getAuditStatus())
+                .setReviewRemark(SurveyAnswerAuditStatusEnum.isAudited(answer.getAuditStatus()) ? answer.getReviewRemark() : null)
+                .setCheckInCode(answer.getCheckInCode()).setCheckInTime(answer.getCheckInTime());
     }
 
     /**
@@ -882,8 +897,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
                     .setQuotas(writableKeys.isEmpty() ? Collections.emptyList()
                             : filterList(optionQuotaService.getPublicQuotaList(survey.getId(), schema),
                                     quota -> writableKeys.contains(quota.getQuestionKey())));
-            respVO.setAnswerId(answer.getId()).setEndTime(answer.getEndTime())
-                    .setAnswers(SurveyShareQueryUtils.filterAnswers(answer.getAnswers(), fields.keySet()))
+            fillQueryAnswer(respVO, answer);
+            respVO.setAnswers(SurveyShareQueryUtils.filterAnswers(answer.getAnswers(), fields.keySet()))
                     .setSchema(SurveyShareQueryUtils.buildVisibleSchema(schema, fields.keySet()));
             return respVO;
         });

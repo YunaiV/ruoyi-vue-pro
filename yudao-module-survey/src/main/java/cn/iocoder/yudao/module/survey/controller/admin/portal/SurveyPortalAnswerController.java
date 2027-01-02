@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.survey.controller.admin.portal.vo.SurveyPortalUse
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerAuditStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyResultTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyLogicEngine;
@@ -87,7 +88,8 @@ public class SurveyPortalAnswerController {
         answerQueryService.validateShareOpen(survey);
         SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
 
-        // 2. 获得表单，并记录首次打开时间
+        // 2. 获得表单，并记录首次访问与首次打开时间
+        respondentService.updateRespondentVisited(survey, respondent);
         return success(answerQueryService.getForm(survey, getLoginUserId(), respondent).setSurveyId(id)
                 .setElapsedDuration(answerUpdateService.openAnswerForm(
                         new SurveySubmitReqBO().setSurvey(survey).setUserId(getLoginUserId()).setRespondent(respondent))));
@@ -164,7 +166,8 @@ public class SurveyPortalAnswerController {
         return success(answerUpdateService.submit(new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
                 .setUserId(getLoginUserId()).setClientAnswerId(reqVO.getClientAnswerId())
                 .setVersion(reqVO.getVersion()).setAnswers(reqVO.getAnswers()).setExt(reqVO.getExt())
-                .setDuration(reqVO.getDuration()).setAutoSubmit(reqVO.getAutoSubmit()).setSmsCodes(reqVO.getSmsCodes())
+                .setDuration(reqVO.getDuration()).setAutoSubmit(reqVO.getAutoSubmit())
+                .setSwitchScreenCount(reqVO.getSwitchScreenCount()).setSmsCodes(reqVO.getSmsCodes())
                 .setUserIp(getClientIP()).setUserAgent(getUserAgent())));
     }
 
@@ -180,7 +183,7 @@ public class SurveyPortalAnswerController {
         // 2. 暂存
         answerUpdateService.saveAnswerDraft(new SurveySubmitReqBO().setSurvey(survey).setRespondent(respondent)
                 .setUserId(getLoginUserId()).setVersion(reqVO.getVersion()).setAnswers(reqVO.getAnswers())
-                .setDuration(reqVO.getDuration()));
+                .setDuration(reqVO.getDuration()).setSwitchScreenCount(reqVO.getSwitchScreenCount()));
         return success(true);
     }
 
@@ -248,9 +251,15 @@ public class SurveyPortalAnswerController {
     private static SurveyPortalAnswerDetailRespVO buildAnswerDetailVO(SurveyAnswerDO answer, SurveyDO survey,
                                                                       SurveySchema schema) {
         Map<String, Object> answers = answer.getAnswers();
+        // 备注也用于作废等内部处理，只有审核结论的备注才展示给填写人
         SurveyPortalAnswerDetailRespVO respVO = new SurveyPortalAnswerDetailRespVO().setAnswers(answers)
-                .setEndTime(answer.getEndTime());
-        if (SurveyAnswerStatusEnum.VALID.getStatus().equals(answer.getStatus()) && isScoreVisible(survey)) {
+                .setEndTime(answer.getEndTime()).setAuditStatus(answer.getAuditStatus());
+        boolean valid = SurveyAnswerStatusEnum.VALID.getStatus().equals(answer.getStatus());
+        if (valid) {
+            respVO.setCheckInCode(answer.getCheckInCode()).setCheckInTime(answer.getCheckInTime())
+                    .setReviewRemark(SurveyAnswerAuditStatusEnum.isAudited(answer.getAuditStatus()) ? answer.getReviewRemark() : null);
+        }
+        if (valid && isScoreVisible(survey)) {
             respVO.setEvaluation(SurveyScoreEngine.score(schema, SurveyLogicEngine.evaluate(schema, answers), answers));
         }
         return respVO.setSchema(SurveySchemaUtils.stripForPublic(schema));

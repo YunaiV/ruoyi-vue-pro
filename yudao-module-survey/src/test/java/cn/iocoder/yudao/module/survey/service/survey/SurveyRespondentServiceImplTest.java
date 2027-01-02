@@ -67,6 +67,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -562,6 +563,65 @@ public class SurveyRespondentServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用，并断言：未填写、已填写
         assertFillStatusPage(SurveyRespondentFillStatusEnum.UNFILLED, 1, 2L, 13L, 11L);
         assertFillStatusPage(SurveyRespondentFillStatusEnum.FILLED, 1, 1L, 15L);
+    }
+
+    @Test
+    public void testGetRespondentPage_visited() {
+        // mock 数据：10 未访问，11 已访问，12 已访问且有暂存草稿，13 已访问且已提交
+        LocalDateTime visitedTime = LocalDateTime.of(2026, 1, 10, 10, 30);
+        createRespondent(10L, SurveyRespondentSourceEnum.ASSIGNED, 0);
+        for (long id = 11; id < 14; id++) {
+            SurveyRespondentDO respondent = createRespondent(id, SurveyRespondentSourceEnum.ASSIGNED, id == 13 ? 1 : 0);
+            respondentMapper.updateVisitedTimeById(respondent.getId(), visitedTime);
+        }
+        saveDraft(SurveyAnswerDraftRedisDAO.buildUserIdentity(12L));
+
+        // 调用，并断言：已提交、暂存中优先于已访问
+        List<SurveyRespondentRespVO> list = getFillStatusPage(null, 1, 10).getList();
+        assertEquals(Arrays.asList(2, 1, 3, 0), convertList(list, SurveyRespondentRespVO::getFillStatus));
+        assertEquals(visitedTime, list.get(2).getVisitedTime());
+        assertNull(list.get(3).getVisitedTime());
+
+        // 调用，并断言：按状态筛选
+        assertFillStatusPage(SurveyRespondentFillStatusEnum.VISITED, 1, 1L, 11L);
+        assertFillStatusPage(SurveyRespondentFillStatusEnum.UNFILLED, 1, 1L, 10L);
+        assertFillStatusPage(SurveyRespondentFillStatusEnum.DRAFT, 1, 1L, 12L);
+        assertFillStatusPage(SurveyRespondentFillStatusEnum.FILLED, 1, 1L, 13L);
+
+        // 调用，并断言：匿名问卷不返回首次访问时间
+        survey.setAnonymous(true);
+        getFillStatusPage(null, 1, 10).getList().forEach(respondent -> assertNull(respondent.getVisitedTime()));
+    }
+
+    @Test
+    public void testUpdateRespondentVisited() {
+        // mock 数据
+        Long id = createRespondent(10L, SurveyRespondentSourceEnum.ASSIGNED, 0).getId();
+        LocalDateTime updateTime = LocalDateTime.of(2026, 1, 10, 10, 30);
+        respondentMapper.update(new LambdaUpdateWrapper<SurveyRespondentDO>()
+                .set(SurveyRespondentDO::getUpdateTime, updateTime).eq(SurveyRespondentDO::getId, id));
+
+        // 调用：匿名问卷、没有识别到填报对象
+        survey.setAnonymous(true);
+        respondentService.updateRespondentVisited(survey, respondentMapper.selectById(id));
+        survey.setAnonymous(false);
+        respondentService.updateRespondentVisited(survey, null);
+        // 断言：不记录
+        assertNull(respondentMapper.selectById(id).getVisitedTime());
+
+        // 调用：首次访问
+        SurveyRespondentDO respondent = respondentMapper.selectById(id);
+        respondentService.updateRespondentVisited(survey, respondent);
+        // 断言：不更新修改时间
+        SurveyRespondentDO dbRespondent = respondentMapper.selectById(id);
+        assertNotNull(dbRespondent.getVisitedTime());
+        assertEquals(updateTime, dbRespondent.getUpdateTime());
+
+        // 调用：并发时读取到的是旧数据，重复记录
+        assertEquals(0, respondentMapper.updateVisitedTimeById(id, LocalDateTime.now().plusDays(1)));
+        respondentService.updateRespondentVisited(survey, respondent);
+        // 断言：只记录首次
+        assertEquals(dbRespondent.getVisitedTime(), respondentMapper.selectById(id).getVisitedTime());
     }
 
     @Test

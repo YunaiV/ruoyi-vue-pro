@@ -11,6 +11,7 @@ import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerAuditStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyCellTypeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
@@ -55,12 +56,14 @@ public class SurveyAnswerExportUtils {
     public static final String COLUMN_ID = "$id";
     public static final String COLUMN_VERSION = "$version";
     public static final String COLUMN_STATUS = "$status";
+    public static final String COLUMN_AUDIT_STATUS = "$auditStatus";
     public static final String COLUMN_CHANNEL = "$channel";
     public static final String COLUMN_USER = "$user";
     public static final String COLUMN_DEPT = "$dept";
     public static final String COLUMN_START_TIME = "$startTime";
     public static final String COLUMN_END_TIME = "$endTime";
     public static final String COLUMN_DURATION = "$duration";
+    public static final String COLUMN_SWITCH_SCREEN_COUNT = "$switchScreenCount";
     public static final String COLUMN_USER_IP = "$userIp";
     public static final String COLUMN_IP_REGION = "$ipRegion";
     public static final String COLUMN_USER_AGENT = "$userAgent";
@@ -69,6 +72,8 @@ public class SurveyAnswerExportUtils {
     public static final String COLUMN_EXT_VALUE = "$extValue";
     public static final String COLUMN_TOTAL_SCORE = "$totalScore";
     public static final String COLUMN_LEVEL_NAME = "$levelName";
+    public static final String COLUMN_CHECK_IN_CODE = "$checkInCode";
+    public static final String COLUMN_CHECK_IN_TIME = "$checkInTime";
     public static final String COLUMN_REVIEW_REMARK = "$reviewRemark";
     /**
      * 微信 OpenID 列的 Key；属于敏感信息，只有指定导出时才输出
@@ -639,7 +644,9 @@ public class SurveyAnswerExportUtils {
     // ==================== 答卷 Excel、CSV ====================
 
     /**
-     * 构建固定列；匿名问卷不输出答卷编号、渠道、提交人、部门、开始时间、IP 与归属地、浏览器标识与系统信息、外部参数
+     * 构建固定列；匿名问卷不输出答卷编号、渠道、提交人、部门、开始时间、IP 与归属地、浏览器标识与系统信息、外部参数、核销码与核销时间
+     *
+     * 审核状态、切屏次数、核销码与核销时间，在问卷开启对应设置，或指定了该列时输出
      *
      * @param survey 问卷
      * @param anonymous 答卷是否按匿名处理
@@ -658,6 +665,9 @@ public class SurveyAnswerExportUtils {
         }
         columns.add(new BaseColumn(COLUMN_VERSION, "问卷版本", answer -> toDecimal(answer.getVersion())));
         columns.add(new BaseColumn(COLUMN_STATUS, "状态", answer -> getStatusName(answer.getStatus())));
+        if (SurveySettingUtils.isAuditEnabled(survey) || CollUtil.contains(columnKeys, COLUMN_AUDIT_STATUS)) {
+            columns.add(new BaseColumn(COLUMN_AUDIT_STATUS, "审核状态", answer -> getAuditStatusName(answer.getAuditStatus())));
+        }
         if (!anonymous) {
             columns.add(new BaseColumn(COLUMN_CHANNEL, "渠道", answer ->
                     channelNames.getOrDefault(answer.getChannelCode(), answer.getChannelCode())));
@@ -672,6 +682,9 @@ public class SurveyAnswerExportUtils {
         columns.add(new BaseColumn(COLUMN_END_TIME, "提交时间", answer -> LocalDateTimeUtil.format(answer.getEndTime(),
                 anonymous ? DatePattern.NORM_DATE_PATTERN : DatePattern.NORM_DATETIME_PATTERN)));
         columns.add(new BaseColumn(COLUMN_DURATION, "用时（秒）", answer -> toDecimal(answer.getDuration())));
+        if (SurveySettingUtils.isSwitchScreenMonitorEnabled(survey) || CollUtil.contains(columnKeys, COLUMN_SWITCH_SCREEN_COUNT)) {
+            columns.add(new BaseColumn(COLUMN_SWITCH_SCREEN_COUNT, "切屏次数", answer -> toDecimal(answer.getSwitchScreenCount())));
+        }
         if (!anonymous) {
             columns.add(new BaseColumn(COLUMN_USER_IP, "IP", SurveyAnswerRespVO::getUserIp));
             columns.add(new BaseColumn(COLUMN_IP_REGION, "IP 归属地", SurveyAnswerRespVO::getIpRegion));
@@ -684,6 +697,14 @@ public class SurveyAnswerExportUtils {
             columns.add(new BaseColumn(COLUMN_TOTAL_SCORE, "测评总分", SurveyAnswerRespVO::getTotalScore));
             columns.add(new BaseColumn(COLUMN_LEVEL_NAME, "测评等级", SurveyAnswerRespVO::getLevelName));
         }
+        boolean checkInEnabled = SurveySettingUtils.isCheckInEnabled(survey);
+        if (!anonymous && (checkInEnabled || CollUtil.contains(columnKeys, COLUMN_CHECK_IN_CODE))) {
+            columns.add(new BaseColumn(COLUMN_CHECK_IN_CODE, "核销码", SurveyAnswerRespVO::getCheckInCode));
+        }
+        if (!anonymous && (checkInEnabled || CollUtil.contains(columnKeys, COLUMN_CHECK_IN_TIME))) {
+            columns.add(new BaseColumn(COLUMN_CHECK_IN_TIME, "核销时间", answer ->
+                    LocalDateTimeUtil.format(answer.getCheckInTime(), DatePattern.NORM_DATETIME_PATTERN)));
+        }
         columns.add(new BaseColumn(COLUMN_REVIEW_REMARK, "审核备注", SurveyAnswerRespVO::getReviewRemark));
         return filterList(columns, column -> isColumnSelected(columnKeys, column.key));
     }
@@ -692,7 +713,9 @@ public class SurveyAnswerExportUtils {
      * 获得全部固定列的表头，用于导入时识别导出的文件
      */
     static Set<String> getBaseColumnTitles() {
-        Set<String> titles = convertSet(buildBaseColumns(new SurveyDO(), false, true, null), BaseColumn::getTitle);
+        SurveyDO survey = new SurveyDO().setCollect(new SurveyDO.Collect()
+                .setAuditEnabled(true).setCheckInEnabled(true).setSwitchScreenMonitorEnabled(true));
+        Set<String> titles = convertSet(buildBaseColumns(survey, false, true, null), BaseColumn::getTitle);
         titles.add(COLUMN_WECHAT_OPENID_TITLE);
         return titles;
     }
@@ -725,6 +748,15 @@ public class SurveyAnswerExportUtils {
         SurveyAnswerStatusEnum statusEnum = ArrayUtil.firstMatch(
                 item -> item.getStatus().equals(status), SurveyAnswerStatusEnum.values());
         return statusEnum != null ? statusEnum.getName() : String.valueOf(status);
+    }
+
+    /**
+     * 获得答卷审核状态名称，未知状态返回原值
+     */
+    private static String getAuditStatusName(Integer auditStatus) {
+        SurveyAnswerAuditStatusEnum statusEnum = ArrayUtil.firstMatch(
+                item -> item.getStatus().equals(auditStatus), SurveyAnswerAuditStatusEnum.values());
+        return statusEnum != null ? statusEnum.getName() : String.valueOf(auditStatus);
     }
 
     /**

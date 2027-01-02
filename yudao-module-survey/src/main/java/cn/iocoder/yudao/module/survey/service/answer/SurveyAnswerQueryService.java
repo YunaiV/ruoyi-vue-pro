@@ -272,6 +272,14 @@ public interface SurveyAnswerQueryService {
     SurveyAnswerDO validateAnswerExists(Long id);
 
     /**
+     * 获得答卷的提交人名称：员工昵称、白名单姓名或微信昵称
+     *
+     * @param answer 答卷
+     * @return 提交人名称；匿名答卷，或没有识别到提交人时返回 null
+     */
+    String getAnswerUserName(SurveyAnswerDO answer);
+
+    /**
      * 获得员工在某问卷的答卷列表，只返回提交标识、提交时间、总分、状态
      *
      * @param surveyId 问卷编号

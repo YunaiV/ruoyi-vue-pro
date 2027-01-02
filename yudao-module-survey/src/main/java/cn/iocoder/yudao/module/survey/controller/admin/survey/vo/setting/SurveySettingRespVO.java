@@ -155,6 +155,18 @@ public class SurveySettingRespVO {
         @Schema(description = "最短答题时长，单位：秒；为空表示不限", example = "60")
         private Integer minAnswerDuration;
 
+        @Schema(description = "是否开启切屏监测", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+        private Boolean switchScreenMonitorEnabled;
+
+        @Schema(description = "允许切屏的次数，达到后自动交卷；为空表示只记录与提醒", example = "3")
+        private Integer maxSwitchScreenCount;
+
+        @Schema(description = "是否开启答卷审核", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+        private Boolean auditEnabled;
+
+        @Schema(description = "是否开启签到核销", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+        private Boolean checkInEnabled;
+
         @Schema(description = "每周可填的星期，1 至 7 对应周一至周日；为空表示每天可填", example = "[1, 2, 3, 4, 5]")
         private List<Integer> allowedWeekdays;
 

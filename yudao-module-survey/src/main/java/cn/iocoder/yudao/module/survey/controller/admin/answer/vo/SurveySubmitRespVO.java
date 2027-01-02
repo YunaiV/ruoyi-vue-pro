@@ -35,6 +35,9 @@ public class SurveySubmitRespVO {
     @Schema(description = "本次提交生成、且在结果页展示的随机编号；没有时为空")
     private List<GeneratedCode> generatedCodes;
 
+    @Schema(description = "签到核销码；没有开启签到核销，或重复提交时为空", example = "CK8H3M9QWX")
+    private String checkInCode;
+
     @Schema(description = "随机编号")
     @Data
     public static class GeneratedCode {

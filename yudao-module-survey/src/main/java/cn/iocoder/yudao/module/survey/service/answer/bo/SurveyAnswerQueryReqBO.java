@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.survey.service.answer.bo;
 
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerAuditStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterLogicEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import lombok.Data;
@@ -32,6 +33,18 @@ public class SurveyAnswerQueryReqBO {
      * 状态列表，枚举 {@link SurveyAnswerStatusEnum}；为空时不限
      */
     private Collection<Integer> statuses;
+    /**
+     * 审核状态，枚举 {@link SurveyAnswerAuditStatusEnum}
+     */
+    private Integer auditStatus;
+    /**
+     * 是否已核销
+     */
+    private Boolean checkedIn;
+    /**
+     * 核销码
+     */
+    private String checkInCode;
     /**
      * 渠道码
      */

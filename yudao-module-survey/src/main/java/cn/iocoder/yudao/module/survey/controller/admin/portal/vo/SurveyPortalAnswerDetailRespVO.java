@@ -24,4 +24,16 @@ public class SurveyPortalAnswerDetailRespVO {
     @Schema(description = "提交时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime endTime;
 
+    @Schema(description = "审核状态，参见 SurveyAnswerAuditStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    private Integer auditStatus;
+
+    @Schema(description = "审核意见；没有审核结论时为空", example = "材料齐全")
+    private String reviewRemark;
+
+    @Schema(description = "签到核销码；没有开启签到核销，或答卷不是有效状态时为空", example = "CK8H3M9QWX")
+    private String checkInCode;
+
+    @Schema(description = "核销时间；未核销时为空")
+    private LocalDateTime checkInTime;
+
 }

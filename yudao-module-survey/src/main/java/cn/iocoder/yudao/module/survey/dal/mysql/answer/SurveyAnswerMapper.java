@@ -262,9 +262,14 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
                 .eq("survey_id", query.getSurveyId())
                 .eqIfPresent("status", query.getStatus())
                 .inIfPresent("status", query.getStatuses())
+                .eqIfPresent("audit_status", query.getAuditStatus())
+                .eqIfPresent("check_in_code", query.getCheckInCode())
                 .eqIfPresent("channel_code", query.getChannelCode())
                 .betweenIfPresent("end_time", query.getEndTime())
                 .betweenIfPresent("update_time", query.getUpdateTime());
+        if (query.getCheckedIn() != null) {
+            wrapper.isNotNull(query.getCheckedIn(), "check_in_time").isNull(!query.getCheckedIn(), "check_in_time");
+        }
         // 「或」的任一条件都可能命中，逐个拼接会漏掉答卷，全部交给内存匹配
         if (!SurveyAnswerFilterLogicEnum.isOr(query.getFilterLogic())) {
             CollUtil.emptyIfNull(query.getFilters()).forEach(filter -> appendFilter(wrapper, filter));
@@ -416,6 +421,43 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
                 .set(SurveyAnswerDO::getReviewRemark, reviewRemark)
                 .eq(SurveyAnswerDO::getId, id)
                 .eq(SurveyAnswerDO::getStatus, status));
+    }
+
+    /**
+     * 更新审核状态与备注，状态已变化时影响 0 行
+     */
+    default int updateAuditStatusByIdAndStatus(Long id, Integer status, Integer auditStatus, String reviewRemark) {
+        return update(new SurveyAnswerDO(), new LambdaUpdateWrapper<SurveyAnswerDO>()
+                .set(SurveyAnswerDO::getAuditStatus, auditStatus)
+                .set(SurveyAnswerDO::getReviewRemark, reviewRemark)
+                .eq(SurveyAnswerDO::getId, id)
+                .eq(SurveyAnswerDO::getStatus, status));
+    }
+
+    /**
+     * 核销答卷，状态已变化或已经核销时影响 0 行，避免并发时重复核销
+     */
+    default int updateCheckInTimeByIdAndStatus(Long id, Integer status, LocalDateTime checkInTime) {
+        return update(new SurveyAnswerDO(), new LambdaUpdateWrapper<SurveyAnswerDO>()
+                .set(SurveyAnswerDO::getCheckInTime, checkInTime)
+                .eq(SurveyAnswerDO::getId, id)
+                .eq(SurveyAnswerDO::getStatus, status)
+                .isNull(SurveyAnswerDO::getCheckInTime));
+    }
+
+    default SurveyAnswerDO selectBySurveyIdAndCheckInCode(Long surveyId, String checkInCode) {
+        return selectFirstOne(SurveyAnswerDO::getSurveyId, surveyId,
+                SurveyAnswerDO::getCheckInCode, checkInCode);
+    }
+
+    /**
+     * 统计使用该核销码的答卷数量；包含回收站中的答卷，它们还可以恢复
+     */
+    default Long selectCountBySurveyIdAndCheckInCode(Long surveyId, String checkInCode) {
+        return selectJoinCount(new MPJLambdaWrapper<SurveyAnswerDO>()
+                .disableLogicDel()
+                .eq(SurveyAnswerDO::getSurveyId, surveyId)
+                .eq(SurveyAnswerDO::getCheckInCode, checkInCode));
     }
 
     default int deleteByIdAndStatus(Long id, Integer status) {

@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.survey.util;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerRespVO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerAuditStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyAxis;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationConfig;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyEvaluationItem;
@@ -21,6 +22,7 @@ import java.io.IOException;
 import java.io.StringWriter;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.*;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -81,6 +83,34 @@ public class SurveyAnswerExportUtilsTest {
         assertEquals(18, SurveyAnswerExportUtils.buildBaseColumns(survey, false, true, null).size());
         assertEquals(7, SurveyAnswerExportUtils.buildBaseColumns(
                 survey, true, true, Collections.emptyList()).size());
+    }
+
+    @Test
+    public void testBuildBaseColumns_collectSetting() {
+        // 准备参数
+        SurveyDO survey = SurveyDO.builder().id(SURVEY_ID).build();
+        SurveyDO enabledSurvey = SurveyDO.builder().id(SURVEY_ID).collect(new SurveyDO.Collect().setAuditEnabled(true)
+                .setSwitchScreenMonitorEnabled(true).setCheckInEnabled(true)).build();
+        List<String> columnKeys = Arrays.asList("$auditStatus", "$switchScreenCount", "$checkInCode", "$checkInTime");
+        SurveyAnswerRespVO answer = new SurveyAnswerRespVO();
+        answer.setAuditStatus(SurveyAnswerAuditStatusEnum.APPROVED.getStatus()).setSwitchScreenCount(2)
+                .setCheckInCode("CK22222222").setCheckInTime(LocalDateTime.of(2026, 1, 10, 10, 30));
+
+        // 调用，并断言：没有开启设置时，指定了才输出
+        assertTrue(Collections.disjoint(columnKeys, convertList(
+                SurveyAnswerExportUtils.buildBaseColumns(survey, false, true, null), BaseColumn::getKey)));
+        List<BaseColumn> columns = SurveyAnswerExportUtils.buildBaseColumns(survey, false, true, columnKeys);
+        assertEquals(Arrays.asList("审核状态", "切屏次数", "核销码", "核销时间"), convertList(columns, BaseColumn::getTitle));
+        assertEquals(Arrays.asList("通过", new BigDecimal(2), "CK22222222", "2026-01-10 10:30:00"),
+                convertList(columns, column -> column.getValueFunction().apply(answer)));
+
+        // 调用，并断言：开启设置后，默认输出
+        assertTrue(convertList(SurveyAnswerExportUtils.buildBaseColumns(enabledSurvey, false, true, null),
+                BaseColumn::getKey).containsAll(columnKeys));
+
+        // 调用，并断言：匿名问卷不输出核销信息
+        assertEquals(Arrays.asList("$auditStatus", "$switchScreenCount"), convertList(
+                SurveyAnswerExportUtils.buildBaseColumns(enabledSurvey, true, true, columnKeys), BaseColumn::getKey));
     }
 
     @Test

@@ -24,6 +24,9 @@ public class SurveyAnswerRespVO {
     @Schema(description = "状态，参见 SurveyAnswerStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
+    @Schema(description = "审核状态，参见 SurveyAnswerAuditStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    private Integer auditStatus;
+
     @Schema(description = "审核备注", example = "重复提交")
     private String reviewRemark;
 
@@ -54,6 +57,15 @@ public class SurveyAnswerRespVO {
 
     @Schema(description = "作答用时，单位：秒", example = "120")
     private Integer duration;
+
+    @Schema(description = "作答期间切屏次数；没有开启切屏监测时为 0", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    private Integer switchScreenCount;
+
+    @Schema(description = "核销码；没有开启签到核销时为空", example = "CK8H3M9QWX")
+    private String checkInCode;
+
+    @Schema(description = "核销时间；未核销时为空")
+    private LocalDateTime checkInTime;
 
     @Schema(description = "提交 IP；匿名为空", example = "127.0.0.1")
     private String userIp;

@@ -48,6 +48,12 @@ public class SurveyFormRespVO {
     @Schema(description = "最短答题时长，单位：秒；为空表示不限", example = "60")
     private Integer minAnswerDuration;
 
+    @Schema(description = "是否开启切屏监测", example = "false")
+    private Boolean switchScreenMonitorEnabled;
+
+    @Schema(description = "允许切屏的次数，达到后自动交卷；为空表示只记录与提醒", example = "3")
+    private Integer maxSwitchScreenCount;
+
     @Schema(description = "是否开启提交前二次确认", example = "false")
     private Boolean submitConfirmEnabled;
 
@@ -80,6 +86,9 @@ public class SurveyFormRespVO {
 
     @Schema(description = "云端暂存时已累计的作答用时，单位：秒；仅来源为云端暂存草稿时返回", example = "120")
     private Integer draftDuration;
+
+    @Schema(description = "云端暂存时已累计的切屏次数；没有云端暂存草稿时为空", example = "2")
+    private Integer draftSwitchScreenCount;
 
     @Schema(description = "服务端确认的已用时，从首次打开表单开始计算，单位：秒；没有设置答题限时与最短答题时长，或无法识别填写人时为空", example = "120")
     private Integer elapsedDuration;

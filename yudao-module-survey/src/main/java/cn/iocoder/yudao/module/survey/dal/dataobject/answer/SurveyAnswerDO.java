@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyRespondentDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyVersionDO;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerAuditStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.score.SurveyScoreResult;
 import com.baomidou.mybatisplus.annotation.KeySequence;
@@ -72,6 +73,12 @@ public class SurveyAnswerDO extends TenantBaseDO {
      */
     private Integer status;
     /**
+     * 审核状态；不影响答卷状态、统计与名额
+     *
+     * 枚举 {@link SurveyAnswerAuditStatusEnum}
+     */
+    private Integer auditStatus;
+    /**
      * 审核/作废备注
      */
     private String reviewRemark;
@@ -122,6 +129,10 @@ public class SurveyAnswerDO extends TenantBaseDO {
      */
     private Integer duration;
     /**
+     * 作答期间切屏次数；没有开启切屏监测时为 0
+     */
+    private Integer switchScreenCount;
+    /**
      * 用户 IP
      */
     private String userIp;
@@ -137,5 +148,13 @@ public class SurveyAnswerDO extends TenantBaseDO {
      * 是否匿名
      */
     private Boolean anonymous;
+    /**
+     * 核销签到码，问卷内唯一；NULL 表示没有开启核销，匿名与甄别淘汰的答卷不生成
+     */
+    private String checkInCode;
+    /**
+     * 核销签到时间；NULL 表示未核销
+     */
+    private LocalDateTime checkInTime;
 
 }

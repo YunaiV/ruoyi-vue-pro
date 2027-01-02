@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.survey.controller.admin.portal.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -37,8 +38,13 @@ public class SurveyPortalSubmitReqVO {
     @Min(value = 0, message = "作答用时不能小于 0")
     private Integer duration;
 
-    @Schema(description = "是否为答题限时结束后的自动提交，为空表示否；仅问卷设置了答题限时时生效", example = "false")
+    @Schema(description = "是否为答题限时结束，或切屏达到上限后的自动提交，为空表示否；仅问卷设置了答题限时或切屏上限时生效", example = "false")
     private Boolean autoSubmit;
+
+    @Schema(description = "作答期间切屏次数；仅问卷开启切屏监测时记录", example = "0")
+    @Min(value = 0, message = "切屏次数不能小于 0")
+    @Max(value = 9999, message = "切屏次数不能大于 9999")
+    private Integer switchScreenCount = 0;
 
     @Schema(description = "短信验证码，Key 为手机号题的 Key；题目开启短信验证码校验时必填", example = "{\"q_mobile\":\"1024\"}")
     private Map<String, String> smsCodes;

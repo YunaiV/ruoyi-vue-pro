@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.survey.controller.admin.portal.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -27,5 +28,10 @@ public class SurveyPortalDraftSaveReqVO {
     @NotNull(message = "作答用时不能为空")
     @Min(value = 0, message = "作答用时不能小于 0")
     private Integer duration;
+
+    @Schema(description = "作答期间切屏次数", example = "0")
+    @Min(value = 0, message = "切屏次数不能小于 0")
+    @Max(value = 9999, message = "切屏次数不能大于 9999")
+    private Integer switchScreenCount = 0;
 
 }

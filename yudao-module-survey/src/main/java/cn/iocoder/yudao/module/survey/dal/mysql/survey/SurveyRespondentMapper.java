@@ -39,7 +39,7 @@ public interface SurveyRespondentMapper extends BaseMapperX<SurveyRespondentDO> 
     }
 
     /**
-     * 拼接查询条件；「未填写」「暂存中」都是没有提交过，由调用方按暂存草稿区分
+     * 拼接查询条件；「未填写」「暂存中」「已访问」都是没有提交过，由调用方按暂存草稿与首次访问时间区分
      */
     static LambdaQueryWrapperX<SurveyRespondentDO> buildQueryWrapper(SurveyRespondentPageReqVO reqVO, Integer source,
                                                                      Collection<Long> userIds) {
@@ -95,6 +95,18 @@ public interface SurveyRespondentMapper extends BaseMapperX<SurveyRespondentDO> 
                 .eq(SurveyRespondentDO::getType, type)
                 .eq(SurveyRespondentDO::getSource, source)
                 .gt(filledOnly, SurveyRespondentDO::getSubmitCount, 0));
+    }
+
+    /**
+     * 记录首次访问表单的时间，已经记录过时影响 0 行
+     *
+     * 不传实体，避免自动填充更新人与更新时间
+     */
+    default int updateVisitedTimeById(Long id, LocalDateTime visitedTime) {
+        return update(new LambdaUpdateWrapper<SurveyRespondentDO>()
+                .set(SurveyRespondentDO::getVisitedTime, visitedTime)
+                .eq(SurveyRespondentDO::getId, id)
+                .isNull(SurveyRespondentDO::getVisitedTime));
     }
 
     /**

@@ -160,6 +160,10 @@ public class SurveyAnswerDraftRedisDAO {
          */
         private Integer duration;
         /**
+         * 已累计的切屏次数
+         */
+        private Integer switchScreenCount;
+        /**
          * 保存时间
          */
         private LocalDateTime savedAt;

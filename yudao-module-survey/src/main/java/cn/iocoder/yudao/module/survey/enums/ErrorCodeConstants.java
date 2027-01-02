@@ -93,6 +93,12 @@ public interface ErrorCodeConstants {
     ErrorCode ANSWER_STATUS_CHANGED = new ErrorCode(1_061_009_009, "答卷状态已发生变化，请刷新后重试");
     ErrorCode ANSWER_NOT_RECYCLED = new ErrorCode(1_061_009_010, "答卷不在回收站中");
     ErrorCode ANSWER_RESTORE_EXISTS = new ErrorCode(1_061_009_011, "该答卷已被重新提交，不能恢复");
+    ErrorCode ANSWER_AUDIT_NOT_VALID = new ErrorCode(1_061_009_012, "只能审核有效的答卷，已作废或甄别淘汰的答卷不能审核");
+    ErrorCode ANSWER_CHECK_IN_CODE_NOT_EXISTS = new ErrorCode(1_061_009_013, "核销码不存在，请核对后重试");
+    ErrorCode ANSWER_CHECK_IN_NOT_VALID = new ErrorCode(1_061_009_014, "只能核销有效的答卷，已作废或甄别淘汰的答卷不能核销");
+    ErrorCode ANSWER_CHECK_IN_NOT_SUPPORTED = new ErrorCode(1_061_009_015, "匿名答卷，或没有开启签到核销的答卷不能核销");
+    ErrorCode ANSWER_CHECK_IN_REPEATED = new ErrorCode(1_061_009_016, "该答卷已于 {} 核销，请勿重复核销");
+    ErrorCode ANSWER_CHECK_IN_CODE_GENERATE_FAIL = new ErrorCode(1_061_009_017, "核销码生成失败，请重新提交");
 
     // ========== 统计 1-061-010-000 ==========
     ErrorCode STATISTICS_QUESTION_INVALID = new ErrorCode(1_061_010_000, "题目不支持统计：{}");

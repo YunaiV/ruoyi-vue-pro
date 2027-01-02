@@ -289,6 +289,16 @@ public class SurveyAnswerUtils {
     }
 
     /**
+     * 统一核销码的写法：去首尾空白，转大写
+     *
+     * @param checkInCode 核销码，可为空
+     * @return 核销码；为空时返回 null
+     */
+    public static String normalizeCheckInCode(String checkInCode) {
+        return StrUtil.isNotBlank(checkInCode) ? checkInCode.trim().toUpperCase() : null;
+    }
+
+    /**
      * 富文本转为单行纯文本，用于表头、选项名等展示
      *
      * 去标签规则同 {@link SurveyTextUtils#toPlainText(String)}；它只解码与前端约定的实体且保留换行，

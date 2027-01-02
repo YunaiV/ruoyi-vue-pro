@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.survey.controller.admin.answer.vo;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerAuditStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterLogicEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -25,6 +26,16 @@ public class SurveyAnswerPageReqVO extends PageParam {
     @Schema(description = "状态，参见 SurveyAnswerStatusEnum 枚举", example = "1")
     @InEnum(value = SurveyAnswerStatusEnum.class, message = "状态必须是 {value}")
     private Integer status;
+
+    @Schema(description = "审核状态，参见 SurveyAnswerAuditStatusEnum 枚举", example = "1")
+    @InEnum(value = SurveyAnswerAuditStatusEnum.class, message = "审核状态必须是 {value}")
+    private Integer auditStatus;
+
+    @Schema(description = "是否已核销", example = "true")
+    private Boolean checkedIn;
+
+    @Schema(description = "核销码，忽略首尾空格与大小写", example = "CK8H3M9QWX")
+    private String checkInCode;
 
     @Schema(description = "渠道码；匿名问卷不按渠道筛选", example = "default")
     private String channelCode;

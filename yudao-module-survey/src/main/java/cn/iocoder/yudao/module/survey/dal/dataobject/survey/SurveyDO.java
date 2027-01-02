@@ -86,6 +86,10 @@ public class SurveyDO extends TenantBaseDO {
      * 额外通知邮箱的最大数量
      */
     public static final int NOTIFY_EMAIL_MAX_COUNT = 20;
+    /**
+     * 允许切屏次数的最大值
+     */
+    public static final int SWITCH_SCREEN_COUNT_MAX = 99;
 
     /**
      * 问卷编号
@@ -343,6 +347,22 @@ public class SurveyDO extends TenantBaseDO {
          * 最短答题时长，单位：秒；NULL 表示不限
          */
         private Integer minAnswerDuration;
+        /**
+         * 是否开启切屏监测，记录作答期间的切屏次数
+         */
+        private Boolean switchScreenMonitorEnabled;
+        /**
+         * 允许切屏的次数，达到后自动交卷，仅开启切屏监测时生效；NULL 表示只记录与提醒
+         */
+        private Integer maxSwitchScreenCount;
+        /**
+         * 是否开启答卷审核，开启后新提交的有效答卷为待审核
+         */
+        private Boolean auditEnabled;
+        /**
+         * 是否开启签到核销，开启后新提交的有效答卷生成核销码；匿名问卷不支持
+         */
+        private Boolean checkInEnabled;
         /**
          * 每周可填的星期；1 至 7 对应周一至周日，NULL 表示每天可填
          */

@@ -34,6 +34,7 @@ import cn.iocoder.yudao.module.survey.dal.mysql.answer.SurveyAnswerMapper;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerDraftRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.survey.SurveyHttpOptionRedisDAO;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerAuditStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterLogicEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyDraftSourceEnum;
@@ -600,6 +601,36 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用，并断言：只返回当前租户的答卷
         assertFilter(filter("q_1", "eq", "m"), answer);
         TenantUtils.execute(OTHER_TENANT_ID, () -> assertFilter(filter("q_1", "eq", "m"), otherAnswer));
+    }
+
+    @Test
+    public void testGetAnswerPage_auditAndCheckIn() {
+        // mock 数据：待审核且未核销、通过且已核销、没有审核与核销码
+        SurveyAnswerDO pending = insertAnswer(buildAnswer(VERSION).setCheckInCode("CK22222222")
+                .setAuditStatus(SurveyAnswerAuditStatusEnum.PENDING.getStatus()).setSwitchScreenCount(2));
+        SurveyAnswerDO approved = insertAnswer(buildAnswer(VERSION).setCheckInCode("CK33333333").setCheckInTime(SUBMIT_TIME)
+                .setAuditStatus(SurveyAnswerAuditStatusEnum.APPROVED.getStatus()));
+        SurveyAnswerDO normal = insertAnswer(buildAnswer(VERSION));
+
+        // 调用，并断言：按审核状态、核销状态、核销码筛选
+        assertAnswerPage(buildPageReqVO(null).setAuditStatus(SurveyAnswerAuditStatusEnum.PENDING.getStatus()), pending);
+        assertAnswerPage(buildPageReqVO(null).setCheckedIn(true), approved);
+        assertAnswerPage(buildPageReqVO(null).setCheckedIn(false), normal, pending);
+        assertAnswerPage(buildPageReqVO(null).setCheckInCode(" ck22222222 "), pending);
+        assertAnswerPage(buildPageReqVO(null).setCheckInCode(" "), normal, approved, pending);
+
+        // 调用，并断言：返回审核状态、切屏次数与核销信息
+        SurveyAnswerRespVO respVO = answerQueryService.getAnswerPage(
+                buildPageReqVO(null).setCheckInCode("CK22222222"), USER_ID).getList().get(0);
+        assertEquals(SurveyAnswerAuditStatusEnum.PENDING.getStatus(), respVO.getAuditStatus());
+        assertEquals(2, respVO.getSwitchScreenCount());
+        assertEquals("CK22222222", respVO.getCheckInCode());
+        assertNull(respVO.getCheckInTime());
+    }
+
+    private void assertAnswerPage(SurveyAnswerPageReqVO reqVO, SurveyAnswerDO... expected) {
+        assertEquals(convertList(Arrays.asList(expected), SurveyAnswerDO::getId), convertList(
+                answerQueryService.getAnswerPage(reqVO, USER_ID).getList(), SurveyAnswerRespVO::getId));
     }
 
     @Test
@@ -1709,6 +1740,31 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         respVO = answerQueryService.getForm(survey);
         assertEquals(30, respVO.getAnswerTimeLimit());
         assertEquals(60, respVO.getMinAnswerDuration());
+    }
+
+    @Test
+    public void testGetForm_switchScreen() {
+        // mock 数据：关闭切屏监测，但残留了上限
+        SurveyDO survey = buildFormSurvey(SurveyAccessModeEnum.PRIVATE, false, true, false);
+        survey.getCollect().setMaxSwitchScreenCount(3);
+
+        // 调用，并断言：不返回上限
+        SurveyFormRespVO respVO = answerQueryService.getForm(survey, 100L, null);
+        assertFalse(respVO.getSwitchScreenMonitorEnabled());
+        assertNull(respVO.getMaxSwitchScreenCount());
+        assertNull(respVO.getDraftSwitchScreenCount());
+
+        // mock 数据：开启切屏监测，草稿还没有填写答案
+        survey.getCollect().setSwitchScreenMonitorEnabled(true);
+        answerDraftRedisDAO.save(SURVEY_ID, "u:100", new SurveyAnswerDraftRedisDAO.DraftData().setVersion(VERSION)
+                .setAnswers(map()).setSwitchScreenCount(2).setSavedAt(LocalDateTime.now()));
+
+        // 调用，并断言：恢复已累计的切屏次数
+        respVO = answerQueryService.getForm(survey, 100L, null);
+        assertTrue(respVO.getSwitchScreenMonitorEnabled());
+        assertEquals(3, respVO.getMaxSwitchScreenCount());
+        assertEquals(2, respVO.getDraftSwitchScreenCount());
+        assertNull(respVO.getDraftAnswers());
     }
 
     @Test

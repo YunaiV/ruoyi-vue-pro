@@ -181,6 +181,20 @@ public class SurveySettingUpdateCollectReqVO {
         @Max(value = SurveyDO.MIN_ANSWER_DURATION_MAX, message = "最短答题时长最大值为 {value} 秒")
         private Integer minAnswerDuration;
 
+        @Schema(description = "是否开启切屏监测，为空表示关闭", example = "false")
+        private Boolean switchScreenMonitorEnabled;
+
+        @Schema(description = "允许切屏的次数，达到后自动交卷；为空表示只记录与提醒，仅开启切屏监测时生效", example = "3")
+        @Min(value = 1, message = "允许切屏次数最小值为 1")
+        @Max(value = SurveyDO.SWITCH_SCREEN_COUNT_MAX, message = "允许切屏次数最大值为 {value}")
+        private Integer maxSwitchScreenCount;
+
+        @Schema(description = "是否开启答卷审核，为空表示关闭", example = "false")
+        private Boolean auditEnabled;
+
+        @Schema(description = "是否开启签到核销，为空表示关闭；匿名问卷不支持", example = "false")
+        private Boolean checkInEnabled;
+
         @Schema(description = "每周可填的星期，1 至 7 对应周一至周日；为空表示每天可填", example = "[1, 2, 3, 4, 5]")
         private List<@NotNull(message = "星期不能为空") @Min(value = 1, message = "星期不正确")
         @Max(value = 7, message = "星期不正确") Integer> allowedWeekdays;

@@ -360,6 +360,18 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testUpdateSurvey_anonymousCheckIn() {
+        // mock 数据：已开启签到核销
+        Long id = createSurvey(buildSurvey().setCollect(new SurveyDO.Collect().setCheckInEnabled(true)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> surveyService.updateSurvey(buildUpdateReqVO(id).setAnonymous(true), OWNER_ID),
+                SETTING_ANONYMOUS_NOT_ALLOWED, "签到核销，请先关闭签到核销");
+        // 断言：匿名设置没有变化
+        assertFalse(surveyMapper.selectById(id).getAnonymous());
+    }
+
+    @Test
     public void testUpdateSurvey_anonymousVote() {
         // mock 数据：已公开投票结果
         Long id = createSurvey(buildSurvey().setCollect(
@@ -1846,6 +1858,41 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> surveyService.updateCollect(buildCollectReqVO(), OWNER_ID), SURVEY_NOT_EXISTS);
+    }
+
+    @Test
+    public void testUpdateCollect_auditCheckInSwitchScreen() {
+        // mock 数据：已发布，并已回收 5 份答卷
+        createSettingSurvey();
+
+        // 调用：不传时默认关闭，并清空切屏上限
+        surveyService.updateCollect(buildCollectReqVO(new SurveyDO.Collect().setMaxSwitchScreenCount(3)), OWNER_ID);
+        // 断言
+        SurveyDO.Collect collect = getSurvey().getCollect();
+        assertFalse(collect.getAuditEnabled());
+        assertFalse(collect.getCheckInEnabled());
+        assertFalse(collect.getSwitchScreenMonitorEnabled());
+        assertNull(collect.getMaxSwitchScreenCount());
+
+        // 准备参数
+        SurveySettingUpdateCollectReqVO reqVO = buildCollectReqVO(new SurveyDO.Collect().setAuditEnabled(true)
+                .setCheckInEnabled(true).setSwitchScreenMonitorEnabled(true).setMaxSwitchScreenCount(3));
+
+        // 调用
+        surveyService.updateCollect(reqVO, OWNER_ID);
+        // 断言
+        collect = getSurvey().getCollect();
+        assertTrue(collect.getAuditEnabled());
+        assertTrue(collect.getCheckInEnabled());
+        assertTrue(collect.getSwitchScreenMonitorEnabled());
+        assertEquals(3, collect.getMaxSwitchScreenCount());
+
+        // mock 数据：匿名问卷
+        surveyMapper.updateById(new SurveyDO().setId(getSurvey().getId()).setAnonymous(true));
+
+        // 调用，并断言异常
+        assertServiceException(() -> surveyService.updateCollect(reqVO, OWNER_ID),
+                SETTING_ANONYMOUS_NOT_ALLOWED, "签到核销");
     }
 
     @Test

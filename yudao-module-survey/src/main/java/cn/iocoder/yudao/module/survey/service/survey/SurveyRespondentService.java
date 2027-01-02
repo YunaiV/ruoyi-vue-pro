@@ -198,6 +198,14 @@ public interface SurveyRespondentService {
     Long getFilledRespondentCount(Long surveyId, Integer respondentType);
 
     /**
+     * 记录填报对象首次访问表单的时间，只记录一次；匿名问卷不记录
+     *
+     * @param survey 问卷
+     * @param respondent 填报对象；没有识别到填报对象时为空，不记录
+     */
+    void updateRespondentVisited(SurveyDO survey, SurveyRespondentDO respondent);
+
+    /**
      * 登记 1 次提交；指定名单要求对象仍在名单内，超出限次时抛出异常
      * <p>
      * 须在答卷事务内调用

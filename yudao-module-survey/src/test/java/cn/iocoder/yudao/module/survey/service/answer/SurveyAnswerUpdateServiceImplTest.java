@@ -1,18 +1,25 @@
 package cn.iocoder.yudao.module.survey.service.answer;
 
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.crypto.digest.DigestUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.exception.ErrorCode;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.common.util.string.StrUtils;
+import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.framework.web.config.WebProperties;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerAuditReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerBatchRespVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerCheckInReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerCheckInRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerCreateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerExportReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerImportRespVO;
@@ -37,6 +44,7 @@ import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerOpenTimeRedis
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyUploadSizeRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.survey.SurveyHttpOptionRedisDAO;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerAuditStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveySubmitOutcomeEnum;
@@ -92,6 +100,7 @@ import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import cn.iocoder.yudao.module.system.enums.sms.SmsSceneEnum;
 import com.github.yulichang.autoconfigure.MybatisPlusJoinAutoConfiguration;
 import jakarta.annotation.Resource;
+import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -857,6 +866,164 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(1, respVO.getSuccess());
         assertEquals(1, respVO.getFailures().size());
         assertEquals(ANSWER_SCREENED_CANNOT_RESTORE.getMsg(), respVO.getFailures().get(0).getMessage());
+    }
+
+    @Test
+    public void testAuditAnswerList() {
+        // mock 数据：已占用名额与填报次数的待审核答卷，以及作废的答卷
+        createSubmittedAnswer();
+        answerMapper.updateById(new SurveyAnswerDO().setId(submittedAnswer.getId())
+                .setAuditStatus(SurveyAnswerAuditStatusEnum.PENDING.getStatus()));
+        SurveyAnswerDO invalidAnswer = insertAnswer(buildAnswer(submittedSurvey.getId())
+                .setStatus(SurveyAnswerStatusEnum.INVALID.getStatus()).setReviewRemark("重复"));
+        // 准备参数：包含重复的编号与不存在的答卷
+        Long notExistsId = invalidAnswer.getId() + 1000;
+        SurveyAnswerAuditReqVO auditReqVO = new SurveyAnswerAuditReqVO().setRemark("材料不全")
+                .setIds(Arrays.asList(notExistsId, invalidAnswer.getId(), submittedAnswer.getId(), submittedAnswer.getId()))
+                .setAuditStatus(SurveyAnswerAuditStatusEnum.REJECTED.getStatus());
+
+        // 调用
+        SurveyAnswerBatchRespVO respVO = answerUpdateService.auditAnswerList(auditReqVO, USER_ID);
+        // 断言：只审核有效答卷，单份失败不影响其它
+        assertEquals(1, respVO.getSuccess());
+        assertEquals(Arrays.asList(invalidAnswer.getId(), notExistsId),
+                convertList(respVO.getFailures(), SurveyAnswerBatchRespVO.Failure::getId));
+        assertEquals(ANSWER_AUDIT_NOT_VALID.getMsg(), respVO.getFailures().get(0).getMessage());
+        assertEquals(ANSWER_NOT_EXISTS.getMsg(), respVO.getFailures().get(1).getMessage());
+        assertEquals("重复", answerMapper.selectById(invalidAnswer.getId()).getReviewRemark());
+        // 断言：不影响答卷状态、名额、填报次数与回收数量
+        SurveyAnswerDO answer = answerMapper.selectById(submittedAnswer.getId());
+        assertEquals(SurveyAnswerAuditStatusEnum.REJECTED.getStatus(), answer.getAuditStatus());
+        assertEquals("材料不全", answer.getReviewRemark());
+        assertEquals(SurveyAnswerStatusEnum.VALID.getStatus(), answer.getStatus());
+        assertUsed(1, 0, 1, 1);
+        verify(permissionService).validateSurveyWritable(eq(submittedSurvey.getId()), eq(USER_ID));
+
+        // 调用：重新审核，不填备注
+        answerUpdateService.auditAnswerList(new SurveyAnswerAuditReqVO().setIds(Collections.singletonList(answer.getId()))
+                .setAuditStatus(SurveyAnswerAuditStatusEnum.APPROVED.getStatus()).setRemark(""), USER_ID);
+        // 断言：清空上次的备注
+        answer = answerMapper.selectById(answer.getId());
+        assertEquals(SurveyAnswerAuditStatusEnum.APPROVED.getStatus(), answer.getAuditStatus());
+        assertNull(answer.getReviewRemark());
+    }
+
+    @Test
+    public void testAuditAnswerList_noPermission() {
+        // mock 数据
+        SurveyAnswerDO answer = insertAnswer(buildAnswer(VERSION));
+        // mock 方法
+        doThrow(exception(SURVEY_NOT_EXISTS)).when(permissionService).validateSurveyWritable(any(), any());
+
+        // 调用，并断言异常：整批拒绝
+        assertServiceException(() -> answerUpdateService.auditAnswerList(new SurveyAnswerAuditReqVO()
+                .setIds(Collections.singletonList(answer.getId()))
+                .setAuditStatus(SurveyAnswerAuditStatusEnum.APPROVED.getStatus()), USER_ID), SURVEY_NOT_EXISTS);
+        // 断言：没有审核
+        assertEquals(SurveyAnswerAuditStatusEnum.NONE.getStatus(), answerMapper.selectById(answer.getId()).getAuditStatus());
+    }
+
+    @Test
+    public void testAuditAnswerList_invalidParam() {
+        // 准备参数
+        SurveyAnswerAuditReqVO auditReqVO = new SurveyAnswerAuditReqVO().setIds(Collections.singletonList(1L));
+
+        // 调用，并断言：只能设置为通过、不通过
+        for (SurveyAnswerAuditStatusEnum status : Arrays.asList(SurveyAnswerAuditStatusEnum.NONE, SurveyAnswerAuditStatusEnum.PENDING)) {
+            assertThrows(ConstraintViolationException.class,
+                    () -> ValidationUtils.validate(auditReqVO.setAuditStatus(status.getStatus())));
+        }
+        ValidationUtils.validate(auditReqVO.setAuditStatus(SurveyAnswerAuditStatusEnum.APPROVED.getStatus()));
+        ValidationUtils.validate(auditReqVO.setAuditStatus(SurveyAnswerAuditStatusEnum.REJECTED.getStatus()));
+    }
+
+    @Test
+    public void testCheckInAnswer() {
+        // mock 数据：两份答卷，其中一份登记为员工
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setCheckInEnabled(true)));
+        mockWritable(survey);
+        SurveyAnswerDO first = insertAnswer(buildAnswer(survey.getId()).setUserId(USER_ID).setCheckInCode("CK23456789"));
+        SurveyAnswerDO second = insertAnswer(buildAnswer(survey.getId()));
+        // mock 方法
+        when(adminUserApi.getUserMap(any())).thenReturn(Collections.singletonMap(USER_ID,
+                new AdminUserRespDTO().setId(USER_ID).setNickname("芋艿")));
+
+        // 调用：按核销码，不区分大小写，忽略首尾空白
+        SurveyAnswerCheckInReqVO checkInReqVO = new SurveyAnswerCheckInReqVO().setSurveyId(survey.getId())
+                .setCheckInCode(" ck23456789 ");
+        SurveyAnswerCheckInRespVO respVO = answerUpdateService.checkInAnswer(checkInReqVO, USER_ID);
+        // 断言
+        assertEquals(first.getId(), respVO.getAnswerId());
+        assertEquals("CK23456789", respVO.getCheckInCode());
+        assertEquals("芋艿", respVO.getUserName());
+        assertFalse(respVO.getRepeated());
+        LocalDateTime checkInTime = answerMapper.selectById(first.getId()).getCheckInTime();
+        assertNotNull(checkInTime);
+
+        // 调用，并断言异常：重复核销，提示核销时间
+        assertServiceException(() -> answerUpdateService.checkInAnswer(checkInReqVO, USER_ID),
+                ANSWER_CHECK_IN_REPEATED, LocalDateTimeUtil.formatNormal(checkInTime));
+        // 断言：不覆盖核销时间
+        assertEquals(checkInTime, answerMapper.selectById(first.getId()).getCheckInTime());
+
+        // 调用：按答卷编号，开启之前提交的答卷没有核销码
+        respVO = answerUpdateService.checkInAnswer(new SurveyAnswerCheckInReqVO().setSurveyId(survey.getId())
+                .setAnswerId(second.getId()), USER_ID);
+        // 断言
+        assertEquals(second.getId(), respVO.getAnswerId());
+        assertNotNull(answerMapper.selectById(second.getId()).getCheckInTime());
+    }
+
+    @Test
+    public void testCheckInAnswer_invalid() {
+        // mock 数据：没有开启签到核销
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        mockWritable(survey);
+        SurveyAnswerDO invalidAnswer = insertAnswer(buildAnswer(survey.getId()).setCheckInCode("CK22222222")
+                .setStatus(SurveyAnswerStatusEnum.INVALID.getStatus()));
+        SurveyAnswerDO anonymousAnswer = insertAnswer(buildAnswer(survey.getId()).setCheckInCode("CK33333333").setAnonymous(true));
+        SurveyAnswerDO noCodeAnswer = insertAnswer(buildAnswer(survey.getId()));
+        SurveyAnswerDO otherAnswer = insertAnswer(buildAnswer(survey.getId() + 1).setCheckInCode("CK44444444"));
+        SurveyAnswerDO answer = insertAnswer(buildAnswer(survey.getId()).setCheckInCode("CK55555555"));
+
+        // 调用，并断言异常
+        assertCheckInFail(survey, "CK22222222", null, ANSWER_CHECK_IN_NOT_VALID);
+        assertCheckInFail(survey, "CK33333333", null, ANSWER_CHECK_IN_NOT_SUPPORTED);
+        assertCheckInFail(survey, null, noCodeAnswer.getId(), ANSWER_CHECK_IN_NOT_SUPPORTED);
+        assertCheckInFail(survey, "CK44444444", null, ANSWER_CHECK_IN_CODE_NOT_EXISTS);
+        assertCheckInFail(survey, null, otherAnswer.getId(), ANSWER_NOT_EXISTS);
+        // 断言：没有核销
+        for (SurveyAnswerDO item : Arrays.asList(invalidAnswer, anonymousAnswer, noCodeAnswer, otherAnswer)) {
+            assertNull(answerMapper.selectById(item.getId()).getCheckInTime());
+        }
+
+        // 调用：关闭后，已生成核销码的答卷仍可核销
+        answerUpdateService.checkInAnswer(new SurveyAnswerCheckInReqVO().setSurveyId(survey.getId())
+                .setCheckInCode("CK55555555"), USER_ID);
+        // 断言
+        assertNotNull(answerMapper.selectById(answer.getId()).getCheckInTime());
+    }
+
+    @Test
+    public void testCheckInAnswer_invalidParam() {
+        // 准备参数
+        SurveyAnswerCheckInReqVO checkInReqVO = new SurveyAnswerCheckInReqVO().setSurveyId(1L);
+
+        // 调用，并断言异常：核销码与答卷编号都没有传
+        assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(checkInReqVO));
+
+        // 调用，并断言异常：核销码与答卷编号同时传
+        checkInReqVO.setAnswerId(1L).setCheckInCode("CK55555555");
+        assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(checkInReqVO));
+
+        // 调用：只传其中一个时通过
+        ValidationUtils.validate(checkInReqVO.setAnswerId(null));
+        ValidationUtils.validate(checkInReqVO.setAnswerId(1L).setCheckInCode(null));
+    }
+
+    private void assertCheckInFail(SurveyDO survey, String checkInCode, Long answerId, ErrorCode errorCode) {
+        assertServiceException(() -> answerUpdateService.checkInAnswer(new SurveyAnswerCheckInReqVO()
+                .setSurveyId(survey.getId()).setCheckInCode(checkInCode).setAnswerId(answerId), USER_ID), errorCode);
     }
 
     @Test
@@ -2481,6 +2648,168 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testSubmit_switchScreenAuto() {
+        // mock 数据：切屏 3 次后自动交卷，至少作答 30 秒；没有设置答题限时
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setSwitchScreenMonitorEnabled(true)
+                .setMaxSwitchScreenCount(3).setMinAnswerDuration(30)));
+        // 准备参数：必填的 q_radio 未填
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_name", "芋艿").setDuration(1);
+
+        // 调用，并断言异常：未达到上限、没有上报次数，或不是自动提交时，仍按正常提交校验
+        assertServiceException(() -> answerUpdateService.submit(submitBO.setAutoSubmit(true).setSwitchScreenCount(2)),
+                ANSWER_INVALID, "第 1 题「选择」不能为空");
+        assertServiceException(() -> answerUpdateService.submit(submitBO.setAutoSubmit(true).setSwitchScreenCount(null)),
+                ANSWER_INVALID, "第 1 题「选择」不能为空");
+        assertServiceException(() -> answerUpdateService.submit(submitBO.setAutoSubmit(false).setSwitchScreenCount(3)),
+                ANSWER_INVALID, "第 1 题「选择」不能为空");
+        // 断言：没有落库
+        assertEquals(0L, answerMapper.selectCount());
+
+        // 调用：达到上限
+        answerUpdateService.submit(submitBO.setAutoSubmit(true).setSwitchScreenCount(3));
+        // 断言
+        SurveyAnswerDO answer = getAnswer(submitBO);
+        assertEquals(map("q_name", "芋艿"), answer.getAnswers());
+        assertEquals(3, answer.getSwitchScreenCount());
+    }
+
+    @Test
+    public void testSubmit_switchScreenWithTimeLimit() {
+        // mock 数据：限时 1 分钟，切屏 2 次后自动交卷；打开仅 10 秒
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setAnswerTimeLimit(1)
+                .setSwitchScreenMonitorEnabled(true).setMaxSwitchScreenCount(2)));
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_name", "芋艿").setDeviceId(IdUtil.fastSimpleUUID());
+        mockOpenTime(submitBO, 10);
+
+        // 调用，并断言异常：既没有到限时，也没有达到切屏上限
+        assertServiceException(() -> answerUpdateService.submit(submitBO.setAutoSubmit(true).setSwitchScreenCount(1)),
+                ANSWER_INVALID, "第 1 题「选择」不能为空");
+
+        // 调用：没有到限时，但已达到切屏上限
+        answerUpdateService.submit(submitBO.setAutoSubmit(true).setSwitchScreenCount(2));
+        // 断言
+        assertEquals(2, getAnswer(submitBO).getSwitchScreenCount());
+    }
+
+    @Test
+    public void testSubmit_switchScreenDisabled() {
+        // mock 数据：关闭切屏监测但残留了上限、只记录不自动交卷
+        SurveyDO disabledSurvey = createSurvey(buildSurvey(new SurveyDO.Collect().setSwitchScreenMonitorEnabled(false)
+                .setMaxSwitchScreenCount(1)));
+        SurveyDO recordSurvey = createSurvey(buildSurvey(new SurveyDO.Collect().setSwitchScreenMonitorEnabled(true)));
+
+        // 调用，并断言异常：不能伪造切屏次数绕过必填校验
+        for (SurveyDO survey : Arrays.asList(disabledSurvey, recordSurvey)) {
+            assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, "q_name", "芋艿")
+                    .setAutoSubmit(true).setSwitchScreenCount(9999)), ANSWER_INVALID, "第 1 题「选择」不能为空");
+        }
+
+        // 调用
+        SurveySubmitReqBO disabledSubmitBO = buildSubmitBO(disabledSurvey, "q_radio", choice("a")).setSwitchScreenCount(5);
+        SurveySubmitReqBO recordSubmitBO = buildSubmitBO(recordSurvey, "q_radio", choice("a")).setSwitchScreenCount(5);
+        answerUpdateService.submit(disabledSubmitBO);
+        answerUpdateService.submit(recordSubmitBO);
+        // 断言：只有开启监测时才记录
+        assertEquals(0, getAnswer(disabledSubmitBO).getSwitchScreenCount());
+        assertEquals(5, getAnswer(recordSubmitBO).getSwitchScreenCount());
+    }
+
+    @Test
+    public void testSubmit_auditStatus() {
+        // mock 数据
+        SurveyDO auditSurvey = createSurvey(buildSurvey(new SurveyDO.Collect().setAuditEnabled(true)));
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        mockWritable(auditSurvey);
+
+        // 调用：有效、甄别淘汰、没有开启审核
+        SurveySubmitReqBO submitBO = buildSubmitBO(auditSurvey, "q_radio", choice("a"));
+        SurveySubmitReqBO screenedSubmitBO = buildSubmitBO(auditSurvey, "q_radio", choice("c"));
+        SurveySubmitReqBO otherSubmitBO = buildSubmitBO(survey, "q_radio", choice("a"));
+        answerUpdateService.submit(submitBO);
+        answerUpdateService.submit(screenedSubmitBO);
+        answerUpdateService.submit(otherSubmitBO);
+        // 断言：待审核的仍是有效答卷，计入回收数量
+        assertEquals(SurveyAnswerAuditStatusEnum.PENDING.getStatus(), getAnswer(submitBO).getAuditStatus());
+        assertEquals(SurveyAnswerStatusEnum.VALID.getStatus(), getAnswer(submitBO).getStatus());
+        assertEquals(1, surveyMapper.selectById(auditSurvey.getId()).getAnswerCount());
+        assertEquals(SurveyAnswerAuditStatusEnum.NONE.getStatus(), getAnswer(screenedSubmitBO).getAuditStatus());
+        assertEquals(SurveyAnswerAuditStatusEnum.NONE.getStatus(), getAnswer(otherSubmitBO).getAuditStatus());
+
+        // 调用：后台补录
+        Long id = answerUpdateService.createAnswer(buildCreateReqVO(auditSurvey, "q_radio", choice("b")), USER_ID);
+        // 断言：无需审核
+        assertEquals(SurveyAnswerAuditStatusEnum.NONE.getStatus(), answerMapper.selectById(id).getAuditStatus());
+    }
+
+    @Test
+    public void testSubmit_checkInCode() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setCheckInEnabled(true)));
+        mockWritable(survey);
+
+        // 调用
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a"));
+        SurveySubmitRespVO respVO = answerUpdateService.submit(submitBO);
+        // 断言：10 位，不含容易混淆的字符
+        assertTrue(respVO.getCheckInCode().matches("CK[2-9A-HJKMNP-Z]{8}"), respVO.getCheckInCode());
+        assertEquals(respVO.getCheckInCode(), getAnswer(submitBO).getCheckInCode());
+        assertNull(getAnswer(submitBO).getCheckInTime());
+
+        // 调用：甄别淘汰
+        SurveySubmitReqBO screenedSubmitBO = buildSubmitBO(survey, "q_radio", choice("c"));
+        respVO = answerUpdateService.submit(screenedSubmitBO);
+        // 断言：不生成
+        assertNull(respVO.getCheckInCode());
+        assertNull(getAnswer(screenedSubmitBO).getCheckInCode());
+
+        // 调用：后台补录
+        Long id = answerUpdateService.createAnswer(buildCreateReqVO(survey, "q_radio", choice("b")), USER_ID);
+        // 断言：同样生成
+        assertNotNull(answerMapper.selectById(id).getCheckInCode());
+    }
+
+    @Test
+    public void testSubmit_checkInCodeDisabled() {
+        // mock 数据：没有开启、匿名问卷残留了开启的设置
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        SurveyDO anonymousSurvey = createSurvey(buildSurvey(new SurveyDO.Collect().setCheckInEnabled(true)).setAnonymous(true));
+
+        // 调用，并断言：不生成
+        for (SurveyDO item : Arrays.asList(survey, anonymousSurvey)) {
+            SurveySubmitReqBO submitBO = buildSubmitBO(item, "q_radio", choice("a"));
+            assertNull(answerUpdateService.submit(submitBO).getCheckInCode());
+            assertNull(getAnswer(submitBO).getCheckInCode());
+        }
+    }
+
+    @Test
+    public void testSubmit_checkInCodeRepeat() {
+        // mock 数据：已有答卷使用了 CK22222222，且在回收站中
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setCheckInEnabled(true)));
+        SurveyAnswerDO recycled = insertAnswer(buildAnswer(survey.getId()).setCheckInCode("CK22222222"));
+        answerMapper.deleteById(recycled.getId());
+
+        try (MockedStatic<StrUtils> strUtils = mockStatic(StrUtils.class, CALLS_REAL_METHODS)) {
+            // mock 方法：第 1 次重复
+            strUtils.when(() -> StrUtils.randomReadableString(8)).thenReturn("22222222", "33333333");
+
+            // 调用，并断言：重新生成
+            assertEquals("CK33333333", answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("a"))).getCheckInCode());
+
+            // mock 方法：始终重复
+            strUtils.when(() -> StrUtils.randomReadableString(8)).thenReturn("22222222");
+
+            // 调用，并断言异常：始终重复
+            assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, "q_radio", choice("b"))),
+                    ANSWER_CHECK_IN_CODE_GENERATE_FAIL);
+            // 断言：本次最多生成 5 次，加上前面的 2 次
+            strUtils.verify(() -> StrUtils.randomReadableString(8), times(7));
+        }
+        // 断言：失败的提交整体回滚
+        assertEquals(1, surveyMapper.selectById(survey.getId()).getAnswerCount());
+    }
+
+    @Test
     public void testSubmit_autoQuota() {
         // mock 数据：甲只有 1 个名额
         SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setAnswerTimeLimit(1)));
@@ -3086,12 +3415,14 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用：重复暂存
         answerUpdateService.saveAnswerDraft(buildSubmitBO(survey, "q_name", "张").setUserId(USER_ID));
-        answerUpdateService.saveAnswerDraft(buildSubmitBO(survey, "q_name", "张三").setUserId(USER_ID).setDuration(90));
+        answerUpdateService.saveAnswerDraft(buildSubmitBO(survey, "q_name", "张三").setUserId(USER_ID).setDuration(90)
+                .setSwitchScreenCount(2));
         // 断言：保留最后一次；不校验必填，不产生答卷，不登记填报对象
         SurveyAnswerDraftRedisDAO.DraftData draft = answerDraftRedisDAO.get(survey.getId(), "u:" + USER_ID);
         assertEquals(SurveySubmitTestData.VERSION, draft.getVersion());
         assertEquals(map("q_name", "张三"), draft.getAnswers());
         assertEquals(90, draft.getDuration());
+        assertEquals(2, draft.getSwitchScreenCount());
         assertNotNull(draft.getSavedAt());
         assertEquals(0L, answerMapper.selectCount());
         assertEquals(0L, respondentMapper.selectCount());

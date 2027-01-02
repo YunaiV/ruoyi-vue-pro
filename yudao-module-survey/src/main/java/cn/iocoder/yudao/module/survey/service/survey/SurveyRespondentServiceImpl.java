@@ -155,7 +155,7 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
             SurveyRespondentRespVO respVO = BeanUtils.toBean(respondent, SurveyRespondentRespVO.class)
                     .setExtKeyMask(SurveyRespondentUtils.maskExtKey(respondent.getExtKey()));
             if (anonymous) {
-                respVO.setSubmitCount(null).setLastSubmitTime(null);
+                respVO.setSubmitCount(null).setVisitedTime(null).setLastSubmitTime(null);
             } else {
                 respVO.setFillStatus(getFillStatus(respondent, draftIds));
             }
@@ -196,7 +196,7 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
         if (fillStatus == null || SurveyRespondentFillStatusEnum.FILLED.getStatus().equals(fillStatus)) {
             return respondentMapper.selectPage(pageReqVO, source, userIds);
         }
-        // 情况二：未填写、暂存中；草稿只保存在 Redis，先查出全部未提交的对象，按草稿过滤后再分页，保证总数正确
+        // 情况二：未填写、暂存中、已访问；草稿只保存在 Redis，先查出全部未提交的对象，按草稿过滤后再分页，保证总数正确
         List<SurveyRespondentDO> respondents = respondentMapper.selectList(pageReqVO, source, userIds);
         Set<Long> draftIds = getDraftRespondentIds(pageReqVO.getSurveyId(), respondents);
         return PageUtils.buildPageResult(pageReqVO, filterList(respondents,
@@ -225,7 +225,10 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
         if (respondent.getSubmitCount() > 0) {
             return SurveyRespondentFillStatusEnum.FILLED.getStatus();
         }
-        return draftIds.contains(respondent.getId()) ? SurveyRespondentFillStatusEnum.DRAFT.getStatus()
+        if (draftIds.contains(respondent.getId())) {
+            return SurveyRespondentFillStatusEnum.DRAFT.getStatus();
+        }
+        return respondent.getVisitedTime() != null ? SurveyRespondentFillStatusEnum.VISITED.getStatus()
                 : SurveyRespondentFillStatusEnum.UNFILLED.getStatus();
     }
 
@@ -669,6 +672,15 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
     public Long getFilledRespondentCount(Long surveyId, Integer respondentType) {
         return respondentMapper.selectCountBySurveyIdAndType(surveyId, respondentType,
                 SurveyRespondentSourceEnum.ASSIGNED.getSource(), true);
+    }
+
+    @Override
+    public void updateRespondentVisited(SurveyDO survey, SurveyRespondentDO respondent) {
+        // 匿名问卷不能记录访问时间，避免与答卷的提交时间比对出填写人
+        if (respondent == null || respondent.getVisitedTime() != null || Boolean.TRUE.equals(survey.getAnonymous())) {
+            return;
+        }
+        respondentMapper.updateVisitedTimeById(respondent.getId(), LocalDateTime.now());
     }
 
     @Override

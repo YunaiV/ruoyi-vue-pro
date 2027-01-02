@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.util.ArrayList;
 import java.util.List;
 
-@Schema(description = "管理后台 - 回收站答卷批量处理结果 Response VO")
+@Schema(description = "管理后台 - 答卷批量审核、回收站答卷批量处理结果 Response VO")
 @Data
 public class SurveyAnswerBatchRespVO {
 

@@ -52,6 +52,7 @@ public class SurveySpssExportUtils {
     private static final Map<String, String> BASE_VARIABLE_NAMES = MapUtil.<String, String>builder()
             .put(SurveyAnswerExportUtils.COLUMN_VERSION, "VERSION")
             .put(SurveyAnswerExportUtils.COLUMN_STATUS, "STATUS")
+            .put(SurveyAnswerExportUtils.COLUMN_AUDIT_STATUS, "AUDIT_STATUS")
             .put(SurveyAnswerExportUtils.COLUMN_CHANNEL, "CHANNEL")
             .put(SurveyAnswerExportUtils.COLUMN_USER, "USER_NAME")
             .put(SurveyAnswerExportUtils.COLUMN_WECHAT_OPENID, "WECHAT_OPENID")
@@ -59,6 +60,7 @@ public class SurveySpssExportUtils {
             .put(SurveyAnswerExportUtils.COLUMN_START_TIME, "START_TIME")
             .put(SurveyAnswerExportUtils.COLUMN_END_TIME, "SUBMIT_TIME")
             .put(SurveyAnswerExportUtils.COLUMN_DURATION, "DURATION")
+            .put(SurveyAnswerExportUtils.COLUMN_SWITCH_SCREEN_COUNT, "SWITCH_SCREEN_COUNT")
             .put(SurveyAnswerExportUtils.COLUMN_USER_IP, "USER_IP")
             .put(SurveyAnswerExportUtils.COLUMN_IP_REGION, "IP_REGION")
             .put(SurveyAnswerExportUtils.COLUMN_USER_AGENT, "USER_AGENT")
@@ -67,13 +69,15 @@ public class SurveySpssExportUtils {
             .put(SurveyAnswerExportUtils.COLUMN_EXT_VALUE, "EXT_VALUE")
             .put(SurveyAnswerExportUtils.COLUMN_TOTAL_SCORE, "TOTAL_SCORE")
             .put(SurveyAnswerExportUtils.COLUMN_LEVEL_NAME, "LEVEL_NAME")
+            .put(SurveyAnswerExportUtils.COLUMN_CHECK_IN_CODE, "CHECK_IN_CODE")
+            .put(SurveyAnswerExportUtils.COLUMN_CHECK_IN_TIME, "CHECK_IN_TIME")
             .put(SurveyAnswerExportUtils.COLUMN_REVIEW_REMARK, "REVIEW_REMARK").build();
     /**
      * 值为数值的固定列
      */
     private static final Set<String> NUMERIC_BASE_COLUMNS = new HashSet<>(Arrays.asList(
             SurveyAnswerExportUtils.COLUMN_VERSION, SurveyAnswerExportUtils.COLUMN_DURATION,
-            SurveyAnswerExportUtils.COLUMN_TOTAL_SCORE));
+            SurveyAnswerExportUtils.COLUMN_SWITCH_SCREEN_COUNT, SurveyAnswerExportUtils.COLUMN_TOTAL_SCORE));
 
     /**
      * 字符串变量的最大宽度，单位：字节

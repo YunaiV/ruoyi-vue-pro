@@ -132,6 +132,20 @@ public class SurveyAnswerController {
         return success(answerUpdateService.updateAnswerStatusList(updateReqVO, getLoginUserId()));
     }
 
+    @PutMapping("/audit")
+    @Operation(summary = "审核答卷", description = "只能审核有效答卷，不影响统计与名额")
+    @PreAuthorize("@ss.hasPermission('survey:answer:update')")
+    public CommonResult<SurveyAnswerBatchRespVO> auditAnswer(@Valid @RequestBody SurveyAnswerAuditReqVO auditReqVO) {
+        return success(answerUpdateService.auditAnswerList(auditReqVO, getLoginUserId()));
+    }
+
+    @PostMapping("/check-in")
+    @Operation(summary = "核销答卷", description = "按核销码或答卷编号核销")
+    @PreAuthorize("@ss.hasPermission('survey:answer:update')")
+    public CommonResult<SurveyAnswerCheckInRespVO> checkInAnswer(@Valid @RequestBody SurveyAnswerCheckInReqVO checkInReqVO) {
+        return success(answerUpdateService.checkInAnswer(checkInReqVO, getLoginUserId()));
+    }
+
     @DeleteMapping("/delete")
     @Operation(summary = "删除答卷", description = "移入回收站")
     @Parameter(name = "id", description = "答卷编号", required = true, example = "1024")

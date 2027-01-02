@@ -173,6 +173,9 @@ public class SurveyPublishCheckUtils {
         if (SurveyResultTypeEnum.VOTE.getType().equals(SurveySettingUtils.getCollect(survey).getResultType())) {
             addItem(items, CODE_ANONYMOUS, TARGET_SETTING, "匿名问卷不能公开投票结果，请更换提交后的展示内容");
         }
+        if (Boolean.TRUE.equals(SurveySettingUtils.getCollect(survey).getCheckInEnabled())) {
+            addItem(items, CODE_ANONYMOUS, TARGET_SETTING, "匿名问卷不能开启签到核销，请先关闭");
+        }
     }
 
     /**

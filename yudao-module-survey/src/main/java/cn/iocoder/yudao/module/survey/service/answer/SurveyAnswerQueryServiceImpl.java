@@ -248,7 +248,8 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         // 1. 基础条件；匿名问卷不按渠道筛选，时间按天取整，避免借筛选条件推断填写人
         boolean anonymous = isAnonymousSurvey(reqVO.getSurveyId());
         SurveyAnswerQueryReqBO query = new SurveyAnswerQueryReqBO().setSurveyId(reqVO.getSurveyId())
-                .setAnonymous(anonymous).setStatus(reqVO.getStatus())
+                .setAnonymous(anonymous).setStatus(reqVO.getStatus()).setAuditStatus(reqVO.getAuditStatus())
+                .setCheckedIn(reqVO.getCheckedIn()).setCheckInCode(SurveyAnswerUtils.normalizeCheckInCode(reqVO.getCheckInCode()))
                 .setChannelCode(anonymous ? null : StrUtil.emptyToNull(reqVO.getChannelCode()));
         if (ArrayUtil.isNotEmpty(reqVO.getEndTime())) {
             query.setEndTime(buildTimeRange(anonymous, reqVO.getEndTime()[0], reqVO.getEndTime()[1]));
@@ -401,6 +402,11 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         return new SurveyAnswerColumnRespVO().setKey(merged.getQuestion().getKey()).setTitle(title)
                 .setType(merged.getQuestion().getType()).setRemoved(merged.getRemoved())
                 .setVersion(merged.getVersion());
+    }
+
+    @Override
+    public String getAnswerUserName(SurveyAnswerDO answer) {
+        return buildAnswerList(Collections.singletonList(answer), SurveyAnswerRespVO.class).get(0).getUserName();
     }
 
     /**
@@ -913,6 +919,8 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
                 .setSchema(SurveySchemaUtils.stripForPublic(schema))
                 .setMaxUploadMb(getMaxUploadMb()).setServerTime(LocalDateTime.now())
                 .setAnswerTimeLimit(collect.getAnswerTimeLimit()).setMinAnswerDuration(collect.getMinAnswerDuration())
+                .setSwitchScreenMonitorEnabled(SurveySettingUtils.isSwitchScreenMonitorEnabled(survey))
+                .setMaxSwitchScreenCount(SurveySettingUtils.getMaxSwitchScreenCount(survey))
                 .setSubmitConfirmEnabled(submitConfirmEnabled)
                 .setSubmitConfirmMessage(submitConfirmEnabled ? collect.getSubmitConfirmMessage() : null)
                 .setWechatOnly(SurveySettingUtils.isWechatOnly(survey))
@@ -970,6 +978,8 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         SurveyAnswerDraftRedisDAO.DraftData draft = tempSaveEnabled
                 ? answerDraftRedisDAO.get(survey.getId(), identity) : null;
         if (draft != null) {
+            // 没有可用的答案时也要恢复，避免刷新后清零
+            respVO.setDraftSwitchScreenCount(draft.getSwitchScreenCount());
             Map<String, Object> draftAnswers = SurveyShareQueryUtils.filterAnswers(draft.getAnswers(), questionKeys);
             if (MapUtil.isNotEmpty(draftAnswers)) {
                 respVO.setDraftAnswers(draftAnswers).setDraftSource(SurveyDraftSourceEnum.DRAFT.getSource())

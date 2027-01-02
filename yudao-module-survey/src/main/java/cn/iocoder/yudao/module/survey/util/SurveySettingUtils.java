@@ -307,6 +307,38 @@ public class SurveySettingUtils {
     }
 
     /**
+     * 是否开启答卷审核
+     */
+    public static boolean isAuditEnabled(SurveyDO survey) {
+        return Boolean.TRUE.equals(getCollect(survey).getAuditEnabled());
+    }
+
+    /**
+     * 是否开启签到核销；核销会关联到填写人，匿名问卷始终关闭
+     */
+    public static boolean isCheckInEnabled(SurveyDO survey) {
+        return !Boolean.TRUE.equals(survey.getAnonymous())
+                && Boolean.TRUE.equals(getCollect(survey).getCheckInEnabled());
+    }
+
+    /**
+     * 是否开启切屏监测
+     */
+    public static boolean isSwitchScreenMonitorEnabled(SurveyDO survey) {
+        return Boolean.TRUE.equals(getCollect(survey).getSwitchScreenMonitorEnabled());
+    }
+
+    /**
+     * 获得允许切屏的次数
+     *
+     * @param survey 问卷
+     * @return 次数；没有开启切屏监测，或没有设置上限时返回 null
+     */
+    public static Integer getMaxSwitchScreenCount(SurveyDO survey) {
+        return isSwitchScreenMonitorEnabled(survey) ? getCollect(survey).getMaxSwitchScreenCount() : null;
+    }
+
+    /**
      * 整理微信投放与分享设置：开启微信授权时同时开启仅微信内填写，不适用的设置清空
      *
      * @param collect 收集设置，会被修改
@@ -399,6 +431,7 @@ public class SurveySettingUtils {
                 .setTempSaveEnabled(false).setFillLastAnswer(false)
                 .setSubmitConfirmEnabled(false).setRedirectWithAnswerId(false)
                 .setWechatOnly(false).setWechatAuthEnabled(false)
+                .setSwitchScreenMonitorEnabled(false).setAuditEnabled(false).setCheckInEnabled(false)
                 .setResultType(SurveyResultTypeEnum.THANKS.getType());
         if (collect == null) {
             return result;
@@ -473,6 +506,14 @@ public class SurveySettingUtils {
                 || collect.getMinAnswerDuration() < result.getAnswerTimeLimit() * 60)) {
             result.setMinAnswerDuration(collect.getMinAnswerDuration());
         }
+        // 5.3 复制答卷审核、签到核销与切屏监测；没有开启切屏监测时，不复制允许切屏的次数
+        result.setAuditEnabled(Boolean.TRUE.equals(collect.getAuditEnabled()))
+                .setCheckInEnabled(Boolean.TRUE.equals(collect.getCheckInEnabled()))
+                .setSwitchScreenMonitorEnabled(Boolean.TRUE.equals(collect.getSwitchScreenMonitorEnabled()));
+        if (result.getSwitchScreenMonitorEnabled()
+                && isInRange(collect.getMaxSwitchScreenCount(), SurveyDO.SWITCH_SCREEN_COUNT_MAX)) {
+            result.setMaxSwitchScreenCount(collect.getMaxSwitchScreenCount());
+        }
         return result;
     }
 
@@ -512,7 +553,10 @@ public class SurveySettingUtils {
                         .setSubmitConfirmEnabled(Boolean.TRUE.equals(collect.getSubmitConfirmEnabled()))
                         .setRedirectWithAnswerId(isRedirectWithAnswerId(survey))
                         .setWechatOnly(isWechatOnly(survey)).setWechatAuthEnabled(isWechatAuthEnabled(survey))
-                        .setTempSaveEnabled(isTempSaveEnabled(survey)).setFillLastAnswer(isFillLastAnswer(survey)))
+                        .setTempSaveEnabled(isTempSaveEnabled(survey)).setFillLastAnswer(isFillLastAnswer(survey))
+                        .setSwitchScreenMonitorEnabled(isSwitchScreenMonitorEnabled(survey))
+                        .setMaxSwitchScreenCount(getMaxSwitchScreenCount(survey))
+                        .setAuditEnabled(isAuditEnabled(survey)).setCheckInEnabled(isCheckInEnabled(survey)))
                 .setChannels(convertList(survey.getChannels(),
                         channel -> BeanUtils.toBean(channel, SurveySettingRespVO.Channel.class)
                                 .setEnabled(isChannelEnabled(channel.getEnabled()))))
@@ -536,18 +580,23 @@ public class SurveySettingUtils {
     }
 
     /**
-     * 校验访问模式所需的密码与填写范围
+     * 校验访问模式所需的密码与填写范围，以及匿名问卷不支持的设置
      *
+     * @param survey 问卷
      * @param updateReqVO 更新信息
      * @param collect 合并后的收集设置
      */
-    public static void validateAccess(SurveySettingUpdateCollectReqVO updateReqVO, SurveyDO.Collect collect) {
+    public static void validateAccess(SurveyDO survey, SurveySettingUpdateCollectReqVO updateReqVO,
+                                      SurveyDO.Collect collect) {
         Integer accessMode = updateReqVO.getAccessMode();
         if (SurveyAccessModeEnum.PASSWORD.getMode().equals(accessMode) && StrUtil.isEmpty(collect.getPassword())) {
             throw exception(SETTING_PASSWORD_REQUIRED);
         }
         if (SurveyAccessModeEnum.PRIVATE.getMode().equals(accessMode) && updateReqVO.getRespondentScope() == null) {
             throw exception(SETTING_INVALID, "请选择内部员工的填写范围");
+        }
+        if (Boolean.TRUE.equals(survey.getAnonymous()) && Boolean.TRUE.equals(collect.getCheckInEnabled())) {
+            throw exception(SETTING_ANONYMOUS_NOT_ALLOWED, "签到核销");
         }
     }
 

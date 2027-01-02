@@ -44,6 +44,9 @@ public class SurveyRespondentRespVO {
     @Schema(description = "已提交次数，匿名问卷不返回", example = "1")
     private Integer submitCount;
 
+    @Schema(description = "首次访问表单时间，匿名问卷不返回")
+    private LocalDateTime visitedTime;
+
     @Schema(description = "最后提交时间，匿名问卷不返回")
     private LocalDateTime lastSubmitTime;
 

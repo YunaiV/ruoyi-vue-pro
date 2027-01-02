@@ -190,6 +190,29 @@ public class SurveySettingUtilsTest {
     }
 
     @Test
+    public void testIsCheckInEnabled() {
+        // 准备参数
+        SurveyDO survey = new SurveyDO().setAnonymous(false).setCollect(new SurveyDO.Collect());
+
+        // 调用，并断言：匿名问卷始终不启用
+        assertFalse(SurveySettingUtils.isCheckInEnabled(survey));
+        survey.getCollect().setCheckInEnabled(true);
+        assertTrue(SurveySettingUtils.isCheckInEnabled(survey));
+        assertFalse(SurveySettingUtils.isCheckInEnabled(survey.setAnonymous(true)));
+    }
+
+    @Test
+    public void testGetMaxSwitchScreenCount() {
+        // 准备参数
+        SurveyDO survey = new SurveyDO().setCollect(new SurveyDO.Collect().setMaxSwitchScreenCount(3));
+
+        // 调用，并断言：没有开启切屏监测时不生效
+        assertNull(SurveySettingUtils.getMaxSwitchScreenCount(survey));
+        survey.getCollect().setSwitchScreenMonitorEnabled(true);
+        assertEquals(3, SurveySettingUtils.getMaxSwitchScreenCount(survey));
+    }
+
+    @Test
     public void testIsRedirectWithAnswerId() {
         // 准备参数
         SurveyDO survey = new SurveyDO().setAnonymous(false);
