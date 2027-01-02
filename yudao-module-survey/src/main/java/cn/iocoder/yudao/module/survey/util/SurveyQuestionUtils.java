@@ -18,7 +18,6 @@ import java.util.function.Function;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 
-// TODO DONE @AI：QuestionUtils，是不是可以去掉 Merged 这个关键字噢？；已重命名为 SurveyQuestionUtils
 /**
  * 跨版本题目工具类
  *

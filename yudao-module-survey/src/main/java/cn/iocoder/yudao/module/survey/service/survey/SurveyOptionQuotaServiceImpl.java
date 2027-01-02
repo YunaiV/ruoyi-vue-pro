@@ -145,8 +145,9 @@ public class SurveyOptionQuotaServiceImpl implements SurveyOptionQuotaService {
     /**
      * 校验交叉配额的两道题与选项，并按题目顺序构建槽位，避免同一组合出现两种写法
      */
-    private static SurveySlot validateCrossSlot(Map<String, SurveyQuestion> questionMap,
-                                                SurveyOptionQuotaCreateListReqVO.Item item) {
+    @VisibleForTesting
+    static SurveySlot validateCrossSlot(Map<String, SurveyQuestion> questionMap,
+                                        SurveyOptionQuotaCreateListReqVO.Item item) {
         // 1. 校验题目与选项
         SurveySlot slot = new SurveySlot(item.getQuestionKey(), SurveyOptionQuotaTypeEnum.CROSS.getType(), item.getItemKey());
         if (!SurveySlotUtils.exists(questionMap, slot)) {

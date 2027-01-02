@@ -432,12 +432,14 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
         // mock 方法：推送成功
         doReturn(new SurveyWebhookSendRespBO().setSuccess(true).setHttpStatus(200).setResponseBody(body))
                 .when(webhookLogService).sendRequest(any(), any(), any(), any(), any(), any(), any());
+
         // 调用，并断言：只返回摘要
         assertEquals(StrUtil.repeat('a', 200), webhookLogService.testWebhook(reqVO, USER_ID).getMessage());
 
         // mock 方法：推送失败
         doReturn(new SurveyWebhookSendRespBO().setHttpStatus(500).setErrorMessage("HTTP 状态码 500").setResponseBody(body))
                 .when(webhookLogService).sendRequest(any(), any(), any(), any(), any(), any(), any());
+
         // 调用，并断言：错误信息与摘要
         assertEquals("HTTP 状态码 500；" + StrUtil.repeat('a', 200),
                 webhookLogService.testWebhook(reqVO, USER_ID).getMessage());
@@ -459,6 +461,7 @@ public class SurveyWebhookLogServiceImplTest extends BaseDbUnitTest {
 
         // mock 方法：允许推送到私网
         surveyProperties.setWebhookAllowPrivateAddress(true);
+
         // 调用
         SurveyWebhookTestRespVO respVO = webhookLogService.testWebhook(reqVO, USER_ID);
         // 断言：失败时不带响应内容

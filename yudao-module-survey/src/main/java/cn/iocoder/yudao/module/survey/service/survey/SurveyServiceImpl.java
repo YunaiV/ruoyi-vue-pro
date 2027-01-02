@@ -241,7 +241,6 @@ public class SurveyServiceImpl implements SurveyService {
      * 生成未被使用的问卷短码；短码全局唯一，需要跨租户校验
      */
     private String generateUniqueCode() {
-        // TODO DONE @AI：直接 TenantUtils.executeIgnore( 放到循环外面，更干净点；；已放到循环外面
         String uniqueCode = TenantUtils.executeIgnore(() -> {
             for (int i = 0; i < CODE_RETRY_COUNT; i++) {
                 String code = StrUtils.randomReadableString(CODE_LENGTH);
@@ -436,7 +435,6 @@ public class SurveyServiceImpl implements SurveyService {
         }
         // 2.2 更新协作者
         permissionService.updatePermissionListByTransfer(survey.getId(), oldOwnerId, newOwnerId, reqVO.getKeepCollaborator());
-        // TODO DONE @AI：通知是我们自己 yy 的，还是对齐；；已删除转交负责人的站内信通知
     }
 
     // ========== 删除与回收站 ==========
@@ -533,7 +531,6 @@ public class SurveyServiceImpl implements SurveyService {
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptyList();
         }
-        // TODO DONE @AI：是不是简单点，字段都查噢？性能应该还好吧；；已删除 selectSimpleListByIds，改用 selectByIds，回收站在此排除
         return filterList(surveyMapper.selectByIds(ids),
                 survey -> SurveyStatusEnum.ACTIVE_STATUSES.contains(survey.getStatus()));
     }
@@ -739,7 +736,8 @@ public class SurveyServiceImpl implements SurveyService {
     /**
      * 校验发布检查没有错误
      */
-    private static void validatePublishCheck(List<SurveyPublishCheckRespVO> errors) {
+    @VisibleForTesting
+    static void validatePublishCheck(List<SurveyPublishCheckRespVO> errors) {
         if (CollUtil.isNotEmpty(errors)) {
             throw exception(SURVEY_PUBLISH_CHECK_FAIL, errors.get(0).getMessage());
         }
@@ -897,7 +895,8 @@ public class SurveyServiceImpl implements SurveyService {
      * @return 文件内容
      */
     @SneakyThrows
-    private static byte[] validateWordTemplate(MultipartFile file, String name) {
+    @VisibleForTesting
+    static byte[] validateWordTemplate(MultipartFile file, String name) {
         if (!SurveyWordPrintUtils.TEMPLATE_EXTENSION.equalsIgnoreCase(FileUtil.extName(name))) {
             throw exception(WORD_TEMPLATE_INVALID, "只支持 .docx 格式");
         }

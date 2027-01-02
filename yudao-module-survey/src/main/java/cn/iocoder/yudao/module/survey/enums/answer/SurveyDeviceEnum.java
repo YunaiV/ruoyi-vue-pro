@@ -6,7 +6,6 @@ import lombok.Getter;
 
 import java.util.Arrays;
 
-// TODO DONE @AI：是不是 1 、2、/3 噢，更符合项目的风格噢；已改为 Integer
 /**
  * 答卷设备类型枚举
  *

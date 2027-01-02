@@ -94,6 +94,10 @@ public class BannerApplicationRunner implements ApplicationRunner {
             if (isNotPresent("cn.iocoder.yudao.module.im.framework.web.config.ImWebConfiguration")) {
                 System.out.println("[IM 即时通讯 yudao-module-im - 已禁用][参考 https://doc.iocoder.cn/im/build/ 开启]");
             }
+            // SURVEY 问卷系统
+            if (isNotPresent("cn.iocoder.yudao.module.survey.framework.web.config.SurveyWebConfiguration")) {
+                System.out.println("[SURVEY 问卷系统 yudao-module-survey - 已禁用][参考 https://doc.iocoder.cn/survey/build/ 开启]");
+            }
         });
     }
 

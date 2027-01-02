@@ -17,6 +17,7 @@ import cn.iocoder.yudao.framework.mybatis.core.util.SqlDialectUtils;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyPermissionDO;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerAuditStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterLogicEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterOperatorEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
@@ -424,24 +425,26 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
     }
 
     /**
-     * 更新审核状态与备注，状态已变化时影响 0 行
+     * 更新审核状态与备注，状态已变化时影响 0 行；已核销的答卷不能改为不通过，同样影响 0 行
      */
     default int updateAuditStatusByIdAndStatus(Long id, Integer status, Integer auditStatus, String reviewRemark) {
         return update(new SurveyAnswerDO(), new LambdaUpdateWrapper<SurveyAnswerDO>()
                 .set(SurveyAnswerDO::getAuditStatus, auditStatus)
                 .set(SurveyAnswerDO::getReviewRemark, reviewRemark)
                 .eq(SurveyAnswerDO::getId, id)
-                .eq(SurveyAnswerDO::getStatus, status));
+                .eq(SurveyAnswerDO::getStatus, status)
+                .isNull(SurveyAnswerAuditStatusEnum.REJECTED.getStatus().equals(auditStatus), SurveyAnswerDO::getCheckInTime));
     }
 
     /**
-     * 核销答卷，状态已变化或已经核销时影响 0 行，避免并发时重复核销
+     * 核销答卷，状态已变化、没有通过审核或已经核销时影响 0 行，避免并发时重复核销
      */
     default int updateCheckInTimeByIdAndStatus(Long id, Integer status, LocalDateTime checkInTime) {
         return update(new SurveyAnswerDO(), new LambdaUpdateWrapper<SurveyAnswerDO>()
                 .set(SurveyAnswerDO::getCheckInTime, checkInTime)
                 .eq(SurveyAnswerDO::getId, id)
                 .eq(SurveyAnswerDO::getStatus, status)
+                .in(SurveyAnswerDO::getAuditStatus, SurveyAnswerAuditStatusEnum.CHECK_IN_STATUSES)
                 .isNull(SurveyAnswerDO::getCheckInTime));
     }
 
@@ -460,8 +463,12 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
                 .eq(SurveyAnswerDO::getCheckInCode, checkInCode));
     }
 
+    /**
+     * 删除答卷，状态已变化时影响 0 行；逻辑删除不会自动填充更新时间，而回收站以它作为删除时间，因此改用更新
+     */
     default int deleteByIdAndStatus(Long id, Integer status) {
-        return delete(new LambdaQueryWrapperX<SurveyAnswerDO>()
+        return update(new SurveyAnswerDO(), new LambdaUpdateWrapper<SurveyAnswerDO>()
+                .set(SurveyAnswerDO::getDeleted, true)
                 .eq(SurveyAnswerDO::getId, id)
                 .eq(SurveyAnswerDO::getStatus, status));
     }
@@ -471,10 +478,12 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
     }
 
     /**
-     * 更新答卷，状态已变化时影响 0 行；空值不更新
+     * 更新答卷，状态已变化时影响 0 行；空值不更新，重新进入待审核时除外，此时清空上次的审核备注
      */
     default int updateByIdAndStatus(SurveyAnswerDO updateObj, Integer status) {
+        boolean pending = SurveyAnswerAuditStatusEnum.PENDING.getStatus().equals(updateObj.getAuditStatus());
         return update(updateObj, new LambdaUpdateWrapper<SurveyAnswerDO>()
+                .set(pending, SurveyAnswerDO::getReviewRemark, null)
                 .eq(SurveyAnswerDO::getId, updateObj.getId())
                 .eq(SurveyAnswerDO::getStatus, status));
     }

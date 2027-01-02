@@ -452,6 +452,7 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         List<SurveyAnswerDetailRespVO> details = buildAnswerList(answerList, SurveyAnswerDetailRespVO.class);
         Map<Integer, SurveySchema> schemaMap = getSchemaMap(answerList);
         optionSourceService.fillHistoryOptions(schemaMap.values());
+        Map<Long, SurveyAnswerDO> answerMap = convertMap(answerList, SurveyAnswerDO::getId);
         details.forEach(detail -> {
             // 修改答卷时只能选择当前可选的选项，已选的历史选项仍然保留，因此各答卷的选项可能不同
             SurveySchema schema = schemaMap.get(detail.getVersion());
@@ -459,7 +460,8 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
                 schema = SurveySchemaUtils.copy(schema);
                 SurveySchemaUtils.retainAnswerOptions(schema, detail.getAnswers());
             }
-            schema = SurveyRandomDrawUtils.buildAnswerSchema(schema, Collections.singletonList(detail.getAnswers()));
+            schema = SurveyRandomDrawUtils.buildAnswerSchema(schema, answerMap.get(detail.getId()).getDrawnQuestionKeys(),
+                    Collections.singletonList(detail.getAnswers()));
             detail.setSchema(schema).setEvaluation(buildEvaluation(detail, schema));
         });
         return details;
@@ -824,7 +826,8 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
      *
      * @param totalSize 总大小，单位：字节
      */
-    private void validateAttachmentTotalSize(long totalSize) {
+    @VisibleForTesting
+    void validateAttachmentTotalSize(long totalSize) {
         Integer maxTotalMb = surveyProperties.getMaxExportAttachmentTotalMb();
         if (totalSize > maxTotalMb * 1024L * 1024L) {
             throw exception(EXPORT_ATTACHMENT_SIZE_EXCEEDED, maxTotalMb);

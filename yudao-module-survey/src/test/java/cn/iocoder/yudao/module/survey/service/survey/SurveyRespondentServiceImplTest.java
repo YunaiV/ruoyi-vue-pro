@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.survey.service.survey;
 
+import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
@@ -710,8 +711,8 @@ public class SurveyRespondentServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用，并断言：没有获取到昵称时保留原值，昵称过长时截断
         assertEquals(id, respondentService.saveWechatRespondent(survey.getId(), "openid", null));
         assertEquals("芋艿", respondentMapper.selectById(id).getExtName());
-        assertEquals(id, respondentService.saveWechatRespondent(survey.getId(), "openid", "a".repeat(65)));
-        assertEquals("a".repeat(64), respondentMapper.selectById(id).getExtName());
+        assertEquals(id, respondentService.saveWechatRespondent(survey.getId(), "openid", StrUtil.repeat('a', 65)));
+        assertEquals(StrUtil.repeat('a', 64), respondentMapper.selectById(id).getExtName());
         assertEquals(1, respondentMapper.selectCount());
     }
 
@@ -801,7 +802,7 @@ public class SurveyRespondentServiceImplTest extends BaseDbAndRedisUnitTest {
         Long userRespondentId = createRespondent(10L, SurveyRespondentSourceEnum.ASSIGNED, 1).getId();
 
         // 调用，并断言：没有姓名的白名单对象展示打码后的凭证，微信用户不展示 openid
-        assertEquals(Map.of(externalId, "张三", unnamedId, "13****00", wechatId, "芋艿"),
+        assertEquals(MapUtil.builder(externalId, "张三").put(unnamedId, "13****00").put(wechatId, "芋艿").build(),
                 respondentService.getRespondentDisplayNameMap(
                         Arrays.asList(externalId, unnamedId, wechatId, unnamedWechatId, userRespondentId)));
         assertTrue(respondentService.getRespondentDisplayNameMap(Collections.emptySet()).isEmpty());
@@ -816,7 +817,7 @@ public class SurveyRespondentServiceImplTest extends BaseDbAndRedisUnitTest {
         Long userRespondentId = createRespondent(10L, SurveyRespondentSourceEnum.ASSIGNED, 1).getId();
 
         // 调用，并断言：只返回微信用户，并去掉前缀
-        assertEquals(Map.of(wechatId, "openid", oldWechatId, "old"), respondentService.getWechatOpenidMap(
+        assertEquals(MapUtil.builder(wechatId, "openid").put(oldWechatId, "old").build(), respondentService.getWechatOpenidMap(
                 Arrays.asList(externalId, wechatId, oldWechatId, userRespondentId)));
         assertTrue(respondentService.getWechatOpenidMap(Collections.emptySet()).isEmpty());
     }

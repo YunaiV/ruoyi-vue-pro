@@ -1261,6 +1261,8 @@ public class SurveySchemaChecker {
         if (mappings.size() > MAX_OCR_MAPPINGS) {
             context.addQuestionItem(CODE_STRUCTURE, index, "的 OCR 字段映射不能超过 " + MAX_OCR_MAPPINGS + " 条");
         }
+        List<String> poolKeys = SurveyRandomDrawUtils.isEnabled(context.schema)
+                ? SurveyRandomDrawUtils.getPoolKeys(context.schema) : Collections.emptyList();
         Set<String> targetKeys = new HashSet<>();
         for (Object mapping : mappings) {
             if (!scene.isValidField(toText(asMap(mapping).get("field")))) {
@@ -1277,6 +1279,10 @@ public class SurveySchemaChecker {
                 context.addQuestionItem(CODE_REFERENCE, index, "的 OCR 字段不能回填到" + context.getLabel(targetIndex));
             } else if (!targetKeys.add(targetKey)) {
                 context.addQuestionItem(CODE_STRUCTURE, index, "的多个 OCR 字段回填到了" + context.getLabel(targetIndex));
+            } else if (poolKeys.contains(targetKey) && !targetKey.equals(question.getKey())) {
+                // 没有抽中目标题时无法回填；回填到本题时，两者同时出现，不受影响
+                context.addQuestionItem(CODE_REFERENCE, index, "的 OCR 字段映射引用了随机池中的"
+                        + context.getLabel(targetIndex) + "，请先将其设为固定必出题");
             }
         }
     }

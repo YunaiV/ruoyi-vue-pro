@@ -155,6 +155,7 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         // 1.1 校验发送场景
         validateSmsScene(reqVO.getScene());
         // 1.2 如果是重置密码场景，需要校验图形验证码是否正确
+        // TODO @芋艿：后续怎么优化
         if (ObjUtil.equals(SmsSceneEnum.ADMIN_MEMBER_RESET_PASSWORD.getScene(), reqVO.getScene())) {
             ResponseModel response = doValidateCaptcha(reqVO);
             if (!response.isSuccess()) {

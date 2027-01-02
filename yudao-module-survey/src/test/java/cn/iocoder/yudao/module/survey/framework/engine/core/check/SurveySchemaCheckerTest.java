@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyLocaleT
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyStyleConfig;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -60,12 +61,14 @@ public class SurveySchemaCheckerTest {
                 .setDescription(StrUtil.repeat('a', 1000)).setSubmitButtonText(StrUtil.repeat('a', 50));
         SurveyI18nConfig i18n = buildI18n("zh-CN", "en-US")
                 .setTranslations(Collections.singletonMap("en-US", translation));
+
         // 调用，并断言
         assertEquals(Collections.emptyList(), check(i18n));
 
         // 准备参数：长度超过上限
         translation.setTitle(translation.getTitle() + "b").setDescription(translation.getDescription() + "b")
                 .setSubmitButtonText(translation.getSubmitButtonText() + "b");
+
         // 调用，并断言
         assertEquals(Arrays.asList("问卷标题的 en-US 译文不能超过 200 个字符，请在多语言中修改",
                 "问卷说明的 en-US 译文不能超过 1000 个字符，请在多语言中修改",
@@ -112,6 +115,29 @@ public class SurveySchemaCheckerTest {
         // 调用，并断言：多个字段回填到同一题
         assertEquals(Collections.singletonList("第 1 题的多个 OCR 字段回填到了第 2 题"),
                 checkOcr("upload", buildOcr("id_card", "name", "q_text", "address", "q_text")));
+    }
+
+    @Test
+    public void testCheck_ocrRandomDraw() {
+        // 准备参数：q_fixed 固定必出，q_ocr、q_pool 在随机池中
+        SurveyQuestion question = buildQuestion("q_ocr", "input_text");
+        SurveyStyleConfig style = new SurveyStyleConfig().setRandomDrawEnabled(true).setRandomDrawCount(1)
+                .setFixedQuestionKeys(Collections.singletonList("q_fixed"));
+        SurveySchema schema = new SurveySchema().setStyle(style).setQuestions(Arrays.asList(question,
+                buildQuestion("q_fixed", "input_text"), buildQuestion("q_pool", "input_text")));
+
+        // 调用，并断言：可以回填到固定题与本题
+        question.setProps(MapUtil.of("ocr", buildOcr("id_card", "name", "q_fixed", "address", "q_ocr").build()));
+        assertEquals(Collections.emptyList(), SurveySchemaChecker.check(schema));
+
+        // 调用，并断言：不能回填到随机池中的其它题
+        question.setProps(MapUtil.of("ocr", buildOcr("id_card", "name", "q_pool").build()));
+        assertEquals(Collections.singletonList("第 1 题的 OCR 字段映射引用了随机池中的第 3 题，请先将其设为固定必出题"),
+                convertList(SurveySchemaChecker.check(schema), SurveyCheckItem::getMessage));
+
+        // 调用，并断言：没有开启随机抽题时不限制
+        style.setRandomDrawEnabled(false);
+        assertEquals(Collections.emptyList(), SurveySchemaChecker.check(schema));
     }
 
     @Test

@@ -637,6 +637,7 @@ public class SurveyOptionQuotaServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveySchema schema = buildCrossSchema();
         schema.getQuestions().get(0).setKey("q_city_012345678901234567890");
         survey.setContent(schema);
+
         // 调用，并断言异常
         assertServiceException(() -> optionQuotaService.createQuotaList(new SurveyOptionQuotaCreateListReqVO()
                 .setSurveyId(survey.getId()).setItems(Collections.singletonList(

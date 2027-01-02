@@ -33,7 +33,6 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUti
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerQueryService;
 import cn.iocoder.yudao.module.survey.service.answer.SurveyAnswerUpdateService;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveySubmitReqBO;
-import cn.iocoder.yudao.module.survey.service.ocr.SurveyOcrService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyOptionSourceService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyRespondentService;
 import cn.iocoder.yudao.module.survey.service.survey.SurveyService;
@@ -80,8 +79,6 @@ public class SurveyPortalAnswerController {
     private SurveyRespondentService respondentService;
     @Resource
     private SurveyVersionService versionService;
-    @Resource
-    private SurveyOcrService ocrService;
 
     @GetMapping("/get-form")
     @Operation(summary = "查询内部问卷填报表单", description = "同时累计浏览数")
@@ -170,8 +167,8 @@ public class SurveyPortalAnswerController {
         SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
 
         // 2. 识别，按用户限制频率
-        return success(ocrService.recognizeQuestion(survey.getId(), survey.getVersion(), reqVO.getQuestionKey(),
-                reqVO.getFile(), "user:" + getLoginUserId()));
+        return success(answerUpdateService.recognizeOcr(survey, reqVO.getVersion(), reqVO.getQuestionKey(),
+                reqVO.getFile(), "user:" + getLoginUserId(), null));
     }
 
     @PostMapping("/send-sms-code")
@@ -274,7 +271,7 @@ public class SurveyPortalAnswerController {
         // 2. 拼装详情；动态选项包含该答卷已选的历史选项
         SurveySchema schema = SurveyRandomDrawUtils.buildAnswerSchema(optionSourceService.resolveSchemaOptions(
                 versionService.getSchema(surveyId, answer.getVersion()), answer.getAnswers()),
-                Collections.singletonList(answer.getAnswers()));
+                answer.getDrawnQuestionKeys(), Collections.singletonList(answer.getAnswers()));
         return success(buildAnswerDetailVO(answer, survey, schema));
     }
 
@@ -296,7 +293,8 @@ public class SurveyPortalAnswerController {
                 .setEndTime(answer.getEndTime()).setAuditStatus(answer.getAuditStatus());
         boolean valid = SurveyAnswerStatusEnum.VALID.getStatus().equals(answer.getStatus());
         if (valid) {
-            respVO.setCheckInCode(answer.getCheckInCode()).setCheckInTime(answer.getCheckInTime())
+            respVO.setCheckInCode(SurveyAnswerAuditStatusEnum.isCheckInAllowed(answer.getAuditStatus()) ? answer.getCheckInCode() : null)
+                    .setCheckInTime(answer.getCheckInTime())
                     .setReviewRemark(SurveyAnswerAuditStatusEnum.isAudited(answer.getAuditStatus()) ? answer.getReviewRemark() : null);
         }
         if (valid && isScoreVisible(survey)) {

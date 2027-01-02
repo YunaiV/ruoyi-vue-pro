@@ -14,7 +14,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,8 +32,8 @@ public class DeepSeekSurveyOcrClient extends AbstractSurveyOcrClient {
 
     private final SurveyOcrProperties.DeepSeekConfig config;
 
-    public DeepSeekSurveyOcrClient(RestClient restClient, SurveyOcrProperties.DeepSeekConfig config) {
-        super(restClient, SurveyOcrClientEnum.DEEPSEEK);
+    public DeepSeekSurveyOcrClient(RestTemplate restTemplate, SurveyOcrProperties.DeepSeekConfig config) {
+        super(restTemplate, SurveyOcrClientEnum.DEEPSEEK);
         this.config = config;
     }
 
@@ -59,9 +59,10 @@ public class DeepSeekSurveyOcrClient extends AbstractSurveyOcrClient {
         }, fileHeaders));
 
         // 2. 调用，并解析结果
-        JsonNode root = execute(restClient.post().uri(StrUtil.removeSuffix(config.getBaseUrl(), "/") + PATH)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + config.getApiKey())
-                .contentType(MediaType.MULTIPART_FORM_DATA).body(form));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+        headers.setBearerAuth(config.getApiKey());
+        JsonNode root = execute(StrUtil.removeSuffix(config.getBaseUrl(), "/") + PATH, headers, form);
         if (root.hasNonNull("error")) {
             throw buildException(getErrorMessage(root));
         }

@@ -6,7 +6,6 @@ import lombok.Getter;
 
 import java.util.Arrays;
 
-// TODO DONE @AI：数字枚举噢；已改为 Integer
 /**
  * 答卷提交结果枚举
  *

@@ -63,7 +63,6 @@ public interface SurveyMapper extends BaseMapperX<SurveyDO> {
         MPJLambdaWrapperX<SurveyDO> wrapper = new MPJLambdaWrapperX<SurveyDO>()
                 .likeIfPresent(SurveyDO::getTitle, reqVO.getTitle())
                 .betweenIfPresent(SurveyDO::getCreateTime, reqVO.getCreateTime());
-        // TODO DONE @AI：这里有个 find inset 方法，不过当前分支没有，后续挪过来；；当前分支先用 MyBatisUtils.findInSet 拼接，待合并 Wrapper 的 findInSet 方法后替换
         if (StrUtil.isNotBlank(reqVO.getTag())) {
             wrapper.apply("(" + MyBatisUtils.findInSet("t.tags") + ")", reqVO.getTag());
         }

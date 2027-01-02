@@ -202,6 +202,10 @@ public class SurveyShareServiceImpl implements SurveyShareService {
      * 附件上传次数的统计时长；达到上限后，到期前不能再上传
      */
     private static final Duration UPLOAD_LIMIT_DURATION = Duration.ofMinutes(1);
+    /**
+     * 单个问卷每分钟的 OCR 识别上限，避免更换 IP 耗尽服务商的额度
+     */
+    private static final int OCR_SURVEY_MAX_COUNT = 60;
 
     @Resource
     private SurveyShareFailRedisDAO shareFailRedisDAO;
@@ -413,9 +417,9 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             answerQueryService.validateShareOpen(survey);
             SurveyRespondentUtils.validateRespondentLimit(survey, respondent);
 
-            // 2. 识别，按 IP 限制频率
-            return ocrService.recognizeQuestion(survey.getId(), survey.getVersion(), reqVO.getQuestionKey(),
-                    reqVO.getFile(), "ip:" + ip);
+            // 2. 识别，按 IP 与问卷限制频率
+            return answerUpdateService.recognizeOcr(survey, reqVO.getVersion(), reqVO.getQuestionKey(),
+                    reqVO.getFile(), "ip:" + ip, OCR_SURVEY_MAX_COUNT);
         });
     }
 
@@ -891,7 +895,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
                 SurveyShareQueryAnswerRespVO respVO = new SurveyShareQueryAnswerRespVO()
                         .setAnswers(SurveyShareQueryUtils.filterAnswers(answer.getAnswers(),
                                 convertSet(visibleSchema.getQuestions(), SurveyQuestion::getKey)))
-                        .setSchema(SurveyRandomDrawUtils.buildAnswerSchema(visibleSchema,
+                        .setSchema(SurveyRandomDrawUtils.buildAnswerSchema(visibleSchema, answer.getDrawnQuestionKeys(),
                                 Collections.singletonList(answer.getAnswers())));
                 fillQueryAnswer(respVO, answer);
                 return respVO;
@@ -900,12 +904,13 @@ public class SurveyShareServiceImpl implements SurveyShareService {
     }
 
     /**
-     * 填充答卷的提交时间、审核结果与核销凭证；备注也用于恢复等内部处理，没有审核结论时不返回
+     * 填充答卷的提交时间、审核结果与核销凭证；备注也用于恢复等内部处理，没有审核结论时不返回；没有通过审核时不返回核销码
      */
     private static void fillQueryAnswer(SurveyShareQueryAnswerRespVO respVO, SurveyAnswerDO answer) {
         respVO.setAnswerId(answer.getId()).setEndTime(answer.getEndTime()).setAuditStatus(answer.getAuditStatus())
                 .setReviewRemark(SurveyAnswerAuditStatusEnum.isAudited(answer.getAuditStatus()) ? answer.getReviewRemark() : null)
-                .setCheckInCode(answer.getCheckInCode()).setCheckInTime(answer.getCheckInTime());
+                .setCheckInCode(SurveyAnswerAuditStatusEnum.isCheckInAllowed(answer.getAuditStatus()) ? answer.getCheckInCode() : null)
+                .setCheckInTime(answer.getCheckInTime());
     }
 
     /**
@@ -937,14 +942,21 @@ public class SurveyShareServiceImpl implements SurveyShareService {
             SurveyShareQueryAnswerDetailRespVO respVO = new SurveyShareQueryAnswerDetailRespVO().setFields(fields)
                     .setQuotas(writableKeys.isEmpty() ? Collections.emptyList()
                             : filterList(optionQuotaService.getPublicQuotaList(survey.getId(), schema),
-                                    quota -> writableKeys.containsAll(
-                                            SurveySlotKeyUtils.getQuestionKeys(quota.getQuestionKey()))));
+                                    quota -> isQuotaVisible(quota.getQuestionKey(), fields.keySet(), writableKeys)));
             fillQueryAnswer(respVO, answer);
             respVO.setAnswers(SurveyShareQueryUtils.filterAnswers(answer.getAnswers(), fields.keySet()))
                     .setSchema(SurveyShareQueryUtils.buildVisibleSchema(SurveyRandomDrawUtils.buildAnswerSchema(schema,
-                            Collections.singletonList(answer.getAnswers())), fields.keySet()));
+                            answer.getDrawnQuestionKeys(), Collections.singletonList(answer.getAnswers())), fields.keySet()));
             return respVO;
         });
+    }
+
+    /**
+     * 判断名额余量能否返回：交叉配额涉及的题目都可见，且至少有一道可以修改
+     */
+    private static boolean isQuotaVisible(String questionKey, Set<String> visibleKeys, Set<String> writableKeys) {
+        List<String> questionKeys = SurveySlotKeyUtils.getQuestionKeys(questionKey);
+        return visibleKeys.containsAll(questionKeys) && CollUtil.containsAny(writableKeys, questionKeys);
     }
 
     @Override
@@ -960,13 +972,28 @@ public class SurveyShareServiceImpl implements SurveyShareService {
                     versionService.getSchema(survey.getId(), answer.getVersion()), answer.getAnswers());
 
             // 3. 更新；期间答卷可能已被修改或作废，需要重新校验
-            answerUpdateService.updateAnswer(survey.getId(), answer.getId(), latestAnswer -> {
-                if (!matcher.test(latestAnswer)) {
-                    throw exception(ANSWER_NOT_EXISTS);
+            try {
+                answerUpdateService.updateAnswer(survey.getId(), answer.getId(), latestAnswer -> {
+                    if (!matcher.test(latestAnswer)) {
+                        throw exception(ANSWER_NOT_EXISTS);
+                    }
+                    SurveyAnswerDO updateObj = buildUpdateAnswer(shareQuery, latestAnswer,
+                            SurveyRandomDrawUtils.buildAnswerSchema(schema, latestAnswer.getDrawnQuestionKeys(),
+                                    Arrays.asList(latestAnswer.getAnswers(), reqVO.getAnswers())), reqVO.getAnswers());
+                    // 审核结论只针对修改前的答案，修改后需要重新审核
+                    if (SurveySettingUtils.isAuditEnabled(survey)
+                            && SurveyAnswerAuditStatusEnum.isAudited(latestAnswer.getAuditStatus())) {
+                        updateObj.setAuditStatus(SurveyAnswerAuditStatusEnum.PENDING.getStatus());
+                    }
+                    return updateObj;
+                });
+            } catch (ServiceException e) {
+                // 交叉配额可能涉及不可见的题目，不能提示题号与选项
+                if (QUOTA_CROSS_FULL.getCode().equals(e.getCode())) {
+                    throw exception(SHARE_QUERY_QUOTA_CROSS_FULL);
                 }
-                return buildUpdateAnswer(shareQuery, latestAnswer, SurveyRandomDrawUtils.buildAnswerSchema(schema,
-                        Arrays.asList(latestAnswer.getAnswers(), reqVO.getAnswers())), reqVO.getAnswers());
-            });
+                throw e;
+            }
             return null;
         });
     }
@@ -1030,7 +1057,8 @@ public class SurveyShareServiceImpl implements SurveyShareService {
         Map<String, Object> rawAnswers = new LinkedHashMap<>(answer.getAnswers());
         rawAnswers.putAll(updateAnswers);
         SurveyEvaluateResult result = SurveyLogicEngine.evaluate(schema, rawAnswers);
-        SurveyShareQueryUtils.validateAnswers(schema, result, rawAnswers, updateAnswers.keySet(), fields.keySet());
+        SurveyShareQueryUtils.validateAnswers(schema, result, answer.getAnswers(), rawAnswers,
+                updateAnswers.keySet(), fields.keySet());
         Map<String, Object> answers = SurveyAnswerEngine.clean(schema, result, rawAnswers);
         SurveyShareQueryUtils.validateAnswersKept(schema, answer.getAnswers(), answers, updateAnswers);
         SurveyAnswerEngine.fillOptionLabels(schema, answers, answer.getAnswers());

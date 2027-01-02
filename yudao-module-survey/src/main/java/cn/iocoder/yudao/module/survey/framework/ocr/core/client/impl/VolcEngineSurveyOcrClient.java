@@ -15,7 +15,7 @@ import cn.iocoder.yudao.module.survey.framework.ocr.core.enums.SurveyOcrClientEn
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -46,8 +46,8 @@ public class VolcEngineSurveyOcrClient extends AbstractSurveyOcrClient {
 
     private final SurveyOcrProperties.VolcEngineConfig config;
 
-    public VolcEngineSurveyOcrClient(RestClient restClient, SurveyOcrProperties.VolcEngineConfig config) {
-        super(restClient, SurveyOcrClientEnum.VOLCENGINE);
+    public VolcEngineSurveyOcrClient(RestTemplate restTemplate, SurveyOcrProperties.VolcEngineConfig config) {
+        super(restTemplate, SurveyOcrClientEnum.VOLCENGINE);
         this.config = config;
     }
 
@@ -64,11 +64,13 @@ public class VolcEngineSurveyOcrClient extends AbstractSurveyOcrClient {
         String requestDate = DATE_FORMATTER.format(Instant.now());
 
         // 2. 调用，并解析结果；按字节发送，保证与签名的内容、Content-Type 一致
-        JsonNode root = execute(restClient.post().uri("https://" + config.getEndpoint() + "/?" + query)
-                .header("X-Date", requestDate)
-                .header("X-Content-Sha256", DigestUtil.sha256Hex(payload))
-                .header(HttpHeaders.AUTHORIZATION, buildAuthorization(query, payload, requestDate))
-                .contentType(MediaType.APPLICATION_FORM_URLENCODED).body(payload.getBytes(StandardCharsets.UTF_8)));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+        headers.set("X-Date", requestDate);
+        headers.set("X-Content-Sha256", DigestUtil.sha256Hex(payload));
+        headers.set(HttpHeaders.AUTHORIZATION, buildAuthorization(query, payload, requestDate));
+        JsonNode root = execute("https://" + config.getEndpoint() + "/?" + query, headers,
+                payload.getBytes(StandardCharsets.UTF_8));
         if (root.path("code").asInt() != CODE_SUCCESS) {
             throw buildException(getErrorMessage(root));
         }

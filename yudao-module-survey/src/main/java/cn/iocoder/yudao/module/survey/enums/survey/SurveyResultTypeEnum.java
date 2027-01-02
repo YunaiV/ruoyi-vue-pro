@@ -6,7 +6,6 @@ import lombok.Getter;
 
 import java.util.Arrays;
 
-// TODO DONE @AI：这种，我们是不是走 int 噢？；已改为 Integer
 /**
  * 问卷提交结果页类型枚举
  *

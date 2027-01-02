@@ -18,6 +18,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -94,9 +95,11 @@ public class SurveyWebhookUtilsTest {
 
     @Test
     public void testValidateUrl_intranet() {
-        // 调用，并断言：私网地址默认禁止，开启后允许
+        // 调用，并断言异常：私网地址默认禁止
         assertServiceException(() -> SurveyWebhookUtils.validateUrl("http://192.168.1.1/hook", false),
                 WEBHOOK_URL_INVALID, "不能指向内网或本机地址");
+
+        // 调用：开启后允许
         SurveyWebhookUtils.validateUrl("http://192.168.1.1/hook", true);
 
         // 调用，并断言异常：回环地址与云主机元数据，开启后仍然禁止
@@ -332,7 +335,7 @@ public class SurveyWebhookUtilsTest {
 
     private static SurveyAnswerDO buildAnswer() {
         return SurveyTestData.buildAnswer(1024L, SurveyAnswerStatusEnum.VALID).setId(2048L)
-                .setAnswers(new LinkedHashMap<>(Map.of("q_1", "机密内容"))).setAnonymous(false);
+                .setAnswers(new LinkedHashMap<>(Collections.singletonMap("q_1", "机密内容"))).setAnonymous(false);
     }
 
     /**

@@ -81,7 +81,6 @@ public interface SurveyOptionQuotaMapper extends BaseMapperX<SurveyOptionQuotaDO
                 .gt(SurveyOptionQuotaDO::getUsedCount, 0));
     }
 
-    // TODO DONE @AI：可以通过方法，不要通过 xml 么？；已改为 LambdaUpdateWrapper 的 default 方法
     default int updateUsedCountById(Long id, Integer usedCount) {
         SurveyOptionQuotaDO updateObj = new SurveyOptionQuotaDO().setUsedCount(usedCount);
         return update(updateObj, new LambdaUpdateWrapper<SurveyOptionQuotaDO>()

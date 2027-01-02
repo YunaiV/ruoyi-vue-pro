@@ -113,13 +113,13 @@ public class SurveyWebhookLogServiceImpl implements SurveyWebhookLogService {
     private SurveyWebhookLogMapper webhookLogMapper;
 
     @Resource
-    private SurveyProperties surveyProperties;
-
-    @Resource
     private SurveyPermissionService permissionService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private SurveyService surveyService;
+
+    @Resource
+    private SurveyProperties surveyProperties;
 
     @Override
     public void createWebhookLogList(SurveyDO survey, SurveyAnswerDO answer, SurveyWebhookEventEnum event, String action) {

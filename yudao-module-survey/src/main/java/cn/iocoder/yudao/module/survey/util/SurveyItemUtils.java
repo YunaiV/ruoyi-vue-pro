@@ -42,7 +42,8 @@ public class SurveyItemUtils {
         // 等级没有落库，按版本规则重算
         SurveyScoreResult score = null;
         if (needScore && hiddenAnswer.getTotalScore() != null) {
-            SurveySchema answerSchema = SurveyRandomDrawUtils.buildAnswerSchema(schema, Collections.singletonList(answers));
+            SurveySchema answerSchema = SurveyRandomDrawUtils.buildAnswerSchema(schema,
+                    answer.getDrawnQuestionKeys(), Collections.singletonList(answers));
             score = SurveyScoreEngine.score(answerSchema, SurveyLogicEngine.evaluate(answerSchema, answers), answers);
         }
         List<SurveyItem> items = SurveyItemProjector.project(schema, answers);

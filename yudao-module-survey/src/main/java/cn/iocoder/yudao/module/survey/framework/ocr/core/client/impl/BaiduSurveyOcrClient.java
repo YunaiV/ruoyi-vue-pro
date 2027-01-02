@@ -14,7 +14,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestTemplate;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -51,8 +51,8 @@ public class BaiduSurveyOcrClient extends AbstractSurveyOcrClient {
     private String accessToken;
     private Instant accessTokenExpireTime;
 
-    public BaiduSurveyOcrClient(RestClient restClient, SurveyOcrProperties.BaiduConfig config) {
-        super(restClient, SurveyOcrClientEnum.BAIDU);
+    public BaiduSurveyOcrClient(RestTemplate restTemplate, SurveyOcrProperties.BaiduConfig config) {
+        super(restTemplate, SurveyOcrClientEnum.BAIDU);
         this.config = config;
     }
 
@@ -71,12 +71,17 @@ public class BaiduSurveyOcrClient extends AbstractSurveyOcrClient {
         }
         String baseUrl = StrUtil.removeSuffix(config.getBaseUrl(), "/");
         String url = baseUrl + getPath(reqDTO.getScene());
-        RestClient.RequestBodySpec request = isBearerKey()
-                ? restClient.post().uri(url).header(HttpHeaders.AUTHORIZATION, "Bearer " + config.getApiKey())
-                : restClient.post().uri(url + "?access_token={accessToken}", getAccessToken(baseUrl));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
 
         // 2. 调用，并解析结果
-        JsonNode root = execute(request.contentType(MediaType.APPLICATION_FORM_URLENCODED).body(form));
+        JsonNode root;
+        if (isBearerKey()) {
+            headers.setBearerAuth(config.getApiKey());
+            root = execute(url, headers, form);
+        } else {
+            root = execute(url + "?access_token={accessToken}", headers, form, getAccessToken(baseUrl));
+        }
         if (root.has("error_code")) {
             throw buildException(getErrorMessage(root));
         }
@@ -96,8 +101,8 @@ public class BaiduSurveyOcrClient extends AbstractSurveyOcrClient {
         if (accessToken != null && Instant.now().isBefore(accessTokenExpireTime)) {
             return accessToken;
         }
-        JsonNode root = execute(restClient.post().uri(baseUrl + "/oauth/2.0/token?grant_type=client_credentials"
-                + "&client_id={apiKey}&client_secret={secretKey}", config.getApiKey(), config.getSecretKey()));
+        JsonNode root = execute(baseUrl + "/oauth/2.0/token?grant_type=client_credentials"
+                + "&client_id={apiKey}&client_secret={secretKey}", new HttpHeaders(), null, config.getApiKey(), config.getSecretKey());
         String token = getText(root, "access_token");
         if (token == null) {
             throw buildException(getErrorMessage(root));

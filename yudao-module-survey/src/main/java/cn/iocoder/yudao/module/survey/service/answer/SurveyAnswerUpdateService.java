@@ -205,6 +205,20 @@ public interface SurveyAnswerUpdateService {
     SurveyUploadRespVO uploadFile(SurveyDO survey, Integer version, String questionKey, MultipartFile file);
 
     /**
+     * 识别图片用于回填答案；调用前需完成身份校验
+     *
+     * @param survey 问卷
+     * @param version 打开表单时的版本号；为空时按当前线上版本校验
+     * @param questionKey 题目 Key
+     * @param file 图片
+     * @param rateLimitKey 限频对象，例如 ip:127.0.0.1、user:1
+     * @param surveyMaxCount 单个问卷每分钟的最大识别次数；为空时不限制
+     * @return 识别结果
+     */
+    SurveyOcrRecognizeRespVO recognizeOcr(SurveyDO survey, Integer version, String questionKey, MultipartFile file,
+                                          String rateLimitKey, Integer surveyMaxCount);
+
+    /**
      * 向手机号题填写的手机号发送短信验证码；调用前需完成身份校验、收集状态与发送频率校验
      *
      * @param survey 问卷

@@ -11,9 +11,15 @@ import cn.iocoder.yudao.module.survey.framework.ocr.core.enums.SurveyOcrClientEn
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.client.RestClient;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
 
+import java.net.URI;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -29,7 +35,7 @@ import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.OCR_RECOGN
 @RequiredArgsConstructor
 public abstract class AbstractSurveyOcrClient implements SurveyOcrClient {
 
-    protected final RestClient restClient;
+    private final RestTemplate restTemplate;
     private final SurveyOcrClientEnum client;
 
     @Override
@@ -48,7 +54,7 @@ public abstract class AbstractSurveyOcrClient implements SurveyOcrClient {
             log.warn("[recognize][client({}) scene({}) 识别失败，原因({})]", client, reqDTO.getScene(), ex.getMessage());
             throw ex;
         } catch (RestClientResponseException ex) {
-            log.warn("[recognize][client({}) scene({}) 返回状态码({})]", client, reqDTO.getScene(), ex.getStatusCode().value());
+            log.warn("[recognize][client({}) scene({}) 返回状态码({})]", client, reqDTO.getScene(), getStatus(ex));
             String message = parseErrorMessage(ex.getResponseBodyAsByteArray());
             throw exception(OCR_RECOGNIZE_FAILED, StrUtil.blankToDefault(message, client.getName() + " 调用异常"));
         } catch (RuntimeException ex) {
@@ -87,15 +93,27 @@ public abstract class AbstractSurveyOcrClient implements SurveyOcrClient {
     }
 
     /**
-     * 发送请求，并将响应解析为 JSON
+     * 获得响应的状态码；非标准的状态码没有对应的枚举，使用响应的状态描述
+     */
+    private static Object getStatus(RestClientResponseException ex) {
+        return ex instanceof HttpStatusCodeException ? ((HttpStatusCodeException) ex).getStatusCode().value() : ex.getStatusText();
+    }
+
+    /**
+     * 发送 POST 请求，并将响应解析为 JSON
      *
      * 按字节读取，避免响应没有声明编码时中文乱码
      *
-     * @param request 请求
+     * @param url 请求地址，可以包含 {name} 占位符
+     * @param headers 请求头
+     * @param requestBody 请求内容，可为空
+     * @param uriVariables 占位符的值，会对 + / = 等特殊字符编码
      * @return 响应内容
      */
-    protected JsonNode execute(RestClient.RequestHeadersSpec<?> request) {
-        byte[] body = request.retrieve().body(byte[].class);
+    protected JsonNode execute(String url, HttpHeaders headers, Object requestBody, Object... uriVariables) {
+        // RestTemplate 默认不编码占位符中的 +，因此自行构建地址
+        URI uri = UriComponentsBuilder.fromUriString(url).encode().buildAndExpand(uriVariables).toUri();
+        byte[] body = restTemplate.exchange(uri, HttpMethod.POST, new HttpEntity<>(requestBody, headers), byte[].class).getBody();
         if (body == null || body.length == 0) {
             throw exception(OCR_RECOGNIZE_FAILED, client.getName() + " 返回内容为空");
         }

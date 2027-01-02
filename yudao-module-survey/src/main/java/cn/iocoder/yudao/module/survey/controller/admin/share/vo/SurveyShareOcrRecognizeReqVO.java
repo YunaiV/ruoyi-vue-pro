@@ -14,6 +14,9 @@ public class SurveyShareOcrRecognizeReqVO {
     @NotBlank(message = "问卷短码不能为空")
     private String code;
 
+    @Schema(description = "打开表单时的版本号，不传时按当前线上版本校验", example = "1")
+    private Integer version;
+
     @Schema(description = "题目 Key", requiredMode = Schema.RequiredMode.REQUIRED, example = "q1")
     @NotBlank(message = "题目不能为空")
     private String questionKey;

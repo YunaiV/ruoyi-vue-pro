@@ -102,6 +102,9 @@ public interface ErrorCodeConstants {
     ErrorCode ANSWER_CHECK_IN_NOT_SUPPORTED = new ErrorCode(1_061_009_015, "匿名答卷，或没有开启签到核销的答卷不能核销");
     ErrorCode ANSWER_CHECK_IN_REPEATED = new ErrorCode(1_061_009_016, "该答卷已于 {} 核销，请勿重复核销");
     ErrorCode ANSWER_CHECK_IN_CODE_GENERATE_FAIL = new ErrorCode(1_061_009_017, "核销码生成失败，请重新提交");
+    ErrorCode ANSWER_CHECK_IN_NOT_APPROVED = new ErrorCode(1_061_009_018, "答卷待审核或审核不通过，不能核销");
+    ErrorCode ANSWER_AUDIT_CHECKED_IN = new ErrorCode(1_061_009_019, "已核销的答卷不能审核为不通过");
+    ErrorCode ANSWER_UPDATE_UNDRAWN = new ErrorCode(1_061_009_020, "不能填写没有抽中的题目「{}」");
 
     // ========== 统计 1-061-010-000 ==========
     ErrorCode STATISTICS_QUESTION_INVALID = new ErrorCode(1_061_010_000, "题目不支持统计：{}");
@@ -157,6 +160,7 @@ public interface ErrorCodeConstants {
     ErrorCode SHARE_QUERY_UPDATE_FORBIDDEN = new ErrorCode(1_061_014_004, "该查询不支持修改答卷");
     ErrorCode SHARE_QUERY_FIELD_FORBIDDEN = new ErrorCode(1_061_014_006, "包含不允许修改的题目");
     ErrorCode SHARE_QUERY_VERSION_CHANGED = new ErrorCode(1_061_014_007, "所改题目影响了问卷逻辑，请联系问卷负责人处理");
+    ErrorCode SHARE_QUERY_QUOTA_CROSS_FULL = new ErrorCode(1_061_014_008, "所选选项的组合名额已满，请重新选择");
 
     // ========== 邮件 1-061-015-000 ==========
     ErrorCode MAIL_INVITE_EMPTY = new ErrorCode(1_061_015_000, "没有可发送的收件人");

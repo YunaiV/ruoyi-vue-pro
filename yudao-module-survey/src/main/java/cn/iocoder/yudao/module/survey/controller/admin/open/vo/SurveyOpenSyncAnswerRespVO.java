@@ -20,6 +20,15 @@ public class SurveyOpenSyncAnswerRespVO {
     @Schema(description = "状态，参见 SurveyAnswerStatusEnum 枚举；1 有效，2 作废", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
+    @Schema(description = "审核状态，参见 SurveyAnswerAuditStatusEnum 枚举；0 无需审核，1 待审核，2 通过，3 不通过", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    private Integer auditStatus;
+
+    @Schema(description = "核销签到码；没有开启签到核销或匿名时为空", example = "CK2345ABCD")
+    private String checkInCode;
+
+    @Schema(description = "核销签到时间；未核销或匿名时为空")
+    private LocalDateTime checkInTime;
+
     @Schema(description = "提交时间；匿名时只精确到天", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime endTime;
 

@@ -40,6 +40,7 @@ public class SurveyWordPrintUtilsTest {
     public void testIsValidTemplate() throws IOException {
         // 调用，并断言：Word 文档
         assertTrue(SurveyWordPrintUtils.isValidTemplate(toBytes(new XWPFDocument())));
+
         // 调用，并断言：不是压缩包、损坏的压缩包，或为空
         assertFalse(SurveyWordPrintUtils.isValidTemplate("text".getBytes()));
         assertFalse(SurveyWordPrintUtils.isValidTemplate(new byte[]{0x50, 0x4B, 0x03, 0x04, 1, 2, 3}));
@@ -227,8 +228,6 @@ public class SurveyWordPrintUtilsTest {
         // 断言：示例模板可以直接用于套打
         assertFalse(renderText(anonymousTemplate, buildVariables(buildAnswer(), true)).contains("{{"));
     }
-
-    // ========== 构造数据 ==========
 
     private static Map<String, String> buildVariables(SurveyAnswerRespVO answer, boolean anonymous) {
         SurveyDO survey = new SurveyDO().setTitle("<b>员工</b>报名表").setChannels(Collections.singletonList(

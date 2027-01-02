@@ -99,6 +99,13 @@ public class SurveyAnswerDO extends TenantBaseDO {
     @TableField(typeHandler = JacksonTypeHandler.class)
     private List<SurveyScoreResult.Dimension> dimensionScores;
     /**
+     * 随机抽中的题目 Key 列表，包含固定必出题
+     *
+     * NULL 表示没有开启随机抽题，或者是补录、导入与历史的答卷，此时按已作答的题目推断
+     */
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<String> drawnQuestionKeys;
+    /**
      * 用户编号
      *
      * 关联 AdminUserDO 的 id 字段

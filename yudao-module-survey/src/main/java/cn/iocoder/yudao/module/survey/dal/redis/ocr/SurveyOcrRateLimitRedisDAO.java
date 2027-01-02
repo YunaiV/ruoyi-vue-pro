@@ -48,7 +48,7 @@ public class SurveyOcrRateLimitRedisDAO {
     /**
      * 登记 1 次识别
      *
-     * @param rateLimitKey 限频对象，例如 ip:127.0.0.1、user:1
+     * @param rateLimitKey 限频对象，例如 ip:127.0.0.1、user:1、survey:1024
      * @param maxCount 每分钟的最大次数
      * @return 是否允许识别
      */

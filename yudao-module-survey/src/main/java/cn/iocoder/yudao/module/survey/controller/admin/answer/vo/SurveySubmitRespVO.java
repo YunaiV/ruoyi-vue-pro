@@ -17,7 +17,7 @@ public class SurveySubmitRespVO {
     @Schema(description = "结果页类型，参见 SurveyResultTypeEnum 枚举；重复提交时为空", example = "0")
     private Integer resultType;
 
-    @Schema(description = "提示文案，可能为富文本；重复提交时为空", example = "提交成功，感谢您的参与")
+    @Schema(description = "自定义的提示文案，可能为富文本；没有设置、甄别淘汰或重复提交时为空，由前端展示默认文案", example = "提交成功，感谢您的参与")
     private String message;
 
     @Schema(description = "结果页配图地址，提交成功且已设置配图时返回", example = "https://www.iocoder.cn/thanks.png")

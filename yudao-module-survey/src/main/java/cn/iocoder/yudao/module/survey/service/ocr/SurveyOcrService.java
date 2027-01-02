@@ -47,9 +47,10 @@ public interface SurveyOcrService {
      * @param questionKey 题目 Key
      * @param file 图片
      * @param rateLimitKey 限频对象，例如 ip:127.0.0.1、user:1
+     * @param surveyMaxCount 单个问卷每分钟的最大识别次数；为空时不限制
      * @return 识别结果
      */
     SurveyOcrRecognizeRespVO recognizeQuestion(Long surveyId, Integer version, String questionKey, MultipartFile file,
-                                               String rateLimitKey);
+                                               String rateLimitKey, Integer surveyMaxCount);
 
 }

@@ -182,7 +182,7 @@ public class SurveyShareController {
     }
 
     @PostMapping("/save-draft")
-    @Operation(summary = "云端暂存答卷草稿", description = "仅外部白名单支持")
+    @Operation(summary = "云端暂存答卷草稿", description = "外部白名单或微信授权后支持")
     public CommonResult<Boolean> saveDraft(
             @RequestHeader(value = SHARE_TOKEN_HEADER, required = false) String shareToken,
             @Valid @RequestBody SurveyShareDraftSaveReqVO reqVO) {

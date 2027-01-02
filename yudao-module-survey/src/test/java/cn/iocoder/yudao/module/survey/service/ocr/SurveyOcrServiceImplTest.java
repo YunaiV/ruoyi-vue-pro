@@ -4,6 +4,7 @@ import cn.hutool.core.codec.Base64;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.HexUtil;
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.RandomUtil;
 import cn.iocoder.yudao.framework.test.core.ut.BaseRedisUnitTest;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyOcrRecognizeRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.survey.vo.survey.SurveyOcrStatusRespVO;
@@ -28,7 +29,9 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -250,7 +253,7 @@ public class SurveyOcrServiceImplTest extends BaseRedisUnitTest {
         mockQuestion(new SurveyQuestion().setKey("q_upload").setType("upload").setProps(buildOcrProps(true, "bank_card")));
 
         // 调用
-        SurveyOcrRecognizeRespVO respVO = ocrService.recognizeQuestion(SURVEY_ID, VERSION, "q_upload", buildFile(), rateLimitKey);
+        SurveyOcrRecognizeRespVO respVO = ocrService.recognizeQuestion(SURVEY_ID, VERSION, "q_upload", buildFile(), rateLimitKey, null);
         // 断言：场景取自题目配置
         assertEquals("bank_card", respVO.getScene());
         assertEquals("借记卡", respVO.getFields().get("cardType"));
@@ -267,10 +270,54 @@ public class SurveyOcrServiceImplTest extends BaseRedisUnitTest {
 
         // 调用，并断言异常：没有开启、场景不正确、子题与不存在的题目
         for (String questionKey : Arrays.asList("q_none", "q_disabled", "q_scene", "q_child", "q_unknown")) {
-            assertServiceException(() -> ocrService.recognizeQuestion(SURVEY_ID, VERSION, questionKey, buildFile(), rateLimitKey),
+            assertServiceException(() -> ocrService.recognizeQuestion(SURVEY_ID, VERSION, questionKey, buildFile(), rateLimitKey, null),
                     OCR_QUESTION_INVALID);
         }
         verify(ocrClientFactory, never()).getDefaultClient();
+    }
+
+    @Test
+    public void testRecognizeQuestion_imageSize() throws IOException {
+        // mock 方法
+        mockQuestion(new SurveyQuestion().setKey("q_upload").setType("upload").setProps(buildOcrProps(true, "id_card")));
+        MultipartFile file = mock(MultipartFile.class);
+        when(file.getSize()).thenReturn(5 * 1024 * 1024 + 1L);
+
+        // 调用，并断言异常
+        assertServiceException(() -> ocrService.recognizeQuestion(SURVEY_ID, VERSION, "q_upload", file, rateLimitKey, null),
+                OCR_IMAGE_INVALID, "图片不能超过 5 MB");
+        // 断言：没有读取图片内容
+        verify(file, never()).getBytes();
+    }
+
+    @Test
+    public void testRecognizeQuestion_surveyRateLimited() {
+        // mock 方法
+        ocrProperties.setRateLimitPerMinute(1);
+        Long surveyId = RandomUtil.randomLong(1, Long.MAX_VALUE);
+        when(versionService.getSchema(eq(surveyId), eq(VERSION))).thenReturn(new SurveySchema().setQuestions(Collections.singletonList(
+                new SurveyQuestion().setKey("q_upload").setType("upload").setProps(buildOcrProps(true, "id_card")))));
+
+        // 调用，并断言
+        assertNotNull(recognizeQuestion(surveyId, rateLimitKey, 2));
+
+        // 调用，并断言异常：单个 IP 达到上限后，不再占用问卷的次数
+        assertServiceException(() -> recognizeQuestion(surveyId, rateLimitKey, 2), OCR_RATE_LIMITED);
+        // 断言
+        assertEquals("1", stringRedisTemplate.opsForValue().get(String.format(OCR_RATE_LIMIT, "survey:" + surveyId)));
+
+        // 调用，并断言：更换 IP 后可以继续识别
+        assertNotNull(recognizeQuestion(surveyId, "ip:" + IdUtil.fastSimpleUUID(), 2));
+
+        // 调用，并断言异常：更换 IP 也不能超过问卷的上限
+        assertServiceException(() -> recognizeQuestion(surveyId, "ip:" + IdUtil.fastSimpleUUID(), 2), OCR_RATE_LIMITED);
+
+        // 调用，并断言：不限制问卷的次数
+        assertNotNull(recognizeQuestion(surveyId, "user:" + IdUtil.fastSimpleUUID(), null));
+    }
+
+    private SurveyOcrRecognizeRespVO recognizeQuestion(Long surveyId, String key, Integer surveyMaxCount) {
+        return ocrService.recognizeQuestion(surveyId, VERSION, "q_upload", buildFile(), key, surveyMaxCount);
     }
 
     private SurveyOcrRecognizeRespVO recognize(String header, String extension) {

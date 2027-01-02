@@ -5,9 +5,8 @@ import cn.iocoder.yudao.module.survey.framework.ocr.core.client.SurveyOcrClient;
 import cn.iocoder.yudao.module.survey.framework.ocr.core.client.SurveyOcrClientFactory;
 import cn.iocoder.yudao.module.survey.framework.ocr.core.enums.SurveyOcrClientEnum;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
-import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestTemplate;
 
-import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -19,9 +18,9 @@ import java.util.concurrent.ConcurrentHashMap;
 public class SurveyOcrClientFactoryImpl implements SurveyOcrClientFactory {
 
     /**
-     * 建立连接的最长时间
+     * 建立连接的最长时间，单位：毫秒
      */
-    private static final Duration MAX_CONNECT_TIMEOUT = Duration.ofSeconds(10);
+    private static final int MAX_CONNECT_TIMEOUT = 10000;
 
     /**
      * 客户端 Map；客户端无状态或自行保证线程安全，可以共用
@@ -29,15 +28,15 @@ public class SurveyOcrClientFactoryImpl implements SurveyOcrClientFactory {
     private final Map<SurveyOcrClientEnum, SurveyOcrClient> clients = new ConcurrentHashMap<>();
 
     private final SurveyOcrProperties ocrProperties;
-    private final RestClient restClient;
+    private final RestTemplate restTemplate;
 
     public SurveyOcrClientFactoryImpl(SurveyOcrProperties ocrProperties) {
         this.ocrProperties = ocrProperties;
-        Duration timeout = Duration.ofSeconds(ocrProperties.getTimeoutSeconds());
+        int timeout = ocrProperties.getTimeoutSeconds() * 1000;
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-        requestFactory.setConnectTimeout(timeout.compareTo(MAX_CONNECT_TIMEOUT) > 0 ? MAX_CONNECT_TIMEOUT : timeout);
+        requestFactory.setConnectTimeout(Math.min(timeout, MAX_CONNECT_TIMEOUT));
         requestFactory.setReadTimeout(timeout);
-        this.restClient = RestClient.builder().requestFactory(requestFactory).build();
+        this.restTemplate = new RestTemplate(requestFactory);
     }
 
     @Override
@@ -55,15 +54,15 @@ public class SurveyOcrClientFactoryImpl implements SurveyOcrClientFactory {
             case MOCK:
                 return new MockSurveyOcrClient();
             case BAIDU:
-                return new BaiduSurveyOcrClient(restClient, ocrProperties.getBaidu());
+                return new BaiduSurveyOcrClient(restTemplate, ocrProperties.getBaidu());
             case ALIYUN:
-                return new AliyunSurveyOcrClient(restClient, ocrProperties.getAliyun());
+                return new AliyunSurveyOcrClient(restTemplate, ocrProperties.getAliyun());
             case TENCENT:
-                return new TencentSurveyOcrClient(restClient, ocrProperties.getTencent());
+                return new TencentSurveyOcrClient(restTemplate, ocrProperties.getTencent());
             case VOLCENGINE:
-                return new VolcEngineSurveyOcrClient(restClient, ocrProperties.getVolcengine());
+                return new VolcEngineSurveyOcrClient(restTemplate, ocrProperties.getVolcengine());
             case DEEPSEEK:
-                return new DeepSeekSurveyOcrClient(restClient, ocrProperties.getDeepseek());
+                return new DeepSeekSurveyOcrClient(restTemplate, ocrProperties.getDeepseek());
             case NOT_PROVIDE:
             default:
                 return new NoProvideSurveyOcrClient();

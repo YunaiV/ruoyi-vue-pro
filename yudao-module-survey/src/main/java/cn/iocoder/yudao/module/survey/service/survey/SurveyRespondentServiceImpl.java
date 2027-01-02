@@ -170,7 +170,8 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
     /**
      * 校验名单的对象类型；微信用户不属于名单，且凭证包含 openid，不允许查询与导出
      */
-    private static void validateRespondentType(Integer type) {
+    @VisibleForTesting
+    static void validateRespondentType(Integer type) {
         if (SurveyRespondentTypeEnum.WECHAT.getType().equals(type)) {
             throw exception(RESPONDENT_TYPE_NOT_SUPPORTED);
         }

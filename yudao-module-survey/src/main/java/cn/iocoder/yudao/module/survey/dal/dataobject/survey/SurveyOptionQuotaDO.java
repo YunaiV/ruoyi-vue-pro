@@ -47,7 +47,6 @@ public class SurveyOptionQuotaDO extends TenantBaseDO {
      * 枚举 {@link SurveyOptionQuotaTypeEnum}
      */
     private Integer type;
-    // TODO DONE @AI：应该注释的时候，矩阵格为 rowKey:colKey；预约时段为 yyyyMMdd:HHmm-HHmm，对应的枚举值，然后对应的值，不然看不太懂；已按 SurveyOptionQuotaTypeEnum 各枚举值逐项对应
     /**
      * 限额项 Key，根据不同 type 进行对应：
      *

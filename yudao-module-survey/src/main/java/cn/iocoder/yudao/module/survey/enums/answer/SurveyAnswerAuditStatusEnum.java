@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * 问卷答卷审核状态枚举
@@ -21,6 +22,11 @@ public enum SurveyAnswerAuditStatusEnum implements ArrayValuable<Integer> {
     REJECTED(3, "不通过");
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(SurveyAnswerAuditStatusEnum::getStatus).toArray(Integer[]::new);
+
+    /**
+     * 允许展示核销码并核销的状态
+     */
+    public static final List<Integer> CHECK_IN_STATUSES = Arrays.asList(NONE.getStatus(), APPROVED.getStatus());
 
     /**
      * 状态
@@ -44,6 +50,16 @@ public enum SurveyAnswerAuditStatusEnum implements ArrayValuable<Integer> {
      */
     public static boolean isAudited(Integer status) {
         return APPROVED.getStatus().equals(status) || REJECTED.getStatus().equals(status);
+    }
+
+    /**
+     * 是否允许展示核销码并核销：无需审核或审核通过
+     *
+     * @param status 状态
+     * @return 是否允许
+     */
+    public static boolean isCheckInAllowed(Integer status) {
+        return CHECK_IN_STATUSES.contains(status);
     }
 
 }

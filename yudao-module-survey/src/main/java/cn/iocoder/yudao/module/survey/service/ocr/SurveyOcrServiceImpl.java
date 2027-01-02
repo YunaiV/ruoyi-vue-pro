@@ -73,15 +73,19 @@ public class SurveyOcrServiceImpl implements SurveyOcrService {
     @Override
     public SurveyOcrRecognizeRespVO recognize(SurveyOcrSceneEnum scene, byte[] imageBytes, String extension,
                                               String rateLimitKey) {
-        // 1.1 校验识别频率，每次请求都计数
-        if (!ocrRateLimitRedisDAO.tryAcquire(rateLimitKey, ocrProperties.getRateLimitPerMinute())) {
-            throw exception(OCR_RATE_LIMITED);
-        }
-        // 1.2 校验是否已配置服务商
+        // 1. 校验识别频率，每次请求都计数
+        validateRateLimit(rateLimitKey, ocrProperties.getRateLimitPerMinute());
+
+        // 2. 识别
+        return recognize(scene, imageBytes, extension);
+    }
+
+    private SurveyOcrRecognizeRespVO recognize(SurveyOcrSceneEnum scene, byte[] imageBytes, String extension) {
+        // 1.1 校验是否已配置服务商
         if (!isEnabled()) {
             throw exception(OCR_NOT_CONFIGURED);
         }
-        // 1.3 校验图片
+        // 1.2 校验图片
         String imageExtension = StrUtil.nullToEmpty(extension).toLowerCase();
         validateImage(imageBytes, imageExtension);
 
@@ -95,8 +99,8 @@ public class SurveyOcrServiceImpl implements SurveyOcrService {
     @Override
     @SneakyThrows
     public SurveyOcrRecognizeRespVO recognizeQuestion(Long surveyId, Integer version, String questionKey,
-                                                      MultipartFile file, String rateLimitKey) {
-        // 1. 校验题目已开启识图填表；只支持顶层题目
+                                                      MultipartFile file, String rateLimitKey, Integer surveyMaxCount) {
+        // 1.1 校验题目已开启识图填表；只支持顶层题目
         SurveyQuestion question = SurveyValueUtils.findQuestion(
                 versionService.getSchema(surveyId, version).getQuestions(), questionKey);
         SurveyOcrSceneEnum scene = question != null && SurveyValueUtils.isOcrEnabled(question)
@@ -104,9 +108,30 @@ public class SurveyOcrServiceImpl implements SurveyOcrService {
         if (scene == null) {
             throw exception(OCR_QUESTION_INVALID);
         }
+        // 1.2 校验识别频率，每次请求都计数；先校验单个 IP 或用户，避免它耗尽整个问卷的次数
+        validateRateLimit(rateLimitKey, ocrProperties.getRateLimitPerMinute());
+        if (surveyMaxCount != null) {
+            validateRateLimit("survey:" + surveyId, surveyMaxCount);
+        }
+        // 1.3 读取内容之前先校验大小，避免超大图片占用内存
+        validateImageSize(file.getSize());
 
         // 2. 识别，场景以题目配置为准
-        return recognize(scene, file.getBytes(), FileUtil.extName(file.getOriginalFilename()), rateLimitKey);
+        return recognize(scene, file.getBytes(), FileUtil.extName(file.getOriginalFilename()));
+    }
+
+    @VisibleForTesting
+    void validateRateLimit(String rateLimitKey, Integer maxCount) {
+        if (!ocrRateLimitRedisDAO.tryAcquire(rateLimitKey, maxCount)) {
+            throw exception(OCR_RATE_LIMITED);
+        }
+    }
+
+    @VisibleForTesting
+    void validateImageSize(long size) {
+        if (size > ocrProperties.getMaxImageMb() * BYTES_PER_MB) {
+            throw exception(OCR_IMAGE_INVALID, "图片不能超过 " + ocrProperties.getMaxImageMb() + " MB");
+        }
     }
 
     @VisibleForTesting
@@ -114,9 +139,7 @@ public class SurveyOcrServiceImpl implements SurveyOcrService {
         if (ArrayUtil.isEmpty(imageBytes)) {
             throw exception(OCR_IMAGE_INVALID, "图片内容为空");
         }
-        if (imageBytes.length > ocrProperties.getMaxImageMb() * BYTES_PER_MB) {
-            throw exception(OCR_IMAGE_INVALID, "图片不能超过 " + ocrProperties.getMaxImageMb() + " MB");
-        }
+        validateImageSize(imageBytes.length);
         if (!IMAGE_EXTENSIONS.contains(extension)) {
             throw exception(OCR_IMAGE_INVALID, "仅支持 JPG、PNG、WEBP、BMP 图片");
         }

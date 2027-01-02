@@ -50,6 +50,7 @@ import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestionTranslation;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyStyleConfig;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerFilterReqBO;
 import cn.iocoder.yudao.module.survey.service.answer.bo.SurveyAnswerQueryReqBO;
@@ -248,7 +249,7 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyAnswerDO anonymousAnswer = insertAnswer(buildAnswer(VERSION).setUserId(null).setDeptId(null)
                 .setRespondentId(11L).setAnonymous(true));
         // mock 方法
-        when(respondentService.getRespondentDisplayNameMap(eq(Collections.singleton(10L)))).thenReturn(Map.of(10L, "张三"));
+        when(respondentService.getRespondentDisplayNameMap(eq(Collections.singleton(10L)))).thenReturn(Collections.singletonMap(10L, "张三"));
 
         // 调用
         List<SurveyAnswerRespVO> list = answerQueryService.getAnswerPage(buildPageReqVO(null), USER_ID).getList();
@@ -676,7 +677,8 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
     public void testGetSyncAnswerPage_success() {
         // mock 数据：新旧版本各一份有效答卷，另有一份作废的
         SurveyAnswerDO oldAnswer = insertAnswer(buildAnswer(OLD_VERSION, "q_1", choice("x")));
-        SurveyAnswerDO answer = insertAnswer(buildAnswer(VERSION, "q_1", choice("m"), "q_4", "很好"));
+        SurveyAnswerDO answer = insertAnswer(buildAnswer(VERSION, "q_1", choice("m"), "q_4", "很好")
+                .setAuditStatus(SurveyAnswerAuditStatusEnum.APPROVED.getStatus()).setCheckInCode("CK22222222").setCheckInTime(SUBMIT_TIME));
         insertAnswer(buildAnswer(VERSION, "q_1", choice("f")).setStatus(SurveyAnswerStatusEnum.INVALID.getStatus()));
         // 准备参数
         SurveyOpenSyncAnswerPageReqVO reqVO = new SurveyOpenSyncAnswerPageReqVO();
@@ -697,6 +699,9 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(SUBMIT_TIME, respVO.getEndTime());
         assertEquals(120, respVO.getDuration());
         assertEquals(0, BigDecimal.TEN.compareTo(respVO.getTotalScore()));
+        assertEquals(SurveyAnswerAuditStatusEnum.APPROVED.getStatus(), respVO.getAuditStatus());
+        assertEquals("CK22222222", respVO.getCheckInCode());
+        assertEquals(SUBMIT_TIME, respVO.getCheckInTime());
         // 断言：按答卷所属版本翻译，不含未作答的题目
         assertEquals(answer.getAnswers(), respVO.getAnswers());
         assertEquals(map("q_1", "男", "q_4", "很好"), respVO.getAnswerTexts());
@@ -722,7 +727,7 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         // mock 数据：提交标识与提交先后相反
         mockAnonymous(true);
         SurveyAnswerDO first = insertAnswer(buildAnswer(VERSION, "q_1", choice("m"))
-                .setAnonymous(true).setClientAnswerId("b"));
+                .setAnonymous(true).setClientAnswerId("b").setCheckInCode("CK22222222").setCheckInTime(SUBMIT_TIME));
         SurveyAnswerDO second = insertAnswer(buildAnswer(VERSION).setAnonymous(true).setClientAnswerId("a"));
         SurveyAnswerDO nextDay = insertAnswer(buildAnswer(VERSION).setAnonymous(true).setClientAnswerId("0")
                 .setEndTime(SUBMIT_TIME.plusDays(1)));
@@ -744,6 +749,8 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
             assertNull(respVO.getOs());
             assertNull(respVO.getBrowser());
             assertNull(respVO.getExtValue());
+            assertNull(respVO.getCheckInCode());
+            assertNull(respVO.getCheckInTime());
             assertEquals(respVO.getEndTime().toLocalDate().atStartOfDay(), respVO.getEndTime());
         }
         assertEquals(map("q_1", "男"), pageResult.getList().get(1).getAnswerTexts());
@@ -857,6 +864,30 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(0, new BigDecimal("100").compareTo(dimension.getRate()));
         assertEquals("优秀", dimension.getLevelName());
         verify(permissionService).validateSurveyReadable(eq(SURVEY_ID), eq(USER_ID));
+    }
+
+    @Test
+    public void testGetAnswer_randomDraw() {
+        // mock 方法：从全部题目中抽取 1 题
+        when(versionService.getSchema(any(), any())).thenAnswer(invocation -> buildSchema(VERSION).setStyle(
+                new SurveyStyleConfig().setRandomDrawEnabled(true).setRandomDrawCount(1)));
+        // mock 数据：抽中了计分题，但自动交卷时没有填写；另一份是没有保存抽题结果的历史答卷
+        SurveyAnswerDO answer = insertAnswer(buildAnswer(VERSION).setTotalScore(BigDecimal.ZERO)
+                .setDrawnQuestionKeys(Collections.singletonList("q_1")));
+        SurveyAnswerDO oldAnswer = insertAnswer(buildAnswer(VERSION, "q_4", "很好").setTotalScore(null));
+
+        // 调用
+        SurveyAnswerDetailRespVO detail = answerQueryService.getAnswer(answer.getId(), USER_ID);
+        // 断言：没有填写的计分题仍然计入满分
+        assertNotNull(getQuestion(detail.getSchema(), "q_1"));
+        assertEquals(0, BigDecimal.TEN.compareTo(detail.getEvaluation().getMax()));
+
+        // 调用
+        detail = answerQueryService.getAnswer(oldAnswer.getId(), USER_ID);
+        // 断言：按已作答的题目推断
+        List<String> questionKeys = convertList(detail.getSchema().getQuestions(), SurveyQuestion::getKey);
+        assertTrue(questionKeys.contains("q_4"));
+        assertFalse(questionKeys.contains("q_1"));
     }
 
     @Test

@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -52,6 +53,7 @@ public class SurveyRandomDrawUtilsTest {
 
         // 调用，并断言：顺序不影响
         assertTrue(SurveyRandomDrawUtils.isValid(schema, Arrays.asList("q_4", "q_2", "q_1")));
+
         // 调用，并断言：为空、缺少固定题、数量不符、重复、题目不存在或不可作答
         assertFalse(SurveyRandomDrawUtils.isValid(schema, null));
         assertFalse(SurveyRandomDrawUtils.isValid(schema, Arrays.asList("q_1", "q_3", "q_4")));
@@ -85,6 +87,26 @@ public class SurveyRandomDrawUtilsTest {
         // 调用，并断言：没有开启时原样返回
         schema.getStyle().setRandomDrawEnabled(false);
         assertSame(schema, SurveyRandomDrawUtils.buildAnswerSchema(schema, Collections.emptyList()));
+    }
+
+    @Test
+    public void testBuildAnswerSchema_drawnKeys() {
+        // 准备参数：抽中 q_1、q_3，但只回答了 q_1
+        SurveySchema schema = buildSchema();
+        List<String> drawnKeys = Arrays.asList("q_1", "q_2", "q_3");
+        List<Map<String, Object>> answersList = Collections.singletonList(newMap("q_1", "甲"));
+
+        // 调用，并断言：以保存的结果为准，没有作答的 q_3 仍然保留
+        assertEquals(Arrays.asList("q_1", "p_1", "q_2", "q_3"), convertList(
+                SurveyRandomDrawUtils.buildAnswerSchema(schema, drawnKeys, answersList).getQuestions(), SurveyQuestion::getKey));
+
+        // 调用，并断言：没有保存时按答案推断
+        assertEquals(Arrays.asList("q_1", "p_1", "q_2"), convertList(
+                SurveyRandomDrawUtils.buildAnswerSchema(schema, null, answersList).getQuestions(), SurveyQuestion::getKey));
+
+        // 调用，并断言：没有开启时原样返回
+        schema.getStyle().setRandomDrawEnabled(false);
+        assertSame(schema, SurveyRandomDrawUtils.buildAnswerSchema(schema, drawnKeys, answersList));
     }
 
     /**

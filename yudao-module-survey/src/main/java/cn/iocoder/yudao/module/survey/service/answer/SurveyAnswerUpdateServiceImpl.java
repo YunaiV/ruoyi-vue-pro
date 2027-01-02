@@ -325,9 +325,30 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
                 versionService.getSchema(answer.getSurveyId(), answer.getVersion()), answer.getAnswers());
 
         // 3. 在事务内读取最新的答卷，再校验状态与答案
-        getSelf().updateAnswer(answer.getSurveyId(), answer.getId(),
-                latestAnswer -> buildUpdateAnswer(latestAnswer, SurveyRandomDrawUtils.buildAnswerSchema(schema,
-                        Arrays.asList(latestAnswer.getAnswers(), updateReqVO.getAnswers())), updateReqVO));
+        getSelf().updateAnswer(answer.getSurveyId(), answer.getId(), latestAnswer -> {
+            SurveySchema answerSchema = SurveyRandomDrawUtils.buildAnswerSchema(schema, latestAnswer.getDrawnQuestionKeys(),
+                    Arrays.asList(latestAnswer.getAnswers(), updateReqVO.getAnswers()));
+            validateQuestionDrawn(schema, answerSchema, updateReqVO.getAnswers());
+            return buildUpdateAnswer(latestAnswer, answerSchema, updateReqVO);
+        });
+    }
+
+    /**
+     * 校验没有填写未抽中的题目
+     *
+     * @param schema 答卷所属版本的内容
+     * @param answerSchema 只包含抽中题目的内容
+     * @param answers 修改后的答案
+     */
+    @VisibleForTesting
+    static void validateQuestionDrawn(SurveySchema schema, SurveySchema answerSchema, Map<String, Object> answers) {
+        Set<String> drawnKeys = convertSet(answerSchema.getQuestions(), SurveyQuestion::getKey);
+        SurveyQuestion undrawnQuestion = findFirst(schema.getQuestions(), question -> !drawnKeys.contains(question.getKey())
+                && !SurveyValueUtils.isEmptyValue(answers.get(question.getKey())));
+        if (undrawnQuestion != null) {
+            throw exception(ANSWER_UPDATE_UNDRAWN,
+                    SurveyTextUtils.truncate(SurveyTextUtils.toPlainText(undrawnQuestion.getTitle()), 30));
+        }
     }
 
     /**
@@ -385,11 +406,16 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         // 1. 校验
         SurveyDO survey = permissionService.validateSurveyWritable(reqVO.getSurveyId(), userId);
         validateSurveyPublished(survey);
-        Integer version = reqVO.getVersion() != null
-                ? validateVersion(survey, reqVO.getVersion()).getVersion() : survey.getVersion();
 
         // 2. 识别，按用户限制频率
-        return ocrService.recognizeQuestion(survey.getId(), version, reqVO.getQuestionKey(), reqVO.getFile(), "user:" + userId);
+        return recognizeOcr(survey, reqVO.getVersion(), reqVO.getQuestionKey(), reqVO.getFile(), "user:" + userId, null);
+    }
+
+    @Override
+    public SurveyOcrRecognizeRespVO recognizeOcr(SurveyDO survey, Integer version, String questionKey, MultipartFile file,
+                                                 String rateLimitKey, Integer surveyMaxCount) {
+        Integer validVersion = version != null ? validateVersion(survey, version).getVersion() : survey.getVersion();
+        return ocrService.recognizeQuestion(survey.getId(), validVersion, questionKey, file, rateLimitKey, surveyMaxCount);
     }
 
     @Override
@@ -542,10 +568,7 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
                 if (!surveyIdMap.containsKey(id)) {
                     throw exception(ANSWER_NOT_EXISTS);
                 }
-                if (answerMapper.updateAuditStatusByIdAndStatus(id, SurveyAnswerStatusEnum.VALID.getStatus(),
-                        auditReqVO.getAuditStatus(), remark) == 0) {
-                    throw exception(ANSWER_AUDIT_NOT_VALID);
-                }
+                updateAuditStatus(id, auditReqVO.getAuditStatus(), remark);
                 respVO.setSuccess(respVO.getSuccess() + 1);
             } catch (ServiceException e) {
                 respVO.getFailures().add(new SurveyAnswerBatchRespVO.Failure(id, e.getMessage()));
@@ -556,6 +579,18 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
             }
         }
         return respVO;
+    }
+
+    /**
+     * 更新一份答卷的审核状态；影响 0 行时重新读取答卷，提示具体原因
+     */
+    private void updateAuditStatus(Long id, Integer auditStatus, String remark) {
+        Integer validStatus = SurveyAnswerStatusEnum.VALID.getStatus();
+        if (answerMapper.updateAuditStatusByIdAndStatus(id, validStatus, auditStatus, remark) > 0) {
+            return;
+        }
+        SurveyAnswerDO answer = answerQueryService.validateAnswerExists(id);
+        throw exception(validStatus.equals(answer.getStatus()) ? ANSWER_AUDIT_CHECKED_IN : ANSWER_AUDIT_NOT_VALID);
     }
 
     @Override
@@ -610,6 +645,9 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         }
         if (answer.getCheckInTime() != null) {
             throw exception(ANSWER_CHECK_IN_REPEATED, LocalDateTimeUtil.formatNormal(answer.getCheckInTime()));
+        }
+        if (!SurveyAnswerAuditStatusEnum.isCheckInAllowed(answer.getAuditStatus())) {
+            throw exception(ANSWER_CHECK_IN_NOT_APPROVED);
         }
     }
 
@@ -1206,11 +1244,11 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     }
 
     /**
-     * 按抽题结果构建提交依据的问卷内容，没有抽中的题目不校验、不保存；没有开启抽题时返回原内容
+     * 获得本次提交的抽题结果，不合法时抛出异常；没有开启抽题时返回空
      */
-    private SurveySchema buildDrawnSchema(SurveySubmitReqBO submitBO, SurveyVersionDO version, SurveySchema schema) {
+    private List<String> getSubmitDrawnQuestionKeys(SurveySubmitReqBO submitBO, SurveyVersionDO version, SurveySchema schema) {
         if (!SurveyRandomDrawUtils.isEnabled(schema)) {
-            return schema;
+            return null;
         }
         // 1. 以服务端保存的结果为准；没有时使用前端传回的结果，并校验合法
         List<String> submitKeys = submitBO.getDrawnQuestionKeys();
@@ -1223,7 +1261,7 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
                 || (submitKeys != null && !new HashSet<>(submitKeys).equals(new HashSet<>(drawnQuestionKeys)))) {
             throw exception(ANSWER_RANDOM_DRAW_INVALID);
         }
-        return SurveyRandomDrawUtils.buildDrawnSchema(schema, drawnQuestionKeys);
+        return drawnQuestionKeys;
     }
 
     /**
@@ -1354,10 +1392,14 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
             submitBO.getCaptchaValidator().run();
         }
         SurveyVersionDO version = validateVersion(survey, submitBO.getVersion());
-        // 2. 校验答案，以版本内容为准重算逻辑与得分；全员问卷的员工在提交事务之前登记为填报对象
-        SurveyAnswerSubmitReqBO answerSubmitBO = buildAnswerSubmitBO(submitBO, version,
-                buildDrawnSchema(submitBO, version, getResolvedSchema(survey, version)));
+        // 2.1 校验答案，以版本内容为准重算逻辑与得分；没有抽中的题目不校验、不保存
+        SurveySchema schema = getResolvedSchema(survey, version);
+        List<String> drawnQuestionKeys = getSubmitDrawnQuestionKeys(submitBO, version, schema);
+        SurveyAnswerSubmitReqBO answerSubmitBO = buildAnswerSubmitBO(submitBO, version, drawnQuestionKeys != null
+                ? SurveyRandomDrawUtils.buildDrawnSchema(schema, drawnQuestionKeys) : schema);
+        answerSubmitBO.getAnswer().setDrawnQuestionKeys(drawnQuestionKeys);
         validateMinAnswerDuration(submitBO, answerSubmitBO.getAnswer());
+        // 2.2 全员问卷的员工在提交事务之前登记为填报对象
         SurveyRespondentDO respondent = submitBO.getRespondent();
         if (respondent == null && submitBO.getUserId() != null) {
             respondent = respondentService.ensureRespondentExists(survey, submitBO.getUserId());
@@ -1394,7 +1436,8 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     /**
      * 校验答题限时，并用服务端确认的已用时修正前端上报的自动提交标识与作答用时
      */
-    private void validateAnswerTimeLimit(SurveySubmitReqBO submitBO, SurveyDO.Collect collect) {
+    @VisibleForTesting
+    void validateAnswerTimeLimit(SurveySubmitReqBO submitBO, SurveyDO.Collect collect) {
         Integer elapsedDuration = getElapsedDuration(submitBO);
         // 1. 服务端确认已到限时，或切屏达到上限，才按自动提交处理；否则按正常提交校验，避免伪造标识绕过必填与最短时长
         Integer timeLimit = collect.getAnswerTimeLimit();
@@ -1886,19 +1929,20 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     }
 
     /**
-     * 构建提交结果
+     * 构建提交结果；没有自定义提示时不返回，由前端按填写语言展示默认文案
      */
     private SurveySubmitRespVO buildResult(SurveyDO survey, SurveyDO.Collect collect, SurveyAnswerSubmitReqBO answerSubmitBO) {
         // 1. 甄别淘汰
         SurveySubmitRespVO respVO = new SurveySubmitRespVO().setResultType(SurveyResultTypeEnum.THANKS.getType());
         if (SurveyAnswerStatusEnum.SCREENED.getStatus().equals(answerSubmitBO.getAnswer().getStatus())) {
-            return respVO.setOutcome(SurveySubmitOutcomeEnum.SCREENED_OUT.getOutcome())
-                    .setMessage("感谢参与，您不符合本次调查的条件");
+            return respVO.setOutcome(SurveySubmitOutcomeEnum.SCREENED_OUT.getOutcome());
         }
+        SurveyAnswerDO answer = answerSubmitBO.getAnswer();
         respVO.setOutcome(SurveySubmitOutcomeEnum.SUBMITTED.getOutcome())
-                .setMessage(StrUtil.blankToDefault(collect.getResultMessage(), "提交成功，感谢您的参与"))
+                .setMessage(StrUtil.blankToDefault(collect.getResultMessage(), null))
                 .setResultImageUrl(collect.getResultImageUrl())
-                .setCheckInCode(answerSubmitBO.getAnswer().getCheckInCode());
+                .setCheckInCode(SurveyAnswerAuditStatusEnum.isCheckInAllowed(answer.getAuditStatus())
+                        ? answer.getCheckInCode() : null);
         // 2. 补充随机编号，以及结果页类型对应的内容；此时答卷已经落库，出错时退回感谢语，不能让用户误以为提交失败
         try {
             respVO.setGeneratedCodes(buildGeneratedCodes(answerSubmitBO));

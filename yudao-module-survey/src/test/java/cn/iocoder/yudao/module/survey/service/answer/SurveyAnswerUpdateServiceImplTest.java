@@ -602,7 +602,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         MockMultipartFile file = buildFile("证件.png", 10);
         SurveyOcrRecognizeRespVO respVO = new SurveyOcrRecognizeRespVO().setScene("id_card");
         when(ocrService.recognizeQuestion(eq(survey.getId()), eq(SurveySubmitTestData.VERSION), eq("q_upload"),
-                same(file), eq("user:" + USER_ID))).thenReturn(respVO);
+                same(file), eq("user:" + USER_ID), isNull())).thenReturn(respVO);
         // 准备参数
         SurveyAnswerOcrRecognizeReqVO reqVO = new SurveyAnswerOcrRecognizeReqVO().setSurveyId(survey.getId())
                 .setQuestionKey("q_upload").setFile(file);
@@ -610,6 +610,26 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用，并断言：没有版本时取线上版本，也可以指定版本
         assertSame(respVO, answerUpdateService.recognizeOcr(reqVO, USER_ID));
         assertSame(respVO, answerUpdateService.recognizeOcr(reqVO.setVersion(SurveySubmitTestData.VERSION), USER_ID));
+    }
+
+    @Test
+    public void testRecognizeOcr_version() {
+        // mock 数据：打开表单后发布了新版本
+        SurveyDO survey = createUploadSurvey();
+        Integer newVersion = SurveySubmitTestData.VERSION + 1;
+        survey.setVersion(newVersion);
+
+        // 调用：没有版本时取线上版本，否则使用打开表单时的版本
+        answerUpdateService.recognizeOcr(survey, null, "q_upload", null, "ip:127.0.0.1", 60);
+        answerUpdateService.recognizeOcr(survey, SurveySubmitTestData.VERSION, "q_upload", null, "ip:127.0.0.1", 60);
+        // 断言
+        verify(ocrService).recognizeQuestion(eq(survey.getId()), eq(newVersion), eq("q_upload"), isNull(), eq("ip:127.0.0.1"), eq(60));
+        verify(ocrService).recognizeQuestion(eq(survey.getId()), eq(SurveySubmitTestData.VERSION), eq("q_upload"), isNull(),
+                eq("ip:127.0.0.1"), eq(60));
+
+        // 调用，并断言异常：版本不存在
+        assertServiceException(() -> answerUpdateService.recognizeOcr(survey, 999, "q_upload", null, "ip:127.0.0.1", 60),
+                SHARE_VERSION_OUTDATED);
     }
 
     @Test
@@ -734,13 +754,10 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         MockMultipartFile file = buildImportFile(Collections.singletonList(Collections.singletonList("1. 选择")),
                 Collections.singletonList(Collections.singletonList("乙")));
         // mock 方法：写入前，另一个请求已在独立的事务中导入该行
-        TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager,
-                new DefaultTransactionDefinition(TransactionDefinition.PROPAGATION_REQUIRES_NEW));
         AtomicBoolean imported = new AtomicBoolean();
         doAnswer(invocation -> {
             if (imported.compareAndSet(false, true)) {
-                transactionTemplate.executeWithoutResult(status ->
-                        answerUpdateService.importAnswerList(survey.getId(), file, USER_ID));
+                executeInNewTransaction(() -> answerUpdateService.importAnswerList(survey.getId(), file, USER_ID));
             }
             return invocation.callRealMethod();
         }).when(answerUpdateService).createAnswerAndOccupy(any());
@@ -751,6 +768,11 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         assertImportCount(respVO, 0, 1, 0);
         assertEquals(1L, answerMapper.selectCount());
         assertEquals(1, surveyMapper.selectById(survey.getId()).getAnswerCount());
+    }
+
+    private void executeInNewTransaction(Runnable runnable) {
+        new TransactionTemplate(transactionManager, new DefaultTransactionDefinition(TransactionDefinition.PROPAGATION_REQUIRES_NEW))
+                .executeWithoutResult(status -> runnable.run());
     }
 
     private static void assertImportCount(SurveyAnswerImportRespVO respVO, int success, int skip, int failure) {
@@ -953,6 +975,29 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testAuditAnswerList_checkedIn() {
+        // mock 数据：已核销，修改后重新等待审核
+        SurveyAnswerDO answer = insertAnswer(buildAnswer(VERSION).setCheckInTime(LocalDateTime.now())
+                .setAuditStatus(SurveyAnswerAuditStatusEnum.PENDING.getStatus()));
+        SurveyAnswerAuditReqVO auditReqVO = new SurveyAnswerAuditReqVO().setIds(Collections.singletonList(answer.getId()))
+                .setAuditStatus(SurveyAnswerAuditStatusEnum.REJECTED.getStatus());
+
+        // 调用
+        SurveyAnswerBatchRespVO respVO = answerUpdateService.auditAnswerList(auditReqVO, USER_ID);
+        // 断言：不能审核为不通过
+        assertEquals(0, respVO.getSuccess());
+        assertEquals(ANSWER_AUDIT_CHECKED_IN.getMsg(), respVO.getFailures().get(0).getMessage());
+        assertEquals(SurveyAnswerAuditStatusEnum.PENDING.getStatus(), answerMapper.selectById(answer.getId()).getAuditStatus());
+
+        // 调用：审核为通过
+        respVO = answerUpdateService.auditAnswerList(
+                auditReqVO.setAuditStatus(SurveyAnswerAuditStatusEnum.APPROVED.getStatus()), USER_ID);
+        // 断言
+        assertEquals(1, respVO.getSuccess());
+        assertEquals(SurveyAnswerAuditStatusEnum.APPROVED.getStatus(), answerMapper.selectById(answer.getId()).getAuditStatus());
+    }
+
+    @Test
     public void testAuditAnswerList_noPermission() {
         // mock 数据
         SurveyAnswerDO answer = insertAnswer(buildAnswer(VERSION));
@@ -1044,6 +1089,31 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用：关闭后，已生成核销码的答卷仍可核销
         answerUpdateService.checkInAnswer(new SurveyAnswerCheckInReqVO().setSurveyId(survey.getId())
                 .setCheckInCode("CK55555555"), USER_ID);
+        // 断言
+        assertNotNull(answerMapper.selectById(answer.getId()).getCheckInTime());
+    }
+
+    @Test
+    public void testCheckInAnswer_audit() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setCheckInEnabled(true).setAuditEnabled(true)));
+        mockWritable(survey);
+        SurveyAnswerDO answer = insertAnswer(buildAnswer(survey.getId()).setCheckInCode("CK66666666"));
+
+        // 调用，并断言异常：待审核、审核不通过
+        for (SurveyAnswerAuditStatusEnum status : Arrays.asList(SurveyAnswerAuditStatusEnum.PENDING, SurveyAnswerAuditStatusEnum.REJECTED)) {
+            answerMapper.updateById(new SurveyAnswerDO().setId(answer.getId()).setAuditStatus(status.getStatus()));
+            assertCheckInFail(survey, "CK66666666", null, ANSWER_CHECK_IN_NOT_APPROVED);
+            assertEquals(0, answerMapper.updateCheckInTimeByIdAndStatus(answer.getId(), answer.getStatus(), LocalDateTime.now()));
+        }
+
+        // mock 数据：审核通过
+        answerMapper.updateById(new SurveyAnswerDO().setId(answer.getId())
+                .setAuditStatus(SurveyAnswerAuditStatusEnum.APPROVED.getStatus()));
+
+        // 调用
+        answerUpdateService.checkInAnswer(new SurveyAnswerCheckInReqVO().setSurveyId(survey.getId())
+                .setCheckInCode("CK66666666"), USER_ID);
         // 断言
         assertNotNull(answerMapper.selectById(answer.getId()).getCheckInTime());
     }
@@ -1553,6 +1623,22 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testDeleteAnswerAndRelease_updateTime() {
+        // mock 数据：答卷在 3 天前最后一次修改
+        createSubmittedAnswer();
+        LocalDateTime oldUpdateTime = LocalDateTime.now().minusDays(3);
+        new JdbcTemplate(dataSource).update("UPDATE survey_answer SET update_time = ? WHERE id = ?",
+                oldUpdateTime, submittedAnswer.getId());
+
+        // 调用
+        answerUpdateService.deleteAnswerAndRelease(submittedSurvey.getId(), submittedAnswer.getId());
+        // 断言：更新时间即删除时间
+        assertNull(answerMapper.selectById(submittedAnswer.getId()));
+        SurveyAnswerDO dbAnswer = answerMapper.selectRecycleListByIds(Collections.singleton(submittedAnswer.getId())).get(0);
+        assertTrue(dbAnswer.getUpdateTime().isAfter(oldUpdateTime.plusDays(2)));
+    }
+
+    @Test
     public void testDeleteAnswerAndRelease_invalid() {
         // mock 数据：已有 1 份选了甲的有效答卷
         createSubmittedAnswer();
@@ -1830,7 +1916,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         // 断言：返回结果
         assertEquals(SurveySubmitOutcomeEnum.SUBMITTED.getOutcome(), respVO.getOutcome());
         assertEquals(SurveyResultTypeEnum.EVALUATION.getType(), respVO.getResultType());
-        assertEquals("提交成功，感谢您的参与", respVO.getMessage());
+        assertNull(respVO.getMessage()); // 没有自定义提示，由前端按填写语言展示
         assertEquals(0, BigDecimal.TEN.compareTo(respVO.getEvaluation().getTotal()));
         // 断言：答卷
         SurveyAnswerDO answer = getAnswer(submitBO);
@@ -2496,7 +2582,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveySubmitRespVO respVO = answerUpdateService.submit(submitBO);
         // 断言
         assertEquals(SurveySubmitOutcomeEnum.SCREENED_OUT.getOutcome(), respVO.getOutcome());
-        assertEquals("感谢参与，您不符合本次调查的条件", respVO.getMessage());
+        assertNull(respVO.getMessage());
         SurveyAnswerDO answer = getAnswer(submitBO);
         assertEquals(SurveyAnswerStatusEnum.SCREENED.getStatus(), answer.getStatus());
         assertNull(answer.getTotalScore());
@@ -2810,6 +2896,20 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         Long id = answerUpdateService.createAnswer(buildCreateReqVO(survey, "q_radio", choice("b")), USER_ID);
         // 断言：同样生成
         assertNotNull(answerMapper.selectById(id).getCheckInCode());
+    }
+
+    @Test
+    public void testSubmit_checkInCodeAudit() {
+        // mock 数据：同时开启审核与签到核销
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect().setCheckInEnabled(true).setAuditEnabled(true)));
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a"));
+
+        // 调用
+        SurveySubmitRespVO respVO = answerUpdateService.submit(submitBO);
+        // 断言：审核通过之前不返回核销码
+        assertNull(respVO.getCheckInCode());
+        assertNotNull(getAnswer(submitBO).getCheckInCode());
+        assertEquals(SurveyAnswerAuditStatusEnum.PENDING.getStatus(), getAnswer(submitBO).getAuditStatus());
     }
 
     @Test
@@ -3462,6 +3562,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // mock 方法：姓名、备注与补充说明中抽取 1 题
         mockDrawSchema();
+
         // 调用，并断言：再次打开时不换题
         List<String> keys = answerUpdateService.drawQuestionList(openBO);
         assertTrue(SurveyRandomDrawUtils.isValid(buildDrawSchema(), keys), keys.toString());
@@ -3473,6 +3574,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         // mock 数据：抽题后重新发布，版本不一致
         drawPoolRedisDAO.save(survey.getId(), "d:d1", new SurveyDrawPoolRedisDAO.DrawData().setVersion(0)
                 .setDrawnQuestionKeys(Arrays.asList("q_radio", "q_name")));
+
         // 调用，并断言：重新抽题并覆盖
         answerUpdateService.drawQuestionList(openBO);
         assertEquals(SurveySubmitTestData.VERSION, drawPoolRedisDAO.get(survey.getId(), "d:d1").getVersion());
@@ -3514,6 +3616,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyAnswerDO answer = getAnswer(submitBO);
         assertEquals(map("q_radio", choice("a"), "q_name", "芋艿"), answer.getAnswers());
         assertEquals(0, BigDecimal.TEN.compareTo(answer.getTotalScore()));
+        assertEquals(Arrays.asList("q_radio", "q_name"), answer.getDrawnQuestionKeys());
         // 断言：抽题结果已清除
         assertNull(drawPoolRedisDAO.get(survey.getId(), "d:d1"));
     }
@@ -3531,6 +3634,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
             assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, answers)
                     .setDrawnQuestionKeys(keys)), ANSWER_RANDOM_DRAW_INVALID);
         }
+
         // 调用，并断言：合法时可以提交
         SurveySubmitReqBO submitBO = buildSubmitBO(survey, answers).setDrawnQuestionKeys(Arrays.asList("q_name", "q_radio"));
         answerUpdateService.submit(submitBO);
@@ -3538,6 +3642,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // mock 数据：服务端保存的是另一道题
         mockDrawPool(survey, "d2", "q_radio", "q_secret");
+
         // 调用，并断言异常：以服务端为准，不能自行换题
         assertServiceException(() -> answerUpdateService.submit(buildSubmitBO(survey, answers).setDeviceId("d2")
                 .setDrawnQuestionKeys(Arrays.asList("q_radio", "q_name"))), ANSWER_RANDOM_DRAW_INVALID);
@@ -3556,9 +3661,48 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
                 .setAnswers(map("q_radio", choice("a"), "q_name", "芋道")), OWNER_ID);
         // 断言
         assertEquals("芋道", answerMapper.selectById(answer.getId()).getAnswers().get("q_name"));
+
         // 调用，并断言异常：已抽中的必填题不能清空
         assertServiceException(() -> answerUpdateService.updateAnswer(new SurveyAnswerUpdateReqVO().setId(answer.getId())
                 .setAnswers(map("q_radio", choice("a"))), OWNER_ID), ANSWER_INVALID, "第 2 题「姓名」不能为空");
+    }
+
+    @Test
+    public void testUpdateAnswer_randomDrawKeys() {
+        // mock 数据：抽中了备注，但自动交卷时没有填写
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        mockDrawSchema();
+        SurveyAnswerDO answer = SurveySubmitTestData.buildAnswer(survey.getId(), "q_radio", choice("a"))
+                .setDrawnQuestionKeys(Arrays.asList("q_radio", "q_secret"));
+        answerMapper.insert(answer);
+
+        // 调用，并断言异常：不能填写没有抽中的姓名
+        assertServiceException(() -> answerUpdateService.updateAnswer(buildUpdateReqVO(answer,
+                "q_radio", choice("a"), "q_name", "芋艿", "q_secret", "备注"), OWNER_ID), ANSWER_UPDATE_UNDRAWN, "姓名");
+
+        // 调用，并断言异常：抽中的备注仍然是必填
+        assertServiceException(() -> answerUpdateService.updateAnswer(buildUpdateReqVO(answer,
+                "q_radio", choice("a")), OWNER_ID), ANSWER_INVALID, "第 2 题「内部备注」不能为空");
+
+        // 调用：补充抽中的备注
+        answerUpdateService.updateAnswer(buildUpdateReqVO(answer, "q_radio", choice("a"), "q_name", "", "q_secret", "备注"), OWNER_ID);
+        // 断言：抽题结果不变
+        SurveyAnswerDO dbAnswer = answerMapper.selectById(answer.getId());
+        assertEquals(map("q_radio", choice("a"), "q_secret", "备注"), dbAnswer.getAnswers());
+        assertEquals(Arrays.asList("q_radio", "q_secret"), dbAnswer.getDrawnQuestionKeys());
+    }
+
+    @Test
+    public void testSubmit_randomDrawDisabled() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        SurveySubmitReqBO submitBO = buildSubmitBO(survey, "q_radio", choice("a"))
+                .setDrawnQuestionKeys(Collections.singletonList("q_radio"));
+
+        // 调用
+        answerUpdateService.submit(submitBO);
+        // 断言：没有开启随机抽题时不保存
+        assertNull(getAnswer(submitBO).getDrawnQuestionKeys());
     }
 
     /**

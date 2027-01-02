@@ -128,6 +128,7 @@ CREATE TABLE IF NOT EXISTS "survey_answer" (
     "answers" clob NOT NULL,
     "total_score" decimal(10,2),
     "dimension_scores" clob,
+    "drawn_question_keys" clob,
     "user_id" bigint,
     "dept_id" bigint,
     "respondent_id" bigint,

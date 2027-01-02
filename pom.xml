@@ -31,7 +31,7 @@
 <!--        <module>yudao-module-pms</module>-->
 <!--        <module>yudao-module-oa</module>-->
 <!--        <module>yudao-module-im</module>-->
-        <module>yudao-module-survey</module>
+<!--        <module>yudao-module-survey</module>-->
 <!-- 请参考 https://doc.iocoder.cn/ai/build/ 文档，启动 AI Agent 平台（SpringAI）！！！ -->
 <!--        <module>yudao-module-ai-springai</module>-->
 <!--        <module>yudao-module-ai-langchain4j</module>-->

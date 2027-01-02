@@ -118,6 +118,12 @@ public class DefaultController {
                 "[IM 即时通讯 yudao-module-im - 已禁用][参考 https://doc.iocoder.cn/im/build/ 开启]");
     }
 
+    @RequestMapping("/admin-api/survey/**")
+    public CommonResult<Boolean> survey404() {
+        return CommonResult.error(NOT_IMPLEMENTED.getCode(),
+                "[SURVEY 问卷系统 yudao-module-survey - 已禁用][参考 https://doc.iocoder.cn/survey/build/ 开启]");
+    }
+
     /**
      * 测试接口：打印 query、header、body
      */

@@ -13,7 +13,7 @@ import cn.iocoder.yudao.module.survey.framework.ocr.core.enums.SurveyOcrClientEn
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestTemplate;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -28,8 +28,8 @@ public class AliyunSurveyOcrClient extends AbstractSurveyOcrClient {
 
     private final SurveyOcrProperties.AliyunConfig config;
 
-    public AliyunSurveyOcrClient(RestClient restClient, SurveyOcrProperties.AliyunConfig config) {
-        super(restClient, SurveyOcrClientEnum.ALIYUN);
+    public AliyunSurveyOcrClient(RestTemplate restTemplate, SurveyOcrProperties.AliyunConfig config) {
+        super(restTemplate, SurveyOcrClientEnum.ALIYUN);
         this.config = config;
     }
 
@@ -48,9 +48,10 @@ public class AliyunSurveyOcrClient extends AbstractSurveyOcrClient {
         }
 
         // 2. 调用，并解析结果
-        JsonNode root = execute(restClient.post().uri(getUrl(reqDTO.getScene()))
-                .header(HttpHeaders.AUTHORIZATION, "APPCODE " + config.getAppCode())
-                .contentType(MediaType.APPLICATION_JSON).body(JsonUtils.toJsonByte(body)));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set(HttpHeaders.AUTHORIZATION, "APPCODE " + config.getAppCode());
+        JsonNode root = execute(getUrl(reqDTO.getScene()), headers, JsonUtils.toJsonByte(body));
         if (root.has("error_code") || !root.path("success").asBoolean(true)) {
             throw buildException(getErrorMessage(root));
         }

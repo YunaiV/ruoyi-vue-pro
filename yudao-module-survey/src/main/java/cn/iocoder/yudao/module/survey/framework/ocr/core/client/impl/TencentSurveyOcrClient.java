@@ -15,7 +15,7 @@ import cn.iocoder.yudao.module.survey.framework.ocr.core.enums.SurveyOcrClientEn
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -42,8 +42,8 @@ public class TencentSurveyOcrClient extends AbstractSurveyOcrClient {
 
     private final SurveyOcrProperties.TencentConfig config;
 
-    public TencentSurveyOcrClient(RestClient restClient, SurveyOcrProperties.TencentConfig config) {
-        super(restClient, SurveyOcrClientEnum.TENCENT);
+    public TencentSurveyOcrClient(RestTemplate restTemplate, SurveyOcrProperties.TencentConfig config) {
+        super(restTemplate, SurveyOcrClientEnum.TENCENT);
         this.config = config;
     }
 
@@ -64,13 +64,14 @@ public class TencentSurveyOcrClient extends AbstractSurveyOcrClient {
         long timestamp = Instant.now().getEpochSecond();
 
         // 2. 调用，并解析结果；按字节发送，保证与签名的内容、Content-Type 一致
-        JsonNode root = execute(restClient.post().uri("https://" + config.getEndpoint())
-                .header("X-TC-Action", getAction(reqDTO.getScene()))
-                .header("X-TC-Version", VERSION)
-                .header("X-TC-Timestamp", String.valueOf(timestamp))
-                .header("X-TC-Region", config.getRegion())
-                .header(HttpHeaders.AUTHORIZATION, buildAuthorization(payload, timestamp))
-                .contentType(MediaType.APPLICATION_JSON).body(payload.getBytes(StandardCharsets.UTF_8)));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("X-TC-Action", getAction(reqDTO.getScene()));
+        headers.set("X-TC-Version", VERSION);
+        headers.set("X-TC-Timestamp", String.valueOf(timestamp));
+        headers.set("X-TC-Region", config.getRegion());
+        headers.set(HttpHeaders.AUTHORIZATION, buildAuthorization(payload, timestamp));
+        JsonNode root = execute("https://" + config.getEndpoint(), headers, payload.getBytes(StandardCharsets.UTF_8));
         JsonNode response = root.path("Response");
         if (response.has("Error")) {
             throw buildException(getErrorMessage(root));

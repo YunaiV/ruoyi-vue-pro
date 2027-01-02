@@ -1096,6 +1096,41 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testRecognizeOcr_surveyRateLimited() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        mockOcrSchema();
+        // 准备参数
+        SurveyShareOcrRecognizeReqVO reqVO = buildOcrReqVO(survey, "q_upload");
+        String shareToken = verifySurvey(survey, null);
+
+        // 调用：单个问卷每分钟 60 次
+        for (int i = 0; i < 60; i++) {
+            shareService.recognizeOcr(shareToken, reqVO, randomIp(), USER_AGENT);
+        }
+        // 调用，并断言异常：更换 IP 也不能绕过
+        assertServiceException(() -> shareService.recognizeOcr(shareToken, reqVO, randomIp(), USER_AGENT), OCR_RATE_LIMITED);
+    }
+
+    @Test
+    public void testRecognizeOcr_version() {
+        // mock 数据：打开表单后发布了新版本，新版本关闭了识图填表
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        mockOcrSchema();
+        updateSurvey(new SurveyDO().setId(survey.getId()).setVersion(VERSION + 1));
+        // 准备参数
+        SurveyShareOcrRecognizeReqVO reqVO = buildOcrReqVO(survey, "q_upload");
+        String shareToken = verifySurvey(survey, null);
+
+        // 调用，并断言异常：没有传版本时，按线上版本校验
+        assertServiceException(() -> shareService.recognizeOcr(shareToken, reqVO, ip, USER_AGENT), OCR_QUESTION_INVALID);
+
+        // 调用，并断言：按打开表单时的版本校验
+        reqVO.setVersion(VERSION);
+        assertEquals("id_card", shareService.recognizeOcr(shareToken, reqVO, ip, USER_AGENT).getScene());
+    }
+
+    @Test
     public void testUploadFile_ipRateLimited() {
         // mock 数据
         SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
@@ -1156,6 +1191,7 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
                     .getElapsedDuration();
             assertTrue(elapsedDuration >= 60 && elapsedDuration < 120, elapsedDuration::toString);
         }
+
         // 调用，并断言：其它设备、无法识别设备
         assertTrue(shareService.getForm(verifySurvey(limitSurvey, null), USER_AGENT, IdUtil.fastSimpleUUID())
                 .getElapsedDuration() < 60);
@@ -1522,11 +1558,11 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
                     .setCheckInCode("CK22222222").setCheckInTime(checkInTime));
         });
 
-        // 调用，并断言：返回核销凭证，不返回备注
+        // 调用，并断言：审核通过之前，不返回核销码与备注
         SurveyShareQueryAnswerRespVO result = shareService.getQueryAnswerList(verifyQuery(), buildQueryReqVO("芋艿"), ip).get(0);
         assertEquals(SurveyAnswerAuditStatusEnum.PENDING.getStatus(), result.getAuditStatus());
         assertNull(result.getReviewRemark());
-        assertEquals("CK22222222", result.getCheckInCode());
+        assertNull(result.getCheckInCode());
         assertEquals(checkInTime, result.getCheckInTime());
 
         // mock 数据：审核通过
@@ -1535,10 +1571,20 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
                     .setAuditStatus(SurveyAnswerAuditStatusEnum.APPROVED.getStatus()));
         });
 
-        // 调用，并断言：返回审核意见
+        // 调用，并断言：返回审核意见与核销码
         result = shareService.getQueryAnswerList(verifyQuery(), buildQueryReqVO("芋艿"), ip).get(0);
         assertEquals(SurveyAnswerAuditStatusEnum.APPROVED.getStatus(), result.getAuditStatus());
         assertEquals("材料齐全", result.getReviewRemark());
+        assertEquals("CK22222222", result.getCheckInCode());
+
+        // mock 数据：审核不通过
+        TenantUtils.execute(TENANT_ID, () -> {
+            answerMapper.updateById(new SurveyAnswerDO().setId(queryAnswer.getId())
+                    .setAuditStatus(SurveyAnswerAuditStatusEnum.REJECTED.getStatus()));
+        });
+
+        // 调用，并断言：不返回核销码
+        assertNull(shareService.getQueryAnswerList(verifyQuery(), buildQueryReqVO("芋艿"), ip).get(0).getCheckInCode());
     }
 
     @Test
@@ -1939,6 +1985,141 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(10, dbAnswer.getTotalScore().intValue());
         assertEquals(1, getUsedCount(quotaA));
         assertEquals(0, getUsedCount(quotaB));
+    }
+
+    @Test
+    public void testUpdateQueryAnswer_audit() {
+        // mock 数据：已审核通过，但没有开启审核
+        createShareQuery();
+        updateAudit(false, SurveyAnswerAuditStatusEnum.APPROVED);
+
+        // 调用
+        shareService.updateQueryAnswer(verifyQuery(), buildUpdateReqVO("q_radio", choice("a")), ip);
+        // 断言：保留审核结论
+        assertEquals(SurveyAnswerAuditStatusEnum.APPROVED.getStatus(), getAnswer().getAuditStatus());
+        assertEquals("审核意见", getAnswer().getReviewRemark());
+
+        for (SurveyAnswerAuditStatusEnum status : Arrays.asList(SurveyAnswerAuditStatusEnum.APPROVED, SurveyAnswerAuditStatusEnum.REJECTED)) {
+            // mock 数据：开启审核
+            updateAudit(true, status);
+
+            // 调用
+            shareService.updateQueryAnswer(verifyQuery(), buildUpdateReqVO("q_radio", choice("b")), ip);
+            // 断言：重新等待审核，并清空审核意见
+            assertEquals(SurveyAnswerAuditStatusEnum.PENDING.getStatus(), getAnswer().getAuditStatus());
+            assertNull(getAnswer().getReviewRemark());
+        }
+    }
+
+    private void updateAudit(boolean auditEnabled, SurveyAnswerAuditStatusEnum auditStatus) {
+        TenantUtils.execute(TENANT_ID, () -> {
+            surveyMapper.updateById(new SurveyDO().setId(querySurvey.getId())
+                    .setCollect(new SurveyDO.Collect().setAuditEnabled(auditEnabled)));
+            answerMapper.updateById(new SurveyAnswerDO().setId(queryAnswer.getId())
+                    .setAuditStatus(auditStatus.getStatus()).setReviewRemark("审核意见"));
+        });
+    }
+
+    @Test
+    public void testQueryAnswer_crossQuota() {
+        // mock 数据：「选择 + 性别」的组合「甲 + 女」已满，答卷选了乙 + 女
+        createShareQuery();
+        when(versionService.getSchema(any(), any())).thenAnswer(invocation -> {
+            SurveySchema schema = buildSchema();
+            schema.getQuestions().add(question("q_sex", "radio", "性别").setOptions(Arrays.asList(option("m", "男"), option("f", "女"))));
+            return schema;
+        });
+        TenantUtils.execute(TENANT_ID, () -> {
+            optionQuotaMapper.insert(buildQuota(querySurvey.getId(), SurveySlotKeyUtils.cross("q_radio", "q_sex", "a", "f"), 1, 1));
+            answerMapper.updateById(new SurveyAnswerDO().setId(queryAnswer.getId())
+                    .setAnswers(map("q_radio", choice("b"), "q_name", "芋艿", "q_sex", choice("f"))));
+        });
+
+        // 调用，并断言：性别不可见时不返回；只读或可修改时返回
+        for (int permission = 0; permission <= 2; permission++) {
+            updateShareQuery(true, map2("q_name", 1, "q_radio", 2, "q_sex", permission), "q_name");
+            assertEquals(permission == 0 ? 2 : 3, shareService.getQueryAnswer(verifyQuery(),
+                    buildAnswerReqVO(queryAnswer.getId()), ip).getQuotas().size());
+        }
+
+        // 调用，并断言：两道题都只读时不返回
+        updateShareQuery(true, map2("q_name", 1, "q_radio", 1, "q_sex", 1, "q_secret", 2), "q_name");
+        assertTrue(shareService.getQueryAnswer(verifyQuery(), buildAnswerReqVO(queryAnswer.getId()), ip).getQuotas().isEmpty());
+
+        // mock 数据：性别不可见
+        updateShareQuery(true, map2("q_name", 1, "q_radio", 2), "q_name");
+
+        // 调用，并断言异常：提示中不包含不可见题目的选项
+        assertServiceException(() -> shareService.updateQueryAnswer(verifyQuery(), buildUpdateReqVO("q_radio", choice("a")), ip),
+                SHARE_QUERY_QUOTA_CROSS_FULL);
+    }
+
+    @Test
+    public void testUpdateQueryAnswer_oldError() {
+        // mock 数据：自动交卷时，不可见的内部备注、可修改的补充说明都是必填，但没有填写
+        createShareQuery();
+        when(versionService.getSchema(any(), any())).thenAnswer(invocation -> {
+            SurveySchema schema = buildSchema();
+            getQuestion(schema, "q_secret").setRequired(true);
+            getQuestion(schema, "q_extra").setRequired(true);
+            return schema;
+        });
+        TenantUtils.execute(TENANT_ID, () -> {
+            answerMapper.updateById(new SurveyAnswerDO().setId(queryAnswer.getId())
+                    .setAnswers(map("q_radio", choice("b"), "q_name", "芋艿")));
+        });
+
+        // 调用，并断言异常：修改后才显示的补充说明必填，属于新产生的错误
+        assertServiceException(() -> shareService.updateQueryAnswer(verifyQuery(), buildUpdateReqVO("q_radio", choice("a")), ip),
+                SHARE_QUERY_VERSION_CHANGED);
+
+        // mock 数据：补充说明可修改
+        updateShareQuery(true, map2("q_name", 1, "q_radio", 2, "q_extra", 2), "q_name");
+
+        // 调用，并断言异常：本次修改的题目仍然校验
+        ServiceException exception = assertThrows(ServiceException.class, () -> shareService.updateQueryAnswer(
+                verifyQuery(), buildUpdateReqVO("q_radio", choice("a"), "q_extra", ""), ip));
+        // 断言
+        assertEquals(ANSWER_INVALID.getCode(), exception.getCode());
+
+        // 调用：内部备注在修改前就没有填写，不影响保存
+        shareService.updateQueryAnswer(verifyQuery(), buildUpdateReqVO("q_radio", choice("a"), "q_extra", "补充"), ip);
+        // 断言
+        assertEquals("补充", getAnswer().getAnswers().get("q_extra"));
+    }
+
+    @Test
+    public void testQueryAnswer_randomDraw() {
+        // mock 数据：抽中了补充说明，但自动交卷时没有填写；内部备注没有抽中
+        createShareQuery();
+        when(versionService.getSchema(any(), any())).thenAnswer(invocation -> {
+            SurveySchema schema = buildSchema();
+            schema.getLogicRules().clear();
+            schema.getStyle().setRandomDrawEnabled(true).setRandomDrawCount(1).setFixedQuestionKeys(Arrays.asList("q_radio", "q_name"));
+            return schema;
+        });
+        updateShareQuery(true, map2("q_name", 1, "q_radio", 2, "q_extra", 2, "q_secret", 2), "q_name");
+        TenantUtils.execute(TENANT_ID, () -> {
+            answerMapper.updateById(new SurveyAnswerDO().setId(queryAnswer.getId())
+                    .setAnswers(map("q_radio", choice("b"), "q_name", "芋艿"))
+                    .setDrawnQuestionKeys(Arrays.asList("q_radio", "q_extra", "q_name")));
+        });
+
+        // 调用，并断言：展示抽中但没有填写的题目
+        List<String> questionKeys = Arrays.asList("q_radio", "q_extra", "q_name");
+        assertEquals(questionKeys, convertList(shareService.getQueryAnswerList(verifyQuery(), buildQueryReqVO("芋艿"), ip)
+                .get(0).getSchema().getQuestions(), SurveyQuestion::getKey));
+        assertEquals(questionKeys, convertList(shareService.getQueryAnswer(verifyQuery(), buildAnswerReqVO(queryAnswer.getId()), ip)
+                .getSchema().getQuestions(), SurveyQuestion::getKey));
+
+        // 调用，并断言异常：不能填写没有抽中的题目
+        assertServiceException(() -> shareService.updateQueryAnswer(verifyQuery(), buildUpdateReqVO("q_secret", "备注"), ip),
+                SHARE_QUERY_FIELD_FORBIDDEN);
+
+        // 调用：填写抽中的题目
+        shareService.updateQueryAnswer(verifyQuery(), buildUpdateReqVO("q_extra", "补充"), ip);
+        // 断言
+        assertEquals("补充", getAnswer().getAnswers().get("q_extra"));
     }
 
     @Test

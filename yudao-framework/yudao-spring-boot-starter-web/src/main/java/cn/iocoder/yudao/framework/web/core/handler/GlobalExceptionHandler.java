@@ -536,6 +536,12 @@ public class GlobalExceptionHandler {
             return CommonResult.error(NOT_IMPLEMENTED.getCode(),
                     "[IM 即时通讯 yudao-module-im - 表结构未导入][参考 https://doc.iocoder.cn/im/build/ 开启]");
         }
+        // 17. SURVEY 问卷系统
+        if (message.contains("survey_")) {
+            log.error("[SURVEY 问卷系统 yudao-module-survey - 表结构未导入][参考 https://doc.iocoder.cn/survey/build/ 开启]");
+            return CommonResult.error(NOT_IMPLEMENTED.getCode(),
+                    "[SURVEY 问卷系统 yudao-module-survey - 表结构未导入][参考 https://doc.iocoder.cn/survey/build/ 开启]");
+        }
         return null;
     }
 

@@ -368,7 +368,7 @@ public class SurveyOptionSourceServiceImplTest extends BaseRedisUnitTest {
         assertEquals(Arrays.asList("北京", "广州"), convertList(options, SurveyOption::getLabel));
         assertEquals("天河", options.get(1).getChildren().get(0).getLabel());
 
-        // 断言：缓存没有被历史选项污染
+        // 调用，并断言：缓存没有被历史选项污染
         options = optionSourceService.resolveSchemaOptions(schema).getQuestions().get(0).getOptions();
         assertEquals(1, options.size());
         assertEquals(1, options.get(0).getChildren().size());

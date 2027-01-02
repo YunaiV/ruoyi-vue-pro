@@ -78,7 +78,7 @@ public class SurveyRandomDrawUtils {
     }
 
     /**
-     * 根据答案推断抽中的题目：固定题，以及已作答的随机池题目；答卷不保存抽题结果，用于修改、补录与导入
+     * 根据答案推断抽中的题目：固定题，以及已作答的随机池题目；用于补录、导入，以及没有保存抽题结果的历史答卷
      *
      * @param schema 问卷内容
      * @param answersList 修改前、修改后的答案
@@ -111,7 +111,23 @@ public class SurveyRandomDrawUtils {
     }
 
     /**
-     * 构建一份已有答卷对应的问卷内容；没有开启抽题时返回原内容
+     * 构建一份已有答卷对应的问卷内容，优先使用答卷保存的抽题结果；没有开启抽题时返回原内容
+     *
+     * @param schema 问卷内容，不会被修改
+     * @param drawnKeys 答卷保存的抽题结果；为空时按答案推断
+     * @param answersList 修改前、修改后的答案，参见 {@link #inferDrawnKeys(SurveySchema, Collection)}
+     * @return 问卷内容
+     */
+    public static SurveySchema buildAnswerSchema(SurveySchema schema, Collection<String> drawnKeys,
+                                                 Collection<Map<String, Object>> answersList) {
+        if (!isEnabled(schema) || CollUtil.isEmpty(drawnKeys)) {
+            return buildAnswerSchema(schema, answersList);
+        }
+        return buildDrawnSchema(schema, drawnKeys);
+    }
+
+    /**
+     * 构建一份没有保存抽题结果的答卷对应的问卷内容；没有开启抽题时返回原内容
      *
      * @param schema 问卷内容，不会被修改
      * @param answersList 修改前、修改后的答案，参见 {@link #inferDrawnKeys(SurveySchema, Collection)}

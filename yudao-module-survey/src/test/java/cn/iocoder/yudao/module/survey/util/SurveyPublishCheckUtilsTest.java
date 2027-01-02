@@ -303,6 +303,7 @@ public class SurveyPublishCheckUtilsTest {
         SurveyStyleConfig style = new SurveyStyleConfig().setRandomDrawEnabled(true).setRandomDrawCount(2)
                 .setFixedQuestionKeys(Collections.singletonList("q_1"));
         survey.getContent().setStyle(style);
+
         // 调用，并断言
         assertTrue(checkStructure(survey).isEmpty());
 

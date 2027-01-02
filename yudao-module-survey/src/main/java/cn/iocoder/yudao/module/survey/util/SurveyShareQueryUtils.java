@@ -63,7 +63,6 @@ public class SurveyShareQueryUtils {
      * 公式中引用的题目 Key
      */
     private static final String FORMULA_KEY_REGEX = "\\{\\s*([a-zA-Z][a-zA-Z0-9_]*)";
-    // TODO DONE @AI：变量；其它类似的也检查下噢；agents md 里加下；已补充 Javadoc 注释，并排查补齐模块内同类常量与成员变量，规范见 BE-JAVA-021
     /**
      * 公式题的属性名：计算公式
      */
@@ -188,14 +187,17 @@ public class SurveyShareQueryUtils {
     /**
      * 校验修改后的答案；提前甄别、未修改的题目出错，说明修改触发了隐藏的逻辑，此时不能提示题目内容
      *
+     * 未修改的题目在修改前就有相同的错误时放行，例如限时、切屏自动提交时没有填写的必填题
+     *
      * @param schema 答卷所属版本的问卷内容
-     * @param result 逻辑计算结果
+     * @param result 修改后的逻辑计算结果
+     * @param oldAnswers 修改前的答案
      * @param answers 修改后的答案
      * @param updateKeys 本次修改的题目 Key
      * @param visibleKeys 可见的题目 Key
      */
-    public static void validateAnswers(SurveySchema schema, SurveyEvaluateResult result, Map<String, Object> answers,
-                                       Set<String> updateKeys, Set<String> visibleKeys) {
+    public static void validateAnswers(SurveySchema schema, SurveyEvaluateResult result, Map<String, Object> oldAnswers,
+                                       Map<String, Object> answers, Set<String> updateKeys, Set<String> visibleKeys) {
         if (SurveyLogicEngine.FINISH_SCREEN.equals(result.getFinish())) {
             throw exception(SHARE_QUERY_VERSION_CHANGED);
         }
@@ -203,8 +205,14 @@ public class SurveyShareQueryUtils {
         if (CollUtil.isEmpty(errors)) {
             return;
         }
-        if (anyMatch(errors, error -> !updateKeys.contains(error.getQuestionKey()))) {
+        Set<List<String>> oldErrorKeys = convertSet(SurveyAnswerEngine.validate(schema,
+                SurveyLogicEngine.evaluate(schema, oldAnswers), oldAnswers), SurveyShareQueryUtils::getErrorKey);
+        if (anyMatch(errors, error -> !updateKeys.contains(error.getQuestionKey())
+                && !oldErrorKeys.contains(getErrorKey(error)))) {
             throw exception(SHARE_QUERY_VERSION_CHANGED);
+        }
+        if (!anyMatch(errors, error -> updateKeys.contains(error.getQuestionKey()))) {
+            return;
         }
         // 标题可能引用不可见题目的答案，因此只用可见的内容重新生成提示
         SurveySchema visibleSchema = buildVisibleSchema(schema, visibleKeys);
@@ -213,6 +221,13 @@ public class SurveyShareQueryUtils {
                         SurveyLogicEngine.evaluate(visibleSchema, visibleAnswers), visibleAnswers),
                 item -> updateKeys.contains(item.getQuestionKey()));
         throw exception(ANSWER_INVALID, error != null ? error.getMessage() : "答案不符合要求，请检查后重试");
+    }
+
+    /**
+     * 获得校验错误的位置与编码，用于判断修改前后是否为同一个错误
+     */
+    private static List<String> getErrorKey(SurveyAnswerError error) {
+        return Arrays.asList(error.getQuestionKey(), error.getRowKey(), error.getColumnKey(), error.getCode());
     }
 
     /**

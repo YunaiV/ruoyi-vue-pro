@@ -1925,6 +1925,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertServiceException(() -> surveyService.uploadWordTemplate(surveyId,
                         buildWordFile("a.docx", Arrays.copyOf(content, 5 * 1024 * 1024 + 1)), OWNER_ID),
                 WORD_TEMPLATE_INVALID, "文件不能超过 5 MB");
+
         // 调用，并断言异常：内容不是压缩包、压缩包损坏
         assertServiceException(() -> surveyService.uploadWordTemplate(surveyId, buildWordFile("a.docx", "text".getBytes()), OWNER_ID),
                 SHARE_UPLOAD_INVALID, "文件内容与类型不匹配");
@@ -1964,6 +1965,7 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // mock 数据：匿名
         surveyMapper.updateById(new SurveyDO().setId(survey.getId()).setAnonymous(true));
+
         // 调用，并断言：不含身份类占位符
         text = getWordPrintSampleText(survey.getId());
         assertFalse(text.contains("{{userName}}"));
@@ -2163,8 +2165,8 @@ public class SurveyServiceImplTest extends BaseDbAndRedisUnitTest {
         assertCollectViolation(new SurveyDO.Collect().setWechatLimitPeriod(1), limitMessage);
         assertCollectViolation(new SurveyDO.Collect().setWechatLimitPeriod(1).setWechatLimitCount(0), "微信号限次次数最小值为 1");
         assertCollectViolation(new SurveyDO.Collect().setWechatLimitPeriod(1).setWechatLimitCount(1001), "微信号限次次数最大值为 1000");
-        assertCollectViolation(new SurveyDO.Collect().setWechatShareTitle("a".repeat(101)), "微信分享标题长度不能超过 100 个字符");
-        assertCollectViolation(new SurveyDO.Collect().setWechatShareDesc("a".repeat(201)), "微信分享描述长度不能超过 200 个字符");
+        assertCollectViolation(new SurveyDO.Collect().setWechatShareTitle(StrUtil.repeat('a', 101)), "微信分享标题长度不能超过 100 个字符");
+        assertCollectViolation(new SurveyDO.Collect().setWechatShareDesc(StrUtil.repeat('a', 201)), "微信分享描述长度不能超过 200 个字符");
 
         // mock 数据：已发布，并已回收 5 份答卷
         createSettingSurvey();
