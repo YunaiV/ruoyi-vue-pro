@@ -281,7 +281,7 @@ public class CollectionUtils {
     }
 
     public static <T, K, V> Map<K, List<V>> convertMultiMap(Collection<T> from, Function<T, K> keyFunc, Function<T, V> valueFunc) {
-        return convertMultiMap(from, keyFunc, valueFunc, HashMap::new);
+        return convertMultiMap(from, keyFunc, valueFunc, HashMap<K, List<V>>::new);
     }
 
     public static <T, K, V> Map<K, List<V>> convertMultiMap(Collection<T> from, Function<T, K> keyFunc,

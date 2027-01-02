@@ -811,14 +811,14 @@ public class AjShareServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testDelayShare_reportNotExists_shareNotExists() {
         // mock 数据：分享对应的报表不存在（从没有过）
-        AjShareDO orphan = insertShare(shareMapper, "orphan", "ghost", null, LocalDateTime.now().plusDays(1), "seed");
+        AjShareDO orphan = insertShare(shareMapper, "orphan", "ghost", null, LocalDateTime.now().plusDays(1).withNano(0), "seed");
         // mock 数据：报表被直接逻辑删除，分享记录还在（没有走报表 Service 的连带撤销）
         AjReportDO raw = insertReport(reportMapper, "raw", SCREEN);
-        AjShareDO rawShare = insertShare(shareMapper, "rawshare", "raw", null, LocalDateTime.now().plusDays(1), "seed");
+        AjShareDO rawShare = insertShare(shareMapper, "rawshare", "raw", null, LocalDateTime.now().plusDays(1).withNano(0), "seed");
         reportMapper.deleteById(raw.getId());
         // mock 数据：通过报表 Service 删除：分享一并撤销
         AjReportDO viaService = insertReport(reportMapper, "svc", SCREEN);
-        AjShareDO svcShare = insertShare(shareMapper, "svcshare", "svc", null, LocalDateTime.now().plusDays(1), "seed");
+        AjShareDO svcShare = insertShare(shareMapper, "svcshare", "svc", null, LocalDateTime.now().plusDays(1).withNano(0), "seed");
         reportService.deleteReport(viaService.getId(), ALL_TYPES);
 
         // 调用，并断言异常：报表不存在、已删除，统一按「分享不存在」处理；不改分享的过期时间

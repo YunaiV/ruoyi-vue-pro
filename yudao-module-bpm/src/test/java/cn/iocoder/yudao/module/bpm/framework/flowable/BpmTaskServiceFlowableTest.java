@@ -1729,12 +1729,17 @@ public class BpmTaskServiceFlowableTest extends BaseFlowableUnitTest {
      */
     private String startRevisionProcessInstance(BpmModelFormTypeEnum formType, Set<Long> task1UserIds, Set<Long> task2UserIds) {
         deploy("bpmn/revision-approve.bpmn20.xml");
-        when(taskCandidateInvoker.calculateUsersByTask(any())).thenAnswer(invocation ->
-                switch (((DelegateExecution) invocation.getArgument(0)).getCurrentActivityId()) {
-                    case "task1" -> task1UserIds;
-                    case "task2" -> task2UserIds;
-                    default -> ImmutableSet.of(1L);
-                });
+        when(taskCandidateInvoker.calculateUsersByTask(any())).thenAnswer(invocation -> {
+            DelegateExecution execution = invocation.getArgument(0);
+            switch (execution.getCurrentActivityId()) {
+                case "task1":
+                    return task1UserIds;
+                case "task2":
+                    return task2UserIds;
+                default:
+                    return ImmutableSet.of(1L);
+            }
+        });
         doAnswer(invocation -> new BpmProcessDefinitionInfoDO().setProcessDefinitionId(invocation.getArgument(0))
                 .setModelType(BpmModelTypeEnum.BPMN.getType()).setFormType(formType.getType())
                 .setFormFields(ListUtil.of("{\"type\":\"input\",\"field\":\"amount\",\"title\":\"金额\"}",

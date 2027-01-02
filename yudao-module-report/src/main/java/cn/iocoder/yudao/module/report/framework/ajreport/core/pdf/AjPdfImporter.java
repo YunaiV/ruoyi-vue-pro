@@ -175,9 +175,10 @@ public final class AjPdfImporter {
         if (rotate == null) {
             return 0d;
         }
-        if (!(rotate instanceof COSNumber number)) {
+        if (!(rotate instanceof COSNumber)) {
             return null;
         }
+        COSNumber number = (COSNumber) rotate;
         return (numberValue(number) % 360 + 360) % 360;
     }
 
@@ -215,15 +216,17 @@ public final class AjPdfImporter {
      * @return x、y、宽、高；不是 4 个数字的数组时为 null
      */
     private static double[] readBox(COSBase base) {
-        if (!(base instanceof COSArray array) || array.size() != 4) {
+        if (!(base instanceof COSArray) || ((COSArray) base).size() != 4) {
             return null;
         }
+        COSArray array = (COSArray) base;
         double[] values = new double[4];
         for (int i = 0; i < 4; i++) {
-            if (!(array.getObject(i) instanceof COSNumber number)) {
+            COSBase value = array.getObject(i);
+            if (!(value instanceof COSNumber)) {
                 return null;
             }
-            values[i] = numberValue(number);
+            values[i] = numberValue((COSNumber) value);
         }
         return new double[]{values[0], values[1], values[2] - values[0], values[3] - values[1]};
     }
@@ -233,9 +236,10 @@ public final class AjPdfImporter {
      * 与 600 的差超过 0.01），但会保留解析时的原始文本，writePDF 原样写出，按它解析为双精度，解析不了时退回单精度值
      */
     private static double numberValue(COSNumber number) {
-        if (!(number instanceof COSFloat decimal)) {
+        if (!(number instanceof COSFloat)) {
             return number.longValue();
         }
+        COSFloat decimal = (COSFloat) number;
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try {
             decimal.writePDF(out);
