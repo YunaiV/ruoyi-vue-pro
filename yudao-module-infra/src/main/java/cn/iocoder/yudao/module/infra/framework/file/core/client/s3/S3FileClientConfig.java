@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.infra.framework.file.core.client.s3;
 
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.http.HttpUtil;
+import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.FileClientConfig;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
@@ -108,6 +110,30 @@ public class S3FileClientConfig implements FileClientConfig {
      * 8. RustFS：需与服务端的 RUSTFS_REGION 一致，默认 us-east-1；不填写时，也使用 us-east-1
      */
     private String region;
+
+    /**
+     * 基于 bucket + endpoint 构建访问的 Domain 地址
+     *
+     * @return Domain 地址
+     */
+    public String resolveDomain() {
+        if (StrUtil.isNotEmpty(domain)) {
+            return domain;
+        }
+        // 如果已经是 http 或者 https，则不进行拼接.主要适配 MinIO、RustFS
+        if (HttpUtil.isHttp(endpoint) || HttpUtil.isHttps(endpoint)) {
+            return StrUtil.format("{}/{}", endpoint, bucket);
+        }
+        // 阿里云、腾讯云、华为云都适合。七牛云比较特殊，必须有自定义域名
+        return StrUtil.format("https://{}.{}", bucket, endpoint);
+    }
+
+    /**
+     * 使用原始对象名构造持久化地址，不包含临时签名。
+     */
+    public String buildFileUrl(String path) {
+        return resolveDomain() + "/" + HttpUtils.encodeUrlPath(path);
+    }
 
     @SuppressWarnings("RedundantIfStatement")
     @AssertTrue(message = "domain 不能为空")

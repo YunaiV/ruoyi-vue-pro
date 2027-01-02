@@ -52,6 +52,14 @@ public class FileConfigController {
         return success(true);
     }
 
+    @PutMapping("/rebuild-urls")
+    @Operation(summary = "按当前 S3 配置重建历史文件地址，返回更新条数")
+    @Parameter(name = "id", description = "文件配置编号", required = true)
+    @PreAuthorize("@ss.hasPermission('infra:file-config:update')")
+    public CommonResult<Long> rebuildFileUrls(@RequestParam("id") Long id) {
+        return success(fileConfigService.rebuildFileUrls(id));
+    }
+
     @PutMapping("/update-master")
     @Operation(summary = "更新文件配置为 Master")
     @PreAuthorize("@ss.hasPermission('infra:file-config:update')")

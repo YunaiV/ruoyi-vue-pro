@@ -9,9 +9,13 @@ import cn.iocoder.yudao.framework.test.core.util.AssertUtils;
 import cn.iocoder.yudao.module.infra.controller.admin.file.vo.file.FileCreateReqVO;
 import cn.iocoder.yudao.module.infra.controller.admin.file.vo.file.FilePageReqVO;
 import cn.iocoder.yudao.module.infra.controller.admin.file.vo.file.FilePresignedUrlRespVO;
+import cn.iocoder.yudao.module.infra.dal.dataobject.file.FileConfigDO;
 import cn.iocoder.yudao.module.infra.dal.dataobject.file.FileDO;
+import cn.iocoder.yudao.module.infra.dal.mysql.file.FileConfigMapper;
 import cn.iocoder.yudao.module.infra.dal.mysql.file.FileMapper;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.FileClient;
+import cn.iocoder.yudao.module.infra.framework.file.core.client.s3.S3FileClientConfig;
+import cn.iocoder.yudao.module.infra.framework.file.core.enums.FileStorageEnum;
 import jakarta.annotation.Resource;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validation;
@@ -61,6 +65,8 @@ public class FileServiceImplTest extends BaseDbUnitTest {
 
     @Resource
     private FileMapper fileMapper;
+    @Resource
+    private FileConfigMapper fileConfigMapper;
 
     @MockitoBean
     private FileConfigService fileConfigService;
@@ -70,6 +76,38 @@ public class FileServiceImplTest extends BaseDbUnitTest {
         FileServiceImpl.PATH_PREFIX_DATE_ENABLE = true;
         FileServiceImpl.PATH_SUFFIX_TIMESTAMP_ENABLE = true;
         FileServiceImpl.PATH_SUFFIX_AS_DIRECTORY = true;
+    }
+
+    @Test
+    public void testGetFilePage_useCurrentS3Domain() {
+        S3FileClientConfig s3 = new S3FileClientConfig().setEndpoint("oss.example.com").setBucket("new");
+        assertEquals("https://new.oss.example.com/a.jpg", s3.buildFileUrl("a.jpg"));
+        FileConfigDO config = new FileConfigDO().setStorage(FileStorageEnum.S3.getStorage())
+                .setName("S3").setMaster(false).setConfig(s3.setDomain("https://cdn.example.com"));
+        fileConfigMapper.insert(config);
+        fileMapper.insert(new FileDO().setConfigId(config.getId()).setPath("a.jpg")
+                .setUrl("https://old.example.com/a.jpg").setSize(1L));
+
+        PageResult<FileDO> page = fileService.getFilePage(new FilePageReqVO());
+        assertEquals("https://cdn.example.com/a.jpg", page.getList().get(0).getUrl());
+        verifyNoInteractions(fileConfigService);
+    }
+
+    @Test
+    public void testGetFilePage_signPrivateS3Url() {
+        FileConfigDO config = new FileConfigDO().setStorage(FileStorageEnum.S3.getStorage())
+                .setName("S3").setMaster(false).setConfig(new S3FileClientConfig().setEnablePublicAccess(false));
+        fileConfigMapper.insert(config);
+        FileDO file = new FileDO().setConfigId(config.getId()).setPath("dir/a.jpg")
+                .setUrl("https://old.example.com/dir/a.jpg").setSize(1L);
+        fileMapper.insert(file);
+        FileClient client = mock(FileClient.class);
+        when(fileConfigService.getFileClient(config.getId())).thenReturn(client);
+        when(client.presignGetUrl(file.getPath(), null)).thenReturn("signed-url");
+
+        PageResult<FileDO> page = fileService.getFilePage(new FilePageReqVO());
+        assertEquals("signed-url", page.getList().get(0).getUrl());
+        assertEquals(file.getUrl(), fileMapper.selectById(file.getId()).getUrl());
     }
 
     @Test

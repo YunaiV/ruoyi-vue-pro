@@ -71,7 +71,7 @@ public class S3FileClient extends AbstractFileClient<S3FileClientConfig> {
     protected void doInit() {
         // 补全 domain
         if (StrUtil.isEmpty(config.getDomain())) {
-            config.setDomain(buildDomain());
+            config.setDomain(config.resolveDomain());
         }
         // 初始化 S3 客户端
         // 优先级：配置的 region > 从 endpoint 解析的 region > 默认值 us-east-1
@@ -214,7 +214,7 @@ public class S3FileClient extends AbstractFileClient<S3FileClientConfig> {
         // 2.1 情况一：公开访问：无需签名
         // 考虑到老版本的兼容，所以必须是 config.getEnablePublicAccess() 为 false 时，才进行签名
         if (!BooleanUtil.isFalse(config.getEnablePublicAccess())) {
-            return config.getDomain() + "/" + HttpUtils.encodeUrlPath(path);
+            return config.buildFileUrl(path);
         }
 
         // 2.2 情况二：私有访问：生成 GET 预签名 URL
@@ -230,20 +230,6 @@ public class S3FileClient extends AbstractFileClient<S3FileClientConfig> {
                         .responseContentDisposition(contentDisposition)).build())
                 .url();
         return signedUrl.toString();
-    }
-
-    /**
-     * 基于 bucket + endpoint 构建访问的 Domain 地址
-     *
-     * @return Domain 地址
-     */
-    private String buildDomain() {
-        // 如果已经是 http 或者 https，则不进行拼接.主要适配 MinIO、RustFS
-        if (HttpUtil.isHttp(config.getEndpoint()) || HttpUtil.isHttps(config.getEndpoint())) {
-            return StrUtil.format("{}/{}", config.getEndpoint(), config.getBucket());
-        }
-        // 阿里云、腾讯云、华为云都适合。七牛云比较特殊，必须有自定义域名
-        return StrUtil.format("https://{}.{}", config.getBucket(), config.getEndpoint());
     }
 
     /**
@@ -273,7 +259,7 @@ public class S3FileClient extends AbstractFileClient<S3FileClientConfig> {
         }
         // 补全 domain
         if (StrUtil.isEmpty(config.getDomain())) {
-            config.setDomain(buildDomain());
+            config.setDomain(config.resolveDomain());
         }
 
         if (Boolean.TRUE.equals(config.getEnablePathStyleAccess())) {

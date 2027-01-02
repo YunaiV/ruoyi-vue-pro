@@ -10,12 +10,15 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.infra.controller.admin.file.vo.config.FileConfigPageReqVO;
 import cn.iocoder.yudao.module.infra.controller.admin.file.vo.config.FileConfigSaveReqVO;
 import cn.iocoder.yudao.module.infra.dal.dataobject.file.FileConfigDO;
+import cn.iocoder.yudao.module.infra.dal.dataobject.file.FileDO;
 import cn.iocoder.yudao.module.infra.dal.mysql.file.FileConfigMapper;
+import cn.iocoder.yudao.module.infra.dal.mysql.file.FileMapper;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.FileClient;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.FileClientConfig;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.FileClientFactory;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.local.LocalFileClient;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.local.LocalFileClientConfig;
+import cn.iocoder.yudao.module.infra.framework.file.core.client.s3.S3FileClientConfig;
 import cn.iocoder.yudao.module.infra.framework.file.core.enums.FileStorageEnum;
 import jakarta.annotation.Resource;
 import jakarta.validation.Validator;
@@ -27,6 +30,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import static cn.hutool.core.util.RandomUtil.randomEle;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildTime;
@@ -36,6 +40,7 @@ import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_CONFIG_DELETE_FAIL_MASTER;
 import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_CONFIG_NOT_EXISTS;
+import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_CONFIG_REBUILD_NOT_SUPPORTED;
 import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_CONFIG_STORAGE_INVALID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.eq;
@@ -54,6 +59,8 @@ public class FileConfigServiceImplTest extends BaseDbUnitTest {
 
     @Resource
     private FileConfigMapper fileConfigMapper;
+    @Resource
+    private FileMapper fileMapper;
 
     @MockitoBean
     private Validator validator;
@@ -81,6 +88,53 @@ public class FileConfigServiceImplTest extends BaseDbUnitTest {
         assertEquals("https://www.iocoder.cn", ((LocalFileClientConfig) fileConfig.getConfig()).getDomain());
         // 验证 cache
         assertNull(fileConfigService.getClientCache().getIfPresent(fileConfigId));
+    }
+
+    @Test
+    public void testUpdateFileConfig_rebuildS3FileUrls() {
+        S3FileClientConfig old = new S3FileClientConfig().setEndpoint("https://old.example.com").setBucket("old");
+        FileConfigDO config = randomPojo(FileConfigDO.class, o -> o.setId(null)
+                .setStorage(FileStorageEnum.S3.getStorage()).setConfig(old));
+        fileConfigMapper.insert(config);
+        String path = "dir/a b%+中文.jpg";
+        FileDO file = new FileDO().setConfigId(config.getId()).setPath(path).setSize(1L)
+                .setUrl("https://old.example.com/old/obsolete?signature=expired");
+        // 跨过首批 500 条，验证游标能处理下一批文件
+        fileMapper.insertBatch(IntStream.range(0, 500).mapToObj(i -> new FileDO().setConfigId(config.getId())
+                .setPath("dir/" + i).setUrl("https://old.example.com/old/dir/" + i).setSize(1L)).toList());
+        fileMapper.insert(file);
+        FileDO other = new FileDO().setConfigId(config.getId() + 1).setPath(path).setSize(1L).setUrl(file.getUrl());
+        fileMapper.insert(other);
+
+        FileConfigSaveReqVO req = new FileConfigSaveReqVO().setId(config.getId()).setName("S3")
+                .setStorage(FileStorageEnum.S3.getStorage()).setConfig(Map.of(
+                        "endpoint", "https://new.example.com", "bucket", "new",
+                        "enablePathStyleAccess", true, "enablePublicAccess", true,
+                        "accessKey", "test", "accessSecret", "test"));
+        fileConfigService.updateFileConfig(req);
+        FileDO updated = fileMapper.selectById(file.getId());
+        assertEquals("https://new.example.com/new/dir/a%20b%25+%E4%B8%AD%E6%96%87.jpg", updated.getUrl());
+        assertEquals(path, updated.getPath());
+        assertEquals("https://new.example.com/new/dir/0",
+                fileMapper.selectLatestByConfigIdAndPath(config.getId(), "dir/0").getUrl());
+        assertEquals(other.getUrl(), fileMapper.selectById(other.getId()).getUrl());
+
+        // 已迁移的旧数据可以显式重建，普通备注修改不改写地址
+        fileMapper.updateById(new FileDO().setId(file.getId()).setUrl(file.getUrl()));
+        fileConfigService.updateFileConfig(req.setRemark("remark"));
+        assertEquals(file.getUrl(), fileMapper.selectById(file.getId()).getUrl());
+        assertEquals(1L, fileConfigService.rebuildFileUrls(config.getId()));
+        assertEquals(0L, fileConfigService.rebuildFileUrls(config.getId()));
+        assertEquals(updated.getUrl(), fileMapper.selectById(file.getId()).getUrl());
+    }
+
+    @Test
+    public void testRebuildFileUrls_invalidConfig() {
+        assertServiceException(() -> fileConfigService.rebuildFileUrls(randomLongId()), FILE_CONFIG_NOT_EXISTS);
+        FileConfigDO local = randomPojo(FileConfigDO.class, o -> o.setStorage(FileStorageEnum.LOCAL.getStorage())
+                .setConfig(new LocalFileClientConfig().setBasePath("/yunai").setDomain("https://www.iocoder.cn")));
+        fileConfigMapper.insert(local);
+        assertServiceException(() -> fileConfigService.rebuildFileUrls(local.getId()), FILE_CONFIG_REBUILD_NOT_SUPPORTED);
     }
 
     @Test

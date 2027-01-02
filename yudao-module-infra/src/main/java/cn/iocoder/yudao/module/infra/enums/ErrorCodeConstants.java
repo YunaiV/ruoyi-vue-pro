@@ -62,6 +62,7 @@ public interface ErrorCodeConstants {
     ErrorCode FILE_CONFIG_NOT_EXISTS = new ErrorCode(1_001_006_000, "文件配置不存在");
     ErrorCode FILE_CONFIG_DELETE_FAIL_MASTER = new ErrorCode(1_001_006_001, "该文件配置不允许删除，原因：它是主配置，删除会导致无法上传文件");
     ErrorCode FILE_CONFIG_STORAGE_INVALID = new ErrorCode(1_001_006_002, "文件配置的存储器({})不合法，存储器不允许修改，请删除后重新创建");
+    ErrorCode FILE_CONFIG_REBUILD_NOT_SUPPORTED = new ErrorCode(1_001_006_003, "仅 S3 存储配置支持重建文件地址");
 
     // ========== 数据源配置 1-001-007-000 ==========
     ErrorCode DATA_SOURCE_CONFIG_NOT_EXISTS = new ErrorCode(1_001_007_000, "数据源配置不存在");

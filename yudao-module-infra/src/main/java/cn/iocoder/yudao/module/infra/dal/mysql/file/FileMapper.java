@@ -7,6 +7,8 @@ import cn.iocoder.yudao.module.infra.controller.admin.file.vo.file.FilePageReqVO
 import cn.iocoder.yudao.module.infra.dal.dataobject.file.FileDO;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.util.List;
+
 /**
  * 文件 Mapper
  *
@@ -21,6 +23,14 @@ public interface FileMapper extends BaseMapperX<FileDO> {
                 .likeIfPresent(FileDO::getType, reqVO.getType())
                 .betweenIfPresent(FileDO::getCreateTime, reqVO.getCreateTime())
                 .orderByDesc(FileDO::getId));
+    }
+
+    default List<FileDO> selectUrlBatch(Long configId, Long afterId, int limit) {
+        return selectListLimitN(new LambdaQueryWrapperX<FileDO>()
+                .select(FileDO::getId, FileDO::getPath, FileDO::getUrl)
+                .eq(FileDO::getConfigId, configId)
+                .gt(afterId != null, FileDO::getId, afterId)
+                .orderByAsc(FileDO::getId), limit);
     }
 
     default FileDO selectLatestByConfigIdAndPath(Long configId, String path) {
