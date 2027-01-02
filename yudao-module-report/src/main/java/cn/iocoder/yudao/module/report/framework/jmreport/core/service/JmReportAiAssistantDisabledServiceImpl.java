@@ -26,6 +26,7 @@ public class JmReportAiAssistantDisabledServiceImpl implements IJimuAiAssistantS
         return false;
     }
 
+    @Override
     public JSONObject callAiService(String type, String content, String ddl, String extra) {
         throw new JimuReportException(DISABLED_MESSAGE);
     }

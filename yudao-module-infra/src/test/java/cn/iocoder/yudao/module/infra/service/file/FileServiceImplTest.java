@@ -250,7 +250,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
                 {"test.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>", "image/svg+xml"},
                 {"test.html", "<html><script>alert(1)</script></html>", "text/html"},
                 {"test.xml", "<?xml version=\"1.0\"?><root>test</root>", "application/xml"},
-                {"test.markdown", "# test\n\nhello", "text/x-web-markdown"},
+                {"test.markdown", "# test\n\nhello", "text/markdown"},
                 {"test.eml", "From: a@example.com\r\nTo: b@example.com\r\nSubject: test\r\n\r\nhello", "message/rfc822"}}) {
             // 准备参数
             String name = document[0];
