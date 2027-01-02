@@ -106,4 +106,12 @@ public interface SurveyTemplateService {
      */
     List<SurveyTemplateDO> getEnableTemplateList(Integer type, Integer limit);
 
+    /**
+     * 获得开启的模板使用的标签，已去重
+     *
+     * @param type 类型，为空时不限
+     * @return 标签列表，按使用次数倒序；次数相同时按标签排序
+     */
+    List<String> getEnableTemplateTagList(Integer type);
+
 }

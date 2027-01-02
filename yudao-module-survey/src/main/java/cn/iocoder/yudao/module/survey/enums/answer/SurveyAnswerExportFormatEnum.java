@@ -17,7 +17,8 @@ public enum SurveyAnswerExportFormatEnum implements ArrayValuable<String> {
 
     EXCEL("excel", "Excel"),
     CSV("csv", "CSV"),
-    ZIP("zip", "Excel + 附件压缩包");
+    ZIP("zip", "Excel + 附件压缩包"),
+    SPSS("spss", "SPSS（CSV + 语法脚本）");
 
     public static final String[] ARRAYS = Arrays.stream(values()).map(SurveyAnswerExportFormatEnum::getFormat).toArray(String[]::new);
 

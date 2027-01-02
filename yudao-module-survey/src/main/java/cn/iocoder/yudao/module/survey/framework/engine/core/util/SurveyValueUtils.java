@@ -301,6 +301,13 @@ public class SurveyValueUtils {
     }
 
     /**
+     * 判断题目是否在公开报表、公开投票结果中展示统计；未设置时展示，兼容历史问卷
+     */
+    public static boolean isStatEnabled(SurveyQuestion question) {
+        return !Boolean.FALSE.equals(question.getStatEnabled());
+    }
+
+    /**
      * 判断手机号题是否需要短信验证码校验
      */
     public static boolean isVerifySms(SurveyQuestion question) {

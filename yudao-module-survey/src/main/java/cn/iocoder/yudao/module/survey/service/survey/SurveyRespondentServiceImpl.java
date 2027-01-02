@@ -649,6 +649,17 @@ public class SurveyRespondentServiceImpl implements SurveyRespondentService {
     }
 
     @Override
+    public Map<Long, String> getWechatOpenidMap(Collection<Long> ids) {
+        if (CollUtil.isEmpty(ids)) {
+            return Collections.emptyMap();
+        }
+        return convertMap(filterList(respondentMapper.selectByIds(ids), respondent -> StrUtil.isNotEmpty(
+                        respondent.getExtKey()) && SurveyRespondentUtils.isWechatRespondent(respondent)),
+                SurveyRespondentDO::getId, respondent -> StrUtil.removePrefix(
+                        respondent.getExtKey(), SurveyRespondentUtils.WECHAT_KEY_PREFIX));
+    }
+
+    @Override
     public Long getAssignedRespondentCount(Long surveyId, Integer respondentType) {
         return respondentMapper.selectCountBySurveyIdAndType(surveyId, respondentType,
                 SurveyRespondentSourceEnum.ASSIGNED.getSource(), false);

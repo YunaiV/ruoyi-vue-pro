@@ -5,6 +5,9 @@ import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.crypto.digest.DigestUtil;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyDateGranularityEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
@@ -26,17 +29,16 @@ import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
+import java.util.*;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
 import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.ANSWER_INVALID;
 import static cn.iocoder.yudao.module.survey.enums.ErrorCodeConstants.IMPORT_FILE_INVALID;
 
@@ -69,6 +71,20 @@ public class SurveyAnswerImportUtils {
     private static final int TITLE_MAX_LENGTH = 200;
 
     /**
+     * 「提交时间」列的表头，与导出的表头一致
+     */
+    private static final String END_TIME_HEAD = "提交时间";
+    /**
+     * 提交时间的解析格式；严格模式，不接受 2 月 30 日等不存在的日期
+     */
+    private static final DateTimeFormatter END_TIME_FORMATTER =
+            DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss").withResolverStyle(ResolverStyle.STRICT);
+    /**
+     * 幂等标识中，文件摘要的长度
+     */
+    private static final int FILE_DIGEST_LENGTH = 24;
+
+    /**
      * 多个选项之间的分隔符；最后一个用于排序题，与导出的写法一致
      */
     private static final String ITEM_SEPARATORS = ",，、;；>";
@@ -76,6 +92,11 @@ public class SurveyAnswerImportUtils {
      * 「其他」选项与补充内容之间的分隔符
      */
     private static final String OTHER_SEPARATORS = "：:";
+
+    /**
+     * 「题号. 标题」形式的表头
+     */
+    private static final Pattern HEAD_PATTERN = Pattern.compile("(\\d+\\. ?)(.*)");
 
     /**
      * 日期，年月日之间可用 -、/、. 或中文分隔
@@ -118,6 +139,33 @@ public class SurveyAnswerImportUtils {
 
     }
 
+    /**
+     * 导入文件的解析结果
+     *
+     * @author 芋道源码
+     */
+    @Data
+    public static class ImportSheet {
+
+        /**
+         * 每一列对应的题目，Key 为列下标
+         */
+        private final Map<Integer, SurveyQuestion> columnMap = new LinkedHashMap<>();
+        /**
+         * 「提交时间」的列下标，没有该列时为空
+         */
+        private Integer endTimeIndex;
+        /**
+         * 没有导入的题目列表头，例如附件、矩阵与已删除的题目
+         */
+        private final Set<String> ignoredHeads = new LinkedHashSet<>();
+        /**
+         * 数据行，不含表头
+         */
+        private List<ImportRow> rows;
+
+    }
+
     // ==================== 导入模板 ====================
 
     /**
@@ -145,14 +193,19 @@ public class SurveyAnswerImportUtils {
      * @return 题目 Map，Key 为表头文案，由题号与标题组成；没有支持的题目时为空
      */
     public static Map<String, SurveyQuestion> getHeadQuestionMap(SurveySchema schema) {
+        Map<String, SurveyQuestion> questionMap = getAllHeadQuestionMap(schema);
+        questionMap.values().removeIf(question -> !isImportable(question));
+        return questionMap;
+    }
+
+    /**
+     * 获得全部可作答的题目，Key 为表头文案；不支持导入的题目同样占用题号，保证题号与问卷一致
+     */
+    private static Map<String, SurveyQuestion> getAllHeadQuestionMap(SurveySchema schema) {
         Map<String, SurveyQuestion> questionMap = new LinkedHashMap<>();
         List<SurveyQuestion> questions = SurveySchemaUtils.getAnswerableQuestions(schema);
         for (int i = 0; i < questions.size(); i++) {
-            SurveyQuestion question = questions.get(i);
-            // 不支持导入的题目同样占用题号，保证题号与问卷一致
-            if (isImportable(question)) {
-                questionMap.put(StrUtil.trim((i + 1) + ". " + getTitle(question)), question);
-            }
+            questionMap.put(StrUtil.trim((i + 1) + ". " + getTitle(questions.get(i))), questions.get(i));
         }
         return questionMap;
     }
@@ -163,13 +216,15 @@ public class SurveyAnswerImportUtils {
     }
 
     /**
-     * 构建导入模板的表头，每道题一列
+     * 构建导入模板的表头，每道题一列，最后一列为提交时间
      *
      * @param headQuestionMap 支持导入的题目，参见 {@link #getHeadQuestionMap(SurveySchema)}
      * @return 表头
      */
     public static List<List<String>> buildHeads(Map<String, SurveyQuestion> headQuestionMap) {
-        return convertList(headQuestionMap.keySet(), Collections::singletonList);
+        List<List<String>> heads = convertList(headQuestionMap.keySet(), Collections::singletonList);
+        heads.add(Collections.singletonList(END_TIME_HEAD));
+        return heads;
     }
 
     /**
@@ -179,8 +234,10 @@ public class SurveyAnswerImportUtils {
      * @return 填写说明，与表头逐列对应
      */
     public static List<Object> buildHintRow(Map<String, SurveyQuestion> headQuestionMap) {
-        return convertList(headQuestionMap.values(), question -> HINT_PREFIX
+        List<Object> hints = convertList(headQuestionMap.values(), question -> HINT_PREFIX
                 + (Boolean.TRUE.equals(question.getRequired()) ? "必填；" : "选填；") + buildHint(question));
+        hints.add(HINT_PREFIX + "选填；原提交时间，格式 yyyy-MM-dd HH:mm:ss，可省略秒或时间，不能晚于当前时间；留空时为导入时间");
+        return hints;
     }
 
     /**
@@ -252,7 +309,7 @@ public class SurveyAnswerImportUtils {
      * 读取第一个工作表中有内容的行，包含表头与填写说明；超出导入上限后不再继续读取
      *
      * @param content 文件内容
-     * @return 行列表，至少包含表头与一行数据
+     * @return 行列表，第一行为表头；行数由 {@link #parseSheet(SurveySchema, List)} 校验
      */
     public static List<ImportRow> readRows(byte[] content) {
         // 1. 读取；多读取 1 行数据，用于判断是否超出上限
@@ -283,17 +340,23 @@ public class SurveyAnswerImportUtils {
             log.warn("[readRows][读取导入文件失败]", e);
             throw exception(IMPORT_FILE_INVALID, "请使用下载的模板，并保存为 Excel 格式");
         }
-        // 2. 去掉表头下方的填写说明，再校验行数
+        // 2. 去掉表头下方的填写说明
         if (rows.size() > 1 && isHintRow(rows.get(1))) {
             rows.remove(1);
         }
-        if (rows.size() <= 1) {
+        return rows;
+    }
+
+    /**
+     * 校验数据行的数量，不含表头
+     */
+    private static void validateRowCount(int count) {
+        if (count <= 0) {
             throw exception(IMPORT_FILE_INVALID, "没有可导入的数据");
         }
-        if (rows.size() - 1 > MAX_ROW_COUNT) {
+        if (count > MAX_ROW_COUNT) {
             throw exception(IMPORT_FILE_INVALID, "单次最多导入 " + MAX_ROW_COUNT + " 行，请拆分后分批导入");
         }
-        return rows;
     }
 
     private static boolean isBlankCell(Object cell) {
@@ -306,45 +369,241 @@ public class SurveyAnswerImportUtils {
     }
 
     /**
-     * 将表头的每一列对应到题目；依次按「题号. 标题」、题目 Key、唯一的标题匹配
+     * 解析导入文件：将表头的每一列对应到题目，并识别提交时间；支持导入模板，也支持答卷导出的 Excel
      *
-     * @param headQuestionMap 支持导入的题目，参见 {@link #getHeadQuestionMap(SurveySchema)}
-     * @param headRow 表头行
-     * @return 题目 Map，Key 为列下标；存在无法识别或重复的列时抛出异常，避免内容被忽略或错位
+     * @param schema 问卷内容
+     * @param rows 文件中的行，参见 {@link #readRows(byte[])}
+     * @return 解析结果；存在无法识别或重复的列时抛出异常，避免内容被忽略或错位
      */
-    public static Map<Integer, SurveyQuestion> parseHeadRow(Map<String, SurveyQuestion> headQuestionMap, ImportRow headRow) {
-        Map<Integer, SurveyQuestion> columnMap = new LinkedHashMap<>();
-        headRow.getCells().forEach((index, cell) -> {
-            if (isBlankCell(cell)) {
-                return;
-            }
-            String head = toCellText(cell).replaceAll("\\s+", " ");
-            SurveyQuestion question = findQuestion(headQuestionMap, head);
+    public static ImportSheet parseSheet(SurveySchema schema, List<ImportRow> rows) {
+        // 1.1 读取表头
+        if (CollUtil.isEmpty(rows)) {
+            throw exception(IMPORT_FILE_INVALID, "没有可导入的数据");
+        }
+        Map<Integer, String> heads = getHeads(rows.get(0));
+        // 1.2 识别导出文件的第二级表头，并将拆开的列合并为一列
+        Map<String, SurveyQuestion> allQuestionMap = getAllHeadQuestionMap(schema);
+        Map<Integer, String> mergedHeads = rows.size() > 1 ? fillMergedHeads(heads, rows.get(1)) : heads;
+        boolean exported = rows.size() > 1 && isSubHeadRow(allQuestionMap, mergedHeads, rows.get(1));
+        List<ImportRow> dataRows = new ArrayList<>(rows.subList(exported ? 2 : 1, rows.size()));
+        validateRowCount(dataRows.size());
+        if (exported) {
+            heads = mergeSubHeads(allQuestionMap, mergedHeads, rows.get(1), dataRows);
+        }
+
+        // 2. 将每一列对应到题目或提交时间
+        ImportSheet sheet = new ImportSheet();
+        sheet.setRows(dataRows);
+        Set<String> baseTitles = SurveyAnswerExportUtils.getBaseColumnTitles();
+        List<SurveyQuestion> matchedQuestions = convertList(heads.values(), head -> findQuestion(allQuestionMap, head));
+        for (Map.Entry<Integer, String> entry : heads.entrySet()) {
+            String head = entry.getValue();
+            SurveyQuestion question = findQuestion(allQuestionMap, head);
             if (question == null) {
-                throw exception(IMPORT_FILE_INVALID, "表头「" + SurveyTextUtils.truncate(head, 50)
-                        + "」与当前线上版本的题目不一致，请重新下载模板");
+                // 与固定列同名的标题，只有确定不是固定列时才按标题匹配
+                SurveyQuestion titleQuestion = findQuestionByTitle(allQuestionMap, head);
+                boolean baseColumn = baseTitles.contains(head) && (exported || matchedQuestions.contains(titleQuestion));
+                question = baseColumn ? null : titleQuestion;
             }
-            if (columnMap.containsValue(question)) {
-                throw exception(IMPORT_FILE_INVALID, "表头「" + SurveyTextUtils.truncate(head, 50) + "」重复");
+            // 情况一：题目列；附件、矩阵等无法用一个单元格表示的题目不导入
+            if (question != null) {
+                if (!isImportable(question)) {
+                    sheet.getIgnoredHeads().add(head);
+                } else if (sheet.getColumnMap().containsValue(question)) {
+                    throw buildHeadException(head, "重复");
+                } else {
+                    sheet.getColumnMap().put(entry.getKey(), question);
+                }
+                continue;
             }
-            columnMap.put(index, question);
-        });
-        return columnMap;
+            // 情况二：提交时间
+            if (END_TIME_HEAD.equals(head)) {
+                if (sheet.getEndTimeIndex() != null) {
+                    throw buildHeadException(head, "重复");
+                }
+                sheet.setEndTimeIndex(entry.getKey());
+                continue;
+            }
+            // 情况三：导出文件的其它固定列与已删除的题目，不导入
+            if (baseTitles.contains(head)) {
+                continue;
+            }
+            if (!head.contains(SurveyAnswerExportUtils.REMOVED_SUFFIX)) {
+                throw buildHeadException(head, "与当前线上版本的题目不一致，请重新下载模板");
+            }
+            sheet.getIgnoredHeads().add(head);
+        }
+        if (sheet.getColumnMap().isEmpty()) {
+            throw exception(IMPORT_FILE_INVALID, "没有可导入的题目列");
+        }
+        return sheet;
     }
 
-    private static SurveyQuestion findQuestion(Map<String, SurveyQuestion> headQuestionMap, String head) {
-        SurveyQuestion question = headQuestionMap.get(head);
-        if (question != null) {
-            return question;
+    /**
+     * 构建表头不正确的异常
+     */
+    private static ServiceException buildHeadException(String head, String reason) {
+        return exception(IMPORT_FILE_INVALID, "表头「" + SurveyTextUtils.truncate(head, 50) + "」" + reason);
+    }
+
+    /**
+     * 获得表头的文案，Key 为列下标，忽略空列
+     */
+    private static Map<Integer, String> getHeads(ImportRow headRow) {
+        Map<Integer, String> heads = new TreeMap<>();
+        headRow.getCells().forEach((index, cell) -> {
+            if (!isBlankCell(cell)) {
+                heads.put(index, toCellText(cell).replaceAll("\\s+", " "));
+            }
+        });
+        return heads;
+    }
+
+    /**
+     * 补全合并的表头：导出文件用 Excel 重新保存后，合并单元格只有第一格有内容；第二行有内容的空表头，沿用左侧的表头
+     */
+    private static Map<Integer, String> fillMergedHeads(Map<Integer, String> heads, ImportRow subHeadRow) {
+        Map<Integer, String> mergedHeads = new TreeMap<>(heads);
+        new TreeMap<>(subHeadRow.getCells()).forEach((index, cell) -> {
+            String leftHead = mergedHeads.get(index - 1);
+            if (!isBlankCell(cell) && leftHead != null) {
+                mergedHeads.putIfAbsent(index, leftHead);
+            }
+        });
+        return mergedHeads;
+    }
+
+    /**
+     * 判断第二行是否为导出文件的第二级表头：整题一列时与第一行相同，拆成多列时为各列的名称
+     */
+    private static boolean isSubHeadRow(Map<String, SurveyQuestion> questionMap, Map<Integer, String> heads, ImportRow row) {
+        for (Map.Entry<Integer, Object> entry : row.getCells().entrySet()) {
+            if (isBlankCell(entry.getValue())) {
+                continue;
+            }
+            String head = heads.get(entry.getKey());
+            String text = toCellText(entry.getValue()).replaceAll("\\s+", " ");
+            if (head == null || (!head.equals(text) && !isSubHead(questionMap.get(truncateHead(head)), head, text))) {
+                return false;
+            }
         }
-        question = CollUtil.findOne(headQuestionMap.values(), item -> head.equals(item.getKey()));
-        if (question != null) {
-            return question;
+        return true;
+    }
+
+    /**
+     * 判断文案是否为题目拆列后的第二级表头
+     */
+    private static boolean isSubHead(SurveyQuestion question, String head, String text) {
+        if (question == null) {
+            return head.contains(SurveyAnswerExportUtils.REMOVED_SUFFIX);
         }
-        // 标题可能重复，只有一道题匹配时才能确定
-        List<SurveyQuestion> questions = convertList(headQuestionMap.values(), item -> item,
-                item -> head.equals(getTitle(item)));
+        SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
+        if (type == SurveyQuestionTypeEnum.DATE_RANGE) {
+            return StrUtil.equalsAny(text, SurveyAnswerExportUtils.SUB_HEAD_START, SurveyAnswerExportUtils.SUB_HEAD_END);
+        }
+        if (type == SurveyQuestionTypeEnum.RATE || type == SurveyQuestionTypeEnum.NPS) {
+            return StrUtil.equalsAny(text, SurveyAnswerExportUtils.SUB_HEAD_SCORE, SurveyAnswerExportUtils.SUB_HEAD_REASON);
+        }
+        if (SurveyValueUtils.isMultiChoice(question)) {
+            String name = StrUtil.removeSuffix(text, SurveyAnswerExportUtils.REMOVED_SUFFIX);
+            return StrUtil.equalsAny(text, SurveyAnswerExportUtils.SUB_HEAD_UNMATCHED, SurveyAnswerExportUtils.SUB_HEAD_OTHER_TEXT)
+                    || text.endsWith(SurveyAnswerExportUtils.REMOVED_SUFFIX)
+                    || CollUtil.contains(question.getOptions(), option -> name.equals(getOptionName(option)));
+        }
+        return !isImportable(question);
+    }
+
+    /**
+     * 将导出时拆开的列合并到第一列，写法与导入模板一致；日期区间为「开始 ~ 结束」，评分为「分值（补充说明）」
+     *
+     * @param dataRows 数据行，会被修改
+     * @return 合并后的表头
+     */
+    private static Map<Integer, String> mergeSubHeads(Map<String, SurveyQuestion> questionMap, Map<Integer, String> heads,
+                                                       ImportRow subHeadRow, List<ImportRow> dataRows) {
+        Map<Integer, String> result = new TreeMap<>();
+        Map<String, Integer> firstIndexMap = new HashMap<>();
+        for (Map.Entry<Integer, String> entry : heads.entrySet()) {
+            Integer index = entry.getKey();
+            String head = entry.getValue();
+            Object subCell = subHeadRow.getCells().get(index);
+            String subHead = isBlankCell(subCell) ? head : toCellText(subCell).replaceAll("\\s+", " ");
+            SurveyQuestion question = questionMap.get(truncateHead(head));
+            // 1. 整题一列
+            if (subHead.equals(head)) {
+                result.put(index, head);
+                continue;
+            }
+            // 2. 不导入的题目只保留第一列，用于提示
+            if (question == null || !isImportable(question)) {
+                if (firstIndexMap.putIfAbsent(head, index) == null) {
+                    result.put(index, head);
+                }
+                continue;
+            }
+            if (SurveyValueUtils.isMultiChoice(question)) {
+                throw buildHeadException(head, "已按选项展开，无法导入；请在导出时关闭「多选题展开」后重新导出");
+            }
+            // 3. 合并到第一列
+            Integer firstIndex = firstIndexMap.putIfAbsent(head, index);
+            if (firstIndex == null) {
+                result.put(index, head);
+                continue;
+            }
+            boolean dateRange = SurveyQuestionTypeEnum.DATE_RANGE.getType().equals(question.getType());
+            dataRows.forEach(row -> {
+                Object first = row.getCells().get(firstIndex);
+                Object second = row.getCells().get(index);
+                if (isBlankCell(second)) {
+                    return;
+                }
+                String firstText = isBlankCell(first) ? "" : toCellText(first);
+                row.getCells().put(firstIndex, dateRange ? firstText + " ~ " + toCellText(second)
+                        : firstText + "（" + toCellText(second) + "）");
+            });
+        }
+        // 4. 导出时为防止公式注入，在文本前加了单引号，导入时去掉
+        dataRows.forEach(row -> row.getCells().replaceAll((index, cell) ->
+                cell instanceof String ? SurveyAnswerExportUtils.removeSafePrefix((String) cell) : cell));
+        return result;
+    }
+
+    /**
+     * 按「题号. 标题」、题目 Key 匹配题目
+     */
+    private static SurveyQuestion findQuestion(Map<String, SurveyQuestion> questionMap, String head) {
+        SurveyQuestion question = questionMap.get(truncateHead(head));
+        return question != null ? question
+                : CollUtil.findOne(questionMap.values(), item -> head.equals(item.getKey()));
+    }
+
+    /**
+     * 按标题匹配题目；标题可能重复，只有一道题匹配时才能确定
+     */
+    private static SurveyQuestion findQuestionByTitle(Map<String, SurveyQuestion> questionMap, String head) {
+        List<SurveyQuestion> questions = filterList(questionMap.values(), item -> head.equals(getTitle(item)));
         return questions.size() == 1 ? questions.get(0) : null;
+    }
+
+    /**
+     * 截断表头中的标题；导出文件的标题没有截断，与模板的长度不同
+     */
+    private static String truncateHead(String head) {
+        Matcher matcher = HEAD_PATTERN.matcher(head);
+        return !matcher.matches() ? head
+                : StrUtil.trim(matcher.group(1) + StrUtil.trim(SurveyTextUtils.truncate(matcher.group(2), TITLE_MAX_LENGTH)));
+    }
+
+    /**
+     * 构建一行数据的提交标识：同一文件的同一行固定不变，重复上传时据此跳过已导入的行
+     *
+     * @param content 文件内容
+     * @param rowNum 行号
+     * @return 提交标识，不超过 36 个字符
+     */
+    public static String buildClientAnswerId(byte[] content, Integer rowNum) {
+        return SurveyAnswerSourceEnum.IMPORT.getPrefix() + DigestUtil.sha256Hex(content).substring(0, FILE_DIGEST_LENGTH)
+                + ":" + rowNum;
     }
 
     // ==================== 解析答案 ====================
@@ -352,7 +611,7 @@ public class SurveyAnswerImportUtils {
     /**
      * 将一行单元格映射为答案；空单元格视为未作答
      *
-     * @param columnMap 每一列对应的题目，参见 {@link #parseHeadRow(Map, ImportRow)}
+     * @param columnMap 每一列对应的题目，参见 {@link ImportSheet#getColumnMap()}
      * @param row 数据行
      * @return 答案，Key 为题目 Key
      */
@@ -365,6 +624,31 @@ public class SurveyAnswerImportUtils {
             }
         });
         return answers;
+    }
+
+    /**
+     * 解析一行数据的提交时间
+     *
+     * @param endTimeIndex 「提交时间」的列下标，没有该列时为空
+     * @param row 数据行
+     * @return 提交时间；没有填写时为空，由调用方使用当前时间
+     */
+    public static LocalDateTime parseEndTime(Integer endTimeIndex, ImportRow row) {
+        Object cell = endTimeIndex != null ? row.getCells().get(endTimeIndex) : null;
+        if (isBlankCell(cell)) {
+            return null;
+        }
+        LocalDateTime endTime;
+        try {
+            endTime = cell instanceof LocalDateTime ? ((LocalDateTime) cell).withNano(0)
+                    : LocalDateTime.parse(parseDateTime(toCellText(cell)), END_TIME_FORMATTER);
+        } catch (DateTimeParseException e) {
+            throw exception(ANSWER_INVALID, "「" + END_TIME_HEAD + "」格式不正确，请按 2026-01-31 09:30:00 填写");
+        }
+        if (endTime.isAfter(LocalDateTime.now())) {
+            throw exception(ANSWER_INVALID, "「" + END_TIME_HEAD + "」不能晚于当前时间");
+        }
+        return endTime;
     }
 
     /**

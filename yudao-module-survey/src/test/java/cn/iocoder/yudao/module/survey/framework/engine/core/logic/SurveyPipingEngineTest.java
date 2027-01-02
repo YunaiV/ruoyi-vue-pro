@@ -58,6 +58,18 @@ class SurveyPipingEngineTest {
     }
 
     @Test
+    void testRender_choiceLabelSnapshot() {
+        // 准备参数：选项 1 仍可选；2 已下线但有文案快照，3 没有快照
+        SurveySchema schema = parseSchema("{\"key\":\"q1\",\"type\":\"checkbox\",\"title\":\"部门\",\"optionSource\":\"dict\","
+                + "\"options\":[{\"key\":\"1\",\"label\":\"研发部\"}]}");
+        Object answer = newMap("keys", Arrays.asList("1", "2", "3"), "labels", newMap("1", "旧名称", "2", "<市场部>"));
+
+        // 调用，并断言：依次取当前文案、快照、Key；快照按纯文本转义
+        assertEquals("研发部、<市场部>、3", render("{{q1}}", schema, answer, false));
+        assertEquals("研发部、&lt;市场部&gt;、3", render("{{q1}}", schema, answer, true));
+    }
+
+    @Test
     void testRender_addressDetail() {
         // 准备参数
         SurveySchema schema = parseSchema("{\"key\":\"q1\",\"type\":\"address\",\"title\":\"地址\","

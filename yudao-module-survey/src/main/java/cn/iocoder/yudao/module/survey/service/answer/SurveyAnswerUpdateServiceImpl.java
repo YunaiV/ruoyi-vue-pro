@@ -34,6 +34,7 @@ import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyUploadSizeRedisDAO;
 import cn.iocoder.yudao.module.survey.enums.MessageTemplateConstants;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerFilterOperatorEnum;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveySubmitOutcomeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
@@ -227,8 +228,10 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         SurveyVersionDO version = validatePublishedVersion(survey);
 
         // 2. 补录
-        return createAnswer(survey, version, getResolvedSchema(survey, version), createReqVO.getAnswers(),
-                createReqVO.getChannelCode(), createReqVO.getReviewRemark());
+        String clientAnswerId = SurveyAnswerSourceEnum.ADMIN.getPrefix() + IdUtil.fastSimpleUUID();
+        return createAnswer(new SurveySubmitReqBO().setSurvey(survey).setClientAnswerId(clientAnswerId)
+                .setAnswers(createReqVO.getAnswers()).setChannelCode(createReqVO.getChannelCode()),
+                version, getResolvedSchema(survey, version), createReqVO.getReviewRemark(), null);
     }
 
     /**
@@ -260,17 +263,21 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
     /**
      * 校验答案并写入一份补录的答卷；不校验权限，由调用方负责
      *
+     * @param submitBO 补录的内容
+     * @param endTime 批量导入的提交时间，开始时间与它一致；单份补录时为空，使用当前时间且不记录开始时间
      * @return 答卷编号
      */
-    private Long createAnswer(SurveyDO survey, SurveyVersionDO version, SurveySchema schema,
-                              Map<String, Object> answers, String channelCode, String reviewRemark) {
+    private Long createAnswer(SurveySubmitReqBO submitBO, SurveyVersionDO version, SurveySchema schema,
+                              String reviewRemark, LocalDateTime endTime) {
         // 1. 校验答案，并以版本内容为准重算逻辑与得分
-        SurveyAnswerSubmitReqBO answerSubmitBO = buildAnswerSubmitBO(new SurveySubmitReqBO().setSurvey(survey)
-                .setClientAnswerId(IdUtil.fastSimpleUUID()).setVersion(version.getVersion()).setAnswers(answers)
-                .setChannelCode(channelCode).setAdminCreate(true), version, schema);
+        SurveyAnswerSubmitReqBO answerSubmitBO = buildAnswerSubmitBO(
+                submitBO.setVersion(version.getVersion()).setAdminCreate(true), version, schema);
         // 操作人不是填写人，因此不记录身份与 IP；没有作答过程，因此不记录开始时间与用时
         SurveyAnswerDO answer = answerSubmitBO.getAnswer().setStartTime(null).setDuration(null)
                 .setReviewRemark(StrUtil.emptyToNull(reviewRemark));
+        if (endTime != null) {
+            answer.setStartTime(endTime).setEndTime(endTime);
+        }
 
         // 2. 落库
         getSelf().createAnswerAndOccupy(answerSubmitBO);
@@ -316,6 +323,7 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         // 1.2 校验成员、部门；没有修改的沿用原名称，已离职或停用时不影响编辑其它题目
         Map<String, Object> answers = SurveyAnswerEngine.clean(schema, result, rawAnswers);
         fillOrganizationNames(schema, answers, answer.getAnswers());
+        SurveyAnswerEngine.fillOptionLabels(schema, answers, answer.getAnswers());
         // 1.3 只有新选择的预约时段需要校验是否截止
         optionQuotaService.validateBookingNotExpired(schema, answers, CollUtil.subtractToList(
                 SurveySlotKeyUtils.build(schema, answers), SurveySlotKeyUtils.build(schema, answer.getAnswers())));
@@ -373,19 +381,36 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         SurveyDO survey = permissionService.validateSurveyWritable(surveyId, userId);
         SurveyVersionDO version = validatePublishedVersion(survey);
         SurveySchema schema = getResolvedSchema(survey, version); // 整批使用相同的动态选项
-        Map<String, SurveyQuestion> headQuestionMap = getImportQuestionMap(schema);
-        // 1.2 读取文件；第 1 行为表头
-        List<SurveyAnswerImportUtils.ImportRow> rows = SurveyAnswerImportUtils.readRows(readImportFile(file));
-        Map<Integer, SurveyQuestion> columnMap = SurveyAnswerImportUtils.parseHeadRow(headQuestionMap, rows.get(0));
+        getImportQuestionMap(schema); // 校验存在支持导入的题目
+        // 1.2 读取文件
+        byte[] content = readImportFile(file);
+        SurveyAnswerImportUtils.ImportSheet sheet = SurveyAnswerImportUtils.parseSheet(schema,
+                SurveyAnswerImportUtils.readRows(content));
 
-        // 2. 逐行补录，每行独立事务
+        // 2. 逐行补录，每行独立事务；同一文件重复上传时，跳过已导入的行
         SurveyAnswerImportRespVO respVO = new SurveyAnswerImportRespVO();
-        respVO.setTotalCount(rows.size() - 1);
-        for (SurveyAnswerImportUtils.ImportRow row : CollUtil.sub(rows, 1, rows.size())) {
+        respVO.setTotalCount(sheet.getRows().size());
+        respVO.setIgnoredHeads(new ArrayList<>(sheet.getIgnoredHeads()));
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        for (SurveyAnswerImportUtils.ImportRow row : sheet.getRows()) {
             try {
-                createAnswer(survey, version, schema, SurveyAnswerImportUtils.parseAnswers(columnMap, row), null, null);
+                String clientAnswerId = SurveyAnswerImportUtils.buildClientAnswerId(content, row.getRowNum());
+                if (answerMapper.selectIdBySurveyIdAndClientAnswerId(surveyId, clientAnswerId) != null) {
+                    respVO.setSkipCount(respVO.getSkipCount() + 1);
+                    continue;
+                }
+                LocalDateTime endTime = ObjUtil.defaultIfNull(
+                        SurveyAnswerImportUtils.parseEndTime(sheet.getEndTimeIndex(), row), now);
+                createAnswer(new SurveySubmitReqBO().setSurvey(survey).setClientAnswerId(clientAnswerId)
+                                .setAnswers(SurveyAnswerImportUtils.parseAnswers(sheet.getColumnMap(), row)),
+                        version, schema, null, endTime);
                 respVO.setSuccessCount(respVO.getSuccessCount() + 1);
             } catch (ServiceException e) {
+                // 同一文件同时上传时，另一个请求已导入该行
+                if (ANSWER_EXISTS.getCode().equals(e.getCode())) {
+                    respVO.setSkipCount(respVO.getSkipCount() + 1);
+                    continue;
+                }
                 respVO.getFailures().add(new SurveyAnswerImportRespVO.Failure(row.getRowNum(), e.getMessage()));
             } catch (Exception e) {
                 // 前面的行已经提交，不能让一行的意外错误丢掉整批结果
@@ -612,6 +637,10 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         }
         SurveyDO survey = surveyService.validateSurveyExists(surveyId);
         validateVersion(survey, answer.getVersion());
+        // 更新问卷后再按提交标识判重，避免同一文件同时上传时重复导入
+        if (answerMapper.selectIdBySurveyIdAndClientAnswerId(surveyId, answer.getClientAnswerId()) != null) {
+            throw exception(ANSWER_EXISTS);
+        }
         // 2. 校验答案不可重复，生成随机编号，写入答卷；甄别淘汰不占名额、不推送
         if (screened) {
             answerMapper.insert(answer);
@@ -874,7 +903,7 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
         if (answerMapper.selectIdBySurveyIdAndClientAnswerId(surveyId, recycledAnswer.getClientAnswerId()) != null) {
             throw exception(ANSWER_RESTORE_EXISTS);
         }
-        int updateCount = answerMapper.restoreByIdAndStatus(id, recycledAnswer.getStatus());
+        int updateCount = answerMapper.restoreByIdAndStatus(id, recycledAnswer.getStatus(), LocalDateTime.now());
         if (updateCount == 0) {
             throw exception(ANSWER_NOT_RECYCLED);
         }
@@ -1189,8 +1218,9 @@ public class SurveyAnswerUpdateServiceImpl implements SurveyAnswerUpdateService 
             validateAnswers(schema, result, rawAnswers);
         }
         Map<String, Object> answers = SurveyAnswerEngine.clean(schema, result, rawAnswers);
-        // 1.3 校验成员、部门，并以真实名称作为快照
+        // 1.3 校验成员、部门，并以真实名称作为快照；动态选项同样保存文案快照
         fillOrganizationNames(schema, answers, Collections.emptyMap());
+        SurveyAnswerEngine.fillOptionLabels(schema, answers, Collections.emptyMap());
         // 2. 组装答卷；甄别淘汰不计分、不占名额
         boolean screened = SurveyLogicEngine.FINISH_SCREEN.equals(result.getFinish());
         LocalDateTime now = LocalDateTime.now();

@@ -48,7 +48,7 @@ public class SurveyOpenController {
     }
 
     @GetMapping("/sync/answers")
-    @Operation(summary = "拉取有效答卷分页", description = "供外部系统调用")
+    @Operation(summary = "拉取答卷分页", description = "供外部系统调用；默认只返回有效答卷，支持按更新时间增量拉取")
     @Parameter(name = "apiKey", description = "密钥", required = true, example = "9f8e7d6c5b4a39281706f5e4d3c28a6f")
     public CommonResult<PageResult<SurveyOpenSyncAnswerRespVO>> getSyncAnswerPage(
             @Valid SurveyOpenSyncAnswerPageReqVO reqVO, @RequestParam("apiKey") String apiKey) {

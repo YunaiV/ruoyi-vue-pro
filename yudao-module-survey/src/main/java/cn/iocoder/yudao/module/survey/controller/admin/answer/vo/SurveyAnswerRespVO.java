@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.survey.controller.admin.answer.vo;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -71,6 +72,13 @@ public class SurveyAnswerRespVO {
 
     @Schema(description = "外部参数；匿名为空", example = "A001")
     private String extValue;
+
+    @Schema(hidden = true)
+    @JsonIgnore // 只用于导出时关联填报对象；匿名为空
+    private Long respondentId;
+    @Schema(hidden = true)
+    @JsonIgnore // 敏感信息，只在导出时指定该列后填充
+    private String wechatOpenid;
 
     @Schema(description = "是否匿名", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     private Boolean anonymous;

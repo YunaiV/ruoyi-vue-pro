@@ -708,6 +708,59 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testGetSyncAnswerPage_updateTime() {
+        // mock 数据：second 在提交后被修改
+        SurveyAnswerDO first = buildAnswer(VERSION);
+        first.setUpdateTime(SUBMIT_TIME);
+        insertAnswer(first);
+        SurveyAnswerDO second = buildAnswer(VERSION);
+        second.setUpdateTime(SUBMIT_TIME.plusHours(2));
+        insertAnswer(second);
+
+        // 调用，并断言：两端均包含，可以只传一端
+        assertSyncAnswer(buildSyncReqVO(SUBMIT_TIME, null), second, first);
+        assertSyncAnswer(buildSyncReqVO(SUBMIT_TIME.plusHours(2), null), second);
+        assertSyncAnswer(buildSyncReqVO(null, SUBMIT_TIME.plusHours(1)), first);
+
+        // 调用，并断言：返回状态与精确的更新时间
+        SurveyOpenSyncAnswerRespVO respVO = answerQueryService.getSyncAnswerPage(SURVEY_ID,
+                buildSyncReqVO(SUBMIT_TIME.plusHours(1), null)).getList().get(0);
+        assertEquals(SurveyAnswerStatusEnum.VALID.getStatus(), respVO.getStatus());
+        assertEquals(SUBMIT_TIME.plusHours(2), respVO.getUpdateTime());
+
+        // mock 方法：匿名问卷
+        mockAnonymous(true);
+        answerMapper.updateBatch(Arrays.asList(new SurveyAnswerDO().setId(first.getId()).setAnonymous(true),
+                new SurveyAnswerDO().setId(second.getId()).setAnonymous(true)));
+
+        // 调用，并断言：更新时间按天取整，返回值只精确到天
+        LocalDateTime now = LocalDateTime.now();
+        PageResult<SurveyOpenSyncAnswerRespVO> pageResult = answerQueryService.getSyncAnswerPage(SURVEY_ID,
+                buildSyncReqVO(now.plusSeconds(1), now.plusSeconds(1)));
+        assertEquals(2, pageResult.getTotal());
+        pageResult.getList().forEach(item ->
+                assertEquals(item.getUpdateTime().toLocalDate().atStartOfDay(), item.getUpdateTime()));
+    }
+
+    @Test
+    public void testGetSyncAnswerPage_includeInvalid() {
+        // mock 数据
+        SurveyAnswerDO valid = insertAnswer(buildAnswer(VERSION));
+        SurveyAnswerDO invalid = insertAnswer(buildAnswer(VERSION).setStatus(SurveyAnswerStatusEnum.INVALID.getStatus()));
+        insertAnswer(buildAnswer(VERSION).setStatus(SurveyAnswerStatusEnum.SCREENED.getStatus()));
+
+        // 调用，并断言：默认只返回有效答卷；包含作废时仍排除甄别淘汰的
+        assertSyncAnswer(new SurveyOpenSyncAnswerPageReqVO(), valid);
+        assertSyncAnswer(new SurveyOpenSyncAnswerPageReqVO().setIncludeInvalid(true), invalid, valid);
+        assertEquals(SurveyAnswerStatusEnum.INVALID.getStatus(), answerQueryService.getSyncAnswerPage(SURVEY_ID,
+                new SurveyOpenSyncAnswerPageReqVO().setIncludeInvalid(true)).getList().get(0).getStatus());
+    }
+
+    private static SurveyOpenSyncAnswerPageReqVO buildSyncReqVO(LocalDateTime updateTimeStart, LocalDateTime updateTimeEnd) {
+        return new SurveyOpenSyncAnswerPageReqVO().setUpdateTimeStart(updateTimeStart).setUpdateTimeEnd(updateTimeEnd);
+    }
+
+    @Test
     public void testGetAnswerPage_anonymousFilter() {
         // mock 数据：提交标识与提交先后相反
         mockAnonymous(true);
@@ -807,6 +860,106 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testGetAnswerColumnList_wechatOpenid() {
+        // mock 方法：开启微信授权
+        mockWechatAuth();
+
+        // 调用
+        List<SurveyAnswerColumnRespVO> columns = answerQueryService.getAnswerColumnList(SURVEY_ID, USER_ID);
+        // 断言：最后一列为微信 OpenID，默认不勾选
+        assertEquals(17, columns.size());
+        assertEquals("wechatOpenid", columns.get(16).getKey());
+        assertEquals("微信 OpenID", columns.get(16).getTitle());
+        assertFalse(columns.get(16).getChecked());
+        assertNull(columns.get(16).getQuestion());
+        assertTrue(columns.get(0).getChecked());
+
+        // mock 方法：匿名问卷
+        mockAnonymous(true);
+
+        // 调用，并断言：不返回
+        assertEquals(16, answerQueryService.getAnswerColumnList(SURVEY_ID, USER_ID).size());
+    }
+
+    @Test
+    public void testExportAnswerCsv_wechatOpenid() {
+        // mock 数据：一份由微信用户提交，一份没有填报对象
+        mockWechatAuth();
+        insertAnswer(buildAnswer(VERSION));
+        insertAnswer(buildAnswer(VERSION).setRespondentId(1L));
+        // mock 方法
+        when(respondentService.getWechatOpenidMap(eq(Collections.singleton(1L))))
+                .thenReturn(Collections.singletonMap(1L, "oABC"));
+        // 准备参数
+        SurveyAnswerExportReqVO reqVO = buildExportReqVO(false).setColumns(Arrays.asList("$status", "wechatOpenid"));
+
+        // 调用，并断言：指定时导出
+        assertEquals("\uFEFF状态,微信 OpenID\r\n有效,oABC\r\n有效,\r\n", exportCsv(reqVO));
+
+        // 调用，并断言：没有指定导出列时不导出
+        assertFalse(exportCsv(buildExportReqVO(false)).contains("微信 OpenID"));
+        verify(respondentService, times(1)).getWechatOpenidMap(any());
+
+        // mock 方法：匿名问卷
+        mockAnonymous(true);
+
+        // 调用，并断言：指定了也不导出
+        assertEquals("\uFEFF状态\r\n有效\r\n有效\r\n", exportCsv(reqVO));
+    }
+
+    private void mockWechatAuth() {
+        when(permissionService.validateSurveyReadable(eq(SURVEY_ID), eq(USER_ID))).thenReturn(SurveyDO.builder()
+                .id(SURVEY_ID).title("员工/调研").accessMode(SurveyAccessModeEnum.PUBLIC.getMode())
+                .collect(new SurveyDO.Collect().setWechatAuthEnabled(true)).build());
+    }
+
+    private String exportCsv(SurveyAnswerExportReqVO reqVO) {
+        FileUtil.del(exportFile);
+        exportFile = answerQueryService.exportAnswerCsv(reqVO, USER_ID).getFile();
+        return new String(FileUtil.readBytes(exportFile), StandardCharsets.UTF_8);
+    }
+
+    @Test
+    public void testExportAnswerSpss_success() throws IOException {
+        // mock 数据：单选、多选、NPS、文本、矩阵；历史版本的选项与题目已删除
+        mockAnswerList(buildRespVO(11L, VERSION, "q_1", choice("f"), "q_2", map("keys", Arrays.asList("p", "o"),
+                        "texts", map("o", "服务")), "q_3", 9, "q_4", "第一行\n\"引号\"", "q_11", map("r1", "c1")),
+                buildRespVO(12L, OLD_VERSION, "q_1", choice("x"), "q_old", choice("o1")));
+        // 准备参数
+        SurveyAnswerExportReqVO reqVO = buildExportReqVO(false).setColumns(
+                Arrays.asList("$id", "$version", "$endTime", "$duration", "q_1", "q_2", "q_3", "q_4", "q_11", "q_old"));
+
+        // 调用
+        SurveyExportFileRespBO exportFileBO = answerQueryService.exportAnswerSpss(reqVO, USER_ID);
+        exportFile = exportFileBO.getFile();
+        // 断言：压缩包包含数据与语法脚本
+        assertTrue(exportFileBO.getFilename().matches("员工调研_SPSS_\\d+\\.zip"));
+        assertEquals(Arrays.asList("data.csv", "import.sps"), getEntryNames());
+        assertEquals("\uFEFFRESPID,VERSION,SUBMIT_TIME,DURATION,Q1,Q2_1,Q2_2,Q2_3,Q2_TEXT,Q3,Q4,Q11_1,Q11_2,D1\r\n"
+                + "11,2,2026-01-10 10:30:15,120,2,1,0,1,服务,9,\"第一行 \"\"引号\"\"\",满意,,\r\n"
+                + "12,1,2026-01-10 10:30:15,120,3,,,,,,,,,1\r\n", readEntry("data.csv"));
+        String syntax = readEntry("import.sps");
+        assertTrue(syntax.contains("VARIABLE LABELS Q1\r\n  '性别'."), syntax);
+        assertTrue(syntax.contains("VALUE LABELS Q1\r\n  1 '男'\r\n  2 '女'\r\n  3 '保密（已删除）'."), syntax);
+        assertTrue(syntax.contains("    Q4 A" + "第一行 \"引号\"".getBytes(StandardCharsets.UTF_8).length + "\r\n"), syntax);
+    }
+
+    @Test
+    public void testExportAnswerSpss_anonymous() throws IOException {
+        // mock 数据
+        mockAnonymous(true);
+        insertAnswer(buildAnswer(VERSION, "q_1", choice("m")).setAnonymous(true));
+        // 准备参数
+        SurveyAnswerExportReqVO reqVO = buildExportReqVO(false).setColumns(
+                Arrays.asList("$id", "$channel", "$user", "wechatOpenid", "$endTime", "q_1"));
+
+        // 调用
+        exportFile = answerQueryService.exportAnswerSpss(reqVO, USER_ID).getFile();
+        // 断言：编号为导出序号，不输出身份信息，时间只到天
+        assertEquals("\uFEFFRESPID,SUBMIT_TIME,Q1\r\n1,2026-01-10,1\r\n", readEntry("data.csv"));
+    }
+
+    @Test
     public void testExportAnswerExcel_success() throws IOException {
         // mock 数据
         mockAnswerList(buildRespVO(1L, VERSION, "q_1", choice("m"), "q_2", map("keys", Arrays.asList("p", "o"),
@@ -890,6 +1043,22 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
             Sheet sheet = workbook.getSheetAt(0);
             assertEquals("否，停用，404", getText(sheet.getRow(2), getColumns(sheet), "2. 关注点", "2. 关注点"));
         }
+
+        // mock 数据：提交时保存了 404 的文案
+        mockAnswerList(buildRespVO(1L, VERSION, "q_2", map("keys", Arrays.asList("0", "404"),
+                "labels", map("0", "旧文案", "404", "已删除的选项"))));
+
+        // 调用，并断言：优先使用当前文案，已删除的使用文案快照
+        try (Workbook workbook = exportExcel(buildExportReqVO(false))) {
+            Sheet sheet = workbook.getSheetAt(0);
+            assertEquals("否，已删除的选项", getText(sheet.getRow(2), getColumns(sheet), "2. 关注点", "2. 关注点"));
+        }
+        try (Workbook workbook = exportExcel(buildExportReqVO(true))) {
+            Sheet sheet = workbook.getSheetAt(0);
+            assertEquals("已删除的选项", getText(sheet.getRow(2), getColumns(sheet), "2. 关注点", "未匹配的选项"));
+        }
+
+        mockAnswerList(buildRespVO(1L, VERSION, "q_2", choice("0", "9", "404")));
 
         // 调用，并断言：按选项展开时，已删除的放入单独一列
         try (Workbook workbook = exportExcel(buildExportReqVO(true))) {
@@ -1831,8 +2000,11 @@ public class SurveyAnswerQueryServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     private void assertSyncAnswer(LocalDateTime startTime, LocalDateTime endTime, SurveyAnswerDO... expected) {
-        PageResult<SurveyOpenSyncAnswerRespVO> pageResult = answerQueryService.getSyncAnswerPage(SURVEY_ID,
-                new SurveyOpenSyncAnswerPageReqVO().setStartTime(startTime).setEndTime(endTime));
+        assertSyncAnswer(new SurveyOpenSyncAnswerPageReqVO().setStartTime(startTime).setEndTime(endTime), expected);
+    }
+
+    private void assertSyncAnswer(SurveyOpenSyncAnswerPageReqVO reqVO, SurveyAnswerDO... expected) {
+        PageResult<SurveyOpenSyncAnswerRespVO> pageResult = answerQueryService.getSyncAnswerPage(SURVEY_ID, reqVO);
         assertEquals(expected.length, pageResult.getTotal());
         assertEquals(convertList(Arrays.asList(expected), SurveyAnswerDO::getId),
                 convertList(pageResult.getList(), SurveyOpenSyncAnswerRespVO::getId));

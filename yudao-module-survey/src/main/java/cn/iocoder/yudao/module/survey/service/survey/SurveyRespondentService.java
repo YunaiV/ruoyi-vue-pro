@@ -172,6 +172,14 @@ public interface SurveyRespondentService {
     Map<Long, String> getRespondentDisplayNameMap(Collection<Long> ids);
 
     /**
+     * 获得微信填写人的 openid
+     *
+     * @param ids 填报对象编号列表
+     * @return openid Map，Key 为填报对象编号；不是微信填写人时不返回
+     */
+    Map<Long, String> getWechatOpenidMap(Collection<Long> ids);
+
+    /**
      * 获得管理员指定的填报对象数量，不含自动登记的
      *
      * @param surveyId 问卷编号

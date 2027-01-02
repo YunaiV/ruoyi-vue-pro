@@ -36,6 +36,10 @@ public class SurveyQuestion {
      */
     private Boolean required;
     /**
+     * 是否在公开报表、公开投票结果中展示统计，为空时展示；不影响后台的分题统计
+     */
+    private Boolean statEnabled;
+    /**
      * 选项来源，枚举 {@link SurveyOptionSourceEnum}，为空时是静态选项；仅单选、多选、下拉单选与下拉多选支持动态选项
      */
     private String optionSource;

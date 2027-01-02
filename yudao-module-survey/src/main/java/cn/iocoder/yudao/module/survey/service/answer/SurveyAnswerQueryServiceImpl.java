@@ -77,6 +77,7 @@ import cn.iocoder.yudao.module.survey.util.SurveyPrivacyUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyQuestionUtils;
 import cn.iocoder.yudao.module.survey.util.SurveySettingUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyShareQueryUtils;
+import cn.iocoder.yudao.module.survey.util.SurveySpssExportUtils;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -202,7 +203,7 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         Long surveyId = pageReqVO.getSurveyId();
         permissionService.validateSurveyOwner(surveyId, userId);
         // 1. 查询当前页的答卷编号，避免排序、分页时带上答案大字段
-        LocalDateTime[] endTime = ArrayUtil.isEmpty(pageReqVO.getEndTime()) ? null : buildEndTimeRange(
+        LocalDateTime[] endTime = ArrayUtil.isEmpty(pageReqVO.getEndTime()) ? null : buildTimeRange(
                 isAnonymousSurvey(surveyId), pageReqVO.getEndTime()[0], pageReqVO.getEndTime()[1]);
         PageResult<SurveyAnswerDO> pageResult = answerMapper.selectRecycleIdPage(pageReqVO, surveyId,
                 pageReqVO.getStatus(), endTime);
@@ -249,7 +250,7 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
                 .setAnonymous(anonymous).setStatus(reqVO.getStatus())
                 .setChannelCode(anonymous ? null : StrUtil.emptyToNull(reqVO.getChannelCode()));
         if (ArrayUtil.isNotEmpty(reqVO.getEndTime())) {
-            query.setEndTime(buildEndTimeRange(anonymous, reqVO.getEndTime()[0], reqVO.getEndTime()[1]));
+            query.setEndTime(buildTimeRange(anonymous, reqVO.getEndTime()[0], reqVO.getEndTime()[1]));
         }
         // 2. 题目条件，只查有效答卷
         List<SurveyAnswerFilterReqBO> filters = StrUtil.isBlank(reqVO.getFilters()) ? Collections.emptyList()
@@ -267,12 +268,12 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
     }
 
     /**
-     * 构建提交时间范围；匿名问卷按天取整，避免借筛选条件推断精确的提交时间
+     * 构建提交时间、更新时间范围；匿名问卷按天取整，避免借筛选条件推断精确的提交时间
      *
      * @param beginTime 开始时间，为空时不限
      * @param endTime 结束时间，为空时不限
      */
-    private static LocalDateTime[] buildEndTimeRange(boolean anonymous, LocalDateTime beginTime, LocalDateTime endTime) {
+    private static LocalDateTime[] buildTimeRange(boolean anonymous, LocalDateTime beginTime, LocalDateTime endTime) {
         return !anonymous ? new LocalDateTime[]{beginTime, endTime} : new LocalDateTime[]{
                 beginTime != null ? LocalDateTimeUtil.beginOfDay(beginTime) : null,
                 endTime != null ? LocalDateTimeUtil.endOfDay(endTime, true) : null};
@@ -353,7 +354,7 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
 
     @Override
     public List<SurveyAnswerColumnRespVO> getAnswerColumnList(Long surveyId, Long userId) {
-        permissionService.validateSurveyReadable(surveyId, userId);
+        SurveyDO survey = permissionService.validateSurveyReadable(surveyId, userId);
         // 1. 每道题一列，矩阵按行拆成多列
         List<SurveyAnswerColumnRespVO> columns = new ArrayList<>();
         for (SurveyMergedQuestionRespBO merged : versionService.getMergedQuestionMap(surveyId).values()) {
@@ -375,6 +376,11 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         }
         // 2. 是否开启测评
         boolean evaluationEnabled = isEvaluationEnabled(surveyId);
+        // 3. 实名且开启微信授权时，可选导出微信 OpenID；属于敏感信息，默认不勾选
+        if (!isAnonymousSurvey(surveyId) && SurveySettingUtils.isWechatAuthEnabled(survey)) {
+            columns.add(new SurveyAnswerColumnRespVO().setKey(SurveyAnswerExportUtils.COLUMN_WECHAT_OPENID)
+                    .setTitle(SurveyAnswerExportUtils.COLUMN_WECHAT_OPENID_TITLE).setRemoved(false).setChecked(false));
+        }
         columns.forEach(column -> column.setEvaluationEnabled(evaluationEnabled));
         return columns;
     }
@@ -526,6 +532,49 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         return new SurveyExportFileRespBO(file, FileUtil.mainName(filename) + ".zip");
     }
 
+    @Override
+    public SurveyExportFileRespBO exportAnswerSpss(SurveyAnswerExportReqVO reqVO, Long userId) {
+        Long surveyId = reqVO.getSurveyId();
+        SurveyDO survey = permissionService.validateSurveyReadable(surveyId, userId);
+        List<Long> answerIds = resolveExportAnswerIds(surveyId, reqVO.getIds(), reqVO);
+        List<SurveyAnswerExportUtils.BaseColumn> baseColumns = buildBaseColumns(survey, reqVO);
+        List<SurveySpssExportUtils.Variable> variables = SurveySpssExportUtils.buildVariables(baseColumns,
+                versionService.getMergedQuestionMap(surveyId).values(), reqVO.getColumns());
+        File file = writeTempFile(".zip", outputStream -> {
+            try (ZipOutputStream zip = new ZipOutputStream(outputStream, StandardCharsets.UTF_8)) {
+                Writer writer = new BufferedWriter(new OutputStreamWriter(zip, StandardCharsets.UTF_8));
+                // 1. 边查询边写入数据，同时记录变量的宽度
+                zip.putNextEntry(new ZipEntry(SurveySpssExportUtils.DATA_FILENAME));
+                writeSpssData(writer, surveyId, answerIds, baseColumns, variables);
+                writer.flush();
+                zip.closeEntry();
+                // 2. 写入语法脚本，依赖写数据时记录的宽度
+                zip.putNextEntry(new ZipEntry(SurveySpssExportUtils.SYNTAX_FILENAME));
+                SurveySpssExportUtils.writeSyntax(writer, variables);
+                writer.flush();
+                zip.closeEntry();
+            }
+        });
+        return new SurveyExportFileRespBO(file, SurveyAnswerExportUtils.buildFilename(survey, "SPSS", ".zip"));
+    }
+
+    /**
+     * 分批查询答卷，并写入 SPSS 数据文件
+     */
+    private void writeSpssData(Writer writer, Long surveyId, List<Long> answerIds,
+                               List<SurveyAnswerExportUtils.BaseColumn> baseColumns,
+                               List<SurveySpssExportUtils.Variable> variables) throws IOException {
+        SurveySpssExportUtils.writeDataHead(writer, variables);
+        Map<Integer, Map<String, SurveyQuestion>> versionQuestionMap = new HashMap<>();
+        int no = 0;
+        for (List<Long> batchIds : ListUtil.partition(answerIds, SurveyAnswerMapper.BATCH_SIZE)) {
+            for (SurveyAnswerRespVO answer : getExportAnswerList(batchIds, baseColumns)) {
+                SurveySpssExportUtils.writeDataRow(writer, variables, ++no, answer, versionQuestionMap.computeIfAbsent(
+                        answer.getVersion(), version -> getQuestionMap(surveyId, version)));
+            }
+        }
+    }
+
     /**
      * 获得要导出的答卷编号，超出单次导出上限时抛出异常
      *
@@ -601,7 +650,7 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         Map<Integer, Map<String, Map<String, BigDecimal>>> versionScoreMap = new HashMap<>();
         for (List<Long> batchIds : ListUtil.partition(answerIds, SurveyAnswerMapper.BATCH_SIZE)) {
             List<List<Object>> rows = new ArrayList<>(batchIds.size());
-            for (SurveyAnswerRespVO answer : getAnswerList(batchIds)) {
+            for (SurveyAnswerRespVO answer : getExportAnswerList(batchIds, baseColumns)) {
                 Map<String, SurveyQuestion> questionMap = versionQuestionMap.computeIfAbsent(answer.getVersion(),
                         version -> getQuestionMap(surveyId, version));
                 Map<String, Map<String, BigDecimal>> scoreMap = !Boolean.TRUE.equals(reqVO.getExportScore())
@@ -611,6 +660,20 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
             }
             consumer.call(rows);
         }
+    }
+
+    /**
+     * 查询一批要导出的答卷；导出微信 OpenID 时才填充，匿名答卷的填报对象已隐藏，不会查出
+     */
+    private List<SurveyAnswerRespVO> getExportAnswerList(List<Long> ids, List<SurveyAnswerExportUtils.BaseColumn> baseColumns) {
+        List<SurveyAnswerRespVO> answers = getAnswerList(ids);
+        if (!anyMatch(baseColumns, column -> SurveyAnswerExportUtils.COLUMN_WECHAT_OPENID.equals(column.getKey()))) {
+            return answers;
+        }
+        Map<Long, String> openidMap = respondentService.getWechatOpenidMap(convertSet(answers,
+                SurveyAnswerRespVO::getRespondentId, answer -> answer.getRespondentId() != null));
+        answers.forEach(answer -> MapUtils.findAndThen(openidMap, answer.getRespondentId(), answer::setWechatOpenid));
+        return answers;
     }
 
     /**
@@ -1004,19 +1067,29 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
         // 1. 查询当前页的答卷编号
         boolean anonymous = isAnonymousSurvey(surveyId);
         SurveyAnswerQueryReqBO query = new SurveyAnswerQueryReqBO().setSurveyId(surveyId).setAnonymous(anonymous)
-                .setStatus(SurveyAnswerStatusEnum.VALID.getStatus())
-                .setEndTime(buildEndTimeRange(anonymous, pageReqVO.getStartTime(), pageReqVO.getEndTime()));
+                .setStatuses(Boolean.TRUE.equals(pageReqVO.getIncludeInvalid())
+                        ? Arrays.asList(SurveyAnswerStatusEnum.VALID.getStatus(), SurveyAnswerStatusEnum.INVALID.getStatus())
+                        : Collections.singletonList(SurveyAnswerStatusEnum.VALID.getStatus()))
+                .setEndTime(buildTimeRange(anonymous, pageReqVO.getStartTime(), pageReqVO.getEndTime()))
+                .setUpdateTime(buildTimeRange(anonymous, pageReqVO.getUpdateTimeStart(), pageReqVO.getUpdateTimeEnd()));
         PageResult<SurveyAnswerDO> pageResult = answerMapper.selectIdPage(pageReqVO, query);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return PageResult.empty(pageResult.getTotal());
         }
 
         // 2. 查询完整答卷，此时已隐藏匿名答卷的身份；答案按所属版本翻译为文本
-        List<SurveyAnswerRespVO> answers = getAnswerList(convertList(pageResult.getList(), SurveyAnswerDO::getId));
+        List<SurveyAnswerDO> answerList = selectListInOrder(convertList(pageResult.getList(), SurveyAnswerDO::getId));
+        Map<Long, SurveyAnswerDO> answerMap = convertMap(answerList, SurveyAnswerDO::getId);
         Map<Integer, Map<String, SurveyQuestion>> versionQuestionMap = new HashMap<>();
-        return new PageResult<>(BeanUtils.toBean(answers, SurveyOpenSyncAnswerRespVO.class, respVO ->
-                respVO.setAnswerTexts(buildAnswerTexts(versionQuestionMap.computeIfAbsent(respVO.getVersion(),
-                        version -> getQuestionMap(surveyId, version)), respVO.getAnswers()))), pageResult.getTotal());
+        return new PageResult<>(BeanUtils.toBean(buildAnswerList(answerList, SurveyAnswerRespVO.class),
+                SurveyOpenSyncAnswerRespVO.class, respVO -> {
+            respVO.setAnswerTexts(buildAnswerTexts(versionQuestionMap.computeIfAbsent(respVO.getVersion(),
+                    version -> getQuestionMap(surveyId, version)), respVO.getAnswers()));
+            // 匿名答卷的更新时间与提交时间一样，只精确到天
+            LocalDateTime updateTime = answerMap.get(respVO.getId()).getUpdateTime();
+            respVO.setUpdateTime(Boolean.TRUE.equals(respVO.getAnonymous())
+                    ? LocalDateTimeUtil.beginOfDay(updateTime) : updateTime);
+        }), pageResult.getTotal());
     }
 
     /**
@@ -1065,9 +1138,9 @@ public class SurveyAnswerQueryServiceImpl implements SurveyAnswerQueryService {
     }
 
     @Override
-    public void forEachValidAnswer(Long surveyId, BiConsumer<SurveyAnswerDO, SurveySchema> consumer) {
+    public void forEachValidAnswer(Long surveyId, String channelCode, BiConsumer<SurveyAnswerDO, SurveySchema> consumer) {
         SurveyAnswerQueryReqBO query = new SurveyAnswerQueryReqBO().setSurveyId(surveyId)
-                .setStatus(SurveyAnswerStatusEnum.VALID.getStatus());
+                .setStatus(SurveyAnswerStatusEnum.VALID.getStatus()).setChannelCode(StrUtil.emptyToNull(channelCode));
         Map<Integer, SurveySchema> schemaMap = new HashMap<>();
         answerMapper.forEachBatch(query, answers -> answers.forEach(answer ->
                 consumer.accept(answer, schemaMap.computeIfAbsent(answer.getVersion(),

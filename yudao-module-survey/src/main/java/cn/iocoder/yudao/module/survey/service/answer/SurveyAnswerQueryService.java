@@ -117,6 +117,15 @@ public interface SurveyAnswerQueryService {
     SurveyExportFileRespBO exportAnswerBundle(SurveyAnswerExportReqVO reqVO, Long userId);
 
     /**
+     * 导出答卷的 SPSS 压缩包，包含数据文件 data.csv 与语法脚本 import.sps；选项固定输出编码，忽略按分值导出与多选题展开
+     *
+     * @param reqVO 导出条件，忽略分页参数
+     * @param userId 用户编号
+     * @return 导出文件；为临时文件，由调用方输出后删除
+     */
+    SurveyExportFileRespBO exportAnswerSpss(SurveyAnswerExportReqVO reqVO, Long userId);
+
+    /**
      * 导出答卷附件（文件上传、手写签名）压缩包，使用默认命名
      *
      * @param surveyId 问卷编号
@@ -294,7 +303,20 @@ public interface SurveyAnswerQueryService {
      * @param surveyId 问卷编号
      * @param consumer 处理逻辑，入参为答卷、答卷所属版本的问卷内容
      */
-    void forEachValidAnswer(Long surveyId, BiConsumer<SurveyAnswerDO, SurveySchema> consumer);
+    default void forEachValidAnswer(Long surveyId, BiConsumer<SurveyAnswerDO, SurveySchema> consumer) {
+        forEachValidAnswer(surveyId, null, consumer);
+    }
+
+    /**
+     * 分批遍历问卷指定渠道的有效答卷，按编号倒序
+     *
+     * 匿名问卷不公开渠道，由调用方负责忽略渠道条件
+     *
+     * @param surveyId 问卷编号
+     * @param channelCode 渠道码，为空时不限
+     * @param consumer 处理逻辑，入参为答卷、答卷所属版本的问卷内容
+     */
+    void forEachValidAnswer(Long surveyId, String channelCode, BiConsumer<SurveyAnswerDO, SurveySchema> consumer);
 
     /**
      * 分批遍历符合条件的答卷，按编号倒序；不返回答案，用于只看基本信息的统计

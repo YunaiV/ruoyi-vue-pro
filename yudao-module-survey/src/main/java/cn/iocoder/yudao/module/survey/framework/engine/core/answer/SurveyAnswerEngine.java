@@ -1,9 +1,11 @@
 package cn.iocoder.yudao.module.survey.framework.engine.core.answer;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyQuestionTypeEnum;
 import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyEvaluateResult;
 import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyLogicEngine;
 import cn.iocoder.yudao.module.survey.framework.engine.core.logic.SurveyPipingEngine;
+import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyOption;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveyQuestion;
 import cn.iocoder.yudao.module.survey.framework.engine.core.schema.SurveySchema;
 import cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveySchemaUtils;
@@ -20,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils.*;
 
@@ -63,6 +66,65 @@ public class SurveyAnswerEngine {
             }
         }
         return cleaned;
+    }
+
+    /**
+     * 为动态选项题的答案填充文案快照 labels，选项停用或删除后仍能展示当时的文案
+     *
+     * @param schema 问卷内容，已填充动态选项
+     * @param answers 清洗后的答案，会被修改；其中的 labels 会被覆盖，不信任前端传入的文案
+     * @param oldAnswers 修改前的答案，仍然选中的选项沿用原快照；新提交时为空
+     */
+    public static void fillOptionLabels(SurveySchema schema, Map<String, Object> answers, Map<String, Object> oldAnswers) {
+        for (SurveyQuestion question : schema.getQuestions()) {
+            Object answer = answers.get(question.getKey());
+            Object oldAnswer = oldAnswers.get(question.getKey());
+            fillOptionLabels(question, Collections.singletonList(answer), Collections.singletonList(oldAnswer));
+            // 子表单的子题在每行各有一个答案
+            for (SurveyQuestion child : CollUtil.emptyIfNull(question.getChildren())) {
+                fillOptionLabels(child, convertList(asList(answer), row -> asMap(row).get(child.getKey())),
+                        convertList(asList(oldAnswer), row -> asMap(row).get(child.getKey())));
+            }
+        }
+    }
+
+    /**
+     * 填充一道题的文案快照
+     */
+    private static void fillOptionLabels(SurveyQuestion question, List<Object> answers, List<Object> oldAnswers) {
+        if (!isDynamicOption(question)) {
+            return;
+        }
+        Map<String, Object> oldLabels = new LinkedHashMap<>();
+        oldAnswers.forEach(oldAnswer -> oldLabels.putAll(asMap(asMap(oldAnswer).get("labels"))));
+        for (Object item : answers) {
+            Map<String, Object> answer = asMap(item);
+            if (answer.isEmpty()) {
+                continue;
+            }
+            Map<String, Object> labels = new LinkedHashMap<>();
+            for (String key : asKeys(answer.get("keys"))) {
+                String label = toText(oldLabels.get(key));
+                if (label.isEmpty()) {
+                    label = getSnapshotLabel(findOption(question.getOptions(), key), key);
+                }
+                if (!label.isEmpty()) {
+                    labels.put(key, label);
+                }
+            }
+            answer.remove("labels");
+            if (!labels.isEmpty()) {
+                answer.put("labels", labels);
+            }
+        }
+    }
+
+    /**
+     * 获得选项保存到快照的文案；已删除的选项以 Key 作为文案，不是真实文案，返回空串
+     */
+    private static String getSnapshotLabel(SurveyOption option, String key) {
+        String label = option != null ? SurveyTextUtils.toPlainText(option.getLabel()) : "";
+        return option != null && Boolean.TRUE.equals(option.getRemoved()) && label.equals(key) ? "" : label;
     }
 
     /**

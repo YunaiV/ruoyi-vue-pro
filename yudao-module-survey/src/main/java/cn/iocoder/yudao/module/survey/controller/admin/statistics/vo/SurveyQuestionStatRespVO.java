@@ -33,6 +33,9 @@ public class SurveyQuestionStatRespVO {
     @Schema(description = "题目是否已从最新版本删除", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     private Boolean removed;
 
+    @Schema(description = "是否在公开报表、公开投票结果中展示统计", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+    private Boolean statEnabled;
+
     @Schema(description = "选项分布，选择卡返回")
     private List<Option> options;
 

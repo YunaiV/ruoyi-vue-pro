@@ -216,7 +216,12 @@ public class SurveyItemProjector {
                                      SurveyQuestion question, Object answer) {
         SurveyQuestionTypeEnum type = SurveyQuestionTypeEnum.of(question.getType());
         if (type.isChoice()) {
-            asKeys(asMap(answer).get("keys")).forEach(key -> addText(items, questionKey, rowKey, columnKey, key));
+            // 动态选项带上文案快照，选项删除后统计仍能展示文案
+            Map<String, Object> labels = asMap(asMap(answer).get("labels"));
+            asKeys(asMap(answer).get("keys")).forEach(key -> {
+                addText(items, questionKey, rowKey, columnKey, key);
+                CollUtil.getLast(items).setLabel(StrUtil.emptyToNull(toText(labels.get(key))));
+            });
         } else if (type.isNumber() || type == SurveyQuestionTypeEnum.FORMULA) {
             addNumber(items, questionKey, rowKey, columnKey, getScoreValue(answer));
         } else {

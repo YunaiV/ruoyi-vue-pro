@@ -73,6 +73,7 @@ import java.util.LongSummaryStatistics;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -293,25 +294,29 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
     // ==================== 分题统计 ====================
 
     @Override
-    public List<SurveyQuestionStatRespVO> getQuestionStatList(Long surveyId, Collection<String> questionKeys, Long userId) {
+    public List<SurveyQuestionStatRespVO> getQuestionStatList(Long surveyId, Collection<String> questionKeys,
+                                                              String channelCode, Long userId) {
         permissionService.validateSurveyReadable(surveyId, userId);
         Map<String, SurveyMergedQuestionRespBO> questionMap = versionService.getMergedQuestionMap(surveyId);
         List<SurveyMergedQuestionRespBO> questions = convertList(new LinkedHashSet<>(questionKeys),
                 key -> validateQuestionExists(questionMap, key));
-        return buildQuestionStatList(surveyId, questions);
+        return buildQuestionStatList(surveyId, questions, channelCode);
     }
 
     /**
      * 构建分题统计，一次读取全部答卷，不限制题目数量
+     *
+     * @param channelCode 渠道码，为空时不限；匿名问卷不公开渠道，忽略该条件
      */
-    private List<SurveyQuestionStatRespVO> buildQuestionStatList(Long surveyId, List<SurveyMergedQuestionRespBO> questions) {
+    private List<SurveyQuestionStatRespVO> buildQuestionStatList(Long surveyId, List<SurveyMergedQuestionRespBO> questions,
+                                                                 String channelCode) {
         // 1. 分题统计，列表类题目同时收集最近的作答内容与高频词
         SurveyQuestionStatBuilder builder = new SurveyQuestionStatBuilder(questions, getMultiChoiceKeys(surveyId));
         boolean anonymous = answerQueryService.isAnonymousSurvey(surveyId);
         List<SurveyTextStatBuilder> textBuilders = convertList(questions,
                 merged -> new SurveyTextStatBuilder(merged.getQuestion().getKey(), null, anonymous),
                 merged -> SurveyStatCardEnum.of(merged.getQuestion().getType()) == SurveyStatCardEnum.LIST);
-        answerQueryService.forEachValidAnswer(surveyId, (answer, schema) -> {
+        answerQueryService.forEachValidAnswer(surveyId, anonymous ? null : channelCode, (answer, schema) -> {
             builder.add(SurveyItemUtils.buildItemList(answer, schema, false));
             textBuilders.forEach(textBuilder -> textBuilder.add(answer, schema));
         });
@@ -347,7 +352,8 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
     public List<SurveyQuestionStatRespVO> getVoteStatList(Long surveyId, List<String> questionKeys) {
         Map<String, SurveyMergedQuestionRespBO> questionMap = versionService.getMergedQuestionMap(surveyId);
         List<SurveyMergedQuestionRespBO> questions = filterList(convertList(new LinkedHashSet<>(questionKeys), questionMap::get),
-                merged -> merged != null && SurveyQuestionTypeEnum.isVotable(merged.getQuestion().getType()));
+                merged -> merged != null && SurveyQuestionTypeEnum.isVotable(merged.getQuestion().getType())
+                        && SurveyValueUtils.isStatEnabled(merged.getQuestion()));
         SurveyQuestionStatBuilder builder = new SurveyQuestionStatBuilder(questions, getMultiChoiceKeys(surveyId));
         answerQueryService.forEachValidAnswer(surveyId, (answer, schema) ->
                 builder.add(SurveyItemUtils.buildItemList(answer, schema, false)));
@@ -455,7 +461,9 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
         SurveyDO survey = permissionService.validateSurveyReadable(reqVO.getSurveyId(), userId);
 
         // 2. 统计并生成文档
-        SurveyStatisticsReportRespBO report = buildReport(survey, !Boolean.FALSE.equals(reqVO.getShowRemoved()));
+        boolean showRemoved = !Boolean.FALSE.equals(reqVO.getShowRemoved());
+        SurveyStatisticsReportRespBO report = buildReport(survey,
+                merged -> showRemoved || !Boolean.TRUE.equals(merged.getRemoved()));
         return SurveyReportExportUtils.buildDocx(survey, report, Boolean.TRUE.equals(reqVO.getHideEmpty()),
                 reqVO.getChartImages());
     }
@@ -463,17 +471,20 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
     @Override
     @Cacheable(cacheNames = "survey:public_report#10s", key = "#survey.id")
     public SurveyStatisticsReportRespBO getPublicReport(SurveyDO survey) {
-        return buildReport(survey, false);
+        // 不包含已删除的题目，以及关闭了公开统计的题目
+        return buildReport(survey, merged -> !Boolean.TRUE.equals(merged.getRemoved())
+                && SurveyValueUtils.isStatEnabled(merged.getQuestion()));
     }
 
     /**
      * 构建统计报告
      *
      * @param survey 问卷
-     * @param showRemoved 是否包含已删除的题目
+     * @param questionPredicate 题目的过滤条件，只统计符合条件的题目
      * @return 统计报告
      */
-    private SurveyStatisticsReportRespBO buildReport(SurveyDO survey, boolean showRemoved) {
+    private SurveyStatisticsReportRespBO buildReport(SurveyDO survey,
+                                                     Predicate<SurveyMergedQuestionRespBO> questionPredicate) {
         // 1. 概览与近期趋势
         Long surveyId = survey.getId();
         LocalDateTime today = LocalDate.now().atStartOfDay();
@@ -481,9 +492,9 @@ public class SurveyStatisticsServiceImpl implements SurveyStatisticsService {
                 .setTrends(buildTrendList(surveyId, today.minusDays(REPORT_TREND_DAYS - 1L), today, ChronoUnit.DAYS));
 
         // 2. 分题统计
-        List<SurveyMergedQuestionRespBO> questions = filterList(versionService.getMergedQuestionMap(surveyId).values(),
-                merged -> showRemoved || !Boolean.TRUE.equals(merged.getRemoved()));
-        report.setQuestions(buildQuestionStatList(surveyId, questions));
+        List<SurveyMergedQuestionRespBO> questions = filterList(
+                versionService.getMergedQuestionMap(surveyId).values(), questionPredicate);
+        report.setQuestions(buildQuestionStatList(surveyId, questions, null));
 
         // 3. 测评汇总
         List<SurveySchema> schemas = getEvaluationSchemaList(surveyId);

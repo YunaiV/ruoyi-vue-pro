@@ -164,6 +164,22 @@ public class SurveyCrossStatBuilderTest {
         assertEquals(Arrays.asList(1L, 2L), convertList(respVO.getRows(), SurveyCrossStatRespVO.Row::getTotal));
     }
 
+    @Test
+    public void testBuild_optionLabelSnapshot() {
+        // 准备参数：选项 b 已下线
+        Map<String, SurveyMergedQuestionRespBO> questionMap = buildQuestionMap();
+        questionMap.get("q_1").getQuestion().setType("radio").setOptions(Collections.singletonList(
+                new SurveyOption().setKey("a").setLabel("研发部")));
+        SurveyCrossStatBuilder builder = new SurveyCrossStatBuilder(questionMap, false, "q_1", "q_2");
+        List<SurveyItem> items = buildItems(Collections.singleton("b"), Collections.singleton("1"));
+        items.get(0).setLabel("市场部");
+        builder.add(items);
+
+        // 调用，并断言：使用答案中的文案快照
+        assertEquals(Arrays.asList("研发部", "市场部"),
+                convertList(build(builder).getRows(), SurveyCrossStatRespVO.Row::getLabel));
+    }
+
     private static SurveyCrossStatRespVO build(SurveyCrossStatBuilder builder) {
         return builder.build((systemKey, values) -> Collections.emptyMap());
     }

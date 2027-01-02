@@ -13,6 +13,7 @@ import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.survey.dal.dataobject.answer.SurveyAnswerDO;
 import cn.iocoder.yudao.module.survey.dal.dataobject.survey.SurveyDO;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookEventEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookMethodEnum;
 import cn.iocoder.yudao.module.survey.enums.webhook.SurveyWebhookPresetEnum;
@@ -84,7 +85,7 @@ public class SurveyWebhookUtils {
      * GET 推送时，从载荷中取出并拼接到地址上的字段
      */
     private static final List<String> GET_PARAM_KEYS = ListUtil.of("action", "surveyId", "surveyCode",
-            "answerId", "status", "endTime", "totalScore");
+            "answerId", "status", "source", "endTime", "totalScore");
     /**
      * 打码后的内容
      */
@@ -206,6 +207,7 @@ public class SurveyWebhookUtils {
         payload.put("version", answer.getVersion());
         payload.put("answerId", answer.getId());
         payload.put("status", answer.getStatus());
+        payload.put("source", SurveyAnswerSourceEnum.ofClientAnswerId(answer.getClientAnswerId()).getSource());
         payload.put("channelCode", answer.getChannelCode());
         payload.put("endTime", LocalDateTimeUtil.format(answer.getEndTime(), NORM_DATETIME_PATTERN));
         payload.put("duration", answer.getDuration());
@@ -231,6 +233,7 @@ public class SurveyWebhookUtils {
         payload.put("surveyTitle", survey.getTitle());
         payload.put("answerId", answer.getId());
         payload.put("status", answer.getStatus());
+        payload.put("source", SurveyAnswerSourceEnum.ofClientAnswerId(answer.getClientAnswerId()).getSource());
         payload.put("anonymous", answer.getAnonymous());
         payload.put("deletedAt", LocalDateTimeUtil.format(LocalDateTime.now(), NORM_DATETIME_PATTERN));
         return payload;

@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.survey.service.answer;
 
+import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
@@ -12,6 +13,7 @@ import cn.iocoder.yudao.framework.web.config.WebProperties;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerBatchRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerCreateReqVO;
+import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerExportReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerImportRespVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateReqVO;
 import cn.iocoder.yudao.module.survey.controller.admin.answer.vo.SurveyAnswerUpdateStatusReqVO;
@@ -34,6 +36,7 @@ import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyAnswerOpenTimeRedis
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyIpLimitRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.answer.SurveyUploadSizeRedisDAO;
 import cn.iocoder.yudao.module.survey.dal.redis.survey.SurveyHttpOptionRedisDAO;
+import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerSourceEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import cn.iocoder.yudao.module.survey.enums.answer.SurveySubmitOutcomeEnum;
 import cn.iocoder.yudao.module.survey.enums.survey.SurveyAccessModeEnum;
@@ -71,6 +74,7 @@ import cn.iocoder.yudao.module.survey.service.template.SurveyTemplateService;
 import cn.iocoder.yudao.module.survey.service.webhook.SurveyWebhookLogService;
 import cn.iocoder.yudao.module.survey.util.SurveyHttpOptionUtils;
 import cn.iocoder.yudao.module.survey.util.SurveyPrivacyUtils;
+import cn.iocoder.yudao.module.survey.util.SurveyQuestionUtils;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
@@ -105,15 +109,21 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.DefaultTransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.sql.DataSource;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -160,6 +170,10 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @MockitoSpyBean
     private SurveyAnswerUpdateServiceImpl answerUpdateService;
+    @Resource
+    private PlatformTransactionManager transactionManager;
+    @Resource
+    private SurveyAnswerQueryServiceImpl answerQueryService;
     @Resource
     private SurveyOptionQuotaServiceImpl optionQuotaService;
 
@@ -256,6 +270,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         assertNull(answer.getStartTime());
         assertNull(answer.getDuration());
         assertNoIdentity(answer);
+        assertEquals(SurveyAnswerSourceEnum.ADMIN, SurveyAnswerSourceEnum.ofClientAnswerId(answer.getClientAnswerId()));
         // 断言：占用名额与总量，并推送提交事件
         assertEquals(1, optionQuotaMapper.selectById(quota.getId()).getUsedCount());
         assertEquals(1, surveyMapper.selectById(survey.getId()).getAnswerCount());
@@ -579,7 +594,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
                 buildImportFile(template.getHeads(), rows), USER_ID);
         // 断言：模板只包含支持导入的题目，不含预约与附件
         assertTrue(template.getFilename().endsWith(".xlsx"), template.getFilename());
-        assertEquals(Arrays.asList("1. 选择", "2. 补充说明", "3. 姓名", "4. 内部备注"),
+        assertEquals(Arrays.asList("1. 选择", "2. 补充说明", "3. 姓名", "4. 内部备注", "提交时间"),
                 convertList(template.getHeads(), head -> head.get(0)));
         // 断言：跳过空行，单行失败不影响其它，行号与 Excel 一致
         assertEquals(5, respVO.getTotalCount());
@@ -594,6 +609,130 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         List<SurveyAnswerDO> answers = answerMapper.selectList();
         assertEquals(Arrays.asList("芋艿", "使用选项 Key"), convertList(answers, answer -> answer.getAnswers().get("q_name")));
         answers.forEach(SurveyAnswerUpdateServiceImplTest::assertNoIdentity);
+    }
+
+    @Test
+    public void testImportAnswerList_endTime() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        mockWritable(survey);
+        LocalDateTime beginTime = LocalDateTime.now().withNano(0);
+
+        // 调用
+        SurveyAnswerImportRespVO respVO = answerUpdateService.importAnswerList(survey.getId(), buildImportFile(
+                Arrays.asList(Collections.singletonList("1. 选择"), Collections.singletonList("提交时间")),
+                Arrays.asList(Arrays.asList("甲", "2026-01-05 09:30"), Arrays.asList("乙", ""),
+                        Arrays.asList("乙", "2999-01-01"), Arrays.asList("乙", "昨天"))), USER_ID);
+        // 断言：晚于当前时间与格式不正确的行失败
+        assertEquals(2, respVO.getSuccessCount());
+        assertEquals(Arrays.asList("「提交时间」不能晚于当前时间", "「提交时间」格式不正确，请按 2026-01-31 09:30:00 填写"),
+                convertList(respVO.getFailures(), SurveyAnswerImportRespVO.Failure::getReason));
+        // 断言：开始时间与提交时间一致；没有填写时使用当前时间
+        List<SurveyAnswerDO> answers = answerMapper.selectList();
+        assertEquals(LocalDateTime.of(2026, 1, 5, 9, 30), answers.get(0).getEndTime());
+        assertFalse(answers.get(1).getEndTime().isBefore(beginTime));
+        answers.forEach(answer -> {
+            assertEquals(answer.getEndTime(), answer.getStartTime());
+            assertNull(answer.getDuration());
+            assertEquals(SurveyAnswerSourceEnum.IMPORT, SurveyAnswerSourceEnum.ofClientAnswerId(answer.getClientAnswerId()));
+        });
+    }
+
+    @Test
+    public void testImportAnswerList_repeat() {
+        // mock 数据：甲的名额剩余 1 个
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        mockWritable(survey);
+        SurveyOptionQuotaDO quota = createQuota(survey, "a", 1);
+        MockMultipartFile file = buildImportFile(Collections.singletonList(Collections.singletonList("1. 选择")),
+                Arrays.asList(Collections.singletonList("甲"), Collections.singletonList("甲"), Collections.singletonList("乙")));
+
+        // 调用，并断言：首次导入
+        SurveyAnswerImportRespVO respVO = answerUpdateService.importAnswerList(survey.getId(), file, USER_ID);
+        assertImportCount(respVO, 2, 0, 1);
+
+        // mock 数据：增加名额
+        optionQuotaMapper.updateById(new SurveyOptionQuotaDO().setId(quota.getId()).setLimitCount(5));
+
+        // 调用，并断言：重复上传同一文件时，跳过已导入的行，只重试失败的行
+        respVO = answerUpdateService.importAnswerList(survey.getId(), file, USER_ID);
+        assertImportCount(respVO, 1, 2, 0);
+
+        // 调用，并断言：再次上传时全部跳过
+        respVO = answerUpdateService.importAnswerList(survey.getId(), file, USER_ID);
+        assertImportCount(respVO, 0, 3, 0);
+        assertEquals(3L, answerMapper.selectCount());
+        assertEquals(3, surveyMapper.selectById(survey.getId()).getAnswerCount());
+
+        // mock 数据：另一份问卷
+        SurveyDO otherSurvey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        mockWritable(otherSurvey);
+
+        // 调用，并断言：同一文件可以导入到其它问卷
+        assertImportCount(answerUpdateService.importAnswerList(otherSurvey.getId(), file, USER_ID), 3, 0, 0);
+    }
+
+    @Test
+    public void testImportAnswerList_repeatConcurrently() {
+        // mock 数据
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        mockWritable(survey);
+        MockMultipartFile file = buildImportFile(Collections.singletonList(Collections.singletonList("1. 选择")),
+                Collections.singletonList(Collections.singletonList("乙")));
+        // mock 方法：写入前，另一个请求已在独立的事务中导入该行
+        TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager,
+                new DefaultTransactionDefinition(TransactionDefinition.PROPAGATION_REQUIRES_NEW));
+        AtomicBoolean imported = new AtomicBoolean();
+        doAnswer(invocation -> {
+            if (imported.compareAndSet(false, true)) {
+                transactionTemplate.executeWithoutResult(status ->
+                        answerUpdateService.importAnswerList(survey.getId(), file, USER_ID));
+            }
+            return invocation.callRealMethod();
+        }).when(answerUpdateService).createAnswerAndOccupy(any());
+
+        // 调用
+        SurveyAnswerImportRespVO respVO = answerUpdateService.importAnswerList(survey.getId(), file, USER_ID);
+        // 断言：事务内再次判重，按跳过处理，总量不重复增加
+        assertImportCount(respVO, 0, 1, 0);
+        assertEquals(1L, answerMapper.selectCount());
+        assertEquals(1, surveyMapper.selectById(survey.getId()).getAnswerCount());
+    }
+
+    private static void assertImportCount(SurveyAnswerImportRespVO respVO, int success, int skip, int failure) {
+        assertEquals(success, respVO.getSuccessCount(), () -> respVO.getFailures().toString());
+        assertEquals(skip, respVO.getSkipCount(), () -> respVO.getFailures().toString());
+        assertEquals(failure, respVO.getFailureCount(), () -> respVO.getFailures().toString());
+        assertEquals(success + skip + failure, respVO.getTotalCount());
+    }
+
+    @Test
+    public void testImportAnswerList_exported() throws Exception {
+        // mock 数据：已有一份答卷，名额充足
+        SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
+        mockWritable(survey);
+        when(permissionService.validateSurveyReadable(eq(survey.getId()), eq(USER_ID))).thenReturn(survey);
+        SurveyVersionDO version = SurveyVersionDO.builder().version(SurveySubmitTestData.VERSION).anonymous(false).build();
+        when(versionService.getMergedQuestionMap(any())).thenAnswer(invocation ->
+                SurveyQuestionUtils.mergeQuestionMap(Collections.singletonList(version), v -> buildSchema()));
+        answerUpdateService.createAnswer(buildCreateReqVO(survey, "q_radio", choice("a"), "q_extra", "补充",
+                "q_name", "=芋艿"), USER_ID);
+        SurveyAnswerExportReqVO exportReqVO = new SurveyAnswerExportReqVO();
+        exportReqVO.setSurveyId(survey.getId());
+
+        // 调用：导出后直接导入
+        File exportFile = answerQueryService.exportAnswerExcel(exportReqVO, USER_ID).getFile();
+        byte[] content = FileUtil.readBytes(exportFile);
+        FileUtil.del(exportFile);
+        SurveyAnswerImportRespVO respVO = answerUpdateService.importAnswerList(survey.getId(),
+                new MockMultipartFile("file", "答卷.xlsx", null, content), USER_ID);
+        // 断言：固定列被忽略，答案与提交时间一致；预约与附件返回提示
+        assertImportCount(respVO, 1, 0, 0);
+        assertFalse(respVO.getIgnoredHeads().isEmpty());
+        List<SurveyAnswerDO> answers = answerMapper.selectList();
+        assertEquals(2, answers.size());
+        assertEquals(answers.get(0).getAnswers(), answers.get(1).getAnswers());
+        assertEquals(answers.get(0).getEndTime().withNano(0), answers.get(1).getEndTime());
     }
 
     @Test
@@ -963,7 +1102,8 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         assertServiceException(() -> answerUpdateService.restoreRecycledAnswer(otherAnswer.getId(), USER_ID), ANSWER_NOT_RECYCLED);
         assertServiceException(() -> answerUpdateService.purgeRecycledAnswer(otherAnswer.getId(), USER_ID), ANSWER_NOT_RECYCLED);
         // 断言：直接调用 Mapper 时，同样被租户条件拦截
-        assertEquals(0, answerMapper.restoreByIdAndStatus(otherAnswer.getId(), otherAnswer.getStatus()));
+        assertEquals(0, answerMapper.restoreByIdAndStatus(otherAnswer.getId(), otherAnswer.getStatus(),
+                LocalDateTime.now()));
         assertEquals(0, answerMapper.deleteRecycledById(otherAnswer.getId()));
 
         // mock 方法：不是负责人
@@ -1359,7 +1499,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言：数字形式的字典值正常保存
         answerUpdateService.submit(submitBO);
-        assertEquals(choice("0", "1"), getAnswer(submitBO).getAnswers().get("q_dict"));
+        assertEquals(choiceWithLabels("0", "否", "1", "是"), getAnswer(submitBO).getAnswers().get("q_dict"));
 
         // 调用，并断言：已停用、不存在的字典值不能提交
         assertAnswerInvalid(buildSubmitBO(survey, "q_radio", choice("a"), "q_dict", choice("9")));
@@ -1373,7 +1513,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         assertAnswerInvalid(buildSubmitBO(survey, "q_radio", choice("a"), "q_dict", choice("1")));
         SurveySubmitReqBO newSubmitBO = buildSubmitBO(survey, "q_radio", choice("a"), "q_dict", choice("9"));
         answerUpdateService.submit(newSubmitBO);
-        assertEquals(choice("9"), getAnswer(newSubmitBO).getAnswers().get("q_dict"));
+        assertEquals(choiceWithLabels("9", "启用"), getAnswer(newSubmitBO).getAnswers().get("q_dict"));
     }
 
     @Test
@@ -1393,8 +1533,8 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         answerUpdateService.submit(submitBO);
         // 断言：按实时选项校验；拉取失败时按兜底快照校验
         Map<String, Object> answers = getAnswer(submitBO).getAnswers();
-        assertEquals(choice("CN-SH"), answers.get("q_http"));
-        assertEquals(choice("old"), answers.get("q_fail"));
+        assertEquals(choiceWithLabels("CN-SH", "上海"), answers.get("q_http"));
+        assertEquals(choiceWithLabels("old", "快照"), answers.get("q_fail"));
 
         // 调用，并断言异常：不能提交已不在接口、快照中的选项
         assertAnswerInvalid(buildSubmitBO(survey, "q_radio", choice("a"), "q_http", choice("old")));
@@ -1428,7 +1568,16 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         // 断言
         Map<String, Object> answers = answerMapper.selectById(answer.getId()).getAnswers();
         assertEquals("芋艿", answers.get("q_name"));
-        assertEquals(choice("0", "9", "404"), answers.get("q_dict"));
+        // 断言：保存选项的文案快照；已删除且没有快照的不保存
+        assertEquals(map("keys", Arrays.asList("0", "9", "404"), "labels", map("0", "否", "9", "停用")), answers.get("q_dict"));
+
+        // mock 方法：9 也被删除
+        when(dictDataApi.getDictDataList(eq("survey_level"))).thenReturn(Collections.singletonList(buildDictData("0", "否", true)));
+
+        // 调用，并断言：仍选中的选项沿用文案快照
+        answerUpdateService.updateAnswer(buildUpdateReqVO(answer, "q_radio", choice("b"), "q_dict", choice("9", "404")), USER_ID);
+        assertEquals(map("keys", Arrays.asList("9", "404"), "labels", map("9", "停用")),
+                answerMapper.selectById(answer.getId()).getAnswers().get("q_dict"));
 
         // 调用，并断言异常：不能新选不存在的选项
         assertServiceException(() -> answerUpdateService.updateAnswer(buildUpdateReqVO(answer, "q_radio", choice("b"),
@@ -1451,7 +1600,7 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
                 buildImportFile(template.getHeads(), rows), USER_ID);
         // 断言
         assertEquals(2, respVO.getSuccessCount(), () -> respVO.getFailures().toString());
-        assertEquals(Arrays.asList(choice("0"), choice("1", "0")),
+        assertEquals(Arrays.asList(choiceWithLabels("0", "1"), choiceWithLabels("1", "是", "0", "1")),
                 convertList(answerMapper.selectList(), answer -> answer.getAnswers().get("q_dict")));
     }
 
@@ -3325,6 +3474,16 @@ public class SurveyAnswerUpdateServiceImplTest extends BaseDbAndRedisUnitTest {
         SurveyDO survey = createSurvey(buildSurvey(new SurveyDO.Collect()));
         mockWritable(survey);
         return survey;
+    }
+
+    /**
+     * 构建动态选项题的答案，包含文案快照
+     *
+     * @param values 键值交替的选项 Key 与文案
+     */
+    private static Map<String, Object> choiceWithLabels(String... values) {
+        Map<String, Object> labels = map((Object[]) values);
+        return map("keys", new ArrayList<>(labels.keySet()), "labels", labels);
     }
 
     /**

@@ -134,7 +134,7 @@ public class SurveySchemaUtils {
     }
 
     /**
-     * 动态选项只保留当前可选的，以及答案已选的；答案中找不到文案的选项，以 Key 作为文案
+     * 动态选项只保留当前可选的，以及答案已选的；已删除的选项使用答案中的文案快照，没有快照时以 Key 作为文案
      *
      * @param schema 已填充全部动态选项的问卷内容，会被修改
      * @param answers 已有的答案，可为空
@@ -158,14 +158,17 @@ public class SurveySchemaUtils {
             return;
         }
         Set<String> selectedKeys = new LinkedHashSet<>();
+        Map<String, Object> labels = new LinkedHashMap<>();
         for (Object answer : answers) {
             selectedKeys.addAll(SurveyValueUtils.asKeys(SurveyValueUtils.asMap(answer).get("keys")));
+            labels.putAll(SurveyValueUtils.asMap(SurveyValueUtils.asMap(answer).get("labels")));
         }
         List<SurveyOption> options = new ArrayList<>(CollUtil.emptyIfNull(question.getOptions()));
         options.removeIf(option -> Boolean.TRUE.equals(option.getRemoved()) && !selectedKeys.contains(option.getKey()));
         selectedKeys.removeAll(SurveyValueUtils.getOptionKeys(options));
         for (String key : selectedKeys) {
-            options.add(new SurveyOption().setKey(key).setLabel(SurveyTextUtils.escapeHtml(key)).setRemoved(true));
+            String label = StrUtil.emptyToDefault(SurveyValueUtils.toText(labels.get(key)), key);
+            options.add(new SurveyOption().setKey(key).setLabel(SurveyTextUtils.escapeHtml(label)).setRemoved(true));
         }
         question.setOptions(options);
     }

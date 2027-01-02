@@ -967,6 +967,7 @@ public class SurveyShareServiceImpl implements SurveyShareService {
         SurveyShareQueryUtils.validateAnswers(schema, result, rawAnswers, updateAnswers.keySet(), fields.keySet());
         Map<String, Object> answers = SurveyAnswerEngine.clean(schema, result, rawAnswers);
         SurveyShareQueryUtils.validateAnswersKept(schema, answer.getAnswers(), answers, updateAnswers);
+        SurveyAnswerEngine.fillOptionLabels(schema, answers, answer.getAnswers());
         // 只有新选择的预约时段需要校验是否截止
         optionQuotaService.validateBookingNotExpired(schema, answers, CollUtil.subtractToList(
                 SurveySlotKeyUtils.build(schema, answers), SurveySlotKeyUtils.build(schema, answer.getAnswers())));

@@ -26,4 +26,15 @@ public class SurveyOpenSyncAnswerPageReqVO extends PageParam {
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime endTime;
 
+    @Schema(description = "更新时间的开始，包含，用于增量拉取；匿名问卷按天取整")
+    @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
+    private LocalDateTime updateTimeStart;
+
+    @Schema(description = "更新时间的结束，包含；匿名问卷按天取整")
+    @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
+    private LocalDateTime updateTimeEnd;
+
+    @Schema(description = "是否同时返回已作废的答卷，默认否；甄别淘汰的答卷始终不返回", example = "false")
+    private Boolean includeInvalid = false;
+
 }

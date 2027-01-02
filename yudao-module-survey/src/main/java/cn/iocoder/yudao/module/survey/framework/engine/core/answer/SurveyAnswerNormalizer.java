@@ -11,6 +11,7 @@ import lombok.experimental.UtilityClass;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -236,7 +237,27 @@ public class SurveyAnswerNormalizer {
         if (!texts.isEmpty()) {
             result.put("texts", texts);
         }
+        Map<String, Object> labels = isDynamicOption(question)
+                ? normalizeLabels(asMap(value).get("labels"), keys) : Collections.<String, Object>emptyMap();
+        if (!labels.isEmpty()) {
+            result.put("labels", labels);
+        }
         return result;
+    }
+
+    /**
+     * 整理动态选项的文案快照，只保留选中项；保存答卷时由服务端重新生成，不信任传入的内容
+     */
+    private static Map<String, Object> normalizeLabels(Object value, List<String> keys) {
+        Map<String, Object> source = asMap(value);
+        Map<String, Object> labels = new LinkedHashMap<>();
+        for (String key : keys) {
+            String label = SurveyTextUtils.trimBlank(toText(source.get(key)));
+            if (!label.isEmpty()) {
+                labels.put(key, label);
+            }
+        }
+        return labels;
     }
 
     /**

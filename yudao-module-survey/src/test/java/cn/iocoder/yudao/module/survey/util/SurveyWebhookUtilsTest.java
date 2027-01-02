@@ -123,6 +123,22 @@ public class SurveyWebhookUtilsTest {
     }
 
     @Test
+    public void testBuildPayload_source() {
+        // 调用，并断言：按提交标识的前缀区分来源，提交与删除事件都携带
+        assertSource("submit", "6f1c2f0e-3b5d-4f2a-9f57-0d6f5b1c7e11");
+        assertSource("admin", "adm:6f1c2f0e3b5d4f2a9f570d6f5b1c7e11");
+        assertSource("import", "imp:ca978112ca1bbdcafac231b3:3");
+    }
+
+    private static void assertSource(String expected, String clientAnswerId) {
+        for (SurveyWebhookEventEnum event : Arrays.asList(SurveyWebhookEventEnum.ANSWER_SUBMIT, SurveyWebhookEventEnum.ANSWER_DELETE)) {
+            assertEquals(expected, JsonUtils.parseMap(SurveyWebhookUtils.buildPayload(
+                    SurveyWebhookPresetEnum.GENERIC.getPreset(), SurveyTestData.buildSurvey().setId(1024L),
+                    buildAnswer().setClientAnswerId(clientAnswerId), event, "create")).get("source"));
+        }
+    }
+
+    @Test
     public void testBuildPayload_delete() {
         // 准备参数
         SurveyDO survey = SurveyTestData.buildSurvey().setId(1024L);
@@ -133,7 +149,7 @@ public class SurveyWebhookUtilsTest {
                 SurveyWebhookPresetEnum.GENERIC.getPreset(), survey, answer, SurveyWebhookEventEnum.ANSWER_DELETE, "delete"));
         // 断言：只含删除概要，不含答案与填写人
         assertEquals(new LinkedHashSet<>(Arrays.asList("event", "action", "surveyId", "surveyCode", "surveyTitle",
-                "answerId", "status", "anonymous", "deletedAt")), payload.keySet());
+                "answerId", "status", "source", "anonymous", "deletedAt")), payload.keySet());
         assertEquals(SurveyWebhookEventEnum.ANSWER_DELETE.getType(), payload.get("event"));
         assertEquals("delete", payload.get("action"));
         assertEquals(1024, payload.get("surveyId"));

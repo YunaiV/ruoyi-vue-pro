@@ -23,10 +23,14 @@ import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
@@ -179,6 +183,22 @@ public class SurveyTemplateServiceImpl implements SurveyTemplateService {
     @Override
     public List<SurveyTemplateDO> getEnableTemplateList(Integer type, Integer limit) {
         return templateMapper.selectListByTypeAndStatus(type, CommonStatusEnum.ENABLE.getStatus(), limit);
+    }
+
+    @Override
+    public List<String> getEnableTemplateTagList(Integer type) {
+        // 1. 统计各标签的使用次数；没有标签的模板返回空列表或 null
+        Map<String, Integer> countMap = new TreeMap<>();
+        for (SurveyTemplateDO template : templateMapper.selectTagsListByTypeAndStatus(
+                type, CommonStatusEnum.ENABLE.getStatus())) {
+            if (template != null) {
+                CollUtil.emptyIfNull(template.getTags()).forEach(tag -> countMap.merge(tag, 1, Integer::sum));
+            }
+        }
+        // 2. 按次数倒序；排序是稳定的，次数相同时保持标签的顺序
+        List<String> tags = new ArrayList<>(countMap.keySet());
+        tags.sort(Comparator.comparing((String tag) -> countMap.get(tag)).reversed());
+        return tags;
     }
 
     /**

@@ -70,6 +70,28 @@ public class SurveyAnswerExportUtils {
     public static final String COLUMN_TOTAL_SCORE = "$totalScore";
     public static final String COLUMN_LEVEL_NAME = "$levelName";
     public static final String COLUMN_REVIEW_REMARK = "$reviewRemark";
+    /**
+     * 微信 OpenID 列的 Key；属于敏感信息，只有指定导出时才输出
+     */
+    public static final String COLUMN_WECHAT_OPENID = "wechatOpenid";
+    /**
+     * 微信 OpenID 列的表头
+     */
+    public static final String COLUMN_WECHAT_OPENID_TITLE = "微信 OpenID";
+
+    /**
+     * 已删除的题目、选项、行列在表头中的标记
+     */
+    static final String REMOVED_SUFFIX = "（已删除）";
+    /**
+     * 题目拆列后的第二级表头，导入时据此识别
+     */
+    static final String SUB_HEAD_START = "开始";
+    static final String SUB_HEAD_END = "结束";
+    static final String SUB_HEAD_SCORE = "分值";
+    static final String SUB_HEAD_REASON = "补充说明";
+    static final String SUB_HEAD_UNMATCHED = "未匹配的选项";
+    static final String SUB_HEAD_OTHER_TEXT = "补充文本";
 
     /**
      * 记录下载失败附件的文件名
@@ -174,11 +196,6 @@ public class SurveyAnswerExportUtils {
     private static class QuestionColumnBuilder {
 
         /**
-         * 已删除的题目、选项、行列在表头中的标记
-         */
-        private static final String REMOVED_SUFFIX = "（已删除）";
-
-        /**
          * 跨版本合并后的题目
          */
         private final Collection<SurveyMergedQuestionRespBO> questions;
@@ -260,8 +277,8 @@ public class SurveyAnswerExportUtils {
                     addNumber(merged);
                     break;
                 case DATE_RANGE:
-                    add(question, "开始", (current, scores, answer) -> SurveyValueUtils.toText(SurveyValueUtils.asMap(answer).get("start")));
-                    add(question, "结束", (current, scores, answer) -> SurveyValueUtils.toText(SurveyValueUtils.asMap(answer).get("end")));
+                    add(question, SUB_HEAD_START, (current, scores, answer) -> SurveyValueUtils.toText(SurveyValueUtils.asMap(answer).get("start")));
+                    add(question, SUB_HEAD_END, (current, scores, answer) -> SurveyValueUtils.toText(SurveyValueUtils.asMap(answer).get("end")));
                     break;
                 case PROPORTION:
                     for (SurveyOption option : SurveyAnswerUtils.getOptions(question)) {
@@ -308,8 +325,8 @@ public class SurveyAnswerExportUtils {
                 addSingle(question, scoreFunction);
                 return;
             }
-            add(question, "分值", scoreFunction);
-            add(question, "补充说明", (current, scores, answer) -> StrUtil.nullToEmpty(SurveyValueUtils.getScoreReason(answer)));
+            add(question, SUB_HEAD_SCORE, scoreFunction);
+            add(question, SUB_HEAD_REASON, (current, scores, answer) -> StrUtil.nullToEmpty(SurveyValueUtils.getScoreReason(answer)));
         }
 
         /**
@@ -325,14 +342,15 @@ public class SurveyAnswerExportUtils {
                                 ? scores.getOrDefault(option.getKey(), BigDecimal.ONE) : BigDecimal.ZERO);
             }
             if (Boolean.TRUE.equals(merged.getDynamicOption())) {
-                // 动态选项被删除后没有对应的列，原样输出 Key，避免丢失答案
+                // 动态选项被删除后没有对应的列，输出提交时的文案；没有文案快照时输出 Key，避免丢失答案
                 Set<String> optionKeys = convertSet(options, SurveyOption::getKey);
-                add(question, "未匹配的选项", (current, scores, answer) -> StrUtil.join("，",
-                        filterList(SurveyAnswerUtils.getChoiceKeys(answer), key -> !optionKeys.contains(key))));
+                add(question, SUB_HEAD_UNMATCHED, (current, scores, answer) -> StrUtil.join("，",
+                        convertList(SurveyAnswerUtils.getChoiceKeys(answer),
+                                key -> SurveyAnswerUtils.getChoiceLabel(options, answer, key), key -> !optionKeys.contains(key))));
             }
             if (Boolean.TRUE.equals(merged.getHistoryOther())
                     || CollUtil.contains(options, option -> Boolean.TRUE.equals(option.getOther()))) {
-                add(question, "补充文本", (current, scores, answer) -> StrUtil.join("，", convertList(
+                add(question, SUB_HEAD_OTHER_TEXT, (current, scores, answer) -> StrUtil.join("，", convertList(
                         SurveyValueUtils.asMap(SurveyValueUtils.asMap(answer).get("texts")).values(), SurveyValueUtils::toText)));
             }
         }
@@ -626,7 +644,8 @@ public class SurveyAnswerExportUtils {
      * @param survey 问卷
      * @param anonymous 答卷是否按匿名处理
      * @param evaluation 是否存在开启测评的版本
-     * @param columnKeys 要导出的列 Key，为空时导出全部；匿名问卷不输出的列，指定了也不输出
+     * @param columnKeys 要导出的列 Key，为空时导出全部；匿名问卷不输出的列，指定了也不输出；
+     *                   微信 OpenID 必须指定才输出
      * @return 固定列列表
      */
     public static List<BaseColumn> buildBaseColumns(SurveyDO survey, boolean anonymous, boolean evaluation,
@@ -643,6 +662,9 @@ public class SurveyAnswerExportUtils {
             columns.add(new BaseColumn(COLUMN_CHANNEL, "渠道", answer ->
                     channelNames.getOrDefault(answer.getChannelCode(), answer.getChannelCode())));
             columns.add(new BaseColumn(COLUMN_USER, "提交人", SurveyAnswerRespVO::getUserName));
+            if (CollUtil.contains(columnKeys, COLUMN_WECHAT_OPENID)) {
+                columns.add(new BaseColumn(COLUMN_WECHAT_OPENID, COLUMN_WECHAT_OPENID_TITLE, SurveyAnswerRespVO::getWechatOpenid));
+            }
             columns.add(new BaseColumn(COLUMN_DEPT, "部门", SurveyAnswerRespVO::getDeptName));
             columns.add(new BaseColumn(COLUMN_START_TIME, "开始时间", answer ->
                     LocalDateTimeUtil.format(answer.getStartTime(), DatePattern.NORM_DATETIME_PATTERN)));
@@ -667,9 +689,25 @@ public class SurveyAnswerExportUtils {
     }
 
     /**
+     * 获得全部固定列的表头，用于导入时识别导出的文件
+     */
+    static Set<String> getBaseColumnTitles() {
+        Set<String> titles = convertSet(buildBaseColumns(new SurveyDO(), false, true, null), BaseColumn::getTitle);
+        titles.add(COLUMN_WECHAT_OPENID_TITLE);
+        return titles;
+    }
+
+    /**
+     * 去掉导出时为防止公式注入添加的单引号，参见 {@link ExcelUtils#toSafeText(String)}
+     */
+    static String removeSafePrefix(String text) {
+        return text.startsWith("'") && ExcelUtils.toSafeText(text.substring(1)).equals(text) ? text.substring(1) : text;
+    }
+
+    /**
      * 判断列是否导出；没有指定导出列时导出全部
      */
-    private static boolean isColumnSelected(Collection<String> columnKeys, String key) {
+    static boolean isColumnSelected(Collection<String> columnKeys, String key) {
         return CollUtil.isEmpty(columnKeys) || columnKeys.contains(key);
     }
 
@@ -784,7 +822,7 @@ public class SurveyAnswerExportUtils {
     /**
      * 写入一行 CSV，按 RFC 4180 转义：含逗号、引号、换行的单元格用双引号包裹，内部的双引号写两遍
      */
-    private static void writeCsvLine(Writer writer, List<?> cells) throws IOException {
+    static void writeCsvLine(Writer writer, List<?> cells) throws IOException {
         for (int i = 0; i < cells.size(); i++) {
             if (i > 0) {
                 writer.write(',');

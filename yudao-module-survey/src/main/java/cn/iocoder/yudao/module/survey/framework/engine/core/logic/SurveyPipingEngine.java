@@ -205,20 +205,24 @@ public class SurveyPipingEngine {
      */
     private static String getChoiceText(List<SurveyOption> options, Map<String, Object> answer) {
         Map<String, Object> texts = asMap(answer.get("texts"));
+        Map<String, Object> snapshotLabels = asMap(answer.get("labels"));
         List<String> labels = new ArrayList<>();
         for (String key : asKeys(answer.get("keys"))) {
             String text = SurveyTextUtils.trimBlank(toText(texts.get(key)));
-            labels.add(getOptionLabel(findOption(options, key), key) + (text.isEmpty() ? "" : "：" + text));
+            // 动态选项已删除时，使用答案中的文案快照
+            String label = getOptionLabel(findOption(options, key),
+                    StrUtil.emptyToDefault(toText(snapshotLabels.get(key)), key));
+            labels.add(label + (text.isEmpty() ? "" : "：" + text));
         }
         return String.join("、", labels);
     }
 
     /**
-     * 获得选项的纯文本名称，名称为空时返回 Key
+     * 获得选项的纯文本名称，名称为空时返回默认值
      */
-    private static String getOptionLabel(SurveyOption option, String key) {
+    private static String getOptionLabel(SurveyOption option, String defaultLabel) {
         String label = option != null ? SurveyTextUtils.toPlainText(option.getLabel()) : "";
-        return label.isEmpty() ? key : label;
+        return label.isEmpty() ? defaultLabel : label;
     }
 
 }

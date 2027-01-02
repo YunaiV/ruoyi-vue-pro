@@ -747,6 +747,20 @@ public class SurveyRespondentServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
+    public void testGetWechatOpenidMap() {
+        // mock 数据：白名单对象、微信用户、类型为白名单的历史微信用户、员工
+        Long externalId = createRespondent("A001", "张三", 1).getId();
+        Long wechatId = respondentService.saveWechatRespondent(survey.getId(), "openid", "芋艿");
+        Long oldWechatId = createRespondent("wx:old", null, 1).getId();
+        Long userRespondentId = createRespondent(10L, SurveyRespondentSourceEnum.ASSIGNED, 1).getId();
+
+        // 调用，并断言：只返回微信用户，并去掉前缀
+        assertEquals(Map.of(wechatId, "openid", oldWechatId, "old"), respondentService.getWechatOpenidMap(
+                Arrays.asList(externalId, wechatId, oldWechatId, userRespondentId)));
+        assertTrue(respondentService.getWechatOpenidMap(Collections.emptySet()).isEmpty());
+    }
+
+    @Test
     public void testGetUnfilledUser() {
         // mock 数据：10 已填，11 未填，12 自动登记
         createRespondent(10L, SurveyRespondentSourceEnum.ASSIGNED, 1);

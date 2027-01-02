@@ -66,12 +66,14 @@ public class SurveyStatisticsController {
     @Operation(summary = "查询分题统计")
     @Parameter(name = "surveyId", description = "问卷编号", required = true, example = "1024")
     @Parameter(name = "questionKeys", description = "题目 Key 列表", required = true, example = "q_1,q_2")
+    @Parameter(name = "channelCode", description = "渠道码，不传时不限；匿名问卷忽略该条件", example = "default")
     @PreAuthorize("@ss.hasPermission('survey:answer:query')")
     public CommonResult<List<SurveyQuestionStatRespVO>> getQuestionStatList(
             @RequestParam("surveyId") Long surveyId,
             @RequestParam("questionKeys") @NotEmpty(message = "题目不能为空")
-            @Size(max = 10, message = "单次最多统计 10 道题") List<String> questionKeys) {
-        return success(statisticsService.getQuestionStatList(surveyId, questionKeys, getLoginUserId()));
+            @Size(max = 10, message = "单次最多统计 10 道题") List<String> questionKeys,
+            @RequestParam(value = "channelCode", required = false) String channelCode) {
+        return success(statisticsService.getQuestionStatList(surveyId, questionKeys, channelCode, getLoginUserId()));
     }
 
     @GetMapping("/text-list")

@@ -104,6 +104,7 @@ public class SurveyQuestionStatBuilder {
         SurveyQuestionStatRespVO stat = new SurveyQuestionStatRespVO().setQuestionKey(question.getKey())
                 .setTitle(SurveyAnswerUtils.toSingleLineText(question.getTitle())).setType(question.getType())
                 .setCard(card.name()).setRemoved(merged.getRemoved())
+                .setStatEnabled(SurveyValueUtils.isStatEnabled(question))
                 .setAnswerCount(counter.getAnswerCount(question.getKey()))
                 .setMultiple(multiChoiceKeys.contains(question.getKey())
                         || getType(question) == MATRIX_CHECKBOX);
@@ -139,7 +140,7 @@ public class SurveyQuestionStatBuilder {
     // ==================== 选择 ====================
 
     /**
-     * 构建选择题的分布；动态选项被删除后没有定义，但已有答卷选择，以 Key 作为文案排在最后
+     * 构建选择题的分布；动态选项被删除后没有定义，但已有答卷选择，以答卷中的文案快照展示并排在最后，没有快照时展示 Key
      */
     private List<SurveyQuestionStatRespVO.Option> buildChoiceOptions(SurveyMergedQuestionRespBO merged, long total) {
         SurveyQuestion question = merged.getQuestion();
@@ -149,8 +150,10 @@ public class SurveyQuestionStatBuilder {
         if (Boolean.TRUE.equals(merged.getDynamicOption())) {
             Map<String, Long> undefinedCounts = new TreeMap<>(counts);
             undefinedCounts.keySet().removeAll(convertSet(options, SurveyQuestionStatRespVO.Option::getKey));
+            Map<String, String> labels = convertMap(counter.getValueCountList(question.getKey()),
+                    SurveyStatCountRespBO::getValue, count -> StrUtil.blankToDefault(count.getLabel(), count.getValue()));
             undefinedCounts.forEach((key, count) -> options.add(new SurveyQuestionStatRespVO.Option().setKey(key)
-                    .setLabel(key).setCount(count).setRate(SurveyStatUtils.rate(count, total)).setRemoved(true)));
+                    .setLabel(labels.get(key)).setCount(count).setRate(SurveyStatUtils.rate(count, total)).setRemoved(true)));
         }
         return options;
     }

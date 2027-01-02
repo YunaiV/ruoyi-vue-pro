@@ -29,6 +29,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -235,6 +236,53 @@ public class SurveyTemplateServiceImplTest extends BaseDbUnitTest {
         SurveySchema content = JsonUtils.parseObject(templateMapper.selectById(id).getContent(), SurveySchema.class);
         assertEquals(1, content.getQuestions().size());
         assertTrue(content.getLogicRules().isEmpty());
+    }
+
+    @Test
+    public void testGetEnableTemplatePage_tag() {
+        // mock 数据
+        updateTags(firstId, "客户", "满意度");
+        updateTags(ownId, "客户满意度");
+
+        // 调用，并断言：精确匹配标签，不匹配包含该文字的其它标签
+        assertEquals(Collections.singleton(firstId), getTemplateIds(" 满意度 "));
+        assertEquals(Collections.singleton(firstId), getTemplateIds("客户"));
+        assertEquals(Collections.singleton(ownId), getTemplateIds("客户满意度"));
+        assertTrue(getTemplateIds("不存在").isEmpty());
+
+        // 调用，并断言：没有指定标签时不筛选
+        assertEquals(new HashSet<>(Arrays.asList(firstId, ownId)), getTemplateIds(" "));
+    }
+
+    @Test
+    public void testGetEnableTemplateTagList() {
+        // mock 数据：另有停用的模板、其它类型的模板与其它租户的模板
+        updateTags(firstId, "员工", "客户");
+        updateTags(ownId, "客户", "");
+        Long disabledId = createTemplate("停用模板");
+        updateTags(disabledId, "停用");
+        templateService.updateTemplateStatus(disabledId, CommonStatusEnum.DISABLE.getStatus());
+        Long questionId = createTemplate("题目模板");
+        updateTags(questionId, "题目", "客户");
+        templateMapper.updateById(new SurveyTemplateDO().setId(questionId).setType(SurveyTemplateTypeEnum.QUESTION.getType()));
+        TenantUtils.execute(OTHER_TENANT_ID, () -> updateTags(otherId, "其它租户"));
+
+        // 调用，并断言：去重后按出现次数倒序
+        assertEquals(Arrays.asList("客户", "员工"),
+                templateService.getEnableTemplateTagList(SurveyTemplateTypeEnum.SURVEY.getType()));
+
+        // 调用，并断言：没有指定类型时统计全部类型
+        List<String> tags = templateService.getEnableTemplateTagList(null);
+        assertEquals("客户", tags.get(0));
+        assertEquals(new HashSet<>(Arrays.asList("客户", "员工", "题目")), new HashSet<>(tags));
+    }
+
+    private void updateTags(Long id, String... tags) {
+        templateMapper.updateById(new SurveyTemplateDO().setId(id).setTags(Arrays.asList(tags)));
+    }
+
+    private Set<Long> getTemplateIds(String tag) {
+        return convertSet(templateService.getEnableTemplatePage(buildPageReqVO().setTag(tag)).getList(), SurveyTemplateDO::getId);
     }
 
     private Long createTemplate(String name) {

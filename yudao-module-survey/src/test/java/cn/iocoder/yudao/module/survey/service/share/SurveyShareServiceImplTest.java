@@ -1699,11 +1699,13 @@ public class SurveyShareServiceImplTest extends BaseDbAndRedisUnitTest {
         assertEquals(Arrays.asList("0", "1", "9"), convertList(question.getOptions(), SurveyOption::getKey));
         assertEquals("停用", question.getOptions().get(2).getLabel());
 
-        // 调用，并断言：可以保留原来选中的，也可以改为启用项
+        // 调用，并断言：可以保留原来选中的，也可以改为启用项；答案附带选项文案的快照
         shareService.updateQueryAnswer(verifyQuery(), buildUpdateReqVO("q_dict", choice("9")), ip);
-        assertEquals(choice("9"), getAnswer().getAnswers().get("q_dict"));
+        assertEquals(map("keys", Collections.singletonList("9"), "labels", map("9", "停用")),
+                getAnswer().getAnswers().get("q_dict"));
         shareService.updateQueryAnswer(verifyQuery(), buildUpdateReqVO("q_dict", choice("0")), ip);
-        assertEquals(choice("0"), getAnswer().getAnswers().get("q_dict"));
+        assertEquals(map("keys", Collections.singletonList("0"), "labels", map("0", "否")),
+                getAnswer().getAnswers().get("q_dict"));
 
         // 调用，并断言异常：改掉之后不能再选停用项
         ServiceException exception = assertThrows(ServiceException.class, () -> shareService.updateQueryAnswer(

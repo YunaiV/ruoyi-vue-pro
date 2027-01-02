@@ -199,7 +199,7 @@ public class SurveyAnswerController {
     }
 
     @PostMapping("/export")
-    @Operation(summary = "导出答卷", description = "支持 Excel、CSV、Excel + 附件压缩包；勾选的答卷与导出列较多，使用 POST 避免 URL 超长")
+    @Operation(summary = "导出答卷", description = "支持 Excel、CSV、Excel + 附件压缩包、SPSS；勾选的答卷与导出列较多，使用 POST 避免 URL 超长")
     @PreAuthorize("@ss.hasPermission('survey:answer:export')")
     @ApiAccessLog(operateType = EXPORT)
     public void exportAnswer(@Valid @RequestBody SurveyAnswerExportReqVO reqVO,
@@ -210,6 +210,10 @@ public class SurveyAnswerController {
                     exportFile.getFile(), true);
         } else if (SurveyAnswerExportFormatEnum.ZIP.getFormat().equals(reqVO.getFormat())) {
             SurveyExportFileRespBO exportFile = answerQueryService.exportAnswerBundle(reqVO, getLoginUserId());
+            ServletUtils.writeAttachment(response, exportFile.getFilename(), ContentTypeEnum.ZIP.getType(),
+                    exportFile.getFile(), true);
+        } else if (SurveyAnswerExportFormatEnum.SPSS.getFormat().equals(reqVO.getFormat())) {
+            SurveyExportFileRespBO exportFile = answerQueryService.exportAnswerSpss(reqVO, getLoginUserId());
             ServletUtils.writeAttachment(response, exportFile.getFilename(), ContentTypeEnum.ZIP.getType(),
                     exportFile.getFile(), true);
         } else {

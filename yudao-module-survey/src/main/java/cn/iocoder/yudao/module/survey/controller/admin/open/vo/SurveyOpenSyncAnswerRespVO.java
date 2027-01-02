@@ -17,8 +17,14 @@ public class SurveyOpenSyncAnswerRespVO {
     @Schema(description = "版本号", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     private Integer version;
 
+    @Schema(description = "状态，参见 SurveyAnswerStatusEnum 枚举；1 有效，2 作废", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    private Integer status;
+
     @Schema(description = "提交时间；匿名时只精确到天", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime endTime;
+
+    @Schema(description = "更新时间；匿名时只精确到天", requiredMode = Schema.RequiredMode.REQUIRED)
+    private LocalDateTime updateTime;
 
     @Schema(description = "作答用时，单位：秒", example = "120")
     private Integer duration;

@@ -114,13 +114,29 @@ public class SurveyCrossStatBuilder {
          * 计入样本的答卷中实际出现的取值
          */
         private final Set<String> actualValues = new HashSet<>();
+        /**
+         * 答案中的取值名快照，用于已下线的动态选项
+         */
+        private final Map<String, String> snapshotLabels = new HashMap<>();
 
         /**
-         * 获得一份答卷在该变量上的取值
+         * 获得一份答卷在该变量上的明细
          */
-        private Set<String> getValues(List<SurveyItem> items) {
-            return convertSet(items, SurveyItem::getValue, item -> itemKey.equals(
+        private List<SurveyItem> getItems(List<SurveyItem> items) {
+            return filterList(items, item -> itemKey.equals(
                     Arrays.asList(item.getQuestionKey(), item.getRowKey(), item.getColumnKey())));
+        }
+
+        /**
+         * 记录一份答卷实际出现的取值
+         */
+        private void addActualValues(List<SurveyItem> items) {
+            items.forEach(item -> {
+                actualValues.add(item.getValue());
+                if (StrUtil.isNotEmpty(item.getLabel())) {
+                    snapshotLabels.put(item.getValue(), item.getLabel());
+                }
+            });
         }
 
     }
@@ -273,13 +289,15 @@ public class SurveyCrossStatBuilder {
      * @param items 该答卷的全部统计明细
      */
     public void add(List<SurveyItem> items) {
-        Set<String> rowValues = rowAxis.getValues(items);
-        Set<String> colValues = colAxis.getValues(items);
-        if (rowValues.isEmpty() || colValues.isEmpty()) {
+        List<SurveyItem> rowItems = rowAxis.getItems(items);
+        List<SurveyItem> colItems = colAxis.getItems(items);
+        if (rowItems.isEmpty() || colItems.isEmpty()) {
             return;
         }
-        rowAxis.actualValues.addAll(rowValues);
-        colAxis.actualValues.addAll(colValues);
+        rowAxis.addActualValues(rowItems);
+        colAxis.addActualValues(colItems);
+        Set<String> rowValues = convertSet(rowItems, SurveyItem::getValue);
+        Set<String> colValues = convertSet(colItems, SurveyItem::getValue);
         sampleCount++;
         colValues.forEach(colValue -> colCounts.merge(colValue, 1L, Long::sum));
         for (String rowValue : rowValues) {
@@ -323,7 +341,7 @@ public class SurveyCrossStatBuilder {
         });
         List<String> otherValues = filterList(axis.actualValues, value -> !labels.containsKey(value));
         otherValues.sort(SurveyCrossStatBuilder::compareValue);
-        otherValues.forEach(value -> labels.put(value, value));
+        otherValues.forEach(value -> labels.put(value, axis.snapshotLabels.getOrDefault(value, value)));
         return labels;
     }
 

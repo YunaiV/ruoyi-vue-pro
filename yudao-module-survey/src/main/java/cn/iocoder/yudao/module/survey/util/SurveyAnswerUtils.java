@@ -321,8 +321,21 @@ public class SurveyAnswerUtils {
      */
     public static String formatChoiceKey(List<SurveyOption> options, Object answer, String key) {
         String text = toText(asMap(asMap(answer).get("texts")).get(key));
-        String label = getOptionLabel(options, key);
+        String label = getChoiceLabel(options, answer, key);
         return StrUtil.isEmpty(text) ? label : label + "：" + text;
+    }
+
+    /**
+     * 获得选择题选中项的文案，不含补充文本；依次取选项的当前文案、答案中的文案快照、选项 Key
+     *
+     * @param options 选项
+     * @param answer 该题答案
+     * @param key 选中的选项 Key
+     * @return 文案
+     */
+    public static String getChoiceLabel(List<SurveyOption> options, Object answer, String key) {
+        return findOption(options, key) != null ? getOptionLabel(options, key)
+                : StrUtil.emptyToDefault(toText(asMap(asMap(answer).get("labels")).get(key)), key);
     }
 
     /**

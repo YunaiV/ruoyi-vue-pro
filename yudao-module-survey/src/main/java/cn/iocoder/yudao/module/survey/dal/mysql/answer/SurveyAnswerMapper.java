@@ -261,8 +261,10 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
         QueryWrapperX<SurveyAnswerDO> wrapper = new QueryWrapperX<SurveyAnswerDO>()
                 .eq("survey_id", query.getSurveyId())
                 .eqIfPresent("status", query.getStatus())
+                .inIfPresent("status", query.getStatuses())
                 .eqIfPresent("channel_code", query.getChannelCode())
-                .betweenIfPresent("end_time", query.getEndTime());
+                .betweenIfPresent("end_time", query.getEndTime())
+                .betweenIfPresent("update_time", query.getUpdateTime());
         // 「或」的任一条件都可能命中，逐个拼接会漏掉答卷，全部交给内存匹配
         if (!SurveyAnswerFilterLogicEnum.isOr(query.getFilterLogic())) {
             CollUtil.emptyIfNull(query.getFilters()).forEach(filter -> appendFilter(wrapper, filter));
@@ -465,10 +467,11 @@ public interface SurveyAnswerMapper extends BaseMapperX<SurveyAnswerDO> {
     }
 
     /**
-     * 从回收站恢复答卷，不在回收站或状态不一致时影响 0 行
+     * 从回收站恢复答卷，不在回收站或状态不一致时影响 0 行；同时更新时间，数据同步 API 才能增量拉取到
      */
-    @Update("UPDATE survey_answer SET deleted = 0 WHERE id = #{id} AND status = #{status} AND deleted = 1")
-    int restoreByIdAndStatus(@Param("id") Long id, @Param("status") Integer status);
+    @Update("UPDATE survey_answer SET deleted = 0, update_time = #{updateTime} WHERE id = #{id} AND status = #{status} AND deleted = 1")
+    int restoreByIdAndStatus(@Param("id") Long id, @Param("status") Integer status,
+                             @Param("updateTime") LocalDateTime updateTime);
 
     /**
      * 物理删除回收站中的答卷，不在回收站时影响 0 行

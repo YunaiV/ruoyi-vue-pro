@@ -18,6 +18,7 @@ import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.module.survey.framework.engine.core.SurveyEngineTestUtils.newMap;
+import static cn.iocoder.yudao.module.survey.framework.engine.core.util.SurveyValueUtils.asMap;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -99,6 +100,46 @@ public class SurveyAnswerEngineTest {
         SurveyQuestion question = dynamicSchema.getQuestions().get(0);
         assertEquals(removedAnswers.get("q1"), SurveyAnswerNormalizer.normalize(question, removedAnswers.get("q1")));
         assertNull(SurveyAnswerNormalizer.normalize(question.setOptionSource(null), removedAnswers.get("q1")));
+    }
+
+    @Test
+    public void testFillOptionLabels() {
+        // 准备参数：q1 绑定字典，文案为富文本，选项 9 已删除且没有文案；q2 为静态选项；前端伪造了文案
+        SurveySchema dynamicSchema = SurveySchemaUtils.parse("{\"questions\":["
+                + "{\"key\":\"q1\",\"type\":\"checkbox\",\"title\":\"字典\",\"optionSource\":\"dict\",\"optionDictType\":\"t\","
+                + "\"options\":[{\"key\":\"0\",\"label\":\"<b>否</b>\"},{\"key\":\"1\",\"label\":\"是\"},{\"key\":\"9\",\"label\":\"9\"}]},"
+                + "{\"key\":\"q2\",\"type\":\"radio\",\"title\":\"静态\",\"options\":[{\"key\":\"a\",\"label\":\"甲\"}]}]}");
+        dynamicSchema.getQuestions().get(0).getOptions().get(2).setRemoved(true);
+        Map<String, Object> answers = newMap("q1", newMap("keys", Arrays.asList("0", "1", "9"), "labels", newMap("0", "伪造")),
+                "q2", newMap("keys", Collections.singletonList("a")));
+
+        // 调用：首次提交
+        SurveyAnswerEngine.fillOptionLabels(dynamicSchema, answers, Collections.emptyMap());
+        // 断言：以选项的纯文本为准，已删除且没有文案的不保存；静态选项不保存
+        assertEquals(newMap("0", "否", "1", "是"), asMap(answers.get("q1")).get("labels"));
+        assertFalse(asMap(answers.get("q2")).containsKey("labels"));
+
+        // 准备参数：修改答案时，选项 1 已改名，选项 0 取消选择
+        dynamicSchema.getQuestions().get(0).getOptions().get(1).setLabel("是（新）");
+        Map<String, Object> newAnswers = newMap("q1", newMap("keys", Arrays.asList("1", "9")));
+
+        // 调用
+        SurveyAnswerEngine.fillOptionLabels(dynamicSchema, newAnswers, answers);
+        // 断言：仍选中的沿用提交时的文案
+        assertEquals(newMap("1", "是"), asMap(newAnswers.get("q1")).get("labels"));
+    }
+
+    @Test
+    public void testNormalize_optionLabels() {
+        // 准备参数
+        SurveyQuestion question = new SurveyQuestion().setKey("q1").setType("checkbox").setOptionSource("dict");
+        Map<String, Object> answer = newMap("keys", Collections.singletonList("1"), "labels", newMap("1", "是", "2", "未选中"));
+
+        // 调用，并断言：动态选项题只保留选中项的文案，静态选项题不保留
+        assertEquals(newMap("keys", Collections.singletonList("1"), "labels", newMap("1", "是")),
+                SurveyAnswerNormalizer.normalize(question, answer));
+        question.setOptionSource(null).setOptions(Collections.singletonList(new SurveyOption().setKey("1").setLabel("是")));
+        assertEquals(newMap("keys", Collections.singletonList("1")), SurveyAnswerNormalizer.normalize(question, answer));
     }
 
     @Test

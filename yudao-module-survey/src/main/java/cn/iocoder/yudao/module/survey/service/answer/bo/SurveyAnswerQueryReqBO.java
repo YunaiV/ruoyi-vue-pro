@@ -5,6 +5,7 @@ import cn.iocoder.yudao.module.survey.enums.answer.SurveyAnswerStatusEnum;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -28,6 +29,10 @@ public class SurveyAnswerQueryReqBO {
      */
     private Integer status;
     /**
+     * 状态列表，枚举 {@link SurveyAnswerStatusEnum}；为空时不限
+     */
+    private Collection<Integer> statuses;
+    /**
      * 渠道码
      */
     private String channelCode;
@@ -35,6 +40,10 @@ public class SurveyAnswerQueryReqBO {
      * 提交时间范围（含两端）
      */
     private LocalDateTime[] endTime;
+    /**
+     * 更新时间范围（含两端）
+     */
+    private LocalDateTime[] updateTime;
     /**
      * 按题目筛选的条件；数据库只用它缩小范围，精确匹配由调用方在内存中完成
      */

@@ -88,6 +88,14 @@ public class SurveyTemplateController {
                 pageResult.getTotal()));
     }
 
+    @GetMapping("/tag-list")
+    @Operation(summary = "查询问卷模板标签列表", description = "用于按标签筛选模板，登录即可访问；只统计开启的模板，按使用次数倒序")
+    @Parameter(name = "type", description = "类型，不传时不限", example = "1")
+    public CommonResult<List<String>> getTemplateTagList(
+            @RequestParam(value = "type", required = false) @InEnum(SurveyTemplateTypeEnum.class) Integer type) {
+        return success(templateService.getEnableTemplateTagList(type));
+    }
+
     @PostMapping("/create")
     @Operation(summary = "创建问卷模板")
     @PreAuthorize("@ss.hasPermission('survey:template:create')")

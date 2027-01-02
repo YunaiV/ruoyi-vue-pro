@@ -23,6 +23,9 @@ public class SurveyTemplatePageReqVO extends PageParam {
     @Schema(description = "分类，参见 survey_template_category 字典", example = "general")
     private String category;
 
+    @Schema(description = "标签，精确匹配", example = "满意度")
+    private String tag;
+
     @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     @InEnum(CommonStatusEnum.class)
     private Integer status;

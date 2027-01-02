@@ -367,7 +367,7 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> statisticsService.getOverview(SURVEY_ID, USER_ID), SURVEY_NO_PERMISSION);
         assertServiceException(() -> statisticsService.getQuestionStatList(SURVEY_ID,
-                Collections.singletonList("q_1"), USER_ID), SURVEY_NO_PERMISSION);
+                Collections.singletonList("q_1"), null, USER_ID), SURVEY_NO_PERMISSION);
         assertServiceException(() -> statisticsService.getEvaluationStat(SURVEY_ID, USER_ID),
                 SURVEY_NO_PERMISSION);
     }
@@ -459,7 +459,7 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<SurveyQuestionStatRespVO> stats = statisticsService.getQuestionStatList(SURVEY_ID,
-                Arrays.asList("q_2", "q_1", "q_old", "q_8"), USER_ID);
+                Arrays.asList("q_2", "q_1", "q_old", "q_8"), null, USER_ID);
         // 断言：多选的分母是作答人数，各项之和可超过 1
         SurveyQuestionStatRespVO multiple = stats.get(0);
         assertEquals("q_2", multiple.getQuestionKey());
@@ -500,7 +500,7 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         SurveyQuestionStatRespVO stat = statisticsService.getQuestionStatList(SURVEY_ID,
-                Collections.singletonList("q_1"), USER_ID).get(0);
+                Collections.singletonList("q_1"), null, USER_ID).get(0);
         // 断言：作答人数按答卷去重，不等于各选项人数之和
         assertEquals(2L, stat.getAnswerCount());
         assertTrue(stat.getMultiple());
@@ -517,7 +517,7 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         SurveyQuestionStatRespVO stat = statisticsService.getQuestionStatList(SURVEY_ID,
-                Collections.singletonList("q_1"), USER_ID).get(0);
+                Collections.singletonList("q_1"), null, USER_ID).get(0);
         // 断言：历史选项的票数保留，并标记为已删除
         assertEquals("checkbox", stat.getType());
         assertTrue(stat.getMultiple());
@@ -535,7 +535,7 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         SurveyQuestionStatRespVO stat = statisticsService.getQuestionStatList(SURVEY_ID,
-                Collections.singletonList("q_1"), USER_ID).get(0);
+                Collections.singletonList("q_1"), null, USER_ID).get(0);
         // 断言：不并入历史版本的选项
         assertEquals(Arrays.asList("m", "f"), convertList(stat.getSorts(), SurveyQuestionStatRespVO.Sort::getKey));
     }
@@ -562,7 +562,7 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         SurveyQuestionStatRespVO stat = statisticsService.getQuestionStatList(SURVEY_ID,
-                Collections.singletonList("q_1"), USER_ID).get(0);
+                Collections.singletonList("q_1"), null, USER_ID).get(0);
         // 断言：停用、删除的字典值仍然计数，删除的以原始值展示
         assertEquals(5L, stat.getAnswerCount());
         assertEquals(4, stat.getOptions().size());
@@ -581,7 +581,7 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<SurveyQuestionStatRespVO> stats = statisticsService.getQuestionStatList(SURVEY_ID,
-                Arrays.asList("q_3", "q_12"), USER_ID);
+                Arrays.asList("q_3", "q_12"), null, USER_ID);
         // 断言：NPS
         SurveyQuestionStatRespVO.Score score = stats.get(0).getScore();
         assertEquals(4L, stats.get(0).getAnswerCount());
@@ -607,7 +607,7 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<SurveyQuestionStatRespVO> stats = statisticsService.getQuestionStatList(SURVEY_ID,
-                Arrays.asList("q_5", "q_6", "q_7", "q_11"), USER_ID);
+                Arrays.asList("q_5", "q_6", "q_7", "q_11"), null, USER_ID);
         // 断言：矩阵量表按行计人数与均分
         List<SurveyQuestionStatRespVO.MatrixRow> scaleRows = stats.get(0).getMatrix().getRows();
         assertEquals(2L, stats.get(0).getAnswerCount());
@@ -639,7 +639,7 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<SurveyQuestionStatRespVO> stats = statisticsService.getQuestionStatList(SURVEY_ID,
-                Arrays.asList("q_4", "q_9"), USER_ID);
+                Arrays.asList("q_4", "q_9"), null, USER_ID);
         // 断言：超长文本计入作答人数，内容从答卷原文读取
         assertEquals(2L, stats.get(0).getAnswerCount());
         assertEquals(Arrays.asList(LONG_TEXT, "很好"),
@@ -662,7 +662,7 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<SurveyQuestionStatRespVO> stats = statisticsService.getQuestionStatList(SURVEY_ID,
-                Arrays.asList("q_4", "q_10", "q_1"), USER_ID);
+                Arrays.asList("q_4", "q_10", "q_1"), null, USER_ID);
         // 断言：最近作答只有 20 条，高频词统计全部有效答卷
         assertEquals(20, stats.get(0).getTexts().size());
         assertEquals(Arrays.asList(new SurveyQuestionStatRespVO.WordItem("增加座位", 25L),
@@ -683,7 +683,7 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         SurveyQuestionStatRespVO stat = statisticsService.getQuestionStatList(SURVEY_ID,
-                Collections.singletonList("q_4"), USER_ID).get(0);
+                Collections.singletonList("q_4"), null, USER_ID).get(0);
         // 断言：没有地址的定位也计入作答人数
         assertEquals("location", stat.getType());
         assertEquals(2L, stat.getAnswerCount());
@@ -702,7 +702,7 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
     public void testGetQuestionStatList_questionNotExists() {
         // 调用，并断言异常
         assertServiceException(() -> statisticsService.getQuestionStatList(SURVEY_ID,
-                Collections.singletonList("q_99"), USER_ID), STATISTICS_QUESTION_INVALID, "q_99");
+                Collections.singletonList("q_99"), null, USER_ID), STATISTICS_QUESTION_INVALID, "q_99");
     }
 
     @Test
@@ -717,6 +717,15 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
         assertEquals(Collections.singletonList("q_1"), convertList(stats, SurveyQuestionStatRespVO::getQuestionKey));
         assertEquals(4L, stats.get(0).getAnswerCount());
         assertNull(stats.get(0).getTexts());
+    }
+
+    @Test
+    public void testGetVoteStatList_statDisabled() {
+        // mock 方法：q_1 关闭公开统计
+        mockStatDisabled();
+
+        // 调用，并断言：不返回关闭公开统计的题目
+        assertTrue(statisticsService.getVoteStatList(SURVEY_ID, Collections.singletonList("q_1")).isEmpty());
     }
 
     @Test
@@ -792,7 +801,7 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
         assertEquals(before, convertList(statisticsService.getTextStatList(SURVEY_ID, "q_4", null, USER_ID),
                 SurveyTextStatRespVO::getValue));
         assertEquals(before, convertList(statisticsService.getQuestionStatList(SURVEY_ID,
-                Collections.singleton("q_4"), USER_ID).get(0).getTexts(), SurveyTextStatRespVO::getValue));
+                Collections.singleton("q_4"), null, USER_ID).get(0).getTexts(), SurveyTextStatRespVO::getValue));
     }
 
     @Test
@@ -991,6 +1000,29 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testGetPublicReport_statDisabled() {
+        // mock 数据
+        insertSamples();
+        // mock 方法：q_1 关闭公开统计
+        mockStatDisabled();
+
+        // 调用
+        SurveyStatisticsReportRespBO report = statisticsService.getPublicReport(
+                permissionService.validateSurveyReadable(SURVEY_ID, USER_ID));
+        // 断言：公开报表跳过该题，其余题目不受影响
+        assertEquals(12, report.getQuestions().size());
+        assertEquals("q_2", report.getQuestions().get(0).getQuestionKey());
+
+        // 调用：后台分题统计
+        List<SurveyQuestionStatRespVO> stats = statisticsService.getQuestionStatList(SURVEY_ID,
+                Arrays.asList("q_1", "q_2"), null, USER_ID);
+        // 断言：仍可查看，并标记为不公开；没有设置的题目默认公开
+        assertEquals(4L, stats.get(0).getAnswerCount());
+        assertFalse(stats.get(0).getStatEnabled());
+        assertTrue(stats.get(1).getStatEnabled());
+    }
+
+    @Test
     public void testGetPublicReport_withoutEvaluation() {
         // mock 方法：最新版本没有测评
         when(versionService.getSchema(any(), eq(VERSION))).thenAnswer(invocation -> buildSchema(VERSION).setEvaluation(null));
@@ -1004,6 +1036,34 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testGetQuestionStatList_channelCode() {
+        // mock 数据
+        insertAnswer(buildAnswer(VERSION, "q_1", choice("m")));
+        insertAnswer(buildAnswer(VERSION, "q_1", choice("f")).setChannelCode("poster"));
+        insertAnswer(buildAnswer(VERSION, "q_1", choice("f")).setChannelCode("poster"));
+        insertAnswer(buildAnswer(VERSION, "q_1", choice("f")).setChannelCode("poster")
+                .setStatus(SurveyAnswerStatusEnum.INVALID.getStatus()));
+
+        // 调用，并断言：只统计该渠道的有效答卷；不传渠道时统计全部
+        assertEquals(2L, getAnswerCount("poster"));
+        assertEquals(1L, getAnswerCount("default"));
+        assertEquals(0L, getAnswerCount("unknown"));
+        assertEquals(3L, getAnswerCount(null));
+        assertEquals(3L, getAnswerCount(""));
+
+        // mock 方法：匿名问卷
+        when(versionService.getVersionListBySurveyId(eq(SURVEY_ID))).thenReturn(buildVersions(true));
+
+        // 调用，并断言：忽略渠道，避免暴露渠道分布
+        assertEquals(3L, getAnswerCount("poster"));
+    }
+
+    private Long getAnswerCount(String channelCode) {
+        return statisticsService.getQuestionStatList(SURVEY_ID, Collections.singletonList("q_1"), channelCode, USER_ID)
+                .get(0).getAnswerCount();
+    }
+
+    @Test
     public void testGetQuestionStatList_tenantIsolation() {
         // mock 数据：两个租户的答卷使用相同的问卷编号
         insertSamples();
@@ -1012,7 +1072,7 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
         });
 
         // 调用，并断言：只统计当前租户的答卷
-        assertEquals(4L, statisticsService.getQuestionStatList(SURVEY_ID, Collections.singletonList("q_1"), USER_ID)
+        assertEquals(4L, statisticsService.getQuestionStatList(SURVEY_ID, Collections.singletonList("q_1"), null, USER_ID)
                 .get(0).getAnswerCount());
         assertEquals(3L, statisticsService.getCrossStat(buildCrossReqVO("q_1", "q_2"), USER_ID).getSampleCount());
         TenantUtils.execute(OTHER_TENANT_ID, () -> {
@@ -1145,6 +1205,17 @@ public class SurveyStatisticsServiceImplTest extends BaseDbUnitTest {
             respondent.setExtKey(RandomUtil.randomString(16));
         }
         respondentMapper.insert(respondent);
+    }
+
+    /**
+     * 关闭最新版本 q_1 的公开统计；合并会改动问卷内容，每次都返回新对象
+     */
+    private void mockStatDisabled() {
+        when(versionService.getSchema(any(), eq(VERSION))).thenAnswer(invocation -> {
+            SurveySchema schema = buildSchema(VERSION);
+            CollUtil.findOne(schema.getQuestions(), question -> "q_1".equals(question.getKey())).setStatEnabled(false);
+            return schema;
+        });
     }
 
     /**

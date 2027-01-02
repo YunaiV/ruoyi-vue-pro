@@ -48,15 +48,17 @@ public interface SurveyStatisticsService {
      *
      * @param surveyId 问卷编号
      * @param questionKeys 题目 Key 列表
+     * @param channelCode 渠道码，为空时不限；匿名问卷不公开渠道分布，忽略该条件
      * @param userId 用户编号
      * @return 分题统计列表，顺序同 questionKeys
      */
-    List<SurveyQuestionStatRespVO> getQuestionStatList(Long surveyId, Collection<String> questionKeys, Long userId);
+    List<SurveyQuestionStatRespVO> getQuestionStatList(Long surveyId, Collection<String> questionKeys,
+                                                       String channelCode, Long userId);
 
     /**
      * 获得提交后公开展示的投票结果，缓存 10 秒
      *
-     * 不校验权限，由调用方保证问卷允许公开；不存在、不支持公开的题目会被忽略
+     * 不校验权限，由调用方保证问卷允许公开；不存在、不支持公开、关闭了公开统计的题目会被忽略
      *
      * @param surveyId 问卷编号
      * @param questionKeys 题目 Key 列表
