@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.erp.service.common;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.lang.Pair;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpProductItemImportRespVO;
@@ -23,6 +24,7 @@ import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -83,6 +85,8 @@ public class ErpProductItemImportServiceImpl implements ErpProductItemImportServ
         ErpImportRespVO respVO = ErpImportRespVO.builder()
                 .createNames(new ArrayList<>()).updateNames(new ArrayList<>())
                 .failureNames(new LinkedHashMap<>()).rows(new ArrayList<>()).build();
+        Set<Long> productIds = new HashSet<>();
+        Set<Pair<Long, Long>> productWarehouseIds = new HashSet<>();
         for (int i = 0; i < items.size(); i++) {
             ErpProductItemImportVO item = items.get(i);
             // 3.1 按明细 VO 类型识别单据场景
@@ -139,30 +143,21 @@ public class ErpProductItemImportServiceImpl implements ErpProductItemImportServ
                 fromWarehouseId = fromWarehouse.getId();
                 toWarehouseId = toWarehouse.getId();
             }
-            // 3.4 按条件查询账面库存：有仓库按产品 + 仓库查，无仓库按产品查总库存
-            BigDecimal stockCount;
-            if (!hasWarehouse) {
-                stockCount = stockService.getStockCount(product.getId());
-            } else {
-                Long stockWarehouseId = moveMode ? fromWarehouseId : warehouseId;
-                ErpStockDO stock = stockService.getStock(product.getId(), stockWarehouseId);
-                stockCount = stock != null ? stock.getCount() : BigDecimal.ZERO;
+            // 3.4 校验数量。盘点单的盈亏数量在批量查询账面库存后计算
+            BigDecimal count = item.getCount();
+            if (checkMode && item.getActualCount() == null) {
+                respVO.getFailureNames().put(key, "实际库存不能为空");
+                continue;
             }
-            // 3.5 数量：盘点单按「实际库存 - 账面库存」计算盈亏；其它单据取 Excel 数量
-            BigDecimal count;
-            if (checkMode) {
-                BigDecimal actualCount = item.getActualCount();
-                if (actualCount == null) {
-                    respVO.getFailureNames().put(key, "实际库存不能为空");
-                    continue;
-                }
-                count = actualCount.subtract(stockCount);
+            if (!checkMode && count == null) {
+                respVO.getFailureNames().put(key, "数量不能为空");
+                continue;
+            }
+            // 3.5 只收集校验通过的行，调拨单取调出仓库
+            if (hasWarehouse) {
+                productWarehouseIds.add(Pair.of(product.getId(), moveMode ? fromWarehouseId : warehouseId));
             } else {
-                count = item.getCount();
-                if (count == null) {
-                    respVO.getFailureNames().put(key, "数量不能为空");
-                    continue;
-                }
+                productIds.add(product.getId());
             }
             // 3.6 组装回填行
             BigDecimal price = item.getProductPrice() != null
@@ -178,7 +173,6 @@ public class ErpProductItemImportServiceImpl implements ErpProductItemImportServ
                     .productUnitName(product.getUnitName())
                     .productBarCode(product.getBarCode())
                     .productPrice(price)
-                    .stockCount(stockCount)
                     .count(count)
                     .actualCount(item.getActualCount())
                     .remark(item.getRemark())
@@ -196,6 +190,28 @@ public class ErpProductItemImportServiceImpl implements ErpProductItemImportServ
                     .build();
             respVO.getRows().add(row);
             respVO.getCreateNames().add(barCode);
+        }
+        // 4. 批量查询账面库存，按原顺序回填明细
+        Map<Long, BigDecimal> stockCountMap = productIds.isEmpty()
+                ? Collections.emptyMap() : stockService.getStockCountMap(productIds);
+        Map<Pair<Long, Long>, ErpStockDO> stockMap = productWarehouseIds.isEmpty()
+                ? Collections.emptyMap() : stockService.getStockMap(productWarehouseIds);
+
+        for (ErpProductItemImportRespVO row : respVO.getRows()) {
+            Long warehouseId = row.getFromWarehouseId() != null ? row.getFromWarehouseId() : row.getWarehouseId();
+            if (warehouseId == null) {
+                row.setStockCount(stockCountMap.getOrDefault(row.getProductId(), BigDecimal.ZERO));
+                continue;
+            }
+            ErpStockDO stock = stockMap.get(Pair.of(row.getProductId(), warehouseId));
+            row.setStockCount(stock != null ? stock.getCount() : BigDecimal.ZERO);
+            // 只有盘点单填写实际库存，盈亏数量和金额依赖账面库存
+            if (row.getActualCount() != null) {
+                row.setCount(row.getActualCount().subtract(row.getStockCount()));
+                if (row.getProductPrice() != null) {
+                    row.setTotalPrice(row.getProductPrice().multiply(row.getCount()));
+                }
+            }
         }
         return respVO;
     }
